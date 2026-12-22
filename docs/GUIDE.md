@@ -767,7 +767,9 @@ If the blue line climbs too sharply, [ease the steep leg](#ease-a-steep-leg). Fo
 
 ### Check design
 
-**CHECK DESIGN** lists errors, warnings and advisories for stick spacing and capacity, road grades, bend radii and road connections, including near misses and height differences. Click a finding to select its sticks. Use the vehicle limits as a guide. Adjust the thresholds to suit your machine.
+**CHECK DESIGN** lists errors, warnings and advisories for stick spacing and capacity, road grades, bend radii and road connections, including near misses and height differences. Hover over a finding for a correction tip. Click it to select the affected points. Locked points stay unselected. Use the vehicle limits as a guide. Adjust the thresholds to suit your machine.
+
+**简体中文**　打开**检查设计**，按**错误**、**警告**和**建议**查看结果。将鼠标悬停在某一项上可查看修改建议。点击该项可选中相关的未锁定点。若交接处标高不一致，请先看端点比另一条道路高还是低，调整标高后再检查相邻路段的坡度。
 
 | Finding | When it shows |
 |---|---|

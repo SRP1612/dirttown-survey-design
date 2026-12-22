@@ -5260,8 +5260,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
             if (LocalBar("Profile##profile", l10n::ProfileButton, st.profileOpen, full, &used)) { st.profileOpen = !st.profileOpen; st.profileDragging = false; }
             if (!st.profileOpen) Tip(in.independent ? l10n::ProfilePointsTip : l10n::ProfileStakesTip);
-            if (BarTool("Check design##chk", st.checkOpen, full, &used)) st.checkOpen = !st.checkOpen;
-            if (!st.checkOpen) Tip(in.independent ? "List design problems such as steep grades and tight bends. Click one to select its points." : "List problems in the design: stick spacing, full colours, steep grades, tight bends, roads that miss each other. Click one to select its sticks.");
+            if (LocalBar("Check design##chk", l10n::CheckButton, st.checkOpen, full, &used)) st.checkOpen = !st.checkOpen;
+            if (!st.checkOpen) Tip(in.independent ? l10n::CheckPointsTip : l10n::CheckStakesTip);
             if (LocalBar("Survey##survey", l10n::QtySurvey, st.surveyOpen, full, &used)) st.surveyOpen = !st.surveyOpen;
             if (!st.surveyOpen) Tip(l10n::QtySurveyTip);
             if (BeginToolMenu("Quantities  v###mqty", "##m_qty", st.unfinished, full, &used, menuW, false, BarCaption(l10n::QtyMenu))) {
@@ -6040,22 +6040,30 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             Rule();
             const validate::Report* rep = in.validation;
             BeginSlip("##checks", std::floor(260 * k));
-            if (!rep || rep->findings.empty()) ImGui::TextUnformatted(rep ? "No problems found." : "Not checked yet.");
+            if (!rep || rep->findings.empty()) LocalWrappedText(l10n::Format(rep ? l10n::CheckClean : l10n::CheckPending, ImGui::GetFont()));
             else {
                 for (validate::Severity sev : {validate::Severity::Error, validate::Severity::Warning, validate::Severity::Advisory}) {
                     const size_t n = rep->Count(sev); if (!n) continue;
-                    { Font f(fBold, kSmall); ImGui::Text("%s (%zu)", validate::SeverityName(sev), n); }
+                    {
+                        Font f(fBold, kSmall);
+                        auto heading = sev == validate::Severity::Error ? l10n::CheckError :
+                                       sev == validate::Severity::Warning ? l10n::CheckWarning : l10n::CheckAdvisory;
+                        LocalWrappedText(l10n::Format(heading, ImGui::GetFont(), {std::to_string(n)}));
+                    }
                     for (size_t i = 0; i < rep->findings.size(); i++) {
                         const validate::Finding& f = rep->findings[i];
                         if (f.severity != sev) continue;
                         ImGui::PushID(int(i));
                         const float wrap = ImGui::GetContentRegionAvail().x - 4 * k;
                         const ImVec2 at = ImGui::GetCursorScreenPos();
-                        const bool pick = ImGui::Selectable("##finding", false, 0, ImVec2(0, ImGui::CalcTextSize(f.message.c_str(), nullptr, false, wrap).y));
+                        const auto line = l10n::Resolve(f.Display(), ImGui::GetFont());
+                        ImGui::PushFont(line.font, 0);
+                        const auto wrapped = WrappedText(line.text, wrap);
+                        const bool pick = ImGui::Selectable("##finding", false, 0, ImVec2(0, ImGui::CalcTextSize(wrapped.c_str()).y));
+                        if (f.hint.text[0]) Tip(f.hint);
                         ImGui::SetCursorScreenPos(at);
-                        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + wrap);
-                        ImGui::TextUnformatted(f.message.c_str());
-                        ImGui::PopTextWrapPos();
+                        ImGui::TextUnformatted(wrapped.c_str());
+                        ImGui::PopFont();
                         ImGui::PopID();
                         if (!pick || !in.design) continue;
                         auto found = selection::Resolve(*in.design, f.refs);            // those still in the design

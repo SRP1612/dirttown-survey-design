@@ -15,6 +15,15 @@ static const validate::Finding* Find(const validate::Report& r, const char* c) {
 
 int main() {
     using validate::Severity;
+    int zh = 0;
+    for (int i = 1; i < l10n::count; ++i) if (std::string(l10n::codes[i]) == "zh-CN") zh = i;
+    CHECK(zh > 0);
+    auto chinese = [&](const validate::Finding* f) -> std::string {
+        if (!f) return {};
+        auto line = f->Display();
+        CHECK(f->message == line.text[0] && line.text[zh] && f->hint.text[zh]);
+        return line.text[zh] ? line.text[zh] : "";
+    };
     {   // a clean road: nothing
         stake::Design d; d.f.push_back(Road(0, {P(0, 0, 10, 1, 1), P(10, 0, 10.5, 2, 2), P(20, 0, 11, 3, 3)}));
         auto r = validate::Check(In(d)); CHECK(r.findings.empty());
@@ -94,6 +103,8 @@ int main() {
         const auto* f = Find(r, "bend-radius");
         CHECK(f && f->severity == Severity::Advisory && f->refs.size() == 1 && f->refs[0].id == 2);
         CHECK(f && f->message.find("not verified in game") != std::string::npos);
+        CHECK(chinese(f).find(l10n::LayerHaul.text[zh]) != std::string::npos);
+        CHECK(chinese(f).find("5.0 m") != std::string::npos && chinese(f).find("9.0 m") != std::string::npos);
         in.settings.vehicleMinRadius = 0; CHECK(validate::Check(in).findings.empty());   // tracks turn on the spot
     }
     {   // a too-tight / too-sharp bend supplies its fitting radius (align.h fitR) and is reported too: well under the minimum
@@ -113,6 +124,14 @@ int main() {
         auto d = base(10, 0.7); CHECK(validate::Check(In(d)).findings.empty());
         d = base(11, 0.7); auto r = validate::Check(In(d));
         CHECK(NCode(r, "join-height") == 1 && Find(r, "join-height")->refs[0].id == 11);
+        l10n::Sentence t{zh};
+        const auto point = t(l10n::CheckStickNumber, {"Blue", "1"});
+        CHECK(chinese(Find(r, "join-height")) == t(l10n::CheckAbove, {point, "Red", "1.00 m"}));
+        readout::standard = true;
+        d = base(9, 0.7); r = validate::Check(In(d));
+        readout::standard = false;
+        CHECK(chinese(Find(r, "join-height")) == t(l10n::CheckBelow, {point, "Red", "3.28 ft"}));
+        CHECK(Find(r, "join-height")->message == "Blue stick 1 meets the Red road 3.28 ft below it (heights do not match).");
         d = base(10, 2.0); r = validate::Check(In(d)); CHECK(NCode(r, "join-near-miss") == 1);
         d = base(10, 8.0); r = validate::Check(In(d)); CHECK(r.findings.empty());
     }
@@ -125,6 +144,10 @@ int main() {
         auto r = validate::Check(In(d));
         CHECK(NCode(r, "road-short") == 2 && NCode(r, "pad-small") == 1);
         CHECK(Find(r, "pad-small")->refs.size() == 2);
+        d.f[2].name = "Pit {1} 50%";
+        r = validate::Check(In(d));
+        d.f.clear();
+        CHECK(chinese(Find(r, "pad-small")).find("Pit {1} 50%") != std::string::npos);
     }
     {   // many findings: capped per code, with one summary; ids of 0 give no ref
         stake::Design d; stake::Feature f = Road(0, {});
@@ -133,6 +156,8 @@ int main() {
         auto r = validate::Check(In(d));
         CHECK(NCode(r, "gap") == validate::kPerCodeCap && NCode(r, "gap-more") == 1);
         CHECK(Find(r, "gap")->refs.empty());
+        CHECK(chinese(Find(r, "gap-more")).find("gap") != std::string::npos);
+        CHECK(chinese(Find(r, "gap")).find("0.50 m") != std::string::npos);
     }
     CHECK(validate::Check(validate::Input()).findings.empty());
     printf("validate: %d checks, %d failed\n", g_checks, g_fails);

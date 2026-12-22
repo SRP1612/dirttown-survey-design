@@ -586,3 +586,47 @@ ProfileDrag = { source = "drag marker vertically", text = "上下拖动标记" }
 ProfileHost = { source = "host only", text = "仅主机可修改" }
 ProfileEdit = { source = "Edit to change height", text = "切换到编辑模式可修改标高" }
 ProfileLocked = { source = "locked", text = "已锁定" }
+
+# Design checks. Keep colour names, element IDs and finding codes intact.
+CheckButton = { source = "Check design", text = "检查设计" }
+CheckPointsTip = { source = "List design problems such as steep grades and tight bends. Click one to select its points.", text = "列出坡度过大、弯道过急等设计问题。点击某一项可选中相关设计点。" }
+CheckStakesTip = { source = "List problems in the design: stick spacing, full colours, steep grades, tight bends, roads that miss each other. Click one to select its sticks.", text = "检查标桩间距、各颜色的标桩数量、坡度、弯道和道路连接。点击某一项可选中相关标桩。" }
+CheckPending = { source = "Not checked yet.", text = "尚未检查。" }
+CheckClean = { source = "No problems found.", text = "未发现问题。" }
+CheckError = { source = "Error ({0})", text = "错误（{0}）" }
+CheckWarning = { source = "Warning ({0})", text = "警告（{0}）" }
+CheckAdvisory = { source = "Advisory ({0})", text = "建议（{0}）" }
+CheckMoreOne = { source = "{0} more {1} finding not listed.", text = "另有 {0} 项同类问题（{1}）未列出。" }
+CheckMoreMany = { source = "{0} more {1} findings not listed.", text = "另有 {0} 项同类问题（{1}）未列出。" }
+CheckMoreTip = { source = "Correct the listed problems and check again to see the rest.", text = "修正已列出的问题后，再次检查即可查看其余问题。" }
+CheckStick = { source = "{0} stick", text = "{0} 标桩" }
+CheckStickNumber = { source = "{0} stick {1}", text = "{0} 标桩 {1}" }
+CheckColourRange = { source = "{0} has a colour outside the game's 8 (area {1}).", text = "{0} 的颜色超出了游戏支持的 8 种颜色范围（区域 {1}）。" }
+CheckColourTip = { source = "Choose one of the eight game colours for this feature.", text = "请为该要素选择游戏支持的 8 种颜色之一。" }
+CheckCapacity = { source = "{0} has {1} sticks; the game holds {2} a colour.", text = "颜色 {0} 已有 {1} 根标桩，游戏中每种颜色最多可放置 {2} 根。" }
+CheckCapacityFull = { source = "{0} is full ({1} sticks): no more can be planted.", text = "颜色 {0} 的标桩已满（{1} 根），无法继续放置。" }
+CheckCapacityTip = { source = "Reduce the number of sticks in this colour before adding more.", text = "请先减少该颜色的标桩数量，再添加新标桩。" }
+CheckColoursFull = { source = "All 8 colours are in use: a new road or pad has nowhere to go.", text = "8 种颜色均已占用，无法新建道路或场坪。" }
+CheckColoursTip = { source = "A new game road or pad needs an unused colour.", text = "新建游戏道路或场坪需要一种空闲颜色。" }
+CheckGap = { source = "{0} and {1} are {2} apart; the game needs at least {3}.", text = "{0} 与 {1} 相距 {2}，游戏要求间距至少为 {3}。" }
+CheckGapTip = { source = "Move the sticks farther apart. The minimum spacing applies across colours too.", text = "请增大两根标桩的间距。不同颜色的标桩也要满足最小间距要求。" }
+CheckPadOne = { source = "{0} ({1} pad) has {2} stick; a pad needs at least 3.", text = "场坪 {0}（{1}）只有 {2} 个点，至少需要 3 个点。" }
+CheckPadFew = { source = "{0} ({1} pad) has {2} sticks; a pad needs at least 3.", text = "场坪 {0}（{1}）只有 {2} 个点，至少需要 3 个点。" }
+CheckPadTip = { source = "Add points to form a boundary with at least three corners.", text = "请添加边界点，使场坪至少有 3 个角点。" }
+CheckGradeMax = { source = "{0} to {1}: grade {2}% is over the max {3}%.", text = "从 {0} 到 {1} 的坡度为 {2}%，超过黄色坡度上限 {3}%。" }
+CheckGradeOk = { source = "{0} to {1}: grade {2}% is over the OK limit {3}%.", text = "从 {0} 到 {1} 的坡度为 {2}%，超过绿色坡度上限 {3}%。" }
+CheckGradeTip = { source = "Reduce the height difference or lengthen the leg. Check the adjoining legs too.", text = "请减小两点之间的高差或延长该路段，并检查相邻路段的坡度。" }
+CheckVehicle = { source = "design vehicle", text = "设计车辆" }
+CheckRadius = { source = "{0}: bend radius {1} is under the {2}'s minimum {3} (vehicle limits not verified in game).", text = "{0} 处的弯道半径为 {1}，小于{2}的最小转弯半径 {3}（车辆极限值尚未在游戏中验证）。" }
+CheckRadiusTip = { source = "Try a larger bend radius and check the selected design vehicle.", text = "请尝试增大弯道半径，并确认所选的设计车辆是否合适。" }
+CheckBank = { source = "{0} ({1} road): bank {2}° is over the advisory limit {3}°.", text = "道路 {1} 上 {0} 处的超高角为 {2}°，超过建议上限 {3}°。" }
+CheckBankTip = { source = "Check the bank angle on this bend. Reduce it to stay within the advisory limit.", text = "请检查该弯道的超高角，如需满足建议上限，可减小超高角。" }
+CheckSingleRoad = { source = "{0} ({1} road) is a single stick.", text = "道路 {0}（{1}）只有一个点。" }
+CheckShortRoad = { source = "{0} ({1} road) is only {2} long.", text = "道路 {0}（{1}）全长仅 {2}。" }
+CheckShortTip = { source = "Move the endpoints farther apart or add another road segment.", text = "请增大两个端点之间的距离，或再添加一段道路。" }
+CheckSingleTip = { source = "Add a second point to create a road segment.", text = "请添加第二个点以形成路段。" }
+CheckNearMiss = { source = "{0} ends {1} from the {2} road without joining it.", text = "端点 {0} 距道路 {2} 还有 {1}，两条道路尚未连接。" }
+CheckNearTip = { source = "If these roads should connect, move the end onto the other road and match their heights.", text = "若要连接这两条道路，请将端点移到另一条道路上，并使交接处的标高一致。" }
+CheckAbove = { source = "{0} meets the {1} road {2} above it (heights do not match).", text = "交接处标高不一致，{0} 比道路 {1} 高 {2}。" }
+CheckBelow = { source = "{0} meets the {1} road {2} below it (heights do not match).", text = "交接处标高不一致，{0} 比道路 {1} 低 {2}。" }
+CheckHeightTip = { source = "Match the end height to the other road at the join. Recheck the grade to the previous point.", text = "请将端点标高调至与另一条道路交接处的标高一致，再检查与前一点之间的坡度。" }

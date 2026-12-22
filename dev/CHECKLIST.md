@@ -964,7 +964,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Set grade thresholds to 15% and 25%. On a test road with 10%, 20% and 30% legs, open Check design and click the steep finding. Ease the leg and recheck.
 - **Expect** The finding selects the offending location. After correction below 15% its steep warning clears. Check adjacent legs and restore the thresholds.
-- **UI and guide capture** Show green, amber and red grades and the finding beside its selected stick.
+- **UI and guide capture** Show green, amber and red grades and the finding beside its selected stick. Switch between en and zh-CN with the same report open. Compare severity counts and hover tips. Check a join above and below the other road in m and ft. At narrow width click the last line of a wrapped finding and confirm locked points stay unselected.
 - **Actions and defaults** `Select`, `grade ok percent = 15`, `grade max percent = 25`
 
 ### Extend a road or branch from a segment

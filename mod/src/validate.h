@@ -14,6 +14,8 @@
 //   connections  kJoinTol / kNearMiss / kHeightTol / kShortRoad below: our own design rules, not game limits.
 #pragma once
 #include "readout.h"
+#include "sentence.h"
+#include <array>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -43,6 +45,26 @@ struct Finding {
     Severity severity = Severity::Advisory;
     std::string code, message;
     std::vector<selection::StickRef> refs;                // the sticks affected (area, id); empty when none has an id
+
+    // The report is cached across language switches. Keep owned lines, never
+    // references to the design or a frame's font. Diagnostics use message.
+    std::array<std::string, l10n::count - 1> translations;
+    l10n::Message hint{};
+    template<class Build> void Describe(Build build) {
+        l10n::Sentence english{0};
+        message = build(english);
+        for (int i = 1; i < l10n::count; ++i) {
+            l10n::Sentence t{i};
+            auto line = build(t);
+            if (t.complete) translations[i - 1] = std::move(line);
+        }
+    }
+    l10n::Message Display() const {
+        l10n::Message result{{message.c_str()}};
+        for (int i = 1; i < l10n::count; ++i)
+            if (!translations[i - 1].empty()) result.text[i] = translations[i - 1].c_str();
+        return result;
+    }
 };
 
 struct Settings {
@@ -72,12 +94,13 @@ struct Report {
 namespace detail {
 struct Out {
     Report* r; std::vector<std::pair<std::string, size_t>> seen;
-    void Add(Severity s, const char* code, const std::string& msg, std::vector<selection::StickRef> refs) {
+    template<class Build>
+    void Add(Severity s, const char* code, std::vector<selection::StickRef> refs, l10n::Message hint, Build build) {
         size_t* n = nullptr;
         for (auto& e : seen) if (e.first == code) n = &e.second;
         if (!n) { seen.push_back({code, 0}); n = &seen.back().second; }
         if (++*n > kPerCodeCap) return;
-        Finding f; f.severity = s; f.code = code; f.message = msg;
+        Finding f; f.severity = s; f.code = code; f.hint = hint; f.Describe(build);
         for (auto& q : refs) if (q.Ok()) f.refs.push_back(q);
         r->findings.push_back(std::move(f));
     }
@@ -85,8 +108,12 @@ struct Out {
         for (auto& e : seen) if (e.second > kPerCodeCap) {
             Severity s = Severity::Advisory;
             for (auto& f : r->findings) if (f.code == e.first) { s = f.severity; break; }
-            char b[96]; snprintf(b, sizeof b, "%zu more %s finding%s not listed.", e.second - kPerCodeCap, e.first.c_str(), e.second - kPerCodeCap == 1 ? "" : "s");
-            Finding f; f.severity = s; f.code = e.first + "-more"; f.message = b; r->findings.push_back(std::move(f));
+            const size_t extra = e.second - kPerCodeCap;
+            Finding f; f.severity = s; f.code = e.first + "-more"; f.hint = l10n::CheckMoreTip;
+            f.Describe([&](l10n::Sentence& t) {
+                return t(extra == 1 ? l10n::CheckMoreOne : l10n::CheckMoreMany, {std::to_string(extra), e.first});
+            });
+            r->findings.push_back(std::move(f));
         }
         std::stable_sort(r->findings.begin(), r->findings.end(), [](const Finding& a, const Finding& b) { return int(a.severity) < int(b.severity); });
     }
@@ -99,9 +126,22 @@ inline const char* Colour(int a) {
     static const char* const k[kColours] = {"Red", "Blue", "Yellow", "Green", "Black", "Purple", "Pink", "Cyan"};
     return a >= 0 && a < kColours ? k[a] : "?";
 }
-inline std::string Name(const stake::Feature& f, const stake::P& p) {
+inline std::string Label(const stake::Feature& f) { return f.elementId ? f.Code() : Colour(f.area); }
+inline std::string Name(l10n::Sentence& t, const stake::Feature& f, const stake::P& p) {
     if (f.elementId) return f.Code() + (p.n > 0 ? "." + std::to_string(p.n) : "");
-    char b[96]; if (p.n > 0) snprintf(b, sizeof b, "%s stick %d", Colour(f.area), p.n); else snprintf(b, sizeof b, "%s stick", Colour(f.area)); return b;
+    return p.n > 0 ? t(l10n::CheckStickNumber, {Colour(f.area), std::to_string(p.n)}) : t(l10n::CheckStick, {Colour(f.area)});
+}
+inline std::string Vehicle(l10n::Sentence& t, const std::string& name) {
+    if (name.empty()) return t(l10n::CheckVehicle);
+    for (auto m : {l10n::LayerHaul, l10n::LayerDump, l10n::LayerLoader, l10n::LayerExcavator, l10n::LayerPickup, l10n::LayerDozer})
+        if (name == m.text[0]) return t(m);
+    return name;
+}
+inline std::string Number(double value, int decimals = 1) {
+    char b[64]; snprintf(b, sizeof b, "%.*f", decimals, value); return b;
+}
+inline std::string Distance(double metres, int decimals = 1) {
+    return Number(readout::Length(metres), decimals) + " " + readout::Unit();
 }
 // nearest point of polyline `o` (a road) to (x, z): distance, its height by interpolation
 inline double NearRoad(const stake::Feature& o, double x, double z, double* y) {
@@ -124,26 +164,34 @@ inline Report Check(const Input& in) {
     if (!in.design) return rep;
     const stake::Design& d = *in.design; const Settings& s = in.settings;
     using detail::Ref; using detail::Name; using detail::Colour;
-    char b[256];
+    using detail::Number; using detail::Distance; using l10n::Sentence;
 
     if (!s.independent) {
         // capacity: sticks a colour, colours in range
         size_t count[kColours] = {};
         for (auto& f : d.f) {
             if (f.area < 0 || f.area >= kColours) {
-                snprintf(b, sizeof b, "%s has a colour outside the game's 8 (area %d).", f.name.c_str(), f.area);
                 std::vector<selection::StickRef> refs; for (auto& p : f.pts) refs.push_back(Ref(f, p));
-                out.Add(Severity::Error, "colour-range", b, refs); continue;
+                out.Add(Severity::Error, "colour-range", refs, l10n::CheckColourTip, [&](Sentence& t) {
+                    return t(l10n::CheckColourRange, {f.name, std::to_string(f.area)});
+                }); continue;
             }
             count[f.area] += f.pts.size();
         }
         int used = 0;
         for (int a = 0; a < kColours; a++) {
             if (count[a]) used++;
-            if (count[a] > kMaxSticks) { snprintf(b, sizeof b, "%s has %zu sticks; the game holds %zu a colour.", Colour(a), count[a], kMaxSticks); out.Add(Severity::Error, "capacity", b, {}); }
-            else if (count[a] == kMaxSticks) { snprintf(b, sizeof b, "%s is full (%zu sticks): no more can be planted.", Colour(a), kMaxSticks); out.Add(Severity::Advisory, "capacity-full", b, {}); }
+            if (count[a] > kMaxSticks)
+                out.Add(Severity::Error, "capacity", {}, l10n::CheckCapacityTip, [&](Sentence& t) {
+                    return t(l10n::CheckCapacity, {Colour(a), std::to_string(count[a]), std::to_string(kMaxSticks)});
+                });
+            else if (count[a] == kMaxSticks)
+                out.Add(Severity::Advisory, "capacity-full", {}, l10n::CheckCapacityTip, [&](Sentence& t) {
+                    return t(l10n::CheckCapacityFull, {Colour(a), std::to_string(kMaxSticks)});
+                });
         }
-        if (used == kColours) out.Add(Severity::Advisory, "colours-full", "All 8 colours are in use: a new road or pad has nowhere to go.", {});
+        if (used == kColours) out.Add(Severity::Advisory, "colours-full", {}, l10n::CheckColoursTip,
+            [](Sentence& t) { return t(l10n::CheckColoursFull); });
     }
 
     // spacing: every pair of sticks, all colours (the game checks all 8 when it plants)
@@ -159,8 +207,9 @@ inline Report Check(const Input& in) {
                 const S& A = all[ord[i]]; const S& B = all[ord[j]];
                 const double dist = std::hypot(A.p->x - B.p->x, A.p->z - B.p->z);
                 if (dist >= s.minGap) continue;
-                snprintf(b, sizeof b, "%s and %s are %.2f %s apart; the game needs at least %.2f %s.", Name(*A.f, *A.p).c_str(), Name(*B.f, *B.p).c_str(), readout::Length(dist), readout::Unit(), readout::Length(s.minGap), readout::Unit());
-                out.Add(Severity::Error, "gap", b, {Ref(*A.f, *A.p), Ref(*B.f, *B.p)});
+                out.Add(Severity::Error, "gap", {Ref(*A.f, *A.p), Ref(*B.f, *B.p)}, l10n::CheckGapTip, [&](Sentence& t) {
+                    return t(l10n::CheckGap, {Name(t, *A.f, *A.p), Name(t, *B.f, *B.p), Distance(dist, 2), Distance(s.minGap, 2)});
+                });
             }
     }
 
@@ -168,9 +217,10 @@ inline Report Check(const Input& in) {
         const stake::Feature& f = d.f[fi]; const auto& pts = f.pts;
         if (f.pad) {
             if (pts.size() < 3) {
-                snprintf(b, sizeof b, "%s (%s pad) has %zu stick%s; a pad needs at least 3.", f.name.c_str(), (f.elementId ? f.Code().c_str() : Colour(f.area)), pts.size(), pts.size() == 1 ? "" : "s");
                 std::vector<selection::StickRef> refs; for (auto& p : pts) refs.push_back(Ref(f, p));
-                out.Add(Severity::Warning, "pad-small", b, refs);
+                out.Add(Severity::Warning, "pad-small", refs, l10n::CheckPadTip, [&](Sentence& t) {
+                    return t(pts.size() == 1 ? l10n::CheckPadOne : l10n::CheckPadFew, {f.name, detail::Label(f), std::to_string(pts.size())});
+                });
             }
             continue;
         }
@@ -183,11 +233,13 @@ inline Report Check(const Input& in) {
             if (run < 0.5) continue;
             const double pct = std::fabs(p1.y - p0.y) / run * 100;
             if (pct > s.gradeMaxPct) {
-                snprintf(b, sizeof b, "%s to %s: grade %.1f%% is over the max %.1f%%.", Name(f, p0).c_str(), Name(f, p1).c_str(), pct, s.gradeMaxPct);
-                out.Add(Severity::Warning, "grade-max", b, {Ref(f, p0), Ref(f, p1)});
+                out.Add(Severity::Warning, "grade-max", {Ref(f, p0), Ref(f, p1)}, l10n::CheckGradeTip, [&](Sentence& t) {
+                    return t(l10n::CheckGradeMax, {Name(t, f, p0), Name(t, f, p1), Number(pct), Number(s.gradeMaxPct)});
+                });
             } else if (pct > s.gradeOkPct) {
-                snprintf(b, sizeof b, "%s to %s: grade %.1f%% is over the OK limit %.1f%%.", Name(f, p0).c_str(), Name(f, p1).c_str(), pct, s.gradeOkPct);
-                out.Add(Severity::Advisory, "grade-ok", b, {Ref(f, p0), Ref(f, p1)});
+                out.Add(Severity::Advisory, "grade-ok", {Ref(f, p0), Ref(f, p1)}, l10n::CheckGradeTip, [&](Sentence& t) {
+                    return t(l10n::CheckGradeOk, {Name(t, f, p0), Name(t, f, p1), Number(pct), Number(s.gradeOkPct)});
+                });
             }
         }
         // bends against the vehicle's tightest turn (a loop: every stick is a bend)
@@ -195,9 +247,9 @@ inline Report Check(const Input& in) {
             for (size_t i = loop ? 0 : 1; loop ? i < pts.size() : i + 1 < pts.size(); i++) {
                 const double R = in.bendRadius(fi, i);
                 if (!(R > 0) || R >= s.vehicleMinRadius) continue;
-                snprintf(b, sizeof b, "%s: bend radius %.1f %s is under the %s's minimum %.1f %s (vehicle limits not verified in game).",
-                         Name(f, pts[i]).c_str(), readout::Length(R), readout::Unit(), s.vehicleName.empty() ? "design vehicle" : s.vehicleName.c_str(), readout::Length(s.vehicleMinRadius), readout::Unit());
-                out.Add(Severity::Advisory, "bend-radius", b, {Ref(f, pts[i])});
+                out.Add(Severity::Advisory, "bend-radius", {Ref(f, pts[i])}, l10n::CheckRadiusTip, [&](Sentence& t) {
+                    return t(l10n::CheckRadius, {Name(t, f, pts[i]), Distance(R), detail::Vehicle(t, s.vehicleName), Distance(s.vehicleMinRadius)});
+                });
             }
         // banks over the advisory limit (a loop: every stick is a bend)
         if (in.bendBank && s.bankAdvisoryPct > 0)
@@ -206,19 +258,22 @@ inline Report Check(const Input& in) {
                 if (!(bk > s.bankAdvisoryPct)) continue;
                 const double bkDeg = std::atan(bk / 100.0) * 180.0 / 3.14159265358979323846;
                 const double limDeg = std::atan(s.bankAdvisoryPct / 100.0) * 180.0 / 3.14159265358979323846;
-                snprintf(b, sizeof b, "%s (%s road): bank %.1f\xC2\xB0 is over the advisory limit %.1f\xC2\xB0.", Name(f, pts[i]).c_str(), (f.elementId ? f.Code().c_str() : Colour(f.area)), bkDeg, limDeg);
-                out.Add(Severity::Advisory, "bank-high", b, {Ref(f, pts[i])});
+                out.Add(Severity::Advisory, "bank-high", {Ref(f, pts[i])}, l10n::CheckBankTip, [&](Sentence& t) {
+                    return t(l10n::CheckBank, {Name(t, f, pts[i]), detail::Label(f), Number(bkDeg), Number(limDeg)});
+                });
             }
         // short or dangling roads
         if (pts.size() == 1) {
-            snprintf(b, sizeof b, "%s (%s road) is a single stick.", f.name.c_str(), (f.elementId ? f.Code().c_str() : Colour(f.area)));
-            out.Add(Severity::Warning, "road-short", b, {Ref(f, pts[0])});
+            out.Add(Severity::Warning, "road-short", {Ref(f, pts[0])}, l10n::CheckSingleTip, [&](Sentence& t) {
+                return t(l10n::CheckSingleRoad, {f.name, detail::Label(f)});
+            });
         } else if (pts.size() >= 2) {
             double len = 0; for (size_t i = 0; i < legs; i++) len += std::hypot(pts[(i + 1) % pts.size()].x - pts[i].x, pts[(i + 1) % pts.size()].z - pts[i].z);
             if (len < kShortRoad) {
-                snprintf(b, sizeof b, "%s (%s road) is only %.1f %s long.", f.name.c_str(), (f.elementId ? f.Code().c_str() : Colour(f.area)), readout::Length(len), readout::Unit());
                 std::vector<selection::StickRef> refs; for (auto& p : pts) refs.push_back(Ref(f, p));
-                out.Add(Severity::Warning, "road-short", b, refs);
+                out.Add(Severity::Warning, "road-short", refs, l10n::CheckShortTip, [&](Sentence& t) {
+                    return t(l10n::CheckShortRoad, {f.name, detail::Label(f), Distance(len)});
+                });
             }
             // connections: each end against every other colour's road (a loop has no ends)
             for (int end = 0; end < (loop ? 0 : 2); end++) {
@@ -229,11 +284,13 @@ inline Report Check(const Input& in) {
                     double oy = 0; const double dist = detail::NearRoad(o, e.x, e.z, &oy);
                     if (dist > kNearMiss) continue;
                     if (dist > kJoinTol) {
-                        snprintf(b, sizeof b, "%s ends %.1f %s from the %s road without joining it.", Name(f, e).c_str(), readout::Length(dist), readout::Unit(), (o.elementId ? o.Code().c_str() : Colour(o.area)));
-                        out.Add(Severity::Warning, "join-near-miss", b, {Ref(f, e)});
+                        out.Add(Severity::Warning, "join-near-miss", {Ref(f, e)}, l10n::CheckNearTip, [&](Sentence& t) {
+                            return t(l10n::CheckNearMiss, {Name(t, f, e), Distance(dist), detail::Label(o)});
+                        });
                     } else if (std::fabs(e.y - oy) > kHeightTol) {
-                        snprintf(b, sizeof b, "%s meets the %s road %.2f %s %s it (heights do not match).", Name(f, e).c_str(), (o.elementId ? o.Code().c_str() : Colour(o.area)), readout::Length(std::fabs(e.y - oy)), readout::Unit(), e.y > oy ? "above" : "below");
-                        out.Add(Severity::Warning, "join-height", b, {Ref(f, e)});
+                        out.Add(Severity::Warning, "join-height", {Ref(f, e)}, l10n::CheckHeightTip, [&](Sentence& t) {
+                            return t(e.y > oy ? l10n::CheckAbove : l10n::CheckBelow, {Name(t, f, e), detail::Label(o), Distance(std::fabs(e.y - oy), 2)});
+                        });
                     }
                 }
             }

@@ -3660,6 +3660,39 @@ static bool ClickFinding(Rig& r, int i) {
         }
     return false;
 }
+static void TestCheckLanguage() {
+    Rig r;
+    r.d.f[0].pts[0].y = 17;
+    validate::Input input; input.design = &r.d;
+    const auto rep = validate::Check(input);
+    CHECK(rep.findings.size() == 1 && rep.Has("grade-max"));
+    if (rep.findings.empty()) return;
+    const auto& finding = rep.findings.front();
+    r.in.validation = &rep;
+    const int zh = settings_spec::LanguageIndex("zh-CN");
+    l10n::language = zh;
+    CHECK(r.Button("Check design##chk"));
+    std::string text;
+    r.Frame(2, &text);
+    CHECK(text.find("Red stick 1") != std::string::npos); // missing glyphs fall back as a whole
+    const char* file = "C:/Windows/Fonts/msyh.ttc";
+    if (GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) {
+        CHECK(ImGui::GetIO().Fonts->AddFontFromFileTTF(file, 16) != nullptr);
+        r.Frame(3, &text);
+        l10n::Sentence t{zh};
+        CHECK(text.find(t(l10n::CheckWarning, {"1"})) != std::string::npos);
+        CHECK(text.find(t(l10n::CheckStickNumber, {"Red", "1"})) != std::string::npos);
+        CHECK(text.find("30.0%") != std::string::npos && text.find("25.0%") != std::string::npos);
+        CHECK(l10n::Resolve(finding.Display(), nullptr).text == finding.Display().text[zh]);
+        r.Clear();
+        CHECK(ClickFinding(r, 0) && r.Count(MapEvent::Select) == 1 && r.log.back().refs == finding.refs);
+        r.in.locked = 1u; r.Clear(); r.Frame(2);
+        CHECK(ClickFinding(r, 0) && r.Count(MapEvent::Select) == 0);
+    }
+    l10n::language = 0;
+    r.Frame(2, &text);
+    CHECK(text.find("Warning (1)") != std::string::npos && text.find("Red stick 1") != std::string::npos);
+}
 static void TestCheckPanel() {
     Rig r;
     validate::Report rep;
@@ -5869,6 +5902,7 @@ static const Case kCases[] = {
     {"TestRoadWidthControls(true)", [] { TestRoadWidthControls(true); }},
     CASE(TestProjectPaths),
     CASE(TestCheckPanel),
+    CASE(TestCheckLanguage),
     CASE(TestDefaults),
     CASE(TestClipEdge),
     CASE(TestCardPlace),

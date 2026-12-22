@@ -46,6 +46,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <a href="#group-Layer">图层与可见性 · Layers and visibility</a>
 <a href="#group-Qty">工程量与挖填方 · Quantities and cut/fill</a>
 <a href="#group-Setting">设置 · Settings</a>
+<a href="#group-Check">设计检查 · Design checks</a>
 <a href="#group-Profile">道路纵断面 · Road profile</a>
 <a href="#group-Map">地图 · Map</a>
 <a href="#group-Source">设计来源 · Design source</a>
@@ -316,6 +317,50 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="SettingShortcut"><td><a href="#SettingShortcut">SettingShortcut</a></td><td>{0}快捷键：{1}</td><td lang="en">{0} Shortcut: {1}</td></tr>
 <tr id="SettingFeet"><td><a href="#SettingFeet">SettingFeet</a></td><td>请用英尺输入。下列范围以米为单位。{0}</td><td lang="en">Enter values in feet. The limits below are in metres. {0}</td></tr>
 <tr id="SettingMph"><td><a href="#SettingMph">SettingMph</a></td><td>请用 mph 输入速度。下述上限以 km/h 为单位。{0}</td><td lang="en">Enter speed in mph. The limit below is in km/h. {0}</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Check">设计检查 · Design checks</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="CheckButton"><td><a href="#CheckButton">CheckButton</a></td><td>检查设计</td><td lang="en">Check design</td></tr>
+<tr id="CheckPointsTip"><td><a href="#CheckPointsTip">CheckPointsTip</a></td><td>列出坡度过大、弯道过急等设计问题。点击某一项可选中相关设计点。</td><td lang="en">List design problems such as steep grades and tight bends. Click one to select its points.</td></tr>
+<tr id="CheckStakesTip"><td><a href="#CheckStakesTip">CheckStakesTip</a></td><td>检查标桩间距、各颜色的标桩数量、坡度、弯道和道路连接。点击某一项可选中相关标桩。</td><td lang="en">List problems in the design: stick spacing, full colours, steep grades, tight bends, roads that miss each other. Click one to select its sticks.</td></tr>
+<tr id="CheckPending"><td><a href="#CheckPending">CheckPending</a></td><td>尚未检查。</td><td lang="en">Not checked yet.</td></tr>
+<tr id="CheckClean"><td><a href="#CheckClean">CheckClean</a></td><td>未发现问题。</td><td lang="en">No problems found.</td></tr>
+<tr id="CheckError"><td><a href="#CheckError">CheckError</a></td><td>错误（{0}）</td><td lang="en">Error ({0})</td></tr>
+<tr id="CheckWarning"><td><a href="#CheckWarning">CheckWarning</a></td><td>警告（{0}）</td><td lang="en">Warning ({0})</td></tr>
+<tr id="CheckAdvisory"><td><a href="#CheckAdvisory">CheckAdvisory</a></td><td>建议（{0}）</td><td lang="en">Advisory ({0})</td></tr>
+<tr id="CheckMoreOne"><td><a href="#CheckMoreOne">CheckMoreOne</a></td><td>另有 {0} 项同类问题（{1}）未列出。</td><td lang="en">{0} more {1} finding not listed.</td></tr>
+<tr id="CheckMoreMany"><td><a href="#CheckMoreMany">CheckMoreMany</a></td><td>另有 {0} 项同类问题（{1}）未列出。</td><td lang="en">{0} more {1} findings not listed.</td></tr>
+<tr id="CheckMoreTip"><td><a href="#CheckMoreTip">CheckMoreTip</a></td><td>修正已列出的问题后，再次检查即可查看其余问题。</td><td lang="en">Correct the listed problems and check again to see the rest.</td></tr>
+<tr id="CheckStick"><td><a href="#CheckStick">CheckStick</a></td><td>{0} 标桩</td><td lang="en">{0} stick</td></tr>
+<tr id="CheckStickNumber"><td><a href="#CheckStickNumber">CheckStickNumber</a></td><td>{0} 标桩 {1}</td><td lang="en">{0} stick {1}</td></tr>
+<tr id="CheckColourRange"><td><a href="#CheckColourRange">CheckColourRange</a></td><td>{0} 的颜色超出了游戏支持的 8 种颜色范围（区域 {1}）。</td><td lang="en">{0} has a colour outside the game&#x27;s 8 (area {1}).</td></tr>
+<tr id="CheckColourTip"><td><a href="#CheckColourTip">CheckColourTip</a></td><td>请为该要素选择游戏支持的 8 种颜色之一。</td><td lang="en">Choose one of the eight game colours for this feature.</td></tr>
+<tr id="CheckCapacity"><td><a href="#CheckCapacity">CheckCapacity</a></td><td>颜色 {0} 已有 {1} 根标桩，游戏中每种颜色最多可放置 {2} 根。</td><td lang="en">{0} has {1} sticks; the game holds {2} a colour.</td></tr>
+<tr id="CheckCapacityFull"><td><a href="#CheckCapacityFull">CheckCapacityFull</a></td><td>颜色 {0} 的标桩已满（{1} 根），无法继续放置。</td><td lang="en">{0} is full ({1} sticks): no more can be planted.</td></tr>
+<tr id="CheckCapacityTip"><td><a href="#CheckCapacityTip">CheckCapacityTip</a></td><td>请先减少该颜色的标桩数量，再添加新标桩。</td><td lang="en">Reduce the number of sticks in this colour before adding more.</td></tr>
+<tr id="CheckColoursFull"><td><a href="#CheckColoursFull">CheckColoursFull</a></td><td>8 种颜色均已占用，无法新建道路或场坪。</td><td lang="en">All 8 colours are in use: a new road or pad has nowhere to go.</td></tr>
+<tr id="CheckColoursTip"><td><a href="#CheckColoursTip">CheckColoursTip</a></td><td>新建游戏道路或场坪需要一种空闲颜色。</td><td lang="en">A new game road or pad needs an unused colour.</td></tr>
+<tr id="CheckGap"><td><a href="#CheckGap">CheckGap</a></td><td>{0} 与 {1} 相距 {2}，游戏要求间距至少为 {3}。</td><td lang="en">{0} and {1} are {2} apart; the game needs at least {3}.</td></tr>
+<tr id="CheckGapTip"><td><a href="#CheckGapTip">CheckGapTip</a></td><td>请增大两根标桩的间距。不同颜色的标桩也要满足最小间距要求。</td><td lang="en">Move the sticks farther apart. The minimum spacing applies across colours too.</td></tr>
+<tr id="CheckPadOne"><td><a href="#CheckPadOne">CheckPadOne</a></td><td>场坪 {0}（{1}）只有 {2} 个点，至少需要 3 个点。</td><td lang="en">{0} ({1} pad) has {2} stick; a pad needs at least 3.</td></tr>
+<tr id="CheckPadFew"><td><a href="#CheckPadFew">CheckPadFew</a></td><td>场坪 {0}（{1}）只有 {2} 个点，至少需要 3 个点。</td><td lang="en">{0} ({1} pad) has {2} sticks; a pad needs at least 3.</td></tr>
+<tr id="CheckPadTip"><td><a href="#CheckPadTip">CheckPadTip</a></td><td>请添加边界点，使场坪至少有 3 个角点。</td><td lang="en">Add points to form a boundary with at least three corners.</td></tr>
+<tr id="CheckGradeMax"><td><a href="#CheckGradeMax">CheckGradeMax</a></td><td>从 {0} 到 {1} 的坡度为 {2}%，超过黄色坡度上限 {3}%。</td><td lang="en">{0} to {1}: grade {2}% is over the max {3}%.</td></tr>
+<tr id="CheckGradeOk"><td><a href="#CheckGradeOk">CheckGradeOk</a></td><td>从 {0} 到 {1} 的坡度为 {2}%，超过绿色坡度上限 {3}%。</td><td lang="en">{0} to {1}: grade {2}% is over the OK limit {3}%.</td></tr>
+<tr id="CheckGradeTip"><td><a href="#CheckGradeTip">CheckGradeTip</a></td><td>请减小两点之间的高差或延长该路段，并检查相邻路段的坡度。</td><td lang="en">Reduce the height difference or lengthen the leg. Check the adjoining legs too.</td></tr>
+<tr id="CheckVehicle"><td><a href="#CheckVehicle">CheckVehicle</a></td><td>设计车辆</td><td lang="en">design vehicle</td></tr>
+<tr id="CheckRadius"><td><a href="#CheckRadius">CheckRadius</a></td><td>{0} 处的弯道半径为 {1}，小于{2}的最小转弯半径 {3}（车辆极限值尚未在游戏中验证）。</td><td lang="en">{0}: bend radius {1} is under the {2}&#x27;s minimum {3} (vehicle limits not verified in game).</td></tr>
+<tr id="CheckRadiusTip"><td><a href="#CheckRadiusTip">CheckRadiusTip</a></td><td>请尝试增大弯道半径，并确认所选的设计车辆是否合适。</td><td lang="en">Try a larger bend radius and check the selected design vehicle.</td></tr>
+<tr id="CheckBank"><td><a href="#CheckBank">CheckBank</a></td><td>道路 {1} 上 {0} 处的超高角为 {2}°，超过建议上限 {3}°。</td><td lang="en">{0} ({1} road): bank {2}° is over the advisory limit {3}°.</td></tr>
+<tr id="CheckBankTip"><td><a href="#CheckBankTip">CheckBankTip</a></td><td>请检查该弯道的超高角，如需满足建议上限，可减小超高角。</td><td lang="en">Check the bank angle on this bend. Reduce it to stay within the advisory limit.</td></tr>
+<tr id="CheckSingleRoad"><td><a href="#CheckSingleRoad">CheckSingleRoad</a></td><td>道路 {0}（{1}）只有一个点。</td><td lang="en">{0} ({1} road) is a single stick.</td></tr>
+<tr id="CheckShortRoad"><td><a href="#CheckShortRoad">CheckShortRoad</a></td><td>道路 {0}（{1}）全长仅 {2}。</td><td lang="en">{0} ({1} road) is only {2} long.</td></tr>
+<tr id="CheckShortTip"><td><a href="#CheckShortTip">CheckShortTip</a></td><td>请增大两个端点之间的距离，或再添加一段道路。</td><td lang="en">Move the endpoints farther apart or add another road segment.</td></tr>
+<tr id="CheckSingleTip"><td><a href="#CheckSingleTip">CheckSingleTip</a></td><td>请添加第二个点以形成路段。</td><td lang="en">Add a second point to create a road segment.</td></tr>
+<tr id="CheckNearMiss"><td><a href="#CheckNearMiss">CheckNearMiss</a></td><td>端点 {0} 距道路 {2} 还有 {1}，两条道路尚未连接。</td><td lang="en">{0} ends {1} from the {2} road without joining it.</td></tr>
+<tr id="CheckNearTip"><td><a href="#CheckNearTip">CheckNearTip</a></td><td>若要连接这两条道路，请将端点移到另一条道路上，并使交接处的标高一致。</td><td lang="en">If these roads should connect, move the end onto the other road and match their heights.</td></tr>
+<tr id="CheckAbove"><td><a href="#CheckAbove">CheckAbove</a></td><td>交接处标高不一致，{0} 比道路 {1} 高 {2}。</td><td lang="en">{0} meets the {1} road {2} above it (heights do not match).</td></tr>
+<tr id="CheckBelow"><td><a href="#CheckBelow">CheckBelow</a></td><td>交接处标高不一致，{0} 比道路 {1} 低 {2}。</td><td lang="en">{0} meets the {1} road {2} below it (heights do not match).</td></tr>
+<tr id="CheckHeightTip"><td><a href="#CheckHeightTip">CheckHeightTip</a></td><td>请将端点标高调至与另一条道路交接处的标高一致，再检查与前一点之间的坡度。</td><td lang="en">Match the end height to the other road at the join. Recheck the grade to the previous point.</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-Profile">道路纵断面 · Road profile</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="ProfileButton"><td><a href="#ProfileButton">ProfileButton</a></td><td>纵断面</td><td lang="en">Profile</td></tr>
