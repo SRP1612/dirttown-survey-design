@@ -265,13 +265,21 @@ inline void Panel() {
             mapview::CaptionDim(text);
             ImGui::PopTextWrapPos();
         };
-        if (Title("GROUP OWNERS", "Close")) g_open = false;
+        const auto heading = l10n::Resolve(l10n::UiOwnersGroupOwners, fBlack);
+        if (heading.text == l10n::UiOwnersGroupOwners.text[0]) {
+            if (Title("GROUP OWNERS", "Close")) g_open = false;
+        } else {
+            { Font title(heading.font, kTitle); ImGui::TextUnformatted(heading.text); }
+            ImGui::SameLine();
+            if (mapview::CaptionButton("##close", ImVec2(0,0), false, kCaps, 0, l10n::Resolve(l10n::UiImportClose, fBold))) g_open = false;
+            Rule();
+        }
         const bool edit = g_host || !g_online;
         char t[160];
         if (!g_online) mapview::CaptionDim("Not in a session: this takes effect when you host one.");
         else if (g_host) mapview::CaptionDim("You host: guests' stick edits are checked against this.");
         else if (g_player < 0) mapview::CaptionDim("Waiting for your player number.");
-        else { snprintf(t, sizeof t, "You are player %d. The host decides who can edit game sticks.", g_player); mapview::CaptionDim(t); }
+        else { l10n::ShowLine(l10n::UiOwnerPlayer, {std::to_string(g_player)}); }
         if (g_online && g_host && g_hookState < 0) mapview::CaptionDim("Off on this game build (see the log): nothing is checked.", kRed);
         Rule();
         bool changed = false;
@@ -304,7 +312,11 @@ inline void Panel() {
                         changed = true;
                     }
                 }
-            } else mapview::CaptionDim(owners::Describe(HasLiveRules() ? g_remote.mask[i] : m).c_str(), kInk);
+            } else {
+                const auto editors = owners::Describe(HasLiveRules() ? g_remote.mask[i] : m);
+                if (editors.starts_with("host + ")) l10n::ShowLine(l10n::UiOwnerList, {editors.substr(7)});
+                else mapview::CaptionDim(editors.c_str(), kInk);
+            }
             ImGui::PopID();
         }
         Rule();

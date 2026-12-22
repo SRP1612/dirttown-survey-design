@@ -40,16 +40,22 @@ inline Label Resolve(Message msg, ImFont* preferred, const char* suffix = "") {
 }
 // Exact UI captions only. Keep the original string (including hidden IDs)
 // for interaction, dispatch and evidence. Never run player names through this.
-inline Label Caption(const char* id, ImFont* preferred) {
-    if (language && id) {
+inline const Message* FindCaption(const char* id) {
+    if (id) {
         std::string_view key(id);
         key = key.substr(0, key.find("##"));
         const auto end = std::end(captions);
         auto it = std::lower_bound(std::begin(captions), end, key,
             [](Message m, std::string_view s) { return m.text[0] < s; });
-        if (it != end && key == it->text[0]) {
-            auto label = Resolve(*it, preferred);
-            if (label.text != it->text[0]) return label;
+        if (it != end && key == it->text[0]) return it;
+    }
+    return nullptr;
+}
+inline Label Caption(const char* id, ImFont* preferred) {
+    if (language) {
+        if (const auto* msg = FindCaption(id)) {
+            auto label = Resolve(*msg, preferred);
+            if (label.text != msg->text[0]) return label;
         }
     }
     return {id, preferred};
@@ -95,5 +101,13 @@ inline Line Compose(ImFont* preferred, Build build) {
 
 inline Line Format(Message msg, ImFont* preferred, std::initializer_list<std::string_view> args = {}) {
     return Compose(preferred, [&](Sentence& t) { return t(msg, args); });
+}
+inline void ShowLine(Message message, std::initializer_list<std::string_view> args, bool wrap = false) {
+    auto line = Format(message, ImGui::GetFont(), args);
+    ImGui::PushFont(line.font, 0);
+    if (wrap) ImGui::PushTextWrapPos(0);
+    ImGui::TextUnformatted(line.text.c_str());
+    if (wrap) ImGui::PopTextWrapPos();
+    ImGui::PopFont();
 }
 } // namespace l10n

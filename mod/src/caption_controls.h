@@ -3,15 +3,15 @@
 #include "localization.h"
 
 namespace mapview {
-inline float CaptionWidth(const char* id, float size = paper::kCaps) {
-    auto c = l10n::Caption(id, paper::fBold);
+inline float CaptionWidth(const char* id, float size = paper::kCaps, l10n::Label overrideLabel = {}) {
+    auto c = l10n::language && overrideLabel.text ? overrideLabel : l10n::Caption(id, paper::fBold);
     if (c.text == id) return paper::ButtonW(id, size);
     paper::Font font(c.font, size);
     return std::floor(ImGui::CalcTextSize(c.text).x + 26 * paper::S());
 }
-inline bool CaptionButton(const char* id, ImVec2 size, bool selected, float px = paper::kCaps, float height = 0) {
+inline bool CaptionButton(const char* id, ImVec2 size, bool selected, float px = paper::kCaps, float height = 0, l10n::Label overrideLabel = {}) {
     using namespace paper;
-    auto c = l10n::Caption(id, fBold);
+    auto c = l10n::language && overrideLabel.text ? overrideLabel : l10n::Caption(id, fBold);
     if (c.text == id) return paper::Button(id, size, selected, px, height);
     Font font(c.font, px);
     auto ts = ImGui::CalcTextSize(c.text);

@@ -8,6 +8,14 @@ import locales
 
 
 class CatalogTests(unittest.TestCase):
+    def test_caption_index_is_exact_unique_and_excludes_patterns(self):
+        source = {"UiZoom": "Zoom", "UiAdd": "Add", "UiCount": "All files ({0})", "Other": "Add"}
+        header, _ = locales.generate(source, {"zh-CN": {}})
+        index = header.split("Message captions[] = {")[1].split("};")[0]
+        self.assertEqual(index.split(), ["UiAdd,", "UiZoom,"])
+        with self.assertRaisesRegex(ValueError, "Ambiguous"):
+            locales.generate(dict(source, UiAgain="Add"), {"zh-CN": {}})
+
     def test_preserve_utf8_without_compiler_codepage(self):
         literal = locales.literal('填1"\\')
         self.assertEqual(literal, r'"\345\241\2531\042\134"')

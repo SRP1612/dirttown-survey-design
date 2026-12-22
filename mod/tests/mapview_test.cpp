@@ -2687,6 +2687,9 @@ static void TestLocalization() {
     CHECK(zh > 0);
     if (zh < 1) return;
     language = zh;
+    const char* addId = "Add##import";
+    CHECK(Caption(addId, nullptr).text == addId);
+    CHECK(Format(UiMenuDeletePoints, nullptr, {"3"}).text == "Delete 3 points (click twice)");
     CHECK(!strcmp(Resolve(PadNew, nullptr).text, "New pad")); // default atlas has no Han glyphs
     const Message roadMessages[] = {RoadLockLength, RoadLockGrade, RoadLockHeight, RoadLockBearing,
                                     RoadLevel, RoadReverse, RoadOffsetLeft, RoadOffsetRight,
@@ -2706,6 +2709,19 @@ static void TestLocalization() {
         auto* font = ImGui::GetIO().Fonts->AddFontFromFileTTF(file, 16);
         r.Frame();
         CHECK(font && Resolve(PadNew, nullptr).font == font);
+        for (auto msg : {UiImportAdd, UiOwnersGroupOwners, UiActionsRename, UiMapSetAll, UiPropsLevelToMean,
+                         UiPropsJoin, UiMapApplyRamp, UiMapOutlineAsDrawn, UiOtherConfirmBake, UiMapOwners,
+                         UiMapTracking, UiInspectorResetSamples, UiRadialHeight, UiMapChangeKeys}) {
+            const auto id = std::string(msg.text[0]) + "##test";
+            auto caption = Caption(id.c_str(), nullptr);
+            CHECK(caption.font == font && !strcmp(caption.text, msg.text[zh]));
+        }
+        CHECK(!strcmp(Caption("Addendum", nullptr).text, "Addendum"));
+        auto name = Format(UiMenuZoom, nullptr, {"Pad {0} 50%"});
+        CHECK(name.font == font && name.text.find("Pad {0} 50%") != std::string::npos);
+        auto fallback = Format(UiMenuZoom, nullptr, {"\xef\xbf\xbf"});
+        CHECK(fallback.text == "Zoom to \xef\xbf\xbf");
+        CHECK(mapview::PlayerNotice("Import: no elements", nullptr).text == UiSayImportNoElements.text[zh]);
         for (const auto& msg : roadMessages) {
             const auto caption = Resolve(msg, nullptr);
             CHECK(caption.font == font && !strcmp(caption.text, msg.text[zh]));
@@ -2722,6 +2738,10 @@ static void TestLocalization() {
         ImGui::NewFrame();
         {
             paper::Font scope(font, paper::kSmall);
+            const char* original = "Delete point##cx7";
+            const auto hash = ImGui::GetID(original);
+            CHECK(ImGui::GetID(l10n::Display(original, true).get()) == hash);
+            CHECK(ImGui::GetFont() == font);
             const std::string source = PadShapeTip.text[zh];
             const auto comma = source.rfind("\xef\xbc\x8c");
             CHECK(comma != std::string::npos);

@@ -698,7 +698,7 @@ FileSendStakes = { source = "3. Send that one .dtdesign file to your friend (Dis
 FilePlantHeading = { source = "PLANT ONE YOU WERE SENT", text = "按收到的设计放置标桩" }
 FilePlantFolder = { source = "1. Press FILES, open import and save the .dtdesign file you got there.", text = "1. 点击“打开文件夹”，打开 import，将收到的 .dtdesign 文件保存到该文件夹中。" }
 FilePlantMap = { source = "2. Load the same map it was made on. Open the map and choose Edit.", text = "2. 载入创建设计时使用的地图。打开地图界面，选择“编辑”。" }
-FilePlantChoose = { source = "3. Press IMPORT and find the file (newest first). \"same terrain\" means it was made on this map; \"other terrain\" means it was not.", text = "3. 点击“导入”，按从新到旧的顺序查找文件。same terrain 表示设计来自当前地图，other terrain 表示来自其他地图。" }
+FilePlantChoose = { source = "3. Press IMPORT and find the file (newest first). \"same terrain\" means it was made on this map; \"other terrain\" means it was not.", text = "3. 点击“导入”，按从新到旧的顺序查找文件。“相同地形”表示设计来自当前地图，其他地形警告表示设计来自不同地图或地形。" }
 FilePlantConfirm = { source = "4. Press PLANT, then PLANT again within 10 s. Only the colours in the file are replaced; your other colours stay.", text = "4. 点击“放置标桩”，在 10 秒内点击“确认放置？”。仅替换文件中包含的颜色，其他颜色保持不变。" }
 FilePlantUndo = { source = "5. Changed your mind? Use {0} to reverse the whole import.{1}", text = "5. 如需取消本次导入，请使用 {0} 撤销全部导入内容。{1}" }
 FilePreviewKey = { source = " ({0} previews the newest file. Press again within 10 s to plant.)", text = "（按 {0} 预览最新文件，10 秒内再按一次即可放置标桩。）" }
@@ -805,7 +805,6 @@ UiImportNoneYetPutADtdesignFile = { source = "None yet. Put a .dtdesign file in 
 UiImportSaveTheFileSPadMax = { source = "Save the file's pad max edge for all pads. Import keeps your setting. Undo does not change settings.", text = "将文件中的最大边长保存为所有场坪的设置。导入时保留当前设置。撤销不会更改设置。" }
 UiImportAppendAsNewSDElements = { source = "Append as new S&D elements. Click again within 10 seconds to confirm. Undo removes all added points.", text = "追加为新的 S&D 要素。请在 10 秒内再次点击确认。撤销将移除所有新增点。" }
 UiImportThisFileWasMadeOnOther = { source = "This file was made on other terrain: its sticks will not sit right here. Press twice to plant anyway.", text = "此文件来自其他地形，标桩位置可能不合适。仍要放置请点击两次。" }
-UiImportPressOnceToSeeWhatIt = { source = "Press once to see what it replaces, again within 10 s to plant.", text = "点击一次查看将替换的内容，10 秒内再次点击放置。" }
 UiMapShow = { source = "SHOW", text = "显示" }
 UiMapHide = { source = "HIDE", text = "隐藏" }
 UiMapRightEdge = { source = "right edge", text = "右边缘" }
@@ -1206,7 +1205,7 @@ UiTrackLift = { source = "LIFT", text = "提升" }
 UiTrackSDContourTracking = { source = "S&D Contour Tracking", text = "S&D 等高线跟踪" }
 UiTrackReturnToTheSameStretchAutomatic = { source = "Return to the same stretch. Automatic blade control is idle.", text = "请返回同一路段。自动铲刀控制已暂停。" }
 UiTrackGameHold = { source = "GAME HOLD", text = "游戏保持坡度" }
-UiTrackBucketLimiter = { source = "BUCKET LIMITER", text = "铲斗限制器" }
+UiTrackBucketLimiter = { source = "BUCKET LIMITER", text = "铲斗限位" }
 UiTrackInactive = { source = "Inactive", text = "未启用" }
 UiTrackBoom = { source = "BOOM", text = "动臂" }
 UiTrackTestedHeight = { source = "Tested height", text = "已测试高度" }
@@ -1432,3 +1431,298 @@ UiHelpCtrlClickTogglesPointsShiftDrag = { source = "Ctrl+click toggles points. S
 UiHelpSnapAnEndToARoad = { source = "Snap an end to a road segment or interior point. Finish and choose T fork or Via in Properties.", text = "将端点捕捉到路段或中间点。完成后在属性中选择丁字路口或途经点。" }
 UiHelpPlaceARoadEndOnA = { source = "Place a road end on a pad. Select any point on either, then choose Join in Properties.", text = "将道路端点放在场坪上。选择道路或场坪上的任一点，然后在属性中选择“连接”。" }
 UiHelpNumpadKeysNeedNumLockOn = { source = "Numpad keys need Num Lock on. Fixed map gestures and height entry controls cannot be reassigned.", text = "使用小键盘需开启 Num Lock。固定地图手势和标高输入键无法重新绑定。" }
+UiHintPreviousPointOfTheSelectedElement = { source = "Previous point of the selected element ({0}).", text = "所选要素的上一个点（{0}）。" }
+UiHintPreviousStakeOfTheSelectedColour = { source = "Previous stake of the selected colour ({0}).", text = "所选颜色的上一个标桩（{0}）。" }
+UiHintNextPointOfTheSelectedElement = { source = "Next point of the selected element ({0}).", text = "所选要素的下一个点（{0}）。" }
+UiHintNextStakeOfTheSelectedColour = { source = "Next stake of the selected colour ({0}).", text = "所选颜色的下一个标桩（{0}）。" }
+UiHintSelectThePointNearestToYou = { source = "Select the point nearest to you ({0}).", text = "选择离你最近的点（{0}）。" }
+UiHintSelectTheStakeNearestToYou = { source = "Select the stake nearest to you ({0}).", text = "选择离你最近的标桩（{0}）。" }
+UiHintSnapToACurveRingOn = { source = "Snap to a curve ring on another road ({0}).", text = "捕捉到其他道路的曲线环（{0}）。" }
+UiHintSnapSelectedStickOntoAnotherRoad = { source = "Snap selected stick onto another road's curve ring ({0}).", text = "将所选标桩捕捉到其他道路的曲线环（{0}）。" }
+UiHintSnapAPadPointOrRoad = { source = "Snap a pad point or road end to another road edge ({0}).", text = "将场坪点或道路端点捕捉到其他道路边缘（{0}）。" }
+UiHintSnapSelectedPadStickOrRoad = { source = "Snap selected pad stick or road end onto another road's edge ({0}).", text = "将场坪标桩或道路端点捕捉到其他道路边缘（{0}）。" }
+UiHintLevelThisElementOrSelectionTo = { source = "Level this element (or selection) to the selected point's height ({0}).", text = "将要素或选区调至所选点的标高（{0}）。" }
+UiHintLevelThisChainColourOrSelection = { source = "Level this chain / colour (or selection) to the selected stick's height ({0}).", text = "将此链、颜色或选区调至所选标桩的标高（{0}）。" }
+UiHintMoveTheSelectedPointToWhere = { source = "Move the selected point to where you stand ({0}).", text = "将所选点移到你站立的位置（{0}）。" }
+UiHintMoveSelectedStickToWhereYou = { source = "Move selected stick to where you stand ({0}).", text = "将所选标桩移到你站立的位置（{0}）。" }
+UiHintGradeTheRoadOrMarkedStretch = { source = "Grade the road or marked stretch to an even slope ({0}).", text = "将道路或标记路段调为均匀坡度（{0}）。" }
+UiHintGradeRoadOrMarkedRampStretch = { source = "Grade road (or marked ramp stretch) to an even slope ({0}).", text = "将道路或标记的坡道段调为均匀坡度（{0}）。" }
+UiHintShowOrHideTheDesignIn = { source = "Show or hide the design in the world ({0}).", text = "在世界中显示或隐藏设计（{0}）。" }
+UiHintToggleWorldOverlayBetweenDepthTested = { source = "Toggle world overlay between depth-tested and see-through ({0}).", text = "切换世界叠加层的深度测试和透视模式（{0}）。" }
+UiHintCycleWorldOverlayDetailNow0 = { source = "Cycle world overlay detail (now: {0}; {1}).", text = "切换世界叠加层细节（当前：{0}；{1}）。" }
+UiHintShowOrHideTheSurveySlip = { source = "Show or hide the survey slip HUD ({0}).", text = "显示或隐藏测量单 HUD（{0}）。" }
+UiHintOpenMultiplayerGroupOwnersPanel0 = { source = "Open multiplayer group owners panel ({0}).", text = "打开多人组所有者面板（{0}）。" }
+UiHintStartOrStopSDTracking = { source = "Start or stop S&D tracking ({0}) on the selected project road. The blade can move immediately. Game Hold Grade takes priority.", text = "在所选项目道路上启动或停止 S&D 跟踪（{0}）。铲刀可能立即移动。游戏 Hold Grade 优先。" }
+UiCoopSDTrackingIsSoloOnly = { source = "S&D tracking is solo only. Use Dirt Town's Hold Grade on game stakes. For banked roads, select the host's baked pad colour.", text = "S&D 跟踪仅限单人。请对游戏标桩使用 Hold Grade。对于超高道路，请选择主机烘焙的场坪颜色。" }
+UiCoopUseFileOpenSnapshotToSee = { source = "Use File > Open snapshot to see the host's bank in S&D. For Dirt Town's Hold Grade the host must bake both edges into a spare colour.", text = "通过“文件 > 打开快照”查看主机设置的超高。使用游戏 Hold Grade 时，主机须将两侧边缘烘焙到空闲颜色。" }
+UiCoopOnlyTheHostCanEditGame = { source = "Only the host can edit game stakes in S&D.", text = "在 S&D 中只有主机可编辑游戏标桩。" }
+UiCoop3Button = { source = "3 button", text = "三键" }
+UiCoop5Button = { source = "5 button", text = "五键" }
+UiCoopOff = { source = "Off", text = "关闭" }
+UiCoopMadeOnAnotherMapOtherSize = { source = "made on another map (other size)", text = "来自其他地图（尺寸不同）" }
+UiCoopMadeOnAnotherMapSticksOff = { source = "made on another map (sticks off this map)", text = "来自其他地图（标桩超出范围）" }
+UiCoopCanTTellAnOlderFile = { source = "can't tell (an older file)", text = "无法判断（旧文件）" }
+UiCoopImportPlantOneStickWithThe = { source = "Import: plant one stick with the game's stick tool first (the mod finds the sticks from it)", text = "导入：请先用游戏标桩工具放置一个标桩，以便模组找到标桩" }
+UiCoopImportWorksOnTheGameS = { source = "Import works on the game's sticks: set stakeout from = sticks", text = "导入游戏标桩需要设置 stakeout from = sticks" }
+UiBindCurrent = { source = "Current: {0}     New: {1}", text = "当前：{0}     新绑定：{1}" }
+UiBindHold = { source = "Hold for radial: {0}     Radial key: {1}", text = "长按打开轮盘：{0}     轮盘键：{1}" }
+UiOwnerPlayer = { source = "You are player {0}. The host decides who can edit game sticks.", text = "你是玩家 {0}。主机决定谁能编辑游戏标桩。" }
+UiImportAll = { source = "All files ({0})", text = "全部文件（{0}）" }
+UiImportPadEdge = { source = "Pad max edge  {0} {1} here / {2} {3} in file", text = "场坪最大边长  当前 {0} {1} / 文件 {2} {3}" }
+UiImportEmpty = { source = "No exported files in the share folder yet. Press FILE -> EXPORT{0} to save one, then press REFRESH.", text = "分享文件夹中暂无导出文件。点击“文件 > 导出”{0} 保存设计，然后点击“刷新”。" }
+UiImportOlder = { source = "Nothing from the last 7 days. {0} older file{1}: press ALL FILES.", text = "最近 7 天没有文件。点击“全部文件”查看更早的 {0} 个文件{1}。" }
+UiImportPlantTip = { source = "Press once to see what it replaces, again within 10 s to plant. {0} undoes this.", text = "点击一次查看将替换的内容，10 秒内再次点击放置。按 {0} 撤销。" }
+UiReadoutSamples = { source = "{0}   /   {1}   /   {2} F8 samples", text = "检查样本 {0}   /   {1}   /   {2} 次 F8 采样" }
+UiReadoutEdge = { source = "Live edge   {0} m wide   Y {1} m   Tip difference {2} m", text = "实时刃口   宽 {0} m   Y {1} m   两端高差 {2} m" }
+UiReadoutCentre = { source = "Centre XYZ (m)   {0}   {1}   {2}", text = "中心 XYZ (m)   {0}   {1}   {2}" }
+UiReadoutReview = { source = "F8 to sample   /   {0} to review", text = "按 F8 采样   /   按 {0} 查看" }
+UiReadoutSpeed = { source = "Last F8   Speed {0} m/s   Yaw {1} deg", text = "上次 F8   速度 {0} m/s   偏航 {1} deg" }
+UiReadoutPlan = { source = "Plan for {0}", text = "分层计划：{0}" }
+UiReadoutLinked = { source = "Linked pad {0}", text = "连接场坪 {0}" }
+UiReadoutNetwork = { source = "Network of {0} roads", text = "路网包含 {0} 条道路" }
+UiReadoutScan = { source = "Scanning... {0} samples", text = "正在扫描… {0} 个样本" }
+UiReadoutDepth = { source = "Pass depth ({0})", text = "分层深度 ({0})" }
+UiReadoutMinimum = { source = "Minimum depth {0} {1}", text = "最小深度 {0} {1}" }
+UiReadoutCut = { source = "Sampled max cut {0} {1}", text = "采样最大开挖深度 {0} {1}" }
+UiReadoutStep = { source = "Pass {0} of {1}   Step {2} {3}", text = "第 {0} 层，共 {1} 层   步长 {2} {3}" }
+UiReadoutTarget = { source = "Target {0} {1} above grade", text = "目标高于设计标高 {0} {1}" }
+InspectorGamepad = { source = "Pad", text = "手柄" }
+UiOtherConfirmBake = { source = "Confirm bake", text = "确认烘焙" }
+UiOtherInsufficientLengthForPadTransition = { source = "Insufficient length for pad transition", text = "场坪过渡长度不足" }
+UiOtherLengthenTheApproachOrBringThe = { source = "Lengthen the approach or bring the road and pad heights closer.", text = "延长引道或缩小道路与场坪的高差。" }
+UiOtherPadFaceExceedsTransitionGrade = { source = "Pad face exceeds transition grade", text = "场坪坡面超出过渡坡度限制" }
+UiOtherRoadNeverLeavesThePad = { source = "Road never leaves the pad", text = "道路未离开场坪" }
+UiOtherExtendTheOtherEndBeyondThe = { source = "Extend the other end beyond the pad.", text = "将另一端延伸到场坪外。" }
+UiOtherRoadReturnsToThisPad = { source = "Road returns to this pad", text = "道路再次进入此场坪" }
+UiOtherRouteTheRoadSoItEnters = { source = "Route the road so it enters the pad only once.", text = "调整道路，使其仅进入场坪一次。" }
+UiOtherChooseATriangulatedPad = { source = "Choose a triangulated pad", text = "请选择已三角剖分的场坪" }
+UiOtherUseAnUntrimmedPadWithAt = { source = "Use an untrimmed pad with at least three corners.", text = "请使用至少有三个角点且未经裁剪的场坪。" }
+UiOtherChooseOpenLoopBeforeBakingThis = { source = "Choose Open loop before baking this road.", text = "烘焙此道路前请先断开环路。" }
+UiOtherTurnOnRoadCurvesBeforeBaking = { source = "Turn on Road curves before baking.", text = "烘焙前请开启道路曲线。" }
+UiOtherAddAnotherRoadPointBeforeBaking = { source = "Add another road point before baking.", text = "烘焙前请再添加一个道路点。" }
+UiOtherDetachTheForkBeforeBakingThis = { source = "Detach the fork before baking this road.", text = "烘焙此道路前请断开分支。" }
+UiOtherDetachThePadTransitionBeforeBaking = { source = "Detach the pad transition before baking this road.", text = "烘焙此道路前请断开场坪过渡。" }
+UiOtherGradeWithDirtTown = { source = "Grade with Dirt Town", text = "使用游戏整平" }
+UiOtherProjectOnly = { source = "Project only", text = "仅项目" }
+UiOtherSearchByIdNameRoadOr = { source = "Search by ID, name, road or pad", text = "按编号、名称、道路或场坪搜索" }
+UiOtherControlPointOffTheRoadPreview = { source = "Control point off the road. Preview uses the nearby curve.", text = "控制点偏离道路。预览使用附近的曲线。" }
+UiOtherLinkedBranchFrom = { source = "Linked branch from", text = "连接支路起点" }
+UiOtherExtendThisEndFrom = { source = "Extend this end from", text = "延伸此端点" }
+UiOtherNoGroundHeight = { source = "No ground height", text = "无地面标高" }
+UiOtherClickToPlaceRightClickCancels = { source = "Click to place. Right-click cancels.", text = "点击放置，右键取消。" }
+UiOtherControlPointIsOffTheRoad = { source = "Control point is off the road. Click to accept the nearby join and place.", text = "控制点偏离道路。点击接受附近的连接并放置。" }
+UiOtherClickARoadPointToConnect = { source = "Click a road point to connect. Right-click cancels.", text = "点击道路点连接，右键取消。" }
+UiOtherClickASameColourStickTo = { source = "Click a same-colour stick to connect. Ctrl+D or right-click cancels.", text = "点击同色标桩连接。按 Ctrl+D 或右键取消。" }
+UiOtherRoadUnavailable = { source = "Road unavailable.", text = "道路不可用。" }
+UiOtherRoadOrderChangedPickTheSegment = { source = "Road order changed. Pick the segment again.", text = "道路顺序已更改。请重新选择路段。" }
+UiOtherOffsetFt = { source = "Offset (ft)", text = "偏移 (ft)" }
+UiOtherOffsetM = { source = "Offset (m)", text = "偏移 (m)" }
+UiOtherAddASignedOffsetToEvery = { source = "Add a signed offset to every selected height. Game stakes round to the nearest 0.02 m.", text = "为所选标高加上带正负号的偏移量。游戏标桩按 0.02 m 取整。" }
+UiOtherPositionSnap = { source = "POSITION / SNAP", text = "位置 / 捕捉" }
+UiOtherRoadTools = { source = "ROAD TOOLS", text = "道路工具" }
+UiOtherEnterEditModeToUse = { source = "Enter edit mode to use", text = "进入编辑模式后可用" }
+UiRejectKeepAShortcutToReopenThe = { source = "Keep a shortcut to reopen the map and change keys.", text = "请保留一个快捷键以便重新打开地图并修改按键。" }
+UiRejectChooseASupportedKey = { source = "Choose a supported key.", text = "请选择支持的按键。" }
+UiRejectShiftIsReservedForThisAction = { source = "Shift is reserved for this action's second function.", text = "Shift 已保留给此操作的第二个功能。" }
+UiRejectShiftChangesNumpadNumbersToNavigation = { source = "Shift changes numpad numbers to navigation keys. Choose another combination.", text = "Shift 会将小键盘数字变为导航键。请选择其他组合。" }
+UiRejectReservedByWindows = { source = "Reserved by Windows.", text = "Windows 保留键。" }
+UiRejectReservedForMapHelpOrThe = { source = "Reserved for map help or the game's debug capture.", text = "已保留给地图帮助或游戏调试采集。" }
+UiRejectReservedForCancelUndoOrRedo = { source = "Reserved for cancel, undo or redo on the map.", text = "已保留给地图上的取消、撤销或重做。" }
+UiRejectSelectTwoOrMoreRoadSticks = { source = "Select two or more road sticks.", text = "请选择至少两个道路标桩。" }
+UiRejectSelectAGameStakesRoad = { source = "Select a Game stakes road.", text = "请选择游戏标桩道路。" }
+UiRejectUnlockTheRoadFirst = { source = "Unlock the road first.", text = "请先解锁道路。" }
+UiRejectEnterAFiniteGradeInPercent = { source = "Enter a finite grade in percent.", text = "请输入有限的坡度百分比。" }
+UiRejectSelectConsecutiveSticksOnOneOpen = { source = "Select consecutive sticks on one open road.", text = "请选择同一条开放道路上连续的标桩。" }
+UiRejectInvalidRoadSegment = { source = "Invalid road segment.", text = "无效路段。" }
+UiRejectGradePutsAHeightOutsideThe = { source = "Grade puts a height outside the game limits.", text = "此坡度会使标高超出游戏限制。" }
+UiRejectChooseASpotBetweenTwoSticks = { source = "Choose a spot between two sticks.", text = "请选择两个标桩之间的位置。" }
+UiRejectSplitNeedsAutomaticLinksManualPath = { source = "Split needs automatic links. Manual path is on.", text = "拆分需要自动连接。当前已开启手动路径。" }
+UiRejectLeaveAtLeastTwoSticksOn = { source = "Leave at least two sticks on each side.", text = "每侧至少保留两个标桩。" }
+UiRejectTheGameWouldChangeTheRoad = { source = "The game would change the road links.", text = "游戏会改变道路连接。" }
+UiRejectChooseAnOpenRoadWithTwo = { source = "Choose an open road with two complete edge pairs.", text = "请选择有两对完整边缘点的开放道路。" }
+UiRejectNoRoomForOverlappingEndStakes = { source = "No room for overlapping end stakes.", text = "没有空间放置重叠的端部标桩。" }
+UiRejectIncompleteGameCoverage = { source = "Incomplete game coverage.", text = "游戏覆盖不完整。" }
+UiRejectPreviewSearchLimitReached = { source = "Preview search limit reached.", text = "已达预览搜索上限。" }
+UiRejectCancel = { source = "Cancel", text = "取消" }
+UiRejectPointsPicking = { source = "POINTS & PICKING", text = "点与选择" }
+UiRejectGround = { source = "GROUND", text = "地面" }
+UiRejectOrig = { source = "ORIG", text = "原始地面" }
+UiRejectPoint = { source = "POINT", text = "点" }
+UiRejectBank = { source = "BANK °", text = "超高 °" }
+UiRejectBankAuto = { source = "BANK ° (auto)", text = "超高 °（自动）" }
+LegendEmpty = { source = "empty", text = "空" }
+LegendBoth = { source = "pad + road", text = "场坪 + 道路" }
+LegendPad = { source = "pad", text = "场坪" }
+LegendRoad = { source = "road", text = "道路" }
+LegendBaked = { source = "Baked pad", text = "已烘焙场坪" }
+LegendOffMap = { source = "  (map off)", text = "  （地图隐藏）" }
+LegendOffWorld = { source = "  (world off)", text = "  （世界隐藏）" }
+LegendLock = { source = "  LOCKED", text = "  已锁定" }
+LegendEdit = { source = "  edit: {0}", text = "  编辑权限：{0}" }
+LegendElements = { source = "S&D ELEMENTS  -", text = "S&D 要素  -" }
+LegendColours = { source = "COLOURS  -", text = "颜色  -" }
+LegendPage = { source = "S&D ELEMENTS  {0}/{1}  (wheel)", text = "S&D 要素  {0}/{1}  （滚轮）" }
+LegendPages = { source = "S&D ELEMENTS ({0})  +", text = "S&D 要素（{0}）  +" }
+LegendFoldPoints = { source = "S&D ELEMENTS ({0})  {1} point{2}  +", text = "S&D 要素（{0}）  {1} 个点{2}  +" }
+LegendFoldStakes = { source = "COLOURS ({0})  {1} stake{2}  +", text = "颜色（{0}）  {1} 个标桩{2}  +" }
+LegendPoints = { source = "Total  {0} point{1}", text = "共 {0} 个点{1}" }
+LegendStakes = { source = "Total  {0} stake{1}", text = "共 {0} 个标桩{1}" }
+UiBakeParts = { source = "{0}   /   {1} game stakes in road order", text = "{0}   /   按道路顺序放置 {1} 个游戏标桩" }
+UiBakeOne = { source = "Bake {0} to {1}   /   {2} game stakes as a {3}.", text = "将 {0} 烘焙到 {1}   /   用 {2} 个游戏标桩组成{3}。" }
+UiRampStart = { source = "Mark the selected road stick as the start of the ramp (or Ctrl+Shift+click a stick). {0} then grades only the sticks between FROM and TO.", text = "将所选道路标桩标记为坡道起点（或按住 Ctrl+Shift 点击标桩）。{0} 将仅调整起点和终点之间的标桩。" }
+UiRampApply = { source = "Grade the sticks between FROM and TO now ({0}). A ramp that would move a stick more than {1} {2} shows its plan first: press again to apply.", text = "调整起点与终点之间的标桩（{0}）。若任一标桩移动超过 {1} {2}，将先显示计划，再按一次应用。" }
+UiRampClear = { source = "Forget FROM and TO: {0} ramps the whole road again (first stick to last).", text = "清除起点和终点。{0} 将再次调整整条道路（从第一个标桩到最后一个）。" }
+UiRampApplied = { source = "applied {0}%  FROM to TO", text = "已应用 {0}%  起点至终点" }
+UiRampAgain = { source = "biggest change {0} {1}: press {2} again to apply", text = "最大变化 {0} {1}，再次按 {2} 应用" }
+UiRampPreview = { source = "marked {0}%, biggest change {1} {2}: press {3} to see the plan", text = "已标记 {0}%，最大变化 {1} {2}，按 {3} 查看计划" }
+UiRampMarked = { source = "marked {0}%: press {1} to ramp", text = "已标记 {0}%，按 {1} 设置坡道" }
+UiRampFrom = { source = "FROM", text = "起点" }
+UiRampTo = { source = "TO", text = "终点" }
+UiElementHeader = { source = "{0}  {1}  {2} point{3}", text = "{0}  {1}  {2} 个点{3}" }
+UiStickHeader = { source = "{0}  {1}  {2} stick{3}", text = "{0}  {1}  {2} 个标桩{3}" }
+UiMenuSelectPoints = { source = "Select all {0} points (edit)", text = "全选 {0} 个点（编辑）" }
+UiMenuSelectStakes = { source = "Select all {0} sticks (edit)", text = "全选 {0} 个标桩（编辑）" }
+UiMenuZoom = { source = "Zoom to {0}", text = "缩放至 {0}" }
+UiMenuUnlock = { source = "Unlock {0}", text = "解锁 {0}" }
+UiMenuLock = { source = "Lock {0} (stops edits)", text = "锁定 {0}（禁止编辑）" }
+UiMenuRaise = { source = "Raise {0} {1}", text = "升高 {0} {1}" }
+UiMenuLower = { source = "Lower {0} {1}", text = "降低 {0} {1}" }
+UiMenuLevel = { source = "Level the selection to {0}", text = "将所选内容调至标高 {0}" }
+UiMenuColour = { source = "Level this colour to {0}", text = "将此颜色调至标高 {0}" }
+UiMenuDeletePoints = { source = "Delete {0} points (click twice)", text = "删除 {0} 个点（点击两次）" }
+UiMenuDeleteStakes = { source = "Delete {0} sticks (click twice)", text = "删除 {0} 个标桩（点击两次）" }
+UiMenuConfirmPoints = { source = "Sure? delete {0} points", text = "确认删除 {0} 个点？" }
+UiMenuConfirmStakes = { source = "Sure? delete {0} sticks", text = "确认删除 {0} 个标桩？" }
+UiOwnerList = { source = "host + {0}", text = "主机及 {0}" }
+UiKeysLetters = { source = "Letters", text = "字母" }
+UiKeysNumbers = { source = "Numbers", text = "数字" }
+UiKeysNumpad = { source = "Numpad", text = "小键盘" }
+UiKeysFunction = { source = "Function", text = "功能键" }
+UiKeysMouse = { source = "Mouse", text = "鼠标" }
+UiKeysOther = { source = "Other", text = "其他" }
+UiKeysEveryone = { source = "everyone", text = "所有人" }
+UiKeysHostOnly = { source = "host only", text = "仅主机" }
+UiCardThisCard = { source = "this card", text = "此快捷键表" }
+UiCardCycleSlipView = { source = "cycle slip view", text = "切换测量单视图" }
+UiCardWorldOverlay = { source = "world overlay", text = "世界叠加层" }
+UiCardOverlayDepth = { source = "overlay depth", text = "叠加层深度" }
+UiCardCutFill = { source = "cut / fill", text = "挖填方" }
+UiCardCutFillDetail = { source = "cut / fill detail", text = "挖填方详情" }
+UiCardSDSolo = { source = "S&D (SOLO)", text = "S&D（单人）" }
+UiCardSwitchDesignSource = { source = "switch design source", text = "切换设计来源" }
+UiCardImportASharedDesign = { source = "import a shared design", text = "导入分享的设计" }
+UiCardGroupOwnersMultiplayer = { source = "group owners (multiplayer)", text = "组所有者（多人）" }
+UiCardRoadCurves = { source = "ROAD CURVES", text = "道路曲线" }
+UiCardLoopTidyTwiceOff = { source = "loop / tidy (twice off)", text = "闭合 / 整理（两次断开）" }
+UiCardSwapLoopSticks = { source = "swap loop sticks", text = "交换环路标桩" }
+UiCardRadialOnFoot = { source = "RADIAL ON FOOT", text = "步行轮盘" }
+UiCardSelectHoldForRadial = { source = "select / hold for radial", text = "选择 / 长按打开轮盘" }
+UiCard5ButtonSelect = { source = "5-button select", text = "五键鼠标选择" }
+UiCard5ButtonDeselect = { source = "5-button deselect", text = "五键鼠标取消选择" }
+UiCard3ButtonSelect = { source = "3-button select", text = "三键鼠标选择" }
+UiCard3ButtonDeselect = { source = "3-button deselect", text = "三键鼠标取消选择" }
+UiCardHoldForRadial = { source = "hold for radial", text = "长按打开轮盘" }
+UiCardRaise = { source = "raise", text = "升高" }
+UiCardLower = { source = "lower", text = "降低" }
+UiCardSDPointsSelectedGameStake = { source = "S&D points selected. Game stake tools are hidden.", text = "已选 S&D 点。游戏标桩工具已隐藏。" }
+UiCardClickToSelectOrPlaceRight = { source = "Click to select or place. Right-click for menus or cancel. Middle-drag to pan. Middle-click to finish. Hold select for radial. Enable Num Lock. Map > Keys F1 > Change keys.", text = "点击选择或放置。右键打开菜单或取消。中键拖动平移，点击完成。长按选择键打开轮盘。请开启 Num Lock。地图 > 快捷键 F1 > 更改按键。" }
+UiCardMapClicksSelectOrPlaceRight = { source = "Map clicks select or place. Right-click cancels a tool, opens a menu or clears selection on empty ground. Middle-drag pans, and middle-click finishes drawing. Switch sources on the map or slip. Hold a select key for the radial menu. Numpad shortcuts need Num Lock. Change shortcuts in Map > Keys F1 > Change keys.", text = "在地图上点击选择或放置。右键取消工具、打开菜单或在空地清除选择。中键拖动平移，点击完成绘制。在地图或测量单切换来源。长按选择键打开轮盘。小键盘需开启 Num Lock。前往地图 > 快捷键 F1 > 更改按键。" }
+UiSurveyOn = { source = "ON", text = "开启" }
+UiSurveyLimitState = { source = "LIMIT", text = "限制中" }
+UiSurveyEdge = { source = "EDGE", text = "边缘" }
+UiSurveyBelowGrade = { source = "BELOW GRADE", text = "低于设计标高" }
+UiSurveyOutside = { source = "OUTSIDE", text = "范围外" }
+UiSurveyTracking = { source = "TRACKING", text = "跟踪中" }
+UiSurveyBladeLow = { source = "BLADE LOW", text = "铲刀偏低" }
+UiSurveyBladeHigh = { source = "BLADE HIGH", text = "铲刀偏高" }
+UiSurveyLiftLimit = { source = "LIFT LIMIT", text = "升降极限" }
+UiSurveyTiltLimit = { source = "TILT LIMIT", text = "倾斜极限" }
+UiSurveyCurves = { source = "CURVES", text = "曲线" }
+UiSurveyWorldOverlay = { source = "WORLD OVERLAY", text = "世界叠加层" }
+UiSurveyOriginalGround = { source = "ORIGINAL GROUND", text = "原始地面" }
+UiSurveySelectedBend = { source = "SELECTED BEND", text = "所选弯道" }
+UiSurveyBank = { source = "BANK", text = "超高" }
+UiSurveyGameMod = { source = "GAME / MOD", text = "游戏 / 模组" }
+UiSurveyFollowingCurves = { source = "FOLLOWING CURVES", text = "沿曲线跟踪" }
+UiSurveySurfaceReady = { source = "SURFACE READY", text = "曲面就绪" }
+UiSurveyGuidanceOnly = { source = "GUIDANCE ONLY", text = "仅引导" }
+UiSurveyLiftOnly = { source = "LIFT ONLY", text = "仅升降" }
+UiSurveyNoCameraYet = { source = "no camera yet", text = "尚无相机" }
+UiSurveyReading = { source = "reading...", text = "读取中…" }
+UiSurveyNotCaptured = { source = "not captured", text = "未记录" }
+UiSurveyNotInEffectNeedsStakeoutFrom = { source = "NOT IN EFFECT (needs stakeout from = sticks)", text = "未生效（需要 stakeout from = sticks）" }
+UiSurveyNotInEffectNotOnThis = { source = "NOT IN EFFECT (not on this game build; see log)", text = "未生效（此游戏版本不支持，详见日志）" }
+UiSurveyNotInEffectNoRoadHas = { source = "NOT IN EFFECT (no road has a bend yet)", text = "未生效（尚无道路弯道）" }
+UiSurveyFocus = { source = "focus", text = "聚焦" }
+UiSurveyLines = { source = "lines", text = "线条" }
+UiSurveyStakes = { source = "stakes", text = "标桩" }
+UiSurveyEverything = { source = "everything", text = "全部" }
+UiSurveyPointsOnly = { source = "points only", text = "仅点" }
+UiSurveyStakesOnly = { source = "stakes only", text = "仅标桩" }
+UiSurveyLinesOnly = { source = "lines only", text = "仅线条" }
+UiSurveyFocusOnTheSelectedElement = { source = "focus on the selected element", text = "聚焦所选要素" }
+UiSurveyFocusOnTheSelectedColour = { source = "focus on the selected colour", text = "聚焦所选颜色" }
+UiSurveyFocusDepth = { source = "focus (depth)", text = "聚焦（深度）" }
+UiSurveyFocusSeeThrough = { source = "focus (see-through)", text = "聚焦（透视）" }
+UiSurveyLinesDepth = { source = "lines (depth)", text = "线条（深度）" }
+UiSurveyLinesSeeThrough = { source = "lines (see-through)", text = "线条（透视）" }
+UiSurveyStakesDepth = { source = "stakes (depth)", text = "标桩（深度）" }
+UiSurveyStakesSeeThrough = { source = "stakes (see-through)", text = "标桩（透视）" }
+UiSurveyPointsDepth = { source = "points (depth)", text = "点（深度）" }
+UiSurveyPointsSeeThrough = { source = "points (see-through)", text = "点（透视）" }
+UiSurveyEverythingDepth = { source = "everything (depth)", text = "全部（深度）" }
+UiSurveyEverythingSeeThrough = { source = "everything (see-through)", text = "全部（透视）" }
+UiCardKeys = { source = "KEYS{0}", text = "快捷键{0}" }
+UiCardPoints = { source = "KEYS - S&D POINTS{0}", text = "快捷键 - S&D 点{0}" }
+UiTrackWait = { source = "WAIT {0} s", text = "等待 {0} s" }
+UiTrackClick = { source = "Click", text = "点击" }
+UiTrackShortcut = { source = "Click or press {0}", text = "点击或按 {0}" }
+UiTrackLimitTip = { source = "Dig manually. LIMIT reduces downward input near grade. Momentum can still carry the bucket below grade.", text = "请手动开挖。接近设计标高时，限制器会减弱向下输入。惯性仍可能使铲斗低于设计标高。" }
+UiTrackDisarm = { source = "Lift and swing stay free. {0} to disarm.", text = "升降和回转不受限制。{0} 解除。" }
+UiTrackBoomTip = { source = "Tested boom height control needs both tips over the design. Manual lever input releases control.", text = "已测试的动臂高度控制要求两端均在设计范围内。手动操作控制杆将解除控制。" }
+UiTrackRelease = { source = "{0} to disarm.", text = "{0} 解除。" }
+UiTrackSteady = { source = "Steady the bucket and release the boom from {0} {1} below to {2} {3} above grade.", text = "稳住铲斗，在低于设计标高 {0} {1} 至高于设计标高 {2} {3} 之间松开动臂控制。" }
+UiTrackHardSoft = { source = "Hard for bulk digging, Soft for feathering. Choose in Tracking & Bucket Limiter.", text = "大量开挖用强制动，精细修整用柔和制动。请在跟踪与铲斗限位中选择。" }
+UiTrackMomentum = { source = "LIMIT reduces input. Momentum can still carry the bucket below grade.", text = "限制器会减弱输入。惯性仍可能使铲斗低于设计标高。" }
+UiTrackFollow = { source = "{0} to follow the selected S&D road and any linked pad.", text = "{0} 跟踪所选 S&D 道路及相连场坪。" }
+UiTrackMidpoint = { source = "Keep the blade midpoint on the design. Tips can overhang road sides only.", text = "保持铲刀中点在设计范围内。两端仅可伸出道路两侧。" }
+UiTrackTolerance = { source = "Game Hold Grade takes priority. Off-plane tolerance: {0} {1}", text = "游戏 Hold Grade 优先。偏离设计面允许偏差：{0} {1}" }
+UiTrackBelowGap = { source = "{0} {1} below", text = "低于设计标高 {0} {1}" }
+UiTrackAboveGap = { source = "{0} {1} above", text = "高于设计标高 {0} {1}" }
+UiTrackLiftUp = { source = "Raise {0} {1}", text = "升高 {0} {1}" }
+UiTrackLiftDown = { source = "Lower {0} {1}", text = "降低 {0} {1}" }
+UiSurveyCapture = { source = "capturing {0} %", text = "正在记录 {0} %" }
+UiSurveyLimit = { source = "{0} features, up to {1} stakes in one: over the game's 8 colours / 256 sticks a colour; import in stages (--only)", text = "共 {0} 个要素，单个最多 {1} 个标桩。超出游戏的 8 种颜色或每色 256 个标桩限制，请分批导入（--only）。" }
+UiWheelAimAtAnSDPoint = { source = "Aim at an S&D point first", text = "请先对准 S&D 点" }
+UiWheelAimAtAGameStakeFirst = { source = "Aim at a game stake first", text = "请先对准游戏标桩" }
+UiWheelChooseAnElementOrNewFor = { source = "Choose an element or New for a road", text = "选择要素或点击“新建”创建道路" }
+UiWheelClickAGameStakeColour = { source = "Click a game stake colour", text = "点击游戏标桩颜色" }
+UiWheelSelectHub = { source = "Select", text = "选择" }
+UiWheelUnavailableHere = { source = "Unavailable here", text = "此处不可用" }
+UiWheelNew = { source = "New", text = "新建" }
+UiWheelPage = { source = "Choose element   {0}/{1}   Scroll for more", text = "选择要素   {0}/{1}   滚动查看更多" }
+UiWheelPlace = { source = "Place a new {0} stake at your feet", text = "在脚下放置新的 {0} 标桩" }
+UiWheelPoint = { source = "{0} point {1}", text = "{0} 点 {1}" }
+UiWheelSame = { source = "{0}   Already here. No change.", text = "{0}   已在此处，无需移动。" }
+UiWheelMove = { source = "Move {0}   {1} {2}   Release to move", text = "移动 {0}   {1} {2}   松开移动" }
+UiWheelScroll = { source = "{0}   Scroll up to increase, down to decrease", text = "{0}   向上滚动增大，向下滚动减小" }
+UiWheelUnavailable = { source = "{0}   {1} unavailable here", text = "{0}   此处无法调整{1}" }
+UiWheelGround = { source = "Snap {0} to the ground   {1} {2} ({3})", text = "将 {0} 贴地   {1} {2} ({3})" }
+UiWheelMissing = { source = "{0}   No ground under this point", text = "{0}   此点下方没有地面" }
+UiWheelDelete = { source = "Release to delete {0}", text = "松开删除 {0}" }
+UiWheelSelect = { source = "Release to select {0}   Esc cancels   Scroll here for Road tools", text = "松开选择 {0}   Esc 取消   在此滚动打开道路工具" }
+UiFieldHeightFt = { source = "Height (ft)", text = "标高 (ft)" }
+UiFieldHeightM = { source = "Height (m)", text = "标高 (m)" }
+UiImportCheckMap = { source = "Check map", text = "核对地图" }
+UiImportCanTReadIt = { source = "can't read it", text = "无法读取" }
+UiImportSDProjectClickAddTo = { source = "S&D project. Click Add to preview the element and point counts.", text = "S&D 项目。点击“添加”预览要素和点的数量。" }
+UiImportProjectCount = { source = "Confirm within 10 s to add {0} elements ({1} points).", text = "请在 10 秒内确认添加 {0} 个要素（{1} 个点）。" }
+UiImportStakeCount = { source = "Confirm within 10 s to plant {0} stakes and replace {1} colours.", text = "请在 10 秒内确认放置 {0} 个标桩并替换 {1} 种颜色。" }
+UiImportDifferent = { source = "made on other terrain (ground {0} {1} off)", text = "来自其他地形（地面高差 {0} {1}）" }
+UiImportUnsure = { source = "can't tell: ground {0} {1} off (dug since?)", text = "无法判断：地面高差 {0} {1}（曾开挖？）" }
+UiImportSite = { source = "map not named", text = "未命名地图" }
+UiImportLoop = { source = "loop", text = "环路" }
+UiImportSummary = { source = "{0}{1}, {2} sticks: {3}", text = "{0}{1}，{2} 个标桩：{3}" }
+UiImportGroup = { source = "{0} {1} {2}", text = "{0} {1} {2}" }
+UiSurveyRoads = { source = "{0} ({1} road{2})", text = "{0}（{1} 条道路{2}）" }
+UiSurveyCaptured = { source = "{0}  captured {1}", text = "{0}  记录于 {1}" }

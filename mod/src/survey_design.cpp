@@ -13,6 +13,7 @@
 #include "dt_game.h"
 #include "stakeout.h"
 #include "radial.h"
+#include <type_traits>
 #include "align.h"
 #include "volumes.h"
 #include "proj.h"
@@ -4523,6 +4524,13 @@ static void ScanImports(bool fromShare) {
             for (int a = 0; a < 8; a++) if (cnt[a]) { char b[48]; snprintf(b, sizeof b, "%s%s %s %d", what.empty() ? "" : ", ", stake::kStickCol[a], road[a] ? (sh.loop[a] ? "loop" : "road") : "pad", cnt[a]); what += b; }
             char b[160]; snprintf(b, sizeof b, "%s%s%s, %zu sticks: ", sh.site.empty() ? "map not named" : sh.site.c_str(), sh.exported.empty() ? "" : ", ", sh.exported.c_str(), sh.sticks.size());
             it.about = b + what;
+            it.site = sh.site;
+            it.exported = sh.exported;
+            it.stakes = sh.sticks.size();
+            for (int a = 0; a < 8; ++a) if (cnt[a]) it.parts.push_back({a, cnt[a], road[a], bool(sh.loop[a])});
+            it.median = fit.median;
+            if (it.fit.starts_with("made on other terrain (ground ")) it.terrainDifference = 1;
+            if (it.fit.starts_with("can't tell: ground ")) it.terrainDifference = 2;
             it.padMaxEdge = sh.padMaxEdge;
         }
         g_impList.push_back(it); g_impPaths.push_back(x.path);
@@ -4577,6 +4585,10 @@ static void ImportProjectFile(const std::string& path, const FILETIME& when, con
     if (pending.empty()) { Say("Import: invalid S&D project"); return; }
     g_impFile = path; g_impTime = when;
     g_impArm = GetTickCount64() + 10000; g_impArmedIdx = listIdx;
+    if (listIdx >= 0 && size_t(listIdx) < g_impList.size()) {
+        g_impList[listIdx].previewCount = source.features.size();
+        g_impList[listIdx].previewOther = count;
+    }
     Say("%s. %s again within 10 s to add %zu elements (%zu points).",fit.c_str(),again,source.features.size(),count);
 }
 // a file: the first press says what it holds and replaces and whether it fits this map; a second within 10 s plants it
@@ -4615,6 +4627,10 @@ static void ImportFile(const std::string& path, const FILETIME& when, const char
             FitText(fit, false).c_str(), fit.compared, fit.outside, fit.mapKnown ? (fit.mapSame ? "same" : "other") : "unknown");
     g_impArm = GetTickCount64() + 10000; g_impArmedIdx = listIdx;
     int nrep = 0; for (int a = 0; a < 8; a++) if (cnt[a] && StickCount(a)) nrep++;
+    if (listIdx >= 0 && size_t(listIdx) < g_impList.size()) {
+        g_impList[listIdx].previewCount = g_imp.sticks.size();
+        g_impList[listIdx].previewOther = nrep;
+    }
     char rp[176]; if (nrep) snprintf(rp, sizeof rp, ", replacing %d colour%s", nrep, nrep == 1 ? "" : "s"); else rp[0] = 0;
     if (g_imp.padMaxEdge >= 0 && g_imp.padMaxEdge != g_padMaxEdge)
         snprintf(rp + strlen(rp), sizeof rp - strlen(rp), ". Pad trim %.4g %s here, %.4g %s in file. Use Import panel to apply", readout::Length(g_padMaxEdge), readout::Unit(), readout::Length(g_imp.padMaxEdge), readout::Unit());
@@ -7384,7 +7400,7 @@ static void KeysCard(float x, float y) {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
         dl->PushClipRectFullScreen(); Paper(dl, wp, ImVec2(wp.x + ws.x, wp.y + ws.y)); dl->PopClipRect();
-        { Font f(fBlack, kSection); ImGui::TextUnformatted(g_independent ? "KEYS - S&D POINTS" SD_BETA_LABEL : "KEYS" SD_BETA_LABEL); }
+        { Font f(fBlack, kSection); l10n::ShowLine(g_independent ? l10n::UiCardPoints : l10n::UiCardKeys, {SD_BETA_LABEL}); }
         mapview::MapInput keyInput; keyInput.independent = g_independent;
         keyInput.keyMouse = RadialPreset();
         ImGui::Columns(3, "##keys_cols", false);                  // short enough to fit without capturing input
@@ -7398,7 +7414,7 @@ static void KeysCard(float x, float y) {
                 (spec && !mapview::ShowKeySpec(*spec, keyInput))) continue;
             if (group) {
                 if (!strcmp(group,"STAKEOUT & PICKING") || !strcmp(group,"RADIAL ON FOOT")) ImGui::NextColumn();
-                Rule(); Font f(fBlack, kCaps); ImGui::TextUnformatted(mapview::KeySpecGroup(group,keyInput));
+                Rule(); Font f(fBlack, kCaps); ImGui::TextUnformatted(l10n::Display(mapview::KeySpecGroup(group,keyInput)).get());
                 group = nullptr;
             }
             std::string binding = KeyCardBinding(r.name,r.fixed,r.shift);
@@ -8839,16 +8855,16 @@ static void DrawPassControls() {
     };
     ImGui::TextUnformatted(l10n::Display("S&D DIG PASSES").get());
     if (g_pass.source) {
-        ImGui::Text("Plan for %s",g_pass.name.c_str());
-        if (g_pass.source->pad) ImGui::Text("Linked pad %s",g_pass.source->pad->pad.Code().c_str());
-        if (g_pass.source->fork) ImGui::Text("Network of %zu roads",g_pass.source->fork->roads.size());
+        l10n::ShowLine(l10n::UiReadoutPlan, {g_pass.name.c_str()});
+        if (g_pass.source->pad) l10n::ShowLine(l10n::UiReadoutLinked, {g_pass.source->pad->pad.Code().c_str()});
+        if (g_pass.source->fork) l10n::ShowLine(l10n::UiReadoutNetwork, {std::to_string(g_pass.source->fork->roads.size())});
     }
     if (canScan) note("Selected " + g_design.f[road->feature].name);
     else note("Select an S&D road with Road curves enabled.");
     if (g_follow) note("Turn tracking off to change passes.");
     if (g_pass.source && !g_pass.Current()) note("Design changed. Rescan or clear the plan.");
     else if (g_pass.scan.failed) note("Incomplete scan. Check ground coverage and joins.");
-    else if (g_pass.source && !g_pass.scan.done) ImGui::Text("Scanning... %zu samples",g_pass.scan.samples);
+    else if (g_pass.source && !g_pass.scan.done) l10n::ShowLine(l10n::UiReadoutScan, {std::to_string(g_pass.scan.samples)});
     else if (g_pass.Ready() && (!road || !g_pass.Matches(*road)))
         note("Select the planned road to arm tracking.");
     ImGui::Separator();
@@ -8857,11 +8873,11 @@ static void DrawPassControls() {
     ImGui::SetNextItemWidth(100*k);
     ImGui::InputTextWithHint("##passDepth",depthText.c_str(),g_passDepth,sizeof g_passDepth,
         ImGuiInputTextFlags_CharsDecimal | ImGuiInputTextFlags_AutoSelectAll);
-    ImGui::SameLine(); ImGui::Text("Pass depth (%s)",readout::Unit());
+    ImGui::SameLine(); l10n::ShowLine(l10n::UiReadoutDepth, {readout::Unit()});
     double depth = plan.depth;
     const bool valid = !g_passDepth[0] || mapview::ParseRange(
         mapview::MetricLengthInput(g_passDepth,plan.depth).c_str(),depth,.01,10000);
-    if (!valid) ImGui::Text("Minimum depth %.3g %s",readout::Length(.01),readout::Unit());
+    if (!valid) l10n::ShowLine(l10n::UiReadoutMinimum, {mapview::PreviewNumber(readout::Length(.01), "%.3g"), readout::Unit()});
     ImGui::BeginDisabled(!canScan || !valid);
     if (ImGui::Button(l10n::Display(g_pass.source ? "Rescan selected road" : "Plan passes", true).get())) {
         g_pass = {};
@@ -8884,9 +8900,9 @@ static void DrawPassControls() {
     ImGui::EndDisabled();
     if (g_pass.Ready()) {
         ImGui::Separator();
-        ImGui::Text("Sampled max cut %.2f %s",readout::Length(g_pass.scan.maxCut),readout::Unit());
-        ImGui::Text("Pass %d of %d   Step %.2f %s",plan.index+1,plan.Last()+1,readout::Length(plan.depth),readout::Unit());
-        if (plan.Offset() > 0) ImGui::Text("Target %.2f %s above grade",readout::Length(plan.Offset()),readout::Unit());
+        l10n::ShowLine(l10n::UiReadoutCut, {mapview::PreviewNumber(readout::Length(g_pass.scan.maxCut), "%.2f"), readout::Unit()});
+        l10n::ShowLine(l10n::UiReadoutStep, {std::to_string(plan.index+1), std::to_string(plan.Last()+1), mapview::PreviewNumber(readout::Length(plan.depth), "%.2f"), readout::Unit()});
+        if (plan.Offset() > 0) l10n::ShowLine(l10n::UiReadoutTarget, {mapview::PreviewNumber(readout::Length(plan.Offset()), "%.2f"), readout::Unit()});
         else ImGui::TextUnformatted(l10n::Display("Target at finished grade").get());
         PassButtons();
         ImGui::SameLine();
@@ -8895,7 +8911,7 @@ static void DrawPassControls() {
         ImGui::EndDisabled();
         ImGui::BeginDisabled(g_follow);
         ImGui::SetNextItemWidth(100*k);
-        ImGui::InputTextWithHint("##startOffset",readout::standard ? "Start (ft)" : "Start (m)",
+        ImGui::InputTextWithHint("##startOffset", l10n::Display(readout::standard ? "Start (ft)" : "Start (m)").get(),
             g_startOffset,sizeof g_startOffset,ImGuiInputTextFlags_CharsDecimal | ImGuiInputTextFlags_AutoSelectAll);
         ImGui::SameLine();
         double start = 0;
@@ -9792,7 +9808,7 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
         }
     }
     if (!g_fpOpen) return;
-    char hint[192]{};
+    l10n::Line hint;
     if (g_fpPickColour) {
         static const ImU32 dots[] = {
             IM_COL32(220,60,50,255), IM_COL32(60,130,235,255), IM_COL32(235,205,50,255), IM_COL32(65,185,80,255),
@@ -9801,12 +9817,12 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
             const int slot = slotFor(i);
             if (slot < 0) continue;
             const std::string label = g_independent ? (slot == newSlot ? "New" : mapview::SlotName(&g_design,slot)) : stake::kStickCol[i];
-            wheel.Wedge(i,label.c_str(),sector==i,true,g_independent ? mapview::ProjectColour(&g_design,slot) : dots[i]);
+            wheel.Wedge(i,label.c_str(),sector==i,true,g_independent ? mapview::ProjectColour(&g_design,slot) : dots[i], !g_independent || slot != newSlot);
         }
         wheel.Hub("Cancel",sector<0);
-        if (pickPages > 1) snprintf(hint,sizeof hint,"Choose element   %d/%d   Scroll for more",pickPage+1,pickPages);
-        else snprintf(hint,sizeof hint,"%s",g_independent ? "Choose an element or New for a road" : "Click a game stake colour");
-        wheel.Hint(hint);
+        if (pickPages > 1) wheel.Hint(l10n::Format(l10n::UiWheelPage, ImGui::GetFont(),
+                                                   {std::to_string(pickPage+1), std::to_string(pickPages)}));
+        else wheel.Hint(g_independent ? "Choose an element or New for a road" : "Click a game stake colour");
         return;
     }
 
@@ -9872,8 +9888,7 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
         if (g_independent || selected.area < 0)
             wheel.Hint(g_independent ? "Release to choose an element" : "Release to choose a colour");
         else {
-            snprintf(hint,sizeof hint,"Place a new %s stake at your feet",stake::kStickCol[selected.area & 7]);
-            wheel.Hint(hint);
+            wheel.Hint(l10n::Format(l10n::UiWheelPlace, ImGui::GetFont(), {stake::kStickCol[selected.area & 7]}));
         }
     } else if (!target) {
         wheel.Hint(g_independent ? "Aim at an S&D point or use Place" : "Aim at a game stake or use Place");
@@ -9882,9 +9897,21 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     } else {
         const auto& f = g_design.f[fi];
         const auto& q = f.pts[pi];
-        char tag[48];
-        if (g_independent) snprintf(tag,sizeof tag,"%s point %d",f.Code().c_str(),q.n);
-        else snprintf(tag,sizeof tag,"%s %c%d",stake::kStickCol[f.area & 7],stake::kStickCol[f.area & 7][0],q.n);
+        auto prompt = [&](l10n::Message message, const auto&... values) {
+            return l10n::Compose(ImGui::GetFont(), [&](l10n::Sentence& tr) {
+                std::string tag;
+                if (g_independent) tag = tr(l10n::UiWheelPoint, {f.Code(), std::to_string(q.n)});
+                else {
+                    const char* colour = stake::kStickCol[f.area & 7];
+                    tag = std::string(colour) + " " + colour[0] + std::to_string(q.n);
+                }
+                auto value = [&](const auto& v) -> std::string {
+                    if constexpr (std::is_same_v<std::decay_t<decltype(v)>, l10n::Message>) return tr(v);
+                    else return std::string(v);
+                };
+                return tr(message, {tag, value(values)...});
+            });
+        };
         if (sector == fpselect::moveSector) {
             double pos[3]{};
             if (!ml->PlayerPos(site,pos) || !std::isfinite(pos[0]) || !std::isfinite(pos[2])) {
@@ -9903,8 +9930,8 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
             plan.Draw(wheel,f);
             g_fpPreviewed = true;
             if (g_independent ? independent::SamePosition(q,x,z) : (q.x == x && q.z == z))
-                snprintf(hint,sizeof hint,"%s   Already here. No change.",tag);
-            else snprintf(hint,sizeof hint,"Move %s   %.2f %s   Release to move",tag,readout::Length(std::hypot(x-q.x,z-q.z)), readout::Unit());
+                hint = prompt(l10n::UiWheelSame);
+            else hint = prompt(l10n::UiWheelMove, mapview::PreviewNumber(readout::Length(std::hypot(x-q.x,z-q.z))), readout::Unit());
         } else if (fpselect::Adjustable(sector)) {
             if ((sector==1 || sector==2) && !bendTarget) {
                 wheel.Hint("Choose a road bend to change radius or bank.");
@@ -9912,19 +9939,21 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
             }
             char value[128];
             if (RadialValue(sector, fi, pi, value)) {
-                snprintf(hint,sizeof hint,"%s   Scroll up to increase, down to decrease",tag);
+                hint = prompt(l10n::UiWheelScroll);
                 wheel.Hint(hint, value);
                 return;
             }
-            snprintf(hint,sizeof hint,"%s   %s unavailable here",tag,sector == 3 ? "Grade break" : radial::labels[sector]);
+            const auto action = sector == 0 ? l10n::UiRadialHeight : sector == 1 ? l10n::UiRadialRadius :
+                                sector == 2 ? l10n::UiRadialBank : l10n::UiRadialGradeBreak;
+            hint = prompt(l10n::UiWheelUnavailable, action);
         } else if (sector == 6) {
             float gy = 0;
             if (g_site && DtGround(g_site, float(q.x), float(q.z), &gy) && std::isfinite(gy))
-                snprintf(hint,sizeof hint,"Snap %s to the ground   %.2f %s (%+.2f)",tag,readout::Length(gy),readout::Unit(),readout::Length(gy-q.y));
-            else snprintf(hint,sizeof hint,"%s   No ground under this point",tag);
+                hint = prompt(l10n::UiWheelGround, mapview::PreviewNumber(readout::Length(gy)), readout::Unit(), mapview::PreviewNumber(readout::Length(gy-q.y), "%+.2f"));
+            else hint = prompt(l10n::UiWheelMissing);
         } else if (sector == 7) {
-            snprintf(hint,sizeof hint,"Release to delete %s",tag);
-        } else snprintf(hint,sizeof hint,"Release to select %s   Esc cancels   Scroll here for Road tools",tag);
+            hint = prompt(l10n::UiWheelDelete);
+        } else hint = prompt(l10n::UiWheelSelect);
         wheel.Hint(hint);
     }
 }
@@ -10625,17 +10654,24 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
             if (ImGui::InvisibleButton("##std_contour_toggle", ImVec2(fullW, rowH))) ToggleFollow();
             if (ImGui::IsItemHovered()) {
                 const auto fk = CurrentKey("follow curves");
-                const auto action = fk.empty() ? std::string("Click") : "Click or press " + fk;
-                if (!solo) ImGui::SetTooltip("%s", mapview::kCoopTracking);
-                else if (tracking && tracking->mode==contour::Mode::Limit)
-                    ImGui::SetTooltip("Dig manually. LIMIT reduces downward input near grade. Momentum can still carry the bucket below grade.\nLift and swing stay free. %s to disarm.",action.c_str());
-                else if (tracking && !tracking->directKey.empty())
-                    ImGui::SetTooltip("Tested boom height control needs both tips over the design. Manual lever input releases control.\n%s to disarm.",action.c_str());
-                else if (tracking && tracking->excavator)
-                    ImGui::SetTooltip("Steady the bucket and release the boom from %.2f %s below to %.2f %s above grade.\nHard for bulk digging, Soft for feathering. Choose in Tracking & Bucket Limiter.\nLIMIT reduces input. Momentum can still carry the bucket below grade.\n%s to disarm.",
-                        readout::Length(contour::kBreakawayM),readout::Unit(),readout::Length(contour::kCaptureM),
-                        readout::Unit(),action.c_str());
-                else ImGui::SetTooltip("%s to follow the selected S&D road and any linked pad.\nKeep the blade midpoint on the design. Tips can overhang road sides only.\nGame Hold Grade takes priority. Off-plane tolerance: %.2f %s", action.c_str(), readout::Length(g_offPlaneTol), readout::Unit());
+                using namespace l10n;
+                const auto tip = Compose(ImGui::GetFont(), [&](Sentence& tr) {
+                    const auto action = fk.empty() ? tr(UiTrackClick) : tr(UiTrackShortcut, {fk});
+                    if (!solo) return tr(UiCoopSDTrackingIsSoloOnly);
+                    if (tracking && tracking->mode == contour::Mode::Limit)
+                        return tr(UiTrackLimitTip) + "\n" + tr(UiTrackDisarm, {action});
+                    if (tracking && !tracking->directKey.empty())
+                        return tr(UiTrackBoomTip) + "\n" + tr(UiTrackRelease, {action});
+                    if (tracking && tracking->excavator)
+                        return tr(UiTrackSteady, {mapview::PreviewNumber(readout::Length(contour::kBreakawayM)), readout::Unit(),
+                            mapview::PreviewNumber(readout::Length(contour::kCaptureM)), readout::Unit()}) +
+                            "\n" + tr(UiTrackHardSoft) + "\n" + tr(UiTrackMomentum) + "\n" + tr(UiTrackRelease, {action});
+                    return tr(UiTrackFollow, {action}) + "\n" + tr(UiTrackMidpoint) + "\n" +
+                           tr(UiTrackTolerance, {mapview::PreviewNumber(readout::Length(g_offPlaneTol)), readout::Unit()});
+                });
+                ImGui::PushFont(tip.font, 0);
+                ImGui::SetTooltip("%s", tip.text.c_str());
+                ImGui::PopFont();
             }
             dl->AddCircleFilled(ImVec2(p.x + r + 1 * k, p.y + rowH * 0.5f), r, dotCol, 20);
             dl->AddCircle(ImVec2(p.x + r + 1 * k, p.y + rowH * 0.5f), r, Col(kInk, 0.45f), 20, Px(1.0f));
@@ -10644,6 +10680,11 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
             ImGui::SameLine();
             {
                 auto stateCaption = l10n::Caption(stateTxt, fMonoBold);
+                l10n::Line wait;
+                if (stateTxt == waitText) {
+                    wait = l10n::Format(l10n::UiTrackWait, fMonoBold, {mapview::PreviewNumber(std::ceil(remaining*10)/10, "%.1f")});
+                    stateCaption = {wait.text.c_str(), wait.font};
+                }
                 stateTxt = stateCaption.text;
                 Font f(stateCaption.font, kSmall);
                 const float tw = ImGui::CalcTextSize(stateTxt).x;
@@ -10652,22 +10693,26 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                 ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(dotCol), "%s", stateTxt);
             }
             if (remaining>0) SlipNote("Return to the same stretch. Automatic blade control is idle.");
-            if (g_machine) Row(dl, "GAME HOLD", contour::Holding(g_machine) ? "ON" : "OFF");
+            auto statusRow = [&](const char* label, const char* value) {
+                auto caption = l10n::Caption(value, fMonoBold);
+                Row(dl, label, caption.text, kInk, fBold, caption.font);
+            };
+            if (g_machine) statusRow("GAME HOLD", contour::Holding(g_machine) ? "ON" : "OFF");
             if (tracking && tracking->mode == contour::Mode::Guidance &&
                 vehicle_wizard::ui.machine == g_machine && vehicle_wizard::ui.model.id == "excavator" &&
                 vehicle_wizard::ui.model.revision == "stock")
-                Row(dl,"BUCKET LIMITER","Inactive");
+                statusRow("BUCKET LIMITER","Inactive");
             if (tracking && tracking->excavator) {
                 const auto coverage=tracking->coverage.load();
                 const auto state=tracking->bucket.load();
                 const double gap=tracking->gapM.load();
-                if (!tracking->directKey.empty()) Row(dl,"BOOM","Tested height");
-                else Row(dl,"LIMITER",contour::limiter==contour::Limiter::Hard ? "HARD" : "SOFT");
+                if (!tracking->directKey.empty()) statusRow("BOOM","Tested height");
+                else statusRow("LIMITER",contour::limiter==contour::Limiter::Hard ? "HARD" : "SOFT");
                 if (coverage!=contour::Coverage::None) {
-                    char distance[48];
-                    snprintf(distance,sizeof distance,"%.2f %s %s",readout::Length(std::abs(gap)),
-                        readout::Unit(),gap<0 ? "below" : "above");
-                    Row(dl,tracking->lowCentre ? "CENTRE" : "LOW TIP",std::abs(gap)<.005 ? "On grade" : distance);
+                    auto distance = std::abs(gap) < .005 ? l10n::Format(l10n::UiTrackOnGrade, fMonoBold)
+                        : l10n::Format(gap < 0 ? l10n::UiTrackBelowGap : l10n::UiTrackAboveGap, fMonoBold,
+                                       {mapview::PreviewNumber(readout::Length(std::abs(gap))), readout::Unit()});
+                    Row(dl, tracking->lowCentre ? "CENTRE" : "LOW TIP", distance.text.c_str(), kInk, fBold, distance.font);
                 }
                 if (coverage==contour::Coverage::Partial) SlipNote("Tip out. Centre the bucket.");
                 else if (coverage==contour::Coverage::None) SlipNote("Move both tips over the road.");
@@ -10681,9 +10726,10 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                 }
             } else if (tracking && tracking->mode != contour::Mode::Full && tracking->HasSample()) {
                 const float lift = tracking->lift.load();
-                char correction[64];
-                snprintf(correction,sizeof correction,"%s %.2f %s",lift >= 0 ? "Raise" : "Lower",readout::Length(std::abs(lift)), readout::Unit());
-                Row(dl,tracking->mode == contour::Mode::Guidance ? "MANUAL" : "LIFT ERROR",correction);
+                auto correction = l10n::Format(lift >= 0 ? l10n::UiTrackLiftUp : l10n::UiTrackLiftDown, fMonoBold,
+                                               {mapview::PreviewNumber(readout::Length(std::abs(lift))), readout::Unit()});
+                Row(dl, tracking->mode == contour::Mode::Guidance ? "MANUAL" : "LIFT ERROR",
+                    correction.text.c_str(), kInk, fBold, correction.font);
             }
             if (g_independent) {
                 if (g_pass.Ready()) {
@@ -10691,7 +10737,7 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                     snprintf(line,sizeof line,"%s   %d / %d",g_pass.name.c_str(),g_pass.plan.index+1,g_pass.plan.Last()+1);
                     Row(dl,"PASS",line);
                     snprintf(line,sizeof line,"%+.2f %s",readout::Length(g_pass.plan.Offset()),readout::Unit());
-                    Row(dl,"ABOVE GRADE",g_pass.plan.Offset() > 0 ? line : "Finished grade");
+                    statusRow("ABOVE GRADE",g_pass.plan.Offset() > 0 ? line : "Finished grade");
                     if (!g_follow) {
                         const auto* selectedRoad = ProjectRoad();
                         if (selectedRoad && g_pass.Matches(*selectedRoad)) PassButtons();

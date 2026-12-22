@@ -1,6 +1,18 @@
 // Included after the survey host's seat, calibration and input helpers.
 #pragma once
 namespace inspector {
+static void ColumnHeaders() {
+    ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+    for (int col = 0; col < ImGui::TableGetColumnCount(); ++col) {
+        ImGui::TableSetColumnIndex(col);
+        const char* name = ImGui::TableGetColumnName(col);
+        auto caption = !strcmp(name, "Pad") ? l10n::Resolve(l10n::InspectorGamepad, ImGui::GetFont())
+                                            : l10n::Caption(name, ImGui::GetFont());
+        ImGui::PushFont(caption.font, 0);
+        ImGui::TableHeader(caption.text);
+        ImGui::PopFont();
+    }
+}
 static bool Mount(uintptr_t site,uintptr_t& tool,string& name) {
     if (!grade_vehicle::MountLayout() || !grade_vehicle::Mounted(site,g_machine,tool)) return false;
     char id[224]{};
@@ -58,7 +70,7 @@ static void ControlsTable(const Model& m) {
     }
     if (!ImGui::BeginTable("controls",4,ImGuiTableFlags_RowBg|ImGuiTableFlags_BordersInnerV)) return;
     for (auto h:{"Control","Keyboard","Pad","Stick"}) ImGui::TableSetupColumn(h);
-    ImGui::TableHeadersRow();
+    ColumnHeaders();
     for (const auto& c:m.controls) {
         ImGui::TableNextColumn(); ImGui::TextWrapped("%s",c.name.c_str());
         ImGui::TextDisabled("%s",c.kind.c_str());
@@ -77,7 +89,7 @@ static void AxisTable(const Model& model) {
     if (axes.empty()) { ImGui::TextDisabled("%s", l10n::Display("No joint readings yet.").get()); return; }
     if (!ImGui::BeginTable("axes",4,ImGuiTableFlags_RowBg|ImGuiTableFlags_BordersInnerV)) return;
     for (auto h:{"Joint / control","Declared","Last F8","Observed"}) ImGui::TableSetupColumn(h);
-    ImGui::TableHeadersRow();
+    ColumnHeaders();
     for (const auto& [key,a]:axes) {
         ImGui::TableNextColumn();
         ImGui::TextWrapped("%s (%s)",key.c_str(),a.unit.c_str());
@@ -96,7 +108,7 @@ static void InputTable() {
     ImGui::TextWrapped("%s", l10n::Display("Raw scalar input channels can include unused controls. Move one control and press F8 to compare.").get());
     if (panel.data.inputs.empty() || !ImGui::BeginTable("input",3,ImGuiTableFlags_RowBg)) return;
     for (auto h:{"Input","Last F8","Observed"}) ImGui::TableSetupColumn(h);
-    ImGui::TableHeadersRow();
+    ColumnHeaders();
     for (const auto& [key,r]:panel.data.inputs) {
         ImGui::TableNextColumn(); ImGui::TextUnformatted(key.c_str());
         Readings(&r);
@@ -135,15 +147,15 @@ static void Draw(const Model& model) {
     bool close=false;
     if (ImGui::Begin("##sd_machine_inspector",nullptr,flags)) {
         ImGui::TextColored(ImVec4(1,.81f,.38f,1),"%s",l10n::Display("S&D  /  MACHINE INSPECTOR").get());
-        ImGui::TextWrapped("%s   /   %s   /   %u F8 samples",model.id.c_str(),p.attachment.c_str(),p.data.count);
+        l10n::ShowLine(l10n::UiReadoutSamples, {model.id.c_str(), p.attachment.c_str(), std::to_string(p.data.count)}, true);
         trial::Edge edge{};
         if (contour::Detect(g_machine)!=contour::Driver::None && trial::Pose(g_machine,&edge)) {
-            ImGui::TextWrapped("Live edge   %.2f m wide   Y %.3f m   Tip difference %+.3f m",edge.width,edge.y,edge.width*edge.dy);
-            if (!compact) ImGui::TextWrapped("Centre XYZ (m)   %.3f   %.3f   %.3f",edge.x,edge.y,edge.z);
+            l10n::ShowLine(l10n::UiReadoutEdge, {mapview::PreviewNumber(edge.width, "%.2f"), mapview::PreviewNumber(edge.y, "%.3f"), mapview::PreviewNumber(edge.width*edge.dy, "%+.3f")}, true);
+            if (!compact) l10n::ShowLine(l10n::UiReadoutCentre, {mapview::PreviewNumber(edge.x, "%.3f"), mapview::PreviewNumber(edge.y, "%.3f"), mapview::PreviewNumber(edge.z, "%.3f")}, true);
         } else ImGui::TextDisabled("%s", l10n::Display("No live cutting edge").get());
-        if (compact) ImGui::TextWrapped("F8 to sample   /   %s to review",p.binding.c_str());
+        if (compact) l10n::ShowLine(l10n::UiReadoutReview, {p.binding.c_str()}, true);
         else {
-            if (p.data.speed && p.data.yaw) ImGui::Text("Last F8   Speed %.2f m/s   Yaw %.1f deg",*p.data.speed,*p.data.yaw);
+            if (p.data.speed && p.data.yaw) l10n::ShowLine(l10n::UiReadoutSpeed, {mapview::PreviewNumber(*p.data.speed, "%.2f"), mapview::PreviewNumber(*p.data.yaw, "%.1f")});
             if (ImGui::Button(l10n::Display("Observe", true).get())) p.compact=true;
             ImGui::SameLine();
             if (ImGui::Button(l10n::Display("Reset samples", true).get())) {p.data={};p.lastZip=vehicle_wizard::Latest(true);p.notice.clear();}
@@ -152,7 +164,7 @@ static void Draw(const Model& model) {
             ImGui::SameLine();
             close=ImGui::Button(l10n::Display("Close", true).get());
         }
-        ImGui::TextWrapped("%s",p.notice.empty()?"F8 creates a game dump and adds one sample.":p.notice.c_str());
+        ImGui::TextWrapped("%s", l10n::Display(p.notice.empty() ? "F8 creates a game dump and adds one sample." : p.notice.c_str()).get());
         if (!compact && ImGui::BeginTabBar("inspection")) {
             if (ImGui::BeginTabItem(l10n::Display("Joints", true).get())) { AxisTable(model); ImGui::EndTabItem(); }
             if (ImGui::BeginTabItem(l10n::Display("Controls", true).get())) { ControlsTable(model); ImGui::EndTabItem(); }

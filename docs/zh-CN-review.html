@@ -46,6 +46,19 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <a href="#group-Layer">图层与可见性 · Layers and visibility</a>
 <a href="#group-Qty">工程量与挖填方 · Quantities and cut/fill</a>
 <a href="#group-Setting">设置 · Settings</a>
+<a href="#group-UiImport">导入 · Import</a>
+<a href="#group-UiOwners">组所有者 · Group owners</a>
+<a href="#group-Legend">图例 · Legend</a>
+<a href="#group-UiMenu">右键菜单 · Context menus</a>
+<a href="#group-UiRamp">坡道 · Ramps</a>
+<a href="#group-UiSurvey">测量与叠加层 · Survey and overlay</a>
+<a href="#group-UiTrack">跟踪与限制器 · Tracking and limiter</a>
+<a href="#group-UiPass">分层开挖 · Dig passes</a>
+<a href="#group-UiInspector">机器检查器 · Machine Inspector</a>
+<a href="#group-UiWheel">轮盘提示 · Radial prompts</a>
+<a href="#group-UiRadial">轮盘 · Radial menus</a>
+<a href="#group-UiKeys">快捷键 · Keys</a>
+<a href="#group-UiCard">快捷键表 · Key card</a>
 <a href="#group-Ui">工具与操作 · Tools and actions</a>
 <a href="#group-File">文件与快照 · Files and snapshots</a>
 <a href="#group-Check">设计检查 · Design checks</a>
@@ -60,6 +73,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <a href="#group-Preview">预览 · Preview</a>
 <a href="#group-Dest">绘制目标 · Destination</a>
 <a href="#group-Reason">提示与警告 · Messages and warnings</a>
+<a href="#group-Other">其他 · Other</a>
 </nav>
 <h2 id="group-Slip">测量读数 · Survey slip</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="SlipSurvey"><td><a href="#SlipSurvey">SlipSurvey</a></td><td>测量</td><td lang="en">SURVEY</td></tr>
@@ -320,7 +334,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="SettingFeet"><td><a href="#SettingFeet">SettingFeet</a></td><td>请用英尺输入。下列范围以米为单位。{0}</td><td lang="en">Enter values in feet. The limits below are in metres. {0}</td></tr>
 <tr id="SettingMph"><td><a href="#SettingMph">SettingMph</a></td><td>请用 mph 输入速度。下述上限以 km/h 为单位。{0}</td><td lang="en">Enter speed in mph. The limit below is in km/h. {0}</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
-<h2 id="group-Ui">工具与操作 · Tools and actions</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<h2 id="group-UiImport">导入 · Import</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="UiImportExportedDesignsShareFolder"><td><a href="#UiImportExportedDesignsShareFolder">UiImportExportedDesignsShareFolder</a></td><td>已导出的设计（分享文件夹）</td><td lang="en">EXPORTED DESIGNS (SHARE FOLDER)</td></tr>
 <tr id="UiImportDesignsInTheImportFolder"><td><a href="#UiImportDesignsInTheImportFolder">UiImportDesignsInTheImportFolder</a></td><td>导入文件夹中的设计</td><td lang="en">DESIGNS IN THE IMPORT FOLDER</td></tr>
 <tr id="UiImportImportFolder"><td><a href="#UiImportImportFolder">UiImportImportFolder</a></td><td>导入文件夹</td><td lang="en">Import folder</td></tr>
@@ -349,7 +363,420 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiImportSaveTheFileSPadMax"><td><a href="#UiImportSaveTheFileSPadMax">UiImportSaveTheFileSPadMax</a></td><td>将文件中的最大边长保存为所有场坪的设置。导入时保留当前设置。撤销不会更改设置。</td><td lang="en">Save the file&#x27;s pad max edge for all pads. Import keeps your setting. Undo does not change settings.</td></tr>
 <tr id="UiImportAppendAsNewSDElements"><td><a href="#UiImportAppendAsNewSDElements">UiImportAppendAsNewSDElements</a></td><td>追加为新的 S&amp;D 要素。请在 10 秒内再次点击确认。撤销将移除所有新增点。</td><td lang="en">Append as new S&amp;D elements. Click again within 10 seconds to confirm. Undo removes all added points.</td></tr>
 <tr id="UiImportThisFileWasMadeOnOther"><td><a href="#UiImportThisFileWasMadeOnOther">UiImportThisFileWasMadeOnOther</a></td><td>此文件来自其他地形，标桩位置可能不合适。仍要放置请点击两次。</td><td lang="en">This file was made on other terrain: its sticks will not sit right here. Press twice to plant anyway.</td></tr>
-<tr id="UiImportPressOnceToSeeWhatIt"><td><a href="#UiImportPressOnceToSeeWhatIt">UiImportPressOnceToSeeWhatIt</a></td><td>点击一次查看将替换的内容，10 秒内再次点击放置。</td><td lang="en">Press once to see what it replaces, again within 10 s to plant.</td></tr>
+<tr id="UiImportAll"><td><a href="#UiImportAll">UiImportAll</a></td><td>全部文件（{0}）</td><td lang="en">All files ({0})</td></tr>
+<tr id="UiImportPadEdge"><td><a href="#UiImportPadEdge">UiImportPadEdge</a></td><td>场坪最大边长  当前 {0} {1} / 文件 {2} {3}</td><td lang="en">Pad max edge  {0} {1} here / {2} {3} in file</td></tr>
+<tr id="UiImportEmpty"><td><a href="#UiImportEmpty">UiImportEmpty</a></td><td>分享文件夹中暂无导出文件。点击“文件 &gt; 导出”{0} 保存设计，然后点击“刷新”。</td><td lang="en">No exported files in the share folder yet. Press FILE -&gt; EXPORT{0} to save one, then press REFRESH.</td></tr>
+<tr id="UiImportOlder"><td><a href="#UiImportOlder">UiImportOlder</a></td><td>最近 7 天没有文件。点击“全部文件”查看更早的 {0} 个文件{1}。</td><td lang="en">Nothing from the last 7 days. {0} older file{1}: press ALL FILES.</td></tr>
+<tr id="UiImportPlantTip"><td><a href="#UiImportPlantTip">UiImportPlantTip</a></td><td>点击一次查看将替换的内容，10 秒内再次点击放置。按 {0} 撤销。</td><td lang="en">Press once to see what it replaces, again within 10 s to plant. {0} undoes this.</td></tr>
+<tr id="UiImportCheckMap"><td><a href="#UiImportCheckMap">UiImportCheckMap</a></td><td>核对地图</td><td lang="en">Check map</td></tr>
+<tr id="UiImportCanTReadIt"><td><a href="#UiImportCanTReadIt">UiImportCanTReadIt</a></td><td>无法读取</td><td lang="en">can&#x27;t read it</td></tr>
+<tr id="UiImportSDProjectClickAddTo"><td><a href="#UiImportSDProjectClickAddTo">UiImportSDProjectClickAddTo</a></td><td>S&amp;D 项目。点击“添加”预览要素和点的数量。</td><td lang="en">S&amp;D project. Click Add to preview the element and point counts.</td></tr>
+<tr id="UiImportProjectCount"><td><a href="#UiImportProjectCount">UiImportProjectCount</a></td><td>请在 10 秒内确认添加 {0} 个要素（{1} 个点）。</td><td lang="en">Confirm within 10 s to add {0} elements ({1} points).</td></tr>
+<tr id="UiImportStakeCount"><td><a href="#UiImportStakeCount">UiImportStakeCount</a></td><td>请在 10 秒内确认放置 {0} 个标桩并替换 {1} 种颜色。</td><td lang="en">Confirm within 10 s to plant {0} stakes and replace {1} colours.</td></tr>
+<tr id="UiImportDifferent"><td><a href="#UiImportDifferent">UiImportDifferent</a></td><td>来自其他地形（地面高差 {0} {1}）</td><td lang="en">made on other terrain (ground {0} {1} off)</td></tr>
+<tr id="UiImportUnsure"><td><a href="#UiImportUnsure">UiImportUnsure</a></td><td>无法判断：地面高差 {0} {1}（曾开挖？）</td><td lang="en">can&#x27;t tell: ground {0} {1} off (dug since?)</td></tr>
+<tr id="UiImportSite"><td><a href="#UiImportSite">UiImportSite</a></td><td>未命名地图</td><td lang="en">map not named</td></tr>
+<tr id="UiImportLoop"><td><a href="#UiImportLoop">UiImportLoop</a></td><td>环路</td><td lang="en">loop</td></tr>
+<tr id="UiImportSummary"><td><a href="#UiImportSummary">UiImportSummary</a></td><td>{0}{1}，{2} 个标桩：{3}</td><td lang="en">{0}{1}, {2} sticks: {3}</td></tr>
+<tr id="UiImportGroup"><td><a href="#UiImportGroup">UiImportGroup</a></td><td>{0} {1} {2}</td><td lang="en">{0} {1} {2}</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-UiOwners">组所有者 · Group owners</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="UiOwnersGroupOwners"><td><a href="#UiOwnersGroupOwners">UiOwnersGroupOwners</a></td><td>组所有者</td><td lang="en">GROUP OWNERS</td></tr>
+<tr id="UiOwnersNotInASessionThisTakes"><td><a href="#UiOwnersNotInASessionThisTakes">UiOwnersNotInASessionThisTakes</a></td><td>未加入会话。成为主机时生效。</td><td lang="en">Not in a session: this takes effect when you host one.</td></tr>
+<tr id="UiOwnersYouHostGuestsStickEditsAre"><td><a href="#UiOwnersYouHostGuestsStickEditsAre">UiOwnersYouHostGuestsStickEditsAre</a></td><td>你是主机。将按此规则检查访客的标桩编辑。</td><td lang="en">You host: guests&#x27; stick edits are checked against this.</td></tr>
+<tr id="UiOwnersWaitingForYourPlayerNumber"><td><a href="#UiOwnersWaitingForYourPlayerNumber">UiOwnersWaitingForYourPlayerNumber</a></td><td>正在等待玩家编号。</td><td lang="en">Waiting for your player number.</td></tr>
+<tr id="UiOwnersOffOnThisGameBuildSee"><td><a href="#UiOwnersOffOnThisGameBuildSee">UiOwnersOffOnThisGameBuildSee</a></td><td>此游戏版本未启用检查（详见日志）。</td><td lang="en">Off on this game build (see the log): nothing is checked.</td></tr>
+<tr id="UiOwnersCheckingOn"><td><a href="#UiOwnersCheckingOn">UiOwnersCheckingOn</a></td><td>检查：开</td><td lang="en">Checking: on</td></tr>
+<tr id="UiOwnersCheckingOff"><td><a href="#UiOwnersCheckingOff">UiOwnersCheckingOff</a></td><td>检查：关</td><td lang="en">Checking: off</td></tr>
+<tr id="UiOwnersLiveHostRulesCheckingOn"><td><a href="#UiOwnersLiveHostRulesCheckingOn">UiOwnersLiveHostRulesCheckingOn</a></td><td>主机实时规则 · 检查已开启</td><td lang="en">Live host rules · checking on</td></tr>
+<tr id="UiOwnersLiveHostRulesCheckingOff"><td><a href="#UiOwnersLiveHostRulesCheckingOff">UiOwnersLiveHostRulesCheckingOff</a></td><td>主机实时规则 · 检查已关闭</td><td lang="en">Live host rules · checking off</td></tr>
+<tr id="UiOwnersImportedSnapshotCheckingOn"><td><a href="#UiOwnersImportedSnapshotCheckingOn">UiOwnersImportedSnapshotCheckingOn</a></td><td>已导入快照：检查已开启</td><td lang="en">Imported snapshot: checking on</td></tr>
+<tr id="UiOwnersImportedSnapshotCheckingOff"><td><a href="#UiOwnersImportedSnapshotCheckingOff">UiOwnersImportedSnapshotCheckingOff</a></td><td>已导入快照：检查已关闭</td><td lang="en">Imported snapshot: checking off</td></tr>
+<tr id="UiOwnersTheHostSCurrentRulesMay"><td><a href="#UiOwnersTheHostSCurrentRulesMay">UiOwnersTheHostSCurrentRulesMay</a></td><td>主机当前的规则可能不同。</td><td lang="en">The host&#x27;s current rules may differ.</td></tr>
+<tr id="UiOwnersHostPermissionsUnknownNoValidSnapshot"><td><a href="#UiOwnersHostPermissionsUnknownNoValidSnapshot">UiOwnersHostPermissionsUnknownNoValidSnapshot</a></td><td>主机权限未知。未加载有效快照。</td><td lang="en">Host permissions unknown. No valid snapshot loaded.</td></tr>
+<tr id="UiOwnersAll"><td><a href="#UiOwnersAll">UiOwnersAll</a></td><td>全部</td><td lang="en">All</td></tr>
+<tr id="UiOwnersHost"><td><a href="#UiOwnersHost">UiOwnersHost</a></td><td>主机</td><td lang="en">Host</td></tr>
+<tr id="UiOwnersAllAllowsEveryoneHostReservesA"><td><a href="#UiOwnersAllAllowsEveryoneHostReservesA">UiOwnersAllAllowsEveryoneHostReservesA</a></td><td>“全部”允许所有人编辑。“主机”将颜色保留给你。选择访客编号可额外授权。启用自动同步后，兼容的访客会自动看到更改。分享文件夹中有手动副本。</td><td lang="en">All allows everyone. Host reserves a colour for you. Pick guest numbers to allow those players too. Compatible guests see changes automatically with Auto sync on. A manual copy is in the share folder.</td></tr>
+<tr id="UiOwnersRulesUpdateAutomaticallyForTheGame"><td><a href="#UiOwnersRulesUpdateAutomaticallyForTheGame">UiOwnersRulesUpdateAutomaticallyForTheGame</a></td><td>游戏标桩工具的规则会自动更新。在 S&amp;D 中只有主机可编辑游戏标桩。</td><td lang="en">Rules update automatically for the game&#x27;s stick tool. Only the host can edit game stakes in S&amp;D.</td></tr>
+<tr id="UiOwnersPutTheHostSSaveOwners"><td><a href="#UiOwnersPutTheHostSSaveOwners">UiOwnersPutTheHostSSaveOwners</a></td><td>将主机分享文件夹中的 &lt;save&gt;_owners.txt 放入导入文件夹。点击“重新读取”加载最新副本。规则适用于游戏标桩工具。在 S&amp;D 中只有主机可编辑游戏标桩。</td><td lang="en">Put the host&#x27;s &lt;save&gt;_owners.txt from the share folder in your import folder. Read again loads the newest copy. These rules apply to the game&#x27;s stick tool. Only the host can edit game sticks in S&amp;D.</td></tr>
+<tr id="UiOwnersReadAgain"><td><a href="#UiOwnersReadAgain">UiOwnersReadAgain</a></td><td>重新读取</td><td lang="en">Read again</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Legend">图例 · Legend</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="LegendEmpty"><td><a href="#LegendEmpty">LegendEmpty</a></td><td>空</td><td lang="en">empty</td></tr>
+<tr id="LegendBoth"><td><a href="#LegendBoth">LegendBoth</a></td><td>场坪 + 道路</td><td lang="en">pad + road</td></tr>
+<tr id="LegendPad"><td><a href="#LegendPad">LegendPad</a></td><td>场坪</td><td lang="en">pad</td></tr>
+<tr id="LegendRoad"><td><a href="#LegendRoad">LegendRoad</a></td><td>道路</td><td lang="en">road</td></tr>
+<tr id="LegendBaked"><td><a href="#LegendBaked">LegendBaked</a></td><td>已烘焙场坪</td><td lang="en">Baked pad</td></tr>
+<tr id="LegendOffMap"><td><a href="#LegendOffMap">LegendOffMap</a></td><td>  （地图隐藏）</td><td lang="en">  (map off)</td></tr>
+<tr id="LegendOffWorld"><td><a href="#LegendOffWorld">LegendOffWorld</a></td><td>  （世界隐藏）</td><td lang="en">  (world off)</td></tr>
+<tr id="LegendLock"><td><a href="#LegendLock">LegendLock</a></td><td>  已锁定</td><td lang="en">  LOCKED</td></tr>
+<tr id="LegendEdit"><td><a href="#LegendEdit">LegendEdit</a></td><td>  编辑权限：{0}</td><td lang="en">  edit: {0}</td></tr>
+<tr id="LegendElements"><td><a href="#LegendElements">LegendElements</a></td><td>S&amp;D 要素  -</td><td lang="en">S&amp;D ELEMENTS  -</td></tr>
+<tr id="LegendColours"><td><a href="#LegendColours">LegendColours</a></td><td>颜色  -</td><td lang="en">COLOURS  -</td></tr>
+<tr id="LegendPage"><td><a href="#LegendPage">LegendPage</a></td><td>S&amp;D 要素  {0}/{1}  （滚轮）</td><td lang="en">S&amp;D ELEMENTS  {0}/{1}  (wheel)</td></tr>
+<tr id="LegendPages"><td><a href="#LegendPages">LegendPages</a></td><td>S&amp;D 要素（{0}）  +</td><td lang="en">S&amp;D ELEMENTS ({0})  +</td></tr>
+<tr id="LegendFoldPoints"><td><a href="#LegendFoldPoints">LegendFoldPoints</a></td><td>S&amp;D 要素（{0}）  {1} 个点{2}  +</td><td lang="en">S&amp;D ELEMENTS ({0})  {1} point{2}  +</td></tr>
+<tr id="LegendFoldStakes"><td><a href="#LegendFoldStakes">LegendFoldStakes</a></td><td>颜色（{0}）  {1} 个标桩{2}  +</td><td lang="en">COLOURS ({0})  {1} stake{2}  +</td></tr>
+<tr id="LegendPoints"><td><a href="#LegendPoints">LegendPoints</a></td><td>共 {0} 个点{1}</td><td lang="en">Total  {0} point{1}</td></tr>
+<tr id="LegendStakes"><td><a href="#LegendStakes">LegendStakes</a></td><td>共 {0} 个标桩{1}</td><td lang="en">Total  {0} stake{1}</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-UiMenu">右键菜单 · Context menus</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="UiMenuSelectPoints"><td><a href="#UiMenuSelectPoints">UiMenuSelectPoints</a></td><td>全选 {0} 个点（编辑）</td><td lang="en">Select all {0} points (edit)</td></tr>
+<tr id="UiMenuSelectStakes"><td><a href="#UiMenuSelectStakes">UiMenuSelectStakes</a></td><td>全选 {0} 个标桩（编辑）</td><td lang="en">Select all {0} sticks (edit)</td></tr>
+<tr id="UiMenuZoom"><td><a href="#UiMenuZoom">UiMenuZoom</a></td><td>缩放至 {0}</td><td lang="en">Zoom to {0}</td></tr>
+<tr id="UiMenuUnlock"><td><a href="#UiMenuUnlock">UiMenuUnlock</a></td><td>解锁 {0}</td><td lang="en">Unlock {0}</td></tr>
+<tr id="UiMenuLock"><td><a href="#UiMenuLock">UiMenuLock</a></td><td>锁定 {0}（禁止编辑）</td><td lang="en">Lock {0} (stops edits)</td></tr>
+<tr id="UiMenuRaise"><td><a href="#UiMenuRaise">UiMenuRaise</a></td><td>升高 {0} {1}</td><td lang="en">Raise {0} {1}</td></tr>
+<tr id="UiMenuLower"><td><a href="#UiMenuLower">UiMenuLower</a></td><td>降低 {0} {1}</td><td lang="en">Lower {0} {1}</td></tr>
+<tr id="UiMenuLevel"><td><a href="#UiMenuLevel">UiMenuLevel</a></td><td>将所选内容调至标高 {0}</td><td lang="en">Level the selection to {0}</td></tr>
+<tr id="UiMenuColour"><td><a href="#UiMenuColour">UiMenuColour</a></td><td>将此颜色调至标高 {0}</td><td lang="en">Level this colour to {0}</td></tr>
+<tr id="UiMenuDeletePoints"><td><a href="#UiMenuDeletePoints">UiMenuDeletePoints</a></td><td>删除 {0} 个点（点击两次）</td><td lang="en">Delete {0} points (click twice)</td></tr>
+<tr id="UiMenuDeleteStakes"><td><a href="#UiMenuDeleteStakes">UiMenuDeleteStakes</a></td><td>删除 {0} 个标桩（点击两次）</td><td lang="en">Delete {0} sticks (click twice)</td></tr>
+<tr id="UiMenuConfirmPoints"><td><a href="#UiMenuConfirmPoints">UiMenuConfirmPoints</a></td><td>确认删除 {0} 个点？</td><td lang="en">Sure? delete {0} points</td></tr>
+<tr id="UiMenuConfirmStakes"><td><a href="#UiMenuConfirmStakes">UiMenuConfirmStakes</a></td><td>确认删除 {0} 个标桩？</td><td lang="en">Sure? delete {0} sticks</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-UiRamp">坡道 · Ramps</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="UiRampStart"><td><a href="#UiRampStart">UiRampStart</a></td><td>将所选道路标桩标记为坡道起点（或按住 Ctrl+Shift 点击标桩）。{0} 将仅调整起点和终点之间的标桩。</td><td lang="en">Mark the selected road stick as the start of the ramp (or Ctrl+Shift+click a stick). {0} then grades only the sticks between FROM and TO.</td></tr>
+<tr id="UiRampApply"><td><a href="#UiRampApply">UiRampApply</a></td><td>调整起点与终点之间的标桩（{0}）。若任一标桩移动超过 {1} {2}，将先显示计划，再按一次应用。</td><td lang="en">Grade the sticks between FROM and TO now ({0}). A ramp that would move a stick more than {1} {2} shows its plan first: press again to apply.</td></tr>
+<tr id="UiRampClear"><td><a href="#UiRampClear">UiRampClear</a></td><td>清除起点和终点。{0} 将再次调整整条道路（从第一个标桩到最后一个）。</td><td lang="en">Forget FROM and TO: {0} ramps the whole road again (first stick to last).</td></tr>
+<tr id="UiRampApplied"><td><a href="#UiRampApplied">UiRampApplied</a></td><td>已应用 {0}%  起点至终点</td><td lang="en">applied {0}%  FROM to TO</td></tr>
+<tr id="UiRampAgain"><td><a href="#UiRampAgain">UiRampAgain</a></td><td>最大变化 {0} {1}，再次按 {2} 应用</td><td lang="en">biggest change {0} {1}: press {2} again to apply</td></tr>
+<tr id="UiRampPreview"><td><a href="#UiRampPreview">UiRampPreview</a></td><td>已标记 {0}%，最大变化 {1} {2}，按 {3} 查看计划</td><td lang="en">marked {0}%, biggest change {1} {2}: press {3} to see the plan</td></tr>
+<tr id="UiRampMarked"><td><a href="#UiRampMarked">UiRampMarked</a></td><td>已标记 {0}%，按 {1} 设置坡道</td><td lang="en">marked {0}%: press {1} to ramp</td></tr>
+<tr id="UiRampFrom"><td><a href="#UiRampFrom">UiRampFrom</a></td><td>起点</td><td lang="en">FROM</td></tr>
+<tr id="UiRampTo"><td><a href="#UiRampTo">UiRampTo</a></td><td>终点</td><td lang="en">TO</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-UiSurvey">测量与叠加层 · Survey and overlay</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="UiSurveyOn"><td><a href="#UiSurveyOn">UiSurveyOn</a></td><td>开启</td><td lang="en">ON</td></tr>
+<tr id="UiSurveyLimitState"><td><a href="#UiSurveyLimitState">UiSurveyLimitState</a></td><td>限制中</td><td lang="en">LIMIT</td></tr>
+<tr id="UiSurveyEdge"><td><a href="#UiSurveyEdge">UiSurveyEdge</a></td><td>边缘</td><td lang="en">EDGE</td></tr>
+<tr id="UiSurveyBelowGrade"><td><a href="#UiSurveyBelowGrade">UiSurveyBelowGrade</a></td><td>低于设计标高</td><td lang="en">BELOW GRADE</td></tr>
+<tr id="UiSurveyOutside"><td><a href="#UiSurveyOutside">UiSurveyOutside</a></td><td>范围外</td><td lang="en">OUTSIDE</td></tr>
+<tr id="UiSurveyTracking"><td><a href="#UiSurveyTracking">UiSurveyTracking</a></td><td>跟踪中</td><td lang="en">TRACKING</td></tr>
+<tr id="UiSurveyBladeLow"><td><a href="#UiSurveyBladeLow">UiSurveyBladeLow</a></td><td>铲刀偏低</td><td lang="en">BLADE LOW</td></tr>
+<tr id="UiSurveyBladeHigh"><td><a href="#UiSurveyBladeHigh">UiSurveyBladeHigh</a></td><td>铲刀偏高</td><td lang="en">BLADE HIGH</td></tr>
+<tr id="UiSurveyLiftLimit"><td><a href="#UiSurveyLiftLimit">UiSurveyLiftLimit</a></td><td>升降极限</td><td lang="en">LIFT LIMIT</td></tr>
+<tr id="UiSurveyTiltLimit"><td><a href="#UiSurveyTiltLimit">UiSurveyTiltLimit</a></td><td>倾斜极限</td><td lang="en">TILT LIMIT</td></tr>
+<tr id="UiSurveyCurves"><td><a href="#UiSurveyCurves">UiSurveyCurves</a></td><td>曲线</td><td lang="en">CURVES</td></tr>
+<tr id="UiSurveyWorldOverlay"><td><a href="#UiSurveyWorldOverlay">UiSurveyWorldOverlay</a></td><td>世界叠加层</td><td lang="en">WORLD OVERLAY</td></tr>
+<tr id="UiSurveyOriginalGround"><td><a href="#UiSurveyOriginalGround">UiSurveyOriginalGround</a></td><td>原始地面</td><td lang="en">ORIGINAL GROUND</td></tr>
+<tr id="UiSurveySelectedBend"><td><a href="#UiSurveySelectedBend">UiSurveySelectedBend</a></td><td>所选弯道</td><td lang="en">SELECTED BEND</td></tr>
+<tr id="UiSurveyBank"><td><a href="#UiSurveyBank">UiSurveyBank</a></td><td>超高</td><td lang="en">BANK</td></tr>
+<tr id="UiSurveyGameMod"><td><a href="#UiSurveyGameMod">UiSurveyGameMod</a></td><td>游戏 / 模组</td><td lang="en">GAME / MOD</td></tr>
+<tr id="UiSurveyFollowingCurves"><td><a href="#UiSurveyFollowingCurves">UiSurveyFollowingCurves</a></td><td>沿曲线跟踪</td><td lang="en">FOLLOWING CURVES</td></tr>
+<tr id="UiSurveySurfaceReady"><td><a href="#UiSurveySurfaceReady">UiSurveySurfaceReady</a></td><td>曲面就绪</td><td lang="en">SURFACE READY</td></tr>
+<tr id="UiSurveyGuidanceOnly"><td><a href="#UiSurveyGuidanceOnly">UiSurveyGuidanceOnly</a></td><td>仅引导</td><td lang="en">GUIDANCE ONLY</td></tr>
+<tr id="UiSurveyLiftOnly"><td><a href="#UiSurveyLiftOnly">UiSurveyLiftOnly</a></td><td>仅升降</td><td lang="en">LIFT ONLY</td></tr>
+<tr id="UiSurveyNoCameraYet"><td><a href="#UiSurveyNoCameraYet">UiSurveyNoCameraYet</a></td><td>尚无相机</td><td lang="en">no camera yet</td></tr>
+<tr id="UiSurveyReading"><td><a href="#UiSurveyReading">UiSurveyReading</a></td><td>读取中…</td><td lang="en">reading...</td></tr>
+<tr id="UiSurveyNotCaptured"><td><a href="#UiSurveyNotCaptured">UiSurveyNotCaptured</a></td><td>未记录</td><td lang="en">not captured</td></tr>
+<tr id="UiSurveyNotInEffectNeedsStakeoutFrom"><td><a href="#UiSurveyNotInEffectNeedsStakeoutFrom">UiSurveyNotInEffectNeedsStakeoutFrom</a></td><td>未生效（需要 stakeout from = sticks）</td><td lang="en">NOT IN EFFECT (needs stakeout from = sticks)</td></tr>
+<tr id="UiSurveyNotInEffectNotOnThis"><td><a href="#UiSurveyNotInEffectNotOnThis">UiSurveyNotInEffectNotOnThis</a></td><td>未生效（此游戏版本不支持，详见日志）</td><td lang="en">NOT IN EFFECT (not on this game build; see log)</td></tr>
+<tr id="UiSurveyNotInEffectNoRoadHas"><td><a href="#UiSurveyNotInEffectNoRoadHas">UiSurveyNotInEffectNoRoadHas</a></td><td>未生效（尚无道路弯道）</td><td lang="en">NOT IN EFFECT (no road has a bend yet)</td></tr>
+<tr id="UiSurveyFocus"><td><a href="#UiSurveyFocus">UiSurveyFocus</a></td><td>聚焦</td><td lang="en">focus</td></tr>
+<tr id="UiSurveyLines"><td><a href="#UiSurveyLines">UiSurveyLines</a></td><td>线条</td><td lang="en">lines</td></tr>
+<tr id="UiSurveyStakes"><td><a href="#UiSurveyStakes">UiSurveyStakes</a></td><td>标桩</td><td lang="en">stakes</td></tr>
+<tr id="UiSurveyEverything"><td><a href="#UiSurveyEverything">UiSurveyEverything</a></td><td>全部</td><td lang="en">everything</td></tr>
+<tr id="UiSurveyPointsOnly"><td><a href="#UiSurveyPointsOnly">UiSurveyPointsOnly</a></td><td>仅点</td><td lang="en">points only</td></tr>
+<tr id="UiSurveyStakesOnly"><td><a href="#UiSurveyStakesOnly">UiSurveyStakesOnly</a></td><td>仅标桩</td><td lang="en">stakes only</td></tr>
+<tr id="UiSurveyLinesOnly"><td><a href="#UiSurveyLinesOnly">UiSurveyLinesOnly</a></td><td>仅线条</td><td lang="en">lines only</td></tr>
+<tr id="UiSurveyFocusOnTheSelectedElement"><td><a href="#UiSurveyFocusOnTheSelectedElement">UiSurveyFocusOnTheSelectedElement</a></td><td>聚焦所选要素</td><td lang="en">focus on the selected element</td></tr>
+<tr id="UiSurveyFocusOnTheSelectedColour"><td><a href="#UiSurveyFocusOnTheSelectedColour">UiSurveyFocusOnTheSelectedColour</a></td><td>聚焦所选颜色</td><td lang="en">focus on the selected colour</td></tr>
+<tr id="UiSurveyFocusDepth"><td><a href="#UiSurveyFocusDepth">UiSurveyFocusDepth</a></td><td>聚焦（深度）</td><td lang="en">focus (depth)</td></tr>
+<tr id="UiSurveyFocusSeeThrough"><td><a href="#UiSurveyFocusSeeThrough">UiSurveyFocusSeeThrough</a></td><td>聚焦（透视）</td><td lang="en">focus (see-through)</td></tr>
+<tr id="UiSurveyLinesDepth"><td><a href="#UiSurveyLinesDepth">UiSurveyLinesDepth</a></td><td>线条（深度）</td><td lang="en">lines (depth)</td></tr>
+<tr id="UiSurveyLinesSeeThrough"><td><a href="#UiSurveyLinesSeeThrough">UiSurveyLinesSeeThrough</a></td><td>线条（透视）</td><td lang="en">lines (see-through)</td></tr>
+<tr id="UiSurveyStakesDepth"><td><a href="#UiSurveyStakesDepth">UiSurveyStakesDepth</a></td><td>标桩（深度）</td><td lang="en">stakes (depth)</td></tr>
+<tr id="UiSurveyStakesSeeThrough"><td><a href="#UiSurveyStakesSeeThrough">UiSurveyStakesSeeThrough</a></td><td>标桩（透视）</td><td lang="en">stakes (see-through)</td></tr>
+<tr id="UiSurveyPointsDepth"><td><a href="#UiSurveyPointsDepth">UiSurveyPointsDepth</a></td><td>点（深度）</td><td lang="en">points (depth)</td></tr>
+<tr id="UiSurveyPointsSeeThrough"><td><a href="#UiSurveyPointsSeeThrough">UiSurveyPointsSeeThrough</a></td><td>点（透视）</td><td lang="en">points (see-through)</td></tr>
+<tr id="UiSurveyEverythingDepth"><td><a href="#UiSurveyEverythingDepth">UiSurveyEverythingDepth</a></td><td>全部（深度）</td><td lang="en">everything (depth)</td></tr>
+<tr id="UiSurveyEverythingSeeThrough"><td><a href="#UiSurveyEverythingSeeThrough">UiSurveyEverythingSeeThrough</a></td><td>全部（透视）</td><td lang="en">everything (see-through)</td></tr>
+<tr id="UiSurveyCapture"><td><a href="#UiSurveyCapture">UiSurveyCapture</a></td><td>正在记录 {0} %</td><td lang="en">capturing {0} %</td></tr>
+<tr id="UiSurveyLimit"><td><a href="#UiSurveyLimit">UiSurveyLimit</a></td><td>共 {0} 个要素，单个最多 {1} 个标桩。超出游戏的 8 种颜色或每色 256 个标桩限制，请分批导入（--only）。</td><td lang="en">{0} features, up to {1} stakes in one: over the game&#x27;s 8 colours / 256 sticks a colour; import in stages (--only)</td></tr>
+<tr id="UiSurveyRoads"><td><a href="#UiSurveyRoads">UiSurveyRoads</a></td><td>{0}（{1} 条道路{2}）</td><td lang="en">{0} ({1} road{2})</td></tr>
+<tr id="UiSurveyCaptured"><td><a href="#UiSurveyCaptured">UiSurveyCaptured</a></td><td>{0}  记录于 {1}</td><td lang="en">{0}  captured {1}</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-UiTrack">跟踪与限制器 · Tracking and limiter</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="UiTrackMachineSwitchingUnavailableOnThisBuild"><td><a href="#UiTrackMachineSwitchingUnavailableOnThisBuild">UiTrackMachineSwitchingUnavailableOnThisBuild</a></td><td>此游戏版本或会话无法切换机器。</td><td lang="en">Machine switching unavailable on this build or session.</td></tr>
+<tr id="UiTrackMachineSwitchingRequiresSoloPlay"><td><a href="#UiTrackMachineSwitchingRequiresSoloPlay">UiTrackMachineSwitchingRequiresSoloPlay</a></td><td>仅单人模式可切换机器。</td><td lang="en">Machine switching requires solo play.</td></tr>
+<tr id="UiTrackStowGradeSticksBeforeSwitchingMachines"><td><a href="#UiTrackStowGradeSticksBeforeSwitchingMachines">UiTrackStowGradeSticksBeforeSwitchingMachines</a></td><td>请先收起标桩再切换机器。</td><td lang="en">Stow Grade Sticks before switching machines.</td></tr>
+<tr id="UiTrackWaitForControlOfYourCharacter"><td><a href="#UiTrackWaitForControlOfYourCharacter">UiTrackWaitForControlOfYourCharacter</a></td><td>请等待取得角色或机器控制权。</td><td lang="en">Wait for control of your character or machine.</td></tr>
+<tr id="UiTrackNoPreviousMachineOnThisSite"><td><a href="#UiTrackNoPreviousMachineOnThisSite">UiTrackNoPreviousMachineOnThisSite</a></td><td>此场地没有上次使用的机器。</td><td lang="en">No previous machine on this site.</td></tr>
+<tr id="UiTrackNoOtherMachinesAvailable"><td><a href="#UiTrackNoOtherMachinesAvailable">UiTrackNoOtherMachinesAvailable</a></td><td>没有其他可用机器。</td><td lang="en">No other machines available.</td></tr>
+<tr id="UiTrackMachineSwitchingDisabledAfterAGame"><td><a href="#UiTrackMachineSwitchingDisabledAfterAGame">UiTrackMachineSwitchingDisabledAfterAGame</a></td><td>游戏调用失败，已禁用机器切换。</td><td lang="en">Machine switching disabled after a game call failed.</td></tr>
+<tr id="UiTrackCouldNotEnterThatMachine"><td><a href="#UiTrackCouldNotEnterThatMachine">UiTrackCouldNotEnterThatMachine</a></td><td>无法进入该机器。</td><td lang="en">Could not enter that machine.</td></tr>
+<tr id="UiTrackSoloOnly"><td><a href="#UiTrackSoloOnly">UiTrackSoloOnly</a></td><td>仅单人</td><td lang="en">SOLO ONLY</td></tr>
+<tr id="UiTrackOff"><td><a href="#UiTrackOff">UiTrackOff</a></td><td>关闭</td><td lang="en">OFF</td></tr>
+<tr id="UiTrackGuide"><td><a href="#UiTrackGuide">UiTrackGuide</a></td><td>引导</td><td lang="en">GUIDE</td></tr>
+<tr id="UiTrackReady"><td><a href="#UiTrackReady">UiTrackReady</a></td><td>就绪</td><td lang="en">READY</td></tr>
+<tr id="UiTrackSettling"><td><a href="#UiTrackSettling">UiTrackSettling</a></td><td>稳定中</td><td lang="en">SETTLING</td></tr>
+<tr id="UiTrackOffPlane"><td><a href="#UiTrackOffPlane">UiTrackOffPlane</a></td><td>偏离设计面</td><td lang="en">OFF PLANE</td></tr>
+<tr id="UiTrackLift"><td><a href="#UiTrackLift">UiTrackLift</a></td><td>提升</td><td lang="en">LIFT</td></tr>
+<tr id="UiTrackSDContourTracking"><td><a href="#UiTrackSDContourTracking">UiTrackSDContourTracking</a></td><td>S&amp;D 等高线跟踪</td><td lang="en">S&amp;D Contour Tracking</td></tr>
+<tr id="UiTrackReturnToTheSameStretchAutomatic"><td><a href="#UiTrackReturnToTheSameStretchAutomatic">UiTrackReturnToTheSameStretchAutomatic</a></td><td>请返回同一路段。自动铲刀控制已暂停。</td><td lang="en">Return to the same stretch. Automatic blade control is idle.</td></tr>
+<tr id="UiTrackGameHold"><td><a href="#UiTrackGameHold">UiTrackGameHold</a></td><td>游戏保持坡度</td><td lang="en">GAME HOLD</td></tr>
+<tr id="UiTrackBucketLimiter"><td><a href="#UiTrackBucketLimiter">UiTrackBucketLimiter</a></td><td>铲斗限位</td><td lang="en">BUCKET LIMITER</td></tr>
+<tr id="UiTrackInactive"><td><a href="#UiTrackInactive">UiTrackInactive</a></td><td>未启用</td><td lang="en">Inactive</td></tr>
+<tr id="UiTrackBoom"><td><a href="#UiTrackBoom">UiTrackBoom</a></td><td>动臂</td><td lang="en">BOOM</td></tr>
+<tr id="UiTrackTestedHeight"><td><a href="#UiTrackTestedHeight">UiTrackTestedHeight</a></td><td>已测试高度</td><td lang="en">Tested height</td></tr>
+<tr id="UiTrackLimiter"><td><a href="#UiTrackLimiter">UiTrackLimiter</a></td><td>限制器</td><td lang="en">LIMITER</td></tr>
+<tr id="UiTrackHard"><td><a href="#UiTrackHard">UiTrackHard</a></td><td>强制动</td><td lang="en">HARD</td></tr>
+<tr id="UiTrackSoft"><td><a href="#UiTrackSoft">UiTrackSoft</a></td><td>柔和制动</td><td lang="en">SOFT</td></tr>
+<tr id="UiTrackBelow"><td><a href="#UiTrackBelow">UiTrackBelow</a></td><td>低于</td><td lang="en">below</td></tr>
+<tr id="UiTrackAbove"><td><a href="#UiTrackAbove">UiTrackAbove</a></td><td>高于</td><td lang="en">above</td></tr>
+<tr id="UiTrackCentre"><td><a href="#UiTrackCentre">UiTrackCentre</a></td><td>中心</td><td lang="en">CENTRE</td></tr>
+<tr id="UiTrackLowTip"><td><a href="#UiTrackLowTip">UiTrackLowTip</a></td><td>较低端</td><td lang="en">LOW TIP</td></tr>
+<tr id="UiTrackOnGrade"><td><a href="#UiTrackOnGrade">UiTrackOnGrade</a></td><td>已达标高</td><td lang="en">On grade</td></tr>
+<tr id="UiTrackTipOutCentreTheBucket"><td><a href="#UiTrackTipOutCentreTheBucket">UiTrackTipOutCentreTheBucket</a></td><td>一端超出范围。请将铲斗居中。</td><td lang="en">Tip out. Centre the bucket.</td></tr>
+<tr id="UiTrackMoveBothTipsOverTheRoad"><td><a href="#UiTrackMoveBothTipsOverTheRoad">UiTrackMoveBothTipsOverTheRoad</a></td><td>将两端都移到道路上方。</td><td lang="en">Move both tips over the road.</td></tr>
+<tr id="UiTrackBelowGradeRaiseBoom"><td><a href="#UiTrackBelowGradeRaiseBoom">UiTrackBelowGradeRaiseBoom</a></td><td>低于设计标高。请抬起动臂。</td><td lang="en">Below grade. Raise boom.</td></tr>
+<tr id="UiTrackDigManuallyBrakingArmed"><td><a href="#UiTrackDigManuallyBrakingArmed">UiTrackDigManuallyBrakingArmed</a></td><td>手动开挖。制动已就绪。</td><td lang="en">Dig manually. Braking armed.</td></tr>
+<tr id="UiTrackBelowRangeRaiseBoom"><td><a href="#UiTrackBelowRangeRaiseBoom">UiTrackBelowRangeRaiseBoom</a></td><td>低于范围。请抬起动臂。</td><td lang="en">Below range. Raise boom.</td></tr>
+<tr id="UiTrackLowerSlowlyTowardGrade"><td><a href="#UiTrackLowerSlowlyTowardGrade">UiTrackLowerSlowlyTowardGrade</a></td><td>缓慢降低至设计标高。</td><td lang="en">Lower slowly toward grade.</td></tr>
+<tr id="UiTrackReleaseBoomToTrack"><td><a href="#UiTrackReleaseBoomToTrack">UiTrackReleaseBoomToTrack</a></td><td>松开动臂控制以跟踪。</td><td lang="en">Release boom to track.</td></tr>
+<tr id="UiTrackHoldStillToTrack"><td><a href="#UiTrackHoldStillToTrack">UiTrackHoldStillToTrack</a></td><td>保持静止以跟踪。</td><td lang="en">Hold still to track.</td></tr>
+<tr id="UiTrackRaise"><td><a href="#UiTrackRaise">UiTrackRaise</a></td><td>升高</td><td lang="en">Raise</td></tr>
+<tr id="UiTrackLower"><td><a href="#UiTrackLower">UiTrackLower</a></td><td>降低</td><td lang="en">Lower</td></tr>
+<tr id="UiTrackManual"><td><a href="#UiTrackManual">UiTrackManual</a></td><td>手动</td><td lang="en">MANUAL</td></tr>
+<tr id="UiTrackLiftError"><td><a href="#UiTrackLiftError">UiTrackLiftError</a></td><td>升降误差</td><td lang="en">LIFT ERROR</td></tr>
+<tr id="UiTrackPass"><td><a href="#UiTrackPass">UiTrackPass</a></td><td>分层</td><td lang="en">PASS</td></tr>
+<tr id="UiTrackAboveGrade"><td><a href="#UiTrackAboveGrade">UiTrackAboveGrade</a></td><td>高于设计标高</td><td lang="en">ABOVE GRADE</td></tr>
+<tr id="UiTrackFinishedGrade"><td><a href="#UiTrackFinishedGrade">UiTrackFinishedGrade</a></td><td>最终设计标高</td><td lang="en">Finished grade</td></tr>
+<tr id="UiTrackSelectThePlannedRoadToTrack"><td><a href="#UiTrackSelectThePlannedRoadToTrack">UiTrackSelectThePlannedRoadToTrack</a></td><td>选择已规划的道路进行跟踪。</td><td lang="en">Select the planned road to track.</td></tr>
+<tr id="UiTrackScanningForPasses"><td><a href="#UiTrackScanningForPasses">UiTrackScanningForPasses</a></td><td>正在扫描分层…</td><td lang="en">Scanning for passes...</td></tr>
+<tr id="UiTrackCheckPassesOnTheMap"><td><a href="#UiTrackCheckPassesOnTheMap">UiTrackCheckPassesOnTheMap</a></td><td>请查看地图上的分层。</td><td lang="en">Check Passes on the map.</td></tr>
+<tr id="UiTrackTarget"><td><a href="#UiTrackTarget">UiTrackTarget</a></td><td>目标</td><td lang="en">TARGET</td></tr>
+<tr id="UiTrackTestRoad"><td><a href="#UiTrackTestRoad">UiTrackTestRoad</a></td><td>测试道路</td><td lang="en">TEST ROAD</td></tr>
+<tr id="UiTrackWait"><td><a href="#UiTrackWait">UiTrackWait</a></td><td>等待 {0} s</td><td lang="en">WAIT {0} s</td></tr>
+<tr id="UiTrackClick"><td><a href="#UiTrackClick">UiTrackClick</a></td><td>点击</td><td lang="en">Click</td></tr>
+<tr id="UiTrackShortcut"><td><a href="#UiTrackShortcut">UiTrackShortcut</a></td><td>点击或按 {0}</td><td lang="en">Click or press {0}</td></tr>
+<tr id="UiTrackLimitTip"><td><a href="#UiTrackLimitTip">UiTrackLimitTip</a></td><td>请手动开挖。接近设计标高时，限制器会减弱向下输入。惯性仍可能使铲斗低于设计标高。</td><td lang="en">Dig manually. LIMIT reduces downward input near grade. Momentum can still carry the bucket below grade.</td></tr>
+<tr id="UiTrackDisarm"><td><a href="#UiTrackDisarm">UiTrackDisarm</a></td><td>升降和回转不受限制。{0} 解除。</td><td lang="en">Lift and swing stay free. {0} to disarm.</td></tr>
+<tr id="UiTrackBoomTip"><td><a href="#UiTrackBoomTip">UiTrackBoomTip</a></td><td>已测试的动臂高度控制要求两端均在设计范围内。手动操作控制杆将解除控制。</td><td lang="en">Tested boom height control needs both tips over the design. Manual lever input releases control.</td></tr>
+<tr id="UiTrackRelease"><td><a href="#UiTrackRelease">UiTrackRelease</a></td><td>{0} 解除。</td><td lang="en">{0} to disarm.</td></tr>
+<tr id="UiTrackSteady"><td><a href="#UiTrackSteady">UiTrackSteady</a></td><td>稳住铲斗，在低于设计标高 {0} {1} 至高于设计标高 {2} {3} 之间松开动臂控制。</td><td lang="en">Steady the bucket and release the boom from {0} {1} below to {2} {3} above grade.</td></tr>
+<tr id="UiTrackHardSoft"><td><a href="#UiTrackHardSoft">UiTrackHardSoft</a></td><td>大量开挖用强制动，精细修整用柔和制动。请在跟踪与铲斗限位中选择。</td><td lang="en">Hard for bulk digging, Soft for feathering. Choose in Tracking &amp; Bucket Limiter.</td></tr>
+<tr id="UiTrackMomentum"><td><a href="#UiTrackMomentum">UiTrackMomentum</a></td><td>限制器会减弱输入。惯性仍可能使铲斗低于设计标高。</td><td lang="en">LIMIT reduces input. Momentum can still carry the bucket below grade.</td></tr>
+<tr id="UiTrackFollow"><td><a href="#UiTrackFollow">UiTrackFollow</a></td><td>{0} 跟踪所选 S&amp;D 道路及相连场坪。</td><td lang="en">{0} to follow the selected S&amp;D road and any linked pad.</td></tr>
+<tr id="UiTrackMidpoint"><td><a href="#UiTrackMidpoint">UiTrackMidpoint</a></td><td>保持铲刀中点在设计范围内。两端仅可伸出道路两侧。</td><td lang="en">Keep the blade midpoint on the design. Tips can overhang road sides only.</td></tr>
+<tr id="UiTrackTolerance"><td><a href="#UiTrackTolerance">UiTrackTolerance</a></td><td>游戏 Hold Grade 优先。偏离设计面允许偏差：{0} {1}</td><td lang="en">Game Hold Grade takes priority. Off-plane tolerance: {0} {1}</td></tr>
+<tr id="UiTrackBelowGap"><td><a href="#UiTrackBelowGap">UiTrackBelowGap</a></td><td>低于设计标高 {0} {1}</td><td lang="en">{0} {1} below</td></tr>
+<tr id="UiTrackAboveGap"><td><a href="#UiTrackAboveGap">UiTrackAboveGap</a></td><td>高于设计标高 {0} {1}</td><td lang="en">{0} {1} above</td></tr>
+<tr id="UiTrackLiftUp"><td><a href="#UiTrackLiftUp">UiTrackLiftUp</a></td><td>升高 {0} {1}</td><td lang="en">Raise {0} {1}</td></tr>
+<tr id="UiTrackLiftDown"><td><a href="#UiTrackLiftDown">UiTrackLiftDown</a></td><td>降低 {0} {1}</td><td lang="en">Lower {0} {1}</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-UiPass">分层开挖 · Dig passes</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="UiPassPrevious"><td><a href="#UiPassPrevious">UiPassPrevious</a></td><td>上一层</td><td lang="en">Previous</td></tr>
+<tr id="UiPassNextPass"><td><a href="#UiPassNextPass">UiPassNextPass</a></td><td>下一层</td><td lang="en">Next pass</td></tr>
+<tr id="UiPassSDDigPasses"><td><a href="#UiPassSDDigPasses">UiPassSDDigPasses</a></td><td>S&amp;D 分层开挖</td><td lang="en">S&amp;D DIG PASSES</td></tr>
+<tr id="UiPassSelectAnSDRoadWith"><td><a href="#UiPassSelectAnSDRoadWith">UiPassSelectAnSDRoadWith</a></td><td>请选择已开启道路曲线的 S&amp;D 道路。</td><td lang="en">Select an S&amp;D road with Road curves enabled.</td></tr>
+<tr id="UiPassTurnTrackingOffToChangePasses"><td><a href="#UiPassTurnTrackingOffToChangePasses">UiPassTurnTrackingOffToChangePasses</a></td><td>请先关闭跟踪再更改分层。</td><td lang="en">Turn tracking off to change passes.</td></tr>
+<tr id="UiPassDesignChangedRescanOrClearThe"><td><a href="#UiPassDesignChangedRescanOrClearThe">UiPassDesignChangedRescanOrClearThe</a></td><td>设计已更改。请重新扫描或清除计划。</td><td lang="en">Design changed. Rescan or clear the plan.</td></tr>
+<tr id="UiPassIncompleteScanCheckGroundCoverageAnd"><td><a href="#UiPassIncompleteScanCheckGroundCoverageAnd">UiPassIncompleteScanCheckGroundCoverageAnd</a></td><td>扫描不完整。请检查地面覆盖和连接。</td><td lang="en">Incomplete scan. Check ground coverage and joins.</td></tr>
+<tr id="UiPassSelectThePlannedRoadToArm"><td><a href="#UiPassSelectThePlannedRoadToArm">UiPassSelectThePlannedRoadToArm</a></td><td>请选择计划中的道路以启用跟踪。</td><td lang="en">Select the planned road to arm tracking.</td></tr>
+<tr id="UiPassRescanSelectedRoad"><td><a href="#UiPassRescanSelectedRoad">UiPassRescanSelectedRoad</a></td><td>重新扫描所选道路</td><td lang="en">Rescan selected road</td></tr>
+<tr id="UiPassPlanPasses"><td><a href="#UiPassPlanPasses">UiPassPlanPasses</a></td><td>规划分层</td><td lang="en">Plan passes</td></tr>
+<tr id="UiPassClearPlan"><td><a href="#UiPassClearPlan">UiPassClearPlan</a></td><td>清除计划</td><td lang="en">Clear plan</td></tr>
+<tr id="UiPassTargetAtFinishedGrade"><td><a href="#UiPassTargetAtFinishedGrade">UiPassTargetAtFinishedGrade</a></td><td>目标为最终设计标高</td><td lang="en">Target at finished grade</td></tr>
+<tr id="UiPassStartFt"><td><a href="#UiPassStartFt">UiPassStartFt</a></td><td>起始 (ft)</td><td lang="en">Start (ft)</td></tr>
+<tr id="UiPassStartM"><td><a href="#UiPassStartM">UiPassStartM</a></td><td>起始 (m)</td><td lang="en">Start (m)</td></tr>
+<tr id="UiPassSetStartingOffset"><td><a href="#UiPassSetStartingOffset">UiPassSetStartingOffset</a></td><td>设置起始偏移</td><td lang="en">Set starting offset</td></tr>
+<tr id="UiPassCurrentPassInWorldCyan"><td><a href="#UiPassCurrentPassInWorldCyan">UiPassCurrentPassInWorldCyan</a></td><td>在世界中显示当前层（青色）</td><td lang="en">Current pass in World (cyan)</td></tr>
+<tr id="UiPassFinishedDesignInWorld"><td><a href="#UiPassFinishedDesignInWorld">UiPassFinishedDesignInWorld</a></td><td>在世界中显示最终设计</td><td lang="en">Finished design in World</td></tr>
+<tr id="UiPassTurnOnWorldToSeeThe"><td><a href="#UiPassTurnOnWorldToSeeThe">UiPassTurnOnWorldToSeeThe</a></td><td>开启世界显示以查看曲面。</td><td lang="en">Turn on World to see the surfaces.</td></tr>
+<tr id="UiPassCloseTheMapToSeeThis"><td><a href="#UiPassCloseTheMapToSeeThis">UiPassCloseTheMapToSeeThis</a></td><td>关闭地图查看当前层。地图显示最终设计标高。</td><td lang="en">Close the map to see this pass. The map shows finished grade.</td></tr>
+<tr id="UiPassUsePreviousToReturnToA"><td><a href="#UiPassUsePreviousToReturnToA">UiPassUsePreviousToReturnToA</a></td><td>点击“上一层”返回更高的开挖层。</td><td lang="en">Use Previous to return to a higher cut.</td></tr>
+<tr id="UiPassTheScanIncludesLinkedRoadsAnd"><td><a href="#UiPassTheScanIncludesLinkedRoadsAnd">UiPassTheScanIncludesLinkedRoadsAnd</a></td><td>扫描包括已连接的道路和场坪。采样点之间的开挖深度可能不同。</td><td lang="en">The scan includes linked roads and pads. Cut depths can vary between samples.</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-UiInspector">机器检查器 · Machine Inspector</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="UiInspectorFileDefaultsAndSavedOverridesDashes"><td><a href="#UiInspectorFileDefaultsAndSavedOverridesDashes">UiInspectorFileDefaultsAndSavedOverridesDashes</a></td><td>文件默认值和已保存的覆盖值。短横线表示未知。请在游戏中核对当前绑定。</td><td lang="en">File defaults and saved overrides. Dashes mean unknown. Check active bindings in Dirt Town.</td></tr>
+<tr id="UiInspectorNoMatchingControlDeclarationsOrOverrides"><td><a href="#UiInspectorNoMatchingControlDeclarationsOrOverrides">UiInspectorNoMatchingControlDeclarationsOrOverrides</a></td><td>未找到匹配的控制声明或覆盖值。</td><td lang="en">No matching control declarations or overrides.</td></tr>
+<tr id="UiInspectorControl"><td><a href="#UiInspectorControl">UiInspectorControl</a></td><td>控制</td><td lang="en">Control</td></tr>
+<tr id="UiInspectorKeyboard"><td><a href="#UiInspectorKeyboard">UiInspectorKeyboard</a></td><td>键盘</td><td lang="en">Keyboard</td></tr>
+<tr id="UiInspectorOverride"><td><a href="#UiInspectorOverride">UiInspectorOverride</a></td><td>覆盖值</td><td lang="en">Override</td></tr>
+<tr id="UiInspectorF8SamplesShowObservedPositionsThey"><td><a href="#UiInspectorF8SamplesShowObservedPositionsThey">UiInspectorF8SamplesShowObservedPositionsThey</a></td><td>F8 样本仅表示观测到的位置，不能确定机械极限。</td><td lang="en">F8 samples show observed positions. They do not establish mechanical limits.</td></tr>
+<tr id="UiInspectorNoJointReadingsYet"><td><a href="#UiInspectorNoJointReadingsYet">UiInspectorNoJointReadingsYet</a></td><td>暂无关节读数。</td><td lang="en">No joint readings yet.</td></tr>
+<tr id="UiInspectorJointControl"><td><a href="#UiInspectorJointControl">UiInspectorJointControl</a></td><td>关节 / 控制</td><td lang="en">Joint / control</td></tr>
+<tr id="UiInspectorDeclared"><td><a href="#UiInspectorDeclared">UiInspectorDeclared</a></td><td>声明值</td><td lang="en">Declared</td></tr>
+<tr id="UiInspectorLastF8"><td><a href="#UiInspectorLastF8">UiInspectorLastF8</a></td><td>上次 F8</td><td lang="en">Last F8</td></tr>
+<tr id="UiInspectorObserved"><td><a href="#UiInspectorObserved">UiInspectorObserved</a></td><td>实测</td><td lang="en">Observed</td></tr>
+<tr id="UiInspectorRawScalarInputChannelsCanInclude"><td><a href="#UiInspectorRawScalarInputChannelsCanInclude">UiInspectorRawScalarInputChannelsCanInclude</a></td><td>原始输入通道可能包含未使用的控制。移动一个控制后按 F8 比较。</td><td lang="en">Raw scalar input channels can include unused controls. Move one control and press F8 to compare.</td></tr>
+<tr id="UiInspectorInput"><td><a href="#UiInspectorInput">UiInspectorInput</a></td><td>输入</td><td lang="en">Input</td></tr>
+<tr id="UiInspectorSDMachineInspector"><td><a href="#UiInspectorSDMachineInspector">UiInspectorSDMachineInspector</a></td><td>S&amp;D  /  机器检查器</td><td lang="en">S&amp;D  /  MACHINE INSPECTOR</td></tr>
+<tr id="UiInspectorNoLiveCuttingEdge"><td><a href="#UiInspectorNoLiveCuttingEdge">UiInspectorNoLiveCuttingEdge</a></td><td>无实时刃口数据</td><td lang="en">No live cutting edge</td></tr>
+<tr id="UiInspectorObserve"><td><a href="#UiInspectorObserve">UiInspectorObserve</a></td><td>观察</td><td lang="en">Observe</td></tr>
+<tr id="UiInspectorResetSamples"><td><a href="#UiInspectorResetSamples">UiInspectorResetSamples</a></td><td>重置样本</td><td lang="en">Reset samples</td></tr>
+<tr id="UiInspectorExportJson"><td><a href="#UiInspectorExportJson">UiInspectorExportJson</a></td><td>导出 JSON</td><td lang="en">Export JSON</td></tr>
+<tr id="UiInspectorF8CreatesAGameDumpAnd"><td><a href="#UiInspectorF8CreatesAGameDumpAnd">UiInspectorF8CreatesAGameDumpAnd</a></td><td>按 F8 创建游戏转储并添加一个样本。</td><td lang="en">F8 creates a game dump and adds one sample.</td></tr>
+<tr id="UiInspectorJoints"><td><a href="#UiInspectorJoints">UiInspectorJoints</a></td><td>关节</td><td lang="en">Joints</td></tr>
+<tr id="UiInspectorControls"><td><a href="#UiInspectorControls">UiInspectorControls</a></td><td>控制项</td><td lang="en">Controls</td></tr>
+<tr id="UiInspectorInputs"><td><a href="#UiInspectorInputs">UiInspectorInputs</a></td><td>输入项</td><td lang="en">Inputs</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-UiWheel">轮盘提示 · Radial prompts</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="UiWheelAimAtAnSDPoint"><td><a href="#UiWheelAimAtAnSDPoint">UiWheelAimAtAnSDPoint</a></td><td>请先对准 S&amp;D 点</td><td lang="en">Aim at an S&amp;D point first</td></tr>
+<tr id="UiWheelAimAtAGameStakeFirst"><td><a href="#UiWheelAimAtAGameStakeFirst">UiWheelAimAtAGameStakeFirst</a></td><td>请先对准游戏标桩</td><td lang="en">Aim at a game stake first</td></tr>
+<tr id="UiWheelChooseAnElementOrNewFor"><td><a href="#UiWheelChooseAnElementOrNewFor">UiWheelChooseAnElementOrNewFor</a></td><td>选择要素或点击“新建”创建道路</td><td lang="en">Choose an element or New for a road</td></tr>
+<tr id="UiWheelClickAGameStakeColour"><td><a href="#UiWheelClickAGameStakeColour">UiWheelClickAGameStakeColour</a></td><td>点击游戏标桩颜色</td><td lang="en">Click a game stake colour</td></tr>
+<tr id="UiWheelSelectHub"><td><a href="#UiWheelSelectHub">UiWheelSelectHub</a></td><td>选择</td><td lang="en">Select</td></tr>
+<tr id="UiWheelUnavailableHere"><td><a href="#UiWheelUnavailableHere">UiWheelUnavailableHere</a></td><td>此处不可用</td><td lang="en">Unavailable here</td></tr>
+<tr id="UiWheelNew"><td><a href="#UiWheelNew">UiWheelNew</a></td><td>新建</td><td lang="en">New</td></tr>
+<tr id="UiWheelPage"><td><a href="#UiWheelPage">UiWheelPage</a></td><td>选择要素   {0}/{1}   滚动查看更多</td><td lang="en">Choose element   {0}/{1}   Scroll for more</td></tr>
+<tr id="UiWheelPlace"><td><a href="#UiWheelPlace">UiWheelPlace</a></td><td>在脚下放置新的 {0} 标桩</td><td lang="en">Place a new {0} stake at your feet</td></tr>
+<tr id="UiWheelPoint"><td><a href="#UiWheelPoint">UiWheelPoint</a></td><td>{0} 点 {1}</td><td lang="en">{0} point {1}</td></tr>
+<tr id="UiWheelSame"><td><a href="#UiWheelSame">UiWheelSame</a></td><td>{0}   已在此处，无需移动。</td><td lang="en">{0}   Already here. No change.</td></tr>
+<tr id="UiWheelMove"><td><a href="#UiWheelMove">UiWheelMove</a></td><td>移动 {0}   {1} {2}   松开移动</td><td lang="en">Move {0}   {1} {2}   Release to move</td></tr>
+<tr id="UiWheelScroll"><td><a href="#UiWheelScroll">UiWheelScroll</a></td><td>{0}   向上滚动增大，向下滚动减小</td><td lang="en">{0}   Scroll up to increase, down to decrease</td></tr>
+<tr id="UiWheelUnavailable"><td><a href="#UiWheelUnavailable">UiWheelUnavailable</a></td><td>{0}   此处无法调整{1}</td><td lang="en">{0}   {1} unavailable here</td></tr>
+<tr id="UiWheelGround"><td><a href="#UiWheelGround">UiWheelGround</a></td><td>将 {0} 贴地   {1} {2} ({3})</td><td lang="en">Snap {0} to the ground   {1} {2} ({3})</td></tr>
+<tr id="UiWheelMissing"><td><a href="#UiWheelMissing">UiWheelMissing</a></td><td>{0}   此点下方没有地面</td><td lang="en">{0}   No ground under this point</td></tr>
+<tr id="UiWheelDelete"><td><a href="#UiWheelDelete">UiWheelDelete</a></td><td>松开删除 {0}</td><td lang="en">Release to delete {0}</td></tr>
+<tr id="UiWheelSelect"><td><a href="#UiWheelSelect">UiWheelSelect</a></td><td>松开选择 {0}   Esc 取消   在此滚动打开道路工具</td><td lang="en">Release to select {0}   Esc cancels   Scroll here for Road tools</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-UiRadial">轮盘 · Radial menus</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="UiRadialHeight"><td><a href="#UiRadialHeight">UiRadialHeight</a></td><td>标高</td><td lang="en">Height</td></tr>
+<tr id="UiRadialRadius"><td><a href="#UiRadialRadius">UiRadialRadius</a></td><td>半径</td><td lang="en">Radius</td></tr>
+<tr id="UiRadialBank"><td><a href="#UiRadialBank">UiRadialBank</a></td><td>超高</td><td lang="en">Bank</td></tr>
+<tr id="UiRadialGradeBreak"><td><a href="#UiRadialGradeBreak">UiRadialGradeBreak</a></td><td>变坡点</td><td lang="en">Grade break</td></tr>
+<tr id="UiRadialPlace"><td><a href="#UiRadialPlace">UiRadialPlace</a></td><td>放置</td><td lang="en">Place</td></tr>
+<tr id="UiRadialMove"><td><a href="#UiRadialMove">UiRadialMove</a></td><td>移动</td><td lang="en">Move</td></tr>
+<tr id="UiRadialRoadWidth"><td><a href="#UiRadialRoadWidth">UiRadialRoadWidth</a></td><td>道路宽度</td><td lang="en">Road width</td></tr>
+<tr id="UiRadialRoadEdge"><td><a href="#UiRadialRoadEdge">UiRadialRoadEdge</a></td><td>道路边缘</td><td lang="en">Road edge</td></tr>
+<tr id="UiRadialLegWidth"><td><a href="#UiRadialLegWidth">UiRadialLegWidth</a></td><td>路段宽度</td><td lang="en">Leg width</td></tr>
+<tr id="UiRadialCurveRing"><td><a href="#UiRadialCurveRing">UiRadialCurveRing</a></td><td>曲线环</td><td lang="en">Curve ring</td></tr>
+<tr id="UiRadialLevel"><td><a href="#UiRadialLevel">UiRadialLevel</a></td><td>等高</td><td lang="en">Level</td></tr>
+<tr id="UiRadialBefore"><td><a href="#UiRadialBefore">UiRadialBefore</a></td><td>之前</td><td lang="en">Before</td></tr>
+<tr id="UiRadialAfter"><td><a href="#UiRadialAfter">UiRadialAfter</a></td><td>之后</td><td lang="en">After</td></tr>
+<tr id="UiRadialReleaseAndReopenToEdit"><td><a href="#UiRadialReleaseAndReopenToEdit">UiRadialReleaseAndReopenToEdit</a></td><td>松开后重新打开以编辑。</td><td lang="en">Release and reopen to edit.</td></tr>
+<tr id="UiRadialRoadTools22AimAt"><td><a href="#UiRadialRoadTools22AimAt">UiRadialRoadTools22AimAt</a></td><td>道路工具 2/2   对准一个点，在中心滚动返回主页</td><td lang="en">Road tools 2/2   Aim at a point   Scroll in the centre for the main page</td></tr>
+<tr id="UiRadialRoadTools22ScrollIn"><td><a href="#UiRadialRoadTools22ScrollIn">UiRadialRoadTools22ScrollIn</a></td><td>道路工具 2/2   在中心滚动返回主页</td><td lang="en">Road tools 2/2   Scroll in the centre for the main page</td></tr>
+<tr id="UiRadialReleaseToCancel"><td><a href="#UiRadialReleaseToCancel">UiRadialReleaseToCancel</a></td><td>松开取消</td><td lang="en">Release to cancel</td></tr>
+<tr id="UiRadialRoadTools22ReleaseTo"><td><a href="#UiRadialRoadTools22ReleaseTo">UiRadialRoadTools22ReleaseTo</a></td><td>道路工具 2/2   松开取消</td><td lang="en">Road tools 2/2   Release to cancel</td></tr>
+<tr id="UiRadialRoadTools22ScrollUp"><td><a href="#UiRadialRoadTools22ScrollUp">UiRadialRoadTools22ScrollUp</a></td><td>道路工具 2/2   向上滚动加宽，向下滚动收窄</td><td lang="en">Road tools 2/2   Scroll up to widen, down to narrow</td></tr>
+<tr id="UiRadialRoadTools22ReleaseToMore"><td><a href="#UiRadialRoadTools22ReleaseToMore">UiRadialRoadTools22ReleaseToMore</a></td><td>道路工具 2/2   松开设为等高</td><td lang="en">Road tools 2/2   Release to level</td></tr>
+<tr id="UiRadialRoadTools22ReleaseToMoreMore"><td><a href="#UiRadialRoadTools22ReleaseToMoreMore">UiRadialRoadTools22ReleaseToMoreMore</a></td><td>道路工具 2/2   松开捕捉</td><td lang="en">Road tools 2/2   Release to snap</td></tr>
+<tr id="UiRadialReleaseToClose"><td><a href="#UiRadialReleaseToClose">UiRadialReleaseToClose</a></td><td>松开关闭</td><td lang="en">Release to close</td></tr>
+<tr id="UiRadialReleaseToChooseAnElement"><td><a href="#UiRadialReleaseToChooseAnElement">UiRadialReleaseToChooseAnElement</a></td><td>松开选择要素</td><td lang="en">Release to choose an element</td></tr>
+<tr id="UiRadialReleaseToChooseAColour"><td><a href="#UiRadialReleaseToChooseAColour">UiRadialReleaseToChooseAColour</a></td><td>松开选择颜色</td><td lang="en">Release to choose a colour</td></tr>
+<tr id="UiRadialAimAtAnSDPoint"><td><a href="#UiRadialAimAtAnSDPoint">UiRadialAimAtAnSDPoint</a></td><td>对准 S&amp;D 点或使用“放置”</td><td lang="en">Aim at an S&amp;D point or use Place</td></tr>
+<tr id="UiRadialAimAtAGameStakeOr"><td><a href="#UiRadialAimAtAGameStakeOr">UiRadialAimAtAGameStakeOr</a></td><td>对准游戏标桩或使用“放置”</td><td lang="en">Aim at a game stake or use Place</td></tr>
+<tr id="UiRadialReleaseToCancelScrollHereFor"><td><a href="#UiRadialReleaseToCancelScrollHereFor">UiRadialReleaseToCancelScrollHereFor</a></td><td>松开取消，在此滚动查看道路工具</td><td lang="en">Release to cancel   Scroll here for Road tools</td></tr>
+<tr id="UiRadialMoveUnavailableHere"><td><a href="#UiRadialMoveUnavailableHere">UiRadialMoveUnavailableHere</a></td><td>此处无法移动</td><td lang="en">Move unavailable here</td></tr>
+<tr id="UiRadialNoRoomForThisStakeHere"><td><a href="#UiRadialNoRoomForThisStakeHere">UiRadialNoRoomForThisStakeHere</a></td><td>此处空间不足，无法放置标桩</td><td lang="en">No room for this stake here</td></tr>
+<tr id="UiRadialChooseARoadBendToChange"><td><a href="#UiRadialChooseARoadBendToChange">UiRadialChooseARoadBendToChange</a></td><td>请选择道路弯道以更改半径或超高。</td><td lang="en">Choose a road bend to change radius or bank.</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-UiKeys">快捷键 · Keys</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="UiKeysSurveySlip"><td><a href="#UiKeysSurveySlip">UiKeysSurveySlip</a></td><td>测量单</td><td lang="en">survey slip</td></tr>
+<tr id="UiKeysMapWindow"><td><a href="#UiKeysMapWindow">UiKeysMapWindow</a></td><td>地图窗口</td><td lang="en">map window</td></tr>
+<tr id="UiKeysHudKeyCard"><td><a href="#UiKeysHudKeyCard">UiKeysHudKeyCard</a></td><td>HUD 快捷键表</td><td lang="en">HUD key card</td></tr>
+<tr id="UiKeysFullLiteMinimapOnly"><td><a href="#UiKeysFullLiteMinimapOnly">UiKeysFullLiteMinimapOnly</a></td><td>完整 / 精简 / 仅小地图</td><td lang="en">Full / Lite / Minimap only</td></tr>
+<tr id="UiKeysSwitchDesignSourceSolo"><td><a href="#UiKeysSwitchDesignSourceSolo">UiKeysSwitchDesignSourceSolo</a></td><td>切换设计来源（单人）</td><td lang="en">switch design source (solo)</td></tr>
+<tr id="UiKeysSDContourTracking"><td><a href="#UiKeysSDContourTracking">UiKeysSDContourTracking</a></td><td>S&amp;D 等高线跟踪</td><td lang="en">S&amp;D contour tracking</td></tr>
+<tr id="UiKeysChooseAMachineSolo"><td><a href="#UiKeysChooseAMachineSolo">UiKeysChooseAMachineSolo</a></td><td>选择机器（单人）</td><td lang="en">choose a machine (solo)</td></tr>
+<tr id="UiKeysNextMachineSolo"><td><a href="#UiKeysNextMachineSolo">UiKeysNextMachineSolo</a></td><td>下一台机器（单人）</td><td lang="en">next machine (solo)</td></tr>
+<tr id="UiKeysPreviousMachineSolo"><td><a href="#UiKeysPreviousMachineSolo">UiKeysPreviousMachineSolo</a></td><td>上一台机器（单人）</td><td lang="en">previous machine (solo)</td></tr>
+<tr id="UiKeysReturnToLastMachineSolo"><td><a href="#UiKeysReturnToLastMachineSolo">UiKeysReturnToLastMachineSolo</a></td><td>返回上次的机器（单人）</td><td lang="en">return to last machine (solo)</td></tr>
+<tr id="UiKeysMachineInspectorSolo"><td><a href="#UiKeysMachineInspectorSolo">UiKeysMachineInspectorSolo</a></td><td>机器检查器（单人）</td><td lang="en">machine inspector (solo)</td></tr>
+<tr id="UiKeysCalibrateVehicleTool"><td><a href="#UiKeysCalibrateVehicleTool">UiKeysCalibrateVehicleTool</a></td><td>校准车辆工具</td><td lang="en">Calibrate vehicle tool</td></tr>
+<tr id="UiKeysDesignInWorld"><td><a href="#UiKeysDesignInWorld">UiKeysDesignInWorld</a></td><td>在世界中显示设计</td><td lang="en">design in world</td></tr>
+<tr id="UiKeysWorldDepthSeeThrough"><td><a href="#UiKeysWorldDepthSeeThrough">UiKeysWorldDepthSeeThrough</a></td><td>世界深度 / 透视</td><td lang="en">world depth / see-through</td></tr>
+<tr id="UiKeysWorldDetail"><td><a href="#UiKeysWorldDetail">UiKeysWorldDetail</a></td><td>世界细节</td><td lang="en">world detail</td></tr>
+<tr id="UiKeysCutFillVolumesShiftDetail"><td><a href="#UiKeysCutFillVolumesShiftDetail">UiKeysCutFillVolumesShiftDetail</a></td><td>挖填方量（Shift 查看详情）</td><td lang="en">cut / fill volumes (Shift: detail)</td></tr>
+<tr id="UiKeysCaptureOriginalGround"><td><a href="#UiKeysCaptureOriginalGround">UiKeysCaptureOriginalGround</a></td><td>记录原始地面</td><td lang="en">capture original ground</td></tr>
+<tr id="UiKeysIncreaseSurveyRadius"><td><a href="#UiKeysIncreaseSurveyRadius">UiKeysIncreaseSurveyRadius</a></td><td>增大测量半径</td><td lang="en">increase survey radius</td></tr>
+<tr id="UiKeysDecreaseSurveyRadius"><td><a href="#UiKeysDecreaseSurveyRadius">UiKeysDecreaseSurveyRadius</a></td><td>减小测量半径</td><td lang="en">decrease survey radius</td></tr>
+<tr id="UiKeysTemporaryTestRoadSolo"><td><a href="#UiKeysTemporaryTestRoadSolo">UiKeysTemporaryTestRoadSolo</a></td><td>临时测试道路（单人）</td><td lang="en">temporary test road (solo)</td></tr>
+<tr id="UiKeysPreviousStake"><td><a href="#UiKeysPreviousStake">UiKeysPreviousStake</a></td><td>上一个标桩</td><td lang="en">previous stake</td></tr>
+<tr id="UiKeysNextStake"><td><a href="#UiKeysNextStake">UiKeysNextStake</a></td><td>下一个标桩</td><td lang="en">next stake</td></tr>
+<tr id="UiKeysNextColour"><td><a href="#UiKeysNextColour">UiKeysNextColour</a></td><td>下一种颜色</td><td lang="en">next colour</td></tr>
+<tr id="UiKeysNearestStake"><td><a href="#UiKeysNearestStake">UiKeysNearestStake</a></td><td>最近的标桩</td><td lang="en">nearest stake</td></tr>
+<tr id="UiKeysSelectNoStake"><td><a href="#UiKeysSelectNoStake">UiKeysSelectNoStake</a></td><td>取消选择标桩</td><td lang="en">select no stake</td></tr>
+<tr id="UiKeysSelectHoldRadial"><td><a href="#UiKeysSelectHoldRadial">UiKeysSelectHoldRadial</a></td><td>选择（长按打开轮盘）</td><td lang="en">select (hold: radial)</td></tr>
+<tr id="UiKeys5ButtonSelectHoldRadial"><td><a href="#UiKeys5ButtonSelectHoldRadial">UiKeys5ButtonSelectHoldRadial</a></td><td>五键鼠标选择 / 长按打开轮盘</td><td lang="en">5-button select / hold radial</td></tr>
+<tr id="UiKeys5ButtonClearSelection"><td><a href="#UiKeys5ButtonClearSelection">UiKeys5ButtonClearSelection</a></td><td>五键鼠标清除选择</td><td lang="en">5-button clear selection</td></tr>
+<tr id="UiKeys3ButtonSelectHoldRadial"><td><a href="#UiKeys3ButtonSelectHoldRadial">UiKeys3ButtonSelectHoldRadial</a></td><td>三键鼠标选择 / 长按打开轮盘</td><td lang="en">3-button select / hold radial</td></tr>
+<tr id="UiKeys3ButtonClearSelection"><td><a href="#UiKeys3ButtonClearSelection">UiKeys3ButtonClearSelection</a></td><td>三键鼠标清除选择</td><td lang="en">3-button clear selection</td></tr>
+<tr id="UiKeysClearSelection"><td><a href="#UiKeysClearSelection">UiKeysClearSelection</a></td><td>清除选择</td><td lang="en">clear selection</td></tr>
+<tr id="UiKeysRaiseByEditStep"><td><a href="#UiKeysRaiseByEditStep">UiKeysRaiseByEditStep</a></td><td>按编辑步长升高</td><td lang="en">raise by edit step</td></tr>
+<tr id="UiKeysLowerByEditStep"><td><a href="#UiKeysLowerByEditStep">UiKeysLowerByEditStep</a></td><td>按编辑步长降低</td><td lang="en">lower by edit step</td></tr>
+<tr id="UiKeysTypeAHeight"><td><a href="#UiKeysTypeAHeight">UiKeysTypeAHeight</a></td><td>输入标高</td><td lang="en">type a height</td></tr>
+<tr id="UiKeysLevelTheColour"><td><a href="#UiKeysLevelTheColour">UiKeysLevelTheColour</a></td><td>将同色点调至等高</td><td lang="en">level the colour</td></tr>
+<tr id="UiKeysRampTheRoad"><td><a href="#UiKeysRampTheRoad">UiKeysRampTheRoad</a></td><td>设置道路坡道</td><td lang="en">ramp the road</td></tr>
+<tr id="UiKeysMoveToWhereIStand"><td><a href="#UiKeysMoveToWhereIStand">UiKeysMoveToWhereIStand</a></td><td>移到我的位置</td><td lang="en">move to where I stand</td></tr>
+<tr id="UiKeysSnapOntoARing"><td><a href="#UiKeysSnapOntoARing">UiKeysSnapOntoARing</a></td><td>捕捉到圆环</td><td lang="en">snap onto a ring</td></tr>
+<tr id="UiKeysSnapOntoRoadEdge"><td><a href="#UiKeysSnapOntoRoadEdge">UiKeysSnapOntoRoadEdge</a></td><td>捕捉到道路边缘</td><td lang="en">snap onto road edge</td></tr>
+<tr id="UiKeysDeleteTheStick"><td><a href="#UiKeysDeleteTheStick">UiKeysDeleteTheStick</a></td><td>删除标桩</td><td lang="en">delete the stick</td></tr>
+<tr id="UiKeysUndo"><td><a href="#UiKeysUndo">UiKeysUndo</a></td><td>撤销</td><td lang="en">undo</td></tr>
+<tr id="UiKeysRedo"><td><a href="#UiKeysRedo">UiKeysRedo</a></td><td>重做</td><td lang="en">redo</td></tr>
+<tr id="UiKeysBendRadiusBigger"><td><a href="#UiKeysBendRadiusBigger">UiKeysBendRadiusBigger</a></td><td>增大弯道半径</td><td lang="en">bend radius bigger</td></tr>
+<tr id="UiKeysBendRadiusSmaller"><td><a href="#UiKeysBendRadiusSmaller">UiKeysBendRadiusSmaller</a></td><td>减小弯道半径</td><td lang="en">bend radius smaller</td></tr>
+<tr id="UiKeysSticksOnEveryRing"><td><a href="#UiKeysSticksOnEveryRing">UiKeysSticksOnEveryRing</a></td><td>在每个圆环放置标桩</td><td lang="en">sticks on every ring</td></tr>
+<tr id="UiKeysBakeBankToAPad"><td><a href="#UiKeysBakeBankToAPad">UiKeysBakeBankToAPad</a></td><td>将超高烘焙为场坪</td><td lang="en">bake bank to a pad</td></tr>
+<tr id="UiKeysLoopRoadOnTidy"><td><a href="#UiKeysLoopRoadOnTidy">UiKeysLoopRoadOnTidy</a></td><td>闭合道路 / 整理</td><td lang="en">loop road on / tidy</td></tr>
+<tr id="UiKeysLoopSwapWithNext"><td><a href="#UiKeysLoopSwapWithNext">UiKeysLoopSwapWithNext</a></td><td>环路：与下一点交换</td><td lang="en">loop: swap with next</td></tr>
+<tr id="UiKeysExportShareFile"><td><a href="#UiKeysExportShareFile">UiKeysExportShareFile</a></td><td>导出 / 分享文件</td><td lang="en">export / share file</td></tr>
+<tr id="UiKeysImportSharedDesign"><td><a href="#UiKeysImportSharedDesign">UiKeysImportSharedDesign</a></td><td>导入分享的设计</td><td lang="en">import shared design</td></tr>
+<tr id="UiKeysGroupOwnersMp"><td><a href="#UiKeysGroupOwnersMp">UiKeysGroupOwnersMp</a></td><td>组所有者（多人）</td><td lang="en">group owners (MP)</td></tr>
+<tr id="UiKeysBookmarkF8DebugMode"><td><a href="#UiKeysBookmarkF8DebugMode">UiKeysBookmarkF8DebugMode</a></td><td>书签 + F8（调试模式）</td><td lang="en">bookmark + F8 (debug mode)</td></tr>
+<tr id="UiKeysMovePointOrPanAlwaysPan"><td><a href="#UiKeysMovePointOrPanAlwaysPan">UiKeysMovePointOrPanAlwaysPan</a></td><td>移动点或平移 / 始终平移</td><td lang="en">move point or pan / always pan</td></tr>
+<tr id="UiKeysMovePointSnapToPointOr"><td><a href="#UiKeysMovePointSnapToPointOr">UiKeysMovePointSnapToPointOr</a></td><td>移动点 / 捕捉点或圆环</td><td lang="en">move point / snap to point or ring</td></tr>
+<tr id="UiKeysDeletePointCancelOrDeselect"><td><a href="#UiKeysDeletePointCancelOrDeselect">UiKeysDeletePointCancelOrDeselect</a></td><td>删除点 / 取消或取消选择</td><td lang="en">delete point / cancel or deselect</td></tr>
+<tr id="UiKeysCloseOpenRoadLoop"><td><a href="#UiKeysCloseOpenRoadLoop">UiKeysCloseOpenRoadLoop</a></td><td>闭合 / 断开环路</td><td lang="en">close / open road loop</td></tr>
+<tr id="UiKeysNewRoadFromCurveRings"><td><a href="#UiKeysNewRoadFromCurveRings">UiKeysNewRoadFromCurveRings</a></td><td>用曲线环新建道路</td><td lang="en">new road from curve rings</td></tr>
+<tr id="UiKeysSwapLoopPoints"><td><a href="#UiKeysSwapLoopPoints">UiKeysSwapLoopPoints</a></td><td>交换环路点</td><td lang="en">swap loop points</td></tr>
+<tr id="UiKeysExportSDProjectAndCad"><td><a href="#UiKeysExportSDProjectAndCad">UiKeysExportSDProjectAndCad</a></td><td>导出 S&amp;D 项目和 CAD</td><td lang="en">export S&amp;D project and CAD</td></tr>
+<tr id="UiKeysAddASharedDesign"><td><a href="#UiKeysAddASharedDesign">UiKeysAddASharedDesign</a></td><td>添加分享的设计</td><td lang="en">add a shared design</td></tr>
+<tr id="UiKeysPreviousPoint"><td><a href="#UiKeysPreviousPoint">UiKeysPreviousPoint</a></td><td>上一个点</td><td lang="en">previous point</td></tr>
+<tr id="UiKeysNextPoint"><td><a href="#UiKeysNextPoint">UiKeysNextPoint</a></td><td>下一个点</td><td lang="en">next point</td></tr>
+<tr id="UiKeysNextElement"><td><a href="#UiKeysNextElement">UiKeysNextElement</a></td><td>下一个要素</td><td lang="en">next element</td></tr>
+<tr id="UiKeysNearestPoint"><td><a href="#UiKeysNearestPoint">UiKeysNearestPoint</a></td><td>最近的点</td><td lang="en">nearest point</td></tr>
+<tr id="UiKeysSelectNoPoint"><td><a href="#UiKeysSelectNoPoint">UiKeysSelectNoPoint</a></td><td>取消选择点</td><td lang="en">select no point</td></tr>
+<tr id="UiKeysLevelTheElement"><td><a href="#UiKeysLevelTheElement">UiKeysLevelTheElement</a></td><td>将要素调至等高</td><td lang="en">level the element</td></tr>
+<tr id="UiKeysDeleteThePoint"><td><a href="#UiKeysDeleteThePoint">UiKeysDeleteThePoint</a></td><td>删除点</td><td lang="en">delete the point</td></tr>
+<tr id="UiKeysShareMp"><td><a href="#UiKeysShareMp">UiKeysShareMp</a></td><td>分享与多人</td><td lang="en">SHARE &amp; MP</td></tr>
+<tr id="UiKeysEditSticks"><td><a href="#UiKeysEditSticks">UiKeysEditSticks</a></td><td>编辑标桩</td><td lang="en">EDIT STICKS</td></tr>
+<tr id="UiKeysShare"><td><a href="#UiKeysShare">UiKeysShare</a></td><td>分享</td><td lang="en">SHARE</td></tr>
+<tr id="UiKeysEditPoints"><td><a href="#UiKeysEditPoints">UiKeysEditPoints</a></td><td>编辑点</td><td lang="en">EDIT POINTS</td></tr>
+<tr id="UiKeysStick"><td><a href="#UiKeysStick">UiKeysStick</a></td><td>摇杆</td><td lang="en">Stick</td></tr>
+<tr id="UiKeysLetters"><td><a href="#UiKeysLetters">UiKeysLetters</a></td><td>字母</td><td lang="en">Letters</td></tr>
+<tr id="UiKeysNumbers"><td><a href="#UiKeysNumbers">UiKeysNumbers</a></td><td>数字</td><td lang="en">Numbers</td></tr>
+<tr id="UiKeysNumpad"><td><a href="#UiKeysNumpad">UiKeysNumpad</a></td><td>小键盘</td><td lang="en">Numpad</td></tr>
+<tr id="UiKeysFunction"><td><a href="#UiKeysFunction">UiKeysFunction</a></td><td>功能键</td><td lang="en">Function</td></tr>
+<tr id="UiKeysMouse"><td><a href="#UiKeysMouse">UiKeysMouse</a></td><td>鼠标</td><td lang="en">Mouse</td></tr>
+<tr id="UiKeysOther"><td><a href="#UiKeysOther">UiKeysOther</a></td><td>其他</td><td lang="en">Other</td></tr>
+<tr id="UiKeysEveryone"><td><a href="#UiKeysEveryone">UiKeysEveryone</a></td><td>所有人</td><td lang="en">everyone</td></tr>
+<tr id="UiKeysHostOnly"><td><a href="#UiKeysHostOnly">UiKeysHostOnly</a></td><td>仅主机</td><td lang="en">host only</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-UiCard">快捷键表 · Key card</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="UiCardThisCard"><td><a href="#UiCardThisCard">UiCardThisCard</a></td><td>此快捷键表</td><td lang="en">this card</td></tr>
+<tr id="UiCardCycleSlipView"><td><a href="#UiCardCycleSlipView">UiCardCycleSlipView</a></td><td>切换测量单视图</td><td lang="en">cycle slip view</td></tr>
+<tr id="UiCardWorldOverlay"><td><a href="#UiCardWorldOverlay">UiCardWorldOverlay</a></td><td>世界叠加层</td><td lang="en">world overlay</td></tr>
+<tr id="UiCardOverlayDepth"><td><a href="#UiCardOverlayDepth">UiCardOverlayDepth</a></td><td>叠加层深度</td><td lang="en">overlay depth</td></tr>
+<tr id="UiCardCutFill"><td><a href="#UiCardCutFill">UiCardCutFill</a></td><td>挖填方</td><td lang="en">cut / fill</td></tr>
+<tr id="UiCardCutFillDetail"><td><a href="#UiCardCutFillDetail">UiCardCutFillDetail</a></td><td>挖填方详情</td><td lang="en">cut / fill detail</td></tr>
+<tr id="UiCardSDSolo"><td><a href="#UiCardSDSolo">UiCardSDSolo</a></td><td>S&amp;D（单人）</td><td lang="en">S&amp;D (SOLO)</td></tr>
+<tr id="UiCardSwitchDesignSource"><td><a href="#UiCardSwitchDesignSource">UiCardSwitchDesignSource</a></td><td>切换设计来源</td><td lang="en">switch design source</td></tr>
+<tr id="UiCardImportASharedDesign"><td><a href="#UiCardImportASharedDesign">UiCardImportASharedDesign</a></td><td>导入分享的设计</td><td lang="en">import a shared design</td></tr>
+<tr id="UiCardGroupOwnersMultiplayer"><td><a href="#UiCardGroupOwnersMultiplayer">UiCardGroupOwnersMultiplayer</a></td><td>组所有者（多人）</td><td lang="en">group owners (multiplayer)</td></tr>
+<tr id="UiCardRoadCurves"><td><a href="#UiCardRoadCurves">UiCardRoadCurves</a></td><td>道路曲线</td><td lang="en">ROAD CURVES</td></tr>
+<tr id="UiCardLoopTidyTwiceOff"><td><a href="#UiCardLoopTidyTwiceOff">UiCardLoopTidyTwiceOff</a></td><td>闭合 / 整理（两次断开）</td><td lang="en">loop / tidy (twice off)</td></tr>
+<tr id="UiCardSwapLoopSticks"><td><a href="#UiCardSwapLoopSticks">UiCardSwapLoopSticks</a></td><td>交换环路标桩</td><td lang="en">swap loop sticks</td></tr>
+<tr id="UiCardRadialOnFoot"><td><a href="#UiCardRadialOnFoot">UiCardRadialOnFoot</a></td><td>步行轮盘</td><td lang="en">RADIAL ON FOOT</td></tr>
+<tr id="UiCardSelectHoldForRadial"><td><a href="#UiCardSelectHoldForRadial">UiCardSelectHoldForRadial</a></td><td>选择 / 长按打开轮盘</td><td lang="en">select / hold for radial</td></tr>
+<tr id="UiCard5ButtonSelect"><td><a href="#UiCard5ButtonSelect">UiCard5ButtonSelect</a></td><td>五键鼠标选择</td><td lang="en">5-button select</td></tr>
+<tr id="UiCard5ButtonDeselect"><td><a href="#UiCard5ButtonDeselect">UiCard5ButtonDeselect</a></td><td>五键鼠标取消选择</td><td lang="en">5-button deselect</td></tr>
+<tr id="UiCard3ButtonSelect"><td><a href="#UiCard3ButtonSelect">UiCard3ButtonSelect</a></td><td>三键鼠标选择</td><td lang="en">3-button select</td></tr>
+<tr id="UiCard3ButtonDeselect"><td><a href="#UiCard3ButtonDeselect">UiCard3ButtonDeselect</a></td><td>三键鼠标取消选择</td><td lang="en">3-button deselect</td></tr>
+<tr id="UiCardHoldForRadial"><td><a href="#UiCardHoldForRadial">UiCardHoldForRadial</a></td><td>长按打开轮盘</td><td lang="en">hold for radial</td></tr>
+<tr id="UiCardRaise"><td><a href="#UiCardRaise">UiCardRaise</a></td><td>升高</td><td lang="en">raise</td></tr>
+<tr id="UiCardLower"><td><a href="#UiCardLower">UiCardLower</a></td><td>降低</td><td lang="en">lower</td></tr>
+<tr id="UiCardSDPointsSelectedGameStake"><td><a href="#UiCardSDPointsSelectedGameStake">UiCardSDPointsSelectedGameStake</a></td><td>已选 S&amp;D 点。游戏标桩工具已隐藏。</td><td lang="en">S&amp;D points selected. Game stake tools are hidden.</td></tr>
+<tr id="UiCardClickToSelectOrPlaceRight"><td><a href="#UiCardClickToSelectOrPlaceRight">UiCardClickToSelectOrPlaceRight</a></td><td>点击选择或放置。右键打开菜单或取消。中键拖动平移，点击完成。长按选择键打开轮盘。请开启 Num Lock。地图 &gt; 快捷键 F1 &gt; 更改按键。</td><td lang="en">Click to select or place. Right-click for menus or cancel. Middle-drag to pan. Middle-click to finish. Hold select for radial. Enable Num Lock. Map &gt; Keys F1 &gt; Change keys.</td></tr>
+<tr id="UiCardMapClicksSelectOrPlaceRight"><td><a href="#UiCardMapClicksSelectOrPlaceRight">UiCardMapClicksSelectOrPlaceRight</a></td><td>在地图上点击选择或放置。右键取消工具、打开菜单或在空地清除选择。中键拖动平移，点击完成绘制。在地图或测量单切换来源。长按选择键打开轮盘。小键盘需开启 Num Lock。前往地图 &gt; 快捷键 F1 &gt; 更改按键。</td><td lang="en">Map clicks select or place. Right-click cancels a tool, opens a menu or clears selection on empty ground. Middle-drag pans, and middle-click finishes drawing. Switch sources on the map or slip. Hold a select key for the radial menu. Numpad shortcuts need Num Lock. Change shortcuts in Map &gt; Keys F1 &gt; Change keys.</td></tr>
+<tr id="UiCardKeys"><td><a href="#UiCardKeys">UiCardKeys</a></td><td>快捷键{0}</td><td lang="en">KEYS{0}</td></tr>
+<tr id="UiCardPoints"><td><a href="#UiCardPoints">UiCardPoints</a></td><td>快捷键 - S&amp;D 点{0}</td><td lang="en">KEYS - S&amp;D POINTS{0}</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Ui">工具与操作 · Tools and actions</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="UiMapShow"><td><a href="#UiMapShow">UiMapShow</a></td><td>显示</td><td lang="en">SHOW</td></tr>
 <tr id="UiMapHide"><td><a href="#UiMapHide">UiMapHide</a></td><td>隐藏</td><td lang="en">HIDE</td></tr>
 <tr id="UiMapRightEdge"><td><a href="#UiMapRightEdge">UiMapRightEdge</a></td><td>右边缘</td><td lang="en">right edge</td></tr>
@@ -658,222 +1085,8 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiActionsRoad"><td><a href="#UiActionsRoad">UiActionsRoad</a></td><td>道路</td><td lang="en">Road</td></tr>
 <tr id="UiActionsConfirmPlant"><td><a href="#UiActionsConfirmPlant">UiActionsConfirmPlant</a></td><td>确认放置</td><td lang="en">Confirm plant</td></tr>
 <tr id="UiActionsSelectedPoints"><td><a href="#UiActionsSelectedPoints">UiActionsSelectedPoints</a></td><td>所选点</td><td lang="en">Selected points</td></tr>
-<tr id="UiKeysSurveySlip"><td><a href="#UiKeysSurveySlip">UiKeysSurveySlip</a></td><td>测量单</td><td lang="en">survey slip</td></tr>
-<tr id="UiKeysMapWindow"><td><a href="#UiKeysMapWindow">UiKeysMapWindow</a></td><td>地图窗口</td><td lang="en">map window</td></tr>
-<tr id="UiKeysHudKeyCard"><td><a href="#UiKeysHudKeyCard">UiKeysHudKeyCard</a></td><td>HUD 快捷键表</td><td lang="en">HUD key card</td></tr>
-<tr id="UiKeysFullLiteMinimapOnly"><td><a href="#UiKeysFullLiteMinimapOnly">UiKeysFullLiteMinimapOnly</a></td><td>完整 / 精简 / 仅小地图</td><td lang="en">Full / Lite / Minimap only</td></tr>
-<tr id="UiKeysSwitchDesignSourceSolo"><td><a href="#UiKeysSwitchDesignSourceSolo">UiKeysSwitchDesignSourceSolo</a></td><td>切换设计来源（单人）</td><td lang="en">switch design source (solo)</td></tr>
-<tr id="UiKeysSDContourTracking"><td><a href="#UiKeysSDContourTracking">UiKeysSDContourTracking</a></td><td>S&amp;D 等高线跟踪</td><td lang="en">S&amp;D contour tracking</td></tr>
-<tr id="UiKeysChooseAMachineSolo"><td><a href="#UiKeysChooseAMachineSolo">UiKeysChooseAMachineSolo</a></td><td>选择机器（单人）</td><td lang="en">choose a machine (solo)</td></tr>
-<tr id="UiKeysNextMachineSolo"><td><a href="#UiKeysNextMachineSolo">UiKeysNextMachineSolo</a></td><td>下一台机器（单人）</td><td lang="en">next machine (solo)</td></tr>
-<tr id="UiKeysPreviousMachineSolo"><td><a href="#UiKeysPreviousMachineSolo">UiKeysPreviousMachineSolo</a></td><td>上一台机器（单人）</td><td lang="en">previous machine (solo)</td></tr>
-<tr id="UiKeysReturnToLastMachineSolo"><td><a href="#UiKeysReturnToLastMachineSolo">UiKeysReturnToLastMachineSolo</a></td><td>返回上次的机器（单人）</td><td lang="en">return to last machine (solo)</td></tr>
-<tr id="UiKeysMachineInspectorSolo"><td><a href="#UiKeysMachineInspectorSolo">UiKeysMachineInspectorSolo</a></td><td>机器检查器（单人）</td><td lang="en">machine inspector (solo)</td></tr>
-<tr id="UiKeysCalibrateVehicleTool"><td><a href="#UiKeysCalibrateVehicleTool">UiKeysCalibrateVehicleTool</a></td><td>校准车辆工具</td><td lang="en">Calibrate vehicle tool</td></tr>
-<tr id="UiKeysDesignInWorld"><td><a href="#UiKeysDesignInWorld">UiKeysDesignInWorld</a></td><td>在世界中显示设计</td><td lang="en">design in world</td></tr>
-<tr id="UiKeysWorldDepthSeeThrough"><td><a href="#UiKeysWorldDepthSeeThrough">UiKeysWorldDepthSeeThrough</a></td><td>世界深度 / 透视</td><td lang="en">world depth / see-through</td></tr>
-<tr id="UiKeysWorldDetail"><td><a href="#UiKeysWorldDetail">UiKeysWorldDetail</a></td><td>世界细节</td><td lang="en">world detail</td></tr>
-<tr id="UiKeysCutFillVolumesShiftDetail"><td><a href="#UiKeysCutFillVolumesShiftDetail">UiKeysCutFillVolumesShiftDetail</a></td><td>挖填方量（Shift 查看详情）</td><td lang="en">cut / fill volumes (Shift: detail)</td></tr>
-<tr id="UiKeysCaptureOriginalGround"><td><a href="#UiKeysCaptureOriginalGround">UiKeysCaptureOriginalGround</a></td><td>记录原始地面</td><td lang="en">capture original ground</td></tr>
-<tr id="UiKeysIncreaseSurveyRadius"><td><a href="#UiKeysIncreaseSurveyRadius">UiKeysIncreaseSurveyRadius</a></td><td>增大测量半径</td><td lang="en">increase survey radius</td></tr>
-<tr id="UiKeysDecreaseSurveyRadius"><td><a href="#UiKeysDecreaseSurveyRadius">UiKeysDecreaseSurveyRadius</a></td><td>减小测量半径</td><td lang="en">decrease survey radius</td></tr>
-<tr id="UiKeysTemporaryTestRoadSolo"><td><a href="#UiKeysTemporaryTestRoadSolo">UiKeysTemporaryTestRoadSolo</a></td><td>临时测试道路（单人）</td><td lang="en">temporary test road (solo)</td></tr>
-<tr id="UiKeysPreviousStake"><td><a href="#UiKeysPreviousStake">UiKeysPreviousStake</a></td><td>上一个标桩</td><td lang="en">previous stake</td></tr>
-<tr id="UiKeysNextStake"><td><a href="#UiKeysNextStake">UiKeysNextStake</a></td><td>下一个标桩</td><td lang="en">next stake</td></tr>
-<tr id="UiKeysNextColour"><td><a href="#UiKeysNextColour">UiKeysNextColour</a></td><td>下一种颜色</td><td lang="en">next colour</td></tr>
-<tr id="UiKeysNearestStake"><td><a href="#UiKeysNearestStake">UiKeysNearestStake</a></td><td>最近的标桩</td><td lang="en">nearest stake</td></tr>
-<tr id="UiKeysSelectNoStake"><td><a href="#UiKeysSelectNoStake">UiKeysSelectNoStake</a></td><td>取消选择标桩</td><td lang="en">select no stake</td></tr>
-<tr id="UiKeysSelectHoldRadial"><td><a href="#UiKeysSelectHoldRadial">UiKeysSelectHoldRadial</a></td><td>选择（长按打开轮盘）</td><td lang="en">select (hold: radial)</td></tr>
-<tr id="UiKeys5ButtonSelectHoldRadial"><td><a href="#UiKeys5ButtonSelectHoldRadial">UiKeys5ButtonSelectHoldRadial</a></td><td>五键鼠标选择 / 长按打开轮盘</td><td lang="en">5-button select / hold radial</td></tr>
-<tr id="UiKeys5ButtonClearSelection"><td><a href="#UiKeys5ButtonClearSelection">UiKeys5ButtonClearSelection</a></td><td>五键鼠标清除选择</td><td lang="en">5-button clear selection</td></tr>
-<tr id="UiKeys3ButtonSelectHoldRadial"><td><a href="#UiKeys3ButtonSelectHoldRadial">UiKeys3ButtonSelectHoldRadial</a></td><td>三键鼠标选择 / 长按打开轮盘</td><td lang="en">3-button select / hold radial</td></tr>
-<tr id="UiKeys3ButtonClearSelection"><td><a href="#UiKeys3ButtonClearSelection">UiKeys3ButtonClearSelection</a></td><td>三键鼠标清除选择</td><td lang="en">3-button clear selection</td></tr>
-<tr id="UiKeysClearSelection"><td><a href="#UiKeysClearSelection">UiKeysClearSelection</a></td><td>清除选择</td><td lang="en">clear selection</td></tr>
-<tr id="UiKeysRaiseByEditStep"><td><a href="#UiKeysRaiseByEditStep">UiKeysRaiseByEditStep</a></td><td>按编辑步长升高</td><td lang="en">raise by edit step</td></tr>
-<tr id="UiKeysLowerByEditStep"><td><a href="#UiKeysLowerByEditStep">UiKeysLowerByEditStep</a></td><td>按编辑步长降低</td><td lang="en">lower by edit step</td></tr>
-<tr id="UiKeysTypeAHeight"><td><a href="#UiKeysTypeAHeight">UiKeysTypeAHeight</a></td><td>输入标高</td><td lang="en">type a height</td></tr>
-<tr id="UiKeysLevelTheColour"><td><a href="#UiKeysLevelTheColour">UiKeysLevelTheColour</a></td><td>将同色点调至等高</td><td lang="en">level the colour</td></tr>
-<tr id="UiKeysRampTheRoad"><td><a href="#UiKeysRampTheRoad">UiKeysRampTheRoad</a></td><td>设置道路坡道</td><td lang="en">ramp the road</td></tr>
-<tr id="UiKeysMoveToWhereIStand"><td><a href="#UiKeysMoveToWhereIStand">UiKeysMoveToWhereIStand</a></td><td>移到我的位置</td><td lang="en">move to where I stand</td></tr>
-<tr id="UiKeysSnapOntoARing"><td><a href="#UiKeysSnapOntoARing">UiKeysSnapOntoARing</a></td><td>捕捉到圆环</td><td lang="en">snap onto a ring</td></tr>
-<tr id="UiKeysSnapOntoRoadEdge"><td><a href="#UiKeysSnapOntoRoadEdge">UiKeysSnapOntoRoadEdge</a></td><td>捕捉到道路边缘</td><td lang="en">snap onto road edge</td></tr>
-<tr id="UiKeysDeleteTheStick"><td><a href="#UiKeysDeleteTheStick">UiKeysDeleteTheStick</a></td><td>删除标桩</td><td lang="en">delete the stick</td></tr>
-<tr id="UiKeysUndo"><td><a href="#UiKeysUndo">UiKeysUndo</a></td><td>撤销</td><td lang="en">undo</td></tr>
-<tr id="UiKeysRedo"><td><a href="#UiKeysRedo">UiKeysRedo</a></td><td>重做</td><td lang="en">redo</td></tr>
-<tr id="UiKeysBendRadiusBigger"><td><a href="#UiKeysBendRadiusBigger">UiKeysBendRadiusBigger</a></td><td>增大弯道半径</td><td lang="en">bend radius bigger</td></tr>
-<tr id="UiKeysBendRadiusSmaller"><td><a href="#UiKeysBendRadiusSmaller">UiKeysBendRadiusSmaller</a></td><td>减小弯道半径</td><td lang="en">bend radius smaller</td></tr>
-<tr id="UiKeysSticksOnEveryRing"><td><a href="#UiKeysSticksOnEveryRing">UiKeysSticksOnEveryRing</a></td><td>在每个圆环放置标桩</td><td lang="en">sticks on every ring</td></tr>
-<tr id="UiKeysBakeBankToAPad"><td><a href="#UiKeysBakeBankToAPad">UiKeysBakeBankToAPad</a></td><td>将超高烘焙为场坪</td><td lang="en">bake bank to a pad</td></tr>
-<tr id="UiKeysLoopRoadOnTidy"><td><a href="#UiKeysLoopRoadOnTidy">UiKeysLoopRoadOnTidy</a></td><td>闭合道路 / 整理</td><td lang="en">loop road on / tidy</td></tr>
-<tr id="UiKeysLoopSwapWithNext"><td><a href="#UiKeysLoopSwapWithNext">UiKeysLoopSwapWithNext</a></td><td>环路：与下一点交换</td><td lang="en">loop: swap with next</td></tr>
-<tr id="UiKeysExportShareFile"><td><a href="#UiKeysExportShareFile">UiKeysExportShareFile</a></td><td>导出 / 分享文件</td><td lang="en">export / share file</td></tr>
-<tr id="UiKeysImportSharedDesign"><td><a href="#UiKeysImportSharedDesign">UiKeysImportSharedDesign</a></td><td>导入分享的设计</td><td lang="en">import shared design</td></tr>
-<tr id="UiKeysGroupOwnersMp"><td><a href="#UiKeysGroupOwnersMp">UiKeysGroupOwnersMp</a></td><td>组所有者（多人）</td><td lang="en">group owners (MP)</td></tr>
-<tr id="UiKeysBookmarkF8DebugMode"><td><a href="#UiKeysBookmarkF8DebugMode">UiKeysBookmarkF8DebugMode</a></td><td>书签 + F8（调试模式）</td><td lang="en">bookmark + F8 (debug mode)</td></tr>
-<tr id="UiInspectorFileDefaultsAndSavedOverridesDashes"><td><a href="#UiInspectorFileDefaultsAndSavedOverridesDashes">UiInspectorFileDefaultsAndSavedOverridesDashes</a></td><td>文件默认值和已保存的覆盖值。短横线表示未知。请在游戏中核对当前绑定。</td><td lang="en">File defaults and saved overrides. Dashes mean unknown. Check active bindings in Dirt Town.</td></tr>
-<tr id="UiInspectorNoMatchingControlDeclarationsOrOverrides"><td><a href="#UiInspectorNoMatchingControlDeclarationsOrOverrides">UiInspectorNoMatchingControlDeclarationsOrOverrides</a></td><td>未找到匹配的控制声明或覆盖值。</td><td lang="en">No matching control declarations or overrides.</td></tr>
-<tr id="UiInspectorControl"><td><a href="#UiInspectorControl">UiInspectorControl</a></td><td>控制</td><td lang="en">Control</td></tr>
-<tr id="UiInspectorKeyboard"><td><a href="#UiInspectorKeyboard">UiInspectorKeyboard</a></td><td>键盘</td><td lang="en">Keyboard</td></tr>
-<tr id="UiInspectorOverride"><td><a href="#UiInspectorOverride">UiInspectorOverride</a></td><td>覆盖值</td><td lang="en">Override</td></tr>
-<tr id="UiInspectorF8SamplesShowObservedPositionsThey"><td><a href="#UiInspectorF8SamplesShowObservedPositionsThey">UiInspectorF8SamplesShowObservedPositionsThey</a></td><td>F8 样本仅表示观测到的位置，不能确定机械极限。</td><td lang="en">F8 samples show observed positions. They do not establish mechanical limits.</td></tr>
-<tr id="UiInspectorNoJointReadingsYet"><td><a href="#UiInspectorNoJointReadingsYet">UiInspectorNoJointReadingsYet</a></td><td>暂无关节读数。</td><td lang="en">No joint readings yet.</td></tr>
-<tr id="UiInspectorJointControl"><td><a href="#UiInspectorJointControl">UiInspectorJointControl</a></td><td>关节 / 控制</td><td lang="en">Joint / control</td></tr>
-<tr id="UiInspectorDeclared"><td><a href="#UiInspectorDeclared">UiInspectorDeclared</a></td><td>声明值</td><td lang="en">Declared</td></tr>
-<tr id="UiInspectorLastF8"><td><a href="#UiInspectorLastF8">UiInspectorLastF8</a></td><td>上次 F8</td><td lang="en">Last F8</td></tr>
-<tr id="UiInspectorObserved"><td><a href="#UiInspectorObserved">UiInspectorObserved</a></td><td>实测</td><td lang="en">Observed</td></tr>
-<tr id="UiInspectorRawScalarInputChannelsCanInclude"><td><a href="#UiInspectorRawScalarInputChannelsCanInclude">UiInspectorRawScalarInputChannelsCanInclude</a></td><td>原始输入通道可能包含未使用的控制。移动一个控制后按 F8 比较。</td><td lang="en">Raw scalar input channels can include unused controls. Move one control and press F8 to compare.</td></tr>
-<tr id="UiInspectorInput"><td><a href="#UiInspectorInput">UiInspectorInput</a></td><td>输入</td><td lang="en">Input</td></tr>
-<tr id="UiInspectorSDMachineInspector"><td><a href="#UiInspectorSDMachineInspector">UiInspectorSDMachineInspector</a></td><td>S&amp;D  /  机器检查器</td><td lang="en">S&amp;D  /  MACHINE INSPECTOR</td></tr>
-<tr id="UiInspectorNoLiveCuttingEdge"><td><a href="#UiInspectorNoLiveCuttingEdge">UiInspectorNoLiveCuttingEdge</a></td><td>无实时刃口数据</td><td lang="en">No live cutting edge</td></tr>
-<tr id="UiInspectorObserve"><td><a href="#UiInspectorObserve">UiInspectorObserve</a></td><td>观察</td><td lang="en">Observe</td></tr>
-<tr id="UiInspectorResetSamples"><td><a href="#UiInspectorResetSamples">UiInspectorResetSamples</a></td><td>重置样本</td><td lang="en">Reset samples</td></tr>
-<tr id="UiInspectorExportJson"><td><a href="#UiInspectorExportJson">UiInspectorExportJson</a></td><td>导出 JSON</td><td lang="en">Export JSON</td></tr>
-<tr id="UiInspectorF8CreatesAGameDumpAnd"><td><a href="#UiInspectorF8CreatesAGameDumpAnd">UiInspectorF8CreatesAGameDumpAnd</a></td><td>按 F8 创建游戏转储并添加一个样本。</td><td lang="en">F8 creates a game dump and adds one sample.</td></tr>
-<tr id="UiInspectorJoints"><td><a href="#UiInspectorJoints">UiInspectorJoints</a></td><td>关节</td><td lang="en">Joints</td></tr>
-<tr id="UiInspectorControls"><td><a href="#UiInspectorControls">UiInspectorControls</a></td><td>控制项</td><td lang="en">Controls</td></tr>
-<tr id="UiInspectorInputs"><td><a href="#UiInspectorInputs">UiInspectorInputs</a></td><td>输入项</td><td lang="en">Inputs</td></tr>
-<tr id="UiTrackMachineSwitchingUnavailableOnThisBuild"><td><a href="#UiTrackMachineSwitchingUnavailableOnThisBuild">UiTrackMachineSwitchingUnavailableOnThisBuild</a></td><td>此游戏版本或会话无法切换机器。</td><td lang="en">Machine switching unavailable on this build or session.</td></tr>
-<tr id="UiTrackMachineSwitchingRequiresSoloPlay"><td><a href="#UiTrackMachineSwitchingRequiresSoloPlay">UiTrackMachineSwitchingRequiresSoloPlay</a></td><td>仅单人模式可切换机器。</td><td lang="en">Machine switching requires solo play.</td></tr>
-<tr id="UiTrackStowGradeSticksBeforeSwitchingMachines"><td><a href="#UiTrackStowGradeSticksBeforeSwitchingMachines">UiTrackStowGradeSticksBeforeSwitchingMachines</a></td><td>请先收起标桩再切换机器。</td><td lang="en">Stow Grade Sticks before switching machines.</td></tr>
-<tr id="UiTrackWaitForControlOfYourCharacter"><td><a href="#UiTrackWaitForControlOfYourCharacter">UiTrackWaitForControlOfYourCharacter</a></td><td>请等待取得角色或机器控制权。</td><td lang="en">Wait for control of your character or machine.</td></tr>
-<tr id="UiTrackNoPreviousMachineOnThisSite"><td><a href="#UiTrackNoPreviousMachineOnThisSite">UiTrackNoPreviousMachineOnThisSite</a></td><td>此场地没有上次使用的机器。</td><td lang="en">No previous machine on this site.</td></tr>
-<tr id="UiTrackNoOtherMachinesAvailable"><td><a href="#UiTrackNoOtherMachinesAvailable">UiTrackNoOtherMachinesAvailable</a></td><td>没有其他可用机器。</td><td lang="en">No other machines available.</td></tr>
-<tr id="UiTrackMachineSwitchingDisabledAfterAGame"><td><a href="#UiTrackMachineSwitchingDisabledAfterAGame">UiTrackMachineSwitchingDisabledAfterAGame</a></td><td>游戏调用失败，已禁用机器切换。</td><td lang="en">Machine switching disabled after a game call failed.</td></tr>
-<tr id="UiTrackCouldNotEnterThatMachine"><td><a href="#UiTrackCouldNotEnterThatMachine">UiTrackCouldNotEnterThatMachine</a></td><td>无法进入该机器。</td><td lang="en">Could not enter that machine.</td></tr>
-<tr id="UiTrackSoloOnly"><td><a href="#UiTrackSoloOnly">UiTrackSoloOnly</a></td><td>仅单人</td><td lang="en">SOLO ONLY</td></tr>
-<tr id="UiTrackOff"><td><a href="#UiTrackOff">UiTrackOff</a></td><td>关闭</td><td lang="en">OFF</td></tr>
-<tr id="UiTrackGuide"><td><a href="#UiTrackGuide">UiTrackGuide</a></td><td>引导</td><td lang="en">GUIDE</td></tr>
-<tr id="UiTrackReady"><td><a href="#UiTrackReady">UiTrackReady</a></td><td>就绪</td><td lang="en">READY</td></tr>
-<tr id="UiTrackSettling"><td><a href="#UiTrackSettling">UiTrackSettling</a></td><td>稳定中</td><td lang="en">SETTLING</td></tr>
-<tr id="UiTrackOffPlane"><td><a href="#UiTrackOffPlane">UiTrackOffPlane</a></td><td>偏离设计面</td><td lang="en">OFF PLANE</td></tr>
-<tr id="UiTrackLift"><td><a href="#UiTrackLift">UiTrackLift</a></td><td>提升</td><td lang="en">LIFT</td></tr>
-<tr id="UiTrackSDContourTracking"><td><a href="#UiTrackSDContourTracking">UiTrackSDContourTracking</a></td><td>S&amp;D 等高线跟踪</td><td lang="en">S&amp;D Contour Tracking</td></tr>
-<tr id="UiTrackReturnToTheSameStretchAutomatic"><td><a href="#UiTrackReturnToTheSameStretchAutomatic">UiTrackReturnToTheSameStretchAutomatic</a></td><td>请返回同一路段。自动铲刀控制已暂停。</td><td lang="en">Return to the same stretch. Automatic blade control is idle.</td></tr>
-<tr id="UiTrackGameHold"><td><a href="#UiTrackGameHold">UiTrackGameHold</a></td><td>游戏保持坡度</td><td lang="en">GAME HOLD</td></tr>
-<tr id="UiTrackBucketLimiter"><td><a href="#UiTrackBucketLimiter">UiTrackBucketLimiter</a></td><td>铲斗限制器</td><td lang="en">BUCKET LIMITER</td></tr>
-<tr id="UiTrackInactive"><td><a href="#UiTrackInactive">UiTrackInactive</a></td><td>未启用</td><td lang="en">Inactive</td></tr>
-<tr id="UiTrackBoom"><td><a href="#UiTrackBoom">UiTrackBoom</a></td><td>动臂</td><td lang="en">BOOM</td></tr>
-<tr id="UiTrackTestedHeight"><td><a href="#UiTrackTestedHeight">UiTrackTestedHeight</a></td><td>已测试高度</td><td lang="en">Tested height</td></tr>
-<tr id="UiTrackLimiter"><td><a href="#UiTrackLimiter">UiTrackLimiter</a></td><td>限制器</td><td lang="en">LIMITER</td></tr>
-<tr id="UiTrackHard"><td><a href="#UiTrackHard">UiTrackHard</a></td><td>强制动</td><td lang="en">HARD</td></tr>
-<tr id="UiTrackSoft"><td><a href="#UiTrackSoft">UiTrackSoft</a></td><td>柔和制动</td><td lang="en">SOFT</td></tr>
-<tr id="UiTrackBelow"><td><a href="#UiTrackBelow">UiTrackBelow</a></td><td>低于</td><td lang="en">below</td></tr>
-<tr id="UiTrackAbove"><td><a href="#UiTrackAbove">UiTrackAbove</a></td><td>高于</td><td lang="en">above</td></tr>
-<tr id="UiTrackCentre"><td><a href="#UiTrackCentre">UiTrackCentre</a></td><td>中心</td><td lang="en">CENTRE</td></tr>
-<tr id="UiTrackLowTip"><td><a href="#UiTrackLowTip">UiTrackLowTip</a></td><td>较低端</td><td lang="en">LOW TIP</td></tr>
-<tr id="UiTrackOnGrade"><td><a href="#UiTrackOnGrade">UiTrackOnGrade</a></td><td>已达标高</td><td lang="en">On grade</td></tr>
-<tr id="UiTrackTipOutCentreTheBucket"><td><a href="#UiTrackTipOutCentreTheBucket">UiTrackTipOutCentreTheBucket</a></td><td>一端超出范围。请将铲斗居中。</td><td lang="en">Tip out. Centre the bucket.</td></tr>
-<tr id="UiTrackMoveBothTipsOverTheRoad"><td><a href="#UiTrackMoveBothTipsOverTheRoad">UiTrackMoveBothTipsOverTheRoad</a></td><td>将两端都移到道路上方。</td><td lang="en">Move both tips over the road.</td></tr>
-<tr id="UiTrackBelowGradeRaiseBoom"><td><a href="#UiTrackBelowGradeRaiseBoom">UiTrackBelowGradeRaiseBoom</a></td><td>低于设计标高。请抬起动臂。</td><td lang="en">Below grade. Raise boom.</td></tr>
-<tr id="UiTrackDigManuallyBrakingArmed"><td><a href="#UiTrackDigManuallyBrakingArmed">UiTrackDigManuallyBrakingArmed</a></td><td>手动开挖。制动已就绪。</td><td lang="en">Dig manually. Braking armed.</td></tr>
-<tr id="UiTrackBelowRangeRaiseBoom"><td><a href="#UiTrackBelowRangeRaiseBoom">UiTrackBelowRangeRaiseBoom</a></td><td>低于范围。请抬起动臂。</td><td lang="en">Below range. Raise boom.</td></tr>
-<tr id="UiTrackLowerSlowlyTowardGrade"><td><a href="#UiTrackLowerSlowlyTowardGrade">UiTrackLowerSlowlyTowardGrade</a></td><td>缓慢降低至设计标高。</td><td lang="en">Lower slowly toward grade.</td></tr>
-<tr id="UiTrackReleaseBoomToTrack"><td><a href="#UiTrackReleaseBoomToTrack">UiTrackReleaseBoomToTrack</a></td><td>松开动臂控制以跟踪。</td><td lang="en">Release boom to track.</td></tr>
-<tr id="UiTrackHoldStillToTrack"><td><a href="#UiTrackHoldStillToTrack">UiTrackHoldStillToTrack</a></td><td>保持静止以跟踪。</td><td lang="en">Hold still to track.</td></tr>
-<tr id="UiTrackRaise"><td><a href="#UiTrackRaise">UiTrackRaise</a></td><td>升高</td><td lang="en">Raise</td></tr>
-<tr id="UiTrackLower"><td><a href="#UiTrackLower">UiTrackLower</a></td><td>降低</td><td lang="en">Lower</td></tr>
-<tr id="UiTrackManual"><td><a href="#UiTrackManual">UiTrackManual</a></td><td>手动</td><td lang="en">MANUAL</td></tr>
-<tr id="UiTrackLiftError"><td><a href="#UiTrackLiftError">UiTrackLiftError</a></td><td>升降误差</td><td lang="en">LIFT ERROR</td></tr>
-<tr id="UiTrackPass"><td><a href="#UiTrackPass">UiTrackPass</a></td><td>分层</td><td lang="en">PASS</td></tr>
-<tr id="UiTrackAboveGrade"><td><a href="#UiTrackAboveGrade">UiTrackAboveGrade</a></td><td>高于设计标高</td><td lang="en">ABOVE GRADE</td></tr>
-<tr id="UiTrackFinishedGrade"><td><a href="#UiTrackFinishedGrade">UiTrackFinishedGrade</a></td><td>最终设计标高</td><td lang="en">Finished grade</td></tr>
-<tr id="UiTrackSelectThePlannedRoadToTrack"><td><a href="#UiTrackSelectThePlannedRoadToTrack">UiTrackSelectThePlannedRoadToTrack</a></td><td>选择已规划的道路进行跟踪。</td><td lang="en">Select the planned road to track.</td></tr>
-<tr id="UiTrackScanningForPasses"><td><a href="#UiTrackScanningForPasses">UiTrackScanningForPasses</a></td><td>正在扫描分层…</td><td lang="en">Scanning for passes...</td></tr>
-<tr id="UiTrackCheckPassesOnTheMap"><td><a href="#UiTrackCheckPassesOnTheMap">UiTrackCheckPassesOnTheMap</a></td><td>请查看地图上的分层。</td><td lang="en">Check Passes on the map.</td></tr>
-<tr id="UiTrackTarget"><td><a href="#UiTrackTarget">UiTrackTarget</a></td><td>目标</td><td lang="en">TARGET</td></tr>
-<tr id="UiTrackTestRoad"><td><a href="#UiTrackTestRoad">UiTrackTestRoad</a></td><td>测试道路</td><td lang="en">TEST ROAD</td></tr>
 <tr id="UiMachineSDChooseMachine"><td><a href="#UiMachineSDChooseMachine">UiMachineSDChooseMachine</a></td><td>S&amp;D   /   选择机器</td><td lang="en">S&amp;D   /   CHOOSE MACHINE</td></tr>
 <tr id="UiMachineSwitchingEndsSDTracking"><td><a href="#UiMachineSwitchingEndsSDTracking">UiMachineSwitchingEndsSDTracking</a></td><td>切换将结束 S&amp;D 跟踪。</td><td lang="en">Switching ends S&amp;D tracking.</td></tr>
-<tr id="UiOwnersGroupOwners"><td><a href="#UiOwnersGroupOwners">UiOwnersGroupOwners</a></td><td>组所有者</td><td lang="en">GROUP OWNERS</td></tr>
-<tr id="UiOwnersNotInASessionThisTakes"><td><a href="#UiOwnersNotInASessionThisTakes">UiOwnersNotInASessionThisTakes</a></td><td>未加入会话。成为主机时生效。</td><td lang="en">Not in a session: this takes effect when you host one.</td></tr>
-<tr id="UiOwnersYouHostGuestsStickEditsAre"><td><a href="#UiOwnersYouHostGuestsStickEditsAre">UiOwnersYouHostGuestsStickEditsAre</a></td><td>你是主机。将按此规则检查访客的标桩编辑。</td><td lang="en">You host: guests&#x27; stick edits are checked against this.</td></tr>
-<tr id="UiOwnersWaitingForYourPlayerNumber"><td><a href="#UiOwnersWaitingForYourPlayerNumber">UiOwnersWaitingForYourPlayerNumber</a></td><td>正在等待玩家编号。</td><td lang="en">Waiting for your player number.</td></tr>
-<tr id="UiOwnersOffOnThisGameBuildSee"><td><a href="#UiOwnersOffOnThisGameBuildSee">UiOwnersOffOnThisGameBuildSee</a></td><td>此游戏版本未启用检查（详见日志）。</td><td lang="en">Off on this game build (see the log): nothing is checked.</td></tr>
-<tr id="UiOwnersCheckingOn"><td><a href="#UiOwnersCheckingOn">UiOwnersCheckingOn</a></td><td>检查：开</td><td lang="en">Checking: on</td></tr>
-<tr id="UiOwnersCheckingOff"><td><a href="#UiOwnersCheckingOff">UiOwnersCheckingOff</a></td><td>检查：关</td><td lang="en">Checking: off</td></tr>
-<tr id="UiOwnersLiveHostRulesCheckingOn"><td><a href="#UiOwnersLiveHostRulesCheckingOn">UiOwnersLiveHostRulesCheckingOn</a></td><td>主机实时规则 · 检查已开启</td><td lang="en">Live host rules · checking on</td></tr>
-<tr id="UiOwnersLiveHostRulesCheckingOff"><td><a href="#UiOwnersLiveHostRulesCheckingOff">UiOwnersLiveHostRulesCheckingOff</a></td><td>主机实时规则 · 检查已关闭</td><td lang="en">Live host rules · checking off</td></tr>
-<tr id="UiOwnersImportedSnapshotCheckingOn"><td><a href="#UiOwnersImportedSnapshotCheckingOn">UiOwnersImportedSnapshotCheckingOn</a></td><td>已导入快照：检查已开启</td><td lang="en">Imported snapshot: checking on</td></tr>
-<tr id="UiOwnersImportedSnapshotCheckingOff"><td><a href="#UiOwnersImportedSnapshotCheckingOff">UiOwnersImportedSnapshotCheckingOff</a></td><td>已导入快照：检查已关闭</td><td lang="en">Imported snapshot: checking off</td></tr>
-<tr id="UiOwnersTheHostSCurrentRulesMay"><td><a href="#UiOwnersTheHostSCurrentRulesMay">UiOwnersTheHostSCurrentRulesMay</a></td><td>主机当前的规则可能不同。</td><td lang="en">The host&#x27;s current rules may differ.</td></tr>
-<tr id="UiOwnersHostPermissionsUnknownNoValidSnapshot"><td><a href="#UiOwnersHostPermissionsUnknownNoValidSnapshot">UiOwnersHostPermissionsUnknownNoValidSnapshot</a></td><td>主机权限未知。未加载有效快照。</td><td lang="en">Host permissions unknown. No valid snapshot loaded.</td></tr>
-<tr id="UiOwnersAll"><td><a href="#UiOwnersAll">UiOwnersAll</a></td><td>全部</td><td lang="en">All</td></tr>
-<tr id="UiOwnersHost"><td><a href="#UiOwnersHost">UiOwnersHost</a></td><td>主机</td><td lang="en">Host</td></tr>
-<tr id="UiOwnersAllAllowsEveryoneHostReservesA"><td><a href="#UiOwnersAllAllowsEveryoneHostReservesA">UiOwnersAllAllowsEveryoneHostReservesA</a></td><td>“全部”允许所有人编辑。“主机”将颜色保留给你。选择访客编号可额外授权。启用自动同步后，兼容的访客会自动看到更改。分享文件夹中有手动副本。</td><td lang="en">All allows everyone. Host reserves a colour for you. Pick guest numbers to allow those players too. Compatible guests see changes automatically with Auto sync on. A manual copy is in the share folder.</td></tr>
-<tr id="UiOwnersRulesUpdateAutomaticallyForTheGame"><td><a href="#UiOwnersRulesUpdateAutomaticallyForTheGame">UiOwnersRulesUpdateAutomaticallyForTheGame</a></td><td>游戏标桩工具的规则会自动更新。在 S&amp;D 中只有主机可编辑游戏标桩。</td><td lang="en">Rules update automatically for the game&#x27;s stick tool. Only the host can edit game stakes in S&amp;D.</td></tr>
-<tr id="UiOwnersPutTheHostSSaveOwners"><td><a href="#UiOwnersPutTheHostSSaveOwners">UiOwnersPutTheHostSSaveOwners</a></td><td>将主机分享文件夹中的 &lt;save&gt;_owners.txt 放入导入文件夹。点击“重新读取”加载最新副本。规则适用于游戏标桩工具。在 S&amp;D 中只有主机可编辑游戏标桩。</td><td lang="en">Put the host&#x27;s &lt;save&gt;_owners.txt from the share folder in your import folder. Read again loads the newest copy. These rules apply to the game&#x27;s stick tool. Only the host can edit game sticks in S&amp;D.</td></tr>
-<tr id="UiOwnersReadAgain"><td><a href="#UiOwnersReadAgain">UiOwnersReadAgain</a></td><td>重新读取</td><td lang="en">Read again</td></tr>
-<tr id="UiRadialHeight"><td><a href="#UiRadialHeight">UiRadialHeight</a></td><td>标高</td><td lang="en">Height</td></tr>
-<tr id="UiRadialRadius"><td><a href="#UiRadialRadius">UiRadialRadius</a></td><td>半径</td><td lang="en">Radius</td></tr>
-<tr id="UiRadialBank"><td><a href="#UiRadialBank">UiRadialBank</a></td><td>超高</td><td lang="en">Bank</td></tr>
-<tr id="UiRadialGradeBreak"><td><a href="#UiRadialGradeBreak">UiRadialGradeBreak</a></td><td>变坡点</td><td lang="en">Grade break</td></tr>
-<tr id="UiRadialPlace"><td><a href="#UiRadialPlace">UiRadialPlace</a></td><td>放置</td><td lang="en">Place</td></tr>
-<tr id="UiRadialMove"><td><a href="#UiRadialMove">UiRadialMove</a></td><td>移动</td><td lang="en">Move</td></tr>
-<tr id="UiRadialRoadWidth"><td><a href="#UiRadialRoadWidth">UiRadialRoadWidth</a></td><td>道路宽度</td><td lang="en">Road width</td></tr>
-<tr id="UiRadialRoadEdge"><td><a href="#UiRadialRoadEdge">UiRadialRoadEdge</a></td><td>道路边缘</td><td lang="en">Road edge</td></tr>
-<tr id="UiRadialLegWidth"><td><a href="#UiRadialLegWidth">UiRadialLegWidth</a></td><td>路段宽度</td><td lang="en">Leg width</td></tr>
-<tr id="UiRadialCurveRing"><td><a href="#UiRadialCurveRing">UiRadialCurveRing</a></td><td>曲线环</td><td lang="en">Curve ring</td></tr>
-<tr id="UiRadialLevel"><td><a href="#UiRadialLevel">UiRadialLevel</a></td><td>等高</td><td lang="en">Level</td></tr>
-<tr id="UiRadialBefore"><td><a href="#UiRadialBefore">UiRadialBefore</a></td><td>之前</td><td lang="en">Before</td></tr>
-<tr id="UiRadialAfter"><td><a href="#UiRadialAfter">UiRadialAfter</a></td><td>之后</td><td lang="en">After</td></tr>
-<tr id="UiRadialReleaseAndReopenToEdit"><td><a href="#UiRadialReleaseAndReopenToEdit">UiRadialReleaseAndReopenToEdit</a></td><td>松开后重新打开以编辑。</td><td lang="en">Release and reopen to edit.</td></tr>
-<tr id="UiRadialRoadTools22AimAt"><td><a href="#UiRadialRoadTools22AimAt">UiRadialRoadTools22AimAt</a></td><td>道路工具 2/2   对准一个点，在中心滚动返回主页</td><td lang="en">Road tools 2/2   Aim at a point   Scroll in the centre for the main page</td></tr>
-<tr id="UiRadialRoadTools22ScrollIn"><td><a href="#UiRadialRoadTools22ScrollIn">UiRadialRoadTools22ScrollIn</a></td><td>道路工具 2/2   在中心滚动返回主页</td><td lang="en">Road tools 2/2   Scroll in the centre for the main page</td></tr>
-<tr id="UiRadialReleaseToCancel"><td><a href="#UiRadialReleaseToCancel">UiRadialReleaseToCancel</a></td><td>松开取消</td><td lang="en">Release to cancel</td></tr>
-<tr id="UiRadialRoadTools22ReleaseTo"><td><a href="#UiRadialRoadTools22ReleaseTo">UiRadialRoadTools22ReleaseTo</a></td><td>道路工具 2/2   松开取消</td><td lang="en">Road tools 2/2   Release to cancel</td></tr>
-<tr id="UiRadialRoadTools22ScrollUp"><td><a href="#UiRadialRoadTools22ScrollUp">UiRadialRoadTools22ScrollUp</a></td><td>道路工具 2/2   向上滚动加宽，向下滚动收窄</td><td lang="en">Road tools 2/2   Scroll up to widen, down to narrow</td></tr>
-<tr id="UiRadialRoadTools22ReleaseToMore"><td><a href="#UiRadialRoadTools22ReleaseToMore">UiRadialRoadTools22ReleaseToMore</a></td><td>道路工具 2/2   松开设为等高</td><td lang="en">Road tools 2/2   Release to level</td></tr>
-<tr id="UiRadialRoadTools22ReleaseToMoreMore"><td><a href="#UiRadialRoadTools22ReleaseToMoreMore">UiRadialRoadTools22ReleaseToMoreMore</a></td><td>道路工具 2/2   松开捕捉</td><td lang="en">Road tools 2/2   Release to snap</td></tr>
-<tr id="UiRadialReleaseToClose"><td><a href="#UiRadialReleaseToClose">UiRadialReleaseToClose</a></td><td>松开关闭</td><td lang="en">Release to close</td></tr>
-<tr id="UiRadialReleaseToChooseAnElement"><td><a href="#UiRadialReleaseToChooseAnElement">UiRadialReleaseToChooseAnElement</a></td><td>松开选择要素</td><td lang="en">Release to choose an element</td></tr>
-<tr id="UiRadialReleaseToChooseAColour"><td><a href="#UiRadialReleaseToChooseAColour">UiRadialReleaseToChooseAColour</a></td><td>松开选择颜色</td><td lang="en">Release to choose a colour</td></tr>
-<tr id="UiRadialAimAtAnSDPoint"><td><a href="#UiRadialAimAtAnSDPoint">UiRadialAimAtAnSDPoint</a></td><td>对准 S&amp;D 点或使用“放置”</td><td lang="en">Aim at an S&amp;D point or use Place</td></tr>
-<tr id="UiRadialAimAtAGameStakeOr"><td><a href="#UiRadialAimAtAGameStakeOr">UiRadialAimAtAGameStakeOr</a></td><td>对准游戏标桩或使用“放置”</td><td lang="en">Aim at a game stake or use Place</td></tr>
-<tr id="UiRadialReleaseToCancelScrollHereFor"><td><a href="#UiRadialReleaseToCancelScrollHereFor">UiRadialReleaseToCancelScrollHereFor</a></td><td>松开取消，在此滚动查看道路工具</td><td lang="en">Release to cancel   Scroll here for Road tools</td></tr>
-<tr id="UiRadialMoveUnavailableHere"><td><a href="#UiRadialMoveUnavailableHere">UiRadialMoveUnavailableHere</a></td><td>此处无法移动</td><td lang="en">Move unavailable here</td></tr>
-<tr id="UiRadialNoRoomForThisStakeHere"><td><a href="#UiRadialNoRoomForThisStakeHere">UiRadialNoRoomForThisStakeHere</a></td><td>此处空间不足，无法放置标桩</td><td lang="en">No room for this stake here</td></tr>
-<tr id="UiRadialChooseARoadBendToChange"><td><a href="#UiRadialChooseARoadBendToChange">UiRadialChooseARoadBendToChange</a></td><td>请选择道路弯道以更改半径或超高。</td><td lang="en">Choose a road bend to change radius or bank.</td></tr>
-<tr id="UiKeysMovePointOrPanAlwaysPan"><td><a href="#UiKeysMovePointOrPanAlwaysPan">UiKeysMovePointOrPanAlwaysPan</a></td><td>移动点或平移 / 始终平移</td><td lang="en">move point or pan / always pan</td></tr>
-<tr id="UiKeysMovePointSnapToPointOr"><td><a href="#UiKeysMovePointSnapToPointOr">UiKeysMovePointSnapToPointOr</a></td><td>移动点 / 捕捉点或圆环</td><td lang="en">move point / snap to point or ring</td></tr>
-<tr id="UiKeysDeletePointCancelOrDeselect"><td><a href="#UiKeysDeletePointCancelOrDeselect">UiKeysDeletePointCancelOrDeselect</a></td><td>删除点 / 取消或取消选择</td><td lang="en">delete point / cancel or deselect</td></tr>
-<tr id="UiKeysCloseOpenRoadLoop"><td><a href="#UiKeysCloseOpenRoadLoop">UiKeysCloseOpenRoadLoop</a></td><td>闭合 / 断开环路</td><td lang="en">close / open road loop</td></tr>
-<tr id="UiKeysNewRoadFromCurveRings"><td><a href="#UiKeysNewRoadFromCurveRings">UiKeysNewRoadFromCurveRings</a></td><td>用曲线环新建道路</td><td lang="en">new road from curve rings</td></tr>
-<tr id="UiKeysSwapLoopPoints"><td><a href="#UiKeysSwapLoopPoints">UiKeysSwapLoopPoints</a></td><td>交换环路点</td><td lang="en">swap loop points</td></tr>
-<tr id="UiKeysExportSDProjectAndCad"><td><a href="#UiKeysExportSDProjectAndCad">UiKeysExportSDProjectAndCad</a></td><td>导出 S&amp;D 项目和 CAD</td><td lang="en">export S&amp;D project and CAD</td></tr>
-<tr id="UiKeysAddASharedDesign"><td><a href="#UiKeysAddASharedDesign">UiKeysAddASharedDesign</a></td><td>添加分享的设计</td><td lang="en">add a shared design</td></tr>
-<tr id="UiKeysPreviousPoint"><td><a href="#UiKeysPreviousPoint">UiKeysPreviousPoint</a></td><td>上一个点</td><td lang="en">previous point</td></tr>
-<tr id="UiKeysNextPoint"><td><a href="#UiKeysNextPoint">UiKeysNextPoint</a></td><td>下一个点</td><td lang="en">next point</td></tr>
-<tr id="UiKeysNextElement"><td><a href="#UiKeysNextElement">UiKeysNextElement</a></td><td>下一个要素</td><td lang="en">next element</td></tr>
-<tr id="UiKeysNearestPoint"><td><a href="#UiKeysNearestPoint">UiKeysNearestPoint</a></td><td>最近的点</td><td lang="en">nearest point</td></tr>
-<tr id="UiKeysSelectNoPoint"><td><a href="#UiKeysSelectNoPoint">UiKeysSelectNoPoint</a></td><td>取消选择点</td><td lang="en">select no point</td></tr>
-<tr id="UiKeysLevelTheElement"><td><a href="#UiKeysLevelTheElement">UiKeysLevelTheElement</a></td><td>将要素调至等高</td><td lang="en">level the element</td></tr>
-<tr id="UiKeysDeleteThePoint"><td><a href="#UiKeysDeleteThePoint">UiKeysDeleteThePoint</a></td><td>删除点</td><td lang="en">delete the point</td></tr>
-<tr id="UiKeysShareMp"><td><a href="#UiKeysShareMp">UiKeysShareMp</a></td><td>分享与多人</td><td lang="en">SHARE &amp; MP</td></tr>
-<tr id="UiKeysEditSticks"><td><a href="#UiKeysEditSticks">UiKeysEditSticks</a></td><td>编辑标桩</td><td lang="en">EDIT STICKS</td></tr>
-<tr id="UiKeysShare"><td><a href="#UiKeysShare">UiKeysShare</a></td><td>分享</td><td lang="en">SHARE</td></tr>
-<tr id="UiKeysEditPoints"><td><a href="#UiKeysEditPoints">UiKeysEditPoints</a></td><td>编辑点</td><td lang="en">EDIT POINTS</td></tr>
-<tr id="UiKeysStick"><td><a href="#UiKeysStick">UiKeysStick</a></td><td>摇杆</td><td lang="en">Stick</td></tr>
-<tr id="UiPassPrevious"><td><a href="#UiPassPrevious">UiPassPrevious</a></td><td>上一层</td><td lang="en">Previous</td></tr>
-<tr id="UiPassNextPass"><td><a href="#UiPassNextPass">UiPassNextPass</a></td><td>下一层</td><td lang="en">Next pass</td></tr>
-<tr id="UiPassSDDigPasses"><td><a href="#UiPassSDDigPasses">UiPassSDDigPasses</a></td><td>S&amp;D 分层开挖</td><td lang="en">S&amp;D DIG PASSES</td></tr>
-<tr id="UiPassSelectAnSDRoadWith"><td><a href="#UiPassSelectAnSDRoadWith">UiPassSelectAnSDRoadWith</a></td><td>请选择已开启道路曲线的 S&amp;D 道路。</td><td lang="en">Select an S&amp;D road with Road curves enabled.</td></tr>
-<tr id="UiPassTurnTrackingOffToChangePasses"><td><a href="#UiPassTurnTrackingOffToChangePasses">UiPassTurnTrackingOffToChangePasses</a></td><td>请先关闭跟踪再更改分层。</td><td lang="en">Turn tracking off to change passes.</td></tr>
-<tr id="UiPassDesignChangedRescanOrClearThe"><td><a href="#UiPassDesignChangedRescanOrClearThe">UiPassDesignChangedRescanOrClearThe</a></td><td>设计已更改。请重新扫描或清除计划。</td><td lang="en">Design changed. Rescan or clear the plan.</td></tr>
-<tr id="UiPassIncompleteScanCheckGroundCoverageAnd"><td><a href="#UiPassIncompleteScanCheckGroundCoverageAnd">UiPassIncompleteScanCheckGroundCoverageAnd</a></td><td>扫描不完整。请检查地面覆盖和连接。</td><td lang="en">Incomplete scan. Check ground coverage and joins.</td></tr>
-<tr id="UiPassSelectThePlannedRoadToArm"><td><a href="#UiPassSelectThePlannedRoadToArm">UiPassSelectThePlannedRoadToArm</a></td><td>请选择计划中的道路以启用跟踪。</td><td lang="en">Select the planned road to arm tracking.</td></tr>
-<tr id="UiPassRescanSelectedRoad"><td><a href="#UiPassRescanSelectedRoad">UiPassRescanSelectedRoad</a></td><td>重新扫描所选道路</td><td lang="en">Rescan selected road</td></tr>
-<tr id="UiPassPlanPasses"><td><a href="#UiPassPlanPasses">UiPassPlanPasses</a></td><td>规划分层</td><td lang="en">Plan passes</td></tr>
-<tr id="UiPassClearPlan"><td><a href="#UiPassClearPlan">UiPassClearPlan</a></td><td>清除计划</td><td lang="en">Clear plan</td></tr>
-<tr id="UiPassTargetAtFinishedGrade"><td><a href="#UiPassTargetAtFinishedGrade">UiPassTargetAtFinishedGrade</a></td><td>目标为最终设计标高</td><td lang="en">Target at finished grade</td></tr>
-<tr id="UiPassStartFt"><td><a href="#UiPassStartFt">UiPassStartFt</a></td><td>起始 (ft)</td><td lang="en">Start (ft)</td></tr>
-<tr id="UiPassStartM"><td><a href="#UiPassStartM">UiPassStartM</a></td><td>起始 (m)</td><td lang="en">Start (m)</td></tr>
-<tr id="UiPassSetStartingOffset"><td><a href="#UiPassSetStartingOffset">UiPassSetStartingOffset</a></td><td>设置起始偏移</td><td lang="en">Set starting offset</td></tr>
-<tr id="UiPassCurrentPassInWorldCyan"><td><a href="#UiPassCurrentPassInWorldCyan">UiPassCurrentPassInWorldCyan</a></td><td>在世界中显示当前层（青色）</td><td lang="en">Current pass in World (cyan)</td></tr>
-<tr id="UiPassFinishedDesignInWorld"><td><a href="#UiPassFinishedDesignInWorld">UiPassFinishedDesignInWorld</a></td><td>在世界中显示最终设计</td><td lang="en">Finished design in World</td></tr>
-<tr id="UiPassTurnOnWorldToSeeThe"><td><a href="#UiPassTurnOnWorldToSeeThe">UiPassTurnOnWorldToSeeThe</a></td><td>开启世界显示以查看曲面。</td><td lang="en">Turn on World to see the surfaces.</td></tr>
-<tr id="UiPassCloseTheMapToSeeThis"><td><a href="#UiPassCloseTheMapToSeeThis">UiPassCloseTheMapToSeeThis</a></td><td>关闭地图查看当前层。地图显示最终设计标高。</td><td lang="en">Close the map to see this pass. The map shows finished grade.</td></tr>
-<tr id="UiPassUsePreviousToReturnToA"><td><a href="#UiPassUsePreviousToReturnToA">UiPassUsePreviousToReturnToA</a></td><td>点击“上一层”返回更高的开挖层。</td><td lang="en">Use Previous to return to a higher cut.</td></tr>
-<tr id="UiPassTheScanIncludesLinkedRoadsAnd"><td><a href="#UiPassTheScanIncludesLinkedRoadsAnd">UiPassTheScanIncludesLinkedRoadsAnd</a></td><td>扫描包括已连接的道路和场坪。采样点之间的开挖深度可能不同。</td><td lang="en">The scan includes linked roads and pads. Cut depths can vary between samples.</td></tr>
 <tr id="UiHelpMapMouseControls"><td><a href="#UiHelpMapMouseControls">UiHelpMapMouseControls</a></td><td>地图鼠标与操作</td><td lang="en">MAP MOUSE &amp; CONTROLS</td></tr>
 <tr id="UiHelpPanelsView"><td><a href="#UiHelpPanelsView">UiHelpPanelsView</a></td><td>面板与视图</td><td lang="en">PANELS &amp; VIEW</td></tr>
 <tr id="UiHelpStakeoutPicking"><td><a href="#UiHelpStakeoutPicking">UiHelpStakeoutPicking</a></td><td>放样与选择</td><td lang="en">STAKEOUT &amp; PICKING</td></tr>
@@ -976,6 +1189,126 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiHelpSnapAnEndToARoad"><td><a href="#UiHelpSnapAnEndToARoad">UiHelpSnapAnEndToARoad</a></td><td>将端点捕捉到路段或中间点。完成后在属性中选择丁字路口或途经点。</td><td lang="en">Snap an end to a road segment or interior point. Finish and choose T fork or Via in Properties.</td></tr>
 <tr id="UiHelpPlaceARoadEndOnA"><td><a href="#UiHelpPlaceARoadEndOnA">UiHelpPlaceARoadEndOnA</a></td><td>将道路端点放在场坪上。选择道路或场坪上的任一点，然后在属性中选择“连接”。</td><td lang="en">Place a road end on a pad. Select any point on either, then choose Join in Properties.</td></tr>
 <tr id="UiHelpNumpadKeysNeedNumLockOn"><td><a href="#UiHelpNumpadKeysNeedNumLockOn">UiHelpNumpadKeysNeedNumLockOn</a></td><td>使用小键盘需开启 Num Lock。固定地图手势和标高输入键无法重新绑定。</td><td lang="en">Numpad keys need Num Lock on. Fixed map gestures and height entry controls cannot be reassigned.</td></tr>
+<tr id="UiHintPreviousPointOfTheSelectedElement"><td><a href="#UiHintPreviousPointOfTheSelectedElement">UiHintPreviousPointOfTheSelectedElement</a></td><td>所选要素的上一个点（{0}）。</td><td lang="en">Previous point of the selected element ({0}).</td></tr>
+<tr id="UiHintPreviousStakeOfTheSelectedColour"><td><a href="#UiHintPreviousStakeOfTheSelectedColour">UiHintPreviousStakeOfTheSelectedColour</a></td><td>所选颜色的上一个标桩（{0}）。</td><td lang="en">Previous stake of the selected colour ({0}).</td></tr>
+<tr id="UiHintNextPointOfTheSelectedElement"><td><a href="#UiHintNextPointOfTheSelectedElement">UiHintNextPointOfTheSelectedElement</a></td><td>所选要素的下一个点（{0}）。</td><td lang="en">Next point of the selected element ({0}).</td></tr>
+<tr id="UiHintNextStakeOfTheSelectedColour"><td><a href="#UiHintNextStakeOfTheSelectedColour">UiHintNextStakeOfTheSelectedColour</a></td><td>所选颜色的下一个标桩（{0}）。</td><td lang="en">Next stake of the selected colour ({0}).</td></tr>
+<tr id="UiHintSelectThePointNearestToYou"><td><a href="#UiHintSelectThePointNearestToYou">UiHintSelectThePointNearestToYou</a></td><td>选择离你最近的点（{0}）。</td><td lang="en">Select the point nearest to you ({0}).</td></tr>
+<tr id="UiHintSelectTheStakeNearestToYou"><td><a href="#UiHintSelectTheStakeNearestToYou">UiHintSelectTheStakeNearestToYou</a></td><td>选择离你最近的标桩（{0}）。</td><td lang="en">Select the stake nearest to you ({0}).</td></tr>
+<tr id="UiHintSnapToACurveRingOn"><td><a href="#UiHintSnapToACurveRingOn">UiHintSnapToACurveRingOn</a></td><td>捕捉到其他道路的曲线环（{0}）。</td><td lang="en">Snap to a curve ring on another road ({0}).</td></tr>
+<tr id="UiHintSnapSelectedStickOntoAnotherRoad"><td><a href="#UiHintSnapSelectedStickOntoAnotherRoad">UiHintSnapSelectedStickOntoAnotherRoad</a></td><td>将所选标桩捕捉到其他道路的曲线环（{0}）。</td><td lang="en">Snap selected stick onto another road&#x27;s curve ring ({0}).</td></tr>
+<tr id="UiHintSnapAPadPointOrRoad"><td><a href="#UiHintSnapAPadPointOrRoad">UiHintSnapAPadPointOrRoad</a></td><td>将场坪点或道路端点捕捉到其他道路边缘（{0}）。</td><td lang="en">Snap a pad point or road end to another road edge ({0}).</td></tr>
+<tr id="UiHintSnapSelectedPadStickOrRoad"><td><a href="#UiHintSnapSelectedPadStickOrRoad">UiHintSnapSelectedPadStickOrRoad</a></td><td>将场坪标桩或道路端点捕捉到其他道路边缘（{0}）。</td><td lang="en">Snap selected pad stick or road end onto another road&#x27;s edge ({0}).</td></tr>
+<tr id="UiHintLevelThisElementOrSelectionTo"><td><a href="#UiHintLevelThisElementOrSelectionTo">UiHintLevelThisElementOrSelectionTo</a></td><td>将要素或选区调至所选点的标高（{0}）。</td><td lang="en">Level this element (or selection) to the selected point&#x27;s height ({0}).</td></tr>
+<tr id="UiHintLevelThisChainColourOrSelection"><td><a href="#UiHintLevelThisChainColourOrSelection">UiHintLevelThisChainColourOrSelection</a></td><td>将此链、颜色或选区调至所选标桩的标高（{0}）。</td><td lang="en">Level this chain / colour (or selection) to the selected stick&#x27;s height ({0}).</td></tr>
+<tr id="UiHintMoveTheSelectedPointToWhere"><td><a href="#UiHintMoveTheSelectedPointToWhere">UiHintMoveTheSelectedPointToWhere</a></td><td>将所选点移到你站立的位置（{0}）。</td><td lang="en">Move the selected point to where you stand ({0}).</td></tr>
+<tr id="UiHintMoveSelectedStickToWhereYou"><td><a href="#UiHintMoveSelectedStickToWhereYou">UiHintMoveSelectedStickToWhereYou</a></td><td>将所选标桩移到你站立的位置（{0}）。</td><td lang="en">Move selected stick to where you stand ({0}).</td></tr>
+<tr id="UiHintGradeTheRoadOrMarkedStretch"><td><a href="#UiHintGradeTheRoadOrMarkedStretch">UiHintGradeTheRoadOrMarkedStretch</a></td><td>将道路或标记路段调为均匀坡度（{0}）。</td><td lang="en">Grade the road or marked stretch to an even slope ({0}).</td></tr>
+<tr id="UiHintGradeRoadOrMarkedRampStretch"><td><a href="#UiHintGradeRoadOrMarkedRampStretch">UiHintGradeRoadOrMarkedRampStretch</a></td><td>将道路或标记的坡道段调为均匀坡度（{0}）。</td><td lang="en">Grade road (or marked ramp stretch) to an even slope ({0}).</td></tr>
+<tr id="UiHintShowOrHideTheDesignIn"><td><a href="#UiHintShowOrHideTheDesignIn">UiHintShowOrHideTheDesignIn</a></td><td>在世界中显示或隐藏设计（{0}）。</td><td lang="en">Show or hide the design in the world ({0}).</td></tr>
+<tr id="UiHintToggleWorldOverlayBetweenDepthTested"><td><a href="#UiHintToggleWorldOverlayBetweenDepthTested">UiHintToggleWorldOverlayBetweenDepthTested</a></td><td>切换世界叠加层的深度测试和透视模式（{0}）。</td><td lang="en">Toggle world overlay between depth-tested and see-through ({0}).</td></tr>
+<tr id="UiHintCycleWorldOverlayDetailNow0"><td><a href="#UiHintCycleWorldOverlayDetailNow0">UiHintCycleWorldOverlayDetailNow0</a></td><td>切换世界叠加层细节（当前：{0}；{1}）。</td><td lang="en">Cycle world overlay detail (now: {0}; {1}).</td></tr>
+<tr id="UiHintShowOrHideTheSurveySlip"><td><a href="#UiHintShowOrHideTheSurveySlip">UiHintShowOrHideTheSurveySlip</a></td><td>显示或隐藏测量单 HUD（{0}）。</td><td lang="en">Show or hide the survey slip HUD ({0}).</td></tr>
+<tr id="UiHintOpenMultiplayerGroupOwnersPanel0"><td><a href="#UiHintOpenMultiplayerGroupOwnersPanel0">UiHintOpenMultiplayerGroupOwnersPanel0</a></td><td>打开多人组所有者面板（{0}）。</td><td lang="en">Open multiplayer group owners panel ({0}).</td></tr>
+<tr id="UiHintStartOrStopSDTracking"><td><a href="#UiHintStartOrStopSDTracking">UiHintStartOrStopSDTracking</a></td><td>在所选项目道路上启动或停止 S&amp;D 跟踪（{0}）。铲刀可能立即移动。游戏 Hold Grade 优先。</td><td lang="en">Start or stop S&amp;D tracking ({0}) on the selected project road. The blade can move immediately. Game Hold Grade takes priority.</td></tr>
+<tr id="UiCoopSDTrackingIsSoloOnly"><td><a href="#UiCoopSDTrackingIsSoloOnly">UiCoopSDTrackingIsSoloOnly</a></td><td>S&amp;D 跟踪仅限单人。请对游戏标桩使用 Hold Grade。对于超高道路，请选择主机烘焙的场坪颜色。</td><td lang="en">S&amp;D tracking is solo only. Use Dirt Town&#x27;s Hold Grade on game stakes. For banked roads, select the host&#x27;s baked pad colour.</td></tr>
+<tr id="UiCoopUseFileOpenSnapshotToSee"><td><a href="#UiCoopUseFileOpenSnapshotToSee">UiCoopUseFileOpenSnapshotToSee</a></td><td>通过“文件 &gt; 打开快照”查看主机设置的超高。使用游戏 Hold Grade 时，主机须将两侧边缘烘焙到空闲颜色。</td><td lang="en">Use File &gt; Open snapshot to see the host&#x27;s bank in S&amp;D. For Dirt Town&#x27;s Hold Grade the host must bake both edges into a spare colour.</td></tr>
+<tr id="UiCoopOnlyTheHostCanEditGame"><td><a href="#UiCoopOnlyTheHostCanEditGame">UiCoopOnlyTheHostCanEditGame</a></td><td>在 S&amp;D 中只有主机可编辑游戏标桩。</td><td lang="en">Only the host can edit game stakes in S&amp;D.</td></tr>
+<tr id="UiCoop3Button"><td><a href="#UiCoop3Button">UiCoop3Button</a></td><td>三键</td><td lang="en">3 button</td></tr>
+<tr id="UiCoop5Button"><td><a href="#UiCoop5Button">UiCoop5Button</a></td><td>五键</td><td lang="en">5 button</td></tr>
+<tr id="UiCoopOff"><td><a href="#UiCoopOff">UiCoopOff</a></td><td>关闭</td><td lang="en">Off</td></tr>
+<tr id="UiCoopMadeOnAnotherMapOtherSize"><td><a href="#UiCoopMadeOnAnotherMapOtherSize">UiCoopMadeOnAnotherMapOtherSize</a></td><td>来自其他地图（尺寸不同）</td><td lang="en">made on another map (other size)</td></tr>
+<tr id="UiCoopMadeOnAnotherMapSticksOff"><td><a href="#UiCoopMadeOnAnotherMapSticksOff">UiCoopMadeOnAnotherMapSticksOff</a></td><td>来自其他地图（标桩超出范围）</td><td lang="en">made on another map (sticks off this map)</td></tr>
+<tr id="UiCoopCanTTellAnOlderFile"><td><a href="#UiCoopCanTTellAnOlderFile">UiCoopCanTTellAnOlderFile</a></td><td>无法判断（旧文件）</td><td lang="en">can&#x27;t tell (an older file)</td></tr>
+<tr id="UiCoopImportPlantOneStickWithThe"><td><a href="#UiCoopImportPlantOneStickWithThe">UiCoopImportPlantOneStickWithThe</a></td><td>导入：请先用游戏标桩工具放置一个标桩，以便模组找到标桩</td><td lang="en">Import: plant one stick with the game&#x27;s stick tool first (the mod finds the sticks from it)</td></tr>
+<tr id="UiCoopImportWorksOnTheGameS"><td><a href="#UiCoopImportWorksOnTheGameS">UiCoopImportWorksOnTheGameS</a></td><td>导入游戏标桩需要设置 stakeout from = sticks</td><td lang="en">Import works on the game&#x27;s sticks: set stakeout from = sticks</td></tr>
+<tr id="UiBindCurrent"><td><a href="#UiBindCurrent">UiBindCurrent</a></td><td>当前：{0}     新绑定：{1}</td><td lang="en">Current: {0}     New: {1}</td></tr>
+<tr id="UiBindHold"><td><a href="#UiBindHold">UiBindHold</a></td><td>长按打开轮盘：{0}     轮盘键：{1}</td><td lang="en">Hold for radial: {0}     Radial key: {1}</td></tr>
+<tr id="UiOwnerPlayer"><td><a href="#UiOwnerPlayer">UiOwnerPlayer</a></td><td>你是玩家 {0}。主机决定谁能编辑游戏标桩。</td><td lang="en">You are player {0}. The host decides who can edit game sticks.</td></tr>
+<tr id="UiReadoutSamples"><td><a href="#UiReadoutSamples">UiReadoutSamples</a></td><td>检查样本 {0}   /   {1}   /   {2} 次 F8 采样</td><td lang="en">{0}   /   {1}   /   {2} F8 samples</td></tr>
+<tr id="UiReadoutEdge"><td><a href="#UiReadoutEdge">UiReadoutEdge</a></td><td>实时刃口   宽 {0} m   Y {1} m   两端高差 {2} m</td><td lang="en">Live edge   {0} m wide   Y {1} m   Tip difference {2} m</td></tr>
+<tr id="UiReadoutCentre"><td><a href="#UiReadoutCentre">UiReadoutCentre</a></td><td>中心 XYZ (m)   {0}   {1}   {2}</td><td lang="en">Centre XYZ (m)   {0}   {1}   {2}</td></tr>
+<tr id="UiReadoutReview"><td><a href="#UiReadoutReview">UiReadoutReview</a></td><td>按 F8 采样   /   按 {0} 查看</td><td lang="en">F8 to sample   /   {0} to review</td></tr>
+<tr id="UiReadoutSpeed"><td><a href="#UiReadoutSpeed">UiReadoutSpeed</a></td><td>上次 F8   速度 {0} m/s   偏航 {1} deg</td><td lang="en">Last F8   Speed {0} m/s   Yaw {1} deg</td></tr>
+<tr id="UiReadoutPlan"><td><a href="#UiReadoutPlan">UiReadoutPlan</a></td><td>分层计划：{0}</td><td lang="en">Plan for {0}</td></tr>
+<tr id="UiReadoutLinked"><td><a href="#UiReadoutLinked">UiReadoutLinked</a></td><td>连接场坪 {0}</td><td lang="en">Linked pad {0}</td></tr>
+<tr id="UiReadoutNetwork"><td><a href="#UiReadoutNetwork">UiReadoutNetwork</a></td><td>路网包含 {0} 条道路</td><td lang="en">Network of {0} roads</td></tr>
+<tr id="UiReadoutScan"><td><a href="#UiReadoutScan">UiReadoutScan</a></td><td>正在扫描… {0} 个样本</td><td lang="en">Scanning... {0} samples</td></tr>
+<tr id="UiReadoutDepth"><td><a href="#UiReadoutDepth">UiReadoutDepth</a></td><td>分层深度 ({0})</td><td lang="en">Pass depth ({0})</td></tr>
+<tr id="UiReadoutMinimum"><td><a href="#UiReadoutMinimum">UiReadoutMinimum</a></td><td>最小深度 {0} {1}</td><td lang="en">Minimum depth {0} {1}</td></tr>
+<tr id="UiReadoutCut"><td><a href="#UiReadoutCut">UiReadoutCut</a></td><td>采样最大开挖深度 {0} {1}</td><td lang="en">Sampled max cut {0} {1}</td></tr>
+<tr id="UiReadoutStep"><td><a href="#UiReadoutStep">UiReadoutStep</a></td><td>第 {0} 层，共 {1} 层   步长 {2} {3}</td><td lang="en">Pass {0} of {1}   Step {2} {3}</td></tr>
+<tr id="UiReadoutTarget"><td><a href="#UiReadoutTarget">UiReadoutTarget</a></td><td>目标高于设计标高 {0} {1}</td><td lang="en">Target {0} {1} above grade</td></tr>
+<tr id="UiOtherConfirmBake"><td><a href="#UiOtherConfirmBake">UiOtherConfirmBake</a></td><td>确认烘焙</td><td lang="en">Confirm bake</td></tr>
+<tr id="UiOtherInsufficientLengthForPadTransition"><td><a href="#UiOtherInsufficientLengthForPadTransition">UiOtherInsufficientLengthForPadTransition</a></td><td>场坪过渡长度不足</td><td lang="en">Insufficient length for pad transition</td></tr>
+<tr id="UiOtherLengthenTheApproachOrBringThe"><td><a href="#UiOtherLengthenTheApproachOrBringThe">UiOtherLengthenTheApproachOrBringThe</a></td><td>延长引道或缩小道路与场坪的高差。</td><td lang="en">Lengthen the approach or bring the road and pad heights closer.</td></tr>
+<tr id="UiOtherPadFaceExceedsTransitionGrade"><td><a href="#UiOtherPadFaceExceedsTransitionGrade">UiOtherPadFaceExceedsTransitionGrade</a></td><td>场坪坡面超出过渡坡度限制</td><td lang="en">Pad face exceeds transition grade</td></tr>
+<tr id="UiOtherRoadNeverLeavesThePad"><td><a href="#UiOtherRoadNeverLeavesThePad">UiOtherRoadNeverLeavesThePad</a></td><td>道路未离开场坪</td><td lang="en">Road never leaves the pad</td></tr>
+<tr id="UiOtherExtendTheOtherEndBeyondThe"><td><a href="#UiOtherExtendTheOtherEndBeyondThe">UiOtherExtendTheOtherEndBeyondThe</a></td><td>将另一端延伸到场坪外。</td><td lang="en">Extend the other end beyond the pad.</td></tr>
+<tr id="UiOtherRoadReturnsToThisPad"><td><a href="#UiOtherRoadReturnsToThisPad">UiOtherRoadReturnsToThisPad</a></td><td>道路再次进入此场坪</td><td lang="en">Road returns to this pad</td></tr>
+<tr id="UiOtherRouteTheRoadSoItEnters"><td><a href="#UiOtherRouteTheRoadSoItEnters">UiOtherRouteTheRoadSoItEnters</a></td><td>调整道路，使其仅进入场坪一次。</td><td lang="en">Route the road so it enters the pad only once.</td></tr>
+<tr id="UiOtherChooseATriangulatedPad"><td><a href="#UiOtherChooseATriangulatedPad">UiOtherChooseATriangulatedPad</a></td><td>请选择已三角剖分的场坪</td><td lang="en">Choose a triangulated pad</td></tr>
+<tr id="UiOtherUseAnUntrimmedPadWithAt"><td><a href="#UiOtherUseAnUntrimmedPadWithAt">UiOtherUseAnUntrimmedPadWithAt</a></td><td>请使用至少有三个角点且未经裁剪的场坪。</td><td lang="en">Use an untrimmed pad with at least three corners.</td></tr>
+<tr id="UiOtherChooseOpenLoopBeforeBakingThis"><td><a href="#UiOtherChooseOpenLoopBeforeBakingThis">UiOtherChooseOpenLoopBeforeBakingThis</a></td><td>烘焙此道路前请先断开环路。</td><td lang="en">Choose Open loop before baking this road.</td></tr>
+<tr id="UiOtherTurnOnRoadCurvesBeforeBaking"><td><a href="#UiOtherTurnOnRoadCurvesBeforeBaking">UiOtherTurnOnRoadCurvesBeforeBaking</a></td><td>烘焙前请开启道路曲线。</td><td lang="en">Turn on Road curves before baking.</td></tr>
+<tr id="UiOtherAddAnotherRoadPointBeforeBaking"><td><a href="#UiOtherAddAnotherRoadPointBeforeBaking">UiOtherAddAnotherRoadPointBeforeBaking</a></td><td>烘焙前请再添加一个道路点。</td><td lang="en">Add another road point before baking.</td></tr>
+<tr id="UiOtherDetachTheForkBeforeBakingThis"><td><a href="#UiOtherDetachTheForkBeforeBakingThis">UiOtherDetachTheForkBeforeBakingThis</a></td><td>烘焙此道路前请断开分支。</td><td lang="en">Detach the fork before baking this road.</td></tr>
+<tr id="UiOtherDetachThePadTransitionBeforeBaking"><td><a href="#UiOtherDetachThePadTransitionBeforeBaking">UiOtherDetachThePadTransitionBeforeBaking</a></td><td>烘焙此道路前请断开场坪过渡。</td><td lang="en">Detach the pad transition before baking this road.</td></tr>
+<tr id="UiOtherGradeWithDirtTown"><td><a href="#UiOtherGradeWithDirtTown">UiOtherGradeWithDirtTown</a></td><td>使用游戏整平</td><td lang="en">Grade with Dirt Town</td></tr>
+<tr id="UiOtherProjectOnly"><td><a href="#UiOtherProjectOnly">UiOtherProjectOnly</a></td><td>仅项目</td><td lang="en">Project only</td></tr>
+<tr id="UiOtherSearchByIdNameRoadOr"><td><a href="#UiOtherSearchByIdNameRoadOr">UiOtherSearchByIdNameRoadOr</a></td><td>按编号、名称、道路或场坪搜索</td><td lang="en">Search by ID, name, road or pad</td></tr>
+<tr id="UiOtherControlPointOffTheRoadPreview"><td><a href="#UiOtherControlPointOffTheRoadPreview">UiOtherControlPointOffTheRoadPreview</a></td><td>控制点偏离道路。预览使用附近的曲线。</td><td lang="en">Control point off the road. Preview uses the nearby curve.</td></tr>
+<tr id="UiOtherLinkedBranchFrom"><td><a href="#UiOtherLinkedBranchFrom">UiOtherLinkedBranchFrom</a></td><td>连接支路起点</td><td lang="en">Linked branch from</td></tr>
+<tr id="UiOtherExtendThisEndFrom"><td><a href="#UiOtherExtendThisEndFrom">UiOtherExtendThisEndFrom</a></td><td>延伸此端点</td><td lang="en">Extend this end from</td></tr>
+<tr id="UiOtherNoGroundHeight"><td><a href="#UiOtherNoGroundHeight">UiOtherNoGroundHeight</a></td><td>无地面标高</td><td lang="en">No ground height</td></tr>
+<tr id="UiOtherClickToPlaceRightClickCancels"><td><a href="#UiOtherClickToPlaceRightClickCancels">UiOtherClickToPlaceRightClickCancels</a></td><td>点击放置，右键取消。</td><td lang="en">Click to place. Right-click cancels.</td></tr>
+<tr id="UiOtherControlPointIsOffTheRoad"><td><a href="#UiOtherControlPointIsOffTheRoad">UiOtherControlPointIsOffTheRoad</a></td><td>控制点偏离道路。点击接受附近的连接并放置。</td><td lang="en">Control point is off the road. Click to accept the nearby join and place.</td></tr>
+<tr id="UiOtherClickARoadPointToConnect"><td><a href="#UiOtherClickARoadPointToConnect">UiOtherClickARoadPointToConnect</a></td><td>点击道路点连接，右键取消。</td><td lang="en">Click a road point to connect. Right-click cancels.</td></tr>
+<tr id="UiOtherClickASameColourStickTo"><td><a href="#UiOtherClickASameColourStickTo">UiOtherClickASameColourStickTo</a></td><td>点击同色标桩连接。按 Ctrl+D 或右键取消。</td><td lang="en">Click a same-colour stick to connect. Ctrl+D or right-click cancels.</td></tr>
+<tr id="UiOtherRoadUnavailable"><td><a href="#UiOtherRoadUnavailable">UiOtherRoadUnavailable</a></td><td>道路不可用。</td><td lang="en">Road unavailable.</td></tr>
+<tr id="UiOtherRoadOrderChangedPickTheSegment"><td><a href="#UiOtherRoadOrderChangedPickTheSegment">UiOtherRoadOrderChangedPickTheSegment</a></td><td>道路顺序已更改。请重新选择路段。</td><td lang="en">Road order changed. Pick the segment again.</td></tr>
+<tr id="UiOtherOffsetFt"><td><a href="#UiOtherOffsetFt">UiOtherOffsetFt</a></td><td>偏移 (ft)</td><td lang="en">Offset (ft)</td></tr>
+<tr id="UiOtherOffsetM"><td><a href="#UiOtherOffsetM">UiOtherOffsetM</a></td><td>偏移 (m)</td><td lang="en">Offset (m)</td></tr>
+<tr id="UiOtherAddASignedOffsetToEvery"><td><a href="#UiOtherAddASignedOffsetToEvery">UiOtherAddASignedOffsetToEvery</a></td><td>为所选标高加上带正负号的偏移量。游戏标桩按 0.02 m 取整。</td><td lang="en">Add a signed offset to every selected height. Game stakes round to the nearest 0.02 m.</td></tr>
+<tr id="UiOtherPositionSnap"><td><a href="#UiOtherPositionSnap">UiOtherPositionSnap</a></td><td>位置 / 捕捉</td><td lang="en">POSITION / SNAP</td></tr>
+<tr id="UiOtherRoadTools"><td><a href="#UiOtherRoadTools">UiOtherRoadTools</a></td><td>道路工具</td><td lang="en">ROAD TOOLS</td></tr>
+<tr id="UiOtherEnterEditModeToUse"><td><a href="#UiOtherEnterEditModeToUse">UiOtherEnterEditModeToUse</a></td><td>进入编辑模式后可用</td><td lang="en">Enter edit mode to use</td></tr>
+<tr id="UiRejectKeepAShortcutToReopenThe"><td><a href="#UiRejectKeepAShortcutToReopenThe">UiRejectKeepAShortcutToReopenThe</a></td><td>请保留一个快捷键以便重新打开地图并修改按键。</td><td lang="en">Keep a shortcut to reopen the map and change keys.</td></tr>
+<tr id="UiRejectChooseASupportedKey"><td><a href="#UiRejectChooseASupportedKey">UiRejectChooseASupportedKey</a></td><td>请选择支持的按键。</td><td lang="en">Choose a supported key.</td></tr>
+<tr id="UiRejectShiftIsReservedForThisAction"><td><a href="#UiRejectShiftIsReservedForThisAction">UiRejectShiftIsReservedForThisAction</a></td><td>Shift 已保留给此操作的第二个功能。</td><td lang="en">Shift is reserved for this action&#x27;s second function.</td></tr>
+<tr id="UiRejectShiftChangesNumpadNumbersToNavigation"><td><a href="#UiRejectShiftChangesNumpadNumbersToNavigation">UiRejectShiftChangesNumpadNumbersToNavigation</a></td><td>Shift 会将小键盘数字变为导航键。请选择其他组合。</td><td lang="en">Shift changes numpad numbers to navigation keys. Choose another combination.</td></tr>
+<tr id="UiRejectReservedByWindows"><td><a href="#UiRejectReservedByWindows">UiRejectReservedByWindows</a></td><td>Windows 保留键。</td><td lang="en">Reserved by Windows.</td></tr>
+<tr id="UiRejectReservedForMapHelpOrThe"><td><a href="#UiRejectReservedForMapHelpOrThe">UiRejectReservedForMapHelpOrThe</a></td><td>已保留给地图帮助或游戏调试采集。</td><td lang="en">Reserved for map help or the game&#x27;s debug capture.</td></tr>
+<tr id="UiRejectReservedForCancelUndoOrRedo"><td><a href="#UiRejectReservedForCancelUndoOrRedo">UiRejectReservedForCancelUndoOrRedo</a></td><td>已保留给地图上的取消、撤销或重做。</td><td lang="en">Reserved for cancel, undo or redo on the map.</td></tr>
+<tr id="UiRejectSelectTwoOrMoreRoadSticks"><td><a href="#UiRejectSelectTwoOrMoreRoadSticks">UiRejectSelectTwoOrMoreRoadSticks</a></td><td>请选择至少两个道路标桩。</td><td lang="en">Select two or more road sticks.</td></tr>
+<tr id="UiRejectSelectAGameStakesRoad"><td><a href="#UiRejectSelectAGameStakesRoad">UiRejectSelectAGameStakesRoad</a></td><td>请选择游戏标桩道路。</td><td lang="en">Select a Game stakes road.</td></tr>
+<tr id="UiRejectUnlockTheRoadFirst"><td><a href="#UiRejectUnlockTheRoadFirst">UiRejectUnlockTheRoadFirst</a></td><td>请先解锁道路。</td><td lang="en">Unlock the road first.</td></tr>
+<tr id="UiRejectEnterAFiniteGradeInPercent"><td><a href="#UiRejectEnterAFiniteGradeInPercent">UiRejectEnterAFiniteGradeInPercent</a></td><td>请输入有限的坡度百分比。</td><td lang="en">Enter a finite grade in percent.</td></tr>
+<tr id="UiRejectSelectConsecutiveSticksOnOneOpen"><td><a href="#UiRejectSelectConsecutiveSticksOnOneOpen">UiRejectSelectConsecutiveSticksOnOneOpen</a></td><td>请选择同一条开放道路上连续的标桩。</td><td lang="en">Select consecutive sticks on one open road.</td></tr>
+<tr id="UiRejectInvalidRoadSegment"><td><a href="#UiRejectInvalidRoadSegment">UiRejectInvalidRoadSegment</a></td><td>无效路段。</td><td lang="en">Invalid road segment.</td></tr>
+<tr id="UiRejectGradePutsAHeightOutsideThe"><td><a href="#UiRejectGradePutsAHeightOutsideThe">UiRejectGradePutsAHeightOutsideThe</a></td><td>此坡度会使标高超出游戏限制。</td><td lang="en">Grade puts a height outside the game limits.</td></tr>
+<tr id="UiRejectChooseASpotBetweenTwoSticks"><td><a href="#UiRejectChooseASpotBetweenTwoSticks">UiRejectChooseASpotBetweenTwoSticks</a></td><td>请选择两个标桩之间的位置。</td><td lang="en">Choose a spot between two sticks.</td></tr>
+<tr id="UiRejectSplitNeedsAutomaticLinksManualPath"><td><a href="#UiRejectSplitNeedsAutomaticLinksManualPath">UiRejectSplitNeedsAutomaticLinksManualPath</a></td><td>拆分需要自动连接。当前已开启手动路径。</td><td lang="en">Split needs automatic links. Manual path is on.</td></tr>
+<tr id="UiRejectLeaveAtLeastTwoSticksOn"><td><a href="#UiRejectLeaveAtLeastTwoSticksOn">UiRejectLeaveAtLeastTwoSticksOn</a></td><td>每侧至少保留两个标桩。</td><td lang="en">Leave at least two sticks on each side.</td></tr>
+<tr id="UiRejectTheGameWouldChangeTheRoad"><td><a href="#UiRejectTheGameWouldChangeTheRoad">UiRejectTheGameWouldChangeTheRoad</a></td><td>游戏会改变道路连接。</td><td lang="en">The game would change the road links.</td></tr>
+<tr id="UiRejectChooseAnOpenRoadWithTwo"><td><a href="#UiRejectChooseAnOpenRoadWithTwo">UiRejectChooseAnOpenRoadWithTwo</a></td><td>请选择有两对完整边缘点的开放道路。</td><td lang="en">Choose an open road with two complete edge pairs.</td></tr>
+<tr id="UiRejectNoRoomForOverlappingEndStakes"><td><a href="#UiRejectNoRoomForOverlappingEndStakes">UiRejectNoRoomForOverlappingEndStakes</a></td><td>没有空间放置重叠的端部标桩。</td><td lang="en">No room for overlapping end stakes.</td></tr>
+<tr id="UiRejectIncompleteGameCoverage"><td><a href="#UiRejectIncompleteGameCoverage">UiRejectIncompleteGameCoverage</a></td><td>游戏覆盖不完整。</td><td lang="en">Incomplete game coverage.</td></tr>
+<tr id="UiRejectPreviewSearchLimitReached"><td><a href="#UiRejectPreviewSearchLimitReached">UiRejectPreviewSearchLimitReached</a></td><td>已达预览搜索上限。</td><td lang="en">Preview search limit reached.</td></tr>
+<tr id="UiRejectCancel"><td><a href="#UiRejectCancel">UiRejectCancel</a></td><td>取消</td><td lang="en">Cancel</td></tr>
+<tr id="UiRejectPointsPicking"><td><a href="#UiRejectPointsPicking">UiRejectPointsPicking</a></td><td>点与选择</td><td lang="en">POINTS &amp; PICKING</td></tr>
+<tr id="UiRejectGround"><td><a href="#UiRejectGround">UiRejectGround</a></td><td>地面</td><td lang="en">GROUND</td></tr>
+<tr id="UiRejectOrig"><td><a href="#UiRejectOrig">UiRejectOrig</a></td><td>原始地面</td><td lang="en">ORIG</td></tr>
+<tr id="UiRejectPoint"><td><a href="#UiRejectPoint">UiRejectPoint</a></td><td>点</td><td lang="en">POINT</td></tr>
+<tr id="UiRejectBank"><td><a href="#UiRejectBank">UiRejectBank</a></td><td>超高 °</td><td lang="en">BANK °</td></tr>
+<tr id="UiRejectBankAuto"><td><a href="#UiRejectBankAuto">UiRejectBankAuto</a></td><td>超高 °（自动）</td><td lang="en">BANK ° (auto)</td></tr>
+<tr id="UiBakeParts"><td><a href="#UiBakeParts">UiBakeParts</a></td><td>{0}   /   按道路顺序放置 {1} 个游戏标桩</td><td lang="en">{0}   /   {1} game stakes in road order</td></tr>
+<tr id="UiBakeOne"><td><a href="#UiBakeOne">UiBakeOne</a></td><td>将 {0} 烘焙到 {1}   /   用 {2} 个游戏标桩组成{3}。</td><td lang="en">Bake {0} to {1}   /   {2} game stakes as a {3}.</td></tr>
+<tr id="UiElementHeader"><td><a href="#UiElementHeader">UiElementHeader</a></td><td>{0}  {1}  {2} 个点{3}</td><td lang="en">{0}  {1}  {2} point{3}</td></tr>
+<tr id="UiStickHeader"><td><a href="#UiStickHeader">UiStickHeader</a></td><td>{0}  {1}  {2} 个标桩{3}</td><td lang="en">{0}  {1}  {2} stick{3}</td></tr>
+<tr id="UiOwnerList"><td><a href="#UiOwnerList">UiOwnerList</a></td><td>主机及 {0}</td><td lang="en">host + {0}</td></tr>
+<tr id="UiFieldHeightFt"><td><a href="#UiFieldHeightFt">UiFieldHeightFt</a></td><td>标高 (ft)</td><td lang="en">Height (ft)</td></tr>
+<tr id="UiFieldHeightM"><td><a href="#UiFieldHeightM">UiFieldHeightM</a></td><td>标高 (m)</td><td lang="en">Height (m)</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-File">文件与快照 · Files and snapshots</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="FileMenu"><td><a href="#FileMenu">FileMenu</a></td><td>文件  v</td><td lang="en">File  v</td></tr>
@@ -1044,7 +1377,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="FilePlantHeading"><td><a href="#FilePlantHeading">FilePlantHeading</a></td><td>按收到的设计放置标桩</td><td lang="en">PLANT ONE YOU WERE SENT</td></tr>
 <tr id="FilePlantFolder"><td><a href="#FilePlantFolder">FilePlantFolder</a></td><td>1. 点击“打开文件夹”，打开 import，将收到的 .dtdesign 文件保存到该文件夹中。</td><td lang="en">1. Press FILES, open import and save the .dtdesign file you got there.</td></tr>
 <tr id="FilePlantMap"><td><a href="#FilePlantMap">FilePlantMap</a></td><td>2. 载入创建设计时使用的地图。打开地图界面，选择“编辑”。</td><td lang="en">2. Load the same map it was made on. Open the map and choose Edit.</td></tr>
-<tr id="FilePlantChoose"><td><a href="#FilePlantChoose">FilePlantChoose</a></td><td>3. 点击“导入”，按从新到旧的顺序查找文件。same terrain 表示设计来自当前地图，other terrain 表示来自其他地图。</td><td lang="en">3. Press IMPORT and find the file (newest first). &quot;same terrain&quot; means it was made on this map; &quot;other terrain&quot; means it was not.</td></tr>
+<tr id="FilePlantChoose"><td><a href="#FilePlantChoose">FilePlantChoose</a></td><td>3. 点击“导入”，按从新到旧的顺序查找文件。“相同地形”表示设计来自当前地图，其他地形警告表示设计来自不同地图或地形。</td><td lang="en">3. Press IMPORT and find the file (newest first). &quot;same terrain&quot; means it was made on this map; &quot;other terrain&quot; means it was not.</td></tr>
 <tr id="FilePlantConfirm"><td><a href="#FilePlantConfirm">FilePlantConfirm</a></td><td>4. 点击“放置标桩”，在 10 秒内点击“确认放置？”。仅替换文件中包含的颜色，其他颜色保持不变。</td><td lang="en">4. Press PLANT, then PLANT again within 10 s. Only the colours in the file are replaced; your other colours stay.</td></tr>
 <tr id="FilePlantUndo"><td><a href="#FilePlantUndo">FilePlantUndo</a></td><td>5. 如需取消本次导入，请使用 {0} 撤销全部导入内容。{1}</td><td lang="en">5. Changed your mind? Use {0} to reverse the whole import.{1}</td></tr>
 <tr id="FilePreviewKey"><td><a href="#FilePreviewKey">FilePreviewKey</a></td><td>（按 {0} 预览最新文件，10 秒内再按一次即可放置标桩。）</td><td lang="en"> ({0} previews the newest file. Press again within 10 s to plant.)</td></tr>
@@ -1499,5 +1832,8 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="ReasonPadGrade"><td><a href="#ReasonPadGrade">ReasonPadGrade</a></td><td>请输入 {0} 至 {1} 的坡度。</td><td lang="en">Enter a Grade from {0} to {1}.</td></tr>
 <tr id="ReasonPadDirection"><td><a href="#ReasonPadDirection">ReasonPadDirection</a></td><td>请输入 {0} 至 {1} 的上坡方向。</td><td lang="en">Enter a Slope Dir from {0} to {1}.</td></tr>
 <tr id="ReasonPadOffset"><td><a href="#ReasonPadOffset">ReasonPadOffset</a></td><td>请输入 {0} 至 {1} 的标高偏移。</td><td lang="en">Enter a height offset from {0} to {1}.</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Other">其他 · Other</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="InspectorGamepad"><td><a href="#InspectorGamepad">InspectorGamepad</a></td><td>手柄</td><td lang="en">Pad</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 </main></body></html>

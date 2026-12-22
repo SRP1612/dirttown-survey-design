@@ -2,19 +2,19 @@
 
 The next public release includes an opt-in Simplified Chinese preview. Continue adding groups until feature freeze. Invite players to review the terminology from the first release. See the [release checks](TESTING.md#next-release--simplified-chinese-preview). English is the default. Choose **Settings > Units & HUD > Language (pilot)** or set `language = zh-CN` in the existing INI. Both hosts load the same compiled messages. No external language pack or game language detection is required.
 
-## Remaining in-game translation groups
+## In-game translation progress
 
-All five areas now have a first caption pass, including owner permissions, editing, field work and controls. The table tracks the original 14 groups through the remaining audit. These are player workflows, so a large menu may need two passes and related small ones can ship together. Update this list as groups land. The opt-in preview can ship while this list is still open.
+All 14 planned groups have a source pass on `feature/localization-51`. The catalogs now contain 1,697 paired messages, up from 748. This count measures extracted messages. Every row still needs in-game review in both editions.
 
-| Area | Planned groups | Count |
-|---|---|---:|
-| Files and co-op | Import and export · Multiplayer owners and sharing | 2 |
-| Map editing | Elements and legend actions · Point menu and properties · Multiple selection and bulk edits | 3 |
-| Road and pad tools | Alignment, transitions and banking · Ramps and grading · Pad boundaries and interiors · Baking, copying and subdivision | 4 |
-| Field work | Survey, overlay and bottom toolbar · Tracking, passes and limiter · Machine Inspector and machine switching | 3 |
-| Controls | On-foot radial menus · Keys, rebinding and in-game help | 2 |
+| Area | Groups covered | What to compare in English and zh-CN |
+|---|---|---|
+| Files and co-op | Import and export · Multiplayer owners and sharing | Compare the two folders, terrain mismatch, counts, 10-second Add and Plant confirmations and the guest view of live rules versus an imported copy. |
+| Map editing | Elements and legend actions · Point menu and properties · Multiple selection and bulk edits | Search by name and kind. Check codes and names, map and world visibility, lock, point menu, Set all versus Offset and the three-second deletion prompt. |
+| Road and pad tools | Alignment, transitions and banking · Ramps and grading · Pad boundaries and interiors · Baking, copying and subdivision | Check a fitted join, signed bank, a large ramp change, convex fallback, interior markers, locked destinations and the preview before planting. |
+| Field work | Survey, overlay and bottom toolbar · Tracking, passes and limiter · Machine Inspector and switching | Compare the survey date and depth mode, rebound toolbar hints, pass offset, braking and manual release, sample counts and the solo restriction. |
+| Controls | On-foot radial menus · Keys, rebinding and in-game help | Try both pages, cancel a move, release to select, switch to the controller picker and reject a reserved shortcut. Compare F1 with the HUD key card. |
 
-Include each tool's prompts, refusals and confirmations with its controls. Check for remaining English in game after the last group. This estimate excludes developer diagnostics, game-owned text, player data and a full translation of the manual. Catalog coverage only measures messages already extracted.
+The source audit found remaining English in some generated summaries and detailed refusals, including bend analysis, bake fit details, file errors, individual undo step names, world geometry labels and parts of the radial numeric readout. Preserve diagnostics, native loader toasts, player data, commands, colour identifiers, units and bindings. Record the exact screen, language and triggering action for each untranslated player instruction seen during live review.
 
 ## Working together
 
@@ -31,6 +31,7 @@ Keep suggestions separate from approved terms. Check the action in context and a
 ## Adding a message
 
 1. Add a descriptive key in English. Use plain text. Keep `##` identifiers and number formatting in code. Use `l10n::Resolve` during drawing, and use its returned face for measurement and rendering. For map buttons use `LocalTool` with the original control ID.
+   Static `Ui` entries without slots form a sorted exact-caption index. The lookup ignores hidden ImGui suffixes for display only. Duplicate English captions in this index fail generation. Use explicit messages for ambiguous words such as Pad in a controller table. Keep user names and numeric bindings out of caption lookup.
 2. For a dynamic line use `l10n::Format` or `l10n::Compose`. Pass values formatted by C++ into numbered slots such as `{0}` and `{1}`. The catalog check permits reordering while preserving every slot and its count. Give each complete line one face for measurement, wrapping and drawing. Keep engine diagnostics in English. [Drawing warnings](../mod/src/drawing_reason.h) match known messages at display time and show the original when a pattern changes.
 3. Add a translation with its source wording. Unknown keys fail validation. Missing or stale entries compile as English and are listed by the generator. `--strict` requires coverage of the catalog only. It cannot find hardcoded strings elsewhere in the mod.
 4. Regenerate and commit [messages.h](../mod/src/messages.h) with the catalogs. The build and native test runner check that the header matches. To add another language, append its code to `LOCALES` in [locales.py](../mod/locales.py), add the matching TOML and update help and tests. Keep English first.
@@ -50,7 +51,7 @@ python -I dev/test_translation_review.py
 
 Follow [display.language](CHECKLIST.md#simplified-chinese-language-pilot) on both hosts. Test with English and Chinese game settings, and record the available glyphs and any clipped text. The mod checks the preferred face and other faces in the current game atlas. If no single face covers a label, it displays English. The Microsoft YaHei test loads a font into a disposable ImGui context only. It cannot establish what fonts Dirt Town provides.
 
-The 748 messages cover the File menu, sharing instructions, snapshot status, project recovery, design checks and correction tips, all six map settings groups, road profiles, Layers, map and world visibility, guest access hints, Full and Lite views, Quantities, cut/fill layers, earthwork readings and coverage warnings, map navigation, Measure, design sources, Undo and Redo, Units & HUD, expanded point and banking information, the Draw menu, shared snapping and draft actions, pad shapes and heights, road locks, direction and parallel offsets, the destination picker, tooltips, snap and cursor measurements, Apply, drawing prompts and common refusals, plus the slip's position, heading, selected target, bearing, design height, expanded point coordinates and HERE readings. Check both shapes at normal and narrow widths. Keep punctuation with the preceding character, degree signs with angles and 按 Enter 键 together when it fits.
+Earlier groups cover the File menu, sharing instructions, snapshot status, project recovery, design checks and correction tips, all six map settings groups, road profiles, Layers, map and world visibility, guest access hints, Full and Lite views, Quantities, cut/fill layers, earthwork readings and coverage warnings, map navigation, Measure, design sources, Undo and Redo, Units & HUD, expanded point and banking information, the Draw menu, shared snapping and draft actions, pad shapes and heights, road locks, direction and parallel offsets, the destination picker, tooltips, snap and cursor measurements, Apply, drawing prompts and common refusals, plus the slip's position, heading, selected target, bearing, design height, expanded point coordinates and HERE readings. Check both shapes at normal and narrow widths. Keep punctuation with the preceding character, degree signs with angles and 按 Enter 键 together when it fits.
 
 For [file sharing](CHECKLIST.md#export-a-layout-from-each-source), open 文件 > 如何分享 in all three modes. Check shortcuts after rebinding and with no binding. Check the recovery section in S&D points and the distinction between 导出 and 导出设计 in multiplayer. Verify the same revision, survey progress and filename survive a language switch. A fluent player should check whether 一致 makes sense for a matching view even when the host has a newer snapshot. Compare 添加 and 放置标桩 with their distinct confirmation buttons within ten seconds. Check both folder filters and rejected files. Native toasts, technical failure details and logs retain their original wording.
 
@@ -72,4 +73,4 @@ Open 图层 and compare 自动 with a fixed 等高距 at different zoom levels. 
 
 In 设置 compare 默认平曲线半径 with 竖曲线半径 and confirm their help distinguishes bends from crests. Check ft and mph entry against the metric limits in the tips. Verify the tracking hint uses the current binding, 强制动 and 柔和制动 retain their configured values, and host design settings stay disabled. Check that the instructions name Auto sync when following automatically and Close snapshot for a manual snapshot. In 纵断面 compare the coloured lines, chainage, grade signs, selected elevation and edited stretch labels. Check Edit, View, locked and guest states. Restore English without changing units or geometry.
 
-Some text remains English, including individual history step names, detailed bend diagnostics, setting confirmation and rejection messages, native loader toasts, radial menus and world labels. Identifiers and original names are preserved. Unknown diagnostics stay in English. Check live fonts on the release candidate and collect corrections through the review sheet. See the [original research](research/localization_2026-12-19.md) for the proposed walkthrough and scope.
+Identifiers and original names are preserved. Unknown diagnostics stay in English. Check live fonts on the release candidate and collect corrections through the review sheet. See the [original research](research/localization_2026-12-19.md) for the proposed walkthrough and scope.

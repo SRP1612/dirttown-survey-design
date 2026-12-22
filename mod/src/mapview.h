@@ -140,6 +140,13 @@ struct ImportItem {
     long long when = 0;                                  // the file's time (unix seconds; 0: not known)
     std::string date;                                    // the same, as the panel shows it: "Dec 13 08:34"
     double padMaxEdge = -1;
+    // Display data only. Recompose when the language or units change.
+    std::string site, exported;
+    struct Part { int area, count; bool road, loop; };
+    std::vector<Part> parts;
+    size_t stakes = 0, previewCount = 0, previewOther = 0;
+    int terrainDifference = 0; // 1 other, 2 uncertain
+    double median = 0;
 };
 
 // the IMPORT panel lists the files of the last week unless ALL FILES is pressed
@@ -1872,8 +1879,8 @@ inline std::string BakeNotice(const std::string& name, const std::string& detail
     if (brief.size() < capacity) return brief;
     return "Bake refused. See the map banner.";
 }
-inline void PanelNote(const char* text, float width, ImU32 colour = paper::kMuted, ImFont* face = paper::fLabel) {
-    auto c = l10n::Caption(text, face);
+inline void PanelNote(const char* text, float width, ImU32 colour = paper::kMuted, ImFont* face = paper::fLabel, bool literal = false) {
+    auto c = literal ? l10n::Label{text, face} : l10n::Caption(text, face);
     text = c.text;
     paper::Font font(c.font,paper::kSmall);
     ImGui::PushStyleColor(ImGuiCol_Text,colour);
@@ -2078,6 +2085,20 @@ inline bool LocalWidget(const char* id, l10n::Message msg, Widget draw) {
     const bool hit = draw(label.c_str());
     ImGui::PopFont();
     return hit;
+}
+// The visible part of these IDs includes a count, unit or element code.
+// Keep the exact original bytes after ### for selection and popup state.
+template<class Draw>
+inline bool MenuValue(const char* id, l10n::Message message, std::initializer_list<std::string_view> args,
+                      Draw draw, bool enabled = true, bool keep = false) {
+    if (!l10n::language) return draw(id, enabled, keep);
+    auto line = l10n::Format(message, ImGui::GetFont(), args);
+    line.text += "###";
+    line.text += id;
+    ImGui::PushFont(line.font, 0);
+    const bool result = draw(line.text.c_str(), enabled, keep);
+    ImGui::PopFont();
+    return result;
 }
 inline void LocalPopupText(l10n::Message msg) {
     const auto label = l10n::Resolve(msg, ImGui::GetFont());
@@ -2767,23 +2788,36 @@ inline void DrawBindingEditor(MapState& st, const MapInput& in) {
     const auto mouse = in.keyMouse == KeyMousePreset::Off ? "off" :
         in.keyMouse == KeyMousePreset::Right ? "Right mouse" :
         KeyHint(in, in.keyMouse == KeyMousePreset::Five ? "select target" : "select target alternate");
-    ImGui::TextWrapped("Hold for radial: %s     Radial key: %s", mouse.c_str(), KeyHint(in,"radial key").c_str());
+    l10n::ShowLine(l10n::UiBindHold, {mouse, KeyHint(in,"radial key")}, true);
     Rule();
-    auto actionLabel = [&](const KeySpec& spec) {
+    auto actionLabel = [&](const KeySpec& spec, bool widget = false) {
         const char* what = spec.what;
         if (in.keyMouse == KeyMousePreset::Right && !strcmp(spec.setting, "select target alternate"))
             what = "clear selection (right mouse mode)";
-        return std::string(spec.setting) + "   /   " + what;
+        std::string original = std::string(spec.setting) + "   /   " + what;
+        auto caption = l10n::Caption(what, ImGui::GetFont());
+        if (caption.text == what) return l10n::Line{original, caption.font};
+        std::string label = std::string(spec.setting) + "   /   " + caption.text;
+        if (!l10n::Supports(caption.font, label.c_str())) return l10n::Line{original, ImGui::GetFont()};
+        if (widget) label += "###" + original;
+        return l10n::Line{label, caption.font};
     };
     ImGui::SetNextItemWidth(std::min(width, 510 * S()));
     ImGui::PushStyleColor(ImGuiCol_PopupBg, kPaper);
     ImGui::PushStyleColor(ImGuiCol_FrameBg, Col(kInk, 0.10f));
     ImGui::PushStyleColor(ImGuiCol_Header, Col(kInk, 0.18f));
-    if (ImGui::BeginCombo("##bindingAction", actionLabel(*BindingSpec(edit.setting)).c_str(), ImGuiComboFlags_HeightLarge)) {
+    const auto preview = actionLabel(*BindingSpec(edit.setting));
+    ImGui::PushFont(preview.font, 0);
+    const bool opened = ImGui::BeginCombo("##bindingAction", preview.text.c_str(), ImGuiComboFlags_HeightLarge);
+    ImGui::PopFont();
+    if (opened) {
         for (const auto& spec : kKeySpecs) {
             if (!EditableKey(spec)) continue;
             const bool selected = edit.setting == spec.setting;
-            if (ImGui::Selectable(actionLabel(spec).c_str(), selected)) EditBinding(edit, in, spec.setting, edit.gamepad);
+            const auto action = actionLabel(spec, true);
+            ImGui::PushFont(action.font, 0);
+            if (ImGui::Selectable(action.text.c_str(), selected)) EditBinding(edit, in, spec.setting, edit.gamepad);
+            ImGui::PopFont();
             if (selected) ImGui::SetItemDefaultFocus();
         }
         ImGui::EndCombo();
@@ -2821,8 +2855,8 @@ inline void DrawBindingEditor(MapState& st, const MapInput& in) {
             if (b.device.empty() || !in.deviceName) return b.Label();
             return in.deviceName(b) + "  /  " + b.Label();
         };
-        ImGui::TextWrapped("Current: %s     New: %s",describe(current).c_str(),describe(edit.button).c_str());
-        if (!edit.error.empty()) ImGui::TextWrapped("%s",edit.error.c_str());
+        l10n::ShowLine(l10n::UiBindCurrent, {describe(current).c_str(),describe(edit.button).c_str()}, true);
+        if (!edit.error.empty()) ImGui::TextWrapped("%s", l10n::Display(edit.error.c_str()).get());
         used = 0;
         ImGui::BeginDisabled(edit.input == Editor::Releasing);
         ImGui::BeginDisabled(edit.Capturing() || current == edit.button);
@@ -2870,17 +2904,17 @@ inline void DrawBindingEditor(MapState& st, const MapInput& in) {
             if (BarTool(group.label, edit.group == &group, width, &used)) edit.group = &group;
         used = 0;
         for (const auto& key : edit.group->keys)
-            if (Tool(key.c_str(), key == c.key, width, &used)) c.key = key;
+            if (Tool(key.c_str(), key == c.key, width, &used, nullptr, false, false, {key.c_str(), fBold})) c.key = key;
     }
     Rule();
     if (before != c.Text()) edit.error.clear();
-    ImGui::TextWrapped("Current: %s     New: %s", edit.original.empty() ? "none" : edit.original.c_str(), c.Text().c_str());
+    l10n::ShowLine(l10n::UiBindCurrent, {edit.original.empty() ? "none" : edit.original.c_str(), c.Text().c_str()}, true);
     auto problem = keybind::Check(edit.setting,c);
     const bool invalid = !problem.empty();
     if (problem.empty()) problem = edit.error;
     if (!problem.empty()) {
         ImGui::PushStyleColor(ImGuiCol_Text, kRed);
-        ImGui::TextWrapped("%s", problem.c_str());
+        ImGui::TextWrapped("%s", l10n::Display(problem.c_str()).get());
         ImGui::PopStyleColor();
     } else if (keybind::Alternatives(edit.original).size() > 1)
         CaptionNote("Saving replaces all shortcuts for this action. Use the INI to keep multiple shortcuts.");
@@ -3135,6 +3169,26 @@ inline std::string PreviewNumber(double value, const char* fmt = "%.2f") {
     snprintf(text, sizeof text, fmt, value);
     return text;
 }
+inline l10n::Line ImportSummary(const ImportItem& file, ImFont* face) {
+    using namespace l10n;
+    if (file.parts.empty()) {
+        if (file.verdict < 0) return {file.about, face};
+        auto c = Caption(file.about.c_str(), face);
+        return {c.text, c.font};
+    }
+    return Compose(face, [&](Sentence& tr) {
+        if (!tr.index) return file.about;
+        std::string parts;
+        for (const auto& p : file.parts) {
+            if (!parts.empty()) parts += ", ";
+            parts += tr(UiImportGroup, {stake::kStickCol[p.area], tr(!p.road ? LegendPad : p.loop ? UiImportLoop : LegendRoad),
+                                        std::to_string(p.count)});
+        }
+        return tr(UiImportSummary, {file.site.empty() ? tr(UiImportSite) : file.site,
+            file.exported.empty() ? "" : ", " + file.exported, std::to_string(file.stakes), parts});
+    });
+}
+
 inline l10n::Line CutFillLine(double delta) {
     using namespace l10n;
     if (std::fabs(delta) < 0.03) return Format(SlipOnGrade, paper::fMonoBold);
@@ -3685,7 +3739,7 @@ inline void DrawStakeConvert(MapState& st, const MapInput& in, float full) {
                                    + " (" + std::to_string(f.pts.size()) + ")";
             const float nameW = std::max(60 * k, ImGui::GetContentRegionAvail().x - comboW - gapX);
             ImGui::BeginDisabled(!on && st.convertPicks.size() >= 8);
-            if (MapButton(name.c_str(), ImVec2(nameW, 0), on, kCaps, h)) {
+            if (paper::Button(name.c_str(), ImVec2(nameW, 0), on, kCaps, h)) {
                 st.CancelPlantPreview();
                 if (on) st.convertPicks.erase(it);
                 else {
@@ -3806,7 +3860,7 @@ inline void DrawSelHeightInput(MapState& st, const MapInput& in, const std::vect
     if (st.selHeightInput[0]) snprintf(buf, sizeof buf, "%s", st.selHeightInput);
     else if (!many) snprintf(buf, sizeof buf, "%.2f", readout::Length(pq.y));
     ImGui::SetNextItemWidth(boxW);
-    const bool enter = ImGui::InputTextWithHint("##selHeight", readout::standard ? "Height (ft)" : "Height (m)", buf, sizeof buf,
+    const bool enter = ImGui::InputTextWithHint("##selHeight", l10n::Display(readout::standard ? "Height (ft)" : "Height (m)").get(), buf, sizeof buf,
         ImGuiInputTextFlags_CharsDecimal | ImGuiInputTextFlags_AutoSelectAll | ImGuiInputTextFlags_EnterReturnsTrue);
     if (ImGui::IsItemEdited()) snprintf(st.selHeightInput, sizeof st.selHeightInput, "%s", buf);
     ImGui::SameLine(0, 4 * k);
@@ -3825,7 +3879,7 @@ inline void DrawSelHeightInput(MapState& st, const MapInput& in, const std::vect
     Tip(many ? "Set every selected point to this elevation. Use +/- above to keep the height differences." : tt);
     if (many) {
         ImGui::SetNextItemWidth(boxW);
-        const bool submit = ImGui::InputTextWithHint("##relative", readout::standard ? "Offset (ft)" : "Offset (m)",
+        const bool submit = ImGui::InputTextWithHint("##relative", l10n::Display(readout::standard ? "Offset (ft)" : "Offset (m)").get(),
             st.relativeInput, sizeof st.relativeInput, ImGuiInputTextFlags_CharsDecimal |
             ImGuiInputTextFlags_AutoSelectAll | ImGuiInputTextFlags_EnterReturnsTrue);
         ImGui::SameLine(0, 4 * k);
@@ -3868,7 +3922,7 @@ inline void DrawSelExtraTools(MapState& st, const MapInput& in, const std::vecto
     if (!st.panelToolsOpen) return;
 
     DrawSelHeightInput(st, in, chosen, pf.pts[selPoint], inner);
-    { Font f(fBold, kCaps); ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kMuted), "POSITION / SNAP"); }
+    { Font f(fBold, kCaps); ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kMuted), "%s", l10n::Display("POSITION / SNAP").get()); }
     bool first = true;
     char tt[220];
     if (btn("Move to me##spm", hw3, &first, !in.have)) st.events.push_back(MapEvent{MapEvent::MoveHere});
@@ -3884,7 +3938,7 @@ inline void DrawSelExtraTools(MapState& st, const MapInput& in, const std::vecto
 
     if (!pf.pad && pf.area >= 0) {
         ImGui::Dummy(ImVec2(1, 2 * k));
-        { Font f(fBold, kCaps); ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kMuted), "ROAD TOOLS"); }
+        { Font f(fBold, kCaps); ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kMuted), "%s", l10n::Display("ROAD TOOLS").get()); }
         first = true;
         if (btn(in.independent ? "Curve points##sprc" : "Curve sticks##sprc", hw3, &first)) st.events.push_back(MapEvent{MapEvent::PlaceCurveSticks});
         snprintf(tt, sizeof tt, in.independent ? "Create a new S&D road with a point at every ring (%s)." : "Plant a stick on every ring of this road's curves in a free colour (%s).", KeyHint(in, "place curve sticks").c_str());
@@ -3925,16 +3979,21 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
     const bool canRamp = hasSel && pf && !pf->pad && !pf->unlinked && !lockedSel;
     char tt[240];
 
+    auto shortcutTip = [](l10n::Message message, std::initializer_list<std::string_view> values) {
+        if (!ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) return;
+        auto line = l10n::Format(message, paper::fLabel, values);
+        TipNow(line.text.c_str(), true, line.font);
+    };
     // 1. SELECT / NAVIGATE
     ImGui::BeginDisabled(!anySticks);
     if (BarTool("Prev##btprv", false, full, &used)) st.events.push_back(MapEvent{MapEvent::SelectPrev});
-    snprintf(tt, sizeof tt, in.independent ? "Previous point of the selected element (%s)." : "Previous stake of the selected colour (%s).", KeyHint(in, "previous stake").c_str()); Tip(tt, true);
+    shortcutTip(in.independent ? l10n::UiHintPreviousPointOfTheSelectedElement : l10n::UiHintPreviousStakeOfTheSelectedColour, {KeyHint(in, "previous stake")});
     if (BarTool("Next##btnxt", false, full, &used)) st.events.push_back(MapEvent{MapEvent::SelectNext});
-    snprintf(tt, sizeof tt, in.independent ? "Next point of the selected element (%s)." : "Next stake of the selected colour (%s).", KeyHint(in, "next stake").c_str()); Tip(tt, true);
+    shortcutTip(in.independent ? l10n::UiHintNextPointOfTheSelectedElement : l10n::UiHintNextStakeOfTheSelectedColour, {KeyHint(in, "next stake")});
     ImGui::BeginDisabled(!in.have);
     if (BarTool("Nearest##btnr", false, full, &used)) st.events.push_back(MapEvent{MapEvent::SelectNearest});
     ImGui::EndDisabled();
-    snprintf(tt, sizeof tt, in.independent ? "Select the point nearest to you (%s)." : "Select the stake nearest to you (%s).", KeyHint(in, "nearest stake").c_str()); Tip(tt, true);
+    shortcutTip(in.independent ? l10n::UiHintSelectThePointNearestToYou : l10n::UiHintSelectTheStakeNearestToYou, {KeyHint(in, "nearest stake")});
     ImGui::EndDisabled();
 
     ToolSep(&used);
@@ -3950,11 +4009,11 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
     ImGui::BeginDisabled(!single);
     if (BarTool("Snap curve##btsc", false, full, &used)) st.events.push_back(MapEvent{MapEvent::SnapToCurve});
     ImGui::EndDisabled();
-    snprintf(tt, sizeof tt, in.independent ? "Snap to a curve ring on another road (%s)." : "Snap selected stick onto another road's curve ring (%s).", (KeyHint(in, "snap to curve").c_str())); Tip(tt, true);
+    shortcutTip(in.independent ? l10n::UiHintSnapToACurveRingOn : l10n::UiHintSnapSelectedStickOntoAnotherRoad, {(KeyHint(in, "snap to curve"))});
     ImGui::BeginDisabled(!canSnapEdge);
     if (BarTool("Snap edge##btse", false, full, &used)) st.events.push_back(MapEvent{MapEvent::SnapToEdge});
     ImGui::EndDisabled();
-    snprintf(tt, sizeof tt, in.independent ? "Snap a pad point or road end to another road edge (%s)." : "Snap selected pad stick or road end onto another road's edge (%s).", (KeyHint(in, "snap to edge").c_str())); Tip(tt, true);
+    shortcutTip(in.independent ? l10n::UiHintSnapAPadPointOrRoad : l10n::UiHintSnapSelectedPadStickOrRoad, {(KeyHint(in, "snap to edge"))});
     if (in.roadSnap) {                                       // #55: another road's proposed surface / centreline
         MapInput::RoadSnap surface, centre;
         if (single && pf) { surface = in.roadSnap(selFeature, selPoint, false); centre = in.roadSnap(selFeature, selPoint, true); }
@@ -3982,16 +4041,16 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
         }
         st.events.push_back(std::move(e));
     }
-    snprintf(tt, sizeof tt, in.independent ? "Level this element (or selection) to the selected point's height (%s)." : "Level this chain / colour (or selection) to the selected stick's height (%s).", KeyHint(in, "level colour").c_str()); Tip(tt, true);
+    shortcutTip(in.independent ? l10n::UiHintLevelThisElementOrSelectionTo : l10n::UiHintLevelThisChainColourOrSelection, {KeyHint(in, "level colour")});
     ImGui::BeginDisabled(!single || !in.have);
     if (BarTool("Move here##btmv", false, full, &used)) st.events.push_back(MapEvent{MapEvent::MoveHere});
     ImGui::EndDisabled();
-    snprintf(tt, sizeof tt, in.independent ? "Move the selected point to where you stand (%s)." : "Move selected stick to where you stand (%s).", KeyHint(in, "move stake here").c_str()); Tip(tt, true);
+    shortcutTip(in.independent ? l10n::UiHintMoveTheSelectedPointToWhere : l10n::UiHintMoveSelectedStickToWhereYou, {KeyHint(in, "move stake here")});
     ImGui::EndDisabled();
     ImGui::BeginDisabled(!st.edit || !canRamp);
     if (BarTool("Ramp##btrmp", false, full, &used)) st.events.push_back(MapEvent{MapEvent::RampApply});
     ImGui::EndDisabled();
-    snprintf(tt, sizeof tt, in.independent ? "Grade the road or marked stretch to an even slope (%s)." : "Grade road (or marked ramp stretch) to an even slope (%s).", (KeyHint(in, "grade road").c_str())); Tip(tt, true);
+    shortcutTip(in.independent ? l10n::UiHintGradeTheRoadOrMarkedStretch : l10n::UiHintGradeRoadOrMarkedRampStretch, {(KeyHint(in, "grade road"))});
 
     ToolSep(&used);
 
@@ -4030,8 +4089,9 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
     ImGui::BeginDisabled(!in.Access().StartTracking() && !in.followCurvesOn); // always allow stopping
     if (BarTool("Tracking##btfc", in.followCurvesOn, full, &used)) st.events.push_back(MapEvent{MapEvent::ToggleFollowCurves});
     ImGui::EndDisabled();
-    snprintf(tt, sizeof tt, "Start or stop S&D tracking (%s) on the selected project road. The blade can move immediately. Game Hold Grade takes priority.", KeyHint(in, "follow curves").c_str());
-    Tip(in.followCurvesOn ? "Stop S&D tracking." : in.Access().StartTracking() ? tt : kCoopTracking, true);
+    if (in.followCurvesOn) Tip("Stop S&D tracking.", true);
+    else if (!in.Access().StartTracking()) Tip(kCoopTracking, true);
+    else shortcutTip(l10n::UiHintStartOrStopSDTracking, {KeyHint(in, "follow curves")});
     if (in.independent && in.drawPassControls) {
         if (BarTool("Passes##btpasses", ImGui::IsPopupOpen("Dig passes"), full, &used)) ImGui::OpenPopup("Dig passes");
         Tip("Plan stepped cuts on the selected S&D road.", true);
@@ -4041,16 +4101,16 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
         }
     }
     if (BarTool("World##btwo", in.worldOn, full, &used)) st.events.push_back(MapEvent{MapEvent::ToggleWorld});
-    snprintf(tt, sizeof tt, "Show or hide the design in the world (%s).", KeyHint(in, "show in world").c_str()); Tip(tt, true);
+    shortcutTip(l10n::UiHintShowOrHideTheDesignIn, {KeyHint(in, "show in world")});
     if (BarTool(in.worldDepthOn ? "Depth##btwd" : "See-thru##btwd", in.worldDepthOn, full, &used)) st.events.push_back(MapEvent{MapEvent::ToggleWorldDepth});
-    snprintf(tt, sizeof tt, "Toggle world overlay between depth-tested and see-through (%s).", KeyHint(in, "show in world", true).c_str()); Tip(tt, true);
+    shortcutTip(l10n::UiHintToggleWorldOverlayBetweenDepthTested, {KeyHint(in, "show in world", true)});
     if (BarTool("Detail##btdet", false, full, &used)) st.events.push_back(MapEvent{MapEvent::CycleWorldDetail});
-    snprintf(tt, sizeof tt, "Cycle world overlay detail (now: %s; %s).", in.worldDetailName ? in.worldDetailName : "focus", KeyHint(in, "world detail").c_str()); Tip(tt, true);
+    shortcutTip(l10n::UiHintCycleWorldOverlayDetailNow0, {in.worldDetailName ? in.worldDetailName : "focus", KeyHint(in, "world detail")});
     if (BarTool("HUD##bthud", in.hudOn, full, &used)) st.events.push_back(MapEvent{MapEvent::ToggleHud});
-    snprintf(tt, sizeof tt, "Show or hide the survey slip HUD (%s).", KeyHint(in, "show hud").c_str()); Tip(tt, true);
+    shortcutTip(l10n::UiHintShowOrHideTheSurveySlip, {KeyHint(in, "show hud")});
     if (!in.independent && in.isMultiplayer) {
         if (BarTool("Owners##btown", false, full, &used)) st.events.push_back(MapEvent{MapEvent::GroupOwners});
-        snprintf(tt, sizeof tt, "Open multiplayer group owners panel (%s).", KeyHint(in, "group owners").c_str()); Tip(tt, true);
+        shortcutTip(l10n::UiHintOpenMultiplayerGroupOwnersPanel0, {KeyHint(in, "group owners")});
     }
     const float y1 = ImGui::GetCursorScreenPos().y;
     st.lastBottomBarH = std::max(std::floor(28 * k), y1 - y0 + 2 * k);
@@ -4679,7 +4739,8 @@ inline void PadToolsMenu(MapState& st, const MapInput& in, const std::vector<Sti
     const auto* ft = single ? &in.design->f[found.front().feature] : nullptr;
     const bool guest = !in.Access().EditGameStakes();
     ImGui::Dummy(ImVec2(width,0));
-    Sub("Grade with Dirt Town");
+    if (l10n::language) ImGui::TextUnformatted(l10n::Display("Grade with Dirt Town").get());
+    else Sub("Grade with Dirt Town");
     PanelNote("Bake both road edges into a spare game colour. Everyone can use Hold Grade on that pad, even without S&D.",width);
     if (guest) PanelNote("Only the host can plant. Choose the host's pad colour and compare the grade grid before grading.",width);
     if (st.gameBake) PanelNote("Confirm or cancel the current preview first.",width);
@@ -4687,7 +4748,7 @@ inline void PadToolsMenu(MapState& st, const MapInput& in, const std::vector<Sti
     else if (!ft) PanelNote(chosen.empty() ? "Select a road or pad on the map." : "Choose points from one element.",width);
     else if (in.Locked(ft->area)) PanelNote("Unlock the selection first.",width);
     else {
-        PanelNote(ft->name.empty() ? SlotLabel(in,ft->area).c_str() : ft->name.c_str(),width,kInk);
+        PanelNote(ft->name.empty() ? SlotLabel(in,ft->area).c_str() : ft->name.c_str(),width,kInk,fLabel,true);
         auto action = [&](const char* label, E::Kind kind, bool section=false, bool divide=false) {
             if (!MapButton(label,ImVec2(width,0),false,kCaps,std::floor(25*S()))) return;
             E e{kind}; e.area=ft->area; e.elementId=ft->elementId; e.stake=found.front().feature;
@@ -4729,7 +4790,8 @@ inline void PadToolsMenu(MapState& st, const MapInput& in, const std::vector<Sti
         }
         if (in.independent && !ft->pad) {
             ImGui::Separator();
-            Sub("Project only");
+            if (l10n::language) ImGui::TextUnformatted(l10n::Display("Project only").get());
+            else Sub("Project only");
             ImGui::BeginDisabled(!st.edit || block);
             action("Create S&D pad",E::BakeBank);
             ImGui::EndDisabled();
@@ -4958,9 +5020,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     const float rowW = 250 * k;
                     std::vector<StickRef> all;               // the colour's sticks (the game's ids)
                     if (in.design) for (auto& ft : in.design->f) if (ft.area == ca) for (auto& q : ft.pts) if (q.id) all.push_back({ca, q.id});
-                    char head[160];
-                    snprintf(head, sizeof head, in.independent ? "%s  %s  %d point%s" : "%s  %s  %d stick%s", design_names::Title(SlotLabel(in, ca).c_str(), nm).c_str(), KindOf(grp[ca]), grp[ca].sticks, grp[ca].sticks == 1 ? "" : "s");
-                    CaptionDim(head);
+                    LocalWrappedText(l10n::Compose(fLabel, [&](l10n::Sentence& tr) {
+                        const auto& g = grp[ca];
+                        return tr(in.independent ? l10n::UiElementHeader : l10n::UiStickHeader, {
+                            design_names::Title(SlotLabel(in, ca).c_str(), nm),
+                            tr(!g.sticks ? l10n::LegendEmpty : g.pads && g.roads ? l10n::LegendBoth : g.pads ? l10n::LegendPad : l10n::LegendRoad),
+                            std::to_string(g.sticks), tr.index || g.sticks == 1 ? "" : "s"});
+                    }));
                     auto item = [&](const char* lab, bool on = true, bool keep = false) {
                         ImGui::BeginDisabled(!on);
                         const bool h = ImGui::Selectable(l10n::Display(lab, true).get(), false, keep ? ImGuiSelectableFlags_NoAutoClosePopups : 0, ImVec2(rowW, 0));
@@ -4992,7 +5058,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     }
                     ImGui::EndDisabled();
                     snprintf(lab, sizeof lab, in.independent ? "Select all %zu points (edit)##dmE" : "Select all %zu sticks (edit)##dmE", all.size());
-                    if (item(lab, !lk && !off && !all.empty())) {   // the colour's sticks as the selection, and the active colour
+                    if (MenuValue(lab, in.independent ? l10n::UiMenuSelectPoints : l10n::UiMenuSelectStakes, {std::to_string(all.size())}, item, !lk && !off && !all.empty())) {   // the colour's sticks as the selection, and the active colour
                         if (all.size() >= 2) st.multi = all; else st.multi.clear();
                         stickEvent(MapEvent::Select, stakeOf(all[0]));
                         st.addColour = ca;
@@ -5021,7 +5087,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         else if (lk) Tip("Unlock the element before baking.");
                         else if (!in.canSwitchSource) Tip("Copying S&D elements to game stakes needs solo play.");
                         else if (!in.fromSticks) Tip("Choose Game stakes as your configured design source.");
-                        if (ImGui::BeginMenu("Display colour",st.edit && !lk)) {
+                        if (ImGui::BeginMenu(l10n::Display("Display colour", true).get(),st.edit && !lk)) {
                             static constexpr const char* names[]={"Teal","Orange","Indigo","Rose","Olive","Brown","Blue","Purple"};
                             for (int i=-1; i<8; ++i) {
                                 ImGui::PushID(i);
@@ -5029,7 +5095,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 ImGui::ColorButton("##swatch",ImGui::ColorConvertU32ToFloat4(ProjectColour(shade)),
                                     ImGuiColorEditFlags_NoTooltip,ImVec2(ImGui::GetTextLineHeight(),ImGui::GetTextLineHeight()));
                                 ImGui::SameLine();
-                                if (ImGui::MenuItem(i<0 ? "Automatic" : names[i],nullptr,element->displayColour==i)) {
+                                if (ImGui::MenuItem(l10n::Display(i<0 ? "Automatic" : names[i], true).get(),nullptr,element->displayColour==i)) {
                                     auto e=editElement(MapEvent::RecolourElement);
                                     e.x=i;
                                     st.events.push_back(std::move(e));
@@ -5046,7 +5112,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         if (st.confirmElementDelete && item("Keep element",true,true)) st.confirmElementDelete=false;
                     }
                     snprintf(lab, sizeof lab, "Zoom to %s##dmZ", SlotLabel(in, ca).c_str());
-                    if (item(lab, !all.empty())) menuZoom=all;
+                    if (MenuValue(lab, l10n::UiMenuZoom, {SlotLabel(in, ca)}, item, !all.empty())) menuZoom=all;
                     if (LocalWidget(off ? "Show on the map##dmM" : "Hide on the map##dmM",
                                     off ? l10n::LayerShowMap : l10n::LayerHideMap, [&](const char* id) { return item(id); })) {
                         st.mapHide.Toggle(ca);
@@ -5067,7 +5133,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                     wOff ? l10n::LayerShowWorld : l10n::LayerHideWorld, [&](const char* id) { return item(id); })) { MapEvent e{MapEvent::World}; e.area = ca; st.events.push_back(e); }
                     ImGui::BeginDisabled(!st.edit && !localColours);
                     snprintf(lab, sizeof lab, lk ? "Unlock %s##dmL" : "Lock %s (stops edits)##dmL", SlotLabel(in, ca).c_str());
-                    if (item(lab, !in.independent || !all.empty())) {
+                    if (MenuValue(lab, lk ? l10n::UiMenuUnlock : l10n::UiMenuLock, {SlotLabel(in, ca)}, item, !in.independent || !all.empty())) {
                         MapEvent e{MapEvent::LockColour}; e.area = ca;
                         if (in.independent && in.design) for (const auto& f : in.design->f)
                             if (f.area == ca) e.elementId = f.elementId;
@@ -5297,7 +5363,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 const float width = std::max(menuW, 320 * k);
                 if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
                 ImGui::SetNextItemWidth(width);
-                ImGui::InputTextWithHint("##findElement", "Search by ID, name, road or pad", st.elementSearch, sizeof st.elementSearch);
+                ImGui::InputTextWithHint("##findElement", l10n::Display("Search by ID, name, road or pad").get(), st.elementSearch, sizeof st.elementSearch);
                 if (ImGui::BeginChild("##elementRows", ImVec2(width, 245 * k))) {
                     size_t base = 0;
                     int row = 0, matches = 0;
@@ -5310,18 +5376,22 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         const int page = row++ / pageSize;
                         const std::string title = *nameFor(f.area)
                             ? f.name + (baked ? "   Baked pad" : f.pad ? "   Pad" : "   Road") : f.name;
+                        const auto displayTitle = l10n::Compose(ImGui::GetFont(), [&](l10n::Sentence& tr) {
+                            if (!*nameFor(f.area)) return f.name;
+                            return f.name + "   " + tr(baked ? l10n::LegendBaked : f.pad ? l10n::LegendPad : l10n::LegendRoad);
+                        });
                         const char* query = st.elementSearch;
-                        if (*query && std::search(title.begin(), title.end(), query, query + std::strlen(query),
+                        if (*query && displayTitle.text.find(query) == std::string::npos && std::search(title.begin(), title.end(), query, query + std::strlen(query),
                             [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); }) == title.end()) continue;
                         ++matches;
                         ImGui::PushID(f.area);
                         const ImVec2 at = ImGui::GetCursorScreenPos();
                         const float h = ImGui::GetTextLineHeight();
-                        const bool pick = ImGui::Selectable(l10n::Display("##element", true).get(), first <= in.selected && in.selected < base, 0, ImVec2(0, h));
+                        const bool pick = ImGui::Selectable("##element", first <= in.selected && in.selected < base, 0, ImVec2(0, h));
                         auto* list = ImGui::GetWindowDrawList();
                         char tag;
                         list->AddCircleFilled(ImVec2(at.x + 6*k, at.y + h/2), 5*k, FeatureCol(f,&tag));
-                        list->AddText(ImVec2(at.x + 18*k, at.y), mapOff(f.area) ? kMuted : kInk, title.c_str());
+                        list->AddText(displayTitle.font, ImGui::GetFontSize(), ImVec2(at.x + 18*k, at.y), mapOff(f.area) ? kMuted : kInk, displayTitle.text.c_str());
                         if (ImGui::IsItemHovered()) {
                             Tip("Right-click for element actions.");
                             if (ImGui::IsMouseReleased(1)) {
@@ -5648,11 +5718,18 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (BeginToolMenu(rl, "##m_ramp", ramp::Any(st.ramp), full, &used, menuW)) {
                     const float full = menuW; float used = 0;
                     ImGui::BeginDisabled(!can);
+                    auto rampTip = [&](l10n::Message message) {
+                        if (!ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) return;
+                        auto line = l10n::Compose(fLabel, [&](l10n::Sentence& tr) {
+                            auto key = rampKey.empty() ? tr(l10n::UiMapApplyRamp) : rampKey;
+                            return tr(message, {key, PreviewNumber(readout::Length(3), "%.3g"), readout::Unit()});
+                        });
+                        TipNow(line.text.c_str(), false, line.font);
+                    };
                     if (Tool(fromLab, hasFrom, full, &used, "Ramp from") && can)
                         ramp::Put(st.ramp, in.design->f[selFeature].area, in.design->f[selFeature].pts[selPoint].id, false);
                     ImGui::EndDisabled();
-                    snprintf(tip, sizeof tip, "Mark the selected road stick as the start of the ramp (or Ctrl+Shift+click a stick). %s then grades only the sticks between FROM and TO.", rampAction);
-                    Tip(tip);
+                    rampTip(l10n::UiRampStart);
                     ImGui::BeginDisabled(!can);
                     if (Tool(toLab, hasTo, full, &used, "Ramp to") && can)
                         { const int area=in.design->f[selFeature].area; if (!st.ramp.from && in.stretches) { uint32_t id=stretches::NextFrom(*in.stretches,area); if (ramp::Find(in.design->f[selFeature].pts,id)>=0) ramp::Put(st.ramp,area,id,false); } ramp::Put(st.ramp, area, in.design->f[selFeature].pts[selPoint].id, true); }
@@ -5667,13 +5744,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     ImGui::BeginDisabled(!st.edit || !rv.ok || in.Locked(st.ramp.area) || (rv.applied && !saveRange));
                     if (Tool(rampBig && in.rampArmed ? "Sure? apply##rampa" : "Apply ramp##rampa", rampBig && in.rampArmed, full, &used, "Sure? apply")) st.events.push_back(MapEvent{MapEvent::RampApply});
                     ImGui::EndDisabled();
-                    snprintf(tip, sizeof tip, "Grade the sticks between FROM and TO now (%s). A ramp that would move a stick more than %.3g %s shows its plan first: press again to apply.", rampAction, readout::Length(3), readout::Unit());
-                    Tip(tip);
+                    rampTip(l10n::UiRampApply);
                     ImGui::BeginDisabled(!ramp::Any(st.ramp));
                     if (Tool("Clear##rampc", false, full, &used)) ramp::Clear(st.ramp);
                     ImGui::EndDisabled();
-                    snprintf(tip, sizeof tip, "Forget FROM and TO: %s ramps the whole road again (first stick to last).", rampAction);
-                    Tip(tip);
+                    rampTip(l10n::UiRampClear);
                     if (in.stretches && !in.stretches->empty()) {
                         ImGui::Separator();
                         { Font f(fBold, kCaps); ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kMuted), "SAVED RAMPS (%zu)", in.stretches->size()); }
@@ -6161,7 +6236,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         const auto line = l10n::Resolve(f.Display(), ImGui::GetFont());
                         ImGui::PushFont(line.font, 0);
                         const auto wrapped = WrappedText(line.text, wrap);
-                        const bool pick = ImGui::Selectable(l10n::Display("##finding", true).get(), false, 0, ImVec2(0, ImGui::CalcTextSize(wrapped.c_str()).y));
+                        const bool pick = ImGui::Selectable("##finding", false, 0, ImVec2(0, ImGui::CalcTextSize(wrapped.c_str()).y));
                         if (f.hint.text[0]) Tip(f.hint);
                         ImGui::SetCursorScreenPos(at);
                         ImGui::TextUnformatted(wrapped.c_str());
@@ -6198,15 +6273,15 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             BeginSlip("##surveySlip", std::floor(260 * k));
             const auto& sv = in.survey;
             auto kv = [&](const char* label, const char* val, ImU32 col = kInk, ImFont* title = fBold, ImFont* value = fMonoBold) {
-                { Font f(title, kCaps); ImGui::PushStyleColor(ImGuiCol_Text, kMuted); ImGui::TextUnformatted(label); ImGui::PopStyleColor(); }
+                { Font f(title, kCaps); ImGui::PushStyleColor(ImGuiCol_Text, kMuted); ImGui::TextUnformatted(l10n::Display(label).get()); ImGui::PopStyleColor(); }
                 ImGui::SameLine(std::floor(140 * k));
-                { Font f(value, kSmall); ImGui::PushStyleColor(ImGuiCol_Text, col); ImGui::TextUnformatted(val); ImGui::PopStyleColor(); }
+                { Font f(value, kSmall); ImGui::PushStyleColor(ImGuiCol_Text, col); ImGui::TextUnformatted(l10n::Display(val).get()); ImGui::PopStyleColor(); }
             };
             auto note = [&](const char* s, ImU32 col = kMuted) {
                 Font f(fLabel, kSmall);
                 ImGui::PushStyleColor(ImGuiCol_Text, col);
                 ImGui::PushTextWrapPos(ImGui::GetContentRegionAvail().x + ImGui::GetCursorPosX() - 4 * k);
-                ImGui::TextUnformatted(s);
+                ImGui::TextUnformatted(l10n::Display(s).get());
                 ImGui::PopTextWrapPos();
                 ImGui::PopStyleColor();
             };
@@ -6217,21 +6292,31 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (sv.followState != 0) {
                     const bool on = sv.followState == 1;
                     const ImU32 fc = on && sv.followHolding ? IM_COL32(40, 120, 50, 255) : IM_COL32(190, 90, 20, 255);
-                    if (on && sv.followWait>0) snprintf(buf,sizeof buf,"WAIT %.1f s",std::ceil(sv.followWait*10)/10);
-                    else if (on) snprintf(buf, sizeof buf, "%s (%d road%s)", sv.followMode ? sv.followMode :
-                        sv.followHolding ? "FOLLOWING CURVES" : "SURFACE READY", sv.followRoads, sv.followRoads == 1 ? "" : "s");
-                    else if (sv.followState == 2) snprintf(buf, sizeof buf, "NOT IN EFFECT (needs stakeout from = sticks)");
-                    else if (sv.followState == 3) snprintf(buf, sizeof buf, "NOT IN EFFECT (not on this game build; see log)");
-                    else snprintf(buf, sizeof buf, "NOT IN EFFECT (no road has a bend yet)");
-                    kv("CURVES", buf, fc);
+                    if (on) {
+                        auto line = l10n::Compose(fMonoBold, [&](l10n::Sentence& tr) {
+                            if (sv.followWait > 0) return tr(l10n::UiTrackWait, {PreviewNumber(std::ceil(sv.followWait*10)/10, "%.1f")});
+                            const char* mode = sv.followMode ? sv.followMode : sv.followHolding ? "FOLLOWING CURVES" : "SURFACE READY";
+                            const auto* msg = l10n::FindCaption(mode);
+                            if (!msg) tr.complete = false;
+                            return tr(l10n::UiSurveyRoads, {msg ? tr(*msg) : std::string(mode), std::to_string(sv.followRoads),
+                                                            tr.index || sv.followRoads == 1 ? "" : "s"});
+                        });
+                        kv("CURVES", line.text.c_str(), fc, fBold, line.font);
+                    } else kv("CURVES", sv.followState == 2 ? "NOT IN EFFECT (needs stakeout from = sticks)" :
+                        sv.followState == 3 ? "NOT IN EFFECT (not on this game build; see log)" :
+                        "NOT IN EFFECT (no road has a bend yet)", fc);
                 }
                 if (!sv.worldMode.empty()) kv("WORLD OVERLAY", sv.worldMode.c_str(), sv.worldNoCam ? kRed : kInk);
                 if (sv.egCapturing) {
-                    snprintf(buf, sizeof buf, "capturing %.0f %%", sv.egProg * 100);
-                    kv("ORIGINAL GROUND", buf, kRed);
+                    auto progress = l10n::Format(l10n::UiSurveyCapture, fMonoBold, {PreviewNumber(sv.egProg * 100, "%.0f")});
+                    kv("ORIGINAL GROUND", progress.text.c_str(), kRed, fBold, progress.font);
                 } else if (sv.egCover >= 0) {
-                    snprintf(buf, sizeof buf, "%.0fx%.0f %s  %.0f%%%s%s", readout::Length(sv.egW), readout::Length(sv.egD), readout::Unit(), sv.egCover * 100, sv.egDate.empty() ? "" : "  captured ", sv.egDate.c_str());
-                    kv("ORIGINAL GROUND", buf);
+                    snprintf(buf, sizeof buf, "%.0fx%.0f %s  %.0f%%", readout::Length(sv.egW), readout::Length(sv.egD), readout::Unit(), sv.egCover * 100);
+                    if (sv.egDate.empty()) kv("ORIGINAL GROUND", buf);
+                    else {
+                        const auto line = l10n::Format(l10n::UiSurveyCaptured, fMonoBold, {buf, sv.egDate});
+                        kv("ORIGINAL GROUND", line.text.c_str(), kInk, fBold, line.font);
+                    }
                 } else if (sv.egLoading) kv("ORIGINAL GROUND", "reading...", kMuted);
                 else kv("ORIGINAL GROUND", "not captured", kMuted);
 
@@ -6257,8 +6342,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         kv("GAME / MOD", buf, IM_COL32(120, 60, 160, 255));
                     }
                     if (!in.independent && (sv.features > 8 || sv.mostInFeature > 256)) {
-                        snprintf(buf, sizeof buf, "%zu features, up to %zu stakes in one: over the game's 8 colours / 256 sticks a colour; import in stages (--only)", sv.features, sv.mostInFeature);
-                        note(buf, IM_COL32(190, 90, 20, 255));
+                        auto limit = l10n::Format(l10n::UiSurveyLimit, fLabel, {std::to_string(sv.features), std::to_string(sv.mostInFeature)});
+                        PanelNote(limit.text.c_str(), full, IM_COL32(190, 90, 20, 255), limit.font);
                     }
                     if (!sv.designErr.empty()) note(sv.designErr.c_str(), kRed);
                 }
@@ -6379,7 +6464,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 ImGui::TextWrapped("%s", l10n::Display("Empty colours changed. Cancel and preview again.").get());
             } else if (ready) {
                 if (!copy.parts.empty()) {
-                    ImGui::TextWrapped("%s   /   %zu game stakes in road order",copy.name.c_str(),copy.pts.size());
+                    l10n::ShowLine(l10n::UiBakeParts, {copy.name, std::to_string(copy.pts.size())}, true);
                     std::string order;
                     size_t start=0;
                     for (const auto& part : copy.parts) {
@@ -6388,8 +6473,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         start=part.end;
                     }
                     ImGui::TextWrapped("%s",order.c_str());
-                } else ImGui::TextWrapped("Bake %s to %s   /   %zu game stakes as a %s.",
-                                   copy.name.c_str(),stake::kStickCol[colour],copy.pts.size(),copy.road ? "road" : "pad");
+                } else LocalWrappedText(l10n::Compose(ImGui::GetFont(), [&](l10n::Sentence& tr) {
+                    return tr(l10n::UiBakeOne, {copy.name, stake::kStickCol[colour], std::to_string(copy.pts.size()),
+                                               tr(copy.road ? l10n::LegendRoad : l10n::LegendPad)});
+                }));
                 if (!copy.warning.empty()) PanelNote(copy.warning.c_str(),ImGui::GetContentRegionAvail().x,kInk);   // advice: red means refused
                 if (!copy.road) PanelNote("Shading estimates game coverage. Check the grade grid after planting before using Hold Grade.",ImGui::GetContentRegionAvail().x);
                 if (!st.edit) PanelNote("You are in View. Switch to Edit, then confirm the bake.",ImGui::GetContentRegionAvail().x);
@@ -6413,7 +6500,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
                 ImGui::SameLine();
             } else if (colour == -1) ImGui::TextWrapped("%s", l10n::Display("No empty, unlocked game colour. All eight are occupied or locked.").get());
-            else ImGui::TextWrapped(in.independent ? "Checking the game's stake colours..." : "Waiting for live game stakes.");
+            else ImGui::TextWrapped("%s", l10n::Display(in.independent ? "Checking the game's stake colours..." : "Waiting for live game stakes.").get());
             if (CaptionButton("Cancel##cancelGameBake", ImVec2(0,0), false, kCaps, std::floor(24*k))) {
                 if (!in.independent && !copy.nativeBake) st.events.push_back(MapEvent{MapEvent::SwitchSource});
                 st.gameBake.reset();
@@ -6439,7 +6526,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const bool showFilter = total > 0 && recent < total;
             char all[48] = ""; if (showFilter) snprintf(all, sizeof all, "All files (%d)##impall", total);
             const float wImp = CaptionWidth("Import folder"), wShr = CaptionWidth("Share folder");
-            const float w7 = showFilter ? CaptionWidth("Last 7 days") : 0, wAll = showFilter ? CaptionWidth(all) : 0;
+            const auto allCaption = l10n::Format(l10n::UiImportAll, fBold, {std::to_string(total)});
+            const float w7 = showFilter ? CaptionWidth("Last 7 days") : 0, wAll = showFilter ? CaptionWidth(all, kCaps, {allCaption.text.c_str(), allCaption.font}) : 0;
             const float wRef = CaptionWidth("Refresh"), wOpen = CaptionWidth("Open folder"), wCls = CaptionWidth("Close");
             const float filterW = showFilter ? (w7 + gapX + wAll + gapX) : 0;
             const float ctrlW = wImp + gapX + wShr + gapX + filterW + wRef + gapX + wOpen + gapX + wCls;
@@ -6461,7 +6549,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (CaptionButton("Last 7 days##imp7", ImVec2(w7, 0), !st.importAll, kCaps, h)) st.importAll = false;
                 Tip("List only the files saved in the last 7 days.");
                 ImGui::SameLine(0, gapX);
-                if (CaptionButton(all, ImVec2(wAll, 0), st.importAll, kCaps, h)) st.importAll = true;
+                if (CaptionButton(all, ImVec2(wAll, 0), st.importAll, kCaps, h, {allCaption.text.c_str(), allCaption.font})) st.importAll = true;
                 Tip("List every file in this folder, newest first.");
             }
             ImGui::SameLine(0, gapX);
@@ -6481,13 +6569,15 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (!st.edit) PanelNote("Choose Edit to import, copy or plant points.",full);
             if (in.canConvert) DrawStakeConvert(st, in, full);
             const bool showAll = st.importAll || recent == total;
-            if (total == 0)
-                CaptionDim(st.importFromShare
-                        ? ("No exported files in the share folder yet. Press FILE -> EXPORT" + ShortcutSuffix(in, "export design") + " to save one, then press REFRESH.").c_str()
-                        : in.independent ? "Put a .sdpoints, .dtdesign or .sticks.csv file in the import folder and press Refresh."
+            if (total == 0) {
+                if (st.importFromShare)
+                    l10n::ShowLine(l10n::UiImportEmpty, {ShortcutSuffix(in, "export design")}, true);
+                else CaptionNote(in.independent ? "Put a .sdpoints, .dtdesign or .sticks.csv file in the import folder and press Refresh."
                         : "None yet. Put a .dtdesign file in the import folder (OPEN FOLDER opens it; another player finds theirs in their share folder), then press REFRESH.");
-            else if (!showAll && recent == 0) {
-                char t[96]; snprintf(t, sizeof t, "Nothing from the last 7 days. %d older file%s: press ALL FILES.", total, total == 1 ? "" : "s"); CaptionDim(t);
+            } else if (!showAll && recent == 0) {
+                LocalWrappedText(l10n::Compose(fLabel, [&](l10n::Sentence& t) {
+                    return t(l10n::UiImportOlder, {std::to_string(total), total == 1 || t.index ? "" : "s"});
+                }));
             } else {
                 BeginSlip("##imports", std::floor(4.5f * 52 * k));
                 const float rw = ImGui::GetContentRegionAvail().x;
@@ -6508,13 +6598,24 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         }
                         ImGui::SameLine(0, 10 * k);
                         const ImU32 c = it.verdict == 1 ? IM_COL32(40, 120, 50, 255) : it.verdict == 0 ? kMuted : kRed;
-                        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(c)); { auto c = l10n::Caption(it.fit.c_str(), fMonoBold); Font face(c.font, kSmall); ImGui::TextUnformatted(c.text); } ImGui::PopStyleColor();
+                        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(c));
+                        if (it.terrainDifference)
+                            l10n::ShowLine(it.terrainDifference == 1 ? l10n::UiImportDifferent : l10n::UiImportUnsure,
+                                           {PreviewNumber(readout::Length(it.median), "%.1f"), readout::Unit()});
+                        else ImGui::TextUnformatted(l10n::Display(it.fit.c_str()).get());
+                        ImGui::PopStyleColor();
                     }
-                    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + rw - bw - 12 * k); CaptionDim(it.about.c_str()); ImGui::PopTextWrapPos();
+                    const auto summary = ImportSummary(it, fLabel);
+                    PanelNote(summary.text.c_str(), rw - bw - 12 * k, kMuted, summary.font, true);
+                    if (armed && it.previewCount) {
+                        auto preview = l10n::Format(in.independent ? l10n::UiImportProjectCount : l10n::UiImportStakeCount,
+                            fLabel, {std::to_string(it.previewCount), std::to_string(it.previewOther)});
+                        PanelNote(preview.text.c_str(), rw - bw - 12 * k, kInk, preview.font, true);
+                    }
                     if (it.padMaxEdge >= 0 && it.padMaxEdge != in.settings.padMaxEdgeM) {
                         char diff[120];
-                        snprintf(diff, sizeof diff, "Pad max edge  %.4g %s here / %.4g %s in file", readout::Length(in.settings.padMaxEdgeM), readout::Unit(), readout::Length(it.padMaxEdge), readout::Unit());
-                        CaptionDim(diff);
+                        l10n::ShowLine(l10n::UiImportPadEdge, {PreviewNumber(readout::Length(in.settings.padMaxEdgeM), "%.4g"),
+                            readout::Unit(), PreviewNumber(readout::Length(it.padMaxEdge), "%.4g"), readout::Unit()}, true);
                         if (CaptionButton("Apply to all pads", ImVec2(0, 0), false, kCaps, std::floor(26 * k))) {
                             MapEvent e{MapEvent::Setting};
                             e.name = "pad max edge m";
@@ -6529,8 +6630,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     ImGui::BeginDisabled(!st.edit || it.verdict < 0);
                     if (MapButton(lab, ImVec2(bw, 0), armed, kCaps, std::floor(26 * k))) { MapEvent e{MapEvent::Import}; e.stake = size_t(i); st.events.push_back(e); }
                     ImGui::EndDisabled();
-                    Tip(in.independent ? "Append as new S&D elements. Click again within 10 seconds to confirm. Undo removes all added points." : it.verdict == 2 ? "This file was made on other terrain: its sticks will not sit right here. Press twice to plant anyway."
-                                        : undoTip("Press once to see what it replaces, again within 10 s to plant.").c_str());
+                    if (!in.independent && it.verdict != 2) {
+                        auto line = l10n::Format(l10n::UiImportPlantTip, fLabel, {undo});
+                        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) TipNow(line.text.c_str(), false, line.font);
+                    } else Tip(in.independent ? "Append as new S&D elements. Click again within 10 seconds to confirm. Undo removes all added points." : "This file was made on other terrain: its sticks will not sit right here. Press twice to plant anyway.");
                     ImGui::SetCursorScreenPos(ImVec2(row.x, std::max(below.y, row.y + 30 * k) + 4 * k));
                     ImGui::Dummy(ImVec2(1, 0));
                     ImGui::PopID();
@@ -7537,17 +7640,23 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 const float h = 9 * k;
                 dl->AddRect(ImVec2(s.x - h, s.y - h), ImVec2(s.x + h, s.y + h), IM_COL32(255, 255, 255, 255), 0, 0, Px(4));
                 dl->AddRect(ImVec2(s.x - h, s.y - h), ImVec2(s.x + h, s.y + h), band, 0, 0, Px(2.5f));
-                Tag(dl, ImVec2(s.x - 14 * k, s.y + 12 * k), band, e ? "TO" : "FROM", taken, true);
+                Tag(dl, ImVec2(s.x - 14 * k, s.y + 12 * k), band, l10n::Display(e ? "TO" : "FROM").get(), taken, true);
             }
             if (both && rv.ok && midN) {                   // one line at the middle of the stretch: its state
                 mid.x /= float(midN); mid.y /= float(midN);
-                char t[96];
-                if (applied) snprintf(t, sizeof t, "applied %+.1f%%  FROM to TO", rv.markedGrade * 100);
-                else if (rampBig && in.rampArmed) snprintf(t, sizeof t, "biggest change %.2f %s: press %s again to apply", readout::Length(rv.maxMove), readout::Unit(), rampAction);
-                else if (rampBig) snprintf(t, sizeof t, "marked %+.1f%%, biggest change %.2f %s: press %s to see the plan", rv.markedGrade * 100, readout::Length(rv.maxMove), readout::Unit(), rampAction);
-                else snprintf(t, sizeof t, "marked %+.1f%%: press %s to ramp", rv.markedGrade * 100, rampAction);
+                const auto line = l10n::Compose(ImGui::GetFont(), [&](l10n::Sentence& tr) {
+                    const auto action = rampKey.empty() ? tr(l10n::UiMapApplyRamp) : rampKey;
+                    const auto grade = PreviewNumber(rv.markedGrade * 100, "%+.1f");
+                    const auto change = PreviewNumber(readout::Length(rv.maxMove));
+                    if (applied) return tr(l10n::UiRampApplied, {grade});
+                    if (rampBig && in.rampArmed) return tr(l10n::UiRampAgain, {change, readout::Unit(), action});
+                    if (rampBig) return tr(l10n::UiRampPreview, {grade, change, readout::Unit(), action});
+                    return tr(l10n::UiRampMarked, {grade, action});
+                });
+                ImGui::PushFont(line.font, 0);
                 if (applied) CheckMark(dl, ImVec2(mid.x, mid.y - 22 * k), 8 * k, band, Px(3.5f));
-                Tag(dl, ImVec2(mid.x - 70 * k, mid.y - (applied ? 12 : 16) * k + (applied ? 0 : 0)), band, t, taken, true);
+                Tag(dl, ImVec2(mid.x - 70 * k, mid.y - (applied ? 12 : 16) * k), band, line.text.c_str(), taken, true);
+                ImGui::PopFont();
             }
         }
 
@@ -7808,7 +7917,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             Font f(fMonoBold, kSmall);
             const float lh = std::floor(18 * k), sw = 11 * k;
             int rows = 0; float w = 0;
-            std::map<int,std::string> t;
+            using namespace l10n;
+            std::map<int,Line> t;
+            auto lineWidth = [](const Line& line) {
+                return line.font->CalcTextSizeA(ImGui::GetFontSize(), FLT_MAX, 0, line.text.c_str()).x;
+            };
+            auto legendText = [&](ImVec2 pos, ImU32 ink, const Line& line) {
+                dl->AddText(line.font, ImGui::GetFontSize(), pos, ink, line.text.c_str());
+            };
             const int start = pageSize * st.legendPage;
             const int end = std::min(start + pageSize, int(visibleRows.size()));
             st.legend.clear();
@@ -7818,20 +7934,38 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 const int i = visibleRows[row];
                 const bool lk = in.Locked(i);
                 const char* nm = nameFor(i);
-                t[i] = LegendLabel(i, grp[i], in.worldHide.Has(i), lk, i >= 0 && i < 8 ? in.owners[i] : nullptr, nm, mapOff(i), (slots::NativeFlag(in.manualPaths, i)) != 0, in.independent ? SlotLabel(in,i).c_str() : nullptr);
-                w = std::max(w, ImGui::CalcTextSize(t[i].c_str()).x); rows++;
+                const auto& g = grp[i];
+                const char* owner = i >= 0 && i < 8 ? in.owners[i] : nullptr;
+                const bool manual = slots::NativeFlag(in.manualPaths, i) != 0;
+                const auto code = in.independent ? SlotLabel(in,i) : std::string(kColourNames[i & 7]);
+                t[i] = Compose(ImGui::GetFont(), [&](Sentence& tr) {
+                    if (!tr.index) return LegendLabel(i,g,in.worldHide.Has(i),lk,owner,nm,mapOff(i),manual,code.c_str());
+                    auto line = design_names::Title(code.c_str(), nm ? nm : "") + " ";
+                    line += tr(!g.sticks ? LegendEmpty : g.pads && g.roads ? LegendBoth : g.pads ? LegendPad : LegendRoad);
+                    line += "  " + std::to_string(g.sticks);
+                    if (manual) line += "  [M]";
+                    if (mapOff(i)) line += tr(LegendOffMap);
+                    if (in.worldHide.Has(i)) line += tr(LegendOffWorld);
+                    if (lk) line += tr(LegendLock);
+                    if (owner) line += tr(LegendEdit, {owner});
+                    return line;
+                });
+                w = std::max(w, lineWidth(t[i])); rows++;
             }
             st.legendHead = ImVec4(0, 0, 0, 0);
             if (rows && !st.focus) {                       // a header row first: COLOURS, and a click folds the list away
-                char head[64], totalLine[48];
-                snprintf(head, sizeof head, in.independent ? (st.legendFolded ? "S&D ELEMENTS (%d)  %d %s%s  +" : "S&D ELEMENTS  -") : (st.legendFolded ? "COLOURS (%d)  %d %s%s  +" : "COLOURS  -"), rows, totalSticks, in.independent ? "point" : "stake", totalSticks == 1 ? "" : "s");
-                snprintf(totalLine, sizeof totalLine, "Total  %d %s%s", totalSticks, in.independent ? "point" : "stake", totalSticks == 1 ? "" : "s");
-                if (pages > 1) {
-                    if (st.legendFolded) snprintf(head, sizeof head, "S&D ELEMENTS (%zu)  +", visibleRows.size());
-                    else snprintf(head, sizeof head, "S&D ELEMENTS  %d/%d  (wheel)", st.legendPage+1, pages);
-                }
-                const float hw = ImGui::CalcTextSize(head).x;
-                const float tw = ImGui::CalcTextSize(totalLine).x;
+                const auto count = std::to_string(totalSticks);
+                auto head = Compose(ImGui::GetFont(), [&](Sentence& tr) {
+                    if (pages > 1) return st.legendFolded ? tr(LegendPages, {std::to_string(visibleRows.size())})
+                        : tr(LegendPage, {std::to_string(st.legendPage + 1), std::to_string(pages)});
+                    if (!st.legendFolded) return tr(in.independent ? LegendElements : LegendColours);
+                    return tr(in.independent ? LegendFoldPoints : LegendFoldStakes,
+                              {std::to_string(rows), count, tr.index || totalSticks == 1 ? "" : "s"});
+                });
+                auto totalLine = Compose(ImGui::GetFont(), [&](Sentence& tr) {
+                    return tr(in.independent ? LegendPoints : LegendStakes, {count, tr.index || totalSticks == 1 ? "" : "s"});
+                });
+                const float hw = lineWidth(head), tw = lineWidth(totalLine);
                 if (st.legendFolded) w = hw - sw - 6 * k;
                 else w = std::max(w, std::max(hw, tw) - sw - 6 * k);
                 const int shown = st.legendFolded ? 0 : (rows + 1);   // +1 for Total row (#31)
@@ -7843,7 +7977,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 st.legendBounds = ImVec4(o.x, o.y, e.x, e.y);
                 st.legendHead = ImVec4(o.x, o.y, e.x, y + lh);
                 if (Inside(mouse, ImVec2(o.x, o.y), ImVec2(e.x, y + lh))) dl->AddRectFilled(ImVec2(o.x + 2 * k, y), ImVec2(e.x - 2 * k, y + lh), Col(kInk, 0.10f));
-                dl->AddText(ImVec2(o.x + 6 * k, y + 1 * k), kMuted, head);
+                legendText(ImVec2(o.x + 6 * k, y + 1 * k), kMuted, head);
                 y += lh;
                 if (!st.legendFolded) {
                     for (int row = start; row < end; ++row) {
@@ -7868,13 +8002,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             dl->PathStroke(kInk, 0, Px(1.5f));
                         }
                         if (mapOff(i)) dl->AddLine(ImVec2(o.x + 4 * k, cy + 6 * k), ImVec2(o.x + 8 * k + sw, cy - 6 * k), kInk, Px(1.5f));   // map off: struck through
-                        dl->AddText(ImVec2(o.x + sw + 12 * k, y + 1 * k), off || lk || mapOff(i) ? kMuted : kInk, t[i].c_str());
+                        legendText(ImVec2(o.x + sw + 12 * k, y + 1 * k), off || lk || mapOff(i) ? kMuted : kInk, t[i]);
                         y += lh;
                     }
                     // #31: Total stakes footer row
                     dl->AddLine(ImVec2(o.x + 6 * k, y + 1 * k), ImVec2(e.x - 6 * k, y + 1 * k), Col(kInk, 0.35f), Px(1));
                     y += extraGap;
-                    dl->AddText(ImVec2(o.x + 6 * k, y + 1 * k), kInk, totalLine);
+                    legendText(ImVec2(o.x + 6 * k, y + 1 * k), kInk, totalLine);
                 }
             }
         }
@@ -7913,7 +8047,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 st.connectFrom={};
                 st.multi.clear();
             }
-            if (!plan.error.empty()) ImGui::TextUnformatted(plan.error.c_str());
+            if (!plan.error.empty()) ImGui::TextUnformatted(l10n::Display(plan.error.c_str()).get());
         };
         if (continuing && st.continueRoad) {
             auto& e=*st.continueRoad;
@@ -7936,8 +8070,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     readout::Length(from.y),readout::Unit(), height ? LengthField(ground,"%.2f").c_str() : "No ground height");
                 Tag(dl,ImVec2(mouse.x+12*k,mouse.y-28*k),kRed,prompt,taken,true);
                 Tag(dl,ImVec2(mouse.x+12*k,mouse.y+3*k),kRed,
-                    e.warning.empty() ? "Click to place. Right-click cancels." :
-                    "Control point is off the road. Click to accept the nearby join and place.",taken,true);
+                    l10n::Display(e.warning.empty() ? "Click to place. Right-click cancels." :
+                    "Control point is off the road. Click to accept the nearby join and place.").get(),taken,true);
                 if (height && released && ImGui::IsMouseReleased(0) && io.MouseDragMaxDistanceSqr[0]<=16*k*k &&
                     !io.KeyCtrl && !io.KeyShift && !io.KeyAlt) {
                     e.pts.push_back({x,z,ground});
@@ -7956,7 +8090,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 Dashed(dl, from, mouse, kRed, Px(2.0f), Px(7), Px(5));
                 dl->AddCircle(from, 9 * k, kRed, 0, Px(2.0f));
                 Font f(fMonoBold, kSmall);
-                Tag(dl, ImVec2(mouse.x + 12 * k, mouse.y - 18 * k), kRed, in.independent ? "Click a road point to connect. Right-click cancels." : "Click a same-colour stick to connect. Ctrl+D or right-click cancels.", taken, true);
+                Tag(dl, ImVec2(mouse.x + 12 * k, mouse.y - 18 * k), kRed, l10n::Display(in.independent ? "Click a road point to connect. Right-click cancels." : "Click a same-colour stick to connect. Ctrl+D or right-click cancels.").get(), taken, true);
             } else st.connectFrom = {};
         }
         if (in.independent && ImGui::BeginPopup("##roadsegment")) {
@@ -7982,7 +8116,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             std::string why = in.design ? roadtools::Plan(*in.design, st.segment, in.locked, 0, r) : "Road unavailable.";
             if (why.empty() && r.road->pts[r.first].id != st.segment.front().id) why = "Road order changed. Pick the segment again.";
             if (!why.empty()) {
-                ImGui::TextUnformatted(why.c_str());
+                ImGui::TextUnformatted(l10n::Display(why.c_str()).get());
             } else {
                 ImGui::Text("%s %zu - %zu", SlotLabel(in, r.road->area).c_str(), r.first + 1, r.first + 2);
                 if (ImGui::MenuItem(l10n::Display("Break link here (same colour)", true).get())) {
@@ -7994,18 +8128,18 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     MapEvent e{MapEvent::PathBranchSame}; e.area = r.road->area; e.refs = st.segment; e.x = bp.x; e.z = bp.z; e.y = bp.y;
                     st.events.push_back(e);
                 }
-                if (!bwhy.empty()) ImGui::TextUnformatted(bwhy.c_str());
+                if (!bwhy.empty()) ImGui::TextUnformatted(l10n::Display(bwhy.c_str()).get());
                 ImGui::Separator();
                 std::string fwhy;
                 const int dest = dtools::FirstFreeColour(*in.design, -1, in.locked, &fwhy);
-                if (dest < 0) ImGui::TextUnformatted(fwhy.c_str());
+                if (dest < 0) ImGui::TextUnformatted(l10n::Display(fwhy.c_str()).get());
                 else {
                     ImGui::Text("New %s road", SlotLabel(in, dest).c_str());
                     const auto split = roadtools::SplitWhy(r, slots::NativeFlag(in.manualPaths, r.road->area));
                     if (ImGui::MenuItem(l10n::Display("Split road (move later sticks)", true).get(), nullptr, false, split.empty())) {
                         MapEvent e{MapEvent::SplitRoad}; e.refs = st.segment; e.area = dest; st.events.push_back(e);
                     }
-                    if (!split.empty()) ImGui::TextUnformatted(split.c_str());
+                    if (!split.empty()) ImGui::TextUnformatted(l10n::Display(split.c_str()).get());
                     if (ImGui::MenuItem(l10n::Display("Start branch here", true).get(), nullptr, false, bwhy.empty())) {
                         PenStart(st, 1); st.pen.colour = dest; st.pen.draft.push_back(bp);
                     }
@@ -8100,16 +8234,16 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             }
                         }
                         snprintf(lab, sizeof lab, "Raise %.2g %s##cx3", readout::Length(in.editStep), readout::Unit());
-                        if (item(lab)) { MapEvent e{MapEvent::Heights}; e.y = in.editStep; e.refs = target; st.events.push_back(e); }
+                        if (MenuValue(lab, l10n::UiMenuRaise, {PreviewNumber(readout::Length(in.editStep), "%.2g"), readout::Unit()}, item)) { MapEvent e{MapEvent::Heights}; e.y = in.editStep; e.refs = target; st.events.push_back(e); }
                         snprintf(lab, sizeof lab, "Lower %.2g %s##cx4", readout::Length(in.editStep), readout::Unit());
-                        if (item(lab)) { MapEvent e{MapEvent::Heights}; e.y = -in.editStep; e.refs = target; st.events.push_back(e); }
+                        if (MenuValue(lab, l10n::UiMenuLower, {PreviewNumber(readout::Length(in.editStep), "%.2g"), readout::Unit()}, item)) { MapEvent e{MapEvent::Heights}; e.y = -in.editStep; e.refs = target; st.events.push_back(e); }
                         if (item(inSel ? "Snap the selection to the ground##cxG" : "Snap to the ground##cxG", bool(in.ground))) { MapEvent e; if (GroundEvent(in, target, &e)) st.events.push_back(std::move(e)); }
                         if (inSel) {
                             snprintf(lab, sizeof lab, "Level the selection to %.2f##cx5", readout::Length(cq.y));
-                            if (item(lab)) { MapEvent e{MapEvent::Level}; e.y = cq.y; e.refs = target; st.events.push_back(e); }
+                            if (MenuValue(lab, l10n::UiMenuLevel, {PreviewNumber(readout::Length(cq.y))}, item)) { MapEvent e{MapEvent::Level}; e.y = cq.y; e.refs = target; st.events.push_back(e); }
                         }
                         snprintf(lab, sizeof lab, "Level this colour to %.2f##cx6", readout::Length(cq.y));
-                        if (item(lab)) {
+                        if (MenuValue(lab, l10n::UiMenuColour, {PreviewNumber(readout::Length(cq.y))}, item)) {
                             MapEvent e{MapEvent::Level}; e.y = cq.y;
                             for (auto& q : cft.pts) if (q.id) e.refs.push_back({cft.area, q.id});
                             st.events.push_back(e);
@@ -8118,7 +8252,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             const bool armed = st.delArm == int(target.size());
                             snprintf(lab, sizeof lab, armed ? "Sure? delete %zu %s##cx7" : "Delete %zu %s (click twice)##cx7",
                                      target.size(), in.independent ? "points" : "sticks");
-                            if (item(lab, true, true)) {
+                            const auto message = in.independent
+                                ? (armed ? l10n::UiMenuConfirmPoints : l10n::UiMenuDeletePoints)
+                                : (armed ? l10n::UiMenuConfirmStakes : l10n::UiMenuDeleteStakes);
+                            if (MenuValue(lab, message, {std::to_string(target.size())}, item, true, true)) {
                                 if (armed) { MapEvent e{MapEvent::DeleteMany}; e.refs = target; st.events.push_back(e); st.delArm = 0; ImGui::CloseCurrentPopup(); }
                                 else { st.delArm = int(target.size()); st.delUntil = ImGui::GetTime() + 3; }
                             }
@@ -8349,7 +8486,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 const std::string current = uniform ? settings_spec::FormatNum(readout::Length(width), 2) : "";
                                 snprintf(v, sizeof v, "%s", current.c_str());
                                 ImGui::SetNextItemWidth(86 * k);
-                                if (ImGui::InputTextWithHint("##width", "Varies", v, sizeof v, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll))
+                                if (ImGui::InputTextWithHint("##width", l10n::Display("Varies").get(), v, sizeof v, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll))
                                     setWidth(MetricLengthInput(v, width).c_str());
                                 Tip(other ? "Set this leg's full width. Press Enter to apply. Maximum 25 m (82.02 ft)."
                                           : "Set the width of every leg, including future extensions. Replaces individual widths. Press Enter to apply. Maximum 25 m (82.02 ft).");

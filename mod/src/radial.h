@@ -22,14 +22,14 @@ struct Wheel {
         return std::max(.1f,std::min({std::max(1.f, font / 18.f), screen.x / 520.f, screen.y / 780.f}));
     }
     ImVec2 At(float x, float y) const { return {c.x + x*k, c.y + y*k}; }
-    void Text(ImVec2 p, const char* label, ImU32 colour, float width, float size = 18) const {
+    void Text(ImVec2 p, const char* label, ImU32 colour, float width, float size = 18, ImFont* fixed = nullptr) const {
         std::string single;
         if (l10n::language && strchr(label, '\n')) {
             single = label;
             std::replace(single.begin(), single.end(), '\n', ' ');
         }
         const char* key = single.empty() ? label : single.c_str();
-        auto caption = l10n::Caption(key, ImGui::GetFont());
+        auto caption = fixed ? l10n::Label{key, fixed} : l10n::Caption(key, ImGui::GetFont());
         if (caption.text != key) label = caption.text;
         auto font = caption.font;
         float px = size*k;
@@ -56,7 +56,7 @@ struct Wheel {
             }
         }
     }
-    void Wedge(int i, const char* label, bool active, bool available, ImU32 dot = 0) const {
+    void Wedge(int i, const char* label, bool active, bool available, ImU32 dot = 0, bool literal = false) const {
         const double angle = i*fpselect::sectorAngle-fpselect::quarterTurn;
         const double half = fpselect::sectorAngle*.5;
         const auto polar = [&](double a, float r) { return At(float(r*std::cos(a)),float(r*std::sin(a))); };
@@ -73,12 +73,17 @@ struct Wheel {
             dl->AddCircle({p.x,p.y-13*k},6*k,IM_COL32_WHITE);
             p.y += 8*k;
         }
-        Text(p,label,!available ? muted : active ? ink : IM_COL32_WHITE,76);
+        Text(p,label,!available ? muted : active ? ink : IM_COL32_WHITE,76,18,literal ? ImGui::GetFont() : nullptr);
     }
     void Hub(const char* label, bool active) const {
         dl->AddCircleFilled(c,46*k,ink,48);
         dl->AddCircle(c,44*k,active ? gold : muted,48,2*k);
         Text(c,label,active ? gold : IM_COL32_WHITE,72);
+    }
+    void Hint(const l10n::Line& line, const char* value = nullptr) const {
+        dl->AddRectFilled(At(-246,188),At(246,value ? 250.f : 224.f),ink,6*k);
+        if (value) Text(At(0,206),value,gold,470,22);
+        Text(At(0,value ? 232.f : 206.f),line.text.c_str(),IM_COL32_WHITE,470,17,line.font);
     }
     void Hint(const char* label, const char* value = nullptr) const {
         dl->AddRectFilled(At(-246,188),At(246,value ? 250.f : 224.f),ink,6*k);

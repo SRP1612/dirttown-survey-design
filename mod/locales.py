@@ -63,6 +63,8 @@ def generate(english, translations):
                     raise ValueError(f"{code} {key} must preserve all placeholders")
         lines.append(f"inline constexpr Message {key}{{{{{', '.join(labels)}}}}};")
     captions = sorted((value, key) for key, value in english.items() if key.startswith("Ui") and "{" not in value)
+    if len({source for source, _ in captions}) != len(captions):
+        raise ValueError("Ambiguous UI caption. Use an explicit message for context-specific wording.")
     if captions:
         lines.append("inline constexpr Message captions[] = {")
         lines.extend(f"    {key}," for _, key in captions)
