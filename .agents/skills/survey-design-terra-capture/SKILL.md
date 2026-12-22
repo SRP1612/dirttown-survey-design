@@ -44,13 +44,13 @@ python -I $list --brief
 
 1. Verify the expected install, DLL hash, edition and numbered beta or immutable
    revision. Set `$edition` and `$build` accordingly and execute the brief's sheet
-   command once. Use the agreed recording setup and `playtest mode = record`.
+   command once. Save the original mode and use temporary `playtest mode = debug`.
    No installation, save management, multiplayer, machines or fixture construction.
 2. Start or verify the approved Dirt Town session. Check the actual executable,
    loaded DLL and game window. Verify game-only Bandicam recording and growing
    playable output. Use the approved site only. A redirect or wrong save ends the run.
 3. Run `python -I dev/evidence.py --list`. Match the newest journal by PID, build,
-   site, save and time. Set `$session` to its full ID. Run
+   site, save and time. Verify Alt+End in `debug_start`. Set `$session` to its full ID. Run
    `python -I dev/playtest.py $session capture`. Inspect the full frame and
    snapshot for solo, on foot, tracking off, idle tool, correct source and no dialogs.
    Record initial selection, mode, map and settings. Open a closed map with
@@ -64,8 +64,9 @@ python -I $list --brief
    only the guarded helper. For example, with button centre and client dimensions
    from the latest full-size image, run
    `python -I dev/playtest.py $session click $x $y $width $height --source $seq`.
-   Each action emits F8. Space captures over five seconds apart. Inspect the new
-   snapshot and frame before the next action. Refresh stale sources after 120 seconds.
+   Each action sends Alt+End and waits for the automatic F8 dump. Do not press F8
+   again. Space captures over five seconds apart. Inspect the new snapshot and
+   frame before the next action. Refresh stale sources after 120 seconds.
 2. Use existing geometry and visible controls. Select with `ctrl-click` or `box`
    only in idle View. For an assigned View/Edit comparison use the same point,
    menu and zoom. In Edit only inspect explicitly scoped controls with the guarded
@@ -87,7 +88,7 @@ python -I $list --brief
    Stop on lost focus, helper refusal, capture mismatch, unknown dialog, unexpected
    mutation or budget expiry. Preserve partial evidence and report the blocker.
 5. Record candidate, partial or blocked per shot in the private handoff immediately.
-   Include case, sequence, F8 archive, clip offset, visible proof, remaining gap
+   Include case, bookmark and capture sequences, F8 archive, clip offset, visible proof, remaining gap
    and safe return state. Continue only to the next requested shot in this batch.
 
 ## Finish and hand back

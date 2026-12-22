@@ -134,7 +134,7 @@ Never mark an unobserved result passed, overwrite guide assets or sign off a rel
     agent = instructions + """
 ## Regular agent
 Read dev/PLAYTEST.md and dev/SCREENSHOTS.md. Use only the guarded controller below.
-Require playtest mode = record. Inspect every original UI JPEG, snapshot and journal before the next
+Require playtest mode = debug and the default Alt+End bookmark. Inspect every original UI JPEG, snapshot and journal before the next
 action. Use the last inspected sequence for --source. Ask the player for unsupported input such as
 typing or arbitrary drags, then verify a fresh capture. Never bypass an input guard. If the game is
 unavailable, review existing evidence offline and identify checks still requiring the player.

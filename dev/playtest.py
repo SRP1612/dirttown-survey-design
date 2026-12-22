@@ -1,4 +1,4 @@
-﻿"""One foreground Dirt Town action and an F8 evidence bundle. See PLAYTEST.md."""
+﻿"""One foreground Dirt Town action and a debug bookmark with its F8 bundle. See PLAYTEST.md."""
 import argparse
 import ctypes as ct
 from ctypes import wintypes as win
@@ -86,7 +86,7 @@ def active_design(row):
     return row.get("live") is True and row.get("independent", False) is False
 
 
-def bundle(session, seq, action="review", start=None, fresh=None):
+def bundle(session, seq, action="review", start=None, fresh=None, bookmark_seq=None):
     groups, rows = records(session)
     row = next((r for r in rows if r["seq"] == seq and r["event"] == "capture"), None)
     require(row, "No capture at that sequence.")
@@ -118,6 +118,8 @@ def bundle(session, seq, action="review", start=None, fresh=None):
                    events=[(r["seq"], r["event"]) for r in events if r["event"] not in ("perf", "hitch")],
                    incomplete=ev.incomplete(rows) or rows[0]["seq"] != 1,
                    image=str(folder / "shot_ui.jpg"))
+    if bookmark_seq is not None:
+        summary["bookmark_seq"] = bookmark_seq
     if action == "map":
         changes = [r.get("open") for r in events if r["event"] == "map"]
         summary["map_event_matches"] = changes == [row.get("map_open")] and type(row.get("map_open")) is bool
@@ -182,15 +184,15 @@ def shortcut_vk(action):
     return ord(key) if len(key) == 1 else {"Home": 0x24, "End": 0x23, "F3": 0x72, "F6": 0x75}[key]
 
 
-def tap(pid, key, ctrl=False, shift=False, *, while_held=None, held_mouse=None):
+def tap(pid, key, ctrl=False, shift=False, *, alt=False, while_held=None, held_mouse=None):
     u = ct.windll.user32
     if held_mouse is None:
         foreground(pid)
     else:
-        require(key == 0x77 and held_mouse in (2, 4, 5) and not (ctrl or shift or while_held)
+        require(key == 0x77 and held_mouse in (2, 4, 5) and not (ctrl or shift or alt or while_held)
                 and u.GetAsyncKeyState(held_mouse) & 0x8000, "Only take F8 during a held preset.")
         foreground(pid, held_mouse=held_mouse)
-    keys = ([17] if ctrl else []) + ([16] if shift else []) + [key]
+    keys = ([17] if ctrl else []) + ([16] if shift else []) + ([18] if alt else []) + [key]
     try:
         for code in keys:
             u.keybd_event(code, u.MapVirtualKeyW(code, 0), 1 if code in (0x23, 0x24) else 0, 0)  # extended End/Home
@@ -283,7 +285,7 @@ def validate_scene(rows, action, source, demo_start=None):
     if action == "capture":
         return
     require(prior and active_design(prior) and prior["seq"] == source and age < 120
-            and not any(r["event"] not in ("perf", "hitch") for r in rows if r["seq"] > source),
+            and not any(r["event"] not in ("perf", "hitch", "debug_sample") for r in rows if r["seq"] > source),
             "Capture the current scene first and supply its sequence with --source.")
     require(prior.get("solo", True) is True and prior.get("machine_detected", False) is False,
             "This tool is for solo use on foot.")
@@ -485,6 +487,12 @@ def live(session, action, point, source, demo_start=None):
     require(abs(time.time() - rows[-1]["unix_ms"]/1000) < 15 and not ev.incomplete(rows),
             "Stale or incomplete journal. Check recording mode.")
     validate_scene(rows, action, source, demo_start)
+    bookmark = action not in HELD_CAPTURE
+    if bookmark:
+        config = next((r for r in reversed(rows) if r["event"] == "debug_start"), None)
+        require(config and config.get("bookmark") == "Alt+End",
+                "Verify playtest mode = debug and the default Alt+End bookmark before input.")
+        require(not any(r["event"] == "debug_limit" for r in rows), "Debug recorder budget exhausted.")
     prior = next((r for r in reversed(rows) if r["event"] == "capture"), None)
     if action == "radial-move":
         confirm_move_preview(session, source, prior)
@@ -498,8 +506,10 @@ def live(session, action, point, source, demo_start=None):
         else:
             tap(pid, shortcut_vk(action), True, action == "volume-details")
         time.sleep(.8)
-    if action not in HELD_CAPTURE:
-        tap(pid, 0x77)
+    if bookmark:
+        # The mod requests the native dump after Alt is released. Never send a second F8.
+        tap(pid, 0x23, alt=True)
+        time.sleep(5)  # Allow the bookmark's follow-up samples before returning control.
     deadline = time.monotonic() + 12
     while time.monotonic() < deadline:
         time.sleep(.4)
@@ -507,8 +517,15 @@ def live(session, action, point, source, demo_start=None):
         captures = [r for r in rows if r["seq"] > start and r["event"] == "capture"]
         require(len(captures) <= 1, "Multiple captures. Review manually.")
         if captures and archives() - old:
+            seq = captures[0]["seq"]
+            mark = None
+            if bookmark:
+                marks = [r["seq"] for r in rows if r["seq"] > start and r["event"] == "debug_bookmark"]
+                require(len(marks) == 1 and marks[0] < seq,
+                        "Expected one new debug bookmark before the dump. Inspect before retrying.")
+                mark = marks[0]
             try:
-                return bundle(session, captures[0]["seq"], action, start, archives() - old)
+                return bundle(session, seq, action, start, archives() - old, mark)
             except (BadZipFile, PermissionError):
                 continue
     raise ValueError("Missing fresh F8 journal entry or zip. Inspect before retrying the action.")

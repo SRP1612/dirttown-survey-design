@@ -225,6 +225,9 @@ class Publication(unittest.TestCase):
         folder = PATCH.folder / "testing"
         self.assertFalse((folder / "short").exists())
         self.assertFalse((folder / "skydive-prompt.md").exists())
+        agent = (folder / "agent-prompt.md").read_text("utf-8")
+        self.assertIn("playtest mode = debug", agent)
+        self.assertIn("Alt+End", agent)
         self.assertIn("MAN-1", (folder / "manual-tests.md").read_text("utf-8"))
         self.assertIn("MAP-1", (folder / "regression-checklist.md").read_text("utf-8"))
 

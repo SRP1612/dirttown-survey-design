@@ -72,6 +72,68 @@ class Playtest(unittest.TestCase):
         with self.assertRaises(ValueError):
             pt.validate_scene(self.rows + [dict(seq=3, event="save")], "map", 2)
 
+    def test_only_periodic_debug_samples_leave_source_valid(self):
+        pt.validate_scene(self.rows + [dict(seq=3, event="debug_sample")], "map", 2)
+        for kind in ("debug_state", "debug_click", "debug_input", "debug_request", "debug_bookmark"):
+            with self.subTest(kind=kind), self.assertRaises(ValueError):
+                pt.validate_scene(self.rows + [dict(seq=3, event=kind)], "map", 2)
+
+    def mock_controller(self):
+        dll = self.enterContext(patch.object(pt.ct, "windll", create=True))
+        self.enterContext(patch.object(pt, "check_process"))
+        self.enterContext(patch.object(pt, "foreground"))
+        self.enterContext(patch.object(pt.time, "sleep"))
+        return dll.user32.keybd_event
+
+    def test_debug_capture_pairs_bookmark_and_dump(self):
+        send = self.mock_controller()
+        self.rows[0].update(event="debug_start", bookmark="Alt+End")
+        self.rows.insert(1, dict(self.rows[0], seq=2, event="debug_bookmark"))
+        self.rows[-1]["seq"] = 3
+        self.write_records()
+        initial = {self.session: self.rows[:1]}, self.rows[:1]
+        complete = pt.records(self.session)
+        fresh = pt.archives()
+        with patch.object(pt, "records", side_effect=[initial, complete, complete]), \
+                patch.object(pt, "archives", side_effect=[set(), fresh, fresh, fresh]), \
+                contextlib.redirect_stdout(io.StringIO()):
+            pt.live(self.session, "capture", [], None)
+        self.assertEqual([(c.args[0], c.args[2]) for c in send.call_args_list],
+                         [(18, 0), (0x23, 1), (0x23, 3), (18, 2)])
+        result = json.loads((self.root / self.session / "3/capture.json").read_text())
+        self.assertEqual((result["bookmark_seq"], result["seq"]), (2, 3))
+
+    def test_bad_debug_setup_stops_before_action(self):
+        send = self.mock_controller()
+        for kind, binding in (("map", None), ("debug_start", "End"), ("debug_limit", "Alt+End")):
+            self.rows[0].update(event=kind, bookmark=binding)
+            if kind == "debug_limit":
+                self.rows[0].update(event="debug_start")
+                self.rows.insert(1, dict(self.rows[0], seq=2, event=kind))
+                self.rows[-1]["seq"] = 3
+            self.write_records()
+            with self.subTest(kind=kind), self.assertRaisesRegex(ValueError, "Alt[+]End|budget"):
+                pt.live(self.session, "map", [], self.rows[-1]["seq"])
+        send.assert_not_called()
+
+    def test_bookmark_releases_alt_on_interruption(self):
+        send = self.mock_controller()
+        pt.time.sleep.side_effect = RuntimeError("interrupted")
+        with self.assertRaises(RuntimeError):
+            pt.tap(456, 0x23, alt=True)
+        self.assertEqual([(c.args[0], c.args[2]) for c in send.call_args_list[-2:]],
+                         [(0x23, 3), (18, 2)])
+
+    def test_unmarked_dump_never_triggers_a_second_keypress(self):
+        send = self.mock_controller()
+        self.rows[0].update(event="debug_start", bookmark="Alt+End")
+        initial = {self.session: self.rows[:1]}, self.rows[:1]
+        with patch.object(pt, "records", side_effect=[initial, (None, self.rows)]), \
+                patch.object(pt, "archives", side_effect=[set(), pt.archives()]), \
+                self.assertRaisesRegex(ValueError, "debug bookmark"):
+            pt.live(self.session, "capture", [], None)
+        self.assertEqual([c.args[0] for c in send.call_args_list], [18, 0x23, 0x23, 18])
+
     def test_edit_click_requires_edit(self):
         for action in ("click", "right-click", "hover", "shift-click"):
             with self.subTest(action=action):
