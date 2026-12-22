@@ -116,6 +116,7 @@
 #include "ramp.h"
 #include "stretches.h"
 #include "turn.h"
+#include "lowboy.h"
 #include "selection.h"
 #include "slot_mask.h"
 #include <map>
@@ -678,6 +679,7 @@ struct MapState {
     ImVec2 bankOffset{}, bankStartOffset{};
     ImVec4 bankRect{};
     bool vehicle = false;                                // VEHICLE: the design vehicle's footprint and turn circle at the cursor
+    bool lowboyTrial = false, flipRoute = false;          // local preview only, never stored as a design vehicle
     bool vPinned = false; double vx = 0, vz = 0;         // ... pinned there (Shift+right-click; again lets it go)
     double vAngle = std::numeric_limits<double>::quiet_NaN();   // its heading (rad, game x toward z), turned by hand (Ctrl+wheel);
                                                          // NaN: along the nearest road (Ctrl+right-click goes back to that)
@@ -2057,6 +2059,105 @@ inline ImU32 BandCol(turn::Band b) {
 inline ImU32 BandColWorld(turn::Band b) {
     return b == turn::Works ? IM_COL32(150, 235, 150, 255) : b == turn::Risky ? IM_COL32(255, 195, 70, 255) : IM_COL32(255, 110, 95, 255);
 }
+// Keep references only for this frame. Use the drawn curves instead of cutting across their PIs.
+inline lowboy::Hit LowboyRoad(const MapInput& in, const MapState& st, lowboy::Point cursor) {
+    lowboy::Hit hit;
+    std::vector<size_t> curved;
+    if (in.aligns) for (const auto& al : *in.aligns) {
+        if (al.path.size() < 2) continue;
+        curved.push_back(al.feature);
+        if (!st.mapHide.Has(al.area)) lowboy::Nearest(hit, cursor, al.path, al.closed, 6);
+    }
+    if (in.design) for (size_t f = 0; f < in.design->f.size(); ++f) {
+        const auto& ft = in.design->f[f];
+        if (ft.pad || ft.unlinked || st.mapHide.Has(ft.area) ||
+            std::find(curved.begin(), curved.end(), f) != curved.end()) continue;
+        lowboy::Nearest(hit, cursor, ft.pts, ft.closed, 6);
+    }
+    return hit;
+}
+
+inline void DrawLowboy(ImDrawList* dl, const Proj& P, const MapInput& in, MapState& st,
+                       lowboy::Point cursor, float k, std::vector<ImVec4>& taken) {
+    using namespace paper;
+    using lowboy::Point;
+    const bool manual = std::isfinite(st.vAngle);
+    const auto trace = manual ? lowboy::Trace{} : lowboy::Simulate(LowboyRoad(in, st, cursor), st.flipRoute);
+    const bool road = !trace.samples.empty();
+    const double angle = manual ? st.vAngle : (st.flipRoute ? turn::kPi : 0.);
+    const auto pose = road ? trace.samples[trace.here].pose : lowboy::Pose{cursor, angle, angle};
+    st.vShown = pose.tractor;
+    constexpr ImU32 cab = IM_COL32(15, 68, 155, 255), deck = IM_COL32(159, 68, 8, 255);
+    auto screen = [&](Point p) { return P(p.x, p.z); };
+    // Show actual tracks, not a clearance guarantee. Keep the warm-up out of the drawing.
+    bool over = false, folded = false;
+    if (road) {
+        size_t first = trace.here;
+        double approach = 0;
+        while (first && approach < 30) {
+            approach += (trace.samples[first].pose.front - trace.samples[first-1].pose.front).Len();
+            --first;
+        }
+        double travelled = 0;
+        for (size_t i = first; i < trace.samples.size(); ++i) {
+            const auto& sample = trace.samples[i];
+            over |= sample.overLock;
+            folded |= sample.folded;
+            if (i == first) continue;
+            const auto& prev = trace.samples[i-1].pose;
+            const auto& next = sample.pose;
+            travelled += (next.front - prev.front).Len();
+            const bool warn = sample.overLock || sample.folded;
+            dl->AddLine(screen(prev.front), screen(next.front), warn ? kRed : cab, Px(2));
+            for (double side : {-1., 1.}) {
+                auto tyre = [&](const lowboy::Pose& p) {
+                    return screen(p.Group() + lowboy::Unit(p.trailer).Left() * (side * 1.95));
+                };
+                dl->AddLine(tyre(prev), tyre(next), warn ? kRed : deck, Px(1.6f));
+                if (P.ppm >= 4 && std::fmod(travelled, 2.) < 1.) {
+                    auto ramp = [&](const lowboy::Pose& p) {
+                        const Point u = lowboy::Unit(p.trailer);
+                        return screen(p.Pin() - u*lowboy::tail + u.Left()*(side*1.803));
+                    };
+                    dl->AddLine(ramp(prev), ramp(next), warn ? kRed : Col(deck, .75f), Px(1.2f));
+                }
+            }
+        }
+    }
+    auto body = [&](Point origin, double heading, double back, double front, double width, ImU32 ink,
+                    std::initializer_list<double> axles) {
+        const auto u = lowboy::Unit(heading);
+        auto at = [&](double a, double b) { return screen(origin + u*a + u.Left()*b); };
+        const ImVec2 q[] = {at(back,-width), at(front,-width), at(front,width), at(back,width)};
+        dl->AddConvexPolyFilled(q, 4, Col(ink, 0.32f));
+        dl->AddPolyline(q, 4, IM_COL32_WHITE, ImDrawFlags_Closed, Px(3.6f));
+        dl->AddPolyline(q, 4, ink, ImDrawFlags_Closed, Px(1.8f));
+        for (double axle : axles) dl->AddLine(at(axle,-width), at(axle,width), ink, Px(1.5f));
+    };
+    body(pose.front, pose.tractor, -8.74, lowboy::nose, 1.75, cab, {0., -6.24, -7.61});
+    body(pose.Pin(), pose.trailer, -3.72, 0.54, 1.47, deck, {});
+    body(pose.Pin(), pose.trailer, -lowboy::tail, -3.72, lowboy::halfWidth, deck,
+         {-lowboy::axles[0], -lowboy::axles[1], -lowboy::axles[2]});
+    dl->AddCircleFilled(screen(pose.Pin()), Px(4), IM_COL32_WHITE);
+    dl->AddCircleFilled(screen(pose.Pin()), Px(2.7f), kInk);
+    const auto u = lowboy::Unit(pose.tractor);
+    const auto nose = pose.front + u * lowboy::nose;
+    dl->AddTriangleFilled(screen(nose + u*1.5), screen(nose + u.Left()), screen(nose - u.Left()), cab);
+
+    Font font(fMonoBold, kSmall);
+    char label[144];
+    if (road) snprintf(label, sizeof label, "Lowboy trial  |  %.0f deg  |  axle offset %.1f %s%s",
+                       std::fabs(pose.Angle()) * 180 / turn::kPi, readout::Length(trace.offset), readout::Unit(),
+                       st.vPinned ? "  (pinned)" : "");
+    else snprintf(label, sizeof label, "Lowboy trial  |  %.1f x %.1f %s  |  %s%s", readout::Length(lowboy::length),
+                  readout::Length(2 * lowboy::halfWidth), readout::Unit(), manual ? "manual" : "move near road",
+                  st.vPinned ? "  (pinned)" : "");
+    const ImVec2 c = screen(pose.front);
+    Tag(dl, ImVec2(c.x + 12*k, c.y + 20*k), cab, label, taken, true);
+    if (over || folded) Tag(dl, ImVec2(c.x + 12*k, c.y + 38*k), kRed,
+        folded ? "Path folds past 90 deg - unreliable" : "Path exceeds steering lock - unreliable", taken, true);
+}
+
 // the direction (unit dx, dz) of the road line nearest (x, z) within `within` m: a curve's path where the road has
 // one, else the legs between its sticks. false: no road that near.
 inline bool NearestRoadDir(const MapInput& in, double x, double z, double within, double* dx, double* dz) {
@@ -4921,7 +5022,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     Tip("Cut / fill contour lines (red = cut, blue = fill) with the zero (daylight) line bolded.");
                 }
                 ToolGroup("VEHICLE", full, &used, true);
-                if (Tool("Vehicle##veh", st.vehicle, full, &used)) { st.vehicle = !st.vehicle; st.vPinned = false; st.vAngle = std::numeric_limits<double>::quiet_NaN(); }
+                if (Tool("Vehicle##veh", st.vehicle && !st.lowboyTrial, full, &used)) {
+                    st.vehicle = !st.vehicle || st.lowboyTrial;
+                    st.lowboyTrial = st.vPinned = false;
+                    st.vAngle = std::numeric_limits<double>::quiet_NaN();
+                }
                 {
                     char tt[400];
                     snprintf(tt, sizeof tt, "The design vehicle (%s) to scale at the cursor: its footprint and the circle it needs to turn round in. "
@@ -4939,6 +5044,21 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     Tip("The design vehicle: click for the next one, right-click for the one before (haul truck, dump truck, loader, excavator, "
                         "pickup, dozer). It is saved as the design vehicle setting. Your own sizes there (vehicle wheelbase m and the rest) still "
                         "apply to whichever you pick.");
+                }
+                if (Tool("Lowboy##trial", st.vehicle && st.lowboyTrial, full, &used)) {
+                    st.vehicle = !st.vehicle || !st.lowboyTrial;
+                    st.lowboyTrial = st.vehicle;
+                    st.flipRoute = st.vPinned = false;
+                    st.vAngle = std::numeric_limits<double>::quiet_NaN();
+                }
+                Tip("Iron Ridge 6x6 + Viper lowboy trial. Move within 6 m of a road to trace the steer axle (blue) "
+                    "and trailer tyre edges (orange). Zoom in for dashed ramp tracks. Red indicates an unreliable path. Bend checks still use the regular preset.");
+                if (st.vehicle && st.lowboyTrial) {
+                    if (Tool("Flip route##lowboy", st.flipRoute, full, &used)) {
+                        st.flipRoute = !st.flipRoute;
+                        st.vAngle = std::numeric_limits<double>::quiet_NaN();
+                    }
+                    Tip("Drive forward from the other end of the same road. Returns to road following.");
                 }
                 if (st.vehicle && std::isfinite(st.vAngle)) {
                     if (Tool("Follow road##vfollow", false, full, &used))
@@ -7017,7 +7137,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             else if (atMouse) { cx = P.X(mouse.x); cz = P.Z(mouse.y); }
             else if (in.have) { cx = in.px; cz = in.pz; }
             else show = false;
-            if (show) {
+            if (show && st.lowboyTrial) DrawLowboy(dl, P, in, st, {cx, cz}, k, taken);
+            else if (show) {
                 double ang = st.vAngle;
                 if (!std::isfinite(ang)) {                 // along the nearest road, else (pinned) as it was, else the way you face, else east
                     double dx = 0, dz = 0;
@@ -8341,7 +8462,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
                 std::string veh;                           // VEHICLE on: what the drawing means, and its mouse keys
                 const char* back = std::isfinite(st.vAngle) ? ", Ctrl+right-click follows the road again" : "";
-                if (st.vehicle && !st.edit)
+                if (st.vehicle && st.lowboyTrial)
+                    veh = std::string("Lowboy trial  -  Shift+right-click pins/releases, Ctrl+wheel turns") + back +
+                          "  -  Bend checks use " + VehicleOf(in).name;
+                else if (st.vehicle && !st.edit)
                     veh = turn::Describe(VehicleOf(in)) + (st.vPinned ? "  -  right-click lets it go, Ctrl+wheel turns it" : "  -  Shift+right-click pins it, right-click hides it, Ctrl+wheel turns it") + back;
                 else if (st.vehicle && !st.moveAll)
                     veh = std::string(in.independent ? "EDIT: drag moves, R-click point/road for menu, Del deletes  -  VEHICLE: Shift+R-click "

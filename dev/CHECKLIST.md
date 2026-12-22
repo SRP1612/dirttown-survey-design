@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-130 scenarios cover 83 map event names, 95 settings and 15 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+131 scenarios cover 83 map event names, 95 settings and 15 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -975,6 +975,14 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Expect** The swap crosses the closing link. Undo recovers point order. Reopening removes the seam without duplicating the first point.
 - **UI and guide capture** Capture the closing leg and point numbers with Profile returning to point 1.
 - **Actions and defaults** `LoopRoad`, `LoopStickLater`, `loop road = Ctrl+Numpad7`, `loop stick later = Ctrl+Numpad1`
+
+### Trace the Iron Ridge tractor and lowboy (prototype)
+
+[`road.lowboy`](checklist/design.toml) · [Design vehicle and grades](../docs/GUIDE.md#design-vehicle-and-grades) · [lowboy_test](../mod/tests/lowboy_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
+
+- **Try** In Layers turn on Lowboy near a 20 m radius bend. Move through the exit, pin, flip the route, zoom in, rotate manually and realign. Try a sharp corner and return to Vehicle.
+- **Expect** The trailer follows the fifth wheel and cuts inside the bend. Flip route swaps the approach with the pin in place. Manual rotation shows a straight rig. Red tracks warn about excessive steering or folding. The saved design vehicle stays unchanged.
+- **UI and guide capture** Show a pinned tractor, kingpin, three trailer axles, tyre and ramp traces, joint angle and axle offset. Capture the same location after flipping.
 
 ### Edit a crest in Profile
 

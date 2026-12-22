@@ -142,6 +142,17 @@ settings = []
 tests = ["mod/tests/mapview_test.cpp", "mod/tests/road_strip_test.cpp"]
 
 [[case]]
+id = "road.lowboy"
+title = "Trace the Iron Ridge tractor and lowboy (prototype)"
+example = "In Layers turn on Lowboy near a 20 m radius bend. Move through the exit, pin, flip the route, zoom in, rotate manually and realign. Try a sharp corner and return to Vehicle."
+expect = "The trailer follows the fifth wheel and cuts inside the bend. Flip route swaps the approach with the pin in place. Manual rotation shows a straight rig. Red tracks warn about excessive steering or folding. The saved design vehicle stays unchanged."
+ui = "Show a pinned tractor, kingpin, three trailer axles, tyre and ramp traces, joint angle and axle offset. Capture the same location after flipping."
+guide = "Design vehicle and grades"
+events = []
+settings = []
+tests = ["mod/tests/lowboy_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
 id = "road.vehicle"
 title = "Check clearance for a design vehicle"
 example = "Outside Edit, enable Layers > Vehicle. Cycle presets, pin on a tight bend, rotate one notch, realign and unpin. Compare with custom dimensions and steering, then restore settings."

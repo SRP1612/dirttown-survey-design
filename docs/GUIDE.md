@@ -745,6 +745,14 @@ Use the selected finding to [fix a missed join](#fix-a-missed-join) or [check a 
 - Click the preset beside **Vehicle** to cycle forward, right-click for the previous machine. Custom dimensions apply to every preset.
 - A red ring marks bends tighter than **R min**. Check **Vehicle** on the point card for widening advice.
 
+**Lowboy trial (prototype only)**
+
+Choose **Layers > Lowboy**. Move within 6 m of a road to place the Iron Ridge tractor's front axle on the centreline. Move along the bend to see the trailer follow. Pin it with **Shift+right-click** and use **Flip route** to approach from the other end. **Ctrl+wheel** gives you a straight rig for measuring a parking space. **Ctrl+right-click** resumes tracking.
+
+Blue follows the front axle centre. Orange traces the outside tyre edges at the trailer axle group. Zoom in for dashed ramp paths. The angle is the bend at the fifth wheel. Axle offset measures how far the trailer axle group centre runs from the approach line. Red warns that the path exceeds steering lock or folds the trailer through 90 degrees.
+
+Allow room for the body, load and tyre slip. This trial assumes level ground and raised ramps. The regular preset still controls radius warnings and widening advice. Select **Vehicle** to return to its turning circle.
+
 Try [checking a turn before widening the road](#check-a-turn-before-widening-the-road) with the closest preset.
 
 | Preset (`design vehicle`) | The game's machine | Size (length x width) | R min | Turns in |

@@ -11,7 +11,7 @@ Start with **map**. Each row groups cases for one recording by screen or setup. 
 | `height` | Solo | Elevations and snapping to roads | `edit.height edit.offset edit.level edit.ground snap.surface snap.corner` |
 | `draw` | Solo | Draw roads and pads | `draw.road draw.snap draw.offset draw.rectangle draw.freeform` |
 | `pads` | Solo | Pad boundary, trim and copy | `pad.outline pad.trim pad.trim_equal bake.selected bake.whole pad.reload` |
-| `profile` | Solo | Road profile and clearance | `road.grade road.ramp road.profile road.check road.vertical road.width road.vehicle` |
+| `profile` | Solo | Road profile and clearance | `road.grade road.ramp road.profile road.check road.vertical road.width road.vehicle road.lowboy` |
 | `links` | Solo | Links, loops and junctions | `path.manual path.branch path.cap road.split road.continue road.loop junction.fork junction.pad junction.tangent` |
 | `curves` | Solo | Bends, rings and banking | `curve.radius curve.loop curve.rings snap.ring snap.edge bank.angle bank.runoff` |
 | `bake` | Solo | Pads menu and road baking | `bank.strip bake.span bake.section bake.divide bank.bake bake.restore` |

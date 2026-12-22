@@ -663,6 +663,21 @@ static void TestVehicle() {
     CHECK(r.log.empty());
     CHECK(r.Button("Vehicle##veh"));
     CHECK(!r.st.vehicle);
+    CHECK(r.Button("Lowboy##trial"));
+    CHECK(r.st.vehicle && r.st.lowboyTrial && !r.st.flipRoute);
+    r.Move(r.Px(10, 1)); r.Frame();
+    CHECK(Near(r.st.vShown, 0));
+    r.Shift(true); r.Click(1, r.Px(10, 1)); r.Shift(false);
+    CHECK(r.st.vPinned && r.Button("Flip route##lowboy"));
+    CHECK(r.st.flipRoute && Near(std::fabs(r.st.vShown), turn::kPi));
+    r.Move(r.Px(10, 1)); r.Frame();
+    r.Ctrl(true); ImGui::GetIO().AddMouseWheelEvent(0, 1); r.Frame();
+    CHECK(std::isfinite(r.st.vAngle));
+    r.Click(1, r.Px(10, 1)); r.Ctrl(false);
+    CHECK(std::isnan(r.st.vAngle) && r.st.vPinned);
+    CHECK(r.Button("Vehicle##veh"));
+    CHECK(r.st.vehicle && !r.st.lowboyTrial && !r.st.vPinned && r.log.empty());
+
 }
 
 static void TestGridZoom() {                       // samples kept across a zoom (cell x2 or /2)
