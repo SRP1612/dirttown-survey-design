@@ -54,6 +54,22 @@ inline Label Caption(const char* id, ImFont* preferred) {
     }
     return {id, preferred};
 }
+// Scoped to one ImGui call. Only widgets append the original hash input.
+class Display {
+    Label label;
+    std::string widget;
+    bool pushed;
+public:
+    explicit Display(const char* text, bool id = false)
+        : label(Caption(text, ImGui::GetFont())), pushed(label.text != text) {
+        if (!pushed) return;
+        if (id) widget = std::string(label.text) + "###" + text;
+        ImGui::PushFont(label.font, 0);
+    }
+    Display(const Display&) = delete;
+    ~Display() { if (pushed) ImGui::PopFont(); }
+    const char* get() const { return widget.empty() ? label.text : widget.c_str(); }
+};
 // A formatted line owns its text. Its font belongs to this frame only.
 struct Line {
     std::string text;

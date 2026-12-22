@@ -51,9 +51,9 @@ static void BindingCells(const Control& c,bool saved) {
     }
 }
 static void ControlsTable(const Model& m) {
-    ImGui::TextWrapped("File defaults and saved overrides. Dashes mean unknown. Check active bindings in Dirt Town.");
+    ImGui::TextWrapped("%s", l10n::Display("File defaults and saved overrides. Dashes mean unknown. Check active bindings in Dirt Town.").get());
     if (m.controls.empty() && panel.overrides.empty()) {
-        ImGui::TextDisabled("No matching control declarations or overrides.");
+        ImGui::TextDisabled("%s", l10n::Display("No matching control declarations or overrides.").get());
         return;
     }
     if (!ImGui::BeginTable("controls",4,ImGuiTableFlags_RowBg|ImGuiTableFlags_BordersInnerV)) return;
@@ -66,15 +66,15 @@ static void ControlsTable(const Model& m) {
     }
     for (const auto& [key,c]:panel.overrides) {
         ImGui::TableNextColumn(); ImGui::TextWrapped("%s",key.c_str());
-        ImGui::TextColored(ImVec4(1,.81f,.38f,1),"Override");
+        ImGui::TextColored(ImVec4(1,.81f,.38f,1),"%s",l10n::Display("Override").get());
         BindingCells(c,true);
     }
     ImGui::EndTable();
 }
 static void AxisTable(const Model& model) {
     const auto axes=Axes(model,panel.data);
-    ImGui::TextWrapped("F8 samples show observed positions. They do not establish mechanical limits.");
-    if (axes.empty()) { ImGui::TextDisabled("No joint readings yet."); return; }
+    ImGui::TextWrapped("%s", l10n::Display("F8 samples show observed positions. They do not establish mechanical limits.").get());
+    if (axes.empty()) { ImGui::TextDisabled("%s", l10n::Display("No joint readings yet.").get()); return; }
     if (!ImGui::BeginTable("axes",4,ImGuiTableFlags_RowBg|ImGuiTableFlags_BordersInnerV)) return;
     for (auto h:{"Joint / control","Declared","Last F8","Observed"}) ImGui::TableSetupColumn(h);
     ImGui::TableHeadersRow();
@@ -93,7 +93,7 @@ static void AxisTable(const Model& model) {
     ImGui::EndTable();
 }
 static void InputTable() {
-    ImGui::TextWrapped("Raw scalar input channels can include unused controls. Move one control and press F8 to compare.");
+    ImGui::TextWrapped("%s", l10n::Display("Raw scalar input channels can include unused controls. Move one control and press F8 to compare.").get());
     if (panel.data.inputs.empty() || !ImGui::BeginTable("input",3,ImGuiTableFlags_RowBg)) return;
     for (auto h:{"Input","Last F8","Observed"}) ImGui::TableSetupColumn(h);
     ImGui::TableHeadersRow();
@@ -134,29 +134,29 @@ static void Draw(const Model& model) {
     if (compact) flags|=ImGuiWindowFlags_NoInputs|ImGuiWindowFlags_NoFocusOnAppearing|ImGuiWindowFlags_AlwaysAutoResize;
     bool close=false;
     if (ImGui::Begin("##sd_machine_inspector",nullptr,flags)) {
-        ImGui::TextColored(ImVec4(1,.81f,.38f,1),"S&D  /  MACHINE INSPECTOR");
+        ImGui::TextColored(ImVec4(1,.81f,.38f,1),"%s",l10n::Display("S&D  /  MACHINE INSPECTOR").get());
         ImGui::TextWrapped("%s   /   %s   /   %u F8 samples",model.id.c_str(),p.attachment.c_str(),p.data.count);
         trial::Edge edge{};
         if (contour::Detect(g_machine)!=contour::Driver::None && trial::Pose(g_machine,&edge)) {
             ImGui::TextWrapped("Live edge   %.2f m wide   Y %.3f m   Tip difference %+.3f m",edge.width,edge.y,edge.width*edge.dy);
             if (!compact) ImGui::TextWrapped("Centre XYZ (m)   %.3f   %.3f   %.3f",edge.x,edge.y,edge.z);
-        } else ImGui::TextDisabled("No live cutting edge");
+        } else ImGui::TextDisabled("%s", l10n::Display("No live cutting edge").get());
         if (compact) ImGui::TextWrapped("F8 to sample   /   %s to review",p.binding.c_str());
         else {
             if (p.data.speed && p.data.yaw) ImGui::Text("Last F8   Speed %.2f m/s   Yaw %.1f deg",*p.data.speed,*p.data.yaw);
-            if (ImGui::Button("Observe")) p.compact=true;
+            if (ImGui::Button(l10n::Display("Observe", true).get())) p.compact=true;
             ImGui::SameLine();
-            if (ImGui::Button("Reset samples")) {p.data={};p.lastZip=vehicle_wizard::Latest(true);p.notice.clear();}
+            if (ImGui::Button(l10n::Display("Reset samples", true).get())) {p.data={};p.lastZip=vehicle_wizard::Latest(true);p.notice.clear();}
             ImGui::SameLine();
-            if (ImGui::Button("Export JSON")) Save(model);
+            if (ImGui::Button(l10n::Display("Export JSON", true).get())) Save(model);
             ImGui::SameLine();
-            close=ImGui::Button("Close");
+            close=ImGui::Button(l10n::Display("Close", true).get());
         }
         ImGui::TextWrapped("%s",p.notice.empty()?"F8 creates a game dump and adds one sample.":p.notice.c_str());
         if (!compact && ImGui::BeginTabBar("inspection")) {
-            if (ImGui::BeginTabItem("Joints")) { AxisTable(model); ImGui::EndTabItem(); }
-            if (ImGui::BeginTabItem("Controls")) { ControlsTable(model); ImGui::EndTabItem(); }
-            if (ImGui::BeginTabItem("Inputs")) { InputTable(); ImGui::EndTabItem(); }
+            if (ImGui::BeginTabItem(l10n::Display("Joints", true).get())) { AxisTable(model); ImGui::EndTabItem(); }
+            if (ImGui::BeginTabItem(l10n::Display("Controls", true).get())) { ControlsTable(model); ImGui::EndTabItem(); }
+            if (ImGui::BeginTabItem(l10n::Display("Inputs", true).get())) { InputTable(); ImGui::EndTabItem(); }
             ImGui::EndTabBar();
         }
     }

@@ -1,7 +1,7 @@
 #pragma once
 #include "fpselect.h"
 #include "stakeout.h"
-#include "imgui.h"
+#include "localization.h"
 
 namespace radial {
 constexpr ImU32 gold = IM_COL32(255, 212, 74, 255), ink = IM_COL32(17, 22, 28, 250);
@@ -23,7 +23,15 @@ struct Wheel {
     }
     ImVec2 At(float x, float y) const { return {c.x + x*k, c.y + y*k}; }
     void Text(ImVec2 p, const char* label, ImU32 colour, float width, float size = 18) const {
-        auto font = ImGui::GetFont();
+        std::string single;
+        if (l10n::language && strchr(label, '\n')) {
+            single = label;
+            std::replace(single.begin(), single.end(), '\n', ' ');
+        }
+        const char* key = single.empty() ? label : single.c_str();
+        auto caption = l10n::Caption(key, ImGui::GetFont());
+        if (caption.text != key) label = caption.text;
+        auto font = caption.font;
         float px = size*k;
         auto s = font->CalcTextSizeA(px, FLT_MAX, 0, label);
         if (s.x > width*k) {

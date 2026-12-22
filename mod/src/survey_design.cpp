@@ -6468,7 +6468,9 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
 
 // Wrap slip notes at word boundaries using the width of the active font.
 static void SlipNote(const char* text, ImFont* face = paper::fLabel) {
-    paper::Font f(face, paper::kSmall);
+    auto caption = l10n::Caption(text, face);
+    text = caption.text;
+    paper::Font f(caption.font, paper::kSmall);
     ImGui::PushStyleColor(ImGuiCol_Text, paper::kMuted);
     for (const auto& line : testguide::BreakFit(text, ImGui::GetContentRegionAvail().x,
             [](const std::string& t) { return ImGui::CalcTextSize(t.c_str()).x; }))
@@ -6536,6 +6538,9 @@ static void Row(ImDrawList* dl, const char* label, const char* value, ImU32 col 
                 ImFont* labelFace = paper::fBold, ImFont* valueFace = paper::fMonoBold, float rowHeight = 22) {
     using namespace paper;
     ImVec2 p = ImGui::GetCursorScreenPos(); float full = ImGui::GetContentRegionAvail().x, rh = std::floor(rowHeight * S());
+    auto caption = l10n::Caption(label, labelFace);
+    label = caption.text;
+    labelFace = caption.font;
     ImVec2 ls, vs;
     { Font f(labelFace, kCaps); ls = ImGui::CalcTextSize(label); dl->AddText(ImVec2(p.x, p.y + std::floor((rh - ls.y) * 0.5f)), kMuted, label); }
     Font fv(valueFace, kMono * 1.1f); vs = ImGui::CalcTextSize(value);
@@ -8815,11 +8820,11 @@ static const char* DraftStatus(uintptr_t site, char (&text)[64], bool map) {
 static void PassButtons() {
     auto& plan = g_pass.plan;
     ImGui::BeginDisabled(g_follow || !plan.index);
-    if (ImGui::Button("Previous##pass")) plan.Step(-1);
+    if (ImGui::Button(l10n::Display("Previous##pass", true).get())) plan.Step(-1);
     ImGui::EndDisabled();
     ImGui::SameLine();
     ImGui::BeginDisabled(g_follow || plan.index == plan.Last());
-    if (ImGui::Button("Next pass")) plan.Step(1);
+    if (ImGui::Button(l10n::Display("Next pass", true).get())) plan.Step(1);
     ImGui::EndDisabled();
 }
 
@@ -8829,9 +8834,10 @@ static void DrawPassControls() {
     const auto& plan = g_pass.plan;
     const float k = paper::S();
     auto note = [k](const std::string& message) {
-        ImGui::TextUnformatted(mapview::WrappedText(message.c_str(),300*k).c_str());
+        l10n::Display caption(message.c_str());
+        ImGui::TextUnformatted(mapview::WrappedText(caption.get(),300*k).c_str());
     };
-    ImGui::TextUnformatted("S&D DIG PASSES");
+    ImGui::TextUnformatted(l10n::Display("S&D DIG PASSES").get());
     if (g_pass.source) {
         ImGui::Text("Plan for %s",g_pass.name.c_str());
         if (g_pass.source->pad) ImGui::Text("Linked pad %s",g_pass.source->pad->pad.Code().c_str());
@@ -8857,7 +8863,7 @@ static void DrawPassControls() {
         mapview::MetricLengthInput(g_passDepth,plan.depth).c_str(),depth,.01,10000);
     if (!valid) ImGui::Text("Minimum depth %.3g %s",readout::Length(.01),readout::Unit());
     ImGui::BeginDisabled(!canScan || !valid);
-    if (ImGui::Button(g_pass.source ? "Rescan selected road" : "Plan passes")) {
+    if (ImGui::Button(l10n::Display(g_pass.source ? "Rescan selected road" : "Plan passes", true).get())) {
         g_pass = {};
         g_pass.source = std::make_shared<trial::Run>(ProjectRun(*road));
         g_pass.revision = g_geomRev;
@@ -8870,7 +8876,7 @@ static void DrawPassControls() {
     ImGui::EndDisabled();
     if (g_pass.source) {
         ImGui::SameLine();
-        if (ImGui::Button("Clear plan")) {
+        if (ImGui::Button(l10n::Display("Clear plan", true).get())) {
             g_pass = {};
             g_passDepth[0] = g_startOffset[0] = 0;
         }
@@ -8881,11 +8887,11 @@ static void DrawPassControls() {
         ImGui::Text("Sampled max cut %.2f %s",readout::Length(g_pass.scan.maxCut),readout::Unit());
         ImGui::Text("Pass %d of %d   Step %.2f %s",plan.index+1,plan.Last()+1,readout::Length(plan.depth),readout::Unit());
         if (plan.Offset() > 0) ImGui::Text("Target %.2f %s above grade",readout::Length(plan.Offset()),readout::Unit());
-        else ImGui::TextUnformatted("Target at finished grade");
+        else ImGui::TextUnformatted(l10n::Display("Target at finished grade").get());
         PassButtons();
         ImGui::SameLine();
         ImGui::BeginDisabled(g_follow || plan.index == plan.Last());
-        if (ImGui::Button("Finished grade")) g_pass.plan.Finish();
+        if (ImGui::Button(l10n::Display("Finished grade", true).get())) g_pass.plan.Finish();
         ImGui::EndDisabled();
         ImGui::BeginDisabled(g_follow);
         ImGui::SetNextItemWidth(100*k);
@@ -8894,14 +8900,14 @@ static void DrawPassControls() {
         ImGui::SameLine();
         double start = 0;
         ImGui::BeginDisabled(!valid || !mapview::ParseRange(mapview::MetricInput(g_startOffset).c_str(),start,0,10000));
-        if (ImGui::Button("Set starting offset")) {
+        if (ImGui::Button(l10n::Display("Set starting offset", true).get())) {
             g_pass.plan.FromOffset(depth,start);
             g_startOffset[0] = g_passDepth[0] = 0;
         }
         ImGui::EndDisabled();
         ImGui::EndDisabled();
-        ImGui::Checkbox("Current pass in World (cyan)",&g_pass.working);
-        ImGui::Checkbox("Finished design in World",&g_pass.finished);
+        ImGui::Checkbox(l10n::Display("Current pass in World (cyan)", true).get(),&g_pass.working);
+        ImGui::Checkbox(l10n::Display("Finished design in World", true).get(),&g_pass.finished);
         if (!g_world) note("Turn on World to see the surfaces.");
         else if (g_pass.working) note("Close the map to see this pass. The map shows finished grade.");
         if (plan.index && plan.index == plan.Last()) note("Use Previous to return to a higher cut.");
@@ -10132,10 +10138,10 @@ static vehicle_switch::Seat MachinePicker(const vehicle_switch::Fleet& fleet) {
     ImGui::PushStyleColor(ImGuiCol_HeaderHovered,IM_COL32(72,111,99,255));
     if (ImGui::Begin("##sd_machines",nullptr,ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings |
             ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize)) {
-        ImGui::TextColored(ImVec4(1,.81f,.38f,1),"S&D   /   CHOOSE MACHINE");
+        ImGui::TextColored(ImVec4(1,.81f,.38f,1),"%s",l10n::Display("S&D   /   CHOOSE MACHINE").get());
         ImGui::SameLine();
-        if (ImGui::SmallButton("Close")) g_machinePicker = false;
-        if (g_follow) ImGui::TextWrapped("Switching ends S&D tracking.");
+        if (ImGui::SmallButton(l10n::Display("Close", true).get())) g_machinePicker = false;
+        if (g_follow) ImGui::TextWrapped("%s", l10n::Display("Switching ends S&D tracking.").get());
         ImGui::Separator();
         int rows = 0;
         for (int i = 0; i < fleet.count && !g_switchFault; ++i) {
@@ -10149,7 +10155,7 @@ static vehicle_switch::Seat MachinePicker(const vehicle_switch::Fleet& fleet) {
             if (seat == g_lastMachine) ImGui::PopStyleColor();
             ++rows;
         }
-        if (!rows) ImGui::TextUnformatted("No other machines available.");
+        if (!rows) ImGui::TextUnformatted(l10n::Display("No other machines available.").get());
     }
     ImGui::End();
     ImGui::PopStyleColor(3);
@@ -10634,10 +10640,12 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
             dl->AddCircleFilled(ImVec2(p.x + r + 1 * k, p.y + rowH * 0.5f), r, dotCol, 20);
             dl->AddCircle(ImVec2(p.x + r + 1 * k, p.y + rowH * 0.5f), r, Col(kInk, 0.45f), 20, Px(1.0f));
             ImGui::SetCursorScreenPos(ImVec2(p.x + r * 2 + 7 * k, p.y));
-            { Font f(fBold, kSmall); ImGui::TextUnformatted("S&D Contour Tracking"); }
+            { Font f(fBold, kSmall); ImGui::TextUnformatted(l10n::Display("S&D Contour Tracking").get()); }
             ImGui::SameLine();
             {
-                Font f(fMonoBold, kSmall);
+                auto stateCaption = l10n::Caption(stateTxt, fMonoBold);
+                stateTxt = stateCaption.text;
+                Font f(stateCaption.font, kSmall);
                 const float tw = ImGui::CalcTextSize(stateTxt).x;
                 const float rx = ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x - tw;
                 if (rx > ImGui::GetCursorScreenPos().x + 4 * k) ImGui::SetCursorScreenPos(ImVec2(rx, p.y));

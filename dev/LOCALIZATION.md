@@ -4,7 +4,7 @@ The next public release includes an opt-in Simplified Chinese preview. Continue 
 
 ## Remaining in-game translation groups
 
-Import and export, conversion and map tools now have a first caption pass. The table tracks the original 14 groups through the remaining audit. These are player workflows, so a large menu may need two passes and related small ones can ship together. Update this list as groups land. The opt-in preview can ship while this list is still open.
+All five areas now have a first caption pass, including owner permissions, editing, field work and controls. The table tracks the original 14 groups through the remaining audit. These are player workflows, so a large menu may need two passes and related small ones can ship together. Update this list as groups land. The opt-in preview can ship while this list is still open.
 
 | Area | Planned groups | Count |
 |---|---|---:|
