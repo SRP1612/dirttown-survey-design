@@ -1182,19 +1182,19 @@ static void TestMeasure() {
     CHECK(m.from && m.from->x == 0 && m.from->y == 10 && !m.to);
     r.Click(0, r.Px(20,0));
     CHECK(m.to && m.to->x == 20 && m.to->y == 11);
-    const auto text = RulerReadout({0,0,10},{20,0,11});
+    const auto text = RulerReadout({0,0,10},{20,0,11}).text;
     CHECK(text.find("20.00 m") != std::string::npos && text.find("090.0 deg") != std::string::npos &&
           text.find("+5.00%") != std::string::npos && text.find("20.02 m") != std::string::npos);
     readout::standard = true;
-    CHECK(RulerReadout({0,0,0},{0,-3.048,0}).find("10.00 ft") != std::string::npos);
+    CHECK(RulerReadout({0,0,0},{0,-3.048,0}).text.find("10.00 ft") != std::string::npos);
     readout::standard = false;
-    CHECK(RulerReadout({0,0,0},{0,0,0}).find("Grade") == std::string::npos);
+    CHECK(RulerReadout({0,0,0},{0,0,0}).text.find("Grade") == std::string::npos);
     r.Click(0, r.Px(8,-8));
     CHECK(m.from && Near(m.from->y,5+0.1*m.from->x) && !m.to);
     r.in.ground = nullptr;
     r.Click(0, r.Px(18,-8));
     CHECK(m.to && !std::isfinite(m.to->y) && m.from &&
-          RulerReadout(*m.from,*m.to).find("unavailable") != std::string::npos);
+          RulerReadout(*m.from,*m.to).text.find("unavailable") != std::string::npos);
     r.Click(1,r.Px(20,0));
     CHECK(!m.Active() && !Popup() && r.log.empty() && Same(r.st.multi,{{0,1},{0,2}}));
     r.st.edit = true; r.in.independent = true; r.st.placeStick = true;
@@ -3475,6 +3475,17 @@ static void TestSettingsSnapshot() {
     r.Frame(2);
     CHECK(choose("readout units","standard"));
     CHECK(choose("language","zh-CN"));
+    const char* file = "C:/Windows/Fonts/msyh.ttc";
+    if (GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) ImGui::GetIO().Fonts->AddFontFromFileTTF(file, 16);
+    l10n::language = settings_spec::LanguageIndex("zh-CN");
+    r.in.settings.language = "zh-CN";
+    r.in.settings.readoutUnits = "standard";
+    std::string text;
+    r.Frame(3, &text);
+    CHECK(text.find(l10n::Resolve(l10n::MapLanguage, nullptr).text) != std::string::npos);
+    CHECK(choose("readout units","metric"));
+    CHECK(choose("language","en"));
+    l10n::language = 0;
 }
 
 static void TestRoadWidthControls(bool project) {
@@ -4112,6 +4123,59 @@ static void TestKeysCardLayer() {
     }
 }
 
+static void TestLocalizedMapControls() {
+    using namespace l10n;
+    Rig r;
+    language = settings_spec::LanguageIndex("zh-CN");
+    CHECK(mapview::HistoryHelp(false, nullptr, "").text == "Nothing to undo. Takes back the whole step (Ctrl+Z with the map focused).");
+    CHECK(mapview::RulerReadout({0,0,10}, {20,0,9}).text.find("Grade  -5.00%") != std::string::npos);
+    const char* file = "C:/Windows/Fonts/msyh.ttc";
+    if (GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) {
+        auto* face = ImGui::GetIO().Fonts->AddFontFromFileTTF(file, 16);
+        r.Frame();
+        Sentence t{language};
+        const auto undo = mapview::HistoryHelp(false, "New Blue road {0}", "F11");
+        CHECK(undo.font == face && undo.text == t(HistoryUndoTip, {t(HistoryAction, {t(HistoryUndo), "New Blue road {0}"}), t(HistoryOr, {"F11", "Ctrl+Z"})}));
+        CHECK(mapview::HistoryHelp(true, "", "F12").text.find("Ctrl+Shift+Z") != std::string::npos);
+        CHECK(mapview::HistoryHelp(false, "\xef\xbf\xbf", "").text.starts_with("Undo: "));
+        const auto measure = mapview::RulerReadout({0,0,10}, {20,0,9});
+        CHECK(measure.font == face && measure.text.starts_with(t(MapHorizontal, {"20.00 m"})));
+        CHECK(measure.text.find(t(MapBearing, {"090.0"})) != std::string::npos);
+        CHECK(measure.text.find(t(MapGrade, {"-5.00"})) != std::string::npos);
+        CHECK(measure.text.find(t(MapRise, {"-1.00 m"})) != std::string::npos);
+        readout::standard = true;
+        CHECK(mapview::RulerReadout({0,0,0}, {0,-3.048,0}).text.find("10.00 ft") != std::string::npos);
+        ImGui::NewFrame();
+        CHECK(mapview::ProjectWarning("Draft - first autosave in 2:03").text == t(SourceCountdown, {"2:03"}));
+        CHECK(mapview::ProjectWarning("Other status").text == "Other status");
+        CHECK(mapview::SettingChoice("volume units", "auto", true).text == t(MapAuto, {"yd3"}));
+        CHECK(mapview::SettingChoice("volume units", "auto").text == t(MapAutomatic));
+        const auto* step = mapview::UnitsCaption(*settings_spec::FindSpec("edit step"));
+        CHECK(step && t(mapview::UnitsHelp(*step)) == t(MapStepFeetTip));
+        language = 0;
+        CHECK(mapview::SettingChoice("volume units", "auto").text == "auto");
+        language = settings_spec::LanguageIndex("zh-CN");
+        CHECK(mapview::SettingChoice("hud corner", "bottom right").text == t(MapBottomRight));
+        int captions = 0;
+        for (const auto& spec : settings_spec::kSettings) if (mapview::UnitsCaption(spec)) ++captions;
+        CHECK(captions == 6);
+        { paper::Font f(face, paper::kSmall);
+          for (auto msg : {SourceStakes, SourceFile, SourcePoints}) CHECK(ImGui::CalcTextSize(msg.text[language]).x <= 115); }
+        ImGui::Render();
+        readout::standard = false;
+    }
+    r.Left(); r.in.canSwitchSource = true; r.in.undoLabel = "Road 1"; r.in.redoLabel = "Pad 2"; r.Frame(3);
+    CHECK(r.Button("Edit") && r.st.edit);
+    CHECK(r.Button("Undo##undo") && r.Count(MapEvent::Undo) == 1);
+    CHECK(r.Button("Redo##redo") && r.Count(MapEvent::Redo) == 1);
+    CHECK(r.Button("S&D points##source") && r.Count(MapEvent::SwitchSource) == 1);
+    CHECK(r.Button("View") && !r.st.edit);
+    CHECK(r.Button("###measure") && PressIn(r, Popup(), "Point to point"));
+    CHECK(r.st.ruler.mode == mapview::Ruler::Points);
+    r.Click(1,r.Mid());
+    CHECK(!r.st.ruler.Active());
+    language = 0;
+}
 static void TestSourceSelector() {
     using Choice = mapview::SourceChoice;
     Rig r;
@@ -4144,6 +4208,14 @@ static void TestSourceSelector() {
     click(true, true, Choice::None);
     click(false, true, Choice::None, true, false);
     click(false, true, Choice::None, true, true, false);
+    const char* file = "C:/Windows/Fonts/msyh.ttc";
+    if (GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) io.Fonts->AddFontFromFileTTF(file, 16);
+    l10n::language = settings_spec::LanguageIndex("zh-CN");
+    click(false, true, Choice::Points);
+    click(true, false, Choice::Configured);
+    click(true, false, Choice::Configured, false);
+    click(false, true, Choice::None, true, true, false);
+    l10n::language = 0;
 }
 
 // Stand-in for the game's window procedure. Input that makes it past the
@@ -5659,6 +5731,7 @@ static const Case kCases[] = {
     CASE(TestEditNoneAndCancel),
     CASE(TestManualHeightDisplay),
     CASE(TestKeysCardLayer),
+    CASE(TestLocalizedMapControls),
     CASE(TestSourceSelector),
     CASE(TestKeybindsPanel),
     CASE(TestMapUpdateTrack),

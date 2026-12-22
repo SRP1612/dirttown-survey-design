@@ -251,7 +251,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`display.language`](checklist/controls.toml) · [Map settings](../docs/GUIDE.md#map-settings) · [settings_spec_test](../mod/tests/settings_spec_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [test_guide_test](../mod/tests/test_guide_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp), [standalone_smoke](../mod/tests/standalone_smoke.cpp)
 
-- **Try** Select a corner of a sloped pad and stand away from it. Compare the slip and More point info in en and zh-CN via Settings > Units & HUD. In Edit > 绘制 > 新建场坪 hover both shapes and cycle Height. Begin a rectangle, right-click to cancel and walk across cut and fill. Restore en.
+- **Try** Select a corner of a sloped pad and stand away from it. Compare the slip and More point info in en and zh-CN via Settings > Units & HUD. In 编辑 > 绘制 > 新建场坪 hover both shapes and cycle Height. Begin a rectangle, right-click to cancel and walk across cut and fill. Restore en via 设置 > 单位与 HUD > 语言（试行）.
 - **Expect** ELEV follows the ground while DESIGN stays at the selected point height. Coordinates, bearing, units and IDs match. HERE keeps the correct direction, colour and depth. The shape toggle and cancel work without planting. Missing glyphs use English. Restoring en preserves the design.
 - **UI and guide capture** Record game language and capture the setting, paired slip readings, drawing toolbar, draft footer and both shape tooltips at normal and narrow widths. Check for clipping, missing glyphs, punctuation starting a line and split angle or Enter instructions.
 - **Actions and defaults** `Setting`, `language = en`
@@ -262,7 +262,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Show the slip near a selected point, switch corners, then hide and restore it.
 - **Expect** Position and elevation remain consistent while moving the panel. Hiding the slip preserves selection.
-- **UI and guide capture** Capture coordinates, target and height difference clear of the game HUD.
+- **UI and guide capture** Capture coordinates, target and height difference clear of the game HUD. Expand point info at a banked bend in zh-CN. Compare the cross slope underfoot, bend bank, outside rise and radius warning with en.
 - **Actions and defaults** `ToggleHud`, `show hud = Ctrl+Home`, `hud corner = top left`
 
 ### Readout and volume units
@@ -271,7 +271,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Compare a known road length and cut total in metric and standard units. Set a fixed volume unit, switch readouts back, then restore.
 - **Expect** Auto converts quantities with the readout. A fixed volume unit stays fixed and geometry does not change.
-- **UI and guide capture** Capture the settings and matching length and volume suffixes on the map and slip.
+- **UI and guide capture** Capture the settings and matching length and volume suffixes on the map and slip. In zh-CN check the Edit step hint in feet and the HUD corner choices.
 - **Actions and defaults** `Setting`, `readout units = metric`, `volume units = auto`
 
 ### World overlay and depth
@@ -382,7 +382,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** On a scratch layout set Max undo steps to two. Make three distinct moves, try three undos, redo once and make a new move. Restore the limit.
 - **Expect** The first move survives because it aged out. A new move clears the outstanding redo. Repeat in the other source.
-- **UI and guide capture** Capture the toolbar's next action and unavailable history controls at the limit.
+- **UI and guide capture** Capture the toolbar's next action and unavailable history controls at the limit. In zh-CN check the original action name, rebound Undo and Redo keys and map shortcuts.
 - **Actions and defaults** `Undo`, `Redo`, `undo edit = Ctrl+Z`, `redo edit = Ctrl+Y`, `undo steps = 50`
 
 ### Rename and recolour an element
@@ -784,7 +784,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Select two points. In View choose Measure > Point to point. Click a point, preview a second point and click it. Repeat on open ground. Use Entire road on a curved loop and toggle Curves. Try feet and metres. Repeat in Edit and exit with right-click.
 - **Expect** Snapped heights come from the design. Horizontal distance, bearing, slope length, rise and grade agree with known endpoints. The whole road counts its closing leg once and follows fitted bends with Curves on. A pan or cancellation leaves selection and geometry unchanged.
-- **UI and guide capture** Show the dashed line and readout beside the second point, then the highlighted loop and its full length.
+- **UI and guide capture** Show the dashed line and readout beside the second point, then the highlighted loop and its full length. In zh-CN reverse the two endpoints to check the signs of rise and grade. Compare the bearing and distances in both languages.
 
 ### Find the work site
 
@@ -792,7 +792,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Open the map on foot, use Fit on a spread of points, then Me. Step back and forward through the views.
 - **Expect** The camera returns to each view without moving any point. Closing and reopening still works.
-- **UI and guide capture** Show the full toolbar and extents at Fit, then the player marker at Me. Check wrapping in a narrow window.
+- **UI and guide capture** Show the full toolbar and extents at Fit, then the player marker at Me. Check wrapping in a narrow window. Compare Me, Fit, View, Edit and the title controls in en and zh-CN.
 - **Actions and defaults** `show map = Ctrl+M`
 
 ## Owners
@@ -1176,7 +1176,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** On a solo save with distinct layouts, stow Grade Sticks, finish any drafts and switch from Game stakes to S&D points. Reload, then switch back.
 - **Expect** The save remembers the source. Selection and quantities clear on switch. Neither layout receives a copy of the other.
-- **UI and guide capture** Compare the highlighted source on the map and survey slip before and after switching.
+- **UI and guide capture** Compare the highlighted source on the map and survey slip before and after switching in en and zh-CN. Check the draft countdown and the unavailable S&D choice in multiplayer.
 - **Actions and defaults** `SwitchSource`, `independent design = Ctrl+F6`
 
 ## Survey

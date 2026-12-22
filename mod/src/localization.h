@@ -18,6 +18,7 @@ struct Label {
 inline bool Supports(ImFont* font, const char* text) {
     if (!font) return false;
     while (*text) {
+        if (*text == '\n') { ++text; continue; } // multiline labels share a face, line breaks are layout
         unsigned int cp;
         const int bytes = ImTextCharFromUtf8(&cp, text, nullptr);
         if (bytes <= 0 || cp > IM_UNICODE_CODEPOINT_MAX || !font->IsGlyphInFont((ImWchar)cp)) return false;

@@ -6410,13 +6410,69 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
 }
 
 // Wrap slip notes at word boundaries using the width of the active font.
-static void SlipNote(const char* text) {
-    paper::Font f(paper::fLabel, paper::kSmall);
+static void SlipNote(const char* text, ImFont* face = paper::fLabel) {
+    paper::Font f(face, paper::kSmall);
     ImGui::PushStyleColor(ImGuiCol_Text, paper::kMuted);
     for (const auto& line : testguide::BreakFit(text, ImGui::GetContentRegionAvail().x,
             [](const std::string& t) { return ImGui::CalcTextSize(t.c_str()).x; }))
         ImGui::TextUnformatted(line.c_str());
     ImGui::PopStyleColor();
+}
+static void SlipNote(const l10n::Line& line) {
+    SlipNote(line.text.c_str(), line.font);
+}
+static void SlipNote(l10n::Message msg) {
+    const auto note = l10n::Resolve(msg, paper::fLabel);
+    SlipNote(note.text, note.font);
+}
+
+static l10n::Line SlipKeyHint(const std::string& map, const std::string& keys) {
+    return l10n::Compose(paper::fLabel, [&](l10n::Sentence& t) {
+        return t(l10n::SlipMapKeys, {map.empty() ? t(l10n::SlipUnbound) : map,
+                                     keys.empty() ? t(l10n::SlipUnbound) : keys});
+    });
+}
+
+// The map and evidence still use the English status and bank strings.
+// Preserve the original measurements and show unknown messages verbatim.
+static l10n::Line SlipProjectText(std::string_view status) {
+    using namespace l10n;
+    for (auto msg : {SlipSaved, SlipNewProject, SlipUnlinked, SlipAwaiting})
+        if (status == msg.text[0]) return Format(msg, paper::fMonoBold);
+    constexpr std::string_view prefix = "Autosave in ";
+    if (status.starts_with(prefix)) return Format(SlipCountdown, paper::fMonoBold, {status.substr(prefix.size())});
+    return {std::string(status), paper::fMonoBold};
+}
+
+static l10n::Line SlipBankText(std::string_view value) {
+    using namespace l10n;
+    const auto gap = value.find(' ');
+    if (gap != value.npos) {
+        const auto angle = value.substr(0, gap);
+        for (auto mode : {SlipBankSet, SlipBankAuto, SlipBankDefault}) {
+            if (value.substr(gap + 1) != mode.text[0]) continue;
+            return Compose(paper::fMonoBold, [&](Sentence& t) {
+                return (angle == SlipLevel.text[0] ? t(SlipLevel) : std::string(angle)) + " " + t(mode);
+            });
+        }
+    }
+    return {std::string(value), paper::fMonoBold};
+}
+
+static l10n::Line SlipBankDetail(std::string_view text) {
+    using namespace l10n;
+    constexpr std::string_view outside = "outside +", speed = "R below min for ", radius = " (R min ";
+    if (text.starts_with(outside)) {
+        const auto at = text.find(" at ", outside.size());
+        if (at != text.npos) return Format(SlipOutsideRise, paper::fLabel,
+            {text.substr(outside.size(), at - outside.size()), text.substr(at + 4)});
+    }
+    if (text.starts_with(speed) && text.ends_with(')')) {
+        const auto at = text.find(radius, speed.size());
+        if (at != text.npos) return Format(SlipRadiusWarn, paper::fLabel,
+            {text.substr(speed.size(), at - speed.size()), text.substr(at + radius.size(), text.size() - at - radius.size() - 1)});
+    }
+    return {std::string(text), paper::fLabel};
 }
 // ------------------------------------------------------------------ frame: the slip
 static void Row(ImDrawList* dl, const char* label, const char* value, ImU32 col = paper::kInk,
@@ -6445,6 +6501,10 @@ static void Row(ImDrawList* dl, l10n::Message msg, const char* value, ImU32 col 
                 ImFont* valueFace = paper::fMonoBold) {
     const auto label = l10n::Resolve(msg, paper::fBold);
     Row(dl, label.text, value, col, label.font, valueFace);
+}
+
+static void Row(ImDrawList* dl, l10n::Message msg, const l10n::Line& value, ImU32 col = paper::kInk) {
+    Row(dl, msg, value.text.c_str(), col, value.font);
 }
 
 static void DrawSlipVolumes(ImDrawList* dl, const Hud& h) {
@@ -6506,7 +6566,7 @@ static void DrawSlipVolumes(ImDrawList* dl, const Hud& h) {
     if (!working && !hasOriginal && !hasRemaining && original.error.empty() && remaining.error.empty())
         SlipNote("No ground readings in the design to measure.");
     mapview::VolumeCoverageNotes(mapview::ReadVolumeCoverage(g_vol), mapview::ReadVolumeCoverage(g_volCurrent),
-                                  g_volParams.maxReach, g_volDetail, SlipNote);
+                                  g_volParams.maxReach, g_volDetail, [](const char* text) { SlipNote(text); });
     if (h.volStale) SlipNote("Design changed. Press the volumes key to remeasure.");
 }
 
@@ -10321,13 +10381,12 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         { static bool mapDiscovered = false;
           if (g_mapOpen) mapDiscovered = true;
           if (!mapDiscovered) {
-              const auto hint = settings_spec::SlipFooter(CurrentKey("show map"), CurrentKey("show keys"));
-              SlipNote(hint.c_str());
+              SlipNote(SlipKeyHint(CurrentKey("show map"), CurrentKey("show keys")));
           }
           if (!(GetKeyState(VK_NUMLOCK) & 1)) {
               for (const char* binding : settings_spec::kNumLockBindings) {
                   char key[64] = {}; ml->KeyName(MOD, binding, key, sizeof key);
-                  if (settings_spec::NeedsNumLockWarning(key)) { SlipNote("Num Lock is off; numpad bindings may not work."); break; }
+                  if (settings_spec::NeedsNumLockWarning(key)) { SlipNote(l10n::SlipNumLock); break; }
               }
           }
         }
@@ -10335,16 +10394,17 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         DrawSlipPosition(dl, h);
         Compass(dl, h.heading, h.headingOk);
         Rule();
-        const auto pointsKey = KeyOr("independent design", "unbound");
+        const auto pointsKey = CurrentKey("independent design");
         const bool solo = SoloSession();
-        Row(dl, "DESIGN SOURCE", solo ? pointsKey.c_str() : "Multiplayer", kMuted);
+        if (solo && !pointsKey.empty()) Row(dl, l10n::SlipSource, pointsKey.c_str(), kMuted);
+        else Row(dl, l10n::SlipSource, l10n::Format(solo ? l10n::SlipUnbound : l10n::SlipMultiplayer, fMonoBold), kMuted);
         const auto choice = mapview::SourceSelector(g_independent, g_fromSticks, g_mapOpen, solo);
         if (choice != mapview::SourceChoice::None) g_sourceClick = choice;
         if (coop::Active()) {
             SlipNote(coop::Status(false).c_str());
             if (g_volOn) SlipNote(coop::QuantityStatus().c_str());
         }
-        if (g_independent) Row(dl, "PROJECT", g_projectPath.empty() ? DraftStatus(site, v, false) : ProjectStatus());
+        if (g_independent) Row(dl, l10n::SlipProject, SlipProjectText(g_projectPath.empty() ? DraftStatus(site, v, false) : ProjectStatus()));
         // A published surface alone does not mean the machine is following it.
         {
             const uint64_t nowMs = GetTickCount64();
@@ -10472,8 +10532,9 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             }
             if (h.typing) {
                 char t[40]; snprintf(t, sizeof t, "%s%s", h.typed, (GetTickCount64() / 500) % 2 ? "_" : " ");
-                Row(dl, readout::standard ? "SET HEIGHT (ft)" : "SET HEIGHT (m)", t, kRed);
-                SlipNote("Numpad: type the height, Num+ makes it negative, Num- deletes, Enter sets it, Ctrl+D or Num* cancels.");
+                const auto label = l10n::Format(l10n::SlipSetHeight, fBold, {readout::Unit()});
+                Row(dl, label.text.c_str(), t, kRed, label.font);
+                SlipNote(l10n::SlipTypeHint);
             }
             if (h.stakeSel) {                                    // the way to the selected stake and its height
                 ToStake(dl, h);
@@ -10493,35 +10554,41 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             } else if (h.hereTrimmed) hereRow(l10n::SlipTrimmed, kRed);
             else hereRow(l10n::SlipOutside, kInk);
             if (h.bankHere) {                                    // the design cross-slope where you stand on a banked road
-                if (h.bankQ < 0.05) snprintf(v, sizeof v, "level");
-                else snprintf(v, sizeof v, "%.1f\xC2\xB0 up %s", bank::PctToDeg(h.bankQ), Point(float(h.bankUp)));
-                Row(dl, "CROSS", v, IM_COL32(190, 90, 20, 255));
+                const ImU32 colour = IM_COL32(190, 90, 20, 255);
+                if (h.bankQ < 0.05) Row(dl, l10n::SlipCross, l10n::Format(l10n::SlipLevel, fMonoBold), colour);
+                else {
+                    snprintf(v, sizeof v, "%.1f\xC2\xB0", bank::PctToDeg(h.bankQ));
+                    Row(dl, l10n::SlipCross, l10n::Format(l10n::SlipUphill, fMonoBold, {v, Point(float(h.bankUp))}), colour);
+                }
             }
             // Toggleable extra point info section (click when cursor is free)
             const bool hasExtra = h.stakeSel || (h.here && h.hereOn[0]) || h.bend;
             if (hasExtra) {
                 ImGui::Dummy(ImVec2(1, 2 * k));
                 const char* exLab = s_slipExtra ? "[-] LESS POINT INFO##slipex" : "[+] MORE POINT INFO##slipex";
-                if (paper::Button(exLab, ImVec2(ImGui::GetContentRegionAvail().x, 0), s_slipExtra, kSmall, std::floor(20 * k)))
+                if (mapview::SlipButton(exLab, s_slipExtra ? l10n::SlipLess : l10n::SlipMore,
+                                        ImGui::GetContentRegionAvail().x, s_slipExtra, std::floor(20 * k)))
                     s_slipExtra = !s_slipExtra;
                 if (s_slipExtra) {
                     if (h.stakeSel) {
                         snprintf(v, sizeof v, "%.2f", readout::Length(h.sx + h.e0)); Row(dl, l10n::SlipPointEast, v);
                         snprintf(v, sizeof v, "%.2f", readout::Length(-h.sz + h.n0)); Row(dl, l10n::SlipPointNorth, v);
                     }
-                    if (h.here && h.hereOn[0]) Row(dl, "ON", h.hereOn);
+                    if (h.here && h.hereOn[0]) Row(dl, l10n::SlipOn, h.hereOn);
                     if (h.bend) {
                         const ImU32 bc = h.bendState == 1 ? IM_COL32(40, 120, 50, 255) : h.bendState == 2 ? IM_COL32(190, 90, 20, 255) : kRed;
-                        if (h.bendA[0]) Row(dl, "BEND", h.bendA, bc);
-                        if (h.bendB[0]) Row(dl, "CURVE", h.bendB);
-                        if (h.bendBank[0]) Row(dl, "BANK", h.bendBank, IM_COL32(190, 90, 20, 255));
-                        if (h.bendBankNote[0]) SlipNote(h.bendBankNote);
-                        if (h.bendBankWarn[0]) SlipNote(h.bendBankWarn);
+                        if (h.bendA[0]) Row(dl, l10n::SlipBend, h.bendA, bc);
+                        if (!strcmp(h.bendB, l10n::SlipNoCurve.text[0]))
+                            Row(dl, l10n::SlipCurve, l10n::Format(l10n::SlipNoCurve, fMonoBold));
+                        else if (h.bendB[0]) Row(dl, l10n::SlipCurve, h.bendB);
+                        if (h.bendBank[0]) Row(dl, l10n::SlipBank, SlipBankText(h.bendBank), IM_COL32(190, 90, 20, 255));
+                        if (h.bendBankNote[0]) SlipNote(SlipBankDetail(h.bendBankNote));
+                        if (h.bendBankWarn[0]) SlipNote(SlipBankDetail(h.bendBankWarn));
                         if (h.bendNote[0]) SlipNote(h.bendNote);
                     }
                     if (h.gameH && h.here && std::fabs(h.gameHv - h.hereDesign) >= 0.01) {
                         snprintf(v, sizeof v, "%.3f / %.3f", readout::Length(h.gameHv), readout::Length(h.hereDesign));
-                        Row(dl, "GAME / MOD", v, IM_COL32(120, 60, 160, 255));
+                        Row(dl, l10n::SlipGameMod, v, IM_COL32(120, 60, 160, 255));
                     }
                 }
             }
@@ -10541,7 +10608,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         if (h.bakeWarning[0]) { Rule(); SlipNote(h.bakeWarning); }
         if (h.msg[0] && GetTickCount64() < h.msgUntil) { Rule(); SlipNote(h.msg); }
         Rule();
-        SlipNote(settings_spec::MouseHintText().c_str());
+        SlipNote(l10n::SlipMouse);
     }
     ImGui::End();
     ImGui::PopStyleVar();

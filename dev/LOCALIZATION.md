@@ -10,7 +10,7 @@ This pilot uses Simplified Chinese. The original requester's script preference a
 
 ## Invite corrections
 
-Run `python -I dev/translation_review.py` from the checkout root to generate `mod/build/zh-CN-review.html`. This standalone bilingual sheet contains the current English and Chinese draft, three context questions, stable message IDs and a copyable reply form. It has no submission or storage service. Reviewers can reply where they found the invitation or comment on [issue 51](https://github.com/SRP1612/dirttown-survey-design/issues/51). They can review one phrase without installing the mod. Regenerate after wording changes.
+Run `python -I dev/translation_review.py` from the checkout root to regenerate the [GitHub Pages review sheet](../docs/zh-CN-review.html) and its identical offline copy in `mod/build/zh-CN-review.html`. Check the tracked version with `python -I dev/translation_review.py --check`. The homepage links to the sheet. The live site changes when the release process updates the `site` branch. This standalone bilingual sheet contains the current English and Chinese draft, three context questions, stable message IDs and a copyable reply form. It has no submission or storage service. Reviewers can reply where they found the invitation or comment on [issue 51](https://github.com/SRP1612/dirttown-survey-design/issues/51). They can review one phrase without installing the mod. Regenerate after wording changes.
 
 Keep suggestions separate from approved terms. Check the action in context and ask a second speaker about conflicting meanings, especially cut and fill, cancel and undo, and continuing an existing road. Apply accepted wording to the catalog, rerun checks and report which suggestions changed the draft. Sharing a playable build follows the [owner-first beta process](RELEASING.md#private-volunteer-betas).
 
@@ -25,6 +25,8 @@ Keep suggestions separate from approved terms. Check the action in context and a
 python -I mod/locales.py --write
 python -I mod/locales.py --strict
 python -I dev/test_locales.py
+python -I dev/translation_review.py --check
+python -I dev/test_translation_review.py
 .\mod\tests\run_tests.bat test_guide_test
 .\mod\tests\run_tests.bat mapview_test
 .\mod\tests\playtest_integration.bat
@@ -34,7 +36,7 @@ python -I dev/test_locales.py
 
 Follow [display.language](CHECKLIST.md#simplified-chinese-language-pilot) on both hosts. Test with English and Chinese game settings, and record the available glyphs and any clipped text. The mod checks the preferred face and other faces in the current game atlas. If no single face covers a label, it displays English. The Microsoft YaHei test loads a font into a disposable ImGui context only. It cannot establish what fonts Dirt Town provides.
 
-The 233 messages cover the Draw menu, shared snapping and draft actions, pad shapes and heights, road locks, direction and parallel offsets, the destination picker, tooltips, snap and cursor measurements, Apply, drawing prompts and common refusals, plus the slip's position, heading, selected target, bearing, design height, expanded point coordinates and HERE readings. Check both shapes at normal and narrow widths. Keep punctuation with the preceding character, degree signs with angles and 按 Enter 键 together when it fits.
+The 345 messages cover map navigation, Measure, design sources, Undo and Redo, Units & HUD, expanded point and banking information, the Draw menu, shared snapping and draft actions, pad shapes and heights, road locks, direction and parallel offsets, the destination picker, tooltips, snap and cursor measurements, Apply, drawing prompts and common refusals, plus the slip's position, heading, selected target, bearing, design height, expanded point coordinates and HERE readings. Check both shapes at normal and narrow widths. Keep punctuation with the preceding character, degree signs with angles and 按 Enter 键 together when it fits.
 
 For [drawing checks](CHECKLIST.md#rotate-a-level-pad), compare the same draft in en and zh-CN. Verify the New pad tooltip shows the configured Undo shortcut. Confirm 旋转 changes the rectangle orientation while 上坡方向 controls the slope. Check 标高偏移 with a negative value in both unit systems. Check that 撤回上一点 removes one draft point, 取消绘制 clears the draft before exiting on a second click, and right-click on the map does both. A fluent reviewer should check that 撤销 clearly refers to undoing the finished placement.
 
@@ -44,4 +46,6 @@ For [road locks](../docs/GUIDE.md#place-a-point-precisely), compare the first-po
 
 On a narrow map, compare Auto, an empty colour, a locked row and continuing a road in both languages. Confirm the banner still agrees with the selected code or colour. Compare a 90° rotated pad and a sloped pad over uneven ground. Check the area, corner heights, highest cut and fill depths and the sign of the offset. Try overlapping a stake, drawing a crossing outline and inserting a point on the draft with Ctrl. Verify the reason, units, point numbers and corrective action. Check the preview clears the panel and legend.
 
-Most other text remains English, including More point info itself, source controls, bank and volume details, radial menus and world labels. Identifiers and original names are preserved. Unknown diagnostics stay in English. Check live fonts and review wording before expanding further. See the [original research](research/localization_2026-12-19.md) for the proposed walkthrough and scope.
+Compare the highlighted source on the map and slip. Test a solo switch in each direction, the multiplayer restriction, and a draft awaiting autosave. Check that the history buttons show the actual shortcuts and leave step names intact. Select a banked bend to distinguish 路面横坡 at your position from 弯道超高 at the bend. Compare angle, outside rise, width, speed and minimum radius in both unit systems. In 测量, reverse the endpoints to check signed rise and grade. Check that 设置 > 单位与 HUD > 语言（试行） > en restores English.
+
+Some text remains English, including individual history step names, detailed bend diagnostics, other settings groups, volume details, radial menus and world labels. Identifiers and original names are preserved. Unknown diagnostics stay in English. Check live fonts and review wording before expanding further. See the [original research](research/localization_2026-12-19.md) for the proposed walkthrough and scope.

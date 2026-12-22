@@ -174,8 +174,17 @@ int main() {
     {
         using namespace l10n;
         const Message labels[] = {SlipSurvey, SlipEast, SlipNorth, SlipGround, SlipPosition, SlipHeading, SlipMove,
-            SlipElement, SlipStakeout, SlipPoint, SlipStake, SlipNone, SlipBearing, SlipDesign, SlipPointEast, SlipPointNorth};
+            SlipElement, SlipStakeout, SlipPoint, SlipStake, SlipNone, SlipBearing, SlipDesign, SlipPointEast, SlipPointNorth,
+            SlipMapKeys, SlipUnbound, SlipNumLock, SlipMouse, SlipSource, SlipMultiplayer, SlipProject, SlipSaved,
+            SlipNewProject, SlipUnlinked, SlipAwaiting, SlipCountdown, SlipSetHeight, SlipTypeHint, SlipCross, SlipLevel,
+            SlipUphill, SlipMore, SlipLess, SlipOn, SlipBend, SlipCurve, SlipNoCurve, SlipBank, SlipBankSet, SlipBankAuto,
+            SlipBankDefault, SlipOutsideRise, SlipRadiusWarn, SlipGameMod};
         for (auto msg : labels) REQUIRE(Resolve(msg, nullptr).text == msg.text[0]); // Latin-only atlas
+        REQUIRE(SlipKeyHint("F11", "").text == settings_spec::SlipFooter("F11", ""));
+        REQUIRE(SlipMouse.text[0] == settings_spec::MouseHintText());
+        REQUIRE(SlipProjectText("Autosave in 1:09").text == "Autosave in 1:09");
+        REQUIRE(SlipBankText("level default").text == "level default");
+        REQUIRE(SlipBankDetail("outside +18.0 cm at 6 m").text == "outside +18.0 cm at 6 m");
         const char* file = "C:/Windows/Fonts/msyh.ttc";
         if (GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) {
             auto* face = io.Fonts->AddFontFromFileTTF(file, 16);
@@ -188,6 +197,17 @@ int main() {
                 const auto resolved = Resolve(msg, nullptr);
                 REQUIRE(resolved.font == face && resolved.text == msg.text[language]);
             }
+            Sentence t{language};
+            REQUIRE(SlipKeyHint("F11 / Pad X", "").text == t(SlipMapKeys, {"F11 / Pad X", t(SlipUnbound)}));
+            REQUIRE(SlipKeyHint("\xef\xbf\xbf", "").text == settings_spec::SlipFooter("\xef\xbf\xbf", ""));
+            REQUIRE(SlipProjectText("Autosave in 1:09").text == t(SlipCountdown, {"1:09"}));
+            REQUIRE(SlipProjectText("Saved project").text == t(SlipSaved));
+            REQUIRE(SlipProjectText("future status").text == "future status");
+            REQUIRE(SlipBankText("level default").text == t(SlipLevel) + " " + t(SlipBankDefault));
+            REQUIRE(SlipBankText("3.4\xc2\xb0 set").text == "3.4\xc2\xb0 " + t(SlipBankSet));
+            REQUIRE(SlipBankDetail("outside +18.0 cm at 6 m").text == t(SlipOutsideRise, {"18.0 cm", "6 m"}));
+            REQUIRE(SlipBankDetail("R below min for 40 mph (R min 120 ft)").text == t(SlipRadiusWarn, {"40 mph", "120 ft"}));
+            REQUIRE(SlipBankDetail("unknown warning").text == "unknown warning");
             auto* dl = ImGui::GetWindowDrawList();
             Hud at{};
             const float stride = 22 + ImGui::GetStyle().ItemSpacing.y;
@@ -203,6 +223,14 @@ int main() {
             Row(dl, SlipPointNorth, "12345.67");
             REQUIRE(ImGui::GetCursorPosY() - top == 7 * stride);
             ToStake(dl, at);
+            for (bool expanded : {false, true}) {
+                const char* id = expanded ? "[-] LESS POINT INFO##slipex" : "[+] MORE POINT INFO##slipex";
+                const auto caption = expanded ? SlipLess : SlipMore;
+                const float width = ImGui::GetContentRegionAvail().x;
+                { paper::Font f(face, paper::kSmall); REQUIRE(ImGui::CalcTextSize(caption.text[language]).x <= width); }
+                mapview::SlipButton(id, caption, width, expanded, 20);
+                REQUIRE(ImGui::GetItemID() == ImGui::GetID(id));
+            }
             ImGui::End();
             ImGui::PopStyleVar();
             ImGui::Render();

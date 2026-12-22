@@ -251,6 +251,8 @@ Open **Measure** beside **Fit** in either **View** or **Edit**. Finish or cancel
 
 Distances use the units in Settings. Drag to pan, or right-click the map or press **Ctrl+D** to stop measuring.
 
+In the [Chinese pilot](#map-settings), choose **测量 > 两点测量** for two points or **整条道路** for the entire road. **高差** is the signed rise from start to end. Reverse the same two points to see the sign change.
+
 #### The legend (top left)
 
 - **Click Colours** to fold the list. Each row gives the type and stick count.
@@ -455,7 +457,13 @@ Open **Tracking & Bucket Limiter** for S&D tracking, Hard or Soft bucket braking
 
 See the [settings reference](#settings-reference) for defaults, ranges and the INI file.
 
-**Language pilot (development builds only).** Open **Settings > Units & HUD > Language (pilot)**. Choose **zh-CN** for Simplified Chinese in the [Draw menu](#drawing-roads-and-pads), pad controls, road locks, parallel offsets and shared drawing instructions. The [survey slip](#survey-slip) also translates position, heading, selected point or stake, bearing, design height and **HERE**. Expand **More point info** for the selected point’s coordinates. Drawing previews, the destination picker and common placement warnings also use Chinese. Colour names and element codes match the map legend. Other menus and world labels still use English. Missing translations and unsupported characters also fall back to English. Select **en** to switch back. Your units, shortcuts and designs stay the same.
+**Language pilot (development builds only).** Open **Settings > Units & HUD > Language (pilot)** and choose **zh-CN**. To return to English, choose **设置 > 单位与 HUD > 语言（试行） > en**. Your designs, units and bindings stay the same.
+
+- Use **查看** (View) to inspect the map or **编辑** (Edit) to change the design. **撤销** and **重做** undo and redo a whole edit. The action name in the tooltip may still appear in English.
+- Try [Measure](#measure-a-distance-or-a-road), the [Draw menu](#drawing-roads-and-pads), road locks, pad controls and placement previews. Colour names and element codes match the map legend.
+- Check the [survey slip](#survey-slip) for position, heading, design height and local cut or fill. **展开点位信息** shows more detail about the selected point or bend.
+
+The pilot covers part of the interface. Other menus and world labels still use English. Missing translations and unsupported characters fall back to English.
 
 #### Choose metric or standard units
 
@@ -483,7 +491,7 @@ Choose your [design source](#choose-a-design-source) before editing. Then pick t
 
 ### Choose a design source
 
-Before editing, check **Design source** on the map or slip (**Ctrl+Home**). In solo play, finish or cancel active tools and remove any temporary test road before switching with **Ctrl+F6**.
+Before editing, check **Design source** on the map or slip (**Ctrl+Home**). In zh-CN, **游戏标桩** means Game stakes, **设计文件** means Design file and **S&D 设计点** selects the separate S&D project. In solo play, finish or cancel active tools and remove any temporary test road before switching with **Ctrl+F6**.
 
 | Task | Game stakes | S&D points (experimental, solo) |
 |---|---|---|
@@ -611,7 +619,7 @@ When points overlap, click to open the point chooser. It shows the element code,
 
 Open **Edit > Draw**. Choose **New road** for a line of connected points or **New pad** for a surface. Check the active colour or element before placing the first point.
 
-In the [Simplified Chinese pilot](#map-settings), open **Edit > 绘制** and choose **新建道路** (New road) or **新建场坪** (New pad).
+In the [Simplified Chinese pilot](#map-settings), open **编辑 > 绘制** and choose **新建道路** (New road) or **新建场坪** (New pad).
 
 - **撤回上一点** removes only the last draft point.
 - **取消绘制** clears the draft, then exits on a second click. Right-click the map to do both at once.
@@ -1802,7 +1810,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `hud corner` | `top left` | `top left`, `top right`, `bottom left`, `bottom right` | Where the survey slip sits |
 | `world depth` | `on` | `on` / `off` | Depth-tested 3D world overlay hidden behind terrain and machines (`Ctrl+Shift+F3` toggles depth-tested vs. see-through while playing) |
 | `readout units` | `metric` | `metric`, `standard` | Global units for the map, survey slip, world overlay and in-game entry |
-| `language` | `en` | `en`, `zh-CN` | Development pilot for drawing controls, previews, warnings and survey slip readings |
+| `language` | `en` | `en`, `zh-CN` | Development pilot for map controls, drawing, measurements and survey slip readings |
 | `volume units` | `auto` | `auto`, `m3`, `yd3` | Follow readout units or choose fixed units for cut and fill |
 | `edit step` | `0.1` | 0.02–5 m | Height step for Num8 / Num2 (rounded to 0.02 m) |
 | `stakeout from` | `sticks` | `sticks`, `design` | `sticks` reads the game's live sticks (needed for game stick editing, import and bake); `design` stakes out from `design file`, view only |

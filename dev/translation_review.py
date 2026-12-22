@@ -1,4 +1,5 @@
-"""Create a standalone, local review sheet with no player data or beta download."""
+"""Generate the same bilingual review sheet for GitHub Pages and offline use."""
+import argparse
 from html import escape
 from pathlib import Path
 import tomllib
@@ -6,8 +7,12 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 CATALOGS = ROOT / "mod/src/locales"
 OUTPUT = ROOT / "mod/build/zh-CN-review.html"
+SITE = ROOT / "docs" / OUTPUT.name
 GROUPS = {
     "Slip": "测量读数 · Survey slip",
+    "Map": "地图 · Map",
+    "Source": "设计来源 · Design source",
+    "History": "撤销与重做 · Undo and redo",
     "Draw": "绘制工具 · Drawing",
     "Pad": "场坪 · Pads",
     "Road": "道路 · Roads",
@@ -30,17 +35,18 @@ def render():
             f'<tr id="{escape(key)}"><td><a href="#{escape(key)}">{escape(key)}</a></td>'
             f'<td>{escape(text)}</td><td lang="en">{escape(source)}</td></tr>')
     page = [HEADER]
+    sections = {group: rows for group, rows in sections.items() if rows}
     for group in sections:
-        page.append(f'<a href="#{group}">{GROUPS.get(group, "其他 · Other")}</a> ')
+        page.append(f'<a href="#group-{group}">{GROUPS.get(group, "其他 · Other")}</a>')
     page.append("</nav>")
     for group, rows in sections.items():
-        page.append(f'<h2 id="{group}">{GROUPS.get(group, "其他 · Other")}</h2>'
+        page.append(f'<h2 id="group-{group}">{GROUPS.get(group, "其他 · Other")}</h2>'
                     '<table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th>'
                     '<th>英文 · English</th></tr></thead><tbody>')
         page.extend(rows)
         page.append('</tbody></table><a href="#top">返回顶部 · Top ↑</a>')
     page.append("</main></body></html>")
-    return "\n".join(page)
+    return "\n".join(page) + "\n"
 
 
 HEADER = """<!doctype html>
@@ -59,10 +65,9 @@ tr:target{background:#ffe49a}td[lang=en]{color:#485954}tr:hover{background:#fff4
 </style><body><main id="top">
 <b>DIRT TOWN  /  SURVEY AND DESIGN</b>
 <h1>哪句话需要改？ · Help improve the Chinese translation</h1>
-<p>这是简体中文初稿。无需安装模组，改一个词也有帮助。可以直接在看到邀请的地方回复，或在
-<a href="https://github.com/SRP1612/dirttown-survey-design/issues/51">GitHub #51</a> 留言。</p>
-<p lang="en">One suggestion is enough. No game or mod required. Reply where you saw the invitation
-or comment on GitHub. These are draft translations. Some parts of the game UI still use English.</p>
+<p>这是简体中文初稿。无需安装游戏或模组，改一个词也有帮助。点击下方表格中的编号即可获取该条译文的链接。</p>
+<p lang="en">One suggestion is enough. No game or mod required. These are draft translations.
+Select a row ID to link directly to a phrase.</p>
 <h2>从这三个例子开始 · Three examples</h2>
 <ul>
 <li><a href="#SlipCut">需挖</a> / <a href="#SlipFill">需填</a> · 地面比设计标高高 1 m 时，显示“需挖 1.00 m”。低 1 m 时，显示“需填 1.00 m”。能一眼看懂要挖还是要填吗？<br>
@@ -73,8 +78,11 @@ What would you call a level or sloped pad for a loading area?</li>
 Does this tell you that drawing continues from the end of an existing road?</li>
 </ul>
 <h2>复制后回复 · Copy and reply</h2>
-<p>填写后请自行复制并发送。本页不会保存或提交内容。截图可选，请先遮住个人信息。<br>
-Copy your suggestion into a reply before closing the page. Nothing is saved or submitted here. Screenshots are optional. Hide personal details.</p>
+<p>本页不会保存或提交内容。请先复制建议，再到看到邀请的地方回复，或登录 GitHub 在
+<a href="https://github.com/SRP1612/dirttown-survey-design/issues/51">#51</a> 留言。截图可选，请先遮住个人信息。</p>
+<p lang="en">This page does not save or send your suggestion. Copy it before leaving, then reply where you saw the invitation
+or sign in to comment on <a href="https://github.com/SRP1612/dirttown-survey-design/issues/51">GitHub #51</a>.
+Screenshots are optional. Hide personal details.</p>
 <textarea rows="4" aria-label="修改建议 · Suggestion">编号或原文 / ID or current wording
 建议译法 / Suggested wording
 使用场景或原因（可选） / Context or reason (optional)</textarea>
@@ -83,7 +91,21 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <nav>"""
 
 
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="Check the tracked page without writing any files.")
+    args = parser.parse_args()
+    page = render()
+    if args.check:
+        if not SITE.is_file() or SITE.read_text(encoding="utf-8") != page:
+            raise SystemExit("Missing or stale review page. Run python -I dev/translation_review.py")
+        print(f"Current: {SITE}")
+        return
+    for path in (SITE, OUTPUT):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(page, encoding="utf-8", newline="\n")
+        print(path)
+
+
 if __name__ == "__main__":
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(render(), encoding="utf-8")
-    print(OUTPUT)
+    main()

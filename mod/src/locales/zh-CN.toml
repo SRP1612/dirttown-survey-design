@@ -242,3 +242,119 @@ ReasonGrade = { source = "Grade {0}% is steeper than the {1}% limit.", text = "�
 ReasonPadGrade = { source = "Enter a Grade from {0} to {1}.", text = "请输入 {0} 至 {1} 的坡度。" }
 ReasonPadDirection = { source = "Enter a Slope Dir from {0} to {1}.", text = "请输入 {0} 至 {1} 的上坡方向。" }
 ReasonPadOffset = { source = "Enter a height offset from {0} to {1}.", text = "请输入 {0} 至 {1} 的标高偏移。" }
+
+# Map controls, design sources, measurement and settings.
+MapSettings = { source = "Settings", text = "设置" }
+MapKeys = { source = "Keys F1", text = "按键 F1" }
+MapFocus = { source = "Focus", text = "专注" }
+MapMe = { source = "Me", text = "我" }
+MapFit = { source = "Fit", text = "全览" }
+HistoryUndo = { source = "Undo", text = "撤销" }
+HistoryRedo = { source = "Redo", text = "重做" }
+MapView = { source = "View", text = "查看" }
+MapEdit = { source = "Edit", text = "编辑" }
+MapSettingsTip = { source = "Change units, road, pad, slope and vehicle settings in game (saved to the mod's settings file).", text = "在游戏中更改单位、道路、场坪、边坡和车辆设置，并保存到模组的设置文件。" }
+MapKeysTip = { source = "F1 or ? opens map controls and Change keys. Ctrl+click toggles points. Shift+drag a box left to add or right to replace.", text = "按 F1 或 ? 打开地图操作说明和按键设置。按住 Ctrl 点击可选中或取消选中点。按住 Shift 向左拖动框选可添加到选择，向右拖动则替换选择。" }
+MapFocusTip = { source = "Hide the toolbars and panels. Click again to restore them. Tab toggles focus except while drawing, when it cycles snaps.", text = "隐藏工具栏和面板，再次点击即可恢复。按 Tab 切换专注模式，绘制时则切换捕捉目标。" }
+MapPreviousTip = { source = "Previous map view. Leaves design edits alone.", text = "返回上一个地图视图，不影响设计修改。" }
+MapNextTip = { source = "Next map view.", text = "前往下一个地图视图。" }
+MapMeTip = { source = "Centre on me: keep the map centred on you as you move.", text = "以我为中心：移动时地图始终以您的位置为中心。" }
+MapFitPoints = { source = "Fit design: zoom to show every point.", text = "全览设计：缩放地图以显示所有点。" }
+MapMeasureHint = { source = "Click two locations or a road. Right-click to leave Measure. Drag to pan.", text = "点击两个位置或一条道路。右键退出测量，拖动可平移地图。" }
+MapViewTip = { source = "View is read-only. Select and inspect points here. Choose Edit to change the design.", text = "查看模式为只读，可选择并查看点的信息。要修改设计，请选择编辑。" }
+MapEditPoints = { source = "Edit points or draw a road or pad. Finish or cancel an unfinished drawing first.", text = "编辑点，或绘制道路和场坪。请先完成或取消当前绘制。" }
+MapEditStakes = { source = "Edit sticks, draw a road or pad, or mark a ramp. Finish or cancel an unfinished drawing first.", text = "编辑标桩，绘制道路或场坪，或标记坡道。请先完成或取消当前绘制。" }
+SourceBackTip = { source = "Switch back to the configured layout. Finish or cancel any drawing first.", text = "切换回已配置的设计布局。请先完成或取消当前绘制。" }
+SourceProjectTip = { source = "Edit the S&D project for this save. Game stakes stay in place.", text = "编辑此存档的 S&D 项目。游戏标桩保持不变。" }
+MapRestore = { source = "Back to the window as it was (the map remembers its size and place).", text = "恢复为原来的窗口，地图会记住其大小和位置。" }
+MapFull = { source = "Full screen: the map fills the screen. Again to go back.", text = "全屏：地图铺满整个屏幕。再次点击可恢复窗口。" }
+MapFitStakes = { source = "Fit design: zoom to show every stick.", text = "全览设计：缩放地图以显示所有标桩。" }
+MapMeasure = { source = "Measure  v", text = "测量  v" }
+MapTwoPoints = { source = "Point to point", text = "两点测量" }
+MapEntireRoad = { source = "Entire road", text = "整条道路" }
+MapStop = { source = "Stop measuring", text = "停止测量" }
+MapHorizontal = { source = "Horizontal  {0}", text = "水平距离  {0}" }
+MapBearing = { source = "Bearing     {0} deg", text = "方位角    {0}°" }
+MapNoHeight = { source = "Height unavailable", text = "无标高数据" }
+MapSlopeLength = { source = "Slope length  {0}", text = "斜坡长度  {0}" }
+MapRise = { source = "Rise  {0}", text = "高差  {0}" }
+MapGrade = { source = "Grade  {0}%", text = "坡度  {0}%" }
+MapRoadLength = { source = "Road length  {0}", text = "道路长度  {0}" }
+MapRulerRoad = { source = "MEASURE   Click a road or one of its points for the full length. Right-click or Ctrl+D to exit.", text = "测量 点击道路或其上任一点，测量道路全长。右键或 Ctrl+D 退出。" }
+MapRulerAgain = { source = "MEASURE   Click to start another measurement. Right-click or Ctrl+D to exit.", text = "测量 点击开始新的测量。右键或 Ctrl+D 退出。" }
+MapRulerSecond = { source = "MEASURE   Click the second location. Right-click or Ctrl+D to exit.", text = "测量 点击第二个位置。右键或 Ctrl+D 退出。" }
+MapRulerFirst = { source = "MEASURE   Click the first location. Right-click or Ctrl+D to exit.", text = "测量 点击第一个位置。右键或 Ctrl+D 退出。" }
+HistoryEmptyUndo = { source = "Nothing to undo", text = "没有可撤销的操作" }
+HistoryEmptyRedo = { source = "Nothing to redo", text = "没有可重做的操作" }
+HistoryAction = { source = "{0}: {1}", text = "{0}：{1}" }
+HistoryOr = { source = "{0}, or {1}", text = "{0} 或 {1}" }
+HistoryUndoTip = { source = "{0}. Takes back the whole step ({1} with the map focused).", text = "{0}。撤销整个步骤（地图处于焦点时按 {1}）。" }
+HistoryRedoTip = { source = "{0}. Puts back what undo took ({1} with the map focused). Any new edit clears it.", text = "{0}。恢复刚撤销的内容（地图处于焦点时按 {1}）。进行新的编辑后将无法重做。" }
+HistoryRedoKeys = { source = "Ctrl+Y or Ctrl+Shift+Z", text = "Ctrl+Y 或 Ctrl+Shift+Z" }
+SourceStakes = { source = "Game stakes", text = "游戏标桩" }
+SourceFile = { source = "Design file", text = "设计文件" }
+SourcePoints = { source = "S&D points", text = "S&D 设计点" }
+SourceStakesTip = { source = "Work with Dirt Town's grade stakes.", text = "使用 Dirt Town 游戏中的标高标桩。" }
+SourceFileTip = { source = "View your configured design file.", text = "查看已配置的设计文件。" }
+SourcePointsTip = { source = "Plan roads and pads without changing game stakes.", text = "规划道路和场坪，不改动游戏标桩。" }
+SourceSolo = { source = "S&D points require solo play.", text = "S&D 设计点仅可在单人游戏中使用。" }
+SourceFinish = { source = "Finish or cancel any drawing before switching.", text = "切换前请先完成或取消当前绘制。" }
+SourceRemember = { source = "This save remembers your choice.", text = "此存档会记住您的选择。" }
+SourceUnlinked = { source = "Unlinked draft - may not reopen", text = "未关联存档的草稿，可能无法重新打开" }
+SourceAwaiting = { source = "Draft - awaiting game autosave", text = "草稿，等待游戏自动存档" }
+SourceCountdown = { source = "Draft - first autosave in {0}", text = "草稿，{0} 后首次自动存档" }
+MapUnits = { source = "Units & HUD", text = "单位与 HUD" }
+MapReadout = { source = "Readout units", text = "读数单位" }
+MapReadoutTip = { source = "Metric (m, cm, m2, km/h) or standard (ft, in, ft2, mph) across all saves. Files stay metric.", text = "所有存档均使用公制（m、cm、m2、km/h）或英制（ft、in、ft2、mph）显示。文件始终使用公制。" }
+MapVolume = { source = "Volume units", text = "体积单位" }
+MapVolumeTip = { source = "Auto follows readout units (metric m3, standard yd3). Choose m3 or yd3 to override.", text = "自动模式跟随读数单位（公制 m3，英制 yd3）。也可直接指定 m3 或 yd3。" }
+MapLanguage = { source = "Language (pilot)", text = "语言（试行）" }
+MapLanguageTip = { source = "en = English. zh-CN = Simplified Chinese for drawing controls and selected survey slip readings. Missing text or glyphs use English.", text = "en 为英语。zh-CN 为简体中文，适用于绘图控件和部分测量信息栏读数。缺少译文或字形时显示英语。" }
+MapCorner = { source = "HUD corner", text = "HUD 位置" }
+MapCornerTip = { source = "Corner of the screen for the survey slip.", text = "测量信息栏显示在屏幕的哪个角落。" }
+MapStep = { source = "Edit step", text = "编辑步长" }
+MapStepTip = { source = "Raise / lower step in metres (0.02..5.0, snapped to 0.02 m).", text = "每次升高或降低的步长，单位为米（0.02..5.0，按 0.02 m 取整）。" }
+MapUndoSteps = { source = "Max undo steps (1-500)", text = "最大撤销步数（1-500）" }
+MapUndoStepsTip = { source = "Press Enter to apply. Lowering this limit drops the oldest undo and redo steps for both sources.", text = "按 Enter 键应用。降低上限会丢弃两种设计来源中最早的撤销和重做步骤。" }
+MapMetric = { source = "metric", text = "公制" }
+MapStandard = { source = "standard", text = "英制" }
+MapTopLeft = { source = "top left", text = "左上角" }
+MapTopRight = { source = "top right", text = "右上角" }
+MapBottomLeft = { source = "bottom left", text = "左下角" }
+MapBottomRight = { source = "bottom right", text = "右下角" }
+MapAuto = { source = "auto ({0})", text = "自动（{0}）" }
+MapAutomatic = { source = "auto", text = "自动" }
+MapStepFeetTip = { source = "Enter the raise or lower step in feet. The mod stores 0.02 to 5 m in 0.02 m steps.", text = "请用英尺输入升降步长。模组按米保存，范围为 0.02 至 5 m，每档 0.02 m。" }
+MapEnterNumbers = { source = "Number fields: type a value and press Enter.", text = "数值栏：输入数值后按 Enter 键。" }
+
+# Survey slip. Shortcut labels, units, countdowns, compass bearings and names stay in code.
+SlipMapKeys = { source = "Map: {0}   Keys: {1}", text = "地图：{0}   按键：{1}" }
+SlipUnbound = { source = "unbound", text = "未绑定" }
+SlipNumLock = { source = "Num Lock is off; numpad bindings may not work.", text = "Num Lock 已关闭，小键盘按键可能无效。" }
+SlipMouse = { source = "Esc: unlock mouse", text = "Esc：解锁鼠标" }
+SlipSource = { source = "DESIGN SOURCE", text = "设计来源" }
+SlipMultiplayer = { source = "Multiplayer", text = "多人游戏" }
+SlipProject = { source = "PROJECT", text = "项目" }
+SlipSaved = { source = "Saved project", text = "已保存的项目" }
+SlipNewProject = { source = "New project", text = "新项目" }
+SlipUnlinked = { source = "Unlinked draft", text = "未关联的草稿" }
+SlipAwaiting = { source = "Awaiting autosave", text = "等待自动存档" }
+SlipCountdown = { source = "Autosave in {0}", text = "{0} 后自动存档" }
+SlipSetHeight = { source = "SET HEIGHT ({0})", text = "设定标高（{0}）" }
+SlipTypeHint = { source = "Numpad: type the height, Num+ makes it negative, Num- deletes, Enter sets it, Ctrl+D or Num* cancels.", text = "小键盘：输入标高，Num+ 切换为负值，Num- 删除，Enter 确认，Ctrl+D 或 Num* 取消。" }
+SlipCross = { source = "CROSS", text = "路面横坡" }
+SlipLevel = { source = "level", text = "水平" }
+SlipUphill = { source = "{0} up {1}", text = "{0}，上坡朝 {1}" }
+SlipMore = { source = "[+] MORE POINT INFO", text = "[+] 展开点位信息" }
+SlipLess = { source = "[-] LESS POINT INFO", text = "[-] 收起点位信息" }
+SlipOn = { source = "ON", text = "所在表面" }
+SlipBend = { source = "BEND", text = "弯道" }
+SlipCurve = { source = "CURVE", text = "曲线" }
+SlipNoCurve = { source = "no curve", text = "无曲线" }
+SlipBank = { source = "BANK", text = "弯道超高" }
+SlipBankSet = { source = "set", text = "手动" }
+SlipBankAuto = { source = "auto", text = "自动" }
+SlipBankDefault = { source = "default", text = "默认" }
+SlipOutsideRise = { source = "outside +{0} at {1}", text = "外侧抬高 +{0}，路宽 {1}" }
+SlipRadiusWarn = { source = "R below min for {0} (R min {1})", text = "半径低于 {0} 所需最小值（最小半径 {1}）" }
+SlipGameMod = { source = "GAME / MOD", text = "游戏 / S&D 标高" }
