@@ -119,9 +119,9 @@ static void ReceiveSurvey(Session& s) {
     auto work=a.worker=std::make_shared<SurveyWork>();
     saveio::Job job;
     job.kind=saveio::Kind::Task;
-    // The same survey can accompany many successive designs. Only the site,
-    // host session and checked grid ID must match the current design.
-    job.run=[work,bytes,site=Digest(s.site),code=s.code,ground=s.host.ground](string*) {
+    // The same survey can accompany many successive designs. Only the host's
+    // site, session and checked grid ID must match the current design.
+    job.run=[work,bytes,site=s.accepted->site,code=s.code,ground=s.host.ground](string*) {
         Snapshot snap;
         auto grid=std::make_shared<eg::Grid>();
         if (ReadAttachment(*bytes,snap,*grid) && snap.site==site && snap.code==code && snap.ground==ground) {
@@ -148,8 +148,11 @@ static bool ReceiveDesign(Session& s) {
             return false;
         }
         auto snap=std::make_shared<Snapshot>();
-        if (!Decode(*a.design,*snap) || snap->site!=Digest(s.site)) {
-            s.note="Invalid host design or wrong site. Local view.";
+        // Do not compare site names here. A guest plays a downloaded copy of the
+        // site, so a custom map's folder can differ from the host's. The session
+        // is the host's own and the exact stakes must match before anything shows.
+        if (!Decode(*a.design,*snap)) {
+            s.note="Invalid host design. Local view.";
             return false;
         }
         if (s.host.ground!=snap->ground || s.code!=snap->code) {
