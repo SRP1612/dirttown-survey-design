@@ -81,6 +81,9 @@ multiple packets. Link the actual files in `dist/release-V/testing/` in the repl
 Generating prompts does not run the game. For returned evidence, match build, session
 and case IDs. Preserve failures, log findings, and compare new evidence after fixes.
 Keep unobserved cases open. Only record an owner waiver when explicitly granted.
+Scope waivers to the named version and cases. When multiplayer is waived, describe
+it as experimental and ask players what the host and guests see after reconnecting.
+Keep deferred findings and their target version separate from verified fixes.
 Major launch approvals require an evidence reference on the checked line.
 
 ## Ship, verify and announce
@@ -92,9 +95,18 @@ using `.\release.bat publish`. It also moves the `site` branch, which GitHub Pag
 to the release commit. Between releases `site` stays put while main carries docs. Bare `--github-only` and `--yes` also invoke publication.
 Never use them for a preview or bypass owner decisions.
 
+The tag push repeats the release gate. Check the running command and remote refs
+before assuming a quiet push failed. For Nexus releases, follow the
+[gallery and download checks](references/nexus.md) before attesting to verification.
+
 Use `.\release.bat verify` on the clean tag. Confirm actual downloaded hashes before
 attesting to Nexus verification. Reconcile partial uploads with live state before retrying.
-Preview Discord with `.\release.bat discord`. Only use `discord --send` after verified
-downloads and explicit posting authorization. Check the destination and receipt first.
-If delivery is uncertain, inspect the channel before retrying. Follow the handbook's
-closeout steps. Report what was published, verified, deferred or left unsent.
+Preview Discord with `.\release.bat discord`. After verification and explicit posting
+authorization, choose one delivery method. For approved channel drafts in
+`publishing/discord-channels.md`, use the Discord skill and record each message
+link in `dist/release-V/discord-receipt.txt`. Skip the single webhook message.
+Check the receipt and actual channels before sending or resuming a partial delivery.
+
+Preserve the packet evidence privately. Follow the handbook's closeout steps on
+main after verification and announcement. Advance `last_release` only for a
+download-verified Nexus release. Leave the tag and `site` at the release commit.
