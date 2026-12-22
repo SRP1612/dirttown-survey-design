@@ -16,6 +16,27 @@ All 14 planned groups have a source pass on `feature/localization-51`. The catal
 
 The source audit found remaining English in some generated summaries and detailed refusals, including bend analysis, bake fit details, file errors, individual undo step names, world geometry labels and parts of the radial numeric readout. Preserve diagnostics, native loader toasts, player data, commands, colour identifiers, units and bindings. Record the exact screen, language and triggering action for each untranslated player instruction seen during live review.
 
+## Builder handoff
+
+Use the clean tip of `feature/localization-51` in `survey_design_l10n`. The implementation sequence since `a37d98e` is `324badc`, `d701135`, then `6f20850`. Include the following documentation commit. Preserve the active playtest checkout. The owner assigned compilation and packaging to the playtest thread or designated builder.
+
+From this checkout run the following in order, recording exit codes and the source revision. Stop on a failure. Earlier work-in-progress binaries and native results do not verify this tip.
+
+~~~powershell
+git status --short --branch
+git rev-parse HEAD
+python -I mod/locales.py --strict
+python -I dev/translation_review.py --check
+python -I dev/checklist.py
+.\mod\tests\run_tests.bat
+.\mod\tests\playtest_integration.bat
+.\mod\build.bat both
+.\mod\tests\standalone_smoke.bat
+Get-FileHash -Algorithm SHA256 mod/build/survey_design.dll, mod/build/standalone/version.dll
+~~~
+
+Confirm the native map test exercises the test atlas with Microsoft YaHei. Check missing-glyph fallback first, then hidden IDs, dynamic element names, guest permissions and each row above. Keep live gameplay, fluent review, release decisions and any sharing separate.
+
 ## Working together
 
 - **OpenAI** owns English source keys, UI and font integration, settings, generated output and tests. Give each key a specific meaning, including where it appears, available space and the action it describes. Keep IDs, evidence, bindings, units, format strings, settings keys and serialized data outside translated text.

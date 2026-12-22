@@ -37,7 +37,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Use an open road with enough bends or grade changes to need over 256 stakes. Leave two empty colours. Select one point and choose Pads > Auto subdivide road. Cancel, lock the second colour and retry. Unlock it, select the two end points in reverse order and use Auto subdivide section. Confirm and check both game grids at the join. Undo. Repeat from S&D points.
 - **Expect** The preview lists colours and counts in road order, with no more than 256 stakes per pad. Cancel and insufficient colours leave all stakes untouched. The two grids overlap at the join without duplicate stakes, a gap or a step in grade. Hold Grade works on each colour. One Undo removes the batch and preserves the source road.
-- **UI and guide capture** Capture the ordered colour counts and join markers, the refusal with one spare colour and both grade grids at the same join.
+- **UI and guide capture** Capture the ordered colour counts and join markers, the refusal with one spare colour and both grade grids at the same join. In zh-CN and en, compare the same view. Show the proposed colour order and confirm button, then a refusal with no free colours.
 - **Actions and defaults** `BakeBank`, `PreviewGameBake`, `ConfirmGameBake`
 
 ### Verify a plant and Undo against existing stakes
@@ -102,7 +102,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** On a fitted bend enter a manual bank, step it up and down and lower it to zero. Step down once more to return to Auto.
 - **Expect** Each step changes bank by half a degree. Manual zero is flat. Auto restores the configured bank at zero design speed.
-- **UI and guide capture** Show the manual value, outer-edge rise and the return to Auto on the same bend.
+- **UI and guide capture** Show the manual value, outer-edge rise and the return to Auto on the same bend. In zh-CN and en, compare the same view. Show radius, bank angle and the smooth entry toggle on a fitted bend.
 - **Actions and defaults** `Bank`, `SetBank`, `curve bank up = Ctrl+Numpad9`, `curve bank down = Ctrl+Numpad3`, `bank angle deg = default`
 
 ### Bake a banked road to game stakes
@@ -289,7 +289,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Show two colours behind a parked machine. Toggle a legend swatch, change depth mode, cycle detail through Focus and restore.
 - **Expect** The swatch affects its own colour. On supported builds depth hides occluded lines. The selected crosshair and ID remain visible through the machine until the element or overlay is hidden. Focus dims unrelated elements.
-- **UI and guide capture** Pair depth and see-through views from the same camera with the selected label visible.
+- **UI and guide capture** Pair depth and see-through views from the same camera with the selected label visible. In zh-CN and en, compare the same view. Compare Survey and the bottom toolbar with depth and see-through active in turn.
 - **Actions and defaults** `World`, `ToggleWorld`, `ToggleWorldDepth`, `CycleWorldDetail`, `show in world = Ctrl+F3`, `world depth = on`, `world detail = Ctrl+F2`
 
 ## Draw
@@ -445,7 +445,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Stop placement in Edit. Shift-drag right around two corners, then left around a third. Use Ctrl+Shift+drag to add another group. Scroll Selected points, hover a row and use minus or Ctrl+click until two remain. Move the pair one compass step. Undo, pan with right-drag and right-click empty ground.
 - **Expect** Right replaces and left adds. Ctrl adds in either direction. A cancelled box keeps the selection. Minus only deselects. Only the remaining pair moves by 0.5 m. Undo restores both. Panning preserves selection and a right-click clears it.
-- **UI and guide capture** Capture ADD and REPLACE boxes, the scrolling list with the hovered point highlighted, the two remaining rings and the cleared selection.
+- **UI and guide capture** Capture ADD and REPLACE boxes, the scrolling list with the hovered point highlighted, the two remaining rings and the cleared selection. In zh-CN and en, compare the same view. Contrast Set all with Offset. Capture the count on the first delete click, then let it expire.
 - **Actions and defaults** `Select`, `MoveMany`
 
 ### Find and clear a stake
@@ -490,7 +490,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Right-click points at both lower map corners in View and Edit. Repeat in full screen and at a larger UI scale. Scroll to Select none, then reopen and dismiss the menu outside.
 - **Expect** The menu opens above low points, clear of the game tool bank. All actions are reachable. Dismissing the menu makes no edit.
-- **UI and guide capture** Capture a bottom-right point with the last menu row and the game tool bank both visible.
+- **UI and guide capture** Capture a bottom-right point with the last menu row and the game tool bank both visible. In zh-CN and en, compare the same view. Show signed raise and lower steps and the disabled branch command.
 - **Actions and defaults** `Select`
 
 ### Target an element from either list
@@ -621,7 +621,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Open F1 > Change keys. Reassign the slip shortcut, save, reopen and test it. Cancel a second change and restore the original.
 - **Expect** The saved shortcut survives reopening. Cancel keeps it and the map remains accessible.
-- **UI and guide capture** Capture the old and new keys before Save and the updated key card.
+- **UI and guide capture** Capture the old and new keys before Save and the updated key card. In zh-CN and en, compare the same view. Show the current shortcut and reserved-key refusal. Compare the F1 list and Ctrl+End card after saving.
 - **Actions and defaults** `Rebind`
 
 ## Machine
@@ -686,7 +686,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Player only, solo with tracking off. Open Alt+I in a parked dozer. Choose Observe, press F8 at rest, wait for the count, move one control by hand and take a second F8 more than five seconds later. Review with Alt+I and export before changing seats.
 - **Expect** The count advances once per new dump. The two exported poses stay distinct from the live cutting edge. Calibration stays unchanged. A fresh inspection in the next seat starts empty.
-- **UI and guide capture** Show Observe, both counts and reviewed travel beside the live edge. Compare declared limits separately.
+- **UI and guide capture** Show Observe, both counts and reviewed travel beside the live edge. Compare declared limits separately. In zh-CN and en, compare the same view. Show sample count, controller headings and the machine chooser with the same bindings.
 - **Actions and defaults** `machine inspector = Alt+I`
 
 ### Check for unexpected tracking restarts
@@ -704,7 +704,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Player only, on a disposable solo site. In a modded fixed-bucket excavator without automatic tracking, measure the full boom travel, select an S&D road and choose Apply and start tracking. Dig by hand toward grade, raise the boom and disarm. Leave the seat, return and try Ctrl+T. Compare Review with a partial boom range.
 - **Expect** Only downward input is reduced near grade. Lift and swing stay free and the bucket never moves by itself. The choice ends on leaving the seat, so Ctrl+T then gives guidance only. A partial or reversed boom range offers no braking.
-- **UI and guide capture** Capture Bucket braking only in Review, LIMIT on the slip near grade and guidance after re-entry.
+- **UI and guide capture** Capture Bucket braking only in Review, LIMIT on the slip near grade and guidance after re-entry. In zh-CN and en, compare the same view. Show the limiter state and the momentum warning. Compare working depth and finished grade.
 - **Actions and defaults** `calibrate vehicle = Ctrl+F5`, `follow curves = Ctrl+T`, `excavator limiter = hard`
 
 ### Add a modded vehicle to contour tracking
@@ -785,7 +785,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Hide one of two nearby colours on the map. Try picking the hidden road, compare quantities, then restore it.
 - **Expect** Hidden points cannot be picked or snapped to. Totals still include the hidden colour.
-- **UI and guide capture** Capture the legend state and visible neighbour. Distinguish map hiding from the world swatch. In zh-CN compare 在地图上隐藏 with 在场景中隐藏 and restore both.
+- **UI and guide capture** Capture the legend state and visible neighbour. Distinguish map hiding from the world swatch. In zh-CN compare 在地图上隐藏 with 在场景中隐藏 and restore both. In zh-CN and en, compare the same view. Keep a named, locked row in view while opening Rename, Zoom and Delete. Compare the player name and code.
 
 ### Measure two locations and a road
 
@@ -812,7 +812,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** On an authorized disposable co-op site, enable Group owners checking. Allow the guest on one colour and reserve another for the host. Try both with the guest's game tool and recheck the player number on reconnect.
 - **Expect** Only the allowed guest edit appears. The host sees a refusal for the protected colour and can still edit it. Rules follow session numbers.
-- **UI and guide capture** Capture the host grid and refusal. On join and reconnect, compare the guest number with F8. Show waiting while unassigned, unknown permissions before import and the labelled copy after Read again. Check the guest Edit notice. Exclude player identities.
+- **UI and guide capture** Capture the host grid and refusal. On join and reconnect, compare the guest number with F8. Show waiting while unassigned, unknown permissions before import and the labelled copy after Read again. Check the guest Edit notice. Exclude player identities. In zh-CN and en, compare the same view. Compare checking on and off, host-only and numbered guest access with an imported snapshot.
 - **Actions and defaults** `GroupOwners`, `group owners = Ctrl+G`
 
 ## Pad
@@ -832,7 +832,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Draw a notched S&D pad. Place an interior point over 1 m from the boundary and raise it. Switch Outline to hull and back.
 - **Expect** The interior edit leaves the boundary intact. The hull fills the notch and switching back restores it. Crossing the outline explains the fallback to hull.
-- **UI and guide capture** Compare the notch in both modes with Properties visible. Check the interior diamond and boundary circles.
+- **UI and guide capture** Compare the notch in both modes with Properties visible. Check the interior diamond and boundary circles. In zh-CN and en, compare the same view. Show the boundary circle, interior diamond and the convex fallback warning.
 - **Actions and defaults** `PadOutline`
 
 ### Keep the centre point inside a saved outline
@@ -927,7 +927,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Hold the radial key over a road bend. Inspect each wedge without scrolling. Return to the centre and release on Cancel. On an open S&D road try scrolling Radius and Bank at both ends and then at an interior bend.
 - **Expect** Available actions match the target. Cancelling preserves the point, its height and the history. At an end without a bend, Radius and Bank are disabled and scrolling adds no undo steps. An interior bend still responds.
-- **UI and guide capture** Capture the disabled Radius and Bank wedges with the bend hint, then the interior value and Cancel hub without covering the target readout.
+- **UI and guide capture** Capture the disabled Radius and Bank wedges with the bend hint, then the interior value and Cancel hub without covering the target readout. In zh-CN and en, compare the same view. Compare release to cancel, release to move and the second road page.
 - **Actions and defaults** `Height`, `Radius`, `Bank`, `Grade break`, `Place`, `Move`, `To ground`, `Delete`
 
 ### Edit and undo from both wheels
@@ -1018,7 +1018,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** On a five-stick Game stakes road mark 2 and 4 as ramp ends. Give them different heights, apply the ramp and undo.
 - **Expect** Only stick 3 moves onto the slope by distance. Undo restores its height. With only a start marked the shortcut requests the end.
-- **UI and guide capture** Compare the dashed FROM and TO preview with the solid stretch and its grade in Profile.
+- **UI and guide capture** Compare the dashed FROM and TO preview with the solid stretch and its grade in Profile. In zh-CN and en, compare the same view. Capture both endpoints and the large-change preview before pressing Apply again.
 - **Actions and defaults** `RampApply`, `grade road = NumpadSlash`
 
 ### Split a road or start a branch
@@ -1119,7 +1119,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Run the optional dt_preflight.py on a sample .dtdesign with a known out-of-bounds point. Compare runs with and without a map extent.
 - **Expect** The explicit extent reports one out-of-bounds stake. Without one, bounds remain unverified. Input files stay unchanged.
-- **UI and guide capture** Capture the bounds warning and count in the report with local paths hidden.
+- **UI and guide capture** Capture the bounds warning and count in the report with local paths hidden. In zh-CN and en, compare the same view. Check terrain and quantity text, then contrast 添加 with 放置标桩 and their 10-second prompts.
 
 ### Append a project to an existing layout
 
