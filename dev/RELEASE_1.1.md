@@ -2,7 +2,7 @@
 
 **Feature freeze · 21 December 2026** · Minor release for GitHub and Nexus.
 Dirt Town 0.2.0 public build `8bc760ee0dcf`, Steam 27535554.
-The changelog date records the freeze. Confirm the date before publication.
+The changelog date records the freeze. Published 22 December 2026 at `c566218`.
 
 ## Preparation
 
@@ -40,6 +40,6 @@ The changelog date records the freeze. Confirm the date before publication.
 - [x] Confirm the remote destinations. GitHub lists v1.0.0.1 as latest. Pages serves `site:/docs` at f38c725. Nexus mod 397 has two main files, two optional files and separate staging3. No 1.1.0.0 tag was found.
 - [x] Prepare [GitHub notes](../dist/release-1.1.0.0/publishing/github-release.md), [Nexus file descriptions](../dist/release-1.1.0.0/publishing/nexus-files.txt), [page](../dist/release-1.1.0.0/publishing/nexus-description.bbcode), [cumulative notes](../dist/release-1.1.0.0/publishing/nexus-changelog.txt) and [Discord channel drafts](../dist/release-1.1.0.0/publishing/discord-channels.md).
 - [x] Check the [Nexus dry run](../dist/release-1.1.0.0/nexus-dry-run.txt) on 22 December. It targets two main and two optional files, the 1.1.0.0 changelog, description and summary. No creates or changes to staging3. Reviewed live assets against the [staged replacements](nexus/B004-highlights-draft.md#media-changeover).
-- [ ] Confirm the owner approved the named release and destinations. Publish through the release tool. Verify the GitHub tag, four downloaded hashes and Pages guide, site, images and clips. Update the same Nexus files, then check the main image, header and gallery separately.
-- [ ] Wait for Nexus scans and compare all four downloaded hashes with the approved set. Record the result with `release.bat verify`. Never attest to a check that only used metadata.
-- [ ] After separate Discord approval, check destinations and prior receipts. Use one delivery method. The webhook is absent in this shell. The three channel drafts are available for manual delivery. Record message links, update the release history and advance the verified Nexus baseline.
+- [x] Owner approved 1.1.0.0 for GitHub, Pages and Nexus. Both gates passed. Verified the tag and four GitHub downloads, 87 Pages files including 12 clips, and the Nexus description, changelog and file listings. Confirmed the new header, dozer thumbnail and 14 captioned gallery images. Nexus puts the thumbnail first. The previous 17 images are hidden and backed up.
+- [x] All four 1.1.0.0 scans cleared. The four signed-in website downloads passed ZIP integrity checks and matched the [reviewed SHA-256 values](signoff/1.1.0.0.md#reviewed-archives-sha-256). Ran `release.bat verify` on the clean tag. The two quarantined 1.0.0.0 files remain unchanged.
+- [x] Owner approved Discord. Checked for earlier messages and receipts, posted the [announcement](https://discord.com/channels/1583524194971426859/1583525717998706821/1584842093677772955), [downloads](https://discord.com/channels/1583524194971426859/1583525728383664169/1584842025034055720) and [changelog](https://discord.com/channels/1583524194971426859/1583525723103166474/1584842056969494548) once each and saved the receipt. Updated the handoff, feature ledger and verified Nexus baseline.

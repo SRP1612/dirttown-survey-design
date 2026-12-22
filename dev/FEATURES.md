@@ -1,5 +1,18 @@
 # Feature ledger (what is waiting for an in-game test)
 
+## Released in 1.1.0.0 on 22 December 2026
+
+[GitHub](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.1.0.0) and [Nexus](https://www.nexusmods.com/dirttown/mods/397?tab=files) carry the verified release. Complete includes Dirt Town Mod Loader 4.1.1.
+
+| Shipped | Live evidence still needed |
+|---|---|
+| Pad outlines and interior points, Road tools, View and Edit, point selection and labels | Check the packaged controls and edits across a save and reload. |
+| Stake conversion, road section baking and preview | Follow up on switching to Edit, the inside-bend legend and tight stake spacing in [1.1.0.1](releases/1.1.0.0.toml). |
+| Experimental read-only co-op snapshots | Compare host and guest revisions, permissions and reconnects. Multiplayer remains unverified. |
+| Solo switching, Inspector, tracking and debug recording | Check machine changes, tracking release and rearm, and large-site performance. |
+
+The owner tested B007 solo and waived the [22 release gameplay cases](signoff/1.1.0.0.md). Keep those cases open for evidence.
+
 ## Work started after 0.9.3.1
 
 **2026-12-17 local build.** All nine features are committed on main. Auto-follow and pad creases landed in `92e3ec2`, followed by the remaining seven in `b3fe242`. The 0.9.3.1 release includes only global smoothing for grade breaks.

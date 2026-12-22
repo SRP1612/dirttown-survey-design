@@ -1,7 +1,7 @@
 # Nexus Mods settings, read by dev/nexus.py (see dev/RELEASING.md). No secrets here: the API key lives outside
 # the repo (NEXUSMODS_API_KEY or ~/.nexusmods_api_key).
-# Last download-verified Nexus release. All four 1.0.0.1 downloads matched the signed-off hashes on 2026-12-22.
-last_release = "1.0.0.1"
+# Last download-verified Nexus release. All four 1.1.0.0 downloads matched the signed-off hashes on 2026-12-22.
+last_release = "1.1.0.0"
 game = "dirttown"
 mod  = 397                                # nexusmods.com/dirttown/mods/397
 
