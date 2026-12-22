@@ -14,6 +14,8 @@ GROUPS = {
     "Qty": "工程量与挖填方 · Quantities and cut/fill",
     "Setting": "设置 · Settings",
     "Bake": "放样检查 · Bake checks",
+    "Plot": "地图读数 · Map readings",
+    "Prop": "属性与放样 · Properties and planting",
     "UiBake": "放样提示 · Bake prompts",
     "Wheel": "轮盘读数 · Radial measurements",
     "Foot": "地图操作提示 · Map prompts",

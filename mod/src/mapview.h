@@ -1161,13 +1161,15 @@ inline CardPlace CardPlaceOf(const stake::Feature& ft, size_t i) {
 
 // A project's road follows its own point order. It never uses the game's
 // automatic links or the saved manual chain for the same colour.
+inline std::string RoadOrderText(l10n::Sentence& tr, const stake::Feature& ft, CardPlace place, bool independent, bool manual) {
+    if (independent) return tr(l10n::PropOrder,{std::to_string(place.num),std::to_string(place.of)});
+    if (ft.unlinked) return tr(l10n::PropLoose);
+    if (manual) return tr(l10n::PropChain,{std::to_string(ft.chain+1),ft.closed ? tr(l10n::PropLoop) : ""});
+    return tr(l10n::PropAuto,{std::to_string(place.num),std::to_string(place.of)});
+}
 inline std::string RoadOrder(const stake::Feature& ft, CardPlace place, bool independent, bool manual) {
-    char value[80];
-    if (independent) snprintf(value, sizeof value, "%zu of %zu", place.num, place.of);
-    else if (ft.unlinked) return "unlinked (auto-snap off)";
-    else if (manual) snprintf(value, sizeof value, "manual  chain %d%s", ft.chain + 1, ft.closed ? " (loop)" : "");
-    else snprintf(value, sizeof value, "auto  (stick %zu of %zu)", place.num, place.of);
-    return value;
+    l10n::Sentence english{0};
+    return RoadOrderText(english,ft,place,independent,manual);
 }
 
 // the held stick's index in the design now, -1 when it is gone (or something else moved it)
@@ -1431,6 +1433,35 @@ inline bool Tag(ImDrawList* dl, ImVec2 p, ImU32 col, const char* s, std::vector<
     dl->AddText(p, col, s);
     FadeSince(dl, first, g_labelAlpha);
     return true;
+}
+inline std::string PreviewNumber(double value, const char* fmt = "%.2f") {
+    char text[64];
+    snprintf(text, sizeof text, fmt, value);
+    return text;
+}
+// Keep the original Selectable ID (including any hidden suffix) and hover bounds.
+inline bool ReadingSelectable(const char* id, const l10n::Line& line, bool selected) {
+    if (!l10n::language) return ImGui::Selectable(id,selected);
+    ImGui::PushFont(line.font,0);
+    const auto p = ImGui::GetCursorScreenPos();
+    const auto colour = ImGui::GetColorU32(ImGuiCol_Text);
+    ImGui::PushStyleColor(ImGuiCol_Text,ImVec4(0,0,0,0));
+    const bool hit = ImGui::Selectable(id,selected);
+    ImGui::PopStyleColor();
+    if (ImGui::IsItemVisible()) ImGui::GetWindowDrawList()->AddText(p,colour,line.text.c_str());
+    ImGui::PopFont();
+    return hit;
+}
+inline void ReadingTag(ImDrawList* dl, ImVec2 p, ImU32 colour, const l10n::Line& line, std::vector<ImVec4>& taken) {
+    paper::Font font(line.font,paper::kSmall);
+    Tag(dl,p,colour,line.text.c_str(),taken,true);
+}
+inline std::string VehicleCaption(l10n::Sentence& tr, const turn::Vehicle& vehicle) {
+    using namespace l10n;
+    static constexpr Message names[] = {LayerHaul, LayerDump, LayerLoader, LayerExcavator, LayerPickup, LayerDozer};
+    const int index = turn::Find(vehicle.name);
+    return index >= 0 && tr.index && !strcmp(vehicle.name, turn::kPreset[index].name)
+        ? tr(names[index]) : std::string(vehicle.name);
 }
 
 // The folded Properties card can cross all four positions beside the cursor.
@@ -1728,18 +1759,21 @@ inline void DrawBankPanel(ImDrawList* dl, const MapInput& in, bool hasSel, size_
     char t[128];
     dl->PushClipRect(ImVec2(o.x + 1, o.y + 1), ImVec2(e.x - 1, e.y - 1), true);
     {
-        Font f(fBold, kCaps);
-        snprintf(t, sizeof t, "SUPERELEVATION%s%s", al ? "  " : "", al ? al->name.c_str() : "");
+        const auto title = l10n::Format(l10n::PlotBank,fBold,{al ? "  " + al->name : std::string()});
+        Font f(title.font, kCaps);
         dl->PushClipRect(o,ImVec2(e.x-66*k,e.y),true);
-        dl->AddText(ImVec2(o.x + 18 * k, o.y + 5 * k), kInk, t);
+        dl->AddText(ImVec2(o.x + 18 * k, o.y + 5 * k), kInk, title.text.c_str());
         dl->PopClipRect();
         dl->AddRect(ImVec2(e.x-62*k,o.y+4*k),ImVec2(e.x-5*k,o.y+25*k),kInk,2);
-        dl->AddText(ImVec2(e.x-53*k,o.y+6*k),kInk,folded ? "SHOW" : "HIDE");
+        const auto toggle = l10n::Resolve(folded ? l10n::UiMapShow : l10n::UiMapHide,fBold);
+        Font button(toggle.font,kCaps);
+        dl->AddText(ImVec2(e.x-53*k,o.y+6*k),kInk,toggle.text);
     }
     if (folded) { dl->PopClipRect(); return; }
     if (!bs || !bs->Banked() || !(bs->total > 0.1)) {
-        Font f(fMono, kSmall);
-        const char* why = !al ? "Select a road with a bend." : "No bank on this road. Select a bend and raise its bank.";
+        const auto message = l10n::Resolve(!al ? l10n::PlotBend : l10n::PlotRaise,fMono);
+        Font f(message.font,kSmall);
+        const char* why = message.text;
         dl->AddText(nullptr, 0, ImVec2(o.x + 8 * k, o.y + 30 * k), kMuted, why, nullptr, std::max(40 * k, w - 16 * k));
         dl->PopClipRect();
         return;
@@ -1782,7 +1816,9 @@ inline void DrawBankPanel(ImDrawList* dl, const MapInput& in, bool hasSel, size_
             if (st < S0 - 1e-6 || st > S1 + 1e-6) return;
             const float x = X(st);
             for (float y = p0.y; y < p1.y; y += 6 * k) dl->AddLine(ImVec2(x, y), ImVec2(x, std::min(y + 3 * k, p1.y)), col, Px(1));
-            Font f(fMono, 11.0f);
+            const auto mark = top ? l10n::Label{lab,fMono} : l10n::Resolve(!strcmp(lab,"lvl") ? l10n::PlotLevel : l10n::PlotFull,fMono);
+            Font f(mark.font, 11.0f);
+            lab = mark.text;
             const ImVec2 ts = ImGui::CalcTextSize(lab);
             placeLabel(top ? topSlots : botSlots, x, top ? p0.y - ts.y - 1 * k : p1.y + 2 * k, col, lab);
         };
@@ -1824,27 +1860,33 @@ inline void DrawBankPanel(ImDrawList* dl, const MapInput& in, bool hasSel, size_
         if (bank::Locate(*bs, in.px, in.pz, &wh) && wh.d < std::max(in.roadHalf, in.roadWidth) && wh.s >= S0 && wh.s <= S1) {
             const float x = X(wh.s);
             dl->AddLine(ImVec2(x, p0.y), ImVec2(x, p1.y), kInk, Px(2));
-            Font f(fMonoBold, 11.0f);
-            snprintf(t, sizeof t, "you %.1f\xC2\xB0", bank::PctToDeg(std::fabs(bank::Cross(*bs, wh.s)) * 100));
-            const ImVec2 ts = ImGui::CalcTextSize(t);
+            const auto here = l10n::Format(l10n::PlotHere,fMonoBold,
+                {PreviewNumber(bank::PctToDeg(std::fabs(bank::Cross(*bs, wh.s)) * 100),"%.1f")});
+            Font f(here.font,11.0f);
+            const ImVec2 ts = ImGui::CalcTextSize(here.text.c_str());
             const float tx = (x + 3 * k + ts.x <= p1.x) ? (x + 3 * k) : std::max(p0.x + 2 * k, x - 3 * k - ts.x);
-            dl->AddText(ImVec2(tx, p0.y + 1 * k), kInk, t);
+            dl->AddText(ImVec2(tx, p0.y + 1 * k), kInk, here.text.c_str());
         }
     }
     {                                                         // the key: which line is which
-        Font f(fMono, 11.0f);
-        char from[48] = "";
-        if (al && !al->pts.empty() && al->pts.front().n) {
-            if (in.independent) snprintf(from, sizeof from, " (from point %d)", al->pts.front().n);
-            else snprintf(from, sizeof from, " (from %c%d)", al->name.empty() ? '?' : al->name[0], al->pts.front().n);
-        }
-        snprintf(t, sizeof t, "left edge%s", from);
+        const auto left = l10n::Compose(fMono,[&](l10n::Sentence& tr) {
+            std::string from;
+            if (al && !al->pts.empty() && al->pts.front().n) {
+                const auto number = std::to_string(al->pts.front().n);
+                from = in.independent ? tr(l10n::PlotFromPoint,{number})
+                    : tr(l10n::PlotFrom,{std::string(1,al->name.empty() ? '?' : al->name[0])+number});
+            }
+            return tr(l10n::PlotLeft,{from});
+        });
+        Font f(left.font,11.0f);
         const float y = o.y + 22 * k;
         dl->AddLine(ImVec2(o.x + 8 * k, y + 7 * k), ImVec2(o.x + 24 * k, y + 7 * k), cl, Px(2));
-        dl->AddText(ImVec2(o.x + 28 * k, y), kInk, t);
-        const float x2 = o.x + 36 * k + ImGui::CalcTextSize(t).x;
+        dl->AddText(ImVec2(o.x + 28 * k, y), kInk, left.text.c_str());
+        const float x2 = o.x + 36 * k + ImGui::CalcTextSize(left.text.c_str()).x;
         dl->AddLine(ImVec2(x2, y + 7 * k), ImVec2(x2 + 16 * k, y + 7 * k), cr, Px(2));
-        dl->AddText(ImVec2(x2 + 20 * k, y), kInk, "right edge");
+        const auto right = l10n::Resolve(l10n::UiMapRightEdge,fMono);
+        Font rightFont(right.font,11.0f);
+        dl->AddText(ImVec2(x2 + 20 * k, y), kInk, right.text);
     }
     dl->PopClipRect();
 }
@@ -2027,6 +2069,25 @@ inline void Tip(const char* t, bool above = false) {
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) TipNow(t, above);
 }
 
+inline void ParagraphTip(std::initializer_list<l10n::Message> lines) {
+    if (!ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) return;
+    const auto tip = l10n::Compose(paper::fLabel,[&](l10n::Sentence& tr) {
+        std::string out;
+        for (auto msg : lines) {
+            if (!out.empty()) out += '\n';
+            out += tr(msg);
+        }
+        return out;
+    });
+    TipNow(tip.text.c_str(),false,tip.font);
+}
+
+inline void ValueTip(l10n::Message message, std::initializer_list<std::string_view> args) {
+    if (!ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) return;
+    const auto tip = l10n::Format(message,paper::fLabel,args);
+    TipNow(tip.text.c_str(),false,tip.font);
+}
+
 inline void Tip(l10n::Message message, bool above = false) {
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) {
         const auto tip = l10n::Resolve(message, paper::fLabel);
@@ -2116,8 +2177,8 @@ inline void ObserveTool(const char* label) {
     if (observing && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
         observing->hover = std::string_view(label).substr(0, strcspn(label, "#"));
 }
-inline bool MapButton(const char* label, ImVec2 size, bool on, float fontSize, float height) {
-    const bool hit = CaptionButton(label, size, on, fontSize, height);
+inline bool MapButton(const char* label, ImVec2 size, bool on, float fontSize, float height, l10n::Label caption = {}) {
+    const bool hit = CaptionButton(label, size, on, fontSize, height, caption);
     ObserveTool(label);
     if (ImGui::GetItemFlags() & ImGuiItemFlags_Disabled)
         ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), paper::Col(paper::kPaper, 0.60f));
@@ -2518,12 +2579,12 @@ inline bool SameKey(const char* a, const char* b) {
 }
 
 // a small stepper button in a row of them (the selection panel)
-inline bool Step(const char* label, float w, bool* first, bool off = false) {
+inline bool Step(const char* label, float w, bool* first, bool off = false, l10n::Label caption = {}) {
     const float k = paper::S();
     if (!*first) ImGui::SameLine(0, 4 * k);
     *first = false;
     ImGui::BeginDisabled(off);
-    const bool hit = MapButton(label, ImVec2(w, 0), false, paper::kCaps, std::floor(24 * k));
+    const bool hit = MapButton(label, ImVec2(w, 0), false, paper::kCaps, std::floor(24 * k),caption);
     ImGui::EndDisabled();
     return hit;
 }
@@ -3310,11 +3371,6 @@ inline std::string StatusSnap(const MapState& st, bool alt, bool shift, bool rin
 }
 
 // Keep all precision, rounding, signs and units in the drawing code.
-inline std::string PreviewNumber(double value, const char* fmt = "%.2f") {
-    char text[64];
-    snprintf(text, sizeof text, fmt, value);
-    return text;
-}
 inline l10n::Line ImportSummary(const ImportItem& file, ImFont* face) {
     using namespace l10n;
     if (file.parts.empty()) {
@@ -3942,12 +3998,10 @@ inline void DrawStakeConvert(MapState& st, const MapInput& in, float full) {
     auto colourFree = [&](int a) {
         return !in.Locked(a) && std::none_of(st.convertPicks.begin(), st.convertPicks.end(), [&](const StickRef& r) { return r.area == a; });
     };
-    auto colourText = [&](int a) {
-        char t[64];
-        if (in.Locked(a)) snprintf(t, sizeof t, "%s (locked)", kColourNames[a]);
-        else if (count[a]) snprintf(t, sizeof t, "%s (replaces %d)", kColourNames[a], count[a]);
-        else snprintf(t, sizeof t, "%s (empty)", kColourNames[a]);
-        return std::string(t);
+    auto colourText = [&](int a, ImFont* face) {
+        if (in.Locked(a)) return l10n::Format(l10n::PropLocked,face,{kColourNames[a]});
+        if (count[a]) return l10n::Format(l10n::PropReplace,face,{kColourNames[a],std::to_string(count[a])});
+        return l10n::Format(l10n::PropEmpty,face,{kColourNames[a]});
     };
     const float rowH = h + ImGui::GetStyle().ItemSpacing.y;
     const float listH = std::min(float(features->size()), 6.f) * rowH + 4 * k;
@@ -3961,7 +4015,11 @@ inline void DrawStakeConvert(MapState& st, const MapInput& in, float full) {
                                    + " (" + std::to_string(f.pts.size()) + ")";
             const float nameW = std::max(60 * k, ImGui::GetContentRegionAvail().x - comboW - gapX);
             ImGui::BeginDisabled(!on && st.convertPicks.size() >= 8);
-            if (paper::Button(name.c_str(), ImVec2(nameW, 0), on, kCaps, h)) {
+            const auto feature = l10n::Compose(fBold,[&](l10n::Sentence& tr) {
+                const auto kind = f.shapedPad ? l10n::LegendBaked : f.pad ? l10n::UiActionsPad : l10n::UiActionsRoad;
+                return tr(l10n::PropFeature,{f.Code(),f.name.empty() ? tr(kind) : f.name,std::to_string(f.pts.size())});
+            });
+            if (CaptionButton(name.c_str(), ImVec2(nameW, 0), on, kCaps, h,{feature.text.c_str(),feature.font})) {
                 st.CancelPlantPreview();
                 if (on) st.convertPicks.erase(it);
                 else {
@@ -3977,10 +4035,21 @@ inline void DrawStakeConvert(MapState& st, const MapInput& in, float full) {
             if (it != st.convertPicks.end()) {
                 ImGui::SameLine(0, gapX);
                 ImGui::SetNextItemWidth(comboW);
-                if (ImGui::BeginCombo("##colour", colourText(it->area).c_str())) {
+                auto* face = ImGui::GetFont();
+                const auto preview = colourText(it->area,face);
+                ImGui::PushFont(preview.font,0);
+                const bool opened = ImGui::BeginCombo("##colour",preview.text.c_str());
+                ImGui::PopFont();
+                if (opened) {
                     for (int a = 0; a < 8; a++) {
                         ImGui::BeginDisabled(in.Locked(a));
-                        if (ImGui::Selectable(colourText(a).c_str(), it->area == a) && it->area != a) {
+                        const auto option = colourText(a,face);
+                        l10n::Sentence english{0};
+                        const auto original = in.Locked(a) ? english(l10n::PropLocked,{kColourNames[a]})
+                            : count[a] ? english(l10n::PropReplace,{kColourNames[a],std::to_string(count[a])})
+                                       : english(l10n::PropEmpty,{kColourNames[a]});
+                        const bool selected = ReadingSelectable(original.c_str(),option,it->area == a);
+                        if (selected && it->area != a) {
                             // Two elements never share a colour: swap with the element using it.
                             for (auto& other : st.convertPicks) if (other.area == a) other.area = it->area;
                             it->area = a;
@@ -4000,7 +4069,9 @@ inline void DrawStakeConvert(MapState& st, const MapInput& in, float full) {
     char label[64];
     snprintf(label, sizeof label, armed ? "Confirm plant##plantElements" : "Plant %zu in game##plantElements", st.convertPicks.size());
     ImGui::BeginDisabled(!st.edit || st.convertPicks.empty() || !in.previewPlant);
-    if (MapButton(label, ImVec2(0, 0), armed, kCaps, h)) {
+    const auto display = armed ? l10n::Format(l10n::UiActionsConfirmPlant,fBold)
+        : l10n::Format(l10n::PropPlant,fBold,{std::to_string(st.convertPicks.size())});
+    if (MapButton(label, ImVec2(0, 0), armed, kCaps, h,{display.text.c_str(),display.font})) {
         if (armed) {
             MapEvent e{MapEvent::PlantProjectElements};
             e.refs = st.convertPicks;
@@ -4099,9 +4170,8 @@ inline void DrawSelHeightInput(MapState& st, const MapInput& in, const std::vect
             st.selHeightInput[0] = 0;
         }
     }
-    char tt[160];
-    snprintf(tt, sizeof tt, "Type an exact height (%s) and press Enter or Set. Height shortcut: %s.", readout::Unit(), KeyHint(in, "type height").c_str());
-    Tip(many ? "Set every selected point to this elevation. Use +/- above to keep the height differences." : tt);
+    if (many) Tip("Set every selected point to this elevation. Use +/- above to keep the height differences.");
+    else ValueTip(l10n::PropExact,{readout::Unit(),KeyHint(in,"type height")});
     if (many) {
         ImGui::SetNextItemWidth(boxW);
         const bool submit = ImGui::InputTextWithHint("##relative", l10n::Display(readout::standard ? "Offset (ft)" : "Offset (m)").get(),
@@ -4149,33 +4219,26 @@ inline void DrawSelExtraTools(MapState& st, const MapInput& in, const std::vecto
     DrawSelHeightInput(st, in, chosen, pf.pts[selPoint], inner);
     { Font f(fBold, kCaps); ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kMuted), "%s", l10n::Display("POSITION / SNAP").get()); }
     bool first = true;
-    char tt[220];
     if (btn("Move to me##spm", hw3, &first, !in.have)) st.events.push_back(MapEvent{MapEvent::MoveHere});
-    snprintf(tt, sizeof tt, in.independent ? "Move this point to where you stand, keeping its height (%s)." : "Move this stick to where you stand, keeping its height (%s).", KeyHint(in, "move stake here").c_str());
-    Tip(tt);
+    ValueTip(in.independent ? l10n::PropMovePoint : l10n::PropMoveStake,{KeyHint(in,"move stake here")});
     if (btn("Snap curve##spc", hw3, &first, false)) st.events.push_back(MapEvent{MapEvent::SnapToCurve});
-    snprintf(tt, sizeof tt, in.independent ? "Snap to a curve ring on another road (%s)." : "Snap this stick onto the nearest curve ring of another colour's road (%s).", (KeyHint(in, "snap to curve").c_str()));
-    Tip(tt);
+    ValueTip(in.independent ? l10n::PropCurvePoint : l10n::PropCurveStake,{KeyHint(in,"snap to curve")});
     first = true;
     if (btn("Snap edge##spe", inner, &first, !canEdge)) st.events.push_back(MapEvent{MapEvent::SnapToEdge});
-    snprintf(tt, sizeof tt, in.independent ? "Snap a pad point or road end to another road edge (%s)." : "Snap this pad stick or road end onto the nearest edge of another colour's road (%s).", (KeyHint(in, "snap to edge").c_str()));
-    Tip(tt);
+    ValueTip(in.independent ? l10n::PropEdgePoint : l10n::PropEdgeStake,{KeyHint(in,"snap to edge")});
 
     if (!pf.pad && pf.area >= 0) {
         ImGui::Dummy(ImVec2(1, 2 * k));
         { Font f(fBold, kCaps); ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kMuted), "%s", l10n::Display("ROAD TOOLS").get()); }
         first = true;
         if (btn(in.independent ? "Curve points##sprc" : "Curve sticks##sprc", hw3, &first)) st.events.push_back(MapEvent{MapEvent::PlaceCurveSticks});
-        snprintf(tt, sizeof tt, in.independent ? "Create a new S&D road with a point at every ring (%s)." : "Plant a stick on every ring of this road's curves in a free colour (%s).", KeyHint(in, "place curve sticks").c_str());
-        Tip(tt);
+        ValueTip(in.independent ? l10n::PropRingsPoint : l10n::PropRingsStake,{KeyHint(in,"place curve sticks")});
         first = true;
         if (btn(pf.closed ? (in.independent ? "Open loop##sprl" : "Tidy / unloop##sprl") : "Loop road##sprl", pf.closed ? hw3 : inner, &first)) st.events.push_back(MapEvent{MapEvent::LoopRoad});
-        snprintf(tt, sizeof tt, in.independent ? "Close or open this road loop (%s)." : "Make this road a closed loop, or tidy/unloop an existing loop (%s).", KeyHint(in, "loop road").c_str());
-        Tip(tt);
+        ValueTip(in.independent ? l10n::PropLoopPoint : l10n::PropLoopStake,{KeyHint(in,"loop road")});
         if (pf.closed) {
             if (btn("Swap next##sprs", hw3, &first)) st.events.push_back(MapEvent{MapEvent::LoopStickLater});
-            snprintf(tt, sizeof tt, in.independent ? "Swap the selected point with the next point on the loop (%s)." : "Swap this stick with the next one round its loop (%s).", KeyHint(in, "loop stick later").c_str());
-            Tip(tt);
+            ValueTip(in.independent ? l10n::PropSwapPoint : l10n::PropSwapStake,{KeyHint(in,"loop stick later")});
         }
     }
 }
@@ -4598,8 +4661,11 @@ inline void PadTools(MapState& st, const MapInput& in, const stake::Feature& roa
         const auto fitted = in.padLength.find(road.area);
         const double length = fitted == in.padLength.end() ? 0 : fitted->second;
         const auto& pad = in.project->features[ref.pad];
-        ImGui::Text("%s to %s   %.1f %s%s", road.Code().c_str(), pad.Code().c_str(),
-                    readout::Length(length), readout::Unit(), length <= 0 ? " (unavailable)" : link->length ? "" : " (auto)");
+        const auto distance = l10n::Compose(ImGui::GetFont(),[&](l10n::Sentence& tr) {
+            return tr(l10n::PropPadRun,{road.Code(),pad.Code(),PreviewNumber(readout::Length(length),"%.1f"),
+                readout::Unit(),length <= 0 ? tr(l10n::PropUnavailable) : link->length ? "" : tr(l10n::PropAutomatic)});
+        });
+        LocalWrappedText(distance);
         used = 0;
         if (Tool("Auto##padauto", !link->length, full, &used)) emit(MapEvent::PadLength,link->pad);
         Tip("Fit the transition length from the pad edge along the road within the slope limit.");
@@ -4619,12 +4685,12 @@ inline void PadTools(MapState& st, const MapInput& in, const stake::Feature& roa
         const auto& pad = in.design->f[i];
         double top;
         if (!pad.pad || BakedPad(in,i) || st.mapHide.Has(pad.area) || !stake::PadTop(pad,q.x,q.z,&top)) continue;
-        char button[80], tip[160];
+        char button[80];
         snprintf(button,sizeof button,"Join pad %s##joinpad%u_%u",pad.Code().c_str(),q.id,pad.elementId);
-        if (Tool(button,false,full,&used)) emit(MapEvent::JoinPad,pad.elementId);
-        snprintf(tip,sizeof tip,"Blend %s into %s at %.3f %s. Keep the pad surface and the original point heights.",
-                 road.Code().c_str(),pad.Code().c_str(),readout::Length(top), readout::Unit());
-        Tip(tip);
+        const auto caption = l10n::Format(l10n::PropPadJoin,paper::fBold,{pad.Code()});
+        if (Tool(button,false,full,&used,nullptr,false,false,{caption.text.c_str(),caption.font}))
+            emit(MapEvent::JoinPad,pad.elementId);
+        ValueTip(l10n::PropBlend,{road.Code(),pad.Code(),PreviewNumber(readout::Length(top),"%.3f"),readout::Unit()});
     }
 }
 
@@ -4648,8 +4714,8 @@ inline void PadConnections(MapState& st, const MapInput& in, size_t fi, float fu
     auto note = [full](const char* message) {
         PanelNote(message,full);
     };
-    const auto button = [&](const char* text) {
-        return MapButton(text,ImVec2(full,0),false,paper::kCaps,std::floor(24*paper::S()));
+    const auto button = [&](const char* text, const l10n::Line& caption) {
+        return MapButton(text,ImVec2(full,0),false,paper::kCaps,std::floor(24*paper::S()),{caption.text.c_str(),caption.font});
     };
     if (!sel.pad) {
         if (auto* link = LinkedPad(project,sel)) {
@@ -4676,7 +4742,7 @@ inline void PadConnections(MapState& st, const MapInput& in, size_t fi, float fu
         if (const auto* link = sel.pad ? LinkedPad(project,road) : nullptr) {
             if (link->pad != pad.elementId) continue;
             snprintf(label,sizeof label,"Select %s (joined)##padroad%u",road.Code().c_str(),link->tip);
-            if (button(label)) {
+            if (button(label,l10n::Format(l10n::PropJoined,paper::fBold,{road.Code()}))) {
                 st.multi.clear();
                 st.events.push_back({MapEvent::Select,first+(road.pts.front().id==link->tip ? 0 : road.pts.size()-1)});
             }
@@ -4692,15 +4758,22 @@ inline void PadConnections(MapState& st, const MapInput& in, size_t fi, float fu
             const auto fit = in.settings.roadCurves && in.previewPad ? in.previewPad(q.id,pad.elementId) : PadFit{};
             char pair[64];
             snprintf(pair,sizeof pair,"%s #%d to %s",road.Code().c_str(),q.n ? int(q.n) : int(pi)+1,pad.Code().c_str());
-            if (!in.settings.roadCurves || !fit.error.empty()) {
-                snprintf(label,sizeof label,"%s: %s",pair,!in.settings.roadCurves ?
-                         "Turn on Road curves in Roads & Curves." : PadFitHint(fit.error));
-                note(label);
+            const bool blocked = !in.settings.roadCurves || !fit.error.empty();
+            const auto caption = l10n::Compose(blocked ? paper::fLabel : paper::fBold,[&](l10n::Sentence& tr) {
+                auto path = tr(l10n::PropPair,{road.Code(),std::to_string(q.n ? int(q.n) : int(pi)+1),pad.Code()});
+                if (!blocked) return tr(l10n::PropJoin,{path});
+                const auto* reason = !in.settings.roadCurves ? "Turn on Road curves in Roads & Curves." : PadFitHint(fit.error);
+                const auto* message = l10n::FindCaption(reason);
+                if (!message || strcmp(message->text[0],reason)) tr.complete = false;
+                return tr(l10n::PropReason,{path,message && tr.complete ? tr(*message) : std::string(reason)});
+            });
+            if (blocked) {
+                PanelNote(caption.text.c_str(),full,paper::kMuted,caption.font,true);
                 continue;
             }
             snprintf(label,sizeof label,"Join %s##quickpad%u_%u",pair,q.id,pad.elementId);
             ImGui::BeginDisabled(!st.edit);
-            if (button(label)) {
+            if (button(label,caption)) {
                 MapEvent e{MapEvent::JoinPad};
                 e.refs = {{road.area,q.id}};
                 e.elementId = pad.elementId;
@@ -4709,8 +4782,9 @@ inline void PadConnections(MapState& st, const MapInput& in, size_t fi, float fu
             ImGui::EndDisabled();
             Tip("Fit the road to the pad edge. Both keep their original point heights.");
             if (fit.length>0) {
-                snprintf(label,sizeof label,"Auto: %.1f %s from pad edge",readout::Length(fit.length),readout::Unit());
-                note(label);
+                const auto distance = l10n::Format(l10n::PropAutoEdge,paper::fLabel,
+                    {PreviewNumber(readout::Length(fit.length),"%.1f"),readout::Unit()});
+                PanelNote(distance.text.c_str(),full,paper::kMuted,distance.font,true);
             }
         }
     }
@@ -4747,9 +4821,13 @@ inline void ForkTools(MapState& st, const MapInput& in, size_t fi, size_t pi, fl
         shown=true;
         char label[180];
         ImGui::Separator();
-        snprintf(label,sizeof label,"%s %s #%d to %s %s%d",link?"Junction":"Join",branch.Code().c_str(),
-                 tip.n,main.Code().c_str(),segment?"leg ":"#",anchor.n);
-        note(label);
+        const auto junction = l10n::Compose(paper::fLabel,[&](l10n::Sentence& tr) {
+            const auto number = std::to_string(anchor.n);
+            return tr(link ? l10n::PropFork : l10n::PropConnect,{branch.Code(),std::to_string(tip.n),main.Code(),
+                segment ? tr(l10n::PropSegment,{number}) : "#" + number});
+        });
+        PanelNote(junction.text.c_str(),full,paper::kMuted,junction.font,true);
+        used = 0;
         if (segment) note("Join to insert a point at road height. Via uses the current point numbers.");
         if (!segment && anchor.y!=tip.y) {
             note("Heights differ. Shift-drag the road end onto the point to match its height.");
@@ -4778,7 +4856,10 @@ inline void ForkTools(MapState& st, const MapInput& in, size_t fi, size_t pi, fl
                 else snprintf(label,sizeof label,"Via %s %d##via%u_%u_%u",main.Code().c_str(),
                               via->n,id,tip.id,anchor.id);
                 ImGui::BeginDisabled(current || !why.empty());
-                if (Tool(label,current,full,&used)) st.events.push_back(e);
+                const auto caption = via ? l10n::Format(l10n::PropVia,paper::fBold,
+                    {main.Code(),std::to_string(via->n)}) : l10n::Line{};
+                if (Tool(label,current,full,&used,nullptr,false,false,
+                         via ? l10n::Label{caption.text.c_str(),caption.font} : l10n::Label{})) st.events.push_back(e);
                 ImGui::EndDisabled();
                 Tip(via ? "Curve into the branch from this neighbouring point." : "Enter the through road directly.");
                 if (!why.empty()) note(why.c_str());
@@ -4787,8 +4868,12 @@ inline void ForkTools(MapState& st, const MapInput& in, size_t fi, size_t pi, fl
         if (!link) return;
         auto fit=in.forkLength.find(tip.id);
         const double run=link->length ? link->length : fit==in.forkLength.end() ? 0 : fit->second;
-        snprintf(label,sizeof label,"Transition %.1f %s%s",readout::Length(run),readout::Unit(),link->length?"":" (auto)");
-        note(label);
+        const auto transition = l10n::Compose(paper::fLabel,[&](l10n::Sentence& tr) {
+            return tr(l10n::PropRun,{PreviewNumber(readout::Length(run),"%.1f"),readout::Unit(),
+                link->length ? "" : tr(l10n::PropAutomatic)});
+        });
+        PanelNote(transition.text.c_str(),full,paper::kMuted,transition.font,true);
+        used = 0;
         auto control=[&](const char* text,bool on=false) {
             snprintf(label,sizeof label,"%s_%u",text,tip.id);
             return Tool(label,on,full,&used);
@@ -5149,7 +5234,6 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     };
     const bool extraUndo = !undoKey.empty() && !SameKey(undoKey.c_str(), "Ctrl+Z");
     const bool extraRedo = !redoKey.empty() && !SameKey(redoKey.c_str(), "Ctrl+Y");
-    const char* rampAction = rampKey.empty() ? "Apply ramp" : rampKey.c_str();
     const int frame = ImGui::GetFrameCount();
     if (frame - st.lastFrame > 1) { st.drag = StickDrag(); st.all = AllDrag(); st.ruler = {}; }   // the window was away: nothing is held
     st.lastFrame = frame;
@@ -5948,7 +6032,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 const bool can = hasSel && !in.design->f[selFeature].pad && in.design->f[selFeature].area >= 0 &&
                                  in.design->f[selFeature].pts[selPoint].id != 0;
                 const stake::Feature* rf = RampRoad(in, st.ramp);
-                char fromLab[40], toLab[40], tip[200];
+                char fromLab[40], toLab[40];
                 const bool hasFrom = st.ramp.from != 0, hasTo = st.ramp.to != 0;
                 if (hasFrom) snprintf(fromLab, sizeof fromLab, "From %s###rampf", RampName(rf, st.ramp.from).c_str());
                 else snprintf(fromLab, sizeof fromLab, "Ramp from###rampf");
@@ -5957,7 +6041,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 char rl[64];
                 if (ramp::Any(st.ramp)) snprintf(rl, sizeof rl, "Ramp: %s > %s  v###mramp", hasFrom ? RampName(rf, st.ramp.from).c_str() : "?", hasTo ? RampName(rf, st.ramp.to).c_str() : "?");
                 else snprintf(rl, sizeof rl, "Ramp  v###mramp");
-                if (BeginToolMenu(rl, "##m_ramp", ramp::Any(st.ramp), full, &used, menuW)) {
+                const auto rampTitle = ramp::Any(st.ramp) ? l10n::Format(l10n::PropRampMenu,fBold,
+                    {hasFrom ? RampName(rf,st.ramp.from) : "?",hasTo ? RampName(rf,st.ramp.to) : "?"})
+                    : l10n::Format(l10n::UiActionsRampV,fBold);
+                if (BeginToolMenu(rl, "##m_ramp", ramp::Any(st.ramp), full, &used, menuW,false,{rampTitle.text.c_str(),rampTitle.font})) {
                     const float full = menuW; float used = 0;
                     ImGui::BeginDisabled(!can);
                     auto rampTip = [&](l10n::Message message) {
@@ -5968,16 +6055,19 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         });
                         TipNow(line.text.c_str(), false, line.font);
                     };
-                    if (Tool(fromLab, hasFrom, full, &used, "Ramp from") && can)
+                    const auto fromText = hasFrom ? l10n::Format(l10n::PropRampFrom,fBold,{RampName(rf,st.ramp.from)})
+                        : l10n::Format(l10n::UiMapRampFrom,fBold);
+                    if (Tool(fromLab, hasFrom, full, &used,"Ramp from",false,false,{fromText.text.c_str(),fromText.font}) && can)
                         ramp::Put(st.ramp, in.design->f[selFeature].area, in.design->f[selFeature].pts[selPoint].id, false);
                     ImGui::EndDisabled();
                     rampTip(l10n::UiRampStart);
                     ImGui::BeginDisabled(!can);
-                    if (Tool(toLab, hasTo, full, &used, "Ramp to") && can)
+                    const auto toText = hasTo ? l10n::Format(l10n::PropRampTo,fBold,{RampName(rf,st.ramp.to)})
+                        : l10n::Format(l10n::UiMapRampTo,fBold);
+                    if (Tool(toLab, hasTo, full, &used,"Ramp to",false,false,{toText.text.c_str(),toText.font}) && can)
                         { const int area=in.design->f[selFeature].area; if (!st.ramp.from && in.stretches) { uint32_t id=stretches::NextFrom(*in.stretches,area); if (ramp::Find(in.design->f[selFeature].pts,id)>=0) ramp::Put(st.ramp,area,id,false); } ramp::Put(st.ramp, area, in.design->f[selFeature].pts[selPoint].id, true); }
                     ImGui::EndDisabled();
-                    snprintf(tip, sizeof tip, "Mark the selected road stick as the end of the ramp (or Ctrl+Shift+click a second stick). FROM and TO keep their heights.");
-                    Tip(tip);
+                    Tip(l10n::UiActionsMarkTheSelectedRoadStickAs);
                     // A level stretch can still be saved for continuation and Profile.
                     const bool saveRange = in.independent && ramp::Full(st.ramp) && !in.Locked(st.ramp.area) &&
                         in.stretches && std::none_of(in.stretches->begin(),in.stretches->end(),[&](const auto& s) {
@@ -5993,7 +6083,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     rampTip(l10n::UiRampClear);
                     if (in.stretches && !in.stretches->empty()) {
                         ImGui::Separator();
-                        { Font f(fBold, kCaps); ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kMuted), "SAVED RAMPS (%zu)", in.stretches->size()); }
+                        const auto saved = l10n::Format(l10n::PropSavedRamps,fBold,{std::to_string(in.stretches->size())});
+                        { Font f(saved.font,kCaps); ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kMuted),"%s",saved.text.c_str()); }
                         for (size_t si = 0; si < in.stretches->size(); si++) {
                             const auto& s = (*in.stretches)[si];
                             char sl[128];
@@ -6002,7 +6093,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             else snprintf(sl, sizeof sl, "%s: %s (%+.1f%%)%s##sr%zu",
                                      SlotLabel(in, s.area).c_str(), s.label.empty() ? "ramp" : s.label.c_str(),
                                      s.gradePct, s.edited ? " [edited]" : "", si);
-                            if (ImGui::Selectable(sl, false)) {
+                            const auto row = l10n::Compose(ImGui::GetFont(),[&](l10n::Sentence& tr) {
+                                const auto edited = s.edited ? tr(l10n::PropEdited) : "";
+                                const auto slot = SlotLabel(in,s.area);
+                                if (hasPct) return tr(l10n::PropSavedName,{slot,s.label,edited});
+                                return tr(l10n::PropSavedGrade,{slot,s.label.empty() ? tr(l10n::PropRampName) : s.label,
+                                    PreviewNumber(s.gradePct,"%+.1f"),edited});
+                            });
+                            if (ReadingSelectable(sl,row,false)) {
                                 ramp::Clear(st.ramp);
                                 ramp::Put(st.ramp, s.area, s.fromId, false);
                                 ramp::Put(st.ramp, s.area, s.toId, true);
@@ -6072,26 +6170,25 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         used = 0;
                     } else if (selIsRoad) {
                         const auto& rft = in.design->f[selFeature];
-                        char tt[200];
                         if (Tool("Curve sticks##sprc", false, full, &used)) {
                             st.events.push_back(MapEvent{MapEvent::PlaceCurveSticks});
                             ImGui::CloseCurrentPopup();
                         }
-                        snprintf(tt, sizeof tt, "Plant a stick on every ring of this road's curves in a free colour (%s).", KeyHint(in, "place curve sticks").c_str()); Tip(tt);
+                        ValueTip(l10n::PropRingsStake,{KeyHint(in,"place curve sticks")});
                         if (Tool("Bake bank##sprb", false, full, &used)) {
                             st.events.push_back(MapEvent{MapEvent::BakeBank});
                             ImGui::CloseCurrentPopup();
                         }
-                        snprintf(tt, sizeof tt, "Bake this road's curves and banks into a pad of grade sticks in a free colour (%s).", KeyHint(in, "bake bank to pad").c_str());
-                        Tip(in.isMultiplayer ? kCoopBank : tt);
+                        if (in.isMultiplayer) Tip(kCoopBank);
+                        else ValueTip(l10n::PropBakeHint,{KeyHint(in,"bake bank to pad")});
                         const bool manual = slots::NativeFlag(in.manualPaths, rft.area);
                         ImGui::BeginDisabled(manual);
                         if (Tool(rft.closed ? "Tidy / unloop##sprl" : "Loop road##sprl", rft.closed, full, &used)) st.events.push_back(MapEvent{MapEvent::LoopRoad});
-                        snprintf(tt, sizeof tt, "Make this road a closed loop, or tidy/unloop an existing loop (%s).", KeyHint(in, "loop road").c_str());
-                        Tip(manual ? "Manual path is on. Use Connect to close a manual road." : tt);
+                        if (manual) Tip("Manual path is on. Use Connect to close a manual road.");
+                        else ValueTip(l10n::PropLoopStake,{KeyHint(in,"loop road")});
                         if (rft.closed) {
                             if (Tool("Swap next##sprs", false, full, &used)) st.events.push_back(MapEvent{MapEvent::LoopStickLater});
-                            snprintf(tt, sizeof tt, "Swap this stick with the next one round its loop (%s).", KeyHint(in, "loop stick later").c_str()); Tip(tt);
+                            ValueTip(l10n::PropSwapStake,{KeyHint(in,"loop stick later")});
                         }
                         ImGui::EndDisabled();
                         ImGui::Separator();
@@ -6890,7 +6987,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     ImGui::PopID();
                 }
                 EndSlip();
-                if (!showAll) { char t[80]; snprintf(t, sizeof t, "%d older file%s hidden (ALL FILES lists them)", total - recent, total - recent == 1 ? "" : "s"); CaptionDim(t); }
+                if (!showAll) {
+                    const auto hidden = l10n::Compose(fLabel,[&](l10n::Sentence& tr) {
+                        return tr(l10n::PropOlder,{std::to_string(total-recent),tr.index || total-recent == 1 ? "" : "s"});
+                    });
+                    PanelNote(hidden.text.c_str(),ImGui::GetContentRegionAvail().x,kMuted,hidden.font,true);
+                }
             }
             Rule();
         }
@@ -7144,12 +7246,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         if (legendRow >= 0) {
             const bool onBox = mouse.x < st.legendBox;  // the swatch: show / hide; the name: the active colour
             const bool lk = in.Locked(legendRow);
-            char tt[360];
-            if (onBox) snprintf(tt, sizeof tt, "Click: %s %s in the world overlay. Overlay shortcut: %s.", in.worldHide.Has(legendRow) ? "show" : "hide", SlotLabel(in, legendRow).c_str(), KeyHint(in, "show in world").c_str());
-            else if (in.independent) snprintf(tt, sizeof tt, "Click to select %s. Double-click to zoom. Right-click for element actions.", SlotLabel(in, legendRow).c_str());
-            else snprintf(tt, sizeof tt, "Click: make %s the active colour (EDIT: placement adds to it, CLEAR removes it); double-click zooms to it. The box on the left shows / hides it in the world. Right-click the name: its menu (rename, select all, zoom, hide on the map, %s).", SlotLabel(in, legendRow).c_str(),
-                          lk ? "unlock: LOCKED, the map, the keys and New Road leave it alone" : "lock: no edits until unlocked");
-            TipNow(tt);
+            const auto hint = l10n::Compose(fLabel,[&](l10n::Sentence& tr) {
+                const auto slot = SlotLabel(in,legendRow);
+                if (onBox) return tr(in.worldHide.Has(legendRow) ? l10n::PlotShow : l10n::PlotHide,{slot,KeyHint(in,"show in world")});
+                if (in.independent) return tr(l10n::PlotSelect,{slot});
+                return tr(l10n::PlotColour,{slot,tr(lk ? l10n::PlotUnlock : l10n::PlotLock)});
+            });
+            TipNow(hint.text.c_str(),false,hint.font);
             if (released && ImGui::IsMouseReleased(1) && io.MouseDragMaxDistanceSqr[1] <= 16 * k * k && !io.MouseDown[0]) {
                 st.colMenu=legendRow; st.colMenuAt=mouse; st.menuElement=0;
                 if (in.independent && in.design) for (const auto& f : in.design->f)
@@ -7804,8 +7907,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         const ImVec2 u{float(sx), float(sz)}, w{-u.y, u.x};
                         dl->AddTriangleFilled(ImVec2(q.x + u.x * 6 * k, q.y + u.y * 6 * k), ImVec2(q.x + w.x * 4 * k, q.y + w.y * 4 * k),
                                               ImVec2(q.x - w.x * 4 * k, q.y - w.y * 4 * k), bk);
-                        char t[32]; snprintf(t, sizeof t, "bank %.1f\xC2\xB0", bank::PctToDeg(c.e * 100.0));
-                        Tag(dl, ImVec2(q.x + u.x * 10 * k - 20 * k, q.y + u.y * 10 * k - 7 * k), bk, t, taken);
+                        const auto angle = l10n::Format(l10n::PlotAngle,ImGui::GetFont(),{PreviewNumber(bank::PctToDeg(c.e * 100.0),"%.1f")});
+                        ImGui::PushFont(angle.font,0);
+                        Tag(dl, ImVec2(q.x + u.x * 10 * k - 20 * k, q.y + u.y * 10 * k - 7 * k), bk, angle.text.c_str(), taken);
+                        ImGui::PopFont();
                     }
                     // Proposed vertical grade-break transitions: teal highlight along the road centreline with end ticks
                     const ImU32 vcol = IM_COL32(15, 145, 155, 235);
@@ -8052,15 +8157,20 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
                 const ImVec2 tip = VP(hl + std::min(1.5, veh.length * 0.2), 0), l = VP(hl, -hw * 0.6), r = VP(hl, hw * 0.6);
                 dl->AddTriangleFilled(tip, r, l, vc);
-                Font f(fMonoBold, kSmall);
-                char t[96];
-                if (turn::Pivots(veh)) snprintf(t, sizeof t, "%s %.1f x %.1f %s, turns on the spot", veh.name, readout::Length(veh.length), readout::Length(veh.width), readout::Unit());
-                else snprintf(t, sizeof t, "%s %.1f x %.1f %s, R min %.1f", veh.name, readout::Length(veh.length), readout::Length(veh.width), readout::Unit(), readout::Length(turn::MinRadius(veh)));
+                const auto description = l10n::Compose(fMonoBold,[&](l10n::Sentence& tr) {
+                    const auto name = VehicleCaption(tr,veh);
+                    const auto length = PreviewNumber(readout::Length(veh.length),"%.1f");
+                    const auto width = PreviewNumber(readout::Length(veh.width),"%.1f");
+                    if (turn::Pivots(veh)) return tr(l10n::PlotPivot,{name,length,width,readout::Unit()});
+                    return tr(l10n::PlotRadius,{name,length,width,readout::Unit(),PreviewNumber(readout::Length(turn::MinRadius(veh)),"%.1f")});
+                });
                 const float off = std::max(rp, 20 * k) * 0.7071f;
-                Tag(dl, ImVec2(c.x + off + 4 * k, c.y + off), vc, t, taken, true);
-                snprintf(t, sizeof t, "turns in %.1f %s%s%s", readout::Length(2 * rs), readout::Unit(), st.vPinned ? "  (pinned)" : "",
-                         std::isfinite(st.vAngle) ? "  (manual - Ctrl+R-click: follow road)" : "");
-                Tag(dl, ImVec2(c.x + off + 4 * k, c.y + off + 17 * k), vc, t, taken, true);
+                ReadingTag(dl, ImVec2(c.x + off + 4 * k, c.y + off), vc, description, taken);
+                const auto circle = l10n::Compose(fMonoBold,[&](l10n::Sentence& tr) {
+                    return tr(l10n::PlotTurn,{PreviewNumber(readout::Length(2 * rs),"%.1f"),readout::Unit(),
+                        st.vPinned ? tr(l10n::PlotPinned) : "",std::isfinite(st.vAngle) ? tr(l10n::PlotManual) : ""});
+                });
+                ReadingTag(dl, ImVec2(c.x + off + 4 * k, c.y + off + 17 * k), vc, circle, taken);
             }
         }
 
@@ -8084,15 +8194,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             dl->AddCircle(from, 8 * k, kRed, 0, Px(1.5f));
             dl->AddCircleFilled(to, 6.5f * k, Col(col, 0.7f));
             dl->AddCircle(to, 6.5f * k, IM_COL32(255, 255, 255, 255), 0, Px(2));
-            Font f(fMonoBold, kSmall);
-            char t[96];
             if (snap.point || snap.ring) {
                 dl->AddCircle(to, 13 * k, kRed, 0, Px(2.5f));
-                if (snap.point) snprintf(t, sizeof t, "SNAP point  H %.2f", readout::Length(snap.point->y));
-                else snprintf(t, sizeof t, "SNAP %s %d %s", snap.on->name.c_str(), snap.ring->num, snap.ring->tag.c_str());
-                Tag(dl, ImVec2(to.x + 16 * k, to.y - 22 * k), kRed, t, taken, true);
+                const auto target = snap.point ? l10n::Format(l10n::PlotSnapPoint,fMonoBold,{PreviewNumber(readout::Length(snap.point->y))})
+                    : l10n::Format(l10n::PlotSnapRing,fMonoBold,{snap.on->name,std::to_string(snap.ring->num),snap.ring->tag});
+                ReadingTag(dl, ImVec2(to.x + 16 * k, to.y - 22 * k), kRed, target, taken);
             }
-            snprintf(t, sizeof t, "E %.2f  N %.2f  moved %.2f %s", readout::Length(toX + in.e0), readout::Length(-toZ + in.n0), readout::Length(std::hypot(toX - st.drag.x, toZ - st.drag.z)), readout::Unit());
             if (st.drag.many) {                            // the rest of the selection on its way by the same offset
                 const double ox = toX - st.drag.x, oz = toZ - st.drag.z;
                 for (auto& fo : in.design->f) for (auto& q : fo.pts) {
@@ -8103,9 +8210,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     dl->AddCircleFilled(g1, 5 * k, Col(FeatureCol(fo, &tag), 0.7f));
                     dl->AddCircle(g1, 5 * k, IM_COL32(255, 255, 255, 255), 0, Px(1.5f));
                 }
-                snprintf(t + strlen(t), sizeof t - strlen(t), in.independent ? "  (%zu points)" : "  (%zu sticks)", st.multi.size());
             }
-            Tag(dl, ImVec2(to.x + 16 * k, to.y + 10 * k), kInk, t, taken, true);
+            const auto moved = l10n::Compose(fMonoBold,[&](l10n::Sentence& tr) {
+                return tr(l10n::PlotMoved,{PreviewNumber(readout::Length(toX + in.e0)),PreviewNumber(readout::Length(-toZ + in.n0)),
+                    PreviewNumber(readout::Length(std::hypot(toX-st.drag.x,toZ-st.drag.z))),readout::Unit(),
+                    st.drag.many ? tr(in.independent ? l10n::PlotPoints : l10n::PlotSticks,{std::to_string(st.multi.size())}) : ""});
+            });
+            ReadingTag(dl, ImVec2(to.x + 16 * k, to.y + 10 * k), kInk, moved, taken);
         }
 
         if (allShow) {                                     // the whole design on its way: a ghost of every line and stick
@@ -8126,10 +8237,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
             dl->AddLine(from, to, kRed, Px(1.5f));
             dl->AddCircle(from, 8 * k, kRed, 0, Px(1.5f));
-            Font f(fMonoBold, kSmall);
-            char t[96];
-            snprintf(t, sizeof t, "dE %+.2f  dN %+.2f  (%.2f %s)%s", readout::Length(allDx), readout::Length(-allDz), readout::Length(std::hypot(allDx, allDz)), readout::Unit(), allCut ? "  MAP EDGE" : "");
-            Tag(dl, ImVec2(to.x + 16 * k, to.y + 10 * k), allCut ? kRed : kInk, t, taken, true);
+            const auto delta = l10n::Compose(fMonoBold,[&](l10n::Sentence& tr) {
+                return tr(l10n::PlotDelta,{PreviewNumber(readout::Length(allDx),"%+.2f"),
+                    PreviewNumber(readout::Length(-allDz),"%+.2f"),PreviewNumber(readout::Length(std::hypot(allDx,allDz))),
+                    readout::Unit(),allCut ? tr(l10n::PlotEdge) : ""});
+            });
+            ReadingTag(dl, ImVec2(to.x + 16 * k, to.y + 10 * k), allCut ? kRed : kInk, delta, taken);
         }
 
         {                                                  // grid labels
@@ -8316,10 +8429,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 const bool height=in.ground && in.ground(float(x),float(z),&ground) && std::isfinite(ground);
                 Dashed(dl,start,mouse,kRed,Px(2),Px(7),Px(5));
                 Font font(fMonoBold,kSmall);
-                char prompt[180];
-                snprintf(prompt,sizeof prompt,"%s %.2f %s  ?  %s",e.road ? "Linked branch from" : "Extend this end from",
-                    readout::Length(from.y),readout::Unit(), height ? LengthField(ground,"%.2f").c_str() : "No ground height");
-                Tag(dl,ImVec2(mouse.x+12*k,mouse.y-28*k),kRed,prompt,taken,true);
+                const auto prompt = l10n::Compose(fMonoBold,[&](l10n::Sentence& tr) {
+                    return tr(e.road ? l10n::PlotBranch : l10n::PlotExtend,{PreviewNumber(readout::Length(from.y)),readout::Unit(),
+                        height ? LengthField(ground,"%.2f") : tr(l10n::UiOtherNoGroundHeight)});
+                });
+                ReadingTag(dl,ImVec2(mouse.x+12*k,mouse.y-28*k),kRed,prompt,taken);
                 Tag(dl,ImVec2(mouse.x+12*k,mouse.y+3*k),kRed,
                     l10n::Display(e.warning.empty() ? "Click to place. Right-click cancels." :
                     "Control point is off the road. Click to accept the nearby join and place.").get(),taken,true);
@@ -8385,7 +8499,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 const int dest = dtools::FirstFreeColour(*in.design, -1, in.locked, &fwhy);
                 if (dest < 0) ImGui::TextUnformatted(l10n::Display(fwhy.c_str()).get());
                 else {
-                    ImGui::Text("New %s road", SlotLabel(in, dest).c_str());
+                    l10n::ShowLine(l10n::PropNewRoad,{SlotLabel(in,dest)});
                     const auto split = roadtools::SplitWhy(r, slots::NativeFlag(in.manualPaths, r.road->area));
                     if (ImGui::MenuItem(l10n::Display("Split road (move later sticks)", true).get(), nullptr, false, split.empty())) {
                         MapEvent e{MapEvent::SplitRoad}; e.refs = st.segment; e.area = dest; st.events.push_back(e);
@@ -8431,10 +8545,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         const bool inSel = many && selection::Has(st.multi, st.ctx);
                         const std::vector<StickRef> target = inSel ? st.multi : std::vector<StickRef>{st.ctx};
                         const float rowW = 250 * k;
-                        char head[96];
-                        if (inSel) snprintf(head, sizeof head, in.independent ? "%zu selected points" : "%zu selected sticks", st.multi.size());
-                        else snprintf(head, sizeof head, "%s %d  (%s)", SlotLabel(in, cft.area).c_str(), cq.n ? cq.n : int(cpi) + 1, cft.pad ? "pad" : "road");
-                        CaptionDim(head);
+                        const auto header = l10n::Compose(fLabel,[&](l10n::Sentence& tr) {
+                            if (inSel) return tr(in.independent ? l10n::PropSelectedPoints : l10n::PropSelectedSticks,{std::to_string(st.multi.size())});
+                            return tr(l10n::PropSelectedOne,{SlotLabel(in,cft.area),std::to_string(cq.n ? cq.n : int(cpi)+1),
+                                tr(cft.pad ? l10n::LegendPad : l10n::LegendRoad)});
+                        });
+                        PanelNote(header.text.c_str(),rowW,kMuted,header.font,true);
                         auto item = [&](const char* lab, bool on = true, bool keep = false) {
                             ImGui::BeginDisabled(!on);
                             const bool h = ImGui::Selectable(l10n::Display(lab, true).get(), false, keep ? ImGuiSelectableFlags_NoAutoClosePopups : 0, ImVec2(rowW, 0));
@@ -8608,6 +8724,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             const auto text = WrappedText(value, inner);
                             ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour), "%s", text.c_str());
                         };
+                        auto dimValue = [&](l10n::Message msg, std::initializer_list<std::string_view> args) {
+                            auto line = l10n::Format(msg,fLabel,args);
+                            PanelNote(line.text.c_str(),inner,kMuted,line.font,true);
+                        };
                         auto label = [&](const char* name, const char* value) {
                             propertyRow(name, value, kInk, kMono, false);
                         };
@@ -8670,24 +8790,23 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             if (pf.pad && pf.padEdgeLimit > 0) {      // pad max edge m: what it does to this pad (#57)
                                 if (stake::Trimmed(pf)) {
                                     const size_t kept = pf.tri.size(), all = kept + pf.cut.size();
-                                    snprintf(v, sizeof v, "%zu of %zu triangles", kept, all);
-                                    kvRow("KEPT", v, kInk);
+                                    const auto keptText = l10n::Format(l10n::PropTriangles,fMonoBold,{std::to_string(kept),std::to_string(all)});
+                                    propertyRow("KEPT",keptText.text.c_str(),kInk,kSmall,true,keptText.font);
                                     Tip("Pad max edge (Settings > Slopes & Pad trimming) leaves out triangles with a longer edge. The dashed ones are out of the surface, contours and quantities.");
                                     if (2 * kept < all && in.independent && !pf.drawnOutline && !BakedPad(in, found[0].feature))
                                         PanelNote("Most of this pad is trimmed. Outline: as drawn follows the points without long triangles.",inner);
                                 } else if (const double least = stake::TrimKeepsAll(pf)) {
-                                    char why[160];
-                                    snprintf(why, sizeof why, "Pad max edge %.4g %s is under every triangle: whole pad kept. Trims from %.1f %s.",
-                                             readout::Length(pf.padEdgeLimit), readout::Unit(), readout::Length(least), readout::Unit());
-                                    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kRed));
-                                    PanelNote(why,inner);
-                                    ImGui::PopStyleColor();
+                                    const auto why = l10n::Format(l10n::PropNoTrim,fLabel,
+                                        {PreviewNumber(readout::Length(pf.padEdgeLimit),"%.4g"),readout::Unit(),PreviewNumber(readout::Length(least),"%.1f"),readout::Unit()});
+                                    PanelNote(why.text.c_str(),inner,kRed,why.font,true);
                                     Tip("A trim that would leave no triangle keeps them all. Raise Pad max edge to at least this pad's shortest triangle edge, or set 0 for off.");
                                 }
                             }
                             if (!pf.pad && pf.area >= 0) {
-                                const auto order = RoadOrder(pf, place, in.independent, slots::NativeFlag(in.manualPaths, pf.area));
-                                kvRow(in.independent ? "POINT" : "PATH", order.c_str());
+                                const auto order = l10n::Compose(fMonoBold,[&](l10n::Sentence& tr) {
+                                    return RoadOrderText(tr,pf,place,in.independent,slots::NativeFlag(in.manualPaths,pf.area));
+                                });
+                                propertyRow(in.independent ? "POINT" : "PATH",order.text.c_str(),kInk,kSmall,true,order.font);
                             }
                             ImGui::Separator();
                             if (in.independent && in.project && !st.pen.kind) {
@@ -8706,9 +8825,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             [&](const auto& item) { return BakedPad(in,item.feature); });
                         if (bakedSel) PanelNote("Read-only pad. Edit the source road and create a new pad in Pads.",inner);
                         char v[64], b1[32], b2[32];
-                        if (single) { snprintf(v, sizeof v, "%.2f %s  (ground %s)", readout::Length(pq.y), readout::Unit(), "--"); float gy = 0; if (in.ground && in.ground(float(pq.x), float(pq.z), &gy) && std::isfinite(gy)) snprintf(v, sizeof v, "%.2f %s  (ground %.2f)", readout::Length(pq.y), readout::Unit(), readout::Length(gy)); }
-                        else snprintf(v, sizeof v, in.independent ? "%zu points" : "%zu sticks", found.size());
-                        label(single ? "HEIGHT" : "RAISE / LOWER", v);
+                        float gy = 0;
+                        const bool known = single && in.ground && in.ground(float(pq.x),float(pq.z),&gy) && std::isfinite(gy);
+                        const auto reading = single ? l10n::Format(l10n::PropGround,fMonoBold,
+                            {PreviewNumber(readout::Length(pq.y)),readout::Unit(),known ? PreviewNumber(readout::Length(gy)) : "--"})
+                            : l10n::Format(in.independent ? l10n::PropPoints : l10n::PropStakes,fMonoBold,{std::to_string(found.size())});
+                        propertyRow(single ? "HEIGHT" : "RAISE / LOWER",reading.text.c_str(),kInk,kMono,false,reading.font);
                         if (in.typing) {
                             const std::string hv = HeightEntryValue(in);
                             { Font f(fBold, kCaps); ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kRed), "%s", l10n::Display("SET HEIGHT").get()); }
@@ -8731,7 +8853,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             const double defaultWidth = in.roadDefaultWidth ? in.roadDefaultWidth(pf) : in.roadWidth;
                             ImGui::PushID(pf.area);
                             ImGui::PushID(int(pq.id));
-                            auto widthControl = [&](const char* title, double width, uint32_t other) {
+                            auto widthControl = [&](const char* title, double width, uint32_t other, int pointNumber = 0) {
                                 ImGui::PushID(int(other));
                                 const bool uniform = std::isfinite(width);
                                 auto setWidth = [&](const char* value) {
@@ -8741,7 +8863,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                     e.value = value;
                                     st.events.push_back(std::move(e));
                                 };
-                                ImGui::TextUnformatted(l10n::Display(title).get());
+                                if (title) ImGui::TextUnformatted(l10n::Display(title).get());
+                                else l10n::ShowLine(l10n::PropTo,{std::to_string(pointNumber),readout::Unit()});
                                 const std::string current = uniform ? settings_spec::FormatNum(readout::Length(width), 2) : "";
                                 snprintf(v, sizeof v, "%s", current.c_str());
                                 ImGui::SetNextItemWidth(86 * k);
@@ -8777,15 +8900,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             // A split can leave a single overridden leg. Its displayed
                             // width need not be the width of the next extension.
                             if (!std::isfinite(roadWidth) || roadWidth != defaultWidth) {
-                                snprintf(v, sizeof v, "New legs: %s %s", LengthField(defaultWidth, "%.4g").c_str(), readout::Unit());
-                                CaptionDim(v);
+                                dimValue(l10n::PropNewLegs,{LengthField(defaultWidth,"%.4g"),readout::Unit()});
                             }
                             auto legWidth = [&](size_t other) {
                                 const auto& q = pf.pts[other];
                                 if (!q.id) return;
-                                char title[48];
-                                snprintf(title, sizeof title, "WIDTH TO #%d (%s)", q.n, readout::Unit());
-                                widthControl(title, in.segmentWidth(pf.area, pq.id, q.id, defaultWidth), q.id);
+                                widthControl(nullptr, in.segmentWidth(pf.area, pq.id, q.id, defaultWidth), q.id, q.n);
                             };
                             if (at > 0 || pf.closed) legWidth((at + count - 1) % count);
                             if (at + 1 < count || (pf.closed && count > 2)) legWidth((at + 1) % count);
@@ -8813,8 +8933,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 ImGui::SameLine(0, 4 * k);
                                 CaptionDim(readout::standard ? (bi.radiusSet ? "RADIUS ft" : "RADIUS ft (auto)") : (bi.radiusSet ? "RADIUS m" : "RADIUS m (auto)"));
                                 if (bi.requestedR > bi.R + 1e-6) {
-                                    snprintf(v, sizeof v, "Limit %.1f %s (saved %.1f)", readout::Length(bi.R), readout::Unit(), readout::Length(bi.requestedR)); CaptionDim(v);
-                                } else if (bi.capR > 0) { snprintf(v, sizeof v, "Limit %.1f %s", readout::Length(bi.capR), readout::Unit()); CaptionDim(v); }
+                                    dimValue(l10n::PropSaved,{PreviewNumber(readout::Length(bi.R),"%.1f"),readout::Unit(),PreviewNumber(readout::Length(bi.requestedR),"%.1f")});
+                                } else if (bi.capR > 0) dimValue(l10n::PropLimit,{PreviewNumber(readout::Length(bi.capR),"%.1f"),readout::Unit()});
                                 Tip("The most radius this bend's legs allow with the curves beside it as they are. Bigger and typed values stop there.");
                                 ImGui::PopID(); ImGui::PopID();
                                 if (Step("Smaller##rd", hw2, &first, radius <= 3 + 1e-6)) { e = MapEvent{MapEvent::Radius}; e.x = -1; e.refs = chosen; st.events.push_back(e); }
@@ -8853,13 +8973,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 const bool manual = bi.manual >= 0;
                                 label("GRADE BREAK", manual ? "(fixed length)" : bi.vertical >= 0 ? "(vertical R)" : "(auto)");
                                 if (bi.smoothingOff) CaptionDim("Smoothing off - check settings");
-                                if (bi.breaks == 2) snprintf(v, sizeof v, "In %.1f %s   Out %.1f %s", readout::Length(bi.length[0]), readout::Unit(), readout::Length(bi.length[1]), readout::Unit());
-                                else snprintf(v, sizeof v, "Length %.1f %s", readout::Length(bi.length[0]), readout::Unit());
-                                CaptionDim(v);
-                                Tip("Actual vertical transition length(s) used by S&D surfaces, map and world overlay.\n"
-                                    "Each grade break smooths the crest or sag where two road slopes meet into a parabola.\n"
-                                    "Formula: length = Vertical R x |slope change|, capped by 'Max grade length' (Settings) and half of each adjacent segment.\n"
-                                    "On a bend, In = entry (PC) and Out = exit (PT) each use their own slope change.");
+                                const auto entry = PreviewNumber(readout::Length(bi.length[0]),"%.1f");
+                                if (bi.breaks == 2) dimValue(l10n::PropInOut,{entry,readout::Unit(),PreviewNumber(readout::Length(bi.length[1]),"%.1f"),readout::Unit()});
+                                else dimValue(l10n::PropLength,{entry,readout::Unit()});
+                                ParagraphTip({l10n::PropTransitionHelp1,l10n::PropTransitionHelp2,l10n::PropTransitionHelp3,l10n::PropTransitionHelp4});
                                 ImGui::PushID(chosen.front().area);
                                 ImGui::PushID(int(chosen.front().id));
                                 auto grade = [&](const char* value) {
@@ -8875,10 +8992,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                     MapEvent e{MapEvent::SetGradeRadius};
                                     e.value = MetricLengthInput(v, bi.vertical >= 0 ? bi.vertical : NAN); e.refs = chosen; st.events.push_back(e);
                                 }
-                                Tip("Vertical curve radius (0 to 200 m or 0 to 656.16 ft). Press Enter to apply.\n"
-                                    "Larger radius = gentler, longer vertical transition (length = R x |grade_out - grade_in|).\n"
-                                    "If In/Out length does not grow, it is capped by 'Max grade length' in Settings or the adjacent segment length.\n"
-                                    "Entering a Vertical R replaces any manual Length override; 0 makes a sharp grade break.");
+                                ParagraphTip({l10n::PropRadiusHelp1,l10n::PropRadiusHelp2,l10n::PropRadiusHelp3,l10n::PropRadiusHelp4});
                                 ImGui::SameLine(0, 4 * k);
                                 CaptionDim(readout::standard ? "Vertical R (ft)" : "Vertical R (m)");
                                 const double base = manual ? bi.manual : std::max(bi.length[0], bi.length[1]);
@@ -8886,8 +9000,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 ImGui::SetNextItemWidth(sw);
                                 if (ImGui::InputText("##gradeM", v, sizeof v, ImGuiInputTextFlags_CharsDecimal |
                                         ImGuiInputTextFlags_AutoSelectAll | ImGuiInputTextFlags_EnterReturnsTrue)) grade(MetricLengthInput(v, base).c_str());
-                                Tip("Manual transition length (0 to 30 m or 0 to 98.42 ft). Press Enter to force a fixed length directly (replaces Vertical R).\n"
-                                    "Applies to both ends of a bend (still limited by adjacent segment lengths). 0 keeps a sharp break.");
+                                ParagraphTip({l10n::PropManualHelp1,l10n::PropManualHelp2});
                                 ImGui::PopID(); ImGui::PopID();
                                 first = false;
                                 if (Step(readout::standard ? "-1.64##gd" : "-0.5##gd", sw, &first)) { snprintf(v, sizeof v, "%.6g", std::max(0., base - .5)); grade(v); }
@@ -8922,7 +9035,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 roadtools::Run run;
                                 const auto why = roadtools::Plan(*in.design, chosen, in.locked, 0, run, in.independent);
                                 if (why.empty()) {
-                                    ImGui::Text("Grade %% from #%zu to #%zu", run.first+1, run.first+chosen.size());
+                                    l10n::ShowLine(l10n::PropGrade,{std::to_string(run.first+1),std::to_string(run.first+chosen.size())});
                                     ImGui::SetNextItemWidth(hw3);
                                     ImGui::InputDouble("##roadPct", &st.roadGradePct, 0, 0, "%.3f");
                                     ImGui::SameLine(0, 4*k);
@@ -8937,7 +9050,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             Tip(in.independent ? "Set each selected point to the current ground under it. One step to undo." : "Set every selected stick to the current ground under it, each its own height (as dug now, not the original ground). One step to undo.");
                             const bool armed = st.delArm == int(found.size());
                             char dl2[48]; snprintf(dl2, sizeof dl2, armed ? "Sure? delete %zu##dl" : "Delete %zu##dl", found.size());
-                            if (Step(dl2, hw3, &first)) {
+                            const auto remove = l10n::Format(armed ? l10n::PropSure : l10n::PropDelete,fBold,{std::to_string(found.size())});
+                            if (Step(dl2, hw3, &first,false,{remove.text.c_str(),remove.font})) {
                                 if (armed) { MapEvent e{MapEvent::DeleteMany}; e.refs = chosen; st.events.push_back(e); st.delArm = 0; }
                                 else { st.delArm = int(found.size()); st.delUntil = ImGui::GetTime() + 3; }
                             }
@@ -8947,21 +9061,27 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             ImGui::Dummy(ImVec2(1, 2 * k));
                             const char* st1 = rv.applied ? "applied  (check)" : rampBig ? "marked: big change" : "marked, not applied";
                             label("RAMP", rvWhole ? "whole road" : st1);
-                            char t[200];
-                            if (rv.applied) snprintf(t, sizeof t, "%+.1f%% over %.1f %s; all intermediate points within %.1f %s of the line.", rv.markedGrade * 100, readout::Length(rv.plan.len), readout::Unit(), readout::Small(rv.maxErr * 100), readout::SmallUnit());
-                            else snprintf(t, sizeof t, "%+.1f%% over %.1f %s: %zu stick%s would move, the most by %.2f %s.%s", rv.markedGrade * 100, readout::Length(rv.plan.len), readout::Unit(), rv.moves.size(), rv.moves.size() == 1 ? "" : "s", readout::Length(rv.maxMove), readout::Unit(),
-                                          rampBig ? (in.rampArmed ? " Press APPLY (or the ramp key) again to apply." : " The first press only shows the plan.") : "");
-                            {
-                                Font font(fLabel, kSmall);
-                                ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kMuted), "%s", WrappedText(t, ImGui::GetContentRegionAvail().x).c_str());
-                            }
+                            const auto summary = l10n::Compose(fLabel,[&](l10n::Sentence& tr) {
+                                const auto grade = PreviewNumber(rv.markedGrade * 100,"%+.1f");
+                                const auto length = PreviewNumber(readout::Length(rv.plan.len),"%.1f");
+                                if (rv.applied) return tr(l10n::PropRampCheck,{grade,length,readout::Unit(),
+                                    PreviewNumber(readout::Small(rv.maxErr * 100),"%.1f"),readout::SmallUnit()});
+                                return tr(rv.moves.size() == 1 ? l10n::PropRampOne : l10n::PropRampMany,
+                                    {grade,length,readout::Unit(),std::to_string(rv.moves.size()),PreviewNumber(readout::Length(rv.maxMove)),
+                                     readout::Unit(),rampBig ? tr(in.rampArmed ? l10n::PropRampAgain : l10n::PropRampPlan) : ""});
+                            });
+                            PanelNote(summary.text.c_str(),inner,kMuted,summary.font,true);
                             first = true;
                             ImGui::BeginDisabled(rv.applied);
                             char al[48]; snprintf(al, sizeof al, rampBig && in.rampArmed ? "Sure? apply ramp##ra" : "Apply ramp##ra");
                             if (Step(al, inner, &first)) st.events.push_back(MapEvent{MapEvent::RampApply});
                             ImGui::EndDisabled();
-                            snprintf(t, sizeof t, "Grade the sticks between FROM and TO on an even slope (%s).", rampAction);
-                            Tip(t);
+                            if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) {
+                                const auto tip = l10n::Compose(fLabel,[&](l10n::Sentence& tr) {
+                                    return tr(l10n::PropRampTip,{rampKey.empty() ? tr(l10n::UiMapApplyRamp) : rampKey});
+                                });
+                                TipNow(tip.text.c_str(),false,tip.font);
+                            }
                         }
                         ImGui::EndDisabled();
                     }
@@ -9018,8 +9138,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             dl->AddRectFilled(p0, p1, Col(colour, 0.15f));
             Dashed(dl, p0, ImVec2(p1.x, p0.y), colour, Px(1.5f), 6 * k, 4 * k); Dashed(dl, ImVec2(p1.x, p0.y), p1, colour, Px(1.5f), 6 * k, 4 * k);
             Dashed(dl, p1, ImVec2(p0.x, p1.y), colour, Px(1.5f), 6 * k, 4 * k); Dashed(dl, ImVec2(p0.x, p1.y), p0, colour, Px(1.5f), 6 * k, 4 * k);
-            char t[48]; snprintf(t, sizeof t, "%s  %zu %s%s", add ? "ADD" : "REPLACE", pickedInBox.size(), in.independent ? "point" : "stick", pickedInBox.size() == 1 ? "" : "s");
-            Font f(fMonoBold, kSmall); Tag(dl, ImVec2(p0.x + 6 * k, p0.y + 6 * k), colour, t, taken, true);
+            const auto boxLabel = l10n::Compose(fMonoBold,[&](l10n::Sentence& tr) {
+                const auto msg = in.independent ? (add ? l10n::PlotAddPoints : l10n::PlotReplacePoints)
+                                                : (add ? l10n::PlotAddStakes : l10n::PlotReplaceStakes);
+                return tr(msg,{std::to_string(pickedInBox.size()),tr.index || pickedInBox.size()==1 ? "" : "s"});
+            });
+            ReadingTag(dl, ImVec2(p0.x + 6 * k, p0.y + 6 * k), colour, boxLabel, taken);
         }
         if (st.pen.kind) {                                 // NEW ROAD / NEW PAD: the drawing, the next point, its snap and readout
             if (splitDraft) draftLayers.SetCurrentChannel(dl, 0);
@@ -9370,10 +9494,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     auto back = std::isfinite(st.vAngle) ? tr(FootFollow) : "";
                     if (st.edit) return state + tr(in.independent ? FootEditPoint : FootEditStake, {tr(st.vPinned ? FootUnpin : FootFix)}) + back;
                     const auto& vehicle = VehicleOf(in);
-                    static constexpr Message names[] = {LayerHaul, LayerDump, LayerLoader, LayerExcavator, LayerPickup, LayerDozer};
-                    const int index = turn::Find(vehicle.name);
-                    auto name = index >= 0 && tr.index && !strcmp(vehicle.name, turn::kPreset[index].name)
-                        ? tr(names[index]) : std::string(vehicle.name);
+                    const auto name = VehicleCaption(tr,vehicle);
                     auto l = length(vehicle.length, "%.1f"), w = length(vehicle.width, "%.1f"), circle = length(2 * turn::SweptRadius(vehicle), "%.1f");
                     auto description = turn::Pivots(vehicle) ? tr(FootPivot, {name, l, w, unit, circle, unit})
                         : tr(FootTurn, {name, l, w, unit, length(turn::MinRadius(vehicle), "%.1f"), unit, circle, unit});

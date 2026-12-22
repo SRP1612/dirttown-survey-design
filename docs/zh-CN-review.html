@@ -47,6 +47,8 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <a href="#group-Qty">工程量与挖填方 · Quantities and cut/fill</a>
 <a href="#group-Setting">设置 · Settings</a>
 <a href="#group-Bake">放样检查 · Bake checks</a>
+<a href="#group-Plot">地图读数 · Map readings</a>
+<a href="#group-Prop">属性与放样 · Properties and planting</a>
 <a href="#group-UiBake">放样提示 · Bake prompts</a>
 <a href="#group-Wheel">轮盘读数 · Radial measurements</a>
 <a href="#group-Foot">地图操作提示 · Map prompts</a>
@@ -392,6 +394,126 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="BakeAdvice"><td><a href="#BakeAdvice">BakeAdvice</a></td><td>。请逐个烘焙弯道，或加长相邻路段</td><td lang="en">. Bake the curves one by one, or give the legs more room</td></tr>
 <tr id="BakePlanting"><td><a href="#BakePlanting">BakePlanting</a></td><td>正在用 {1} 个 S&amp;D 元素放置 {0} 个桩点。{2}</td><td lang="en">Planting {0} stakes from {1} S&amp;D elements. {2}</td></tr>
 <tr id="BakeLog"><td><a href="#BakeLog">BakeLog</a></td><td> 更多说明见日志。</td><td lang="en"> More notes are in the log.</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Plot">地图读数 · Map readings</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="PlotBank"><td><a href="#PlotBank">PlotBank</a></td><td>弯道超高{0}</td><td lang="en">SUPERELEVATION{0}</td></tr>
+<tr id="PlotBend"><td><a href="#PlotBend">PlotBend</a></td><td>请选择有弯道的道路。</td><td lang="en">Select a road with a bend.</td></tr>
+<tr id="PlotRaise"><td><a href="#PlotRaise">PlotRaise</a></td><td>这条道路未设置超高。请选择弯道并增大超高。</td><td lang="en">No bank on this road. Select a bend and raise its bank.</td></tr>
+<tr id="PlotLevel"><td><a href="#PlotLevel">PlotLevel</a></td><td>水平</td><td lang="en">lvl</td></tr>
+<tr id="PlotFull"><td><a href="#PlotFull">PlotFull</a></td><td>全超高</td><td lang="en">full</td></tr>
+<tr id="PlotHere"><td><a href="#PlotHere">PlotHere</a></td><td>当前位置 {0}°</td><td lang="en">you {0}°</td></tr>
+<tr id="PlotLeft"><td><a href="#PlotLeft">PlotLeft</a></td><td>左侧边缘{0}</td><td lang="en">left edge{0}</td></tr>
+<tr id="PlotFromPoint"><td><a href="#PlotFromPoint">PlotFromPoint</a></td><td>（从点 {0} 起）</td><td lang="en"> (from point {0})</td></tr>
+<tr id="PlotFrom"><td><a href="#PlotFrom">PlotFrom</a></td><td>（从 {0} 起）</td><td lang="en"> (from {0})</td></tr>
+<tr id="PlotPivot"><td><a href="#PlotPivot">PlotPivot</a></td><td>{0} {1} x {2} {3}，可原地转向</td><td lang="en">{0} {1} x {2} {3}, turns on the spot</td></tr>
+<tr id="PlotRadius"><td><a href="#PlotRadius">PlotRadius</a></td><td>{0} {1} x {2} {3}，最小半径 {4}</td><td lang="en">{0} {1} x {2} {3}, R min {4}</td></tr>
+<tr id="PlotTurn"><td><a href="#PlotTurn">PlotTurn</a></td><td>转弯直径 {0} {1}{2}{3}</td><td lang="en">turns in {0} {1}{2}{3}</td></tr>
+<tr id="PlotPinned"><td><a href="#PlotPinned">PlotPinned</a></td><td>（已固定）</td><td lang="en">  (pinned)</td></tr>
+<tr id="PlotManual"><td><a href="#PlotManual">PlotManual</a></td><td>（手动，Ctrl+右键跟随道路）</td><td lang="en">  (manual - Ctrl+R-click: follow road)</td></tr>
+<tr id="PlotSnapPoint"><td><a href="#PlotSnapPoint">PlotSnapPoint</a></td><td>吸附到点  标高 {0}</td><td lang="en">SNAP point  H {0}</td></tr>
+<tr id="PlotSnapRing"><td><a href="#PlotSnapRing">PlotSnapRing</a></td><td>吸附到 {0} {1} {2}</td><td lang="en">SNAP {0} {1} {2}</td></tr>
+<tr id="PlotMoved"><td><a href="#PlotMoved">PlotMoved</a></td><td>E {0}  N {1}  已移动 {2} {3}{4}</td><td lang="en">E {0}  N {1}  moved {2} {3}{4}</td></tr>
+<tr id="PlotPoints"><td><a href="#PlotPoints">PlotPoints</a></td><td>（{0} 个点）</td><td lang="en">  ({0} points)</td></tr>
+<tr id="PlotSticks"><td><a href="#PlotSticks">PlotSticks</a></td><td>（{0} 个桩点）</td><td lang="en">  ({0} sticks)</td></tr>
+<tr id="PlotDelta"><td><a href="#PlotDelta">PlotDelta</a></td><td>dE {0}  dN {1}（{2} {3}）{4}</td><td lang="en">dE {0}  dN {1}  ({2} {3}){4}</td></tr>
+<tr id="PlotEdge"><td><a href="#PlotEdge">PlotEdge</a></td><td>  地图边缘</td><td lang="en">  MAP EDGE</td></tr>
+<tr id="PlotShow"><td><a href="#PlotShow">PlotShow</a></td><td>点击在世界叠加层中显示 {0}。叠加层快捷键：{1}。</td><td lang="en">Click: show {0} in the world overlay. Overlay shortcut: {1}.</td></tr>
+<tr id="PlotHide"><td><a href="#PlotHide">PlotHide</a></td><td>点击在世界叠加层中隐藏 {0}。叠加层快捷键：{1}。</td><td lang="en">Click: hide {0} in the world overlay. Overlay shortcut: {1}.</td></tr>
+<tr id="PlotSelect"><td><a href="#PlotSelect">PlotSelect</a></td><td>单击选择 {0}，双击缩放到该元素，右键打开元素菜单。</td><td lang="en">Click to select {0}. Double-click to zoom. Right-click for element actions.</td></tr>
+<tr id="PlotColour"><td><a href="#PlotColour">PlotColour</a></td><td>单击将 {0} 设为当前颜色。编辑时放置的桩点会使用此颜色，清除则移除该颜色的桩点。双击缩放。左侧方框控制世界显示。右键单击名称可重命名、全选、缩放、在地图上隐藏或{1}。</td><td lang="en">Click: make {0} the active colour (EDIT: placement adds to it, CLEAR removes it); double-click zooms to it. The box on the left shows / hides it in the world. Right-click the name: its menu (rename, select all, zoom, hide on the map, {1}).</td></tr>
+<tr id="PlotUnlock"><td><a href="#PlotUnlock">PlotUnlock</a></td><td>解锁（锁定时地图、快捷键和新建道路均无法修改它）</td><td lang="en">unlock: LOCKED, the map, the keys and New Road leave it alone</td></tr>
+<tr id="PlotLock"><td><a href="#PlotLock">PlotLock</a></td><td>锁定（解锁前无法编辑）</td><td lang="en">lock: no edits until unlocked</td></tr>
+<tr id="PlotAngle"><td><a href="#PlotAngle">PlotAngle</a></td><td>超高 {0}°</td><td lang="en">bank {0}°</td></tr>
+<tr id="PlotBranch"><td><a href="#PlotBranch">PlotBranch</a></td><td>连接支路，起始标高 {0} {1}  ?  {2}</td><td lang="en">Linked branch from {0} {1}  ?  {2}</td></tr>
+<tr id="PlotExtend"><td><a href="#PlotExtend">PlotExtend</a></td><td>从此端延伸，起始标高 {0} {1}  ?  {2}</td><td lang="en">Extend this end from {0} {1}  ?  {2}</td></tr>
+<tr id="PlotAddPoints"><td><a href="#PlotAddPoints">PlotAddPoints</a></td><td>添加 {0} 个点{1}</td><td lang="en">ADD  {0} point{1}</td></tr>
+<tr id="PlotAddStakes"><td><a href="#PlotAddStakes">PlotAddStakes</a></td><td>添加 {0} 个桩点{1}</td><td lang="en">ADD  {0} stick{1}</td></tr>
+<tr id="PlotReplacePoints"><td><a href="#PlotReplacePoints">PlotReplacePoints</a></td><td>替换为 {0} 个点{1}</td><td lang="en">REPLACE  {0} point{1}</td></tr>
+<tr id="PlotReplaceStakes"><td><a href="#PlotReplaceStakes">PlotReplaceStakes</a></td><td>替换为 {0} 个桩点{1}</td><td lang="en">REPLACE  {0} stick{1}</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Prop">属性与放样 · Properties and planting</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="PropOrder"><td><a href="#PropOrder">PropOrder</a></td><td>第 {0} 个，共 {1} 个</td><td lang="en">{0} of {1}</td></tr>
+<tr id="PropLoose"><td><a href="#PropLoose">PropLoose</a></td><td>已断开（自动吸附关闭）</td><td lang="en">unlinked (auto-snap off)</td></tr>
+<tr id="PropChain"><td><a href="#PropChain">PropChain</a></td><td>手动  路径 {0}{1}</td><td lang="en">manual  chain {0}{1}</td></tr>
+<tr id="PropLoop"><td><a href="#PropLoop">PropLoop</a></td><td>（闭合）</td><td lang="en"> (loop)</td></tr>
+<tr id="PropAuto"><td><a href="#PropAuto">PropAuto</a></td><td>自动（第 {0} 个桩点，共 {1} 个）</td><td lang="en">auto  (stick {0} of {1})</td></tr>
+<tr id="PropTriangles"><td><a href="#PropTriangles">PropTriangles</a></td><td>保留 {0}/{1} 个三角形</td><td lang="en">{0} of {1} triangles</td></tr>
+<tr id="PropNoTrim"><td><a href="#PropNoTrim">PropNoTrim</a></td><td>场坪最大边长 {0} {1} 会移除所有三角形，已保留整个场坪。裁剪起始值为 {2} {3}。</td><td lang="en">Pad max edge {0} {1} is under every triangle: whole pad kept. Trims from {2} {3}.</td></tr>
+<tr id="PropGround"><td><a href="#PropGround">PropGround</a></td><td>{0} {1}（地面 {2}）</td><td lang="en">{0} {1}  (ground {2})</td></tr>
+<tr id="PropPoints"><td><a href="#PropPoints">PropPoints</a></td><td>{0} 个点</td><td lang="en">{0} points</td></tr>
+<tr id="PropStakes"><td><a href="#PropStakes">PropStakes</a></td><td>{0} 个桩点</td><td lang="en">{0} sticks</td></tr>
+<tr id="PropNewLegs"><td><a href="#PropNewLegs">PropNewLegs</a></td><td>新路段：{0} {1}</td><td lang="en">New legs: {0} {1}</td></tr>
+<tr id="PropTo"><td><a href="#PropTo">PropTo</a></td><td>到 #{0} 的宽度（{1}）</td><td lang="en">WIDTH TO #{0} ({1})</td></tr>
+<tr id="PropSaved"><td><a href="#PropSaved">PropSaved</a></td><td>上限 {0} {1}（已保存 {2}）</td><td lang="en">Limit {0} {1} (saved {2})</td></tr>
+<tr id="PropLimit"><td><a href="#PropLimit">PropLimit</a></td><td>上限 {0} {1}</td><td lang="en">Limit {0} {1}</td></tr>
+<tr id="PropInOut"><td><a href="#PropInOut">PropInOut</a></td><td>入口 {0} {1}   出口 {2} {3}</td><td lang="en">In {0} {1}   Out {2} {3}</td></tr>
+<tr id="PropLength"><td><a href="#PropLength">PropLength</a></td><td>长度 {0} {1}</td><td lang="en">Length {0} {1}</td></tr>
+<tr id="PropGrade"><td><a href="#PropGrade">PropGrade</a></td><td>从 #{0} 到 #{1} 的坡度（%）</td><td lang="en">Grade % from #{0} to #{1}</td></tr>
+<tr id="PropDelete"><td><a href="#PropDelete">PropDelete</a></td><td>删除 {0} 个</td><td lang="en">Delete {0}</td></tr>
+<tr id="PropSure"><td><a href="#PropSure">PropSure</a></td><td>确认删除 {0} 个？</td><td lang="en">Sure? delete {0}</td></tr>
+<tr id="PropRampCheck"><td><a href="#PropRampCheck">PropRampCheck</a></td><td>坡度 {0}%，长度 {1} {2}。所有中间点与坡线的偏差均在 {3} {4} 以内。</td><td lang="en">{0}% over {1} {2}; all intermediate points within {3} {4} of the line.</td></tr>
+<tr id="PropRampOne"><td><a href="#PropRampOne">PropRampOne</a></td><td>坡度 {0}%，长度 {1} {2}。将移动 {3} 个桩点，最大移动量为 {4} {5}。{6}</td><td lang="en">{0}% over {1} {2}: {3} stick would move, the most by {4} {5}.{6}</td></tr>
+<tr id="PropRampMany"><td><a href="#PropRampMany">PropRampMany</a></td><td>坡度 {0}%，长度 {1} {2}。将移动 {3} 个桩点，最大移动量为 {4} {5}。{6}</td><td lang="en">{0}% over {1} {2}: {3} sticks would move, the most by {4} {5}.{6}</td></tr>
+<tr id="PropRampAgain"><td><a href="#PropRampAgain">PropRampAgain</a></td><td>再次点击“应用坡道”或按坡道快捷键即可应用。</td><td lang="en"> Press APPLY (or the ramp key) again to apply.</td></tr>
+<tr id="PropRampPlan"><td><a href="#PropRampPlan">PropRampPlan</a></td><td>首次点击仅预览方案。</td><td lang="en"> The first press only shows the plan.</td></tr>
+<tr id="PropRampTip"><td><a href="#PropRampTip">PropRampTip</a></td><td>将起点与终点之间的桩点调为均匀坡度（{0}）。</td><td lang="en">Grade the sticks between FROM and TO on an even slope ({0}).</td></tr>
+<tr id="PropExact"><td><a href="#PropExact">PropExact</a></td><td>输入准确标高（{0}），然后按 Enter 或点击“设置”。标高快捷键：{1}。</td><td lang="en">Type an exact height ({0}) and press Enter or Set. Height shortcut: {1}.</td></tr>
+<tr id="PropLocked"><td><a href="#PropLocked">PropLocked</a></td><td>{0}（已锁定）</td><td lang="en">{0} (locked)</td></tr>
+<tr id="PropReplace"><td><a href="#PropReplace">PropReplace</a></td><td>{0}（替换 {1} 个）</td><td lang="en">{0} (replaces {1})</td></tr>
+<tr id="PropEmpty"><td><a href="#PropEmpty">PropEmpty</a></td><td>{0}（空闲）</td><td lang="en">{0} (empty)</td></tr>
+<tr id="PropPlant"><td><a href="#PropPlant">PropPlant</a></td><td>在游戏中放置 {0} 个元素</td><td lang="en">Plant {0} in game</td></tr>
+<tr id="PropFeature"><td><a href="#PropFeature">PropFeature</a></td><td>{0} {1}（{2}）</td><td lang="en">{0} {1} ({2})</td></tr>
+<tr id="PropMovePoint"><td><a href="#PropMovePoint">PropMovePoint</a></td><td>将此点移到你所在的位置，保持标高不变（{0}）。</td><td lang="en">Move this point to where you stand, keeping its height ({0}).</td></tr>
+<tr id="PropMoveStake"><td><a href="#PropMoveStake">PropMoveStake</a></td><td>将此桩点移到你所在的位置，保持标高不变（{0}）。</td><td lang="en">Move this stick to where you stand, keeping its height ({0}).</td></tr>
+<tr id="PropCurvePoint"><td><a href="#PropCurvePoint">PropCurvePoint</a></td><td>吸附到另一条道路的曲线圆环（{0}）。</td><td lang="en">Snap to a curve ring on another road ({0}).</td></tr>
+<tr id="PropCurveStake"><td><a href="#PropCurveStake">PropCurveStake</a></td><td>将此桩点吸附到其他颜色道路上最近的曲线圆环（{0}）。</td><td lang="en">Snap this stick onto the nearest curve ring of another colour&#x27;s road ({0}).</td></tr>
+<tr id="PropEdgePoint"><td><a href="#PropEdgePoint">PropEdgePoint</a></td><td>将场坪点或道路端点吸附到另一条道路的边缘（{0}）。</td><td lang="en">Snap a pad point or road end to another road edge ({0}).</td></tr>
+<tr id="PropEdgeStake"><td><a href="#PropEdgeStake">PropEdgeStake</a></td><td>将此场坪桩点或道路端点吸附到其他颜色道路最近的边缘（{0}）。</td><td lang="en">Snap this pad stick or road end onto the nearest edge of another colour&#x27;s road ({0}).</td></tr>
+<tr id="PropRingsPoint"><td><a href="#PropRingsPoint">PropRingsPoint</a></td><td>新建一条 S&amp;D 道路，在每个圆环处添加一个点（{0}）。</td><td lang="en">Create a new S&amp;D road with a point at every ring ({0}).</td></tr>
+<tr id="PropRingsStake"><td><a href="#PropRingsStake">PropRingsStake</a></td><td>使用空闲颜色在此道路的每个曲线圆环处放置一个桩点（{0}）。</td><td lang="en">Plant a stick on every ring of this road&#x27;s curves in a free colour ({0}).</td></tr>
+<tr id="PropLoopPoint"><td><a href="#PropLoopPoint">PropLoopPoint</a></td><td>闭合或打开此道路（{0}）。</td><td lang="en">Close or open this road loop ({0}).</td></tr>
+<tr id="PropLoopStake"><td><a href="#PropLoopStake">PropLoopStake</a></td><td>将此道路闭合，或整理、打开已有闭合道路（{0}）。</td><td lang="en">Make this road a closed loop, or tidy/unloop an existing loop ({0}).</td></tr>
+<tr id="PropSwapPoint"><td><a href="#PropSwapPoint">PropSwapPoint</a></td><td>将所选点与闭合道路的下一点互换（{0}）。</td><td lang="en">Swap the selected point with the next point on the loop ({0}).</td></tr>
+<tr id="PropSwapStake"><td><a href="#PropSwapStake">PropSwapStake</a></td><td>将此桩点与闭合道路的下一桩点互换（{0}）。</td><td lang="en">Swap this stick with the next one round its loop ({0}).</td></tr>
+<tr id="PropPadRun"><td><a href="#PropPadRun">PropPadRun</a></td><td>{0} 到 {1}   {2} {3}{4}</td><td lang="en">{0} to {1}   {2} {3}{4}</td></tr>
+<tr id="PropUnavailable"><td><a href="#PropUnavailable">PropUnavailable</a></td><td>（不可用）</td><td lang="en"> (unavailable)</td></tr>
+<tr id="PropAutomatic"><td><a href="#PropAutomatic">PropAutomatic</a></td><td>（自动）</td><td lang="en"> (auto)</td></tr>
+<tr id="PropPadJoin"><td><a href="#PropPadJoin">PropPadJoin</a></td><td>连接场坪 {0}</td><td lang="en">Join pad {0}</td></tr>
+<tr id="PropBlend"><td><a href="#PropBlend">PropBlend</a></td><td>在标高 {2} {3} 处将 {0} 平顺接入 {1}。保留场坪表面和原始点标高。</td><td lang="en">Blend {0} into {1} at {2} {3}. Keep the pad surface and the original point heights.</td></tr>
+<tr id="PropJoined"><td><a href="#PropJoined">PropJoined</a></td><td>选择 {0}（已连接）</td><td lang="en">Select {0} (joined)</td></tr>
+<tr id="PropPair"><td><a href="#PropPair">PropPair</a></td><td>{0} #{1} 到 {2}</td><td lang="en">{0} #{1} to {2}</td></tr>
+<tr id="PropReason"><td><a href="#PropReason">PropReason</a></td><td>{0}：{1}</td><td lang="en">{0}: {1}</td></tr>
+<tr id="PropJoin"><td><a href="#PropJoin">PropJoin</a></td><td>连接 {0}</td><td lang="en">Join {0}</td></tr>
+<tr id="PropAutoEdge"><td><a href="#PropAutoEdge">PropAutoEdge</a></td><td>自动：距场坪边缘 {0} {1}</td><td lang="en">Auto: {0} {1} from pad edge</td></tr>
+<tr id="PropFork"><td><a href="#PropFork">PropFork</a></td><td>交叉口 {0} #{1} 至 {2} {3}</td><td lang="en">Junction {0} #{1} to {2} {3}</td></tr>
+<tr id="PropConnect"><td><a href="#PropConnect">PropConnect</a></td><td>将 {0} #{1} 连接到 {2} {3}</td><td lang="en">Join {0} #{1} to {2} {3}</td></tr>
+<tr id="PropSegment"><td><a href="#PropSegment">PropSegment</a></td><td>路段 {0}</td><td lang="en">leg {0}</td></tr>
+<tr id="PropVia"><td><a href="#PropVia">PropVia</a></td><td>经过 {0} {1}</td><td lang="en">Via {0} {1}</td></tr>
+<tr id="PropRun"><td><a href="#PropRun">PropRun</a></td><td>过渡长度 {0} {1}{2}</td><td lang="en">Transition {0} {1}{2}</td></tr>
+<tr id="PropRampMenu"><td><a href="#PropRampMenu">PropRampMenu</a></td><td>坡道：{0} &gt; {1}  v</td><td lang="en">Ramp: {0} &gt; {1}  v</td></tr>
+<tr id="PropRampFrom"><td><a href="#PropRampFrom">PropRampFrom</a></td><td>起点 {0}</td><td lang="en">From {0}</td></tr>
+<tr id="PropRampTo"><td><a href="#PropRampTo">PropRampTo</a></td><td>终点 {0}</td><td lang="en">To {0}</td></tr>
+<tr id="PropSavedRamps"><td><a href="#PropSavedRamps">PropSavedRamps</a></td><td>已保存的坡道（{0}）</td><td lang="en">SAVED RAMPS ({0})</td></tr>
+<tr id="PropSavedName"><td><a href="#PropSavedName">PropSavedName</a></td><td>{0}：{1}{2}</td><td lang="en">{0}: {1}{2}</td></tr>
+<tr id="PropSavedGrade"><td><a href="#PropSavedGrade">PropSavedGrade</a></td><td>{0}：{1}（{2}%）{3}</td><td lang="en">{0}: {1} ({2}%){3}</td></tr>
+<tr id="PropEdited"><td><a href="#PropEdited">PropEdited</a></td><td>［已编辑］</td><td lang="en"> [edited]</td></tr>
+<tr id="PropRampName"><td><a href="#PropRampName">PropRampName</a></td><td>坡道</td><td lang="en">ramp</td></tr>
+<tr id="PropBakeHint"><td><a href="#PropBakeHint">PropBakeHint</a></td><td>使用空闲颜色，将此道路的曲线和超高烘焙为整平桩点场坪（{0}）。</td><td lang="en">Bake this road&#x27;s curves and banks into a pad of grade sticks in a free colour ({0}).</td></tr>
+<tr id="PropOlder"><td><a href="#PropOlder">PropOlder</a></td><td>已隐藏 {0} 个较早的文件（点击“全部文件”查看）{1}</td><td lang="en">{0} older file{1} hidden (ALL FILES lists them)</td></tr>
+<tr id="PropNewRoad"><td><a href="#PropNewRoad">PropNewRoad</a></td><td>新建 {0} 道路</td><td lang="en">New {0} road</td></tr>
+<tr id="PropSelectedPoints"><td><a href="#PropSelectedPoints">PropSelectedPoints</a></td><td>已选 {0} 个点</td><td lang="en">{0} selected points</td></tr>
+<tr id="PropSelectedSticks"><td><a href="#PropSelectedSticks">PropSelectedSticks</a></td><td>已选 {0} 个桩点</td><td lang="en">{0} selected sticks</td></tr>
+<tr id="PropSelectedOne"><td><a href="#PropSelectedOne">PropSelectedOne</a></td><td>{0} {1}（{2}）</td><td lang="en">{0} {1}  ({2})</td></tr>
+<tr id="PropTransitionHelp1"><td><a href="#PropTransitionHelp1">PropTransitionHelp1</a></td><td>实际竖曲线过渡长度，用于 S&amp;D 曲面、地图和世界叠加层。</td><td lang="en">Actual vertical transition length(s) used by S&amp;D surfaces, map and world overlay.</td></tr>
+<tr id="PropTransitionHelp2"><td><a href="#PropTransitionHelp2">PropTransitionHelp2</a></td><td>两段坡道在变坡点相接时，以抛物线平滑坡顶或坡底。</td><td lang="en">Each grade break smooths the crest or sag where two road slopes meet into a parabola.</td></tr>
+<tr id="PropTransitionHelp3"><td><a href="#PropTransitionHelp3">PropTransitionHelp3</a></td><td>长度 = 竖曲线半径 × 坡度变化的绝对值。上限取设置中的最大变坡长度和两个相邻路段各自长度的一半中的最小值。</td><td lang="en">Formula: length = Vertical R x |slope change|, capped by &#x27;Max grade length&#x27; (Settings) and half of each adjacent segment.</td></tr>
+<tr id="PropTransitionHelp4"><td><a href="#PropTransitionHelp4">PropTransitionHelp4</a></td><td>弯道入口（PC）与出口（PT）分别按各自的坡度变化计算。</td><td lang="en">On a bend, In = entry (PC) and Out = exit (PT) each use their own slope change.</td></tr>
+<tr id="PropRadiusHelp1"><td><a href="#PropRadiusHelp1">PropRadiusHelp1</a></td><td>竖曲线半径（0 至 200 m 或 0 至 656.16 ft）。按 Enter 应用。</td><td lang="en">Vertical curve radius (0 to 200 m or 0 to 656.16 ft). Press Enter to apply.</td></tr>
+<tr id="PropRadiusHelp2"><td><a href="#PropRadiusHelp2">PropRadiusHelp2</a></td><td>半径越大，过渡越平缓、越长（长度 = R × 出口与入口坡度差的绝对值）。</td><td lang="en">Larger radius = gentler, longer vertical transition (length = R x |grade_out - grade_in|).</td></tr>
+<tr id="PropRadiusHelp3"><td><a href="#PropRadiusHelp3">PropRadiusHelp3</a></td><td>若入口或出口长度不再增加，说明已达到设置中的最大变坡长度或相邻路段的长度限制。</td><td lang="en">If In/Out length does not grow, it is capped by &#x27;Max grade length&#x27; in Settings or the adjacent segment length.</td></tr>
+<tr id="PropRadiusHelp4"><td><a href="#PropRadiusHelp4">PropRadiusHelp4</a></td><td>输入竖曲线半径会替换手动长度。输入 0 可直接变坡。</td><td lang="en">Entering a Vertical R replaces any manual Length override; 0 makes a sharp grade break.</td></tr>
+<tr id="PropManualHelp1"><td><a href="#PropManualHelp1">PropManualHelp1</a></td><td>手动过渡长度（0 至 30 m 或 0 至 98.42 ft）。按 Enter 应用固定长度，替换竖曲线半径。</td><td lang="en">Manual transition length (0 to 30 m or 0 to 98.42 ft). Press Enter to force a fixed length directly (replaces Vertical R).</td></tr>
+<tr id="PropManualHelp2"><td><a href="#PropManualHelp2">PropManualHelp2</a></td><td>弯道两端均采用此长度，仍受相邻路段长度限制。输入 0 可直接变坡。</td><td lang="en">Applies to both ends of a bend (still limited by adjacent segment lengths). 0 keeps a sharp break.</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-UiBake">放样提示 · Bake prompts</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="UiBakeParts"><td><a href="#UiBakeParts">UiBakeParts</a></td><td>{0}   /   按道路顺序放置 {1} 个游戏标桩</td><td lang="en">{0}   /   {1} game stakes in road order</td></tr>
@@ -1803,6 +1925,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiRejectExpected0Or21000"><td><a href="#UiRejectExpected0Or21000">UiRejectExpected0Or21000</a></td><td>请输入 0 或 2 至 1000 之间的数值</td><td lang="en">expected 0 or 2..1000</td></tr>
 <tr id="UiRejectExpectedHaulTruckDumpTruckLoader"><td><a href="#UiRejectExpectedHaulTruckDumpTruckLoader">UiRejectExpectedHaulTruckDumpTruckLoader</a></td><td>请输入 haul truck、dump truck、loader、excavator、pickup 或 dozer</td><td lang="en">expected haul truck, dump truck, loader, excavator, pickup or dozer</td></tr>
 <tr id="UiRejectUnsupportedSetting"><td><a href="#UiRejectUnsupportedSetting">UiRejectUnsupportedSetting</a></td><td>不支持此设置</td><td lang="en">unsupported setting</td></tr>
+<tr id="UiPropsSureApplyRamp"><td><a href="#UiPropsSureApplyRamp">UiPropsSureApplyRamp</a></td><td>确认应用坡道？</td><td lang="en">Sure? apply ramp</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-File">文件与快照 · Files and snapshots</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="FileMenu"><td><a href="#FileMenu">FileMenu</a></td><td>文件  v</td><td lang="en">File  v</td></tr>

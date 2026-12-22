@@ -102,7 +102,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** On a fitted bend enter a manual bank, step it up and down and lower it to zero. Step down once more to return to Auto.
 - **Expect** Each step changes bank by half a degree. Manual zero is flat. Auto restores the configured bank at zero design speed.
-- **UI and guide capture** Show the manual value, outer-edge rise and the return to Auto on the same bend. In zh-CN and en, compare the same view. Show radius, bank angle and the smooth entry toggle on a fitted bend.
+- **UI and guide capture** Show the manual value, outer-edge rise and the return to Auto on the same bend. In zh-CN and en, compare the same view. Show radius, bank angle and the smooth entry toggle on a fitted bend. Compare the graph legend and the entry and exit lengths with the vertical curve tooltip.
 - **Actions and defaults** `Bank`, `SetBank`, `curve bank up = Ctrl+Numpad9`, `curve bank down = Ctrl+Numpad3`, `bank angle deg = default`
 
 ### Bake a banked road to game stakes
@@ -445,7 +445,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Stop placement in Edit. Shift-drag right around two corners, then left around a third. Use Ctrl+Shift+drag to add another group. Scroll Selected points, hover a row and use minus or Ctrl+click until two remain. Move the pair one compass step. Undo, pan with right-drag and right-click empty ground.
 - **Expect** Right replaces and left adds. Ctrl adds in either direction. A cancelled box keeps the selection. Minus only deselects. Only the remaining pair moves by 0.5 m. Undo restores both. Panning preserves selection and a right-click clears it.
-- **UI and guide capture** Capture ADD and REPLACE boxes, the scrolling list with the hovered point highlighted, the two remaining rings and the cleared selection. In zh-CN and en, compare the same view. Contrast Set all with Offset. Capture the count on the first delete click, then let it expire.
+- **UI and guide capture** Capture ADD and REPLACE boxes, the scrolling list with the hovered point highlighted, the two remaining rings and the cleared selection. In zh-CN and en, compare the same view. Contrast Set all with Offset. Check drag distance, point count and a rebound snap shortcut. Capture the count on the first delete click, then let it expire.
 - **Actions and defaults** `Select`, `MoveMany`
 
 ### Find and clear a stake

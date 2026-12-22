@@ -1114,6 +1114,11 @@ static void TestCardPlace() {
     CHECK(mapview::RoadOrder(ft, mid, true, true) == "3 of 5");
     auto special = ft;
     special.closed = true; special.chain = 1;
+    l10n::Sentence chineseOrder{settings_spec::LanguageIndex("zh-CN")};
+    CHECK(mapview::RoadOrderText(chineseOrder,special,mid,false,true) ==
+          chineseOrder(l10n::PropChain,{"2",chineseOrder(l10n::PropLoop)}));
+    CHECK(mapview::RoadOrderText(chineseOrder,special,mid,true,true) ==
+          chineseOrder(l10n::PropOrder,{"3","5"}));
     CHECK(mapview::RoadOrder(special, mid, false, true) == "manual  chain 2 (loop)");
     special.unlinked = true;
     CHECK(mapview::RoadOrder(special, mid, false, true) == "unlinked (auto-snap off)");
@@ -2723,6 +2728,9 @@ static void TestLocalization() {
         CHECK(fallback.text == "Zoom to \xef\xbf\xbf");
         CHECK(mapview::PlayerNotice("Import: no elements", nullptr).text == UiSayImportNoElements.text[zh]);
         Sentence world{zh};
+        CHECK(Format(PlotBank,font,{"  North {0} 50%"}).text == world(PlotBank,{"  North {0} 50%"}));
+        CHECK(Format(PlotBank,font,{"  \xef\xbf\xbf"}).text == "SUPERELEVATION  \xef\xbf\xbf");
+        CHECK(Format(PropExact,font,{"ft","Ctrl+F8"}).text == world(PropExact,{"ft","Ctrl+F8"}));
         CHECK(mapview::PlayerNotice("Saved shortcut: undo edit = Ctrl+F10",font).text ==
               world(ResultShortcut,{world(UiKeysUndo),"Ctrl+F10"}));
         CHECK(mapview::PlayerNotice("Setting refused: edit step: expected a number (kept 0.10)",font).text ==
@@ -2812,6 +2820,11 @@ static void TestLocalization() {
         ImGui::NewFrame();
         {
             paper::Font scope(font, paper::kSmall);
+            const char* destination = "Blue (replaces 7)";
+            const auto destinationId = ImGui::GetID(destination);
+            mapview::ReadingSelectable(destination,Format(PropReplace,font,{"Blue","7"}),false);
+            CHECK(ImGui::GetItemID() == destinationId);
+            CHECK(ImGui::GetFont() == font);
             const char* original = "Delete point##cx7";
             const auto hash = ImGui::GetID(original);
             CHECK(ImGui::GetID(l10n::Display(original, true).get()) == hash);

@@ -2563,3 +2563,120 @@ ResultClampedValue = { source = "{0} clamped to {1} (allowed {2})", text = "{0} 
 ResultKeptValue = { source = "Setting refused: {0}: {1} (kept {2})", text = "无法更改{0}：{1}（保留 {2}）" }
 ResultWidthLimit = { source = "Roadway width limited to {0}.", text = "路面宽度已限制为 {0}。" }
 ResultWidthBelow = { source = "Roadway width set to {0}. Below the recommended minimum of 1 m.", text = "路面宽度已设为 {0}，低于建议的最小值 1 m。" }
+PropOrder = { source = "{0} of {1}", text = "第 {0} 个，共 {1} 个" }
+PropLoose = { source = "unlinked (auto-snap off)", text = "已断开（自动吸附关闭）" }
+PropChain = { source = "manual  chain {0}{1}", text = "手动  路径 {0}{1}" }
+PropLoop = { source = " (loop)", text = "（闭合）" }
+PropAuto = { source = "auto  (stick {0} of {1})", text = "自动（第 {0} 个桩点，共 {1} 个）" }
+PropTriangles = { source = "{0} of {1} triangles", text = "保留 {0}/{1} 个三角形" }
+PropNoTrim = { source = "Pad max edge {0} {1} is under every triangle: whole pad kept. Trims from {2} {3}.", text = "场坪最大边长 {0} {1} 会移除所有三角形，已保留整个场坪。裁剪起始值为 {2} {3}。" }
+PropGround = { source = "{0} {1}  (ground {2})", text = "{0} {1}（地面 {2}）" }
+PropPoints = { source = "{0} points", text = "{0} 个点" }
+PropStakes = { source = "{0} sticks", text = "{0} 个桩点" }
+PropNewLegs = { source = "New legs: {0} {1}", text = "新路段：{0} {1}" }
+PropTo = { source = "WIDTH TO #{0} ({1})", text = "到 #{0} 的宽度（{1}）" }
+PropSaved = { source = "Limit {0} {1} (saved {2})", text = "上限 {0} {1}（已保存 {2}）" }
+PropLimit = { source = "Limit {0} {1}", text = "上限 {0} {1}" }
+PropInOut = { source = "In {0} {1}   Out {2} {3}", text = "入口 {0} {1}   出口 {2} {3}" }
+PropLength = { source = "Length {0} {1}", text = "长度 {0} {1}" }
+PropGrade = { source = "Grade % from #{0} to #{1}", text = "从 #{0} 到 #{1} 的坡度（%）" }
+PropDelete = { source = "Delete {0}", text = "删除 {0} 个" }
+PropSure = { source = "Sure? delete {0}", text = "确认删除 {0} 个？" }
+PropRampCheck = { source = "{0}% over {1} {2}; all intermediate points within {3} {4} of the line.", text = "坡度 {0}%，长度 {1} {2}。所有中间点与坡线的偏差均在 {3} {4} 以内。" }
+PropRampOne = { source = "{0}% over {1} {2}: {3} stick would move, the most by {4} {5}.{6}", text = "坡度 {0}%，长度 {1} {2}。将移动 {3} 个桩点，最大移动量为 {4} {5}。{6}" }
+PropRampMany = { source = "{0}% over {1} {2}: {3} sticks would move, the most by {4} {5}.{6}", text = "坡度 {0}%，长度 {1} {2}。将移动 {3} 个桩点，最大移动量为 {4} {5}。{6}" }
+PropRampAgain = { source = " Press APPLY (or the ramp key) again to apply.", text = "再次点击“应用坡道”或按坡道快捷键即可应用。" }
+PropRampPlan = { source = " The first press only shows the plan.", text = "首次点击仅预览方案。" }
+PropRampTip = { source = "Grade the sticks between FROM and TO on an even slope ({0}).", text = "将起点与终点之间的桩点调为均匀坡度（{0}）。" }
+PropExact = { source = "Type an exact height ({0}) and press Enter or Set. Height shortcut: {1}.", text = "输入准确标高（{0}），然后按 Enter 或点击“设置”。标高快捷键：{1}。" }
+PropLocked = { source = "{0} (locked)", text = "{0}（已锁定）" }
+PropReplace = { source = "{0} (replaces {1})", text = "{0}（替换 {1} 个）" }
+PropEmpty = { source = "{0} (empty)", text = "{0}（空闲）" }
+PropPlant = { source = "Plant {0} in game", text = "在游戏中放置 {0} 个元素" }
+PropFeature = { source = "{0} {1} ({2})", text = "{0} {1}（{2}）" }
+UiPropsSureApplyRamp = { source = "Sure? apply ramp", text = "确认应用坡道？" }
+PropMovePoint = { source = "Move this point to where you stand, keeping its height ({0}).", text = "将此点移到你所在的位置，保持标高不变（{0}）。" }
+PropMoveStake = { source = "Move this stick to where you stand, keeping its height ({0}).", text = "将此桩点移到你所在的位置，保持标高不变（{0}）。" }
+PropCurvePoint = { source = "Snap to a curve ring on another road ({0}).", text = "吸附到另一条道路的曲线圆环（{0}）。" }
+PropCurveStake = { source = "Snap this stick onto the nearest curve ring of another colour's road ({0}).", text = "将此桩点吸附到其他颜色道路上最近的曲线圆环（{0}）。" }
+PropEdgePoint = { source = "Snap a pad point or road end to another road edge ({0}).", text = "将场坪点或道路端点吸附到另一条道路的边缘（{0}）。" }
+PropEdgeStake = { source = "Snap this pad stick or road end onto the nearest edge of another colour's road ({0}).", text = "将此场坪桩点或道路端点吸附到其他颜色道路最近的边缘（{0}）。" }
+PropRingsPoint = { source = "Create a new S&D road with a point at every ring ({0}).", text = "新建一条 S&D 道路，在每个圆环处添加一个点（{0}）。" }
+PropRingsStake = { source = "Plant a stick on every ring of this road's curves in a free colour ({0}).", text = "使用空闲颜色在此道路的每个曲线圆环处放置一个桩点（{0}）。" }
+PropLoopPoint = { source = "Close or open this road loop ({0}).", text = "闭合或打开此道路（{0}）。" }
+PropLoopStake = { source = "Make this road a closed loop, or tidy/unloop an existing loop ({0}).", text = "将此道路闭合，或整理、打开已有闭合道路（{0}）。" }
+PropSwapPoint = { source = "Swap the selected point with the next point on the loop ({0}).", text = "将所选点与闭合道路的下一点互换（{0}）。" }
+PropSwapStake = { source = "Swap this stick with the next one round its loop ({0}).", text = "将此桩点与闭合道路的下一桩点互换（{0}）。" }
+PlotBank = { source = "SUPERELEVATION{0}", text = "弯道超高{0}" }
+PlotBend = { source = "Select a road with a bend.", text = "请选择有弯道的道路。" }
+PlotRaise = { source = "No bank on this road. Select a bend and raise its bank.", text = "这条道路未设置超高。请选择弯道并增大超高。" }
+PlotLevel = { source = "lvl", text = "水平" }
+PlotFull = { source = "full", text = "全超高" }
+PlotHere = { source = "you {0}°", text = "当前位置 {0}°" }
+PlotLeft = { source = "left edge{0}", text = "左侧边缘{0}" }
+PlotFromPoint = { source = " (from point {0})", text = "（从点 {0} 起）" }
+PlotFrom = { source = " (from {0})", text = "（从 {0} 起）" }
+PlotPivot = { source = "{0} {1} x {2} {3}, turns on the spot", text = "{0} {1} x {2} {3}，可原地转向" }
+PlotRadius = { source = "{0} {1} x {2} {3}, R min {4}", text = "{0} {1} x {2} {3}，最小半径 {4}" }
+PlotTurn = { source = "turns in {0} {1}{2}{3}", text = "转弯直径 {0} {1}{2}{3}" }
+PlotPinned = { source = "  (pinned)", text = "（已固定）" }
+PlotManual = { source = "  (manual - Ctrl+R-click: follow road)", text = "（手动，Ctrl+右键跟随道路）" }
+PlotSnapPoint = { source = "SNAP point  H {0}", text = "吸附到点  标高 {0}" }
+PlotSnapRing = { source = "SNAP {0} {1} {2}", text = "吸附到 {0} {1} {2}" }
+PlotMoved = { source = "E {0}  N {1}  moved {2} {3}{4}", text = "E {0}  N {1}  已移动 {2} {3}{4}" }
+PlotPoints = { source = "  ({0} points)", text = "（{0} 个点）" }
+PlotSticks = { source = "  ({0} sticks)", text = "（{0} 个桩点）" }
+PlotDelta = { source = "dE {0}  dN {1}  ({2} {3}){4}", text = "dE {0}  dN {1}（{2} {3}）{4}" }
+PlotEdge = { source = "  MAP EDGE", text = "  地图边缘" }
+PropPadRun = { source = "{0} to {1}   {2} {3}{4}", text = "{0} 到 {1}   {2} {3}{4}" }
+PropUnavailable = { source = " (unavailable)", text = "（不可用）" }
+PropAutomatic = { source = " (auto)", text = "（自动）" }
+PropPadJoin = { source = "Join pad {0}", text = "连接场坪 {0}" }
+PropBlend = { source = "Blend {0} into {1} at {2} {3}. Keep the pad surface and the original point heights.", text = "在标高 {2} {3} 处将 {0} 平顺接入 {1}。保留场坪表面和原始点标高。" }
+PropJoined = { source = "Select {0} (joined)", text = "选择 {0}（已连接）" }
+PropPair = { source = "{0} #{1} to {2}", text = "{0} #{1} 到 {2}" }
+PropReason = { source = "{0}: {1}", text = "{0}：{1}" }
+PropJoin = { source = "Join {0}", text = "连接 {0}" }
+PropAutoEdge = { source = "Auto: {0} {1} from pad edge", text = "自动：距场坪边缘 {0} {1}" }
+PropFork = { source = "Junction {0} #{1} to {2} {3}", text = "交叉口 {0} #{1} 至 {2} {3}" }
+PropConnect = { source = "Join {0} #{1} to {2} {3}", text = "将 {0} #{1} 连接到 {2} {3}" }
+PropSegment = { source = "leg {0}", text = "路段 {0}" }
+PropVia = { source = "Via {0} {1}", text = "经过 {0} {1}" }
+PropRun = { source = "Transition {0} {1}{2}", text = "过渡长度 {0} {1}{2}" }
+PropRampMenu = { source = "Ramp: {0} > {1}  v", text = "坡道：{0} > {1}  v" }
+PropRampFrom = { source = "From {0}", text = "起点 {0}" }
+PropRampTo = { source = "To {0}", text = "终点 {0}" }
+PropSavedRamps = { source = "SAVED RAMPS ({0})", text = "已保存的坡道（{0}）" }
+PropSavedName = { source = "{0}: {1}{2}", text = "{0}：{1}{2}" }
+PropSavedGrade = { source = "{0}: {1} ({2}%){3}", text = "{0}：{1}（{2}%）{3}" }
+PropEdited = { source = " [edited]", text = "［已编辑］" }
+PropRampName = { source = "ramp", text = "坡道" }
+PropBakeHint = { source = "Bake this road's curves and banks into a pad of grade sticks in a free colour ({0}).", text = "使用空闲颜色，将此道路的曲线和超高烘焙为整平桩点场坪（{0}）。" }
+PropOlder = { source = "{0} older file{1} hidden (ALL FILES lists them)", text = "已隐藏 {0} 个较早的文件（点击“全部文件”查看）{1}" }
+PropNewRoad = { source = "New {0} road", text = "新建 {0} 道路" }
+PropSelectedPoints = { source = "{0} selected points", text = "已选 {0} 个点" }
+PropSelectedSticks = { source = "{0} selected sticks", text = "已选 {0} 个桩点" }
+PropSelectedOne = { source = "{0} {1}  ({2})", text = "{0} {1}（{2}）" }
+PlotShow = { source = "Click: show {0} in the world overlay. Overlay shortcut: {1}.", text = "点击在世界叠加层中显示 {0}。叠加层快捷键：{1}。" }
+PlotHide = { source = "Click: hide {0} in the world overlay. Overlay shortcut: {1}.", text = "点击在世界叠加层中隐藏 {0}。叠加层快捷键：{1}。" }
+PlotSelect = { source = "Click to select {0}. Double-click to zoom. Right-click for element actions.", text = "单击选择 {0}，双击缩放到该元素，右键打开元素菜单。" }
+PlotColour = { source = "Click: make {0} the active colour (EDIT: placement adds to it, CLEAR removes it); double-click zooms to it. The box on the left shows / hides it in the world. Right-click the name: its menu (rename, select all, zoom, hide on the map, {1}).", text = "单击将 {0} 设为当前颜色。编辑时放置的桩点会使用此颜色，清除则移除该颜色的桩点。双击缩放。左侧方框控制世界显示。右键单击名称可重命名、全选、缩放、在地图上隐藏或{1}。" }
+PlotUnlock = { source = "unlock: LOCKED, the map, the keys and New Road leave it alone", text = "解锁（锁定时地图、快捷键和新建道路均无法修改它）" }
+PlotLock = { source = "lock: no edits until unlocked", text = "锁定（解锁前无法编辑）" }
+PlotAngle = { source = "bank {0}°", text = "超高 {0}°" }
+PlotBranch = { source = "Linked branch from {0} {1}  ?  {2}", text = "连接支路，起始标高 {0} {1}  ?  {2}" }
+PlotExtend = { source = "Extend this end from {0} {1}  ?  {2}", text = "从此端延伸，起始标高 {0} {1}  ?  {2}" }
+PlotAddPoints = { source = "ADD  {0} point{1}", text = "添加 {0} 个点{1}" }
+PlotAddStakes = { source = "ADD  {0} stick{1}", text = "添加 {0} 个桩点{1}" }
+PlotReplacePoints = { source = "REPLACE  {0} point{1}", text = "替换为 {0} 个点{1}" }
+PlotReplaceStakes = { source = "REPLACE  {0} stick{1}", text = "替换为 {0} 个桩点{1}" }
+PropTransitionHelp1 = { source = "Actual vertical transition length(s) used by S&D surfaces, map and world overlay.", text = "实际竖曲线过渡长度，用于 S&D 曲面、地图和世界叠加层。" }
+PropTransitionHelp2 = { source = "Each grade break smooths the crest or sag where two road slopes meet into a parabola.", text = "两段坡道在变坡点相接时，以抛物线平滑坡顶或坡底。" }
+PropTransitionHelp3 = { source = "Formula: length = Vertical R x |slope change|, capped by 'Max grade length' (Settings) and half of each adjacent segment.", text = "长度 = 竖曲线半径 × 坡度变化的绝对值。上限取设置中的最大变坡长度和两个相邻路段各自长度的一半中的最小值。" }
+PropTransitionHelp4 = { source = "On a bend, In = entry (PC) and Out = exit (PT) each use their own slope change.", text = "弯道入口（PC）与出口（PT）分别按各自的坡度变化计算。" }
+PropRadiusHelp1 = { source = "Vertical curve radius (0 to 200 m or 0 to 656.16 ft). Press Enter to apply.", text = "竖曲线半径（0 至 200 m 或 0 至 656.16 ft）。按 Enter 应用。" }
+PropRadiusHelp2 = { source = "Larger radius = gentler, longer vertical transition (length = R x |grade_out - grade_in|).", text = "半径越大，过渡越平缓、越长（长度 = R × 出口与入口坡度差的绝对值）。" }
+PropRadiusHelp3 = { source = "If In/Out length does not grow, it is capped by 'Max grade length' in Settings or the adjacent segment length.", text = "若入口或出口长度不再增加，说明已达到设置中的最大变坡长度或相邻路段的长度限制。" }
+PropRadiusHelp4 = { source = "Entering a Vertical R replaces any manual Length override; 0 makes a sharp grade break.", text = "输入竖曲线半径会替换手动长度。输入 0 可直接变坡。" }
+PropManualHelp1 = { source = "Manual transition length (0 to 30 m or 0 to 98.42 ft). Press Enter to force a fixed length directly (replaces Vertical R).", text = "手动过渡长度（0 至 30 m 或 0 至 98.42 ft）。按 Enter 应用固定长度，替换竖曲线半径。" }
+PropManualHelp2 = { source = "Applies to both ends of a bend (still limited by adjacent segment lengths). 0 keeps a sharp break.", text = "弯道两端均采用此长度，仍受相邻路段长度限制。输入 0 可直接变坡。" }

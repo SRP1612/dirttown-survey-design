@@ -4,7 +4,7 @@ The next public release includes an opt-in Simplified Chinese preview. Continue 
 
 ## In-game translation progress
 
-All 14 planned groups have a source pass on `feature/localization-51`. The catalogs now contain 2,534 paired messages, up from 748. This count measures extracted messages. Every row still needs in-game review in both editions.
+All 14 planned groups have a source pass on `feature/localization-51`. The catalogs now contain 2,651 paired messages, up from 748. This count measures extracted messages. Every row still needs in-game review in both editions.
 
 | Area | Groups covered | What to compare in English and zh-CN |
 |---|---|---|
@@ -26,9 +26,11 @@ The source audit matched all 166 distinct single-literal Say calls in survey_des
 
 The follow-up after `7261228` covers all 46 project action labels and 26 fixed game-stake actions, plus generated history for named ramps, selections, colours and new or extended roads and pads. Confirm Undo and Redo show the same action before and after a language switch. Include a partial Undo with blocked coordinates, creation with a size or offset, a split refusal, a missing original stake and a bake refusal with a suggested section. Compare the HUD with the map banner. Check the original label and numeric fields in logs. Test a rebound shortcut, a rejected edit step and a cut-off message.
 
+The map follow-up after `b31e8f2` covers generated Properties readings and key hints, grade and ramp confirmation, named ramps, pad and fork joins, planting destinations, legend hints, drag and selection feedback, the vehicle footprint and superelevation graph. Compare English with zh-CN on the same road. Check a manual loop and unlinked stick, two different vertical transition lengths, the ground placeholder, and a saved ramp after editing. Switch languages before swapping occupied planting colours. Verify that the original names, counts, units, bindings and selection survive. Inspect clipping in the graph legend, long hints and narrow Properties panel. These are source changes only.
+
 ## Builder handoff
 
-Use the clean tip of `feature/localization-51` in `survey_design_l10n`. Include the follow-up work after `b94a0f3`, starting with `fa4f00a` and continuing through the history and compound message changes. Preserve the active playtest checkout. The owner assigned compilation and packaging to the playtest thread or designated builder.
+Use the clean tip of `feature/localization-51` in `survey_design_l10n`. Include the follow-up work after `b94a0f3`, starting with `fa4f00a` and continuing through the map readings and Properties changes. Preserve the active playtest checkout. The owner assigned compilation and packaging to the playtest thread or designated builder.
 
 From this checkout run the following in order, recording exit codes and the source revision. Stop on a failure. Earlier work-in-progress binaries and native results do not verify this tip.
 
