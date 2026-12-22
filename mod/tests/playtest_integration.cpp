@@ -249,6 +249,84 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
             std::ifstream file(W(name),std::ios::binary);
             return std::string(std::istreambuf_iterator<char>(file),{});
         };
+        // Automatic host, then a late guest with a different bank. No file
+        // picker, settings writes or game edits may be needed for this path.
+        coop::ResetSession();
+        coop::ready=true; coop::sessionPlayer=0;
+        coop::Network().connected=true;
+        REQUIRE(frame() && coop::state.automatic.design);
+        const auto initial=coop::state.automatic.design;
+        REQUIRE(transfer() && coop::state.automatic.survey);
+        const auto gridBytes=coop::state.automatic.survey;
+        const auto rev=coop::state.revision;
+        g_bankE[key]=bank::DegToPct(24);
+        REQUIRE(frame());
+        coop::state.automatic.due=0;
+        REQUIRE(frame() && coop::state.revision>rev && coop::state.automatic.survey==gridBytes);
+        const auto updated=coop::state.automatic.design;
+        const auto code=coop::state.inputCode;
+        REQUIRE(updated && updated!=initial && coop::state.path.empty());
+        // Run the real protocol over two memory queues. The receiver must
+        // reconstruct both streams before the fixture switches to guest mode.
+        struct TestLink {
+            uint64_t self,host=1,lobby=1;
+            std::vector<uint64_t> peers;
+            std::vector<std::string> inbox;
+            TestLink* other=nullptr;
+            bool Send(uint64_t id,const std::string& data) {
+                if (id!=other->self) return false;
+                other->inbox.push_back(data);
+                return true;
+            }
+            bool Receive(uint64_t& id,std::string& data) {
+                if (inbox.empty()) return false;
+                id=other->self;
+                data=std::move(inbox.front());
+                inbox.erase(inbox.begin());
+                return true;
+            }
+        };
+        TestLink server{1,1,1,{5}}, client{5,1,1,{1}};
+        server.other=&client; client.other=&server;
+        syncwire::Wire receiver;
+        owners::Table permissions;
+        permissions.on=true; permissions.mask[1]=1u<<4;
+        coop::Network().PublishRules(owners::Serialise(permissions));
+        for (uint64_t ms=10;ms<1500 && !receiver.survey;ms+=16) {
+            coop::Network().Tick(server,ms);
+            receiver.Tick(client,ms);
+        }
+        REQUIRE(receiver.connected && receiver.design && receiver.survey);
+        REQUIRE(*receiver.design==*updated && *receiver.survey==*gridBytes);
+        REQUIRE(receiver.rules==owners::Serialise(permissions));
+        coop::ResetSession();
+        api.Session=[](int* p){ *p=4; return 1; };
+        coop::ready=true; coop::sessionPlayer=4;
+        coop::Network()=std::move(receiver);
+        g_atSite="downloaded_copy"; // a custom map's folder differs on the guest
+        g_bankE[key]=1;
+        REQUIRE(transfer() && coop::state.grid && coop::state.inputCode==code);
+        {
+            coop::Frame scope;
+            REQUIRE(LiveSticks(&g_design,&g_liveSig,&scope) && coop::viewing);
+            RefreshGeometry(); scope.Ready();
+            REQUIRE(coop::Matches() && coop::SharedGround() && g_bankE[key]==bank::DegToPct(24));
+        }
+        REQUIRE(g_bankE[key]==1 && !coop::viewing && !settingWrites && !splitCalls);
+        pool[0][2].z+=1;
+        REQUIRE(frame() && !coop::state.compatible);
+        pool[0][2].z-=1;
+        REQUIRE(frame() && coop::state.compatible);
+        coop::Network().connected=false;
+        REQUIRE(frame() && !coop::Active() && g_bankE[key]==1);
+        event.name="manual"; MapEdit(event);
+        REQUIRE(!coop::enabled && !coop::ready);
+        event.name="auto"; MapEdit(event);
+        REQUIRE(coop::enabled);
+        g_atSite="sync_fixture";
+        coop::ResetSession();
+        api.Session=[](int* p){ *p=0; return 1; };
+        g_bankE[key]=bank::DegToPct(12.5);
         event.name = "export"; MapEdit(event);
         REQUIRE(coop::Active() && transfer() && coop::state.revision==1);
         const auto firstPath = coop::state.path;
@@ -858,6 +936,31 @@ static int TestNativeUndoSafety() {
         return gfn::Edit(g_areas, op) && refresh();
     };
     auto move = [&] { return MoveStick(0,1,10,10,NAN,2) && refresh(); };
+    {   // Direct writes skip the game's apply. While hosting they must flag the colour for the guests.
+        std::vector<uint64_t> store(0x163C0/8+1);
+        auto* g = reinterpret_cast<uint8_t*>(store.data());
+        const auto offset = std::exchange(dtg::g_areasOff,0x1650u);
+        const auto shareWas = std::exchange(gfn::g_share,true);
+        auto* fixture = areas;
+        areas = reinterpret_cast<Area*>(g+0x1650);
+        memcpy(g+0x1650+0x42c,&step,sizeof step); memcpy(g+0x1650+0x448,&gap,sizeof gap);
+        splitAreas = areas;
+        auto& sent = g[0x1A79];
+        g[0x163B8] = g[0x1A5C] = 1; // in a session, not the host
+        REQUIRE(reset() && move() && !sent);
+        g[0x15B39] = 1;
+        REQUIRE(reset() && move() && sent==1);
+        sent = 0; Undo();
+        REQUIRE(sent==1 && pool[0][1].z==0);
+        sent = 0;
+        REQUIRE(refresh() && SetHeights({{0,1,2,11}})==1 && sent==1);
+        sent = 0;
+        REQUIRE(reset() && MoveAllSticks(1,1)==3 && sent==1); // only colours that hold stakes
+        sent = 0; gfn::g_share = false;
+        REQUIRE(reset() && move() && !sent); // unknown game code: never write
+        dtg::g_areasOff = offset; gfn::g_share = shareWas;
+        areas = splitAreas = fixture;
+    }
     REQUIRE(reset() && move() && game(1,gfn::kPlant,0,10,0));
     Undo(); REQUIRE(pool[0][1].z==10 && pool[1][0].z==0 && g_undo.Size()==1 && g_redo.Empty());
     REQUIRE(game(1,gfn::kPull,1));
@@ -1562,12 +1665,24 @@ int wmain(int argc, wchar_t** argv) {
         REQUIRE(values["show hud"]=="Ctrl+Home" && values["show keys"]=="Ctrl+End");
         REQUIRE(values["world detail"]=="Ctrl+F2" && values["show in world"]=="Ctrl+F3");
         REQUIRE(values["area survey"]=="Ctrl+F4" && values["import design"]=="Ctrl+Insert");
+        values["cycle slip"]="Ctrl+Shift+End";
+        MoveSlipKey(root); // already migrated excavator controls
+        REQUIRE(values["cycle slip"]=="Ctrl+Shift+Home" && values["show hud"]=="Ctrl+Home");
+        REQUIRE(SaveBinding("cycle slip","Ctrl+Shift+End").empty());
+        MoveSlipKey(root);
+        REQUIRE(values["cycle slip"]=="Ctrl+Shift+End"); // deliberately restored
+        values["cycle slip"]="Alt+H";
+        MoveSlipKey(root+"\\custom");
+        REQUIRE(values["cycle slip"]=="Alt+H");
         values["show hud"]="Ctrl+U";
         MoveExcavatorKeys(root);
         REQUIRE(values["show hud"]=="Ctrl+U"); // intentionally restored after upgrade
         values = {{"show hud","Ctrl+U"}, {"show keys","none"}, {"show in world","Ctrl+O or Alt+K"},
                   {"show map","Ctrl+Shift+Home"}, {"world detail","Alt+A"}, {"area survey","ctrl + l"}};
         MoveExcavatorKeys(root+"\\custom");
+        values["cycle slip"]="Ctrl+Shift+End";
+        MoveSlipKey(root+"\\conflict");
+        REQUIRE(values["cycle slip"]=="Ctrl+Shift+End");
         REQUIRE(values["show hud"]=="Ctrl+U" && values["show map"]=="Ctrl+Shift+Home");
         REQUIRE(values["show keys"]=="none" && values["world detail"]=="Alt+A");
         REQUIRE(values["show in world"]=="Ctrl+O or Alt+K" && values["area survey"]=="Ctrl+F4");
@@ -2411,7 +2526,55 @@ key="I / K"
     };
     api.version = 5;
     static bool online = false, shortcut = false;
-    api.Session = [](int*) { return int(online); };
+    static int sessionPlayer = 0;
+    api.Session = [](int* player) { if (player) *player = sessionPlayer; return int(online); };
+    {
+        // The site and guest role stay the same as the join assigns a real number.
+        online = true;
+        auto ownersFrame = [&] { mpown::Frame(&api, MOD, 1, false); };
+        sessionPlayer = -123456;
+        ownersFrame();
+        REQUIRE(mpown::g_online && !mpown::g_host && !mpown::g_on && mpown::g_player == -1);
+        sessionPlayer = 4;
+        ownersFrame();
+        REQUIRE(mpown::g_player == 4 && !mpown::g_host && !mpown::g_on);
+        REQUIRE(!mpown::GuestSnapshot());
+        mpown::g_from = "example_owners.txt";
+        mpown::g_table.on = true;
+        mpown::g_table.mask[1] = 1u << 4;
+        const char* legend = mpown::Legend(1);
+        REQUIRE(mpown::GuestSnapshot() && legend && strstr(legend, "snapshot"));
+        owners::Table live;
+        live.on=true; live.mask[1]=1u<<7;
+        REQUIRE(mpown::LiveRules(owners::Serialise(live)) && mpown::HasLiveRules());
+        REQUIRE(Guest() && !CurrentToolAccess().EditPoints(false));
+        REQUIRE(strstr(mpown::Legend(1),"7") && mpown::g_table.mask[1]==(1u<<4));
+        REQUIRE(!mpown::LiveRules("invalid") && !mpown::HasLiveRules());
+        REQUIRE(strstr(mpown::Legend(1),"snapshot"));
+        sessionPlayer = 7;
+        ownersFrame();
+        REQUIRE(mpown::g_player == 7 && !mpown::g_host && !mpown::g_on);
+        REQUIRE(mpown::LiveRules(owners::Serialise(live)) && Guest()); // native permission only
+        mpown::LiveRules("");
+        mpown::g_err = "invalid colour";
+        REQUIRE(!mpown::GuestSnapshot() && !mpown::Legend(1));
+        sessionPlayer = owners::kMaxPlayer + 1;
+        ownersFrame();
+        REQUIRE(mpown::g_player == -1 && !mpown::g_host && !mpown::g_on);
+        sessionPlayer = 0;
+        ownersFrame();
+        REQUIRE(mpown::g_host && !mpown::GuestSnapshot() && !mpown::g_on);
+        REQUIRE(!Guest() && CurrentToolAccess().EditPoints(false));
+        const auto readSession = api.Session;
+        api.Session = [](int*) { return 1; }; // online but the loader did not supply an ID
+        ownersFrame();
+        REQUIRE(Guest() && !CurrentToolAccess().LocalColours());
+        REQUIRE(mpown::g_player == -1 && !mpown::g_host && !mpown::g_on);
+        api.Session = readSession;
+        online = false;
+        mpown::Frame(&api, MOD, 0, false);
+        REQUIRE(!mpown::g_online && !mpown::g_host && !mpown::g_player && !mpown::Legend(1));
+    }
     api.KeyPressed = [](const char*, const char* key) { return int(shortcut && !strcmp(key, "independent design")); };
     using Choice = mapview::SourceChoice;
     int run = 0;
@@ -2781,6 +2944,74 @@ key="I / K"
                          importing ? "same-load Save As resumes import" : "same-load Save As resumes clear");
         }
         gfn::g_edit = nullptr; splitAreas = nullptr; g_areas = 0; g_live = false; g_imp = {};
+    }
+    // The site can first look solo, then report host for the rest of the load.
+    // Repeated autosaves must not pin the edit cursor behind the first write.
+    {
+        load("hostroad");
+        REQUIRE(g_saveSolo && !g_independent);
+        std::array<stake::Stick, 3> road{};
+        for (int i = 0; i < 3; ++i) road[i] = {float(10*i),0,10,10,0,uint32_t(i+1)};
+        for (int a = 0; a < 8; ++a) areas[a] = {1, 1, 0, 0, 0};
+        const auto end = uintptr_t(road.data()+road.size());
+        areas[1] = {1, 4, uintptr_t(road.data()), end, end};
+        g_areas = uintptr_t(areas);
+        g_fromSticks = g_live = true;
+        REQUIRE(LiveSticks(&g_design, &g_liveSig) && g_design.Stakes() == 3);
+        online = true;
+        append("save: wrote x/saves/hostroad.save at tick 10\n");
+        g_followAt = 0;
+        FollowSave();
+        mapview::MapEvent width{mapview::MapEvent::WholeRoadWidth};
+        width.refs = {{1,1}};
+        width.value = "4";
+        MapEdit(width);
+        sessionCheck(g_roadWidths.size() == 3 && DefaultWidth(g_design.f.front()) == 4 && g_undo.Size() == 1,
+                     "host can set whole road width after an autosave");
+        append("save: wrote x/saves/hostroad.save at tick 20\nsave: wrote x/saves/hostroad.save at tick 30\n");
+        mapview::MapEvent unlink{mapview::MapEvent::PathAutoSnap};
+        unlink.area = 1; unlink.refs = {{1,1}}; unlink.road = false;
+        MapEdit(unlink);
+        sessionCheck(roadpath::HasId(g_roadPaths.col[1].unlinked, 1) && g_undo.Size() == 2 &&
+                     g_saveWrites.next == g_logText.size(), "host can unlink across consecutive autosaves");
+        sessionPlayer = 2;
+        width.value = "5";
+        MapEdit(width);
+        sessionCheck(g_undo.Size() == 2 && strstr(g_hud.msg, "only the host"), "guest edits remain refused");
+        g_mapOpen = true;
+        REQUIRE(MapInView());
+        mapview::MapEvent localLock{mapview::MapEvent::LockColour};
+        localLock.area = 2;
+        MapEdit(localLock);
+        REQUIRE(Locked(2));
+        MapEdit(localLock);
+        REQUIRE(!Locked(2));
+        sessionPlayer = 0;
+        MapEdit(localLock);
+        REQUIRE(!Locked(2)); // Host locks still require Edit.
+        g_mapOpen = false;
+        MapEdit(mapview::MapEvent{mapview::MapEvent::Undo});
+        REQUIRE(g_roadPaths.col[1].unlinked.empty() && g_roadWidths.size() == 3);
+        MapEdit(mapview::MapEvent{mapview::MapEvent::Undo});
+        REQUIRE(g_roadWidths.empty() && g_undo.Empty());
+        MapEdit(mapview::MapEvent{mapview::MapEvent::Redo});
+        MapEdit(mapview::MapEvent{mapview::MapEvent::Redo});
+        REQUIRE(g_saveQ.Flush(5000) && g_saveQ.TakeFailures().empty());
+        append("save: wrote x/saves/hostroad.save at tick 40");
+        REQUIRE(!PrepareNativeMutation());
+        std::string report;
+        LogCoopStakes(report);
+        REQUIRE(report.find("last=partial-log save_solo=1 named=1") != report.npos && report.find("hostroad") == report.npos);
+        append("\nsave: wrote x/saves/otherroad.save at tick 50\nsave: wrote x/saves/hostroad.save at tick 60\n");
+        REQUIRE(!PrepareNativeMutation());
+        report.clear();
+        LogCoopStakes(report);
+        REQUIRE(report.find("last=pending-save-as") != report.npos);
+        load("hostroad");
+        sessionCheck(g_roadWidths.size() == 3 && g_roadWidths.at(bank::RoadWidthKey(1,1,1)) == 4 &&
+                     roadpath::HasId(g_roadPaths.col[1].unlinked, 1), "host edits survive undo, redo and reload");
+        online = false;
+        g_areas = 0; g_live = false;
     }
     load("first", true);
     REQUIRE(g_saveSolo && g_restorePoints && !g_independent);

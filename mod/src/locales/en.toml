@@ -460,3 +460,11 @@ QtyOrig = "ORIG"
 QtyMoved = "MOVED"
 QtySlope = "SLOPE"
 QtyDesign = "DESIGN"
+
+# Multiplayer access and survey slip views
+MapGuestView = "Select and inspect the host's game stakes."
+MapGuestEdit = "Only the host can edit game stakes in S&D. Guests can use the game's stick tool where allowed."
+MapMinimap = "Minimap lines"
+MapMinimapTip = "Show road lines and pad outlines on the survey slip. Hidden map elements stay hidden."
+SlipLite = "LITE"
+SlipFull = "FULL"

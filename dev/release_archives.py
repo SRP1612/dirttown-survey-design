@@ -17,9 +17,11 @@ standalone = complete["PREVIEW"]
 EDITIONS = {"standalone": standalone["write_standalone"], "complete": complete["write_complete"]}
 
 
-def check_contents(names, edition):
+def check_contents(names, edition, *, beta=False):
     """Reject installer scripts and nested archives even if a writer adds one."""
     allowed = {".dll", ".txt", ".pdf", ".toml"} if edition != "tools" else {".py", ".txt"}
+    if beta:
+        allowed.discard(".pdf")
     for name in names:
         if name.endswith("/") or (edition == "tools" and name == "LICENSE"):
             continue
@@ -69,10 +71,10 @@ def check_public_set(folder, version):
 def check_edition(path, edition, version, *, beta=False):
     """Compare individual files, independent of ZIP timestamps and compression."""
     expected = BytesIO()
-    EDITIONS[edition](expected, version, ZIP_STORED)
+    EDITIONS[edition](expected, version, ZIP_STORED, beta=beta)
     with ZipFile(expected) as ref, ZipFile(path) as actual:
         if beta:  # Only dev/beta.py asks for this. Public paths always check the identity.
-            check_contents(actual.namelist(), edition)
+            check_contents(actual.namelist(), edition, beta=True)
         else:
             check_public_archive(actual, edition)
         if sorted(actual.namelist()) != sorted(ref.namelist()):
@@ -83,7 +85,7 @@ def check_edition(path, edition, version, *, beta=False):
                 raise ValueError(f"{path.name}: stale or modified {name}")
             if name.endswith("/version.dll") and version.encode() + b"\0" not in data:
                 raise ValueError(f"{path.name}: missing candidate version in {name}")
-        if not any(n.endswith("/GUIDE.pdf") for n in actual.namelist()):
+        if not beta and not any(n.endswith("/GUIDE.pdf") for n in actual.namelist()):
             raise ValueError(f"{path.name}: missing PDF guide")
 
 

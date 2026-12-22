@@ -1118,6 +1118,18 @@ A road of 3+ sticks with a bend (e.g. the screenshot's R1-R2-R3), Cut / fill on 
       X m").
 
 ## Multiplayer: group owners (needs a multiplayer session; community feedback)
+- [ ] MP-MOVE. Host a test copy with a guest watching the same stakes, first with S&D on the guest, then without it.
+      In S&D the host moves one stake, raises one by 1 m, uses Move All, then Undoes each. The guest must see every change
+      within about a second with no native stick edit in between, and an S&D guest returns to Design view MATCH.
+      The guest's game log shows `sticks area N from the host` for each. Offline tests cover the flag, not delivery.
+- [ ] MP-REJOIN. With two guests, one drops its connection and returns, then leaves and a third player joins. Kick one player
+      and repeat. Each S&D guest must reach MATCH without the host rehosting. Include a joiner who downloads mods first.
+      Repeat once on a custom map whose folder name differs from its title.
+- [ ] MP-AUTO. Host a test copy with Game stakes. Join using the same beta without exchanging files.
+      Confirm File > Auto sync is on and the guest sees Design view MATCH. Change only a bank and a colour rule.
+      Check the revision, the guest bank and live Ctrl+G rules. Compare Original HOST codes and quantities after
+      the survey completes. Rejoin with a different slot. Check manual fallback, resume and a guest without S&D.
+      Repeat with seven guests and record paired F8s on any mismatch. Check local settings again after leaving.
 All of these except P1 need two games in one session; we cannot run them ourselves. Ask testers for the host's
 `mods\modloader.log` lines starting `survey_design: group owners`.
 - [ ] P1. **Single player unchanged.** No `group owners` lines in the log except after pressing Ctrl+G; Ctrl+G opens
@@ -1133,10 +1145,11 @@ All of these except P1 need two games in one session; we cannot run them ourselv
       (Red = HOST) do not. Red = ALL again: they work.
 - [ ] P6. **Host never refused.** With every group = HOST and checking on, the host's own stick tool, map edits and
       import all work.
-- [ ] P7. **Guest's view.** Guest presses Ctrl+G: "You are player N". With the host's `share\<save>_owners.txt` in
-      the guest's `import\` and READ AGAIN: the groups show the host's choices; map legend shows "edit: ...".
-- [ ] P8. **Rejoin.** A guest leaves and joins again: does it keep its number? (log "group owners: in a session as
-      player N" on the guest).
+- [ ] P7. **Guest's view.** Switch off Auto sync and compare Ctrl+G with F8. An unassigned guest sees a waiting message. Without a valid
+      rules file, permissions are unknown. Put the host's `share\<save>_owners.txt` in the guest's `import\` and
+      choose Read again. Verify the panel and restricted map labels identify an imported copy.
+- [ ] P8. **Rejoin.** Reconnect on the same site with a different slot. Check that Ctrl+G follows the current
+      player number, including guests 4 through 7 on an eight-player server. Retry P4 and P5 with the current number.
 - [ ] P9. **No side effects.** With checking on for a whole session: no desync, stalls or dropped players; the
       game's own log shows no "malformed" or "refused" net lines it did not show before.
 

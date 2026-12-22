@@ -39,6 +39,8 @@ required uploads or deadlines. Keep internal test plans and release sign-off sep
    the native, integration, smoke and disposable install checks. Keep the numbered
    folders under `%LOCALAPPDATA%\SurveyDesign\Beta` across releases and checkouts.
    The next number follows the highest local or synced beta. Use one build machine.
+   All three private beta ZIPs omit the PDF and link to the online guide.
+   Public release packages still include the PDF. Keep earlier numbered ZIPs intact.
 2. **Verify an existing beta.** Start here for a named build. Run
    `release.bat beta --verify B001` with the actual number. Review the exact
    editions, START-HERE, notes and private Discord draft. The normal four-part S&D

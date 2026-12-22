@@ -23,13 +23,28 @@ struct Stamp {
     uint64_t layout=0, geometryRev=0;
     unsigned groundRev=0;
     bool hasSurvey=false;
-    double half=0, cut=0, fill=0, reach=0, tolerance=0, gridCell=0, tonnes=0;
+    double half=0, cut=0, fill=0, reach=0, tolerance=0, gridCell=0, tonnes=0, trim=0;
     bool operator==(const Stamp&) const = default;
 };
 static Stamp Inputs(uint64_t layout) {
     return {layout,g_geomRev,g_egRev,LocalSurvey(),g_roadHalf,g_cutSlope,
-            g_fillSlope,g_slopeReach,g_map.tolerance,cell,density};
+            g_fillSlope,g_slopeReach,g_map.tolerance,cell,density,g_padMaxEdge};
 }
+using Bytes = std::shared_ptr<const string>;
+struct SurveyWork {
+    Bytes attachment;
+    std::shared_ptr<eg::Grid> grid;
+    uint64_t ground = 0;
+};
+struct Automatic {
+    bool enabled=false, triedSurvey=false;
+    uint64_t due=0, ground=0;
+    unsigned groundRev=0;
+    Stamp latest;
+    Bytes design, survey;
+    std::shared_ptr<eg::Grid> copying;
+    std::shared_ptr<SurveyWork> worker;
+};
 struct Transfer {
     bool ok = false, cancelled = false;
     std::shared_ptr<Snapshot> decoded;
@@ -51,14 +66,20 @@ struct Session {
     Stamp published;
     bool settingsMatch=false, overridesMatch=false;
     string inputCode;
+    Automatic automatic;
 };
 static Session state;
 static saveio::Queue io;
 
 static bool Active() { return state.player >= 0; }
-static void Stop() { state = {}; }
+static void Stop() {
+    if (state.automatic.enabled && !state.player) Network().Publish({}, {}, {});
+    state = {};
+}
+static void AutoReset() { if (state.automatic.enabled) Stop(); }
 static bool Published() {
-    return state.revision && state.published == Inputs(state.layout.signature) &&
+    return state.revision && (!state.automatic.enabled || state.automatic.design) &&
+           state.published == Inputs(state.layout.signature) &&
            !state.requested && !state.pending && !g_pruneAt && !g_importBusy && !g_clearBusy;
 }
 static bool Matches() {
@@ -68,7 +89,8 @@ static bool Matches() {
 static const eg::Grid* SharedGround() {
     if (!Active() || !state.host.ground) return nullptr;
     if (state.player) return Matches() ? state.grid.get() : nullptr;
-    return LocalSurvey() && state.published.groundRev == g_egRev ? &g_eg.Result() : nullptr;
+    return LocalSurvey() && state.published.groundRev == g_egRev &&
+           (!state.automatic.enabled || Published()) ? &g_eg.Result() : nullptr;
 }
 static uint64_t QuantityKey() {
     if (!Active() || !state.revision || (state.player && !viewing)) return 0;
@@ -112,6 +134,18 @@ static string Status(bool details = true) {
     if (details && !s.player && !s.path.empty()) status += "\n" + SaveLeaf(s.path);
     return status;
 }
+static void BeginSession(int player) {
+    auto& s = state;
+    s.player = player;
+    s.site = g_atSite;
+    s.save = g_atSave;
+    if (!player) {
+        FILETIME time;
+        GetSystemTimeAsFileTime(&time);
+        s.code = std::to_string(10000000 + ((uint64_t(time.dwHighDateTime) << 32 | time.dwLowDateTime)
+                                         ^ GetCurrentProcessId()) % 90000000);
+    }
+}
 static void Start(const string& action, const string& selected = {}) {
     const int player = Player();
     if (player < 0 || (player ? action!="open" : action!="export" && action!="survey")) return;
@@ -121,17 +155,7 @@ static void Start(const string& action, const string& selected = {}) {
     }
     auto& s = state;
     if (s.pending || s.requested || (Active() && (s.player!=player || s.site!=g_atSite || s.save!=g_atSave))) return;
-    if (!Active()) {
-        s.player = player;
-        s.site = g_atSite;
-        s.save = g_atSave;
-        if (!player) {
-            FILETIME time;
-            GetSystemTimeAsFileTime(&time);
-            s.code = std::to_string(10000000 + ((uint64_t(time.dwHighDateTime) << 32 | time.dwLowDateTime)
-                                             ^ GetCurrentProcessId()) % 90000000);
-        }
-    }
+    if (!Active()) BeginSession(player);
     if (player) s.path = selected;
     s.requested = true;
     s.includeSurvey = action=="survey";
@@ -259,18 +283,36 @@ static void Finish(Session& s) {
     s.host = Describe(*snap);
     s.inputCode = s.host.Code();
 }
+#include "sync_bridge.h"
 inline void Frame::Live(const std::vector<stake::Stick> (&groups)[8], unsigned roads, uint64_t hash) {
+    if (AutoActive()) {
+        if (!Active() && !g_atSite.empty() && g_atSite!="site" && !g_independent && g_fromSticks && !g_trial) {
+            const int player=Player();
+            if (player>=0) {
+                BeginSession(player);
+                state.automatic.enabled=true;
+                state.note="Waiting for stakes";
+            }
+        }
+    } else AutoReset();
     if (!Active()) return;
     auto& s = state;
     if (s.player != Player() || s.site != g_atSite || s.save != g_atSave || g_independent || !g_fromSticks || g_trial) {
         Stop();
         return;
     }
-    if (g_pruneAt || g_importBusy || g_clearBusy) return;
+    if (g_pruneAt || g_importBusy || g_clearBusy) {
+        if (s.automatic.enabled && !s.player) PausePublication(s);
+        return;
+    }
     const bool changed = s.raw != hash || !s.layout.signature;
     if (changed) { s.raw = hash; s.layout = Identify(groups,roads); }
     bool received = false;
-    if (!io.Busy()) {
+    if (s.automatic.enabled) {
+        if (s.player) received=ReceiveDesign(s);
+        else if (s.layout.signature) publish=true;
+        else PausePublication(s);
+    } else if (!io.Busy()) {
         if (s.pending) {
             Finish(s);
             if (!Active()) return;
@@ -296,7 +338,7 @@ inline void Frame::Live(const std::vector<stake::Stick> (&groups)[8], unsigned r
     verify = changed || received;
     Exchange(applied->view);
     viewing = true;
-    s.note = "Host snapshot";
+    s.note = s.automatic.enabled ? "Synced" : "Host snapshot";
 }
 inline void Frame::Ready() {
     auto& s = state;
@@ -306,7 +348,11 @@ inline void Frame::Ready() {
         s.overridesMatch = effective.overrides == s.host.overrides;
     }
     if (applied && !Matches()) s.note = "Design differs. Check F8.";
+    else if (applied && s.automatic.enabled && s.host.ground && !s.grid)
+        s.note = s.automatic.triedSurvey && !s.automatic.worker ?
+            "Survey rejected. Quantities LOCAL" : "Design synced. Receiving survey";
     if (!publish || !Active() || s.player) return;
+    if (s.automatic.enabled) { PublishDesign(s); return; }
     if (s.includeSurvey && !LocalSurvey()) { s.note = "Survey unavailable. Export design only."; return; }
     auto snap = std::make_shared<Snapshot>(Current(s.layout));
     snap->code=s.code; snap->site=Digest(s.site); snap->revision=s.revision+1;

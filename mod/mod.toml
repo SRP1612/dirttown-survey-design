@@ -21,6 +21,16 @@ default = "Ctrl+End"
 help = "Shows or hides a card of every key this mod uses."
 
 [[setting]]
+name = "cycle slip"
+default = "Ctrl+Shift+Home"
+help = "Show the next survey slip view: Full, Lite or Minimap only."
+
+[[setting]]
+name = "minimap lines"
+default = "on"
+help = "Show visible roads and pad outlines on the survey slip minimap."
+
+[[setting]]
 name = "hud corner"
 default = "top left"
 help = "Where the survey slip sits: top left, top right, bottom left or bottom right."
@@ -463,7 +473,7 @@ help = "Where everything the mod writes goes (exports, share files, original gro
 [[setting]]
 name = "group owners"
 default = "Ctrl+G"
-help = "Multiplayer: opens the group owners panel. The host picks which players may edit each grade stick group (colour); the host's game then drops guests' stick edits on groups that are not theirs. A guest sees its player number and the host's copy there."
+help = "Open Group owners. The host chooses which players may edit each colour with the game's stick tool. Guests see their player number and receive the host's rules with Auto sync on. A manual copy also works."
 
 [[setting]]
 name = "playtest mode"

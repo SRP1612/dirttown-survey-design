@@ -456,3 +456,11 @@ QtyOrig = { source = "ORIG", text = "原始地面" }
 QtyMoved = { source = "MOVED", text = "移动距离" }
 QtySlope = { source = "SLOPE", text = "边坡" }
 QtyDesign = { source = "DESIGN", text = "设计面" }
+
+# Multiplayer access and survey slip views
+MapGuestView = { source = "Select and inspect the host's game stakes.", text = "选择并查看主机的游戏标桩。" }
+MapGuestEdit = { source = "Only the host can edit game stakes in S&D. Guests can use the game's stick tool where allowed.", text = "只有主机能在 S&D 中编辑游戏标桩。获准的玩家可以使用游戏自带的标桩工具。" }
+MapMinimap = { source = "Minimap lines", text = "小地图线条" }
+MapMinimapTip = { source = "Show road lines and pad outlines on the survey slip. Hidden map elements stay hidden.", text = "在测量单的小地图上显示道路和场坪轮廓。地图上已隐藏的要素仍然隐藏。" }
+SlipLite = { source = "LITE", text = "精简" }
+SlipFull = { source = "FULL", text = "完整" }

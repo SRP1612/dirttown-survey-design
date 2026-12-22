@@ -14,17 +14,18 @@ STAGE = MOD / "build/complete"
 DLL = STAGE / "build/v4/version.dll"
 
 
-def write_complete(archive, version, compression=ZIP_DEFLATED):
+def write_complete(archive, version, compression=ZIP_DEFLATED, *, beta=False):
     guide = ROOT / "docs/GUIDE.pdf"
-    if not guide.exists() or any((ROOT / "docs" / n).stat().st_mtime > guide.stat().st_mtime
-                                 for n in ("GUIDE.md", "build_manual.py")):
+    if not beta and (not guide.exists() or any(
+            (ROOT / "docs" / n).stat().st_mtime > guide.stat().st_mtime
+            for n in ("GUIDE.md", "build_manual.py"))):
         raise SystemExit("Run python docs/build_manual.py before packaging.")
     inputs = [MOD / "mod.toml", MOD / "build.bat", MOD / "native_build.py", *MOD.joinpath("src").glob("*.*"),
               HERE / "prepare.py", HERE / "loader.patch"]
     if not DLL.is_file() or any(p.stat().st_mtime > DLL.stat().st_mtime for p in inputs):
         raise SystemExit("Missing or stale Complete DLL. Run mod\\build.bat complete.")
     with ZipFile(archive, "w", compression=compression) as z:
-        folder = PREVIEW["write_edition"](z, DLL, "Complete", version)
+        folder = PREVIEW["write_edition"](z, DLL, "Complete", version, beta=beta)
         z.write(STAGE / "LICENSE", folder + "licenses/Dirt Town Mod Loader.txt")
         z.write(STAGE / "third_party/imgui-1.92.9-docking/LICENSE.txt", folder + "licenses/Dear ImGui.txt")
 

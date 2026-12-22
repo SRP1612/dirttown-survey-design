@@ -29,6 +29,7 @@ struct Values {
     std::string volumeUnits = "auto";
     std::string language = "en";
     std::string hudCorner = "top left";
+    bool minimapLines = true;
     double editStep = 0.1;
     int undoSteps = 50;
 
@@ -93,6 +94,7 @@ inline constexpr SettingMeta kSettings[] = {
     {"readout units", "Readout units", "Units & HUD", "", "Metric (m, cm, m2, km/h) or standard (ft, in, ft2, mph) across all saves. Files stay metric.", false},
     {"volume units", "Volume units", "Units & HUD", "", "Auto follows readout units (metric m3, standard yd3). Choose m3 or yd3 to override.", false},
     {"language", "Language (pilot)", "Units & HUD", "", "en = English. zh-CN = Simplified Chinese for drawing controls and selected survey slip readings. Missing text or glyphs use English.", false},
+    {"minimap lines", "Minimap lines", "Units & HUD", "", "Show road lines and pad outlines on the survey slip. Hidden map elements stay hidden.", false},
     {"hud corner", "HUD corner", "Units & HUD", "", "Corner of the screen for the survey slip.", false},
     {"edit step", "Edit step", "Units & HUD", "m", "Raise / lower step in metres (0.02..5.0, snapped to 0.02 m).", false},
     {"undo steps", "Max undo steps (1-500)", "Units & HUD", "", "Press Enter to apply. Lowering this limit drops the oldest undo and redo steps for both sources.", false},
@@ -141,7 +143,7 @@ inline Choices ChoicesFor(const char* name) {
     if (!strcmp(name, "volume units")) return {kVolumeUnits, 3, false};
     if (!strcmp(name, "hud corner")) return {kHudCorners, 4, false};
     if (!strcmp(name, "design vehicle")) return {kDesignVehicles, 6, false};
-    if (!strcmp(name, "road curves") || !strcmp(name, "blades follow curves") || !strcmp(name, "bank auto transition")) return {kOnOff, 2, true};
+    if (!strcmp(name, "minimap lines") || !strcmp(name, "road curves") || !strcmp(name, "blades follow curves") || !strcmp(name, "bank auto transition")) return {kOnOff, 2, true};
     return {};
 }
 
@@ -214,6 +216,7 @@ inline std::string CurrentValueString(const std::string& name, const Values& cur
     if (key == "volume units") return cur.volumeUnits;
     if (key == "language") return cur.language;
     if (key == "hud corner") return cur.hudCorner;
+    if (key == "minimap lines") return cur.minimapLines ? "on" : "off";
     if (key == "edit step") return FormatNum(cur.editStep, 2);
     if (key == "undo steps") return std::to_string(cur.undoSteps);
     if (key == "road half width") return FormatNum(cur.roadHalfWidth, 2);
@@ -335,7 +338,7 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
             res.message = "Roadway width set to " + res.normalizedValue + " m. " + warning;
         return res;
     }
-    if (key == "road curves" || key == "blades follow curves" || key == "bank auto transition") {
+    if (key == "minimap lines" || key == "road curves" || key == "blades follow curves" || key == "bank auto transition") {
         bool b = false;
         if (!parseBool(&b)) return reject("expected on or off");
         res.ok = true; res.normalizedValue = b ? "on" : "off"; return res;

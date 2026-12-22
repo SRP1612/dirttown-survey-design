@@ -117,7 +117,9 @@ def compile_and_test(work):
     batch(r"mod\tests\run_tests.bat", "run")
 
 
-def welcome(number):
+def welcome(number, evidence_url=None):
+    evidence_destination = (f"the private Beta Evidence request at\n{evidence_url}"
+                            if evidence_url else "the private Beta Evidence request in\n#beta-builds.")
     return f"""Survey and Design | Private beta {number}
 
 Play as you normally would. Tell us what you built or what felt off in #beta-chat.
@@ -128,6 +130,8 @@ Before playing
 Close Dirt Town. Back up the previous mod, saves, mod_configs and any custom
 survey folder together. Play on a copy. Restore the whole set to roll back.
 Choose one edition and follow its README. Never overwrite an unknown DLL.
+Illustrated guide online
+https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.md
 Ctrl+End opens the key card by default. Look for BETA {number} in its heading.
 
 If something goes wrong
@@ -137,8 +141,8 @@ If you have a clip, a short one around the problem is plenty.
 
 Optional evidence
 Press F8 at the time, wait a few seconds, then Esc > Open Dumps Folder.
-Review the ZIP before sending it via the private Beta Evidence request in
-#beta-builds. Include the local capture time and time zone in your report.
+Review the ZIP before sending it via {evidence_destination}
+Include the local capture time and time zone in your report.
 For multiplayer, matching host and guest captures can help.
 
 Optional recorder
@@ -174,6 +178,13 @@ def inspect_archive(path, edition, revision):
 
 def package(work, out, info, notes):
     number = info["beta"]
+    links = BETA / "links.json"
+    evidence_url = None
+    if links.is_file():
+        evidence_url = json.loads(links.read_text("utf-8-sig"))["evidence"]
+        if not evidence_url.startswith("https://www.dropbox.com/request/") or re.search(r"[\s<>]", evidence_url):
+            raise ValueError(f"Check the Dropbox evidence link in {links}")
+    instructions = welcome(number, evidence_url)
     writers = runpy.run_path(str(work / "dev/release_archives.py"))
     downloads = out / "Downloads"
     downloads.mkdir()
@@ -181,15 +192,15 @@ def package(work, out, info, notes):
     for edition in EDITIONS:
         path = downloads / archive_name(number, edition)
         if edition == "Plugin":
-            writers["standalone"]["write_plugin"](path)
+            writers["standalone"]["write_plugin"](path, beta=True)
         else:
-            writers["EDITIONS"][edition.lower()](path, number)
+            writers["EDITIONS"][edition.lower()](path, number, beta=True)
         with ZipFile(path, "a", compression=ZIP_DEFLATED) as z:
             prefix = z.namelist()[0].rsplit("/", 1)[0] + "/"
-            z.writestr(prefix + "BETA.txt", welcome(number))
-            writers["check_contents"](z.namelist(), edition.lower())
+            z.writestr(prefix + "BETA.txt", instructions)
+            writers["check_contents"](z.namelist(), edition.lower(), beta=True)
         info["dll_sha256"][edition] = inspect_archive(path, edition, info["revision"])
-    (downloads / "START-HERE.txt").write_text(welcome(number), encoding="utf-8")
+    (downloads / "START-HERE.txt").write_text(instructions, encoding="utf-8")
     (downloads / "WHATS-NEW.txt").write_text(f"S&D private beta {number}\n\n{notes}\n", encoding="utf-8")
     sums = "\n".join(policy.checksums(sorted(downloads.iterdir()))) + "\n"
     (downloads / "SHA256SUMS").write_bytes(sums.encode())

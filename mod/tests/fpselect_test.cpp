@@ -1,4 +1,5 @@
 #include "../src/fpselect.h"
+#include "../src/tool_access.h"
 #include <cstdio>
 using namespace fpselect;
 int main() {
@@ -109,6 +110,32 @@ int main() {
           h.Update(false,4.6,0.25,true,levelSector)==Gesture::Cancel, "scrolling leg width then releasing over Level cannot level");
     check(openMenu() && h.Update(true,4.4,0.25,true,-1,1)==Gesture::Page && h.Update(true,4.45,0.25,true,-1,1)==Gesture::Page &&
           h.page==0 && h.Update(false,4.5,0.25,true,7)==Gesture::Pick, "turning back restores the first page");
+    for (ToolAccess access : {ToolAccess{true, 2, false}, ToolAccess{true, -1, false}, ToolAccess{true, 0, true}}) {
+        const bool edit = access.EditPoints(false);
+        check(!edit && !access.StartTracking(), "guest, joining and snapshot views are read-only");
+        auto openView = [&]() {
+            h.Update(true, 6, .25, true, -1, 0, edit);
+            return h.Update(true, 6.3, .25, true, -1, 0, edit)==Gesture::Open && !h.editsAllowed;
+        };
+        check(openView() && h.Update(false,6.4,.25,true,selectSector,0,edit)==Gesture::Pick, "guest hub selects");
+        for (int page : {0,roadPage}) for (int i=0; i<sectorCount; ++i) {
+            check(openView(), "guest can inspect the wheel");
+            if (page) check(h.Update(true,6.4,.25,true,selectSector,1,edit)==Gesture::Page, "guest can turn pages");
+            check(h.Update(true,6.5,.25,true,i,2,edit)==Gesture::None && !h.TakeSteps(), "guest scroll does not edit");
+            check(h.Update(false,6.6,.25,true,i,0,edit)==Gesture::Cancel, "guest release after scroll");
+            check(openView(), "guest reopens");
+            if (page) h.Update(true,6.4,.25,true,selectSector,1,edit);
+            check(h.Update(false,6.5,.25,true,i,0,edit)==Gesture::Cancel, "guest release cannot edit");
+        }
+    }
+    check(openMenu() && h.Update(true,4.4,.25,true,0,1,false)==Gesture::None &&
+          h.Update(false,4.5,.25,true,7,0,true)==Gesture::Cancel, "permission loss blocks an active hold");
+    check(openMenu() && h.Update(true,4.4,.25,true,7,0,false)==Gesture::None &&
+          h.Update(false,4.5,.25,true,7,0,true)==Gesture::Cancel, "regaining access cannot turn a disabled release into Delete");
+    check(h.Update(true,5,.25,true,-1,0,false)==Gesture::None &&
+          h.Update(false,5.1,.25,true,-1,0,false)==Gesture::Tap, "guest tap selects");
+    check(openMenu() && h.Update(false,4.4,.25,true,placeSector,0,false)==Gesture::Cancel, "role change on Place release");
+    check(openMenu() && h.editsAllowed && h.Update(false,4.4,.25,true,placeSector)==Gesture::Pick, "fresh host hold restores edits");
     std::printf("fpselect: %d checks, %d failed\n", count, failures);
     return failures ? 1 : 0;
 }

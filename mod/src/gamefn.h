@@ -32,6 +32,7 @@ using RebuildFn = void (*)(void* g, int area);
 using EditFn = bool (*)(void* g, const void* op);
 inline RebuildFn g_rebuild = nullptr;
 inline EditFn g_edit = nullptr;
+inline bool g_share = false;                  // the host's "send this area" flags check out (Share)
 
 // the game's 28-byte stick edit (dev/research/stick_functions.md section 1)
 #pragma pack(push, 1)
@@ -48,7 +49,7 @@ enum Kind : uint8_t { kPlant = 0, kPull = 1, kSteps = 2, kMode = 3, kClear = 4 }
 
 inline bool Init(const MLApi* ml, const char* mod) {
     using namespace dtg;
-    g_ok = false; g_height = nullptr; g_rebuild = nullptr; g_edit = nullptr;
+    g_ok = false; g_height = nullptr; g_rebuild = nullptr; g_edit = nullptr; g_share = false;
     const char* id = ml && ml->version >= 3 && ml->game_id ? ml->game_id : "";
     const FnBuild* fb = nullptr;
     for (auto& r : kFnBuilds) if (!strcmp(r.id, id)) fb = &r;
@@ -60,12 +61,17 @@ inline bool Init(const MLApi* ml, const char* mod) {
     const bool h = Is(kHeight, kHeightPat) && Is(kHeight + 11, kHeightPat2);
     const bool r = Is(kRebuild, kRebuildPat);
     const bool e = Is(kEdit, kEditPat) && Is(kEdit + 0x21, kEditPat2);
+    // The logged apply sets a bit per area once these three session bytes say this game is the host:
+    // cmp [g+163B8], cmp [g+1A5C], cmp [g+15B39], or [g+1A79]. The send loop reads and clears the same byte.
+    g_share = Is(0x11C50FB, "4180bdb863010000") && Is(0x11C5105, "4180bd5c1a000000") && Is(0x11C510F, "4180bd395b010000") &&
+              Is(0x11C5460, "410885791a0000") && Is(0xBEFE50, "0fb68a791a0000");
     if (h) g_height = (HeightFn)(g_ib + kHeight);
     if (r) g_rebuild = (RebuildFn)(g_ib + kRebuild);
     if (e) g_edit = (EditFn)(g_ib + kEdit);
     g_ok = h && r;
     if (ml) ml->Log(mod, "gamefn: design height %s, rebuild %s, stick edit %s", h ? "found" : "PATTERN MISMATCH",
                     r ? "found" : "PATTERN MISMATCH", e ? "found" : "PATTERN MISMATCH");
+    if (ml && !g_share) ml->Log(mod, "gamefn: host sharing PATTERN MISMATCH: guests will not see S&D stake moves or heights until another edit");
     return g_ok;
 }
 
@@ -131,6 +137,19 @@ inline bool Height(uintptr_t areas, int area, double x, double z, float* h) {
 inline bool Rebuild(uintptr_t areas, int area) {
     if (!g_rebuild || !areas || area < 0 || area > 7 || !Sane(areas)) return false;
     __try { g_rebuild((void*)(areas - dtg::g_areasOff), area); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    return true;
+}
+// A direct write to a stick (a move or a height) skips the game's apply, which is what tells a host's game to send
+// the area. Without this a guest keeps the old stakes until the next native edit of that colour. Sets the bit the
+// game uses for height steps: the whole area goes out on the next paced send, so a drag cannot flood the link.
+// Nothing is written unless the game itself says it is hosting. Same thread and conditions as the game's own write.
+inline bool Share(uintptr_t areas, int area) {
+    if (!g_share || area < 0 || area > 7 || !Sane(areas)) return false;
+    const uintptr_t g = areas - dtg::g_areasOff;
+    uint8_t session = 0, ready = 0, host = 0;
+    if (!dtg::Rd(g + 0x163B8, &session) || !dtg::Rd(g + 0x1A5C, &ready) || !dtg::Rd(g + 0x15B39, &host) ||
+        !session || !ready || !host) return false;
+    __try { *(uint8_t*)(g + 0x1A79) |= uint8_t(1u << area); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
     return true;
 }
 // a stick edit through the game (validated, logged, rebuilt, sent to the host in a net game); true = applied / queued
