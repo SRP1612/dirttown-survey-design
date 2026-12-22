@@ -39,6 +39,8 @@ def check(plan, partial=False):
 
 
 def verify_github(plan):
+    import release_archives
+
     policy.require_tag(plan.version)
     tag = "v" + plan.version
     refs = policy.git("ls-remote", "--tags", "origin", f"refs/tags/{tag}", f"refs/tags/{tag}^{{}}")
@@ -53,6 +55,7 @@ def verify_github(plan):
             run("gh", "release", "download", tag, "--pattern", archive.name, "--dir", tmp)
         if policy.checksums([Path(tmp) / p.name for p in plan.archives]) != policy.checksums(plan.archives):
             raise ValueError("GitHub download checksum mismatch")
+        release_archives.check_public_set(Path(tmp), plan.version)
     print("Verified GitHub tag and all downloads.")
     return release["url"]
 

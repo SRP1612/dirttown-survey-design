@@ -1,4 +1,5 @@
 """Regression checks for version-specific sign-off exceptions."""
+from io import BytesIO
 import sys
 import tempfile
 import unittest
@@ -50,6 +51,56 @@ class PlayerReference(unittest.TestCase):
 
 
 class EditionArchives(unittest.TestCase):
+    headings = b"KEYS\0KEYS - S&D POINTS\0"
+
+    def test_public_identity_is_independent_of_version_and_docs(self):
+        import release_archives as archives
+
+        for edition in ("plugin", "standalone", "complete"):
+            folder = "mods/survey_design/" if edition == "plugin" else f"SurveyDesign-{edition.title()}-test/"
+            dll = "survey_design.dll" if edition == "plugin" else "version.dll"
+            for data, error in (
+                (self.headings, None),
+                (self.headings + b"KEYS  |  BETA B007\0", "private beta identity BETA B007"),
+                (b"KEYS - S&D POINTS  |  BETA B1000\0", "private beta identity BETA B1000"),
+                (self.headings + b"B007-9062d728-ffc8fd074f48\0", "private beta identity B007-"),
+                (b"KEYS\0", "missing public Keys heading"),
+                (b"KEYS - S&D POINTS\0", "missing public Keys heading"),
+            ):
+                with self.subTest(edition=edition, data=data), ZipFile(BytesIO(), "w") as z:
+                    z.writestr(folder + dll, b"1.1.0.0\0" + data)
+                    z.writestr(folder + "README.txt", b"Old BETA B007 notes")
+                    if error:
+                        with self.assertRaisesRegex(ValueError, error):
+                            archives.check_public_archive(z, edition)
+                    else:
+                        archives.check_public_archive(z, edition)
+                        z.writestr(folder + "BETA.txt", b"private")
+                        with self.assertRaisesRegex(ValueError, "BETA.txt"):
+                            archives.check_public_archive(z, edition)
+
+    def test_private_plugin_cannot_replace_reviewed_archives_or_pass_gate(self):
+        import release_archives as archives
+
+        def beta_plugin(path):
+            with ZipFile(path, "w") as z:
+                z.writestr("mods/survey_design/survey_design.dll", self.headings + b"BETA B007\0")
+
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(archives.EDITIONS, clear=True), \
+                patch.dict(archives.standalone, write_plugin=beta_plugin), patch.object(archives.policy, "archive_names",
+                    return_value={"plugin": "plugin.zip", "tools": "tools.zip"}):
+            folder = Path(tmp)
+            plugin = folder / "plugin.zip"
+            plugin.write_bytes(b"reviewed")
+            with self.assertRaisesRegex(ValueError, "private beta identity"):
+                archives.package(folder)
+            self.assertEqual(plugin.read_bytes(), b"reviewed")
+            self.assertFalse((folder / "tools.zip").exists())
+            beta_plugin(plugin)
+            report = gate.Report()
+            gate.check_dist(report, "1.1.0.0", folder)
+            self.assertIn("private beta identity", str(report.sections))
+
     def test_release_rejects_scripts_and_nested_archives(self):
         import release_archives as archives
 
@@ -63,7 +114,7 @@ class EditionArchives(unittest.TestCase):
 
         def writer(out, version, compression):
             with ZipFile(out, "w", compression=compression) as z:
-                z.writestr("SurveyDesign-Standalone-test/version.dll", version.encode() + b"\0")
+                z.writestr("SurveyDesign-Standalone-test/version.dll", version.encode() + b"\0" + self.headings)
                 z.writestr("SurveyDesign-Standalone-test/GUIDE.pdf", b"guide")
                 z.writestr("SurveyDesign-Standalone-test/README.txt", b"readme")
 

@@ -1,6 +1,7 @@
 """Stage the full release set, using the same packaging as preview builds."""
 from io import BytesIO
 from pathlib import Path
+import re
 import runpy
 import sys
 import tempfile
@@ -35,12 +36,42 @@ def check_contents(names, edition):
             raise ValueError(f"{edition}: expected version.dll and README.txt in the edition folder")
 
 
+def check_public_archive(archive, edition):
+    """Private betas share the release version and writers, but have their own identity."""
+    names = archive.namelist()
+    check_contents(names, edition)
+    if edition == "tools":
+        return
+    dlls = [name for name in names if name.lower().endswith(".dll")]
+    if edition == "plugin" and dlls != ["mods/survey_design/survey_design.dll"]:
+        raise ValueError("plugin: expected only mods/survey_design/survey_design.dll")
+    dll = dlls[0]
+    data = archive.read(dll)
+    # beta.snapshot generates both the Keys suffix and the support-log revision.
+    # Reject either even when a clean title also appears elsewhere in the DLL.
+    marker = re.search(rb"BETA B[0-9]{3,}|B[0-9]{3,}-[0-9a-f]{8}-[0-9a-f]{12}\x00", data)
+    if marker:
+        identity = marker[0].rstrip(b"\0").decode("ascii")
+        raise ValueError(f"{dll}: private beta identity {identity} in public package. Rebuild with release.bat build.")
+    for title in (b"KEYS", b"KEYS - S&D POINTS"):
+        if title + b"\0" not in data:
+            raise ValueError(f"{dll}: missing public Keys heading {title.decode('ascii')!r}")
+    if any(Path(name).name.lower() == "beta.txt" for name in names):
+        raise ValueError(f"{edition}: private BETA.txt in public package")
+
+
+def check_public_set(folder, version):
+    for edition, name in policy.archive_names(version).items():
+        with ZipFile(folder / name) as archive:
+            check_public_archive(archive, edition)
+
+
 def check_edition(path, edition, version):
     """Compare individual files, independent of ZIP timestamps and compression."""
     expected = BytesIO()
     EDITIONS[edition](expected, version, ZIP_STORED)
     with ZipFile(expected) as ref, ZipFile(path) as actual:
-        check_contents(actual.namelist(), edition)
+        check_public_archive(actual, edition)
         if sorted(actual.namelist()) != sorted(ref.namelist()):
             raise ValueError(f"{path.name}: unexpected edition layout or wrong build")
         for name in ref.namelist():
@@ -67,13 +98,14 @@ def package(out):
                 tools.write(src, "tools/" + src.name)
             tools.writestr("tools/README.txt", standalone["text_copy"](ROOT / "tools/README.md"))
             tools.write(ROOT / "LICENSE", "LICENSE")
-        for edition, name in names.items():
-            with ZipFile(stage / name) as archive:
-                check_contents(archive.namelist(), edition)
+        check_public_set(stage, version)
         for name in names.values():
             (stage / name).replace(out / name)
             print("Built", out / name)
 
 
 if __name__ == "__main__":
-    package(ROOT / "dist")
+    try:
+        package(ROOT / "dist")
+    except ValueError as exc:
+        sys.exit(f"Packaging stopped: {exc}")

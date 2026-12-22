@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch, Mock
+from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import release
@@ -320,19 +321,41 @@ class Publication(unittest.TestCase):
             self.assertEqual(release.main(), 1)
             publish.assert_not_called()
 
+    def assert_download_rejected(self, download, reason):
+        with patch.object(policy, "require_tag"), patch.object(policy, "git", side_effect=["abc refs/tags/v0.9.4.0", "abc"]), \
+             patch.object(release.subprocess, "check_output", return_value=json.dumps(
+                 dict(isDraft=False, isPrerelease=False, url=packet.GITHUB + "/releases/tag/v0.9.4.0"))), \
+             patch.object(release, "run", side_effect=download):
+            with self.assertRaisesRegex(ValueError, reason):
+                release.verify(PATCH)
+        self.assertFalse((PATCH.folder / "verified.md").exists())
+
     def test_github_mismatch_blocks_verification(self):
         PATCH.folder.mkdir(parents=True)
         for p in PATCH.archives:
             p.write_bytes(b"reviewed")
         def download(*args):
             (Path(args[-1]) / args[-3]).write_bytes(b"changed")
-        with patch.object(policy, "require_tag"), patch.object(policy, "git", side_effect=["abc refs/tags/v0.9.4.0", "abc"]), \
-             patch.object(release.subprocess, "check_output", return_value=json.dumps(
-                 dict(isDraft=False, isPrerelease=False, url=packet.GITHUB + "/releases/tag/v0.9.4.0"))), \
-             patch.object(release, "run", side_effect=download):
-            with self.assertRaisesRegex(ValueError, "checksum mismatch"):
-                release.verify(PATCH)
-        self.assertFalse((PATCH.folder / "verified.md").exists())
+        self.assert_download_rejected(download, "checksum mismatch")
+
+    def test_matching_download_hashes_cannot_certify_a_private_build(self):
+        PATCH.folder.mkdir(parents=True)
+        for edition, name in policy.archive_names(PATCH.version).items():
+            with ZipFile(self.root / "dist" / name, "w") as z:
+                if edition == "tools":
+                    z.writestr("tools/README.txt", b"tools")
+                elif edition == "plugin":
+                    z.writestr("mods/survey_design/survey_design.dll", b"0.9.4.0\0KEYS  |  BETA B007\0")
+                else:
+                    folder = f"SurveyDesign-{edition.title()}-test/"
+                    z.writestr(folder + "version.dll", b"0.9.4.0\0KEYS\0KEYS - S&D POINTS\0")
+                    z.writestr(folder + "README.txt", b"readme")
+
+        def download(*args):
+            name = args[-3]
+            (Path(args[-1]) / name).write_bytes((self.root / "dist" / name).read_bytes())
+
+        self.assert_download_rejected(download, "private beta identity")
 
     def test_discord_requires_proof_confirmation_and_single_delivery(self):
         PATCH.folder.mkdir(parents=True)

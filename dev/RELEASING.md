@@ -226,6 +226,11 @@ verified capture. Keep private data, raw dumps and unreviewed images out of publ
 1. Commit the candidate sources. Run `release.bat build` to compile the plugin and Standalone
    with `mod\build.bat both`, run `standalone_smoke.bat`, then build and smoke-test Complete.
    `package.bat` regenerates the HTML and PDF guide and stages all four ZIPs without installing.
+   Packaging, the release gate and GitHub download verification check all three game DLLs
+   for the plain `KEYS` and `KEYS - S&D POINTS` headings. A numbered beta label, private
+   revision or `BETA.txt` blocks the public package even if the version matches.
+   If a local Keys window still shows a beta number, compare the installed DLL hash
+   with the DLL inside the verified ZIP and the private beta manifest.
    Check the generated HTML into Git. Test the editions separately on disposable copies.
 
    | Download | File in `dist\` | Nexus |
