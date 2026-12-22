@@ -1622,6 +1622,9 @@ static std::string g_volumeUnits = "auto";
 static bool g_yd3 = false;
 static double VolU(double m3) { return g_yd3 ? m3 * readout::cubicYardsPerCubicMetre : m3; }
 static const char* VolUnit() { return g_yd3 ? "yd\xC2\xB3" : "m\xC2\xB3"; }
+static void ReadLanguage() {
+    l10n::language = std::max(0, settings_spec::LanguageIndex(SettingStr("language")));
+}
 static void ReadUnits() {
     readout::standard = settings_spec::TrimLower(SettingStr("readout units")) == "standard";
     const auto u = settings_spec::TrimLower(SettingStr("volume units"));
@@ -6010,6 +6013,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             g_grades = turn::MakeGrades(SettingNum("grade ok percent", 15), SettingNum("grade max percent", 25));
             const bool wasStandard = readout::standard;
             ReadUnits();
+            ReadLanguage();
             if (wasStandard != readout::standard) {
                 // Discard pending text in the old units, keeping the design and active tracking intact.
                 g_typing = false;
@@ -6415,12 +6419,13 @@ static void SlipNote(const char* text) {
     ImGui::PopStyleColor();
 }
 // ------------------------------------------------------------------ frame: the slip
-static void Row(ImDrawList* dl, const char* label, const char* value, ImU32 col = paper::kInk) {
+static void Row(ImDrawList* dl, const char* label, const char* value, ImU32 col = paper::kInk,
+                ImFont* labelFace = paper::fBold, ImFont* valueFace = paper::fMonoBold) {
     using namespace paper;
     ImVec2 p = ImGui::GetCursorScreenPos(); float full = ImGui::GetContentRegionAvail().x, rh = std::floor(22 * S());
     ImVec2 ls, vs;
-    { Font f(fBold, kCaps); ls = ImGui::CalcTextSize(label); dl->AddText(ImVec2(p.x, p.y + std::floor((rh - ls.y) * 0.5f)), kMuted, label); }
-    Font fv(fMonoBold, kMono * 1.1f); vs = ImGui::CalcTextSize(value);
+    { Font f(labelFace, kCaps); ls = ImGui::CalcTextSize(label); dl->AddText(ImVec2(p.x, p.y + std::floor((rh - ls.y) * 0.5f)), kMuted, label); }
+    Font fv(valueFace, kMono * 1.1f); vs = ImGui::CalcTextSize(value);
     if (ls.x + vs.x + 12 * S() > full) {   // too long for one line (e.g. "Green pad" + "cut 147  fill 5978 m3"): value on its own line
         const auto lines = testguide::BreakFit(value, full, [](const std::string& t) { return ImGui::CalcTextSize(t.c_str()).x; });
         float y = p.y + rh + std::floor((rh - vs.y) * 0.5f);
@@ -8003,6 +8008,7 @@ static settings_spec::Values SettingsSnapshot() {
     settings_spec::Values v;
     v.readoutUnits = readout::standard ? "standard" : "metric";
     v.volumeUnits = g_volumeUnits;
+    v.language = l10n::codes[l10n::language];
     v.hudCorner = settings_spec::kHudCorners[g_corner];
     v.editStep = std::clamp(std::round(SettingNum("edit step", .1) / .02) * .02, .02, 5.0);
     v.undoSteps = int(g_undo.Cap()); v.roadHalfWidth = g_roadHalf; v.roadWidthM = g_roadWidth;
@@ -10448,13 +10454,19 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 ToStake(dl, h);
                 snprintf(v, sizeof v, "%.3f", readout::Length(h.sy)); Row(dl, "DESIGN", v);
             }
+            const auto here = l10n::Resolve(l10n::SlipHere, fBold);
+            auto hereRow = [&](l10n::Message msg, ImU32 colour, double depth = 0) {
+                auto value = l10n::Resolve(msg, fMonoBold);
+                if (depth > 0) snprintf(v, sizeof v, "%s %.2f", value.text, readout::Length(depth));
+                Row(dl, here.text, depth > 0 ? v : value.text, colour, here.font, value.font);
+            };
             if (h.here && h.ground) {
                 // ground above the design: cut. The game's own design height when it is known (what its grid shows)
                 double d = h.elev - (h.gameH ? h.gameHv : h.hereDesign);
-                if (std::fabs(d) < 0.03) Row(dl, "HERE", "ON GRADE", IM_COL32(40, 120, 50, 255));
-                else { snprintf(v, sizeof v, "%s %.2f", d > 0 ? "CUT" : "FILL", readout::Length(std::fabs(d))); Row(dl, "HERE", v, d > 0 ? kRed : IM_COL32(40, 80, 160, 255)); }
-            } else if (h.hereTrimmed) Row(dl, "HERE", "pad trimmed", kRed);
-            else Row(dl, "HERE", "off design");
+                if (std::fabs(d) < 0.03) hereRow(l10n::SlipOnGrade, IM_COL32(40, 120, 50, 255));
+                else hereRow(d > 0 ? l10n::SlipCut : l10n::SlipFill, d > 0 ? kRed : IM_COL32(40, 80, 160, 255), std::fabs(d));
+            } else if (h.hereTrimmed) hereRow(l10n::SlipTrimmed, kRed);
+            else hereRow(l10n::SlipOutside, kInk);
             if (h.bankHere) {                                    // the design cross-slope where you stand on a banked road
                 if (h.bankQ < 0.05) snprintf(v, sizeof v, "level");
                 else snprintf(v, sizeof v, "%.1f\xC2\xB0 up %s", bank::PctToDeg(h.bankQ), Point(float(h.bankUp)));

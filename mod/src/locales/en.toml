@@ -1,0 +1,11 @@
+# Display text only. The widget IDs and numeric formatting live in C++.
+SlipHere = "HERE"
+SlipOnGrade = "ON GRADE"
+SlipCut = "CUT"
+SlipFill = "FILL"
+SlipTrimmed = "pad trimmed"
+SlipOutside = "off design"
+PadNew = "New pad"
+PadCorners = "2 corners"
+PadFreeform = "Freeform"
+PadShapeTip = "Two clicks on opposite corners make a rectangle; freeform lets you click the outline (double-click or Enter to finish)."

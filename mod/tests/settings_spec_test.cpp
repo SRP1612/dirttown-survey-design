@@ -90,6 +90,9 @@ int main() {
         const Choices ch = ChoicesFor(m.name);
         for (int i = 0; i < ch.count; i++) { auto r = ValidateSetting(m.name, ch.items[i]); assert(r.ok && r.normalizedValue == ch.items[i]); }
     }
+    assert(ChoicesFor("language").count == 2 && v.language == "en");
+    assert(ValidateSetting("language", " ZH-cn ").normalizedValue == "zh-CN");
+    assert(!ValidateSetting("language", "unknown").ok);
     assert(ChoicesFor("readout units").count == 2 && v.readoutUnits == "metric" && v.volumeUnits == "auto");
     assert(ValidateSetting("readout units", " Standard ").normalizedValue == "standard");
     assert(!ValidateSetting("readout units", "unknown").ok);

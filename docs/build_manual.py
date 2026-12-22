@@ -848,6 +848,7 @@ def build_html(md_text: str) -> str:
     .main {{ margin: 0; padding: 0; }}
     .layout {{ display: block; }}
     .table-wrap {{ overflow: visible; }}
+    #settings-reference + p + .table-wrap td:first-child {{ overflow-wrap: normal; }}
     thead th {{ white-space: normal; }}
     thead th, tbody td {{ padding: 5px 7px; }}
     table {{ font-size: 12px; }}

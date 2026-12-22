@@ -12,6 +12,7 @@ set LOADER=%~dp0vendor
 set GAME=C:\Program Files (x86)\Steam\steamapps\common\Dirt Town
 call "%LOADER%\tools\vsenv.bat" || exit /b 1
 cd /d "%~dp0"
+python -I locales.py || exit /b 1
 if not exist build\imgui mkdir build\imgui
 set "SDK_BIN=%ProgramFiles(x86)%\Windows Kits\10\bin"
 rem Recompile both shaders on every build. cmd's dir cannot expand a wildcard in a parent directory.

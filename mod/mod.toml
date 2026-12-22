@@ -206,6 +206,11 @@ default = "metric"
 help = "Global readouts: metric (m, cm, m2, km/h) or standard (ft, in, ft2, mph). Files and INI values stay metric."
 
 [[setting]]
+name = "language"
+default = "en"
+help = "Language pilot. en = English, zh-CN = Simplified Chinese for pad drawing and HERE. Missing text or glyphs use English."
+
+[[setting]]
 name = "volume units"
 default = "auto"
 help = "Cut / fill volumes: auto follows readout units (metric m3, standard yd3). Choose m3 or yd3 to override."

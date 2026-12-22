@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-130 scenarios cover 83 map event names, 95 settings and 15 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+131 scenarios cover 83 map event names, 96 settings and 15 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -246,6 +246,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Expect** Equal-priority labels settle without swapping or flickering. Where both fit, the road ID keeps its place when the pad returns. Each cut or fill line stays with its ID. Selecting the pad gives its point priority and shows its crosshair and ID.
 - **UI and guide capture** Record the approach and several stationary seconds. Keep both IDs in view through the reveal, small camera movements and selection. Capture the road alone, both labels and the selected pad. Distinguish range changes from flicker.
 - **Actions and defaults** `CycleWorldDetail`, `World`, `Select`, `world detail = Ctrl+F2`, `show in world = Ctrl+F3`
+
+### Simplified Chinese language pilot
+
+[`display.language`](checklist/controls.toml) · [Map settings](../docs/GUIDE.md#map-settings) · [settings_spec_test](../mod/tests/settings_spec_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp), [standalone_smoke](../mod/tests/standalone_smoke.cpp)
+
+- **Try** On a disposable site with a pad, choose zh-CN in Settings > Units & HUD. Open Edit > Draw > New pad and hover the shape toggle. Begin a rectangle, right-click to cancel and walk across cut and fill. Restore en.
+- **Expect** The controls still toggle and cancel without planting. HERE keeps the correct direction, colour and depth. Missing glyphs fall back to English. Restoring en leaves the design and units unchanged.
+- **UI and guide capture** Capture the selected language, pad controls, wrapped tooltip and slip at cut and fill. Check for missing glyphs or clipping and record the game language.
+- **Actions and defaults** `Setting`, `language = en`
 
 ### Survey slip
 

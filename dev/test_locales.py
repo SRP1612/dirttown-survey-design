@@ -1,0 +1,31 @@
+"""Run with python -I dev/test_locales.py from the checkout root."""
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mod"))
+import locales
+
+
+class CatalogTests(unittest.TestCase):
+    def test_preserve_utf8_without_compiler_codepage(self):
+        literal = locales.literal('填1"\\')
+        self.assertEqual(literal, r'"\345\241\2531\042\134"')
+
+    def test_missing_and_stale_use_english(self):
+        source = {"SlipHere": "HERE", "SlipCut": "CUT"}
+        header, pending = locales.generate(source, {"zh-CN": {"SlipHere": {"source": "There", "text": "那里"}}})
+        self.assertEqual(pending, ["zh-CN stale SlipHere", "zh-CN missing SlipCut"])
+        self.assertIn('SlipHere{{"HERE", nullptr}}', header)
+        self.assertIn('SlipCut{{"CUT", nullptr}}', header)
+
+    def test_reject_unknown_keys_and_hidden_ids(self):
+        with self.assertRaises(ValueError):
+            locales.generate({}, {"zh-CN": {"Typo": {}}})
+        for text in ("", "New pad##pen2", "cut\0fill", "x\n"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                locales.literal(text)
+
+
+if __name__ == "__main__":
+    unittest.main()

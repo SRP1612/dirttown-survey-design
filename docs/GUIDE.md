@@ -453,6 +453,8 @@ Open **Tracking & Bucket Limiter** for S&D tracking, Hard or Soft bucket braking
 
 See the [settings reference](#settings-reference) for defaults, ranges and the INI file.
 
+**Language pilot (development builds only).** Open **Settings > Units & HUD > Language (pilot)**. Choose **zh-CN** to try Simplified Chinese on **New pad**, the **2 corners / Freeform** toggle, its tooltip and the **HERE** row on the slip. Text stays in English where the game has no matching font or the translation is missing. Select **en** to return to English. Your units and designs stay the same.
+
 #### Choose metric or standard units
 
 Open the map with **Ctrl+M** and go to **Settings > Units & HUD > Readout units**. Choose **metric** for metres, centimetres, square metres and km/h, or **standard** for decimal feet, inches, square feet and mph. This choice applies across saves, including both Game stakes and S&D points.
@@ -1781,6 +1783,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `hud corner` | `top left` | `top left`, `top right`, `bottom left`, `bottom right` | Where the survey slip sits |
 | `world depth` | `on` | `on` / `off` | Depth-tested 3D world overlay hidden behind terrain and machines (`Ctrl+Shift+F3` toggles depth-tested vs. see-through while playing) |
 | `readout units` | `metric` | `metric`, `standard` | Global units for the map, survey slip, world overlay and in-game entry |
+| `language` | `en` | `en`, `zh-CN` | Development pilot for pad controls and the HERE row |
 | `volume units` | `auto` | `auto`, `m3`, `yd3` | Follow readout units or choose fixed units for cut and fill |
 | `edit step` | `0.1` | 0.02–5 m | Height step for Num8 / Num2 (rounded to 0.02 m) |
 | `stakeout from` | `sticks` | `sticks`, `design` | `sticks` reads the game's live sticks (needed for game stick editing, import and bake); `design` stakes out from `design file`, view only |

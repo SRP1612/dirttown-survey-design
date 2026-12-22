@@ -29,15 +29,26 @@ template <class Measure> std::vector<std::string> BreakLines(const std::string& 
 template <class Measure> std::vector<std::string> BreakFit(const std::string& text, float width, Measure measure) {
     std::vector<std::string> out;
     for (const auto& line : BreakLines(text, width, measure)) {
-        bool number = false;
-        for (char c : line) if (c >= '0' && c <= '9') number = true;
-        if (number || measure(line) <= width) { out.push_back(line); continue; }
+        if (measure(line) <= width) { out.push_back(line); continue; }
+        // A number inside an unspaced Chinese sentence should protect just the
+        // numeric token, not the whole line. Keep the old rule for Latin text.
+        bool number = false, wide = false;
+        for (unsigned char c : line) {
+            if (c >= '0' && c <= '9') number = true;
+            if (c >= 0xe0) wide = true;
+        }
+        if (number && !wide) { out.push_back(line); continue; }
         size_t start = 0;
         while (start < line.size()) {
             size_t end = start, fit = start;
             while (end < line.size()) {
-                ++end;
-                while (end < line.size() && (static_cast<unsigned char>(line[end]) & 0xc0) == 0x80) ++end;
+                if (wide && static_cast<unsigned char>(line[end]) < 0x80) {
+                    // Keep embedded ASCII such as -0.25m and Ctrl+D together.
+                    do { ++end; } while (end < line.size() && static_cast<unsigned char>(line[end]) < 0x80);
+                } else {
+                    ++end;
+                    while (end < line.size() && (static_cast<unsigned char>(line[end]) & 0xc0) == 0x80) ++end;
+                }
                 if (measure(line.substr(start, end - start)) > width && fit > start) break;
                 fit = end;
             }

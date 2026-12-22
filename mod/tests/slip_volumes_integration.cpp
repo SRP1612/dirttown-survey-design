@@ -10,10 +10,11 @@ int main() {
     static int pressed = 0;
     static int volumeKeyReads = 0;
     static std::vector<std::string> reads;
-    static std::string preset = "3 button", units, volume, limiterSetting="hard";
+    static std::string preset = "3 button", units, volume, languageCode, limiterSetting="hard";
     MLApi api{};
     api.Setting = [](const char*, const char* name, char* out, int n) {
         if (!strcmp(name, "readout units")) snprintf(out, n, "%s", units.c_str());
+        else if (!strcmp(name, "language")) snprintf(out, n, "%s", languageCode.c_str());
         else if (!strcmp(name, "volume units")) snprintf(out, n, "%s", volume.c_str());
         else if (!strcmp(name, "radial mouse")) snprintf(out, n, "%s", preset.c_str());
         else return 0;
@@ -21,6 +22,7 @@ int main() {
     };
     api.SetSetting = [](const char*, const char* name, const char* value) {
         if (!strcmp(name, "readout units")) units = value;
+        else if (!strcmp(name, "language")) languageCode = value;
         else if (!strcmp(name, "volume units")) volume = value;
         else if (!strcmp(name, "excavator limiter")) limiterSetting = value;
         else return 0;
@@ -166,6 +168,13 @@ int main() {
     REQUIRE(limiterSetting=="soft");
     change.value = "hard"; MapEdit(change);
     REQUIRE(limiterSetting=="hard" && DesignSig()==beforeUnits);
+    change.name = "language"; change.value = "zh-cn";
+    MapEdit(change); ReadLanguage();
+    REQUIRE(languageCode == "zh-CN" && SettingsSnapshot().language == "zh-CN");
+    change.value = "unknown"; MapEdit(change);
+    REQUIRE(languageCode == "zh-CN" && DesignSig() == beforeUnits);
+    languageCode = "unsupported"; ReadLanguage();
+    REQUIRE(SettingsSnapshot().language == "en" && !readout::standard);
     change.name = "readout units"; change.value = "Standard";
     MapEdit(change);
     REQUIRE(units == "standard");
