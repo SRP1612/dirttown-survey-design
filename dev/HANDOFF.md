@@ -1,66 +1,40 @@
-# Handoff: Survey and Design (Dirt Town ↔ Civil 3D)
+# Survey and Design handoff · 22 December 2026
 
-Read this first if you are a new agent picking the project up. Also read [ROADMAP.md](ROADMAP.md) and the top-level `README.md` (tool usage). Follow [the release process](RELEASING.md) for candidate tests, distribution and Discord. Keep this file to the current state: move superseded entries to [the handoff history](archive/HANDOFF_HISTORY.md).
+**Owner — check Ctrl+End before recording results.** Steam still has **B008 Complete**. **B009 Complete** ran only in disposable clones. The owner’s B009 test is pending. Start with the long-road join below on a disposable solo copy. The owner has control. Keep B009 local.
 
-## 2026-12-22 | 1.1.0.0 published and verified
+## Build and release status
 
-[GitHub release](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.1.0.0), [Nexus files](https://www.nexusmods.com/dirttown/mods/397?tab=files) and [Pages](https://srp1612.github.io/dirttown-survey-design/) are live. Tag `v1.1.0.0` and `site` point to `c566218`. The DLLs identify `e97593d`. Complete includes Dirt Town Mod Loader 4.1.1. The [publication checklist](RELEASE_1.1.md#publication-order) records the website and gallery checks.
+| Scope | Verified state |
+| --- | --- |
+| Public | [1.1.0.0](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.1.0.0) on GitHub and Nexus ([verified baseline](nexus.toml)). Tag and Pages `site` at `c566218`. [Full gate and publication](RELEASE_1.1.md), four download hashes and announcement receipts belong to this release. Its [22 waived gameplay checks](signoff/1.1.0.0.md) remain evidence gaps. |
+| Source | B009 was built from local `main` at `d9f8073`, 20 commits ahead of `origin/main` (`945d7ae`) at review. No open PR. [Three deferred bake fixes](releases/1.1.0.0.toml) landed in `98a8954`. 1.1.0.1 was their target. No new public candidate has been selected. The manifest still says 1.1.0.0. |
+| Steam | `B008-8335336e-e333c82cdfa4`. Installed DLL matches the Complete manifest. For rollback, recover B007 and the 302 backed-up files using the `before-B008-Complete-*` install record under `%LOCALAPPDATA%\SurveyDesign\Backups`. |
+| Latest private | `B009-d9f80732-b5666b52f952`. All three B008 fix rounds (warnings, timing and labels) in `914fd56` and the Chinese pilot through `9a6bf54` combined in `133ce18`. Clone DLL and key card confirmed B009 on Dirt Town `8bc760ee0dcf`. |
 
-Both distribution sites returned these SHA-256 values. Nexus downloads 1729, 1730, 1731 and 1732 passed ZIP integrity checks and Nexus marked each one cleared. The page still displays a scan warning. Historical 1.0.0.0 downloads 1551 and 1552 are quarantined. Leave staging3 separate.
+`release.bat beta --verify` passed for B008 and B009 across all three editions. B009 passed 185 Python tests, 68 native executables (16,544 map checks), integration, migration, smoke and disposable installs. All 336 archived inputs match local main. The separate clean `d9f8073` run of `release_gate.check_tests` passed including AddressSanitizer. The earlier concern about edits during testing is resolved. The full public gate remains outstanding for any new candidate.
 
-~~~text
-d6403bf6eaca848c375a99b6c87a1ad42aa9cf3ef5c08aa2518ec1082595bf97  survey_design-standalone-1.1.0.0.zip
-68b8e7da330d52ff09b6036947b7eab4b942ab8745fa70a77f9304290a6d6e5b  survey_design-complete-1.1.0.0.zip
-1b64618c475ad0592e982c880e6244ed0e9c993173698156e68a87c1141f37a5  survey_design-1.1.0.0.zip
-11e825af5613c64e7cee1aa51ee3358e2a5f574d4f001545b393b57ffebecb82  survey_design-tools-1.1.0.0.zip
-~~~
+## What the playtests established
 
-Discord delivery confirmed in the Survey & Design server via the [announcement](https://discord.com/channels/1583524194971426859/1583525717998706821/1584842093677772955), [downloads](https://discord.com/channels/1583524194971426859/1583525728383664169/1584842025034055720) and [changelog](https://discord.com/channels/1583524194971426859/1583525723103166474/1584842056969494548). Keep the evidence under `%LOCALAPPDATA%\SurveyDesign\Release\1.1.0.0\published-c566218`. Use 1.1.0.0 as the verified Nexus baseline.
+- **B008, three loops.** Switch to Edit preserved the preview, orange coverage was advisory and the 10° road preview fit 130 stakes. Reversed endpoints gave the same 256 + 10 subdivision preview. Cancel preserved selection. [#68](https://github.com/SRP1612/dirttown-survey-design/issues/68) selected list, [#69](https://github.com/SRP1612/dirttown-survey-design/issues/69) directional selection, [#70](https://github.com/SRP1612/dirttown-survey-design/issues/70) menu placement and [#73](https://github.com/SRP1612/dirttown-survey-design/issues/73) measurement are closed on development evidence, pending publication. #58 is also closed.
+- **B009, one loop.** The capacity notice kept 130 intact. The 20° refusal identified 6–7 and suggested 1–5 for 34 stakes. Preview and Cancel worked. Spacing locators showed the offending pairs. Scene attribution matched sampled views. The road label held its position when the coincident pad appeared. Moving labels and the cause of world stutter remain open.
+- **Grade retest supersedes the fixture blocker.** Out-of-bounds roads blocked edits in run 2. Run 3 used the corrected project on unchanged B009. The pilot showed Chinese New pad controls. At a fixed position, HERE showed green ON GRADE in both languages. A 1 m change in each direction gave red CUT / 需挖 and blue FILL / 需填 at 3.28 ft. Each Undo restored all 174 points numerically. The older blocked checklist entry concerns the original fixture. Full language behavior remains open.
 
-**B007 Complete installed and tested.** B005 and B006 are superseded. The owner chose to defer the three [bake findings](releases/1.1.0.0.toml) to 1.1.0.1. All three are now fixed in the working tree and await a numbered beta and an owner test. Complete B007-9062d728-ffc8fd074f48 stays installed with local debug recording. Use the verified B006 rollback and 273 backed-up files under `%LOCALAPPDATA%\SurveyDesign\Backups\before-B007-Complete-20261222-002835-023`. The folder contains install.json and backup-hashes.csv.
+## In-game checks still pending
 
-The owner waived two multiplayer checks on 21 December and the other 20 gameplay checks after solo beta testing on 22 December. The [sign-off](signoff/1.1.0.0.md) records the exceptions. Co-op remains experimental. Collect host and guest reports on revisions, permissions and reconnects. No private beta was shared.
+Owner checks in priority order. Record edition, beta, steps, expected and observed results privately. Use the corrected project for these example counts.
 
-## 2026-12-21 | B001 Complete installed for owner testing (historical)
+1. **[#67](https://github.com/SRP1612/dirttown-survey-design/issues/67) and bake safety.** With one free colour, subdivision must refuse without changing stakes. With two, reverse the long-road endpoints, preview 256 + 10, then confirm separately. Check both native grids, spacing and Hold Grade on each side for a continuous join without duplicate stakes. One Undo must restore both colours, unrelated stakes and source. Also double-click Switch to Edit on a notched pad without planting, cancel, compare trim and orange coverage, then plant the 10° road separately and check both banked edges and Undo.
+2. **[#66](https://github.com/SRP1612/dirttown-survey-design/issues/66) and performance.** Approach crowded IDs, stop, reveal and select the shared point. Check stable IDs, grades, curve labels and crosshair priority. Compare identical quiet world views with recording off and on, away from dumps. The offline probe fell from 59 jumps to zero in 60 frames.
+3. **[#51](https://github.com/SRP1612/dirttown-survey-design/issues/51).** Walk across grade, cancel a Chinese one-corner draft, test narrow tooltips, missing glyph fallback and English restoration with units intact. Check another game language and runtime. Get fluent review of terminology.
+4. **[#72](https://github.com/SRP1612/dirttown-survey-design/issues/72).** Register a modded setup without movement, reload and check guidance, centre and tips, override, coverage loss and recovery. Check calibration cancellation, saved response and disarm on attachment changes. [Workshop replay](TESTING.md#offline-workshop-vehicle-suite) covers definitions only. Manual Nexus installs and new presets are separate follow-ups.
+5. **Regression and guide evidence.** Check loader notifications, metric and narrow warnings, disabled junction/loop actions, ground versus snap measurement, loop closure with curves off/on, selection move/cancel/Undo/reload and both lower menu corners at scale. Guide editor should review owner captures for the join and selected labels before updating [shots](SCREENSHOTS.md) and changelog.
 
-At installation, Ctrl+End was expected to show `BETA B001`. Debug recording is enabled with Alt+End for bookmarks. The game was left for the owner to launch. Keep B001 local pending [owner approval for volunteers](RELEASING.md#private-volunteer-betas). No public release or version bump.
+## Parallel work and release dependencies
 
-- Installed the archived Complete `version.dll` for `B001-a5d7fa59-2d8bf42235e1`. The installed SHA-256 matches the manifest (`cbab78256dad03071de421f841f95ec0f673db4f42ec46b1cff14b23f543cf38`). This snapshot includes uncommitted work. Use the numbered archive to reproduce it.
-- The previous DLL (`9888e9efc96f`), saves, settings and survey data are backed up under `%LOCALAPPDATA%\SurveyDesignBackups\before-B001-Complete-20261221-172219-336\`. See `INSTALL.txt` for rollback and `restore.csv` for the 189 verified files.
-- B001 passed the offline checks including 12,660 map checks, 23 performance checks, three edition smoke tests and `release.bat beta --verify B001`. In-game verification of the F8 support excerpt and a two-PC Design Sync session remain open.
-- F8 dumps are in `%APPDATA%\Dirt Town\<account>\dumps\`. Bandicam recordings are in `E:\S&D\VideoDumps\`. The Dec 21 clips at 06:01 (pad) and 06:35-06:36 (labels) predate these fixes.
+- **Multiplayer follow-up.** A host reported a road width edit blocked by the save identification check on 1.1.0.0. Compare the same edit on solo and hosted copies of the save before changing the guard. The trigger remains unconfirmed.
+- **Localization** continues on `feature/localization-51`. After B009, `df180fb` fixed pad tooltip wrapping and expanded the [catalog](LOCALIZATION.md) to 26 messages. Both builds and offline checks passed. Review before integration and check both tooltips and the new slip readings in game on a later build.
+- **Vehicle design** stays on `prototype/tractor-lowboy`, outside the next release. The scanner and swept paths in `6a8751b` passed offline checks. Test rescan and compare predictions with driving later. Manual design only. No automatic road fixes, widening, steering or machine control. Separate from #72.
+- **Integrator and owner** reconcile feedback and intended changes before packaging. Follow [private beta rules](RELEASING.md#private-volunteer-betas). Install archived Complete only on request after backup. A package change needs a new number and owner test. Sharing requires approval for that exact set.
+- **Release owner** selects scope and version, refreshes [tests](TESTING.md) and sign-off, and checks fresh installs, upgrades, designs, bindings, imports, rollback and [remaining live cases](FEATURES.md). For [#71](https://github.com/SRP1612/dirttown-survey-design/issues/71), public binaries passed marker inspection. Upgrade from beta, verify the loaded DLL and plain Ctrl+End headings in both sources. Co-op stays experimental pending host/guest revision, permissions and reconnect checks. Repeat the [full gate](RELEASING.md) on final inputs.
 
-### In-game checks still pending
-
-1. Draw a 20 m square pad and place a point in the centre. Switch to the convex hull, save, reload and switch back. The pad should still cover 400 m². Look for a diamond at the centre and circles on the boundary in both the map and world views.
-2. In Game stakes > File > Import, preview two roads with coincident points at different heights. A height difference over 1 mm should block planting without replacing stakes. Check that a valid conversion shows warnings before confirmation and that Undo restores the original stakes.
-3. Try unequal bend radii on the longest leg of a loop. Check that the fitted radii agree with the edit limits and that stepping down moves one step.
-4. Try **To road** just outside a sharp internal corner, within the road width. It should snap to the corner height and still reject points past open road ends.
-5. In a crowded road view, bring another label into range, then hold still. Equal-priority labels should keep their positions. Selecting a point should still give it priority.
-
-### Project workflow
-
-Push backups directly to `origin/main` without a PR. Only `release.bat publish` moves the website's `site` branch. Keep Nexus publication in the full release cycle and keep the approved candidate at `1.1.0.0`. Do not direct players to GitHub for updates. Carry forward issue #58.
-
-## 2026-12-20 | 1.0.0.0 release handoff
-
-Start with the [post-release checklist](POST_RELEASE_1.0.md). The owner deferred remaining checks to prioritize player reports. See [release evidence and hashes](signoff/1.0.0.0.md) and [fixes awaiting retest](releases/1.0.0.0.toml). Check [GitHub](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.0.0.0) and [Nexus](https://www.nexusmods.com/dirttown/mods/397?tab=files) before retrying publication. Discord delivery requires separate approval.
-
-## 2026-12-16 | 0.9.3.1 GitHub release
-
-Four-part patch for on-foot editing and map controls. The owner waived the remaining [packaged checks](TESTING.md) and [reviews](signoff/0.9.3.1.md) for this release. The guide and Nexus gallery use the open menu and highlighted Delete captures. Nexus will be updated manually.
-
-## 2026-12-16 | 0.9.3 GitHub release
-
-The 0.9.2 packaged checks passed. Flower Hill 3 reloaded with 28 sticks and saved again on clean exit. Preserve the fixture and test on a copy. See [the checklist](TESTING.md) for deferred banking and grade checks. Nexus remains manual.
-
-## 2026-12-16 | 0.9.2 GitHub release
-
-The three work streams were integrated directly on main after the separate checkouts failed to start.
-The supported game is Dirt Town 0.2.0 build `25c710534b58`. Keep Nexus publication with the owner.
-The active Flower Hill run used 0.9.1. No patched DLL was installed into the running game.
-
-- See [the solo evidence](signoff/2026-12-16-solo.md) for numbered captures and [the checklist](TESTING.md) for remaining coverage.
-- Run PK-1 through PK-3 on a fresh launch with the packaged DLL. Retest the quantities shortcut and bank keys on a physical keyboard. Compare file I/O with async saves on and off without concurrent builds.
-- Carry forward map settings and selection gestures, save and restart cases, driving, on-foot and multiplayer reports. The [release record](signoff/0.9.2.md) separates deferred reviews from completed work.
-- Use `release.bat --github-only` to skip Nexus for a GitHub-only release. Update the Nexus page and review its gallery separately before the manual upload.
+[Quick start](../README.md) · [Roadmap](ROADMAP.md) · [Earlier handoffs and release hashes](archive/HANDOFF_HISTORY.md)
