@@ -1,5 +1,9 @@
 # Feature ledger (what is waiting for an in-game test)
 
+## Private B010 pending live verification
+
+[Hosted road edits after autosaves](CHECKLIST.md#edit-a-hosted-road-after-autosaves) passed offline in `93eef89`. Confirm host width, Unlink and Undo after repeated autosaves, guest restrictions and agreement after reconnect. Keep multiplayer experimental.
+
 ## Released in 1.1.0.0 on 22 December 2026
 
 [GitHub](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.1.0.0) and [Nexus](https://www.nexusmods.com/dirttown/mods/397?tab=files) carry the verified release. Complete includes Dirt Town Mod Loader 4.1.1.

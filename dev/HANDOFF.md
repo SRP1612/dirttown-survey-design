@@ -1,17 +1,17 @@
 # Survey and Design handoff · 22 December 2026
 
-**Owner — check Ctrl+End before recording results.** Steam still has **B008 Complete**. **B009 Complete** ran only in disposable clones. The owner’s B009 test is pending. Start with the long-road join below on a disposable solo copy. The owner has control. Keep B009 local.
+**Owner test next.** Steam has public **1.1.0.0 Complete**. When requested, back up and install archived **B010 Complete** with the game closed. Confirm **BETA B010** on Ctrl+End and use a copy of a save. Keep B010 local until the owner has tested and approved this number for volunteers.
 
 ## Build and release status
 
 | Scope | Verified state |
 | --- | --- |
 | Public | [1.1.0.0](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.1.0.0) on GitHub and Nexus ([verified baseline](nexus.toml)). Tag and Pages `site` at `c566218`. [Full gate and publication](RELEASE_1.1.md), four download hashes and announcement receipts belong to this release. Its [22 waived gameplay checks](signoff/1.1.0.0.md) remain evidence gaps. |
-| Source | B009 was built from local `main` at `d9f8073`, 20 commits ahead of `origin/main` (`945d7ae`) at review. No open PR. [Three deferred bake fixes](releases/1.1.0.0.toml) landed in `98a8954`. 1.1.0.1 was their target. No new public candidate has been selected. The manifest still says 1.1.0.0. |
-| Steam | `B008-8335336e-e333c82cdfa4`. Installed DLL matches the Complete manifest. For rollback, recover B007 and the 302 backed-up files using the `before-B008-Complete-*` install record under `%LOCALAPPDATA%\SurveyDesign\Backups`. |
-| Latest private | `B009-d9f80732-b5666b52f952`. All three B008 fix rounds (warnings, timing and labels) in `914fd56` and the Chinese pilot through `9a6bf54` combined in `133ce18`. Clone DLL and key card confirmed B009 on Dirt Town `8bc760ee0dcf`. |
+| Source | Local `main` at `93eef89` for B010. [Three deferred bake fixes](releases/1.1.0.0.toml) landed in `98a8954` targeting 1.1.0.1. No new public candidate has been selected. The manifest still says 1.1.0.0. |
+| Steam | The installed DLL matches the published Complete package. The `before-public-1.1.0.0-Complete-20261222-121341-209` backup under `%LOCALAPPDATA%\SurveyDesign\Backups` preserves B008 and the previous data (302 files verified). Back up again before changing builds. |
+| Latest private | `B010-93eef89c-ade8ddfeabff`. All 336 archived inputs match the checkout. Only host save handling, F8 diagnostics and integration tests changed since B009. All three editions verified after a fresh run resolved a temporary DLL copy error. Passed 185 Python tests, 68 native programs (16,544 map checks), smoke, integration, migration and disposable install checks. Owner play, live multiplayer and distribution remain pending. |
 
-`release.bat beta --verify` passed for B008 and B009 across all three editions. B009 passed 185 Python tests, 68 native executables (16,544 map checks), integration, migration, smoke and disposable installs. All 336 archived inputs match local main. The separate clean `d9f8073` run of `release_gate.check_tests` passed including AddressSanitizer. The earlier concern about edits during testing is resolved. The full public gate remains outstanding for any new candidate.
+**Earlier evidence.** B009 (`B009-d9f80732-b5666b52f952`) combined the B008 fixes in `914fd56` with the Chinese pilot through `9a6bf54`. Clone DLL and key card confirmed B009 on Dirt Town `8bc760ee0dcf`. B008 and B009 archives verified. B009 passed 185 Python tests, 68 native executables (16,544 map checks), integration, migration, smoke and disposable installs. The separate clean `d9f8073` test run passed with AddressSanitizer. The full public gate remains outstanding for any new candidate.
 
 ## What the playtests established
 
@@ -31,9 +31,9 @@ Owner checks in priority order. Record edition, beta, steps, expected and observ
 
 ## Parallel work and release dependencies
 
-- **Multiplayer follow-up.** A host reported a road width edit blocked by the save identification check on 1.1.0.0. Compare the same edit on solo and hosted copies of the save before changing the guard. The trigger remains unconfirmed.
-- **Localization** continues on `feature/localization-51`. After B009, `df180fb` fixed pad tooltip wrapping and expanded the [catalog](LOCALIZATION.md) to 26 messages. Both builds and offline checks passed. Review before integration and check both tooltips and the new slip readings in game on a later build.
-- **Vehicle design** stays on `prototype/tractor-lowboy`, outside the next release. The scanner and swept paths in `6a8751b` passed offline checks. Test rescan and compare predictions with driving later. Manual design only. No automatic road fixes, widening, steering or machine control. Separate from #72.
+- **Multiplayer follow-up.** Routine autosaves reproduced the host refusal offline. The fix consumes writes to the current save and still guards real save changes. For the first hosted session after owner approval, use [road.coop](CHECKLIST.md#edit-a-hosted-road-after-autosaves) on a named Game stakes copy. Test 6 m to 4 m after an autosave, Unlink after another, then Undo each. Check guest restrictions and compare after reconnect. On refusal, keep paired F8 reports private and inspect the host's Game stake save check.
+- **Localization** stays on `feature/localization-51` beyond the B009 pilot. The [catalog](../mod/src/locales/zh-CN.toml) in B010 retains the pilot. Separate commits `df180fb` and `670abf6` bring the branch to 72 messages including survey readings and drawing controls. Offline checks passed. Review rendering, wrapping and terminology before integration.
+- **Vehicle design** is pushed to `prototype/tractor-lowboy`, outside B010 and the next release. The scanner and swept paths in `6a8751b` passed offline checks. Test rescan and compare predictions with driving later. Manual design only. No automatic road fixes, widening, steering or machine control. Separate from #72.
 - **Integrator and owner** reconcile feedback and intended changes before packaging. Follow [private beta rules](RELEASING.md#private-volunteer-betas). Install archived Complete only on request after backup. A package change needs a new number and owner test. Sharing requires approval for that exact set.
 - **Release owner** selects scope and version, refreshes [tests](TESTING.md) and sign-off, and checks fresh installs, upgrades, designs, bindings, imports, rollback and [remaining live cases](FEATURES.md). For [#71](https://github.com/SRP1612/dirttown-survey-design/issues/71), public binaries passed marker inspection. Upgrade from beta, verify the loaded DLL and plain Ctrl+End headings in both sources. Co-op stays experimental pending host/guest revision, permissions and reconnect checks. Repeat the [full gate](RELEASING.md) on final inputs.
 
