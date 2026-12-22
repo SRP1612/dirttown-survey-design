@@ -11,7 +11,7 @@ An illustrated Chinese quick start could help even while the controls are in Eng
 1. Show where to click in **EDIT > DRAW > NEW PAD**, then highlight **2 corners** and **Level**. A close crop would help here.
 2. Show the diagonal preview before the second click. Explain which click sets the height and how to cancel.
 3. Reuse the [selected corner](../../docs/images/first_pad_edit.jpg). Ask how much dirt to add. The mark is 10.54 m, the ground is 10.26 m, so the answer is 0.28 m of fill.
-4. Reuse the [view from the pad](../../docs/images/quick_start_pad.jpg). Point to **HERE** and explain how the reading changes as the player walks from fill to cut.
+4. Reuse the [view from the pad](https://github.com/SRP1612/dirttown-survey-design/blob/v1.0.0.1/docs/images/quick_start_pad.jpg). Point to **HERE** and explain how the reading changes as the player walks from fill to cut.
 
 The current guide references 49 distinct pictures and has roughly 27,000 words. The [manual builder](../../docs/build_manual.py#L127) already uses Markdown image descriptions for visible captions and alt text. Translate those captions independently of the image files. Keep each picture next to the step it explains. Use numbers or arrows with explanations in the caption so one image works across languages. Keep the essential action and result in text too.
 

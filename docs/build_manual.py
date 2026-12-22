@@ -857,14 +857,42 @@ def build_html(md_text: str) -> str:
     .cover .spec-strip, .cover-sub {{ display: none; }}
     .cover h1 {{ margin-bottom: 0; }}
     #table-of-contents {{ page-break-before: auto; break-before: auto; }}
-    #table-of-contents + .table-wrap td:first-child {{ padding-left: 30pt; width: 29%; }}
+    #table-of-contents + .table-wrap td:first-child {{ padding-left: 38pt; width: 32%; }}
     #table-of-contents + .table-wrap td {{ font-size: 10pt; padding: 7px; line-height: 1.4; }}
+    #calibrate-a-vehicle-or-attachment + p,
+    #calibrate-a-vehicle-or-attachment + p + ol,
+    #calibrate-a-vehicle-or-attachment + p + ol + p,
+    :is(#key-card, #change-keys) ~ p:not(#joysticks-and-controllers ~ p) {{
+      margin-block: 6px; line-height: 1.37;
+    }}
     #connect-four-pads, #joysticks-and-controllers {{ break-before: page; }}
     #connect-four-pads + p + .picture-set {{
       display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
     }}
     #connect-four-pads + p + .picture-set figure {{ margin: 0; }}
     #connect-four-pads + p + .picture-set figure:last-child {{ grid-column: 1 / -1; }}
+    .picture-set:has(img[src="images/detail_everything.jpg"]) {{
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px; break-inside: avoid;
+    }}
+    .picture-set:has(img[src="images/detail_everything.jpg"]) figure {{ margin: 0; }}
+    #f8-debug-dumps-and-bug-reporting ~ :is(p, ol, ul):not(#civil-3d-integration ~ *) {{
+      font-size: 10.5pt; line-height: 1.36; margin-block: 6px;
+    }}
+    .picture-set:has(img[src="images/bake_pads.jpg"]) + p {{ break-inside: avoid; }}
+    /* Keep both menu paths and the roadside comparison together in print. */
+    .picture-set:has(img:is([src="images/bake_pads.jpg"], [src="images/bake_before.jpg"])) {{
+      break-inside: avoid;
+    }}
+    .picture-set:has(img[src="images/bake_pads.jpg"]) img {{ max-height: 3.8in; }}
+    /* Keep each before/after pair together on letter paper. */
+    .picture-set:has(img:is([src="images/yard_loop.jpg"], [src="images/wheel_select.jpg"])) {{
+      break-inside: avoid;
+    }}
+    .picture-set:has(img:is([src="images/yard_loop.jpg"], [src="images/wheel_select.jpg"])) img,
+    .cad-figure img:is([src="media/width.jpg"], [src="images/road_leg_width.jpg"]) {{
+      max-height: 3.7in;
+    }}
     /* The chapter already starts a page; a preceding rule can orphan itself. */
     hr.section-rule:has(+ h2.chapter-heading) {{ display: none; }}
     /* Image lightbox links have no PDF purpose and otherwise embed local paths. */
@@ -1034,7 +1062,7 @@ def index_pdf(md_text: str) -> None:
             if slug in chapters and link.get("page", -1) >= 0:
                 # First-column print padding leaves a gutter for the section page.
                 box = link["from"]
-                cover.insert_text((box.x0 - 24, box.y1 - 2.5), f'p. {link["page"] + 1}',
+                cover.insert_text((box.x0 - 32, box.y1 - 2.5), f'p. {link["page"] + 1}',
                                   fontsize=9, fontname="hebo", color=(0.6, 0.25, 0.09))
                 chapters.remove(slug)  # a wrapped link can span two rectangles
         pdf.saveIncr()

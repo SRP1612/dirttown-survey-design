@@ -1,6 +1,6 @@
 # Survey and Design 1.1.0.0: keys
 
-Survey and Design 1.1 requires Dirt Town 0.2.0 public build 8bc760ee0dcf (Steam 27535554). Use the in-game station for deliveries.
+Survey and Design 1.1 requires Dirt Town 0.2.0 public build 8bc760ee0dcf (Steam 27535554). Complete includes Mod Loader 4.1.1 with its F10 machine menu enabled on fresh installs. Standalone uses the in-game station.
 
 By default, **Ctrl+End** shows your current bindings and **Ctrl+M** opens the map. With the map focused, **F1**, **?** or **KEYS** opens the map controls. Turn **Num Lock** on for keypad edits.
 
@@ -21,6 +21,8 @@ Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes r
 1. On foot with the map closed in **S&D points**, hold **R**, point to **Place** and release. Left-click **New** to start a road at your feet.
 2. Walk a few metres, repeat **Place** and click your road. Aim back at the first point and tap **R** on the gold ring to select it.
 3. Hold **R**, hover over **Height** and scroll one notch. Release to close. **Ctrl+Z** undoes the edit. [All radial controls](GUIDE.md#on-foot-radial-menu)
+
+**Change one leg.** Hold **R** over a road point. Scroll in the centre for **Road tools**, then hover over **Leg width** and check which point the leg leads to. Scroll up to widen or down to narrow. **Road width** replaces all leg widths. [Watch the change](GUIDE.md#adjust-one-leg-on-foot)
 
 ## Older bindings
 
@@ -120,8 +122,8 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 ## On foot
 
 - Stow **Grade Sticks**. Tap **R** to select the gold target. Hold **R** or, by default, right-click and hold for the radial menu. A gold target takes priority over the turquoise selection. Check the point ID.
-- Scroll over **Height**, **Radius**, **Bank** or **Grade break** to adjust immediately, one step per notch. Release to close. For other actions, release over the wedge to apply or return to the centre to cancel.
-- **Move** relocates the point. **Place** creates one at your feet. In **S&D points**, choose the destination on the second wheel. **Num−** clears selection and the S&D placement destination.
+- Scroll over **Height**, **Radius**, **Bank** or **Grade break** to adjust immediately, one step per notch. Release to close. Scroll in the centre to switch pages. **To ground** changes one point. **Level** on Road tools sets the whole element to the target height. Release over **Cancel** before scrolling a value to leave it unchanged.
+- **Move** relocates the point. **Place** creates one at your feet. In **S&D points**, click the road, pad or **New** each time. Scroll for more entries. Right-click cancels the picker. **Num−** clears selection and the S&D placement destination.
 - **Map > Keys F1 > Change keys > Radial mouse preset** saves immediately. Choose **Right mouse**, **3 button** (Mouse3), **5 button** (Mouse4) or **Off** to disable the preset shortcuts. The radial key still works. If an older **V** binding triggers Look behind, rebind **radial key** to **R**.
 
 ## On the map

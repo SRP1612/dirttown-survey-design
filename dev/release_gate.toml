@@ -115,27 +115,6 @@ build = "8bc760ee0dcf"
 size  = "2544x1216"
 
 [[image]]
-file  = "docs/images/sd_tip_out.jpg"
-shows = ["TIP OUT","ON GRADE","blade","tracking","survey slip"]
-build = "25c710534b58"
-size  = "1420x744"
-used  = "Guide tracking, simultaneous slip readings before the overhang adjustment"
-
-[[image]]
-file  = "docs/images/sd_key_card.jpg"
-shows = ["key card","Ctrl+Home","Ctrl+End","Ctrl+T","Ctrl+F5","S&D points"]
-build = "8bc760ee0dcf"
-size  = "1125x743"
-used  = "Upgrade and guide key card"
-
-[[image]]
-file  = "docs/images/map_toolbar.jpg"
-shows = ["toolbar","tracking","manual path","HUD"]
-build = "25c710534b58"
-size  = "2544x164"
-used  = "Guide toolbar"
-
-[[image]]
 file  = "docs/images/road_leg_width.jpg"
 shows = ["width","road","properties","taper"]
 build = "25c710534b58"
@@ -192,135 +171,13 @@ size  = "1900x1068"
 used  = "1.0 website layout comparison and guide source comparison"
 
 [[image]]
-file  = "docs/images/hero_overview.jpg"
-shows = ["slip", "overlay", "in the world", "legend"]
-build = "25c710534b58"
-used  = "GUIDE intro"
-
-[[image]]
-file  = "docs/images/hero_main.jpg"
-shows = ["slip", "overlay", "in the world", "bank", "curves indicator", "following curves"]
-build = "25c710534b58"
-used  = "Nexus main image, showcase hero"
-
-[[image]]
-file  = "docs/images/hero_thumb.jpg"
-shows = ["overlay", "in the world", "bank"]
-build = "25c710534b58"
-used  = "social preview (og:image)"
-
-[[image]]
-file  = "docs/images/header_banner.jpg"
-shows = ["overlay", "in the world", "bank"]
-build = "25c710534b58"
-used  = "banner (spare)"
-
-[[image]]
-file  = "docs/images/header_1300x372.jpg"
-shows = ["overlay", "in the world", "bank"]
-build = "25c710534b58"
-size  = "1300x372"
-used  = "Nexus header"
-
-[[image]]
-file  = "docs/images/quick_start_pad.jpg"
-shows = ["slip", "stakeout", "overlay", "here row"]
-build = "unknown"
-
-[[image]]
-file  = "docs/images/survey_slip.png"
-shows = ["slip", "stakeout", "here row", "compass"]
-build = "unknown"
-
-[[image]]
-file  = "docs/images/map_overview.jpg"
-shows = ["map", "legend", "contour", "tint"]
-build = "unknown"
-
-[[image]]
-file  = "docs/images/map_edit.jpg"
-shows = ["map", "toolbar", "edit", "add to"]
-build = "25c710534b58"
-
-[[image]]
-file  = "docs/images/map_stick_card.png"
-shows = ["stick card", "selected-stick card", "card"]
-build = "25c710534b58"
-
-[[image]]
-file  = "docs/images/world_overlay.jpg"
-shows = ["overlay", "in the world", "world detail", "label"]
-build = "unknown"
-
-[[image]]
-file  = "docs/images/world_overlay_machine.jpg"
-shows = ["overlay", "in the world", "slip", "cab", "chase"]
-build = "unknown"
-
-[[image]]
-file  = "docs/images/volumes_slip.png"
-shows = ["volume", "slip", "ctrl+b"]
-build = "unknown"
-
-[[image]]
-file  = "docs/images/map_cutfill_tint.jpg"
-shows = ["map", "tint", "cut / fill", "toolbar", "contour"]
-build = "unknown"
-
-[[image]]
-file  = "docs/images/road_curves_world.jpg"
-shows = ["curve", "ring", "bend", "slip", "overlay"]
-build = "unknown"
-
-[[image]]
 file  = "docs/images/road_curves_map.jpg"
 shows = ["map", "curve", "ring"]
 build = "unknown"
 
 [[image]]
-file  = "docs/images/map_import_list.jpg"
-shows = ["import", "plant", "map"]
-build = "unknown"
-
-[[image]]
-file  = "docs/images/key_card.png"
-used  = "Historical RF-4a evidence in dev/TESTING.md. The old cycling shortcut was removed in 0.9.3.1."
-shows = ["key", "num+", "ctrl+"]
-build = "unknown"
-
-[[image]]
-file  = "docs/images/gallery_pad_slope_cut.jpg"
-shows = ["overlay", "in the world", "contour"]
-build = "unknown"
-
-[[image]]
-file  = "docs/images/gallery_layered_cut_slip.jpg"
-shows = ["slip", "here row", "world detail"]
-build = "unknown"
-
-[[image]]
-file  = "docs/images/gallery_road_and_pad_above.jpg"
-shows = ["overlay", "in the world", "curve", "label"]
-build = "unknown"
-
-[[image]]
-file  = "docs/images/bank_curve_world.jpg"
-shows = ["bank", "overlay", "in the world", "cross bar"]
-build = "25c710534b58"
-
-[[image]]
-file  = "docs/images/blades_follow_curves.jpg"
-shows = ["blades follow curves", "hold", "slip", "curves indicator"]
-build = "25c710534b58"
-
-[[image]]
 file  = "docs/images/check_design.png"
 shows = ["check design", "warning", "bank"]
-build = "25c710534b58"
-
-[[image]]
-file  = "docs/images/curves_indicator_slip.png"
-shows = ["curves", "slip", "cross"]
 build = "25c710534b58"
 
 [[image]]
@@ -335,18 +192,8 @@ shows = ["cut/fill", "curve", "map"]
 build = "25c710534b58"
 
 [[image]]
-file  = "docs/images/map_layers.jpg"
-shows = ["map", "layer", "toolbar"]
-build = "25c710534b58"
-
-[[image]]
 file  = "docs/images/multi_select.jpg"
 shows = ["selection", "move", "edit"]
-build = "25c710534b58"
-
-[[image]]
-file  = "docs/images/pad_freeform.jpg"
-shows = ["pad", "freeform", "preview"]
 build = "25c710534b58"
 
 [[image]]
@@ -371,33 +218,8 @@ shows = ["quantities", "complete", "tolerance"]
 build = "25c710534b58"
 
 [[image]]
-file  = "docs/images/road_draft.jpg"
-shows = ["road", "draw", "preview"]
-build = "25c710534b58"
-
-[[image]]
-file  = "docs/images/bank_entry.png"
-shows = ["bank", "bend"]
-build = "25c710534b58"
-
-[[image]]
-file  = "docs/images/bank_limit.png"
-shows = ["bank", "bend"]
-build = "25c710534b58"
-
-[[image]]
-file  = "docs/images/bank_world_30.jpg"
-shows = ["bank", "overlay"]
-build = "25c710534b58"
-
-[[image]]
 file  = "docs/images/grade_transition.png"
 shows = ["grade", "smoothing"]
-build = "25c710534b58"
-
-[[image]]
-file  = "docs/images/road_profile.jpg"
-shows = ["road", "profile", "grade"]
 build = "25c710534b58"
 
 [[image]]
@@ -413,11 +235,6 @@ build = "25c710534b58"
 [[image]]
 file  = "docs/images/steep_leg.jpg"
 shows = ["grade", "steep", "road"]
-build = "25c710534b58"
-
-[[image]]
-file  = "docs/images/vehicle_footprint_map.jpg"
-shows = ["vehicle", "footprint", "map"]
 build = "25c710534b58"
 
 [[image]]
@@ -441,17 +258,6 @@ shows = ["slope", "map", "grade"]
 build = "25c710534b58"
 
 [[image]]
-file  = "docs/images/radial_menu.jpg"
-shows = ["radial", "height", "radius", "bank", "move", "grade break"]
-build = "25c710534b58"
-size  = "880x704"
-
-[[image]]
-file  = "docs/images/radial_delete.jpg"
-shows = ["radial", "delete", "cancel"]
-build = "25c710534b58"
-
-[[image]]
 file  = "docs/images/world_depth_on.jpg"
 shows = ["world depth", "overlay", "bank", "vertical transition"]
 build = "25c710534b58"
@@ -460,22 +266,6 @@ build = "25c710534b58"
 file  = "docs/images/world_depth_seethrough.jpg"
 shows = ["world depth", "see-through", "overlay"]
 build = "25c710534b58"
-
-[[image]]
-file  = "docs/images/survey_slip_contour_info.png"
-shows = ["slip", "contour tracking", "more point info"]
-build = "25c710534b58"
-
-[[image]]
-file  = "docs/images/map_bank_transitions.jpg"
-shows = ["map", "bank", "superelevation", "profile", "vertical transition"]
-build = "25c710534b58"
-
-[[image]]
-file  = "docs/images/map_keys_panel.jpg"
-shows = ["map", "keybinds", "Change keys", "Place point"]
-build = "8bc760ee0dcf"
-size  = "1100x394"
 
 [[image]]
 file  = "docs/images/controller_binding.jpg"
@@ -495,60 +285,199 @@ shows = ["T fork", "Via", "transition", "Detach fork"]
 build = "8bc760ee0dcf"
 size  = "414x294"
 
-[[image]]
-file  = "docs/images/map_num5_entry.png"
-shows = ["map", "num5", "manual height"]
-build = "25c710534b58"
 
 [[image]]
-file  = "docs/images/map_import_folders.jpg"
-shows = ["map", "import", "share folder"]
-build = "25c710534b58"
+file  = "docs/images/hero_main.jpg"
+shows = ["world overlay", "cut", "fill"]
+build = "8bc760ee0dcf"
+size  = "1920x1080"
+used  = "Nexus main image and website dozer on R05"
 
 [[image]]
-file  = "docs/images/road_applied.png"
-used  = "Captured in 0.9.3.2 road editing checks; retained as reference."
-shows = ["road", "grade", "map"]
-build = "25c710534b58"
+file  = "docs/images/header_1300x372.jpg"
+shows = ["world overlay", "cut", "fill"]
+build = "8bc760ee0dcf"
+size  = "1300x372"
+used  = "Nexus header, dozer across R05"
 
 [[image]]
-file  = "docs/images/road_branch_clean.png"
-used  = "Captured in 0.9.3.2 road editing checks; retained as reference."
-shows = ["road", "branch", "junction"]
-build = "25c710534b58"
+file  = "docs/images/hero_thumb.jpg"
+shows = ["world overlay", "fill"]
+build = "8bc760ee0dcf"
+size  = "1200x630"
+used  = "Website social preview of the lakeside road"
 
 [[image]]
-file  = "docs/images/road_branch_result.png"
-used  = "Captured in 0.9.3.2 road editing checks; retained as reference."
-shows = ["road", "branch", "junction"]
-build = "25c710534b58"
+file  = "docs/images/view_point.jpg"
+shows = ["view", "edit", "point menu"]
+build = "8bc760ee0dcf"
+size  = "1120x900"
+used  = "Guide toolbar, gallery and Nexus"
 
 [[image]]
-file  = "docs/images/road_grade_signed.png"
-used  = "Captured in 0.9.3.2 road editing checks; retained as reference."
-shows = ["road", "grade", "signed"]
-build = "25c710534b58"
+file  = "docs/images/element_colours.jpg"
+shows = ["display colour", "elements"]
+build = "8bc760ee0dcf"
+size  = "1340x620"
+used  = "Guide and gallery"
 
 [[image]]
-file  = "docs/images/road_segment.png"
-used  = "Captured in 0.9.3.2 road editing checks; retained as reference."
-shows = ["road", "segment", "map"]
-build = "25c710534b58"
+file  = "docs/images/road_loop.jpg"
+shows = ["loop", "pad", "bend"]
+build = "8bc760ee0dcf"
+size  = "1792x1008"
+used  = "Guide, website, README and Nexus"
 
 [[image]]
-file  = "docs/images/road_split.png"
-used  = "Captured in 0.9.3.2 road editing checks; retained as reference."
-shows = ["road", "split", "map"]
-build = "25c710534b58"
+file  = "docs/images/leg_width.jpg"
+shows = ["radial", "leg width"]
+build = "8bc760ee0dcf"
+size  = "960x770"
+used  = "Nexus Road tools example"
 
 [[image]]
-file  = "docs/images/road_transition.png"
-used  = "Captured in 0.9.3.2 road editing checks; retained as reference."
-shows = ["road", "transition", "grade"]
-build = "25c710534b58"
+file  = "docs/images/lakeside.jpg"
+shows = ["world overlay", "road", "fill"]
+build = "8bc760ee0dcf"
+size  = "1920x1080"
+used  = "Guide, website and Nexus closer"
 
 [[image]]
-file  = "docs/images/road_vertical.png"
-used  = "Captured in 0.9.3.2 road editing checks; retained as reference."
-shows = ["road", "vertical", "radius"]
-build = "25c710534b58"
+file  = "docs/images/wheel_centre.jpg"
+shows = ["radial", "road tools"]
+build = "8bc760ee0dcf"
+size  = "960x770"
+used  = "Guide on-foot controls"
+
+[[image]]
+file  = "docs/images/walk_grade.jpg"
+shows = ["world overlay", "cut", "fill"]
+build = "8bc760ee0dcf"
+size  = "1920x1080"
+used  = "Guide, website and Nexus"
+
+[[image]]
+file  = "docs/images/lakeside_route.jpg"
+shows = ["world overlay", "road", "fill"]
+build = "8bc760ee0dcf"
+size  = "1920x1080"
+used  = "Website and Nexus gallery"
+
+[[image]]
+file  = "docs/images/wheel_select.jpg"
+shows = ["radial", "road tools"]
+build = "8bc760ee0dcf"
+size  = "1920x1080"
+used  = "Guide, website and Nexus gallery"
+
+[[image]]
+file  = "docs/images/point_chooser.jpg"
+shows = ["choose a point", "selection"]
+build = "8bc760ee0dcf"
+size  = "756x482"
+used  = "Guide shared points"
+
+[[image]]
+file  = "docs/images/fork_via_3.jpg"
+shows = ["junction", "via"]
+build = "8bc760ee0dcf"
+size  = "1664x936"
+used  = "Guide junction approaches"
+
+[[image]]
+file  = "docs/images/fork_via_5.jpg"
+shows = ["junction", "via"]
+build = "8bc760ee0dcf"
+size  = "1664x936"
+used  = "Guide junction approaches"
+
+[[image]]
+file  = "docs/images/yard_loop.jpg"
+shows = ["pad", "loop", "interior points"]
+build = "8bc760ee0dcf"
+size  = "904x660"
+used  = "Guide, website and Nexus"
+
+[[image]]
+file  = "docs/images/yard_open.jpg"
+shows = ["pad", "open loop"]
+build = "8bc760ee0dcf"
+size  = "904x660"
+used  = "Guide open loop"
+
+[[image]]
+file  = "docs/images/detail_everything.jpg"
+shows = ["world detail", "world overlay"]
+build = "8bc760ee0dcf"
+size  = "1920x1080"
+used  = "Guide world detail comparison"
+
+[[image]]
+file  = "docs/images/detail_points.jpg"
+shows = ["world detail", "world overlay"]
+build = "8bc760ee0dcf"
+size  = "1920x1080"
+used  = "Guide world detail comparison"
+
+[[image]]
+file  = "docs/images/detail_lines.jpg"
+shows = ["world detail", "world overlay"]
+build = "8bc760ee0dcf"
+size  = "1920x1080"
+used  = "Guide world detail comparison"
+
+[[image]]
+file  = "docs/images/detail_focus.jpg"
+shows = ["world detail", "world overlay"]
+build = "8bc760ee0dcf"
+size  = "1920x1080"
+used  = "Guide world detail comparison"
+
+[[image]]
+file  = "docs/images/bake_elements.jpg"
+shows = ["elements", "bake roadway to game pad"]
+build = "8bc760ee0dcf"
+size  = "1360x880"
+used  = "Guide, start from Elements"
+
+[[image]]
+file  = "docs/images/bake_result.jpg"
+shows = ["game stakes", "pad", "undo"]
+build = "8bc760ee0dcf"
+size  = "1664x1152"
+used  = "Guide, confirmation and numbered stakes"
+
+[[image]]
+file  = "docs/images/bake_before.jpg"
+shows = ["world overlay", "road"]
+build = "8bc760ee0dcf"
+size  = "1920x1080"
+used  = "Guide, site and Nexus gallery before planting"
+
+[[image]]
+file  = "docs/images/bake_after.jpg"
+shows = ["game stakes", "grade grid"]
+build = "8bc760ee0dcf"
+size  = "1920x1080"
+used  = "Guide, site and Nexus gallery after planting"
+
+[[image]]
+file  = "docs/images/bake_field.jpg"
+shows = ["game stakes", "grade grid"]
+build = "8bc760ee0dcf"
+size  = "1920x1080"
+used  = "Nexus road baking highlight and gallery"
+
+[[image]]
+file  = "docs/images/bake_pads.jpg"
+shows = ["pads", "bake roadway to game pad"]
+build = "8bc760ee0dcf"
+size  = "1440x1024"
+used  = "Guide, Bake roadway to game pad in Pads"
+
+[[image]]
+file  = "docs/images/bank_wheel.jpg"
+shows = ["bank", "radial"]
+build = "8bc760ee0dcf"
+size  = "1248x720"
+used  = "Guide, bank in degrees on foot"

@@ -1,12 +1,14 @@
 # Survey and Design for Dirt Town
 
-Every work site needs a plan. Survey To Design (STD) lets you lay out pads and haul roads on the contour map, check grades and turning room before digging, then see what to cut or fill from the cab and measure what remains after each pass.
+**Every work site needs STD.** Find **Survey To Design** on Nexus and **Survey and Design** in Dirt Town. Fit a haul road around the yard, check whether your truck can make the turn and see how much fill the low corner needs. After a pass, refresh Quantities to find the work that’s left.
 
 [Illustrated guide](docs/GUIDE.md) · [Website](https://srp1612.github.io/dirttown-survey-design/) · [Keys](docs/KEYS.md) · [Changes](CHANGELOG.md) · [Discord](https://discord.gg/euJyEn5FG)
 
-**Release build 1.1.0.0** · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · Use the guide in your ZIP.
+**Release build 1.1.0.0** · [GitHub downloads](https://github.com/SRP1612/dirttown-survey-design/releases) · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · Use the guide in your ZIP.
 
-[![Dozer pushing soil along a red cut line beside a haul truck. Open the gallery.](docs/images/dozer_cut.jpg)](https://srp1612.github.io/dirttown-survey-design/#galt)
+[![Seven road points form a loop around a yard on the contour map. Watch three playtest examples.](docs/images/road_loop.jpg)](docs/media/worksite.mp4)
+
+[Watch the 16-second reel](docs/media/worksite.mp4) · [Close a loop](docs/GUIDE.md#loop-roads-ctrlnum7) · [Narrow one leg on foot](docs/GUIDE.md#adjust-one-leg-on-foot) · [Ride the lakeside route](docs/media/ride.mp4)
 
 ## Before opening an old save
 
@@ -53,7 +55,7 @@ Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check 
 
 ## Before driving
 
-**New in 1.1.0.0.** Shape a pad around a road and adjust its interior without moving the boundary. Use Road tools on foot or copy a design to Game stakes. In co-op, [share a read-only snapshot](docs/GUIDE.md#send-or-open-a-multiplayer-snapshot) to show guests the curves and banking. Sharing is experimental. Send a fresh file after edits.
+**New in 1.1.0.0.** Shape a pad around a road and adjust its interior without moving the boundary. Use [Road tools](docs/GUIDE.md#adjust-one-leg-on-foot) on foot or [copy a design to Game stakes](docs/GUIDE.md#copy-between-game-stakes-and-sd-points). In co-op, [share a read-only snapshot](docs/GUIDE.md#send-or-open-a-multiplayer-snapshot) to show guests the curves and banking. Sharing is experimental. Send a fresh file after edits.
 
 **Map controls.** View lets you inspect a design. Switch to Edit to change it, import, confirm a bake or undo. Right-click empty ground to clear a selection.
 
