@@ -13,6 +13,7 @@ GROUPS = {
     "Layer": "图层与可见性 · Layers and visibility",
     "Qty": "工程量与挖填方 · Quantities and cut/fill",
     "Setting": "设置 · Settings",
+    "File": "文件与快照 · Files and snapshots",
     "Check": "设计检查 · Design checks",
     "Profile": "道路纵断面 · Road profile",
     "Map": "地图 · Map",

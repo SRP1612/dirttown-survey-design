@@ -233,7 +233,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** On an authorized two-PC Game stakes site, host exports via File > Export design and locates the .sdsync with Open share folder. Guest uses Open snapshot on a local copy. Change only the host bank from 12.5 to 24 degrees. Compare revisions before and after opening a fresh export. Change a stake height, then close the snapshot.
 - **Expect** Manual export and open pause Auto sync. The guest can still see MATCH on an older revision. Only opening the newer file updates the bank in manual mode. Different stakes suspend the view. Close snapshot restores local inputs. No setting writes.
-- **UI and guide capture** Capture both File menus, How to share and the Export tooltip distinguishing .dtdesign from .sdsync. Show Design view MATCH with both revisions, both bank values, mismatch warning and Close snapshot. Exclude picker paths.
+- **UI and guide capture** Capture both File menus, How to share and the Export tooltip distinguishing .dtdesign from .sdsync. Show Design view MATCH with both revisions, both bank values, mismatch warning and Close snapshot. Exclude picker paths. In zh-CN confirm that 设计视图 can still show 一致 on the older revision. Compare the revision and survey code with en, then check that 关闭快照 restores the local view.
 - **Actions and defaults** `DesignSync`
 
 ### Compare quantities with different local settings
@@ -895,11 +895,11 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Protect an unlinked draft
 
-[`project.conflict`](checklist/editing.toml) · [Recover a project](../docs/GUIDE.md#recover-a-project) · [project_draft_test](../mod/tests/project_draft_test.cpp)
+[`project.conflict`](checklist/editing.toml) · [Recover a project](../docs/GUIDE.md#recover-a-project) · [project_draft_test](../mod/tests/project_draft_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
 
 - **Try** Use a prepared test slot with both an existing saved project and a conflicting first-save draft. Inspect its status and both files before any further edit.
 - **Expect** S&D keeps the draft separate and preserves the existing project. Another autosave cannot silently replace it.
-- **UI and guide capture** Capture the Unlinked draft warning with the active source visible and local paths excluded.
+- **UI and guide capture** Capture the Unlinked draft warning with the active source visible and local paths excluded. In zh-CN hover the warning and scroll to 恢复项目 in File > How to share. Confirm both the draft and saved project are identified for backup.
 
 ### Link the first project to a save
 
@@ -1092,7 +1092,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Use File > Export in a full-screen map with a Game stakes road, then with a named S&D road.
 - **Expect** Share receives a .dtdesign and an .sdpoints file respectively. The CAD exports match their source geometry. Both layouts remain unchanged.
-- **UI and guide capture** Capture the export confirmation above the map with the source still visible.
+- **UI and guide capture** Capture the export confirmation above the map with the source still visible. Compare File > How to share in en and zh-CN for both sources with a rebound export key. Keep folder paths private.
 - **Actions and defaults** `Export`, `export design = Ctrl+E`
 
 ### Browse designs and refresh the list

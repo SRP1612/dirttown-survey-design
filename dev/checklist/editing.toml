@@ -36,11 +36,11 @@ id = "project.conflict"
 title = "Protect an unlinked draft"
 example = "Use a prepared test slot with both an existing saved project and a conflicting first-save draft. Inspect its status and both files before any further edit."
 expect = "S&D keeps the draft separate and preserves the existing project. Another autosave cannot silently replace it."
-ui = "Capture the Unlinked draft warning with the active source visible and local paths excluded."
+ui = "Capture the Unlinked draft warning with the active source visible and local paths excluded. In zh-CN hover the warning and scroll to 恢复项目 in File > How to share. Confirm both the draft and saved project are identified for backup."
 guide = "Recover a project"
 events = []
 settings = []
-tests = ["mod/tests/project_draft_test.cpp"]
+tests = ["mod/tests/project_draft_test.cpp", "mod/tests/mapview_test.cpp"]
 
 [[case]]
 id = "project.persistence"
@@ -267,7 +267,7 @@ id = "share.export"
 title = "Export a layout from each source"
 example = "Use File > Export in a full-screen map with a Game stakes road, then with a named S&D road."
 expect = "Share receives a .dtdesign and an .sdpoints file respectively. The CAD exports match their source geometry. Both layouts remain unchanged."
-ui = "Capture the export confirmation above the map with the source still visible."
+ui = "Capture the export confirmation above the map with the source still visible. Compare File > How to share in en and zh-CN for both sources with a rebound export key. Keep folder paths private."
 guide = "Folders, export and import"
 events = ["Export"]
 settings = ["export design"]

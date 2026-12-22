@@ -568,8 +568,8 @@ SettingExperimental = { source = "[Experimental]", text = "[试验性功能]" }
 SettingHard = { source = "hard", text = "强制动" }
 SettingSoft = { source = "soft", text = "柔和制动" }
 SettingLimiterHint = { source = "Hard and Soft brake the stock digging bucket and supported fixed buckets near grade. Only fixed buckets can follow grade automatically.", text = "强制动和柔和制动都会在接近设计标高时对原版挖掘铲斗和受支持的固定式铲斗施加制动。只有固定式铲斗能自动跟随设计面。" }
-SettingAutoHost = { source = "Following the host. Turn off File > Auto sync to edit your own settings.", text = "当前正在跟随主机。请在 File 菜单中关闭 Auto sync，再修改自己的设置。" }
-SettingHost = { source = "Host snapshot. Choose File > Close snapshot to edit your own.", text = "当前正在查看主机快照。请选择 File > Close snapshot 关闭快照，再修改自己的设置。" }
+SettingAutoHost = { source = "Following the host. Turn off File > Auto sync to edit your own settings.", text = "当前正在跟随主机。请在“文件”菜单中关闭“自动同步”，再修改自己的设置。" }
+SettingHost = { source = "Host snapshot. Choose File > Close snapshot to edit your own.", text = "当前正在查看主机快照。请选择“文件 > 关闭快照”，再修改自己的设置。" }
 SettingShortcut = { source = "{0} Shortcut: {1}", text = "{0}快捷键：{1}" }
 SettingFeet = { source = "Enter values in feet. The limits below are in metres. {0}", text = "请用英尺输入。下列范围以米为单位。{0}" }
 SettingMph = { source = "Enter speed in mph. The limit below is in km/h. {0}", text = "请用 mph 输入速度。下述上限以 km/h 为单位。{0}" }
@@ -630,3 +630,150 @@ CheckNearTip = { source = "If these roads should connect, move the end onto the 
 CheckAbove = { source = "{0} meets the {1} road {2} above it (heights do not match).", text = "交接处标高不一致，{0} 比道路 {1} 高 {2}。" }
 CheckBelow = { source = "{0} meets the {1} road {2} below it (heights do not match).", text = "交接处标高不一致，{0} 比道路 {1} 低 {2}。" }
 CheckHeightTip = { source = "Match the end height to the other road at the join. Recheck the grade to the previous point.", text = "请将端点标高调至与另一条道路交接处的标高一致，再检查与前一点之间的坡度。" }
+
+# File menu, sharing, snapshot status and recovery
+FileMenu = { source = "File  v", text = "文件  v" }
+FileExport = { source = "Export", text = "导出" }
+FileExportProject = { source = "Save this project in share as .sdpoints and write Civil 3D files.", text = "将项目以 .sdpoints 格式保存到 share 文件夹，并生成 Civil 3D 文件。" }
+FileExportMulti = { source = "Save .dtdesign stakes and Civil 3D files. The multiplayer controls below manage automatic sync and .sdsync snapshots.", text = "保存 .dtdesign 标桩文件和 Civil 3D 文件。下方的多人游戏选项用于管理自动同步和 .sdsync 快照。" }
+FileExportStakes = { source = "Save the sticks{0} as a share file in the share folder and Civil 3D files in the civil3d folder.", text = "导出标桩{0}。共享文件保存在 share 文件夹，Civil 3D 文件保存在 civil3d 文件夹。" }
+FileShortcut = { source = " (or {0})", text = "（或按 {0}）" }
+FileImport = { source = "Import", text = "导入" }
+FileGuest = { source = "Only the host can import game stakes. Use Open snapshot to view the host's design.", text = "只有主机可以导入游戏标桩。选择“打开快照”可查看主机的设计。" }
+FileAppend = { source = "Append a shared project or stake design as new elements. Undo removes the import.", text = "将共享项目或标桩设计作为新要素追加到当前项目。撤销可移除本次导入的内容。" }
+FilePlant = { source = "Plant a file or copy a pad from the S&D project opened on this site. {0} undoes an import.", text = "按文件放置标桩，或从当前场地已打开的 S&D 项目中复制场坪。按 {0} 可撤销导入。" }
+FileUndoKey = { source = "Ctrl+Z (map focused)", text = "Ctrl+Z（地图获得焦点时）" }
+FileFolder = { source = "Files", text = "打开文件夹" }
+FileFolderTip = { source = "Open the mod's files folder (mod_configs\\survey_design) in Explorer: share (your exports to send), import (designs you were sent), civil3d (CAD files), site_data (keep it: original ground, per-save files).", text = "在资源管理器中打开模组文件夹（mod_configs\\survey_design）。share 存放导出的文件，import 存放收到的设计，civil3d 存放 CAD 文件。请保留 site_data，其中有原始地面数据和各存档的文件。" }
+FileHelp = { source = "How to share", text = "如何分享" }
+FileHelpMulti = { source = "How to send and open the host's multiplayer snapshot.", text = "了解如何发送和打开主机的多人游戏快照。" }
+FileHelpSolo = { source = "How to share your design and import one from another player.", text = "了解如何分享自己的设计和导入其他玩家的设计。" }
+FileHelpTitle = { source = "HOW TO SHARE A DESIGN", text = "如何分享设计" }
+FileClose = { source = "Close", text = "关闭" }
+FileShare = { source = "Share design", text = "分享设计" }
+FileMultiNote = { source = "Compatible Steam players receive the host's Game stakes design automatically. Guests check Design view MATCH and the host's revision. Use a manual snapshot if automatic sync is unavailable.", text = "使用兼容版本的 Steam 玩家会自动收到主机的游戏标桩设计。加入的玩家应确认“设计视图”显示“一致”，并与主机核对修订号。无法自动同步时可使用手动快照。" }
+FileSoloNote = { source = "Snapshot controls are available in multiplayer. S&D projects stay in solo play.", text = "快照功能仅在多人游戏中可用。S&D 项目仅用于单人游戏。" }
+FileMultiplayer = { source = "Multiplayer (Game stakes)", text = "多人游戏（游戏标桩）" }
+FileAutoOn = { source = "Auto sync: on", text = "自动同步：开" }
+FileAutoOff = { source = "Auto sync: off", text = "自动同步：关" }
+FileAutoTip = { source = "Share the host's design, original ground and group rules automatically with compatible Steam players. Toggle for this session.", text = "自动向使用兼容版本的 Steam 玩家分享主机的设计、原始地面和分组规则。此开关仅对本次游戏有效。" }
+FilePause = { source = "Manual snapshots pause auto sync", text = "使用手动快照会暂停自动同步" }
+FileDesign = { source = "Export design", text = "导出设计" }
+FileDesignTip = { source = "Save a small .sdsync file in share. Send it to guests after each change.", text = "将小型 .sdsync 文件保存到 share 文件夹。每次更改设计后，请重新导出并发送给其他玩家。" }
+FileSurvey = { source = "Export with survey", text = "连同测量数据导出" }
+FileSurveyTip = { source = "Include the original ground for matching quantities. Up to 64 MB in one attachment.", text = "包含原始地面数据，便于核对工程量。单个附件最大为 64 MB。" }
+FileOpenShare = { source = "Open share folder", text = "打开 share 文件夹" }
+FileSend = { source = "Send the exported file to guests by email or chat.", text = "通过电子邮件或聊天将导出的文件发送给其他玩家。" }
+FileOpen = { source = "Open snapshot", text = "打开快照" }
+FileChoose = { source = "Choose the host's .sdsync file. Read-only. No stakes are planted.", text = "选择主机的 .sdsync 文件。快照为只读，不会放置标桩。" }
+FileStop = { source = "Close snapshot", text = "关闭快照" }
+FileDone = { source = "Done", text = "完成" }
+FileProjectHeading = { source = "SHARE YOUR PROJECT", text = "分享项目" }
+FileProjectSave = { source = "1. Use File > Export{0} to save all roads, pads and connections.", text = "1. 选择“文件 > 导出”{0}，保存所有道路、场坪和连接关系。" }
+FileProjectSend = { source = "2. Open Files, then share. Send the .sdpoints file to the other player. Civil 3D files are in civil3d.", text = "2. 点击“打开文件夹”，进入 share，将 .sdpoints 文件发送给对方。Civil 3D 文件位于 civil3d 文件夹。" }
+FileAddHeading = { source = "ADD A DESIGN", text = "添加设计" }
+FileAddFolder = { source = "1. Open the same map. Put the .sdpoints, .dtdesign or .sticks.csv file in the import folder.", text = "1. 打开同一张地图，将 .sdpoints、.dtdesign 或 .sticks.csv 文件放入 import 文件夹。" }
+FileAddConfirm = { source = "2. Choose Edit, then File > Import. Click Add, then confirm within 10 seconds to append new elements. Game stakes stay unchanged.", text = "2. 选择“编辑”，再选择“文件 > 导入”。点击 Add 并在 10 秒内确认，即可追加新要素。游戏标桩保持不变。" }
+FileAddUndo = { source = "3. Undo removes the entire import. Your local design settings still apply.", text = "3. 撤销可移除本次导入的全部内容。设计仍使用本地设置。" }
+FileBranches = { source = "Native branches copy their anchor positions. Use Connect for fitted junctions.", text = "游戏原生支路会复制锚点位置。如需拟合交叉口，请使用 Connect。" }
+FileRecovery = { source = "RECOVER A PROJECT", text = "恢复项目" }
+FileDraft = { source = "If a draft stays unlinked, check the site, profile, output folder and design source. Back up the entire site_data\\<site>\\ folder, including pending\\ and any ~unsaved_ files. Keep both the draft and the saved project.", text = "若草稿仍未关联存档，请核对场地、玩家档案、输出文件夹和设计来源。备份整个 site_data\\<site>\\ 文件夹，包括 pending\\ 和所有以 ~unsaved_ 开头的文件。请同时保留草稿和已保存的项目。" }
+FileConflict = { source = "If a file changed or cannot be read, check disk space, permissions and other copies of the game. Close Dirt Town before restoring a matching backup. An older .pre-v copy may lack recent edits.", text = "若文件已更改或无法读取，请检查磁盘空间、文件夹权限和其他正在运行的游戏实例。恢复对应的备份前，请先关闭 Dirt Town。较早的 .pre-v 副本可能不含最近的修改。" }
+FileDraftTip = { source = "See File > How to share for steps to protect an unlinked draft.", text = "请在“文件 > 如何分享”中查看保护未关联草稿的步骤。" }
+FileAutoHeading = { source = "AUTOMATIC SYNC", text = "自动同步" }
+FileAutoIntro = { source = "Game stakes sync automatically between compatible S&D players on Steam. The host shares design settings, road edits, group rules and original ground. Guests keep their local settings.", text = "使用兼容版本 S&D 的 Steam 玩家会自动同步游戏标桩。主机共享设计设置、道路修改、分组规则和原始地面数据。其他玩家的本地设置会保留。" }
+FileAutoCheck = { source = "Compare the revision and Design view MATCH. Wait for Original HOST before comparing original quantities. The guest view is read-only.", text = "核对修订号，并确认“设计视图”显示“一致”。等到显示“初始工程量采用主机数据”后再比较初始工程量。加入游戏的玩家只能查看设计。" }
+FileAutoPause = { source = "Use File > Auto sync to pause or resume for this session. Opening or exporting a manual snapshot pauses automatic sync.", text = "通过“文件 > 自动同步”暂停或恢复本次游戏的同步。打开或导出手动快照会暂停自动同步。" }
+FileManualHeading = { source = "MANUAL SNAPSHOT", text = "手动快照" }
+FileManualHost = { source = "1. The host chooses File > Export design, then Open share folder, and sends the .sdsync file to guests.", text = "1. 主机选择“文件 > 导出设计”，点击“打开 share 文件夹”，将 .sdsync 文件发送给其他玩家。" }
+FileManualSurvey = { source = "To compare original cut and fill, choose Export with survey instead. Compare the Original HOST code in Quantities on both PCs.", text = "要比较初始挖填方量，请选择“连同测量数据导出”。在两台电脑的工程量面板中核对“初始工程量采用主机数据”后的代码。" }
+FileManualGuest = { source = "2. On the same site, guests choose File > Open snapshot and select that file. Look for Design view MATCH and compare the revision with the host.", text = "2. 其他玩家在同一场地选择“文件 > 打开快照”，打开收到的文件。确认“设计视图”显示“一致”，并与主机核对修订号。" }
+FileManualUpdate = { source = "3. After each design change, the host sends a new snapshot and guests open the new file. An older revision can still show MATCH.", text = "3. 每次修改设计后，主机都要发送新快照，其他玩家也要打开新文件。旧版本仍可能显示“一致”。" }
+FileManualClose = { source = "The snapshot is read-only. Close snapshot returns you to your local design. Game stakes stay unchanged.", text = "快照为只读。点击“关闭快照”可返回本地设计。游戏标桩保持不变。" }
+FileManualExport = { source = "File > Export saves a .dtdesign stake file. Use the multiplayer snapshot controls to share the host's design settings.", text = "“文件 > 导出”保存的是 .dtdesign 标桩文件。如需分享主机的设计设置，请使用多人游戏快照功能。" }
+FileSendHeading = { source = "SEND YOUR DESIGN", text = "发送设计" }
+FileSaveStakes = { source = "1. Press EXPORT{0}. It writes one file, <site>_<date>.dtdesign, into the share folder.", text = "1. 点击“导出”{0}。系统会在 share 文件夹中生成一个 <site>_<date>.dtdesign 文件。" }
+FileFindStakes = { source = "2. Press FILES to open the mod's files folder (mod_configs\\survey_design), then open share.", text = "2. 点击“打开文件夹”，进入模组文件夹（mod_configs\\survey_design），再打开 share。" }
+FileSendStakes = { source = "3. Send that one .dtdesign file to your friend (Discord, email, USB stick...). You don't need to send the civil3d folder: it is only for CAD.", text = "3. 通过 Discord、邮件或 U 盘等方式将该 .dtdesign 文件发送给好友。civil3d 文件夹仅用于 CAD，无需发送。" }
+FilePlantHeading = { source = "PLANT ONE YOU WERE SENT", text = "按收到的设计放置标桩" }
+FilePlantFolder = { source = "1. Press FILES, open import and save the .dtdesign file you got there.", text = "1. 点击“打开文件夹”，打开 import，将收到的 .dtdesign 文件保存到该文件夹中。" }
+FilePlantMap = { source = "2. Load the same map it was made on. Open the map and choose Edit.", text = "2. 载入创建设计时使用的地图。打开地图界面，选择“编辑”。" }
+FilePlantChoose = { source = "3. Press IMPORT and find the file (newest first). \"same terrain\" means it was made on this map; \"other terrain\" means it was not.", text = "3. 点击“导入”，按从新到旧的顺序查找文件。same terrain 表示设计来自当前地图，other terrain 表示来自其他地图。" }
+FilePlantConfirm = { source = "4. Press PLANT, then PLANT again within 10 s. Only the colours in the file are replaced; your other colours stay.", text = "4. 点击 PLANT，在 10 秒内再次点击 PLANT 确认。仅替换文件中包含的颜色，其他颜色保持不变。" }
+FilePlantUndo = { source = "5. Changed your mind? Use {0} to reverse the whole import.{1}", text = "5. 如需取消本次导入，请使用 {0} 撤销全部导入内容。{1}" }
+FilePreviewKey = { source = " ({0} previews the newest file. Press again within 10 s to plant.)", text = "（按 {0} 预览最新文件，10 秒内再按一次即可放置标桩。）" }
+FileLoop = { source = "Note (loop roads): newer .dtdesign files restore loop roads automatically. If an older export imports as an open road, select an end stick and choose Loop road{0} to close the loop again.", text = "较新的 .dtdesign 文件会自动恢复环路。若旧文件中的环路导入后未闭合，请选择端点标桩并点击 Loop road{0}，重新闭合环路。" }
+FilePath = { source = "The folder: {0} (share, import, civil3d, site_data). Keep site_data: it holds the original ground and your per-save files. README.txt there says what each folder holds.", text = "文件夹位于 {0}（含 share、import、civil3d、site_data）。请保留 site_data，其中有原始地面数据和各存档的文件。README.txt 介绍了各文件夹的用途。" }
+FileEngineering = { source = "Engineering settings", text = "工程设置" }
+FileOverrides = { source = "Road overrides", text = "道路自定义设置" }
+FileGeometry = { source = "Road geometry", text = "道路线形" }
+FileView = { source = "Design view", text = "设计视图" }
+FileGround = { source = "Original ground", text = "原始地面" }
+FileMatch = { source = "MATCH", text = "一致" }
+FileDifferent = { source = "DIFFERENT", text = "不一致" }
+FileInvalid = { source = "INVALID", text = "无效" }
+FileCheck = { source = "CHECK DESIGN", text = "请检查设计" }
+FileWait = { source = "WAIT", text = "等待中" }
+FileLocal = { source = "LOCAL", text = "本地" }
+FileHost = { source = "HOST", text = "主机" }
+FileOmitted = { source = "NOT INCLUDED", text = "未包含" }
+FileManual = { source = "Manual snapshots", text = "手动快照" }
+FileSession = { source = "Waiting for Steam session", text = "正在等待 Steam 游戏会话" }
+FileSteamNone = { source = "Steam messaging unavailable", text = "Steam 消息服务不可用" }
+FileSteam = { source = "Waiting for Steam", text = "正在等待 Steam" }
+FileIdentity = { source = "Waiting for host identity", text = "正在等待确认主机身份" }
+FileConnection = { source = "Waiting for host connection", text = "正在等待连接主机" }
+FileGuests = { source = "Waiting for guests", text = "正在等待其他玩家加入" }
+FileCount = { source = "Connected guests: {0}", text = "已连接的玩家数：{0}" }
+FileHostWait = { source = "Waiting for host", text = "正在等待主机" }
+FileReceiving = { source = "Receiving design", text = "正在接收设计" }
+FileProgress = { source = "Receiving survey {0}%", text = "正在接收测量数据 {0}%" }
+FileConnected = { source = "Connected", text = "已连接" }
+FileChanged = { source = "Design changed. Export again.", text = "设计已更改，请重新导出。" }
+FileWaitStakes = { source = "Waiting for stakes", text = "正在等待标桩数据" }
+FileFailed = { source = "Export failed. Check the share folder.", text = "导出失败，请检查 share 文件夹。" }
+FileExported = { source = "Exported", text = "已导出" }
+FileCannotRead = { source = "Cannot read snapshot. Local view.", text = "无法读取快照，当前显示本地设计。" }
+FileWrongSite = { source = "Wrong site. Local view.", text = "场地不符，当前显示本地设计。" }
+FileOtherHost = { source = "Different host file. Close view first.", text = "文件来自另一台主机，请先关闭当前快照。" }
+FileOlder = { source = "Older or conflicting snapshot. Local view.", text = "快照版本较旧或存在冲突，当前显示本地设计。" }
+FileOpening = { source = "Opening snapshot", text = "正在打开快照" }
+FileValidStakes = { source = "Waiting for valid stakes", text = "正在等待有效的标桩数据" }
+FileMismatch = { source = "Stakes differ. Local view.", text = "标桩不一致，当前显示本地设计。" }
+FileSynced = { source = "Synced", text = "已同步" }
+FileSnapshot = { source = "Host snapshot", text = "主机快照" }
+FileDiffers = { source = "Design differs. Check F8.", text = "设计不一致，请查看 F8 诊断信息。" }
+FileRejected = { source = "Survey rejected. Quantities LOCAL", text = "测量数据未通过验证，工程量采用本地数据" }
+FileGettingSurvey = { source = "Design synced. Receiving survey", text = "设计已同步，正在接收测量数据" }
+FileNoSurvey = { source = "Survey unavailable. Export design only.", text = "测量数据不可用，请仅导出设计。" }
+FileUnsupported = { source = "Unsupported design", text = "不支持此设计" }
+FileExporting = { source = "Exporting", text = "正在导出" }
+FileUpdating = { source = "Updating design", text = "正在更新设计" }
+FileWaitGuests = { source = "Waiting for S&D guests", text = "正在等待使用 S&D 的玩家加入" }
+FileSurveyMissing = { source = "Survey unavailable", text = "测量数据不可用" }
+FilePreparing = { source = "Sharing design. Preparing survey", text = "正在共享设计并准备测量数据" }
+FileSharing = { source = "Sharing host design", text = "正在共享主机设计" }
+FileWaitingDesign = { source = "Waiting for host design", text = "正在等待主机设计" }
+FileInvalidDesign = { source = "Invalid host design. Local view.", text = "主机设计无效，当前显示本地设计。" }
+
+# Project and snapshot notices
+FileIdentify = { source = "Waiting for the game to identify the site", text = "正在等待游戏识别场地" }
+FileNoProject = { source = "Cannot open the S&D project", text = "无法打开 S&D 项目" }
+FileReadFailed = { source = "S&D project left untouched. Read failed", text = "读取失败，S&D 项目未改动。" }
+FileExisting = { source = "This save already has S&D data. Its project and source choice are unchanged.", text = "此存档已有 S&D 数据，原项目和设计来源均未改动。" }
+FileCopyFailed = { source = "Could not copy all S&D files to this save. The originals are unchanged.", text = "未能将所有 S&D 文件复制到此存档。原文件未改动。" }
+FileSeparate = { source = "This save already has S&D data. Current points are separate and may not reopen.", text = "此存档已有 S&D 数据。当前设计点单独存放，可能无法重新打开。" }
+FileLinkFailed = { source = "Could not link S&D points to this save. Draft kept.", text = "无法将 S&D 设计点关联到此存档。已保留草稿。" }
+FileExists = { source = "Project exists. Edit cancelled. Back up the folder and reopen the site.", text = "项目已存在，已取消编辑。请备份文件夹后重新打开场地。" }
+FileUnreadable = { source = "Project changed or unreadable. Edit cancelled. Check file and reopen site.", text = "项目已更改或无法读取，已取消编辑。请检查文件后重新打开场地。" }
+FileUnlinked = { source = "S&D points are separate from this save and may not reopen.", text = "S&D 设计点未关联到此存档，可能无法重新打开。" }
+FileAutosave = { source = "S&D keeps a draft until Dirt Town autosaves.", text = "在 Dirt Town 自动存档前，S&D 会保留草稿。" }
+FileRestored = { source = "Restored S&D points for this save.", text = "已恢复此存档的 S&D 设计点。" }
+FileSaving = { source = "Using S&D points. Changes save automatically.", text = "正在使用 S&D 设计点。修改会自动保存。" }
+FileNoSource = { source = "Could not remember the design source for this save.", text = "无法为此存档保存设计来源。" }
+FileSwitched = { source = "Source switched. Could not remember it for this save.", text = "已切换设计来源，但无法为此存档保存该选择。" }
+FileWaitSave = { source = "Waiting for the game to identify this save. Try again when the save is ready.", text = "正在等待游戏识别此存档，请在存档就绪后重试。" }
+FileNeedSite = { source = "Snapshots need a known site with live Game stakes.", text = "使用快照需要先识别场地并启用实时游戏标桩。" }
+FileCloseFirst = { source = "Close snapshot to change your local road, slope or pad settings.", text = "请先关闭快照，再修改本地道路、边坡或场坪设置。" }
+FileWriteFailed = { source = "S&D write failed ({0}). Current points may not reopen.", text = "S&D 写入失败（{0}）。当前设计点可能无法重新打开。" }
+FileEditFailed = { source = "S&D points - {0}", text = "S&D 设计点：{0}" }

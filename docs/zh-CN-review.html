@@ -46,6 +46,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <a href="#group-Layer">图层与可见性 · Layers and visibility</a>
 <a href="#group-Qty">工程量与挖填方 · Quantities and cut/fill</a>
 <a href="#group-Setting">设置 · Settings</a>
+<a href="#group-File">文件与快照 · Files and snapshots</a>
 <a href="#group-Check">设计检查 · Design checks</a>
 <a href="#group-Profile">道路纵断面 · Road profile</a>
 <a href="#group-Map">地图 · Map</a>
@@ -312,11 +313,156 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="SettingHard"><td><a href="#SettingHard">SettingHard</a></td><td>强制动</td><td lang="en">hard</td></tr>
 <tr id="SettingSoft"><td><a href="#SettingSoft">SettingSoft</a></td><td>柔和制动</td><td lang="en">soft</td></tr>
 <tr id="SettingLimiterHint"><td><a href="#SettingLimiterHint">SettingLimiterHint</a></td><td>强制动和柔和制动都会在接近设计标高时对原版挖掘铲斗和受支持的固定式铲斗施加制动。只有固定式铲斗能自动跟随设计面。</td><td lang="en">Hard and Soft brake the stock digging bucket and supported fixed buckets near grade. Only fixed buckets can follow grade automatically.</td></tr>
-<tr id="SettingAutoHost"><td><a href="#SettingAutoHost">SettingAutoHost</a></td><td>当前正在跟随主机。请在 File 菜单中关闭 Auto sync，再修改自己的设置。</td><td lang="en">Following the host. Turn off File &gt; Auto sync to edit your own settings.</td></tr>
-<tr id="SettingHost"><td><a href="#SettingHost">SettingHost</a></td><td>当前正在查看主机快照。请选择 File &gt; Close snapshot 关闭快照，再修改自己的设置。</td><td lang="en">Host snapshot. Choose File &gt; Close snapshot to edit your own.</td></tr>
+<tr id="SettingAutoHost"><td><a href="#SettingAutoHost">SettingAutoHost</a></td><td>当前正在跟随主机。请在“文件”菜单中关闭“自动同步”，再修改自己的设置。</td><td lang="en">Following the host. Turn off File &gt; Auto sync to edit your own settings.</td></tr>
+<tr id="SettingHost"><td><a href="#SettingHost">SettingHost</a></td><td>当前正在查看主机快照。请选择“文件 &gt; 关闭快照”，再修改自己的设置。</td><td lang="en">Host snapshot. Choose File &gt; Close snapshot to edit your own.</td></tr>
 <tr id="SettingShortcut"><td><a href="#SettingShortcut">SettingShortcut</a></td><td>{0}快捷键：{1}</td><td lang="en">{0} Shortcut: {1}</td></tr>
 <tr id="SettingFeet"><td><a href="#SettingFeet">SettingFeet</a></td><td>请用英尺输入。下列范围以米为单位。{0}</td><td lang="en">Enter values in feet. The limits below are in metres. {0}</td></tr>
 <tr id="SettingMph"><td><a href="#SettingMph">SettingMph</a></td><td>请用 mph 输入速度。下述上限以 km/h 为单位。{0}</td><td lang="en">Enter speed in mph. The limit below is in km/h. {0}</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-File">文件与快照 · Files and snapshots</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="FileMenu"><td><a href="#FileMenu">FileMenu</a></td><td>文件  v</td><td lang="en">File  v</td></tr>
+<tr id="FileExport"><td><a href="#FileExport">FileExport</a></td><td>导出</td><td lang="en">Export</td></tr>
+<tr id="FileExportProject"><td><a href="#FileExportProject">FileExportProject</a></td><td>将项目以 .sdpoints 格式保存到 share 文件夹，并生成 Civil 3D 文件。</td><td lang="en">Save this project in share as .sdpoints and write Civil 3D files.</td></tr>
+<tr id="FileExportMulti"><td><a href="#FileExportMulti">FileExportMulti</a></td><td>保存 .dtdesign 标桩文件和 Civil 3D 文件。下方的多人游戏选项用于管理自动同步和 .sdsync 快照。</td><td lang="en">Save .dtdesign stakes and Civil 3D files. The multiplayer controls below manage automatic sync and .sdsync snapshots.</td></tr>
+<tr id="FileExportStakes"><td><a href="#FileExportStakes">FileExportStakes</a></td><td>导出标桩{0}。共享文件保存在 share 文件夹，Civil 3D 文件保存在 civil3d 文件夹。</td><td lang="en">Save the sticks{0} as a share file in the share folder and Civil 3D files in the civil3d folder.</td></tr>
+<tr id="FileShortcut"><td><a href="#FileShortcut">FileShortcut</a></td><td>（或按 {0}）</td><td lang="en"> (or {0})</td></tr>
+<tr id="FileImport"><td><a href="#FileImport">FileImport</a></td><td>导入</td><td lang="en">Import</td></tr>
+<tr id="FileGuest"><td><a href="#FileGuest">FileGuest</a></td><td>只有主机可以导入游戏标桩。选择“打开快照”可查看主机的设计。</td><td lang="en">Only the host can import game stakes. Use Open snapshot to view the host&#x27;s design.</td></tr>
+<tr id="FileAppend"><td><a href="#FileAppend">FileAppend</a></td><td>将共享项目或标桩设计作为新要素追加到当前项目。撤销可移除本次导入的内容。</td><td lang="en">Append a shared project or stake design as new elements. Undo removes the import.</td></tr>
+<tr id="FilePlant"><td><a href="#FilePlant">FilePlant</a></td><td>按文件放置标桩，或从当前场地已打开的 S&amp;D 项目中复制场坪。按 {0} 可撤销导入。</td><td lang="en">Plant a file or copy a pad from the S&amp;D project opened on this site. {0} undoes an import.</td></tr>
+<tr id="FileUndoKey"><td><a href="#FileUndoKey">FileUndoKey</a></td><td>Ctrl+Z（地图获得焦点时）</td><td lang="en">Ctrl+Z (map focused)</td></tr>
+<tr id="FileFolder"><td><a href="#FileFolder">FileFolder</a></td><td>打开文件夹</td><td lang="en">Files</td></tr>
+<tr id="FileFolderTip"><td><a href="#FileFolderTip">FileFolderTip</a></td><td>在资源管理器中打开模组文件夹（mod_configs\survey_design）。share 存放导出的文件，import 存放收到的设计，civil3d 存放 CAD 文件。请保留 site_data，其中有原始地面数据和各存档的文件。</td><td lang="en">Open the mod&#x27;s files folder (mod_configs\survey_design) in Explorer: share (your exports to send), import (designs you were sent), civil3d (CAD files), site_data (keep it: original ground, per-save files).</td></tr>
+<tr id="FileHelp"><td><a href="#FileHelp">FileHelp</a></td><td>如何分享</td><td lang="en">How to share</td></tr>
+<tr id="FileHelpMulti"><td><a href="#FileHelpMulti">FileHelpMulti</a></td><td>了解如何发送和打开主机的多人游戏快照。</td><td lang="en">How to send and open the host&#x27;s multiplayer snapshot.</td></tr>
+<tr id="FileHelpSolo"><td><a href="#FileHelpSolo">FileHelpSolo</a></td><td>了解如何分享自己的设计和导入其他玩家的设计。</td><td lang="en">How to share your design and import one from another player.</td></tr>
+<tr id="FileHelpTitle"><td><a href="#FileHelpTitle">FileHelpTitle</a></td><td>如何分享设计</td><td lang="en">HOW TO SHARE A DESIGN</td></tr>
+<tr id="FileClose"><td><a href="#FileClose">FileClose</a></td><td>关闭</td><td lang="en">Close</td></tr>
+<tr id="FileShare"><td><a href="#FileShare">FileShare</a></td><td>分享设计</td><td lang="en">Share design</td></tr>
+<tr id="FileMultiNote"><td><a href="#FileMultiNote">FileMultiNote</a></td><td>使用兼容版本的 Steam 玩家会自动收到主机的游戏标桩设计。加入的玩家应确认“设计视图”显示“一致”，并与主机核对修订号。无法自动同步时可使用手动快照。</td><td lang="en">Compatible Steam players receive the host&#x27;s Game stakes design automatically. Guests check Design view MATCH and the host&#x27;s revision. Use a manual snapshot if automatic sync is unavailable.</td></tr>
+<tr id="FileSoloNote"><td><a href="#FileSoloNote">FileSoloNote</a></td><td>快照功能仅在多人游戏中可用。S&amp;D 项目仅用于单人游戏。</td><td lang="en">Snapshot controls are available in multiplayer. S&amp;D projects stay in solo play.</td></tr>
+<tr id="FileMultiplayer"><td><a href="#FileMultiplayer">FileMultiplayer</a></td><td>多人游戏（游戏标桩）</td><td lang="en">Multiplayer (Game stakes)</td></tr>
+<tr id="FileAutoOn"><td><a href="#FileAutoOn">FileAutoOn</a></td><td>自动同步：开</td><td lang="en">Auto sync: on</td></tr>
+<tr id="FileAutoOff"><td><a href="#FileAutoOff">FileAutoOff</a></td><td>自动同步：关</td><td lang="en">Auto sync: off</td></tr>
+<tr id="FileAutoTip"><td><a href="#FileAutoTip">FileAutoTip</a></td><td>自动向使用兼容版本的 Steam 玩家分享主机的设计、原始地面和分组规则。此开关仅对本次游戏有效。</td><td lang="en">Share the host&#x27;s design, original ground and group rules automatically with compatible Steam players. Toggle for this session.</td></tr>
+<tr id="FilePause"><td><a href="#FilePause">FilePause</a></td><td>使用手动快照会暂停自动同步</td><td lang="en">Manual snapshots pause auto sync</td></tr>
+<tr id="FileDesign"><td><a href="#FileDesign">FileDesign</a></td><td>导出设计</td><td lang="en">Export design</td></tr>
+<tr id="FileDesignTip"><td><a href="#FileDesignTip">FileDesignTip</a></td><td>将小型 .sdsync 文件保存到 share 文件夹。每次更改设计后，请重新导出并发送给其他玩家。</td><td lang="en">Save a small .sdsync file in share. Send it to guests after each change.</td></tr>
+<tr id="FileSurvey"><td><a href="#FileSurvey">FileSurvey</a></td><td>连同测量数据导出</td><td lang="en">Export with survey</td></tr>
+<tr id="FileSurveyTip"><td><a href="#FileSurveyTip">FileSurveyTip</a></td><td>包含原始地面数据，便于核对工程量。单个附件最大为 64 MB。</td><td lang="en">Include the original ground for matching quantities. Up to 64 MB in one attachment.</td></tr>
+<tr id="FileOpenShare"><td><a href="#FileOpenShare">FileOpenShare</a></td><td>打开 share 文件夹</td><td lang="en">Open share folder</td></tr>
+<tr id="FileSend"><td><a href="#FileSend">FileSend</a></td><td>通过电子邮件或聊天将导出的文件发送给其他玩家。</td><td lang="en">Send the exported file to guests by email or chat.</td></tr>
+<tr id="FileOpen"><td><a href="#FileOpen">FileOpen</a></td><td>打开快照</td><td lang="en">Open snapshot</td></tr>
+<tr id="FileChoose"><td><a href="#FileChoose">FileChoose</a></td><td>选择主机的 .sdsync 文件。快照为只读，不会放置标桩。</td><td lang="en">Choose the host&#x27;s .sdsync file. Read-only. No stakes are planted.</td></tr>
+<tr id="FileStop"><td><a href="#FileStop">FileStop</a></td><td>关闭快照</td><td lang="en">Close snapshot</td></tr>
+<tr id="FileDone"><td><a href="#FileDone">FileDone</a></td><td>完成</td><td lang="en">Done</td></tr>
+<tr id="FileProjectHeading"><td><a href="#FileProjectHeading">FileProjectHeading</a></td><td>分享项目</td><td lang="en">SHARE YOUR PROJECT</td></tr>
+<tr id="FileProjectSave"><td><a href="#FileProjectSave">FileProjectSave</a></td><td>1. 选择“文件 &gt; 导出”{0}，保存所有道路、场坪和连接关系。</td><td lang="en">1. Use File &gt; Export{0} to save all roads, pads and connections.</td></tr>
+<tr id="FileProjectSend"><td><a href="#FileProjectSend">FileProjectSend</a></td><td>2. 点击“打开文件夹”，进入 share，将 .sdpoints 文件发送给对方。Civil 3D 文件位于 civil3d 文件夹。</td><td lang="en">2. Open Files, then share. Send the .sdpoints file to the other player. Civil 3D files are in civil3d.</td></tr>
+<tr id="FileAddHeading"><td><a href="#FileAddHeading">FileAddHeading</a></td><td>添加设计</td><td lang="en">ADD A DESIGN</td></tr>
+<tr id="FileAddFolder"><td><a href="#FileAddFolder">FileAddFolder</a></td><td>1. 打开同一张地图，将 .sdpoints、.dtdesign 或 .sticks.csv 文件放入 import 文件夹。</td><td lang="en">1. Open the same map. Put the .sdpoints, .dtdesign or .sticks.csv file in the import folder.</td></tr>
+<tr id="FileAddConfirm"><td><a href="#FileAddConfirm">FileAddConfirm</a></td><td>2. 选择“编辑”，再选择“文件 &gt; 导入”。点击 Add 并在 10 秒内确认，即可追加新要素。游戏标桩保持不变。</td><td lang="en">2. Choose Edit, then File &gt; Import. Click Add, then confirm within 10 seconds to append new elements. Game stakes stay unchanged.</td></tr>
+<tr id="FileAddUndo"><td><a href="#FileAddUndo">FileAddUndo</a></td><td>3. 撤销可移除本次导入的全部内容。设计仍使用本地设置。</td><td lang="en">3. Undo removes the entire import. Your local design settings still apply.</td></tr>
+<tr id="FileBranches"><td><a href="#FileBranches">FileBranches</a></td><td>游戏原生支路会复制锚点位置。如需拟合交叉口，请使用 Connect。</td><td lang="en">Native branches copy their anchor positions. Use Connect for fitted junctions.</td></tr>
+<tr id="FileRecovery"><td><a href="#FileRecovery">FileRecovery</a></td><td>恢复项目</td><td lang="en">RECOVER A PROJECT</td></tr>
+<tr id="FileDraft"><td><a href="#FileDraft">FileDraft</a></td><td>若草稿仍未关联存档，请核对场地、玩家档案、输出文件夹和设计来源。备份整个 site_data\&lt;site&gt;\ 文件夹，包括 pending\ 和所有以 ~unsaved_ 开头的文件。请同时保留草稿和已保存的项目。</td><td lang="en">If a draft stays unlinked, check the site, profile, output folder and design source. Back up the entire site_data\&lt;site&gt;\ folder, including pending\ and any ~unsaved_ files. Keep both the draft and the saved project.</td></tr>
+<tr id="FileConflict"><td><a href="#FileConflict">FileConflict</a></td><td>若文件已更改或无法读取，请检查磁盘空间、文件夹权限和其他正在运行的游戏实例。恢复对应的备份前，请先关闭 Dirt Town。较早的 .pre-v 副本可能不含最近的修改。</td><td lang="en">If a file changed or cannot be read, check disk space, permissions and other copies of the game. Close Dirt Town before restoring a matching backup. An older .pre-v copy may lack recent edits.</td></tr>
+<tr id="FileDraftTip"><td><a href="#FileDraftTip">FileDraftTip</a></td><td>请在“文件 &gt; 如何分享”中查看保护未关联草稿的步骤。</td><td lang="en">See File &gt; How to share for steps to protect an unlinked draft.</td></tr>
+<tr id="FileAutoHeading"><td><a href="#FileAutoHeading">FileAutoHeading</a></td><td>自动同步</td><td lang="en">AUTOMATIC SYNC</td></tr>
+<tr id="FileAutoIntro"><td><a href="#FileAutoIntro">FileAutoIntro</a></td><td>使用兼容版本 S&amp;D 的 Steam 玩家会自动同步游戏标桩。主机共享设计设置、道路修改、分组规则和原始地面数据。其他玩家的本地设置会保留。</td><td lang="en">Game stakes sync automatically between compatible S&amp;D players on Steam. The host shares design settings, road edits, group rules and original ground. Guests keep their local settings.</td></tr>
+<tr id="FileAutoCheck"><td><a href="#FileAutoCheck">FileAutoCheck</a></td><td>核对修订号，并确认“设计视图”显示“一致”。等到显示“初始工程量采用主机数据”后再比较初始工程量。加入游戏的玩家只能查看设计。</td><td lang="en">Compare the revision and Design view MATCH. Wait for Original HOST before comparing original quantities. The guest view is read-only.</td></tr>
+<tr id="FileAutoPause"><td><a href="#FileAutoPause">FileAutoPause</a></td><td>通过“文件 &gt; 自动同步”暂停或恢复本次游戏的同步。打开或导出手动快照会暂停自动同步。</td><td lang="en">Use File &gt; Auto sync to pause or resume for this session. Opening or exporting a manual snapshot pauses automatic sync.</td></tr>
+<tr id="FileManualHeading"><td><a href="#FileManualHeading">FileManualHeading</a></td><td>手动快照</td><td lang="en">MANUAL SNAPSHOT</td></tr>
+<tr id="FileManualHost"><td><a href="#FileManualHost">FileManualHost</a></td><td>1. 主机选择“文件 &gt; 导出设计”，点击“打开 share 文件夹”，将 .sdsync 文件发送给其他玩家。</td><td lang="en">1. The host chooses File &gt; Export design, then Open share folder, and sends the .sdsync file to guests.</td></tr>
+<tr id="FileManualSurvey"><td><a href="#FileManualSurvey">FileManualSurvey</a></td><td>要比较初始挖填方量，请选择“连同测量数据导出”。在两台电脑的工程量面板中核对“初始工程量采用主机数据”后的代码。</td><td lang="en">To compare original cut and fill, choose Export with survey instead. Compare the Original HOST code in Quantities on both PCs.</td></tr>
+<tr id="FileManualGuest"><td><a href="#FileManualGuest">FileManualGuest</a></td><td>2. 其他玩家在同一场地选择“文件 &gt; 打开快照”，打开收到的文件。确认“设计视图”显示“一致”，并与主机核对修订号。</td><td lang="en">2. On the same site, guests choose File &gt; Open snapshot and select that file. Look for Design view MATCH and compare the revision with the host.</td></tr>
+<tr id="FileManualUpdate"><td><a href="#FileManualUpdate">FileManualUpdate</a></td><td>3. 每次修改设计后，主机都要发送新快照，其他玩家也要打开新文件。旧版本仍可能显示“一致”。</td><td lang="en">3. After each design change, the host sends a new snapshot and guests open the new file. An older revision can still show MATCH.</td></tr>
+<tr id="FileManualClose"><td><a href="#FileManualClose">FileManualClose</a></td><td>快照为只读。点击“关闭快照”可返回本地设计。游戏标桩保持不变。</td><td lang="en">The snapshot is read-only. Close snapshot returns you to your local design. Game stakes stay unchanged.</td></tr>
+<tr id="FileManualExport"><td><a href="#FileManualExport">FileManualExport</a></td><td>“文件 &gt; 导出”保存的是 .dtdesign 标桩文件。如需分享主机的设计设置，请使用多人游戏快照功能。</td><td lang="en">File &gt; Export saves a .dtdesign stake file. Use the multiplayer snapshot controls to share the host&#x27;s design settings.</td></tr>
+<tr id="FileSendHeading"><td><a href="#FileSendHeading">FileSendHeading</a></td><td>发送设计</td><td lang="en">SEND YOUR DESIGN</td></tr>
+<tr id="FileSaveStakes"><td><a href="#FileSaveStakes">FileSaveStakes</a></td><td>1. 点击“导出”{0}。系统会在 share 文件夹中生成一个 &lt;site&gt;_&lt;date&gt;.dtdesign 文件。</td><td lang="en">1. Press EXPORT{0}. It writes one file, &lt;site&gt;_&lt;date&gt;.dtdesign, into the share folder.</td></tr>
+<tr id="FileFindStakes"><td><a href="#FileFindStakes">FileFindStakes</a></td><td>2. 点击“打开文件夹”，进入模组文件夹（mod_configs\survey_design），再打开 share。</td><td lang="en">2. Press FILES to open the mod&#x27;s files folder (mod_configs\survey_design), then open share.</td></tr>
+<tr id="FileSendStakes"><td><a href="#FileSendStakes">FileSendStakes</a></td><td>3. 通过 Discord、邮件或 U 盘等方式将该 .dtdesign 文件发送给好友。civil3d 文件夹仅用于 CAD，无需发送。</td><td lang="en">3. Send that one .dtdesign file to your friend (Discord, email, USB stick...). You don&#x27;t need to send the civil3d folder: it is only for CAD.</td></tr>
+<tr id="FilePlantHeading"><td><a href="#FilePlantHeading">FilePlantHeading</a></td><td>按收到的设计放置标桩</td><td lang="en">PLANT ONE YOU WERE SENT</td></tr>
+<tr id="FilePlantFolder"><td><a href="#FilePlantFolder">FilePlantFolder</a></td><td>1. 点击“打开文件夹”，打开 import，将收到的 .dtdesign 文件保存到该文件夹中。</td><td lang="en">1. Press FILES, open import and save the .dtdesign file you got there.</td></tr>
+<tr id="FilePlantMap"><td><a href="#FilePlantMap">FilePlantMap</a></td><td>2. 载入创建设计时使用的地图。打开地图界面，选择“编辑”。</td><td lang="en">2. Load the same map it was made on. Open the map and choose Edit.</td></tr>
+<tr id="FilePlantChoose"><td><a href="#FilePlantChoose">FilePlantChoose</a></td><td>3. 点击“导入”，按从新到旧的顺序查找文件。same terrain 表示设计来自当前地图，other terrain 表示来自其他地图。</td><td lang="en">3. Press IMPORT and find the file (newest first). &quot;same terrain&quot; means it was made on this map; &quot;other terrain&quot; means it was not.</td></tr>
+<tr id="FilePlantConfirm"><td><a href="#FilePlantConfirm">FilePlantConfirm</a></td><td>4. 点击 PLANT，在 10 秒内再次点击 PLANT 确认。仅替换文件中包含的颜色，其他颜色保持不变。</td><td lang="en">4. Press PLANT, then PLANT again within 10 s. Only the colours in the file are replaced; your other colours stay.</td></tr>
+<tr id="FilePlantUndo"><td><a href="#FilePlantUndo">FilePlantUndo</a></td><td>5. 如需取消本次导入，请使用 {0} 撤销全部导入内容。{1}</td><td lang="en">5. Changed your mind? Use {0} to reverse the whole import.{1}</td></tr>
+<tr id="FilePreviewKey"><td><a href="#FilePreviewKey">FilePreviewKey</a></td><td>（按 {0} 预览最新文件，10 秒内再按一次即可放置标桩。）</td><td lang="en"> ({0} previews the newest file. Press again within 10 s to plant.)</td></tr>
+<tr id="FileLoop"><td><a href="#FileLoop">FileLoop</a></td><td>较新的 .dtdesign 文件会自动恢复环路。若旧文件中的环路导入后未闭合，请选择端点标桩并点击 Loop road{0}，重新闭合环路。</td><td lang="en">Note (loop roads): newer .dtdesign files restore loop roads automatically. If an older export imports as an open road, select an end stick and choose Loop road{0} to close the loop again.</td></tr>
+<tr id="FilePath"><td><a href="#FilePath">FilePath</a></td><td>文件夹位于 {0}（含 share、import、civil3d、site_data）。请保留 site_data，其中有原始地面数据和各存档的文件。README.txt 介绍了各文件夹的用途。</td><td lang="en">The folder: {0} (share, import, civil3d, site_data). Keep site_data: it holds the original ground and your per-save files. README.txt there says what each folder holds.</td></tr>
+<tr id="FileEngineering"><td><a href="#FileEngineering">FileEngineering</a></td><td>工程设置</td><td lang="en">Engineering settings</td></tr>
+<tr id="FileOverrides"><td><a href="#FileOverrides">FileOverrides</a></td><td>道路自定义设置</td><td lang="en">Road overrides</td></tr>
+<tr id="FileGeometry"><td><a href="#FileGeometry">FileGeometry</a></td><td>道路线形</td><td lang="en">Road geometry</td></tr>
+<tr id="FileView"><td><a href="#FileView">FileView</a></td><td>设计视图</td><td lang="en">Design view</td></tr>
+<tr id="FileGround"><td><a href="#FileGround">FileGround</a></td><td>原始地面</td><td lang="en">Original ground</td></tr>
+<tr id="FileMatch"><td><a href="#FileMatch">FileMatch</a></td><td>一致</td><td lang="en">MATCH</td></tr>
+<tr id="FileDifferent"><td><a href="#FileDifferent">FileDifferent</a></td><td>不一致</td><td lang="en">DIFFERENT</td></tr>
+<tr id="FileInvalid"><td><a href="#FileInvalid">FileInvalid</a></td><td>无效</td><td lang="en">INVALID</td></tr>
+<tr id="FileCheck"><td><a href="#FileCheck">FileCheck</a></td><td>请检查设计</td><td lang="en">CHECK DESIGN</td></tr>
+<tr id="FileWait"><td><a href="#FileWait">FileWait</a></td><td>等待中</td><td lang="en">WAIT</td></tr>
+<tr id="FileLocal"><td><a href="#FileLocal">FileLocal</a></td><td>本地</td><td lang="en">LOCAL</td></tr>
+<tr id="FileHost"><td><a href="#FileHost">FileHost</a></td><td>主机</td><td lang="en">HOST</td></tr>
+<tr id="FileOmitted"><td><a href="#FileOmitted">FileOmitted</a></td><td>未包含</td><td lang="en">NOT INCLUDED</td></tr>
+<tr id="FileManual"><td><a href="#FileManual">FileManual</a></td><td>手动快照</td><td lang="en">Manual snapshots</td></tr>
+<tr id="FileSession"><td><a href="#FileSession">FileSession</a></td><td>正在等待 Steam 游戏会话</td><td lang="en">Waiting for Steam session</td></tr>
+<tr id="FileSteamNone"><td><a href="#FileSteamNone">FileSteamNone</a></td><td>Steam 消息服务不可用</td><td lang="en">Steam messaging unavailable</td></tr>
+<tr id="FileSteam"><td><a href="#FileSteam">FileSteam</a></td><td>正在等待 Steam</td><td lang="en">Waiting for Steam</td></tr>
+<tr id="FileIdentity"><td><a href="#FileIdentity">FileIdentity</a></td><td>正在等待确认主机身份</td><td lang="en">Waiting for host identity</td></tr>
+<tr id="FileConnection"><td><a href="#FileConnection">FileConnection</a></td><td>正在等待连接主机</td><td lang="en">Waiting for host connection</td></tr>
+<tr id="FileGuests"><td><a href="#FileGuests">FileGuests</a></td><td>正在等待其他玩家加入</td><td lang="en">Waiting for guests</td></tr>
+<tr id="FileCount"><td><a href="#FileCount">FileCount</a></td><td>已连接的玩家数：{0}</td><td lang="en">Connected guests: {0}</td></tr>
+<tr id="FileHostWait"><td><a href="#FileHostWait">FileHostWait</a></td><td>正在等待主机</td><td lang="en">Waiting for host</td></tr>
+<tr id="FileReceiving"><td><a href="#FileReceiving">FileReceiving</a></td><td>正在接收设计</td><td lang="en">Receiving design</td></tr>
+<tr id="FileProgress"><td><a href="#FileProgress">FileProgress</a></td><td>正在接收测量数据 {0}%</td><td lang="en">Receiving survey {0}%</td></tr>
+<tr id="FileConnected"><td><a href="#FileConnected">FileConnected</a></td><td>已连接</td><td lang="en">Connected</td></tr>
+<tr id="FileChanged"><td><a href="#FileChanged">FileChanged</a></td><td>设计已更改，请重新导出。</td><td lang="en">Design changed. Export again.</td></tr>
+<tr id="FileWaitStakes"><td><a href="#FileWaitStakes">FileWaitStakes</a></td><td>正在等待标桩数据</td><td lang="en">Waiting for stakes</td></tr>
+<tr id="FileFailed"><td><a href="#FileFailed">FileFailed</a></td><td>导出失败，请检查 share 文件夹。</td><td lang="en">Export failed. Check the share folder.</td></tr>
+<tr id="FileExported"><td><a href="#FileExported">FileExported</a></td><td>已导出</td><td lang="en">Exported</td></tr>
+<tr id="FileCannotRead"><td><a href="#FileCannotRead">FileCannotRead</a></td><td>无法读取快照，当前显示本地设计。</td><td lang="en">Cannot read snapshot. Local view.</td></tr>
+<tr id="FileWrongSite"><td><a href="#FileWrongSite">FileWrongSite</a></td><td>场地不符，当前显示本地设计。</td><td lang="en">Wrong site. Local view.</td></tr>
+<tr id="FileOtherHost"><td><a href="#FileOtherHost">FileOtherHost</a></td><td>文件来自另一台主机，请先关闭当前快照。</td><td lang="en">Different host file. Close view first.</td></tr>
+<tr id="FileOlder"><td><a href="#FileOlder">FileOlder</a></td><td>快照版本较旧或存在冲突，当前显示本地设计。</td><td lang="en">Older or conflicting snapshot. Local view.</td></tr>
+<tr id="FileOpening"><td><a href="#FileOpening">FileOpening</a></td><td>正在打开快照</td><td lang="en">Opening snapshot</td></tr>
+<tr id="FileValidStakes"><td><a href="#FileValidStakes">FileValidStakes</a></td><td>正在等待有效的标桩数据</td><td lang="en">Waiting for valid stakes</td></tr>
+<tr id="FileMismatch"><td><a href="#FileMismatch">FileMismatch</a></td><td>标桩不一致，当前显示本地设计。</td><td lang="en">Stakes differ. Local view.</td></tr>
+<tr id="FileSynced"><td><a href="#FileSynced">FileSynced</a></td><td>已同步</td><td lang="en">Synced</td></tr>
+<tr id="FileSnapshot"><td><a href="#FileSnapshot">FileSnapshot</a></td><td>主机快照</td><td lang="en">Host snapshot</td></tr>
+<tr id="FileDiffers"><td><a href="#FileDiffers">FileDiffers</a></td><td>设计不一致，请查看 F8 诊断信息。</td><td lang="en">Design differs. Check F8.</td></tr>
+<tr id="FileRejected"><td><a href="#FileRejected">FileRejected</a></td><td>测量数据未通过验证，工程量采用本地数据</td><td lang="en">Survey rejected. Quantities LOCAL</td></tr>
+<tr id="FileGettingSurvey"><td><a href="#FileGettingSurvey">FileGettingSurvey</a></td><td>设计已同步，正在接收测量数据</td><td lang="en">Design synced. Receiving survey</td></tr>
+<tr id="FileNoSurvey"><td><a href="#FileNoSurvey">FileNoSurvey</a></td><td>测量数据不可用，请仅导出设计。</td><td lang="en">Survey unavailable. Export design only.</td></tr>
+<tr id="FileUnsupported"><td><a href="#FileUnsupported">FileUnsupported</a></td><td>不支持此设计</td><td lang="en">Unsupported design</td></tr>
+<tr id="FileExporting"><td><a href="#FileExporting">FileExporting</a></td><td>正在导出</td><td lang="en">Exporting</td></tr>
+<tr id="FileUpdating"><td><a href="#FileUpdating">FileUpdating</a></td><td>正在更新设计</td><td lang="en">Updating design</td></tr>
+<tr id="FileWaitGuests"><td><a href="#FileWaitGuests">FileWaitGuests</a></td><td>正在等待使用 S&amp;D 的玩家加入</td><td lang="en">Waiting for S&amp;D guests</td></tr>
+<tr id="FileSurveyMissing"><td><a href="#FileSurveyMissing">FileSurveyMissing</a></td><td>测量数据不可用</td><td lang="en">Survey unavailable</td></tr>
+<tr id="FilePreparing"><td><a href="#FilePreparing">FilePreparing</a></td><td>正在共享设计并准备测量数据</td><td lang="en">Sharing design. Preparing survey</td></tr>
+<tr id="FileSharing"><td><a href="#FileSharing">FileSharing</a></td><td>正在共享主机设计</td><td lang="en">Sharing host design</td></tr>
+<tr id="FileWaitingDesign"><td><a href="#FileWaitingDesign">FileWaitingDesign</a></td><td>正在等待主机设计</td><td lang="en">Waiting for host design</td></tr>
+<tr id="FileInvalidDesign"><td><a href="#FileInvalidDesign">FileInvalidDesign</a></td><td>主机设计无效，当前显示本地设计。</td><td lang="en">Invalid host design. Local view.</td></tr>
+<tr id="FileIdentify"><td><a href="#FileIdentify">FileIdentify</a></td><td>正在等待游戏识别场地</td><td lang="en">Waiting for the game to identify the site</td></tr>
+<tr id="FileNoProject"><td><a href="#FileNoProject">FileNoProject</a></td><td>无法打开 S&amp;D 项目</td><td lang="en">Cannot open the S&amp;D project</td></tr>
+<tr id="FileReadFailed"><td><a href="#FileReadFailed">FileReadFailed</a></td><td>读取失败，S&amp;D 项目未改动。</td><td lang="en">S&amp;D project left untouched. Read failed</td></tr>
+<tr id="FileExisting"><td><a href="#FileExisting">FileExisting</a></td><td>此存档已有 S&amp;D 数据，原项目和设计来源均未改动。</td><td lang="en">This save already has S&amp;D data. Its project and source choice are unchanged.</td></tr>
+<tr id="FileCopyFailed"><td><a href="#FileCopyFailed">FileCopyFailed</a></td><td>未能将所有 S&amp;D 文件复制到此存档。原文件未改动。</td><td lang="en">Could not copy all S&amp;D files to this save. The originals are unchanged.</td></tr>
+<tr id="FileSeparate"><td><a href="#FileSeparate">FileSeparate</a></td><td>此存档已有 S&amp;D 数据。当前设计点单独存放，可能无法重新打开。</td><td lang="en">This save already has S&amp;D data. Current points are separate and may not reopen.</td></tr>
+<tr id="FileLinkFailed"><td><a href="#FileLinkFailed">FileLinkFailed</a></td><td>无法将 S&amp;D 设计点关联到此存档。已保留草稿。</td><td lang="en">Could not link S&amp;D points to this save. Draft kept.</td></tr>
+<tr id="FileExists"><td><a href="#FileExists">FileExists</a></td><td>项目已存在，已取消编辑。请备份文件夹后重新打开场地。</td><td lang="en">Project exists. Edit cancelled. Back up the folder and reopen the site.</td></tr>
+<tr id="FileUnreadable"><td><a href="#FileUnreadable">FileUnreadable</a></td><td>项目已更改或无法读取，已取消编辑。请检查文件后重新打开场地。</td><td lang="en">Project changed or unreadable. Edit cancelled. Check file and reopen site.</td></tr>
+<tr id="FileUnlinked"><td><a href="#FileUnlinked">FileUnlinked</a></td><td>S&amp;D 设计点未关联到此存档，可能无法重新打开。</td><td lang="en">S&amp;D points are separate from this save and may not reopen.</td></tr>
+<tr id="FileAutosave"><td><a href="#FileAutosave">FileAutosave</a></td><td>在 Dirt Town 自动存档前，S&amp;D 会保留草稿。</td><td lang="en">S&amp;D keeps a draft until Dirt Town autosaves.</td></tr>
+<tr id="FileRestored"><td><a href="#FileRestored">FileRestored</a></td><td>已恢复此存档的 S&amp;D 设计点。</td><td lang="en">Restored S&amp;D points for this save.</td></tr>
+<tr id="FileSaving"><td><a href="#FileSaving">FileSaving</a></td><td>正在使用 S&amp;D 设计点。修改会自动保存。</td><td lang="en">Using S&amp;D points. Changes save automatically.</td></tr>
+<tr id="FileNoSource"><td><a href="#FileNoSource">FileNoSource</a></td><td>无法为此存档保存设计来源。</td><td lang="en">Could not remember the design source for this save.</td></tr>
+<tr id="FileSwitched"><td><a href="#FileSwitched">FileSwitched</a></td><td>已切换设计来源，但无法为此存档保存该选择。</td><td lang="en">Source switched. Could not remember it for this save.</td></tr>
+<tr id="FileWaitSave"><td><a href="#FileWaitSave">FileWaitSave</a></td><td>正在等待游戏识别此存档，请在存档就绪后重试。</td><td lang="en">Waiting for the game to identify this save. Try again when the save is ready.</td></tr>
+<tr id="FileNeedSite"><td><a href="#FileNeedSite">FileNeedSite</a></td><td>使用快照需要先识别场地并启用实时游戏标桩。</td><td lang="en">Snapshots need a known site with live Game stakes.</td></tr>
+<tr id="FileCloseFirst"><td><a href="#FileCloseFirst">FileCloseFirst</a></td><td>请先关闭快照，再修改本地道路、边坡或场坪设置。</td><td lang="en">Close snapshot to change your local road, slope or pad settings.</td></tr>
+<tr id="FileWriteFailed"><td><a href="#FileWriteFailed">FileWriteFailed</a></td><td>S&amp;D 写入失败（{0}）。当前设计点可能无法重新打开。</td><td lang="en">S&amp;D write failed ({0}). Current points may not reopen.</td></tr>
+<tr id="FileEditFailed"><td><a href="#FileEditFailed">FileEditFailed</a></td><td>S&amp;D 设计点：{0}</td><td lang="en">S&amp;D points - {0}</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-Check">设计检查 · Design checks</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="CheckButton"><td><a href="#CheckButton">CheckButton</a></td><td>检查设计</td><td lang="en">Check design</td></tr>

@@ -1883,7 +1883,7 @@ static void TestQuantitiesCoverage() {
     const int zh = settings_spec::LanguageIndex("zh-CN");
     language = zh;
     CHECK(capture().find("Recomputing quantities") != std::string::npos);
-    CHECK(!strcmp(mapview::VolumeNotice("Volumes off", nullptr).text, "Volumes off"));
+    CHECK(mapview::PlayerNotice("Volumes off", nullptr).text == "Volumes off");
     const char* file = "C:/Windows/Fonts/msyh.ttc";
     if (GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) {
         auto* face = ImGui::GetIO().Fonts->AddFontFromFileTTF(file, 16);
@@ -1893,9 +1893,9 @@ static void TestQuantitiesCoverage() {
         CHECK(mapview::CutFillLine(-.03).text == t(SlipFill) + " 0.03");
         CHECK(mapview::CutFillLine(-.029).text == t(SlipOnGrade));
         CHECK(capture().find(t(QtyRecomputing)) != std::string::npos);
-        CHECK(mapview::VolumeNotice("Volumes off", nullptr).font == face);
-        CHECK(mapview::VolumeNotice("Volumes off", nullptr).text == t(QtyOff));
-        CHECK(!strcmp(mapview::VolumeNotice("Volumes: unknown", nullptr).text, "Volumes: unknown"));
+        CHECK(mapview::PlayerNotice("Volumes off", nullptr).font == face);
+        CHECK(mapview::PlayerNotice("Volumes off", nullptr).text == t(QtyOff));
+        CHECK(mapview::PlayerNotice("Volumes: unknown", nullptr).text == "Volumes: unknown");
         CHECK(mapview::QuantityStatusLine("Quantities LOCAL").text == t(QtyLocal));
         CHECK(mapview::QuantityStatusLine("Unknown {0}%").text == "Unknown {0}%");
         r.in.syncQuantities = "Original HOST abcd1234 | Remaining LIVE";
@@ -3592,10 +3592,13 @@ static void TestSettingsSnapshot() {
     r.in.isMultiplayer = true; r.in.syncPlayer = 1; r.in.followingHost = true;
     CHECK(PressIn(r,panel,"Roads & Curves"));
     text.clear(); r.Frame(2, &text);
-    CHECK(text.find("Close snapshot") != text.npos);
+    const auto closeSnapshot = l10n::Resolve(l10n::FileStop, paper::fLabel);
+    const auto sync = l10n::Resolve(l10n::FileAutoHeading, paper::fLabel);
+    CHECK(text.find(closeSnapshot.text) != text.npos);
     r.in.autoSync = true;
     text.clear(); r.Frame(2, &text);
-    CHECK(text.find("Auto sync") != text.npos && text.find("Close snapshot") == text.npos);
+    CHECK(text.find(sync.text == l10n::FileAutoHeading.text[0] ? "Auto sync" : sync.text) != text.npos);
+    CHECK(text.find(closeSnapshot.text) == text.npos);
     CHECK(PressIn(r,panel,"Roads & Curves"));
     CHECK(PressIn(r,panel,"Units & HUD"));
     r.Frame(3);
@@ -3882,9 +3885,71 @@ static void TestDashClip() {
 
 // Wave 7 MP2-2: the HOW TO SHARE slip names the folders the mod really uses (datadir.h, OutputRoot, its README.txt):
 // <game>\mod_configs\survey_design with share, import, civil3d, site_data; Ctrl+E writes <site>_<date>.dtdesign.
+static void TestFileLanguage() {
+    using namespace l10n;
+    const int zh = settings_spec::LanguageIndex("zh-CN");
+    const char* path = "C:/Windows/Fonts/msyh.ttc";
+    {
+        Rig r;
+        language = zh;
+        CHECK(mapview::SyncLine("Exported  r4\nx.sdsync").text == "Exported  r4\nx.sdsync");
+        CHECK(mapview::ShareSteps(r.in).front().line.text == "SEND YOUR DESIGN");
+        language = 0;
+    }
+    if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) return;
+    for (int player : {-1,0,2}) {
+        Rig r;
+        CHECK(ImGui::GetIO().Fonts->AddFontFromFileTTF(path,16) != nullptr);
+        language = zh;
+        r.in.keyName = [](const char* key) { return !strcmp(key, "export design") ? "Alt+F7" : "none"; };
+        r.in.folder = "D:\\S&D 50%\\{1}";
+        r.Frame(2);
+        Sentence t{zh};
+        CHECK(mapview::SyncLine("Exported  r42\nA{1}50%.sdsync").text == t(FileExported) + "  r42\nA{1}50%.sdsync");
+        CHECK(mapview::SyncLine("Receiving survey 74%").text == t(FileProgress, {"74"}));
+        CHECK(mapview::SyncLine("Connected guests: 2").text == t(FileCount, {"2"}));
+        CHECK(mapview::SyncLine("Exported  r?").text == "Exported  r?");
+        CHECK(mapview::SyncLine("Receiving survey ?%").text == "Receiving survey ?%");
+        CHECK(mapview::SyncLine("New status").text == "New status");
+        std::string visible;
+        if (player < 0) {
+            CHECK(mapview::PlayerNotice(FileLinkFailed.text[0], nullptr).text == t(FileLinkFailed));
+            const std::string conflict = std::string("S&D points - ") + FileUnreadable.text[0];
+            CHECK(mapview::PlayerNotice(conflict.c_str(), nullptr).text == t(FileEditFailed, {t(FileUnreadable)}));
+            CHECK(mapview::PlayerNotice("S&D write failed (disk {0} 99%). Current points may not reopen.", nullptr).text ==
+                  t(FileWriteFailed, {"disk {0} 99%"}));
+            auto steps = mapview::ShareSteps(r.in);
+            CHECK(steps[1].line.text == t(FileSaveStakes, {t(FileShortcut, {"Alt+F7"})}));
+            CHECK(steps.back().line.text == t(FilePath, {r.in.folder}));
+            CHECK(r.Button("How to share##help") && r.st.helpOpen);
+            r.Frame(2, &visible);
+            CHECK(visible.find(t(FileHelpTitle)) != visible.npos && visible.find("Alt+F7") != visible.npos);
+            r.in.independent = true;
+            steps = mapview::ShareSteps(r.in);
+            CHECK(steps.back().line.text == t(FileConflict));
+            CHECK(steps[steps.size()-2].line.text == t(FileDraft));
+            CHECK(r.Button("Close##help") && !r.st.helpOpen);
+        } else {
+            r.in.isMultiplayer = true; r.in.syncPlayer = player;
+            r.in.autoSync = false;
+            r.in.syncStatus = "Host snapshot  r17";
+            r.in.syncChecks = {{"Design view", "MATCH"}, {"Original ground", "NOT INCLUDED"}};
+            CHECK(mapview::ShareSteps(r.in).front().line.text == t(FileAutoHeading));
+            CHECK(r.Button("###mfile"));
+            r.Frame(3, &visible);
+            CHECK(visible.find(t(FileSnapshot)) != visible.npos && visible.find("r17") != visible.npos);
+            CHECK(visible.find(t(FileView)) != visible.npos && visible.find(t(FileMatch)) != visible.npos);
+            CHECK(r.st.fileMenuRect.x >= 0 && r.st.fileMenuRect.z <= r.st.win.x + r.st.win.w + 1);
+            CHECK(PressIn(r, Popup(), player ? "Open snapshot" : "Export design"));
+            CHECK(r.Count(MapEvent::DesignSync) == 1 && r.log.back().name == (player ? "open" : "export"));
+        }
+        language = 0;
+    }
+}
+
 static void TestShareSteps() {
     mapview::MapInput in;
-    auto all = [&] { std::string t; for (auto& l : mapview::ShareSteps(in)) t += l + "\n"; return t; };
+    auto all = [&] { std::string t; for (auto& l : mapview::ShareSteps(in)) t += l.line.text + "\n"; return t; };
     auto has = [](const std::string& t, const char* s) { return t.find(s) != std::string::npos; };
     std::string t = all();
     CHECK(has(t, "<game folder>\\mod_configs\\survey_design"));
@@ -5978,6 +6043,7 @@ static const Case kCases[] = {
     CASE(TestStatusBar),
     CASE(TestDashClip),
     CASE(TestShareSteps),
+    CASE(TestFileLanguage),
     CASE(TestOpacity),
     CASE(TestBankDock),
     CASE(TestBankResizeAndSurveyPanel),

@@ -4,11 +4,11 @@ The next public release includes an opt-in Simplified Chinese preview. Continue 
 
 ## Remaining in-game translation groups
 
-After **Check design**, plan for about 15 more groups (roughly 12–18). These are player workflows, so a large menu may need two passes and related small ones can ship together. Update this list as groups land. The opt-in preview can ship while this list is still open.
+After **File, snapshots and recovery**, plan for about 14 more groups (roughly 11–17). These are player workflows, so a large menu may need two passes and related small ones can ship together. Update this list as groups land. The opt-in preview can ship while this list is still open.
 
 | Area | Planned groups | Count |
 |---|---|---:|
-| Files and co-op | File menu, snapshots and recovery · Import and export · Multiplayer owners and sharing | 3 |
+| Files and co-op | Import and export · Multiplayer owners and sharing | 2 |
 | Map editing | Elements and legend actions · Point menu and properties · Multiple selection and bulk edits | 3 |
 | Road and pad tools | Alignment, transitions and banking · Ramps and grading · Pad boundaries and interiors · Baking, copying and subdivision | 4 |
 | Field work | Survey, overlay and bottom toolbar · Tracking, passes and limiter · Machine Inspector and machine switching | 3 |
@@ -50,7 +50,9 @@ python -I dev/test_translation_review.py
 
 Follow [display.language](CHECKLIST.md#simplified-chinese-language-pilot) on both hosts. Test with English and Chinese game settings, and record the available glyphs and any clipped text. The mod checks the preferred face and other faces in the current game atlas. If no single face covers a label, it displays English. The Microsoft YaHei test loads a font into a disposable ImGui context only. It cannot establish what fonts Dirt Town provides.
 
-The 605 messages cover design checks and correction tips, all six map settings groups, road profiles, Layers, map and world visibility, guest access hints, Full and Lite views, Quantities, cut/fill layers, earthwork readings and coverage warnings, map navigation, Measure, design sources, Undo and Redo, Units & HUD, expanded point and banking information, the Draw menu, shared snapping and draft actions, pad shapes and heights, road locks, direction and parallel offsets, the destination picker, tooltips, snap and cursor measurements, Apply, drawing prompts and common refusals, plus the slip's position, heading, selected target, bearing, design height, expanded point coordinates and HERE readings. Check both shapes at normal and narrow widths. Keep punctuation with the preceding character, degree signs with angles and 按 Enter 键 together when it fits.
+The 748 messages cover the File menu, sharing instructions, snapshot status, project recovery, design checks and correction tips, all six map settings groups, road profiles, Layers, map and world visibility, guest access hints, Full and Lite views, Quantities, cut/fill layers, earthwork readings and coverage warnings, map navigation, Measure, design sources, Undo and Redo, Units & HUD, expanded point and banking information, the Draw menu, shared snapping and draft actions, pad shapes and heights, road locks, direction and parallel offsets, the destination picker, tooltips, snap and cursor measurements, Apply, drawing prompts and common refusals, plus the slip's position, heading, selected target, bearing, design height, expanded point coordinates and HERE readings. Check both shapes at normal and narrow widths. Keep punctuation with the preceding character, degree signs with angles and 按 Enter 键 together when it fits.
+
+For [file sharing](CHECKLIST.md#export-a-layout-from-each-source), open 文件 > 如何分享 in all three modes. Check shortcuts after rebinding and with no binding. Check the recovery section in S&D points and the distinction between 导出 and 导出设计 in multiplayer. Verify the same revision, survey progress and filename survive a language switch. A fluent player should check whether 一致 makes sense for a matching view even when the host has a newer snapshot. The separate import panel still uses English action names. Native toasts, technical failure details and logs retain their original wording.
 
 For [design checks](CHECKLIST.md#locate-a-steep-leg), switch languages with the same report open. Compare the error, warning and advisory counts, the colour or element ID and the units. Have a fluent reviewer check the difference between 高 and 低 at a join and the two grade thresholds. Hover for a correction hint, then click and verify the selected points. Repeat with a locked colour.
 

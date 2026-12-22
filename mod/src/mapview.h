@@ -197,11 +197,27 @@ inline l10n::Line QuantityStatusLine(std::string_view status) {
 }
 
 // Native toasts and logs retain the original message. Resolve the HUD and map copies at draw time.
-inline l10n::Label VolumeNotice(const char* text, ImFont* face) {
+inline l10n::Line PlayerNotice(const char* text, ImFont* face) {
     using namespace l10n;
     if (language) {
-        for (auto msg : {QtyOff, QtyEmpty, QtyWaiting, QtyMeasuringGround, QtyDetailed, QtySummary, QtyNoDesign, QtyBusy, QtyTooLarge})
-            if (std::string_view(text) == msg.text[0]) return Resolve(msg, face);
+        const std::string_view raw(text);
+        static constexpr Message messages[] = {
+            QtyOff, QtyEmpty, QtyWaiting, QtyMeasuringGround, QtyDetailed, QtySummary, QtyNoDesign, QtyBusy, QtyTooLarge,
+            FileIdentify, FileNoProject, FileReadFailed, FileExisting, FileCopyFailed, FileSeparate, FileLinkFailed,
+            FileUnlinked, FileAutosave, FileRestored, FileSaving, FileNoSource, FileSwitched, FileWaitSave, FileNeedSite, FileCloseFirst
+        };
+        for (auto msg : messages) if (raw == msg.text[0]) return Format(msg, face);
+        constexpr std::string_view write = "S&D write failed (", suffix = "). Current points may not reopen.";
+        constexpr std::string_view edit = "S&D points - ";
+        const bool failed = raw.starts_with(write) && raw.ends_with(suffix);
+        if (failed || raw.starts_with(edit)) {
+            const auto reason = failed ? raw.substr(write.size(), raw.size() - write.size() - suffix.size()) : raw.substr(edit.size());
+            for (auto msg : {FileExists, FileUnreadable})
+                if (reason == msg.text[0]) return Compose(face, [&](Sentence& t) {
+                    return t(failed ? FileWriteFailed : FileEditFailed, {t(msg)});
+                });
+            if (failed) return Format(FileWriteFailed, face, {reason});
+        }
     }
     return {text, face};
 }
@@ -3495,51 +3511,71 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
 // The HOW TO SHARE slip's lines: "#" a heading, "~" a muted note, "" a gap. Every folder and file name here matches
 // datadir.h / OutputRoot and the README.txt the mod writes there: <game>\mod_configs\survey_design\ (not the mod's own
 // folder) with share\ (Ctrl+E writes <site>_<date>.dtdesign), import\, civil3d\ and site_data\.
-inline std::vector<std::string> ShareSteps(const MapInput& in) {
-    const char* dir = in.folder && *in.folder ? in.folder : "<game folder>\\mod_configs\\survey_design";
-    char t[640];
-    std::vector<std::string> v;
-    if (in.independent) return {
-        "#SHARE YOUR PROJECT",
-        "1. Use File > Export" + ShortcutSuffix(in, "export design") + " to save all roads, pads and connections.",
-        "2. Open Files, then share. Send the .sdpoints file to the other player. Civil 3D files are in civil3d.",
-        "#ADD A DESIGN",
-        "1. Open the same map. Put the .sdpoints, .dtdesign or .sticks.csv file in the import folder.",
-        "2. Choose Edit, then File > Import. Click Add, then confirm within 10 seconds to append new elements. Game stakes stay unchanged.",
-        "3. Undo removes the entire import. Your local design settings still apply.",
-        "~Native branches copy their anchor positions. Use Connect for fitted junctions."
+inline std::string FileShortcutText(l10n::Sentence& t, const MapInput& in, const char* setting) {
+    const auto key = BoundKey(in, setting);
+    return key.empty() ? "" : t(l10n::FileShortcut, {key});
+}
+
+struct ShareStep {
+    enum Style { Body, Heading, Muted, Space } style;
+    l10n::Line line;
+};
+inline std::vector<ShareStep> ShareSteps(const MapInput& in) {
+    using namespace l10n;
+    std::vector<ShareStep> steps;
+    auto add = [&](Message msg, ShareStep::Style style = ShareStep::Body) {
+        steps.push_back({style, Format(msg, style == ShareStep::Heading ? paper::fBold : paper::fLabel)});
     };
-    if (in.isMultiplayer) return {
-        "#AUTOMATIC SYNC",
-        "Game stakes sync automatically between compatible S&D players on Steam. The host shares design settings, road edits, group rules and original ground. Guests keep their local settings.",
-        "Compare the revision and Design view MATCH. Wait for Original HOST before comparing original quantities. The guest view is read-only.",
-        "Use File > Auto sync to pause or resume for this session. Opening or exporting a manual snapshot pauses automatic sync.",
-        "#MANUAL SNAPSHOT",
-        "1. The host chooses File > Export design, then Open share folder, and sends the .sdsync file to guests.",
-        "To compare original cut and fill, choose Export with survey instead. Compare the Original HOST code in Quantities on both PCs.",
-        "2. On the same site, guests choose File > Open snapshot and select that file. Look for Design view MATCH and compare the revision with the host.",
-        "3. After each design change, the host sends a new snapshot and guests open the new file. An older revision can still show MATCH.",
-        "The snapshot is read-only. Close snapshot returns you to your local design. Game stakes stay unchanged.",
-        "~File > Export saves a .dtdesign stake file. Use the multiplayer snapshot controls to share the host's design settings."
+    auto shortcut = [&](Message msg, const char* key, ShareStep::Style style = ShareStep::Body) {
+        steps.push_back({style, Compose(paper::fLabel, [&](Sentence& t) {
+            return t(msg, {FileShortcutText(t, in, key)});
+        })});
     };
-    v.push_back("#SEND YOUR DESIGN");
-    snprintf(t, sizeof t, "1. Press EXPORT%s. It writes one file, <site>_<date>.dtdesign, into the share folder.", ShortcutSuffix(in, "export design").c_str()); v.push_back(t);
-    v.push_back("2. Press FILES to open the mod's files folder (mod_configs\\survey_design), then open share.");
-    v.push_back("3. Send that one .dtdesign file to your friend (Discord, email, USB stick...). You don't need to send the civil3d folder: it is only for CAD.");
-    v.push_back("");
-    v.push_back("#PLANT ONE YOU WERE SENT");
-    v.push_back("1. Press FILES, open import and save the .dtdesign file you got there.");
-    v.push_back("2. Load the same map it was made on. Open the map and choose Edit.");
-    v.push_back("3. Press IMPORT and find the file (newest first). \"same terrain\" means it was made on this map; \"other terrain\" means it was not.");
-    v.push_back("4. Press PLANT, then PLANT again within 10 s. Only the colours in the file are replaced; your other colours stay.");
-    const auto undo = BoundKey(in, "undo edit"), importKey = BoundKey(in, "import design");
-    v.push_back("5. Changed your mind? Use " + (undo.empty() ? "Undo" : undo) + " to reverse the whole import." +
-                (importKey.empty() ? "" : " (" + importKey + " previews the newest file. Press again within 10 s to plant.)"));
-    v.push_back("~Note (loop roads): newer .dtdesign files restore loop roads automatically. If an older export imports as an open road, select an end stick and choose Loop road" +
-                ShortcutSuffix(in, "loop road") + " to close the loop again.");
-    v.push_back("");
-    snprintf(t, sizeof t, "~The folder: %s (share, import, civil3d, site_data). Keep site_data: it holds the original ground and your per-save files. README.txt there says what each folder holds.", dir); v.push_back(t);
-    return v;
+    if (in.independent) {
+        add(FileProjectHeading, ShareStep::Heading);
+        shortcut(FileProjectSave, "export design");
+        add(FileProjectSend);
+        add(FileAddHeading, ShareStep::Heading);
+        add(FileAddFolder);
+        add(FileAddConfirm);
+        add(FileAddUndo);
+        add(FileBranches, ShareStep::Muted);
+        add(FileRecovery, ShareStep::Heading);
+        add(FileDraft);
+        add(FileConflict);
+    } else if (in.isMultiplayer) {
+        add(FileAutoHeading, ShareStep::Heading);
+        add(FileAutoIntro);
+        add(FileAutoCheck);
+        add(FileAutoPause);
+        add(FileManualHeading, ShareStep::Heading);
+        add(FileManualHost);
+        add(FileManualSurvey);
+        add(FileManualGuest);
+        add(FileManualUpdate);
+        add(FileManualClose);
+        add(FileManualExport, ShareStep::Muted);
+    } else {
+        add(FileSendHeading, ShareStep::Heading);
+        shortcut(FileSaveStakes, "export design");
+        add(FileFindStakes);
+        add(FileSendStakes);
+        steps.push_back({ShareStep::Space, {}});
+        add(FilePlantHeading, ShareStep::Heading);
+        add(FilePlantFolder);
+        add(FilePlantMap);
+        add(FilePlantChoose);
+        add(FilePlantConfirm);
+        const auto undo = BoundKey(in, "undo edit"), importKey = BoundKey(in, "import design");
+        steps.push_back({ShareStep::Body, Compose(paper::fLabel, [&](Sentence& t) {
+            return t(FilePlantUndo, {undo.empty() ? t(HistoryUndo) : undo, importKey.empty() ? "" : t(FilePreviewKey, {importKey})});
+        })});
+        shortcut(FileLoop, "loop road", ShareStep::Muted);
+        steps.push_back({ShareStep::Space, {}});
+        const char* dir = in.folder && *in.folder ? in.folder : "<game folder>\\mod_configs\\survey_design";
+        steps.push_back({ShareStep::Muted, Format(FilePath, paper::fLabel, {dir})});
+    }
+    return steps;
 }
 
 // Keep pad interiors distinct at small sizes and with any element colour.
@@ -4507,51 +4543,96 @@ inline void ForkTools(MapState& st, const MapInput& in, size_t fi, size_t pi, fl
     used=0;
 }
 
+// Only translate known display strings. Network state, diagnostics, revisions
+// and the filename after the first newline stay exactly as the host supplied them.
+inline l10n::Line SyncLine(std::string_view raw) {
+    using namespace l10n;
+    auto* face = paper::fLabel;
+    if (language) {
+        constexpr std::string_view guests = "Connected guests: ", progress = "Receiving survey ";
+        auto digits = [](std::string_view s) { return !s.empty() && s.find_first_not_of("0123456789") == s.npos; };
+        if (raw.starts_with(guests) && digits(raw.substr(guests.size())))
+            return Format(FileCount, face, {raw.substr(guests.size())});
+        if (raw.starts_with(progress) && raw.ends_with("%")) {
+            const auto value = raw.substr(progress.size(), raw.size() - progress.size() - 1);
+            if (digits(value)) return Format(FileProgress, face, {value});
+        }
+        auto note = raw.substr(0, raw.find('\n'));
+        const auto rev = note.rfind("  r");
+        if (rev != note.npos && digits(note.substr(rev + 3))) note = note.substr(0, rev);
+        static constexpr Message labels[] = {
+            SourceStakes, FileEngineering, FileOverrides, FileGeometry, FileView, FileGround,
+            FileMatch, FileDifferent, FileInvalid, FileCheck, FileWait, FileLocal, FileHost, FileOmitted,
+            FileManual, FileSession, FileSteamNone, FileSteam, FileIdentity, FileConnection, FileGuests,
+            FileHostWait, FileReceiving, FileConnected, FileChanged, FileWaitStakes, FileFailed, FileExported,
+            FileCannotRead, FileWrongSite, FileOtherHost, FileOlder, FileOpening, FileValidStakes, FileMismatch,
+            FileSynced, FileSnapshot, FileDiffers, FileRejected, FileGettingSurvey, FileNoSurvey, FileUnsupported,
+            FileExporting, FileUpdating, FileWaitGuests, FileSurveyMissing, FilePreparing, FileSharing,
+            FileWaitingDesign, FileInvalidDesign
+        };
+        for (auto m : labels) if (note == m.text[0])
+            return Compose(face, [&](Sentence& t) { return t(m) + std::string(raw.substr(note.size())); });
+    }
+    return {std::string(raw), face};
+}
+
+inline void FileNote(l10n::Message msg, float width) {
+    const auto label = l10n::Resolve(msg, paper::fLabel);
+    PanelNote(label.text, width, paper::kMuted, label.font);
+}
 inline void SnapshotTools(MapState& st, const MapInput& in, float full) {
     using namespace paper;
+    using namespace l10n;
     if (in.isMultiplayer && !in.independent && in.syncPlayer >= 0) {
         ImGui::Separator();
-        Note("Multiplayer (Game stakes)");
+        FileNote(FileMultiplayer, full);
         float used = 0;
         MapEvent e{MapEvent::DesignSync};
         ImGui::BeginDisabled(in.syncBusy);
-        if (Tool(in.autoSync ? "Auto sync: on##syncAuto" : "Auto sync: off##syncAuto", in.autoSync, full, &used))
+        if (LocalTool(in.autoSync ? "Auto sync: on##syncAuto" : "Auto sync: off##syncAuto",
+                      in.autoSync ? FileAutoOn : FileAutoOff, in.autoSync, full, &used))
             e.name = in.autoSync ? "manual" : "auto";
-        Tip("Share the host's design, original ground and group rules automatically with compatible Steam players. Toggle for this session.");
-        if (!in.networkStatus.empty()) Note(in.networkStatus.c_str());
+        Tip(FileAutoTip);
+        auto statusNote = [&](const std::string& text) {
+            const auto line = SyncLine(text);
+            PanelNote(line.text.c_str(), full, kMuted, line.font);
+        };
+        if (!in.networkStatus.empty()) statusNote(in.networkStatus);
         used = 0;
-        Note("Manual snapshots pause auto sync");
+        FileNote(FilePause, full);
         if (in.syncPlayer==0) {
-            if (Tool("Export design", false, full, &used)) e.name = "export";
-            Tip("Save a small .sdsync file in share. Send it to guests after each change.");
+            if (LocalTool("Export design", FileDesign, false, full, &used)) e.name = "export";
+            Tip(FileDesignTip);
             if (in.syncSurvey) {
-                if (Tool("Export with survey", false, full, &used)) e.name = "survey";
-                Tip("Include the original ground for matching quantities. Up to 64 MB in one attachment.");
+                if (LocalTool("Export with survey", FileSurvey, false, full, &used)) e.name = "survey";
+                Tip(FileSurveyTip);
             }
-            if (in.syncExported && Tool("Open share folder", false, full, &used)) e.name = "folder";
-            if (!in.autoSync && in.syncStatus.empty()) Note("Send the exported file to guests by email or chat.");
+            if (in.syncExported && LocalTool("Open share folder", FileOpenShare, false, full, &used)) e.name = "folder";
+            if (!in.autoSync && in.syncStatus.empty()) FileNote(FileSend, full);
         } else {
-            if (Tool("Open snapshot", false, full, &used)) e.name = "open";
-            if (!in.autoSync && in.syncStatus.empty()) Note("Choose the host's .sdsync file. Read-only. No stakes are planted.");
+            if (LocalTool("Open snapshot", FileOpen, false, full, &used)) e.name = "open";
+            if (!in.autoSync && in.syncStatus.empty()) FileNote(FileChoose, full);
         }
         if (!in.syncStatus.empty()) {
-            if (!in.autoSync && Tool(in.syncPlayer ? "Close snapshot" : "Done", true, full, &used)) e.name = "stop";
-            Note(in.syncStatus.c_str());
+            if (!in.autoSync && LocalTool(in.syncPlayer ? "Close snapshot" : "Done", in.syncPlayer ? FileStop : FileDone, true, full, &used)) e.name = "stop";
+            statusNote(in.syncStatus);
             if (!in.syncChecks.empty() && ImGui::BeginTable("##designChecks",2,
                     ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_BordersInnerH,ImVec2(full,0))) {
                 Font f(fLabel,kSmall);
                 for (const auto& [name,result] : in.syncChecks) {
                     ImGui::TableNextColumn();
-                    ImGui::TextUnformatted(name.c_str());
+                    LocalWrappedText(SyncLine(name));
                     ImGui::TableNextColumn();
                     const auto colour = result=="MATCH" ? IM_COL32(40,120,50,255) :
                         result=="DIFFERENT" || result=="INVALID" || result=="CHECK DESIGN" ? kRed : kInk;
-                    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(colour),"%s",result.c_str());
+                    ImGui::PushStyleColor(ImGuiCol_Text, colour);
+                    LocalWrappedText(SyncLine(result));
+                    ImGui::PopStyleColor();
                 }
                 ImGui::EndTable();
             }
             const auto status = QuantityStatusLine(in.syncQuantities);
-            PanelNote(status.text.c_str(), ImGui::GetContentRegionAvail().x, kMuted, status.font);
+            PanelNote(status.text.c_str(), full, kMuted, status.font);
         }
         ImGui::EndDisabled();
         if (!e.name.empty()) st.events.push_back(std::move(e));
@@ -4643,9 +4724,10 @@ inline void PadToolsMenu(MapState& st, const MapInput& in, const std::vector<Sti
         }
     }
     ImGui::Separator();
-    Sub("Share design");
-    PanelNote("Compatible Steam players receive the host's Game stakes design automatically. Guests check Design view MATCH and the host's revision. Use a manual snapshot if automatic sync is unavailable.",width);
-    if (!in.isMultiplayer) PanelNote("Snapshot controls are available in multiplayer. S&D projects stay in solo play.",width);
+    if (BarCaption(l10n::FileShare).text) FileNote(l10n::FileShare, width);
+    else Sub("Share design");
+    FileNote(l10n::FileMultiNote, width);
+    if (!in.isMultiplayer) FileNote(l10n::FileSoloNote, width);
     SnapshotTools(st,in,width);
 }
 
@@ -5075,33 +5157,39 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             // Right-align the file and display controls before the title's full screen and close buttons.
             const ImVec2 back = ImGui::GetCursorScreenPos();
             const float full = ImGui::GetContentRegionAvail().x;
-            const float width = ButtonW("File  v") + BarWidth(l10n::MapSettings) + BarWidth(l10n::MapKeys) + BarWidth(l10n::MapFocus) - 41 * k;
+            const float width = BarWidth(l10n::FileMenu) + BarWidth(l10n::MapSettings) + BarWidth(l10n::MapKeys) + BarWidth(l10n::MapFocus) - 41 * k;
             const float x = back.x + full - 66 * k - width;
             float used = 0;
             const bool inTitle = x >= back.x + 204 * k;
             if (inTitle) ImGui::SetCursorScreenPos(ImVec2(x, ImGui::GetWindowPos().y + ImGui::GetStyle().WindowPadding.y + 6 * k));
-            if (BeginToolMenu("File  v###mfile", "##m_file", st.helpOpen || st.importOpen, full, &used, menuW, true)) {
+            if (BeginToolMenu("File  v###mfile", "##m_file", st.helpOpen || st.importOpen, full, &used, menuW, true, BarCaption(l10n::FileMenu))) {
+                using namespace l10n;
                 { const ImVec2 mp = ImGui::GetWindowPos(), ms = ImGui::GetWindowSize(); st.fileMenuRect = ImVec4(mp.x, mp.y, mp.x + ms.x, mp.y + ms.y); }
                 const float full = menuW; float used = 0;
-                if (Tool("Export", false, full, &used)) { st.events.push_back(MapEvent{MapEvent::Export}); ImGui::CloseCurrentPopup(); }
-                Tip(in.independent ? "Save this project in share as .sdpoints and write Civil 3D files." :
-                    in.isMultiplayer ? "Save .dtdesign stakes and Civil 3D files. The multiplayer controls below manage automatic sync and .sdsync snapshots." :
-                    ("Save the sticks" + ShortcutSuffix(in, "export design") + " as a share file in the share folder and Civil 3D files in the civil3d folder.").c_str());
+                auto fileTip = [&](auto build) {
+                    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) {
+                        const auto tip = Compose(fLabel, build);
+                        TipNow(tip.text.c_str(), false, tip.font);
+                    }
+                };
+                if (LocalTool("Export", FileExport, false, full, &used)) { st.events.push_back(MapEvent{MapEvent::Export}); ImGui::CloseCurrentPopup(); }
+                if (in.independent) Tip(FileExportProject);
+                else if (in.isMultiplayer) Tip(FileExportMulti);
+                else fileTip([&](Sentence& t) { return t(FileExportStakes, {FileShortcutText(t, in, "export design")}); });
                 ImGui::BeginDisabled(guestStakes);
-                if (Tool("Import##imp", st.importOpen, full, &used)) {
+                if (LocalTool("Import##imp", FileImport, st.importOpen, full, &used)) {
                     st.focus = false; st.importOpen = !st.importOpen;
                     if (st.importOpen) { MapEvent e{MapEvent::ImportScan}; e.area = st.importFromShare ? 1 : 0; st.events.push_back(e); }
                     ImGui::CloseCurrentPopup();
                 }
                 ImGui::EndDisabled();
-                if (guestStakes) Tip("Only the host can import game stakes. Use Open snapshot to view the host's design.");
-                else if (in.independent) Tip("Append a shared project or stake design as new elements. Undo removes the import.");
-                else { char tt[220]; snprintf(tt, sizeof tt, "Plant a file or copy a pad from the S&D project opened on this site. %s undoes an import.", undo); Tip(tt); }
-                if (Tool("Files", false, full, &used)) { st.events.push_back(MapEvent{MapEvent::Folder}); ImGui::CloseCurrentPopup(); }
-                Tip("Open the mod's files folder (mod_configs\\survey_design) in Explorer: share (your exports to send), import (designs you were sent), civil3d (CAD files), site_data (keep it: original ground, per-save files).");
-                if (Tool("How to share##help", st.helpOpen, full, &used)) { st.focus = false; st.helpOpen = !st.helpOpen; ImGui::CloseCurrentPopup(); }
-                Tip(in.isMultiplayer ? "How to send and open the host's multiplayer snapshot." :
-                    "How to share your design and import one from another player.");
+                if (guestStakes) Tip(FileGuest);
+                else if (in.independent) Tip(FileAppend);
+                else fileTip([&](Sentence& t) { return t(FilePlant, {undoKey.empty() ? t(FileUndoKey) : undoKey}); });
+                if (LocalTool("Files", FileFolder, false, full, &used)) { st.events.push_back(MapEvent{MapEvent::Folder}); ImGui::CloseCurrentPopup(); }
+                Tip(FileFolderTip);
+                if (LocalTool("How to share##help", FileHelp, st.helpOpen, full, &used)) { st.focus = false; st.helpOpen = !st.helpOpen; ImGui::CloseCurrentPopup(); }
+                Tip(in.isMultiplayer ? FileHelpMulti : FileHelpSolo);
                 SnapshotTools(st,in,menuW);
                 EndToolMenu();
             }
@@ -5189,6 +5277,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 ImGui::PushFont(warning.font, 0);
                 ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kRed), "%s", warning.text.c_str());
                 ImGui::PopFont();
+                if (std::string_view(in.projectWarning) == l10n::SourceUnlinked.text[0]) Tip(l10n::FileDraftTip);
                 used = 0;
             }
             if (in.independent && in.design && BeginToolMenu("Elements  v###elements", "##elements_list", false, full, &used, menuW)) {
@@ -6204,30 +6293,20 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         // ---- the HOW TO SHARE slip: plain steps for sending a design and planting one
         if (!st.focus && st.helpOpen) {
             Rule();
-            const float full = ImGui::GetContentRegionAvail().x, cw = ButtonW("Close");
+            const float full = ImGui::GetContentRegionAvail().x, cw = BarWidth(l10n::FileClose);
             const ImVec2 top = ImGui::GetCursorScreenPos();
-            { Font f(fBold, kCaps); ImGui::TextUnformatted("HOW TO SHARE A DESIGN"); }
+            { Font f(fBold, kCaps); LocalPopupText(l10n::FileHelpTitle); }
             const ImVec2 after = ImGui::GetCursorScreenPos();
             ImGui::SetCursorScreenPos(ImVec2(top.x + full - cw, top.y));
-            if (paper::Button("Close##help", ImVec2(cw, 0), false, kCaps, std::floor(24 * k))) st.helpOpen = false;
+            if (SlipButton("Close##help", l10n::FileClose, cw, false, std::floor(24 * k))) st.helpOpen = false;
             ImGui::SetCursorScreenPos(ImVec2(top.x, std::max(after.y, top.y + 26 * k) + 2 * k));
             BeginSlip("##howto", std::floor(230 * k));
-            {
-                auto line = [&](const char* s) {
-                    Font f(fLabel, kSmall);
-                    ImGui::PushTextWrapPos(ImGui::GetContentRegionAvail().x + ImGui::GetCursorPosX() - 4 * k);
-                    ImGui::TextUnformatted(s); ImGui::PopTextWrapPos();
-                };
-                for (const std::string& ln : ShareSteps(in)) {
-                    if (ln.empty()) ImGui::Dummy(ImVec2(1, 4 * k));
-                    else if (ln[0] == '#') { Font f(fBold, kSmall); ImGui::TextUnformatted(ln.c_str() + 1); }
-                    else if (ln[0] == '~') {
-                        Font f(fLabel, kSmall);
-                        ImGui::PushTextWrapPos(ImGui::GetContentRegionAvail().x + ImGui::GetCursorPosX() - 4 * k);
-                        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kMuted)); ImGui::TextUnformatted(ln.c_str() + 1); ImGui::PopStyleColor();
-                        ImGui::PopTextWrapPos();
-                    } else line(ln.c_str());
-                }
+            for (const auto& step : ShareSteps(in)) {
+                if (step.style == ShareStep::Space) { ImGui::Dummy(ImVec2(1, 4 * k)); continue; }
+                Font f(step.line.font, kSmall);
+                if (step.style == ShareStep::Muted) ImGui::PushStyleColor(ImGuiCol_Text, kMuted);
+                ImGui::TextUnformatted(WrappedText(step.line.text.c_str(), ImGui::GetContentRegionAvail().x - 4 * k).c_str());
+                if (step.style == ShareStep::Muted) ImGui::PopStyleColor();
             }
             EndSlip();
             if (!st.importOpen && !st.keysOpen) Rule();
@@ -8914,12 +8993,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         };
         float noticeBottom = a.y + 12 * k;
         if (st.full && in.notice && *in.notice) {
-            const auto caption = VolumeNotice(in.notice, fBold);
+            const auto caption = PlayerNotice(in.notice, fBold);
             Font f(caption.font, kSmall);
             const float padX = std::floor(14 * k), padY = std::floor(8 * k);
             const float maxBoxW = std::max(160 * k, std::min(size.x - 32 * k, 680 * k));
             const float maxTextW = std::max(80 * k, maxBoxW - 2 * padX);
-            const std::string notice = caption.text == in.notice ? NoticeText(in.notice, maxTextW) : WrappedText(caption.text, maxTextW);
+            const std::string notice = caption.text == in.notice ? NoticeText(in.notice, maxTextW) : WrappedText(caption.text.c_str(), maxTextW);
             // Fall back to ImGui wrapping for a token wider than the entire card.
             ImVec2 ts = ImGui::CalcTextSize(notice.c_str());
             const float wrap = ts.x > std::ceil(maxTextW) ? maxTextW : 0;

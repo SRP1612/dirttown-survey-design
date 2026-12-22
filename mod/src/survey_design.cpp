@@ -10554,8 +10554,7 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
     }
     if (h.bakeWarning[0]) SlipNote(h.bakeWarning);
     if (h.msg[0] && GetTickCount64() < h.msgUntil) {
-        const auto caption = mapview::VolumeNotice(h.msg, fLabel);
-        SlipNote(caption.text, caption.font);
+        SlipNote(mapview::PlayerNotice(h.msg, fLabel));
     }
     const float height = mode == SlipMode::Minimap ? 218.f : mode == SlipMode::Lite ? 144.f :
                          maxHeight < 720 * k ? 92.f : 124.f;
@@ -10589,7 +10588,7 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
         const auto choice = mapview::SourceSelector(g_independent, g_fromSticks, g_mapOpen, solo);
         if (choice != mapview::SourceChoice::None) g_sourceClick = choice;
         if (coop::Active()) {
-            SlipNote(coop::Status(false).c_str());
+            SlipNote(mapview::SyncLine(coop::Status(false)));
             if (g_volOn) SlipNote(mapview::QuantityStatusLine(coop::QuantityStatus()));
         }
         if (g_independent) Row(dl, l10n::SlipProject, SlipProjectText(g_projectPath.empty() ? DraftStatus(site, v, false) : ProjectStatus()));

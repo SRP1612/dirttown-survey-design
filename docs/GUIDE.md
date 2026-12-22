@@ -1613,12 +1613,18 @@ Stick ids are only unique within one save, so per-bend settings are kept **per s
 
 ### Recover a project
 
+In **S&D points**, open **File > How to share** and scroll to **Recover a project** for backup instructions. Hover over an unlinked draft warning for a reminder.
+
+**简体中文**　选择 **S&D 设计点**，打开 **文件 > 如何分享**，向下滚动到 **恢复项目**。若草稿未关联存档，请先备份整个场地文件夹，同时保留草稿和已保存的项目。恢复备份前请关闭 Dirt Town。
+
 1. Check the site, profile, output folder and [active source](#choose-a-design-source). Allow time for Dirt Town to identify the slot.
 2. If the project is still a draft after reopening, back up the whole `site_data\<site>\` folder, including `pending\` and any `~unsaved_` files. Keep both the draft and the named project. An existing project can take priority over newer unlinked edits.
 3. If S&D cancels an edit because the project exists, changed or became unreadable, check disk space, folder permissions, file sync and other running copies. Reopen the site once the file is stable.
 4. For a damaged file, close Dirt Town and [restore the matching backup](#upgrade-from-0933). A `.pre-v` copy predates the format upgrade and may lack recent edits.
 
 ### Folders, export and import
+
+**简体中文**　打开 **文件 > 如何分享** 查看当前设计来源的操作步骤。选择 **导出** 可生成共享文件。点击 **打开文件夹**，进入 share 查找导出的文件。收到的设计放在 import 文件夹中。
 
 **S&D points.** Press **Ctrl+E** or choose **File > Export** to save a shareable `.sdpoints` copy in **share** and LandXML and PNEZD files in **civil3d**. Send the project file to preserve point order, heights, names, junctions, road widths, locks and saved ramps. The recipient should use the same map. Project files do not identify the terrain.
 
@@ -1713,6 +1719,8 @@ Use `--help` for options, including `--origin` and `--keep`. `--save` reads exis
 Toggle **Auto sync** off to stop sharing or following for this session. Opening or exporting a manual multiplayer snapshot also pauses automatic sync on that PC. Turn it back on to resume. Leaving the session restores the guest's local view. If the connection stays waiting, check the beta numbers and take F8 dumps on both PCs. You can still use the manual steps below.
 
 #### Send or open a multiplayer snapshot
+
+**简体中文**　主机选择 **文件 > 导出设计**，将 .sdsync 文件发给其他玩家。其他玩家在同一场地选择 **文件 > 打开快照**。即使 **设计视图** 显示 **一致**，也请与主机核对修订号。选择 **关闭快照** 可返回本地设计。手动打开或导出快照会暂停自动同步。
 
 Open **Pads > Share design** or use the same controls in **File**. For a mixed crew, bake the game pad first. Everyone can grade using that colour. Players with S&D can also compare the host's design using the snapshot. Sharing a snapshot leaves the game stakes unchanged.
 
