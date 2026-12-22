@@ -745,13 +745,28 @@ Use the selected finding to [fix a missed join](#fix-a-missed-join) or [check a 
 - Click the preset beside **Vehicle** to cycle forward, right-click for the previous machine. Custom dimensions apply to every preset.
 - A red ring marks bends tighter than **R min**. Check **Vehicle** on the point card for widening advice.
 
-**Lowboy trial (prototype only)**
+**Swept path (prototype only)**
 
-Choose **Layers > Lowboy**. Move within 6 m of a road to place the Iron Ridge tractor's front axle on the centreline. Move along the bend to see the trailer follow. Pin it with **Shift+right-click** and use **Flip route** to approach from the other end. **Ctrl+wheel** gives you a straight rig for measuring a parking space. **Ctrl+right-click** resumes tracking.
+Use this to see the room a vehicle or a tractor and trailer needs, then shape the road yourself. It never changes your design.
 
-Blue follows the front axle centre. Orange traces the outside tyre edges at the trailer axle group. Zoom in for dashed ramp paths. The angle is the bend at the fifth wheel. Axle offset measures how far the trailer axle group centre runs from the approach line. Red warns that the path exceeds steering lock or folds the trailer through 90 degrees.
+1. Choose **Layers > Vehicles...**. The first opening reads the vehicle mods this game has loaded.
+2. Pick a vehicle, then a trailer. Only trailers that hitch to it are listed. **Use current** picks the vehicle you are sitting in. Pick its trailer yourself, as the map cannot see what is hitched.
+3. Move within 6 m of a road. The vehicle's front axle follows the centreline, or the centre of a tracked machine.
+4. Pin it with **Shift+right-click**. **Flip route** drives in from the other end. **Ctrl+wheel** gives you a straight rig for measuring a parking space and **Ctrl+right-click** resumes tracking.
 
-Allow room for the body, load and tyre slip. This trial assumes level ground and raised ramps. The regular preset still controls radius warnings and widening advice. Select **Vehicle** to return to its turning circle.
+| On the map | Meaning |
+|---|---|
+| Blue line | Path of the front axle centre |
+| Orange lines | Outer tyre edges at the rearmost axles |
+| Blue band | All the ground the bodies pass over |
+| Red band edge | The body passes the road's design width |
+| Red path | Past the steering limit or the trailer folds too far. Do not rely on it |
+
+The labels give the hitch angle, how far the rear axles run off the line, the room used on each side and the distance to the road edge. **Tightest shown** is the worst spot within 30 m of the pointer.
+
+After you add, update or remove a vehicle mod, restart the game and choose **Rescan**. Updated sizes replace the old ones. Removed vehicles leave the list and the map says when it falls back to the preset. **Not available** lists vehicles whose files leave out something the drawing needs, with the reason.
+
+Allow extra room. Sizes come from the mods' own definition files and simple outlines around their shapes. The path assumes slow forward travel on level ground without tyre slip. It leaves out loads, reversing and moving arms or ramps. Your choice lasts until you close the game. The preset beside **Vehicle** still controls the red bend rings and widening advice.
 
 Try [checking a turn before widening the road](#check-a-turn-before-widening-the-road) with the closest preset.
 

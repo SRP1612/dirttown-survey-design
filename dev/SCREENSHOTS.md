@@ -12,7 +12,7 @@ Keep one row per useful view or matched comparison, in capture priority order wi
 
 | Shot ID | Status | Screen | Case | Change or gap | Setup and visible proof | Destination |
 |---|---|---|---|---|---|---|
-| lowboy-trial | Capture | Map | road.lowboy | Prototype only | Pin by the exit of a 20 m bend, show the orange tyre tracks and dashed ramp paths, then flip the route at the same zoom. | [Design vehicle and grades](../docs/GUIDE.md#design-vehicle-and-grades) |
+| lowboy-trial | Capture | Map | road.lowboy | Prototype only | Pin a tractor and trailer by the exit of a 20 m bend on a narrow road. Show the band turning red at the edge with its labels, then flip the route at the same zoom. | [Design vehicle and grades](../docs/GUIDE.md#design-vehicle-and-grades) |
 | bottom-controls | Replace | Map | map.navigate | Earlier toolbar omitted Passes | In S&D points, show the bottom row from Tracking through HUD with Passes and the current depth toggle. | [The toolbar](../docs/GUIDE.md#the-toolbar) |
 | measure-map | Capture | Map | map.measure | New Measure modes | Show two snapped endpoints with rise and grade, then the full highlighted curve or loop with its length. | [Measure](../docs/GUIDE.md#measure-a-distance-or-a-road) |
 | selection-box | Capture | Map | edit.multiselect | Direction changes selection | Show ADD and REPLACE with the same starting selection, then the scrolled list and hover ring. | [Selecting several points](../docs/GUIDE.md#selecting-and-editing-several-sticks) |

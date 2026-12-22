@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-131 scenarios cover 83 map event names, 95 settings and 15 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+131 scenarios cover 84 map event names, 95 settings and 15 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -976,13 +976,14 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **UI and guide capture** Capture the closing leg and point numbers with Profile returning to point 1.
 - **Actions and defaults** `LoopRoad`, `LoopStickLater`, `loop road = Ctrl+Numpad7`, `loop stick later = Ctrl+Numpad1`
 
-### Trace the Iron Ridge tractor and lowboy (prototype)
+### Read a swept path from a scanned vehicle (prototype)
 
-[`road.lowboy`](checklist/design.toml) · [Design vehicle and grades](../docs/GUIDE.md#design-vehicle-and-grades) · [lowboy_test](../mod/tests/lowboy_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
+[`road.lowboy`](checklist/design.toml) · [Design vehicle and grades](../docs/GUIDE.md#design-vehicle-and-grades) · [swept_path_test](../mod/tests/swept_path_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
 
-- **Try** In Layers turn on Lowboy near a 20 m radius bend. Move through the exit, pin, flip the route, zoom in, rotate manually and realign. Try a sharp corner and return to Vehicle.
-- **Expect** The trailer follows the fifth wheel and cuts inside the bend. Flip route swaps the approach with the pin in place. Manual rotation shows a straight rig. Red tracks warn about excessive steering or folding. The saved design vehicle stays unchanged.
-- **UI and guide capture** Show a pinned tractor, kingpin, three trailer axles, tyre and ramp traces, joint angle and axle offset. Capture the same location after flipping.
+- **Try** In Layers > Vehicles rescan and pick a tractor and its trailer. Follow a 20 m radius bend on a road narrower than the turn needs. Pin, flip the route, rotate and realign. Pick a vehicle with no hitch, sit in one and choose Use current. Restart without the trailer mod and rescan. Hide the drawing with right-click.
+- **Expect** Each vehicle is listed once and only matching trailers are offered. The trailer cuts inside the bend, the band turns red past the road edge and the labels agree. Losing a hitch or a mod drops that choice with a note. Vehicles without usable sizes give a reason. The road, undo history and design vehicle setting never change.
+- **UI and guide capture** Show the list with an unavailable entry, then a pinned combination with its band, tyre tracks, hitch angle and distance to the road edge. Capture the same location after flipping.
+- **Actions and defaults** `ScanVehicles`
 
 ### Edit a crest in Profile
 

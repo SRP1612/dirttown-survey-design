@@ -1,42 +1,71 @@
-# Iron Ridge turning trial
+# Swept path of scanned vehicles
 
-Keep this work on prototype/tractor-lowboy until an owner drive confirms it. No
-settings, game data or Workshop assets are needed by the preview. Both hosts
-use the same map code. The separate Lowboy toggle leaves all regular preset
-checks intact.
+Keep this work on prototype/tractor-lowboy until an owner drive confirms it.
+It is a drawing. It never widens, corrects or steers anything. Both hosts use
+the same code: `vehicle_library.h` (sizes), `swept_path.h` (motion), `DrawRig`
+and `DrawVehiclePanel` in `mapview.h`, `ScanVehicles` in `survey_design.cpp`.
 
-## Dimensions in metres
+## Where sizes come from
 
-From the locally installed Workshop specifications, 2026-12-22.
+- **Map preset.** `turn.h`, with the player's own size settings.
+- **Stock machines and trailers.** `turn.h` plus hitch positions, trailer axles
+  and outlines read from data.pack on 2026-12-22. Recheck them after a game update.
+- **Mods.** Literal format 2 definitions of the mods named in this process's log.
+  The scan reads `mod.toml` and each item's own `.toml`, under 64 KB. It never
+  runs scripts or reads saves, and a file name with a path is refused.
 
-- 3857414214, Copperhead Viper 6x6 V21. Forward is +z. Steer axle 7.08,
-  tandem 0.84 and -0.53, fifth plate centre 1.10, steer limit 55 degrees.
-  Effective wheelbase 6.925. The fifth wheel is 0.945 ahead of tandem centre.
-  Front track 2.76 plus tyre width 0.74. Bumper at 8.50, rear estimate -1.66.
-- 3857416374, Viper hydraulic lowboy V26. Positive z points aft. Use the
-  cylindrical pin at -2.23, not the recovery eye. Axles 9.77, 11.10, 12.50.
-  Effective span 13.3533 using equal weights. Track 2.96 plus tyre width 0.94.
-  Deck width encloses the widest fitting on both sides. Raised ramps end near
-  14.66. The combined straight footprint is about 24.29 by 4.23.
+Every scan builds a new list. Repeated folders count once. Two mods with one
+vehicle ID give one unavailable row, as the file does not say which the game used.
+A mod that reuses a stock ID is listed beside the stock entry. Selections are
+kept by ID, so a rescan updates them or drops them with a note.
 
-## Limits and verification
+The live game has a tow link, seen only in a debug export. Its address is
+unverified, so the map asks for the trailer instead of guessing.
 
-Follow the centre of the steer axle through the sampled alignment in road order
-or from the other end. Start straight up to 180 m upstream, walking across loop
-seams. Integrate lateral displacement at the tractor and trailer at steps of
-at most 0.20 m. Show 30 m either side of the pointer. A path requiring over
-55 degrees steering or 90 degrees articulation is flagged in the local preview.
-The latter is a warning threshold, not a measured mechanical stop. Tyre and
-ramp traces are samples, not a full swept envelope. This does not simulate
-load overhang, reversing, contact, tyre scrub, speed, grade, or roll.
+## Reading a definition
 
-For a settled circle of steer radius R, the group radius squared equals
-R squared minus wheelbase squared plus fifth offset squared minus span squared.
-The automated checks compare both directions on 20 and 35 m circles.
-A single 90 degree bend will usually show less cut-in than a settled circle.
+x is left and z is forward. A trailer can be modelled backwards. The tow eye
+decides, else its front and rear recovery points. Bodies move as one unless an
+upright hinge separates two sets of wheels. A powered frame hinge that is not
+steering is held straight.
 
-Pending owner test (road.lowboy): drive the empty rig slowly on a flat 20 m
-quarter turn with long tangents, in both directions. Keep the steer axle on the
-line. Compare the trailer tyre edges and ramp corners at entry, midpoint,
-exit and 15 m past the exit. Repeat on an S bend. Record the largest discrepancy
-and any fifth-wheel movement or scrub before using this for width advice.
+- **Front steer.** The leading axle steers. The rest act as one group at their mean.
+- **Hinge steer.** The front axle leads and the rear half follows the hinge.
+- **Tracks.** The body turns about the track centre.
+- **Trailers.** The tow eye, or a kingpin found from boxes turned about one point
+  on the centreline ahead of the axles. Yaw limits use the file, else 90 degrees
+  as a warning only.
+- **Outline.** One convex shape per moving body from its boxes, profiles, hoppers
+  and tyres. It fills hollows, and arms, conveyors and ramps stay as modelled.
+
+Anything missing or implausible makes the vehicle unavailable with a reason.
+Several independently steered axle sets are not supported.
+
+## Motion and clearance
+
+The front axle centre follows the drawn curve. Start straight up to 180 m
+upstream, walking across loop seams. Each trailing group has no sideways motion,
+integrated at steps of at most 0.20 m. Draw 30 m either side of the pointer.
+The band records the furthest outline point left and right in each metre.
+Clearance is half the road's design width there minus that distance.
+
+For a settled circle of steer radius R, the group radius squared equals R squared
+minus each span squared plus each hitch offset squared. `swept_path_test` compares
+rigid, hinged, semi-trailer and three-piece rigs with this in both directions at
+25 and 40 m. All agree within 10 mm. That checks the maths, not the game.
+
+Left out: tyre slip, loads, reversing, speed, grade, roll and contact.
+Run `swept_path_test <folder of mods>` to print what a scan reads. Keep the
+output private.
+
+## Pending owner tests (road.lowboy)
+
+1. Drive an empty tractor and lowboy slowly on a flat 20 m quarter turn with long
+   tangents, both ways, steer axle on the line. Compare the rear tyre edges and
+   deck corners at entry, midpoint, exit and 15 m past the exit. Repeat on an S bend.
+2. Repeat with a stock hinged hauler and a pickup with its trailer.
+3. Rescan after adding, updating and removing a mod. Try **Use current** in a stock
+   and a modded vehicle.
+4. Check the list and **Use current** in the plugin and standalone editions.
+
+Record the largest discrepancy before using the clearance as anything but a guide.
