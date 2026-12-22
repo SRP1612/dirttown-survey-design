@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>简体中文校对 · Survey and Design</title>
+<style>
+body{color:#202c2a;background:#f6f5ef;margin:0;font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1060px;margin:auto;padding:4vw}h1,h2{line-height:1.25}h2{margin-top:2em}
+a{color:#00594d;text-underline-offset:3px}nav a{display:inline-block;margin:0 1em .5em 0}
+textarea{width:100%;box-sizing:border-box;padding:1em;font:inherit;border:1px solid #71847e;background:white}
+table{width:100%;border-collapse:collapse;table-layout:fixed;margin:1em 0}
+th,td{text-align:left;padding:.7em;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid #ccd4cd}
+th{background:#164f48;color:white}td:first-child{font:14px/1.6 monospace}th:first-child{width:21%}
+tr:target{background:#ffe49a}td[lang=en]{color:#485954}tr:hover{background:#fff4ce}
+@media(max-width:600px){th,td{padding:.45em}td:first-child{font-size:12px}body{font-size:15px}}
+</style><body><main id="top">
+<b>DIRT TOWN  /  SURVEY AND DESIGN</b>
+<h1>哪句话需要改？ · Help improve the Chinese translation</h1>
+<p>这是简体中文初稿。无需安装游戏或模组，改一个词也有帮助。点击下方表格中的编号即可获取该条译文的链接。</p>
+<p lang="en">One suggestion is enough. No game or mod required. These are draft translations.
+Select a row ID to link directly to a phrase.</p>
+<h2>从这四个例子开始 · Four examples</h2>
+<ul>
+<li><a href="#SlipCut">需挖</a> / <a href="#SlipFill">需填</a> · 地面比设计标高高 1 m 时，显示“需挖 1.00 m”。低 1 m 时，显示“需填 1.00 m”。能一眼看懂要挖还是要填吗？<br>
+Ground above design needs cutting. Ground below design needs filling. Is the direction obvious?</li>
+<li>挖方 12 m³，填方 8 m³，显示“<a href="#QtySpare">富余</a> 4 m³”。反过来则显示“<a href="#QtyShort">不足</a> 4 m³”。能看出需要运走土还是运来土吗？<br>
+Cut 12 m³ and fill 8 m³ leaves 4 m³ spare. Reverse the amounts and you are 4 m³ short. Is it clear when to haul dirt away or bring more in?</li>
+<li><a href="#PadNew">新建场坪</a> · 给装卸区画一块有设计标高的地面，可以是水平的，也可以有坡度。你会怎么称呼它？<br>
+What would you call a level or sloped pad for a loading area?</li>
+<li><a href="#DestExtend">续接</a> · 选择已有道路，从端点继续画。这个词是否清楚？<br>
+Does this tell you that drawing continues from the end of an existing road?</li>
+</ul>
+<h2>复制后回复 · Copy and reply</h2>
+<p>本页不会保存或提交内容。请先复制建议，再到看到邀请的地方回复，或登录 GitHub 在
+<a href="https://github.com/SRP1612/dirttown-survey-design/issues/51">#51</a> 留言。截图可选，请先遮住个人信息。</p>
+<p lang="en">This page does not save or send your suggestion. Copy it before leaving, then reply where you saw the invitation
+or sign in to comment on <a href="https://github.com/SRP1612/dirttown-survey-design/issues/51">GitHub #51</a>.
+Screenshots are optional. Hide personal details.</p>
+<textarea rows="4" aria-label="修改建议 · Suggestion">编号或原文 / ID or current wording
+建议译法 / Suggested wording
+使用场景或原因（可选） / Context or reason (optional)</textarea>
+<p>按 Ctrl+F 查找文字。{0}、{1} 等代表游戏中的数值、名称或其他文字。<br>
+Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names or other text.</p>
+<nav>
+<a href="#group-Slip">测量读数 · Survey slip</a>
+<a href="#group-Qty">工程量与挖填方 · Quantities and cut/fill</a>
+<a href="#group-Map">地图 · Map</a>
+<a href="#group-Source">设计来源 · Design source</a>
+<a href="#group-History">撤销与重做 · Undo and redo</a>
+<a href="#group-Draw">绘制工具 · Drawing</a>
+<a href="#group-Pad">场坪 · Pads</a>
+<a href="#group-Road">道路 · Roads</a>
+<a href="#group-Snap">捕捉 · Snapping</a>
+<a href="#group-Preview">预览 · Preview</a>
+<a href="#group-Dest">绘制目标 · Destination</a>
+<a href="#group-Reason">提示与警告 · Messages and warnings</a>
+</nav>
+<h2 id="group-Slip">测量读数 · Survey slip</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="SlipSurvey"><td><a href="#SlipSurvey">SlipSurvey</a></td><td>测量</td><td lang="en">SURVEY</td></tr>
+<tr id="SlipEast"><td><a href="#SlipEast">SlipEast</a></td><td>东坐标</td><td lang="en">E</td></tr>
+<tr id="SlipNorth"><td><a href="#SlipNorth">SlipNorth</a></td><td>北坐标</td><td lang="en">N</td></tr>
+<tr id="SlipGround"><td><a href="#SlipGround">SlipGround</a></td><td>地面标高</td><td lang="en">ELEV</td></tr>
+<tr id="SlipPosition"><td><a href="#SlipPosition">SlipPosition</a></td><td>位置</td><td lang="en">POSITION</td></tr>
+<tr id="SlipHeading"><td><a href="#SlipHeading">SlipHeading</a></td><td>朝向</td><td lang="en">HEADING</td></tr>
+<tr id="SlipMove"><td><a href="#SlipMove">SlipMove</a></td><td>移动后显示</td><td lang="en">move to read</td></tr>
+<tr id="SlipElement"><td><a href="#SlipElement">SlipElement</a></td><td>S&amp;D 设计要素</td><td lang="en">S&amp;D ELEMENT</td></tr>
+<tr id="SlipStakeout"><td><a href="#SlipStakeout">SlipStakeout</a></td><td>施工放样</td><td lang="en">STAKEOUT</td></tr>
+<tr id="SlipPoint"><td><a href="#SlipPoint">SlipPoint</a></td><td>设计点</td><td lang="en">POINT</td></tr>
+<tr id="SlipStake"><td><a href="#SlipStake">SlipStake</a></td><td>标桩</td><td lang="en">STAKE</td></tr>
+<tr id="SlipNone"><td><a href="#SlipNone">SlipNone</a></td><td>未选择</td><td lang="en">none</td></tr>
+<tr id="SlipBearing"><td><a href="#SlipBearing">SlipBearing</a></td><td>方位角</td><td lang="en">BRG</td></tr>
+<tr id="SlipDesign"><td><a href="#SlipDesign">SlipDesign</a></td><td>所选点设计标高</td><td lang="en">DESIGN</td></tr>
+<tr id="SlipPointEast"><td><a href="#SlipPointEast">SlipPointEast</a></td><td>所选点东坐标</td><td lang="en">PT E</td></tr>
+<tr id="SlipPointNorth"><td><a href="#SlipPointNorth">SlipPointNorth</a></td><td>所选点北坐标</td><td lang="en">PT N</td></tr>
+<tr id="SlipHere"><td><a href="#SlipHere">SlipHere</a></td><td>当前位置</td><td lang="en">HERE</td></tr>
+<tr id="SlipOnGrade"><td><a href="#SlipOnGrade">SlipOnGrade</a></td><td>已达标高</td><td lang="en">ON GRADE</td></tr>
+<tr id="SlipCut"><td><a href="#SlipCut">SlipCut</a></td><td>需挖</td><td lang="en">CUT</td></tr>
+<tr id="SlipFill"><td><a href="#SlipFill">SlipFill</a></td><td>需填</td><td lang="en">FILL</td></tr>
+<tr id="SlipTrimmed"><td><a href="#SlipTrimmed">SlipTrimmed</a></td><td>此处场坪面已裁剪</td><td lang="en">pad trimmed</td></tr>
+<tr id="SlipOutside"><td><a href="#SlipOutside">SlipOutside</a></td><td>设计范围外</td><td lang="en">off design</td></tr>
+<tr id="SlipMapKeys"><td><a href="#SlipMapKeys">SlipMapKeys</a></td><td>地图：{0}   按键：{1}</td><td lang="en">Map: {0}   Keys: {1}</td></tr>
+<tr id="SlipUnbound"><td><a href="#SlipUnbound">SlipUnbound</a></td><td>未绑定</td><td lang="en">unbound</td></tr>
+<tr id="SlipNumLock"><td><a href="#SlipNumLock">SlipNumLock</a></td><td>Num Lock 已关闭，小键盘按键可能无效。</td><td lang="en">Num Lock is off; numpad bindings may not work.</td></tr>
+<tr id="SlipMouse"><td><a href="#SlipMouse">SlipMouse</a></td><td>Esc：解锁鼠标</td><td lang="en">Esc: unlock mouse</td></tr>
+<tr id="SlipSource"><td><a href="#SlipSource">SlipSource</a></td><td>设计来源</td><td lang="en">DESIGN SOURCE</td></tr>
+<tr id="SlipMultiplayer"><td><a href="#SlipMultiplayer">SlipMultiplayer</a></td><td>多人游戏</td><td lang="en">Multiplayer</td></tr>
+<tr id="SlipProject"><td><a href="#SlipProject">SlipProject</a></td><td>项目</td><td lang="en">PROJECT</td></tr>
+<tr id="SlipSaved"><td><a href="#SlipSaved">SlipSaved</a></td><td>已保存的项目</td><td lang="en">Saved project</td></tr>
+<tr id="SlipNewProject"><td><a href="#SlipNewProject">SlipNewProject</a></td><td>新项目</td><td lang="en">New project</td></tr>
+<tr id="SlipUnlinked"><td><a href="#SlipUnlinked">SlipUnlinked</a></td><td>未关联的草稿</td><td lang="en">Unlinked draft</td></tr>
+<tr id="SlipAwaiting"><td><a href="#SlipAwaiting">SlipAwaiting</a></td><td>等待自动存档</td><td lang="en">Awaiting autosave</td></tr>
+<tr id="SlipCountdown"><td><a href="#SlipCountdown">SlipCountdown</a></td><td>{0} 后自动存档</td><td lang="en">Autosave in {0}</td></tr>
+<tr id="SlipSetHeight"><td><a href="#SlipSetHeight">SlipSetHeight</a></td><td>设定标高（{0}）</td><td lang="en">SET HEIGHT ({0})</td></tr>
+<tr id="SlipTypeHint"><td><a href="#SlipTypeHint">SlipTypeHint</a></td><td>小键盘：输入标高，Num+ 切换为负值，Num- 删除，Enter 确认，Ctrl+D 或 Num* 取消。</td><td lang="en">Numpad: type the height, Num+ makes it negative, Num- deletes, Enter sets it, Ctrl+D or Num* cancels.</td></tr>
+<tr id="SlipCross"><td><a href="#SlipCross">SlipCross</a></td><td>路面横坡</td><td lang="en">CROSS</td></tr>
+<tr id="SlipLevel"><td><a href="#SlipLevel">SlipLevel</a></td><td>水平</td><td lang="en">level</td></tr>
+<tr id="SlipUphill"><td><a href="#SlipUphill">SlipUphill</a></td><td>{0}，上坡朝 {1}</td><td lang="en">{0} up {1}</td></tr>
+<tr id="SlipMore"><td><a href="#SlipMore">SlipMore</a></td><td>[+] 展开点位信息</td><td lang="en">[+] MORE POINT INFO</td></tr>
+<tr id="SlipLess"><td><a href="#SlipLess">SlipLess</a></td><td>[-] 收起点位信息</td><td lang="en">[-] LESS POINT INFO</td></tr>
+<tr id="SlipOn"><td><a href="#SlipOn">SlipOn</a></td><td>所在表面</td><td lang="en">ON</td></tr>
+<tr id="SlipBend"><td><a href="#SlipBend">SlipBend</a></td><td>弯道</td><td lang="en">BEND</td></tr>
+<tr id="SlipCurve"><td><a href="#SlipCurve">SlipCurve</a></td><td>曲线</td><td lang="en">CURVE</td></tr>
+<tr id="SlipNoCurve"><td><a href="#SlipNoCurve">SlipNoCurve</a></td><td>无曲线</td><td lang="en">no curve</td></tr>
+<tr id="SlipBank"><td><a href="#SlipBank">SlipBank</a></td><td>弯道超高</td><td lang="en">BANK</td></tr>
+<tr id="SlipBankSet"><td><a href="#SlipBankSet">SlipBankSet</a></td><td>手动</td><td lang="en">set</td></tr>
+<tr id="SlipBankAuto"><td><a href="#SlipBankAuto">SlipBankAuto</a></td><td>自动</td><td lang="en">auto</td></tr>
+<tr id="SlipBankDefault"><td><a href="#SlipBankDefault">SlipBankDefault</a></td><td>默认</td><td lang="en">default</td></tr>
+<tr id="SlipOutsideRise"><td><a href="#SlipOutsideRise">SlipOutsideRise</a></td><td>外侧抬高 +{0}，路宽 {1}</td><td lang="en">outside +{0} at {1}</td></tr>
+<tr id="SlipRadiusWarn"><td><a href="#SlipRadiusWarn">SlipRadiusWarn</a></td><td>半径低于 {0} 所需最小值（最小半径 {1}）</td><td lang="en">R below min for {0} (R min {1})</td></tr>
+<tr id="SlipGameMod"><td><a href="#SlipGameMod">SlipGameMod</a></td><td>游戏 / S&amp;D 标高</td><td lang="en">GAME / MOD</td></tr>
+<tr id="SlipLite"><td><a href="#SlipLite">SlipLite</a></td><td>精简</td><td lang="en">LITE</td></tr>
+<tr id="SlipFull"><td><a href="#SlipFull">SlipFull</a></td><td>完整</td><td lang="en">FULL</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Qty">工程量与挖填方 · Quantities and cut/fill</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="QtyEarthwork"><td><a href="#QtyEarthwork">QtyEarthwork</a></td><td>土方工程</td><td lang="en">EARTHWORK</td></tr>
+<tr id="QtyMeasureLabel"><td><a href="#QtyMeasureLabel">QtyMeasureLabel</a></td><td>测量中</td><td lang="en">MEASURING</td></tr>
+<tr id="QtyWaitOriginal"><td><a href="#QtyWaitOriginal">QtyWaitOriginal</a></td><td>正在等待原始地面测量完成。</td><td lang="en">Waiting for the original ground survey.</td></tr>
+<tr id="QtyCutLeft"><td><a href="#QtyCutLeft">QtyCutLeft</a></td><td>剩余挖方</td><td lang="en">CUT LEFT</td></tr>
+<tr id="QtyFillLeft"><td><a href="#QtyFillLeft">QtyFillLeft</a></td><td>剩余填方</td><td lang="en">FILL LEFT</td></tr>
+<tr id="QtySlipPair"><td><a href="#QtySlipPair">QtySlipPair</a></td><td>挖方 {0} / 填方 {1} {2}</td><td lang="en">cut {0} / fill {1} {2}</td></tr>
+<tr id="QtyNoReadings"><td><a href="#QtyNoReadings">QtyNoReadings</a></td><td>设计范围内没有可用的地面读数。</td><td lang="en">No ground readings in the design to measure.</td></tr>
+<tr id="QtySlipStale"><td><a href="#QtySlipStale">QtySlipStale</a></td><td>设计已更改。请按土方量快捷键重新测量。</td><td lang="en">Design changed. Press the volumes key to remeasure.</td></tr>
+<tr id="QtyGridTooLarge"><td><a href="#QtyGridTooLarge">QtyGridTooLarge</a></td><td>设计范围过大，无法使用当前网格尺寸</td><td lang="en">the design is too large for this grid size</td></tr>
+<tr id="QtyOriginalCut"><td><a href="#QtyOriginalCut">QtyOriginalCut</a></td><td>初始挖方</td><td lang="en">ORIGINAL CUT</td></tr>
+<tr id="QtyOriginalFill"><td><a href="#QtyOriginalFill">QtyOriginalFill</a></td><td>初始填方</td><td lang="en">ORIGINAL FILL</td></tr>
+<tr id="QtyOriginalNet"><td><a href="#QtyOriginalNet">QtyOriginalNet</a></td><td>初始净方量</td><td lang="en">ORIGINAL NET</td></tr>
+<tr id="QtyRemaining"><td><a href="#QtyRemaining">QtyRemaining</a></td><td>剩余工程量</td><td lang="en">REMAINING</td></tr>
+<tr id="QtyComplete"><td><a href="#QtyComplete">QtyComplete</a></td><td>完成度</td><td lang="en">COMPLETE</td></tr>
+<tr id="QtySpare"><td><a href="#QtySpare">QtySpare</a></td><td>富余</td><td lang="en">spare</td></tr>
+<tr id="QtyShort"><td><a href="#QtyShort">QtyShort</a></td><td>不足</td><td lang="en">short</td></tr>
+<tr id="QtyNetValue"><td><a href="#QtyNetValue">QtyNetValue</a></td><td>{2} {0} {1}</td><td lang="en">{0} {1} {2}</td></tr>
+<tr id="QtyMenu"><td><a href="#QtyMenu">QtyMenu</a></td><td>工程量  v</td><td lang="en">Quantities  v</td></tr>
+<tr id="QtyUnfinished"><td><a href="#QtyUnfinished">QtyUnfinished</a></td><td>未达标区域</td><td lang="en">UNFINISHED</td></tr>
+<tr id="QtyUnfinishedTip"><td><a href="#QtyUnfinishedTip">QtyUnfinishedTip</a></td><td>用阴影标出地面标高与设计标高之差超出允许偏差的区域。</td><td lang="en">Shade where the ground is not yet within the tolerance of the design.</td></tr>
+<tr id="QtyTolerance"><td><a href="#QtyTolerance">QtyTolerance</a></td><td>允许偏差：</td><td lang="en">Tolerance: </td></tr>
+<tr id="QtyHostTolerance"><td><a href="#QtyHostTolerance">QtyHostTolerance</a></td><td>主机允许偏差 {0} {1}</td><td lang="en">Host tolerance {0} {1}</td></tr>
+<tr id="QtyInchesTip"><td><a href="#QtyInchesTip">QtyInchesTip</a></td><td>左键点击将允许偏差增大 0.394 in，右键点击则减小相同数值。</td><td lang="en">Click to increase tolerance by 0.394 in, right-click to decrease.</td></tr>
+<tr id="QtyMetricTip"><td><a href="#QtyMetricTip">QtyMetricTip</a></td><td>未达标区域和工程量计算共用此允许偏差。左键点击增大 1 cm，右键点击减小 1 cm。</td><td lang="en">The tolerance UNFINISHED and the quantities use: click for 1 cm more, right-click for 1 cm less.</td></tr>
+<tr id="QtyRefresh"><td><a href="#QtyRefresh">QtyRefresh</a></td><td>刷新工程量</td><td lang="en">Refresh quantities</td></tr>
+<tr id="QtyPointCounts"><td><a href="#QtyPointCounts">QtyPointCounts</a></td><td>设计点数量</td><td lang="en">POINT QUANTITIES</td></tr>
+<tr id="QtyStakeCounts"><td><a href="#QtyStakeCounts">QtyStakeCounts</a></td><td>标桩数量</td><td lang="en">STAKE QUANTITIES</td></tr>
+<tr id="QtyNoPoints"><td><a href="#QtyNoPoints">QtyNoPoints</a></td><td>尚未放置 S&amp;D 设计点。</td><td lang="en">No S&amp;D points placed.</td></tr>
+<tr id="QtyNoStakes"><td><a href="#QtyNoStakes">QtyNoStakes</a></td><td>尚未放置标桩。</td><td lang="en">No stakes placed.</td></tr>
+<tr id="QtyGroupCount"><td><a href="#QtyGroupCount">QtyGroupCount</a></td><td>{0}（{1}）：{2}</td><td lang="en">{0} ({1}): {2}</td></tr>
+<tr id="QtyTotalPoint"><td><a href="#QtyTotalPoint">QtyTotalPoint</a></td><td>共 {0} 个设计点</td><td lang="en">Total: {0} point</td></tr>
+<tr id="QtyTotalPoints"><td><a href="#QtyTotalPoints">QtyTotalPoints</a></td><td>共 {0} 个设计点</td><td lang="en">Total: {0} points</td></tr>
+<tr id="QtyTotalStake"><td><a href="#QtyTotalStake">QtyTotalStake</a></td><td>共 {0} 根标桩</td><td lang="en">Total: {0} stake</td></tr>
+<tr id="QtyTotalStakes"><td><a href="#QtyTotalStakes">QtyTotalStakes</a></td><td>共 {0} 根标桩</td><td lang="en">Total: {0} stakes</td></tr>
+<tr id="QtyRecomputing"><td><a href="#QtyRecomputing">QtyRecomputing</a></td><td>正在重新计算工程量…</td><td lang="en">Recomputing quantities...</td></tr>
+<tr id="QtyStale"><td><a href="#QtyStale">QtyStale</a></td><td>工程量已过期。请选择“刷新工程量”重新测量。</td><td lang="en">Quantities are stale. Use Refresh quantities to remeasure.</td></tr>
+<tr id="QtyOriginal"><td><a href="#QtyOriginal">QtyOriginal</a></td><td>全场初始挖方 {0}，填方 {1} {2}</td><td lang="en">Site original cut {0} fill {1} {2}</td></tr>
+<tr id="QtyBalance"><td><a href="#QtyBalance">QtyBalance</a></td><td>剩余挖方 {0}，填方 {1}，净方量 {2} {3}</td><td lang="en">Remaining cut {0} fill {1} net {2} {3}</td></tr>
+<tr id="QtyOriginalMissing"><td><a href="#QtyOriginalMissing">QtyOriginalMissing</a></td><td>原始地面在设计范围内缺测 {0}%</td><td lang="en">Original footprint missing {0}%</td></tr>
+<tr id="QtyProgress"><td><a href="#QtyProgress">QtyProgress</a></td><td>设计范围内已达标 {0}% | 缺测 {1}%</td><td lang="en">Footprint complete {0}% | missing {1}%</td></tr>
+<tr id="QtyFeatureOriginal"><td><a href="#QtyFeatureOriginal">QtyFeatureOriginal</a></td><td>{0} 初始挖方 {1} / 填方 {2} {3}</td><td lang="en">{0} original {1} / {2} {3}</td></tr>
+<tr id="QtyFeatureRemaining"><td><a href="#QtyFeatureRemaining">QtyFeatureRemaining</a></td><td>剩余挖方 {0} / 填方 {1} {2} | 设计范围内已达标 {3}%</td><td lang="en">Remaining {0} / {1} {2} | footprint {3}% complete</td></tr>
+<tr id="QtyFeatureMissing"><td><a href="#QtyFeatureMissing">QtyFeatureMissing</a></td><td>设计范围内缺测 {0}%</td><td lang="en">Footprint missing {0}%</td></tr>
+<tr id="QtyFootprintGap"><td><a href="#QtyFootprintGap">QtyFootprintGap</a></td><td>设计范围内有缺测点</td><td lang="en">Footprint readings missing</td></tr>
+<tr id="QtySlopeGap"><td><a href="#QtySlopeGap">QtySlopeGap</a></td><td>边坡搜索带内有缺测点</td><td lang="en">Slope search-band readings missing</td></tr>
+<tr id="QtyClipped"><td><a href="#QtyClipped">QtyClipped</a></td><td>部分边坡网格在搜索距离上限 {0} {1} 处截断</td><td lang="en">Slope cells clipped at {0} {1}</td></tr>
+<tr id="QtyBrief"><td><a href="#QtyBrief">QtyBrief</a></td><td>{0}。</td><td lang="en">{0}.</td></tr>
+<tr id="QtyBothCounts"><td><a href="#QtyBothCounts">QtyBothCounts</a></td><td>{0}（原始地面 {1}，当前地面 {2}）。</td><td lang="en">{0} (orig. {1}, now {2}).</td></tr>
+<tr id="QtyOriginalCount"><td><a href="#QtyOriginalCount">QtyOriginalCount</a></td><td>{0}（原始地面 {1}）。</td><td lang="en">{0} (orig. {1}).</td></tr>
+<tr id="QtyCurrentCount"><td><a href="#QtyCurrentCount">QtyCurrentCount</a></td><td>{0}（当前地面 {1}）。</td><td lang="en">{0} (now {1}).</td></tr>
+<tr id="QtyLocal"><td><a href="#QtyLocal">QtyLocal</a></td><td>工程量采用本地测量数据</td><td lang="en">Quantities LOCAL</td></tr>
+<tr id="QtyHost"><td><a href="#QtyHost">QtyHost</a></td><td>初始工程量采用主机数据 {0} | 剩余工程量采用实时数据</td><td lang="en">Original HOST {0} | Remaining LIVE</td></tr>
+<tr id="QtyVolumes"><td><a href="#QtyVolumes">QtyVolumes</a></td><td>土方量</td><td lang="en">VOLUMES</td></tr>
+<tr id="QtyMeasuring"><td><a href="#QtyMeasuring">QtyMeasuring</a></td><td>测量中 {0} %</td><td lang="en">measuring {0} %</td></tr>
+<tr id="QtyPair"><td><a href="#QtyPair">QtyPair</a></td><td>挖方 {0}  填方 {1} {2}</td><td lang="en">cut {0}  fill {1} {2}</td></tr>
+<tr id="QtyWithin"><td><a href="#QtyWithin">QtyWithin</a></td><td>{0} % 在允许偏差内</td><td lang="en">{0} % within tolerance</td></tr>
+<tr id="QtySurveyStale"><td><a href="#QtySurveyStale">QtySurveyStale</a></td><td>标桩已更改。请按土方量快捷键或选择“工程量 &gt; 刷新工程量”重新测量。</td><td lang="en">Sticks changed since: press volumes or Quantities &gt; Refresh quantities to re-measure.</td></tr>
+<tr id="QtyTint"><td><a href="#QtyTint">QtyTint</a></td><td>挖填方</td><td lang="en">Cut/fill</td></tr>
+<tr id="QtyTintTip"><td><a href="#QtyTintTip">QtyTintTip</a></td><td>按挖填方给设计着色。红色表示需挖（地面高于设计标高），蓝色表示需填。在“图层 &gt; 挖填方”中可选择着色方式、切换到原始地面或显示挖填等值线。</td><td lang="en">Tint the design by cut / fill: red = cut (ground above design), blue = fill. Layers &gt; CUT/FILL has the shading, vs original and C/F lines.</td></tr>
+<tr id="QtyGroup"><td><a href="#QtyGroup">QtyGroup</a></td><td>挖填方</td><td lang="en">CUT/FILL</td></tr>
+<tr id="QtyLayer"><td><a href="#QtyLayer">QtyLayer</a></td><td>挖填方</td><td lang="en">Cut / fill</td></tr>
+<tr id="QtyLayerTip"><td><a href="#QtyLayerTip">QtyLayerTip</a></td><td>给设计着色。红色表示需挖（地面高于设计标高），蓝色表示需填。</td><td lang="en">Tint the design: red = cut (ground above design), blue = fill.</td></tr>
+<tr id="QtyVsOriginal"><td><a href="#QtyVsOriginal">QtyVsOriginal</a></td><td>对比原始地面</td><td lang="en">vs original</td></tr>
+<tr id="QtyVsNow"><td><a href="#QtyVsNow">QtyVsNow</a></td><td>对比当前地面</td><td lang="en">vs now</td></tr>
+<tr id="QtyCompareTip"><td><a href="#QtyCompareTip">QtyCompareTip</a></td><td>选择以当前地面或首次加载场地时记录的原始地面为基准计算挖填方。</td><td lang="en">Cut / fill against the ground as it is now, or against the original ground captured when the site first loaded.</td></tr>
+<tr id="QtyClassic"><td><a href="#QtyClassic">QtyClassic</a></td><td>着色：经典</td><td lang="en">Shade: classic</td></tr>
+<tr id="QtySmooth"><td><a href="#QtySmooth">QtySmooth</a></td><td>着色：渐变</td><td lang="en">Shade: smooth</td></tr>
+<tr id="QtyBands"><td><a href="#QtyBands">QtyBands</a></td><td>着色：分带</td><td lang="en">Shade: bands</td></tr>
+<tr id="QtyShadeTip"><td><a href="#QtyShadeTip">QtyShadeTip</a></td><td>挖填方着色方式。经典（默认）分三级着色。渐变使用更细的网格，红蓝色连续变化。分带按挖填深度分级着色。</td><td lang="en">Cut / fill shading style. Classic: 3-step flat tint (default). Smooth: finer grid with continuous red / blue shading. Bands: stepped depth bands.</td></tr>
+<tr id="QtyBand"><td><a href="#QtyBand">QtyBand</a></td><td>分带间隔 </td><td lang="en">Band </td></tr>
+<tr id="QtyBandTip"><td><a href="#QtyBandTip">QtyBandTip</a></td><td>挖填方分带着色和挖填等值线的深度间隔。</td><td lang="en">Depth step for banded cut / fill shading and cut / fill contour lines.</td></tr>
+<tr id="QtyLines"><td><a href="#QtyLines">QtyLines</a></td><td>挖填等值线</td><td lang="en">C/F lines</td></tr>
+<tr id="QtyLinesTip"><td><a href="#QtyLinesTip">QtyLinesTip</a></td><td>挖填等值线以红色表示挖方，蓝色表示填方。加粗的零线表示设计面与地面相交的位置。</td><td lang="en">Cut / fill contour lines (red = cut, blue = fill) with the zero (daylight) line bolded.</td></tr>
+<tr id="QtyOff"><td><a href="#QtyOff">QtyOff</a></td><td>已关闭土方量显示</td><td lang="en">Volumes off</td></tr>
+<tr id="QtyEmpty"><td><a href="#QtyEmpty">QtyEmpty</a></td><td>土方量：没有可测量的内容</td><td lang="en">Volumes: nothing to measure</td></tr>
+<tr id="QtyWaiting"><td><a href="#QtyWaiting">QtyWaiting</a></td><td>土方量：正在等待原始地面测量完成，随后将计算初始挖填方量。</td><td lang="en">Volumes: waiting for the original ground before calculating original cut and fill</td></tr>
+<tr id="QtyMeasuringGround"><td><a href="#QtyMeasuringGround">QtyMeasuringGround</a></td><td>土方量：正在根据地面标高测量挖填方量…</td><td lang="en">Volumes: measuring cut and fill against the ground...</td></tr>
+<tr id="QtyDetailed"><td><a href="#QtyDetailed">QtyDetailed</a></td><td>测量单显示土方量明细</td><td lang="en">Volumes: detailed survey slip</td></tr>
+<tr id="QtySummary"><td><a href="#QtySummary">QtySummary</a></td><td>测量单显示土方量摘要</td><td lang="en">Volumes: summary on the survey slip</td></tr>
+<tr id="QtyNoDesign"><td><a href="#QtyNoDesign">QtyNoDesign</a></td><td>土方量：没有可测量的设计或标桩</td><td lang="en">Volumes: no design or sticks to measure</td></tr>
+<tr id="QtyBusy"><td><a href="#QtyBusy">QtyBusy</a></td><td>土方量未刷新。原始地面仍在测量中，或设计在测量期间发生了变化。</td><td lang="en">Volumes: not refreshed (still measuring the original, or the design changed meanwhile)</td></tr>
+<tr id="QtyTooLarge"><td><a href="#QtyTooLarge">QtyTooLarge</a></td><td>土方量：设计范围过大，无法使用当前网格尺寸</td><td lang="en">Volumes: the design is too large for this grid size</td></tr>
+<tr id="QtyLegendBands"><td><a href="#QtyLegendBands">QtyLegendBands</a></td><td>{0} {1} 分带</td><td lang="en">{0} {1} bands</td></tr>
+<tr id="QtyLegendSmooth"><td><a href="#QtyLegendSmooth">QtyLegendSmooth</a></td><td>渐变</td><td lang="en">smooth</td></tr>
+<tr id="QtyLayers"><td><a href="#QtyLayers">QtyLayers</a></td><td>图层  v</td><td lang="en">Layers  v</td></tr>
+<tr id="QtySurvey"><td><a href="#QtySurvey">QtySurvey</a></td><td>测量概况</td><td lang="en">Survey</td></tr>
+<tr id="QtySurveyTitle"><td><a href="#QtySurveyTitle">QtySurveyTitle</a></td><td>测量与场地概况</td><td lang="en">SURVEY &amp; SITE STATUS</td></tr>
+<tr id="QtySurveyTip"><td><a href="#QtySurveyTip">QtySurveyTip</a></td><td>这里汇总了从 HUD 测量单移出的场地和测量详情，包括曲线跟随、原始地面、土方量、场景叠加显示和所选弯道信息。</td><td lang="en">Site &amp; survey details moved off the HUD slip: curve following, original ground, earthwork volumes, world overlay, and selected bend info.</td></tr>
+<tr id="QtyMoveEast"><td><a href="#QtyMoveEast">QtyMoveEast</a></td><td>移动  E</td><td lang="en">MOVE  E</td></tr>
+<tr id="QtyCursorEast"><td><a href="#QtyCursorEast">QtyCursorEast</a></td><td>光标  E</td><td lang="en">CURSOR  E</td></tr>
+<tr id="QtyYouEast"><td><a href="#QtyYouEast">QtyYouEast</a></td><td>当前位置  E</td><td lang="en">YOU  E</td></tr>
+<tr id="QtyGround"><td><a href="#QtyGround">QtyGround</a></td><td>地面</td><td lang="en">GROUND</td></tr>
+<tr id="QtyOrig"><td><a href="#QtyOrig">QtyOrig</a></td><td>原始地面</td><td lang="en">ORIG</td></tr>
+<tr id="QtyMoved"><td><a href="#QtyMoved">QtyMoved</a></td><td>移动距离</td><td lang="en">MOVED</td></tr>
+<tr id="QtySlope"><td><a href="#QtySlope">QtySlope</a></td><td>边坡</td><td lang="en">SLOPE</td></tr>
+<tr id="QtyDesign"><td><a href="#QtyDesign">QtyDesign</a></td><td>设计面</td><td lang="en">DESIGN</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Map">地图 · Map</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="MapSettings"><td><a href="#MapSettings">MapSettings</a></td><td>设置</td><td lang="en">Settings</td></tr>
+<tr id="MapKeys"><td><a href="#MapKeys">MapKeys</a></td><td>按键 F1</td><td lang="en">Keys F1</td></tr>
+<tr id="MapFocus"><td><a href="#MapFocus">MapFocus</a></td><td>专注</td><td lang="en">Focus</td></tr>
+<tr id="MapMe"><td><a href="#MapMe">MapMe</a></td><td>我</td><td lang="en">Me</td></tr>
+<tr id="MapFit"><td><a href="#MapFit">MapFit</a></td><td>全览</td><td lang="en">Fit</td></tr>
+<tr id="MapView"><td><a href="#MapView">MapView</a></td><td>查看</td><td lang="en">View</td></tr>
+<tr id="MapEdit"><td><a href="#MapEdit">MapEdit</a></td><td>编辑</td><td lang="en">Edit</td></tr>
+<tr id="MapSettingsTip"><td><a href="#MapSettingsTip">MapSettingsTip</a></td><td>在游戏中更改单位、道路、场坪、边坡和车辆设置，并保存到模组的设置文件。</td><td lang="en">Change units, road, pad, slope and vehicle settings in game (saved to the mod&#x27;s settings file).</td></tr>
+<tr id="MapKeysTip"><td><a href="#MapKeysTip">MapKeysTip</a></td><td>按 F1 或 ? 打开地图操作说明和按键设置。按住 Ctrl 点击可选中或取消选中点。按住 Shift 向左拖动框选可添加到选择，向右拖动则替换选择。</td><td lang="en">F1 or ? opens map controls and Change keys. Ctrl+click toggles points. Shift+drag a box left to add or right to replace.</td></tr>
+<tr id="MapFocusTip"><td><a href="#MapFocusTip">MapFocusTip</a></td><td>隐藏工具栏和面板，再次点击即可恢复。按 Tab 切换专注模式，绘制时则切换捕捉目标。</td><td lang="en">Hide the toolbars and panels. Click again to restore them. Tab toggles focus except while drawing, when it cycles snaps.</td></tr>
+<tr id="MapPreviousTip"><td><a href="#MapPreviousTip">MapPreviousTip</a></td><td>返回上一个地图视图，不影响设计修改。</td><td lang="en">Previous map view. Leaves design edits alone.</td></tr>
+<tr id="MapNextTip"><td><a href="#MapNextTip">MapNextTip</a></td><td>前往下一个地图视图。</td><td lang="en">Next map view.</td></tr>
+<tr id="MapMeTip"><td><a href="#MapMeTip">MapMeTip</a></td><td>以我为中心：移动时地图始终以您的位置为中心。</td><td lang="en">Centre on me: keep the map centred on you as you move.</td></tr>
+<tr id="MapFitPoints"><td><a href="#MapFitPoints">MapFitPoints</a></td><td>全览设计：缩放地图以显示所有点。</td><td lang="en">Fit design: zoom to show every point.</td></tr>
+<tr id="MapMeasureHint"><td><a href="#MapMeasureHint">MapMeasureHint</a></td><td>点击两个位置或一条道路。右键退出测量，拖动可平移地图。</td><td lang="en">Click two locations or a road. Right-click to leave Measure. Drag to pan.</td></tr>
+<tr id="MapViewTip"><td><a href="#MapViewTip">MapViewTip</a></td><td>查看模式为只读，可选择并查看点的信息。要修改设计，请选择编辑。</td><td lang="en">View is read-only. Select and inspect points here. Choose Edit to change the design.</td></tr>
+<tr id="MapEditPoints"><td><a href="#MapEditPoints">MapEditPoints</a></td><td>编辑点，或绘制道路和场坪。请先完成或取消当前绘制。</td><td lang="en">Edit points or draw a road or pad. Finish or cancel an unfinished drawing first.</td></tr>
+<tr id="MapEditStakes"><td><a href="#MapEditStakes">MapEditStakes</a></td><td>编辑标桩，绘制道路或场坪，或标记坡道。请先完成或取消当前绘制。</td><td lang="en">Edit sticks, draw a road or pad, or mark a ramp. Finish or cancel an unfinished drawing first.</td></tr>
+<tr id="MapRestore"><td><a href="#MapRestore">MapRestore</a></td><td>恢复为原来的窗口，地图会记住其大小和位置。</td><td lang="en">Back to the window as it was (the map remembers its size and place).</td></tr>
+<tr id="MapFull"><td><a href="#MapFull">MapFull</a></td><td>全屏：地图铺满整个屏幕。再次点击可恢复窗口。</td><td lang="en">Full screen: the map fills the screen. Again to go back.</td></tr>
+<tr id="MapFitStakes"><td><a href="#MapFitStakes">MapFitStakes</a></td><td>全览设计：缩放地图以显示所有标桩。</td><td lang="en">Fit design: zoom to show every stick.</td></tr>
+<tr id="MapMeasure"><td><a href="#MapMeasure">MapMeasure</a></td><td>测量  v</td><td lang="en">Measure  v</td></tr>
+<tr id="MapTwoPoints"><td><a href="#MapTwoPoints">MapTwoPoints</a></td><td>两点测量</td><td lang="en">Point to point</td></tr>
+<tr id="MapEntireRoad"><td><a href="#MapEntireRoad">MapEntireRoad</a></td><td>整条道路</td><td lang="en">Entire road</td></tr>
+<tr id="MapStop"><td><a href="#MapStop">MapStop</a></td><td>停止测量</td><td lang="en">Stop measuring</td></tr>
+<tr id="MapHorizontal"><td><a href="#MapHorizontal">MapHorizontal</a></td><td>水平距离  {0}</td><td lang="en">Horizontal  {0}</td></tr>
+<tr id="MapBearing"><td><a href="#MapBearing">MapBearing</a></td><td>方位角    {0}°</td><td lang="en">Bearing     {0} deg</td></tr>
+<tr id="MapNoHeight"><td><a href="#MapNoHeight">MapNoHeight</a></td><td>无标高数据</td><td lang="en">Height unavailable</td></tr>
+<tr id="MapSlopeLength"><td><a href="#MapSlopeLength">MapSlopeLength</a></td><td>斜坡长度  {0}</td><td lang="en">Slope length  {0}</td></tr>
+<tr id="MapRise"><td><a href="#MapRise">MapRise</a></td><td>高差  {0}</td><td lang="en">Rise  {0}</td></tr>
+<tr id="MapGrade"><td><a href="#MapGrade">MapGrade</a></td><td>坡度  {0}%</td><td lang="en">Grade  {0}%</td></tr>
+<tr id="MapRoadLength"><td><a href="#MapRoadLength">MapRoadLength</a></td><td>道路长度  {0}</td><td lang="en">Road length  {0}</td></tr>
+<tr id="MapRulerRoad"><td><a href="#MapRulerRoad">MapRulerRoad</a></td><td>测量 点击道路或其上任一点，测量道路全长。右键或 Ctrl+D 退出。</td><td lang="en">MEASURE   Click a road or one of its points for the full length. Right-click or Ctrl+D to exit.</td></tr>
+<tr id="MapRulerAgain"><td><a href="#MapRulerAgain">MapRulerAgain</a></td><td>测量 点击开始新的测量。右键或 Ctrl+D 退出。</td><td lang="en">MEASURE   Click to start another measurement. Right-click or Ctrl+D to exit.</td></tr>
+<tr id="MapRulerSecond"><td><a href="#MapRulerSecond">MapRulerSecond</a></td><td>测量 点击第二个位置。右键或 Ctrl+D 退出。</td><td lang="en">MEASURE   Click the second location. Right-click or Ctrl+D to exit.</td></tr>
+<tr id="MapRulerFirst"><td><a href="#MapRulerFirst">MapRulerFirst</a></td><td>测量 点击第一个位置。右键或 Ctrl+D 退出。</td><td lang="en">MEASURE   Click the first location. Right-click or Ctrl+D to exit.</td></tr>
+<tr id="MapUnits"><td><a href="#MapUnits">MapUnits</a></td><td>单位与 HUD</td><td lang="en">Units &amp; HUD</td></tr>
+<tr id="MapReadout"><td><a href="#MapReadout">MapReadout</a></td><td>读数单位</td><td lang="en">Readout units</td></tr>
+<tr id="MapReadoutTip"><td><a href="#MapReadoutTip">MapReadoutTip</a></td><td>所有存档均使用公制（m、cm、m2、km/h）或英制（ft、in、ft2、mph）显示。文件始终使用公制。</td><td lang="en">Metric (m, cm, m2, km/h) or standard (ft, in, ft2, mph) across all saves. Files stay metric.</td></tr>
+<tr id="MapVolume"><td><a href="#MapVolume">MapVolume</a></td><td>体积单位</td><td lang="en">Volume units</td></tr>
+<tr id="MapVolumeTip"><td><a href="#MapVolumeTip">MapVolumeTip</a></td><td>自动模式跟随读数单位（公制 m3，英制 yd3）。也可直接指定 m3 或 yd3。</td><td lang="en">Auto follows readout units (metric m3, standard yd3). Choose m3 or yd3 to override.</td></tr>
+<tr id="MapLanguage"><td><a href="#MapLanguage">MapLanguage</a></td><td>语言（试行）</td><td lang="en">Language (pilot)</td></tr>
+<tr id="MapLanguageTip"><td><a href="#MapLanguageTip">MapLanguageTip</a></td><td>en 为英语。zh-CN 为简体中文，适用于绘图控件和部分测量信息栏读数。缺少译文或字形时显示英语。</td><td lang="en">en = English. zh-CN = Simplified Chinese for drawing controls and selected survey slip readings. Missing text or glyphs use English.</td></tr>
+<tr id="MapCorner"><td><a href="#MapCorner">MapCorner</a></td><td>HUD 位置</td><td lang="en">HUD corner</td></tr>
+<tr id="MapCornerTip"><td><a href="#MapCornerTip">MapCornerTip</a></td><td>测量信息栏显示在屏幕的哪个角落。</td><td lang="en">Corner of the screen for the survey slip.</td></tr>
+<tr id="MapStep"><td><a href="#MapStep">MapStep</a></td><td>编辑步长</td><td lang="en">Edit step</td></tr>
+<tr id="MapStepTip"><td><a href="#MapStepTip">MapStepTip</a></td><td>每次升高或降低的步长，单位为米（0.02..5.0，按 0.02 m 取整）。</td><td lang="en">Raise / lower step in metres (0.02..5.0, snapped to 0.02 m).</td></tr>
+<tr id="MapUndoSteps"><td><a href="#MapUndoSteps">MapUndoSteps</a></td><td>最大撤销步数（1-500）</td><td lang="en">Max undo steps (1-500)</td></tr>
+<tr id="MapUndoStepsTip"><td><a href="#MapUndoStepsTip">MapUndoStepsTip</a></td><td>按 Enter 键应用。降低上限会丢弃两种设计来源中最早的撤销和重做步骤。</td><td lang="en">Press Enter to apply. Lowering this limit drops the oldest undo and redo steps for both sources.</td></tr>
+<tr id="MapMetric"><td><a href="#MapMetric">MapMetric</a></td><td>公制</td><td lang="en">metric</td></tr>
+<tr id="MapStandard"><td><a href="#MapStandard">MapStandard</a></td><td>英制</td><td lang="en">standard</td></tr>
+<tr id="MapTopLeft"><td><a href="#MapTopLeft">MapTopLeft</a></td><td>左上角</td><td lang="en">top left</td></tr>
+<tr id="MapTopRight"><td><a href="#MapTopRight">MapTopRight</a></td><td>右上角</td><td lang="en">top right</td></tr>
+<tr id="MapBottomLeft"><td><a href="#MapBottomLeft">MapBottomLeft</a></td><td>左下角</td><td lang="en">bottom left</td></tr>
+<tr id="MapBottomRight"><td><a href="#MapBottomRight">MapBottomRight</a></td><td>右下角</td><td lang="en">bottom right</td></tr>
+<tr id="MapAuto"><td><a href="#MapAuto">MapAuto</a></td><td>自动（{0}）</td><td lang="en">auto ({0})</td></tr>
+<tr id="MapAutomatic"><td><a href="#MapAutomatic">MapAutomatic</a></td><td>自动</td><td lang="en">auto</td></tr>
+<tr id="MapStepFeetTip"><td><a href="#MapStepFeetTip">MapStepFeetTip</a></td><td>请用英尺输入升降步长。模组按米保存，范围为 0.02 至 5 m，每档 0.02 m。</td><td lang="en">Enter the raise or lower step in feet. The mod stores 0.02 to 5 m in 0.02 m steps.</td></tr>
+<tr id="MapEnterNumbers"><td><a href="#MapEnterNumbers">MapEnterNumbers</a></td><td>数值栏：输入数值后按 Enter 键。</td><td lang="en">Number fields: type a value and press Enter.</td></tr>
+<tr id="MapGuestView"><td><a href="#MapGuestView">MapGuestView</a></td><td>选择并查看主机的游戏标桩。</td><td lang="en">Select and inspect the host&#x27;s game stakes.</td></tr>
+<tr id="MapGuestEdit"><td><a href="#MapGuestEdit">MapGuestEdit</a></td><td>只有主机能在 S&amp;D 中编辑游戏标桩。获准的玩家可以使用游戏自带的标桩工具。</td><td lang="en">Only the host can edit game stakes in S&amp;D. Guests can use the game&#x27;s stick tool where allowed.</td></tr>
+<tr id="MapMinimap"><td><a href="#MapMinimap">MapMinimap</a></td><td>小地图线条</td><td lang="en">Minimap lines</td></tr>
+<tr id="MapMinimapTip"><td><a href="#MapMinimapTip">MapMinimapTip</a></td><td>在测量单的小地图上显示道路和场坪轮廓。地图上已隐藏的要素仍然隐藏。</td><td lang="en">Show road lines and pad outlines on the survey slip. Hidden map elements stay hidden.</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Source">设计来源 · Design source</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="SourceBackTip"><td><a href="#SourceBackTip">SourceBackTip</a></td><td>切换回已配置的设计布局。请先完成或取消当前绘制。</td><td lang="en">Switch back to the configured layout. Finish or cancel any drawing first.</td></tr>
+<tr id="SourceProjectTip"><td><a href="#SourceProjectTip">SourceProjectTip</a></td><td>编辑此存档的 S&amp;D 项目。游戏标桩保持不变。</td><td lang="en">Edit the S&amp;D project for this save. Game stakes stay in place.</td></tr>
+<tr id="SourceStakes"><td><a href="#SourceStakes">SourceStakes</a></td><td>游戏标桩</td><td lang="en">Game stakes</td></tr>
+<tr id="SourceFile"><td><a href="#SourceFile">SourceFile</a></td><td>设计文件</td><td lang="en">Design file</td></tr>
+<tr id="SourcePoints"><td><a href="#SourcePoints">SourcePoints</a></td><td>S&amp;D 设计点</td><td lang="en">S&amp;D points</td></tr>
+<tr id="SourceStakesTip"><td><a href="#SourceStakesTip">SourceStakesTip</a></td><td>使用 Dirt Town 游戏中的标高标桩。</td><td lang="en">Work with Dirt Town&#x27;s grade stakes.</td></tr>
+<tr id="SourceFileTip"><td><a href="#SourceFileTip">SourceFileTip</a></td><td>查看已配置的设计文件。</td><td lang="en">View your configured design file.</td></tr>
+<tr id="SourcePointsTip"><td><a href="#SourcePointsTip">SourcePointsTip</a></td><td>规划道路和场坪，不改动游戏标桩。</td><td lang="en">Plan roads and pads without changing game stakes.</td></tr>
+<tr id="SourceSolo"><td><a href="#SourceSolo">SourceSolo</a></td><td>S&amp;D 设计点仅可在单人游戏中使用。</td><td lang="en">S&amp;D points require solo play.</td></tr>
+<tr id="SourceFinish"><td><a href="#SourceFinish">SourceFinish</a></td><td>切换前请先完成或取消当前绘制。</td><td lang="en">Finish or cancel any drawing before switching.</td></tr>
+<tr id="SourceRemember"><td><a href="#SourceRemember">SourceRemember</a></td><td>此存档会记住您的选择。</td><td lang="en">This save remembers your choice.</td></tr>
+<tr id="SourceUnlinked"><td><a href="#SourceUnlinked">SourceUnlinked</a></td><td>未关联存档的草稿，可能无法重新打开</td><td lang="en">Unlinked draft - may not reopen</td></tr>
+<tr id="SourceAwaiting"><td><a href="#SourceAwaiting">SourceAwaiting</a></td><td>草稿，等待游戏自动存档</td><td lang="en">Draft - awaiting game autosave</td></tr>
+<tr id="SourceCountdown"><td><a href="#SourceCountdown">SourceCountdown</a></td><td>草稿，{0} 后首次自动存档</td><td lang="en">Draft - first autosave in {0}</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-History">撤销与重做 · Undo and redo</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="HistoryUndo"><td><a href="#HistoryUndo">HistoryUndo</a></td><td>撤销</td><td lang="en">Undo</td></tr>
+<tr id="HistoryRedo"><td><a href="#HistoryRedo">HistoryRedo</a></td><td>重做</td><td lang="en">Redo</td></tr>
+<tr id="HistoryEmptyUndo"><td><a href="#HistoryEmptyUndo">HistoryEmptyUndo</a></td><td>没有可撤销的操作</td><td lang="en">Nothing to undo</td></tr>
+<tr id="HistoryEmptyRedo"><td><a href="#HistoryEmptyRedo">HistoryEmptyRedo</a></td><td>没有可重做的操作</td><td lang="en">Nothing to redo</td></tr>
+<tr id="HistoryAction"><td><a href="#HistoryAction">HistoryAction</a></td><td>{0}：{1}</td><td lang="en">{0}: {1}</td></tr>
+<tr id="HistoryOr"><td><a href="#HistoryOr">HistoryOr</a></td><td>{0} 或 {1}</td><td lang="en">{0}, or {1}</td></tr>
+<tr id="HistoryUndoTip"><td><a href="#HistoryUndoTip">HistoryUndoTip</a></td><td>{0}。撤销整个步骤（地图处于焦点时按 {1}）。</td><td lang="en">{0}. Takes back the whole step ({1} with the map focused).</td></tr>
+<tr id="HistoryRedoTip"><td><a href="#HistoryRedoTip">HistoryRedoTip</a></td><td>{0}。恢复刚撤销的内容（地图处于焦点时按 {1}）。进行新的编辑后将无法重做。</td><td lang="en">{0}. Puts back what undo took ({1} with the map focused). Any new edit clears it.</td></tr>
+<tr id="HistoryRedoKeys"><td><a href="#HistoryRedoKeys">HistoryRedoKeys</a></td><td>Ctrl+Y 或 Ctrl+Shift+Z</td><td lang="en">Ctrl+Y or Ctrl+Shift+Z</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Draw">绘制工具 · Drawing</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="DrawMenu"><td><a href="#DrawMenu">DrawMenu</a></td><td>绘制  v</td><td lang="en">Draw  v</td></tr>
+<tr id="DrawRoadNew"><td><a href="#DrawRoadNew">DrawRoadNew</a></td><td>新建道路</td><td lang="en">New road</td></tr>
+<tr id="DrawRoadGroup"><td><a href="#DrawRoadGroup">DrawRoadGroup</a></td><td>道路</td><td lang="en">ROAD</td></tr>
+<tr id="DrawPadGroup"><td><a href="#DrawPadGroup">DrawPadGroup</a></td><td>场坪</td><td lang="en">PAD</td></tr>
+<tr id="DrawSnap"><td><a href="#DrawSnap">DrawSnap</a></td><td>捕捉</td><td lang="en">Snap</td></tr>
+<tr id="DrawSnapTip"><td><a href="#DrawSnapTip">DrawSnapTip</a></td><td>开启或关闭自动捕捉。按住 Alt 点击可暂时跳过捕捉。</td><td lang="en">Automatic snapping on or off. Holding Alt turns it off for one click.</td></tr>
+<tr id="DrawGridOff"><td><a href="#DrawGridOff">DrawGridOff</a></td><td>网格关闭</td><td lang="en">Grid off</td></tr>
+<tr id="DrawGrid"><td><a href="#DrawGrid">DrawGrid</a></td><td>网格</td><td lang="en">Grid</td></tr>
+<tr id="DrawGridTip"><td><a href="#DrawGridTip">DrawGridTip</a></td><td>点击切换捕捉网格间距或关闭网格捕捉。右键返回上一档。</td><td lang="en">Click to cycle through snap grid sizes or turn snapping off. Right-click goes back.</td></tr>
+<tr id="DrawUndoPoint"><td><a href="#DrawUndoPoint">DrawUndoPoint</a></td><td>撤回上一点</td><td lang="en">Undo point</td></tr>
+<tr id="DrawUndoPointTip"><td><a href="#DrawUndoPointTip">DrawUndoPointTip</a></td><td>撤回草图中的最后一个点。也可按 Backspace 键。</td><td lang="en">Take the last point back (Backspace does the same).</td></tr>
+<tr id="DrawFinish"><td><a href="#DrawFinish">DrawFinish</a></td><td>完成绘制</td><td lang="en">Finish</td></tr>
+<tr id="DrawFinishTip"><td><a href="#DrawFinishTip">DrawFinishTip</a></td><td>确认放置所绘的道路或场坪。也可双击或按 Enter 键完成。放置后可一次撤销整条道路或整个场坪。</td><td lang="en">Plant what is drawn (double-click or Enter do the same). The whole road or pad is one undo step.</td></tr>
+<tr id="DrawCancel"><td><a href="#DrawCancel">DrawCancel</a></td><td>取消绘制</td><td lang="en">Cancel</td></tr>
+<tr id="DrawCancelTip"><td><a href="#DrawCancelTip">DrawCancelTip</a></td><td>点击取消绘制或按 Ctrl+D 清除草图，再操作一次即可退出。在地图上点击右键可清除草图并退出。</td><td lang="en">Cancel or Ctrl+D clears the draft. Use it again to exit. A right-click on the map clears and exits.</td></tr>
+<tr id="DrawRoadHint"><td><a href="#DrawRoadHint">DrawRoadHint</a></td><td>点击添加点。双击或按 Enter 键完成。按 Tab 切换捕捉目标，按住 Alt 暂停捕捉。</td><td lang="en">Click points. Double-click or Enter finishes. Tab cycles snaps. Alt disables snap.</td></tr>
+<tr id="DrawExitHint"><td><a href="#DrawExitHint">DrawExitHint</a></td><td>按 Ctrl+D 或点击右键退出。</td><td lang="en">Ctrl+D or right-click exits.</td></tr>
+<tr id="DrawClearHint"><td><a href="#DrawClearHint">DrawClearHint</a></td><td>按 Ctrl+D 清除草图。点击右键可清除草图并退出。</td><td lang="en">Ctrl+D clears the draft. Right-click clears and exits.</td></tr>
+<tr id="DrawNextHint"><td><a href="#DrawNextHint">DrawNextHint</a></td><td>点击下一个点。</td><td lang="en">Click the next point.</td></tr>
+<tr id="DrawReadyHint"><td><a href="#DrawReadyHint">DrawReadyHint</a></td><td>点击下一个点或选择完成绘制。</td><td lang="en">Click the next point or Finish.</td></tr>
+<tr id="DrawUndoSuffix"><td><a href="#DrawUndoSuffix">DrawUndoSuffix</a></td><td>可撤销此次放置。</td><td lang="en">undoes this.</td></tr>
+<tr id="DrawApply"><td><a href="#DrawApply">DrawApply</a></td><td>应用</td><td lang="en">Apply</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Pad">场坪 · Pads</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="PadNew"><td><a href="#PadNew">PadNew</a></td><td>新建场坪</td><td lang="en">New pad</td></tr>
+<tr id="PadCorners"><td><a href="#PadCorners">PadCorners</a></td><td>对角两点</td><td lang="en">2 corners</td></tr>
+<tr id="PadFreeform"><td><a href="#PadFreeform">PadFreeform</a></td><td>自由轮廓</td><td lang="en">Freeform</td></tr>
+<tr id="PadShapeTip"><td><a href="#PadShapeTip">PadShapeTip</a></td><td>依次点击两个对角点即可画出矩形。选择自由轮廓后，逐点点击绘制边界，双击或按 Enter 键完成。</td><td lang="en">Two clicks on opposite corners make a rectangle; freeform lets you click the outline (double-click or Enter to finish).</td></tr>
+<tr id="PadRotationHeading"><td><a href="#PadRotationHeading">PadRotationHeading</a></td><td>旋转角度（0° 至 360°，0° 和 360° 均为正北）</td><td lang="en">Rotation Angle (0-360°, 0/360 = up / North)</td></tr>
+<tr id="PadLevel"><td><a href="#PadLevel">PadLevel</a></td><td>标高：水平</td><td lang="en">Height: Level</td></tr>
+<tr id="PadSloped"><td><a href="#PadSloped">PadSloped</a></td><td>标高：倾斜</td><td lang="en">Height: Sloped</td></tr>
+<tr id="PadOffset"><td><a href="#PadOffset">PadOffset</a></td><td>标高：相对设计</td><td lang="en">Height: Offset</td></tr>
+<tr id="PadHeightTip"><td><a href="#PadHeightTip">PadHeightTip</a></td><td>水平时，所有角点与第一个角点等高。倾斜时，从第一个角点按指定坡度和方向放坡。相对设计时，各角点在该处设计标高的基础上升高或降低相同的数值。</td><td lang="en">Level: every corner at the first corner&#x27;s height. Sloped: a grade and a direction from the first corner. Offset: a height above (or below) the existing design under each corner.</td></tr>
+<tr id="PadGrade"><td><a href="#PadGrade">PadGrade</a></td><td>坡度</td><td lang="en">Grade</td></tr>
+<tr id="PadGradeTip"><td><a href="#PadGradeTip">PadGradeTip</a></td><td>以百分比表示场坪坡度。点击输入，用 -/+ 每次调整 0.5%，右键重置为 0%。</td><td lang="en">Pad slope in percent (click to type, -/+ steps 0.5%, right-click resets to 0%).</td></tr>
+<tr id="PadDirection"><td><a href="#PadDirection">PadDirection</a></td><td>上坡方向</td><td lang="en">Slope Dir</td></tr>
+<tr id="PadDirectionTip"><td><a href="#PadDirectionTip">PadDirectionTip</a></td><td>场坪升高的方向，0° 为北，90° 为东。点击输入，用 -/+ 每次调整 15°，右键重置。</td><td lang="en">Compass direction the pad rises towards (0° North, 90° East; click to type, -/+ steps 15°, right-click resets).</td></tr>
+<tr id="PadAbove"><td><a href="#PadAbove">PadAbove</a></td><td>标高偏移</td><td lang="en">Above</td></tr>
+<tr id="PadAboveTip"><td><a href="#PadAboveTip">PadAboveTip</a></td><td>各角点相对该处设计标高的偏移量。负值表示低于设计标高。点击输入，右键重置。</td><td lang="en">Height above the design under each corner (negative: below; click to type, right-click resets).</td></tr>
+<tr id="PadRotation"><td><a href="#PadRotation">PadRotation</a></td><td>场坪旋转</td><td lang="en">Pad Rot</td></tr>
+<tr id="PadRotationTip"><td><a href="#PadRotationTip">PadRotationTip</a></td><td>矩形场坪的旋转角度，0° 或 360° 为北，90° 为东。点击输入角度，用 -/+ 每次调整 5°，右键重置为 0°。</td><td lang="en">Pad box rotation (0°/360° = North, 90° = East). Click to type an angle, -/+ steps 5°, right-click resets to 0°.</td></tr>
+<tr id="PadRotateLeft"><td><a href="#PadRotateLeft">PadRotateLeft</a></td><td>逆时针旋转场坪 5°。0° 或 360° 均指向正北。</td><td lang="en">Decrease Pad Rotation by 5° (counter-clockwise). 0°/360° points up (North).</td></tr>
+<tr id="PadRotateRight"><td><a href="#PadRotateRight">PadRotateRight</a></td><td>顺时针旋转场坪 5°。0° 或 360° 均指向正北。</td><td lang="en">Increase Rotation Angle by 5° (clockwise). 0°/360° points up (North).</td></tr>
+<tr id="PadFirstFooter"><td><a href="#PadFirstFooter">PadFirstFooter</a></td><td>新建场坪 点击第一个角点。右键退出。</td><td lang="en">NEW PAD  Click the first corner. Right-click exits.</td></tr>
+<tr id="PadOppositeFooter"><td><a href="#PadOppositeFooter">PadOppositeFooter</a></td><td>新建场坪 点击对角点。按 Ctrl+D 清除草图，右键退出。</td><td lang="en">NEW PAD  Click the opposite corner. Ctrl+D clears. Right-click exits.</td></tr>
+<tr id="PadOutlineFooter"><td><a href="#PadOutlineFooter">PadOutlineFooter</a></td><td>新建场坪 逐点点击绘制边界。按 Enter 键完成，右键取消。</td><td lang="en">NEW PAD  Click outline points. Enter finishes. Right-click cancels.</td></tr>
+<tr id="PadRectHint"><td><a href="#PadRectHint">PadRectHint</a></td><td>依次点击两个对角点。</td><td lang="en">Click two opposite corners.</td></tr>
+<tr id="PadOutlineHint"><td><a href="#PadOutlineHint">PadOutlineHint</a></td><td>逐点点击绘制边界。双击或按 Enter 键完成。</td><td lang="en">Click the outline. Double-click or Enter finishes.</td></tr>
+<tr id="PadOppositeHint"><td><a href="#PadOppositeHint">PadOppositeHint</a></td><td>点击对角点。</td><td lang="en">Click the opposite corner.</td></tr>
+<tr id="PadNewTip"><td><a href="#PadNewTip">PadNewTip</a></td><td>左键依次点击两个对角点绘制矩形场坪。自由轮廓模式下，左键逐点绘制边界，双击、点击中键或按 Enter 键完成，右键取消。场坪可与第一个角点等高，也可设置坡度或相对设计标高的偏移量。</td><td lang="en">Draw a new pad: left-click two opposite corners for a rectangle (or freeform: left-click outline, double-click / middle-click / Enter finishes, right-click cancels). The height is level from the first corner, sloped, or offset from the design under it.</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Road">道路 · Roads</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="RoadFooter"><td><a href="#RoadFooter">RoadFooter</a></td><td>新建道路 点击添加点。按 Enter 键完成，右键取消。</td><td lang="en">NEW ROAD  Click to add. Enter finishes. Right-click cancels.</td></tr>
+<tr id="RoadNewProjectTip"><td><a href="#RoadNewProjectTip">RoadNewProjectTip</a></td><td>点击添加点，按 Enter 键完成，右键或 Ctrl+D 取消。开启捕捉后，按住 Shift 点击已有点，可按该点标高另建道路。避开已有点，按住 Shift 点击路段可在该道路上插入点。</td><td lang="en">Click points, Enter finishes, right-click or Ctrl+D cancels. With Snap on, Shift+click a point to start a separate road at its height. Away from points, Shift+click a segment to insert into that road.</td></tr>
+<tr id="RoadNewStakesTip"><td><a href="#RoadNewStakesTip">RoadNewStakesTip</a></td><td>左键点击添加道路点，自动选用下一个空闲颜色。双击、点击中键或按 Enter 键完成，右键或 Ctrl+D 取消。可捕捉端点、标桩、中心线、路缘和弯道圆环。按 Tab 切换捕捉目标，按住 Alt 自由放置。</td><td lang="en">Draw a new road: left-click points (next free colour is picked), double-click / middle-click / Enter finishes, right-click or Ctrl+D cancels. Snaps to ends, sticks, centrelines, road edges and curve rings; Tab cycles snaps, hold Alt for free placement.</td></tr>
+<tr id="RoadLockLength"><td><a href="#RoadLockLength">RoadLockLength</a></td><td>锁定长度</td><td lang="en">Lock Length</td></tr>
+<tr id="RoadLockGrade"><td><a href="#RoadLockGrade">RoadLockGrade</a></td><td>锁定坡度</td><td lang="en">Lock Grade</td></tr>
+<tr id="RoadLockHeight"><td><a href="#RoadLockHeight">RoadLockHeight</a></td><td>锁定标高</td><td lang="en">Lock Height</td></tr>
+<tr id="RoadLockBearing"><td><a href="#RoadLockBearing">RoadLockBearing</a></td><td>锁定方位角</td><td lang="en">Lock Bearing</td></tr>
+<tr id="RoadLockTip"><td><a href="#RoadLockTip">RoadLockTip</a></td><td>点击锁定或解锁。右键输入数值。用 - 和 + 调整。</td><td lang="en">Click to lock or release. Right-click to type a value. Adjust with - and +.</td></tr>
+<tr id="RoadBearingTip"><td><a href="#RoadBearingTip">RoadBearingTip</a></td><td>点击锁定或解锁方位角。右键输入 0° 至 360° 的角度。用 - 和 + 调整。</td><td lang="en">Click to lock/unlock bearing. Right-click to type 0-360 degrees. Adjust with - and +.</td></tr>
+<tr id="RoadLengthFt"><td><a href="#RoadLengthFt">RoadLengthFt</a></td><td>长度（ft，最小 1.641）</td><td lang="en">Length (ft, minimum 1.641)</td></tr>
+<tr id="RoadLengthM"><td><a href="#RoadLengthM">RoadLengthM</a></td><td>长度（m，最小 0.5）</td><td lang="en">Length (m, minimum 0.5)</td></tr>
+<tr id="RoadGradeInput"><td><a href="#RoadGradeInput">RoadGradeInput</a></td><td>坡度（-100 至 +100 %，会解除标高锁定）</td><td lang="en">Grade (-100 to +100 %, releases height)</td></tr>
+<tr id="RoadHeightFt"><td><a href="#RoadHeightFt">RoadHeightFt</a></td><td>标高（ft）</td><td lang="en">Height (ft)</td></tr>
+<tr id="RoadHeightM"><td><a href="#RoadHeightM">RoadHeightM</a></td><td>标高（m）</td><td lang="en">Height (m)</td></tr>
+<tr id="RoadBearingInput"><td><a href="#RoadBearingInput">RoadBearingInput</a></td><td>方位角（0° 至 360°）</td><td lang="en">Bearing (0-360 degrees)</td></tr>
+<tr id="RoadFirstPoint"><td><a href="#RoadFirstPoint">RoadFirstPoint</a></td><td>请先放置第一个点。</td><td lang="en">Place the first point first.</td></tr>
+<tr id="RoadLock"><td><a href="#RoadLock">RoadLock</a></td><td>锁定</td><td lang="en">Lock</td></tr>
+<tr id="RoadInvalidLock"><td><a href="#RoadInvalidLock">RoadInvalidLock</a></td><td>请输入所示范围内的有效数值。</td><td lang="en">Enter a valid number within the indicated range.</td></tr>
+<tr id="RoadAdjustTip"><td><a href="#RoadAdjustTip">RoadAdjustTip</a></td><td>调整最近一次锁定的数值。长度每次调整 1 m（3.28 ft），坡度 0.5%，标高一个编辑步长，方位角 5°。</td><td lang="en">Adjust the last lock. Length changes by 1 m (3.28 ft), grade by 0.5%, height by one edit step and bearing by 5 degrees.</td></tr>
+<tr id="RoadLevel"><td><a href="#RoadLevel">RoadLevel</a></td><td>等高</td><td lang="en">Level</td></tr>
+<tr id="RoadLevelTip"><td><a href="#RoadLevelTip">RoadLevelTip</a></td><td>将下一个点的标高锁定为与上一个点相同。</td><td lang="en">Lock the next point&#x27;s height to the last point&#x27;s (match its elevation).</td></tr>
+<tr id="RoadReverse"><td><a href="#RoadReverse">RoadReverse</a></td><td>反向</td><td lang="en">Reverse</td></tr>
+<tr id="RoadReverseAutoTip"><td><a href="#RoadReverseAutoTip">RoadReverseAutoTip</a></td><td>反转绘制方向。自动连接取决于标桩位置，不会改变。</td><td lang="en">Reverse the drawing direction. Automatic links depend on stick positions and stay the same.</td></tr>
+<tr id="RoadReverseTip"><td><a href="#RoadReverseTip">RoadReverseTip</a></td><td>反转道路点的顺序。</td><td lang="en">Reverse the order of the road points.</td></tr>
+<tr id="RoadOffsetLeft"><td><a href="#RoadOffsetLeft">RoadOffsetLeft</a></td><td>向左偏移</td><td lang="en">Offset left</td></tr>
+<tr id="RoadOffsetRight"><td><a href="#RoadOffsetRight">RoadOffsetRight</a></td><td>向右偏移</td><td lang="en">Offset right</td></tr>
+<tr id="RoadOffsetTip"><td><a href="#RoadOffsetTip">RoadOffsetTip</a></td><td>按设定距离在所选道路的左侧或右侧放置一条平行副本，使用下一个空闲颜色。</td><td lang="en">Plant a parallel copy of the selected road, this far to its left or right, in the next free colour.</td></tr>
+<tr id="RoadDistanceTip"><td><a href="#RoadDistanceTip">RoadDistanceTip</a></td><td>点击增大偏移距离。右键返回上一档。</td><td lang="en">Click to increase the offset distance. Right-click steps back.</td></tr>
+<tr id="RoadPreviewFirst"><td><a href="#RoadPreviewFirst">RoadPreviewFirst</a></td><td>锁定：请先将光标移到地图上，锁定时会采用该处预览显示的数值。</td><td lang="en">Lock: point at the map first; the lock takes the value the preview shows there.</td></tr>
+<tr id="RoadStartFirst"><td><a href="#RoadStartFirst">RoadStartFirst</a></td><td>锁定：请先放置第一个点。长度、坡度和方位角均从上一个点算起。</td><td lang="en">Lock: place the first point first (length, grade and bearing are from the last point).</td></tr>
+<tr id="RoadSelectFirst"><td><a href="#RoadSelectFirst">RoadSelectFirst</a></td><td>请先选择道路上的一个点，偏移时会复制这条道路。</td><td lang="en">Select a road stick first: the offset copies that road.</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Snap">捕捉 · Snapping</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="SnapFree"><td><a href="#SnapFree">SnapFree</a></td><td>自由</td><td lang="en">Free</td></tr>
+<tr id="SnapEndpoint"><td><a href="#SnapEndpoint">SnapEndpoint</a></td><td>端点</td><td lang="en">Endpoint</td></tr>
+<tr id="SnapStick"><td><a href="#SnapStick">SnapStick</a></td><td>标桩</td><td lang="en">Stick</td></tr>
+<tr id="SnapPoint"><td><a href="#SnapPoint">SnapPoint</a></td><td>设计点</td><td lang="en">Point</td></tr>
+<tr id="SnapMidpoint"><td><a href="#SnapMidpoint">SnapMidpoint</a></td><td>中点</td><td lang="en">Midpoint</td></tr>
+<tr id="SnapCentreline"><td><a href="#SnapCentreline">SnapCentreline</a></td><td>中心线</td><td lang="en">Centreline</td></tr>
+<tr id="SnapEdge"><td><a href="#SnapEdge">SnapEdge</a></td><td>路缘</td><td lang="en">Road edge</td></tr>
+<tr id="SnapRing"><td><a href="#SnapRing">SnapRing</a></td><td>弯道圆环</td><td lang="en">Curve ring</td></tr>
+<tr id="SnapPerpendicular"><td><a href="#SnapPerpendicular">SnapPerpendicular</a></td><td>垂直</td><td lang="en">Perpendicular</td></tr>
+<tr id="SnapParallel"><td><a href="#SnapParallel">SnapParallel</a></td><td>平行</td><td lang="en">Parallel</td></tr>
+<tr id="SnapPointDetail"><td><a href="#SnapPointDetail">SnapPointDetail</a></td><td>{0}，点 {1}</td><td lang="en">{0}, point {1}</td></tr>
+<tr id="SnapStickDetail"><td><a href="#SnapStickDetail">SnapStickDetail</a></td><td>{0}，标桩 {1}</td><td lang="en">{0}, stick {1}</td></tr>
+<tr id="SnapMidDetail"><td><a href="#SnapMidDetail">SnapMidDetail</a></td><td>{0}，中点 {1}</td><td lang="en">{0}, midpoint {1}</td></tr>
+<tr id="SnapSegDetail"><td><a href="#SnapSegDetail">SnapSegDetail</a></td><td>{0}，路段 {1}</td><td lang="en">{0}, segment {1}</td></tr>
+<tr id="SnapLeftDetail"><td><a href="#SnapLeftDetail">SnapLeftDetail</a></td><td>{0}，路段 {1}（左侧路缘）</td><td lang="en">{0}, segment {1} (left edge)</td></tr>
+<tr id="SnapRightDetail"><td><a href="#SnapRightDetail">SnapRightDetail</a></td><td>{0}，路段 {1}（右侧路缘）</td><td lang="en">{0}, segment {1} (right edge)</td></tr>
+<tr id="SnapRingDetail"><td><a href="#SnapRingDetail">SnapRingDetail</a></td><td>{0}，圆环 {1}</td><td lang="en">{0}, ring {1}</td></tr>
+<tr id="SnapInsert"><td><a href="#SnapInsert">SnapInsert</a></td><td>在草图上插入点</td><td lang="en">insert on draft</td></tr>
+<tr id="SnapNudge"><td><a href="#SnapNudge">SnapNudge</a></td><td>（与标桩保持 {0} 间距）</td><td lang="en">(kept {0} off the stick)</td></tr>
+<tr id="SnapAngle"><td><a href="#SnapAngle">SnapAngle</a></td><td>相交角 {0}°</td><td lang="en">meets at {0} deg</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Preview">预览 · Preview</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="PreviewLock"><td><a href="#PreviewLock">PreviewLock</a></td><td>（锁定）</td><td lang="en">(lock)</td></tr>
+<tr id="PreviewLeg"><td><a href="#PreviewLeg">PreviewLeg</a></td><td>长度 {0}{1}  方位角 {2}°{3}</td><td lang="en">L {0}{1}  B {2} deg{3}</td></tr>
+<tr id="PreviewGrade"><td><a href="#PreviewGrade">PreviewGrade</a></td><td>标高 {0}{1}  坡度 {2} %{3}</td><td lang="en">H {0}{1}  grade {2} %{3}</td></tr>
+<tr id="PreviewHeight"><td><a href="#PreviewHeight">PreviewHeight</a></td><td>标高 {0}{1}</td><td lang="en">H {0}{1}</td></tr>
+<tr id="PreviewGround"><td><a href="#PreviewGround">PreviewGround</a></td><td>地面标高 {0}  {1}</td><td lang="en">ground {0}  {1}</td></tr>
+<tr id="PreviewOnGrade"><td><a href="#PreviewOnGrade">PreviewOnGrade</a></td><td>已达标高</td><td lang="en">on grade</td></tr>
+<tr id="PreviewEnd"><td><a href="#PreviewEnd">PreviewEnd</a></td><td>从草图末端量起</td><td lang="en">Measured from draft end</td></tr>
+<tr id="PreviewCorner"><td><a href="#PreviewCorner">PreviewCorner</a></td><td>角点标高 {0}</td><td lang="en">Corner H {0}</td></tr>
+<tr id="PreviewNoCorner"><td><a href="#PreviewNoCorner">PreviewNoCorner</a></td><td>角点处无设计标高</td><td lang="en">No design height at corner</td></tr>
+<tr id="PreviewLevel"><td><a href="#PreviewLevel">PreviewLevel</a></td><td>水平场坪</td><td lang="en">level pad</td></tr>
+<tr id="PreviewSloped"><td><a href="#PreviewSloped">PreviewSloped</a></td><td>倾斜场坪</td><td lang="en">sloped pad</td></tr>
+<tr id="PreviewOffset"><td><a href="#PreviewOffset">PreviewOffset</a></td><td>相对设计场坪</td><td lang="en">offset pad</td></tr>
+<tr id="PreviewCorners"><td><a href="#PreviewCorners">PreviewCorners</a></td><td>{0} 个角点</td><td lang="en">{0} corners</td></tr>
+<tr id="PreviewRange"><td><a href="#PreviewRange">PreviewRange</a></td><td>标高 {0} 至 {1}</td><td lang="en">H {0} to {1}</td></tr>
+<tr id="PreviewEarth"><td><a href="#PreviewEarth">PreviewEarth</a></td><td>角点：最多需挖 {0}，最多需填 {1}</td><td lang="en">corners: cut up to {0}, fill up to {1}</td></tr>
+<tr id="PreviewSlopeHint"><td><a href="#PreviewSlopeHint">PreviewSlopeHint</a></td><td>标高：坡度 {0} %，上坡方向 {1}°</td><td lang="en">height: sloped {0} % rising towards {1} deg</td></tr>
+<tr id="PreviewOffsetHint"><td><a href="#PreviewOffsetHint">PreviewOffsetHint</a></td><td>标高：相对各角点处设计标高偏移 {0}</td><td lang="en">height: {0} from the design under each corner</td></tr>
+<tr id="PreviewLevelHint"><td><a href="#PreviewLevelHint">PreviewLevelHint</a></td><td>标高：与第一个角点等高</td><td lang="en">height: level from the first corner</td></tr>
+<tr id="PreviewRotation"><td><a href="#PreviewRotation">PreviewRotation</a></td><td>旋转 {0}°（0° 朝上）</td><td lang="en">rotation {0}° (0° = up)</td></tr>
+<tr id="PreviewJunction"><td><a href="#PreviewJunction">PreviewJunction</a></td><td>路口：将任一端捕捉到道路并完成绘制，然后在 Properties 中选择 T fork 或 Via。</td><td lang="en">Junction: snap either end to a road, finish, then choose T fork or Via in Properties.</td></tr>
+<tr id="PreviewFinishLinks"><td><a href="#PreviewFinishLinks">PreviewFinishLinks</a></td><td>自动连接与所绘路线不同。实线表示完成绘制后的连接。</td><td lang="en">Auto links differ from the drawing. Solid lines show Finish.</td></tr>
+<tr id="PreviewNewLinks"><td><a href="#PreviewNewLinks">PreviewNewLinks</a></td><td>添加下一个点会改变道路连接。虚线表示新的连接。</td><td lang="en">Next point changes road links. Dashed lines show new links.</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Dest">绘制目标 · Destination</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="DestAutoSlot"><td><a href="#DestAutoSlot">DestAutoSlot</a></td><td>设计要素：自动（{0}）  v</td><td lang="en">Element: auto ({0})  v</td></tr>
+<tr id="DestAutoColour"><td><a href="#DestAutoColour">DestAutoColour</a></td><td>颜色：自动（{0}）  v</td><td lang="en">Colour: auto ({0})  v</td></tr>
+<tr id="DestNoSlot"><td><a href="#DestNoSlot">DestNoSlot</a></td><td>无空闲位置  v</td><td lang="en">No free slot  v</td></tr>
+<tr id="DestNoColour"><td><a href="#DestNoColour">DestNoColour</a></td><td>颜色：无空闲  v</td><td lang="en">Colour: none free  v</td></tr>
+<tr id="DestSlot"><td><a href="#DestSlot">DestSlot</a></td><td>设计要素：{0}  v</td><td lang="en">Element: {0}  v</td></tr>
+<tr id="DestColour"><td><a href="#DestColour">DestColour</a></td><td>颜色：{0}  v</td><td lang="en">Colour: {0}  v</td></tr>
+<tr id="DestContinueSlot"><td><a href="#DestContinueSlot">DestContinueSlot</a></td><td>设计要素：{0}（续接）  v</td><td lang="en">Element: {0} (continue)  v</td></tr>
+<tr id="DestContinueColour"><td><a href="#DestContinueColour">DestContinueColour</a></td><td>颜色：{0}（续接）  v</td><td lang="en">Colour: {0} (continue)  v</td></tr>
+<tr id="DestInvalidSlot"><td><a href="#DestInvalidSlot">DestInvalidSlot</a></td><td>设计要素：{0}（不可用）  v</td><td lang="en">Element: {0} (no)  v</td></tr>
+<tr id="DestInvalidColour"><td><a href="#DestInvalidColour">DestInvalidColour</a></td><td>颜色：{0}（不可用）  v</td><td lang="en">Colour: {0} (no)  v</td></tr>
+<tr id="DestNew"><td><a href="#DestNew">DestNew</a></td><td>新建</td><td lang="en">New</td></tr>
+<tr id="DestSlotTip"><td><a href="#DestSlotTip">DestSlotTip</a></td><td>自动模式使用空闲的 S&amp;D 位置。选择已有道路可继续绘制该道路。</td><td lang="en">Auto uses a free S&amp;D slot. Choose an existing road to continue it.</td></tr>
+<tr id="DestColourTip"><td><a href="#DestColourTip">DestColourTip</a></td><td>从下拉列表中选择新建道路或场坪的颜色。自动模式使用第一个空闲颜色，右键重置为自动。选择已有的非环形道路的颜色，可从其最后一个标桩继续绘制。</td><td lang="en">Pick the colour for the new feature from the dropdown (Auto takes the first free colour; right-click resets to Auto). Picking an existing open road colour continues that road from its last stick.</td></tr>
+<tr id="DestFirstFree"><td><a href="#DestFirstFree">DestFirstFree</a></td><td>自动  （第一个空闲：{0}）</td><td lang="en">Auto  (first free: {0})</td></tr>
+<tr id="DestNewElement"><td><a href="#DestNewElement">DestNewElement</a></td><td>自动  （新建设计要素）</td><td lang="en">Auto  (new element)</td></tr>
+<tr id="DestFirstColour"><td><a href="#DestFirstColour">DestFirstColour</a></td><td>自动  （第一个空闲颜色）</td><td lang="en">Auto  (first free colour)</td></tr>
+<tr id="DestLocked"><td><a href="#DestLocked">DestLocked</a></td><td>{0}  已锁定</td><td lang="en">{0}  LOCKED</td></tr>
+<tr id="DestElement"><td><a href="#DestElement">DestElement</a></td><td>{0}  设计要素</td><td lang="en">{0}  element</td></tr>
+<tr id="DestEmpty"><td><a href="#DestEmpty">DestEmpty</a></td><td>{0}  空闲</td><td lang="en">{0}  empty</td></tr>
+<tr id="DestRoad"><td><a href="#DestRoad">DestRoad</a></td><td>道路</td><td lang="en">road</td></tr>
+<tr id="DestPad"><td><a href="#DestPad">DestPad</a></td><td>场坪</td><td lang="en">pad</td></tr>
+<tr id="DestMixed"><td><a href="#DestMixed">DestMixed</a></td><td>场坪 + 道路</td><td lang="en">pad + road</td></tr>
+<tr id="DestPoint"><td><a href="#DestPoint">DestPoint</a></td><td>{0} 个点</td><td lang="en">{0} point</td></tr>
+<tr id="DestPoints"><td><a href="#DestPoints">DestPoints</a></td><td>{0} 个点</td><td lang="en">{0} points</td></tr>
+<tr id="DestStick"><td><a href="#DestStick">DestStick</a></td><td>{0} 个标桩</td><td lang="en">{0} stick</td></tr>
+<tr id="DestSticks"><td><a href="#DestSticks">DestSticks</a></td><td>{0} 个标桩</td><td lang="en">{0} sticks</td></tr>
+<tr id="DestExtend"><td><a href="#DestExtend">DestExtend</a></td><td>{0}  道路，{1}（续接）</td><td lang="en">{0}  road, {1} (continue)</td></tr>
+<tr id="DestInUse"><td><a href="#DestInUse">DestInUse</a></td><td>{0}  {1}，{2}（已占用）</td><td lang="en">{0}  {1}, {2} (in use)</td></tr>
+<tr id="DestNewRoad"><td><a href="#DestNewRoad">DestNewRoad</a></td><td>新建道路</td><td lang="en">NEW ROAD</td></tr>
+<tr id="DestNewPad"><td><a href="#DestNewPad">DestNewPad</a></td><td>新建场坪</td><td lang="en">NEW PAD</td></tr>
+<tr id="DestBannerNoSlot"><td><a href="#DestBannerNoSlot">DestBannerNoSlot</a></td><td>{0}  |  S&amp;D：无可用设计要素</td><td lang="en">{0}  |  S&amp;D: no available element</td></tr>
+<tr id="DestBannerNew"><td><a href="#DestBannerNew">DestBannerNew</a></td><td>{0}  |  S&amp;D：新建设计要素</td><td lang="en">{0}  |  S&amp;D: new element</td></tr>
+<tr id="DestBannerSlot"><td><a href="#DestBannerSlot">DestBannerSlot</a></td><td>{0}  |  S&amp;D 设计要素：{1}</td><td lang="en">{0}  |  S&amp;D element: {1}</td></tr>
+<tr id="DestBannerContinueSlot"><td><a href="#DestBannerContinueSlot">DestBannerContinueSlot</a></td><td>{0}  |  S&amp;D 设计要素：{1}（续接中）</td><td lang="en">{0}  |  S&amp;D element: {1} (continuing)</td></tr>
+<tr id="DestBannerNoColour"><td><a href="#DestBannerNoColour">DestBannerNoColour</a></td><td>{0}  |  游戏颜色：无可用颜色</td><td lang="en">{0}  |  Game colour: none available</td></tr>
+<tr id="DestBannerColour"><td><a href="#DestBannerColour">DestBannerColour</a></td><td>{0}  |  游戏颜色：{1}</td><td lang="en">{0}  |  Game colour: {1}</td></tr>
+<tr id="DestBannerContinueColour"><td><a href="#DestBannerContinueColour">DestBannerContinueColour</a></td><td>{0}  |  游戏颜色：{1}（续接中）</td><td lang="en">{0}  |  Game colour: {1} (continuing)</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Reason">提示与警告 · Messages and warnings</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="ReasonRefused"><td><a href="#ReasonRefused">ReasonRefused</a></td><td>无法放置：{0}</td><td lang="en">REFUSED: {0}</td></tr>
+<tr id="ReasonCannot"><td><a href="#ReasonCannot">ReasonCannot</a></td><td>不能放在此处</td><td lang="en">cannot go there</td></tr>
+<tr id="ReasonPoint"><td><a href="#ReasonPoint">ReasonPoint</a></td><td>点 {0}：{1}</td><td lang="en">Point {0}: {1}</td></tr>
+<tr id="ReasonCorner"><td><a href="#ReasonCorner">ReasonCorner</a></td><td>角点 {0}：{1}</td><td lang="en">Corner {0}: {1}</td></tr>
+<tr id="ReasonNoColour"><td><a href="#ReasonNoColour">ReasonNoColour</a></td><td>没有这种颜色。</td><td lang="en">There is no such colour.</td></tr>
+<tr id="ReasonEmptyLocked"><td><a href="#ReasonEmptyLocked">ReasonEmptyLocked</a></td><td>所有空闲颜色均已锁定。请先解锁一种颜色再绘制。</td><td lang="en">Every empty colour is locked: unlock one to draw into it.</td></tr>
+<tr id="ReasonUnlock"><td><a href="#ReasonUnlock">ReasonUnlock</a></td><td>请先解锁此设计要素</td><td lang="en">Unlock this element first</td></tr>
+<tr id="ReasonOpposite"><td><a href="#ReasonOpposite">ReasonOpposite</a></td><td>请先点击对角点。</td><td lang="en">Click the opposite corner first.</td></tr>
+<tr id="ReasonCorners"><td><a href="#ReasonCorners">ReasonCorners</a></td><td>请先点击场坪的角点。</td><td lang="en">Click the pad&#x27;s corners first.</td></tr>
+<tr id="ReasonCancel"><td><a href="#ReasonCancel">ReasonCancel</a></td><td>已取消绘制。</td><td lang="en">Drawing cancelled.</td></tr>
+<tr id="ReasonLockMove"><td><a href="#ReasonLockMove">ReasonLockMove</a></td><td>锁定值使该点更靠近道路的另一端。请调整锁定值或光标位置。</td><td lang="en">Locks move the point nearer the other end. Adjust the locks or cursor.</td></tr>
+<tr id="ReasonNoGround"><td><a href="#ReasonNoGround">ReasonNoGround</a></td><td>此处没有地面标高，无法确定该点的标高。</td><td lang="en">No ground height there: the point cannot be given an elevation.</td></tr>
+<tr id="ReasonInvalidPoint"><td><a href="#ReasonInvalidPoint">ReasonInvalidPoint</a></td><td>该点不能放在此处。</td><td lang="en">That point cannot go there.</td></tr>
+<tr id="ReasonRotation"><td><a href="#ReasonRotation">ReasonRotation</a></td><td>请输入 0° 至 360° 的旋转角度。</td><td lang="en">Enter a Rotation Angle from 0 to 360 degrees.</td></tr>
+<tr id="ReasonDuplicate"><td><a href="#ReasonDuplicate">ReasonDuplicate</a></td><td>该组在此处已有一个点。</td><td lang="en">This group already has a point here.</td></tr>
+<tr id="ReasonDraftDuplicate"><td><a href="#ReasonDraftDuplicate">ReasonDraftDuplicate</a></td><td>您已在此处放置了一个点。</td><td lang="en">You already placed a point here.</td></tr>
+<tr id="ReasonRoadMin"><td><a href="#ReasonRoadMin">ReasonRoadMin</a></td><td>道路至少需要 2 个点。</td><td lang="en">A road needs at least 2 points.</td></tr>
+<tr id="ReasonEmpty"><td><a href="#ReasonEmpty">ReasonEmpty</a></td><td>没有可放置的内容。</td><td lang="en">Nothing to plant.</td></tr>
+<tr id="ReasonPointHeight"><td><a href="#ReasonPointHeight">ReasonPointHeight</a></td><td>有一个点没有标高。</td><td lang="en">A point has no height.</td></tr>
+<tr id="ReasonInsertEarly"><td><a href="#ReasonInsertEarly">ReasonInsertEarly</a></td><td>目前还没有可插入点的道路。</td><td lang="en">Nothing to insert into yet.</td></tr>
+<tr id="ReasonInsert"><td><a href="#ReasonInsert">ReasonInsert</a></td><td>没有可插入点的道路。</td><td lang="en">Nothing to insert into.</td></tr>
+<tr id="ReasonOccupied"><td><a href="#ReasonOccupied">ReasonOccupied</a></td><td>此处已有一个点。</td><td lang="en">There is already a point here.</td></tr>
+<tr id="ReasonInsertGap"><td><a href="#ReasonInsertGap">ReasonInsertGap</a></td><td>此处离道路上的标桩太近。请在路段上选择更远的位置。</td><td lang="en">That is within the gap of a stick on the road: pick a spot further along the segment.</td></tr>
+<tr id="ReasonOffsetMin"><td><a href="#ReasonOffsetMin">ReasonOffsetMin</a></td><td>请选择至少有 2 个标桩的道路进行偏移。</td><td lang="en">Pick a road with at least 2 sticks to offset.</td></tr>
+<tr id="ReasonOffsetGap"><td><a href="#ReasonOffsetGap">ReasonOffsetGap</a></td><td>偏移距离不得小于标桩最小间距。</td><td lang="en">The offset must be at least the stick gap.</td></tr>
+<tr id="ReasonOffsetLoop"><td><a href="#ReasonOffsetLoop">ReasonOffsetLoop</a></td><td>偏移后的环形道路标桩过少，至少需要 3 个。道路弯道过急，无法按此距离偏移。</td><td lang="en">The offset loop collapses to too few sticks (a loop needs 3; the road bends too tightly for that offset).</td></tr>
+<tr id="ReasonOffsetRoad"><td><a href="#ReasonOffsetRoad">ReasonOffsetRoad</a></td><td>偏移后的道路不足 2 个标桩。道路弯道过急，无法按此距离偏移。</td><td lang="en">The offset road collapses to under 2 sticks (the road bends too tightly for that offset).</td></tr>
+<tr id="ReasonPadMin"><td><a href="#ReasonPadMin">ReasonPadMin</a></td><td>场坪至少需要 3 个角点。</td><td lang="en">A pad needs at least 3 corners.</td></tr>
+<tr id="ReasonCornerHeight"><td><a href="#ReasonCornerHeight">ReasonCornerHeight</a></td><td>有一个角点没有标高。</td><td lang="en">A corner has no height.</td></tr>
+<tr id="ReasonCross"><td><a href="#ReasonCross">ReasonCross</a></td><td>场坪的边线相互交叉。请重新绘制不交叉的边界。</td><td lang="en">The pad&#x27;s sides cross each other: redraw the boundary without a twist.</td></tr>
+<tr id="ReasonNoArea"><td><a href="#ReasonNoArea">ReasonNoArea</a></td><td>所有角点在一条直线上，场坪没有面积。</td><td lang="en">The corners are in a line: the pad has no area.</td></tr>
+<tr id="ReasonPrevious"><td><a href="#ReasonPrevious">ReasonPrevious</a></td><td>上一个点已在此处。</td><td lang="en">The previous point is already here.</td></tr>
+<tr id="ReasonSnap"><td><a href="#ReasonSnap">ReasonSnap</a></td><td>请选择其他设计要素进行捕捉。</td><td lang="en">Choose a different element to snap to.</td></tr>
+<tr id="ReasonNoDesign"><td><a href="#ReasonNoDesign">ReasonNoDesign</a></td><td>角点 {0} 处没有可供偏移的已有设计。</td><td lang="en">No existing design under corner {0} to offset from.</td></tr>
+<tr id="ReasonCapacity"><td><a href="#ReasonCapacity">ReasonCapacity</a></td><td>每种颜色最多容纳 256 个标桩（已有 {0} 个）。</td><td lang="en">A colour holds 256 sticks at most ({0} already).</td></tr>
+<tr id="ReasonElementUsed"><td><a href="#ReasonElementUsed">ReasonElementUsed</a></td><td>{0} 已占用。请选择空闲位置，或续接非环形道路。</td><td lang="en">{0} is in use. Choose a free slot or continue an open road.</td></tr>
+<tr id="ReasonColourUsed"><td><a href="#ReasonColourUsed">ReasonColourUsed</a></td><td>{0} 已有标桩。请选择空闲颜色，或续接该颜色的道路。</td><td lang="en">{0} already has sticks: pick an empty colour, or draw into it by continuing its road.</td></tr>
+<tr id="ReasonColourLocked"><td><a href="#ReasonColourLocked">ReasonColourLocked</a></td><td>{0} 已锁定。</td><td lang="en">{0} is locked.</td></tr>
+<tr id="ReasonAllUsed"><td><a href="#ReasonAllUsed">ReasonAllUsed</a></td><td>全部 8 种颜色均已占用（{0}）。请清空一种颜色，或续接已有道路或场坪。</td><td lang="en">All 8 colours are in use ({0}). Clear one, or continue an existing road or pad instead.</td></tr>
+<tr id="ReasonPadOccupied"><td><a href="#ReasonPadOccupied">ReasonPadOccupied</a></td><td>{0} 已有标桩。请为场坪选择空闲颜色。</td><td lang="en">{0} already has sticks: pick an empty colour for a pad.</td></tr>
+<tr id="ReasonRoadOnPad"><td><a href="#ReasonRoadOnPad">ReasonRoadOnPad</a></td><td>{0} 是场坪。新绘道路只能续接道路。</td><td lang="en">{0} is a pad: roads continue only a road.</td></tr>
+<tr id="ReasonLoop"><td><a href="#ReasonLoop">ReasonLoop</a></td><td>{0} 是环形道路，没有可续接的端点。请选择空闲颜色，或按两次环路键将其改为普通道路。</td><td lang="en">{0} is a loop road: it has no end to continue. Pick an empty colour, or press the loop key twice to make it an ordinary road.</td></tr>
+<tr id="ReasonColourFull"><td><a href="#ReasonColourFull">ReasonColourFull</a></td><td>{0} 已满（256 个标桩）。</td><td lang="en">{0} is full (256 sticks).</td></tr>
+<tr id="ReasonSelf"><td><a href="#ReasonSelf">ReasonSelf</a></td><td>颜色相同（{0}），道路不能与自身相接。请选择其他颜色，或从该道路的端点继续绘制。</td><td lang="en">Same colour ({0}): a road cannot tie into itself. Pick another colour or draw this one from its end.</td></tr>
+<tr id="ReasonExistingGap"><td><a href="#ReasonExistingGap">ReasonExistingGap</a></td><td>距已有标桩 {0}。游戏要求标桩间距至少为 {1}。</td><td lang="en">{0} from an existing stick: the game needs {1} between sticks.</td></tr>
+<tr id="ReasonDraftGap"><td><a href="#ReasonDraftGap">ReasonDraftGap</a></td><td>距已放置的点 {0}。标桩间距至少为 {1}。</td><td lang="en">{0} from a point you already placed: sticks need {1} between them.</td></tr>
+<tr id="ReasonPreviousGap"><td><a href="#ReasonPreviousGap">ReasonPreviousGap</a></td><td>距上一个点 {0}。标桩间距至少为 {1}。</td><td lang="en">{0} from the previous point: sticks need {1} between them.</td></tr>
+<tr id="ReasonShallow"><td><a href="#ReasonShallow">ReasonShallow</a></td><td>相交角为 {0}°，小于 {1}°，道路会相互重叠。请以更大的角度相交。</td><td lang="en">Joins at {0} deg: shallower than {1} deg, the roads would run on top of each other. Aim more across it.</td></tr>
+<tr id="ReasonTangent"><td><a href="#ReasonTangent">ReasonTangent</a></td><td>与道路的相交角为 {0}°，既不算相切（{1}° 以内），也未达到至少 {2}° 的相交要求。</td><td lang="en">Meets the road at {0} deg: neither tangent (within {1} deg) nor at least {2} deg across.</td></tr>
+<tr id="ReasonGrade"><td><a href="#ReasonGrade">ReasonGrade</a></td><td>坡度 {0}% 超过 {1}% 的上限。</td><td lang="en">Grade {0}% is steeper than the {1}% limit.</td></tr>
+<tr id="ReasonPadGrade"><td><a href="#ReasonPadGrade">ReasonPadGrade</a></td><td>请输入 {0} 至 {1} 的坡度。</td><td lang="en">Enter a Grade from {0} to {1}.</td></tr>
+<tr id="ReasonPadDirection"><td><a href="#ReasonPadDirection">ReasonPadDirection</a></td><td>请输入 {0} 至 {1} 的上坡方向。</td><td lang="en">Enter a Slope Dir from {0} to {1}.</td></tr>
+<tr id="ReasonPadOffset"><td><a href="#ReasonPadOffset">ReasonPadOffset</a></td><td>请输入 {0} 至 {1} 的标高偏移。</td><td lang="en">Enter a height offset from {0} to {1}.</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+</main></body></html>
