@@ -303,6 +303,7 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
         api.Session=[](int* p){ *p=4; return 1; };
         coop::ready=true; coop::sessionPlayer=4;
         coop::Network()=std::move(receiver);
+        g_atSite="downloaded_copy"; // a custom map's folder differs on the guest
         g_bankE[key]=1;
         REQUIRE(transfer() && coop::state.grid && coop::state.inputCode==code);
         {
@@ -322,6 +323,7 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
         REQUIRE(!coop::enabled && !coop::ready);
         event.name="auto"; MapEdit(event);
         REQUIRE(coop::enabled);
+        g_atSite="sync_fixture";
         coop::ResetSession();
         api.Session=[](int* p){ *p=0; return 1; };
         g_bankE[key]=bank::DegToPct(12.5);
@@ -934,6 +936,31 @@ static int TestNativeUndoSafety() {
         return gfn::Edit(g_areas, op) && refresh();
     };
     auto move = [&] { return MoveStick(0,1,10,10,NAN,2) && refresh(); };
+    {   // Direct writes skip the game's apply. While hosting they must flag the colour for the guests.
+        std::vector<uint64_t> store(0x163C0/8+1);
+        auto* g = reinterpret_cast<uint8_t*>(store.data());
+        const auto offset = std::exchange(dtg::g_areasOff,0x1650u);
+        const auto shareWas = std::exchange(gfn::g_share,true);
+        auto* fixture = areas;
+        areas = reinterpret_cast<Area*>(g+0x1650);
+        memcpy(g+0x1650+0x42c,&step,sizeof step); memcpy(g+0x1650+0x448,&gap,sizeof gap);
+        splitAreas = areas;
+        auto& sent = g[0x1A79];
+        g[0x163B8] = g[0x1A5C] = 1; // in a session, not the host
+        REQUIRE(reset() && move() && !sent);
+        g[0x15B39] = 1;
+        REQUIRE(reset() && move() && sent==1);
+        sent = 0; Undo();
+        REQUIRE(sent==1 && pool[0][1].z==0);
+        sent = 0;
+        REQUIRE(refresh() && SetHeights({{0,1,2,11}})==1 && sent==1);
+        sent = 0;
+        REQUIRE(reset() && MoveAllSticks(1,1)==3 && sent==1); // only colours that hold stakes
+        sent = 0; gfn::g_share = false;
+        REQUIRE(reset() && move() && !sent); // unknown game code: never write
+        dtg::g_areasOff = offset; gfn::g_share = shareWas;
+        areas = splitAreas = fixture;
+    }
     REQUIRE(reset() && move() && game(1,gfn::kPlant,0,10,0));
     Undo(); REQUIRE(pool[0][1].z==10 && pool[1][0].z==0 && g_undo.Size()==1 && g_redo.Empty());
     REQUIRE(game(1,gfn::kPull,1));

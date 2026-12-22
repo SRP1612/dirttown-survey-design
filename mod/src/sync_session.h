@@ -5,16 +5,23 @@
 
 namespace syncsteam {
 static SessionLog hints;
-static uint64_t HostHint() { return hints.host; }
-static std::vector<uint32_t> ConnectionHints() { return hints.handles; }
+static int hintPlayer=-1;
+// The loader and the log can disagree for a moment around a join. Withhold the
+// hints until they agree. Clearing them would read the whole log again each time.
+static uint64_t HostHint() { return hints.player==hintPlayer ? hints.host : 0; }
+static std::vector<uint32_t> ConnectionHints() {
+    return hints.player==hintPlayer ? hints.Eligible() : std::vector<uint32_t>{};
+}
 
 static void RefreshHints(int player) {
     static const auto suffix="."+std::to_string(GetCurrentProcessId())+".log";
-    if (!WithLogText([](const std::string& text,unsigned gen) {
+    hintPlayer=player;
+    // A log that cannot be opened this time keeps the last hints. Steam still
+    // checks every connection before use.
+    WithLogText([](const std::string& text,unsigned gen) {
         if (g_logTextFile.ends_with(suffix)) hints.Advance(text,gen);
         else hints={};
-    })) hints={};
-    if (hints.player!=player) hints={};
+    });
 }
 }
 

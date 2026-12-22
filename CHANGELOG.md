@@ -6,6 +6,9 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 
 ## Unreleased
 
+- **Host moves and heights reach guests.** While hosting, moving stakes, changing heights, Move All, ramps and Undo in S&D now send the changed colour to everyone, with or without the mod. Before, guests kept the old stakes until that colour was next edited with the game's own stick tool.
+- **Auto sync after someone drops or rejoins (experimental).** A leftover connection no longer blocks later guests, and a guest who reconnects in another slot picks the host's design up again. Custom maps no longer report a wrong site.
+
 - **Bake long roads across colours.** Select one road point or the ends of a section and choose **Auto subdivide** under **Pads**. Review the colours and stake counts before planting. Adjacent pads overlap slightly at the joins. One Undo removes the batch.
 
 - **Bake through tight bank changes.** A road that rolls into its bank over a few metres can now fit where 1.1.0.0 refused it. Stakes stay at least 0.5 m apart and your road is unchanged. If the bank is still too steep to fit, the message names the leg and the point where Bank needs lowering.

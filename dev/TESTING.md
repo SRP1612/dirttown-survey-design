@@ -1118,6 +1118,13 @@ A road of 3+ sticks with a bend (e.g. the screenshot's R1-R2-R3), Cut / fill on 
       X m").
 
 ## Multiplayer: group owners (needs a multiplayer session; community feedback)
+- [ ] MP-MOVE. Host a test copy with a guest watching the same stakes, first with S&D on the guest, then without it.
+      In S&D the host moves one stake, raises one by 1 m, uses Move All, then Undoes each. The guest must see every change
+      within about a second with no native stick edit in between, and an S&D guest returns to Design view MATCH.
+      The guest's game log shows `sticks area N from the host` for each. Offline tests cover the flag, not delivery.
+- [ ] MP-REJOIN. With two guests, one drops its connection and returns, then leaves and a third player joins. Kick one player
+      and repeat. Each S&D guest must reach MATCH without the host rehosting. Include a joiner who downloads mods first.
+      Repeat once on a custom map whose folder name differs from its title.
 - [ ] MP-AUTO. Host a test copy with Game stakes. Join using the same beta without exchanging files.
       Confirm File > Auto sync is on and the guest sees Design view MATCH. Change only a bank and a colour rule.
       Check the revision, the guest bank and live Ctrl+G rules. Compare Original HOST codes and quantities after

@@ -1950,15 +1950,26 @@ static bool StickPtr(int area, int idx, stake::Stick** out) {
     *out = (stake::Stick*)a[area].b + idx;
     return true;
 }
-static bool PokeMark(stake::Stick* s, float mark, int32_t steps) {
+// Direct writes: name the colour, so a host's game also sends it to the guests (gfn::Share).
+static bool WriteMark(stake::Stick* s, float mark, int32_t steps) {
     __try { s->steps = steps; s->mark = mark; return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+static bool PokeMark(int area, stake::Stick* s, float mark, int32_t steps) {
+    if (!WriteMark(s, mark, steps)) return false;
+    gfn::Share(g_areas, area);
+    return true;
 }
 static bool PeekStick(const stake::Stick* s, stake::Stick* out) {
     __try { *out = *s; return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
-static bool PokeStick(stake::Stick* s, const stake::Stick& v) {   // place and height; the id stays the game's
+static bool WriteStick(stake::Stick* s, const stake::Stick& v) {   // place and height; the id stays the game's
     __try { s->x = v.x; s->z = v.z; s->mark = v.mark; s->base = v.base; s->steps = v.steps; return true; }
     __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+static bool PokeStick(int area, stake::Stick* s, const stake::Stick& v) {
+    if (!WriteStick(s, v)) return false;
+    gfn::Share(g_areas, area);
+    return true;
 }
 // move a stick (area, index in the game's order) to x, z and, when height is finite, that height; one undo step
 // multiplayer: only the host's game owns the sticks (a guest's edits would go nowhere or desync); 0 = host / alone
@@ -2078,7 +2089,7 @@ static bool MoveStick(int area, int idx, double x, double z, double height, uint
         g_moveSaid = true;
         return false;
     }
-    if (!PokeStick(p, v)) return false;
+    if (!PokeStick(area, p, v)) return false;
     // the game keeps road order / pad triangles / grade grid from before the move until something rebuilds them
     if (v.x != cur.x || v.z != cur.z) gfn::Rebuild(g_areas, area);
     g_pickArea = area; g_pickId = cur.id;
@@ -2111,7 +2122,7 @@ static int SetHeights(const std::vector<HeightTo>& to, bool ramp = false, const 
         int32_t steps = (int32_t)std::lround((t.y - cur.base) / 0.02);
         float mark = cur.base + steps * 0.02f;
         if (steps == cur.steps) continue;
-        if (PokeMark(p, mark, steps)) {
+        if (PokeMark(t.area, p, mark, steps)) {
             undo.push_back({t.area, idx, cur}); undo.back().ramp = ramp; n++;
             if (session::record && !ramp) evidence::Event("height", evidence::Object{}
                 .Add("area", t.area).Add("id", cur.id).Add("before_m", cur.mark).Add("after_m", mark));
@@ -2426,7 +2437,7 @@ static void UndoRedo(bool redo) {
             }
             stake::Stick* p; stake::Stick cur;
             int idx;
-            if (!batch.Find(w.area, w.idx, w.old.id, idx, p, cur) || !PokeStick(p, w.old)) return false;
+            if (!batch.Find(w.area, w.idx, w.old.id, idx, p, cur) || !PokeStick(w.area, p, w.old)) return false;
             if (session::record) {
                 stake::Stick v{};
                 verified &= PeekStick(p, &v) && v.id == w.old.id && v.x == w.old.x && v.z == w.old.z &&
@@ -2599,8 +2610,8 @@ static int MoveAllSticks(double dx, double dz) {
     std::vector<Was> undo; bool touched[8] = {}; int colours = 0;
     for (auto& o : all) {
         stake::Stick v = o.cur; v.x = float(o.cur.x + dx); v.z = float(o.cur.z + dz);
-        if (!PokeStick(o.p, v)) {                             // put back what moved, as if nothing happened
-            for (auto& w : undo) { stake::Stick* p; if (StickPtr(w.area, w.idx, &p)) PokeStick(p, w.old); }
+        if (!PokeStick(o.area, o.p, v)) {                             // put back what moved, as if nothing happened
+            for (auto& w : undo) { stake::Stick* p; if (StickPtr(w.area, w.idx, &p)) PokeStick(w.area, p, w.old); }
             for (int ar = 0; ar < 8; ar++) if (touched[ar]) gfn::Rebuild(g_areas, ar);
             Say("Move all: the game's sticks changed under it; nothing moved");
             return 0;
@@ -7472,7 +7483,7 @@ static void SplitRoad(const roadtools::Run& run, int dest, const undo::Step& bef
         if (result != PlantResult::Tracked) return false;
         stake::Stick* ptr;
         BendValues().Write(w, HistoryKey(added));
-        if (!StickPtr(area, added.idx, &ptr) || !PokeStick(ptr, w.old)) return false;
+        if (!StickPtr(area, added.idx, &ptr) || !PokeStick(area, ptr, w.old)) return false;
         const uint32_t id = added.old.id;
         added.old = w.old; added.old.id = id;
         return true;

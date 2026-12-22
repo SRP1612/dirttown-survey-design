@@ -1,6 +1,5 @@
 #pragma once
 #include <algorithm>
-#include <bit>
 #include <charconv>
 #include <cstdint>
 #include <string_view>
@@ -17,7 +16,7 @@ struct SessionLog {
     uint64_t host = 0;
     int player = -1;
     uint32_t joined = 0;
-    std::vector<uint32_t> handles, pending;
+    std::vector<uint32_t> handles; // every connection opened, newest last. Many are already closed.
 
     static bool Eat(View& line, View prefix) {
         if (!line.starts_with(prefix)) return false;
@@ -31,13 +30,14 @@ struct SessionLog {
         line.remove_prefix(size_t(r.ptr-line.data()));
         return true;
     }
-    void Clear() { host=joined=0; player=-1; handles.clear(); pending.clear(); }
-    void Promote() {
-        // A mod download and a real join may overlap. Wait for the extra
-        // socket to close instead of guessing which peer just joined.
-        if (player!=0 || pending.empty() || handles.size()+pending.size()>size_t(std::popcount(joined))) return;
-        handles.insert(handles.end(),pending.begin(),pending.end());
-        pending.clear();
+    void Clear() { host=joined=0; player=-1; handles.clear(); }
+    // The log only names a connection the other side closed or Steam lost. One
+    // this game closes (a kick, a replaced link, a refused join) leaves no line,
+    // so never count handles against players: one leftover would shut out every
+    // later guest. Steam drops the dead ones, and a peer still gets nothing until
+    // its S&D says hello, which it only does once its own game has joined.
+    std::vector<uint32_t> Eligible() const {
+        return player>0 || (player==0 && joined) ? handles : std::vector<uint32_t>{};
     }
     void Line(View l) {
         if (l.ends_with('\r')) l.remove_suffix(1);
@@ -56,26 +56,21 @@ struct SessionLog {
         } else if (Eat(l,"joined ")) {
             if (Number(l,id) && Eat(l," as player ") && Number(l,p) && p>0 && p<32 && Eat(l," in ")) {
                 host=id; player=p;
-                handles.swap(pending); pending.clear();
             }
+        } else if (player>0 && Eat(l,"back with the host as player ")) {
+            if (Number(l,p) && p>0 && p<32) player=p; // a reconnect may take another slot
         } else if (Eat(l,"Steam connection ") && Number(l,h) && h) {
             if (Eat(l," sends at up to ")) {
-                auto& dest=player>0 ? handles : pending;
-                if (std::find(handles.begin(),handles.end(),h)==handles.end() &&
-                    std::find(pending.begin(),pending.end(),h)==pending.end() && dest.size()<32)
-                    dest.push_back(h);
+                std::erase(handles,h);
+                if (handles.size()>=32) handles.erase(handles.begin()); // the oldest, never the new guest
+                handles.push_back(h);
             } else if (l.starts_with(" closed") || l.starts_with(" lost") || l.starts_with(" failed")) {
                 std::erase(handles,h);
-                if (std::erase(pending,h)) Promote();
             }
         } else if (player==0 && Eat(l,"player ") && Number(l,p) && p>0 && p<32) {
-            if (l.starts_with(" joined,")) {
-                joined |= 1u<<p;
-                Promote();
-            } else if (l==" left") {
-                joined &= ~(1u<<p);
-                if (!joined) handles.clear();
-            }
+            // A guest that lost its link comes back without another "joined" line.
+            if (l.starts_with(" joined,") || l.starts_with("'s reconnect agreed on ")) joined |= 1u<<p;
+            else if (l==" left") joined &= ~(1u<<p);
         }
     }
     void Advance(View text,unsigned gen) {

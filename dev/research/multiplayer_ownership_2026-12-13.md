@@ -129,6 +129,14 @@ thread does; medium).
 - "'Area' is now called 'group' everywhere": the mod's new UI says "group". The game's own log strings in 25c7 still
   say "area" ("tick %d sticks area %d %s asked of the host").
 
+## 6b. Build 8bc760ee0dcf: sending an area to the guests (read 2026-12-22)
+
+- `ApplyStickEditLogged` (`0x11C4FD0`) sets one bit per area when `g+0x163B8`, `g+0x1A5C` and `g+0x15B39` are all set:
+  `g+0x1A79` for steps, `g+0x1A78` for the other kinds. Nothing else sets them, so a direct write to a stick is never sent.
+- The send loop (`0xBEFE10`) sends the whole area: `0x1A78` bits at once, `0x1A79` bits every N ticks. It clears what it sent.
+- The frame (kind 0x23, encoder `0x8E06B0`) carries id, x, z, mark, base and steps as raw values. Nothing is rounded.
+- `gfn::Share` sets the `0x1A79` bit after a direct write, under the same three conditions.
+
 ## 7. Not done / unverified
 
 - Nothing ran in a session (no way to test yet): tests P1-P9 in TESTING.md.
