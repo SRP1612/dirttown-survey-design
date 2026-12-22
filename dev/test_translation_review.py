@@ -26,6 +26,10 @@ class ReviewLinks(HTMLParser):
 
 
 class ReviewTests(unittest.TestCase):
+    def test_site_matches_current_catalogs(self):
+        self.assertEqual(review.SITE.read_text(encoding="utf-8"), review.render(),
+                         "Regenerate the review page with python -I dev/translation_review.py")
+
     def test_every_phrase_has_one_link_and_all_targets_exist(self):
         page = ReviewLinks()
         page.feed(review.render())

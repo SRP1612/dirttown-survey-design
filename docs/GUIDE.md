@@ -281,6 +281,8 @@ or how much wider the road should be for its rear wheels (`widen 0.3 m for the h
 
 #### Read a busy map
 
+In zh-CN, **图层** opens Layers. **等高距** sets the contour interval. Under **不透明度**, click **地面 100%** twice to fade the ground to 50%. **在地图上隐藏** hides a group on the map. **在场景中隐藏** only hides its world overlay.
+
 1. Click **FIT** to find the site. If one road fills only a corner of the map, double-click its colour name in the legend.
 2. Open **LAYERS v**. To trace a road across dense contours, click **Ground 100%** twice in the **Opacity** row to fade the contours to 50%. Leave **Design** at 100%. Right-click the same control to step back.
 3. To see which legs are steep, switch off **Cut / fill** and switch on **Grades**. Here red means a steep leg. When checking depths later, switch **Grades** off so you can read red as cut and blue as fill.
@@ -472,12 +474,14 @@ Open **Tracking & Bucket Limiter** for S&D tracking, Hard or Soft bucket braking
 
 See the [settings reference](#settings-reference) for defaults, ranges and the INI file.
 
-**Language pilot (development builds only).** Open **Settings > Units & HUD > Language (pilot)** and choose **zh-CN**. To return to English, choose **设置 > 单位与 HUD > 语言（试行） > en**. Your designs, units and bindings stay the same.
+**Simplified Chinese preview (简体中文试行版).** Open **Settings > Units & HUD > Language (pilot)** and choose **zh-CN**. To return to English, choose **设置 > 单位与 HUD > 语言（试行） > en**. Your designs, units and bindings stay the same.
 
 - Use **查看** (View) to inspect the map or **编辑** (Edit) to change the design. **撤销** and **重做** undo and redo a whole edit. The action name in the tooltip may still appear in English.
 - Try [Measure](#measure-a-distance-or-a-road), the [Draw menu](#drawing-roads-and-pads), road locks, pad controls and placement previews. Colour names and element codes match the map legend.
 - Open [工程量](#volumes-ctrlb) (Quantities) and choose **刷新工程量** to measure cut and fill. **未达标区域** highlights ground outside the **允许偏差** (tolerance).
 - Check the [survey slip](#survey-slip) for position, heading, design height and local cut or fill. **展开点位信息** shows more detail about the selected point or bend.
+
+在地图中打开 **Settings > Units & HUD > Language (pilot)**，选择 **zh-CN**。按 **Ctrl+Shift+Home** 在完整、精简和仅显示小地图之间切换。部分界面仍显示英语。欢迎[校对简体中文](https://srp1612.github.io/dirttown-survey-design/zh-CN-review.html)，也可以直接在看到邀请的地方回复。
 
 The pilot covers part of the interface. Other menus and world labels still use English. Missing translations and unsupported characters fall back to English.
 
@@ -1841,7 +1845,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `minimap lines` | `on` | `on` / `off` | Show roads and pads on the [slip minimap](#survey-slip) (development builds only) |
 | `world depth` | `on` | `on` / `off` | Depth-tested 3D world overlay hidden behind terrain and machines (`Ctrl+Shift+F3` toggles depth-tested vs. see-through while playing) |
 | `readout units` | `metric` | `metric`, `standard` | Global units for the map, survey slip, world overlay and in-game entry |
-| `language` | `en` | `en`, `zh-CN` | Development pilot for map controls, drawing, measurements, earthwork and survey slip readings |
+| `language` | `en` | `en`, `zh-CN` | Simplified Chinese preview for map tools, layers, measurements, earthwork and survey readings |
 | `volume units` | `auto` | `auto`, `m3`, `yd3` | Follow readout units or choose fixed units for cut and fill |
 | `edit step` | `0.1` | 0.02–5 m | Height step for Num8 / Num2 (rounded to 0.02 m) |
 | `stakeout from` | `sticks` | `sticks`, `design` | `sticks` reads the game's live sticks (needed for game stick editing, import and bake); `design` stakes out from `design file`, view only |

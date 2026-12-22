@@ -41,6 +41,7 @@ Screenshots are optional. Hide personal details.</p>
 Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names or other text.</p>
 <nav>
 <a href="#group-Slip">测量读数 · Survey slip</a>
+<a href="#group-Layer">图层与可见性 · Layers and visibility</a>
 <a href="#group-Qty">工程量与挖填方 · Quantities and cut/fill</a>
 <a href="#group-Map">地图 · Map</a>
 <a href="#group-Source">设计来源 · Design source</a>
@@ -108,6 +109,51 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="SlipGameMod"><td><a href="#SlipGameMod">SlipGameMod</a></td><td>游戏 / S&amp;D 标高</td><td lang="en">GAME / MOD</td></tr>
 <tr id="SlipLite"><td><a href="#SlipLite">SlipLite</a></td><td>精简</td><td lang="en">LITE</td></tr>
 <tr id="SlipFull"><td><a href="#SlipFull">SlipFull</a></td><td>完整</td><td lang="en">FULL</td></tr>
+</tbody></table><a href="#top">返回顶部 · Top ↑</a>
+<h2 id="group-Layer">图层与可见性 · Layers and visibility</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="LayerGround"><td><a href="#LayerGround">LayerGround</a></td><td>地面</td><td lang="en">GROUND</td></tr>
+<tr id="LayerContours"><td><a href="#LayerContours">LayerContours</a></td><td>等高线</td><td lang="en">Contours</td></tr>
+<tr id="LayerContoursTip"><td><a href="#LayerContoursTip">LayerContoursTip</a></td><td>棕色线表示地面等高线。点击“等高距”设置相邻等高线的高差。</td><td lang="en">Ground contours (brown). The step button sets the interval.</td></tr>
+<tr id="LayerStep"><td><a href="#LayerStep">LayerStep</a></td><td>等高距 </td><td lang="en">Step </td></tr>
+<tr id="LayerAuto"><td><a href="#LayerAuto">LayerAuto</a></td><td>等高距 自动</td><td lang="en">Step auto</td></tr>
+<tr id="LayerStepTip"><td><a href="#LayerStepTip">LayerStepTip</a></td><td>自动模式会根据缩放比例选择等高距。若出现第二个数值，表示当前实际使用的较大等高距。放大地图可查看更多细节。</td><td lang="en">Auto picks a contour interval from the zoom. A second value shows the coarser interval in use until you zoom in.</td></tr>
+<tr id="LayerLow"><td><a href="#LayerLow">LayerLow</a></td><td>细节：低</td><td lang="en">Detail: Low</td></tr>
+<tr id="LayerNormal"><td><a href="#LayerNormal">LayerNormal</a></td><td>细节：中</td><td lang="en">Detail: Normal</td></tr>
+<tr id="LayerHigh"><td><a href="#LayerHigh">LayerHigh</a></td><td>细节：高</td><td lang="en">Detail: High</td></tr>
+<tr id="LayerDetailTip"><td><a href="#LayerDetailTip">LayerDetailTip</a></td><td>切换地图细节级别。降低级别可减少采样点和等高线线段的数量。</td><td lang="en">Cycle map detail: lower detail uses fewer samples and contour segments.</td></tr>
+<tr id="LayerDesign"><td><a href="#LayerDesign">LayerDesign</a></td><td>设计</td><td lang="en">DESIGN</td></tr>
+<tr id="LayerProposed"><td><a href="#LayerProposed">LayerProposed</a></td><td>设计等高线</td><td lang="en">Proposed</td></tr>
+<tr id="LayerPointsTip"><td><a href="#LayerPointsTip">LayerPointsTip</a></td><td>紫色等高线表示由设计点构成的设计面。</td><td lang="en">Design contours (purple): the surface the points make.</td></tr>
+<tr id="LayerStakesTip"><td><a href="#LayerStakesTip">LayerStakesTip</a></td><td>紫色等高线表示由标桩构成的设计面。</td><td lang="en">Design contours (purple): the surface the sticks make.</td></tr>
+<tr id="LayerCurves"><td><a href="#LayerCurves">LayerCurves</a></td><td>道路曲线</td><td lang="en">Curves</td></tr>
+<tr id="LayerCurvesTip"><td><a href="#LayerCurvesTip">LayerCurvesTip</a></td><td>显示弯道起点和终点（PC / PT）以及曲线上的圆环。设有超高的道路边缘与游戏网格采用相同的配色。红色表示需挖，蓝色表示需填，颜色越深表示深度越大，绿色表示已达标高。</td><td lang="en">Road bends: PC / PT points and curve rings. Banked road edges show cut / fill like the game&#x27;s grid: red = cut, blue = fill (darker = deeper), green = on grade.</td></tr>
+<tr id="LayerBank"><td><a href="#LayerBank">LayerBank</a></td><td>超高图</td><td lang="en">Bank diagram</td></tr>
+<tr id="LayerBankTip"><td><a href="#LayerBankTip">LayerBankTip</a></td><td>沿所选道路显示超高角。拖动标题栏可移动图表，双击可停靠，点击 Hide 可收起。</td><td lang="en">Show bank angle along the selected road. Drag its header to move it, double-click to dock, or use Hide to fold it.</td></tr>
+<tr id="LayerGrades"><td><a href="#LayerGrades">LayerGrades</a></td><td>坡度</td><td lang="en">Grades</td></tr>
+<tr id="LayerGradesTip"><td><a href="#LayerGradesTip">LayerGradesTip</a></td><td>按坡度给各段道路和场坪边线着色。绿色表示坡度合适（不超过 {0} %），黄色表示需谨慎（不超过 {1} %），红色表示过陡。可在设置中调整阈值（grade ok percent、grade max percent）。</td><td lang="en">Colour each road and pad leg by its grade: green works (up to {0} %), amber at your own risk (up to {1} %), red too steep. Set the limits in the settings (grade ok percent, grade max percent).</td></tr>
+<tr id="LayerVehicleGroup"><td><a href="#LayerVehicleGroup">LayerVehicleGroup</a></td><td>车辆</td><td lang="en">VEHICLE</td></tr>
+<tr id="LayerVehicle"><td><a href="#LayerVehicle">LayerVehicle</a></td><td>车辆预览</td><td lang="en">Vehicle</td></tr>
+<tr id="LayerVehicleTip"><td><a href="#LayerVehicleTip">LayerVehicleTip</a></td><td>在光标处按比例显示设计车辆（{0}）的占地范围和转弯所需的圆形空间。车辆自动对齐最近的道路。按住 Shift 并右键点击可固定或解除固定。非编辑模式下，右键点击可解除固定或隐藏预览。按住 Ctrl 滚动滚轮可旋转车辆，按住 Ctrl 并右键点击可重新对齐道路。用旁边的按钮选择车型。</td><td lang="en">The design vehicle ({0}) to scale at the cursor: its footprint and the circle it needs to turn round in. It lines up with the nearest road. Shift+right-click pins or releases it. Outside EDIT, right-click releases it or hides the preview. Ctrl+wheel turns it, Ctrl+right-click lines it up with the road again. The button beside it picks the vehicle.</td></tr>
+<tr id="LayerHaul"><td><a href="#LayerHaul">LayerHaul</a></td><td>铰接式自卸车</td><td lang="en">haul truck</td></tr>
+<tr id="LayerDump"><td><a href="#LayerDump">LayerDump</a></td><td>自卸卡车</td><td lang="en">dump truck</td></tr>
+<tr id="LayerLoader"><td><a href="#LayerLoader">LayerLoader</a></td><td>装载机</td><td lang="en">loader</td></tr>
+<tr id="LayerExcavator"><td><a href="#LayerExcavator">LayerExcavator</a></td><td>挖掘机</td><td lang="en">excavator</td></tr>
+<tr id="LayerPickup"><td><a href="#LayerPickup">LayerPickup</a></td><td>皮卡</td><td lang="en">pickup</td></tr>
+<tr id="LayerDozer"><td><a href="#LayerDozer">LayerDozer</a></td><td>推土机</td><td lang="en">dozer</td></tr>
+<tr id="LayerVehicleCycle"><td><a href="#LayerVehicleCycle">LayerVehicleCycle</a></td><td>左键点击选择下一种设计车辆，右键点击选择上一种。可选铰接式自卸车、自卸卡车、装载机、挖掘机、皮卡和推土机。所选车型会保存到设计车辆设置中。自定义轴距等尺寸仍适用于所选车型。</td><td lang="en">The design vehicle: click for the next one, right-click for the one before (haul truck, dump truck, loader, excavator, pickup, dozer). It is saved as the design vehicle setting. Your own sizes there (vehicle wheelbase m and the rest) still apply to whichever you pick.</td></tr>
+<tr id="LayerFollow"><td><a href="#LayerFollow">LayerFollow</a></td><td>沿道路对齐</td><td lang="en">Follow road</td></tr>
+<tr id="LayerFollowTip"><td><a href="#LayerFollowTip">LayerFollowTip</a></td><td>恢复车辆预览与最近道路的自动对齐。也可在地图上按住 Ctrl 并右键点击。</td><td lang="en">Return the vehicle overlay to auto-aligning with the nearest road (same as Ctrl+right-click on the map).</td></tr>
+<tr id="LayerOpacity"><td><a href="#LayerOpacity">LayerOpacity</a></td><td>不透明度</td><td lang="en">OPACITY</td></tr>
+<tr id="LayerTerrainAlpha"><td><a href="#LayerTerrainAlpha">LayerTerrainAlpha</a></td><td>地面 </td><td lang="en">Ground </td></tr>
+<tr id="LayerDesignAlpha"><td><a href="#LayerDesignAlpha">LayerDesignAlpha</a></td><td>设计 </td><td lang="en">Design </td></tr>
+<tr id="LayerLabelAlpha"><td><a href="#LayerLabelAlpha">LayerLabelAlpha</a></td><td>标注 </td><td lang="en">Labels </td></tr>
+<tr id="LayerTerrainTip"><td><a href="#LayerTerrainTip">LayerTerrainTip</a></td><td>调整棕色地面等高线的不透明度。编辑时再减半。左键点击依次切换 100 / 75 / 50 / 25 %，右键点击返回上一级。</td><td lang="en">How solid the ground layers are: the brown contours (half again in EDIT). Click: 100 / 75 / 50 / 25 %; right-click goes back.</td></tr>
+<tr id="LayerDesignTip"><td><a href="#LayerDesignTip">LayerDesignTip</a></td><td>调整设计线、场坪、标桩、设计等高线、挖填等值线、挖填着色、坡度、道路边缘、路段和坡道范围的不透明度。左键点击依次切换 100 / 75 / 50 / 25 %，右键点击返回上一级。</td><td lang="en">How solid the design is: its lines, pads, sticks, proposed and cut / fill contours, cut / fill tint, grades, road edges, stretches and the ramp range. Click: 100 / 75 / 50 / 25 %; right-click goes back.</td></tr>
+<tr id="LayerLabelTip"><td><a href="#LayerLabelTip">LayerLabelTip</a></td><td>调整文字标注、网格、道路线形及其圆环和弯道警告的不透明度。地面和设计上的标注还受相应图层的不透明度影响。左键点击依次切换 100 / 75 / 50 / 25 %，右键点击返回上一级。</td><td lang="en">How solid the annotations are: every label, the grid, the alignment path and its rings, and the bend warnings. Labels on the ground or design take both. Click: 100 / 75 / 50 / 25 %; right-click goes back.</td></tr>
+<tr id="LayerShowMap"><td><a href="#LayerShowMap">LayerShowMap</a></td><td>在地图上显示</td><td lang="en">Show on the map</td></tr>
+<tr id="LayerHideMap"><td><a href="#LayerHideMap">LayerHideMap</a></td><td>在地图上隐藏</td><td lang="en">Hide on the map</td></tr>
+<tr id="LayerShowWorld"><td><a href="#LayerShowWorld">LayerShowWorld</a></td><td>在场景中显示</td><td lang="en">Show in the world</td></tr>
+<tr id="LayerHideWorld"><td><a href="#LayerHideWorld">LayerHideWorld</a></td><td>在场景中隐藏</td><td lang="en">Hide in the world</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-Qty">工程量与挖填方 · Quantities and cut/fill</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="QtyEarthwork"><td><a href="#QtyEarthwork">QtyEarthwork</a></td><td>土方工程</td><td lang="en">EARTHWORK</td></tr>
@@ -250,7 +296,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="MapVolume"><td><a href="#MapVolume">MapVolume</a></td><td>体积单位</td><td lang="en">Volume units</td></tr>
 <tr id="MapVolumeTip"><td><a href="#MapVolumeTip">MapVolumeTip</a></td><td>自动模式跟随读数单位（公制 m3，英制 yd3）。也可直接指定 m3 或 yd3。</td><td lang="en">Auto follows readout units (metric m3, standard yd3). Choose m3 or yd3 to override.</td></tr>
 <tr id="MapLanguage"><td><a href="#MapLanguage">MapLanguage</a></td><td>语言（试行）</td><td lang="en">Language (pilot)</td></tr>
-<tr id="MapLanguageTip"><td><a href="#MapLanguageTip">MapLanguageTip</a></td><td>en 为英语。zh-CN 为简体中文，适用于绘图控件和部分测量信息栏读数。缺少译文或字形时显示英语。</td><td lang="en">en = English. zh-CN = Simplified Chinese for drawing controls and selected survey slip readings. Missing text or glyphs use English.</td></tr>
+<tr id="MapLanguageTip"><td><a href="#MapLanguageTip">MapLanguageTip</a></td><td>en 为英语。zh-CN 为简体中文试行版，涵盖地图工具、图层、土方量和测量读数。缺少译文或字形时显示英语。</td><td lang="en">en = English. zh-CN = Simplified Chinese preview for map tools, layers, earthwork and survey readings. Missing text or glyphs use English.</td></tr>
 <tr id="MapCorner"><td><a href="#MapCorner">MapCorner</a></td><td>HUD 位置</td><td lang="en">HUD corner</td></tr>
 <tr id="MapCornerTip"><td><a href="#MapCornerTip">MapCornerTip</a></td><td>测量信息栏显示在屏幕的哪个角落。</td><td lang="en">Corner of the screen for the survey slip.</td></tr>
 <tr id="MapStep"><td><a href="#MapStep">MapStep</a></td><td>编辑步长</td><td lang="en">Edit step</td></tr>
@@ -270,7 +316,9 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="MapGuestView"><td><a href="#MapGuestView">MapGuestView</a></td><td>选择并查看主机的游戏标桩。</td><td lang="en">Select and inspect the host&#x27;s game stakes.</td></tr>
 <tr id="MapGuestEdit"><td><a href="#MapGuestEdit">MapGuestEdit</a></td><td>只有主机能在 S&amp;D 中编辑游戏标桩。获准的玩家可以使用游戏自带的标桩工具。</td><td lang="en">Only the host can edit game stakes in S&amp;D. Guests can use the game&#x27;s stick tool where allowed.</td></tr>
 <tr id="MapMinimap"><td><a href="#MapMinimap">MapMinimap</a></td><td>小地图线条</td><td lang="en">Minimap lines</td></tr>
-<tr id="MapMinimapTip"><td><a href="#MapMinimapTip">MapMinimapTip</a></td><td>在测量单的小地图上显示道路和场坪轮廓。地图上已隐藏的要素仍然隐藏。</td><td lang="en">Show road lines and pad outlines on the survey slip. Hidden map elements stay hidden.</td></tr>
+<tr id="MapMinimapTip"><td><a href="#MapMinimapTip">MapMinimapTip</a></td><td>在测量信息栏的小地图上显示道路和场坪轮廓。地图上已隐藏的要素仍然隐藏。</td><td lang="en">Show road lines and pad outlines on the survey slip. Hidden map elements stay hidden.</td></tr>
+<tr id="MapOn"><td><a href="#MapOn">MapOn</a></td><td>开启</td><td lang="en">On</td></tr>
+<tr id="MapOff"><td><a href="#MapOff">MapOff</a></td><td>关闭</td><td lang="en">Off</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-Source">设计来源 · Design source</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="SourceBackTip"><td><a href="#SourceBackTip">SourceBackTip</a></td><td>切换回已配置的设计布局。请先完成或取消当前绘制。</td><td lang="en">Switch back to the configured layout. Finish or cancel any drawing first.</td></tr>

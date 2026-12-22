@@ -4231,6 +4231,48 @@ static void TestKeysCardLayer() {
     }
 }
 
+static void TestLocalizedLayers() {
+    using namespace l10n;
+    Rig r; r.Left();
+    language = settings_spec::LanguageIndex("zh-CN");
+    CHECK(!strcmp(Resolve(LayerContours, nullptr).text, "Contours"));
+    const char* path = "C:/Windows/Fonts/msyh.ttc";
+    if (GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES) {
+        auto* face = ImGui::GetIO().Fonts->AddFontFromFileTTF(path, 16);
+        r.Frame();
+        Sentence t{language};
+        for (auto msg : {LayerGround, LayerDesign, LayerGradesTip, LayerOpacity, LayerVehicleCycle,
+                         LayerTerrainTip, LayerDesignTip, LayerLabelTip, LayerStepTip, LayerHideWorld, LayerHideMap,
+                         MapGuestView, MapGuestEdit, MapMinimap, MapMinimapTip})
+            CHECK(Resolve(msg, nullptr).font == face);
+        const Message presets[] = {LayerHaul, LayerDump, LayerLoader, LayerExcavator, LayerPickup, LayerDozer};
+        static_assert(std::size(presets) == turn::kPresets);
+        for (int i = 0; i < turn::kPresets; ++i) {
+            CHECK(!strcmp(presets[i].text[0], turn::kPreset[i].name));
+            CHECK(Format(LayerVehicleTip, nullptr, {t(presets[i])}).font == face);
+        }
+        CHECK(Format(LayerGradesTip, nullptr, {"4.5", "11"}).text == t(LayerGradesTip, {"4.5", "11"}));
+        const auto* mini = mapview::UnitsCaption(*settings_spec::FindSpec("minimap lines"));
+        CHECK(mini && t(mini->label) == t(MapMinimap));
+    }
+    CHECK(OpenColourMenu(r, 0) && PressIn(r, Popup(), "Hide on the map##dmM"));
+    CHECK(r.st.mapHide.Has(0) && !r.in.worldHide.Has(0));
+    CHECK(OpenColourMenu(r, 0) && PressIn(r, Popup(), "Show on the map##dmM"));
+    CHECK(!r.st.mapHide.Has(0));
+    CHECK(OpenColourMenu(r, 0) && PressIn(r, Popup(), "Hide in the world##dmW"));
+    CHECK(CountKind(r, MapEvent::World, 0) == 1 && !r.st.mapHide.Has(0));
+    r.st.step = 0;  // exercise Auto explicitly, the normal starting interval is 0.5 m
+    CHECK(r.Button("###mlay"));
+    CHECK(PressIn(r, Popup(), "Contours") && !r.st.contours);
+    CHECK(PressIn(r, Popup(), "Step auto##step") && r.st.step == 1);
+    CHECK(PressIn(r, Popup(), "Detail: Normal") && r.st.detail == map_perf::Detail::High);
+    CHECK(PressIn(r, Popup(), "Ground###opg") && r.st.terrainOpacity == .75f);
+    CHECK(r.st.designOpacity == 1 && r.st.annotationOpacity == 1);
+    CHECK(PressIn(r, Popup(), "haul truck >##vp") && r.Count(MapEvent::Vehicle) == 1);
+    language = 0;
+    r.Frame(2);
+    CHECK(PressIn(r, Popup(), "Ground###opg") && r.st.terrainOpacity == .5f);
+}
 static void TestLocalizedMapControls() {
     using namespace l10n;
     Rig r;
@@ -5839,6 +5881,7 @@ static const Case kCases[] = {
     CASE(TestEditNoneAndCancel),
     CASE(TestManualHeightDisplay),
     CASE(TestKeysCardLayer),
+    CASE(TestLocalizedLayers),
     CASE(TestLocalizedMapControls),
     CASE(TestSourceSelector),
     CASE(TestKeybindsPanel),

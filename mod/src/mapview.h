@@ -4908,7 +4908,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     }
                     snprintf(lab, sizeof lab, "Zoom to %s##dmZ", SlotLabel(in, ca).c_str());
                     if (item(lab, !all.empty())) menuZoom=all;
-                    if (item(off ? "Show on the map##dmM" : "Hide on the map##dmM")) {
+                    if (LocalWidget(off ? "Show on the map##dmM" : "Hide on the map##dmM",
+                                    off ? l10n::LayerShowMap : l10n::LayerHideMap, [&](const char* id) { return item(id); })) {
                         st.mapHide.Toggle(ca);
                         if (!off) {                          // now hidden: nothing of it stays selected or active
                             st.multi.erase(std::remove_if(st.multi.begin(), st.multi.end(), [&](const StickRef& r) { return r.area == ca; }), st.multi.end());
@@ -4923,7 +4924,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             if (st.addColour == ca) st.addColour = -1;
                         }
                     }
-                    if (item(wOff ? "Show in the world##dmW" : "Hide in the world##dmW")) { MapEvent e{MapEvent::World}; e.area = ca; st.events.push_back(e); }
+                    if (LocalWidget(wOff ? "Show in the world##dmW" : "Hide in the world##dmW",
+                                    wOff ? l10n::LayerShowWorld : l10n::LayerHideWorld, [&](const char* id) { return item(id); })) { MapEvent e{MapEvent::World}; e.area = ca; st.events.push_back(e); }
                     ImGui::BeginDisabled(!st.edit && !localColours);
                     snprintf(lab, sizeof lab, lk ? "Unlock %s##dmL" : "Lock %s (stops edits)##dmL", SlotLabel(in, ca).c_str());
                     if (item(lab, !in.independent || !all.empty())) {
@@ -5304,35 +5306,40 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             Tip(l10n::QtyTintTip);
             if (BeginToolMenu("Layers  v###mlay", "##m_layers", false, full, &used, menuW, false, BarCaption(l10n::QtyLayers))) {
                 const float full = menuW; float used = 0;
-                ToolGroup("GROUND", full, &used, true);
-                if (Tool("Contours", st.contours, full, &used)) st.contours = !st.contours; Tip("Ground contours (brown). The step button sets the interval.");
+                using namespace l10n;
+                auto group = [&](Message msg) {
+                    const auto caption = Resolve(msg, fBold);
+                    ToolGroup(caption.text, full, &used, true, 0, caption.font);
+                };
+                group(LayerGround);
+                if (LocalTool("Contours", LayerContours, st.contours, full, &used)) st.contours = !st.contours; Tip(LayerContoursTip);
                 static constexpr double intervals[] = {0, 0.5, 1, 2, 5};
                 st.step = std::clamp(st.step, 0, 4);
-                char stepLab[40];                              // the interval asked for, and the one drawn when that is coarser
-                if (st.step > 0 && st.egStep > st.egWant + 1e-9 && st.egWant > 0) snprintf(stepLab, sizeof stepLab, "Step %.3g > %.3g##step", readout::Length(intervals[st.step]), readout::Length(st.egStep));
-                else if (st.step) snprintf(stepLab, sizeof stepLab, "Step %.3g##step", readout::Length(intervals[st.step]));
-                else snprintf(stepLab, sizeof stepLab, "Step auto##step");
-                if (Tool(stepLab, false, full, &used, "Step 0.5 > 0.5")) st.step = (st.step + 1) % 5;
+                // Keep the requested and drawn intervals in display units, including the original button ID.
+                const auto step = PreviewNumber(readout::Length(intervals[st.step]), "%.3g");
+                const auto shown = st.egStep > st.egWant + 1e-9 && st.egWant > 0
+                    ? step + " > " + PreviewNumber(readout::Length(st.egStep), "%.3g") : step;
+                const bool advance = st.step ? LocalValueTool(LayerStep, shown.c_str(), "##step", false, full, &used, "Step 0.5 > 0.5")
+                                             : LocalTool("Step auto##step", LayerAuto, false, full, &used, "Step 0.5 > 0.5");
+                if (advance) st.step = (st.step + 1) % 5;
                 else if (ToolBack()) st.step = (st.step + 4) % 5;
-                Tip("Auto picks a contour interval from the zoom. A second value shows the coarser interval in use until you zoom in.");
-                static const char* const detailLabels[] = {"Detail: Low", "Detail: Normal", "Detail: High"};
-                if (Tool(detailLabels[int(st.detail)], false, full, &used, "Detail: Normal")) { st.detail = map_perf::Detail((int(st.detail) + 1) % 3); st.egDirty = st.fgDirty = st.cfDirty = true; }
+                Tip(LayerStepTip);
+                static constexpr Message detailLabels[] = {LayerLow, LayerNormal, LayerHigh};
+                const auto detail = detailLabels[int(st.detail)];
+                if (LocalTool(detail.text[0], detail, false, full, &used, "Detail: Normal")) { st.detail = map_perf::Detail((int(st.detail) + 1) % 3); st.egDirty = st.fgDirty = st.cfDirty = true; }
                 else if (ToolBack()) { st.detail = map_perf::Detail((int(st.detail) + 2) % 3); st.egDirty = st.fgDirty = st.cfDirty = true; }
-                Tip("Cycle map detail: lower detail uses fewer samples and contour segments.");
-                ToolGroup("DESIGN", full, &used, true);
-                if (Tool("Proposed", st.proposed, full, &used)) st.proposed = !st.proposed; Tip(in.independent ? "Design contours (purple): the surface the points make." : "Design contours (purple): the surface the sticks make.");
-                if (Tool("Curves", st.curves, full, &used)) st.curves = !st.curves; Tip("Road bends: PC / PT points and curve rings. Banked road edges show cut / fill like the game's grid: red = cut, blue = fill (darker = deeper), green = on grade.");
-                if (Tool("Bank diagram##se", st.bankPanel, full, &used)) st.bankPanel = !st.bankPanel;
-                Tip("Show bank angle along the selected road. Drag its header to move it, double-click to dock, or use Hide to fold it.");
-                if (Tool("Grades##gr", st.grades, full, &used)) st.grades = !st.grades;
-                {
-                    char tt[320];
-                    snprintf(tt, sizeof tt, "Colour each road and pad leg by its grade: green works (up to %g %%), amber at your own risk (up to %g %%), "
-                             "red too steep. Set the limits in the settings (grade ok percent, grade max percent).", in.grades.okPct, in.grades.maxPct);
-                    Tip(tt);
+                Tip(LayerDetailTip);
+                group(LayerDesign);
+                if (LocalTool("Proposed", LayerProposed, st.proposed, full, &used)) st.proposed = !st.proposed; Tip(in.independent ? LayerPointsTip : LayerStakesTip);
+                if (LocalTool("Curves", LayerCurves, st.curves, full, &used)) st.curves = !st.curves; Tip(LayerCurvesTip);
+                if (LocalTool("Bank diagram##se", LayerBank, st.bankPanel, full, &used)) st.bankPanel = !st.bankPanel;
+                Tip(LayerBankTip);
+                if (LocalTool("Grades##gr", LayerGrades, st.grades, full, &used)) st.grades = !st.grades;
+                if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) {
+                    const auto tip = Format(LayerGradesTip, fLabel, {PreviewNumber(in.grades.okPct, "%g"), PreviewNumber(in.grades.maxPct, "%g")});
+                    TipNow(tip.text.c_str(), false, tip.font);
                 }
-                const auto cutGroup = l10n::Resolve(l10n::QtyGroup, fBold);
-                ToolGroup(cutGroup.text, full, &used, true, 0, cutGroup.font);
+                group(QtyGroup);
                 if (LocalTool("Cut / fill", l10n::QtyLayer, st.tint, full, &used)) st.tint = !st.tint; Tip(l10n::QtyLayerTip);
                 if (in.original) {                                 // always there with a capture, so nothing after it moves
                     ImGui::BeginDisabled(!st.tint && !st.cfContours);
@@ -5360,40 +5367,36 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     if (LocalTool("C/F lines##cf", l10n::QtyLines, st.cfContours, full, &used)) { st.cfContours = !st.cfContours; st.cfDirty = true; }
                     Tip(l10n::QtyLinesTip);
                 }
-                ToolGroup("VEHICLE", full, &used, true);
-                if (Tool("Vehicle##veh", st.vehicle, full, &used)) { st.vehicle = !st.vehicle; st.vPinned = false; st.vAngle = std::numeric_limits<double>::quiet_NaN(); }
+                group(LayerVehicleGroup);
+                if (LocalTool("Vehicle##veh", LayerVehicle, st.vehicle, full, &used)) { st.vehicle = !st.vehicle; st.vPinned = false; st.vAngle = std::numeric_limits<double>::quiet_NaN(); }
                 {
-                    char tt[400];
-                    snprintf(tt, sizeof tt, "The design vehicle (%s) to scale at the cursor: its footprint and the circle it needs to turn round in. "
-                             "It lines up with the nearest road. Shift+right-click pins or releases it. Outside EDIT, right-click releases it or hides the preview. "
-                             "Ctrl+wheel turns it, Ctrl+right-click lines it up with the road again. The button beside it picks the vehicle.", VehicleOf(in).name);
-                    Tip(tt);
-                }
-                {                                              // the design vehicle: click for the next preset, right-click the one before
+                    static constexpr Message names[] = {LayerHaul, LayerDump, LayerLoader, LayerExcavator, LayerPickup, LayerDozer};
+                    static_assert(std::size(names) == turn::kPresets);
                     const int cur = std::max(0, turn::Find(VehicleOf(in).name));
-                    char lab[48]; snprintf(lab, sizeof lab, "%s >##vp", turn::kPreset[cur].name);
+                    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) {
+                        const auto tip = Compose(fLabel, [&](Sentence& t) { return t(LayerVehicleTip, {t(names[cur])}); });
+                        TipNow(tip.text.c_str(), false, tip.font);
+                    }
                     int pick = -1;
-                    if (Tool(lab, false, full, &used, "dump truck >")) pick = (cur + 1) % turn::kPresets;
+                    if (LocalValueTool(names[cur], " >", "##vp", false, full, &used, "dump truck >")) pick = (cur + 1) % turn::kPresets;
                     else if (ToolBack()) pick = (cur + turn::kPresets - 1) % turn::kPresets;
                     if (pick >= 0) { MapEvent e{MapEvent::Vehicle}; e.area = pick; st.events.push_back(e); }
-                    Tip("The design vehicle: click for the next one, right-click for the one before (haul truck, dump truck, loader, excavator, "
-                        "pickup, dozer). It is saved as the design vehicle setting. Your own sizes there (vehicle wheelbase m and the rest) still "
-                        "apply to whichever you pick.");
+                    Tip(LayerVehicleCycle);
                 }
                 if (st.vehicle && std::isfinite(st.vAngle)) {
-                    if (Tool("Follow road##vfollow", false, full, &used))
+                    if (LocalTool("Follow road##vfollow", LayerFollow, false, full, &used))
                         st.vAngle = std::numeric_limits<double>::quiet_NaN();
-                    Tip("Return the vehicle overlay to auto-aligning with the nearest road (same as Ctrl+right-click on the map).");
+                    Tip(LayerFollowTip);
                 }
-                ToolGroup("OPACITY", full, &used, true);
+                group(LayerOpacity);
                 {                                              // 100 / 75 / 50 / 25 %: click for the next, right-click for the one before
-                    struct { const char* name; const char* id; float* v; const char* tip; } rows[3] = {
-                        {"Ground", "###opg", &st.terrainOpacity, "How solid the ground layers are: the brown contours (half again in EDIT). Click: 100 / 75 / 50 / 25 %; right-click goes back."},
-                        {"Design", "###opd", &st.designOpacity, "How solid the design is: its lines, pads, sticks, proposed and cut / fill contours, cut / fill tint, grades, road edges, stretches and the ramp range. Click: 100 / 75 / 50 / 25 %; right-click goes back."},
-                        {"Labels", "###opl", &st.annotationOpacity, "How solid the annotations are: every label, the grid, the alignment path and its rings, and the bend warnings. Labels on the ground or design take both. Click: 100 / 75 / 50 / 25 %; right-click goes back."}};
+                    struct { Message name; const char* id; float* v; Message tip; } rows[] = {
+                        {LayerTerrainAlpha, "###opg", &st.terrainOpacity, LayerTerrainTip},
+                        {LayerDesignAlpha, "###opd", &st.designOpacity, LayerDesignTip},
+                        {LayerLabelAlpha, "###opl", &st.annotationOpacity, LayerLabelTip}};
                     for (auto& r : rows) {
-                        char lab[40]; snprintf(lab, sizeof lab, "%s %d%%%s", r.name, int(std::lround(map_perf::Opacity(*r.v) * 100)), r.id);
-                        if (Tool(lab, false, full, &used, "Design 100%")) *r.v = map_perf::NextOpacity(*r.v);
+                        const auto value = std::to_string(std::lround(map_perf::Opacity(*r.v) * 100)) + "%";
+                        if (LocalValueTool(r.name, value.c_str(), r.id, false, full, &used, "Design 100%")) *r.v = map_perf::NextOpacity(*r.v);
                         else if (ToolBack()) *r.v = map_perf::PrevOpacity(*r.v);
                         Tip(r.tip);
                     }
@@ -5838,7 +5841,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         const settings_spec::Choices ch = settings_spec::ChoicesFor(spec.name);
                         if (ch.isBool) {
                             bool on = current == "on";
-                            if (ImGui::Checkbox(on ? "On###b" : "Off###b", &on)) apply(on ? "on" : "off");
+                            if (LocalWidget(on ? "On###b" : "Off###b", on ? l10n::MapOn : l10n::MapOff,
+                                            [&](const char* label) { return ImGui::Checkbox(label, &on); }))
+                                apply(on ? "on" : "off");
                         } else if (ch.count > 0 && ch.count <= 2) {
                             for (int i = 0; i < ch.count; i++) {
                                 if (i) ImGui::SameLine();

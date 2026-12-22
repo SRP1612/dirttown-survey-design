@@ -777,7 +777,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** On a surveyed slope change contour Step and Detail, zoom out, then return to the previous zoom.
 - **Expect** A coarser drawn interval is identified when needed. Turning off contours leaves the design intact.
-- **UI and guide capture** Show the requested and drawn step together with contour labels at both zoom levels.
+- **UI and guide capture** Show the requested and drawn step together with contour labels at both zoom levels. In zh-CN change 地面 to 50% under 不透明度. Verify the design stays at 100%. Compare vehicle presets and right-click back to the first one.
 
 ### Map visibility and picking
 
@@ -785,7 +785,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Hide one of two nearby colours on the map. Try picking the hidden road, compare quantities, then restore it.
 - **Expect** Hidden points cannot be picked or snapped to. Totals still include the hidden colour.
-- **UI and guide capture** Capture the legend state and visible neighbour. Distinguish map hiding from the world swatch.
+- **UI and guide capture** Capture the legend state and visible neighbour. Distinguish map hiding from the world swatch. In zh-CN compare 在地图上隐藏 with 在场景中隐藏 and restore both.
 
 ### Measure two locations and a road
 

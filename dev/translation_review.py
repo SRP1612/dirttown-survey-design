@@ -10,6 +10,7 @@ OUTPUT = ROOT / "mod/build/zh-CN-review.html"
 SITE = ROOT / "docs" / OUTPUT.name
 GROUPS = {
     "Slip": "测量读数 · Survey slip",
+    "Layer": "图层与可见性 · Layers and visibility",
     "Qty": "工程量与挖填方 · Quantities and cut/fill",
     "Map": "地图 · Map",
     "Source": "设计来源 · Design source",

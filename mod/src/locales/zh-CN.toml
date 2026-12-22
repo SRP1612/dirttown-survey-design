@@ -309,7 +309,7 @@ MapReadoutTip = { source = "Metric (m, cm, m2, km/h) or standard (ft, in, ft2, m
 MapVolume = { source = "Volume units", text = "体积单位" }
 MapVolumeTip = { source = "Auto follows readout units (metric m3, standard yd3). Choose m3 or yd3 to override.", text = "自动模式跟随读数单位（公制 m3，英制 yd3）。也可直接指定 m3 或 yd3。" }
 MapLanguage = { source = "Language (pilot)", text = "语言（试行）" }
-MapLanguageTip = { source = "en = English. zh-CN = Simplified Chinese for drawing controls and selected survey slip readings. Missing text or glyphs use English.", text = "en 为英语。zh-CN 为简体中文，适用于绘图控件和部分测量信息栏读数。缺少译文或字形时显示英语。" }
+MapLanguageTip = { source = "en = English. zh-CN = Simplified Chinese preview for map tools, layers, earthwork and survey readings. Missing text or glyphs use English.", text = "en 为英语。zh-CN 为简体中文试行版，涵盖地图工具、图层、土方量和测量读数。缺少译文或字形时显示英语。" }
 MapCorner = { source = "HUD corner", text = "HUD 位置" }
 MapCornerTip = { source = "Corner of the screen for the survey slip.", text = "测量信息栏显示在屏幕的哪个角落。" }
 MapStep = { source = "Edit step", text = "编辑步长" }
@@ -461,6 +461,55 @@ QtyDesign = { source = "DESIGN", text = "设计面" }
 MapGuestView = { source = "Select and inspect the host's game stakes.", text = "选择并查看主机的游戏标桩。" }
 MapGuestEdit = { source = "Only the host can edit game stakes in S&D. Guests can use the game's stick tool where allowed.", text = "只有主机能在 S&D 中编辑游戏标桩。获准的玩家可以使用游戏自带的标桩工具。" }
 MapMinimap = { source = "Minimap lines", text = "小地图线条" }
-MapMinimapTip = { source = "Show road lines and pad outlines on the survey slip. Hidden map elements stay hidden.", text = "在测量单的小地图上显示道路和场坪轮廓。地图上已隐藏的要素仍然隐藏。" }
+MapMinimapTip = { source = "Show road lines and pad outlines on the survey slip. Hidden map elements stay hidden.", text = "在测量信息栏的小地图上显示道路和场坪轮廓。地图上已隐藏的要素仍然隐藏。" }
 SlipLite = { source = "LITE", text = "精简" }
 SlipFull = { source = "FULL", text = "完整" }
+
+# Map layers and visibility
+LayerGround = { source = "GROUND", text = "地面" }
+LayerContours = { source = "Contours", text = "等高线" }
+LayerContoursTip = { source = "Ground contours (brown). The step button sets the interval.", text = "棕色线表示地面等高线。点击“等高距”设置相邻等高线的高差。" }
+LayerStep = { source = "Step ", text = "等高距 " }
+LayerAuto = { source = "Step auto", text = "等高距 自动" }
+LayerStepTip = { source = "Auto picks a contour interval from the zoom. A second value shows the coarser interval in use until you zoom in.", text = "自动模式会根据缩放比例选择等高距。若出现第二个数值，表示当前实际使用的较大等高距。放大地图可查看更多细节。" }
+LayerLow = { source = "Detail: Low", text = "细节：低" }
+LayerNormal = { source = "Detail: Normal", text = "细节：中" }
+LayerHigh = { source = "Detail: High", text = "细节：高" }
+LayerDetailTip = { source = "Cycle map detail: lower detail uses fewer samples and contour segments.", text = "切换地图细节级别。降低级别可减少采样点和等高线线段的数量。" }
+LayerDesign = { source = "DESIGN", text = "设计" }
+LayerProposed = { source = "Proposed", text = "设计等高线" }
+LayerPointsTip = { source = "Design contours (purple): the surface the points make.", text = "紫色等高线表示由设计点构成的设计面。" }
+LayerStakesTip = { source = "Design contours (purple): the surface the sticks make.", text = "紫色等高线表示由标桩构成的设计面。" }
+LayerCurves = { source = "Curves", text = "道路曲线" }
+LayerCurvesTip = { source = "Road bends: PC / PT points and curve rings. Banked road edges show cut / fill like the game's grid: red = cut, blue = fill (darker = deeper), green = on grade.", text = "显示弯道起点和终点（PC / PT）以及曲线上的圆环。设有超高的道路边缘与游戏网格采用相同的配色。红色表示需挖，蓝色表示需填，颜色越深表示深度越大，绿色表示已达标高。" }
+LayerBank = { source = "Bank diagram", text = "超高图" }
+LayerBankTip = { source = "Show bank angle along the selected road. Drag its header to move it, double-click to dock, or use Hide to fold it.", text = "沿所选道路显示超高角。拖动标题栏可移动图表，双击可停靠，点击 Hide 可收起。" }
+LayerGrades = { source = "Grades", text = "坡度" }
+LayerGradesTip = { source = "Colour each road and pad leg by its grade: green works (up to {0} %), amber at your own risk (up to {1} %), red too steep. Set the limits in the settings (grade ok percent, grade max percent).", text = "按坡度给各段道路和场坪边线着色。绿色表示坡度合适（不超过 {0} %），黄色表示需谨慎（不超过 {1} %），红色表示过陡。可在设置中调整阈值（grade ok percent、grade max percent）。" }
+LayerVehicleGroup = { source = "VEHICLE", text = "车辆" }
+LayerVehicle = { source = "Vehicle", text = "车辆预览" }
+LayerVehicleTip = { source = "The design vehicle ({0}) to scale at the cursor: its footprint and the circle it needs to turn round in. It lines up with the nearest road. Shift+right-click pins or releases it. Outside EDIT, right-click releases it or hides the preview. Ctrl+wheel turns it, Ctrl+right-click lines it up with the road again. The button beside it picks the vehicle.", text = "在光标处按比例显示设计车辆（{0}）的占地范围和转弯所需的圆形空间。车辆自动对齐最近的道路。按住 Shift 并右键点击可固定或解除固定。非编辑模式下，右键点击可解除固定或隐藏预览。按住 Ctrl 滚动滚轮可旋转车辆，按住 Ctrl 并右键点击可重新对齐道路。用旁边的按钮选择车型。" }
+LayerHaul = { source = "haul truck", text = "铰接式自卸车" }
+LayerDump = { source = "dump truck", text = "自卸卡车" }
+LayerLoader = { source = "loader", text = "装载机" }
+LayerExcavator = { source = "excavator", text = "挖掘机" }
+LayerPickup = { source = "pickup", text = "皮卡" }
+LayerDozer = { source = "dozer", text = "推土机" }
+LayerVehicleCycle = { source = "The design vehicle: click for the next one, right-click for the one before (haul truck, dump truck, loader, excavator, pickup, dozer). It is saved as the design vehicle setting. Your own sizes there (vehicle wheelbase m and the rest) still apply to whichever you pick.", text = "左键点击选择下一种设计车辆，右键点击选择上一种。可选铰接式自卸车、自卸卡车、装载机、挖掘机、皮卡和推土机。所选车型会保存到设计车辆设置中。自定义轴距等尺寸仍适用于所选车型。" }
+LayerFollow = { source = "Follow road", text = "沿道路对齐" }
+LayerFollowTip = { source = "Return the vehicle overlay to auto-aligning with the nearest road (same as Ctrl+right-click on the map).", text = "恢复车辆预览与最近道路的自动对齐。也可在地图上按住 Ctrl 并右键点击。" }
+LayerOpacity = { source = "OPACITY", text = "不透明度" }
+LayerTerrainAlpha = { source = "Ground ", text = "地面 " }
+LayerDesignAlpha = { source = "Design ", text = "设计 " }
+LayerLabelAlpha = { source = "Labels ", text = "标注 " }
+LayerTerrainTip = { source = "How solid the ground layers are: the brown contours (half again in EDIT). Click: 100 / 75 / 50 / 25 %; right-click goes back.", text = "调整棕色地面等高线的不透明度。编辑时再减半。左键点击依次切换 100 / 75 / 50 / 25 %，右键点击返回上一级。" }
+LayerDesignTip = { source = "How solid the design is: its lines, pads, sticks, proposed and cut / fill contours, cut / fill tint, grades, road edges, stretches and the ramp range. Click: 100 / 75 / 50 / 25 %; right-click goes back.", text = "调整设计线、场坪、标桩、设计等高线、挖填等值线、挖填着色、坡度、道路边缘、路段和坡道范围的不透明度。左键点击依次切换 100 / 75 / 50 / 25 %，右键点击返回上一级。" }
+LayerLabelTip = { source = "How solid the annotations are: every label, the grid, the alignment path and its rings, and the bend warnings. Labels on the ground or design take both. Click: 100 / 75 / 50 / 25 %; right-click goes back.", text = "调整文字标注、网格、道路线形及其圆环和弯道警告的不透明度。地面和设计上的标注还受相应图层的不透明度影响。左键点击依次切换 100 / 75 / 50 / 25 %，右键点击返回上一级。" }
+LayerShowMap = { source = "Show on the map", text = "在地图上显示" }
+LayerHideMap = { source = "Hide on the map", text = "在地图上隐藏" }
+LayerShowWorld = { source = "Show in the world", text = "在场景中显示" }
+LayerHideWorld = { source = "Hide in the world", text = "在场景中隐藏" }
+
+# Settings switches
+MapOn = { source = "On", text = "开启" }
+MapOff = { source = "Off", text = "关闭" }
