@@ -6,6 +6,9 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 
 ## Unreleased
 
+- **Simplified Chinese preview (简体中文试行版).** Open **Settings > Units & HUD > Language (pilot)** and choose **zh-CN**. English remains the default and appears for untranslated text or missing characters. Feedback is welcome on [#51](https://github.com/SRP1612/dirttown-survey-design/issues/51).
+  在地图中打开 **Settings > Units & HUD > Language (pilot)**，选择 **zh-CN**。如需切回英语，请选择 **设置 > 单位与 HUD > 语言（试行） > en**。欢迎反馈翻译问题。
+
 - **Host moves and heights reach guests.** While hosting, moving stakes, changing heights, Move All, ramps and Undo in S&D now send the changed colour to everyone, with or without the mod. Before, guests kept the old stakes until that colour was next edited with the game's own stick tool.
 - **Auto sync after someone drops or rejoins (experimental).** A leftover connection no longer blocks later guests, and a guest who reconnects in another slot picks the host's design up again. Auto sync now accepts a downloaded custom map when the guest's folder name differs from the host's. Manual snapshots can still report a site mismatch.
 
