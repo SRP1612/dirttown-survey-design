@@ -20,7 +20,9 @@ For a new snapshot, reconcile the intended threads and working files, then run
 with the actual number and keep the archives unchanged. Use the test-build skill
 for authorized installs of the archived edition, normally Complete.
 The owner tests first. Keep the build local until the owner approves distributing
-that number. Use `beta --dropbox B001` only for that approved set. A changed
+that number. Before sharing, follow the [download scan](../../../dev/RELEASING.md#download-scan)
+for the exact ZIPs and extracted files. Keep the results private and stop
+distribution on a blocked candidate. Use `beta --dropbox B001` only for that approved set. A changed
 package gets a new number and another owner test. Volunteers play freely.
 Use `beta --inbox` for private upload hints. Keep Discord posts, membership
 and public publication separate.
@@ -94,13 +96,29 @@ it as experimental and ask players what the host and guests see after reconnecti
 Keep deferred findings and their target version separate from verified fixes.
 Major launch approvals require an evidence reference on the checked line.
 
+## Live page corrections between releases
+
+For a requested website or Nexus description correction, follow
+[Branches between releases](../../../dev/RELEASING.md#branches-between-releases).
+Confirm the requested destinations and compare against the live page and
+published build. Keep drafts local until publication is authorized.
+
+For Pages, start from the current remote `site` tip, preserve earlier live fixes
+and review the exact docs diff for unreleased changes. For Nexus, edit only the
+approved fields and preserve existing downloads and media. Verify the rendered
+pages and links after publication. Reconcile the source on main so the next
+release retains the correction. Leave tags, packages and release status alone.
+A page correction does not require `release.bat publish`.
+
 ## Ship, verify and announce
 
 For “ship it”, check the intended candidate and destinations. Review the drafts with
-`.\release.bat preview` and run `.\release.bat check`. Report blockers and stop
+`.\release.bat preview` and run `.\release.bat check`.
+Confirm the [download scan](../../../dev/RELEASING.md#download-scan) covers the
+final archives and extracted files. Repeat it if downloads change. Report blockers and stop
 publication unless the full gate is READY. Publish only within explicit authorization
 using `.\release.bat publish`. It also moves the `site` branch, which GitHub Pages serves,
-to the release commit. Between releases `site` stays put while main carries docs. Bare `--github-only` and `--yes` also invoke publication.
+to the release commit. Between releases docs stay on main except for authorized live corrections. Bare `--github-only` and `--yes` also invoke publication.
 Never use them for a preview or bypass owner decisions.
 
 The tag push repeats the release gate. Check the running command and remote refs
