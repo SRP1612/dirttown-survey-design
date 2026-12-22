@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import tempfile
 import time
 import tomllib
@@ -123,9 +124,19 @@ def size(path):
     return total
 
 
+def writable_folder(function, path, error):
+    """OneDrive marks its folders read-only, and Windows then refuses to remove them even when empty."""
+    if function is os.rmdir:
+        try:
+            os.chmod(path, stat.S_IWRITE)
+            os.rmdir(path)
+        except OSError:
+            pass  # remove() reports whatever is left
+
+
 def remove(path):
     if path.is_dir():
-        shutil.rmtree(path, ignore_errors=True)
+        shutil.rmtree(path, onexc=writable_folder)
     else:
         try:
             path.unlink()

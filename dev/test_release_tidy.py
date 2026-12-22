@@ -1,6 +1,7 @@
 """Tidy must list by default and only ever delete recognised leftovers."""
 import os
 from pathlib import Path
+import stat
 import sys
 import tempfile
 import time
@@ -112,6 +113,19 @@ class Tidy(unittest.TestCase):
         self.assertEqual(self.run_tidy("--delete"), 0)
         self.assertFalse(redundant.exists() or older_copy.exists())
         self.assertTrue(all(p.exists() for p in [*newest, only, other]))
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows folder attribute")
+    def test_read_only_onedrive_folders_are_removed(self):
+        folder = self.folder("guide_pdf_a1_b2c3d")
+        inner = folder / "inner"
+        inner.mkdir()
+        for path in (inner, folder):
+            os.utime(path, (time.time() - 2 * tidy.DAY,) * 2)
+            os.chmod(path, stat.S_IREAD)
+        with self.assertRaises(PermissionError):
+            inner.rmdir()
+        self.assertEqual(self.run_tidy("--delete"), 0)
+        self.assertFalse(folder.exists())
 
     def test_unreadable_backup_stops_before_deleting(self):
         for i in range(1, 8):
