@@ -2521,6 +2521,44 @@ static void TestPenLocks() {
     CHECK(!b.st.pen.locks.length);
     }
 }
+static void TestLocalization() {
+    using namespace l10n;
+    Rig r;
+    CHECK(!language && !strcmp(Resolve(PadNew, nullptr).text, "New pad"));
+    const int zh = settings_spec::LanguageIndex("zh-CN");
+    CHECK(zh > 0);
+    if (zh < 1) return;
+    language = zh;
+    CHECK(!strcmp(Resolve(PadNew, nullptr).text, "New pad")); // default atlas has no Han glyphs
+    CHECK(!strcmp(Resolve({"missing", nullptr}, nullptr).text, "missing"));
+    // A system font is optional for this fixture. Never add a font to the actual game's atlas.
+    const char* file = "C:/Windows/Fonts/msyh.ttc";
+    if (GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) {
+        auto* font = ImGui::GetIO().Fonts->AddFontFromFileTTF(file, 16);
+        r.Frame();
+        CHECK(font && Resolve(PadNew, nullptr).font == font);
+        CHECK(!strcmp(Resolve(PadNew, nullptr).text, PadNew.text[zh]));
+        CHECK(Supports(font, PadShapeTip.text[zh]));
+        CHECK(Supports(font, SlipHere.text[zh]) && Supports(font, SlipCut.text[zh]) && Supports(font, SlipFill.text[zh]));
+        ImGui::NewFrame();
+        {
+            paper::Font scope(font, paper::kSmall);
+            const auto tip = mapview::WrappedText(PadShapeTip.text[zh], 100);
+            CHECK(tip.find('\n') != std::string::npos);
+            CHECK(tip.find("Enter") != std::string::npos);
+        }
+        ImGui::Render();
+        puts("Chinese pilot exercised with Microsoft YaHei");
+    }
+    StartPen(r, "New pad##pen2");
+    CHECK(r.st.pen.kind == 2 && r.Button("2 corners##pk") && r.st.pen.freeform);
+    language = 0;
+    CHECK(r.Button("Freeform##pk") && !r.st.pen.freeform);
+    CHECK(!strcmp(Resolve(SlipHere, nullptr).text, "HERE"));
+    r.Click(0, r.Px(5, 8));
+    r.Click(1, r.Px(15, 12));
+    CHECK(r.st.pen.draft.empty() && !Planted(r));
+}
 static void TestPenPad() {
     // two opposite corners: one PlantMany of 4 sticks, level from the first corner, in the first free colour
     {
@@ -3196,6 +3234,7 @@ static void TestSettingsSnapshot() {
     CHECK(PressIn(r,panel,"Units & HUD"));
     r.Frame(2);
     CHECK(choose("readout units","standard"));
+    CHECK(choose("language","zh-CN"));
 }
 
 static void TestRoadWidthControls(bool project) {
@@ -5356,6 +5395,7 @@ static const Case kCases[] = {
     CASE(TestIndependentOverlap),
     CASE(TestContinueAndRowActions),
     CASE(TestIndependentSnaps),
+    CASE(TestLocalization),
     CASE(TestPenPad),
     CASE(TestNativeRoadPreview),
     CASE(TestPenPendingLifecycle),

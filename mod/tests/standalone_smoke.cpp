@@ -74,6 +74,10 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(api.Setting("survey_design", "show keys", setting, sizeof setting) && !strcmp(setting, "Ctrl+End"));
     CHECK(api.KeyName("survey_design", "show map", setting, sizeof setting) && !strcmp(setting, "Alt+M"));
     CHECK(!api.KeyName("survey_design", "area survey", setting, sizeof setting) && !*setting);
+    CHECK(api.Setting("survey_design", "language", setting, sizeof setting) && !strcmp(setting, "en"));
+    CHECK(api.SetSetting("survey_design", "language", "zh-CN") == 1);
+    CHECK(api.Setting("survey_design", "language", setting, sizeof setting) && !strcmp(setting, "zh-CN"));
+    CHECK(api.SetSetting("survey_design", "language", "en") == 1);
     CHECK(api.Setting("survey_design", "playtest mode", setting, sizeof setting) && !strcmp(setting, "off"));
     for (const char* preset : {"3 button", "5 button", "off", "right mouse"}) {
         CHECK(api.SetSetting("survey_design", "radial mouse", preset) == 1);

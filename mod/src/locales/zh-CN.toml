@@ -1,0 +1,11 @@
+# Simplified Chinese pilot. Source records the English wording used for the draft.
+SlipHere = { source = "HERE", text = "当前位置" }
+SlipOnGrade = { source = "ON GRADE", text = "已达标高" }
+SlipCut = { source = "CUT", text = "需挖" }
+SlipFill = { source = "FILL", text = "需填" }
+SlipTrimmed = { source = "pad trimmed", text = "此处场坪面已裁剪" }
+SlipOutside = { source = "off design", text = "设计范围外" }
+PadNew = { source = "New pad", text = "新建场坪" }
+PadCorners = { source = "2 corners", text = "对角两点" }
+PadFreeform = { source = "Freeform", text = "自由轮廓" }
+PadShapeTip = { source = "Two clicks on opposite corners make a rectangle; freeform lets you click the outline (double-click or Enter to finish).", text = "依次点击两个对角点即可画出矩形。选择自由轮廓后，逐点点击绘制边界，双击或按 Enter 键完成。" }

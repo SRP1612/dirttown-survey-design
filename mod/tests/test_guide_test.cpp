@@ -82,6 +82,9 @@ int main() {
         auto chars = [](const std::string& t) { return float(t.size()); };
         const auto lines = BreakFit("N -173.320 longword", 4, chars);
         assert(lines.size() == 4 && lines[0] == "N" && lines[1] == "-173.320" && lines[2] == "long" && lines[3] == "word");
+        const std::string han = "\xe5\xa1\xab"; // U+586B
+        const auto mixed = BreakFit(han + han + "-0.25m" + han, 6, chars);
+        assert(mixed.size() == 3 && mixed[0] == han + han && mixed[1] == "-0.25m" && mixed[2] == han);
         const auto words = BreakFit("game's straight lines", 12, chars);
         assert(words.size() == 3 && words[0] == "game's" && words[1] == "straight" && words[2] == "lines");
     }

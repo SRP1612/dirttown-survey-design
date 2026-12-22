@@ -38,6 +38,7 @@ def check_map_cases(source):
 
 
 def compile_all(order, jobs):
+    subprocess.run([sys.executable, "-I", "locales.py"], check=True)
     start = time.perf_counter()
     if "mapview_test" in order:
         check_map_cases(Path("tests/mapview_test.cpp").read_text("utf-8"))

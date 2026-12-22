@@ -188,6 +188,17 @@ settings = ["readout units","volume units"]
 tests = ["mod/tests/settings_spec_test.cpp","mod/tests/mapview_test.cpp"]
 
 [[case]]
+id = "display.language"
+title = "Simplified Chinese language pilot"
+example = "On a disposable site with a pad, choose zh-CN in Settings > Units & HUD. Open Edit > Draw > New pad and hover the shape toggle. Begin a rectangle, right-click to cancel and walk across cut and fill. Restore en."
+expect = "The controls still toggle and cancel without planting. HERE keeps the correct direction, colour and depth. Missing glyphs fall back to English. Restoring en leaves the design and units unchanged."
+ui = "Capture the selected language, pad controls, wrapped tooltip and slip at cut and fill. Check for missing glyphs or clipping and record the game language."
+guide = "Map settings"
+events = ["Setting"]
+settings = ["language"]
+tests = ["mod/tests/settings_spec_test.cpp","mod/tests/mapview_test.cpp","mod/tests/slip_volumes_integration.cpp","mod/tests/standalone_smoke.cpp"]
+
+[[case]]
 id = "display.labels"
 title = "Check label stability in a crowded bend"
 example = "Set world detail to Everything. Walk toward a crowded bend until another point label appears beside an existing one. Stop well inside their visible range, then select the newcomer. Restore detail."

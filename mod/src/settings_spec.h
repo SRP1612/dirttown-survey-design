@@ -1,6 +1,7 @@
 // settings_spec.h - pure validation, clamping, metadata, and onboarding / binding hints
 // for survey_design's in-game settings. Header-only; never touches game memory, files, or ImGui.
 #pragma once
+#include "messages.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -26,6 +27,7 @@ struct Values {
     // Units & HUD
     std::string readoutUnits = "metric";
     std::string volumeUnits = "auto";
+    std::string language = "en";
     std::string hudCorner = "top left";
     double editStep = 0.1;
     int undoSteps = 50;
@@ -90,6 +92,7 @@ inline constexpr const char* kGroups[] = {
 inline constexpr SettingMeta kSettings[] = {
     {"readout units", "Readout units", "Units & HUD", "", "Metric (m, cm, m2, km/h) or standard (ft, in, ft2, mph) across all saves. Files stay metric.", false},
     {"volume units", "Volume units", "Units & HUD", "", "Auto follows readout units (metric m3, standard yd3). Choose m3 or yd3 to override.", false},
+    {"language", "Language (pilot)", "Units & HUD", "", "en = English. zh-CN = Simplified Chinese for pad drawing and HERE. Missing text or glyphs use English.", false},
     {"hud corner", "HUD corner", "Units & HUD", "", "Corner of the screen for the survey slip.", false},
     {"edit step", "Edit step", "Units & HUD", "m", "Raise / lower step in metres (0.02..5.0, snapped to 0.02 m).", false},
     {"undo steps", "Max undo steps (1-500)", "Units & HUD", "", "Press Enter to apply. Lowering this limit drops the oldest undo and redo steps for both sources.", false},
@@ -134,6 +137,7 @@ inline constexpr const char* kOnOff[2] = {"on", "off"};
 inline Choices ChoicesFor(const char* name) {
     if (!strcmp(name, "excavator limiter")) return {kExcavatorLimiters,2,false};
     if (!strcmp(name, "readout units")) return {kReadoutUnits, 2, false};
+    if (!strcmp(name, "language")) return {l10n::codes, l10n::count, false};
     if (!strcmp(name, "volume units")) return {kVolumeUnits, 3, false};
     if (!strcmp(name, "hud corner")) return {kHudCorners, 4, false};
     if (!strcmp(name, "design vehicle")) return {kDesignVehicles, 6, false};
@@ -149,6 +153,14 @@ inline std::string TrimLower(const std::string& s) {
     out.reserve(b - a);
     for (size_t i = a; i < b; i++) out.push_back((char)std::tolower((unsigned char)s[i]));
     return out;
+}
+
+// Configuration may have come from an older or hand-edited INI.
+inline int LanguageIndex(const std::string& code) {
+    const auto value = TrimLower(code);
+    for (int i = 0; i < l10n::count; ++i)
+        if (value == TrimLower(l10n::codes[i])) return i;
+    return -1;
 }
 
 inline std::string FormatNum(double v, int maxDecimals = 4) {
@@ -200,6 +212,7 @@ inline std::string CurrentValueString(const std::string& name, const Values& cur
     const std::string key = TrimLower(name);
     if (key == "readout units") return cur.readoutUnits;
     if (key == "volume units") return cur.volumeUnits;
+    if (key == "language") return cur.language;
     if (key == "hud corner") return cur.hudCorner;
     if (key == "edit step") return FormatNum(cur.editStep, 2);
     if (key == "undo steps") return std::to_string(cur.undoSteps);
@@ -283,6 +296,11 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
             res.ok = true; res.normalizedValue = val; return res;
         }
         return reject("expected metric or standard");
+    }
+    if (key == "language") {
+        const int index = LanguageIndex(val);
+        if (index < 0) return reject("unsupported language");
+        res.ok = true; res.normalizedValue = l10n::codes[index]; return res;
     }
     if (key == "volume units") {
         if (val == "auto" || val == "m3" || val == "yd3") {

@@ -103,6 +103,7 @@
 #include <vector>
 #include "imgui.h"
 #include "paper.h"
+#include "localization.h"
 #include "word_wrap.h"
 #include "stakeout.h"
 #include "align.h"
@@ -1815,13 +1816,13 @@ inline void PanelNote(const char* text, float width, ImU32 colour = paper::kMute
     ImGui::PopStyleColor();
 }
 inline ImVec4& LastTipRect() { static ImVec4 r{}; return r; }
-inline void TipNow(const char* t, bool above = false) {
+inline void TipNow(const char* t, bool above = false, ImFont* face = nullptr) {
     const float k = paper::S();
     ImGui::PushStyleColor(ImGuiCol_PopupBg, ImGui::ColorConvertU32ToFloat4(paper::kPaper));
     ImGui::PushStyleColor(ImGuiCol_Border, ImGui::ColorConvertU32ToFloat4(paper::kInk));
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(paper::kInk));
     {
-        paper::Font f(paper::fLabel, paper::kSmall);
+        paper::Font f(face ? face : paper::fLabel, paper::kSmall);
         const std::string wrapped = WrappedText(t, ImGui::GetFontSize() * 28);
         const ImVec2 ts = ImGui::CalcTextSize(wrapped.c_str());
         const ImGuiStyle& style = ImGui::GetStyle();
@@ -1851,6 +1852,13 @@ inline void TipNow(const char* t, bool above = false) {
 }
 inline void Tip(const char* t, bool above = false) {
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) TipNow(t, above);
+}
+
+inline void Tip(l10n::Message message) {
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) {
+        const auto tip = l10n::Resolve(message, paper::fLabel);
+        TipNow(tip.text, false, tip.font);
+    }
 }
 
 // what each of the game's 8 stick colours holds: sticks, and whether it is a pad or a road
@@ -1920,16 +1928,24 @@ inline bool MapButton(const char* label, ImVec2 size, bool on, float fontSize, f
         ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), paper::Col(paper::kPaper, 0.60f));
     return hit;
 }
-inline bool Tool(const char* label, bool on, float full, float* used, const char* minW = nullptr, bool newRow = false, bool flat = false) {
+// label remains the original ImGui ID and evidence key even when the caption changes.
+inline bool Tool(const char* label, bool on, float full, float* used, const char* minW = nullptr, bool newRow = false,
+                 bool flat = false, l10n::Label caption = {}) {
     const float k = paper::S(), gap = 5 * k;
-    const float w = std::max(paper::ButtonW(label), minW ? paper::ButtonW(minW) : 0.f) - (flat ? 14 * k : 0.f);
+    float w;
+    if (caption.text) {
+        paper::Font font(caption.font, paper::kCaps);
+        w = std::floor(ImGui::CalcTextSize(caption.text).x + 26 * k);
+    } else w = paper::ButtonW(label);
+    if (minW) w = std::max(w, paper::ButtonW(minW));
+    if (flat) w -= 14 * k;
     if (*used > 0 && !newRow && *used + gap + w <= full) { ImGui::SameLine(0, gap); *used += gap + w; }
     else {
         const float ind = ToolIndent();
         if (ind > 0) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ind);
         *used = ind + w;
     }
-    if (!flat) return MapButton(label, ImVec2(w, 0), on, paper::kCaps, std::floor(26 * k));
+    if (!flat && !caption.text) return MapButton(label, ImVec2(w, 0), on, paper::kCaps, std::floor(26 * k));
     // Leave the paper bare between groups. Only active tools get a solid ink background.
     using namespace paper;
     const bool hit = ImGui::InvisibleButton(label, ImVec2(w, std::floor(26 * k)));
@@ -1938,14 +1954,22 @@ inline bool Tool(const char* label, bool on, float full, float* used, const char
     auto* dl = ImGui::GetWindowDrawList();
     const bool selected = on || ImGui::IsItemActive();
     if (selected || ImGui::IsItemHovered()) dl->AddRectFilled(a, b, selected ? kInk : Col(kInk, 0.11f));
-    char up[96]; Upper(label, up, sizeof up);
-    Font font(fBold, kCaps);
-    const ImVec2 ts = ImGui::CalcTextSize(up);
+    if (!flat && !selected) Frame(dl, a, b, Px(2.0f), kInk);
+    char up[96];
+    if (!caption.text) { Upper(label, up, sizeof up); caption = {up, fBold}; }
+    Font font(caption.font, kCaps);
+    const ImVec2 ts = ImGui::CalcTextSize(caption.text);
     const bool disabled = ImGui::GetItemFlags() & ImGuiItemFlags_Disabled;
     const ImU32 ink = selected ? kPaper : kInk;
     dl->AddText(ImVec2(a.x + std::floor((w - ts.x) / 2), a.y + std::floor((b.y - a.y - ts.y) / 2)),
-                disabled ? Col(ink, 0.38f) : ink, up);
+                disabled ? Col(ink, 0.38f) : ink, caption.text);
     return hit;
+}
+inline bool LocalTool(const char* id, l10n::Message msg, bool on, float full, float* used, const char* minW = nullptr) {
+    auto caption = l10n::Resolve(msg, paper::fBold);
+    if (caption.text == msg.text[0] && std::string_view(id).substr(0, strcspn(id, "#")) == msg.text[0])
+        return Tool(id, on, full, used, minW);
+    return Tool(id, on, full, used, minW, false, false, caption);
 }
 inline bool BarTool(const char* label, bool on, float full, float* used) {
     return Tool(label, on, full, used, nullptr, false, true);
@@ -5041,7 +5065,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             "Away from points, Shift+click a segment to insert into that road." :
                             undoTip("Draw a new road: left-click points (next free colour is picked), double-click / middle-click / Enter finishes, right-click or Ctrl+D cancels. "
                             "Snaps to ends, sticks, centrelines, road edges and curve rings; Tab cycles snaps, hold Alt for free placement.").c_str());
-                        if (Tool("New pad##pen2", pen.kind == 2, full, &used)) { PenStart(st, 2); ImGui::CloseCurrentPopup(); }
+                        if (LocalTool("New pad##pen2", l10n::PadNew, pen.kind == 2, full, &used)) { PenStart(st, 2); ImGui::CloseCurrentPopup(); }
                         Tip(undoTip("Draw a new pad: left-click two opposite corners for a rectangle (or freeform: left-click outline, double-click / middle-click / Enter finishes, right-click cancels). "
                             "The height is level from the first corner, sloped, or offset from the design under it.").c_str());
                         EndToolMenu();
@@ -5325,8 +5349,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         else if (ToolBack()) pen.offsetM = pen.offsetM <= 3 ? 20 : pen.offsetM - 1;
                         Tip("Click to increase the offset distance. Right-click steps back.");
                     } else {
-                        if (Tool(pen.freeform ? "Freeform##pk" : "2 corners##pk", pen.freeform, full, &used, "2 corners")) { pen.freeform = !pen.freeform; pen.draft.clear(); }
-                        Tip("Two clicks on opposite corners make a rectangle; freeform lets you click the outline (double-click or Enter to finish).");
+                        if (LocalTool(pen.freeform ? "Freeform##pk" : "2 corners##pk",
+                                      pen.freeform ? l10n::PadFreeform : l10n::PadCorners, pen.freeform, full, &used, "2 corners")) { pen.freeform = !pen.freeform; pen.draft.clear(); }
+                        Tip(l10n::PadShapeTip);
                         if (Tool("Snap##psn", pen.snap, full, &used)) pen.snap = !pen.snap;
                         Tip("Automatic snapping on or off. Holding Alt turns it off for one click.");
                         snprintf(lab, sizeof lab, pen.gridIdx ? "Grid %.4g %s##pgr" : "Grid off##pgr", readout::Length(kGridSteps[std::clamp(pen.gridIdx, 0, 4)]), readout::Unit());
