@@ -63,6 +63,28 @@ static void Props(const char* name, const bank::Surface& s, const bake::Result& 
 }
 
 int main() {
+    {
+        std::vector<bake::Pt> points={{0,0,1,0},{0,6,1,0},{1,1,1,1},{2,0,1,2}};
+        bake::Tin tin;
+        tin.tri={{0,1,2},{0,2,3}};
+        auto report=bake::InspectCoverage(points,tin,true,3);
+        True("only the bridge is extra",report.extra.size()==2 && !report.extra[0] && report.extra[1]);
+        True("coverage uses plan area",report.totalArea==4 && report.extraArea==1);
+        True("S&D trim leaves one face",report.kept==1);
+        auto ordinary=bake::InspectCoverage(points,tin,false,0);
+        True("whole ordinary pad",ordinary.extraArea==0 && ordinary.kept==2);
+        True("all cut is the keep-all fallback",bake::InspectCoverage(points,tin,true,1).kept==2);
+        stake::Feature pad;
+        pad.pad=true;
+        for (const auto& p : points) pad.pts.push_back({p.x,p.z,p.y});
+        pad.tri=tin.tri;
+        stake::TrimPad(pad,3);
+        True("HERE identifies a removed face",stake::OnTrimmedFace(pad,.2,3));
+        True("HERE distinguishes retained and outside points",!stake::OnTrimmedFace(pad,1,.25) &&
+            !stake::OnTrimmedFace(pad,4,4));
+        stake::TrimPad(pad,0);
+        True("clearing trim clears the HERE warning",!stake::OnTrimmedFace(pad,.2,3));
+    }
     for (double peak : {16., 4.}) {
         auto s = bank::Make(A(F({{20,80,10}, {50,80,peak}, {80,80,10}}), 15), 0, 20);
         bank::SmoothGrades(s, 30, 6);

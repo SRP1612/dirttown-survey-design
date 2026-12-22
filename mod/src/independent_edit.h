@@ -105,6 +105,11 @@ struct Options : RoadSettings {
     bool bounds = false;
     double x0 = 0, z0 = 0, x1 = 0, z1 = 0;
 };
+// Ties can create a real bend at an otherwise terminal point.
+inline bool BendControl(const stake::Feature& road, size_t i, bool fitted) {
+    return !road.pad && i<road.pts.size() &&
+        (fitted || road.closed || (i>0 && i+1<road.pts.size()));
+}
 inline stake::P* Point(Project& p, uint32_t id) {
     for (auto& f : p.features) for (auto& q : f.pts) if (q.id == id) return &q;
     return nullptr;
@@ -531,6 +536,13 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
             auto it = std::find_if(f->pts.begin(),f->pts.end(),[&](const auto& q){ return q.id == refs[i].id; });
             if (it == f->pts.end()) return fail("Selection changed");
             auto& q = *it;
+            if (e.kind==Event::Radius || e.kind==Event::Bank || e.kind==Event::SetBank) {
+                const bool fitted=opt.alignment && opt.alignment->area==f->area &&
+                    std::any_of(opt.alignment->bends.begin(),opt.alignment->bends.end(),
+                                [&](const auto& bend){return bend.id==q.id;});
+                if (!BendControl(*f,size_t(it-f->pts.begin()),fitted))
+                    return fail("Choose a road bend to change radius or bank.");
+            }
             switch (e.kind) {
             case Event::Move:
                 if (SamePosition(q, e.x, e.z) && (!std::isfinite(y) || y == q.y))

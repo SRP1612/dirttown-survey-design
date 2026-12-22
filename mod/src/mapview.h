@@ -406,6 +406,7 @@ struct MapEvent {
     uint32_t elementId = 0; // Stable rename or pad target even if a slot is reused.
     std::string warning; // Predicted extra native coverage shown before confirmation.
     std::vector<std::array<int,3>> coverage; // Native triangulation, calculated once per preview.
+    std::vector<bool> extraCoverage; // One flag per triangle, in coverage order.
     bool nativeBake = false, roadSection = false;
     uint64_t penFinish = 0; // Matches the drawing awaiting this placement's result.
 };
@@ -4059,6 +4060,24 @@ inline void SnapshotTools(MapState& st, const MapInput& in, float full) {
     }
 }
 
+// Check saved links, including transitions which could not be fitted.
+// Use the same rule for Elements, Pads and the final game copy.
+inline const char* RoadBakeBlock(const stake::Feature& road, const independent::Project* project, bool curves) {
+    if (road.pad) return nullptr;
+    if (road.closed) return "Choose Open loop before baking this road.";
+    if (!curves) return "Turn on Road curves before baking.";
+    if (road.pts.size()<2) return "Add another road point before baking.";
+    if (!project) return nullptr;
+    auto owns = [&](uint32_t id) {
+        return id && std::any_of(road.pts.begin(),road.pts.end(),[&](const auto& p){return p.id==id;});
+    };
+    for (const auto& link : project->forks)
+        if (owns(link.main) || owns(link.tip)) return "Detach the fork before baking this road.";
+    for (const auto& link : project->pads)
+        if (owns(link.tip)) return "Detach the pad transition before baking this road.";
+    return nullptr;
+}
+
 inline void PadToolsMenu(MapState& st, const MapInput& in, const std::vector<StickRef>& chosen, float width) {
     using namespace paper;
     using E = MapEvent;
@@ -4086,14 +4105,18 @@ inline void PadToolsMenu(MapState& st, const MapInput& in, const std::vector<Sti
             st.events.push_back(std::move(e));
             ImGui::CloseCurrentPopup();
         };
+        const char* block=in.independent ? RoadBakeBlock(*ft,in.project,in.settings.roadCurves) : nullptr;
+        if (block) PanelNote(block,width,kRed);
         if (!in.fromSticks) PanelNote("Choose Game stakes as your configured design source to plant.",width);
         else if (!in.independent && ft->pad) PanelNote("This is already a game pad. Select its colour for Hold Grade.",width);
         else if (!in.independent || in.canSwitchSource) {
             if (ft->pad) action("Bake design pad to game pad",E::PreviewGameBake);
             else {
                 const auto kind=in.independent ? E::PreviewGameBake : E::BakeBank;
+                ImGui::BeginDisabled(block!=nullptr);
                 action("Bake roadway to game pad",kind);
-                ImGui::BeginDisabled(chosen.size()<2 || ft->closed);
+                ImGui::EndDisabled();
+                ImGui::BeginDisabled(block || chosen.size()<2 || ft->closed);
                 action("Bake roadway section",kind,true);
                 ImGui::EndDisabled();
                 PanelNote("Ctrl+click two ends on one open road. A section includes all points between them and ends midway around selected bends.",width);
@@ -4106,7 +4129,7 @@ inline void PadToolsMenu(MapState& st, const MapInput& in, const std::vector<Sti
         if (in.independent && !ft->pad) {
             ImGui::Separator();
             Sub("Project only");
-            ImGui::BeginDisabled(!st.edit);
+            ImGui::BeginDisabled(!st.edit || block);
             action("Create S&D pad",E::BakeBank);
             ImGui::EndDisabled();
             PanelNote("Keep a read-only strip in Elements. This does not plant game stakes.",width);
@@ -4222,6 +4245,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     const float k = S();
     bool listOpen = false;
     std::vector<StickRef> menuZoom;
+    bool closeElementsForBake=false;
     auto colourMenu = [&]() {
         // ---- the colour menu (design manager: right-click a legend row's name)
         if (std::exchange(st.openElementMenu,false)) {
@@ -4295,9 +4319,16 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             menuZoom=all;
                             stickEvent(MapEvent::Select,stakeOf(all.front()));
                         }
+                        const char* block=RoadBakeBlock(*element,in.project,in.settings.roadCurves);
                         if (item(element->pad ? "Bake entire pad to game stakes" : "Bake roadway to game pad",
-                                 !lk && in.canSwitchSource && in.fromSticks))
+                                 !block && !lk && in.canSwitchSource && in.fromSticks)) {
                             st.events.push_back(editElement(MapEvent::PreviewGameBake));
+                            closeElementsForBake=true;
+                        }
+                        if (block) Tip(block);
+                        else if (lk) Tip("Unlock the element before baking.");
+                        else if (!in.canSwitchSource) Tip("Copying S&D elements to game stakes needs solo play.");
+                        else if (!in.fromSticks) Tip("Choose Game stakes as your configured design source.");
                         if (ImGui::BeginMenu("Display colour",st.edit && !lk)) {
                             static constexpr const char* names[]={"Teal","Orange","Indigo","Rose","Olive","Brown","Blue","Purple"};
                             for (int i=-1; i<8; ++i) {
@@ -4589,6 +4620,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 ImGui::EndChild();
                 listOpen = true;
                 colourMenu();
+                // The row popup has closed. Dismiss its parent too, so
+                // neither a preview nor a failed fit is hidden underneath.
+                if (closeElementsForBake) ImGui::CloseCurrentPopup();
                 EndToolMenu();
             }
             const float padsWidth = std::min(menuW,410*k);
@@ -4960,11 +4994,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             if (Tool("Swap next##sprs", false, full, &used)) st.events.push_back(MapEvent{MapEvent::LoopStickLater});
                             Tip("Swap the selected point with the next point on the loop.");
                         }
+                        const char* block=RoadBakeBlock(in.design->f[selFeature],in.project,in.settings.roadCurves);
+                        ImGui::BeginDisabled(block!=nullptr);
                         if (Tool("Bake bank##sprb", false, full, &used)) {
                             st.events.push_back(MapEvent{MapEvent::BakeBank});
                             ImGui::CloseCurrentPopup();
                         }
-                        Tip("Create a separate read-only S&D pad along this road.");
+                        ImGui::EndDisabled();
+                        Tip(block ? block : "Create a separate read-only S&D pad along this road.");
                         ForkTools(st,in,selFeature,selPoint,full,used);
                         ImGui::Separator();
                         used = 0;
@@ -5527,6 +5564,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
 
         if (!st.bakeError.empty() && !st.focus) {
             PanelNote(st.bakeError.c_str(),ImGui::GetContentRegionAvail().x,kRed);
+            if (!st.bakeFault.empty()) {
+                if (paper::Button("Show on map##bakeFault",ImVec2(0,0),false)) {
+                    st.RememberView();
+                    st.fitBake=true;
+                }
+                ImGui::SameLine();
+            }
             if (paper::Button("Dismiss##bakeError",ImVec2(0,0),false)) st.ClearBakeFault();
         }
         if (st.gameBake && !st.focus) {
@@ -5710,12 +5754,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (!firstView && (st.follow || st.cx != x || st.cz != z || st.ppm != scale)) st.RememberView();
             st.follow = false; st.cx = x; st.cz = z; st.ppm = scale;
         }
-        if (st.gameBake && std::exchange(st.fitBake,false) && !st.gameBake->pts.empty()) {
+        if (std::exchange(st.fitBake,false) && (st.gameBake ? !st.gameBake->pts.empty() : !st.bakeFault.empty())) {
             Box box;
-            for (const auto& q : st.gameBake->pts) {
+            auto extend = [&](const auto& q) {
                 box.x0=std::min(box.x0,q.x); box.x1=std::max(box.x1,q.x);
                 box.z0=std::min(box.z0,q.z); box.z1=std::max(box.z1,q.z);
-            }
+            };
+            if (st.gameBake) for (const auto& q : st.gameBake->pts) extend(q);
+            else for (const auto& q : st.bakeFault) extend(q);
             st.follow=false;
             st.cx=(box.x0+box.x1)*.5; st.cz=(box.z0+box.z1)*.5;
             st.ppm=.68*std::min(size.x/std::max(8.,box.x1-box.x0),size.y/std::max(8.,box.z1-box.z0));
@@ -6642,10 +6688,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         if (!st.focus && st.gameBake) {
             const auto& preview=*st.gameBake;
             auto point=[&](size_t i) { const auto& q=preview.pts[i]; return P(q.x,q.z); };
-            for (const auto& tri : preview.coverage) {
+            for (size_t i=0; i<preview.coverage.size(); ++i) {
+                const auto& tri=preview.coverage[i];
+                const bool extra=i<preview.extraCoverage.size() && preview.extraCoverage[i];
                 auto u=point(tri[0]), v=point(tri[1]), w=point(tri[2]);
-                dl->AddTriangleFilled(u,v,w,IM_COL32(16,150,129,68));
-                dl->AddTriangle(u,v,w,IM_COL32(13,98,91,155),Px(1));
+                dl->AddTriangleFilled(u,v,w,extra ? IM_COL32(247,115,23,115) : IM_COL32(16,150,129,68));
+                dl->AddTriangle(u,v,w,extra ? IM_COL32(165,58,8,205) : IM_COL32(13,98,91,155),Px(1));
             }
             for (size_t i=0;i<preview.pts.size();++i) {
                 if (i && preview.road) dl->AddLine(point(i-1),point(i),kInk,Px(2));

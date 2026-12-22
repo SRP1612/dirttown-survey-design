@@ -107,7 +107,8 @@ inline bool Build(const bank::Surface& s, double width, stake::Feature* out, std
                   std::vector<stake::P>* fault = nullptr) {
     if (fault) fault->clear();
     auto fail = [&](const char* why) { if (error) *error = why; return false; };
-    if (!out || s.closed || s.el.empty()) return fail("Select an open road for the strip");
+    if (s.closed) return fail("Open the loop before baking this road.");
+    if (!out || s.el.empty()) return fail("Select an open road for the strip");
     const double lo = s.roadStart, hi = s.roadEnd == 0 ? s.total : s.roadEnd;
     if (!std::isfinite(s.total) || !(lo >= 0 && lo < hi && hi <= s.total))
         return fail("Invalid road extent");
@@ -150,54 +151,115 @@ inline bool Build(const bank::Surface& s, double width, stake::Feature* out, std
     return true;
 }
 
-// The project keeps closely spaced control stations. For a native copy
-// thin both edges together, preserving both ends. Reject any shortcut
-// beyond 5 cm in plan or 1 cm in height before native height rounding.
-inline bool NativePairs(const stake::Feature& strip, double gap, std::vector<bake::Pt>& out) {
+struct FitFailure {
+    size_t required = 0; // only known when an entire chain fits
+    size_t first = 0;
+    bool left = false;
+    std::vector<stake::P> close;
+};
+
+// First try the exact project stations. If spacing blocks the fit, try
+// intermediate pairs along the existing edges too. Only the game copy
+// changes. Every original control still has to pass both error tests.
+inline bool NativePairs(const stake::Feature& strip, double gap, std::vector<bake::Pt>& out,
+                        FitFailure* failure = nullptr) {
+    if (failure) *failure = {};
+    out.clear();
     const auto& p = strip.pts;
     const size_t n = p.size()/2;
     if (n < 2 || p.size()%2) return false;
     auto edge = [&](size_t i, bool left) -> const stake::P& { return p[left ? p.size()-1-i : i]; };
-    auto fits = [&](size_t a, size_t b) {
+    struct Pair {
+        size_t index;  // original station at or immediately before the pair
+        bool inserted;
+        bake::Pt side[2];
+    };
+    std::vector<Pair> pairs;
+    auto distance = [](const auto& a, const auto& b) {
+        return std::hypot(double(float(a.x))-float(b.x), double(float(a.z))-float(b.z));
+    };
+    auto fits = [&](const Pair& a, const Pair& b) {
+        const size_t end = b.index + b.inserted;
+        auto rise = [](const Pair& q) { return q.side[1].y-q.side[0].y; };
+        // Preserve bank runoff for the game's diagonal triangles.
+        if (end>a.index+1 && std::abs(rise(b)-rise(a)) > .09) return false;
         for (bool left : {false,true}) {
-            const auto& u = edge(a,left);
-            const auto& v = edge(b,left);
-            const double dx = v.x-u.x, dz = v.z-u.z, len2 = dx*dx+dz*dz;
-            if (len2 < gap*gap) return false;
-            for (size_t i = a+1; i < b; ++i) {
-                const auto& q = edge(i,left);
-                const double t = std::clamp(((q.x-u.x)*dx+(q.z-u.z)*dz)/len2,0.,1.);
+            const auto &u=a.side[left], &v=b.side[left];
+            if (distance(u,v) < gap) return false;
+            const double dx=v.x-u.x, dz=v.z-u.z, len2=dx*dx+dz*dz;
+            if (!len2) return false;
+            for (size_t i=a.index+1; i<end; ++i) {
+                const auto& q=edge(i,left);
+                const double t=std::clamp(((q.x-u.x)*dx+(q.z-u.z)*dz)/len2,0.,1.);
                 if (std::hypot(q.x-u.x-t*dx,q.z-u.z-t*dz) > .05 ||
                     std::abs(q.y-u.y-t*(v.y-u.y)) > .01) return false;
             }
         }
         return true;
     };
-    // Shortest path through compatible pairs. Limit the lookahead to
-    // bound work on long projects, retaining extra stations if necessary.
-    std::vector<size_t> cost(n,n), prev(n);
-    cost[0] = 0;
-    for (size_t b = 1; b < n; ++b) {
-        for (size_t a = b; a-- > 0 && b-a <= 16;) {
-            if (cost[a]+1 >= cost[b] || !fits(a,b)) continue;
-            // Keep enough sections through bank runoff for the game's
-            // diagonal triangles, even when the edges are nearly straight.
-            const auto rise = [&](size_t i) { return edge(i,true).y-edge(i,false).y; };
-            if (b > a+1 && std::abs(rise(b)-rise(a)) > .09) continue;
-            cost[b] = cost[a]+1;
-            prev[b] = a;
+    for (bool retry : {false,true}) {
+        pairs.clear();
+        for (size_t i=0; i<n; ++i) {
+            const auto &r=edge(i,false), &l=edge(i,true);
+            pairs.push_back({i,false,{{r.x,r.z,r.y},{l.x,l.z,l.y}}});
+            if (!retry || i+1==n) continue;
+            auto between = [&](bool left, double t) {
+                const auto &u=edge(i,left), &v=edge(i+1,left);
+                return bake::Pt{u.x+t*(v.x-u.x),u.z+t*(v.z-u.z),u.y+t*(v.y-u.y)};
+            };
+            // Keep alternatives local even on a very long tangent.
+            const double len=std::min(distance(edge(i,0),edge(i+1,0)),distance(edge(i,1),edge(i+1,1)));
+            const double step=len>2*gap ? gap/len : .5;
+            auto add = [&](double t) { pairs.push_back({i,true,{between(false,t),between(true,t)}}); };
+            add(step*.5);
+            add(step);
+            if (step<.5) add(1-step);
+            add(1-step*.5);
         }
-    }
-    if (cost.back() >= n || cost.back() >= 128) return false;
-    out.resize(2*(cost.back()+1));
-    for (size_t b = n-1; ; b = prev[b]) {
-        for (bool left : {false,true}) {
-            const auto& q = edge(b,left);
-            out[2*cost[b]+int(left)] = {float(q.x),float(q.z),q.y,int(cost[b]),left};
+        const size_t m=pairs.size();
+        std::vector<size_t> cost(m,m), prev(m);
+        cost[0]=0;
+        size_t last=0, reachable=0;
+        for (size_t b=1; b<m; ++b) {
+            if (pairs[b].index-reachable>16) break;
+            // Bound work in original stations, regardless of retry density.
+            for (size_t a=b; a-- > 0 && pairs[b].index-pairs[a].index <= 16;) {
+                if (cost[a]+1 >= cost[b] || !fits(pairs[a],pairs[b])) continue;
+                cost[b]=cost[a]+1;
+                prev[b]=a;
+            }
+            if (cost[b]<m) {
+                reachable=pairs[b].index;
+                if (!pairs[b].inserted) last=reachable;
+            }
         }
-        if (!b) break;
+        if (cost.back() >= m) {
+            // The next original pair cannot be reached even from its
+            // immediate predecessor. Mark the limiting edge, not the centreline.
+            if (failure && retry) {
+                const bool left=distance(edge(last,1),edge(last+1,1)) < distance(edge(last,0),edge(last+1,0));
+                failure->first=last;
+                failure->left=left;
+                failure->close={edge(last,left),edge(last+1,left)};
+            }
+            continue;
+        }
+        if (failure) *failure={};
+        if (cost.back() >= 128) {
+            if (failure) failure->required=2*(cost.back()+1);
+            return false;
+        }
+        out.resize(2*(cost.back()+1));
+        for (size_t b=m-1; ; b=prev[b]) {
+            for (bool left : {false,true}) {
+                const auto& q=pairs[b].side[left];
+                out[2*cost[b]+int(left)]={float(q.x),float(q.z),q.y,int(cost[b]),left};
+            }
+            if (!b) break;
+        }
+        return true;
     }
-    return true;
+    return false;
 }
 
 inline bool NativeStripFits(const stake::Feature& strip, const std::vector<bake::Pt>& points, const bake::Tin& tin, bool* extraCoverage = nullptr) {

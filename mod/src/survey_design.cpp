@@ -143,7 +143,7 @@ struct Hud {
     size_t stakes = 0, features = 0, stakeIdx = SIZE_MAX, mostInFeature = 0; char stakeName[64] = ""; double sx = 0, sz = 0, sy = 0;
     bool stakeSel = false;                // a stake is selected (stakeIdx, stakeName, sx / sz / sy, dist, bearing are its)
     bool gameH = false; float gameHv = 0; char gameHOn[24] = "";   // the game's own design height (gamefn T2)
-    double dist = 0, bearing = 0; bool here = false; double hereDesign = 0; char hereOn[64] = "";
+    double dist = 0, bearing = 0; bool here = false, hereTrimmed = false; double hereDesign = 0; char hereOn[64] = "";
     int corner = 0;                       // 0 top left, 1 top right, 2 bottom left, 3 bottom right
     bool job = false, egLoading = false; float egProg = 0, egCover = -1, egW = 0, egD = 0; char egDate[16] = ""; bool writing = false;
     char msg[160] = "";
@@ -4120,7 +4120,9 @@ static void StepImport() {
 // triangulation: refused when a triangle would reach across to another leg of the road, or past 256 sticks.
 // A section is bounded by the outermost selected controls in link order.
 static bool ClipBakeRoad(const stake::Feature& road, const align::Alignment& a,
-                         bank::Surface& surface, mapview::MapEvent& request) {
+                         bank::Surface& surface, mapview::MapEvent& request,
+                         std::pair<size_t,size_t>* span=nullptr) {
+    if (span) *span={0,road.pts.size()-1};
     if (!request.roadSection) return true;
     size_t first=road.pts.size(), last=0, count=0;
     for (size_t i=0;i<road.pts.size();++i) {
@@ -4131,8 +4133,29 @@ static bool ClipBakeRoad(const stake::Feature& road, const align::Alignment& a,
         !road_strip::Section(a,surface,road.pts[first].id,road.pts[last].id)) {
         Say("Select two ends on the same open road."); return false;
     }
+    if (span) *span={first,last};
     request.name+=" #"+std::to_string(first+1)+" to #"+std::to_string(last+1);
     return true;
+}
+// Use the native triangles for the preview and the same edge rule as
+// live S&D pads for the trim warning. Neither changes the stakes planted.
+static void SetBakeCoverage(mapview::MapEvent& copy, const std::vector<bake::Pt>& points,
+                            const bake::Tin& tin, bool paired) {
+    auto coverage=bake::InspectCoverage(points,tin,paired,g_padMaxEdge);
+    copy.coverage=tin.tri;
+    copy.extraCoverage=std::move(coverage.extra);
+    char note[240];
+    if (coverage.extraArea>0) {
+        snprintf(note,sizeof note,"Orange shows extra grading inside bends (%.1f of %.1f %s). Bake a shorter section to reduce it.",
+            readout::Area(coverage.extraArea),readout::Area(coverage.totalArea),readout::AreaUnit());
+        copy.warning=note;
+    }
+    if (coverage.kept<tin.tri.size()) {
+        snprintf(note,sizeof note,"Pad max edge (%.2f %s) leaves %zu of %zu triangles in S&D. Set it to 0 to see the full game pad. Hold Grade uses the full pad.",
+            readout::Length(g_padMaxEdge),readout::Unit(),coverage.kept,tin.tri.size());
+        if (!copy.warning.empty()) copy.warning+=" ";
+        copy.warning+=note;
+    }
 }
 static bool SameBake(const mapview::MapEvent& a, const mapview::MapEvent& b) {
     return a.road==b.road && a.warning==b.warning && std::equal(a.pts.begin(),a.pts.end(),
@@ -4169,9 +4192,9 @@ static void BakeRoad(size_t fi, const mapview::MapEvent* request=nullptr, int co
             al.name.c_str(), r.pts.size(), r.st.size(), r.nearOthers, tin.tri.size(), c.onRoad, c.offRoad, tin.filled, tin.peeled, int(tin.oneLoop), c.across, c.wide, c.high, c.worst * 1000);
     if (!c.ok) { Say("Bake %s: refused, %s. Bake the curves one by one, or give the legs more room", al.name.c_str(), c.why.c_str()); return; }
     if (request) {
-        preview.coverage=tin.tri;
+        SetBakeCoverage(preview,r.pts,tin,true);
         for (const auto& p : r.pts) preview.pts.push_back({p.x,p.z,p.y});
-        if (c.offRoad) preview.warning="Check for extra coverage inside bends.";
+        if (c.offRoad && preview.warning.empty()) preview.warning="Check for extra coverage inside bends.";
         if (r.nearOthers) preview.warning+=" Nearby stakes removed "+std::to_string(r.nearOthers)+" edge pair(s).";
         if (confirm<0) { g_map.PreviewBake(std::move(preview)); return; }
         if (t!=confirm || !SameBake(*request,preview)) {
@@ -4513,6 +4536,11 @@ static bool ProjectEdit(const mapview::MapEvent& e) {
     if (e.kind == mapview::MapEvent::JoinFork && !g_curves) { Say("Enable road curves before joining roads"); return false; }
     if ((e.kind == mapview::MapEvent::JoinPad || e.kind == mapview::MapEvent::PadLength) && !g_curves) {
         Say("Enable road curves to fit a pad transition"); return false;
+    }
+    if (e.kind==mapview::MapEvent::BakeBank && opt.road && opt.road->feature<g_design.f.size()) {
+        if (auto reason=mapview::RoadBakeBlock(g_design.f[opt.road->feature],&g_editor.project,g_curves)) {
+            Say("%s",reason); return false;
+        }
     }
     if (e.kind == mapview::MapEvent::BakeBank && opt.road && (g_joinErrors.count(opt.road->feature) ||
         (opt.road->feature < g_proj.pads.size() && g_proj.pads[opt.road->feature]) ||
@@ -6108,10 +6136,15 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             g_hud.bearing = std::fmod(std::atan2(dx, -dz) * 180.0 / 3.14159265358979 + 360.0, 360.0);
         }
     }
+    g_hud.hereTrimmed=false;
     if (ns && have) {                                             // the design under you: with or without a stake selected
         {
             double dy; std::string on;
             g_hud.here = proj::Elevation(g_proj, p[0], p[2], g_roadHalf, &dy, &on);   // the proposed surface (curves, banks)
+            if (!g_hud.here && g_live && g_padMaxEdge>0)
+                g_hud.hereTrimmed=std::any_of(g_design.f.begin(),g_design.f.end(),[&](const auto& f) {
+                    return stake::OnTrimmedFace(f,p[0],p[2]);
+                });
             // the game's own height of the feature you stand on (the one HERE uses), to compare the two
             float gh = 0; int onArea = -1;
             for (auto& f2 : g_design.f) if (g_hud.here && f2.name == on) onArea = f2.area;
@@ -7412,14 +7445,44 @@ static PlantManyResult PlantMany(const mapview::MapEvent& e) {
     Say("%s: %zu sticks planted%s%s (undo the whole %s: %s)", label.c_str(), planted, e.value.empty() ? "" : ", ", e.value == "insert" ? "inserted" : e.value.c_str(), e.road ? "road" : "pad", KeyOr("undo edit", "Undo").c_str());
     return PlantManyResult::Applied;
 }
-// Native pads are triangulated by Dirt Town. Check the rounded coordinates
-// first, then use the same gap checks, rollback and single undo as New pad.
-static bool PrepareGamePad(const stake::Feature& pad, mapview::MapEvent& copy) {
+static bool BakeError(const std::string& name, const std::string& why) {
+    g_map.bakeError=name+"  "+why;
+    Say("Bake %s: %s",name.c_str(),why.c_str());
+    return false;
+}
+
+// Also check the other colours before switching sources. PlantMany
+// repeats this check just before planting in case game stakes changed.
+static bool BakeSpacing(const mapview::MapEvent& copy, const std::vector<gap::Pt>& existing,
+                        const std::vector<int>& colours, double minGap, std::string& why) {
+    for (size_t i=0; i<copy.pts.size(); ++i) {
+        const auto& p=copy.pts[i];
+        double distance=0;
+        const int hit=gap::TooClose(existing,minGap,p.x,p.z,&distance);
+        if (hit<0) continue;
+        why=stake_convert::Spacing("Bake point #"+std::to_string(i+1)+" and the marked "+
+            stake::kStickCol[colours[hit]]+" game stake",distance,minGap);
+        g_map.bakeFault={{p.x,p.z,p.y},{existing[hit].x,existing[hit].z,p.y}};
+        return false;
+    }
+    return true;
+}
+
+static bool GamePadPoints(const stake::Feature& pad, mapview::MapEvent& copy, double minGap, std::string& why) {
     std::vector<bake::Pt> points;
-    std::string why;
-    if (!stake_convert::NativePadPoints(pad, MinGap(), points, why, &copy.warning)) { Say("%s", why.c_str()); return false; }
-    copy.coverage=bake::PadTin(points).tri;
+    if (!stake_convert::NativePadPoints(pad,minGap,points,why,&copy.warning,&g_map.bakeFault)) return false;
+    SetBakeCoverage(copy,points,bake::PadTin(points),pad.shapedPad);
     for (const auto& p : points) copy.pts.push_back({p.x, p.z, p.y});
+    return true;
+}
+
+static bool PrepareGamePad(const stake::Feature& pad, mapview::MapEvent& copy) {
+    std::string why;
+    std::vector<int> colours;
+    const auto existing=OtherSticks(-1,0,&colours);
+    const double gap=MinGap();
+    if (!GamePadPoints(pad,copy,gap,why) || !BakeSpacing(copy,existing,colours,gap,why))
+        return BakeError(copy.name,why);
     return true;
 }
 
@@ -7577,7 +7640,7 @@ static void PlantProjectElements(const std::vector<selection::StickRef>& refs, c
 // command copies authored points in native order, with its own validation.
 static bool PrepareSelectedBake(const mapview::MapEvent& request, mapview::MapEvent& copy, std::string& why) {
     stake::Feature selected;
-    if (!stake_convert::SelectedPoints(g_editor.project,request.elementId,request.refs,MinGap(),selected,why)) return false;
+    if (!stake_convert::SelectedPoints(g_editor.project,request.elementId,request.refs,MinGap(),selected,why,&g_map.bakeFault)) return false;
     copy.warning=std::exchange(why,{});
     copy.road=!selected.pad;
     if (selected.pad) {
@@ -7585,7 +7648,7 @@ static bool PrepareSelectedBake(const mapview::MapEvent& request, mapview::MapEv
         std::vector<bake::Pt> points;
         if (!stake_convert::NativePadPoints(selected,MinGap(),points,why,&warning)) return false;
         if (!warning.empty()) copy.warning+=" " + warning;
-        copy.coverage=bake::PadTin(points).tri;
+        SetBakeCoverage(copy,points,bake::PadTin(points),false);
         for (const auto& p : points) copy.pts.push_back({p.x,p.z,p.y});
     } else for (const auto& p : selected.pts) copy.pts.push_back({p.x,p.z,p.y});
     copy.refs=request.refs;
@@ -7594,22 +7657,38 @@ static bool PrepareSelectedBake(const mapview::MapEvent& request, mapview::MapEv
 
 static bool PrepareRoadPad(const stake::Feature& feature, size_t fi, const mapview::MapEvent& request,
                            mapview::MapEvent& copy) {
-    if (!g_curves || feature.pad || feature.pts.size()<2) {
-        Say("Enable Road curves and select an open road."); return false;
-    }
+    if (feature.pad) return false;
+    if (auto reason=mapview::RoadBakeBlock(feature,&g_editor.project,g_curves))
+        return BakeError(feature.Code(),reason);
+    if (g_independent && (g_joinErrors.count(fi) || (fi<g_proj.pads.size() && g_proj.pads[fi]) ||
+        (fi<g_proj.forks.size() && g_proj.forks[fi])))
+        return BakeError(feature.Code(),"Detach the junction before baking this road.");
     const auto settings=ProjectSettings();
     auto alignment=independent::RoadAlignment(feature,fi,settings);
     auto surface=independent::RoadSurface(alignment,settings,g_editor.project.widths);
     copy.elementId=feature.elementId; copy.name=feature.Code();
     copy.roadSection=request.roadSection; copy.refs=request.refs;
-    if (!ClipBakeRoad(feature,alignment,surface,copy)) return false;
+    std::pair<size_t,size_t> span;
+    if (!ClipBakeRoad(feature,alignment,surface,copy,&span)) return false;
     stake::Feature strip;
     std::string why;
-    if (!road_strip::Build(surface,settings.width,&strip,&why,&g_map.bakeFault)) {
-        g_map.bakeError=copy.name+"  "+why;
-        Say("Bake: %s",why.c_str()); return false;
+    std::vector<int> colours;
+    const auto existing=OtherSticks(-1,0,&colours);
+    const double gap=MinGap();
+    if (road_strip::Build(surface,settings.width,&strip,&why,&g_map.bakeFault) &&
+        GamePadPoints(strip,copy,gap,why) && BakeSpacing(copy,existing,colours,gap,why)) return true;
+    if (g_map.bakeFault.size()==2) {
+        const auto &a=g_map.bakeFault[0], &b=g_map.bakeFault[1];
+        auto distance=[&](size_t i) {
+            const auto& p=feature.pts[i];
+            return std::hypot(p.x-(a.x+b.x)*.5,p.z-(a.z+b.z)*.5);
+        };
+        size_t nearPoint=span.first;
+        for (size_t i=span.first+1; i<=span.second; ++i) if (distance(i)<distance(nearPoint)) nearPoint=i;
+        why+=" Nearest road point #"+std::to_string(nearPoint+1)+".";
     }
-    return PrepareGamePad(strip,copy);
+    why+=stake_convert::SectionHint(feature,alignment,surface,settings.width,gap,span.first,span.second,existing);
+    return BakeError(copy.name,why);
 }
 
 static bool PrepareProjectBake(const mapview::MapEvent& e, mapview::MapEvent& copy) {
@@ -7622,16 +7701,14 @@ static bool PrepareProjectBake(const mapview::MapEvent& e, mapview::MapEvent& co
     copy.name=feature.Code();
     if (e.kind==mapview::MapEvent::PreviewSelectedBake) {
         std::string why;
-        if (!PrepareSelectedBake(e,copy,why)) { Say("Bake selected points: %s",why.c_str()); return false; }
+        std::vector<int> colours;
+        const auto existing=OtherSticks(-1,0,&colours);
+        if (!PrepareSelectedBake(e,copy,why) || !BakeSpacing(copy,existing,colours,MinGap(),why))
+            return BakeError(copy.name,why);
         copy.name+=" selected points";
     } else if (feature.pad) {
         if (!PrepareGamePad(feature,copy)) return false;
     } else {
-        if (g_joinErrors.count(fi) || (fi<g_proj.pads.size() && g_proj.pads[fi]) ||
-            (fi<g_proj.forks.size() && g_proj.forks[fi])) {
-            Say("Detach the pad or fork before baking this road. The game cannot copy a linked transition.");
-            return false;
-        }
         if (!PrepareRoadPad(feature,fi,e,copy)) return false;
     }
     // Preserve the original action for confirmation after further edits.
@@ -8959,7 +9036,12 @@ static bool RadialHeld() {
 }
 // Called after all wheel steps, including while hovering before the first step.
 // Native marks and radius choices can change before the next geometry refresh.
+static bool RadialBendTarget(size_t fi, size_t pi) {
+    const auto& f=g_design.f[fi];
+    return independent::BendControl(f,pi,PointBend(fi,f.pts[pi].n)!=nullptr);
+}
 static bool RadialValue(int sector, size_t fi, size_t pi, char (&value)[128]) {
+    if ((sector==1 || sector==2) && !RadialBendTarget(fi,pi)) return false;
     const auto& f = g_design.f[fi];
     const auto& q = f.pts[pi];
     if (sector == 0) {
@@ -9251,7 +9333,10 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
                     pos[0] = plan.after[plan.point].x;
                     pos[2] = plan.after[plan.point].z;
                 }
-                for (int i = 0; i < std::abs(steps); ++i) EditKeys(have, pos, action);
+                size_t fi=0, pi=0;
+                if ((sector!=1 && sector!=2) ||
+                    (g_design.At(g_stake,&fi,&pi) && RadialBendTarget(fi,pi)))
+                    for (int i=0; i<std::abs(steps); ++i) EditKeys(have,pos,action);
             }
         }
         if (gesture == fpselect::Gesture::Cancel || (gesture == fpselect::Gesture::Pick && !g_fpPickColour)) {
@@ -9291,10 +9376,12 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     const auto index = independent::Index(g_design,{g_fpTarget.area,g_fpTarget.id});
     size_t fi = 0, pi = 0;
     const bool target = g_fpTarget.area >= 0 && g_design.At(index,&fi,&pi);
+    const bool bendTarget=target && RadialBendTarget(fi,pi);
     const bool roadPage = g_fpHold.page == fpselect::roadPage;
     for (int i=0; i<fpselect::sectorCount; ++i) {
         if (roadPage) wheel.Wedge(i,radial::roadLabels[i],i==sector && i<fpselect::roadTools,target && i<fpselect::roadTools);
-        else wheel.Wedge(i,radial::labels[i],i==sector,target || i==fpselect::placeSector);
+        else wheel.Wedge(i,radial::labels[i],i==sector,
+            (i==1 || i==2) ? bendTarget : target || i==fpselect::placeSector);
     }
     const bool select = !g_fpHold.leftCentre && target && !g_fpHold.scrolled;
     wheel.Hub(select ? "Select" : "Cancel", sector < 0 || sector == fpselect::selectSector);
@@ -9377,6 +9464,10 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
                 snprintf(hint,sizeof hint,"%s   Already here. No change.",tag);
             else snprintf(hint,sizeof hint,"Move %s   %.2f %s   Release to move",tag,readout::Length(std::hypot(x-q.x,z-q.z)), readout::Unit());
         } else if (fpselect::Adjustable(sector)) {
+            if ((sector==1 || sector==2) && !bendTarget) {
+                wheel.Hint("Choose a road bend to change radius or bank.");
+                return;
+            }
             char value[128];
             if (RadialValue(sector, fi, pi, value)) {
                 snprintf(hint,sizeof hint,"%s   Scroll up to increase, down to decrease",tag);
@@ -10124,7 +10215,8 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 double d = h.elev - (h.gameH ? h.gameHv : h.hereDesign);
                 if (std::fabs(d) < 0.03) Row(dl, "HERE", "ON GRADE", IM_COL32(40, 120, 50, 255));
                 else { snprintf(v, sizeof v, "%s %.2f", d > 0 ? "CUT" : "FILL", readout::Length(std::fabs(d))); Row(dl, "HERE", v, d > 0 ? kRed : IM_COL32(40, 80, 160, 255)); }
-            } else Row(dl, "HERE", "off design");
+            } else if (h.hereTrimmed) Row(dl, "HERE", "pad trimmed", kRed);
+            else Row(dl, "HERE", "off design");
             if (h.bankHere) {                                    // the design cross-slope where you stand on a banked road
                 if (h.bankQ < 0.05) snprintf(v, sizeof v, "level");
                 else snprintf(v, sizeof v, "%.1f\xC2\xB0 up %s", bank::PctToDeg(h.bankQ), Point(float(h.bankUp)));

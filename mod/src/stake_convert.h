@@ -36,9 +36,19 @@ inline bool HasNotch(const stake::Feature& f) {
     return concave;
 }
 
+inline std::string Spacing(const std::string& labels, double distance, double gap) {
+    char message[160];
+    snprintf(message,sizeof message," are %.3f %s apart. Game stakes need at least %.2f %s.",
+        readout::Length(distance),readout::Unit(),readout::Length(gap),readout::Unit());
+    return labels+message;
+}
+
 // The game triangulates its own pads. Check that the stakes form a single pad
 // first, sampling a baked strip down to edge pairs the game can join.
-inline bool NativePadPoints(const stake::Feature& pad, double minGap, std::vector<bake::Pt>& points, std::string& why, std::string* warning = nullptr) {
+inline bool NativePadPoints(const stake::Feature& pad, double minGap, std::vector<bake::Pt>& points, std::string& why, std::string* warning = nullptr,
+                            std::vector<stake::P>* fault = nullptr) {
+    if (fault) fault->clear();
+    why.clear();
     points.clear();
     if (warning) warning->clear();
     const size_t count = pad.pts.size();
@@ -47,12 +57,32 @@ inline bool NativePadPoints(const stake::Feature& pad, double minGap, std::vecto
         return false;
     }
     if (pad.shapedPad) {
-        if (!road_strip::NativePairs(pad, minGap, points)) {
-            why = "Road needs more room between stakes or more than 256 sticks. Bake shorter sections.";
+        road_strip::FitFailure fit;
+        if (!road_strip::NativePairs(pad, minGap, points, &fit)) {
+            if (fit.required) {
+                why = "This fit needs " + std::to_string(fit.required) + " stakes. One colour holds 256.";
+            } else if (!fit.close.empty()) {
+                const auto &a=fit.close[0], &b=fit.close[1];
+                why = Spacing(std::string(fit.left ? "Left" : "Right")+" edge samples #"+
+                    std::to_string(fit.first+1)+" and #"+std::to_string(fit.first+2),
+                    std::hypot(double(float(a.x))-float(b.x),double(float(a.z))-float(b.z)),minGap);
+                if (fault) *fault=fit.close;
+            } else why="The strip needs two complete edge pairs.";
             return false;
         }
     } else {
         for (const auto& p : pad.pts) points.push_back({float(p.x), float(p.z), p.y});
+    }
+    // Opposite edges, returning legs and ordinary pad vertices can also
+    // collide. Check the float coordinates the game will actually receive.
+    for (size_t i=1; i<points.size(); ++i) for (size_t j=0; j<i; ++j) {
+        const auto &a=points[j], &b=points[i];
+        const double distance=std::hypot(b.x-a.x,b.z-a.z);
+        if (distance>=minGap) continue;
+        const std::string label=pad.shapedPad ? "Generated stakes #" : "Pad points #";
+        why=Spacing(label+std::to_string(j+1)+" and #"+std::to_string(i+1),distance,minGap);
+        if (fault) *fault={{a.x,a.z,a.y},{b.x,b.z,b.y}};
+        return false;
     }
     const auto tin = bake::PadTin(points);
     if (!tin.oneLoop || tin.tri.empty()) { why = "Game stakes cannot form a single pad from these points."; return false; }
@@ -66,6 +96,34 @@ inline bool NativePadPoints(const stake::Feature& pad, double minGap, std::vecto
         else if (HasNotch(pad)) *warning = "The game may grade across the notch in this pad.";
     }
     return true;
+}
+
+// Try a bounded number of shorter spans at either end, using the
+// original alignment (including runoff) and the normal preview checks.
+inline std::string SectionHint(const stake::Feature& road, const align::Alignment& alignment,
+                               const bank::Surface& surface, double width, double gap,
+                               size_t first, size_t last, const std::vector<gap::Pt>& existing) {
+    if (last>=road.pts.size() || last<=first+1) return {};
+    const size_t span=last-first;
+    for (size_t length=span-1, tries=0; length && tries<6; ++tries) {
+        for (size_t start : {first,last-length}) {
+            const size_t end=start+length;
+            auto part=surface;
+            stake::Feature strip;
+            std::vector<bake::Pt> points;
+            std::string why;
+            if (!road_strip::Section(alignment,part,road.pts[start].id,road.pts[end].id) ||
+                !road_strip::Build(part,width,&strip,&why) ||
+                !NativePadPoints(strip,gap,points,why)) continue;
+            if (std::any_of(points.begin(),points.end(),[&](const auto& p){
+                    return gap::TooClose(existing,gap,p.x,p.z)>=0;
+                })) continue;
+            return " Try Pads > Bake roadway section from #"+std::to_string(start+1)+
+                " to #"+std::to_string(end+1)+" ("+std::to_string(points.size())+" stakes).";
+        }
+        length=length>6 ? length/2 : length-1;
+    }
+    return {};
 }
 
 inline std::string Label(const stake::Feature& f) {
@@ -88,7 +146,9 @@ inline bool GameKeepsOrder(const std::vector<stake::P>& pts) {
 
 inline bool SelectedPoints(const independent::Project& project, uint32_t element,
                            const std::vector<selection::StickRef>& refs, double minGap,
-                           stake::Feature& selected, std::string& description) {
+                           stake::Feature& selected, std::string& description,
+                           std::vector<stake::P>* fault = nullptr) {
+    if (fault) fault->clear();
     const auto it=std::find_if(project.features.begin(),project.features.end(),
         [&](const auto& f){ return f.elementId==element; });
     auto refuse=[&](const char* reason) { description=reason; return false; };
@@ -109,9 +169,15 @@ inline bool SelectedPoints(const independent::Project& project, uint32_t element
         q.x=float(q.x); q.z=float(q.z);
         if (!dtools::NativePointInRange(q.x,q.z,q.y)) return refuse("A selected point is outside the native coordinate range.");
         q.y=dtools::NativeMark(q.y);
-        if (std::any_of(selected.pts.begin(),selected.pts.end(),[&](const auto& prior) {
-            return std::hypot(q.x-prior.x,q.z-prior.z)<minGap;
-        })) return refuse("Selected points are too close for game stakes.");
+        for (size_t k=0; k<selected.pts.size(); ++k) {
+            const auto& prior=selected.pts[k];
+            const double distance=std::hypot(q.x-prior.x,q.z-prior.z);
+            if (distance>=minGap) continue;
+            if (fault) *fault={prior,q};
+            description=Spacing("Selected points #"+std::to_string(numbers[k])+" and #"+
+                std::to_string(i+1),distance,minGap);
+            return false;
+        }
         if (numbers.empty()) first=i;
         last=i;
         numbers.push_back(i+1);

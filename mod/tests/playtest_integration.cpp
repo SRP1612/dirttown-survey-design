@@ -1380,6 +1380,22 @@ int wmain(int argc, wchar_t** argv) {
     api.Toast = [](const char*) {};
     api.Setting = api.KeyName = [](const char*, const char*, char*, int) { return 0; };
     ml = &api;
+    {
+        const double previousLimit=g_padMaxEdge;
+        g_padMaxEdge=3;
+        mapview::MapEvent preview{mapview::MapEvent::PreviewGameBake};
+        const std::vector<bake::Pt> points={{0,0,1,0},{0,6,1,0},{1,1,1,1},{2,0,1,2}};
+        bake::Tin tin; tin.tri={{0,1,2},{0,2,3}};
+        SetBakeCoverage(preview,points,tin,true);
+        REQUIRE(preview.extraCoverage.size()==2 && preview.extraCoverage.back());
+        REQUIRE(preview.warning.find("Orange")!=std::string::npos);
+        REQUIRE(preview.warning.find("1 of 2 triangles")!=std::string::npos);
+        g_padMaxEdge=0;
+        mapview::MapEvent full{mapview::MapEvent::PreviewGameBake};
+        SetBakeCoverage(full,points,tin,true);
+        REQUIRE(full.warning.find("Pad max edge")==std::string::npos && !SameBake(full,preview));
+        g_padMaxEdge=previousLimit;
+    }
     // The key card, map, notifications and guide share the host's current binding.
     REQUIRE(CurrentKey("show map").empty() && KeyOr("undo edit", "Undo") == "Undo");
     api.KeyName = [](const char*, const char* name, char* out, int n) {
@@ -2332,6 +2348,9 @@ int wmain(int argc, wchar_t** argv) {
         const bool from = g_fromSticks, curves = g_curves;
         g_fromSticks = g_curves = true;
         g_stake = 0; RefreshGeometry();
+        char radialValue[128];
+        REQUIRE(!RadialValue(1,0,0,radialValue) && !RadialValue(2,0,0,radialValue));
+        REQUIRE(!RadialBendTarget(0,p.features[0].pts.size()-1));
         REQUIRE(MapInView());
         EditKeys(false, nullptr, 1);
         mapview::MapEvent raise{mapview::MapEvent::Heights};

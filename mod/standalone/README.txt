@@ -12,6 +12,18 @@ Install
 Start the game, load a site and press Ctrl+M for the map. S&D creates
 its folders automatically. See KEYS.txt for controls and GUIDE.pdf for help.
 
+First job in Survey To Design (STD)
+On a new solo site, stow Grade Sticks. Open Ctrl+M in Game stakes.
+View lets you inspect a point. Choose Edit > Draw > New pad, an empty
+colour, 2 corners and Level. Click opposite corners to plant four stakes.
+Close the map and use Ctrl+Home to check HERE. Ctrl+B shows quantities.
+
+For a separate solo layout, switch to experimental S&D points with Ctrl+F6.
+On foot, hold R and release over Place. Choose New, walk a few metres,
+then repeat Place and pick the same road. Hold R over a road point and
+scroll in the centre for Road tools. Leg width changes one section.
+Road width resets the whole road. Scroll edits take effect immediately.
+
 Updating or switching editions?
 Back up your saves, mod_configs and custom survey folders together.
 Close the game. Check version.dll > Properties > Details > Product name.

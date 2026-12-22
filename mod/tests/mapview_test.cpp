@@ -1780,9 +1780,42 @@ static void TestDirectBake() {
     project.Create(68,false).pts = {{0,0,10,1,1},{30,0,10,2,2}};
     project.Create(72,true).pts = {{30,10,5,1,3},{40,10,6,2,4},{40,16,7,3,5},{30,16,6,4,6}};
     project.nextId = 7;
+    auto& road=project.features[0];
+    auto block=[&]() { return mapview::RoadBakeBlock(road,&project,true); };
+    CHECK(!block() && mapview::RoadBakeBlock(road,&project,false));
+    road.closed=true;
+    CHECK(block() && std::string(block()).find("Open loop")!=std::string::npos);
+    road.closed=false;
+    project.forks.push_back({1,7});
+    CHECK(block() && std::string(block()).find("fork")!=std::string::npos);
+    project.forks[0]={7,2};
+    CHECK(block());
+    project.forks.clear();
+    project.pads.push_back({1,2});
+    CHECK(block() && std::string(block()).find("pad transition")!=std::string::npos);
+    CHECK(!mapview::RoadBakeBlock(project.features[1],&project,true));
+    project.pads.clear();
+    CHECK(!block());
     r.in.independent = r.in.canSwitchSource = r.in.fromSticks = true;
     r.in.project = &project;
     r.d = independent::Design(project);
+    r.in.selected=0;
+    r.d.f[0].closed=true;
+    r.Frame(2); r.Clear();
+    CHECK(r.Button("###pads"));
+    std::string blocked;
+    r.Frame(2,&blocked);
+    CHECK(blocked.find("Open loop")!=std::string::npos);
+    PressIn(r,Popup(),"Bake roadway to game pad");
+    CHECK(!r.Count(MapEvent::PreviewGameBake));
+    r.Click(0,r.Mid());
+    r.d.f[0].closed=false;
+    r.st.bakeError="Edge samples too close";
+    r.st.bakeFault={{7,12,0},{7.2,12,0}};
+    r.Frame(2);
+    CHECK(r.Button("Show on map##bakeFault"));
+    CHECK(Near(r.st.cx,7.1) && Near(r.st.cz,12) && !r.st.follow);
+    CHECK(r.Button("Dismiss##bakeError") && r.st.bakeError.empty() && r.st.bakeFault.empty());
     for (size_t pick : {0,2}) {
         r.in.selected = pick;
         r.Frame(2);
@@ -1800,9 +1833,17 @@ static void TestDirectBake() {
     CHECK(r.Count(MapEvent::PreviewGameBake)==1 && r.log.back().roadSection && r.log.back().refs.size()==2);
     r.st.PreviewBake(MapEvent{MapEvent::PlantMany});
     r.st.gameBake->elementId = 1;
-    r.st.gameBake->pts = {{0,0,10},{30,0,10}};
+    r.st.gameBake->pts = {{0,0,10},{30,0,10},{20,12,10},{15,18,10}};
+    r.st.gameBake->coverage={{0,1,2},{0,2,3}};
+    r.st.gameBake->extraCoverage={false,true};
     r.in.padDestination = 3;
     r.Frame(2);
+    bool teal=false,orange=false;
+    for (auto& v : ImGui::FindWindowByName("##survey_design_map")->DrawList->VtxBuffer) {
+        teal |= v.col==IM_COL32(16,150,129,68);
+        orange |= v.col==IM_COL32(247,115,23,115);
+    }
+    CHECK(teal && orange);
     CHECK(r.Button("Confirm bake##confirmGameBake3"));
     CHECK(r.Count(MapEvent::ConfirmGameBake)==1 && r.Count(MapEvent::SwitchSource)==0);
     CHECK(r.Button("Cancel##cancelGameBake") && !r.st.gameBake && r.Count(MapEvent::SwitchSource)==0);
@@ -2541,7 +2582,15 @@ static void TestContinueAndRowActions() {
     r.in.selected=0;
     CHECK(OpenColourMenu(r,1));
     CHECK(PressIn(r,Popup(),"Bake roadway to game pad"));
-    CHECK(r.log.back().kind==E::PreviewGameBake && r.log.back().elementId==branchId && r.in.selected==0);
+    CHECK(!r.Count(E::PreviewGameBake));
+    r.Click(0,r.Mid());
+    project.forks.clear();
+    r.d=independent::Design(project);
+    r.in.selected=0;
+    r.Frame(2);
+    CHECK(OpenColourMenu(r,1));
+    CHECK(PressIn(r,Popup(),"Bake roadway to game pad"));
+    CHECK(!r.log.empty() && r.log.back().kind==E::PreviewGameBake && r.log.back().elementId==branchId && r.in.selected==0);
     CHECK(OpenColourMenu(r,1));
     CHECK(PressIn(r,Popup(),"Delete element..."));
     CHECK(!r.Count(E::Clear));
@@ -2561,7 +2610,7 @@ static void TestContinueAndRowActions() {
     r.Click(1,second);
     CHECK(GImGui->OpenPopupStack.Size==2);
     CHECK(PressIn(r,GImGui->OpenPopupStack.back().Window,"Bake roadway to game pad"));
-    CHECK(Popup()==list);
+    CHECK(GImGui->OpenPopupStack.Size==0);
     CHECK(r.Count(E::PreviewGameBake)==1 && r.log.back().elementId==branchId && r.in.selected==0);
 }
 
@@ -4229,6 +4278,15 @@ static void TestProjectRadiusLimit() {
         return ed.Apply(independent::Design(p),e,selected,opt,20,[](const auto&,std::string&){ return true; },why);
     };
     auto r = [&]{ return p.features.front().pts[1].r; };
+    const auto original=independent::Encode(p);
+    for (uint32_t id : {1u,3u}) for (auto kind : {E::Radius,E::Bank,E::SetBank}) {
+        E edit{kind}; edit.refs={{65,id}}; edit.x=1; edit.value="12";
+        CHECK(!ed.Apply(independent::Design(p),edit,selected,opt,20,[](const auto&,auto&){return true;},why));
+        CHECK(why.find("bend")!=std::string::npos && ed.undo.empty() && independent::Encode(p)==original);
+    }
+    CHECK(independent::BendControl(p.features[0],0,true));
+    auto loop=p.features[0]; loop.closed=true;
+    CHECK(independent::BendControl(loop,0,false) && independent::BendControl(loop,2,false));
     CHECK(radius(0,"50") && Near(r(),20) && ed.undo.size()==1);          // typed over the limit: stops at it
     CHECK(!radius(1) && ed.undo.size()==1 && why.find("most") != std::string::npos);   // Bigger at the limit: nothing, no step
     CHECK(!radius(0,"60") && ed.undo.size()==1);                          // typed over again: no change, no step

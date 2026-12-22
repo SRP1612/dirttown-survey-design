@@ -95,6 +95,13 @@ inline bool InTri(const P& a, const P& b, const P& c, double x, double z, double
     *y = l1 * a.y + l2 * b.y + l3 * c.y;
     return true;
 }
+// Distinguish an intentionally omitted triangle from ground outside the pad.
+inline bool OnTrimmedFace(const Feature& f, double x, double z) {
+    double height;
+    for (const auto& t : f.cut)
+        if (InTri(f.pts[t[0]],f.pts[t[1]],f.pts[t[2]],x,z,&height)) return true;
+    return false;
+}
 // a pad's top at (x, z): its triangles, or a fan over its ring
 inline bool PadTop(const Feature& ft, double x, double z, double* y) {
     if (!ft.trimmedTop.Empty()) return padtrim::InsideHeight(ft.trimmedTop, x, z, y, nullptr, nullptr);

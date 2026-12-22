@@ -22,6 +22,7 @@
 // Pure maths: no game calls. Tested by tests/bake_test.cpp.
 #pragma once
 #include "readout.h"
+#include "padtrim.h"
 #include "bank.h"
 #include "delaunay.h"
 #include <algorithm>
@@ -210,6 +211,33 @@ inline Tin PadTin(const std::vector<Pt>& p) {
     t.tri = std::move(result.tri); t.oneLoop = result.oneLoop;
     t.filled = result.filled; t.peeled = result.peeled;
     return t;
+}
+
+// A native road pad joins neighbouring station pairs. Triangles spanning
+// more than one interval fill space outside the strip. Ordinary pads do
+// not have station numbers and must never receive this classification.
+struct Coverage {
+    std::vector<bool> extra;
+    double extraArea = 0, totalArea = 0;
+    size_t kept = 0;
+};
+inline Coverage InspectCoverage(const std::vector<Pt>& points, const Tin& tin, bool paired, double edgeLimit) {
+    Coverage result;
+    std::vector<padtrim::V> vertices;
+    for (const auto& p : points) vertices.push_back({float(p.x),float(p.z),p.y});
+    std::vector<padtrim::Tri> keep,cut;
+    padtrim::Split(vertices,tin.tri,edgeLimit,&keep,&cut);
+    result.kept=keep.size();
+    for (const auto& t : tin.tri) {
+        const auto &a=vertices[t[0]], &b=vertices[t[1]], &c=vertices[t[2]];
+        const double area=.5*std::abs((b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x));
+        const auto [lo,hi]=std::minmax({points[t[0]].pair,points[t[1]].pair,points[t[2]].pair});
+        const bool extra=paired && hi>lo+1;
+        result.extra.push_back(extra);
+        result.totalArea+=area;
+        if (extra) result.extraArea+=area;
+    }
+    return result;
 }
 
 struct Check {

@@ -164,6 +164,51 @@ static void BakedStrip() {
     assert(plan.notes.size() == 1 && plan.notes.front().find("bend") == std::string::npos);
 }
 
+static void BakeLimits() {
+    stake::Feature strip;
+    strip.shapedPad=strip.pad=true;
+    std::vector<bake::Pt> pts;
+    std::vector<stake::P> fault;
+    std::string why;
+    auto preview=[&]() { return stake_convert::NativePadPoints(strip,.5,pts,why,nullptr,&fault); };
+    // A 40 cm control cannot be planted or skipped. Moving the game
+    // sample along the next edge fits within 1 cm at the original control.
+    strip.pts={{0,-2,0},{.4,-2,.025},{1.2,-2,.025},{1.2,2,.025},{.4,2,.025},{0,2,0}};
+    assert(preview() && pts.size()==6 && fault.empty());
+    assert(pts[2].x>=.5 && pts[4].x-pts[2].x>=.5 && strip.pts[1].x==.4);
+    assert(std::abs(pts[2].y*.4/pts[2].x-.025)<=.01);
+    // Sharpening the grade makes the same adjustment unsafe.
+    for (auto& p : strip.pts) if (p.x) p.y=1;
+    assert(!preview() && fault.size()==2 && fault.front().x==0 && fault.back().x==.4);
+    assert(why.find("#1 and #2")!=std::string::npos && why.find("0.50")!=std::string::npos);
+    assert(why.find("256")==std::string::npos);
+    // Exact game limit and a fit just over it, with every station needed.
+    for (int n : {128,129}) {
+        strip.pts.clear();
+        for (int i=0;i<n;++i) strip.pts.push_back({double(i),-2,double(i%2)});
+        for (int i=n;i--;) strip.pts.push_back({double(i),2,double(i%2)});
+        if (n==128) assert(preview() && pts.size()==256 && fault.empty() && why.empty());
+        else assert(!preview() && fault.empty() && why.find("258")!=std::string::npos &&
+            why.find("256")!=std::string::npos);
+    }
+    strip.shapedPad=false;
+    strip.pts={{0,0,0},{5,0,0},{0,.2,0}};
+    assert(!preview() && fault.size()==2 && why.find("#1 and #3")!=std::string::npos);
+    strip.pts[2].z=.5;
+    assert(preview() && fault.empty());
+
+    stake::Feature road;
+    road.pts={{0,0,0,1,1},{20,0,0,2,2},{40,0,0,3,3}};
+    const auto alignment=align::Build(road,0,[](const auto&){return 10.;},5);
+    const auto surface=bank::Make(alignment,0,0);
+    auto hint=[&](const std::vector<gap::Pt>& fixed) {
+        return stake_convert::SectionHint(road,alignment,surface,6,.5,0,2,fixed);
+    };
+    assert(hint({}).find("#1 to #2")!=std::string::npos);
+    assert(hint({{0,-3}}).find("#2 to #3")!=std::string::npos);
+    assert(hint({{20,-3}}).empty());
+}
+
 static void NotchedPad() {
     Project p;
     auto& pad = p.Create(0, true);
@@ -215,6 +260,10 @@ static void SelectedBake() {
     assert(!selectedRoad({{0,road.pts[1].id},{8,other.pts[0].id}}) && why.find("one element")!=std::string::npos);
     assert(!selectedRoad({{0,road.pts[0].id},{0,road.pts[2].id}}) && why.find("gap")!=std::string::npos);
     assert(!selectedRoad({{0,road.pts[0].id}}));
+    road.pts[2].x=10.25;
+    assert(!selectedRoad({{0,road.pts[2].id},{0,road.pts[1].id}}) &&
+           why.find("#2 and #3")!=std::string::npos);
+    road.pts[2].x=20;
     p.locks.insert(road.elementId);
     assert(!selectedRoad({{0,road.pts[0].id},{0,road.pts[1].id}}));
     std::vector<selection::StickRef> boundary;
@@ -234,6 +283,7 @@ int main() {
     Refusals();
     SharedPointsAndOrder();
     BakedStrip();
+    BakeLimits();
     NotchedPad();
     SelectedBake();
     printf("stake_convert_test: all passed\n");
