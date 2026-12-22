@@ -16,16 +16,20 @@ def check(edition, beta=False):
     with tempfile.TemporaryDirectory(prefix="S&D [manual install] ") as tmp:
         root = Path(tmp)
         plugin = root / "plugin.zip"
-        archives["standalone"]["write_plugin"](plugin)
+        archives["standalone"]["write_plugin"](plugin, beta=beta)
         with ZipFile(plugin) as z:
-            archives["check_contents"](z.namelist(), "plugin")
+            archives["check_contents"](z.namelist(), "plugin", beta=beta)
             assert [p for p in z.namelist() if p.endswith(".dll")] == ["mods/survey_design/survey_design.dll"]
             assert all(p.startswith("mods/survey_design/") for p in z.namelist())
             assert b"veilednet" in z.read("mods/survey_design/docs/LICENSE.txt")
+            if beta:
+                readme = z.read("mods/survey_design/README.txt")
+                assert archives["standalone"]["ONLINE_GUIDE"].encode() in readme
+                assert b"GUIDE.pdf" not in readme
             assert z.testzip() is None
 
         archive = root / f"{edition}.zip"
-        archives["EDITIONS"][edition](archive, version)
+        archives["EDITIONS"][edition](archive, version, beta=beta)
         archives["check_edition"](archive, edition, version, beta=beta)
         game = root / "Dirt Town"
         game.mkdir()
@@ -41,6 +45,8 @@ def check(edition, beta=False):
         payload = folder / "version.dll"
         data = payload.read_bytes()
         readme = (folder / "README.txt").read_text("utf-8")
+        if beta:
+            assert archives["standalone"]["ONLINE_GUIDE"] in readme and "GUIDE.pdf" not in readme
         assert "Never overwrite" in readme and "dirttown.exe" in readme
         assert sha256(data).hexdigest() in readme and ".cmd" not in readme.lower()
         assert ("Survey and Design " + edition.title()).encode("utf-16le") in data

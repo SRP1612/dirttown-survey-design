@@ -11,13 +11,21 @@ ROOT = MOD.parent
 OUT = ROOT / "dist/preview"
 
 
-def text_copy(path):
+ONLINE_GUIDE = "https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.md"
+
+
+def text_copy(path, *, beta=False):
     text = path.read_text("utf-8")
     text = re.sub(r"\b(KEYS|README|CHANGELOG)\.md\b", r"\1.txt", text)
-    return text.replace("docs/GUIDE.md", "docs/GUIDE.pdf").replace("\n", "\r\n")
+    if beta:
+        text = re.sub(r"(?<![\w/])(?:docs/)?GUIDE\.(?:md|pdf)\b", ONLINE_GUIDE, text)
+        text = text.replace("Use the guide in your ZIP.", "Use the online guide linked above.")
+    else:
+        text = text.replace("docs/GUIDE.md", "docs/GUIDE.pdf")
+    return text.replace("\n", "\r\n")
 
 
-def write_plugin(archive):
+def write_plugin(archive, *, beta=False):
     """Build the separate Mod Loader plugin."""
     plugin = MOD / "build/survey_design.dll"
     inputs = [MOD / "mod.toml", MOD / "build.bat", MOD / "native_build.py", *MOD.joinpath("src").glob("*.*")]
@@ -27,14 +35,16 @@ def write_plugin(archive):
     with ZipFile(archive, "w", compression=ZIP_DEFLATED) as z:
         z.write(plugin, folder + "survey_design.dll")
         z.write(MOD / "mod.toml", folder + "mod.toml")
-        z.writestr(folder + "README.txt", text_copy(ROOT / "README.md"))
-        write_docs(z, folder + "docs/")
+        z.writestr(folder + "README.txt", text_copy(ROOT / "README.md", beta=beta))
+        write_docs(z, folder + "docs/", beta=beta)
 
 
-def write_docs(z, docs):
+def write_docs(z, docs, *, beta=False):
     z.write(ROOT / "LICENSE", docs + "LICENSE.txt")
-    z.writestr(docs + "KEYS.txt", text_copy(ROOT / "docs/KEYS.md"))
+    z.writestr(docs + "KEYS.txt", text_copy(ROOT / "docs/KEYS.md", beta=beta))
     z.writestr(docs + "CHANGELOG.txt", text_copy(ROOT / "CHANGELOG.md"))
+    if beta:
+        return
     guide = ROOT / "docs/GUIDE.pdf"
     if guide.is_file():
         z.write(guide, docs + "GUIDE.pdf")
@@ -42,26 +52,28 @@ def write_docs(z, docs):
         z.write(ROOT / "docs/GUIDE.md", docs + "GUIDE.txt")
 
 
-def write_standalone(archive, version, compression=ZIP_DEFLATED):
+def write_standalone(archive, version, compression=ZIP_DEFLATED, *, beta=False):
     standalone = MOD / "build/standalone/version.dll"
     inputs = [MOD / "mod.toml", MOD / "build.bat", MOD / "native_build.py", *MOD.joinpath("src").glob("*.*"), *HERE.glob("*.cpp"),
               *HERE.glob("*.h"), HERE / "events.asm", HERE / "settings.py", HERE / "version.def", HERE / "version.rc"]
     if not standalone.is_file() or any(p.stat().st_mtime > standalone.stat().st_mtime for p in inputs):
         raise SystemExit("Missing or stale version.dll. Rebuild standalone before packaging.")
     with ZipFile(archive, "w", compression=compression) as z:
-        write_edition(z, standalone, "Standalone", version)
+        write_edition(z, standalone, "Standalone", version, beta=beta)
 
 
-def write_edition(z, dll, edition, version):
+def write_edition(z, dll, edition, version, *, beta=False):
     """Keep extraction separate from the player's active version.dll."""
     data = dll.read_bytes()
     digest = hashlib.sha256(data).hexdigest()
     folder = f"SurveyDesign-{edition}-{version}-{digest[:8]}/"
     z.writestr(folder + "version.dll", data)
     readme = (MOD / edition.lower() / "README.txt").read_text("utf-8")
+    if beta:
+        readme = readme.replace("GUIDE.pdf for help.", f"the online guide for help.\n{ONLINE_GUIDE}")
     readme = readme.rstrip() + f"\n\nS&D {version} | version.dll SHA-256\n{digest}\n"
     z.writestr(folder + "README.txt", readme.replace("\n", "\r\n"))
-    write_docs(z, folder)
+    write_docs(z, folder, beta=beta)
     return folder
 
 

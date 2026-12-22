@@ -130,6 +130,8 @@ Before playing
 Close Dirt Town. Back up the previous mod, saves, mod_configs and any custom
 survey folder together. Play on a copy. Restore the whole set to roll back.
 Choose one edition and follow its README. Never overwrite an unknown DLL.
+Illustrated guide online
+https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.md
 Ctrl+End opens the key card by default. Look for BETA {number} in its heading.
 
 If something goes wrong
@@ -190,13 +192,13 @@ def package(work, out, info, notes):
     for edition in EDITIONS:
         path = downloads / archive_name(number, edition)
         if edition == "Plugin":
-            writers["standalone"]["write_plugin"](path)
+            writers["standalone"]["write_plugin"](path, beta=True)
         else:
-            writers["EDITIONS"][edition.lower()](path, number)
+            writers["EDITIONS"][edition.lower()](path, number, beta=True)
         with ZipFile(path, "a", compression=ZIP_DEFLATED) as z:
             prefix = z.namelist()[0].rsplit("/", 1)[0] + "/"
             z.writestr(prefix + "BETA.txt", instructions)
-            writers["check_contents"](z.namelist(), edition.lower())
+            writers["check_contents"](z.namelist(), edition.lower(), beta=True)
         info["dll_sha256"][edition] = inspect_archive(path, edition, info["revision"])
     (downloads / "START-HERE.txt").write_text(instructions, encoding="utf-8")
     (downloads / "WHATS-NEW.txt").write_text(f"S&D private beta {number}\n\n{notes}\n", encoding="utf-8")

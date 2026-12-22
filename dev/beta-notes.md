@@ -1,5 +1,6 @@
 Survey and Design 1.1.0.0 for Dirt Town 0.2.0 (8bc760ee0dcf). Back up your saves and play on a copy.
 
+• See START-HERE for the online guide.
 • Steam co-op is experimental. Auto sync starts on in Game stakes. Compatible guests receive the host's design, colour rules and original ground. Ctrl+M > File shows status and lets you pause or resume. Manual snapshots pause sync.
 • Compare Design view MATCH and the revision. Large surveys take longer. Wait for matching Original HOST codes before comparing quantities. Ctrl+G shows your slot and permissions. Only hosts edit through S&D.
 • Host road edits should survive autosaves. F8 on both PCs helps diagnose mismatches.
