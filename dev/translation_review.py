@@ -1,0 +1,89 @@
+"""Create a standalone, local review sheet with no player data or beta download."""
+from html import escape
+from pathlib import Path
+import tomllib
+
+ROOT = Path(__file__).resolve().parents[1]
+CATALOGS = ROOT / "mod/src/locales"
+OUTPUT = ROOT / "mod/build/zh-CN-review.html"
+GROUPS = {
+    "Slip": "测量读数 · Survey slip",
+    "Draw": "绘制工具 · Drawing",
+    "Pad": "场坪 · Pads",
+    "Road": "道路 · Roads",
+    "Snap": "捕捉 · Snapping",
+    "Preview": "预览 · Preview",
+    "Dest": "绘制目标 · Destination",
+    "Reason": "提示与警告 · Messages and warnings",
+}
+
+
+def render():
+    english = tomllib.loads((CATALOGS / "en.toml").read_text("utf-8"))
+    chinese = tomllib.loads((CATALOGS / "zh-CN.toml").read_text("utf-8"))
+    sections = {group: [] for group in GROUPS}
+    for key, source in english.items():
+        entry = chinese.get(key)
+        text = entry["text"] if entry and entry["source"] == source else "待翻译 · Needs translation"
+        group = next((name for name in GROUPS if key.startswith(name)), "Other")
+        sections.setdefault(group, []).append(
+            f'<tr id="{escape(key)}"><td><a href="#{escape(key)}">{escape(key)}</a></td>'
+            f'<td>{escape(text)}</td><td lang="en">{escape(source)}</td></tr>')
+    page = [HEADER]
+    for group in sections:
+        page.append(f'<a href="#{group}">{GROUPS.get(group, "其他 · Other")}</a> ')
+    page.append("</nav>")
+    for group, rows in sections.items():
+        page.append(f'<h2 id="{group}">{GROUPS.get(group, "其他 · Other")}</h2>'
+                    '<table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th>'
+                    '<th>英文 · English</th></tr></thead><tbody>')
+        page.extend(rows)
+        page.append('</tbody></table><a href="#top">返回顶部 · Top ↑</a>')
+    page.append("</main></body></html>")
+    return "\n".join(page)
+
+
+HEADER = """<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>简体中文校对 · Survey and Design</title>
+<style>
+body{color:#202c2a;background:#f6f5ef;margin:0;font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1060px;margin:auto;padding:4vw}h1,h2{line-height:1.25}h2{margin-top:2em}
+a{color:#00594d;text-underline-offset:3px}nav a{display:inline-block;margin:0 1em .5em 0}
+textarea{width:100%;box-sizing:border-box;padding:1em;font:inherit;border:1px solid #71847e;background:white}
+table{width:100%;border-collapse:collapse;table-layout:fixed;margin:1em 0}
+th,td{text-align:left;padding:.7em;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid #ccd4cd}
+th{background:#164f48;color:white}td:first-child{font:14px/1.6 monospace}th:first-child{width:21%}
+tr:target{background:#ffe49a}td[lang=en]{color:#485954}tr:hover{background:#fff4ce}
+@media(max-width:600px){th,td{padding:.45em}td:first-child{font-size:12px}body{font-size:15px}}
+</style><body><main id="top">
+<b>DIRT TOWN  /  SURVEY AND DESIGN</b>
+<h1>哪句话需要改？ · Help improve the Chinese translation</h1>
+<p>这是简体中文初稿。无需安装模组，改一个词也有帮助。可以直接在看到邀请的地方回复，或在
+<a href="https://github.com/SRP1612/dirttown-survey-design/issues/51">GitHub #51</a> 留言。</p>
+<p lang="en">One suggestion is enough. No game or mod required. Reply where you saw the invitation
+or comment on GitHub. These are draft translations. Some parts of the game UI still use English.</p>
+<h2>从这三个例子开始 · Three examples</h2>
+<ul>
+<li><a href="#SlipCut">需挖</a> / <a href="#SlipFill">需填</a> · 地面比设计标高高 1 m 时，显示“需挖 1.00 m”。低 1 m 时，显示“需填 1.00 m”。能一眼看懂要挖还是要填吗？<br>
+Ground above design needs cutting. Ground below design needs filling. Is the direction obvious?</li>
+<li><a href="#PadNew">新建场坪</a> · 给装卸区画一块有设计标高的地面，可以是水平的，也可以有坡度。你会怎么称呼它？<br>
+What would you call a level or sloped pad for a loading area?</li>
+<li><a href="#DestExtend">续接</a> · 选择已有道路，从端点继续画。这个词是否清楚？<br>
+Does this tell you that drawing continues from the end of an existing road?</li>
+</ul>
+<h2>复制后回复 · Copy and reply</h2>
+<p>填写后请自行复制并发送。本页不会保存或提交内容。截图可选，请先遮住个人信息。<br>
+Copy your suggestion into a reply before closing the page. Nothing is saved or submitted here. Screenshots are optional. Hide personal details.</p>
+<textarea rows="4" aria-label="修改建议 · Suggestion">编号或原文 / ID or current wording
+建议译法 / Suggested wording
+使用场景或原因（可选） / Context or reason (optional)</textarea>
+<p>按 Ctrl+F 查找文字。{0}、{1} 等代表游戏中的数值、名称或其他文字。<br>
+Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names or other text.</p>
+<nav>"""
+
+
+if __name__ == "__main__":
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    OUTPUT.write_text(render(), encoding="utf-8")
+    print(OUTPUT)

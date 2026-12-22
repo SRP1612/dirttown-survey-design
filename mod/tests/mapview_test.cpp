@@ -1643,9 +1643,16 @@ static void TestFooterTooltips() {
 }
 
 static void TestDraftHintGeometry() {
+    const char* font = "C:/Windows/Fonts/msyh.ttc";
+    for (bool chinese : {false, true})
     for (bool full : {false, true}) for (bool open : {false, true})
         for (bool independent : {false, true}) for (int kind : {1, 2}) {
             Rig r;
+            if (chinese) {
+                if (GetFileAttributesA(font) == INVALID_FILE_ATTRIBUTES) continue;
+                ImGui::GetIO().Fonts->AddFontFromFileTTF(font, 16);
+                l10n::language = settings_spec::LanguageIndex("zh-CN");
+            }
             r.st.full = full; r.st.panelOpen = open;
             r.in.independent = independent; r.in.selected = 1;
             mapview::PenStart(r.st, kind); r.st.pen.snap = false; r.Frame(4);
@@ -1669,6 +1676,7 @@ static void TestDraftHintGeometry() {
             }
             r.Move({a.x, a.y - 20}); r.Frame();
             CHECK(r.st.draftReadoutRect.z == 0);
+            l10n::language = 0;
         }
     for (bool independent : {false, true}) {
         Rig r; r.st.full = true; r.st.edit = true; r.in.independent = independent; r.in.selected = 1;
@@ -2499,8 +2507,8 @@ static void TestPenMark() {
         } else {
             CHECK(pen.havePadTarget && Near(pen.padTarget, project ? 6.853 : 6.86));
             const auto lines = mapview::PadSummary(pen, true, r.in);
-            CHECK(lines.size() == 3 && lines[1] == (project ? "H 6.85" : "H 6.86"));
-            CHECK(lines.size() == 3 && lines[2].find(project ? "0.10 m, fill up to 0.00" : "0.09 m, fill up to 0.01") != std::string::npos);
+            CHECK(lines.size() == 3 && lines[1].text == (project ? "H 6.85" : "H 6.86"));
+            CHECK(lines.size() == 3 && lines[2].text.find(project ? "0.10 m, fill up to 0.00" : "0.09 m, fill up to 0.01") != std::string::npos);
             CHECK(pen.haveBuilt && pen.built.ok && Near(pen.built.pts[2].y, 6.853));
         }
     }
@@ -2651,6 +2659,67 @@ static void TestLocalization() {
     CHECK(r.st.pen.draft.empty() && !Planted(r));
     language = 0;
 }
+static void TestDrawingMessages() {
+    using namespace l10n;
+    Rig r;
+    const int zh = settings_spec::LanguageIndex("zh-CN");
+    language = zh;
+    const char* gap = "Corner 3: 0.25 m from a point you already placed: sticks need 0.50 m between them.";
+    CHECK(DrawingReason(gap, nullptr, true).text == std::string("REFUSED: ") + gap);
+    CHECK(mapview::GroundPreview(5, 1).text == "ground 5.00  CUT 1.00 m");
+    const char* file = "C:/Windows/Fonts/msyh.ttc";
+    if (GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) {
+        auto* font = ImGui::GetIO().Fonts->AddFontFromFileTTF(file, 16);
+        r.Frame();
+        Sentence t{zh};
+        const auto message = DrawingReason(gap, nullptr, true);
+        CHECK(message.font == font && message.text == t(ReasonRefused, {t(ReasonCorner, {"3", t(ReasonDraftGap, {"0.25 m", "0.50 m"})})}));
+        CHECK(DrawingReason("Red is locked.", nullptr).text == t(ReasonColourLocked, {"Red"}));
+        CHECK(DrawingReason("R01 is in use. Choose a free slot or continue an open road.", nullptr).text == t(ReasonElementUsed, {"R01"}));
+        CHECK(DrawingReason("Grade -7.5% is steeper than the 5.0% limit.", nullptr).text == t(ReasonGrade, {"-7.5", "5.0"}));
+        CHECK(DrawingReason("Enter a height offset from -328.084 to 328.084.", nullptr).text == t(ReasonPadOffset, {"-328.084", "328.084"}));
+        CHECK(DrawingReason("Custom is locked.", nullptr, true).text == "REFUSED: Custom is locked.");
+        CHECK(DrawingReason("Corner 3: unknown", nullptr, true).text == "REFUSED: Corner 3: unknown");
+        CHECK(Format(DestLocked, nullptr, {"A{0}%"}).text.find("A{0}%") != std::string::npos);
+        CHECK(Format(DestLocked, nullptr, {"\xef\xbf\xbf"}).text == "\xef\xbf\xbf  LOCKED");
+        CHECK(Compose(nullptr, [](Sentence& tr) { return tr(ReasonRefused, {tr({"unknown", nullptr})}); }).text == "REFUSED: unknown");
+        CHECK(mapview::GroundPreview(5, 1).text == t(PreviewGround, {"5.00", t(SlipCut) + " 1.00 m"}));
+        CHECK(mapview::GroundPreview(5, -.004).text == t(PreviewGround, {"5.00", t(PreviewOnGrade)}));
+        readout::standard = true;
+        CHECK(mapview::GroundPreview(5, -1).text == t(PreviewGround, {"16.40", t(SlipFill) + " 3.28 ft"}));
+        readout::standard = false;
+        mapview::Pen pen;
+        pen.picked = 0;
+        pen.cands.emplace_back();
+        pen.cands[0].kind = dtools::SnapKind::Edge;
+        pen.cands[0].label = "East, {0}, segment 7 (left edge)";
+        CHECK(mapview::SnapPreview(pen, true).text == t(SnapEdge) + ": " + t(SnapLeftDetail, {"East, {0}", "7"}));
+        pen.cands[0].kind = dtools::SnapKind::Centreline;
+        pen.cands[0].label = "insert on draft";
+        CHECK(mapview::SnapPreview(pen, false).text == t(SnapCentreline) + ": " + t(SnapInsert));
+        language = 0;
+        CHECK(mapview::SnapPreview(pen, false).text == "Centreline: insert on draft");
+        language = zh;
+        pen.padMode = 2; pen.padOffset = -0.5; pen.padAngle = 90;
+        CHECK(mapview::PadHeightHint(pen).text == t(PreviewOffsetHint, {"-0.50 m"}) + "  |  " + t(PreviewRotation, {"90"}));
+        pen.kind = 2; pen.target = {0, false};
+        r.d.f[0].elementId = 1; r.in.independent = true;
+        CHECK(mapview::DraftDestination(r.in, pen).text == t(DestBannerSlot, {t(DestNewPad), r.d.f[0].Code()}));
+        r.in.independent = false; r.d.f[0].elementId = 0;
+    }
+    r.Left();
+    CHECK(r.Button("Edit") && r.Button("New road##pen1"));
+    CHECK(r.Button("Colour: auto (Yellow)  v##pc") && Popup());
+    CHECK(PressIn(r, Popup(), "Blue     road, 2 sticks (continue)##pcr1"));
+    r.Frame();
+    CHECK(r.st.pen.colour == 1 && r.st.pen.target.extend);
+    CHECK(mapview::DraftDestination(r.in, r.st.pen).text.find("Blue") != std::string::npos);
+    CHECK(r.Button("Colour: Blue (continue)  v##pc") && Popup());
+    CHECK(PressIn(r, Popup(), "Auto  (first free colour)##pcr_auto"));
+    r.Frame();
+    CHECK(r.st.pen.colour == -1 && r.st.pen.target.area == 2);
+    language = 0;
+}
 static void TestLocalizedDrawing() {
     using namespace l10n;
     Rig r;
@@ -2794,7 +2863,7 @@ static void TestPenPad() {
         CHECK(pen.place.haveGround && pen.place.ground < pen.padTarget);
         const auto ro = mapview::PadSummary(f.st.pen, false, f.in);
         CHECK(f.st.pen.haveBuilt && f.st.pen.built.ok && ro.size() == 3);
-        CHECK(ro.size() == 3 && ro[0].find("4 corners") != std::string::npos && ro[1].rfind("H ", 0) == 0 && ro[2].find("cut up to") != std::string::npos);
+        CHECK(ro.size() == 3 && ro[0].text.find("4 corners") != std::string::npos && ro[1].text.rfind("H ", 0) == 0 && ro[2].text.find("cut up to") != std::string::npos);
     }
     f.Press(ImGuiKey_Enter);
     const MapEvent* e = Planted(f);
@@ -5569,6 +5638,7 @@ static const Case kCases[] = {
     CASE(TestIndependentSnaps),
     CASE(TestLocalization),
     CASE(TestLocalizedDrawing),
+    CASE(TestDrawingMessages),
     CASE(TestPenPad),
     CASE(TestNativeRoadPreview),
     CASE(TestPenPendingLifecycle),

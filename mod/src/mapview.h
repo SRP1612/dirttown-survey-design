@@ -104,6 +104,7 @@
 #include "imgui.h"
 #include "paper.h"
 #include "localization.h"
+#include "drawing_reason.h"
 #include "word_wrap.h"
 #include "stakeout.h"
 #include "align.h"
@@ -2928,11 +2929,87 @@ inline std::string StatusSnap(const MapState& st, bool alt, bool shift, bool rin
     return "";
 }
 
+// Keep all precision, rounding, signs and units in the drawing code.
+inline std::string PreviewNumber(double value, const char* fmt = "%.2f") {
+    char text[64];
+    snprintf(text, sizeof text, fmt, value);
+    return text;
+}
+inline std::string PreviewDistance(double metres, const char* fmt = "%.2f") {
+    return PreviewNumber(readout::Length(metres), fmt) + " " + readout::Unit();
+}
+
+inline l10n::Line SnapPreview(const Pen& pen, bool independent) {
+    using namespace l10n;
+    using dtools::SnapKind;
+    const auto& sc = pen.cands[size_t(pen.picked)];
+    static constexpr Message kinds[] = {SnapFree, SnapEndpoint, SnapStick, SnapMidpoint, SnapCentreline,
+                                        SnapEdge, SnapRing, SnapPerpendicular, SnapParallel, DrawGrid};
+    static_assert(std::size(kinds) == size_t(SnapKind::Grid) + 1);
+    return Compose(paper::fMonoBold, [&](Sentence& t) {
+        auto head = t(independent && sc.kind == SnapKind::Stick ? SnapPoint : kinds[size_t(sc.kind)]);
+        if (!sc.label.empty() && sc.kind != SnapKind::Free) {
+            // Translate only the generated suffix. Names can themselves contain commas or braces.
+            std::string_view label = sc.label;
+            auto detail = [&]() -> std::string {
+                if (sc.kind == SnapKind::Centreline && label == SnapInsert.text[0]) return t(SnapInsert);
+                if (sc.kind == SnapKind::Grid && label.starts_with("Grid "))
+                    return t(DrawGrid) + sc.label.substr(4);
+                const auto comma = label.rfind(", ");
+                if (comma == label.npos) return sc.label;
+                const auto name = label.substr(0, comma), suffix = label.substr(comma + 2);
+                const auto space = suffix.find(' ');
+                if (space == suffix.npos) return sc.label;
+                const auto kind = suffix.substr(0, space);
+                auto number = suffix.substr(space + 1);
+                Message msg;
+                if (kind == "point") msg = SnapPointDetail;
+                else if (kind == "stick") msg = SnapStickDetail;
+                else if (kind == "midpoint") msg = SnapMidDetail;
+                else if (kind == "ring") msg = SnapRingDetail;
+                else if (kind == "segment") {
+                    msg = SnapSegDetail;
+                    if (number.ends_with(" (left edge)")) msg = SnapLeftDetail;
+                    else if (number.ends_with(" (right edge)")) msg = SnapRightDetail;
+                    if (sc.kind == SnapKind::Edge) number = number.substr(0, number.find(' '));
+                } else return sc.label;
+                return t(msg, {name, number});
+            };
+            head += ": " + detail();
+        }
+        if (pen.cands.size() > 1) head += "  [" + std::to_string(pen.picked + 1) + "/" + std::to_string(pen.cands.size()) + " Tab]";
+        if (sc.nudged) head += "  " + t(SnapNudge, {readout::standard ? "1.64 ft" : "0.5 m"});
+        return head;
+    });
+}
+
+inline l10n::Line PadHeightHint(const Pen& pen) {
+    using namespace l10n;
+    return Compose(paper::fMonoBold, [&](Sentence& t) {
+        std::string h;
+        if (pen.padMode == 1) h = t(PreviewSlopeHint, {PreviewNumber(pen.padGrade, "%+.1f"), PreviewNumber(pen.padDir, "%.0f")});
+        else if (pen.padMode == 2) h = t(PreviewOffsetHint, {PreviewDistance(pen.padOffset, "%+.2f")});
+        else h = t(PreviewLevelHint);
+        if (!pen.freeform) h += "  |  " + t(PreviewRotation, {PreviewNumber(NormalizeAngleDeg(pen.padAngle), "%.4g")});
+        return h;
+    });
+}
+
+inline l10n::Line GroundPreview(double ground, double delta) {
+    using namespace l10n;
+    return Compose(paper::fMonoBold, [&](Sentence& t) {
+        const auto status = std::fabs(delta) < 0.005 ? t(PreviewOnGrade)
+            : t(delta > 0 ? SlipCut : SlipFill) + " " + PreviewDistance(std::fabs(delta));
+        return t(PreviewGround, {PreviewNumber(readout::Length(ground)), status});
+    });
+}
+
 // the New Pad readout once the pad can be built: its kind and size, its heights, and the corners' cut / fill against the
 // ground. A rectangle: width x depth; a freeform pad (R2 #4: it had only the cursor's height): its corner count. Empty
 // while nothing is built yet.
-inline std::vector<std::string> PadSummary(const Pen& pen, bool rect, const MapInput& in) {
-    std::vector<std::string> out;
+inline std::vector<l10n::Line> PadSummary(const Pen& pen, bool rect, const MapInput& in) {
+    using namespace l10n;
+    std::vector<Line> out;
     if (pen.draft.empty() || !pen.haveBuilt || !pen.built.ok || pen.built.pts.size() < 3) return out;
     double mn = 1e300, mx = -1e300, cutMax = -1e300, fillMax = 1e300; bool anyG = false;
     for (auto& q : pen.built.pts) {
@@ -2941,16 +3018,21 @@ inline std::vector<std::string> PadSummary(const Pen& pen, bool rect, const MapI
         float g = 0;
         if (in.ground && in.ground(float(q.x), float(q.z), &g)) { anyG = true; cutMax = std::max(cutMax, double(g) - y); fillMax = std::min(fillMax, double(g) - y); }
     }
-    char tx[200];
-    const char* mode = dtools::PadModeName(dtools::PadMode(pen.padMode));
-    if (rect) {
-        const dtools::PlantPoint &a0 = pen.draft[0], &a1 = pen.built.pts[1], &a2 = pen.built.pts[2];
-        snprintf(tx, sizeof tx, "%s pad  %.1f x %.1f %s  %.0f %s", mode, readout::Length(std::hypot(a1.x - a0.x, a1.z - a0.z)), readout::Length(std::hypot(a2.x - a1.x, a2.z - a1.z)), readout::Unit(), readout::Area(pen.built.area), readout::AreaUnit());
-    } else snprintf(tx, sizeof tx, "%s pad  %zu corners  %.0f %s", mode, pen.built.pts.size(), readout::Area(pen.built.area), readout::AreaUnit());
-    out.push_back(tx);
-    if (mx - mn < 0.005) snprintf(tx, sizeof tx, "H %.2f", readout::Length(mn)); else snprintf(tx, sizeof tx, "H %.2f to %.2f", readout::Length(mn), readout::Length(mx));
-    out.push_back(tx);
-    if (anyG) { snprintf(tx, sizeof tx, "corners: cut up to %.2f %s, fill up to %.2f %s", readout::Length(std::max(0.0, cutMax)), readout::Unit(), readout::Length(std::max(0.0, -fillMax)), readout::Unit()); out.push_back(tx); }
+    auto* face = paper::fMonoBold;
+    out.push_back(Compose(face, [&](Sentence& t) {
+        auto line = t(pen.padMode == 1 ? PreviewSloped : pen.padMode == 2 ? PreviewOffset : PreviewLevel) + "  ";
+        if (rect) {
+            const auto &a0 = pen.draft[0], &a1 = pen.built.pts[1], &a2 = pen.built.pts[2];
+            line += PreviewNumber(readout::Length(std::hypot(a1.x - a0.x, a1.z - a0.z)), "%.1f") + " x " +
+                    PreviewDistance(std::hypot(a2.x - a1.x, a2.z - a1.z), "%.1f");
+        } else line += t(PreviewCorners, {std::to_string(pen.built.pts.size())});
+        return line + "  " + PreviewNumber(readout::Area(pen.built.area), "%.0f") + " " + readout::AreaUnit();
+    }));
+    const auto low = PreviewNumber(readout::Length(mn));
+    if (mx - mn < 0.005) out.push_back(Format(PreviewHeight, face, {low, ""}));
+    else out.push_back(Format(PreviewRange, face, {low, PreviewNumber(readout::Length(mx))}));
+    if (anyG) out.push_back(Format(PreviewEarth, face, {PreviewDistance(std::max(0.0, cutMax)),
+                                                       PreviewDistance(std::max(0.0, -fillMax))}));
     return out;
 }
 
@@ -3110,7 +3192,7 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
             const size_t later = std::max(path.order[o.seg], path.order[o.seg+1]);
             if (later >= existing) {
                 SnapCandidate sc{SnapKind::Centreline, o.x, o.z, o.y};
-                sc.label = "insert on draft";
+                sc.label = l10n::SnapInsert.text[0];
                 pen.cands.push_back(sc); pen.picked = 0;
                 pen.place = Place(nullptr, o.x, o.z, o.y, {}, c.ground);
                 pen.seen = NativeReadout(pen.place, nullptr, false);
@@ -3732,27 +3814,48 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
     st.lastBottomBarH = std::max(std::floor(28 * k), y1 - y0 + 2 * k);
 }
 
+inline l10n::Line DraftDestination(const MapInput& in, const Pen& pen) {
+    using namespace l10n;
+    const auto slot = pen.target.area < 0 ? std::string() : SlotLabel(in, pen.target.area);
+    return Compose(paper::fMonoBold, [&](Sentence& t) {
+        const auto mode = t(pen.kind == 1 ? DestNewRoad : DestNewPad);
+        if (pen.target.area < 0) return t(in.independent ? DestBannerNoSlot : DestBannerNoColour, {mode});
+        if (!in.independent) return t(pen.target.extend ? DestBannerContinueColour : DestBannerColour, {mode, slot});
+        if (slot == "New") return t(DestBannerNew, {mode});
+        return t(pen.target.extend ? DestBannerContinueSlot : DestBannerSlot, {mode, slot});
+    });
+}
+
 // #35: Dropdown colour picker for NEW ROAD / NEW PAD (matches Add to: dropdown style)
 inline void DrawPenColourDropdown(const MapInput& in, Pen& pen, std::map<int,Group>& grp, const std::vector<int>& destinations, float full, float* used) {
     using namespace paper;
+    using namespace l10n;
     const float k = S();
     const bool road = pen.kind == 1;
-    char lab[96];
-    if (pen.colour < 0) {
-        if (pen.target.area >= 0) snprintf(lab, sizeof lab, in.independent ? "Element: auto (%s)  v##pc" : "Colour: auto (%s)  v##pc", SlotLabel(in, pen.target.area).c_str());
-        else snprintf(lab, sizeof lab, in.independent ? "No free slot  v##pc" : "Colour: none free  v##pc");
-    } else if (pen.target.area >= 0) {
-        snprintf(lab, sizeof lab, in.independent ? "Element: %s%s  v##pc" : "Colour: %s%s  v##pc", SlotLabel(in, pen.colour).c_str(), pen.target.extend ? " (continue)" : "");
-    } else {
-        snprintf(lab, sizeof lab, in.independent ? "Element: %s (no)  v##pc" : "Colour: %s (no)  v##pc", SlotLabel(in, pen.colour).c_str());
-    }
-    const bool openCol = Tool(lab, pen.colour >= 0, full, used, "Colour: Yellow (continue)  v");
+    const int slot = pen.colour < 0 ? pen.target.area : pen.colour;
+    const auto name = slot < 0 ? std::string() : SlotLabel(in, slot);
+    // Colour names and project codes must still match the legend. Only "New" is a placeholder.
+    auto button = [&](Sentence& t) {
+        if (slot < 0) return t(in.independent ? DestNoSlot : DestNoColour);
+        const auto label = in.independent && name == "New" ? t(DestNew) : name;
+        if (pen.colour < 0) return t(in.independent ? DestAutoSlot : DestAutoColour, {label});
+        if (pen.target.area < 0) return t(in.independent ? DestInvalidSlot : DestInvalidColour, {label});
+        if (pen.target.extend) return t(in.independent ? DestContinueSlot : DestContinueColour, {label});
+        return t(in.independent ? DestSlot : DestColour, {label});
+    };
+    Sentence english{0};
+    std::string id = button(english);
+    const auto caption = language ? Compose(fBold, button) : l10n::Line{};
+    const Label display = !language || caption.text == id ? Label{} : Label{caption.text.c_str(), caption.font};
+    id += "##pc";
+    const bool openCol = Tool(id.c_str(), pen.colour >= 0, full, used, "Colour: Yellow (continue)  v", false, false, display);
     if (ToolBack()) pen.colour = -1;                               // right-click resets quickly to Auto
     const ImVec2 r0 = ImGui::GetItemRectMin(), r1 = ImGui::GetItemRectMax();
-    Tip(pen.target.area < 0 && !pen.colourWhy.empty() ? pen.colourWhy.c_str() :
-        in.independent ? "Auto uses a free S&D slot. Choose an existing road to continue it." :
-        "Pick the colour for the new feature from the dropdown (Auto takes the first free colour; right-click resets to Auto). "
-        "Picking an existing open road colour continues that road from its last stick.");
+    if (pen.target.area >= 0 || pen.colourWhy.empty()) Tip(in.independent ? DestSlotTip : DestColourTip);
+    else if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) {
+        const auto why = DrawingReason(pen.colourWhy, fLabel);
+        TipNow(why.text.c_str(), false, why.font);
+    }
     const int barCol = pen.colour >= 0 ? pen.colour : pen.target.area;
     if (barCol >= 0) {
         const ImU32 c = SlotColour(in, barCol);
@@ -3769,21 +3872,40 @@ inline void DrawPenColourDropdown(const MapInput& in, Pen& pen, std::map<int,Gro
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8 * k, 8 * k));
     if (ImGui::BeginPopup("##pencol")) {
       {
-        Font f(fLabel, kLabel);
         const float rowW = 310 * k, sw = 18 * k;
-        char row[112];
-        if (!in.independent && pen.colour < 0 && pen.target.area >= 0) snprintf(row, sizeof row, "Auto  (first free: %s)##pcr_auto", SlotLabel(in, pen.target.area).c_str());
-        else snprintf(row, sizeof row, in.independent ? "Auto  (new element)##pcr_auto" : "Auto  (first free colour)##pcr_auto");
-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + sw + 6 * k);
-        if (ImGui::Selectable(row, pen.colour < 0, 0, ImVec2(rowW, 0))) pen.colour = -1;
+        auto select = [&](int index, bool locked, const auto& describe) {
+            // Hash the entire original row (including padding and ## tag) in either language.
+            auto row = describe(english);
+            const auto local = language ? Compose(fLabel, describe) : l10n::Line{};
+            const bool translated = language && row != local.text;
+            Font font(translated ? local.font : fLabel, kLabel);
+            const float width = translated ? std::max(rowW, ImGui::CalcTextSize(local.text.c_str()).x) : rowW;
+            row += index < 0 ? "##pcr_auto" : "##pcr" + std::to_string(index);
+            if (translated) row = local.text + "###" + row;
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + sw + 6 * k);
+            if (ImGui::Selectable(row.c_str(), pen.colour == index, locked ? ImGuiSelectableFlags_Disabled : 0, ImVec2(width, 0)))
+                pen.colour = index;
+        };
+        select(-1, false, [&](Sentence& t) {
+            if (!in.independent && pen.colour < 0 && pen.target.area >= 0) return t(DestFirstFree, {name});
+            return t(in.independent ? DestNewElement : DestFirstColour);
+        });
         for (int i : destinations) {
             const bool lk = in.Locked(i);
-            if (lk) snprintf(row, sizeof row, "%-7s  LOCKED##pcr%d", SlotLabel(in, i).c_str(), i);
-            else if (!grp[i].sticks) snprintf(row, sizeof row, in.independent ? "%-7s  element##pcr%d" : "%-7s  empty##pcr%d", SlotLabel(in, i).c_str(), i);
-            else if (road && grp[i].roads && !grp[i].pads) snprintf(row, sizeof row, in.independent ? "%-7s  road, %d point%s (continue)##pcr%d" : "%-7s  road, %d stick%s (continue)##pcr%d", SlotLabel(in, i).c_str(), grp[i].sticks, grp[i].sticks == 1 ? "" : "s", i);
-            else snprintf(row, sizeof row, in.independent ? "%-7s  %s, %d point%s (in use)##pcr%d" : "%-7s  %s, %d stick%s (in use)##pcr%d", SlotLabel(in, i).c_str(), KindOf(grp[i]), grp[i].sticks, grp[i].sticks == 1 ? "" : "s", i);
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + sw + 6 * k);
-            if (ImGui::Selectable(row, pen.colour == i, lk ? ImGuiSelectableFlags_Disabled : 0, ImVec2(rowW, 0))) pen.colour = i;
+            const auto code = SlotLabel(in, i);
+            const auto& g = grp[i];
+            select(i, lk, [&](Sentence& t) {
+                auto label = in.independent && code == "New" ? t(DestNew) : code;
+                if (!t.index && label.size() < 7) label.resize(7, ' ');
+                if (lk) return t(DestLocked, {label});
+                if (!g.sticks) return t(in.independent ? DestElement : DestEmpty, {label});
+                const auto units = in.independent ? (g.sticks == 1 ? DestPoint : DestPoints)
+                                                  : (g.sticks == 1 ? DestStick : DestSticks);
+                const auto countText = t(units, {std::to_string(g.sticks)});
+                if (road && g.roads && !g.pads) return t(DestExtend, {label, countText});
+                const auto kind = g.pads ? (g.roads ? DestMixed : DestPad) : DestRoad;
+                return t(DestInUse, {label, t(kind), countText});
+            });
             const ImVec2 q0 = ImGui::GetItemRectMin(), q1 = ImGui::GetItemRectMax();
             const ImU32 c = SlotColour(in, i);
             const float cy = std::floor((q0.y + q1.y) * 0.5f);
@@ -3851,13 +3973,14 @@ inline void DrawPadNumControl(Pen& pen, l10n::Message name, const char* unit, co
         ImGui::SetNextItemWidth(180 * paper::S());
         const bool enter = ImGui::InputText(inp, pen.padRotInput, sizeof pen.padRotInput,
             ImGuiInputTextFlags_CharsDecimal | ImGuiInputTextFlags_AutoSelectAll | ImGuiInputTextFlags_EnterReturnsTrue);
-        if (ImGui::Button("Apply") || enter) {
+        if (LocalPopupButton(l10n::DrawApply) || enter) {
             double v = 0;
             if (ParseRange(length ? MetricLengthInput(pen.padRotInput, *val).c_str() : pen.padRotInput, v, lo, hi)) {
                 *val = wrap360 ? NormalizeAngleDeg(v) : v;
                 ImGui::CloseCurrentPopup();
             } else {
-                char msg[96]; snprintf(msg, sizeof msg, "Enter a %s from %g to %g.", label, low, high);
+                char msg[96];
+                snprintf(msg, sizeof msg, "Enter a %s from %g to %g.", length ? "height offset" : label, low, high);
                 PenNote(pen, msg, ImGui::GetTime());
             }
         }
@@ -3890,7 +4013,7 @@ inline void DrawPadRotationControl(Pen& pen, float full, float* used) {
         ImGui::SetNextItemWidth(180 * paper::S());
         const bool enter = ImGui::InputText("##padrotnum", pen.padRotInput, sizeof pen.padRotInput,
             ImGuiInputTextFlags_CharsDecimal | ImGuiInputTextFlags_AutoSelectAll | ImGuiInputTextFlags_EnterReturnsTrue);
-        if (ImGui::Button("Apply") || enter) {
+        if (LocalPopupButton(l10n::DrawApply) || enter) {
             double deg = 0;
             if (ParseRange(pen.padRotInput, deg, 0.0, 360.0)) {
                 pen.padAngle = NormalizeAngleDeg(deg);
@@ -8142,15 +8265,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (contEnd) { const ImVec2 q = P(endPt.x, endPt.z); dl->AddCircle(q, 8 * k, col, 16, Px(2.5f)); }
             ImVec2 labelTip{};
             ImVec4 preview{};
-            std::vector<std::pair<std::string, ImU32>> readout;
-            ImFont* readoutFace = fMonoBold;
+            struct DraftLine { l10n::Line label; ImU32 ink; };
+            std::vector<DraftLine> readout;
             if (AtDraftTip(pen)) {
                 labelTip = P(pen.draft.back().x, pen.draft.back().z);
                 const bool ready = road ? pen.target.extend || pen.draft.size() >= 2 : pen.draft.size() >= 3;
-                const auto hint = l10n::Resolve(rect ? l10n::PadOppositeHint :
-                    ready ? l10n::DrawReadyHint : l10n::DrawNextHint, fMonoBold);
-                readoutFace = hint.font;
-                readout.push_back({hint.text, kInk});
+                readout.push_back({l10n::Format(rect ? l10n::PadOppositeHint :
+                    ready ? l10n::DrawReadyHint : l10n::DrawNextHint, fMonoBold), kInk});
             } else if (pen.cursor && pen.picked >= 0) {
                 const dtools::SnapCandidate& sc = pen.cands[size_t(pen.picked)];
                 const ImU32 mark = pen.ok ? kInk : bad;
@@ -8190,86 +8311,54 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 } else dl->AddCircle(t, 5 * k, mark, 14, Px(1.5f));
                 // the readout beside the cursor
                 labelTip = t;
-                auto& lines = readout;
-                char tx[200];
-                {
-                    const char* kind = in.independent && sc.kind == dtools::SnapKind::Stick ? "Point" : dtools::KindName(sc.kind);
-                    snprintf(tx, sizeof tx, "%s%s%s", kind, sc.label.empty() || sc.kind == dtools::SnapKind::Free ? "" : ": ", sc.kind == dtools::SnapKind::Free ? "" : sc.label.c_str());
-                    std::string head = tx;
-                    if (pen.cands.size() > 1) { snprintf(tx, sizeof tx, "  [%d/%zu Tab]", pen.picked + 1, pen.cands.size()); head += tx; }
-                    if (sc.nudged) head += readout::standard ? "  (kept 1.64 ft off the stick)" : "  (kept 0.5 m off the stick)";
-                    lines.push_back({head, mark});
+                using namespace l10n;
+                readout.push_back({SnapPreview(pen, in.independent), mark});
+                if (std::isfinite(sc.angleDeg))
+                    readout.push_back({Format(SnapAngle, fMonoBold, {PreviewNumber(sc.angleDeg, "%.0f")}), kInk});
+                if (!pen.ok) readout.push_back({DrawingReason(pen.why, fMonoBold, true), bad});
+                const auto& pl = road ? pen.seen : pen.place;
+                if (pl.haveFrom && !rect) {
+                    if (automatic && pen.nextRoad.relinked) readout.push_back({Format(PreviewEnd, fMonoBold), kInk});
+                    readout.push_back({Compose(fMonoBold, [&](Sentence& tr) {
+                        return tr(PreviewLeg, {PreviewDistance(pl.length), road && pen.locks.length ? " " + tr(PreviewLock) : "",
+                                               PreviewNumber(pl.bearing, "%03.0f"), road && pen.locks.bearing ? " " + tr(PreviewLock) : ""});
+                    }), kInk});
                 }
-                if (std::isfinite(sc.angleDeg)) { snprintf(tx, sizeof tx, "meets at %.0f deg", sc.angleDeg); lines.push_back({tx, kInk}); }
-                if (!pen.ok) lines.push_back({"REFUSED: " + (pen.why.empty() ? std::string("cannot go there") : pen.why), bad});
-                const dtools::Placement& pl = road ? pen.seen : pen.place;
                 if (!road) {
-                    if (!rect && pl.haveFrom) {
-                        snprintf(tx, sizeof tx, "L %.2f %s  B %03.0f deg", readout::Length(pl.length), readout::Unit(), pl.bearing);
-                        lines.push_back({tx, kInk});
-                    }
-                    if (pen.havePadTarget) snprintf(tx, sizeof tx, "Corner H %.2f", readout::Length(pen.padTarget));
-                    else snprintf(tx, sizeof tx, "No design height at corner");
-                    lines.push_back({tx, kInk});
-                    for (const auto& summary : PadSummary(pen, rect, in)) lines.push_back({summary, kInk});
+                    if (pen.havePadTarget)
+                        readout.push_back({Format(PreviewCorner, fMonoBold, {PreviewNumber(readout::Length(pen.padTarget))}), kInk});
+                    else readout.push_back({Format(PreviewNoCorner, fMonoBold), kInk});
+                    for (auto& summary : PadSummary(pen, rect, in)) readout.push_back({std::move(summary), kInk});
                 } else {
-                    if (pl.haveFrom) {
-                        if (automatic && pen.nextRoad.relinked) lines.push_back({"Measured from draft end", kInk});
-                        snprintf(tx, sizeof tx, "L %.2f %s%s  B %03.0f deg%s", readout::Length(pl.length), readout::Unit(), pen.locks.length ? " (lock)" : "", pl.bearing, pen.locks.bearing ? " (lock)" : "");
-                        lines.push_back({tx, kInk});
-                        snprintf(tx, sizeof tx, "H %.2f%s  grade %+.1f %%%s", readout::Length(pl.y), pen.locks.elev ? " (lock)" : "", pl.grade, pen.locks.grade ? " (lock)" : "");
-                        lines.push_back({tx, kInk});
-                    } else {
-                        snprintf(tx, sizeof tx, "H %.2f%s", readout::Length(pl.y), pen.locks.elev ? " (lock)" : "");
-                        lines.push_back({tx, kInk});
-                    }
+                    readout.push_back({Compose(fMonoBold, [&](Sentence& tr) {
+                        const auto height = PreviewNumber(readout::Length(pl.y));
+                        const auto lock = pen.locks.elev ? " " + tr(PreviewLock) : "";
+                        if (!pl.haveFrom) return tr(PreviewHeight, {height, lock});
+                        return tr(PreviewGrade, {height, lock, PreviewNumber(pl.grade, "%+.1f"),
+                                                 pen.locks.grade ? " " + tr(PreviewLock) : ""});
+                    }), kInk});
                 }
-                if (pl.haveGround && (road || pen.havePadTarget)) {
-                    const double delta = road ? pl.cutFill : pl.ground - pen.padTarget;
-                    if (std::fabs(delta) < 0.005) snprintf(tx, sizeof tx, "ground %.2f  on grade", readout::Length(pl.ground));
-                    else snprintf(tx, sizeof tx, "ground %.2f  %s %.2f %s", readout::Length(pl.ground), delta > 0 ? "CUT" : "FILL", readout::Length(std::fabs(delta)), readout::Unit());
-                    lines.push_back({tx, kInk});
-                }
+                if (pl.haveGround && (road || pen.havePadTarget))
+                    readout.push_back({GroundPreview(pl.ground, road ? pl.cutFill : pl.ground - pen.padTarget), kInk});
             }
             if (splitDraft) draftLayers.SetCurrentChannel(dl, 1);
             {                                                  // drawing instructions and last refusal
-                struct HintLine { std::string text; ImU32 ink; ImFont* face = paper::fMonoBold; };
-                std::vector<HintLine> lines;
+                std::vector<DraftLine> lines;
                 auto instruction = [&](l10n::Message msg, ImU32 ink = kInk) {
-                    const auto label = l10n::Resolve(msg, fMonoBold);
-                    lines.push_back({label.text, ink, label.font});
+                    lines.push_back({l10n::Format(msg, fMonoBold), ink});
                 };
-                const std::string mode = road ? "NEW ROAD" : "NEW PAD";
-                std::string target;
-                if (in.independent) {
-                    if (pen.target.area < 0) target = "S&D: no available element";
-                    else if (SlotName(in.design, pen.target.area) == "New") target = "S&D: new element";
-                    else target = "S&D element: " + SlotLabel(in, pen.target.area);
-                } else target = pen.target.area < 0 ? "Game colour: none available" : "Game colour: " + SlotLabel(in, pen.target.area);
-                if (pen.target.extend) target += " (continuing)";
-                lines.push_back({mode + "  |  " + target, pen.target.area >= 0 ? kInk : bad});
+                lines.push_back({DraftDestination(in, pen), pen.target.area >= 0 ? kInk : bad});
                 instruction(road ? l10n::DrawRoadHint : rect ? l10n::PadRectHint : l10n::PadOutlineHint);
                 instruction(pen.draft.empty() ? l10n::DrawExitHint : l10n::DrawClearHint);
-                if (road && in.independent)
-                    lines.push_back({"Junction: snap either end to a road, finish, then choose T fork or Via in Properties.", kInk});
+                if (road && in.independent) instruction(l10n::PreviewJunction);
                 if (automatic && (pen.finishRoad.relinked || pen.nextRoad.relinked))
-                    lines.push_back({pen.finishRoad.relinked ? "Auto links differ from the drawing. Solid lines show Finish."
-                                                             : "Next point changes road links. Dashed lines show new links.", IM_COL32(165, 64, 12, 255)});
-                if (pen.target.area < 0 && !pen.colourWhy.empty()) lines.push_back({pen.colourWhy, bad});
-                if (!road) {
-                    char h[180];
-                    if (pen.padMode == 1) snprintf(h, sizeof h, "height: sloped %+.1f %% rising towards %.0f deg", pen.padGrade, pen.padDir);
-                    else if (pen.padMode == 2) snprintf(h, sizeof h, "height: %+.2f %s from the design under each corner", readout::Length(pen.padOffset), readout::Unit());
-                    else snprintf(h, sizeof h, "height: level from the first corner");
-                    if (!pen.freeform) {
-                        char rot[64]; snprintf(rot, sizeof rot, "  |  rotation %.4g\xC2\xB0 (0\xC2\xB0 = up)", NormalizeAngleDeg(pen.padAngle));
-                        strncat(h, rot, sizeof h - strlen(h) - 1);
-                    }
-                    lines.push_back({h, kInk});
-                }
+                    instruction(pen.finishRoad.relinked ? l10n::PreviewFinishLinks : l10n::PreviewNewLinks, IM_COL32(165, 64, 12, 255));
+                if (pen.target.area < 0 && !pen.colourWhy.empty())
+                    lines.push_back({l10n::DrawingReason(pen.colourWhy, fMonoBold), bad});
+                if (!road) lines.push_back({PadHeightHint(pen), kInk});
                 if (!pen.note.empty() && ImGui::GetTime() < pen.noteUntil) {
                     if (pen.noteMessage.text[0]) instruction(pen.noteMessage, bad);
-                    else lines.push_back({pen.note, bad});
+                    else lines.push_back({l10n::DrawingReason(pen.note, fMonoBold), bad});
                 }
 
                 // Start below the legend and keep text left of the movable Properties panel.
@@ -8282,8 +8371,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
                 const float width = std::max(40 * k, std::min(700 * k, right - x - 4 * k));
                 for (const auto& line : lines) {
-                    Font f(line.face, kSmall);
-                    for (const auto& part : wordwrap::BreakFit(line.text, width, [](const std::string& t) { return ImGui::CalcTextSize(t.c_str()).x; })) {
+                    Font f(line.label.font, kSmall);
+                    for (const auto& part : wordwrap::BreakFit(line.label.text, width, [](const std::string& t) { return ImGui::CalcTextSize(t.c_str()).x; })) {
                         Tag(dl, ImVec2(x, y), line.ink, part.c_str(), taken, true);
                         const ImVec4 r = taken.back();
                         if (st.draftHintRect.z <= st.draftHintRect.x) st.draftHintRect = r;
@@ -8293,7 +8382,6 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
             }
             if (!readout.empty()) {
-                Font f(readoutFace, kSmall);
                 const float inset = 6*k, gap = 3*k;
                 float room = b.x - a.x;
                 if (st.panelRect.z > st.panelRect.x && st.panelRect.w - st.panelRect.y > 0.5f * (b.y - a.y))
@@ -8302,15 +8390,16 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 auto measure = [](const std::string& s) { return ImGui::CalcTextSize(s.c_str()).x; };
                 ImVec2 block(0, 2*inset - gap);
                 for (auto& line : readout) {
-                    if (measure(line.first) > width) {
-                        const auto parts = wordwrap::BreakFit(line.first, width, measure);
-                        line.first.clear();
+                    Font f(line.label.font, kSmall);
+                    if (measure(line.label.text) > width) {
+                        const auto parts = wordwrap::BreakFit(line.label.text, width, measure);
+                        line.label.text.clear();
                         for (const auto& part : parts) {
-                            if (!line.first.empty()) line.first += '\n';
-                            line.first += part;
+                            if (!line.label.text.empty()) line.label.text += '\n';
+                            line.label.text += part;
                         }
                     }
-                    const ImVec2 extent = ImGui::CalcTextSize(line.first.c_str());
+                    const ImVec2 extent = ImGui::CalcTextSize(line.label.text.c_str());
                     block.x = std::max(block.x, extent.x + 2*inset);
                     block.y += extent.y + gap;
                 }
@@ -8322,8 +8411,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 dl->AddRect(p, end, kMuted, 3*k);
                 ImVec2 origin(std::floor(p.x + inset), std::floor(p.y + inset));
                 for (const auto& line : readout) {
-                    dl->AddText(origin, line.second, line.first.c_str());
-                    origin.y += ImGui::CalcTextSize(line.first.c_str()).y + gap;
+                    Font f(line.label.font, kSmall);
+                    dl->AddText(origin, line.ink, line.label.text.c_str());
+                    origin.y += ImGui::CalcTextSize(line.label.text.c_str()).y + gap;
                 }
             }
         }

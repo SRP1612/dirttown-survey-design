@@ -17,6 +17,17 @@ def literal(text):
                          for b in text.encode("utf-8")) + '"'
 
 
+def slots(text):
+    # Single-digit positions allow a translator to reorder the supplied values.
+    marker = r"\{([0-9])\}"
+    if re.search(r"[{}]", re.sub(marker, "", text)):
+        raise ValueError(f"Malformed placeholder in {text!r}")
+    found = sorted(int(n) for n in re.findall(marker, text))
+    if found and set(found) != set(range(found[-1] + 1)):
+        raise ValueError(f"Non-contiguous placeholders in {text!r}")
+    return found
+
+
 def generate(english, translations):
     for code, catalog in translations.items():
         unknown = catalog.keys() - english.keys()
@@ -33,6 +44,7 @@ def generate(english, translations):
         if not re.fullmatch("[A-Z][a-zA-Z0-9]+", key):
             raise ValueError(f"Invalid message key {key!r}")
         labels = [literal(source)]
+        expected = slots(source)
         for code in LOCALES[1:]:
             catalog = translations[code]
             if key not in catalog:
@@ -47,6 +59,8 @@ def generate(english, translations):
                 labels.append("nullptr")
             else:
                 labels.append(literal(entry["text"]))
+                if slots(entry["text"]) != expected:
+                    raise ValueError(f"{code} {key} must preserve all placeholders")
         lines.append(f"inline constexpr Message {key}{{{{{', '.join(labels)}}}}};")
     return "\n".join([*lines, "} // namespace l10n", ""]), pending
 

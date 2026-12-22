@@ -455,7 +455,7 @@ Open **Tracking & Bucket Limiter** for S&D tracking, Hard or Soft bucket braking
 
 See the [settings reference](#settings-reference) for defaults, ranges and the INI file.
 
-**Language pilot (development builds only).** Open **Settings > Units & HUD > Language (pilot)**. Choose **zh-CN** for Simplified Chinese in the [Draw menu](#drawing-roads-and-pads), pad controls, road locks, parallel offsets and shared drawing instructions. The [survey slip](#survey-slip) also translates position, heading, selected point or stake, bearing, design height and **HERE**. Expand **More point info** for the selected point’s coordinates. Other text, including destination names and preview measurements, stays in English. Missing translations and unsupported characters also fall back to English. Select **en** to switch back. Your units, shortcuts and designs stay the same.
+**Language pilot (development builds only).** Open **Settings > Units & HUD > Language (pilot)**. Choose **zh-CN** for Simplified Chinese in the [Draw menu](#drawing-roads-and-pads), pad controls, road locks, parallel offsets and shared drawing instructions. The [survey slip](#survey-slip) also translates position, heading, selected point or stake, bearing, design height and **HERE**. Expand **More point info** for the selected point’s coordinates. Drawing previews, the destination picker and common placement warnings also use Chinese. Colour names and element codes match the map legend. Other menus and world labels still use English. Missing translations and unsupported characters also fall back to English. Select **en** to switch back. Your units, shortcuts and designs stay the same.
 
 #### Choose metric or standard units
 
@@ -622,6 +622,10 @@ In the [Simplified Chinese pilot](#map-settings), open **Edit > 绘制** and cho
 | Wooden stakes for Hold Grade | [Draw a road at a set grade](#draw-a-road-and-control-its-grade) or [lay out a pad](#build-a-rectangular-or-freeform-pad) |
 | A separate solo project | [Draw a yard and approach](#plan-a-solo-road-and-yard-in-sd-points) or [connect four pads](#connect-four-pads) |
 | A branch or entrance | [Choose a junction](#branches-and-junctions) or [join a road to a pad](#join-a-road-to-a-pad) |
+
+**Check the destination before you draw.** In zh-CN, **自动** (Auto) uses a free colour or S&D slot. **续接** continues an existing road. Check the colour or element code in the banner. Right-click the picker to return to Auto.
+
+**Read the preview.** **需挖** means dig down to the design and **需填** means add material. The pad summary shows the largest depths at the corners. **无法放置** explains why the current point is blocked. Move the pointer or adjust the lock before trying again.
 
 #### Place a point precisely
 
@@ -1798,7 +1802,7 @@ apply without a restart. Your own values are kept when you update the mod.
 | `hud corner` | `top left` | `top left`, `top right`, `bottom left`, `bottom right` | Where the survey slip sits |
 | `world depth` | `on` | `on` / `off` | Depth-tested 3D world overlay hidden behind terrain and machines (`Ctrl+Shift+F3` toggles depth-tested vs. see-through while playing) |
 | `readout units` | `metric` | `metric`, `standard` | Global units for the map, survey slip, world overlay and in-game entry |
-| `language` | `en` | `en`, `zh-CN` | Development pilot for drawing controls and survey slip readings |
+| `language` | `en` | `en`, `zh-CN` | Development pilot for drawing controls, previews, warnings and survey slip readings |
 | `volume units` | `auto` | `auto`, `m3`, `yd3` | Follow readout units or choose fixed units for cut and fill |
 | `edit step` | `0.1` | 0.02–5 m | Height step for Num8 / Num2 (rounded to 0.02 m) |
 | `stakeout from` | `sticks` | `sticks`, `design` | `sticks` reads the game's live sticks (needed for game stick editing, import and bake); `design` stakes out from `design file`, view only |

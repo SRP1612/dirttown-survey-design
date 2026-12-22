@@ -8,11 +8,18 @@ This pilot uses Simplified Chinese. The original requester's script preference a
 - **Claude** drafts [Simplified Chinese](../mod/src/locales/zh-CN.toml) against [English](../mod/src/locales/en.toml). Copy the exact current English wording into `source` when reviewing a translation. Edit only the translation catalog for wording changes. Record ambiguity for a fluent player. The integration owner regenerates the header.
 - **Player review** should cover cut versus fill, the choice of 场坪 for pad, and whether 已达标高 makes the tolerance clear. The pilot uses 需挖 and 需填 for how much to dig or add here. Reserve 挖方 and 填方 for volumes. Keep elevation distinct from slope and from the action of levelling points.
 
+## Invite corrections
+
+Run `python -I dev/translation_review.py` from the checkout root to generate `mod/build/zh-CN-review.html`. This standalone bilingual sheet contains the current English and Chinese draft, three context questions, stable message IDs and a copyable reply form. It has no submission or storage service. Reviewers can reply where they found the invitation or comment on [issue 51](https://github.com/SRP1612/dirttown-survey-design/issues/51). They can review one phrase without installing the mod. Regenerate after wording changes.
+
+Keep suggestions separate from approved terms. Check the action in context and ask a second speaker about conflicting meanings, especially cut and fill, cancel and undo, and continuing an existing road. Apply accepted wording to the catalog, rerun checks and report which suggestions changed the draft. Sharing a playable build follows the [owner-first beta process](RELEASING.md#private-volunteer-betas).
+
 ## Adding a message
 
 1. Add a descriptive key in English. Use plain text. Keep `##` identifiers and number formatting in code. Use `l10n::Resolve` during drawing, and use its returned face for measurement and rendering. For map buttons use `LocalTool` with the original control ID.
-2. Add a translation with its source wording. Unknown keys fail validation. Missing or stale entries compile as English and are listed by the generator. `--strict` requires coverage of the catalog only. It cannot find hardcoded strings elsewhere in the mod.
-3. Regenerate and commit [messages.h](../mod/src/messages.h) with the catalogs. The build and native test runner check that the header matches. To add another language, append its code to `LOCALES` in [locales.py](../mod/locales.py), add the matching TOML and update help and tests. Keep English first.
+2. For a dynamic line use `l10n::Format` or `l10n::Compose`. Pass values formatted by C++ into numbered slots such as `{0}` and `{1}`. The catalog check permits reordering while preserving every slot and its count. Give each complete line one face for measurement, wrapping and drawing. Keep engine diagnostics in English. [Drawing warnings](../mod/src/drawing_reason.h) match known messages at display time and show the original when a pattern changes.
+3. Add a translation with its source wording. Unknown keys fail validation. Missing or stale entries compile as English and are listed by the generator. `--strict` requires coverage of the catalog only. It cannot find hardcoded strings elsewhere in the mod.
+4. Regenerate and commit [messages.h](../mod/src/messages.h) with the catalogs. The build and native test runner check that the header matches. To add another language, append its code to `LOCALES` in [locales.py](../mod/locales.py), add the matching TOML and update help and tests. Keep English first.
 
 ~~~powershell
 python -I mod/locales.py --write
@@ -27,7 +34,7 @@ python -I dev/test_locales.py
 
 Follow [display.language](CHECKLIST.md#simplified-chinese-language-pilot) on both hosts. Test with English and Chinese game settings, and record the available glyphs and any clipped text. The mod checks the preferred face and other faces in the current game atlas. If no single face covers a label, it displays English. The Microsoft YaHei test loads a font into a disposable ImGui context only. It cannot establish what fonts Dirt Town provides.
 
-The 100 messages cover the Draw menu, shared snapping and draft actions, pad shapes and heights, road locks, direction and parallel offsets, their tooltips and basic drawing prompts, plus the slip's position, heading, selected target, bearing, design height, expanded point coordinates and HERE readings. Check both shapes at normal and narrow widths. Keep punctuation with the preceding character, degree signs with angles and 按 Enter 键 together when it fits.
+The 233 messages cover the Draw menu, shared snapping and draft actions, pad shapes and heights, road locks, direction and parallel offsets, the destination picker, tooltips, snap and cursor measurements, Apply, drawing prompts and common refusals, plus the slip's position, heading, selected target, bearing, design height, expanded point coordinates and HERE readings. Check both shapes at normal and narrow widths. Keep punctuation with the preceding character, degree signs with angles and 按 Enter 键 together when it fits.
 
 For [drawing checks](CHECKLIST.md#rotate-a-level-pad), compare the same draft in en and zh-CN. Verify the New pad tooltip shows the configured Undo shortcut. Confirm 旋转 changes the rectangle orientation while 上坡方向 controls the slope. Check 标高偏移 with a negative value in both unit systems. Check that 撤回上一点 removes one draft point, 取消绘制 clears the draft before exiting on a second click, and right-click on the map does both. A fluent reviewer should check that 撤销 clearly refers to undoing the finished placement.
 
@@ -35,4 +42,6 @@ For fluent review, select a point on a slope and stand away from it. Compare 地
 
 For [road locks](../docs/GUIDE.md#place-a-point-precisely), compare the first-point and missing-preview warnings. Right-click each lock in both unit systems. Try a length of 10 ft, a grade of -2%, an invalid bearing of 361° and a valid 360°. Check the popup stays open after rejection and that Lock and Enter both work. Confirm 锁定标高 sets an elevation, 等高 matches the previous point, and 反向 reverses the draft without changing automatic links. Check that 向左偏移 and 向右偏移 describe placing a copy, with the original road still in place. Review these terms with a fluent player.
 
-Most other text remains English, including More point info itself, source controls, bank and volume details, destination names, preview measurements, Apply, most validation errors, radial menus and world labels. Check live fonts and review wording before expanding further. See the [original research](research/localization_2026-12-19.md) for the proposed walkthrough and scope.
+On a narrow map, compare Auto, an empty colour, a locked row and continuing a road in both languages. Confirm the banner still agrees with the selected code or colour. Compare a 90° rotated pad and a sloped pad over uneven ground. Check the area, corner heights, highest cut and fill depths and the sign of the offset. Try overlapping a stake, drawing a crossing outline and inserting a point on the draft with Ctrl. Verify the reason, units, point numbers and corrective action. Check the preview clears the panel and legend.
+
+Most other text remains English, including More point info itself, source controls, bank and volume details, radial menus and world labels. Identifiers and original names are preserved. Unknown diagnostics stay in English. Check live fonts and review wording before expanding further. See the [original research](research/localization_2026-12-19.md) for the proposed walkthrough and scope.

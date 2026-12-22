@@ -19,6 +19,15 @@ class CatalogTests(unittest.TestCase):
         self.assertIn('SlipHere{{"HERE", nullptr}}', header)
         self.assertIn('SlipCut{{"CUT", nullptr}}', header)
 
+    def test_numbered_values_can_move_but_cannot_disappear_or_repeat(self):
+        source = "grade {0}% limit {1}%"
+        def generate(text):
+            return locales.generate({"Grade": source}, {"zh-CN": {"Grade": {"source": source, "text": text}}})
+        self.assertFalse(generate("上限 {1}%，坡度 {0}%")[1])
+        for bad in ("{0}", "{0}{1}{1}", "{0}{2}", "{0}{1}{", "{0}{1}{name}", "{0}{10}"):
+            with self.subTest(text=bad), self.assertRaises(ValueError):
+                generate(bad)
+
     def test_reject_unknown_keys_and_hidden_ids(self):
         with self.assertRaises(ValueError):
             locales.generate({}, {"zh-CN": {"Typo": {}}})

@@ -291,7 +291,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Choose Freeform and Sloped in New pad. Set +2% east, include a corner 10 m east of the first and finish with Enter.
 - **Expect** The east corner is 0.20 m higher. Undo and repeat with Offset over uneven ground. Each corner follows the underlying design plus the offset.
-- **UI and guide capture** Show slope, uphill direction, corner count and area beside the preview. Check the planted height in Properties. In zh-CN check the signed offset and distinguish Undo point, Finish and Cancel. On a spare draft, Cancel clears first and exits on the next click.
+- **UI and guide capture** Show slope, uphill direction, corner count and area beside the preview. Check the planted height in Properties. In zh-CN check the signed offset and distinguish Undo point, Finish and Cancel. Cross two sides and capture the refusal before redrawing. On a spare draft, Cancel clears first and exits on the next click.
 - **Actions and defaults** `PlantMany`
 
 ### Offset a road
@@ -309,7 +309,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** In Game stakes choose New pad > 2 corners > Level. Set Pad Rot to 90 degrees. Click one corner and then its opposite.
 - **Expect** The second click plants four corners at the first height. Undo removes all four. Switching to Freeform after one click clears the draft.
-- **UI and guide capture** Capture the rotated preview with dimensions, cut and fill estimates and active colour. Compare the 90° rotation control, first and opposite corner prompts and right-click reset in en and zh-CN.
+- **UI and guide capture** Capture the rotated preview with dimensions, cut and fill estimates and active colour. Compare the 90° rotation control, Apply, corner prompts and right-click reset in en and zh-CN. Check that corner depths, area and height match in both languages and the preview clears the legend.
 - **Actions and defaults** `PlantMany`
 
 ### Draw a road at a set grade
@@ -318,7 +318,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** In Game stakes choose Edit > Draw > New road. Use an empty colour, lock grade at -2% for a 20 m leg and add a level leg.
 - **Expect** The first leg drops 0.40 m and the second stays level. Undo removes both. Right-click cancels a new draft without planting.
-- **UI and guide capture** Compare the dashed leg and signed grade with both finished legs in Profile. In zh-CN capture the New road tooltip, grade entry, Level and Finish. Compare Reverse before and after two points. Check the Undo hint against the current binding.
+- **UI and guide capture** Compare the dashed leg and signed grade with both finished legs in Profile. In zh-CN capture the New road tooltip, grade entry, Level and Finish. Compare Reverse before and after two points. Check the Undo hint against the current binding. Compare Auto and continuing a road in en and zh-CN. Confirm the banner, locked rows, colour names and S&D codes agree with the legend.
 - **Actions and defaults** `PlantMany`
 
 ### Choose a snap and lock dimensions
@@ -327,7 +327,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Near a leg midpoint, cycle competing drawing snaps with Tab. Try a 2 m grid, lock length and bearing, then release the locks and hold Alt for a free point.
 - **Expect** Each preview follows the active constraint. Alt bypasses snapping for that click. Backspace removes only the last draft point.
-- **UI and guide capture** Frame the snap name, pointer and locks together. Check that the label clears on free placement. Compare Snap and Grid in en and zh-CN on a road and a pad, including the same spacing in feet. Capture the first-point warning, a 10 ft length entry and the bearing popup at narrow width. Reject 361°, accept 360° as north and check that en restores the same values.
+- **UI and guide capture** Frame the snap name, pointer and locks together. Check that the label clears on free placement. Compare Snap and Grid in en and zh-CN on a road and a pad, including the same spacing in feet. Capture the first-point warning, a 10 ft length entry and the bearing popup at narrow width. Reject 361°, accept 360° as north and check that en restores the same values. Capture the Ctrl insertion hint and a refused snap with the minimum gap in both languages.
 
 ## Edit
 

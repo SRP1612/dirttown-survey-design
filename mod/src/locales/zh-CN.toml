@@ -103,3 +103,142 @@ RoadDistanceTip = { source = "Click to increase the offset distance. Right-click
 RoadPreviewFirst = { source = "Lock: point at the map first; the lock takes the value the preview shows there.", text = "锁定：请先将光标移到地图上，锁定时会采用该处预览显示的数值。" }
 RoadStartFirst = { source = "Lock: place the first point first (length, grade and bearing are from the last point).", text = "锁定：请先放置第一个点。长度、坡度和方位角均从上一个点算起。" }
 RoadSelectFirst = { source = "Select a road stick first: the offset copies that road.", text = "请先选择道路上的一个点，偏移时会复制这条道路。" }
+
+# Snapping and cursor measurements. Placeholders carry values, units and optional lock markers.
+DrawApply = { source = "Apply", text = "应用" }
+SnapFree = { source = "Free", text = "自由" }
+SnapEndpoint = { source = "Endpoint", text = "端点" }
+SnapStick = { source = "Stick", text = "标桩" }
+SnapPoint = { source = "Point", text = "设计点" }
+SnapMidpoint = { source = "Midpoint", text = "中点" }
+SnapCentreline = { source = "Centreline", text = "中心线" }
+SnapEdge = { source = "Road edge", text = "路缘" }
+SnapRing = { source = "Curve ring", text = "弯道圆环" }
+SnapPerpendicular = { source = "Perpendicular", text = "垂直" }
+SnapParallel = { source = "Parallel", text = "平行" }
+SnapPointDetail = { source = "{0}, point {1}", text = "{0}，点 {1}" }
+SnapStickDetail = { source = "{0}, stick {1}", text = "{0}，标桩 {1}" }
+SnapMidDetail = { source = "{0}, midpoint {1}", text = "{0}，中点 {1}" }
+SnapSegDetail = { source = "{0}, segment {1}", text = "{0}，路段 {1}" }
+SnapLeftDetail = { source = "{0}, segment {1} (left edge)", text = "{0}，路段 {1}（左侧路缘）" }
+SnapRightDetail = { source = "{0}, segment {1} (right edge)", text = "{0}，路段 {1}（右侧路缘）" }
+SnapRingDetail = { source = "{0}, ring {1}", text = "{0}，圆环 {1}" }
+SnapInsert = { source = "insert on draft", text = "在草图上插入点" }
+SnapNudge = { source = "(kept {0} off the stick)", text = "（与标桩保持 {0} 间距）" }
+SnapAngle = { source = "meets at {0} deg", text = "相交角 {0}°" }
+PreviewLock = { source = "(lock)", text = "（锁定）" }
+PreviewLeg = { source = "L {0}{1}  B {2} deg{3}", text = "长度 {0}{1}  方位角 {2}°{3}" }
+PreviewGrade = { source = "H {0}{1}  grade {2} %{3}", text = "标高 {0}{1}  坡度 {2} %{3}" }
+PreviewHeight = { source = "H {0}{1}", text = "标高 {0}{1}" }
+PreviewGround = { source = "ground {0}  {1}", text = "地面标高 {0}  {1}" }
+PreviewOnGrade = { source = "on grade", text = "已达标高" }
+PreviewEnd = { source = "Measured from draft end", text = "从草图末端量起" }
+PreviewCorner = { source = "Corner H {0}", text = "角点标高 {0}" }
+PreviewNoCorner = { source = "No design height at corner", text = "角点处无设计标高" }
+PreviewLevel = { source = "level pad", text = "水平场坪" }
+PreviewSloped = { source = "sloped pad", text = "倾斜场坪" }
+PreviewOffset = { source = "offset pad", text = "相对设计场坪" }
+PreviewCorners = { source = "{0} corners", text = "{0} 个角点" }
+PreviewRange = { source = "H {0} to {1}", text = "标高 {0} 至 {1}" }
+PreviewEarth = { source = "corners: cut up to {0}, fill up to {1}", text = "角点：最多需挖 {0}，最多需填 {1}" }
+PreviewSlopeHint = { source = "height: sloped {0} % rising towards {1} deg", text = "标高：坡度 {0} %，上坡方向 {1}°" }
+PreviewOffsetHint = { source = "height: {0} from the design under each corner", text = "标高：相对各角点处设计标高偏移 {0}" }
+PreviewLevelHint = { source = "height: level from the first corner", text = "标高：与第一个角点等高" }
+PreviewRotation = { source = "rotation {0}° (0° = up)", text = "旋转 {0}°（0° 朝上）" }
+PreviewJunction = { source = "Junction: snap either end to a road, finish, then choose T fork or Via in Properties.", text = "路口：将任一端捕捉到道路并完成绘制，然后在 Properties 中选择 T fork 或 Via。" }
+PreviewFinishLinks = { source = "Auto links differ from the drawing. Solid lines show Finish.", text = "自动连接与所绘路线不同。实线表示完成绘制后的连接。" }
+PreviewNewLinks = { source = "Next point changes road links. Dashed lines show new links.", text = "添加下一个点会改变道路连接。虚线表示新的连接。" }
+
+# Drawing destinations and draft banner. Colour names and S&D codes stay in code.
+DestAutoSlot = { source = "Element: auto ({0})  v", text = "设计要素：自动（{0}）  v" }
+DestAutoColour = { source = "Colour: auto ({0})  v", text = "颜色：自动（{0}）  v" }
+DestNoSlot = { source = "No free slot  v", text = "无空闲位置  v" }
+DestNoColour = { source = "Colour: none free  v", text = "颜色：无空闲  v" }
+DestSlot = { source = "Element: {0}  v", text = "设计要素：{0}  v" }
+DestColour = { source = "Colour: {0}  v", text = "颜色：{0}  v" }
+DestContinueSlot = { source = "Element: {0} (continue)  v", text = "设计要素：{0}（续接）  v" }
+DestContinueColour = { source = "Colour: {0} (continue)  v", text = "颜色：{0}（续接）  v" }
+DestInvalidSlot = { source = "Element: {0} (no)  v", text = "设计要素：{0}（不可用）  v" }
+DestInvalidColour = { source = "Colour: {0} (no)  v", text = "颜色：{0}（不可用）  v" }
+DestNew = { source = "New", text = "新建" }
+DestSlotTip = { source = "Auto uses a free S&D slot. Choose an existing road to continue it.", text = "自动模式使用空闲的 S&D 位置。选择已有道路可继续绘制该道路。" }
+DestColourTip = { source = "Pick the colour for the new feature from the dropdown (Auto takes the first free colour; right-click resets to Auto). Picking an existing open road colour continues that road from its last stick.", text = "从下拉列表中选择新建道路或场坪的颜色。自动模式使用第一个空闲颜色，右键重置为自动。选择已有的非环形道路的颜色，可从其最后一个标桩继续绘制。" }
+DestFirstFree = { source = "Auto  (first free: {0})", text = "自动  （第一个空闲：{0}）" }
+DestNewElement = { source = "Auto  (new element)", text = "自动  （新建设计要素）" }
+DestFirstColour = { source = "Auto  (first free colour)", text = "自动  （第一个空闲颜色）" }
+DestLocked = { source = "{0}  LOCKED", text = "{0}  已锁定" }
+DestElement = { source = "{0}  element", text = "{0}  设计要素" }
+DestEmpty = { source = "{0}  empty", text = "{0}  空闲" }
+DestRoad = { source = "road", text = "道路" }
+DestPad = { source = "pad", text = "场坪" }
+DestMixed = { source = "pad + road", text = "场坪 + 道路" }
+DestPoint = { source = "{0} point", text = "{0} 个点" }
+DestPoints = { source = "{0} points", text = "{0} 个点" }
+DestStick = { source = "{0} stick", text = "{0} 个标桩" }
+DestSticks = { source = "{0} sticks", text = "{0} 个标桩" }
+DestExtend = { source = "{0}  road, {1} (continue)", text = "{0}  道路，{1}（续接）" }
+DestInUse = { source = "{0}  {1}, {2} (in use)", text = "{0}  {1}，{2}（已占用）" }
+DestNewRoad = { source = "NEW ROAD", text = "新建道路" }
+DestNewPad = { source = "NEW PAD", text = "新建场坪" }
+DestBannerNoSlot = { source = "{0}  |  S&D: no available element", text = "{0}  |  S&D：无可用设计要素" }
+DestBannerNew = { source = "{0}  |  S&D: new element", text = "{0}  |  S&D：新建设计要素" }
+DestBannerSlot = { source = "{0}  |  S&D element: {1}", text = "{0}  |  S&D 设计要素：{1}" }
+DestBannerContinueSlot = { source = "{0}  |  S&D element: {1} (continuing)", text = "{0}  |  S&D 设计要素：{1}（续接中）" }
+DestBannerNoColour = { source = "{0}  |  Game colour: none available", text = "{0}  |  游戏颜色：无可用颜色" }
+DestBannerColour = { source = "{0}  |  Game colour: {1}", text = "{0}  |  游戏颜色：{1}" }
+DestBannerContinueColour = { source = "{0}  |  Game colour: {1} (continuing)", text = "{0}  |  游戏颜色：{1}（续接中）" }
+
+# Drawing validation. Distance placeholders include their unit.
+ReasonRefused = { source = "REFUSED: {0}", text = "无法放置：{0}" }
+ReasonCannot = { source = "cannot go there", text = "不能放在此处" }
+ReasonPoint = { source = "Point {0}: {1}", text = "点 {0}：{1}" }
+ReasonCorner = { source = "Corner {0}: {1}", text = "角点 {0}：{1}" }
+ReasonNoColour = { source = "There is no such colour.", text = "没有这种颜色。" }
+ReasonEmptyLocked = { source = "Every empty colour is locked: unlock one to draw into it.", text = "所有空闲颜色均已锁定。请先解锁一种颜色再绘制。" }
+ReasonUnlock = { source = "Unlock this element first", text = "请先解锁此设计要素" }
+ReasonOpposite = { source = "Click the opposite corner first.", text = "请先点击对角点。" }
+ReasonCorners = { source = "Click the pad's corners first.", text = "请先点击场坪的角点。" }
+ReasonCancel = { source = "Drawing cancelled.", text = "已取消绘制。" }
+ReasonLockMove = { source = "Locks move the point nearer the other end. Adjust the locks or cursor.", text = "锁定值使该点更靠近道路的另一端。请调整锁定值或光标位置。" }
+ReasonNoGround = { source = "No ground height there: the point cannot be given an elevation.", text = "此处没有地面标高，无法确定该点的标高。" }
+ReasonInvalidPoint = { source = "That point cannot go there.", text = "该点不能放在此处。" }
+ReasonRotation = { source = "Enter a Rotation Angle from 0 to 360 degrees.", text = "请输入 0° 至 360° 的旋转角度。" }
+ReasonDuplicate = { source = "This group already has a point here.", text = "该组在此处已有一个点。" }
+ReasonDraftDuplicate = { source = "You already placed a point here.", text = "您已在此处放置了一个点。" }
+ReasonRoadMin = { source = "A road needs at least 2 points.", text = "道路至少需要 2 个点。" }
+ReasonEmpty = { source = "Nothing to plant.", text = "没有可放置的内容。" }
+ReasonPointHeight = { source = "A point has no height.", text = "有一个点没有标高。" }
+ReasonInsertEarly = { source = "Nothing to insert into yet.", text = "目前还没有可插入点的道路。" }
+ReasonInsert = { source = "Nothing to insert into.", text = "没有可插入点的道路。" }
+ReasonOccupied = { source = "There is already a point here.", text = "此处已有一个点。" }
+ReasonInsertGap = { source = "That is within the gap of a stick on the road: pick a spot further along the segment.", text = "此处离道路上的标桩太近。请在路段上选择更远的位置。" }
+ReasonOffsetMin = { source = "Pick a road with at least 2 sticks to offset.", text = "请选择至少有 2 个标桩的道路进行偏移。" }
+ReasonOffsetGap = { source = "The offset must be at least the stick gap.", text = "偏移距离不得小于标桩最小间距。" }
+ReasonOffsetLoop = { source = "The offset loop collapses to too few sticks (a loop needs 3; the road bends too tightly for that offset).", text = "偏移后的环形道路标桩过少，至少需要 3 个。道路弯道过急，无法按此距离偏移。" }
+ReasonOffsetRoad = { source = "The offset road collapses to under 2 sticks (the road bends too tightly for that offset).", text = "偏移后的道路不足 2 个标桩。道路弯道过急，无法按此距离偏移。" }
+ReasonPadMin = { source = "A pad needs at least 3 corners.", text = "场坪至少需要 3 个角点。" }
+ReasonCornerHeight = { source = "A corner has no height.", text = "有一个角点没有标高。" }
+ReasonCross = { source = "The pad's sides cross each other: redraw the boundary without a twist.", text = "场坪的边线相互交叉。请重新绘制不交叉的边界。" }
+ReasonNoArea = { source = "The corners are in a line: the pad has no area.", text = "所有角点在一条直线上，场坪没有面积。" }
+ReasonPrevious = { source = "The previous point is already here.", text = "上一个点已在此处。" }
+ReasonSnap = { source = "Choose a different element to snap to.", text = "请选择其他设计要素进行捕捉。" }
+ReasonNoDesign = { source = "No existing design under corner {0} to offset from.", text = "角点 {0} 处没有可供偏移的已有设计。" }
+ReasonCapacity = { source = "A colour holds 256 sticks at most ({0} already).", text = "每种颜色最多容纳 256 个标桩（已有 {0} 个）。" }
+ReasonElementUsed = { source = "{0} is in use. Choose a free slot or continue an open road.", text = "{0} 已占用。请选择空闲位置，或续接非环形道路。" }
+ReasonColourUsed = { source = "{0} already has sticks: pick an empty colour, or draw into it by continuing its road.", text = "{0} 已有标桩。请选择空闲颜色，或续接该颜色的道路。" }
+ReasonColourLocked = { source = "{0} is locked.", text = "{0} 已锁定。" }
+ReasonAllUsed = { source = "All 8 colours are in use ({0}). Clear one, or continue an existing road or pad instead.", text = "全部 8 种颜色均已占用（{0}）。请清空一种颜色，或续接已有道路或场坪。" }
+ReasonPadOccupied = { source = "{0} already has sticks: pick an empty colour for a pad.", text = "{0} 已有标桩。请为场坪选择空闲颜色。" }
+ReasonRoadOnPad = { source = "{0} is a pad: roads continue only a road.", text = "{0} 是场坪。新绘道路只能续接道路。" }
+ReasonLoop = { source = "{0} is a loop road: it has no end to continue. Pick an empty colour, or press the loop key twice to make it an ordinary road.", text = "{0} 是环形道路，没有可续接的端点。请选择空闲颜色，或按两次环路键将其改为普通道路。" }
+ReasonColourFull = { source = "{0} is full (256 sticks).", text = "{0} 已满（256 个标桩）。" }
+ReasonSelf = { source = "Same colour ({0}): a road cannot tie into itself. Pick another colour or draw this one from its end.", text = "颜色相同（{0}），道路不能与自身相接。请选择其他颜色，或从该道路的端点继续绘制。" }
+ReasonExistingGap = { source = "{0} from an existing stick: the game needs {1} between sticks.", text = "距已有标桩 {0}。游戏要求标桩间距至少为 {1}。" }
+ReasonDraftGap = { source = "{0} from a point you already placed: sticks need {1} between them.", text = "距已放置的点 {0}。标桩间距至少为 {1}。" }
+ReasonPreviousGap = { source = "{0} from the previous point: sticks need {1} between them.", text = "距上一个点 {0}。标桩间距至少为 {1}。" }
+ReasonShallow = { source = "Joins at {0} deg: shallower than {1} deg, the roads would run on top of each other. Aim more across it.", text = "相交角为 {0}°，小于 {1}°，道路会相互重叠。请以更大的角度相交。" }
+ReasonTangent = { source = "Meets the road at {0} deg: neither tangent (within {1} deg) nor at least {2} deg across.", text = "与道路的相交角为 {0}°，既不算相切（{1}° 以内），也未达到至少 {2}° 的相交要求。" }
+ReasonGrade = { source = "Grade {0}% is steeper than the {1}% limit.", text = "坡度 {0}% 超过 {1}% 的上限。" }
+ReasonPadGrade = { source = "Enter a Grade from {0} to {1}.", text = "请输入 {0} 至 {1} 的坡度。" }
+ReasonPadDirection = { source = "Enter a Slope Dir from {0} to {1}.", text = "请输入 {0} 至 {1} 的上坡方向。" }
+ReasonPadOffset = { source = "Enter a height offset from {0} to {1}.", text = "请输入 {0} 至 {1} 的标高偏移。" }
