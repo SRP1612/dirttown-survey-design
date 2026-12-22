@@ -51,23 +51,23 @@ def generate(english, translations):
     return "\n".join([*lines, "} // namespace l10n", ""]), pending
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--write", action="store_true")
-    parser.add_argument("--strict", action="store_true", help="Fail for any missing or stale translation")
-    args = parser.parse_args()
+def check(write=False, strict=False):
     def load(locale):
         return tomllib.loads((SRC / "locales" / f"{locale}.toml").read_text("utf-8"))
     output, pending = generate(load("en"), {code: load(code) for code in LOCALES[1:]})
     for reason in pending:
         print(f"Using English fallback for {reason}")
-    if args.write:
+    if write:
         HEADER.write_text(output, encoding="ascii", newline="\n")
     elif not HEADER.exists() or HEADER.read_text("ascii") != output:
         raise SystemExit("Outdated messages.h. Run python -I mod/locales.py --write from the checkout root.")
-    if args.strict and pending:
+    if strict and pending:
         raise SystemExit("Incomplete translation catalog")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--write", action="store_true")
+    parser.add_argument("--strict", action="store_true", help="Fail for any missing or stale translation")
+    args = parser.parse_args()
+    check(args.write, args.strict)

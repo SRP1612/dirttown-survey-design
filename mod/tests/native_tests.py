@@ -15,6 +15,7 @@ import time
 MOD = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(MOD))
 from native_build import FLAGS, imgui
+import locales
 
 UI = ("mapview_test", "world_mesh_test", "map_draw_perf_test")
 # These measure elapsed time. Keep every other test and compiler out of their way.
@@ -38,7 +39,6 @@ def check_map_cases(source):
 
 
 def compile_all(order, jobs):
-    subprocess.run([sys.executable, "-I", "locales.py"], check=True)
     start = time.perf_counter()
     if "mapview_test" in order:
         check_map_cases(Path("tests/mapview_test.cpp").read_text("utf-8"))
@@ -46,6 +46,7 @@ def compile_all(order, jobs):
     # A failed compile must never leave an older program for "run" to pick up.
     for name in order:
         exe(name).unlink(missing_ok=True)
+    locales.check()
     # playtest_integration.bat owns tests/build/imgui and can run at the same time.
     objects = imgui(OUT / "native_imgui")
 
