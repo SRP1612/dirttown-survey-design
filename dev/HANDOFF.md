@@ -1,6 +1,8 @@
 # Survey and Design handoff · 23 December 2026
 
-**B030 is the current combined owner beta. Not installed.** Use the verified Complete archive for the next approved solo map and fleet run. `B030-ae033529-2fe747bc0e02` on `beta/vehicle-symbols` adds [read-only wheel loader input diagnostics](TESTING.md#stock-wheel-loader-input-check) to B029. Check manual lift, lower, curl and release. Loader height remains guidance only. Crew Lab stays separate. Live verification and sharing approval are pending.
+**B033.1 is the current combined owner beta. Not installed.** `B033.1-7842b8a2-682281d94df2` is the first build under the [beta series numbering](RELEASING.md#owner-beta-series). Built on `beta/vehicle-symbols` with `main` merged, it adds multiplayer sync fixes, host crew measurements, the recorded blade rest fix and the opt-in loader height and follow tests to B033's map and vehicle work. The full gate passed in all three editions, including 81 native tests. Crew Lab stays a separate build. Live verification and sharing approval are pending.
+
+**B030 loader baseline. Superseded by B033.1.** `B030-ae033529-2fe747bc0e02` on `beta/vehicle-symbols` adds [read-only wheel loader input diagnostics](TESTING.md#stock-wheel-loader-input-check) to B029. Check manual lift, lower, curl and release. Loader height remains guidance only. Crew Lab stays separate. Live verification and sharing approval are pending.
 
 **B029 map and fleet baseline.** `B029-ae033529-01efd347e10f` combines directional vehicle previews, matching trailer dropdowns, minimap zoom, existing-ground contour cleanup, live machine markers and the delivered stock digging bucket fix. Use the vehicle checkout for the swept path checklist.
 
