@@ -2,7 +2,7 @@
 
 **1.2.0.0 local quick candidate.** [Acceptance checks](TESTING.md#release-1200-check) · [Sign-off](signoff/1.2.0.0.md) · [Gallery](nexus/gallery-1.2.0.0.toml). GitHub and Nexus pending. The site fixes, localization and multiplayer changes are integrated. Keep the vehicle scanner and swept paths on a separate owner build. Reconcile its base again if release code changes before publication.
 
-**B021 local owner build.** `beta/vehicle-symbols` joins the 1.2.0.0 source at `4882dbd` and `prototype/tractor-lowboy` at `6a8751b`. The private merge is `91133d7`. Use the numbered archive for any requested installation. In Layers > Vehicles choose a rig, then verify pinning, Flip route, rescan and clearance against a driven bend. Some controls are English only. No live result or sharing approval.
+**B022 local owner build.** `B022-ba238125-e2204bb691f0` on `beta/vehicle-symbols` includes the 1.2.0.0 candidate at `3e5078f` and `prototype/tractor-lowboy` at `6a8751b`. B021 is superseded by the key reference correction. The vehicle code is unchanged between these betas. All 399 archived inputs match. The three packages verified, including 73 native tests and the swept path suite. Use the numbered archive for any requested installation. In Layers > Vehicles choose a rig, then verify pinning, Flip route, rescan and clearance against a driven bend. Some controls are English only. No live result or sharing approval.
 
 **B020 Complete installed.** Keep the verified build private. Confirm **BETA B020** on Ctrl+End. See the [report](../docs/GUIDE.md#earthwork-report) and [Add to](../docs/GUIDE.md#independent-sd-elements-solo-only) instructions.
 
