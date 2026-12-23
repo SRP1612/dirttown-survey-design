@@ -23,6 +23,9 @@ struct Projection {
     std::vector<std::shared_ptr<const junction::Network>> forks; // indexed by member road
     // Index by road only. A pad can serve multiple independent approaches.
     std::vector<std::shared_ptr<const junction::PadTransition>> pads;
+    // Control point boundaries for quantities, in fractional centreline indices.
+    // A control at 12.5 splits the segment between projected points 12 and 13.
+    std::vector<std::vector<double>> sections;
     // the proposed height of feature f at (x, z) where it has a curved surface; false = use the feature's own
     bool Height(size_t f, double x, double z, double* y) const {
         if (f < pads.size() && pads[f]) return pads[f]->Height(x,z,y);
@@ -35,8 +38,10 @@ struct Projection {
 
 // the centreline of a surface as points from its first stick (station 0) to its last (total): every `step` m on
 // lines, at most every step / 4 or 0.5 m (whichever is larger) on arcs, and always at each element's ends
-inline std::vector<stake::P> Centreline(const bank::Surface& s, double step, bool trim = false, bool localWidth = false) {
+inline std::vector<stake::P> Centreline(const bank::Surface& s, double step, bool trim = false, bool localWidth = false,
+                                        std::vector<double>* sections = nullptr) {
     std::vector<stake::P> out;
+    if (sections) sections->clear();
     if (s.el.empty() || !(s.total > 0)) return out;
     if (!(step > 0.05)) step = 1;
     auto put = [&](double st) {
@@ -47,13 +52,31 @@ inline std::vector<stake::P> Centreline(const bank::Surface& s, double step, boo
         if (localWidth) q.projectedHalf = bank::WidthAt(s,st,0)*.5;
         out.push_back(q);
     };
+    // Match road_strip::ControlStation without changing the sampling grid.
+    // At a bend, the incoming tangent and the arc share the same endBend.
+    // The arc replaces the tangent's endpoint with its midpoint.
+    if (sections && !s.closed) sections->push_back(0);
     for (const auto& e : s.el) {
         const double a = std::max(e.s0, trim ? s.roadStart : 0.0);
         const double b = std::min(e.s0 + e.len, trim && s.roadEnd > 0 ? s.roadEnd : s.total);
         if (b < a) continue;
         const double ds = e.arc ? std::max(step / 4, 0.5) : step;
         const int n = std::max(1, int(std::ceil((b - a) / ds - 1e-9)));
+        const size_t start = out.empty() ? 0 : out.size() - 1;
         for (int i = 0; i <= n; i++) put(a + (b - a) * i / n);
+        if (sections && !s.closed && !out.empty()) {
+            const double end = double(out.size() - 1);
+            const double boundary = e.arc ? (start + end) * .5 : end;
+            if (e.arc && sections->size() == e.bend + 2) sections->back() = boundary;
+            else sections->push_back(boundary);
+        }
+    }
+    if (sections && sections->size() >= 2) {
+        // A bend may use the entire last tangent.
+        if (s.el.back().arc) sections->push_back(double(out.size() - 1));
+        // Virtual junction tangents are not selectable control points.
+        if (s.tieStart) sections->erase(sections->begin());
+        if (s.tieEnd) sections->pop_back();
     }
     return out;
 }
@@ -63,10 +86,16 @@ inline Projection Build(const stake::Design& d, const std::vector<bank::Surface>
     Projection p;
     p.d = d;
     p.bank.assign(d.f.size(), -1);
+    p.sections.resize(d.f.size());
     for (const auto& s : banks) {
         if (s.feature >= d.f.size() || d.f[s.feature].pad || p.bank[s.feature] >= 0) continue;
-        auto pts = Centreline(s, step, false, d.f[s.feature].elementId != 0);
+        auto& cuts = p.sections[s.feature];
+        const auto& ft = d.f[s.feature];
+        auto pts = Centreline(s, step, false, ft.elementId != 0, &cuts);
         if (pts.size() < 2) continue;
+        // Game road anchors are prepended/appended before fitting the alignment.
+        if (ft.tieStartId && !cuts.empty()) cuts.erase(cuts.begin());
+        if (ft.tieEndId && !cuts.empty()) cuts.pop_back();
         p.bank[s.feature] = int(p.surf.size());
         p.surf.push_back(s);
         p.d.f[s.feature].pts = std::move(pts);
@@ -88,7 +117,8 @@ inline void Attach(Projection& p, const std::shared_ptr<const junction::Fork>& f
     for (const auto* road : network->roads) p.forks.at(road->surface.feature) = network;
     // Rebuild this branch from the common alignment. Include both ends
     // if the opposite end was attached earlier.
-    auto pts = Centreline(branch,step,true,true);
+    p.sections.resize(p.d.f.size());
+    auto pts = Centreline(branch,step,true,true,&p.sections.at(branch.feature));
     for (auto& q : pts) network->Height(q.x,q.z,&q.y);
     p.d.f.at(branch.feature).pts = std::move(pts);
 }

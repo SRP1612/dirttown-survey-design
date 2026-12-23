@@ -58,13 +58,60 @@ struct Totals {
     double Net() const { return cut - fill; }                       // + = spoil to haul away, - = to bring in
     double NetTonnes() const { return cutTonnes - fillTonnes; }
     double Tonnes() const { return cutTonnes + fillTonnes; }        // all the earth that has to be moved
+    void Include(const Totals& t) {
+        cut += t.cut; fill += t.fill; area += t.area; slopeArea += t.slopeArea;
+        cutTonnes += t.cutTonnes; fillTonnes += t.fillTonnes;
+        maxCut = std::max(maxCut, t.maxCut); maxFill = std::max(maxFill, t.maxFill);
+        onGrade += t.onGrade; unfinishedCut += t.unfinishedCut; unfinishedFill += t.unfinishedFill;
+        cells += t.cells; missing += t.missing; missingBand += t.missingBand; clipped += t.clipped;
+    }
 };
-struct FeatureReport : Totals { std::string name; bool pad = false; int colour = -1; };
+struct FeatureReport : Totals {
+    std::string name; bool pad = false; int colour = -1;
+    std::vector<Totals> legs;     // between consecutive controls on a linked open road
+};
 struct Report {
+    // Keep a deterministic sample of the same ground reads that produced Remaining.
+    struct Probe { float x, z, ground; };
+    std::vector<Probe> probes;
+    size_t seen = 0;
+    std::chrono::steady_clock::time_point completed{};
+    void Observe(Probe point) {
+        ++seen;
+        if (probes.size() < 512) { probes.push_back(point); return; }
+        size_t h = seen * 2654435761u;
+        h = (h ^ (h >> 16)) * 2246822519u;
+        const size_t slot = (h ^ (h >> 13)) % seen;
+        if (slot < probes.size()) probes[slot] = point;
+    }
+    struct GroundCheck { size_t checked = 0, changed = 0; };
+    GroundCheck CheckGround(const Ground& read, double tolerance) const {
+        GroundCheck result;
+        if (!read) return result;
+        for (const auto& point : probes) {
+            float now = 0;
+            if (!read(point.x, point.z, &now) || !std::isfinite(now)) continue;
+            ++result.checked;
+            if (std::fabs(double(now) - point.ground) > tolerance) ++result.changed;
+        }
+        return result;
+    }
     std::vector<FeatureReport> f;           // one per feature of the design, same order
     Totals total;
     size_t samples = 0;                     // ground lookups made
     std::string error;
+
+    // The same cells as the site estimate, with no new terrain reads. Adjacent
+    // sections share a boundary, never a cell. Rounded end caps stay site-only.
+    bool Section(size_t feature, size_t first, size_t last, Totals* out) const {
+        if (!out || feature >= f.size() || first == last) return false;
+        if (last < first) std::swap(first, last);
+        const auto& legs = f[feature].legs;
+        if (last > legs.size()) return false;
+        *out = {};
+        for (size_t i = first; i < last; ++i) out->Include(legs[i]);
+        return true;
+    }
 };
 
 struct Hit {
@@ -170,7 +217,7 @@ private:
         double half = 0;
         void Grow(const stake::P& q) { x0 = std::min(x0, q.x); z0 = std::min(z0, q.z); x1 = std::max(x1, q.x); z1 = std::max(z1, q.z); }
     };
-    struct Edge { int feature = -1; double d = 0, y = 0, x = 0, z = 0; };   // the nearest edge point, d metres away
+    struct Edge { int feature = -1; double d = 0, y = 0, x = 0, z = 0, station = 0; };   // the nearest edge point, d metres away
 
     static bool Finite(const stake::P& q) { return std::isfinite(q.x) && std::isfinite(q.z) && std::isfinite(q.y); }
     static Params Sane(Params p) {
@@ -196,7 +243,7 @@ private:
         return std::hypot(x - (a.x + vx * *t), z - (a.z + vz * *t));
     }
     // stake::Elevation, over the prims given (in feature order), returning the feature's index
-    bool Top(double x, double z, const int* ids, size_t n, int* feature, double* y) const {
+    bool Top(double x, double z, const int* ids, size_t n, int* feature, double* y, double* station = nullptr) const {
         for (size_t k = 0; k < n; k++) {
             const Prim& pm = prim_[ids[k]];
             if (!pm.pad || x < pm.x0 - 0.01 || x > pm.x1 + 0.01 || z < pm.z0 - 0.01 || z > pm.z1 + 0.01) continue;
@@ -209,7 +256,10 @@ private:
             if (pm.pad) continue;
             const stake::P &a = f_[pm.feature].pts[pm.seg], &b = f_[pm.feature].pts[(pm.seg + 1) % f_[pm.feature].pts.size()];
             double t, dist = Near(a, b, x, z, &t);
-            if ((!got || dist <= best) && dist <= stake::RoadHalf(a,b,t,p_.roadHalf)) { best = dist; *feature = pm.feature; *y = a.y + (b.y - a.y) * t; got = true; }
+            if ((!got || dist <= best) && dist <= stake::RoadHalf(a,b,t,p_.roadHalf)) {
+                best = dist; *feature = pm.feature; *y = a.y + (b.y - a.y) * t; got = true;
+                if (station) *station = pm.seg + t;
+            }
         }
         if (got) Refine(*feature, x, z, y);
         return got;
@@ -240,7 +290,7 @@ private:
                 if (d >= 0 && (got ? d < best : d <= best)) {
                     best = d; got = true;
                     double cx = a.x + (b.x - a.x) * t, cz = a.z + (b.z - a.z) * t, s = dist > 0 ? half / dist : 0;
-                    *e = {pm.feature, d, a.y + (b.y - a.y) * t, cx + (x - cx) * s, cz + (z - cz) * s};
+                    *e = {pm.feature, d, a.y + (b.y - a.y) * t, cx + (x - cx) * s, cz + (z - cz) * s, pm.seg + t};
                 }
             }
         }
@@ -290,12 +340,37 @@ private:
 class Job {
 public:
     // false: nothing to do (see Result().error)
-    bool Start(const stake::Design& d, const Params& pr = Params()) {
+    bool Start(const stake::Design& d, const Params& pr = Params(), const stake::Design* controls = nullptr,
+               const std::vector<std::vector<double>>* sections = nullptr) {
         Cancel();
         s_.Set(d, pr);
         const Params& p = s_.Used();
         r_.f.resize(d.f.size());
         for (size_t i = 0; i < d.f.size(); i++) { r_.f[i].name = d.f[i].name; r_.f[i].pad = d.f[i].pad; r_.f[i].colour = d.f[i].area; }
+        if (controls && controls->f.size() == d.f.size()) {
+            cuts_.resize(d.f.size());
+            for (size_t i = 0; i < d.f.size(); ++i) {
+                const auto& road = controls->f[i];
+                const auto& path = d.f[i];
+                if (road.pad || road.closed || road.unlinked || road.pts.size() < 2 ||
+                    path.pad || path.closed || path.unlinked || path.pts.size() < 2) continue;
+                auto& cuts = cuts_[i];
+                if (sections && i < sections->size()) cuts = (*sections)[i];
+                if (cuts.empty() && road.pts.size() == path.pts.size()) {
+                    // No curve fit. Only use raw indices if the paths coincide.
+                    for (size_t k = 0; k < path.pts.size(); ++k) {
+                        if (road.pts[k].x != path.pts[k].x || road.pts[k].z != path.pts[k].z) break;
+                        cuts.push_back(double(k));
+                    }
+                }
+                if (cuts.size() != road.pts.size() || cuts.front() < 0 || cuts.back() > path.pts.size() - 1 ||
+                    std::adjacent_find(cuts.begin(), cuts.end(), [](double a, double b){ return !(a < b); }) != cuts.end() ||
+                    std::adjacent_find(path.pts.begin(), path.pts.end(), [](const auto& a, const auto& b){
+                        return !Surface::Finite(a) || !Surface::Finite(b) || (a.x == b.x && a.z == b.z);
+                    }) != path.pts.end()) continue;
+                r_.f[i].legs.resize(cuts.size() - 1);
+            }
+        }
 
         // the tiles (kTile x kTile cells) each pad / road segment can touch: empty country costs nothing
         const double tm = kTile * p.cell, reach = s_.Slopes() ? p.maxReach : 0, halfDiag = tm * 0.7072;
@@ -351,7 +426,7 @@ public:
         }
         r_.samples += used;
         Sum();
-        if (tile_ >= tiles_.size()) { running_ = false; done_ = true; }
+        if (tile_ >= tiles_.size()) { running_ = false; done_ = true; r_.completed = Clock::now(); }
         return Progress();
     }
 
@@ -366,7 +441,7 @@ public:
     const Report& Result() const { return r_; }
     const Surface& Design() const { return s_; }
     void SetExact(Exact e) { s_.SetExact(std::move(e)); }   // before Start; kept until changed
-    void Cancel() { trace_ = {}; r_ = Report(); tiles_.clear(); ids_.clear(); tile_ = 0; cell_ = 0; running_ = false; done_ = false; }
+    void Cancel() { trace_ = {}; r_ = Report(); cuts_.clear(); tiles_.clear(); ids_.clear(); tile_ = 0; cell_ = 0; running_ = false; done_ = false; }
 
 private:
     static constexpr int kTile = 16;
@@ -375,20 +450,41 @@ private:
 
     bool Fail(const char* why) { Cancel(); r_.error = why; return false; }
 
-    static void Add(Totals& t, double depth, double a) {
+    void Add(Totals& t, double depth, double a) const {
         if (depth > 0) { t.cut += depth * a; t.maxCut = std::max(t.maxCut, depth); }
         else { t.fill -= depth * a; t.maxFill = std::max(t.maxFill, -depth); }
+        t.cutTonnes = t.cut * s_.Used().density;
+        t.fillTonnes = t.fill * s_.Used().density;
+    }
+    template<class Fn>
+    void Record(int f, double station, double x, double z, Fn update) {
+        auto& row = r_.f[f];
+        update(row);
+        if (row.legs.empty()) return;
+        // The winning segment and interpolation fraction come from the same
+        // nearest-point test as the footprint or shoulder. A clamped parameter
+        // at the start can be on the boundary or on the rounded cap behind it.
+        const auto& cuts = cuts_[f];
+        if (station < cuts.front() || station >= cuts.back()) return;
+        if (station == 0) {
+            const auto& p = s_.f_[f].pts;
+            if ((x-p[0].x)*(p[1].x-p[0].x) + (z-p[0].z)*(p[1].z-p[0].z) < 0) return;
+        }
+        const auto end = std::upper_bound(cuts.begin(), cuts.end(), station);
+        update(row.legs[size_t(end - cuts.begin() - 1)]);
     }
     bool Cell(double x, double z, const int* ids, size_t n, const Ground& ground, size_t* used) {
         const Params& p = s_.Used();
         const double a = p.cell * p.cell;
         int f = -1;
-        double y = 0;
+        double y = 0, station = 0;
         float g = 0;
-        if (trace_.next == -1 && s_.Top(x, z, ids, n, &f, &y)) {
-            Totals& t = r_.f[f];
-            t.cells++; t.area += a;
-            if (Surface::Read(ground, x, z, &g, used)) {
+        if (trace_.next == -1 && s_.Top(x, z, ids, n, &f, &y, &station)) {
+            const bool valid = Surface::Read(ground, x, z, &g, used);
+            if (valid && p.remaining) r_.Observe({float(x), float(z), g});
+            Record(f, station, x, z, [&](Totals& t) {
+                t.cells++; t.area += a;
+                if (!valid) { ++t.missing; return; }
                 if (!(p.remaining && std::fabs(g - y) <= p.tolerance)) Add(t, g - y, a);   // consistent with Completion()
                 switch (Classify(g, y, p.tolerance)) {
                     case Grade::OnGrade: ++t.onGrade; break;
@@ -396,7 +492,7 @@ private:
                     case Grade::Fill: ++t.unfinishedFill; break;
                     default: ++t.missing; break;
                 }
-            } else t.missing++;
+            });
             return true;
         }
         if (trace_.next == -1 && (!s_.Slopes() || !s_.NearestEdge(x, z, ids, n, &edge_))) return true;
@@ -404,20 +500,22 @@ private:
             const double distance = std::min(p.maxReach, edge_.d + (++trace_.next) * std::min(0.5, p.cell));
             const double scale = distance / edge_.d;
             if (!Surface::Read(ground, edge_.x + (x - edge_.x) * scale, edge_.z + (z - edge_.z) * scale, &g, used)) {
-                r_.f[edge_.feature].missingBand++;
+                Record(edge_.feature, edge_.station, x, z, [](Totals& t){ ++t.missingBand; });
             } else if ((g - (edge_.y + trace_.rate * distance)) * trace_.rate > 0) {
                 if (distance < p.maxReach) return false;
-                r_.f[edge_.feature].clipped++;
+                Record(edge_.feature, edge_.station, x, z, [](Totals& t){ ++t.clipped; });
             }
         } else {
             const auto contact = s_.Batter(edge_, x, z, ground, used, trace_);
             if (contact == Surface::Contact::Pending) return false;
-            Totals& t = r_.f[edge_.feature];
-            if (contact == Surface::Contact::Missing) t.missingBand++;
+            if (contact == Surface::Contact::Missing)
+                Record(edge_.feature, edge_.station, x, z, [](Totals& t){ ++t.missingBand; });
             if (contact == Surface::Contact::Active) {
-                t.slopeArea += a;
                 const double depth = trace_.ground - trace_.y;
-                if (!(p.remaining && std::fabs(depth) <= p.tolerance)) Add(t, depth, a);
+                Record(edge_.feature, edge_.station, x, z, [&](Totals& t) {
+                    t.slopeArea += a;
+                    if (!(p.remaining && std::fabs(depth) <= p.tolerance)) Add(t, depth, a);
+                });
                 if (edge_.d > p.maxReach - p.cell && edge_.d > 0) {
                     trace_.checkingReach = true;
                     trace_.next = 0;
@@ -429,16 +527,8 @@ private:
         return true;
     }
     void Sum() {
-        const double rho = s_.Used().density;
         Totals s;
-        for (auto& f : r_.f) {
-            f.cutTonnes = f.cut * rho; f.fillTonnes = f.fill * rho;
-            s.cut += f.cut; s.fill += f.fill; s.area += f.area; s.slopeArea += f.slopeArea;
-            s.cutTonnes += f.cutTonnes; s.fillTonnes += f.fillTonnes;
-            s.maxCut = std::max(s.maxCut, f.maxCut); s.maxFill = std::max(s.maxFill, f.maxFill);
-            s.onGrade += f.onGrade; s.unfinishedCut += f.unfinishedCut; s.unfinishedFill += f.unfinishedFill;
-            s.cells += f.cells; s.missing += f.missing; s.missingBand += f.missingBand; s.clipped += f.clipped;
-        }
+        for (const auto& f : r_.f) s.Include(f);
         r_.total = s;
     }
 
@@ -446,6 +536,7 @@ private:
     Surface::Edge edge_;
     Surface::Trace trace_;
     Report r_;
+    std::vector<std::vector<double>> cuts_;
     std::vector<Tile> tiles_;
     std::vector<int> ids_;
     size_t tile_ = 0;

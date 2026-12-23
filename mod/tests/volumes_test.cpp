@@ -1,5 +1,6 @@
 // volumes_test.cpp - volumes.h against shapes with known answers (run_tests.bat)
 #include "../src/volumes.h"
+#include "../src/proj.h"
 #include <thread>
 #include <algorithm>
 #include <array>
@@ -39,6 +40,135 @@ static vol::Report Run(const stake::Design& d, const vol::Ground& g, const vol::
 
 int main() {
     const vol::Params def;
+
+    {
+        Begin("road sections keep site ownership and exclude end caps in either selection order");
+        stake::Design d;
+        d.f = {Feat("road", false, {{0,0,12},{10,0,12},{20,0,12},{30,0,12}}), Rect("yard",12,-3,15,3,11)};
+        vol::Params p; p.roadHalf = 2; p.density = 1.75;
+        const auto g = Plane(10,0,0);
+        const auto site = Run(d,g,p);
+        vol::Job j; j.Start(d,p,&d);
+        d.f.clear();    // both control and projected geometry copied
+        while (j.Running()) j.Step(g,17);
+        const auto& r = j.Result();
+        vol::Totals mid, reverse, all;
+        Check("site unchanged", site.total.fill == r.total.fill && site.samples == r.samples);
+        Check("linked road", r.Section(0,1,2,&mid) && r.Section(0,2,1,&reverse) && r.Section(0,0,3,&all));
+        Check("same both ways", mid.cells == reverse.cells && mid.fill == reverse.fill);
+        Near("pad owns 3 m of the 10 m section", mid.area, 28);
+        Near("fill", mid.fill, 56); Near("tonnes", mid.fillTonnes, 98);
+        Near("depth", mid.maxFill, 2); Near("no rounded caps", all.area, 108);
+        Check("invalid selections", !r.Section(1,0,1,&mid) && !r.Section(0,1,1,&mid) &&
+              !r.Section(2,0,1,&mid) && !r.Section(0,0,4,&mid) && !r.Section(0,0,1,nullptr));
+        j.Cancel();
+        Check("cancel clears sections", !j.Result().Section(0,0,1,&all));
+        End();
+    }
+    {
+        Begin("section includes slope cells and clipping without extra terrain queries");
+        stake::Design d; d.f = {Feat("road",false,{{0,0,12},{10,0,12},{20,0,12}})};
+        vol::Params p; p.roadHalf = 2; p.fillSlope = 2; p.maxReach = 1;
+        const vol::Ground g = [](float x, float z, float* y) { *y = 10; return x < 10 || z < 2; };
+        const auto site = Run(d,g,p);
+        vol::Job j; j.Start(d,p,&d);
+        while (j.Running()) j.Step(g,1);
+        vol::Totals a, b;
+        const auto& r = j.Result();
+        Check("site unchanged", r.total.fill == site.total.fill && r.samples == site.samples);
+        Check("both sections", r.Section(0,0,1,&a) && r.Section(0,1,2,&b));
+        Near("slope area", a.slopeArea, 20);
+        Near("fill includes two truncated batters", a.fill, 80 + 20 * 1.75);
+        Check("clipping and band loss assigned by station", a.clipped == 40 && !a.missingBand &&
+              b.clipped == 20 && b.missingBand == 40);
+        End();
+    }
+    {
+        Begin("remaining sections exclude tolerance-sized work and track missing ground");
+        stake::Design d; d.f = {Feat("road",false,{{0,0,10},{3,0,10},{6,0,10}})};
+        vol::Params p; p.roadHalf = 1; p.remaining = true; p.tolerance = .1;
+        vol::Job j; j.Start(d,p,&d);
+        const vol::Ground g = [](float x, float, float* y) {
+            *y = x < 2 ? 10.05f : x < 3 ? 11.f : 8.f;
+            return x >= 1;
+        };
+        while (j.Running()) j.Step(g,11);
+        vol::Totals a,b;
+        Check("both sections", j.Result().Section(0,0,1,&a) && j.Result().Section(0,1,2,&b));
+        Check("one third missing", a.cells == 24 && a.missing == 8 && !b.missing);
+        Near("completion", a.Completion(), 50); Near("cut", a.cut, 2);
+        Near("cut weight", a.cutTonnes, 3.2); Near("fill", b.fill, 12);
+        End();
+    }
+    {
+        Begin("a projected bend splits at the middle of its arc and follows the graded surface");
+        stake::Design d; d.f = {Feat("road",false,{{0,0,10},{20,0,10},{20,20,10}})};
+        const auto fit = align::Build(d.f[0],0,[](const stake::P&){ return 10.; },5);
+        const auto pj = proj::Build(d,{bank::Make(fit,0,20)},1);
+        const auto& cuts = pj.sections[0];
+        Check("three boundaries", cuts.size() == 3 && cuts[0] == 0 && cuts[1] == 26 && cuts[2] == 52);
+        vol::Params p; p.roadHalf = 2;
+        vol::Job j;
+        j.SetExact([](int,double,double,double* y){ *y = 11; return true; });
+        j.Start(pj.d,p,&d,&pj.sections);
+        while (j.Running()) j.Step(Plane(10,0,0),1000);
+        vol::Totals first,last,all;
+        const auto& r = j.Result();
+        Check("forward and reverse", r.Section(0,0,1,&first) && r.Section(0,2,1,&last) && r.Section(0,2,0,&all));
+        const double half = (10 + PI * 2.5) * 4;
+        Near("first half", first.fill, half, 4); Near("last half", last.fill, half, 4);
+        Near("no overlap", first.fill + last.fill, all.fill);
+        Near("arc length, not chords", all.fill, 2 * half);
+        End();
+    }
+    {
+        Begin("tied roads keep one boundary per control, even when a join curve uses the whole lead-in");
+        // The other road runs along z, so each tie meets this one at a right angle.
+        struct Case { const char* name; bool start, end, anchor; double radius, lead; };
+        for (const Case& c : {Case{"start", true, false, false, 5, 30}, Case{"end", false, true, false, 5, 30},
+                              Case{"start, whole lead-in", true, false, false, 15, 15},
+                              Case{"start, reduced curve", true, false, false, 15, 6},
+                              Case{"end, whole lead-in", false, true, false, 15, 15},
+                              Case{"both, whole lead-in", true, true, false, 15, 6},
+                              Case{"game anchor", false, false, true, 5, 0},
+                              Case{"game anchor and start", true, false, true, 5, 30}}) {
+            stake::Design d; d.f = {Feat("road",false,{{0,0,11},{40,0,11},{80,0,11}})};
+            auto fitted = d.f[0];
+            if (c.anchor) { d.f[0].tieStartId = 99; fitted.pts.insert(fitted.pts.begin(), stake::P{0,-6,11}); }
+            align::Tie a, b;
+            a.on = c.start; b.on = c.end; a.dz = b.dz = 1; a.avail = b.avail = c.lead;
+            const auto fit = align::Build(fitted,0,[&](const stake::P&){ return c.radius; },5,2,a,b);
+            Check(c.name, fit.tieStart == c.start && fit.tieEnd == c.end);
+            const auto pj = proj::Build(d,{bank::Make(fit,0,20)},1);
+            // Joining trims the virtual lead-in away. The controls must survive that too.
+            std::vector<double> trimmed;
+            proj::Centreline(pj.surf[0],1,true,false,&trimmed);
+            Check(c.name, pj.sections[0].size() == 3 && trimmed.size() == (c.anchor ? 4u : 3u));
+            vol::Params p; p.roadHalf = 2;
+            vol::Job j; j.Start(pj.d,p,&d,&pj.sections);
+            while (j.Running()) j.Step(Plane(10,0,0),1000);
+            vol::Totals first,last,all;
+            const auto& r = j.Result();
+            Check(c.name, r.Section(0,0,1,&first) && r.Section(0,1,2,&last) && r.Section(0,0,2,&all));
+            // 40 m x 4 m x 1 m. A section starts at the middle of its join curve, so a tied end is shorter.
+            Near(c.name, first.fill, 160, c.start || c.anchor ? 12 : 1);
+            Near(c.name, last.fill, 160, c.end ? 12 : 1);
+            Near(c.name, first.fill + last.fill, all.fill);
+        }
+        End();
+    }
+    {
+        Begin("no section estimate on a loop, disconnected points or a collapsed leg");
+        stake::Design d; d.f = {Feat("road",false,{{0,0,10},{3,0,10},{3,3,10}})};
+        vol::Job j; vol::Totals t;
+        d.f[0].closed = true; j.Start(d,def,&d);
+        Check("loop", !j.Result().Section(0,0,1,&t));
+        d.f[0].closed = false; d.f[0].unlinked = true; j.Start(d,def,&d);
+        Check("unlinked", !j.Result().Section(0,0,1,&t));
+        d.f[0].unlinked = false; d.f[0].pts[1] = d.f[0].pts[0]; j.Start(d,def,&d);
+        Check("collapsed", !j.Result().Section(0,0,1,&t));
+        End();
+    }
 
     {
         Begin("flat pad 1 m above flat ground: fill = area");
@@ -286,6 +416,30 @@ int main() {
         End();
     }
 
+    {
+        Begin("ground change uses the last measured heights, including off-grade terrain");
+        stake::Design d; d.f = {Rect("pad", 0, 0, 20, 20, 10)};
+        vol::Params p; p.cell = 0.5; p.remaining = true;
+        auto terrain = [](float x, float z, float* y) { *y = 7.f + x * .125f - z * .25f; return x >= 1; };
+        vol::Job job;
+        job.Start(d, p);
+        while (job.Running()) job.Step(terrain, 123);
+        const auto& r = job.Result();
+        const auto same = r.CheckGround(terrain, .03);
+        Check("all fixed probes match and no missing cell was sampled", r.seen == 1520 && same.checked == 512 && !same.changed);
+        auto raised = [&](float x, float z, float* y) { terrain(x,z,y); *y += .125f; return true; };
+        Check("at tolerance is unchanged", r.CheckGround(raised, .125).changed == 0);
+        Check("above tolerance counts", r.CheckGround(raised, .03).changed == 512);
+        Check("checking never replaces the baseline", !r.CheckGround(terrain, .03).changed);
+        Check("missing reader has no comparisons", !r.CheckGround({}, .03).checked);
+        Check("invalid reads are unavailable", !r.CheckGround([](float, float, float* y) { *y = NAN; return true; }, .03).checked);
+        job.Start(d, p);
+        while (job.Running()) job.Step(raised, 17);
+        Check("refresh establishes a new baseline", job.Result().CheckGround(raised, .03).changed == 0);
+        const auto lower = job.Result().CheckGround(terrain, .03);
+        Check("lower ground counts and missing reads are excluded", lower.checked > 0 && lower.checked < 512 && lower.changed == lower.checked);
+        End();
+    }
     {
         Begin("completion excludes missing ground and honours tolerance and refresh");
         stake::Design d; d.f = {Rect("pad", 0, 0, 2, 2, 10)};

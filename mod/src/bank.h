@@ -80,6 +80,8 @@ struct Surface {
     double runoff = 20, onTan = 1, total = 0;
     // Physical road stations exclude virtual tangents used to fit junctions.
     double roadStart = 0, roadEnd = 0;
+    // The first / last control is virtual. A join curve can use its whole tangent, leaving roadStart at 0.
+    bool tieStart = false, tieEnd = false;
     double halfWidth = 0;         // >0: clamp banked cross-slope offset to [-halfWidth, +halfWidth] (flat auto-shoulder beyond edge)
     bool closed = false;          // a loop (align.h): station total is station 0 again; run-offs wrap across the seam
     bool Curved() const { return !cv.empty(); }
@@ -250,6 +252,7 @@ inline void EaseBankTransitions(Surface& s) {
 inline Surface Make(const align::Alignment& a, const std::function<double(const align::Bend&)>& bankPct, double runoff, double onTan = 1.0,
                     const std::function<double(const Curve&)>& runoffFor = nullptr, const std::vector<double>& legWidths = {}) {
     Surface s; s.area = a.area; s.feature = a.feature; s.closed = a.closed;
+    s.tieStart = a.tieStart; s.tieEnd = a.tieEnd;
     s.runoff = std::isfinite(runoff) ? std::clamp(runoff, 0.0, 500.0) : 20.0;
     s.onTan = std::isfinite(onTan) ? std::clamp(onTan, 0.0, 1.0) : 1.0;
     const auto& p = a.pts;
