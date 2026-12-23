@@ -11,6 +11,7 @@ import pathlib
 import re
 import subprocess
 import sys
+from urllib.parse import unquote
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 MD_PATH = REPO / "docs" / "GUIDE.md"
@@ -22,7 +23,9 @@ MOD_VERSION = _ver.group(1) if _ver else "?"
 
 # Keep bookmarks to the old numbered chapters working on the published site.
 LEGACY_ANCHORS = {
-    "1-installation--first-launch": "setup-and-troubleshooting",
+    "1-installation--first-launch": "installation",
+    "tools": "design-tools",
+    "projects-and-multiplayer": "project-files-and-sharing",
     "2-quick-start-your-first-level-pad-in-5-minutes": "your-first-level-pad",
     "3-the-survey-slip-hud": "survey-slip",
     "4-the-world-overlay": "world-overlay",
@@ -33,7 +36,7 @@ LEGACY_ANCHORS = {
     "72-banked-curves-superelevation": "banked-curves-superelevation",
     "73-baking-a-banked-road-to-pad-sticks-ctrlnum6": "baking-a-banked-road-to-pad-sticks-ctrlnum6",
     "74-sd-contour-tracking-ctrlt": "sd-contour-tracking-ctrlt",
-    "8-sharing-importing--per-save-files": "projects-and-multiplayer",
+    "8-sharing-importing--per-save-files": "project-files-and-sharing",
     "81-folders-export-and-import": "folders-export-and-import",
     "82-per-save-files": "per-save-files",
     "9-multiplayer-group-owners-ctrlg": "multiplayer-group-owners-ctrlg",
@@ -774,9 +777,7 @@ def build_html(md_text: str) -> str:
   .callout p:last-child, .callout ul:last-child {{ margin-bottom: 0; }}
 
   /* Keep comparisons together. Wide warning strips need a full row. */
-  .picture-set:has(img:is([src="images/selection_folded_en.png"], [src="images/slip_clear_en.png"],
-      [src="images/slip_road_en.png"],
-      [src="images/here_cut_en.png"], [src="images/measure_leg.png"],
+  .picture-set:has(img:is([src="images/here_cut_en.png"], [src="images/measure_leg.png"],
       [src="images/pads_road_actions.png"], [src="images/notch_warning.png"],
       [src="images/bake_coverage_notice.png"], [src="images/bank_section_advice.png"],
       [src="images/spacing_warning.png"])) {{
@@ -787,12 +788,6 @@ def build_html(md_text: str) -> str:
   .picture-set:has(img:is([src="images/bake_coverage_notice.png"], [src="images/bank_section_advice.png"],
                           [src="images/spacing_warning.png"])) > figure,
   .picture-set:has(img[src="images/notch_warning.png"]) > figure:first-child {{ grid-column: 1 / -1; }}
-  @media screen and (min-width: 651px) {{
-    .content .picture-set:has(img[src="images/section_two_roads.png"]) {{
-      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-      align-items: start;
-    }}
-  }}
   @media screen and (max-width: 650px) {{
     .content .picture-set:has(img) {{ grid-template-columns: minmax(0, 1fr); }}
   }}
@@ -884,6 +879,14 @@ def build_html(md_text: str) -> str:
     #table-of-contents {{ page-break-before: auto; break-before: auto; }}
     #table-of-contents + .table-wrap td:first-child {{ padding-left: 38pt; width: 32%; }}
     #table-of-contents + .table-wrap td {{ font-size: 10pt; padding: 7px; line-height: 1.4; }}
+    #installation ~ :is(p, ol, ul):not(#first-steps ~ *) {{
+      margin-block: 6px; line-height: 1.36;
+    }}
+    #installation ~ h3:not(#multiplayer ~ *) {{ margin-top: 14px; }}
+    #automatic-sync-on-steam, #guest-experience, #your-first-level-pad, #on-foot-radial-menu,
+    #choose-metric-or-standard-units, #when-it-refuses-nothing-is-planted,
+    #remaining-work-and-grade-completion, #solo-machine-controls {{ break-before: page; }}
+    #check-a-banked-road-with-a-guest + p + ol {{ break-inside: avoid; }}
     #calibrate-a-vehicle-or-attachment + p,
     #calibrate-a-vehicle-or-attachment + p + ol,
     #calibrate-a-vehicle-or-attachment + p + ol + p,
@@ -933,17 +936,17 @@ def build_html(md_text: str) -> str:
     .cad-figure, .callout, .code-wrap, tr {{ page-break-inside: avoid; break-inside: avoid; }}
     .cad-figure img {{ max-height: 4.4in; width: auto; }}
     .cad-figure {{ margin: 12px 0; }}
-    #map-settings ~ :is(p, ul, ol):not(#tools ~ *) {{
+    #map-settings ~ :is(p, ul, ol):not(#design-tools ~ *) {{
       line-height: 1.34; margin-block: 6px;
     }}
     #make-smaller-height-adjustments + ol {{ break-inside: avoid; }}
     #plant-a-project-pad-as-game-stakes ~ p:has(+ .picture-set, + .cad-figure):not(#before-you-bake ~ *) {{
       break-inside: avoid; break-after: avoid;
     }}
-    .picture-set:has(img[src="images/slip_road_en.png"]) img {{ width: 100%; max-height: none; }}
+    p:has(+ figure img[src="images/slip_summary_en.png"]) {{ break-after: avoid; break-inside: avoid; }}
+    .cad-figure img[src="images/slip_summary_en.png"] {{ max-height: 6.75in; }}
     .picture-set:has(img[src="images/multi_select.jpg"]) {{ break-inside: avoid; }}
     .picture-set:has(img[src="images/multi_select.jpg"]) img {{ max-height: 1.8in; }}
-    .picture-set:has(img[src="images/section_two_roads.png"]) {{ break-inside: avoid; }}
     .cad-figure img[src="images/bake_orange_bend.png"] {{ max-height: 5.25in; }}
     .cad-figure img[src="images/spacing_locator.png"] {{ max-height: 3.55in; }}
     .picture-set:has(img[src="images/bake_before.jpg"]) img {{ max-height: 3.2in; }}
@@ -981,13 +984,14 @@ def build_html(md_text: str) -> str:
         </p>
         <nav class="guide-links" aria-label="Start here">
           <a href="#install-steps">Install</a>
-          <a href="#upgrade-from-0933">Upgrade</a>
+          <a href="#multiplayer">Sync with players</a>
+          <a href="#host-and-client-permissions">Host vs client</a>
+          <a href="#common-keys">Common keys</a>
           <a href="#your-first-level-pad">Your first pad</a>
           <a href="#quick-start-with-the-radial-menu">Your first road</a>
-          <a href="#recover-a-project">Recover a project</a>
         </nav>
         <div class="spec-strip">
-          <div class="spec-cell"><span>Mod Version</span><strong>{MOD_VERSION}</strong></div>
+          <div class="spec-cell"><span>S&amp;D version</span><strong>{MOD_VERSION}</strong></div>
           <div class="spec-cell"><span>Game Build</span><strong>Dirt Town 0.2.0 (8bc760ee0dcf)</strong></div>
           <div class="spec-cell"><span>Editions</span><strong>Standalone · Complete with Mod Loader</strong></div>
         </div>
@@ -1066,7 +1070,7 @@ def build_html(md_text: str) -> str:
 """
 
 
-def index_pdf(md_text: str) -> None:
+def index_pdf(md_text: str, pdf_path: pathlib.Path, *, number_contents: bool = True) -> None:
     """Use Edge's actual link destinations so page numbers follow the print layout."""
     try:
         import pymupdf
@@ -1075,12 +1079,13 @@ def index_pdf(md_text: str) -> None:
         return
 
     _, headings = render_markdown(md_text)
-    with pymupdf.open(PDF_PATH) as pdf:
-        destinations = pdf.resolve_names()
+    with pymupdf.open(pdf_path) as pdf:
+        # Chromium percent-encodes non-ASCII heading IDs in named destinations.
+        destinations = {unquote(key): dest for key, dest in pdf.resolve_names().items()}
         outline = []
         chapters = set()
         for level, title, slug in headings:
-            if level == 2:
+            if number_contents and level == 2:
                 chapters.add(slug)
             dest = destinations.get(slug)
             if not dest or dest["page"] < 0 or "to" not in dest:
@@ -1093,7 +1098,7 @@ def index_pdf(md_text: str) -> None:
             pdf.set_toc(outline, collapse=1)
 
         cover = pdf[0]
-        for link in cover.get_links():
+        for link in cover.get_links() if chapters else ():
             slug = link.get("nameddest")
             if slug in chapters and link.get("page", -1) >= 0:
                 # First-column print padding leaves a gutter for the section page.
@@ -1123,13 +1128,21 @@ def main() -> int:
     if "--html-only" in sys.argv:
         return 0
 
-    if PDF_PATH.exists():
-        PDF_PATH.unlink()  # never leave a stale PDF for package.bat to ship
+    if render_pdf(HTML_PATH, PDF_PATH):
+        return 1
+    index_pdf(md_text, PDF_PATH)
+    return 0
+
+
+def render_pdf(html_path: pathlib.Path, pdf_path: pathlib.Path) -> int:
+    """Print a local guide using a dedicated browser profile."""
+    if pdf_path.exists():
+        pdf_path.unlink()  # never leave a stale PDF for package.bat to ship
     edge = pathlib.Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
     if not edge.exists():
         edge = pathlib.Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe")
     if edge.exists():
-        url = HTML_PATH.resolve().as_uri()
+        url = html_path.resolve().as_uri()
         profile = tempfile.mkdtemp(prefix="guide_pdf_")
         cmd = [
             str(edge),
@@ -1138,21 +1151,20 @@ def main() -> int:
             "--no-pdf-header-footer",
             # own profile: with the user's Edge open, headless on the default profile exits 0 and writes nothing
             f"--user-data-dir={profile}",
-            f"--print-to-pdf={PDF_PATH}",
+            f"--print-to-pdf={pdf_path}",
             url,
         ]
         try:
             res = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
             # msedge.exe can hand off to a child and exit before the PDF is written: wait for it
             for _ in range(120):
-                if PDF_PATH.exists() and PDF_PATH.stat().st_size > 0:
+                if pdf_path.exists() and pdf_path.stat().st_size > 0:
                     break
                 time.sleep(0.5)
         finally:
             remove_profile(profile)
-        if res.returncode == 0 and PDF_PATH.exists():
-            index_pdf(md_text)
-            print(f"Wrote {PDF_PATH} ({PDF_PATH.stat().st_size:,} bytes)")
+        if res.returncode == 0 and pdf_path.exists():
+            print(f"Wrote {pdf_path} ({pdf_path.stat().st_size:,} bytes)")
         else:
             print("PDF render failed:", res.returncode, res.stderr[:400])
             return 1

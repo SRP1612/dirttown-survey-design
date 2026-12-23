@@ -61,6 +61,9 @@ class EditionArchives(unittest.TestCase):
             dll = "survey_design.dll" if edition == "plugin" else "version.dll"
             for data, error in (
                 (self.headings, None),
+                (b"KEYS{0}\0KEYS - S&D POINTS{0}\0", None),
+                (b"KEYS{0}\0KEYS - S&D POINTS{0}\0  |  BETA B020\0", "private beta identity BETA B020"),
+                (b"KEYS{0}\0", "missing public Keys heading"),
                 (self.headings + b"KEYS  |  BETA B007\0", "private beta identity BETA B007"),
                 (b"KEYS - S&D POINTS  |  BETA B1000\0", "private beta identity BETA B1000"),
                 (self.headings + b"B007-9062d728-ffc8fd074f48\0", "private beta identity B007-"),
@@ -86,9 +89,11 @@ class EditionArchives(unittest.TestCase):
             with ZipFile(path, "w") as z:
                 z.writestr("mods/survey_design/survey_design.dll", self.headings + b"BETA B007\0")
 
+        import build_zh_guide
+        self.enterContext(patch.object(build_zh_guide, "write_archive"))
         with tempfile.TemporaryDirectory() as tmp, patch.dict(archives.EDITIONS, clear=True), \
                 patch.dict(archives.standalone, write_plugin=beta_plugin), patch.object(archives.policy, "archive_names",
-                    return_value={"plugin": "plugin.zip", "tools": "tools.zip"}):
+                    return_value={"plugin": "plugin.zip", "tools": "tools.zip", "guide_zh": "zh.zip"}):
             folder = Path(tmp)
             plugin = folder / "plugin.zip"
             plugin.write_bytes(b"reviewed")
@@ -101,10 +106,36 @@ class EditionArchives(unittest.TestCase):
             gate.check_dist(report, "1.1.0.0", folder)
             self.assertIn("private beta identity", str(report.sections))
 
+    def test_chinese_guide_requires_current_documents_and_only_referenced_images(self):
+        import release_archives as archives
+        import build_zh_guide
+        version = "1.2.0.0"
+        _, files = build_zh_guide.inputs(version)
+        self.assertIn(version.encode(), files["GUIDE.zh-CN.html"])
+        self.assertIn("zh-CN-review.html", files)
+        image = next(name for name in files if name.startswith("images/"))
+        files["GUIDE.zh-CN.pdf"] = b"%PDF-1.7\\nfixture\\n%%EOF"
+        def verify(members, candidate=version):
+            with ZipFile(BytesIO(), "w") as z:
+                for name, data in members.items():
+                    z.writestr(name, data)
+                archives.check_public_archive(z, "guide_zh", candidate)
+        verify(files)
+        with self.assertRaises(ValueError):
+            verify(files, "1.2.0.1")
+        for name in ("GUIDE.zh-CN.pdf", "GUIDE.zh-CN.html", "zh-CN-review.html", image):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                verify({**files, name: b"wrong"})
+            with self.subTest(missing=name), self.assertRaises(ValueError):
+                verify({k:v for k,v in files.items() if k != name})
+        for name in ("images/private.png", "version.dll", "../other.html"):
+            with self.assertRaises(ValueError):
+                verify({**files, name: b"extra"})
+
     def test_release_rejects_scripts_and_nested_archives(self):
         import release_archives as archives
 
-        for edition in ("standalone", "complete", "plugin", "tools"):
+        for edition in ("standalone", "complete", "plugin", "tools", "guide_zh"):
             for name in ("Install.CMD", "Disable.bat", "Setup.ps1", "more.zip"):
                 with self.subTest(edition=edition, name=name), self.assertRaisesRegex(ValueError, "file type"):
                     archives.check_contents(["folder/" + name], edition)

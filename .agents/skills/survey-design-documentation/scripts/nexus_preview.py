@@ -81,10 +81,20 @@ def main():
     if not packet.is_file() or packet.read_text(encoding="utf-8-sig").strip() != source.strip():
         raise SystemExit(r"Missing or stale Nexus packet. Run .\release.bat preview first.")
     page = render(source, version)
+    stage = "--stage" in sys.argv[1:]
+    if stage or (ROOT / "dev/nexus" / f"gallery-{version}.toml").is_file():
+        import release_media
+        gallery = release_media.gallery(version, source)
+        page = page.replace("<main>", "<main>" + gallery.preview(), 1)
+        if stage:
+            print(gallery.stage())
     output = folder / "nexus-preview.html"
     output.write_text(page, encoding="utf8")
     print(output)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (OSError, ValueError, nexus.NexusError) as error:
+        raise SystemExit(f"Nexus preview stopped: {error}") from None

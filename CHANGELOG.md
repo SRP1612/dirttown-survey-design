@@ -4,7 +4,7 @@ Public releases from 0.6.0 through 0.9.3.3 need Dirt Town Mod Loader 4.0.1 or la
 The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets only staging3 `6b14b4017d86` (2026-12-17, Steam `27489676`) with Dirt Town Mod Loader 4.0.6.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
-## Unreleased
+## 1.2.0.0 (Unreleased)
 
 - **Earthwork report.** Open **Quantities > Earthwork report** on the map for cut, fill, estimated metric tonnes and how much to bring in if you can reuse the cut. Choose **Whole project** to see **On grade %** for each road and pad. To plan a delivery, click one point, Ctrl+click a second on the same open road and choose **Road section**. Drag the report aside and keep using the map while it is open. Double-click its title to collapse it.
 - **Quantity checks.** Refreshing the same design keeps the original survey fixed, and missing original readings stay missing. **Quantities** shows survey coverage, measurement age and how many sampled spots have changed beyond your tolerance since the last Remaining measurement. Unavailable readings are reported separately.
@@ -24,6 +24,8 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 - **Check a modded tool in solo play.** Use **Ctrl+F5** while parked to register a setup or review its tracking support. Automatic calibration and boom tests move the tool. Keep clear and use a disposable site. **Ctrl+F5** stops a sweep. **Esc** stops a boom test.
 - **Simplified Chinese preview (简体中文试行版).** Open **Settings > Units & HUD > Language (pilot)** and choose **zh-CN** for the map, survey slip, Earthwork report and notices. English remains the default and appears for untranslated text or missing characters. Feedback is welcome on [#51](https://github.com/SRP1612/dirttown-survey-design/issues/51).
   在地图中打开 **Settings > Units & HUD > Language (pilot)**，选择 **zh-CN**。如需切回英语，请选择 **设置 > 单位与 HUD > 语言（试行） > en**。欢迎反馈翻译问题。
+
+For Dirt Town 0.2.0 public build `8bc760ee0dcf` (Steam 27535554). Complete includes Mod Loader 4.1.1. Close the game, back up saves, survey data and settings together and try one edition on a copy. Keep the old DLL for rollback. Check **Ctrl+End** after upgrading. Auto sync and solo machine tools are experimental. A zero ground-change count can miss narrow strips, so refresh after each pass. The optional Simplified Chinese guide is a partial translation.
 
 ## 1.1.0.0 (2026-12-21)
 

@@ -212,20 +212,24 @@ def past_signoffs(before: str) -> list[tuple[str, str | None, dict[str, bool]]]:
     return sorted(out, key=lambda t: vtuple(t[0]))
 
 
+def needs_evidence(key):
+    return key.startswith(("launch:", "review:nexus-media-", "review:quick-tests"))
+
+
 def write_signoff(version: str, build: str, groups: list[tuple[str, list[tuple[str, str]]]],
                   test_record: list[str] | None = None, *, report: Report | None = None) -> tuple[Path, int, int]:
     path = SIGNOFF_DIR / f"{version}.md"
     old_ticks: dict[str, bool] = {}
     waivers: dict[str, str] = {}
     evidence: dict[str, str] = {}
-    pending_launch = []
+    pending_evidence = []
     notes = "\n\n"
     if path.exists():
         _, old_ticks, notes = parse_signoff(path)
         # Waivers apply only to this version. Never count them as prior picture reviews.
         body = path.read_text(encoding="utf-8").split("\n## Notes", 1)[0]
         waivers = dict(re.findall(r"^- \[-\] `([^`\n]+)` .*? waived:[ \t]*(\S.*)$", body, re.M))
-        evidence = dict(re.findall(r"^- \[[ xX]\] `(launch:[^`\n]+)` .*? evidence:[ \t]*(\S.*)$", body, re.M))
+        evidence = dict(re.findall(r"^- \[[ xX]\] `([^`\n]+)` .*? evidence:[ \t]*(\S.*)$", body, re.M))
     lines = [f"# Release {version} sign-off", "",
              f"Game build: `{build}`. Written by `dev/release_gate.py`; it keeps your ticks when it runs again.",
              "Use `[x]` after review or `[-]` with `waived: <reason>` for an owner-approved exception.", ""]
@@ -234,29 +238,29 @@ def write_signoff(version: str, build: str, groups: list[tuple[str, list[tuple[s
         if not items:
             continue
         lines += [f"## {title}", ""]
-        if any(key.startswith("launch:") for key, _ in items):
-            lines += ["For each `[x]`, append `evidence:` and a file, link or session ID on the same line.", ""]
+        if any(needs_evidence(key) for key, _ in items):
+            lines += ["For launch, quick-tests and nexus-media rows, append `evidence:` and a file, link or session ID on the same line.", ""]
         for item_id, text in items:
             t = old_ticks.get(item_id, False)
             total += 1
             reason = waivers.get(item_id)
-            if item_id.startswith("launch:") and not reason:
+            if needs_evidence(item_id) and not reason:
                 ref = evidence.get(item_id, "").strip()
                 if ref.casefold() in {"", "-", "tbd", "todo", "pending", "<reference>"}:
                     t = False
                 else:
                     text += f" evidence: {ref}"
                 if not t:
-                    pending_launch.append(item_id)
+                    pending_evidence.append(item_id)
             done += bool(t or reason)
             if reason:
                 lines.append(f"- [-] `{item_id}` {text} waived: {reason}")
             else:
                 lines.append(f"- [{'x' if t else ' '}] `{item_id}` {text}")
         lines.append("")
-    if report is not None and pending_launch:
-        fail(report.section("Sign-off for major launch"),
-             "Review with evidence or explicitly waive: " + ", ".join(pending_launch))
+    if report is not None and pending_evidence:
+        fail(report.section("Sign-off evidence"),
+             "Review with evidence or explicitly waive: " + ", ".join(pending_evidence))
     if test_record:
         lines += ["## In-game tests that gated this release (from dev/TESTING.md, for the record)", "", *test_record, ""]
     lines.append("## Notes" + notes.rstrip() + "\n")
@@ -605,7 +609,10 @@ def check_dist(rep: Report, version: str, dist: Path | None = None) -> None:
                 release_archives.check_edition(p, edition, version)
             else:
                 with zipfile.ZipFile(p) as archive:
-                    release_archives.check_public_archive(archive, edition)
+                    release_archives.check_public_archive(archive, edition, version)
+                    # The other two editions already read and compare every member.
+                    if bad := archive.testzip():
+                        raise ValueError(f"ZIP integrity check failed for {bad}")
         except (SystemExit, ValueError, OSError, zipfile.BadZipFile) as e:
             fail(items, f"{edition}: {e}")
             if edition in ("plugin", "tools"):
@@ -707,7 +714,7 @@ def check_git(rep: Report, version: str) -> None:
     ok(items)
 
 
-def check_nexus(rep: Report, version: str) -> None:
+def check_nexus(rep: Report, version: str) -> str:
     """The Nexus page text in the repo (dev/nexus/description.bbcode), which release.bat pushes: offline checks."""
     import nexus
     items = rep.section("Nexus page text (dev/nexus)")
@@ -717,7 +724,32 @@ def check_nexus(rep: Report, version: str) -> None:
         nexus.changelog_text(version)
     except nexus.NexusError as e:
         fail(items, str(e))
-    ok(items)
+    import release_media
+    try:
+        description, _ = nexus.page_text(nexus.load_cfg(), version)
+        gallery = release_media.gallery(version, description)
+    except (ValueError, OSError, nexus.NexusError) as e:
+        fail(items, str(e))
+        return "pending"
+    ok(items, f"{len(gallery.pictures) - 2} gallery images plus main and header")
+    return gallery.fingerprint
+
+
+def review_rows(plan, cfg, media_id):
+    launch = plan.launch_reviews()
+    rows = []
+    for review in cfg["review"]:
+        key = review["id"]
+        if key in launch or (key.startswith("nexus-") and not plan.nexus_base):
+            continue
+        if plan.kind == "hotfix" and key in ("showcase", "tools-readme"):
+            continue
+        if plan.quick and key in ("guide", "keys", "readme", "tools-readme", "showcase", "testing-status"):
+            continue  # grouped in quick-docs
+        if key == "nexus-media":
+            key += "-" + media_id
+        rows.append(("review:" + key, review["what"]))
+    return rows + [("review:" + key, what) for key, what in plan.reviews()]
 
 
 # ---------------------------------------------------------------------------------------------------- main
@@ -746,8 +778,7 @@ def main() -> int:
     used = check_links(rep, cfg)
     check_wording(rep, cfg, version, secs)
     flagged = check_images(rep, cfg, version, secs, used)
-    if plan.nexus_base:
-        check_nexus(rep, version)
+    media_id = check_nexus(rep, version) if plan.nexus_base else None
     test_record = check_testing(rep, version)
     if not a.no_dist:
         try:
@@ -757,11 +788,7 @@ def main() -> int:
     if not a.no_tests:
         check_tests(rep)
     launch = plan.launch_reviews()
-    reviews = [(f"review:{r['id']}", r["what"]) for r in cfg.get("review", [])
-               if r["id"] not in launch and (plan.nexus_base or not r["id"].startswith("nexus-"))]
-    if plan.kind == "hotfix":
-        reviews = [r for r in reviews if r[0] not in ("review:showcase", "review:tools-readme")]
-    reviews += [(f"review:{key}", what) for key, what in plan.reviews()]
+    reviews = review_rows(plan, cfg, media_id)
     if all(p.is_file() for p in plan.archives):
         sums = policy.checksums(plan.archives)
         fingerprint = "-".join(line[:12] for line in sums)

@@ -210,6 +210,14 @@ def file_versions(file_id: str, key: str) -> list[dict]:
     return call("GET", f"/mod-files/{file_id}/versions", key)["data"]["versions"]
 
 
+def first_upload(entry: dict, cfg: dict, version: str) -> bool:
+    """Allow one new slot while the configured, verified baseline is still current."""
+    after = entry.get("create_after")
+    if after:
+        return cfg.get("last_release") == after and policy.parts(version) > policy.parts(after)
+    return version == entry.get("create_for")
+
+
 def resolve_files(cfg: dict, mod_id: str, key: str, version: str) -> list[tuple[dict, dict | None]]:
     """Resolve every destination before uploading. None denotes an authorized first version."""
     files = mod_files(mod_id, key)
@@ -217,12 +225,12 @@ def resolve_files(cfg: dict, mod_id: str, key: str, version: str) -> list[tuple[
     for entry in cfg["file"]:
         if entry.get("file_id"):
             hit = [f for f in files if str(f["id"]) == str(entry["file_id"])]
-        elif entry.get("create_for"):
+        elif entry.get("create_for") or entry.get("create_after"):
             # Nexus retains the initial file name across versions. Never reuse staging or
             # create a replacement for an inactive or ambiguous match.
             want = entry["name"].casefold()
             hit = [f for f in files if f["name"].casefold() == want]
-            if not hit and version == entry["create_for"]:
+            if not hit and first_upload(entry, cfg, version):
                 out.append((entry, None))
                 continue
         else:
@@ -288,10 +296,16 @@ def cmd_check(cfg: dict, version: str) -> list[str]:
             names.add(name.casefold())
             if len(render(f["description"], vals)) > 255:
                 problems.append(f"{filename}: file description exceeds 255 characters")
-            if sum(bool(f.get(k)) for k in ("file_id", "name_has", "create_for")) != 1:
+            if sum(bool(f.get(k)) for k in ("file_id", "name_has", "create_for", "create_after")) != 1:
                 problems.append(f"{filename}: choose one file target")
-            if f.get("create_for") and name != f["name"]:
+            if (f.get("create_for") or f.get("create_after")) and name != f["name"]:
                 problems.append(f"{filename}: first upload requires a stable name")
+            if f.get("create_after") and (filename != expected["guide_zh"] or f["create_after"] != cfg.get("last_release")):
+                problems.append(f"{filename}: pin the verified guide file_id before another release")
+            if filename == expected["guide_zh"]:
+                if (f.get("category") != "optional" or f.get("allow_mod_manager_download") is not False
+                        or f.get("update_mod_version")):
+                    problems.append(f"{filename}: guide must be a manual optional download without a mod version update")
             if filename in (expected["standalone"], expected["complete"]):
                 if f.get("category") != "main" or f.get("allow_mod_manager_download") is not False:
                     problems.append(f"{filename}: edition must be a manual main download")
@@ -330,12 +344,38 @@ def cmd_diff(cfg: dict, version: str) -> int:
     return 1
 
 
+def live_listings(cfg, version, key):
+    """Read the current stable slots only. A listing cannot prove the bytes served."""
+    mod = find_mod(cfg, key)
+    if mod.get("version") != version:
+        raise NexusError(f"Expected Nexus {version}, found {mod.get('version')}")
+    rows = []
+    for entry, slot in resolve_files(cfg, mod["id"], key, version):
+        name = render(entry["zip"], {"version": version})
+        versions = file_versions(slot["id"], key) if slot else []
+        current = versions[0] if versions else {}
+        if current.get("version") != version or current.get("category") != entry["category"]:
+            raise NexusError(f"Missing or mismatched live version/category for {name}")
+        scan = str(current.get("security_scan_status") or "check on website")
+        if re.search("pending|quarantin|block|fail|infect|malware|unsafe|reject|processing", scan, re.I):
+            raise NexusError(f"{name}: Nexus scan {scan}. Resolve before verifying.")
+        path = DIST / name
+        if current.get("size_bytes") is not None and int(current["size_bytes"]) != path.stat().st_size:
+            raise NexusError(f"{name}: conflicting size. Investigate the affected upload.")
+        if current.get("sha256") and current["sha256"].lower() != policy.checksums([path])[0].split()[0]:
+            raise NexusError(f"{name}: conflicting SHA-256. Investigate the affected upload.")
+        rows.append(f"{name} · {entry['category']} · file {slot['id']} · "
+                    f"website ID {current.get('game_scoped_id', '?')} · scan {scan}")
+    return rows
+
+
 def cmd_files(cfg: dict, key: str) -> int:
     mod = find_mod(cfg, key)
     print(f"{mod['name']} (mod {cfg['mod']}, id {mod['id']}), mod version {mod.get('version')}")
     for f in mod_files(mod["id"], key):
         vers = file_versions(f["id"], key)
-        latest = ", ".join(f"{v['version']} ({v['category']})" for v in vers[:3])
+        latest = ", ".join(f"{v['version']} ({v['category']}, website ID {v.get('game_scoped_id', '?')}, "
+                           f"scan {v.get('security_scan_status', '?')})" for v in vers[:3])
         print(f"  file_id {f['id']}  {f['name']!r}  active={f.get('is_active')}  versions: {latest}")
     return 0
 
@@ -374,9 +414,17 @@ def cmd_upload(cfg: dict, version: str, key: str, dry: bool, *, live_base=None) 
     targets = resolve_files(cfg, mod["id"], key, version)
     # Check every destination before the first write, including on a partial retry.
     histories = {f["id"]: file_versions(f["id"], key) for _, f in targets if f}
-    if live_base:
-        for entry, f in targets:
-            current = histories[f["id"]] if f else []
+    for entry, f in targets:
+        current = histories[f["id"]] if f else []
+        if entry.get("create_after") and first_upload(entry, cfg, version):
+            # On retry, only reuse a new slot for this candidate or its pending hotfix base.
+            if f is None:
+                continue
+            if current and current[0]["version"] == version and current[0]["category"] == entry["category"]:
+                continue
+            if not live_base:
+                raise NexusError(f"{entry['name']}: check the existing guide file before updating")
+        if live_base:
             if (not current or current[0]["version"] not in (live_base, version)
                     or current[0]["category"] != entry["category"]
                     or not any(v["version"] == live_base for v in current)):

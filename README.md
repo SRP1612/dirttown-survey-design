@@ -2,9 +2,9 @@
 
 **Every work site needs STD.** Find **Survey To Design** on Nexus and **Survey and Design** in Dirt Town. Fit a haul road around the yard, check whether your truck can make the turn and see how much fill the low corner needs. After a pass, refresh Quantities to find the work that’s left.
 
-[Illustrated guide](docs/GUIDE.md) · [Website](https://srp1612.github.io/dirttown-survey-design/) · [Keys](docs/KEYS.md) · [Changes](CHANGELOG.md) · [Discord](https://discord.gg/euJyEn5FG)
+[Illustrated guide](docs/GUIDE.md) · [简体中文入门指南（部分译本）](https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.zh-CN.md) · [Website](https://srp1612.github.io/dirttown-survey-design/) · [Keys](docs/KEYS.md) · [Changes](CHANGELOG.md) · [Discord](https://discord.gg/euJyEn5FG)
 
-**Release build 1.1.0.0** · [GitHub downloads](https://github.com/SRP1612/dirttown-survey-design/releases) · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · Use the guide in your ZIP.
+**Release build 1.2.0.0 (unreleased)** · [GitHub downloads](https://github.com/SRP1612/dirttown-survey-design/releases) · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · Use the guide in your ZIP.
 
 [![Seven road points form a loop around a yard on the contour map. Watch three playtest examples.](docs/images/road_loop.jpg)](docs/media/worksite.mp4)
 
@@ -19,11 +19,11 @@
 
 **Playing multiplayer?** Each player who wants S&D downloads their own copy. Never exchange `version.dll`. On public 1.1.0.0, [send a read-only `.sdsync` snapshot](docs/GUIDE.md#send-or-open-a-multiplayer-snapshot).
 
-**Testing a private beta?** Check the number with **Ctrl+End**. From B015, **Ctrl+Shift+Home** cycles [Full, Lite and Minimap only](docs/GUIDE.md#survey-slip). **Ctrl+Home** hides or restores the slip. Steam crews on the same beta can try [File > Auto sync](docs/GUIDE.md#automatic-sync-on-steam) in Game stakes. From B014, use the online guide linked in `START-HERE.txt` and check `WHATS-NEW.txt` for your build.
+**Survey slip.** **Ctrl+Shift+Home** cycles [Full, Lite and Minimap only](docs/GUIDE.md#survey-slip). **Ctrl+Home** hides or restores the slip. Steam crews on the same build can try [File > Auto sync](docs/GUIDE.md#automatic-sync-on-steam) in Game stakes.
 
-**New in B016.** Press **Ctrl+F2** past Lines only to [follow the centreline](docs/GUIDE.md#detail-modes-ctrlf2), then again to see cut and fill. For a delivery, select two points on an open road and open [Quantities > Earthwork report](docs/GUIDE.md#earthwork-report). The [Simplified Chinese preview](docs/GUIDE.md#map-settings) now covers more map controls and survey readings.
+**New in 1.2.0.0.** Press **Ctrl+F2** past Lines only to [follow the centreline](docs/GUIDE.md#detail-modes-ctrlf2), then again to see cut and fill. For a delivery, select two points on an open road and open [Quantities > Earthwork report](docs/GUIDE.md#earthwork-report). The [Simplified Chinese preview](docs/GUIDE.md#map-settings) now covers more map controls and survey readings.
 
-**Private beta B019.** After a pass, open [Quantities](docs/GUIDE.md#check-what-is-left-after-a-pass) and read **Ground change beyond tolerance**. A narrow strip can fall between samples. Choose **Refresh quantities** even if the count is zero.
+**After grading.** After a pass, open [Quantities](docs/GUIDE.md#check-what-is-left-after-a-pass) and read **Ground change beyond tolerance**. A narrow strip can fall between samples. Choose **Refresh quantities** even if the count is zero.
 
 ### Install Standalone or Complete
 
@@ -60,7 +60,7 @@ Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check 
 
 ## Before driving
 
-**New in 1.1.0.0.** Shape a pad around a road and adjust its interior without moving the boundary. Use [Road tools](docs/GUIDE.md#adjust-one-leg-on-foot) on foot or [copy a design to Game stakes](docs/GUIDE.md#copy-between-game-stakes-and-sd-points). In co-op, [share a read-only snapshot](docs/GUIDE.md#send-or-open-a-multiplayer-snapshot) to show guests the curves and banking. Sharing is experimental. Send a fresh file after edits.
+**Also available since 1.1.0.0.** Shape a pad around a road and adjust its interior without moving the boundary. Use [Road tools](docs/GUIDE.md#adjust-one-leg-on-foot) on foot or [copy a design to Game stakes](docs/GUIDE.md#copy-between-game-stakes-and-sd-points). In co-op, [share a read-only snapshot](docs/GUIDE.md#send-or-open-a-multiplayer-snapshot) to show guests the curves and banking. Sharing is experimental. Send a fresh file after edits.
 
 **Map controls.** View lets you inspect a design. Switch to Edit to change it, import, confirm a bake or undo. Right-click empty ground to clear a selection.
 
@@ -89,7 +89,7 @@ Use Python 3.11+, Visual Studio 2022 or newer with Desktop development with C++ 
 - After both builds, run `mod\tests\standalone_smoke.bat` with the path to the public `dirttown.exe` if outside the default Steam folder. The tests use a private in-memory copy of the executable and a simulated plugin host.
 - `python -I mod\standalone\preview.py` puts separate test ZIPs in `dist\preview`. Rebuild both DLLs first. Run `python -I mod\tests\standalone_install.py` to package and check installation in a temporary folder.
 
-`release.bat build` builds and smoke-tests the plugin, Standalone and Complete. It runs `package.bat` to rebuild the guide and stage four ZIPs in `dist\`, including the optional tools. It does not install or publish them. See the [release handbook](dev/RELEASING.md). Only `mod\build.bat install` copies the plugin into the game.
+`release.bat build` builds and smoke-tests the plugin, Standalone and Complete. It runs `package.bat` to rebuild both guides and stage five ZIPs in `dist\`, including the optional tools and Simplified Chinese guide. It does not install or publish them. See the [release handbook](dev/RELEASING.md). Only `mod\build.bat install` copies the plugin into the game.
 
 Run `mod\tests\run_tests.bat` for native regression checks. Up to six compilers, then up to six tests, run at once by default. The map window's cases run in separate processes. Set `SD_TEST_JOBS=2` for a lighter load. After changing how the mod stores or edits points, also run `mod\tests\memory_tests.bat`. It repeats the tests with a memory checker and takes a few minutes. Timing checks run alone at the end. Keep other builds out of the same checkout until it finishes.
 
@@ -99,6 +99,12 @@ Builds reuse Dear ImGui objects from `%LOCALAPPDATA%\SurveyDesign\BuildCache`. T
 
 Edit `docs/GUIDE.md` and run `python docs/build_manual.py --html-only`. Commit the generated
 `docs/GUIDE.html` with the Markdown and any new screenshots so GitHub Pages stays in sync.
+
+Keep translated instructions and Chinese screenshots in [the Simplified Chinese supplement](https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.zh-CN.md).
+Run `uv run --with pymupdf docs/build_zh_guide.py` to build `dist/preview/guides/Survey-and-Design-zh-CN.zip` locally.
+Extract it before opening the PDF, illustrated HTML or bilingual interface reference.
+Every public release builds `survey_design-guide-zh-CN-<version>.zip` separately from the game packages.
+Look for it in GitHub release assets or, for Nexus releases, under Optional Files. It contains documentation only.
 Omit `--html-only` to rebuild the release PDF too.
 
 ## Development notes

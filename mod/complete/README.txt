@@ -16,16 +16,16 @@ For a manual snapshot, the host uses Ctrl+M > File > Export design.
 Send only the .sdsync file. Guests use File > Open snapshot on the same
 site. Compare Design view MATCH and the revision. Resend after edits.
 
-Private betas only
-Press Ctrl+End to check your beta number and shortcuts. From B015,
+Survey and Design 1.2.0.0
+Press Ctrl+End to check your version and shortcuts.
 Ctrl+Shift+Home cycles Full, Lite and Minimap only. Ctrl+Home hides or
-restores the slip. For experimental Steam auto sync, use the same beta
+restores the slip. For experimental Steam auto sync, use the same build
 on each PC and choose Game stakes. Check Ctrl+M > File > Auto sync.
 Opening or exporting a manual snapshot pauses sync on that PC.
-From B016, cycle Ctrl+F2 past Lines only for the centreline and then the
+Cycle Ctrl+F2 past Lines only for the centreline and then the
 cut/fill ribbon. For the whole site or two points on one open road,
 open Ctrl+M > Quantities > Earthwork report.
-From B019, check Ground change beyond tolerance in Quantities after a
+Check Ground change beyond tolerance in Quantities after a
 pass. Then choose Refresh quantities, even if no change was detected.
 
 See KEYS.txt for controls and GUIDE.pdf for help.

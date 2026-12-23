@@ -85,13 +85,29 @@ def verify(plan):
     url = verify_github(plan)
     lines = [url, *policy.checksums(plan.archives)]
     if plan.nexus_base:
-        print("Check all Nexus downloads after scanning, edition labels, description, gallery and changelog.")
-        print(*policy.checksums(plan.archives), sep="\n")
-        if not confirm(f"Did you verify Nexus {plan.version}, including all {len(plan.archives)} downloaded checksums?"):
+        import nexus
+        cfg = nexus.load_cfg()
+        print("Match the reviewed uploads to the live Nexus files. Check current scans, page, gallery and changelog.")
+        try:
+            key = nexus.api_key()
+        except nexus.NexusError:
+            print("No API key. Check all current file IDs, versions, categories and scan results on the website.")
+            for entry in cfg["file"]:
+                print(entry.get("file_id", "new"), entry["category"], nexus.render(entry["zip"], {"version": plan.version}))
+            lines.append("Nexus listings reviewed on the website.")
+        else:
+            listings = nexus.live_listings(cfg, plan.version, key)
+            if len(listings) != len(plan.archives):
+                raise ValueError("Incomplete Nexus file set")
+            print(*listings, sep="\n")
+            lines.extend(listings)
+        if not confirm(f"Nexus {plan.version}: all {len(plan.archives)} reviewed uploads live in the right slots, "
+                       "scans clear, links and page including media checked, no discrepancies?"):
             raise ValueError("Nexus verification remains open")
-        lines.append(f"Nexus mod 397 {plan.version} verified by operator")
-    packet.save(plan.folder, "verified.md", "# Verified downloads\n\n" + packet.bullets(lines))
-    print("Downloads verified. Review the Discord draft, then run release.bat discord --send or post it manually.")
+        lines.append(f"Nexus mod 397 {plan.version} verified by operator against live listings and scans. "
+                     "Hashes above cover reviewed ZIPs and GitHub assets only.")
+    packet.save(plan.folder, "verified.md", "# Release verification\n\n" + packet.bullets(lines))
+    print("Release verified. Discord delivery is separate.")
 
 
 def publish(plan, args):
@@ -147,7 +163,7 @@ def send_discord(plan, message):
     match = re.fullmatch(r"https://discord\.com(/api(?:/v[0-9]+)?/webhooks/[0-9]+/[A-Za-z0-9._-]+)", url)
     if not match:
         raise ValueError("Set SURVEY_DESIGN_DISCORD_WEBHOOK to a Discord channel webhook outside the repo.")
-    if not confirm("Verified the downloads and destination, and checked this message has not already been posted? Send now?"):
+    if not confirm("Verified the release and destination, and checked this message has not already been posted? Send now?"):
         return 1
     payload = json.dumps({"content": message, "allowed_mentions": {"parse": []}}).encode()
     conn = http.client.HTTPSConnection("discord.com", timeout=20)
@@ -176,9 +192,11 @@ def main():
     if sys.argv[1:2] == ["tidy"]:
         import release_tidy
         return release_tidy.main(sys.argv[2:])
-    ap = argparse.ArgumentParser(description=__doc__)
+    ap = argparse.ArgumentParser(description=__doc__, epilog=(
+        "quick (alias simple) selects a focused review for the current untagged candidate and runs local "
+        "preflight. preview stages promotional images for Nexus targets. Neither publishes."))
     ap.add_argument("command", nargs="?", default="plan",
-                    choices=["plan", "playtest", "beta", "prepare", "build", "preview", "check", "publish", "verify", "discord", "tidy"])
+                    choices=["plan", "playtest", "beta", "prepare", "quick", "simple", "build", "preview", "check", "publish", "verify", "discord", "tidy"])
     ap.add_argument("kind", nargs="?", choices=policy.KINDS, help="plan only: suggest a version without editing files")
     ap.add_argument("--feature", help="playtest only: match a case ID or text")
     modes = ap.add_mutually_exclusive_group()
@@ -207,6 +225,11 @@ def main():
             print(f"{kind:7} {policy.bump(base, kind)}   GitHub" + (" + Nexus" if kind in ("major", "minor") else ""))
         return 0
     plan = policy.load()
+    if cmd in ("quick", "simple"):
+        plan = policy.enable_quick(plan)
+        cmd = "prepare"
+    if plan.quick:
+        print("Quick review: reuse matching evidence, check changed workflows. Full automated gate still required.")
     print(f"{plan.version} {plan.kind} | GitHub" + (f" + Nexus since {plan.nexus_base}" if plan.nexus_base else " only"))
     if cmd == "build":
         if policy.git("tag", "--list", "v" + plan.version):
@@ -228,6 +251,8 @@ def main():
         return 0
     if cmd in ("discord", "preview"):
         message = packet.publishing(plan)
+        if cmd == "preview" and plan.nexus_base:
+            run(sys.executable, "-I", ".agents/skills/survey-design-documentation/scripts/nexus_preview.py", "--stage")
         print(plan.folder / "publishing", "\n\n" + message)
         return send_discord(plan, message) if args.send else 0
     packet.generate(plan)

@@ -144,7 +144,7 @@ Investigate likely source locations separately from confirmed observations. Do n
     folder = plan.folder / "testing"
     # Routine preparation keeps the checklists current. Write Skydive only on a playtest request.
     if include_skydive:
-        full = plan.broad and not feature and mode != "retest"
+        full = plan.broad and not plan.quick and not feature and mode != "retest"
         tour = "Include A–E and three unused variations from the playbook." if full else "Use only the setup needed for the assigned cases."
         if not auto:
             tour = "No operator checks assigned. Do not send input. Refer the player to manual-tests.md."
@@ -220,6 +220,7 @@ Close Dirt Town. Extract the ZIP to Downloads. Copy **only `version.dll`** next 
 
 - **Plugin only** with a compatible loader. Put `{names['plugin']}` unopened in `mods`. Skip this for Standalone and Complete.
 - **Optional Civil 3D tools** · `{names['tools']}`
+- **Simplified Chinese guide · 简体中文入门指南（部分译本）** · `{names['guide_zh']}`. Extract anywhere for the illustrated PDF, HTML and bilingual reference. No game installation needed.
 
 ## Report a problem
 
@@ -258,20 +259,35 @@ def generate(plan, mode="playtest", feature=None, testing_only=False):
             raise ValueError("; ".join(gaps))
         return
     channel = f"GitHub + Nexus since {plan.nexus_base}" if plan.nexus_base else "GitHub only"
+    if plan.quick:
+        channel += " · quick review"
     launch = plan.launch_reviews()
     launch_section = ""
     if launch:
         launch_section = (f"\n## Major launch\n\nRecord evidence in dev/signoff/{plan.version}.md.\n\n"
                           + bullets([f"`launch:{key}` {text}" for key, text in launch.items()]) + "\n")
+    media_task = ""
+    if plan.nexus_base:
+        media_task = (f"- [ ] Prepare dev/nexus/gallery-{plan.version}.toml. Review the numbered images, thumbnail, "
+                      "main, header and inline highlights in the local Nexus preview.\n")
     save(plan.folder, "release-plan.md", f"""# {plan.version} · {plan.kind} · {channel}
 
 Source {build}. Review the diff from v{plan.previous} against dev/TESTING.md before freezing scope.
+
+## Release checklist
+- [ ] Confirm version, destinations, changed workflows, findings and release-specific checks.
+- [ ] Match recent player and loop evidence to this build. Retest affected gaps.
+- [ ] Review changed docs, flagged images and compatibility.
+{media_task}- [ ] Build and smoke-test the editions. Inspect all {len(plan.archives)} ZIPs, hashes and scan results.
+- [ ] Preview drafts and review sign-off. Commit and run the full gate until READY.
+- [ ] Publish only as authorized. Verify GitHub digests and each targeted live listing.
+- [ ] Record receipts and outstanding checks. Announce only if authorized.
 {launch_section}
 ## Downloads
 {bullets([p.name for p in plan.archives])}
 
 ## Reviews
-{bullets([v for _, v in plan.reviews()])}
+{bullets([v for _, v in gate.review_rows(plan, cfg, "pending")])}
 
 ## Checklist format and missing IDs
 {bullets(gaps)}

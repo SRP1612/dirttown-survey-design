@@ -6,7 +6,7 @@ game_build   = "8bc760ee0dcf"
 loader       = "4.1.1"  # Mod Loader base for Complete.
 
 # Player-facing docs: links, images and wording are checked in all of these.
-player_docs = ["README.md", "docs/GUIDE.md", "docs/KEYS.md", "tools/README.md", "CHANGELOG.md", "docs/index.html"]
+player_docs = ["README.md", "docs/GUIDE.md", "docs/GUIDE.zh-CN.md", "docs/KEYS.md", "tools/README.md", "CHANGELOG.md", "docs/index.html"]
 
 # ---------------------------------------------------------------------------------------------------------------
 # Read-throughs: a person signs each one off for every release in dev/signoff/<version>.md.
@@ -22,6 +22,10 @@ what = "docs/KEYS.md: every key is listed and the *(new ...)* notes are still wo
 [[review]]
 id   = "readme"
 what = "README.md: feature list, latest-release line, install steps, links"
+
+[[review]]
+id   = "guide-zh"
+what = "Open the optional Simplified Chinese ZIP offline. Check the PDF, illustrated HTML, current terminology and bilingual reference against this release."
 
 [[review]]
 id   = "tools-readme"
@@ -45,11 +49,11 @@ what = "dev/nexus/description.bbcode (release.bat pushes it to Nexus mod 397): f
 
 [[review]]
 id   = "nexus-media"
-what = "Nexus images tab, main image and header (docs/images/hero_main.jpg, header_1300x372.jpg): none shows an old UI"
+what = "Review the local Nexus preview against the changelog, including inline highlights, captions, gallery order, thumbnail, main image and header."
 
 [[review]]
 id   = "github-release"
-what = "Review the GitHub draft against CHANGELOG and all four ZIP names before publication."
+what = "Review the GitHub draft against CHANGELOG and all five ZIP names before publication."
 
 # ---------------------------------------------------------------------------------------------------------------
 # Pictures. Every image in docs/images needs an entry.
@@ -228,6 +232,16 @@ shows = ["selected points", "properties", "selection"]
 build = "8bc760ee0dcf"
 
 [[image]]
+file  = "docs/images/slip_summary_en.png"
+shows = ["slip", "summary", "earthwork", "warnings", "here"]
+build = "8bc760ee0dcf"
+
+[[image]]
+file  = "docs/images/slip_summary_zh.png"
+shows = ["slip", "summary", "earthwork", "warnings", "here", "chinese"]
+build = "8bc760ee0dcf"
+
+[[image]]
 file  = "docs/images/slip_clear_en.png"
 shows = ["slip", "summary", "clear selection"]
 build = "8bc760ee0dcf"
@@ -279,6 +293,7 @@ build = "8bc760ee0dcf"
 
 [[image]]
 file  = "docs/images/quantities_menu.jpg"
+used  = "Historical 1.1 site menu, replaced by ground_change.png for 1.2"
 shows = ["quantities", "cut/fill", "volume"]
 build = "25c710534b58"
 

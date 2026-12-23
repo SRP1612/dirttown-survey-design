@@ -94,7 +94,7 @@
 #include <vector>
 
 static const char* const MOD = "survey_design";
-static const char* const kModVersion = "1.1.0.0";             // as mod.toml; written into exports
+static const char* const kModVersion = "1.2.0.0";             // as mod.toml; written into exports
 static const MLApi* ml = nullptr;
 static controller::Input g_controllers;
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Survey and Design for Dirt Town · 1.1.0.0</title>
+<title>Survey and Design for Dirt Town · 1.2.0.0</title>
 <meta name="description" content="Plan a haul road in Dirt Town without moving your game stakes. Fit a fork, join a yard and check cut and fill on the contour map.">
 <link rel="canonical" href="https://srp1612.github.io/dirttown-survey-design/">
 <meta property="og:type" content="website">
@@ -140,7 +140,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 <header class="hero band">
   <div class="wrap">
     <div>
-      <div class="eyebrow">Dirt Town &nbsp; / &nbsp; 1.1.0.0</div>
+      <div class="eyebrow">Dirt Town &nbsp; / &nbsp; 1.2.0.0</div>
       <h1>Survey and Design</h1>
       <p class="tag">Every work site needs STD.</p>
       <p class="lede">With Survey To Design, you can fit a haul road around a yard, check the climb and see whether a truck can make the bend. Follow the coloured road from the cab, then see how much dirt is left to move.</p>
@@ -148,10 +148,10 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <p><strong>Old save?</strong> <a href="#upgrade">Back up both layouts</a> and test a copy. Restoring the save alone can leave a newer project on older ground.</p>
       <div class="btns">
         <a class="btn main" href="#radial">Try the radial menu</a>
-        <a class="btn" href="GUIDE.html">Open the 1.1 guide</a>
+        <a class="btn" href="GUIDE.html">Open the 1.2 guide</a>
       </div>
       <div class="secondary">
-        <a href="https://www.nexusmods.com/dirttown/mods/397?tab=files">Released files on Nexus Mods</a>
+        <a href="https://www.nexusmods.com/dirttown/mods/397?tab=files">Nexus downloads · 1.1.0.0</a>
         <a href="https://github.com/SRP1612/dirttown-survey-design">GitHub</a>
         <a href="https://discord.gg/euJyEn5FG">Discord</a>
         <a href="zh-CN-review.html"><span lang="zh-CN">校对简体中文</span> · Review Chinese translations</a>
@@ -175,7 +175,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 
 <section class="facts band" aria-label="At a glance">
   <div class="wrap">
-    <div><b>Survey and Design 1.1.0.0</b><span><a href="https://www.nexusmods.com/dirttown/mods/397?tab=files">Released files on Nexus Mods</a> · <a href="#upgrade">Upgrading from 0.9.3.3?</a></span></div>
+    <div><b>Survey and Design 1.2.0.0</b><span><a href="https://www.nexusmods.com/dirttown/mods/397?tab=files">Nexus downloads · 1.1.0.0</a> · <a href="#upgrade">Upgrading?</a></span></div>
     <div><b>Choose your install</b><span><a href="#install">Standalone or Complete?</a></span></div>
     <div><b>Dirt Town 0.2.0</b><span>Public build 8bc760ee0dcf</span></div>
     <div><b>Experimental tools</b><span><a href="#testing">Experimental features and build notes</a></span></div>
@@ -192,22 +192,28 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 <section class="feat alt band" id="highlights">
   <div class="wrap">
     <div class="txt">
-      <div class="num">1.1.0.0 · Playtest highlights</div>
-      <h2>Fit the road around the yard</h2>
-      <p>Leave a notch for the road when you draw a solo pad. Place a point more than 1 m inside its outline to raise the middle without moving the edge. <a href="images/yard_loop.jpg" data-still="The diamonds inside P11 mark interior points. Circles mark the pad boundary.">Find the diamonds inside the ring road</a>.</p>
+      <div class="num">1.2.0.0 · What’s new</div>
+      <h2>How much fill for this bend?</h2>
+      <p>Click the first point on an open road, then <kbd>Ctrl+click</kbd> the last one you want to include. Open <a href="GUIDE.html#earthwork-report">Quantities → Earthwork report</a> for the volume and estimated tonnes between them. Switch to Whole project to compare progress across roads and pads.</p>
       <ul class="pts">
-        <li><b><a href="GUIDE.html#the-toolbar">Inspect a bend</a></b>Use View to select a point and check the climb. Switch to Edit for changes. Right-click empty ground to clear the selection after cancelling any active tool.</li>
-        <li><b><a href="#radial">Widen one approach</a></b>Scroll in the centre of the wheel for Road tools. Leg width changes just the stretch named below the wheel.</li>
-        <li><b><a href="#share">Bring in the crew</a></b>Bake a road or a section to a spare game colour for Hold Grade. <a href="GUIDE.html#plant-a-project-pad-as-game-stakes">See how six points became 90 stakes</a>.</li>
+        <li><b>Check a long road</b>Use <a href="GUIDE.html#measure-a-distance-or-a-road">Measure</a> to follow the centreline. Under Pads, preview how <a href="images/bake_colour_counts.png" data-still="266 stakes split across two colours before planting.">Auto subdivide</a> splits a bake across spare colours.</li>
+        <li><b>Keep the bend in sight</b>Press <kbd>Ctrl+F2</kbd> past Lines only for the centreline, then again to add the cut and fill ribbon. <kbd>Ctrl+Shift+Home</kbd> cycles the slip through Full, Lite and Minimap only.</li>
+        <li><b>Choose your language</b>Try the Simplified Chinese preview under Settings → Units &amp; HUD → Language (pilot). <a href="zh-CN-review.html" lang="zh-CN">反馈翻译问题</a></li>
       </ul>
     </div>
-    <figure class="replay">
+    <div>
+      <figure>
+        <img src="images/earthwork_section.jpg" width="1368" height="400" alt="Road section from R03.2 to R03.11 with the selected bend beside the report">
+        <figcaption class="cap">This bend needs an estimated 317.9 tonnes of fill. Check missing slope readings and the assumed density before ordering.</figcaption>
+      </figure>
+      <figure class="replay">
       <video controls muted playsinline preload="none" poster="images/road_loop.jpg" width="1280" height="720" aria-label="Closing a loop, changing leg width and riding by the lake" aria-describedby="worksite-film">
         <source src="media/worksite.mp4" type="video/mp4">
         <a href="media/worksite.mp4">Watch the 16-second reel</a>
       </video>
       <figcaption class="cap" id="worksite-film">16 seconds · Three playtest examples. <a href="media/loop.mp4">Close a loop</a>, <a href="media/road-tools.mp4">narrow one leg</a> and <a href="#lakeside">ride a different road by the lake</a>.</figcaption>
-    </figure>
+      </figure>
+    </div>
   </div>
 </section>
 
@@ -400,8 +406,8 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
         <figcaption class="cap" id="overlay-film">Turn on Cut/fill and follow the bend on the right. Cut the red high spots and fill the low ground shaded blue.</figcaption>
       </figure>
       <figure>
-        <img src="images/quantities_menu.jpg" alt="Quantities menu with Unfinished, default 3 cm Tolerance, Refresh quantities and live site original, remaining and completion totals" width="916" height="316" loading="lazy">
-        <figcaption class="cap">Default 3 cm tolerance with live site original, remaining and completion totals right in the map.</figcaption>
+        <img src="images/ground_change.png" alt="Quantities shows 99.7% original coverage and zero of 512 samples changed beyond tolerance" width="780" height="600" loading="lazy">
+        <figcaption class="cap">None of the 512 samples changed beyond tolerance. A narrow pass can fall between them. Refresh quantities after every pass.</figcaption>
       </figure>
       <figure id="work">
         <img src="images/remaining_work.png" alt="Survey slip with 8,272 m³ of cut and 3,971 m³ of fill remaining" width="253" height="268" loading="lazy">
@@ -415,7 +421,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
   <div class="wrap">
     <div class="txt">
       <div class="num">Sharing</div>
-      <h2>Send a road design to a friend</h2>
+      <h2>Share a road with the crew</h2>
       <p>Press <kbd>Ctrl+E</kbd> and open the Share folder. Check the active layout before you send or <a href="GUIDE.html#folders-export-and-import">import a design</a>.</p>
       <ul class="pts">
         <li><b>Game stakes · .dtdesign</b>Send custom widths separately. Preview before planting. A replacement import changes wooden stakes.</li>
@@ -425,8 +431,8 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       </ul>
     </div>
     <div>
-      <h3>Share a read-only view in co-op</h3>
-      <p>On the same site, the host chooses <b>File → Export design</b> and sends the <code>.sdsync</code> file. Guests choose <b>File → Open snapshot</b>. Check MATCH and compare revisions. Send a fresh file after each edit.</p>
+      <h3>Follow the Steam host</h3>
+      <p>Use Game stakes and the same build on each PC. Experimental <a href="GUIDE.html#automatic-sync-on-steam">File → Auto sync</a> starts on. Compare MATCH and the revision after reconnecting. Wait for matching Original HOST codes before comparing quantities. Opening or exporting a manual snapshot pauses sync on that PC.</p>
       <p>This experimental view shows the host’s curves and banking on existing stakes. For Hold Grade, <a href="GUIDE.html#check-a-banked-road-with-a-guest">check a baked road with a guest</a>.</p>
     </div>
   </div>
@@ -497,11 +503,11 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 <section class="band" id="upgrade">
   <div class="wrap">
     <div>
-      <div class="num">Moving from 0.9.3.3</div>
+      <div class="num">Moving from an earlier release</div>
       <h2>Keep your save and its survey data together</h2>
       <p>Close the game and back up the save, old mod, <code>mod_configs\survey_design.ini</code> and <code>mod_configs\survey_design\</code>. Include your custom output folder if you set one.</p>
       <p><a href="GUIDE.html#upgrade-from-0933">Full upgrade and rollback guide</a></p>
-      <p>Before driving, open the map (<kbd>Ctrl+M</kbd> by default), press <kbd>F1</kbd> and choose <b>Change keys</b>. Use Pick from list to rebind without pressing a machine control.</p>
+      <p>Check <kbd>Ctrl+Shift+Home</kbd> for the survey slip. The old <kbd>Ctrl+Shift+End</kbd> default moves only if the new key is free. Before driving, open the map (<kbd>Ctrl+M</kbd> by default), press <kbd>F1</kbd> and choose <b>Change keys</b>. Use Pick from list to rebind without pressing a machine control.</p>
       <p>Press <kbd>Ctrl+End</kbd> for the key card. Under Radial on foot, check which button opens the wheel and which clears the selection. <a href="GUIDE.html#change-keys">Choose a mouse preset</a>.</p>
     </div>
     <ul class="pts">
@@ -527,8 +533,8 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 <section class="band" id="install">
   <div class="wrap">
     <h2>Standalone or Complete?</h2>
-    <p>Choose <strong>Standalone</strong> for S&amp;D alone or mods Dirt Town loads directly. Choose <strong>Complete</strong> if another mod needs Dirt Town Mod Loader. Both support Steam Workshop mods.</p>
-    <p><strong>Playing multiplayer?</strong> Each player who wants S&amp;D installs their own copy. Never share <code>version.dll</code>. For a read-only view in 1.1.0.0, send a <a href="GUIDE.html#send-or-open-a-multiplayer-snapshot"><code>.sdsync</code> snapshot</a>.</p>
+    <p>Choose <strong>Standalone</strong> for S&amp;D alone or mods Dirt Town loads directly. Choose <strong>Complete</strong> if another mod needs Dirt Town Mod Loader. Version 4.1.1 of the loader is included. Both support Steam Workshop mods.</p>
+    <p><strong>Playing multiplayer?</strong> Each player who wants S&amp;D installs their own copy. Never share <code>version.dll</code>. For manual sharing, send a <a href="GUIDE.html#send-or-open-a-multiplayer-snapshot"><code>.sdsync</code> snapshot</a>.</p>
     <div class="steps">
       <div><h3>Extract the ZIP</h3><p>Close Dirt Town. In Downloads, right-click the Standalone or Complete ZIP and choose <strong>Extract All</strong>.</p></div>
       <div><h3>Open the game folder</h3><p>In Steam, right-click Dirt Town &gt; Manage &gt; Browse local files. Updating or already see <code>version.dll</code>? Stop and <a href="#upgrade">back up first</a>. Follow README.txt. Never overwrite it.</p></div>
@@ -537,7 +543,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
     <p><strong>Downloaded the <a href="GUIDE.html#regular-plugin">plugin only</a>?</strong> With a compatible loader, put the unopened plugin ZIP in the game's <code>mods</code> folder. Skip this for Standalone and Complete.</p>
     <p>Requires Dirt Town 0.2.0 public build <strong>8bc760ee0dcf</strong> (Steam 27535554). For older downloads, follow the instructions in your ZIP.</p>
     <div class="btns">
-      <a class="btn main" href="https://www.nexusmods.com/dirttown/mods/397">Released files on Nexus Mods</a>
+      <a class="btn main" href="https://www.nexusmods.com/dirttown/mods/397">Nexus downloads · 1.1.0.0</a>
       <a class="btn" href="GUIDE.html">Read the guide</a>
       <a class="btn" href="https://discord.gg/euJyEn5FG">Join Discord</a>
     </div>

@@ -20,7 +20,8 @@ def archive_names(version):
     """Preserve existing plugin and tools filenames for updates."""
     return {edition: f"survey_design{suffix}-{version}.zip"
             for edition, suffix in (("standalone", "-standalone"), ("complete", "-complete"),
-                                    ("plugin", ""), ("tools", "-tools"))}
+                                    ("plugin", ""), ("tools", "-tools"),
+                                    ("guide_zh", "-guide-zh-CN"))}
 
 
 def parts(version):
@@ -101,6 +102,7 @@ class Plan:
     nexus_base: str | None
     findings: list
     nexus_live_base: str | None = None
+    quick: bool = False
 
     @property
     def broad(self):
@@ -131,7 +133,7 @@ class Plan:
                          "bindings, native versus mod controls, existing designs, save compatibility and rollback.",
             "discord": "Approve the Discord launch draft with highlights since the last Nexus release, media, "
                        "upgrade steps, compatibility, known issues, download and guide links, and bug reporting. "
-                       "Send only after download verification.",
+                       "Send only after release verification.",
             "regression": "Run the full regression suite on the packaged candidate. Cover core workflows, "
                           "native controls, editing, undo, save and reload, upgrades and existing designs.",
             "exploratory": "Run a separate exploratory playtest. Exercise boundary values, cancelled actions, "
@@ -139,15 +141,23 @@ class Plan:
         }
 
     def reviews(self):
-        rows = [
-            ("scope", "Compare commits, settings, UI, native game interactions and open reports with the test list."),
-            ("regression", "Check the packaged build, affected workflows, cancellation, undo, saves and upgrade compatibility."),
-            ("discord", "Review announcement, download links, compatibility and known issues. Send only after verification."),
-            ("evidence", "Review evidence for each pass and retest. Record blocked checks, waivers and remaining bugs."),
-        ]
+        if self.quick:
+            rows = [
+                ("quick-tests", "Cite the tested build and run. Compare intervening changes, check each affected "
+                 "workflow and adjacent risks, and record new retests or gaps."),
+                ("quick-docs", "Review changed controls, instructions, compatibility, release notes and links. "
+                 "Check the announcement only if planned."),
+            ]
+        else:
+            rows = [
+                ("scope", "Compare commits, settings, UI, native game interactions and open reports with the test list."),
+                ("regression", "Check the packaged build, affected workflows, cancellation, undo, saves and upgrade compatibility."),
+                ("discord", "Review announcement, download links, compatibility and known issues. Send only after verification."),
+                ("evidence", "Review evidence for each pass and retest. Record blocked checks, waivers and remaining bugs."),
+            ]
         if self.nexus_base:
             rows.append(("nexus-history", f"Confirm Nexus main file {self.nexus_live_base or self.nexus_base}, cumulative notes since {self.nexus_base} and staging file availability."))
-        if self.broad:
+        if self.broad and not self.quick:
             rows.extend([
                 ("full-tour", "Run the full solo regression and exploratory tour. Review captures and retake outdated media."),
                 ("upgrade", "Test Standalone, Complete and the plugin separately. Check clean install, switching editions, upgrade, reload and rollback on copied saves."),
@@ -185,12 +195,32 @@ def load(version=None):
             raise ValueError("Pending Nexus publication must follow the last verified release")
         if hotfix and parts(live or base)[:3] != parts(version)[:3]:
             raise ValueError("A Nexus hotfix must target the current Nexus patch line")
-    if set(cfg) - {"nexus_hotfix", "nexus_live_base", "finding"}:
+    quick = cfg.get("quick", False)
+    if type(quick) is not bool or (quick and kind == "major"):
+        raise ValueError("quick must be a boolean and major launches require the full review")
+    if set(cfg) - {"nexus_hotfix", "nexus_live_base", "finding", "quick"}:
         raise ValueError(f"Unknown release settings in {path}")
     findings = cfg.get("finding", [])
     if not isinstance(findings, list) or any(not isinstance(f, dict) for f in findings):
         raise ValueError(f"Use [[finding]] tables in {path}")
-    return Plan(version, previous, kind, base, findings, live)
+    return Plan(version, previous, kind, base, findings, live, quick)
+
+
+def enable_quick(plan):
+    """Persist the selection for the same gate on check, publish and tag push."""
+    if plan.version in tags():
+        raise ValueError("Choose a new candidate before requesting a quick release. Tagged releases stay unchanged.")
+    if plan.kind == "major":
+        raise ValueError("Major launches require the full review")
+    if plan.quick:
+        return plan
+    path = ROOT / "dev/releases" / f"{plan.version}.toml"
+    source = path.read_bytes() if path.exists() else b""
+    if "quick" in tomllib.loads(source.decode("utf-8")):
+        raise ValueError(f"Explicit quick = false in {path}. Resolve the conflicting selection first.")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"quick = true\n" + source)
+    return load(plan.version)
 
 
 def finding_errors(findings):

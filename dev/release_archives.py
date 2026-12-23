@@ -12,6 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "dev"))
 import release_policy as policy
 
+sys.path.insert(0, str(ROOT / "docs"))
+
 complete = runpy.run_path(str(ROOT / "mod/complete/package.py"))
 standalone = complete["PREVIEW"]
 EDITIONS = {"standalone": standalone["write_standalone"], "complete": complete["write_complete"]}
@@ -20,6 +22,8 @@ EDITIONS = {"standalone": standalone["write_standalone"], "complete": complete["
 def check_contents(names, edition, *, beta=False):
     """Reject installer scripts and nested archives even if a writer adds one."""
     allowed = {".dll", ".txt", ".pdf", ".toml"} if edition != "tools" else {".py", ".txt"}
+    if edition == "guide_zh":
+        allowed = {".html", ".pdf", ".png", ".jpg"}
     if beta:
         allowed.discard(".pdf")
     for name in names:
@@ -38,11 +42,26 @@ def check_contents(names, edition, *, beta=False):
             raise ValueError(f"{edition}: expected version.dll and README.txt in the edition folder")
 
 
-def check_public_archive(archive, edition):
+def check_public_archive(archive, edition, version=None):
     """Private betas share the release version and writers, but have their own identity."""
     names = archive.namelist()
     check_contents(names, edition)
     if edition == "tools":
+        return
+    if edition == "guide_zh":
+        if not version:
+            raise ValueError("Missing release version for the Simplified Chinese guide")
+        import build_zh_guide
+        _, expected = build_zh_guide.inputs(version)
+        pdf = "GUIDE.zh-CN.pdf"
+        if sorted(names) != sorted([*expected, pdf]):
+            raise ValueError("Unexpected Simplified Chinese guide contents")
+        for name, content in expected.items():
+            if archive.read(name) != content:
+                raise ValueError(f"Stale or modified Chinese guide file: {name}")
+        data = archive.read(pdf)
+        if not data.startswith(b"%PDF-") or not data.rstrip().endswith(b"%%EOF"):
+            raise ValueError(f"Invalid {pdf}")
         return
     dlls = [name for name in names if name.lower().endswith(".dll")]
     if edition == "plugin" and dlls != ["mods/survey_design/survey_design.dll"]:
@@ -56,7 +75,8 @@ def check_public_archive(archive, edition):
         identity = marker[0].rstrip(b"\0").decode("ascii")
         raise ValueError(f"{dll}: private beta identity {identity} in public package. Rebuild with release.bat build.")
     for title in (b"KEYS", b"KEYS - S&D POINTS"):
-        if title + b"\0" not in data:
+        # Localized headings reserve {0} for SD_BETA_LABEL, empty in public builds.
+        if title + b"\0" not in data and title + b"{0}\0" not in data:
             raise ValueError(f"{dll}: missing public Keys heading {title.decode('ascii')!r}")
     if any(Path(name).name.lower() == "beta.txt" for name in names):
         raise ValueError(f"{edition}: private BETA.txt in public package")
@@ -65,7 +85,7 @@ def check_public_archive(archive, edition):
 def check_public_set(folder, version):
     for edition, name in policy.archive_names(version).items():
         with ZipFile(folder / name) as archive:
-            check_public_archive(archive, edition)
+            check_public_archive(archive, edition, version)
 
 
 def check_edition(path, edition, version, *, beta=False):
@@ -90,6 +110,8 @@ def check_edition(path, edition, version, *, beta=False):
 
 
 def package(out):
+    # The private beta snapshot uses the edition writers only, without the guide builder.
+    import build_zh_guide
     version = tomllib.loads((ROOT / "mod/mod.toml").read_text("utf-8"))["version"]
     names = policy.archive_names(version)
     out.mkdir(parents=True, exist_ok=True)
@@ -103,6 +125,7 @@ def package(out):
                 tools.write(src, "tools/" + src.name)
             tools.writestr("tools/README.txt", standalone["text_copy"](ROOT / "tools/README.md"))
             tools.write(ROOT / "LICENSE", "LICENSE")
+        build_zh_guide.write_archive(stage / names["guide_zh"], version)
         check_public_set(stage, version)
         for name in names.values():
             (stage / name).replace(out / name)

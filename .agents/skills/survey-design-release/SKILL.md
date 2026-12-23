@@ -1,6 +1,6 @@
 ---
 name: survey-design-release
-description: "Plan, test, prepare and publish releases of the Survey and Design mod for Dirt Town. Use for owner playtests, numbered private betas, volunteer distribution, release status, feature freeze, Skydive or fallback test prompts, bug hunts, retests, launch materials, GitHub and Nexus releases, or Discord updates for this mod."
+description: "Plan, test, prepare and publish releases of the Survey and Design mod for Dirt Town. Use for owner playtests, numbered private betas, volunteer distribution, release status, quick or simple releases, Nexus promotional images, feature freeze, Skydive or fallback test prompts, bug hunts, retests, launch materials, GitHub and Nexus releases, or Discord updates for this mod."
 ---
 
 # Survey and Design releases
@@ -40,9 +40,22 @@ the packet and sign-off. Run them only for a requested refresh or release work.
 Reconcile tags, commits, working changes and player-visible behavior with the changelog
 and acceptance cases. Follow the handbook's version rules if a new number is needed.
 Intermediate releases normally stay on GitHub. Major and minor releases also target
-Nexus, with cumulative notes since its last verified main file. Run `.\release.bat prepare`.
+Nexus, with cumulative notes since its last verified main file. [Refresh the website](#refresh-the-website)
+before running `.\release.bat prepare`.
 Read the report even on a nonzero exit. Resolve in-scope gaps and return the release
 plan, outstanding decisions and testing links. Leave external publication pending.
+
+**“Quick release” or “simple release”.** Prepare locally. Keep normal version and
+destination rules. For a new hotfix, patch or minor candidate, follow the
+[quick review](../../../dev/RELEASING.md#quick-review), [refresh the website](#refresh-the-website)
+and run `.\release.bat quick` instead of `prepare`. The choice persists for that candidate. Major launches retain
+full review. Start with the owner's playtest notes, private loop handoffs, run sheets
+and retests. Compare the tested build, edition, settings and subsequent diff with
+the release scope. Cite the applicable results and list only gaps needing fresh
+work. A failed case needs its own disposition. Do not repeat a full tour by default
+or infer a waiver. Use the same package, scan, sign-off and automated gate as usual.
+Return a short checklist with covered changes, remaining blockers and local previews.
+A request to prepare or simplify does not authorize publication.
 
 **Feature freeze.** Record the agreed scope and release date when known. Focus on
 stabilization, tests, documentation and media. For a major release, follow all eight
@@ -50,6 +63,42 @@ launch checks in the handbook. Review migration from the actual Nexus baseline,
 including native game controls and existing designs. Use `.\release.bat build` for the
 candidate when ready for packaged tests. Preserve reviewed ZIPs across retries.
 Any changed package needs renewed evidence for affected cases and archive review.
+
+For every public release, review all five ZIPs. Include the versioned Simplified Chinese guide
+as a separate GitHub asset and, on Nexus releases, a manual download under Optional Files.
+Open the extracted PDF, illustrated HTML and bilingual reference. Check the guide version,
+screenshots and partial translation notice. Keep the three private beta downloads unchanged.
+
+## Refresh the website
+
+Edit [docs/index.html](../../../docs/index.html) locally during **every public release
+preparation**, including GitHub-only patches and hotfixes. Recheck the page if the
+scope changes. Preserve independent site edits and corrections made on `site`.
+
+- Update the page title and version labels. Rewrite **What’s new** (`#highlights`)
+  from the candidate changelog and verified behavior. Explain what players can do
+  or which problem was fixed. A single fix can stand alone. Keep older examples
+  only where they still teach the current workflow.
+- Check the introduction, walkthroughs, controls, testing status, compatibility,
+  upgrade and install advice against the candidate. Update affected text and
+  guide links. Label downloads accurately when Nexus still serves an older build.
+- Follow the [documentation skill](../survey-design-documentation/SKILL.md#reconcile-screenshots-with-each-update)
+  for screenshots, clips and captions. Use reviewed media that shows the change.
+  Leave missing views text-only and track them in the shot list.
+- Review the rendered local page, links and media. Report the local page link,
+  changes and open gaps with the preparation results. Keep publication separate.
+
+## Promotional images for every Nexus release
+
+Start during preparation, including quick releases and Nexus hotfixes. Skip GitHub-only
+and private builds. Follow the [documentation skill](../survey-design-documentation/SKILL.md#nexus-release-story)
+and [gallery procedure](../../../dev/RELEASING.md#nexus-promotional-images). Select current
+playtest frames for the cumulative highlights before requesting more captures.
+Create the versioned gallery file, refresh inline pictures, check the main image
+and wide header, and run `.\release.bat preview`. Show the owner the combined local
+preview and numbered upload folder, including retained images and missing views.
+Review the actual visuals before recording media evidence. Publish gallery changes
+only when authorized. Reuse unchanged live entries and verify the result.
 
 ## Start release testing
 
@@ -127,8 +176,9 @@ The tag push repeats the release gate. Check the running command and remote refs
 before assuming a quiet push failed. For Nexus releases, follow the
 [gallery and download checks](references/nexus.md) before attesting to verification.
 
-Use `.\release.bat verify` on the clean tag. Confirm actual downloaded hashes before
-attesting to Nexus verification. Reconcile partial uploads with live state before retrying.
+Use `.\release.bat verify` on the clean tag. Compare GitHub digests and check Nexus
+[uploads, listings and scans](references/nexus.md#verify-the-live-release). No routine ZIP
+downloads. Reconcile partial uploads with live state before retrying.
 Preview Discord with `.\release.bat discord`. After verification and explicit posting
 authorization, choose one delivery method. For approved channel drafts in
 `publishing/discord-channels.md`, use the Discord skill and record each message
@@ -137,8 +187,8 @@ Check the receipt and actual channels before sending or resuming a partial deliv
 
 Preserve the packet evidence privately. Follow the handbook's closeout steps on
 main after verification and announcement. Advance `last_release` only for a
-download-verified Nexus release. Leave the tag and `site` at the release commit.
-Never download the previous Nexus version again once `last_release` records it.
+verified Nexus publication. Leave the tag and `site` at the release commit.
+Use the recorded baseline without downloading an older Nexus version.
 
 **“Tidy up” and the last closeout step.** Run `.\release.bat tidy`, which only lists. Show the
 list and run `tidy --delete` when the owner asked for cleanup or a release closeout. It keeps

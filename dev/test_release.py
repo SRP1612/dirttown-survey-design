@@ -251,11 +251,14 @@ class Publication(unittest.TestCase):
         self.assertTrue(draft.startswith("- Intermediate"))
         for archive in PATCH.archives:
             self.assertIn(archive.name, draft)
+        self.assertIn("Simplified Chinese guide", draft.split("### Optional downloads")[1])
         self.assertFalse(list(folder.glob("nexus*")))
 
     def test_private_dump_link_in_release_drafts(self):
         with patch.object(gate, "read", return_value=LOG):
             packet.publishing(MAJOR, CFG)
+        listing = (MAJOR.folder / "publishing/nexus-files.txt").read_text("utf-8")
+        self.assertIn("optional · Survey Design Simplified Chinese Guide · survey_design-guide-zh-CN-", listing)
         for name in ("github-release.md", "nexus-description.bbcode"):
             with self.subTest(name=name):
                 draft = (MAJOR.folder / "publishing" / name).read_text("utf-8")
@@ -264,20 +267,25 @@ class Publication(unittest.TestCase):
 
     def test_release_archives_and_first_nexus_upload(self):
         cfg = nexus.load_cfg()
-        version = MAJOR.version
+        plan = policy.Plan("1.2.0.0", "1.1.0.0", "minor", "1.1.0.0", [])
+        version = plan.version
+        cfg["last_release"] = plan.previous
         self.assertFalse(nexus.cmd_check(cfg, version))
-        self.assertEqual({p.name for p in MAJOR.archives}, {
-            f"survey_design-{suffix}{version}.zip" for suffix in ("", "standalone-", "complete-", "tools-")
+        self.assertEqual({p.name for p in plan.archives}, {
+            f"survey_design-{suffix}{version}.zip" for suffix in ("", "standalone-", "complete-", "tools-", "guide-zh-CN-")
         })
         # Exercise initial creation even once the production config has pinned the IDs.
         for entry in cfg["file"]:
-            if entry["category"] == "main":
+            if entry["zip"].startswith("survey_design-guide-zh-CN-"):
+                entry.pop("file_id", None)
+                entry["create_after"] = plan.previous
+            elif entry["category"] == "main":
                 entry.pop("file_id", None)
                 entry["create_for"] = version
         files = [dict(id=e["file_id"], name=e["name"]) for e in cfg["file"] if e.get("file_id")]
         files.append(dict(id="stage", name="Survey Design (staging3)"))
-        MAJOR.folder.mkdir(parents=True)
-        for p in MAJOR.archives:
+        plan.folder.mkdir(parents=True)
+        for p in plan.archives:
             p.write_bytes(b"reviewed")
         self.enterContext(patch.object(nexus, "find_mod", return_value=dict(id="123", version=cfg["last_release"])))
         self.enterContext(patch.object(nexus, "mod_files", return_value=files))
@@ -290,19 +298,42 @@ class Publication(unittest.TestCase):
         self.assertTrue(all(c.args[0] == "GET" for c in calls.call_args_list))
         nexus.cmd_upload(cfg, version, "test", False)
         posts = [c.args for c in calls.call_args_list if c.args[0] == "POST"]
-        self.assertEqual(len(posts), 4)
+        self.assertEqual(len(posts), 5)
         created = [c[3] for c in posts if c[1] == "/mod-files"]
-        self.assertEqual({f["name"] for f in created}, {"Survey Design Standalone", "Survey Design Complete"})
+        self.assertEqual({f["name"] for f in created}, {
+            "Survey Design Standalone", "Survey Design Complete", "Survey Design Simplified Chinese Guide"})
         self.assertEqual(sum(c[3]["update_mod_version"] for c in posts), 1)
         for f in created:
-            self.assertEqual((f["mod_id"], f["file_category"], f["allow_mod_manager_download"]), ("123", "main", False))
+            category = "optional" if f["name"] == "Survey Design Simplified Chinese Guide" else "main"
+            self.assertEqual((f["mod_id"], f["file_category"], f["allow_mod_manager_download"]), ("123", category, False))
             self.assertNotIn("archive_existing_file", f)
             files.append(dict(id=f["name"], name=f["name"]))
         self.assertFalse(any("stage" in c[1] for c in posts))
-        versions.return_value = [dict(version=version)]
+        versions.return_value = [dict(version=version, category="optional")]
         calls.reset_mock()
         nexus.cmd_upload(cfg, version, "test", False)
         self.assertTrue(all(c.args[0] == "GET" for c in calls.call_args_list))
+
+    def test_guide_creation_is_limited_to_the_first_nexus_release(self):
+        cfg = nexus.load_cfg()
+        entry = next(f for f in cfg["file"] if "guide-zh-CN" in f["zip"])
+        cfg = dict(file=[dict(name=entry["name"], zip=entry["zip"], create_after="1.1.0.0")],
+                   last_release="1.1.0.0")
+        with patch.object(nexus, "mod_files", return_value=[]):
+            for version in ("1.1.0.1", "1.2.0.0", "2.0.0.0"):
+                self.assertIsNone(nexus.resolve_files(cfg, "mod", "key", version)[0][1])
+            with self.assertRaises(nexus.NexusError):
+                nexus.resolve_files(cfg, "mod", "key", "1.1.0.0")
+            cfg["last_release"] = "1.2.0.0"
+            with self.assertRaises(nexus.NexusError):
+                nexus.resolve_files(cfg, "mod", "key", "1.3.0.0")
+
+    def test_guide_stays_a_manual_optional_download(self):
+        cfg = nexus.load_cfg()
+        entry = next(f for f in cfg["file"] if "guide-zh-CN" in f["zip"])
+        for setting in (dict(category="main"), dict(update_mod_version=True), dict(allow_mod_manager_download=True)):
+            with patch.dict(entry, setting):
+                self.assertTrue(any("manual optional" in p for p in nexus.cmd_check(cfg, "1.2.0.0")))
 
     def test_download_set_is_required(self):
         cfg = nexus.load_cfg()

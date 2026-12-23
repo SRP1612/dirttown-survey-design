@@ -45,7 +45,10 @@ def temporary(temp, now):
 def reviewed(version):
     """Hashes of dist ZIPs that match the sign-off, once the version's downloads have been verified."""
     signoff = policy.ROOT / f"dev/signoff/{version}.md"
-    archives = [policy.ROOT / "dist" / name for name in policy.archive_names(version).values()]
+    names = policy.archive_names(version)
+    if policy.parts(version) <= policy.parts("1.1.0.0"):
+        names.pop("guide_zh")  # These signed sets predate the optional guide.
+    archives = [policy.ROOT / "dist" / name for name in names.values()]
     if not signoff.is_file() or not all(p.is_file() for p in archives):
         return {}
     sums = policy.checksums(archives)

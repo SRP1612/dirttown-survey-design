@@ -2,9 +2,21 @@
 
 Resolved for the 1.1.0.0 draft. The owner’s 1.0.0.1 screenshot showed “p. 102” touching “Civil 3D integration”. The print layout now reserves 38 pt for the gutter and starts each page label 32 pt before the title. The rendered contents page was reviewed with all seven titles on one line. Civil 3D starts on page 96 in the 106-page export. Both bake menus fit on page 48 and the roadside comparison fits on page 50. The two wheel states, both loop states and both junction approaches each fit on a single page. All four world detail modes share one page. With the current font, “p. 102” leaves 6.5 pt before a title.
 
+## Separate Simplified Chinese supplement · 22 December 2026
+
+The [English manual](../docs/GUIDE.md) has 125 pages and 94 illustrations. The two HERE examples share page 38. Map settings end on page 45, with units on page 46. Page 50 keeps the folded selection and box selection together. Pages 83–85 show the clear notice, Full summary and whole-road total. Civil 3D starts on page 115.
+
+The [optional Chinese guide](../docs/GUIDE.zh-CN.md) has seven bookmarked pages and eight illustrations. Page 3 shows the folded selection, page 4 compares cut and fill and page 5 keeps the Full summary with the explanation of local grade. Page 6 shows the road total and clear notice. Both views of the unavailable road section fit together on page 7. [Rebuild the documentation ZIP](../README.md#updating-the-guide) when the supplement, screenshots or translation catalogues change.
+
+## First session and reference chapters · 22 December 2026
+
+The [128-page draft](../docs/GUIDE.md#table-of-contents) opens with installation on page 2 and multiplayer on pages 3–5. Host and client permissions share page 3 with the snapshot steps. Steam auto sync and host setup are on page 4. Common keys and point modes share page 6, the first pad starts on page 7 and the first road is on page 9. All 12 printed chapter numbers match the bookmarks. Three-digit numbers leave 6.5 pt before the titles. Civil 3D begins on page 118.
+
+The ground change example is on page 26. Both wheel states share page 35. The selection comparisons are on page 51. The clear notices, Full summaries and road totals stay in pairs on pages 84, 85 and 86 respectively. The road section examples are on pages 89–90. The full key reference starts on page 104.
+
 ## Small-screen and road section examples after B019
 
-The 124-page draft keeps the English and Chinese folded lists and both selection examples on page 32. Page 64 pairs the English and Chinese clear notices with the shortcut back to the summary. The two matching road totals and the slip table fit on page 65. Page 68 compares two spans of the same road. Page 69 pairs a selection across roads with the disabled Road section control. The ground change example is on page 97. Civil 3D starts on page 114.
+The 125-page draft keeps the English and Chinese folded lists and both selection examples on page 32. Page 64 pairs the English and Chinese clear notices with the shortcut back to the summary. Page 65 keeps the local grade explanation with both Full summaries. The final Chinese warning wraps above the point and HERE is visible in each image. Page 66 keeps the two road totals and the slip table together. Page 69 compares two spans of the same road. Page 70 pairs a selection across roads with the disabled Road section control. The ground change example is on page 98. Civil 3D starts on page 115.
 
 ## B019 and later development changes
 

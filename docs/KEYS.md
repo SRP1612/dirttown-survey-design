@@ -1,8 +1,8 @@
-# Survey and Design 1.1.0.0: keys
+# Survey and Design 1.2.0.0: keys
 
 Survey and Design 1.1 requires Dirt Town 0.2.0 public build 8bc760ee0dcf (Steam 27535554). Complete includes Mod Loader 4.1.1 with its F10 machine menu enabled on fresh installs. Standalone uses the in-game station.
 
-**Private beta shortcuts.** Check the number at the top of the key card. B011–B014 used **Ctrl+Shift+End** for the slip. B015 moves that default to **Ctrl+Shift+Home** if free and keeps custom bindings. B016 adds two road views and the Earthwork report.
+**Upgrading?** The old **Ctrl+Shift+End** slip default moves to **Ctrl+Shift+Home** if free. Custom bindings stay in place.
 
 By default, **Ctrl+End** shows your current bindings and **Ctrl+M** opens the map. With the map focused, **F1**, **?** or **KEYS** opens the map controls. Turn **Num Lock** on for keypad edits.
 
@@ -51,18 +51,18 @@ Upgrading from 0.9.0 also moves the original **Numpad 0** undo shortcut to **Ctr
 | Default key | Setting name | What it does |
 |---|---|---|
 | Ctrl+Home | `show hud` | Show or hide the survey slip |
-| Ctrl+Shift+Home | `cycle slip` | Cycle [Full, Lite and Minimap only](GUIDE.md#survey-slip). From B015, cycling shows the next view even when hidden. |
+| Ctrl+Shift+Home | `cycle slip` | Cycle [Full, Lite and Minimap only](GUIDE.md#survey-slip). Cycling shows the next view even when hidden. |
 | Ctrl+End | `show keys` | Show or hide the key card |
 | Ctrl+F4 | `area survey` | Capture the original ground (automatic on a site's first load); twice to re-take it; while capturing, stop |
 | Ctrl+PageUp | `radius up` | With no design loaded, a bigger original-ground capture round you (10, 25, 50, 100, 200 m half-width) |
 | Ctrl+PageDown | `radius down` | With no design, a smaller capture round you |
 | Ctrl+F3 | `show in world` | Show or hide the design drawn in the world |
 | Ctrl+Shift+F3 | Shift with `show in world` | Toggle between depth-tested (default, hidden behind terrain and machines) and see-through. The selected target stays visible in both modes. |
-| Ctrl+F2 | `world detail` | Cycle [Focus, Everything, Points or Stakes only and Lines only](GUIDE.md#detail-modes-ctrlf2). B016 adds Alignment only (yellow centreline) and Road only (centreline and cut/fill ribbon). |
+| Ctrl+F2 | `world detail` | Cycle [Focus, Everything, Points or Stakes only and Lines only](GUIDE.md#detail-modes-ctrlf2). Continue to Alignment only (yellow centreline) and Road only (centreline and cut/fill ribbon). |
 | Ctrl+F6 | `independent design` | In solo play with the map open or closed, switch between S&D points and the configured source (usually Game stakes). Switching clears selection and stops S&D tracking. The slip highlights the saved choice. |
 | Ctrl+F7 | `zero stake road` | Experimental temporary road at the blade. Use a solo test site with all game groups empty on public build `8bc760ee0dcf`. Sit in a dozer, close the map and turn off S&D points and game Hold Grade. |
 | Ctrl+M | `show map` | Open or close the map. With the map focused, F1 shows the map controls. |
-| Ctrl+B | `volumes` | Measure cut and fill. Press again to hide current totals or remeasure stale ones. With quantities on, **Ctrl+Shift+B** toggles the slip between summary and detail (Shift plus your volumes key). Use detail for warning counts. In development after B019, a short Full slip shows the shortcut to hide current quantities or return to summary. If unavailable, it points to the map. From B016, use **Quantities > [Earthwork report](GUIDE.md#earthwork-report)** for the whole project or a road section. |
+| Ctrl+B | `volumes` | Measure cut and fill. Press again to hide current totals or remeasure stale ones. With quantities on, **Ctrl+Shift+B** toggles the slip between summary and detail (Shift plus your volumes key). Use detail for warning counts. A short Full slip shows the shortcut to hide current quantities or return to summary. If unavailable, it points to the map. Use **Quantities > [Earthwork report](GUIDE.md#earthwork-report)** for the whole project or a road section. |
 | Ctrl+E | `export design` | Export LandXML and PNEZD plus an `.sdpoints` project in S&D points, or a `.dtdesign` share and sticks CSV in Game stakes. |
 | Ctrl+Insert | `import design` | Preview the newest design in the import folder. Press again within 10 seconds to append S&D elements or plant game stakes. Ctrl+Z undoes the import. |
 
@@ -120,7 +120,7 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 | **Alt+PageUp** | `cycle machine backward` | Enter the previous available machine. |
 | **Alt+Home** | `return to machine` | Go back to the machine you last switched away from on this site. |
 | Ctrl+F5 | `calibrate vehicle` | [Add a modded vehicle or calibrate a tool](GUIDE.md#calibrate-a-vehicle-or-attachment) while seated in solo play with the map closed and both grade controls off. F8 measurements export game dumps. Ctrl+F5 returns to the panel. F9 records a Dirt Town take. |
-| Ctrl+G | `group owners` | The host assigns colours in Group owners. After rejoining, guests check their player number and **Live host rules** with [Steam auto sync](GUIDE.md#automatic-sync-on-steam) in the beta. |
+| Ctrl+G | `group owners` | The host assigns colours in Group owners. After rejoining, guests check their player number and **Live host rules** with [Steam auto sync](GUIDE.md#automatic-sync-on-steam). |
 
 ## On foot
 
@@ -134,11 +134,11 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 - **View** lets you select and inspect points. Choose **Edit** for design changes, imports, **Undo** and **Redo**. Editing shortcuts also work with the map closed.
 - **Right-click empty ground** to clear a single point or a group. Right-drag pans. A tool cancellation, vehicle action or context menu takes priority.
 - **F1** or **?** opens map help. **Tab** hides panels or cycles snaps while drawing. **Ctrl+D** cancels a tool or clears selection.
-- **Ctrl+click** toggles a point. In the beta, **Shift+left-drag** from empty ground to the left adds a box and to the right replaces the selection. Start with **Ctrl+Shift** to add in either direction. Check **Properties > Selected points** before you [adjust several heights](GUIDE.md#selecting-and-editing-several-sticks) with **Raise / Lower**. Enter a signed **Offset** to keep the slope or use **Set all** for a single elevation.
-- **[Earthwork report](GUIDE.md#earthwork-report) (B016)** opens on **Road section** if you click one point and **Ctrl+click** another on the same open road in View. From B017, pan and zoom with the report open. Drag its title to move it. Click the triangle or double-click the title to fold or restore it.
-- **[Ground change beyond tolerance](GUIDE.md#check-what-is-left-after-a-pass) (B019)** appears in **Quantities**. Read it before **Refresh quantities** starts a new comparison.
-- **[Measure](GUIDE.md#measure-a-distance-or-a-road) (beta)** works in View and Edit. Click two locations or an entire road. Right-click the map or press **Ctrl+D** to stop.
-- **Long roads (beta).** Select one point or two section ends and choose **Pads > Auto subdivide road** or **Auto subdivide section**. Review the colours and counts. **Switch to Edit** keeps the preview open. **Confirm bake** plants, **Cancel** leaves stakes alone. [Check the joins](GUIDE.md#plant-a-project-pad-as-game-stakes).
+- **Ctrl+click** toggles a point. **Shift+left-drag** from empty ground to the left adds a box and to the right replaces the selection. Start with **Ctrl+Shift** to add in either direction. Check **Properties > Selected points** before you [adjust several heights](GUIDE.md#selecting-and-editing-several-sticks) with **Raise / Lower**. Enter a signed **Offset** to keep the slope or use **Set all** for a single elevation.
+- **[Earthwork report](GUIDE.md#earthwork-report)** opens on **Road section** if you click one point and **Ctrl+click** another on the same open road in View. Pan and zoom with the report open. Drag its title to move it. Click the triangle or double-click the title to fold or restore it.
+- **[Ground change beyond tolerance](GUIDE.md#check-what-is-left-after-a-pass)** appears in **Quantities**. Read it before **Refresh quantities** starts a new comparison.
+- **[Measure](GUIDE.md#measure-a-distance-or-a-road)** works in View and Edit. Click two locations or an entire road. Right-click the map or press **Ctrl+D** to stop.
+- **Long roads.** Select one point or two section ends and choose **Pads > Auto subdivide road** or **Auto subdivide section**. Review the colours and counts. **Switch to Edit** keeps the preview open. **Confirm bake** plants, **Cancel** leaves stakes alone. [Check the joins](GUIDE.md#plant-a-project-pad-as-game-stakes).
 - In **S&D points**, select the road and open [Passes](GUIDE.md#deep-cuts-in-steps) next to **Tracking**. Turn tracking off before choosing **Next pass**.
 - Drag a selection to move it. **Alt+drag** moves the whole design. Right-click to cancel. **Delete** removes selected points. Set **Max undo steps** under **Settings > Units & HUD**.
 - While drawing, **Alt** bypasses snapping, **Backspace** removes the last point, **Enter** finishes and right-click cancels. **Shift+click** a point with Snap on to [start an S&D branch](GUIDE.md#start-a-branch-at-a-trunk-point).
@@ -154,8 +154,8 @@ For [experimental solo tracking](GUIDE.md#sd-contour-tracking-ctrlt), enable **R
 - **Passes.** The cyan grid shows the active target for tracking and bucket braking. The map and quantities use finished grade. Disarm before changing passes.
 - **Stock digging bucket.** Choose **Hard** or **Soft** under **Tracking & Bucket Limiter**. **READY** means armed. **LIMIT** means braking. Swing outside to dig out a rock and you can return below the target. At **BELOW GRADE**, raise the boom manually.
 - **Supported fixed buckets** can also follow grade. Centre both tips over the surface, release the boom near grade and hold steady. Look for **TRACKING**. [Bucket coverage and recovery](GUIDE.md#excavator-buckets)
-- **Automatic calibration (beta).** A sweep moves the tool. Park in clear space on a disposable solo site. **Ctrl+F5** stops the sweep. **Esc** stops it and closes the panel.
-- **Modded buckets (beta).** Use **Ctrl+F5** to check a PC900 quick-coupler attachment or run a [boom response test](GUIDE.md#calibrate-a-vehicle-or-attachment) when offered. Start tested boom control from that panel. **Esc** stops a test. **Ctrl+T** disarms tracking.
+- **Automatic calibration.** A sweep moves the tool. Park in clear space on a disposable solo site. **Ctrl+F5** stops the sweep. **Esc** stops it and closes the panel.
+- **Modded buckets.** Use **Ctrl+F5** to check a PC900 quick-coupler attachment or run a [boom response test](GUIDE.md#calibrate-a-vehicle-or-attachment) when offered. Start tested boom control from that panel. **Esc** stops a test. **Ctrl+T** disarms tracking.
 
 ## While typing a height
 

@@ -10,7 +10,8 @@ by asking in plain language or naming `$survey-design-release`.
 | “Release status” | Read the current candidate, evidence and last gate report without regenerating files. |
 | “Prepare a private beta” | Build and check the next numbered local preview for the owner to test first. |
 | “Install B001 so I can test” | Verify the named archive, back up the current installation and data, then install Complete locally unless another edition is specified. |
-| “It's time for a release” | Prepare the candidate, review scope and return the plan, prompts and blockers. |
+| “It's time for a release” | Prepare the candidate, refresh the website locally, review scope and return the plan, prompts and blockers. |
+| “Quick release” or “simple release” | Prepare a focused candidate using applicable player and loop evidence. Refresh the website locally. Keep publication pending. |
 | “Start release testing” | Generate numbered Skydive messages, an offline copier, regular-agent fallback, manual tests and capture list. |
 | “Feature freeze” | Focus the agreed scope on stabilization, migration, documentation and launch checks. |
 | “Ship it” | Run the final gate and publish only to authorized destinations when ready. Discord posting is separate. |
@@ -116,12 +117,74 @@ A critical fix to the current Nexus patch line can opt into Nexus with top-level
 `nexus_hotfix = true` in `dev/releases/<version>.toml`. Other intermediate builds stay on GitHub.
 If the previous tag is already listed on Nexus but its downloads still await verification,
 record that tag's number as `nexus_live_base` in the hotfix file. Check the live mod version
-and all four existing file histories and categories before uploading. Keep `last_release`
-unchanged until download verification. A new hotfix still goes through normal Nexus scanning.
+and all existing file histories and categories before uploading. Keep `last_release`
+unchanged until release verification. A new hotfix still goes through normal Nexus scanning.
 Each public release has its own GitHub notes. The Nexus changelog rolls up all dated stable sections
 after `last_release` in [nexus.toml](nexus.toml). Its Discord highlights use that same range.
 Do not advance this baseline for a GitHub-only release. Keep staging support and its actual file
 version separate in the [Nexus page](nexus/description.bbcode).
+
+## Quick review
+
+Use this for an already exercised bug-fix or small feature release. Choose the
+version and destinations as usual. Major releases keep the full launch process.
+For a new candidate, set the versions, changelog and release checks below, then
+use `release.bat quick` (alias `simple`) in place of `prepare`. It performs a local
+preflight and sets top-level `quick = true` in `dev/releases/<version>.toml`.
+Keep this file with the candidate so the build, check, publication and tag hook
+agree. Remove the flag and rerun `prepare` to restore the normal review.
+
+- Compare changes since the last release with recent owner playtests, loop
+  handoffs, retests and known findings. For each changed workflow match the
+  tested revision or DLL, edition, setup and observed result. Check intervening
+  edits. Reuse applicable evidence, including confirmed fixes, without claiming
+  an old build tested a new package. Keep private identifiers and raw material
+  out of the public sign-off. Reference a short run label or sanitized record.
+- Use the version's checks in [TESTING.md](TESTING.md) for the changes and
+  adjacent risks. Retest gaps, regressions and affected upgrades, vehicles,
+  multiplayer or performance. Keep the standard review for changes with wide or
+  uncertain impact. No automatic passes, waivers or new gameplay sessions.
+- The `quick-tests` row replaces the general scope, evidence and regression
+  reviews and the blanket minor-release tour. Append `evidence:` on that line.
+  `quick-docs` groups changed player instructions, compatibility and any planned
+  announcement. Keep flagged images, GitHub notes and Nexus checks.
+- Build and smoke-test the editions, check installation, scan the exact ZIPs and
+  extracted contents, review archive hashes and run the full automated gate.
+  A quick preflight cannot authorize publication. Keep sign-off, confirmed
+  findings, all chosen release checks and the clean tag requirements intact.
+
+## Nexus promotional images
+
+For **every** Nexus target, including quick releases and opted-in hotfixes, prepare
+a versioned set before sign-off. Start with previously reviewed captures and
+the [shot list](SCREENSHOTS.md). Follow the [documentation skill](../.agents/skills/survey-design-documentation/SKILL.md#nexus-release-story)
+to refresh the illustrated highlights since the last verified Nexus release. Check
+the changed work at thumbnail size. Keep strong existing shots when accurate.
+Report missing views and leave raw captures and private notes out of the package.
+
+Create `dev/nexus/gallery-<version>.toml` in gallery order. Use filenames from
+`docs/images/`, a caption per image and the one-based thumbnail slot. For example
+
+```toml
+thumbnail = 1
+
+[[image]]
+file = "walk_grade.jpg"
+caption = "Walk the route to see where to dig and where to place the fill."
+```
+
+Run `release.bat preview` from the checkout. It renders the gallery, thumbnail
+choice, main image, header and listing at
+`dist/release-<version>/publishing/nexus-preview.html`. It stages numbered copies
+in `../Nexus Upload/<version>/` with `hero_main.jpg` and `header_1300x372.jpg`
+in `Main and header/`. Matching files are reused. Preserve conflicting drafts
+outside that version folder and preview again. Do not remove earlier releases.
+Show the owner the preview and link the staged folder. Check labels, order,
+crops, duplicate scenes and inline images against the draft and live gallery.
+Record a preview reference after `evidence:` on the `nexus-media` review row.
+The gate checks the selection and reopens review if the listing, selection,
+captions or pictured assets change. The preview is local. For authorized changes
+use the [Nexus procedure](../.agents/skills/survey-design-release/references/nexus.md).
 
 ## Major launch sign-off
 
@@ -157,12 +220,17 @@ for the exploratory pass. Approve the Discord draft before tagging and send only
    Add one item such as `- [ ] ROAD-WIDTH-1. Set 8 m and verify all legs.` per acceptance check.
    Add `Gate: G2, G7` for existing IDs. Reserve `MAN-` for player-only work. Reference prior checks
    only after confirming their results apply to this build. Other historical checks do not block.
-3. Run `release.bat prepare`. It generates the files below and runs the gate without builds,
+3. [Refresh the website](../.agents/skills/survey-design-release/SKILL.md#refresh-the-website)
+   for every public candidate, including quick and GitHub-only releases. Edit the
+   [homepage](../docs/index.html) and review it locally before preflight. The commands
+   check the files but leave the writing to the release operator.
+4. Run `release.bat prepare` or the [quick review](#quick-review). This generates the files below and runs the gate without builds,
    archive validation or tests. A nonzero result is normal during development. Inspect the report.
    Reconcile the commit and file list with the cases, including uncommitted edits. The generator
    extracts declared tests and setting changes. It cannot infer complete acceptance criteria from code.
-4. At scope freeze, change the heading to `## X.Y.Z.W (YYYY-MM-DD)`. Update README, guide,
-   keys, tools docs, showcase and affected media. Remove the guide preview notice. Track each image in [release_gate.toml](release_gate.toml).
+5. At scope freeze, change the heading to `## X.Y.Z.W (YYYY-MM-DD)`. Update README, guide,
+   keys and tools docs. Recheck the website and affected media against the final scope.
+   Remove the guide preview notice. Track each image in [release_gate.toml](release_gate.toml).
    For a Nexus release, use the [documentation skill](../.agents/skills/survey-design-documentation/SKILL.md#nexus-release-story)
    to replace the previous highlights with the main changes and matching playtest pictures.
    Review the page, gallery, header and main image. Check each image and video URL against the site files.
@@ -178,7 +246,7 @@ and the Notes section of `dev/signoff/<version>.md`.
 | `testing/` | Two operator prompts, manual checks, capture list, regression cases and findings summary |
 | `documentation/` | Affected pages and pictures to inspect or replace |
 | `publishing/` | GitHub notes, Discord draft and, when targeted, Nexus files, changelog and page copy |
-| `SHA256SUMS` | Local checksums once all four packages exist |
+| `SHA256SUMS` | Local checksums once all five packages exist |
 | `release-report.md` | Last preflight or full gate results |
 | `verified.md`, `discord-receipt.txt` | Local post-release evidence. Keep these across retries. |
 
@@ -244,7 +312,7 @@ incorrect detection. Keep private builds and logs local until authorized.
 
 1. Commit the candidate sources. Run `release.bat build` to compile the plugin and Standalone
    with `mod\build.bat both`, run `standalone_smoke.bat`, then build and smoke-test Complete.
-   `package.bat` regenerates the HTML and PDF guide and stages all four ZIPs without installing.
+   `package.bat` regenerates the HTML and PDF guide and stages all five ZIPs without installing.
    Packaging, the release gate and GitHub download verification check all three game DLLs
    for the plain `KEYS` and `KEYS - S&D POINTS` headings. A numbered beta label, private
    revision or `BETA.txt` blocks the public package even if the version matches.
@@ -259,6 +327,13 @@ incorrect detection. Keep private builds and logs local until authorized.
    | Complete | `survey_design-complete-<version>.zip` | Main, manual install, updates the page version |
    | Plugin only | `survey_design-<version>.zip` | Optional, requires a compatible loader |
    | Civil 3D tools | `survey_design-tools-<version>.zip` | Optional |
+   | Simplified Chinese guide | `survey_design-guide-zh-CN-<version>.zip` | Optional, manual download |
+
+   The [partial translation](../docs/GUIDE.zh-CN.md) is a separate download on every GitHub release
+   and every targeted Nexus release. Check the language and version notes for the candidate.
+   Extract the staged ZIP and open the PDF, illustrated HTML and bilingual reference offline.
+   Review its hash and scan results with the other archives. Keep the local preview ZIP separate.
+   The private beta attachment list stays unchanged.
 
    Standalone and Complete each contain a single versioned folder with version.dll,
    README.txt (including the DLL checksum) and documentation. Never put version.dll at
@@ -266,13 +341,13 @@ incorrect detection. Keep private builds and logs local until authorized.
    `python -I mod\tests\standalone_install.py` and `python -I mod\tests\complete_install.py`.
    Keep preview archives separate. Review the checksums for the whole set.
 2. Run `release.bat preview` to regenerate publication text. Review the exact Discord draft,
-   links, game and loader requirements and all four ZIP names. For Nexus, use
+   links, game and loader requirements and all five ZIP names. For Nexus, use
    `python -I dev\nexus.py diff` for a read-only comparison. The API cannot upload images.
 3. Run `release.bat check`. This executes Python and native tests, package checks, documentation
    checks and release-specific sign-off. BLOCKED needs corrections. REVIEW REQUIRED needs
    recorded evidence, review or owner exceptions. A partial run cannot approve publication.
    A changed ZIP set gets a fresh archive review. Recheck impacted cases after any change.
-4. Commit the completed sign-off with all four archive hashes, reviewed test record and all remaining
+4. Commit the completed sign-off with all five archive hashes, reviewed test record and all remaining
    release changes on main. Preserve the exact ZIPs privately. Repeat check until READY.
 
 ## Publish, verify and announce
@@ -280,25 +355,29 @@ incorrect detection. Keep private builds and logs local until authorized.
 - `release.bat publish` reuses a READY `check` if the commit, clean working tree and ZIPs are unchanged.
   Otherwise it runs the full gate. The tag push always runs it once more. It confirms, enables the
   pre-push hook, pushes main, `site` and the annotated tag together, publishes GitHub and compares the
-  SHA-256 GitHub lists for all four assets with the reviewed files, without downloading them.
+  SHA-256 GitHub lists for all five assets with the reviewed files, without downloading them.
   Use the same command after interruption. Existing tags and releases must match.
   Never replace published bytes. Cut a new version for corrections.
 - For targeted Nexus releases it previews the upload and asks separately. Keep the API key in
   `NEXUSMODS_API_KEY` or `%USERPROFILE%\.nexusmods_api_key`. Use `python -I dev\nexus.py files`
-  to check the file IDs. For 1.0.0.0, `create_for` allows the first upload of each edition
-  under its exact stable name. Expect two new main files and two updates in the initial dry run.
-  On retry, check live files first. Matching edition names reuse their IDs. An inactive or
-  ambiguous match stops the upload. If creation is unavailable, add the missing files manually
-  with those exact names and reviewed bytes before resuming. After verification replace each
-  `create_for` with the actual `file_id` alongside the `last_release` update. Leave staging3 separate.
+  to check the file IDs. The first Nexus release after 1.1.0.0 creates one optional manual
+  download named **Survey Design Simplified Chinese Guide** and updates the four existing files.
+  The `create_after` value must match the verified `last_release`. GitHub-only releases leave
+  both values unchanged. On retry, confirm the exact active name, version and category.
+  If creation is unavailable, add the missing optional file manually with the reviewed bytes and
+  exact name before resuming. After verification replace `create_after` with the returned `file_id`
+  in `dev/nexus.toml` alongside the `last_release` update. Leave staging3 separate.
   If the API is unavailable, use `release.bat publish --github-only`
   and upload the same ZIPs, cumulative notes, descriptions and reviewed images manually.
   This defers Nexus verification. On intermediate builds Nexus is skipped automatically.
   `--yes` approves the targeted publication writes. Legacy bare `--github-only` and `--yes`
   also invoke publication. Neither sends Discord.
-- Run `release.bat verify` from the clean tag. It compares the GitHub hashes again. After Nexus scanning,
-  download all four files once and compare their SHA-256 values with the displayed values before
-  confirming. Check links, description, gallery and optional files. Verification writes a local record.
+- Run `release.bat verify` on the clean tag. It compares GitHub digests with the
+  reviewed ZIPs. For Nexus check [live listings and scan results](../.agents/skills/survey-design-release/references/nexus.md#verify-the-live-release),
+  including all three optional files, and verify the public page and media. No routine
+  repeat downloads. For conflicting evidence or a requested audit compare the
+  affected ZIP only. Keep unresolved issues open. The local receipt distinguishes
+  checks on live listings from checks on actual bytes.
 - `release.bat discord` previews the message. Copy it manually into the intended channel or
   set `SURVEY_DESIGN_DISCORD_WEBHOOK` outside the repo and run `release.bat discord --send`.
   The [Discord webhook](https://docs.discord.com/developers/resources/webhook) path requires
@@ -308,7 +387,7 @@ incorrect detection. Keep private builds and logs local until authorized.
 - After announcement, record URLs, hashes, evidence and deferred work in [HANDOFF.md](HANDOFF.md)
   and update [FEATURES.md](FEATURES.md). Advance `last_release` only after verified Nexus
   publication, in a follow-up commit. Keep the released tag unchanged. Do this for every Nexus release.
-  The next release then trusts that baseline and never downloads the previous version again.
+  The next release trusts the recorded baseline without fetching the old ZIPs.
 - Last, run `release.bat tidy` and review the list, then `release.bat tidy --delete`. It removes day-old
   guide PDF and test folders from Temp, plus copies of the release ZIPs in Downloads and
   `%LOCALAPPDATA%\SurveyDesign\Release` that match the signed-off, verified set in `dist/`. It keeps the
