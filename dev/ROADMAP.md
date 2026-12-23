@@ -5,6 +5,13 @@ One list of what comes next. Updated 2026-12-21 from the old `PLAN.md` and far-o
 [FEATURES.md](FEATURES.md) and current state in [HANDOFF.md](HANDOFF.md). Bugs and requests live in
 [GitHub issues](https://github.com/SRP1612/dirttown-survey-design/issues).
 
+## Hotfixes for the first beta after 1.2.0.0
+
+- [ ] Speed up the slow camera transition when switching vehicles.
+  Retest [`machine.camera`](CHECKLIST.md#compare-nearby-and-distant-seat-changes)
+  with nearby and distant vehicles. The camera should settle promptly on the
+  selected vehicle and stay on the correct target after a rapid return.
+
 ## Direction
 
 The **whole loop in game**: survey, design, stake, grade, check, with no outside program. Civil 3D stays an option
