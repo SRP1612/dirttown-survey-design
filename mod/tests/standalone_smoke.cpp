@@ -230,6 +230,30 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(fleet.Read(s) && fleet.Cycle(1,allowed).index == 0);
         put(0x15B5C,0);
         CHECK(fleet.Read(s) && fleet.Cycle(-1,allowed).index == 6);
+        // The camera hook shortens only the transition S&D asked for.
+        static float sentSpeed, sentMinimum;
+        cameraTransition = +[](uintptr_t,const double*,const double*,float,float,float,float v,float m) { sentSpeed=v; sentMinimum=m; };
+        auto glide = [&](double x) {
+            const double pivot[4]={x,0,0,0};
+            Transition(s+kCameraState+0x240,pivot,pivot,0,0,10,20,.3f);
+            return sentSpeed;
+        };
+        put(kCameraState,0); put(0x23E4,-1);
+        const double eye[3]{}, nearby[3]={20,0,0}, distant[3]={300,0,0};
+        CHECK(glide(300) == 20 && sentMinimum == .3f);             // the game's own target change
+        cameraJump.Arm(s,fleet.current,GetTickCount64(),distant,eye);
+        CHECK(glide(0) == 20 && glide(300) == 0 && glide(300) == 20);
+        cameraJump.Arm(s,fleet.current,GetTickCount64(),nearby,eye);
+        CHECK(glide(20) == 1e6f && sentMinimum == .3f && glide(20) == 20);
+        for (int mode : {1,2}) {                                   // cab and free cameras
+            put(kCameraState,mode);
+            cameraJump.Arm(s,fleet.current,GetTickCount64(),distant,eye);
+            CHECK(glide(300) == 20);
+        }
+        put(kCameraState,0); put(0x23E4,0);  CHECK(glide(300) == 20); // replay
+        put(0x23E4,-1); put(0x16D20,uint8_t(1)); put(0x16D80,.5f); CHECK(glide(300) == 20); // scripted blend
+        put(0x16D20,uint8_t(0)); put(0x16D80,0.f);  CHECK(glide(300) == 0);
+        cameraTransition = nullptr; cameraJump = {};
         put(0x15E28,4); CHECK(!fleet.Read(s));
         put(0x15E28,-1); put(0x15B60,1); CHECK(!fleet.Read(s));
         put(0x15B60,2); put(0x15C20,uint64_t(3)); CHECK(!fleet.Read(s));
@@ -239,12 +263,14 @@ int wmain(int argc, wchar_t** argv) {
     }
     {
         const size_t hooks=g_hooked.size();
-        g_game[0x1BAD25B]^=1;
-        CHECK(!vehicle_switch::InstallCamera(&api,"survey_design") && g_hooked.size()==hooks);
-        g_game[0x1BAD25B]^=1;
-        CHECK(vehicle_switch::InstallCamera(&api,"survey_design") && g_hooked.size()==hooks+2);
-        CHECK(vehicle_switch::cameraFilter[0] && vehicle_switch::cameraFilter[1]);
-        puts("PASS distant switch uses both verified native chase position filters");
+        for (auto address : {0x96D15Du,0x973FA7u,0x943409u,0x943D92u,vehicle_switch::kCameraTransition,0x37313u}) {
+            g_game[address]^=1;
+            CHECK(!vehicle_switch::InstallCamera(&api,"survey_design") && g_hooked.size()==hooks);
+            g_game[address]^=1;
+        }
+        CHECK(vehicle_switch::InstallCamera(&api,"survey_design") && g_hooked.size()==hooks+1);
+        CHECK(vehicle_switch::cameraTransition);
+        puts("PASS machine switch shortens only its own verified camera transition");
     }
     CHECK(trial::Supported());
     CHECK(trial::blade_midpoint::Layout());

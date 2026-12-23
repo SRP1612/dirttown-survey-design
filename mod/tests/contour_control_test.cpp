@@ -769,19 +769,20 @@ int main() {
         const vehicle_switch::Seat first{1,11}, second{2,22};
         const double adjacent[]={10,0,1}, distant[]={300,0,1}, eye[]={0,0,0};
         jump.Arm(9,first,100,adjacent,eye);
-        assert(!jump.remaining);
+        assert(!jump.cut && jump.Consume(9,first,101,10,1));    // near: short glide
+        assert(!jump.Consume(9,first,102,10,1));                // once per switch
         jump.Arm(9,first,100,distant,eye);
-        assert(!jump.Consume(9,first,101,1,10,1)); // stale camera target
-        assert(jump.Consume(9,first,101,1,300,1));
-        assert(!jump.Consume(9,first,102,1,300,1));
-        jump.Arm(9,second,102,distant,eye);
-        assert(!jump.Consume(9,first,102,2,300,1));
-        assert(!jump.Consume(8,second,102,2,300,1));
-        assert(jump.Consume(9,second,103,1,300,1));
-        assert(jump.Consume(9,second,104,2,300,1));
-        assert(!jump.remaining);
+        assert(jump.cut && !jump.Consume(9,first,101,10,1));    // stale camera target
+        assert(jump.Consume(9,first,101,300,1) && jump.cut);
+        jump.Arm(9,first,100,distant,eye);
+        jump.Arm(9,second,102,distant,eye);                     // rapid return replaces the request
+        assert(!jump.Consume(9,first,102,300,1));
+        assert(!jump.Consume(8,second,102,300,1));
+        assert(jump.Consume(9,second,103,300,1));
         jump.Arm(9,first,200,distant,eye);
-        assert(!jump.Consume(9,first,950,1,300,1));
+        assert(!jump.Consume(9,first,950,300,1));               // expired
+        jump.Arm(0,first,200,distant,eye);
+        assert(!jump.Consume(0,first,201,300,1));
     }
     puts("PASS stock and script control, shoulder limits, local blade coverage, five-second recovery, camera request and pause release, tick timeout, float, hand release and native priority");
 }

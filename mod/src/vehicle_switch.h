@@ -80,39 +80,41 @@ struct Fleet {
     }
 };
 
-// For a verified distant seat transfer, let the chase camera's own filter
-// take its reset branch once for each of its two positional anchors.
+// The game glides its chase camera to a new target at 20 m/s (0.3 s minimum), so
+// a machine 300 m away takes 15 s. After an S&D switch, keep the short glide for
+// a nearby machine and cut straight to a distant one. The game already resets its
+// own follow filters on a target change. Other target changes keep native timing.
 struct CameraJump {
     uintptr_t site=0;
     Seat target;
     uint64_t until=0;
-    unsigned remaining=0;
     double x=0, z=0;
+    bool cut=false;
 
     void Arm(uintptr_t s,Seat seat,uint64_t now,const double pos[3],const double eye[3]) {
         *this={};
         const double distance=std::hypot(pos[0]-eye[0],pos[2]-eye[2]);
-        if (!s || !seat.machine || !std::isfinite(distance) || distance<45) return;
-        *this={s,seat,now+750,3,pos[0],pos[2]};
+        if (!s || !seat.machine || !std::isfinite(distance)) return;
+        *this={s,seat,now+750,pos[0],pos[2],distance>=45};
     }
-    bool Consume(uintptr_t s,Seat seat,uint64_t now,unsigned anchor,double px,double pz) {
-        if (!remaining || now>=until || s!=site || seat!=target ||
-            !(std::hypot(x-px,z-pz)<30) || !(remaining&anchor)) return false;
-        remaining&=~anchor;
+    // One transition per switch, and only toward the machine that was chosen.
+    bool Consume(uintptr_t s,Seat seat,uint64_t now,double px,double pz) {
+        if (!site || now>=until || s!=site || seat!=target || !(std::hypot(x-px,z-pz)<30)) return false;
+        site=0;
         return true;
     }
 };
 inline CameraJump cameraJump;
-inline constexpr uint32_t kCameraState=0x35800, kSmoothCamera=0x1BAD140;
-using SmoothCamera=void (*)(uintptr_t,const double*,const void*,uint32_t,float,float,float,int);
-inline SmoothCamera cameraFilter[2]{};
+inline constexpr uint32_t kCameraState=0x35800, kCameraTransition=0x37200;
+// duration = max(minimum, travel/speed). The game treats a speed of zero as a cut.
+using StartTransition=void (*)(uintptr_t,const double*,const double*,float,float,float,float,float);
+inline StartTransition cameraTransition=nullptr;
 
-template<unsigned Anchor>
-inline void Smooth(uintptr_t state,const double* pos,const void* velocity,uint32_t step,
-                   float lag,float velocityLag,float dt,int reset) {
+inline void Transition(uintptr_t state,const double* pivot,const double* look,float yaw,float pitch,
+                       float distance,float speed,float minimum) {
     const auto now=GetTickCount64();
-    if (cameraJump.remaining && now>=cameraJump.until) cameraJump={};
-    if (cameraJump.remaining && state==cameraJump.site+kCameraState+(Anchor==0 ? 0x60 : 0xE0)) {
+    if (cameraJump.site && now>=cameraJump.until) cameraJump={};
+    if (cameraJump.site && state==cameraJump.site+kCameraState+0x240) {
         int mode=-1, replay=0;
         uint8_t explicitBlend=1;
         float blend=0;
@@ -122,22 +124,21 @@ inline void Smooth(uintptr_t state,const double* pos,const void* velocity,uint32
             dtg::Rd(cameraJump.site+0x23E4,&replay) && replay<0 &&
             dtg::Rd(cameraJump.site+0x16D20,&explicitBlend) &&
             (!explicitBlend || (dtg::Rd(cameraJump.site+0x16D80,&blend) && blend==0)) &&
-            current.Read(cameraJump.site) && dtg::Rd(uintptr_t(pos),&x) && dtg::Rd(uintptr_t(pos)+16,&z) &&
-            cameraJump.Consume(current.site,current.current,now,1u<<Anchor,x,z))
-            reset=1;
+            current.Read(cameraJump.site) && dtg::Rd(uintptr_t(pivot),&x) && dtg::Rd(uintptr_t(pivot)+16,&z) &&
+            cameraJump.Consume(current.site,current.current,now,x,z))
+            speed=cameraJump.cut ? 0.f : 1e6f;
     }
-    cameraFilter[Anchor](state,pos,velocity,step,lag,velocityLag,dt,reset);
+    cameraTransition(state,pivot,look,yaw,pitch,distance,speed,minimum);
 }
 
 inline bool InstallCamera(const MLApi* api,const char* mod) {
     if (!api || api->version<2 || !api->HookCall || !Supported() ||
-        !dtg::Is(0x96D15D,"498d8600580300") ||
+        !dtg::Is(0x96D15D,"498d8600580300") ||            // camera state in the site
         !dtg::Is(0x973FA7,"e8042cfdff") ||
-        !dtg::Is(0x943023,"488d4b60") || !dtg::Is(0x9430A2,"488d8be0000000") ||
-        !dtg::Is(kSmoothCamera,"4881ec98000000c5f811b42480000000") ||
-        !dtg::Is(0x1BAD15D,"80bc24d8000000000f85e5000000") ||
-        !dtg::Is(0x1BAD25B,"c5fd114920c5fd1109")) return false;
-    return api->HookCall(mod,0x943084,kSmoothCamera,(void*)Smooth<0>,(void**)&cameraFilter[0]) && cameraFilter[0] &&
-           api->HookCall(mod,0x9430E9,kSmoothCamera,(void*)Smooth<1>,(void**)&cameraFilter[1]) && cameraFilter[1];
+        !dtg::Is(0x943409,"4c8dbb40020000") ||            // transition state in the camera
+        !dtg::Is(0x943D92,"c5fa11442430c5fa115c2428c57811e3c5f877") || // speed, distance, yaw
+        !dtg::Is(kCameraTransition,"534883ec60c5f811742430c5f8117c2440c57811442450c5fd104140") ||
+        !dtg::Is(0x37313,"c5c25ec5c5fa10ac24a8000000c5d25fc8")) return false; // max(minimum, travel/speed)
+    return api->HookCall(mod,0x943DA5,kCameraTransition,(void*)Transition,(void**)&cameraTransition) && cameraTransition;
 }
 } // namespace vehicle_switch

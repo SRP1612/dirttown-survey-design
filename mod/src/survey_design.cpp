@@ -10328,7 +10328,7 @@ static void MachineShortcuts(uintptr_t site, bool gui, bool escape) {
     if (fleet.current.index != fleet.walker) g_lastMachine = fleet.current;
     static const bool cameraSnap = [] {
         const bool ready=vehicle_switch::InstallCamera(ml,MOD);
-        ml->Log(MOD,"machine switch camera: %s",ready ? "native chase reset verified" : "native transition; chase reset unavailable");
+        ml->Log(MOD,"machine switch camera: %s",ready ? "short transition verified" : "native transition; short transition unavailable");
         return ready;
     }();
     vehicle_switch::cameraJump={};
