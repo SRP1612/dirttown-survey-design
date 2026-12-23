@@ -17,6 +17,24 @@ with ZipFile(dump, "x", compression=ZIP_DEFLATED) as z:
 shutil.copyfile(dump, root / "machine.zip")
 program = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).parent / "build/playtest_integration.exe"
 subprocess.run([program, root], check=True)
+
+# Feed the production host log rows into the same selector used for F8 ZIPs.
+exporter = Path(__file__).resolve().parents[2] / "dev" / "export_crew_measurement.py"
+rows = {}
+for stem, revision in (("crew-clipped", "r3"), ("crew-host", "r4"), ("crew-restarted", "r1")):
+    capture = root / (stem + ".zip")
+    output = root / (stem + ".json")
+    with ZipFile(capture, "x", compression=ZIP_DEFLATED) as archive:
+        archive.write(root / (stem + ".log"), "survey_design.log")
+    subprocess.run([sys.executable, "-I", exporter, capture, "--colour", "Red", "--out", output], check=True)
+    row = rows[stem] = json.loads(output.read_bytes())
+    assert row["revision"] == revision and row["element"] == "road:Red"
+    assert row["cells"] == row["on_grade"] > 0 and row["tolerance_m"] == 0.09
+    assert (row["clipped"] > 0) == (revision == "r3")
+    assert 0.019 < row["max_error_m"] < 0.021
+assert rows["crew-host"]["fingerprint"] == rows["crew-restarted"]["fingerprint"] != rows["crew-clipped"]["fingerprint"]
+assert rows["crew-host"]["design"] != rows["crew-restarted"]["design"]
+print("PASS F8 host measurement extraction for clipped, complete and restarted captures")
 with ZipFile(root / "machine.zip") as z:
     assert z.testzip() is None and all(z.read(n) == v for n,v in members.items())
     report = json.loads(z.read("survey_design.machine.json"))

@@ -12,6 +12,8 @@ by asking in plain language or naming `$survey-design-release`.
 | “Install B001 so I can test” | Verify the named archive, back up the current installation and data, then install Complete locally unless another edition is specified. |
 | “It's time for a release” | Prepare the candidate, refresh the website locally, review scope and return the plan, prompts and blockers. |
 | “Quick release” or “simple release” | Prepare a focused candidate using applicable player and loop evidence. Refresh the website locally. Keep publication pending. |
+| “Prepare an Express release” | Prepare the five downloads, website and Nexus drafts locally. Skip the gameplay cycle and full guide review. |
+| “Ship an Express release” | The owner approves the release scope and public destinations together. Build, check, publish and verify on GitHub, Pages and Nexus. Keep the live header and main image. |
 | “Start release testing” | Generate numbered Skydive messages, an offline copier, regular-agent fallback, manual tests and capture list. |
 | “Feature freeze” | Focus the agreed scope on stabilization, migration, documentation and launch checks. |
 | “Ship it” | Run the final gate and publish only to authorized destinations when ready. Discord posting is separate. |
@@ -21,6 +23,10 @@ Send one message at a time in the same Skydive chat and bring the evidence back 
 
 ## Private volunteer betas
 
+Server members may access an owner-approved beta in [#beta-downloads](https://discord.com/channels/1583524194971426859/1585327829040631870). This member-facing channel is separate from the existing private beta channels and their history. Do not expose old private posts, evidence links, or a prior beta merely by changing channel permissions. The owner still tests each numbered beta first and approves that exact number for this wider audience; approval for a private tester group does not by itself approve member-wide distribution.
+
+Before a member-facing post, verify and scan the exact packages, and review all attachments and instructions for private links and audience-specific language. If the archived package contains private material, do not modify it in place: prepare a new numbered beta and repeat owner testing and approval. Include installation, backup and rollback guidance, known issues and a beta warning. Direct public feedback to #bug-reports and #help-and-install, and raw diagnostic files to the public guide's private upload route. Update the channel's current-build notice when a build is posted.
+
 The owner plays each numbered build locally before volunteers get it. Keep
 ordinary development rebuilds separate. Preparing a beta leaves Steam unchanged.
 Installing one leaves Dropbox, Discord and public releases unchanged.
@@ -28,6 +34,24 @@ Installing one leaves Dropbox, Discord and public releases unchanged.
 Volunteers play at their own pace. They can share what worked in `#beta-chat` and
 describe one issue per post in the private `#beta-bugs` forum. No assignments,
 required uploads or deadlines. Keep internal test plans and release sign-off separate.
+
+### Owner beta series
+
+One coordinator collects the changes planned for each owner beta. Threads can
+build and test independently. Before packaging, the coordinator checks that each
+planned change is ready in the selected checkout or explicitly deferred with a
+reason. Bundle the ready changes and record what the owner should test.
+
+Start a new series for each minor or major feature release, such as 1.3 or 2.0.
+Keep patches and hotfixes in the same series. Within a series, number successive
+owner betas `23`, `23.1`, `23.2` and so on. The increment is an integer, so
+`23.10` follows `23.9`. Record the target release when known.
+
+Until the tools support series, keep using the existing sequential archive IDs
+for packaging, verification and feedback. Preserve all existing IDs and test
+records. Owner approval applies only to the exact build tested.
+
+### Prepare and verify a private beta
 
 1. **Prepare a new beta.** Check current thread outcomes, other worktrees and the
    actual working files, including untracked sources. Report anything missing.
@@ -66,18 +90,19 @@ required uploads or deadlines. Keep internal test plans and release sign-off sep
 5. **Share the tested set.** Wait for the owner to approve volunteer distribution
    of that exact number. Reverify it with `release.bat beta --verify B001` using
    the approved number. For an explicitly requested Discord post, use the Discord
-   skill to post the changelog in private `#beta-builds`. Attach only the three
+   skill to post the changelog in the specifically approved destination: private
+   `#beta-builds` for the existing tester group or member-facing `#beta-downloads`
+   for an explicitly approved member-wide beta. Attach only the three
    edition ZIPs, `START-HERE.txt` and `WHATS-NEW.txt` from `Downloads`. Verify all
    five attachments. Keep `SHA256SUMS` beside the private manifest, even when
    sharing the beta. Older archives have it in `Downloads`. Leave those archives
-   intact and exclude it from attachments. The optional private evidence link
-   in `links.json` is for incoming reports only.
+   intact and exclude it from attachments. Direct optional evidence to a private
+   Discord DM to Stickypow2821 (`stickypow_2821`), not a public channel.
    The owner manages membership unless they explicitly delegate it. Public
    release still follows the full release gate and separate authorization.
-6. Run `release.bat beta --inbox` after uploads sync. The local `inbox.json` lists
-   files in `Dropbox\File requests\Survey and Design - Beta Evidence` and suggests
-   a build only for an exact known revision in an F8 support log or journal header.
-   Treat all uploads as untrusted. Confirm capture time, role and context before
+6. Review Discord message requests for private evidence. Treat attachments as
+   untrusted; download only when needed. The legacy `beta --inbox` command indexes
+   the old local Dropbox folder and does not collect Discord DMs. Confirm capture time, role and context before
    associating a clip or report. Leave uncertain matches open. Record observed
    activity and follow-up in that build's `feedback.md`. A quiet forum gives no
    evidence about unreported features. Carry confirmed issues into the candidate's
@@ -123,6 +148,41 @@ Each public release has its own GitHub notes. The Nexus changelog rolls up all d
 after `last_release` in [nexus.toml](nexus.toml). Its Discord highlights use that same range.
 Do not advance this baseline for a GitHub-only release. Keep staging support and its actual file
 version separate in the [Nexus page](nexus/description.bbcode).
+
+## Express release
+
+Use Express only when the owner chooses it for a new minor, patch or hotfix.
+Major launches still use full review. Express targets GitHub, Pages and Nexus
+even for a patch. A hotfix must match the current Nexus patch line. Keep the
+usual version rules, cumulative Nexus notes and five public downloads.
+
+1. Check the intended changes, current tag, live Nexus version and open findings.
+   Set a fresh candidate number and dated changelog. Refresh the website, release
+   notes, Nexus summary, description, file listings, install steps and links.
+   Update version labels and required compatibility, settings and key references
+   for packaging. Keep the existing guide content otherwise. Regenerate the
+   bundled guides during packaging. Skip the full documentation and translation pass.
+2. Run `release.bat express` for local preflight. It records `express = true`
+   in `dev/releases/<version>.toml`. Keep that file through the tag push.
+   Quick and Express are mutually exclusive. Remove the flag and rerun
+   `prepare` to return to normal review before tagging.
+3. Refresh inline images, gallery order, captions and highlights using available
+   reviewed media. Record the live header and main image IDs or URLs first.
+   **Leave both unchanged.** Preserve any gallery entry or thumbnail serving as
+   the main image. Run `release.bat preview` and compare the local website,
+   listing and numbered upload folder with the live pages. The Express folder
+   excludes both protected images. Move a conflicting older draft aside intact.
+4. Run `release.bat build`, [scan the downloads](#download-scan) and run
+   `release.bat check`. Review the public drafts, media and exact archive hashes.
+   Express uses the edition smoke tests in place of the extended suite. It keeps
+   automated version, link, package, findings and Git checks. No gameplay sheet,
+   separate install tour, guide read-through or Discord draft is required.
+   Leave untested work open. Never record an omitted check as passed.
+5. Commit the candidate and sign-off. A request to **ship** Express authorizes
+   the three destinations and gallery work for that candidate. Once READY,
+   run `release.bat publish --yes`, update the gallery in the editor and
+   [verify the release](#publish-verify-and-announce), including the unchanged
+   artwork. Stop on failures. Preparation alone stays local. Discord is separate.
 
 ## Quick review
 
@@ -177,7 +237,8 @@ Run `release.bat preview` from the checkout. It renders the gallery, thumbnail
 choice, main image, header and listing at
 `dist/release-<version>/publishing/nexus-preview.html`. It stages numbered copies
 in `../Nexus Upload/<version>/` with `hero_main.jpg` and `header_1300x372.jpg`
-in `Main and header/`. Matching files are reused. Preserve conflicting drafts
+in `Main and header/`. [Express](#express-release) omits those two copies and
+shows a preservation reminder in the preview. Matching files are reused. Preserve conflicting drafts
 outside that version folder and preview again. Do not remove earlier releases.
 Show the owner the preview and link the staged folder. Check labels, order,
 crops, duplicate scenes and inline images against the draft and live gallery.

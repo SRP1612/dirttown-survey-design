@@ -75,7 +75,7 @@ Open **Map > Keys F1 > Change keys**. [First-run migration](docs/GUIDE.md#upgrad
 
 [Open an issue](https://github.com/SRP1612/dirttown-survey-design/issues) with your game build, S&D version, edition and steps to reproduce the problem. If it happens in game, press **F8**, then **Esc > OPEN DUMPS FOLDER**.
 
-The ZIP can contain your account ID, screenshots and logs. [Review it for private details](docs/GUIDE.md#f8-debug-dumps-and-bug-reporting) before you [upload it privately to Stickypow via Dropbox](https://www.dropbox.com/request/gxbbn5achicwwceaolnk). Uploads are optional. Include the dump date and time in your report and keep the ZIP and full filename out of public posts.
+The ZIP can contain your account ID, screenshots and logs. [Review it for private details](docs/GUIDE.md#f8-debug-dumps-and-bug-reporting) before you send it in a private Discord DM to Stickypow2821 (username `stickypow_2821`). Sending it is optional. Include the dump date and time in your report and keep the ZIP and full filename out of public posts.
 
 ## Building
 

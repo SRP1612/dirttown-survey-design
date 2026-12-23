@@ -32,7 +32,7 @@ static bool enabled=true, ready=false;
 static int sessionPlayer=-1;
 static uint64_t nextHints=0;
 static syncwire::Wire& Network() { return wire; }
-static bool AutoActive() { return enabled && ready && (sessionPlayer==0 || wire.connected); }
+static bool AutoActive() { return enabled && ready && (sessionPlayer==0 || wire.GuestReady()); }
 static const std::string& AutoRules() {
     static owners::Table last;
     static std::string rules;

@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-142 scenarios cover 84 map event names, 101 settings and 15 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+143 scenarios cover 84 map event names, 101 settings and 15 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -222,8 +222,8 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`design.auto`](checklist/design.toml) · [Automatic sync on Steam](../docs/GUIDE.md#automatic-sync-on-steam) · [sync_log_test](../mod/tests/sync_log_test.cpp), [sync_steam_test](../mod/tests/sync_steam_test.cpp), [sync_wire_test](../mod/tests/sync_wire_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** Use the same beta on two PCs with different local banks and surveys. Join a hosted Game stakes road. Change a bank from 12.5 to 24 degrees and change a colour rule while the survey is transferring. Reconnect in a new slot, pause and resume sync, then leave. Repeat with seven guests and a mixed crew.
-- **Expect** No files are exchanged by hand. The guest follows the new revision and live permissions, waits on differing stakes, and gets matching Original HOST codes after the survey arrives. Disconnect and manual mode restore local values. No guest setting or game stake is overwritten. Guests without S&D can still play.
+- **Try** Use the same beta on two PCs with different local banks and surveys. Join a hosted Game stakes road. Change a bank from 12.5 to 24 degrees and change a colour rule while the survey is transferring. Reconnect in a new slot with sync on, then again while paused on the same loaded site. Resume explicitly, then leave and reload. Repeat with seven guests and a mixed crew.
+- **Expect** Automatic sync follows the current revision and live permissions, waits on differing stakes and gets matching Original HOST codes after transfer. A paused guest changing slots returns to local values and stays paused until resume. A fresh site load starts with sync on. No guest setting or game stake is overwritten. Guests without S&D can still play.
 - **UI and guide capture** Show File > Auto sync, revision and MATCH, live Ctrl+G rules, local quantities during transfer and matching Original HOST codes afterward. Check the waiting and manual states. Hide identities.
 - **Actions and defaults** `DesignSync`, `GroupOwners`
 
@@ -742,6 +742,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Expect** Lift and lower give opposite lift readings that return to neutral on release. Curl alone can change edge height without a lift request. Match the input history to the actual joint angles and edge. S&D stays disarmed. Missing or unsupported input readings leave the check open.
 - **UI and guide capture** Show the parked loader, bucket clearance, grade controls and survey slip before and after each movement. Keep a continuous clip of the releases and pair the bookmarks with their F8 dumps.
 - **Actions and defaults** `playtest mode = off`, `debug bookmark = Alt+End`
+
+### Follow grade while driving the stock loader
+
+[`machine.loader_follow`](checklist/field.toml) · [S&D Contour Tracking (`Ctrl+T`)](../docs/GUIDE.md#sd-contour-tracking-ctrlt) · [loader_height_test](../mod/tests/loader_height_test.cpp), [standalone_smoke](../mod/tests/standalone_smoke.cpp)
+
+- **Try** Use the separate follow-v1 test in TESTING.md. Arm while parked with the suspended standard bucket over a gently rising road. Wait for FOLLOW. Creep along the road, stop, then reverse on the clear path. Compare two correction directions and a neutral interval without rearming.
+- **Expect** Throttle and steering remain manual. Automatic lift follows the selected surface and pass offset, stays armed at grade, and releases on lift, curl, pause, Hold, speed limit, seat or tool change, lost coverage or invalid response. After release the active command reads zero and tracking stays off.
+- **UI and guide capture** Show WAIT, FOLLOW and OFF, both covered tips, the selected road and the operator's override. Match the clip to travel, command, joint and edge samples.
+- **Actions and defaults** `playtest mode = off`, `debug bookmark = Alt+End`, `follow curves = Ctrl+T`
 
 ### Check one parked loader height correction
 

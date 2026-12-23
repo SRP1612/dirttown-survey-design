@@ -99,8 +99,10 @@ class BetaTests(unittest.TestCase):
                  "evidence": "https://www.dropbox.com/request/fixture"}
         (self.private / "links.json").write_text(json.dumps(links))
         beta.prepare_private_files(self.build)
-        for link in links.values():
-            self.assertIn(link, (self.build / "discord-draft.md").read_text("utf-8"))
+        draft = (self.build / "discord-draft.md").read_text("utf-8")
+        self.assertIn(links["downloads"], draft)
+        self.assertNotIn(links["evidence"], draft)
+        self.assertIn("stickypow_2821", draft)
         (self.build / "feedback.md").write_text("private notes")
         beta.prepare_private_files(self.build)
         self.assertEqual((self.build / "feedback.md").read_text(), "private notes")

@@ -103,6 +103,7 @@ class Plan:
     findings: list
     nexus_live_base: str | None = None
     quick: bool = False
+    express: bool = False
 
     @property
     def broad(self):
@@ -141,7 +142,9 @@ class Plan:
         }
 
     def reviews(self):
-        if self.quick:
+        if self.express:
+            rows = []
+        elif self.quick:
             rows = [
                 ("quick-tests", "Cite the tested build and run. Compare intervening changes, check each affected "
                  "workflow and adjacent risks, and record new retests or gaps."),
@@ -157,7 +160,7 @@ class Plan:
             ]
         if self.nexus_base:
             rows.append(("nexus-history", f"Confirm Nexus main file {self.nexus_live_base or self.nexus_base}, cumulative notes since {self.nexus_base} and staging file availability."))
-        if self.broad and not self.quick:
+        if self.broad and not (self.quick or self.express):
             rows.extend([
                 ("full-tour", "Run the full solo regression and exploratory tour. Review captures and retake outdated media."),
                 ("upgrade", "Test Standalone, Complete and the plugin separately. Check clean install, switching editions, upgrade, reload and rollback on copied saves."),
@@ -171,7 +174,7 @@ class Plan:
         return rows
 
 
-def load(version=None):
+def load(version=None, *, select=None):
     version = version or tomllib.loads((ROOT / "mod/mod.toml").read_text("utf-8"))["version"]
     parts(version)
     releases = [v for v in tags() if v != version]
@@ -181,6 +184,16 @@ def load(version=None):
     kind = classify(previous, version)
     path = ROOT / "dev/releases" / f"{version}.toml"
     cfg = tomllib.loads(path.read_text("utf-8")) if path.exists() else {}
+    if select is not None:
+        if select not in ("quick", "express") or cfg.get(select, True) is False:
+            raise ValueError(f"Resolve the conflicting review selection in {path} first.")
+        cfg.setdefault(select, True)
+    quick = cfg.get("quick", False)
+    express = cfg.get("express", False)
+    if type(quick) is not bool or type(express) is not bool or (quick and express):
+        raise ValueError("quick and express must be booleans. Select only one review mode.")
+    if (quick or express) and kind == "major":
+        raise ValueError("Major launches require the full review")
     hotfix = cfg.get("nexus_hotfix", False)
     if type(hotfix) is not bool or (hotfix and kind != "hotfix"):
         raise ValueError("nexus_hotfix is a boolean exception for hotfixes only")
@@ -188,39 +201,37 @@ def load(version=None):
     if live is not None and (not hotfix or live != previous):
         raise ValueError("A pending Nexus publication must be the previous tagged release of a Nexus hotfix")
     base = None
-    if kind in ("major", "minor") or hotfix:
+    if kind in ("major", "minor") or hotfix or express:
         base = tomllib.loads((ROOT / "dev/nexus.toml").read_text("utf-8"))["last_release"]
         parts(base)
         if live and parts(live) <= parts(base):
             raise ValueError("Pending Nexus publication must follow the last verified release")
-        if hotfix and parts(live or base)[:3] != parts(version)[:3]:
+        if kind == "hotfix" and parts(live or base)[:3] != parts(version)[:3]:
             raise ValueError("A Nexus hotfix must target the current Nexus patch line")
-    quick = cfg.get("quick", False)
-    if type(quick) is not bool or (quick and kind == "major"):
-        raise ValueError("quick must be a boolean and major launches require the full review")
-    if set(cfg) - {"nexus_hotfix", "nexus_live_base", "finding", "quick"}:
+    if set(cfg) - {"nexus_hotfix", "nexus_live_base", "finding", "quick", "express"}:
         raise ValueError(f"Unknown release settings in {path}")
     findings = cfg.get("finding", [])
     if not isinstance(findings, list) or any(not isinstance(f, dict) for f in findings):
         raise ValueError(f"Use [[finding]] tables in {path}")
-    return Plan(version, previous, kind, base, findings, live, quick)
+    return Plan(version, previous, kind, base, findings, live, quick, express)
+
+
+def enable_review(plan, mode):
+    """Persist the selection for the same gate on check, publish and tag push."""
+    if plan.version in tags():
+        raise ValueError("Choose a new candidate first. Tagged releases stay unchanged.")
+    selected = load(plan.version, select=mode)
+    path = ROOT / "dev/releases" / f"{plan.version}.toml"
+    source = path.read_bytes() if path.exists() else b""
+    if tomllib.loads(source.decode("utf-8")).get(mode) is True:
+        return selected
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(f"{mode} = true\n".encode() + source)
+    return selected
 
 
 def enable_quick(plan):
-    """Persist the selection for the same gate on check, publish and tag push."""
-    if plan.version in tags():
-        raise ValueError("Choose a new candidate before requesting a quick release. Tagged releases stay unchanged.")
-    if plan.kind == "major":
-        raise ValueError("Major launches require the full review")
-    if plan.quick:
-        return plan
-    path = ROOT / "dev/releases" / f"{plan.version}.toml"
-    source = path.read_bytes() if path.exists() else b""
-    if "quick" in tomllib.loads(source.decode("utf-8")):
-        raise ValueError(f"Explicit quick = false in {path}. Resolve the conflicting selection first.")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(b"quick = true\n" + source)
-    return load(plan.version)
+    return enable_review(plan, "quick")
 
 
 def finding_errors(findings):

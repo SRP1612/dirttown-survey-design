@@ -27,7 +27,7 @@ One list of what comes next. Updated 2026-12-21 from the old `PLAN.md` and far-o
 | Test setup | What to establish |
 | --- | --- |
 | Stock excavator | Compare the original and delivered digging bucket on the same road. Confirm the panel, F8 and limiter agree after locking, re-entry and a tool change. Reject ambiguous mounts. |
-| Stock large wheel loader | Keep guidance by default. Verify the [opt-in parked height test](TESTING.md#parked-loader-height-prototype) with the standard bucket. Compare lift, lower, coast and manual release before considering continuous or moving control. Keep curl manual. |
+| Stock large wheel loader | Keep guidance by default and curl manual. Compare the [parked correction](TESTING.md#parked-loader-height-prototype) and [low-speed follow test](TESTING.md#continuous-loader-height-prototype) with an empty standard bucket. Measure moving response and release before considering loaded operation. |
 | K11 Giant and K8 | Recognize 7.4 m and 5.5 m blades. Compare lift and tilt on a bank. Check angle and pitch separately. |
 | PC900 fixed and quick coupler | Match dig 2.15 m, grade 3.2 m and rock 1.96 m. Repeat after swap and detach. |
 | WA900 | Check GP, rock and volume geometry in game where cut width is absent. Forks must clear the bucket edge. Respect the native servo. |
@@ -40,7 +40,11 @@ One list of what comes next. Updated 2026-12-21 from the old `PLAN.md` and far-o
 The **whole loop in game**: survey, design, stake, grade, check, with no outside program. Civil 3D stays an option
 (export Ctrl+E, import `dt_sticks.py`) for those who have it, but nothing new depends on it.
 
-## Next release: S&D points in multiplayer
+## Major feature · Multiplayer crew coordination
+
+**High priority.** Start with a simulated crew and paired F8 comparisons. Verify surface and quantity agreement, save isolation and read-only guidance. Connect S&D grading records to optional Operations assignments and inspection history. See the [shared workflow and acceptance stages](MULTIPLAYER_PLAN.md#major-feature--multiplayer-crew-coordination). Live multiplayer and blade control remain separate checks.
+
+## Earlier release outline for S&D points in multiplayer
 
 Planned on 2026-12-21. In 1.1 the host edits in S&D points, guests review a read-only snapshot and
 compare ORIGINAL quantities, and crews grade baked colours with native Hold Grade. The bake picker

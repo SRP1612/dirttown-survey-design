@@ -244,7 +244,7 @@ static void Frame(bool gui,bool escape) {
         } else if (ui.sweep.Running()) {
             const auto& b=ui.sweep;
             const auto& a=b.draft[b.axes[b.current]];
-            if (!b.position) ImGui::TextWrapped(m.fixedBlade?"Recording start. Rest is estimated from both limits.":"Recording rest for all axes.");
+            if (!b.position) ImGui::TextWrapped(m.fixedBlade?"Recording start. Both limits set the rest unless you recorded one.":"Recording rest for all axes.");
             else ImGui::TextWrapped("%u / %u   %s   %s",unsigned(b.current+1),unsigned(b.axes.size()),
                 a.label.c_str(),(b.position==1?a.first:a.second).c_str());
             ImGui::TextWrapped("%s   /   %u samples",b.phase==Sweep::Move?"Moving":b.phase==Sweep::Settle?"Settling":"Waiting for F8",ui.samples.count);

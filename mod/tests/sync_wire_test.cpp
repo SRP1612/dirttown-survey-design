@@ -198,6 +198,39 @@ void invalidAndBackpressure() {
     assert(guest.design && guest.design->size() == 512*1024 && guest.rules == "valid");
 }
 
+void queuedRevision() {
+    Network n;
+    auto& host=n.wires[1];
+    auto& guest=n.wires[2];
+    host.Publish(blob(20,'A'),{},"old");
+    n.step(5);
+    assert(guest.GuestReady() && guest.design && guest.rules=="old");
+    // Queue a full batch of host heartbeats, then an edit. The receive
+    // budget must not turn the last old heartbeat into a current view.
+    auto& q=n.links[2].queue;
+    n.now+=1000;
+    host.Tick(n.links[1],n.now);
+    assert(q.size()==1);
+    const auto heartbeat=q.front();
+    q.assign(32,heartbeat);
+    host.Publish(blob(30,'B'),{},"new");
+    n.step();
+    assert(guest.connected && !guest.GuestReady() && !q.empty());
+    n.step();
+    assert(guest.GuestReady() && guest.design && *guest.design==std::string(30,'B') && guest.rules=="new");
+
+    // Exactly 32 messages delay presentation by one poll even with no edit.
+    n.step(2);
+    n.now+=1000;
+    host.Tick(n.links[1],n.now);
+    assert(q.size()==1);
+    const auto latest=q.front();
+    q.assign(32,latest);
+    guest.Tick(n.links[2],n.now);
+    assert(!guest.GuestReady() && q.empty());
+    n.step();
+    assert(guest.GuestReady() && guest.rules=="new");
+}
 void delayedSurvey() {
     Network n;
     Wire& host = n.wires[1]; Wire& guest = n.wires[2];
@@ -235,6 +268,7 @@ int main() {
     live();
     reconnect();
     invalidAndBackpressure();
+    queuedRevision();
     delayedSurvey();
     silentPeers();
     std::cout << "Auto-sync wire tests passed\n";

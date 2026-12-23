@@ -19,6 +19,12 @@ and the current candidate's approved destinations. Run commands from the checkou
 
 ## Change the gallery when authorized
 
+**Express exception.** Before any edits, record the public header and main
+image IDs or URLs. Keep both unchanged. Skip the replacement step below and
+preserve any primary image shared with the gallery or thumbnail. Verify both
+after saving. If a gallery action would replace either image, leave that action
+pending and report it.
+
 1. The release API updates the listing and files. Use the signed-in mod editor's
    Media section for images. Refresh after the API update. Compare the approved
    preview with live IDs, captions and order. Reuse the prior local originals and
@@ -34,7 +40,7 @@ and the current candidate's approved destinations. Run commands from the checkou
    can land out of order, and Nexus can recompress them. A reduced-size visual
    comparison helps match files when hashes differ.
 4. Select the intended gallery image as thumbnail. Nexus may move it to the front.
-   Replace the header separately and confirm the crop. Save each title against
+   Outside Express, replace the header separately when requested and confirm the crop. Save each title against
    its matched image. Prefer **Hide from gallery** for superseded author images.
    Leave user submissions and their settings alone. If drag ordering fails,
    **Show in gallery** can append a hidden image. Verify the resulting order.

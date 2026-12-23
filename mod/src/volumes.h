@@ -55,6 +55,7 @@ struct Totals {
     size_t missing = 0;                     // footprint cells with no ground reading (not in cut / fill)
     size_t missingBand = 0;                 // cells beside the footprint (slope reach) with no ground reading
     size_t clipped = 0;                     // slope cells still not daylighted at maxReach: volumes are short
+    double maxFootprintError = 0;           // m, includes cells on grade and excludes side slopes
     double Net() const { return cut - fill; }                       // + = spoil to haul away, - = to bring in
     double NetTonnes() const { return cutTonnes - fillTonnes; }
     double Tonnes() const { return cutTonnes + fillTonnes; }        // all the earth that has to be moved
@@ -64,6 +65,7 @@ struct Totals {
         maxCut = std::max(maxCut, t.maxCut); maxFill = std::max(maxFill, t.maxFill);
         onGrade += t.onGrade; unfinishedCut += t.unfinishedCut; unfinishedFill += t.unfinishedFill;
         cells += t.cells; missing += t.missing; missingBand += t.missingBand; clipped += t.clipped;
+        maxFootprintError = std::max(maxFootprintError, t.maxFootprintError);
     }
 };
 struct FeatureReport : Totals {
@@ -76,6 +78,7 @@ struct Report {
     std::vector<Probe> probes;
     size_t seen = 0;
     std::chrono::steady_clock::time_point completed{};
+    int64_t startedMs = 0;                  // Unix milliseconds for Remaining evidence
     void Observe(Probe point) {
         ++seen;
         if (probes.size() < 512) { probes.push_back(point); return; }
@@ -343,6 +346,10 @@ public:
     bool Start(const stake::Design& d, const Params& pr = Params(), const stake::Design* controls = nullptr,
                const std::vector<std::vector<double>>* sections = nullptr) {
         Cancel();
+        if (pr.remaining) {
+            r_.startedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::system_clock::now().time_since_epoch()).count();
+        }
         s_.Set(d, pr);
         const Params& p = s_.Used();
         r_.f.resize(d.f.size());
@@ -484,13 +491,16 @@ private:
             if (valid && p.remaining) r_.Observe({float(x), float(z), g});
             Record(f, station, x, z, [&](Totals& t) {
                 t.cells++; t.area += a;
-                if (!valid) { ++t.missing; return; }
-                if (!(p.remaining && std::fabs(g - y) <= p.tolerance)) Add(t, g - y, a);   // consistent with Completion()
-                switch (Classify(g, y, p.tolerance)) {
+                const auto grade = valid ? Classify(g, y, p.tolerance) : Grade::Missing;
+                if (grade == Grade::Missing) { ++t.missing; return; }
+                const double depth = g - y;
+                t.maxFootprintError = std::max(t.maxFootprintError, std::fabs(depth));
+                if (!p.remaining || grade != Grade::OnGrade) Add(t, depth, a);
+                switch (grade) {
                     case Grade::OnGrade: ++t.onGrade; break;
                     case Grade::Cut: ++t.unfinishedCut; break;
                     case Grade::Fill: ++t.unfinishedFill; break;
-                    default: ++t.missing; break;
+                    case Grade::Missing: break;
                 }
             });
             return true;

@@ -252,6 +252,17 @@ settings = ["playtest mode", "debug bookmark", "follow curves"]
 tests = ["mod/tests/loader_height_test.cpp", "mod/tests/standalone_smoke.cpp"]
 
 [[case]]
+id = "machine.loader_follow"
+title = "Follow grade while driving the stock loader"
+example = "Use the separate follow-v1 test in TESTING.md. Arm while parked with the suspended standard bucket over a gently rising road. Wait for FOLLOW. Creep along the road, stop, then reverse on the clear path. Compare two correction directions and a neutral interval without rearming."
+expect = "Throttle and steering remain manual. Automatic lift follows the selected surface and pass offset, stays armed at grade, and releases on lift, curl, pause, Hold, speed limit, seat or tool change, lost coverage or invalid response. After release the active command reads zero and tracking stays off."
+ui = "Show WAIT, FOLLOW and OFF, both covered tips, the selected road and the operator's override. Match the clip to travel, command, joint and edge samples."
+guide = "S&D Contour Tracking (`Ctrl+T`)"
+events = []
+settings = ["playtest mode", "debug bookmark", "follow curves"]
+tests = ["mod/tests/loader_height_test.cpp", "mod/tests/standalone_smoke.cpp"]
+
+[[case]]
 id = "machine.temporary"
 title = "Experimental temporary road"
 example = "In a disposable supported solo dozer fixture with empty groups, map closed, S&D points and Game Hold off, toggle the temporary road on and off."

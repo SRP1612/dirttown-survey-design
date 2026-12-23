@@ -19,6 +19,7 @@ static bool loaded, available;
 static int accepted, sent, released;
 static uint64_t remote = 1;
 static Message pending{};
+static int repeats=0;
 static Identity SteamId(uint64_t value) {
     Identity result{};
     result.bytes[0] = 16;
@@ -57,7 +58,8 @@ static int Receive(void*, int channel, Message** out, int count) {
 }
 static void Release(Message* m) {
     assert(m == &pending && pending.data);
-    pending = {};
+    if (repeats) --repeats;
+    else pending = {};
     ++released;
 }
 static void* Service() { return &local; }
@@ -108,6 +110,11 @@ int main() {
     assert((link.peers == std::vector<uint64_t>{9,42}));
     assert(!queue(43) && !queue(44) && !queue(45) && !queue(99));
     assert(queue(42) && sender == 42 && released == 10);
+    // Four discarded messages consume a slot without masquerading as a
+    // drained queue or repeating the last authenticated sender's bytes.
+    repeats=3;
+    assert(queue(99) && sender==0 && data.empty() && released==14);
+    assert(!link.Receive(sender,data));
     assert(!link.Update(-1,1102) && !link.Send(9,bytes) && link.peers.empty());
     puts("Steam sync adapter checks passed");
 }

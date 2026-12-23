@@ -2,8 +2,67 @@
 #include <cassert>
 #include <iostream>
 
+static void Fingerprints() {
+    using namespace design_sync;
+    std::vector<stake::Stick> groups[8];
+    groups[0] = {{0,0,1,1,0,1},{9,0,2,2,0,2},{9,9,3,3,0,3}};
+    groups[1] = {{1,2,3,4,0,1},{4,5,6,7,0,2},{7,9,8,1,0,3}};
+    const auto key = [](int area,uint32_t id) { return (uint64_t(area)+1)<<32 | id; };
+    Design d;
+    d.banks[key(0,2)] = 5; d.banks[key(1,2)] = 6;
+    d.widths[bank::RoadWidthKey(1,1,2)] = 7;
+    const auto road = [&](const Design& view) { return ElementId(Identify(groups,3),view,1,false); };
+    const auto pad = [&](const Design& view) { return ElementId(Identify(groups,1),view,1,true); };
+    const auto was = road(d), padWas = pad(d);
+    assert(was && padWas && was!=padWas && was!=ElementId(Identify(groups,3),d,0,false));
+    assert(!ElementId(Identify(groups,3),d,2,false) && !ElementId(Identify(groups,3),d,8,false));
+
+    // Another colour, storage order, tolerance and measuring grid leave it alone.
+    auto other = d;
+    other.banks[key(0,2)] = 9; other.radii[key(0,2)] = 20;
+    other.widths[bank::RoadWidthKey(0,1,2)] = 9;
+    other.loops.on[0] = true; other.loops.ids[0] = {1,2,3};
+    other.paths.col[0].manual = true;
+    other.trim = 20; other.tolerance = .2; other.cell = 1; other.density = 2;
+    assert(road(other)==was);
+    groups[0][1].mark += 1; groups[0].pop_back();
+    std::reverse(groups[1].begin(),groups[1].end());
+    assert(road(d)==was && pad(d)==padWas);
+
+    // Every input that shapes this road changes it.
+    const auto changed = [&](auto edit) { auto view=d; edit(view); return road(view)!=was; };
+    assert(changed([](Design& v){ v.curves=false; }) && changed([](Design& v){ v.smooth=false; }));
+    for (auto field : {&Design::radius,&Design::spacing,&Design::width,&Design::half,&Design::bank,
+            &Design::maxBank,&Design::speed,&Design::runoff,&Design::tangent,&Design::vertical,
+            &Design::length,&Design::cut,&Design::fill,&Design::reach})
+        assert(changed([&](Design& v){ v.*field += .5; }));
+    for (auto field : {&Design::radii,&Design::banks,&Design::grades,&Design::verticals})
+        assert(changed([&](Design& v){ (v.*field)[key(1,2)] = 11; }));
+    assert(changed([](Design& v){ v.widths[bank::RoadWidthKey(1,2,3)] = 8; }));
+    assert(changed([](Design& v){ v.loops.on[1] = true; v.loops.ids[1] = {1,2,3}; }));
+    assert(changed([](Design& v){ v.paths.col[1].manual = true; v.paths.col[1].unlinked = {2}; }));
+
+    // Road settings never shape a pad. Its edge trim and slopes do.
+    auto view = d;
+    view.radius = 30; view.width = 9; view.banks[key(1,2)] = 9;
+    assert(pad(view)==padWas);
+    for (auto field : {&Design::trim,&Design::cut,&Design::fill,&Design::reach}) {
+        view = d; view.*field += 3;
+        assert(pad(view)!=padWas);
+    }
+    for (auto field : {&stake::Stick::x,&stake::Stick::z,&stake::Stick::mark}) {
+        auto& value = groups[1][0].*field;
+        const auto old = value;
+        value += .01f;
+        assert(road(d)!=was && pad(d)!=padWas);
+        value = old;
+    }
+    assert(road(d)==was);
+}
+
 int main() {
     using namespace design_sync;
+    Fingerprints();
     std::vector<stake::Stick> groups[8];
     auto& blue = groups[1];
     blue = {{1,2,3,4,0,7},{4,5,6,7,0,8},{7,9,8,1,0,9}};

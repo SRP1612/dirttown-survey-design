@@ -18,6 +18,9 @@ static HWND FixtureWindow() { return fixtureFocus; }
 
 static void IgnoreLog(const char*, const char*, ...) {}
 #define REQUIRE(expr) do { if (!(expr)) { printf("FAIL %d: %s\n", __LINE__, #expr); return 1; } } while (0)
+#ifdef SURVEY_CREW_LAB
+#include "crew_lab_ui_test.h"
+#endif
 // The game keeps its stick rules after the eight colours and the mod reads the minimum gap there (MinGap).
 // Fake colours need room for it, or that read returns whatever sits next on the stack.
 constexpr size_t kGameAreas = (0x448 + sizeof(float) + sizeof(Area) - 1) / sizeof(Area);
@@ -244,6 +247,80 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
             return true;
         };
         auto transfer = [&] { return frame() && coop::io.Flush(5000) && frame(); };
+#ifdef SURVEY_CREW_LAB
+        {
+            // Real LiveSticks and RefreshGeometry, with the loader still reporting solo.
+            const auto hostSession = api.Session;
+            const auto permissions = mpown::g_table;
+            const auto priorSave = g_atSave;
+            g_atSave = "crew_lab";
+            const auto rulesFile = SaveFile("_owners.txt");
+            std::filesystem::create_directories(std::filesystem::path(W(rulesFile)).parent_path());
+            const std::string savedRules = "enforce = on\nRed = 1\n";
+            REQUIRE(mpown::WriteText(rulesFile, savedRules));
+            api.Session = [](int*) { return 0; };
+            uint64_t now = 100;
+            crewlab::Advance(true, true, now);
+            auto& m = crewlab::mirror;
+            REQUIRE(crewlab::open && !m.design);
+            REQUIRE(m.host.rules.on && m.host.rules.mask[0] == (1u << 1));
+            for (auto& guest : m.controls.config) guest.join = true;
+            m.controls.overrideRules = true;
+            m.controls.rules.on = true;
+            m.controls.rules.mask[0] = 1u << 2;
+            auto step = [&]() {
+                if (!frame()) return false;
+                crewlab::Advance(true, false, now += 16);
+                return crewlab::open && !coop::Active() && !coop::Network().connected && !coop::viewing;
+            };
+            for (int i=0; i<24; ++i) REQUIRE(step());
+            REQUIRE(m.host.design.revision == 1 && m.host.design.ground && m.host.design.width == 7);
+            const auto attachment = m.survey;
+            for (const auto& guest : m.lab.guests)
+                REQUIRE(guest.ready && guest.hasSurvey && guest.rules == m.controls.rules &&
+                        guest.design.geometry == g_projSig && guest.design.width == 7);
+            m.controls.config[1].paused = true;
+            g_roadWidth = 8;
+            for (int i=0; i<24; ++i) REQUIRE(step());
+            REQUIRE(m.survey == attachment && m.host.design.revision > 1);
+            REQUIRE(m.lab.guests[0].design.width == 8 && m.lab.guests[1].design.width == 7);
+            REQUIRE(!m.lab.guests[1].ready && m.lab.guests[2].design.width == 8);
+            g_roadWidth = 7;
+            g_importBusy = true;
+            REQUIRE(step() && !m.design && !m.host.design.revision);
+            g_importBusy = false;
+            g_clearBusy = true;
+            REQUIRE(step() && !m.design);
+            g_clearBusy = false;
+            REQUIRE(step() && m.design && m.host.design.width == 7);
+            g_map.tolerance = 1;
+            REQUIRE(step() && !m.design && m.rejectedGeometry);
+            REQUIRE(step() && !m.design && m.rejectedGeometry);
+            g_map.tolerance = .09;
+            REQUIRE(step() && m.design && !m.rejectedGeometry);
+            std::string unchanged;
+            REQUIRE(mpown::ReadText(rulesFile, &unchanged) && unchanged == savedRules);
+            std::string log;
+            LogCoopStakes(log);
+            REQUIRE(log == "Session: solo\n" && !settingWrites && !splitCalls && mpown::g_table == permissions);
+            api.Session = hostSession;
+            crewlab::Advance(true, false, now += 16);
+            REQUIRE(!crewlab::open && !m.controls.overrideRules && !m.lab.guests[0].hasRules);
+            crewlab::Advance(true, true, now += 16);
+            REQUIRE(!crewlab::open);
+            api.Session = nullptr;
+            crewlab::Advance(true, true, now += 16);
+            REQUIRE(!crewlab::open);
+            api.Session = [](int*) { return 0; };
+            crewlab::Advance(true, true, now += 16);
+            REQUIRE(crewlab::open);
+            g_atSave = priorSave;
+            crewlab::Advance(true, false, now += 16);
+            REQUIRE(!crewlab::open && !m.host.rules.on);
+            api.Session = hostSession;
+            puts("PASS Crew Lab solo mirror, transfer, live edit, isolation and online shutoff");
+        }
+#endif
         mapview::MapEvent event{mapview::MapEvent::DesignSync};
         auto readFile = [](const std::string& name) {
             std::ifstream file(W(name),std::ios::binary);
@@ -321,10 +398,22 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
         REQUIRE(frame() && !coop::Active() && g_bankE[key]==1);
         event.name="manual"; MapEdit(event);
         REQUIRE(!coop::enabled && !coop::ready);
+        // A new guest slot invalidates the old overlay without opting back in.
+        coop::state.player=4;
+        api.Session=[](int* p){ *p=2; return 1; };
+        coop::PollNetwork(100);
+        REQUIRE(!coop::Active() && !coop::enabled && !coop::ready && coop::sessionPlayer==2);
+        api.Session=[](int*){ return 0; };
+        coop::PollNetwork(200);
+        api.Session=[](int* p){ *p=3; return 1; };
+        coop::PollNetwork(300);
+        REQUIRE(!coop::enabled && !coop::ready && coop::sessionPlayer==3);
         event.name="auto"; MapEdit(event);
         REQUIRE(coop::enabled);
+        event.name="manual"; MapEdit(event);
         g_atSite="sync_fixture";
         coop::ResetSession();
+        REQUIRE(coop::enabled && !coop::Active() && coop::sessionPlayer==-1);
         api.Session=[](int* p){ *p=0; return 1; };
         g_bankE[key]=bank::DegToPct(12.5);
         event.name = "export"; MapEdit(event);
@@ -355,8 +444,91 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
         };
         const auto hostTotal=measure();
         REQUIRE(hostTotal.cut>0 && hostTotal.missing>0);
+        // F8 may carry a completed Remaining job for the published host road.
+        // Simulate grading to within two centimetres of the actual banked surface.
+        const vol::Ground finishedRoad=[](float x,float z,float* y) {
+            double target=0;
+            if (!g_proj.Height(0,x,z,&target)) return false;
+            *y=float(target+.02);
+            return true;
+        };
+        auto capture=[&](const vol::Ground& ground) {
+            std::string log="S&D F8 excerpt | Plugin | revision synthetic | host fixture\n";
+            const auto savedSite=g_site;
+            g_site=uintptr_t(bytes);
+            LogCoopStakes(log,ground);
+            g_site=savedSite;
+            return log;
+        };
+        auto withheld=[&] { return capture(finishedRoad).find("Crew measurement: ")==std::string::npos; };
+        REQUIRE(withheld());
+        VolumesKey();
+        REQUIRE(g_volCurrent.Running() && withheld());
+        while (g_volCurrent.Running()) g_volCurrent.Step(finishedRoad,10000);
+        const auto& result=g_volCurrent.Result().total;
+        REQUIRE(g_volCurrent.Done() && result.cells && !result.missing && result.onGrade==result.cells);
+        const auto measured=capture(finishedRoad);
+        REQUIRE(measured.find("Crew measurement: ")!=measured.npos);
+        REQUIRE(measured.find("road:Red")!=measured.npos);
+        REQUIRE(measured.find("sync_fixture")==measured.npos);
+        REQUIRE(result.clipped>0);
+        std::ofstream(W(root+"\\crew-clipped.log"),std::ios::binary)<<measured;
+        REQUIRE(capture([](float,float,float*){ return false; }).find("Crew measurement: ")==measured.npos);
+        REQUIRE(capture([&](float x,float z,float* y) {
+            if (!finishedRoad(x,z,y)) return false;
+            *y+=.01f;
+            return true;
+        }).find("Crew measurement: ")==measured.npos);
+        const auto publishedRevision=coop::state.revision;
+        ++coop::state.revision;
+        REQUIRE(withheld());
+        coop::state.revision=publishedRevision;
+        pool[0][2].z+=1;
+        REQUIRE(withheld());
+        pool[0][2].z-=1;
+        api.Session=[](int* p){ *p=3; return 1; };
+        REQUIRE(withheld());
+        api.Session=[](int* p){ *p=0; return 1; };
+        REQUIRE(!withheld());
+        VolumesKey();
+        REQUIRE(!g_volOn && withheld());
+        puts("PASS published host Remaining inspection and stale, guest or unreadable evidence");
         const auto second = readFile(coop::state.path);
         REQUIRE(coop::state.path!=firstPath && readFile(firstPath)==first && second.starts_with(design_sync::kBundle));
+        // Publish a footprint-only scope separately. Removing the slope
+        // search changes the design revision, never the old inspection.
+        g_cutSlope=g_fillSlope=0;
+        MapEdit(event);
+        REQUIRE(transfer() && coop::Published() && coop::state.revision==4);
+        VolumesKey();
+        while (g_volCurrent.Running()) g_volCurrent.Step(finishedRoad,10000);
+        const auto& footprint=g_volCurrent.Result().total;
+        REQUIRE(g_volCurrent.Done() && footprint.cells && !footprint.missing && !footprint.clipped);
+        REQUIRE(footprint.maxFootprintError>.019 && footprint.maxFootprintError<.021);
+        const auto clean=capture(finishedRoad);
+        REQUIRE(clean.find("Crew measurement: ")!=clean.npos);
+        std::ofstream(W(root+"\\crew-host.log"),std::ios::binary)<<clean;
+        VolumesKey();
+        // The fingerprint follows the road. A new sharing session changes the
+        // code and restarts the revision, and only a road edit changes the road.
+        const auto field=[](const std::string& log,const char* name) {
+            const auto at=log.find("\""+std::string(name)+"\":\"");
+            if (at==log.npos) return std::string{};
+            const auto from=at+strlen(name)+4;
+            return log.substr(from,log.find('"',from)-from);
+        };
+        const auto roadId=field(clean,"fingerprint"), sessionCode=field(clean,"design");
+        REQUIRE(roadId.size()==16 && roadId!=field(measured,"fingerprint"));
+        coop::Stop();
+        MapEdit(event);
+        REQUIRE(transfer() && coop::Published() && coop::state.revision==1);
+        VolumesKey();
+        while (g_volCurrent.Running()) g_volCurrent.Step(finishedRoad,10000);
+        const auto restarted=capture(finishedRoad);
+        REQUIRE(field(restarted,"fingerprint")==roadId && field(restarted,"revision")=="r1");
+        REQUIRE(field(restarted,"design")!=sessionCode);
+        std::ofstream(W(root+"\\crew-restarted.log"),std::ios::binary)<<restarted;
+        VolumesKey();
         coop::Stop();
         api.Session = [](int* p){ *p=2; return 1; };
         MapEdit(event); REQUIRE(!coop::Active());
@@ -1555,8 +1727,13 @@ static int TestTrackingNoTickGuard() {
     return 0;
 }
 
+#include "crew_save_isolation.h"
+
 int wmain(int argc, wchar_t** argv) {
     REQUIRE(argc == 2);
+#ifdef SURVEY_CREW_LAB
+    REQUIRE(TestCrewLabUi() == 0);
+#endif
     MLApi api{};
     api.Log = IgnoreLog;
     api.FreeMouse = [](const char*, int) {}; // source changes reset radial capture on an open map
@@ -1963,6 +2140,24 @@ key="I / K"
         REQUIRE(ui.review && !ui.sweep.Running() && !contour::probe.load() && !ui.limiter);
         REQUIRE(ui.samples.count==3 && FullTravel(m.axes[0]) && Limiter(m).mode==grade_profile::Mode::Limit);
         REQUIRE(ui.results.at("arm")=="Matched declared limits");
+        {   // A fixed blade keeps the player's rest. The sweep's start pose never replaces it.
+            const auto before=ui;
+            m.fixedBlade=true;
+            auto& arm=m.axes[0];
+            auto sweep=[&] {
+                begin();take(5);take(-40);take(60);
+                REQUIRE(!ui.sweep.Running() && FullTravel(arm));
+            };
+            arm.Clear();sweep();
+            REQUIRE(arm.estimated && arm.value[0]==10);
+            arm.Set(0,22,false);sweep();
+            REQUIRE(!arm.estimated && arm.value[0]==22 && !(arm.manual&1));
+            arm.Set(0,-7,true);sweep();
+            REQUIRE(!arm.estimated && arm.value[0]==-7 && (arm.manual&1));
+            arm.Set(0,90,true);sweep(); // outside the measured travel
+            REQUIRE(arm.estimated && arm.value[0]==10 && !(arm.manual&1));
+            ui=before;
+        }
         const string json=MachineReport().Json();
         REQUIRE(json.find("J / K")!=string::npos && json.find("sd.machine.v1")!=string::npos);
         PutFile(fixtureRoot+"\\machine.json",json,false);
@@ -2811,6 +3006,7 @@ key="I / K"
     load("copy");
     REQUIRE(!g_independent && !g_projectLoaded && !g_follow && !g_restorePoints);
     puts("design source restore, legacy saves, multiplayer, Save As and invalid project: ok");
+    REQUIRE(TestCrewSaveIsolation(fixtureRoot, load, online, sessionPlayer) == 0);
 
     load("first");
     REQUIRE(g_independent && independent::Encode(p) == bytes);

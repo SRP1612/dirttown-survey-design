@@ -32,6 +32,24 @@ Use `machine.loader_height` only for an approved powered test in an isolated sol
 
 Pair the clip with `debug_loader` and `debug_tracking_stop`. Compare `sd_lift_command` (signed S&D contribution), `sd_lift_steps` (cumulative nonzero calls) and `sd_lift_error_m` (positive requests lift) with neutral player inputs, joint response and edge height. A sampled zero can miss a short command. Confirm motion and release independently. Entry requires a gap within 12 cm and a nearly level edge. Demand is capped at 12% and ends within 12 mm of target or on a guard. These are prototype limits, not a measured accuracy claim.
 
+## Continuous loader height prototype
+
+Use `machine.loader_follow` in a separately approved, isolated solo test with debug recording and `SD_LOADER_HEIGHT_TEST=follow-v1` set only for that process. Ordinary launches keep guidance. The parked flag still selects one correction. Use the stock large wheel loader and empty standard bucket. Leave native Hold and float off.
+
+1. Choose clear, level ground and one wide, straight S&D road. Use zero crossfall and a longitudinal rise of 2% or less. Start with the whole bucket suspended near design height, including any pass offset. Leave enough clearance for the entire run. Avoid crowned or banked lanes, junctions and pads. A pad top cannot arm FOLLOW, and switching to another road or leaving the current surface ends it.
+2. Park with neutral controls. Press the tracking action once. Wait for FOLLOW after the 0.2 second stationary check. Creep forward at 1 m/s or less, stop, and reverse along the same clear path. Verify upward and downward response, a neutral interval at grade and continued tracking with no second press. Steering and travel remain manual.
+3. On separate attempts check manual lift, curl and pause. Expect OFF and no automatic restart. Verify full coverage and release at a shoulder on a clear fixture. Stop on unexpected movement, missing evidence or unreliable control. Use the tracking action again to disarm if needed.
+
+The controller stops commanding inside 8 mm and starts another stroke at 15 mm. It limits lift to 12% and disengages beyond 12 cm of error, excessive tip mismatch, discontinuous coverage, stalled or wrong-way arm motion, stale steps or more than 2 m/s of horizontal cutting-edge travel. The speed limit measures the edge, so steering also contributes. These are test limits.
+
+**Roll and crossfall.** During entry and travel the bucket tips may differ in height by at most 25 mm. The spread of the two tip and centre clearances must also stay within 25 mm. Across 2.7198 m this is about 0.92% (0.53 degrees) of bucket roll on a level road or crossfall under a level bucket. Use the millimetre limit at the boundary. Even a small steering roll can end a run.
+
+**Speed and grade.** On a level chassis the rise rate required in m/s is travel speed times longitudinal grade as a fraction. Keep this at or below 0.02 m/s for the first test (1 m/s at 2%). The synthetic replay assumes 1.25 m/s at full lift, so 12% demand provides 0.15 m/s. At 1.5 m/s on 12% the road rises at 0.18 m/s, enough to fall behind and release even below the travel cutoff. Actual gain and chassis motion under throttle still need measurement.
+
+Review `debug_loader` with `debug_tracking_stop`. Compare `sd_lift_mode`, `sd_edge_speed_mps`, `sd_lift_error_m`, `sd_lift_steps` and `sd_follow_guard`. Check `sd_lift_gain` (game hydraulic multiplier) and `sd_lift_dt_s` on the current call. The last successful geometry sample supplies `sd_last_plus_error_m`, `sd_last_minus_error_m` and `sd_last_roll_deg`. These may predate a rejected step and are null before the first sample.
+
+Both prototypes report `sd_lift_armed` and the current `sd_lift_command`. During WAIT the moving mode is armed with `sd_follow_ready=false` and F8 following off. The command reads zero after cancellation even when pause prevents another hydraulic call. `sd_lift_last_applied` retains the last nonzero contribution for comparison. Use joint angles and edge travel to check actual motion.
+
 ## Startup vehicle profiles
 
 Run `.\mod\tests\one_test.bat vehicle_catalog` to check revision changes, estimate provenance, matching presets, missing files and duplicate IDs. After `.\mod\build.bat both`, run `.\mod\tests\standalone_smoke.bat` to test startup in a disposable account. It exercises manual and Workshop packs, separate ZIP candidates, unchanged restarts, removal and preservation of an existing calibration.
@@ -1185,6 +1203,9 @@ A road of 3+ sticks with a bend (e.g. the screenshot's R1-R2-R3), Cut / fill on 
 - [ ] MP-REJOIN. With two guests, one drops its connection and returns, then leaves and a third player joins. Kick one player
       and repeat. Each S&D guest must reach MATCH without the host rehosting. Include a joiner who downloads mods first.
       Repeat once on a custom map whose folder name differs from its title.
+      On the same loaded site, open a manual snapshot and change guest slots while paused. Expect local view and
+      Auto sync still off. Resume explicitly and check the current bank, rules and survey. A fresh load starts on.
+      Have the host edit during a slow join. Check the guest waits through queued updates and reaches the current revision.
 - [ ] MP-AUTO. Host a test copy with Game stakes. Join using the same beta without exchanging files.
       Confirm File > Auto sync is on and the guest sees Design view MATCH. Change only a bank and a colour rule.
       Check the revision, the guest bank and live Ctrl+G rules. Compare Original HOST codes and quantities after

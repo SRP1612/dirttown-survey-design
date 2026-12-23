@@ -73,6 +73,7 @@ class Wire {
 
     // Guest side. Partial bytes never escape until the whole item is present.
     uint64_t nonce = 0, heard = 0, nextAck = 0;
+    bool catchingUp = false;
     List have{};
     std::array<std::shared_ptr<std::string>, Count> partial;
     void clear(unsigned i) {
@@ -224,6 +225,9 @@ public:
     bool connected = false;
     uint64_t epoch = 0, revision = 0, surveyRevision = 0, rulesRevision = 0;
 
+    // A full receive batch may end on a complete but superseded revision.
+    // Keep acknowledging bytes, but wait for a short batch before showing it.
+    bool GuestReady() const { return connected && !catchingUp; }
     void Reset() { *this = Wire{}; }
     void PublishRules(const std::string& permissions) {
         if (permissions.empty() || permissions.size() > limit[Rules]) publish(Rules,{});
@@ -254,7 +258,9 @@ public:
         else if (connected && (!present(owner) || now-heard >= timeout)) rejoin();
         uint64_t id = 0;
         std::string message;
-        for (int i=0; i<32 && link.Receive(id,message); ++i)
+        constexpr int batch = 32;
+        int received = 0;
+        for (; received<batch && link.Receive(id,message); ++received)
             if (present(id)) read(id,message,now);
         if (local == owner) {
             send(link,now);
@@ -264,10 +270,11 @@ public:
                 status="Connected guests: "+std::to_string(count);
             }
         } else {
+            catchingUp = received == batch;
             if (present(owner) && now >= nextAck && link.Send(owner,packet(epoch ? Ack : Hello,nonce,epoch,have)))
                 nextAck = now+pulse;
             status = !connected ? "Waiting for host" :
-                have[Design] != items[Design] ? "Receiving design" :
+                catchingUp || have[Design] != items[Design] ? "Receiving design" :
                 have[Survey] != items[Survey] && items[Survey].size ?
                     "Receiving survey "+std::to_string(100ull*have[Survey].size/items[Survey].size)+"%" : "Connected";
         }

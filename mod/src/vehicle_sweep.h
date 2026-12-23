@@ -92,6 +92,18 @@ static void BeginMove(uint64_t now,const trial::Edge& edge) {
     // Require a neutral read through the real step before applying a command.
     contour::probe.store(std::move(p));
 }
+// A sweep starts wherever the blade happens to sit. Keep a rest the player
+// recorded or typed. Otherwise use the midpoint of two confirmed stops.
+static void SetSweepRest(Axis& a,const Axis& saved) {
+    if (a.seen!=7) return;
+    const bool typed=saved.manual&1;
+    if (typed || ((saved.seen&1) && !saved.estimated && a.AtStops())) {
+        auto kept=a;
+        kept.Set(0,saved.value[0],typed);
+        if (kept.Valid()) {a=kept;return;}
+    }
+    a.EstimateRest();
+}
 static void CompleteSweep() {
     auto& b=ui.sweep;
     const bool requested=b.target!=0;
@@ -100,7 +112,7 @@ static void CompleteSweep() {
     unsigned accepted=0;
     for (auto i:b.axes) {
         auto& a=b.draft[i];
-        if (ui.model.fixedBlade && a.seen==7) a.EstimateRest();
+        if (ui.model.fixedBlade) SetSweepRest(a,ui.model.axes[i]);
         if (AtLimits(a)) {
             ui.model.axes[i]=a;++accepted;
             ui.results[a.key]=a.low && a.high?"Matched declared limits":"Measured travel";

@@ -9,7 +9,6 @@ import release_skydive as skydive
 
 GITHUB = "https://github.com/SRP1612/dirttown-survey-design"
 GUIDE = "https://srp1612.github.io/dirttown-survey-design/GUIDE.html"
-DUMP_UPLOAD = "https://www.dropbox.com/request/gxbbn5achicwwceaolnk"
 MODES = {
     "playtest": "Run the listed checks in order. Reuse verified setups and prioritize missing evidence.",
     "bughunt": "Explore boundaries, cancellation halfway through a tool, switching selection, repeated input, "
@@ -144,7 +143,7 @@ Investigate likely source locations separately from confirmed observations. Do n
     folder = plan.folder / "testing"
     # Routine preparation keeps the checklists current. Write Skydive only on a playtest request.
     if include_skydive:
-        full = plan.broad and not plan.quick and not feature and mode != "retest"
+        full = plan.broad and not (plan.quick or plan.express) and not feature and mode != "retest"
         tour = "Include A–E and three unused variations from the playbook." if full else "Use only the setup needed for the assigned cases."
         if not auto:
             tour = "No operator checks assigned. Do not send input. Refer the player to manual-tests.md."
@@ -199,7 +198,7 @@ def discord(plan, cfg, notes):
     return "\n".join([title, "", *selected, "", footer])
 
 
-def publishing(plan, cfg=None):
+def publishing(plan, cfg=None, *, announcement=False):
     cfg = cfg or tomllib.loads(gate.read("dev/release_gate.toml"))
     log = gate.read("CHANGELOG.md")
     body = policy.notes(log, plan.version)
@@ -224,7 +223,7 @@ Close Dirt Town. Extract the ZIP to Downloads. Copy **only `version.dll`** next 
 
 ## Report a problem
 
-Press **F8** when it happens, then **Esc > OPEN DUMPS FOLDER**. [Review the ZIP]({GUIDE}#f8-debug-dumps-and-bug-reporting) for account details, screenshots and logs. [Send it privately to Stickypow via Dropbox (optional)]({DUMP_UPLOAD}).
+Press **F8** when it happens, then **Esc > OPEN DUMPS FOLDER**. [Review the ZIP]({GUIDE}#f8-debug-dumps-and-bug-reporting) for account details, screenshots and logs. Optionally send it privately via Discord DM to Stickypow2821 (username: `stickypow_2821`).
 
 [Open an issue]({GITHUB}/issues) with your edition, steps and dump date and time. Keep the ZIP and full filename out of public posts."""
     save(folder, "github-release.md", body + "\n\n" + downloads)
@@ -242,9 +241,39 @@ Press **F8** when it happens, then **Esc > OPEN DUMPS FOLDER**. [Review the ZIP]
     else:
         for name in ("nexus-changelog.txt", "nexus-description.bbcode", "nexus-files.txt"):
             (folder / name).unlink(missing_ok=True)
+    if plan.express and not announcement:
+        return ""
     message = discord(plan, cfg, body)
     save(folder, "discord-announcement.md", message)
     return message
+
+
+def express_plan(plan, cfg, build, commits, files):
+    save(plan.folder, "release-plan.md", f"""# {plan.version} · Express · GitHub + Nexus + website
+
+Source {build}. Compare with v{plan.previous}. Nexus notes start after {plan.nexus_base}.
+Skip the full guide review, gameplay cycle and regression suite. Keep existing findings open until resolved.
+
+## Release checklist
+- [ ] Confirm scope, versions, compatibility, release notes and known issues.
+- [ ] Refresh the website, Nexus summary, description, changelog, file listings, inline images and captions.
+- [ ] Prepare dev/nexus/gallery-{plan.version}.toml. Preview the pages and links. Keep the live header and main image.
+- [ ] Build and smoke-test all editions. Check all five ZIPs, hashes and scans.
+- [ ] Record page, media and archive reviews. Commit and run the Express gate until READY.
+- [ ] Publish the approved candidate. Verify GitHub digests, Pages, Nexus scans, files and gallery. Verify protected art is unchanged.
+
+## Downloads
+{bullets([p.name for p in plan.archives])}
+
+## Reviews
+{bullets([v for _, v in gate.review_rows(plan, cfg, "pending")])}
+
+## Commits
+{bullets(commits)}
+
+## Affected files
+{bullets(files)}
+""")
 
 
 def generate(plan, mode="playtest", feature=None, testing_only=False):
@@ -253,6 +282,10 @@ def generate(plan, mode="playtest", feature=None, testing_only=False):
     build = policy.git("rev-parse", "--short", "HEAD")
     if policy.git("status", "--porcelain", "--", "mod", "tools"):
         build += "-dirty"
+    if plan.express and not testing_only:
+        express_plan(plan, cfg, build, commits, files)
+        finish_packet(plan, cfg)
+        return
     gaps = prompts(plan, cfg, build, settings, mode, feature, commits, include_skydive=testing_only)
     if testing_only:
         if gaps and mode != "retest":
@@ -310,6 +343,10 @@ Source {build}. Review the diff from v{plan.previous} against dev/TESTING.md bef
     flagged = gate.check_images(report, cfg, plan.version, sections, gate.check_links(report, cfg))
     save(docs, "missing-media.md", "# Inspect or retake\n\n" + bullets([v for _, v in flagged])
          + "\n\n" + bullets([msg for _, rows in report.sections for level, msg in rows if level == "fail"]))
+    finish_packet(plan, cfg)
+
+
+def finish_packet(plan, cfg):
     if all(p.is_file() for p in plan.archives):
         save(plan.folder, "SHA256SUMS", "\n".join(policy.checksums(plan.archives)))
     else:

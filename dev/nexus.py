@@ -496,7 +496,9 @@ def main() -> int:
         if a.command in ("page", "publish"):
             cmd_page(cfg, version, key, a.dry_run, uploading=a.command == "publish")
         if a.command == "publish" and not a.dry_run:
-            print(f"\nNexus updated for {version}. By hand, if they changed: pictures (main image, header, gallery).")
+            media = ("Update the gallery and captions by hand. Keep the live header and main image unchanged."
+                     if plan.express else "By hand, if they changed: pictures (main image, header, gallery).")
+            print(f"\nNexus updated for {version}. {media}")
         return 0
     except (NexusError, ValueError, OSError) as e:
         print(f"nexus: {e}", file=sys.stderr)

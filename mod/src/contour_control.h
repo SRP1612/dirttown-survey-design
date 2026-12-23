@@ -7,6 +7,7 @@
 #include "blade_warning.h"
 #include "vehicle_geometry.h"
 #include "vehicle_response.h"
+#include "loader_follow.h"
 
 namespace contour {
 using grade_vehicle::Vehicle;
@@ -133,10 +134,12 @@ struct Session {
     ReturnWindow returning;
     std::atomic<float> inputLift{0}, inputTilt{0};
     struct LoaderMotion {
+        loader_follow::Controller follow;
         trial::Edge anchor{};
         double elapsed=0, progressAt=0, best=0;
         int direction=0;
-        std::atomic<float> output{0};
+        std::atomic<float> output{0}, lastApplied{0};
+        std::atomic<float> gain{NAN}, dt{NAN}, plus{NAN}, minus{NAN}, roll{NAN};
         std::atomic<unsigned> commands{0};
     } loader;
     std::atomic<int> floatState{-1};
@@ -290,6 +293,7 @@ inline void Clear() {
 inline bool Following(uint64_t now) {
     auto s = active.load();
     return s && s->driver != Driver::Guidance && s->HasSample() &&
+        (!s->loader.follow.enabled || s->loader.follow.ready) &&
         (s->driver != Driver::Script || (s->excavator ? s->lastLiftTick.load() : s->liftReads.load())) && now-s->last.load()<750;
 }
 inline bool Matches(const Session& s, uintptr_t m, Driver d) {

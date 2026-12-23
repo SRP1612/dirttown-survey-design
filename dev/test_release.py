@@ -262,7 +262,8 @@ class Publication(unittest.TestCase):
         for name in ("github-release.md", "nexus-description.bbcode"):
             with self.subTest(name=name):
                 draft = (MAJOR.folder / "publishing" / name).read_text("utf-8")
-                self.assertIn(packet.DUMP_UPLOAD, draft)
+                self.assertIn("stickypow_2821", draft)
+                self.assertNotIn("dropbox.com/request", draft)
                 self.assertIn("OPEN DUMPS FOLDER", draft)
 
     def test_release_archives_and_first_nexus_upload(self):

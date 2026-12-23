@@ -99,7 +99,9 @@ The player who starts the session is the **host**. Everyone who joins is a **cli
 
 **Did the host move a stake?** Moves, height changes, ramps and Undo should reach everyone through Dirt Town, including players without S&D. A change to banking alone needs a synced design or a fresh snapshot. For Hold Grade, check the baked pad separately.
 
-**After rejoining**, check **Ctrl+G** again. Your player number can change. Look for **Live host rules**, then recheck **MATCH** and the revision in **File**. On a downloaded custom map, automatic sync can work even when folder names differ. A manual file can still say **Wrong site. Local view.**
+**After rejoining**, check your player number in **Ctrl+G**. If you paused **Auto sync** and your number changes while the site stays loaded, the old snapshot closes and sync stays paused. Reopen the file or turn **Auto sync** back on. A fresh site load starts with sync on.
+
+With automatic sync on, wait for **Live host rules**, then check **MATCH** and the host’s current revision in **File**. You may see your local view briefly while queued updates arrive. On a downloaded custom map, automatic sync can work even when folder names differ. A manual file can still say **Wrong site. Local view.**
 
 **To pause**, turn **Auto sync** off in **File**. Opening or exporting a manual snapshot pauses sync on that PC too. Turn it back on to resume. Leaving restores the guest’s local view. If the connection stays waiting, compare versions and take [F8 reports](#f8-debug-dumps-and-bug-reporting) on both PCs before trying a manual snapshot.
 
@@ -1709,7 +1711,7 @@ Select an S&D road. Position the whole cutting edge over it with the lowest poin
 3. Check the ranges in Review. Automatic movement covers supported fixed blades and buckets, matched PC900 quick-coupler buckets and stock dozer lift and tilt. Check the listed direction for each lever, especially if its ends are reversed. Steering, driving, swing and other controls marked manual stay with you. Some scripts read a lever without moving a joint. Missing readings and short travel on a declared axis leave its previous range unchanged. Use manual recording below if needed.
 4. Choose **Save local profile** to leave tracking off. To start now, check clearance and the [selected S&D road](#sd-contour-tracking-ctrlt), then choose **Apply and start tracking** when available. The tool can move immediately. Check the slip before driving. **Bucket braking only** on a compatible fixed bucket reduces downward input near grade for this seat. Dig and raise the boom yourself. Press **Ctrl+T** to disarm.
 
-**Fixed modded blades (development build).** If you cannot reset the blade, choose **Record both ends** and follow the two F8 prompts. When both readings reach the declared limits, S&D labels their midpoint as estimated rest. A complete automatic sweep uses the same estimate. Use **Edit > Use midpoint for rest** to update an existing range, then review and save. This changes the reference only. The blade stays where you left it.
+**Fixed modded blades (development build).** If you cannot reset the blade, choose **Record both ends** and follow the two F8 prompts. When both readings reach the declared limits, S&D labels their midpoint as estimated rest. A complete automatic sweep uses the same estimate unless you recorded or entered a rest. Use **Edit > Use midpoint for rest** to update an existing range, then review and save. This changes the reference only. The blade stays where you left it.
 
 For a known starting pose, choose **Record three positions** and take the first reading before moving the tool. For example, lift limits of -8 and +15 degrees give a midpoint of +3.5 degrees. A newly spawned machine can start elsewhere.
 
@@ -2199,9 +2201,7 @@ Turn recording off when done. Keep dumps and journals private. Journals in `<out
 > [!IMPORTANT]
 > The ZIP name can include your Steam account number. Check the contents for account details, folder paths, save names and design coordinates before sharing. Renaming the ZIP changes only its name.
 
-**Optional private upload to Stickypow.** After reviewing the screenshots and logs, you can send the matching F8 ZIP through Dropbox without an account. Include the dump date and time in your bug report. Keep the ZIP and full filename out of public posts.
-
-[https://www.dropbox.com/request/gxbbn5achicwwceaolnk](https://www.dropbox.com/request/gxbbn5achicwwceaolnk)
+**Optional private evidence.** After reviewing the screenshots and logs, send the matching F8 ZIP and journal privately in a Discord DM to Stickypow2821 (username `stickypow_2821`). Include the dump date and time in your bug report. Keep files and full filenames out of public posts; ask for help without posting files if you cannot send a DM.
 
 **For a screenshot** of what you see, press **F8** and use `shot_ui.jpg` from the dump (it includes the mod's
 slip, overlay and map).

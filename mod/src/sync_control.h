@@ -26,8 +26,13 @@ static void SetAutomatic(bool on) {
 static void PollNetwork(uint64_t now) {
     const int player=Player();
     if (sessionPlayer!=player) {
+        // A guest can briefly lose its number before returning in a new slot.
+        // Drop the old view and permissions, but keep a manual pause until
+        // explicit resume, a host role change or ResetSession on site unload.
+        const bool keepPause=!enabled && sessionPlayer!=0 && player!=0;
         ResetSession();
         sessionPlayer=player;
+        if (keepPause) enabled=false;
     }
     if (!enabled || player<0 || player>7 || !g_fromSticks || g_trial || g_independent) {
         if (ready) Disconnect();
@@ -50,8 +55,8 @@ static void PollNetwork(uint64_t now) {
     if (!player) wire.PublishRules(AutoRules());
     wire.Tick(link,now);
     if (player) {
-        if (!wire.connected || oldEpoch!=wire.epoch) AutoReset();
-        mpown::LiveRules(wire.connected ? std::string_view(wire.rules) : std::string_view{});
+        if (!wire.GuestReady() || oldEpoch!=wire.epoch) AutoReset();
+        mpown::LiveRules(wire.GuestReady() ? std::string_view(wire.rules) : std::string_view{});
     }
 }
 static std::string NetworkStatus() {
