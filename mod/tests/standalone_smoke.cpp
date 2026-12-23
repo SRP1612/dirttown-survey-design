@@ -7,6 +7,8 @@
 #include "../src/contour_control.h"
 #include "../src/mpowner.h"
 #include "../src/vehicle_switch.h"
+#include "../src/loader_diagnostic.h"
+#include "../src/loader_height.h"
 
 #include "../standalone/runtime.cpp"
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "Failed at %d: %s\n", __LINE__, #x); return 1; } } while (0)
@@ -351,6 +353,43 @@ int wmain(int argc, wchar_t** argv) {
         puts("PASS K11 fixed blade transform, plate geometry, name and attachment guards");
     }
     CHECK(grade_vehicle::MountLayout());
+    CHECK(loader_diagnostic::Layout());
+    CHECK(loader_height::Layout() && dtg::Is(0x3BC81B,"e8b0e4ffff"));
+    {
+        auto table=uintptr_t(g_game+0x1F41C30);
+        auto& pose=*reinterpret_cast<uintptr_t*>(table+0x278);
+        CHECK(pose==nt->OptionalHeader.ImageBase+0x3B2190);
+        CHECK(*reinterpret_cast<uintptr_t*>(table+0x18)==nt->OptionalHeader.ImageBase+0x3BBF40);
+        pose=uintptr_t(g_game+0x3B2190);
+        *reinterpret_cast<uintptr_t*>(table+0x18)=uintptr_t(g_game+0x3BBF40);
+        std::vector<uint8_t> site(0x16400),bucket(0x1060);
+        auto put=[](auto& buf,size_t off,auto value){memcpy(buf.data()+off,&value,sizeof value);};
+        static uintptr_t machine;
+        machine=uintptr_t(&table);
+        uintptr_t tool=uintptr_t(bucket.data()),matched=0,registry[]={uintptr_t(&machine),1};
+        put(site,dtg::kPublic.seat,1);put(site,dtg::kPublic.seat+4,2);
+        put(site,0x11bd8,uintptr_t(registry));put(site,0x11be8,uintptr_t(&tool));put(site,0x11bf0,uint64_t(1));
+        put(bucket,0x1050,machine);
+        auto host=api;
+        const auto saved=dtg::g_ml;
+        host.Controlled=[](uintptr_t){return machine;};
+        host.MachineName=[](uintptr_t,char* name,int n){return snprintf(name,n,"large_loader_bucket");};
+        dtg::g_ml=&host;
+        CHECK(loader_height::Stock(uintptr_t(site.data()),machine,matched) && matched==tool);
+        host.MachineName=[](uintptr_t,char* name,int n){return snprintf(name,n,"forks");};
+        CHECK(!loader_height::Stock(uintptr_t(site.data()),machine,matched));
+        dtg::g_ml=saved;
+        using namespace contour;
+        CHECK(Install(&api,"survey_design",uintptr_t(&table),Mode::Elevation)==Driver::Guidance);
+        CHECK(!loader_height::original);
+        g_game[0x3BC40B]^=1;
+        CHECK(loader_height::Install(&api,"survey_design")==Driver::None && !loader_height::original);
+        g_game[0x3BC40B]^=1;
+        CHECK(loader_height::Install(&api,"survey_design")==Driver::Loader);
+        CHECK(uintptr_t(loader_height::original)==uintptr_t(g_game+0x3BACD0));
+        CHECK(loader_height::Install(&api,"survey_design")==Driver::Loader);
+        puts("PASS stock loader default guidance, hydraulic binding and mismatched input guard");
+    }
     blade::InitGradeControl(&api, "survey_design");
     CHECK(blade::toggleGrade && blade::Install(&api, "survey_design") && blade::readHooked);
     for (bool hooked : blade::g_hooked) CHECK(hooked);

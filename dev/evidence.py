@@ -205,7 +205,8 @@ def assess(rows):
         kind = r["event"]
         # Measurements and input requests are observations. Actual mutations
         # and save boundaries still break the checklist's edit sequence.
-        if kind in ("debug_sample", "debug_state", "debug_bookmark", "debug_input", "debug_click", "debug_request"):
+        if kind in ("debug_sample", "debug_loader", "debug_state", "debug_bookmark",
+                    "debug_input", "debug_click", "debug_request"):
             continue
         if kind in ("reset", "save"):
             prior = None

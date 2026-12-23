@@ -57,6 +57,8 @@
 #include "evidence.h"
 #include "session_stats.h"
 #include "debug_recorder.h"
+#include "loader_diagnostic.h"
+#include "loader_height.h"
 #include "dump_log.h"
 #include "save_io.h"
 #include "test_guide.h"
@@ -1410,6 +1412,8 @@ static void ValidateSeat(uintptr_t site, bool tick) {
         if (s->run->site != site || s->run->machine != machine || !ml->Session || ml->Session(&player))
             s->Cancel(contour::Stop::Seat);
         else if (contour::Holding(machine)) s->Cancel(contour::Stop::Native);
+        else if (s->driver==contour::Driver::Loader && !recorder::debug.Enabled())
+            s->Cancel(loader_height::Reject(*s,loader_height::Fault::Debug));
         else if (tick) {
             s->Tick();
             if (s->driver == contour::Driver::Guidance && s->stopped == contour::Stop::None) {
@@ -1549,6 +1553,27 @@ static void ToggleFollow() {
         profile={grade_profile::Mode::Guidance,"bucket limiter requires an S&D project",edge.width};
     if (vehicle_wizard::ui.machine==g_machine && vehicle_wizard::ui.guidance)
         profile={grade_profile::Mode::Guidance,"guidance chosen for this seat",edge.width};
+    const auto loaderMode=project && family==contour::Driver::Guidance && wizard.machine==g_machine &&
+        wizard.eligible && !wizard.guidance && wizard.name==name && wizard.model.id=="large_loader" &&
+        wizard.model.revision=="stock" ? loader_height::Requested(recorder::debug.Enabled()) : loader_height::Test::Off;
+    const bool loaderTest=loaderMode!=loader_height::Test::Off;
+    const bool loaderFollow=loaderMode==loader_height::Test::Follow;
+    if (loaderTest) {
+        if (loaderFollow && !loader_height::OnRoad(*target,edge)) {
+            Say("Loader follow needs a road. Move the bucket centre off the pad and onto the selected road.");
+            return;
+        }
+        if (!loader_height::Stock(g_site,g_machine,mounted) || !trial::Sample(*target,edge,0,&errors) ||
+            contour::Holding(g_machine)) {
+            Say("Loader test off. Check stock bucket, Hold Grade and full coverage.");
+            return;
+        }
+        if (auto fault=loader_height::EdgeFault(edge,errors); fault!=loader_height::Fault::None) {
+            Say("Loader test off. Check %s.",loader_follow::Reason(fault));
+            return;
+        }
+        profile={grade_profile::Mode::Elevation,loaderFollow ? "moving loader test" : "stationary loader test",edge.width};
+    }
     const int edgeBody=family==contour::Driver::Script && wizard.machine==g_machine && wizard.name==name &&
         profile.mode!=contour::Mode::Guidance?vehicle_presets::CuttingBody(wizard.model):-1;
     if (testedHeight && (!direct || edgeBody<0)) {
@@ -1565,7 +1590,7 @@ static void ToggleFollow() {
             name.c_str(),contour::DriverName(family),edge.width,grade_profile::Label(profile.mode),profile.reason);
     const auto boom = project ? profile.excavator : grade_profile::Boom::None;
     const bool swing = boom != grade_profile::Boom::None;
-    if (project && !swing) project->tipAllowance = contour::BladeTipAllowance(edge.width);
+    if (project && !swing && !loaderTest) project->tipAllowance = contour::BladeTipAllowance(edge.width);
     if (!swing && !trial::Sample(*target,edge,0,&errors)) {
         double centre;
         const bool centreIn = trial::Target(*target,edge.x,edge.z,&centre);
@@ -1577,13 +1602,16 @@ static void ToggleFollow() {
             Say("The blade needs one continuous road surface. Move both tips onto the same local stretch.");
         return;
     }
-    const auto driver = contour::Install(ml,MOD,g_machine,profile.mode,swing);
+    const auto driver = loaderTest ? loader_height::Install(ml,MOD) :
+        contour::Install(ml,MOD,g_machine,profile.mode,swing);
     if (driver == contour::Driver::None) {
         Say("S&D could not connect to the grading controls. Check the loader log."); return;
     }
     g_trial = target;
     auto session=std::make_shared<contour::Session>(target,driver,GetTickCount64(),profile.mode,edge.width,boom,profile.stick,profile.curl,mounted);
     session->edgeBody=edgeBody;
+    if (loaderTest) session->loader.anchor=edge;
+    session->loader.follow.enabled=loaderFollow;
     if (driver==contour::Driver::Script && !swing && profile.mode==contour::Mode::Full &&
         wizard.eligible && edgeBody==2 && std::abs(wizard.model.fixedWidth-edge.width)<=.01f &&
         wizard.model.id==calibration::Id(name) && trial::blade_midpoint::Layout())
@@ -1602,7 +1630,9 @@ static void ToggleFollow() {
     g_follow = true;
     g_followState = kFollowOn;
     g_followN = 1;
-    Say(direct ? "Tested boom control armed. Hold still near grade. Manual input releases control." :
+    Say(loaderFollow ? "Loader follow test. Wait for FOLLOW, then drive slowly. Lift or curl releases control." :
+        loaderTest ? "Loader height test armed. Stay parked. Lift or curl releases control." :
+        direct ? "Tested boom control armed. Hold still near grade. Manual input releases control." :
         profile.mode==contour::Mode::Limit ? "Bucket limiter armed. Dig manually. Lift and swing remain free." :
         swing ? "Excavator armed. Lower over the design and release the boom near grade." :
         profile.mode == contour::Mode::Guidance && calibration::ClassId(name)=="excavator" ?
@@ -6337,6 +6367,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
     if (auto s = contour::active.load(); s && s->stopped != contour::Stop::None) {
         const auto reason = s->stopped.load();
         const char* stop =
+                reason == contour::Stop::Settled ? "height reached" : reason == contour::Stop::Guard ? "loader guard" :
                 reason == contour::Stop::Pause ? "pause" : reason == contour::Stop::Target ? "target" :
                 reason == contour::Stop::Native ? "native" : reason == contour::Stop::Manual ? "manual" :
                 reason == contour::Stop::Timeout ? "timeout" : reason == contour::Stop::GraceExpired ? "coverage expired" :
@@ -6348,6 +6379,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             if (s->driver == contour::Driver::Dozer)
                 report.Add("lift_input",s->inputLift.load()).Add("tilt_input",s->inputTilt.load());
             if (s->driver == contour::Driver::Excavator) report.Add("boom_input",s->inputLift.load());
+            if (s->driver == contour::Driver::Loader) loader_height::Record(report,*s);
             recorder::debug.Write("debug_tracking_stop",report);
             if (reason == contour::Stop::Timeout || reason == contour::Stop::GraceExpired ||
                 reason == contour::Stop::Coverage || reason == contour::Stop::Centre || reason == contour::Stop::Pose)
@@ -6365,7 +6397,15 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
                 ml->Log(MOD,"S&D stopped at: %s",trial::Explain(*s->run,edge).c_str());
         }
         StopContour();
-        Say(reason == contour::Stop::Native ? "S&D off. Game Hold Grade has control." :
+        if (reason==contour::Stop::Guard) {
+            const auto fault=s->loader.follow.fault.load();
+            if (fault==loader_follow::Fault::Travel) Say("Loader follow off. Edge speed exceeded 2 m/s.");
+            else Say("Loader test off. Check %s.",loader_follow::Reason(fault));
+        } else Say(reason == contour::Stop::Settled ? "Loader test off. Bucket reached the height band." :
+            reason == contour::Stop::Coverage && s->driver==contour::Driver::Loader ?
+                "Loader test off. Keep the whole bucket on the same road." :
+            reason == contour::Stop::Manual && s->driver==contour::Driver::Loader ? "Loader test off. Manual control." :
+            reason == contour::Stop::Native ? "S&D off. Game Hold Grade has control." :
             reason == contour::Stop::Pause ? "S&D off. Tracking released on pause." :
             reason == contour::Stop::Target ? "S&D off. Tracking target changed." :
             reason == contour::Stop::Manual ? "S&D off. Manual blade control." :
@@ -9372,7 +9412,7 @@ static void CaptureEdge(evidence::Object& tracking, bool activeOnly = false) {
 }
 static void CaptureBladeWarning(evidence::Object& out,const contour::Session& s,
                                 const blade_warning::Reading& r,uint64_t now) {
-    if (s.excavator || s.driver==contour::Driver::Guidance) return;
+    if (s.excavator || s.driver==contour::Driver::Guidance || s.driver==contour::Driver::Loader) return;
     evidence::Object blade;
     blade.Add("state",r.Settling(now) ? "SETTLING" : r.Alert(now) ? "OFF PLANE" : r.since ? "PENDING" : "ON GRADE")
         .Add("error_m",r.error).Add("at",r.tip ? "tip" : "centre").Add("tolerance_m",r.tolerance)
@@ -9444,6 +9484,7 @@ static void CapturePlaytest() {
             .Add("edge_width_m",s->edgeWidth).Add("lift_reads",s->liftReads.load()).Add("cross_reads",s->crossReads.load())
             .Add("updates", s->updates.load()).Add("tip_misses", s->tipMisses.load())
             .Add("recovered", s->recovered.load());
+        if (s->driver==contour::Driver::Loader) loader_height::Record(tracking,*s);
         if (s->excavator) {
             tracking.Add("bucket_state",s->Status()).Add("limited_steps",s->limitReads.load())
                 .Add("limiter",contour::LimiterName()).Add("stick_limited_steps",s->stickLimited.load())
@@ -10129,6 +10170,26 @@ static void DebugFrame() {
     if (g_fpOpen) state.Add("sector",g_fpHold.wheelSector).Add("page",g_fpHold.page);
     if (!g_map.multi.empty()) state.Add("last_area",g_map.multi.back().area).Add("last_id",g_map.multi.back().id);
     trace.State(state);
+    // Independent of the sparse debug overview and bookmark history. Use real
+    // elapsed time, never interpolate missed frames or log an invalid read as zero.
+    if (g_machine && trace.Enabled()) {
+        const uint64_t ms=std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+        if (ms>=trace.nextLoader) {
+            trace.nextLoader=ms+50;
+            const auto& wizard=vehicle_wizard::ui;
+            if (wizard.machine==g_machine && wizard.model.id=="large_loader" &&
+                wizard.model.revision=="stock" && SoloSession() && loader_diagnostic::Layout()) {
+                Object row;
+                if (loader_diagnostic::Sample(g_site,g_machine,wizard.name,ms,
+                        [](uintptr_t m,trial::Edge* e){return trial::Pose(m,e);},row)) {
+                    if (auto s=contour::active.load(); s && s->driver==contour::Driver::Loader &&
+                        s->run->machine==g_machine) loader_height::Record(row,*s);
+                    trace.Write("debug_loader",row);
+                }
+            }
+        }
+    }
     Object pointer;
     if (g_mapOpen && ImGui::GetCurrentContext()) {
         const auto& io = ImGui::GetIO();
@@ -10900,6 +10961,8 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
             snprintf(waitText,sizeof waitText,"WAIT %.1f s",std::ceil(remaining*10)/10);
             const char* stateTxt = !solo && !g_follow ? "SOLO ONLY" : !g_follow || g_followState != kFollowOn ? "OFF" :
                                    tracking && tracking->excavator ? tracking->Status() :
+                                   tracking && tracking->loader.follow.enabled ?
+                                       (followOn && tracking->loader.follow.ready ? "FOLLOW" : "WAIT") :
                                    remaining>0 ? waitText :
                                    tracking && tracking->mode == contour::Mode::Guidance ? "GUIDE" :
                                    !followOn ? "READY" : settling ? "SETTLING" : offPlane ? "OFF PLANE" :

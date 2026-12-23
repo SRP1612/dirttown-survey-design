@@ -10,7 +10,7 @@ struct Recorder {
     std::deque<Sample> history;
     size_t budget = 0;
     unsigned interval = 200;
-    uint64_t next = 0, overview = 0, through = 0;
+    uint64_t next = 0, overview = 0, through = 0, nextLoader = 0;
     bool offPlane = false;
     std::string state;
     // Only a player bookmark can arm a dump. Never carry a request into
@@ -24,7 +24,7 @@ struct Recorder {
     bool Enabled() const { return budget != 0; }
     void ResetContext() {
         history.clear();
-        next = overview = through = 0;
+        next = overview = through = nextLoader = 0;
         dump = {};
         offPlane = false;
         state.clear();
