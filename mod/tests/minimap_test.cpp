@@ -8,7 +8,24 @@ int main() {
     assert(at.Valid()); // a heading isn't required for the position dot
     at.z = NAN;
     assert(!at.Valid());
-    assert(minimap::GridMetres(false) == 10 && std::abs(minimap::GridMetres(true) - 15.24) < 1e-9);
+    minimap::Zoom zoom;
+    assert(zoom.Current().widthM == 100);
+    assert(zoom.Current().GridMetres(false) == 10 && std::abs(zoom.Current().GridMetres(true) - 15.24) < 1e-9);
+    for (int width : {50, 25, 25}) {
+        zoom.Step(true, false);
+        assert(zoom.Current().widthM == width);
+    }
+    for (int width : {25, 50, 100, 200, 400, 400}) {
+        zoom.Step(true, true);
+        zoom.Step(false, false);
+        const auto scale = zoom.Current();
+        assert(scale.widthM == width);
+        for (bool feet : {false, true}) {
+            const auto cells = width / scale.GridMetres(feet);
+            assert(cells >= 6 && cells <= 13);
+        }
+        zoom.Step(false, true);
+    }
 
     stake::Design design;
     slots::Mask hidden;

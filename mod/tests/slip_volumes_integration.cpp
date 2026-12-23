@@ -79,7 +79,10 @@ int main() {
     {
         const auto previous = api;
         static bool cycle = true, toggle = true, card = false;
+        static bool closer = false, farther = false;
         api.KeyPressed = [](const char*, const char* name) {
+            if (!strcmp(name, "minimap zoom in")) return int(std::exchange(closer, false));
+            if (!strcmp(name, "minimap zoom out")) return int(std::exchange(farther, false));
             if (!strcmp(name, "show hud")) return int(std::exchange(toggle, false));
             if (!strcmp(name, "cycle slip")) return int(std::exchange(cycle, false));
             if (!strcmp(name, "show keys")) return int(std::exchange(card, false));
@@ -99,7 +102,24 @@ int main() {
         REQUIRE(BindingError("cycle slip","Ctrl+Shift+Home").empty());
         REQUIRE(!BindingError("cycle slip","Ctrl+End").empty());
         REQUIRE(!BindingError("show map","Ctrl+Shift+Home").empty());
+        REQUIRE(BindingError("minimap zoom in","Ctrl+=").empty());
+        REQUIRE(BindingError("minimap zoom out","Ctrl+-").empty());
         Hud slip;
+        const auto mapScale = g_map.ppm;
+        const int radius = g_radiusIdx;
+        closer = true;
+        HandleMinimapKeys(false,true,true,slip.minimapZoom);
+        REQUIRE(!closer && slip.minimapZoom.Current().widthM == 100);
+        closer = true;
+        HandleMinimapKeys(false,false,false,slip.minimapZoom);
+        REQUIRE(!closer && slip.minimapZoom.Current().widthM == 100);
+        g_mapOpen = farther = true;
+        HandleMinimapKeys(false,false,true,slip.minimapZoom);
+        REQUIRE(!farther && slip.minimapZoom.Current().widthM == 100);
+        g_mapOpen = false;
+        closer = true;
+        HandleMinimapKeys(false,false,true,slip.minimapZoom);
+        REQUIRE(slip.minimapZoom.Current().widthM == 50);
         slip.on = false;
         HandleSlipKeys(true,true,slip.on,slip.mode);
         REQUIRE(!slip.on && !cycle && !toggle && !card && !g_keysCard && slip.mode == SlipMode::Full);
@@ -107,6 +127,7 @@ int main() {
             cycle = toggle = true;  // loader may report both edges with Shift down
             HandleSlipKeys(true,false,slip.on,slip.mode);
             REQUIRE(slip.on && slip.mode == next && !g_keysCard && !cycle && !toggle && !card);
+            REQUIRE(slip.minimapZoom.Current().widthM == 50);
             slip.typing = true;
             REQUIRE(VisibleSlipMode(slip) == SlipMode::Full);
             slip.typing = false;
@@ -124,6 +145,9 @@ int main() {
         card = true;
         HandleSlipKeys(false,false,slip.on,slip.mode);
         REQUIRE(g_keysCard && slip.mode == SlipMode::Full);
+        farther = true;
+        HandleMinimapKeys(false,false,slip.on,slip.minimapZoom);
+        REQUIRE(slip.minimapZoom.Current().widthM == 100 && g_map.ppm == mapScale && g_radiusIdx == radius);
         g_keysCard = false;
         api = previous;
         puts("PASS slip cycle, key card, hidden HUD, text entry and tracking overrides");
@@ -240,6 +264,14 @@ int main() {
             return false;
         };
         REQUIRE(hasPad());
+        // The pad is 30 m or more west of the player. At 50 m wide it must be clipped.
+        slip.x = 35;
+        REQUIRE(hasPad());
+        slip.minimapZoom.Step(true,false);
+        REQUIRE(!hasPad());
+        slip.minimapZoom.Step(false,true);
+        REQUIRE(hasPad());
+        slip.x = 0;
         g_map.mapHide.Set(0,true);
         REQUIRE(!hasPad());
         g_map.mapHide.Set(0,false);

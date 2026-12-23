@@ -27,6 +27,7 @@
 #include "mpowner.h"
 #include "contour_control.h"
 #include "vehicle_switch.h"
+#include "live_vehicles.h"
 #include "dig_pass.h"
 #include "calibration.h"
 #include "machine_inspector.h"
@@ -141,6 +142,7 @@ static SRWLOCK g_lk = SRWLOCK_INIT;
 enum class SlipMode { Full, Lite, Minimap };
 struct Hud {
     SlipMode mode = SlipMode::Full;
+    minimap::Zoom minimapZoom;
 #ifdef SURVEY_DEPTH_PROBE
     bool depthTest = false;
 #endif
@@ -5884,6 +5886,13 @@ static void HandleSlipKeys(bool shift, bool textInput, bool& on, SlipMode& mode)
     else if (card) g_keysCard = !g_keysCard;
 }
 
+static void HandleMinimapKeys(bool shift, bool textInput, bool on, minimap::Zoom& zoom) {
+    // Drain blocked presses so leaving a text box or opening the slip never replays one.
+    const bool closer = ShortcutPressed("minimap zoom in", false, shift);
+    const bool farther = ShortcutPressed("minimap zoom out", false, shift);
+    if (on && !g_mapOpen && !textInput) zoom.Step(closer, farther);
+}
+
 static void HandleVolumesKey(bool shift, bool typingNow, bool hasDesign) {
     // KeyPressed consumes the rising edge, including when Shift is down.
     if (!ShortcutPressed("volumes") || typingNow) return;
@@ -6254,6 +6263,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
     AcquireSRWLockShared(&g_lk);
     bool on = g_hud.on;
     SlipMode mode = g_hud.mode;
+    auto minimapZoom = g_hud.minimapZoom;
     ReleaseSRWLockShared(&g_lk);
     {
         const bool up = ShortcutPressed("radius up"), down = ShortcutPressed("radius down");
@@ -6407,6 +6417,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
     HandleClearSelectionKey(shift, editingBlocked);
 
     HandleSlipKeys(shift, textInput, on, mode);
+    HandleMinimapKeys(shift, textInput, on, minimapZoom);
     // also with no sticks: undo puts back a Clear All or the last stick deleted
     EditKeys(have, p, 0, shift, editingBlocked);   // always drain presses, including while the game owns the tool
     if (ShortcutPressed("export design", false, shift) && !editingBlocked) ExportDesign();
@@ -6420,6 +6431,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
 
     struct ExLock { ExLock() { AcquireSRWLockExclusive(&g_lk); } ~ExLock() { ReleaseSRWLockExclusive(&g_lk); } } lock;   // released on any unwind (/EHa)
     g_hud.mode = mode;
+    g_hud.minimapZoom = minimapZoom;
     g_hud.on = on; g_hud.have = have; g_hud.ground = ground;
     snprintf(g_hud.bakeWarning, sizeof g_hud.bakeWarning, "%s", bakeWarning);
     if (have) { g_hud.x = p[0]; g_hud.y = p[1]; g_hud.z = p[2]; }
@@ -7433,6 +7445,7 @@ static void KeysCard(float x, float y) {
     } rows[] = {
         {"PANELS & VIEW", "show hud", "survey slip"}, {"", "show map", "map window"}, {"", "show keys", "this card"},
         {"", "cycle slip", "cycle slip view"},
+        {"", "minimap zoom in", "zoom in on minimap"}, {"", "minimap zoom out", "zoom out on minimap"},
         {"", "show in world", "world overlay"}, {"", "show in world", "overlay depth", true},
         {"", "world detail", "world detail"}, {"", "volumes", "cut / fill"}, {"", "volumes", "cut / fill detail", true},
         {"", "area survey", "capture original ground"},
@@ -7498,7 +7511,7 @@ static void KeysCard(float x, float y) {
                 const char* sourceAction = mapview::KeySpecAction(*spec,keyInput);
                 if (strcmp(sourceAction,spec->what)) action = sourceAction;
             }
-            Row(dl, action, binding.c_str(), bound ? kInk : kMuted, fBold, fMonoBold, tight ? 20.f : 22.f);
+            Row(dl, action, binding.c_str(), bound ? kInk : kMuted, fBold, fMonoBold, width < kKeysCardW * k ? 19.f : tight ? 20.f : 22.f);
         }
         ImGui::Columns(1);
         Rule();
@@ -9029,6 +9042,8 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.survey.slopeReach = g_volParams.maxReach;
         in.design = &g_design; in.aligns = &g_align; in.selected = g_stake;
         in.have = have; in.px = p[0]; in.pz = p[2]; in.heading = h.heading; in.headingOk = h.headingOk;
+        static vehicle_markers::MapFleet fleet;
+        if (have) in.liveVehicles = fleet.Read(site,ml,{p[0],p[2]},GetTickCount64());
         in.e0 = g_e0; in.n0 = g_n0; in.roadHalf = g_roadHalf; in.site = (uint64_t)site;
         // Keep the usual first-open map position unless the wider reference is visible.
         in.left = (h.corner & 1) ? 20.f : 18 + 270 + 12 + (g_keysCard ? kKeysCardW : 520) + 20;
@@ -9379,6 +9394,7 @@ static void CapturePlaytest() {
          "vehicle width m", "vehicle steer deg", "grade ok percent", "grade max percent", "readout units", "volume units",
          "undo steps", "edit step", "playtest mode", "radial mouse"}) settings.Add(key, SettingStr(key));
     for (const char* key : {"show hud", "show map", "show keys", "cycle slip", "area survey", "radius up", "radius down",
+         "minimap zoom in", "minimap zoom out",
          "next stake", "previous stake", "next colour", "nearest stake", "clear selection", "show in world",
          "radial key", "select target", "clear target", "select target alternate", "clear target alternate",
          "raise stake", "lower stake", "level colour", "grade road", "move stake here", "snap to curve",
@@ -10817,7 +10833,7 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
     if (mode == SlipMode::Full && overflowing) { Rule(); SlipNote(SlipOverflowHint(h)); }
     const float height = mode == SlipMode::Minimap ? 218.f : mode == SlipMode::Lite ? 144.f :
                          maxHeight < 720 * k ? 92.f : 124.f;
-    minimap::Draw(dl, height, {h.have, h.x, h.z, h.headingOk, h.heading}, readout::standard,
+    minimap::Draw(dl, height, {h.have, h.x, h.z, h.headingOk, h.heading}, h.minimapZoom.Current(), readout::standard,
                   g_minimapLines ? &g_design : nullptr, g_align, g_map.mapHide, g_map.curves);
     if (mode == SlipMode::Lite) {
         DrawSlipReadings(dl, h, false);

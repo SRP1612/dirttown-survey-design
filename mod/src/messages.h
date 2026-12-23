@@ -1127,6 +1127,8 @@ inline constexpr Message UiKeysSurveySlip{{"survey slip", "\346\265\213\351\207\
 inline constexpr Message UiKeysMapWindow{{"map window", "\345\234\260\345\233\276\347\252\227\345\217\243"}};
 inline constexpr Message UiKeysHudKeyCard{{"HUD key card", "HUD \345\277\253\346\215\267\351\224\256\350\241\250"}};
 inline constexpr Message UiKeysFullLiteMinimapOnly{{"Full / Lite / Minimap only", "\345\256\214\346\225\264 / \347\262\276\347\256\200 / \344\273\205\345\260\217\345\234\260\345\233\276"}};
+inline constexpr Message UiKeysMinimapZoomIn{{"zoom in on minimap", "\346\224\276\345\244\247\345\260\217\345\234\260\345\233\276"}};
+inline constexpr Message UiKeysMinimapZoomOut{{"zoom out on minimap", "\347\274\251\345\260\217\345\260\217\345\234\260\345\233\276"}};
 inline constexpr Message UiKeysSwitchDesignSourceSolo{{"switch design source (solo)", "\345\210\207\346\215\242\350\256\276\350\256\241\346\235\245\346\272\220\357\274\210\345\215\225\344\272\272\357\274\211"}};
 inline constexpr Message UiKeysSDContourTracking{{"S&D contour tracking", "S&D \347\255\211\351\253\230\347\272\277\350\267\237\350\270\252"}};
 inline constexpr Message UiKeysChooseAMachineSolo{{"choose a machine (solo)", "\351\200\211\346\213\251\346\234\272\345\231\250\357\274\210\345\215\225\344\272\272\357\274\211"}};
@@ -3863,5 +3865,7 @@ inline constexpr Message captions[] = {
     UiKeysWorldDetail,
     UiCardWorldOverlay,
     UiHelpZoomCtrlWheelTurnVehicle,
+    UiKeysMinimapZoomIn,
+    UiKeysMinimapZoomOut,
 };
 } // namespace l10n

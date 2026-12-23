@@ -26,6 +26,16 @@ default = "Ctrl+Shift+Home"
 help = "Show the next survey slip view: Full, Lite or Minimap only."
 
 [[setting]]
+name = "minimap zoom in"
+default = "Ctrl+="
+help = "Zoom in on the visible survey slip minimap with the main map closed."
+
+[[setting]]
+name = "minimap zoom out"
+default = "Ctrl+-"
+help = "Zoom out on the visible survey slip minimap with the main map closed."
+
+[[setting]]
 name = "minimap lines"
 default = "on"
 help = "Show visible roads and pad outlines on the survey slip minimap."

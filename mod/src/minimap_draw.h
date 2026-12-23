@@ -5,7 +5,7 @@
 
 namespace minimap {
 
-inline void Draw(ImDrawList* dl, float height, Position at, bool feet, const stake::Design* design,
+inline void Draw(ImDrawList* dl, float height, Position at, Scale scale, bool feet, const stake::Design* design,
                  const std::vector<align::Alignment>& roads, const slots::Mask& hidden, bool curves) {
     using namespace paper;
     const float k = S(), w = ImGui::GetContentRegionAvail().x, h = height * k;
@@ -26,8 +26,8 @@ inline void Draw(ImDrawList* dl, float height, Position at, bool feet, const sta
     }
 
     // The grid stays fixed in the world so movement remains visible with the design off.
-    const mapview::Proj project{at.x, at.z, w / kWidthM, mid};
-    const double step = GridMetres(feet);
+    const mapview::Proj project{at.x, at.z, double(w) / scale.widthM, mid};
+    const double step = scale.GridMetres(feet);
     const float pitch = float(step * project.ppm);
     auto first = [&](double centre, float half) {
         return float(std::fmod(half - std::fmod(centre, step) * project.ppm + pitch, pitch));
@@ -79,7 +79,8 @@ inline void Draw(ImDrawList* dl, float height, Position at, bool feet, const sta
     dl->AddRectFilled({x - 9*k, y - 2*k}, {x + 9*k, y + 25*k}, sheet);
     dl->AddTriangleFilled({x, y}, {x + 5*k, y + 9*k}, {x - 5*k, y + 9*k}, kRed);
     dl->AddText({x - ImGui::CalcTextSize("N").x/2, y + 9*k}, kInk, "N");
-    const char* label = feet ? "50 ft" : "10 m";
+    char label[16];
+    snprintf(label, sizeof label, "%d %s", feet ? scale.gridFt : scale.gridM, feet ? "ft" : "m");
     const float left = a.x + 7*k, base = b.y - 8*k;
     dl->AddRectFilled({left - 4*k, base - 14*k}, {left + pitch + 8*k + ImGui::CalcTextSize(label).x, base + 5*k}, sheet);
     dl->AddLine({left, base}, {left + pitch, base}, kInk, Px(2));

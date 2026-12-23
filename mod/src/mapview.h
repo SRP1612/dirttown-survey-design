@@ -121,6 +121,7 @@
 #include "ramp.h"
 #include "stretches.h"
 #include "turn.h"
+#include "vehicle_markers.h"
 #include "selection.h"
 #include "slot_mask.h"
 #include <map>
@@ -368,6 +369,7 @@ struct MapInput {
     bool have = false;                                   // px, pz are good
     double px = 0, pz = 0;
     float heading = 0; bool headingOk = false;           // compass degrees: 0 = north = -z, 90 = east = +x
+    const vehicle_markers::Snapshot* liveVehicles = nullptr; // this frame only, independent of the VEHICLE tool
     double e0 = 0, n0 = 0;                               // easting = x + e0, northing = -z + n0
     double roadHalf = 4;
     // banked curves (bank.h): one surface per entry of aligns (same order); null or none banked: nothing drawn
@@ -1096,17 +1098,21 @@ inline Grid Halved(const Grid& g) {
 }
 // contour a grid at `want`. Over `cap` segments (the draw list's room): first the same interval on a coarser
 // sampling of the grid (so a finer grid arriving does not drop the interval the player sees), then coarser intervals.
-inline double TraceCapped(const Grid& g, double want, size_t cap, std::vector<contour::Seg>& out) {
-    out = g.Trace(want);
+inline double TraceCapped(const Grid& g, double want, size_t cap, std::vector<contour::Seg>& out, bool ground = false) {
+    auto trace = [ground](const Grid& grid, double step) {
+        return ground ? contour::GroundTrace(grid.y.data(), grid.w, grid.h, grid.X(0), grid.Z(0), grid.cell, step)
+                      : grid.Trace(step);
+    };
+    out = trace(g, want);
     if (out.size() <= cap) return want;
     Grid h1 = Halved(g), h2;
-    if (h1.w) { out = h1.Trace(want); if (out.size() <= cap) return want; h2 = Halved(h1); }
-    if (h2.w) { out = h2.Trace(want); if (out.size() <= cap) return want; }
+    if (h1.w) { out = trace(h1, want); if (out.size() <= cap) return want; h2 = Halved(h1); }
+    if (h2.w) { out = trace(h2, want); if (out.size() <= cap) return want; }
     const Grid& c = h2.w ? h2 : h1.w ? h1 : g;
     double iv = want;
     for (int n = 0; n < 8; n++) {
         iv = Coarser(iv);
-        out = c.Trace(iv);
+        out = trace(c, iv);
         if (out.size() <= cap) return iv;
     }
     out.resize(cap);
@@ -1426,6 +1432,47 @@ inline bool Outside(const ImVec2& p, const ImVec2& q, const ImVec2& a, const ImV
     return (p.x < a.x && q.x < a.x) || (p.x > b.x && q.x > b.x) || (p.y < a.y && q.y < a.y) || (p.y > b.y && q.y > b.y);
 }
 inline bool Inside(const ImVec2& p, const ImVec2& a, const ImVec2& b) { return p.x >= a.x && p.x <= b.x && p.y >= a.y && p.y <= b.y; }
+
+inline void DrawFleet(ImDrawList* dl, const MapInput& in, const Proj& P, ImVec2 a, ImVec2 b, float k, float opacity) {
+    if (!in.liveVehicles || !(opacity > 0)) return;
+    const auto here = P(in.px,in.pz);
+    vehicle_markers::Visible visible;
+    const auto halo = paper::Col(IM_COL32(255,255,255,245),opacity);
+    const auto ink = paper::Col(IM_COL32(19,79,93,245),opacity);
+    for (const auto& pos : in.liveVehicles->others) {
+        const auto p = P(pos.x,pos.z);
+        if (!Inside(p,a,b) || (std::abs(p.x-here.x) < 18*k && std::abs(p.y-here.y) < 18*k) ||
+            !visible.Add(p.x,p.y,k)) continue;
+        // A small cab with a light windscreen. Leave the survey points and
+        // their labels on top, and never create an ImGui hit target.
+        auto at = [&](float x, float y) { return ImVec2(p.x+x*k,p.y+y*k); };
+        dl->AddRectFilled(at(-4,-5),at(4,5),halo);
+        dl->AddRectFilled(at(-3,-4),at(3,4),ink);
+        dl->AddRectFilled(at(-2,-2),at(2,-1),halo);
+        if (visible.count == visible.limit) break;
+    }
+}
+
+inline void DrawSeated(ImDrawList* dl, const vehicle_markers::Snapshot& v, ImVec2 p, float k) {
+    using namespace paper;
+    constexpr auto white = IM_COL32(255,255,255,255);
+    if (!v.directed) {
+        dl->AddCircleFilled(p,6*k,kRed);
+        dl->AddCircle(p,6*k,white,0,Px(1.5f));
+        return;
+    }
+    auto at = [&](float side, float forward) {
+        return ImVec2(p.x+k*(forward*v.fx-side*v.fz), p.y+k*(forward*v.fz+side*v.fx));
+    };
+    const ImVec2 hull[] = {at(-6,-10),at(-6,7),at(-4,10),at(4,10),at(6,7),at(6,-10)};
+    dl->AddPolyline(hull,6,white,ImDrawFlags_Closed,Px(4));
+    dl->AddPolyline(hull,6,kRed,ImDrawFlags_Closed,Px(2));
+    for (float side : {-7.f,7.f}) for (float axle : {-6.f,5.f})
+        dl->AddLine(at(side,axle-2),at(side,axle+2),kInk,Px(2.5f));
+    dl->AddTriangleFilled(at(0,16),at(-4,11),at(4,11),kRed);
+    dl->AddLine(at(-4,4),at(4,4),kRed,Px(2));
+    dl->AddCircleFilled(p,2*k,kRed);
+}
 
 // Opacity (Layers > OPACITY): a layer is drawn in full, then the alpha of every vertex it added is scaled at once.
 // Ground layers take terrainOpacity, the design's lines, sticks, surfaces and cut / fill designOpacity, and the
@@ -2960,6 +3007,8 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "show map", "Ctrl+M", "map window"},
     {"", "show keys", "Ctrl+End", "HUD key card"},
     {"", "cycle slip", "Ctrl+Shift+Home", "Full / Lite / Minimap only"},
+    {"", "minimap zoom in", "Ctrl+=", "zoom in on minimap"},
+    {"", "minimap zoom out", "Ctrl+-", "zoom out on minimap"},
     {"", "independent design", "Ctrl+F6", "switch design source (solo)"},
     {"", "follow curves", "Ctrl+T", "S&D contour tracking"},
     {"", "choose machine", "Alt+V", "choose a machine (solo)"},
@@ -7432,11 +7481,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (++st.sincePartial >= 8 || st.egWant != want) {
                 st.sincePartial = 0;
                 st.groundLines.ready = false;
-                st.egStep = TraceCapped(st.groundNext, want, egCap, st.egSegs); st.egWant = want;
+                st.egStep = TraceCapped(st.groundNext, want, egCap, st.egSegs, true); st.egWant = want;
             }
         } else if (!interacting && st.contours && st.ground.w && (st.egDirty || st.egWant != want)) {
             st.groundLines.ready = false;
-            st.egStep = TraceCapped(st.ground, want, egCap, st.egSegs); st.egWant = want; st.egDirty = false;
+            st.egStep = TraceCapped(st.ground, want, egCap, st.egSegs, true); st.egWant = want; st.egDirty = false;
         }
         const double fwant = st.egStep > 0 ? st.egStep : want;
         if (!interacting && st.proposed && st.design.w && (st.fgDirty || st.fgWant != fwant)) { st.fgStep = TraceCapped(st.design, fwant, fgCap, st.fgSegs); st.fgWant = fwant; st.fgDirty = false; }
@@ -8047,6 +8096,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
         }
 
+        DrawFleet(dl,in,P,a,b,k,annA);
         if (st.curves && in.aligns) {                      // alignments: dashed yellow path, numbered rings
             const int annFirst = dl->VtxBuffer.Size; g_labelAlpha = 1;   // annotation, up to the road edges
             const ImU32 yellow = IM_COL32(250, 210, 30, 255);
@@ -8342,7 +8392,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         g_labelAlpha = 1;                                  // from here on: tool feedback and the sheet's furniture, solid
         if (in.have) {                                     // the player and where they look
             const ImVec2 s = P(in.px, in.pz);
-            if (in.headingOk) {
+            if (in.liveVehicles && in.liveVehicles->seated) DrawSeated(dl,*in.liveVehicles,s,k);
+            else if (in.headingOk) {
                 const float r = float(in.heading * 3.14159265358979 / 180.0);
                 const ImVec2 f(std::sin(r), -std::cos(r)), n(-f.y, f.x);
                 const ImVec2 tip(s.x + f.x * 14 * k, s.y + f.y * 14 * k), back(s.x - f.x * 4 * k, s.y - f.y * 4 * k);

@@ -193,8 +193,32 @@ static void Guards() {
     Check(none, "guards: indexEvery 0 marks no index contours");
 }
 
+static void GroundDisplay() {
+    std::vector<float> y(9*9, 30.f);
+    auto ground = [&] { return contour::GroundTrace(y.data(), 9, 9, 0, 0, .5, .5); };
+    auto raw = [&] { return contour::Trace(y.data(), 9, 9, 0, 0, .5, .5); };
+    y[39] = y[40] = y[41] = 29.997f;
+    const auto original = y;
+    Check(!raw().empty() && ground().empty() && y == original, "ground: hide isolated millimetre tracks only on display");
+    y[51] = 29.98f;
+    Check(!ground().empty() && ground().size() == raw().size(), "ground: retain full outline beside a diagonal cut");
+    y[51] = 30.001f;
+    Check(ground().size() == raw().size(), "ground: keep the crossing on a shallow slope");
+    y[51] = std::numeric_limits<float>::quiet_NaN();
+    Check(!ground().empty() && ground().size() == raw().size(), "ground: holes are not evidence of a flat rim");
+    y[51] = 30;
+    y[38] = y[37] = y[36] = 29.999f;
+    Check(ground().size() == raw().size(), "ground: preserve dips that leave the sampled area");
+    y.assign(81, -10.f);
+    y[20] = -10.002f;
+    y[60] = -10.1f;
+    const auto visible = ground();
+    Check(!visible.empty() && visible.size() < raw().size() && visible.front().x0 > 2,
+          "ground: remove only the shallow component below sea level");
+}
+
 int main() {
-    Plane(); Cone(); Holes(); Flat(); OnVertex(); Saddle(); Guards();
+    Plane(); Cone(); Holes(); Flat(); OnVertex(); Saddle(); Guards(); GroundDisplay();
     printf("%s (%d failed)\n", g_fail ? "FAILED" : "all passed", g_fail);
     return g_fail ? 1 : 0;
 }

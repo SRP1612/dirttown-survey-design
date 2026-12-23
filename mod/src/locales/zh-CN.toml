@@ -1154,6 +1154,8 @@ UiKeysSurveySlip = { source = "survey slip", text = "测量单" }
 UiKeysMapWindow = { source = "map window", text = "地图窗口" }
 UiKeysHudKeyCard = { source = "HUD key card", text = "HUD 快捷键表" }
 UiKeysFullLiteMinimapOnly = { source = "Full / Lite / Minimap only", text = "完整 / 精简 / 仅小地图" }
+UiKeysMinimapZoomIn = { source = "zoom in on minimap", text = "放大小地图" }
+UiKeysMinimapZoomOut = { source = "zoom out on minimap", text = "缩小小地图" }
 UiKeysSwitchDesignSourceSolo = { source = "switch design source (solo)", text = "切换设计来源（单人）" }
 UiKeysSDContourTracking = { source = "S&D contour tracking", text = "S&D 等高线跟踪" }
 UiKeysChooseAMachineSolo = { source = "choose a machine (solo)", text = "选择机器（单人）" }
