@@ -14,6 +14,22 @@ using std::string;
 using std::string_view;
 using std::filesystem::path;
 
+// A local game can expose out/home through an APPDATA junction. Keep the
+// game's spelling for pack and dump matching only for the very same account
+// and run file. Never take a replacement directory from the log text.
+inline std::wstring LocalRun(const std::wstring& run, const path& game) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (run.empty() || game.empty() || !fs::is_regular_file(game / L"steam_appid.txt",ec)) return run;
+    const path file(run);
+    const auto account=file.parent_path().parent_path();
+    const auto id=account.filename().wstring();
+    if (id.empty() || id.find_first_not_of(L"0123456789")!=id.npos) return run;
+    const auto local=game.wstring()+L"/out/home/"+id;
+    const auto candidate=local+L"\\log\\"+file.filename().wstring();
+    return fs::equivalent(account,local,ec) && fs::equivalent(file,candidate,ec) ? candidate : run;
+}
+
 // The incremental run-log reader calls this only for new, complete lines.
 // Derive the directory from the active process's log, never a path in a message.
 struct Watch {
@@ -27,7 +43,7 @@ struct Watch {
         const auto dir = run.rfind("\\log\\run.");
         if (dir == run.npos || !run.ends_with("." + std::to_string(pid) + ".log")) return;
         const auto account = run.substr(0,dir);
-        const auto id = account.substr(account.find_last_of('\\') + 1);
+        const auto id = account.substr(account.find_last_of("\\/") + 1);
         if (id.empty() || id.find_first_not_of("0123456789") != id.npos) return;
         const auto arrow = line.find(" -> ");
         if (arrow == line.npos) return;

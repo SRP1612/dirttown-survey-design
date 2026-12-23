@@ -339,6 +339,10 @@ static std::string NewestLogScan() {
         FindClose(hf);
     } while (FindNextFileW(ha, &a));
     FindClose(ha);
+    wchar_t exe[MAX_PATH];
+    const DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    if (n && n < MAX_PATH)
+        best = dump_log::LocalRun(best, std::filesystem::path(exe).parent_path());
     return U8(best.c_str());
 }
 // The log's shared state, under g_logLk: the newest log's path (scanned every 2 s), and its text, read once and then only
