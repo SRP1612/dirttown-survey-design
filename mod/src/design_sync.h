@@ -52,6 +52,7 @@ inline string Hex(uint64_t value) {
 struct Layout {
     uint64_t signature = 0;
     std::array<std::set<uint32_t>,8> ids;
+    std::array<uint64_t,8> stakes{}; // each colour's part of the signature
     bool Has(int area,uint32_t id) const { return area>=0 && area<8 && ids[area].contains(id); }
     bool Has(uint64_t key) const {
         const auto hi = key >> 32;
@@ -67,6 +68,7 @@ inline Layout Identify(const std::vector<stake::Stick> (&groups)[8], unsigned ro
     for (int a=0; a<8; ++a) {
         if (groups[a].empty()) continue;
         if (groups[a].size()>256) return {};
+        const size_t start=bytes.size();
         append(a); append((roadMask>>a)&1u); append(uint32_t(groups[a].size()));
         auto sorted = groups[a];
         std::sort(sorted.begin(),sorted.end(),[](const auto& x,const auto& y){return x.id<y.id;});
@@ -74,6 +76,7 @@ inline Layout Identify(const std::vector<stake::Stick> (&groups)[8], unsigned ro
             if (!p.id || !result.ids[a].insert(p.id).second) return {};
             append(p.id); append(p.x); append(p.z); append(p.mark);
         }
+        result.stakes[a]=Digest(std::string_view(bytes).substr(start));
     }
     if (!bytes.empty()) result.signature = Digest(bytes);
     return result;
@@ -165,6 +168,23 @@ inline string RoadOverrides(const Design& d) {
     }
     w << loop::Write(d.loops) << "paths\n" << roadpath::Write(d.paths);
     return w.str();
+}
+// Identify one colour's road or pad across sharing sessions. Only its stakes and
+// the inputs that shape it count. Leave out other colours, the sharing code and
+// revision, the original survey, the tolerance and the measuring grid.
+inline uint64_t ElementId(const Layout& layout, const Design& view, int area, bool pad) {
+    if (area<0 || area>=8 || !layout.stakes[area]) return 0;
+    Design d;
+    if (!pad) {
+        d=view;
+        d.trim=0;
+        d.tolerance=Design{}.tolerance; d.cell=Design{}.cell; d.density=Design{}.density;
+        Layout own;
+        own.ids[area]=layout.ids[area];
+        d.Filter(own);
+    } else d.trim=view.trim;
+    d.cut=view.cut; d.fill=view.fill; d.reach=view.reach;
+    return Digest((pad ? "SD-PAD-1\n" : "SD-ROAD-1\n")+Hex(layout.stakes[area])+'\n'+Settings(d)+RoadOverrides(d));
 }
 inline string Encode(const Snapshot& s) {
     std::ostringstream w;

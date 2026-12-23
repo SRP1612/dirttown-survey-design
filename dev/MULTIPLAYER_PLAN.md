@@ -3,6 +3,88 @@
 Agreed in outline on 2026-12-21. Record decisions, supported configurations and stage results
 here. The [roadmap](ROADMAP.md) summarizes the release scope.
 
+## Major feature · Multiplayer crew coordination
+
+**High priority · 23 December 2026 · Cross-project plan.** Start with an offline rehearsal. The host changes a road while one guest reviews it, another joins late and a third reconnects. Can each operator tell which design and original survey they have? Can the crew identify a difference before grading? S&D owns the design, geometry, original ground, bake history and measurement. Operations owns assignments, inspection workflow and route review. Both tools must remain usable independently.
+
+| Stage | Deliverable | Evidence required |
+| --- | --- | --- |
+| 1. Simulated crew | Run independent guests against one host. Vary latency, disconnection, slot reuse, app presence and survey size. | Each supported guest reaches the current design and rules. A silent guest receives no unsolicited design. Measure recovery and data volume separately from Steam performance. |
+| 2. Surface and quantities | Compare stations, offsets, transitions, widths, grades, banks, loops and pad edges. | Shared ORIGINAL inputs give equal cut, fill and coverage in common units. Exclude survey gaps. Compare live REMAINING only after a synchronized refresh. |
+| 3. Permissions and saves | Exercise all eight colours, guest entry points, autosave, Save As, role changes, interrupted bake and Undo. | Reject unauthorized edits and queued writes. Preserve the guest's own settings, drafts and saves. Undo only the host changes actually applied. |
+| 4. Diagnosis | Compare paired F8 excerpts offline and review the result in Operations. Later expose connection, revision, transfer and role readouts in game. | Identify the first differing inputs. Missing or stale evidence cannot establish agreement. A saved report cannot grant permissions. |
+| 5. Guidance | Compare driver, seat, simulator, machine, site and revision as readouts only. | Lose eligibility on any uncertain input. Test independent operators and explicit restart. Keep the existing multiplayer control gate. |
+| 6. Work history | Connect the bake and measurement ledger to Operations assignments after the handoff is tested. | Keep revision, colour reuse, inspection and completion distinct. Preserve history across edits and reloads. |
+| 7. Live crew | Start with two PCs, then four. Keep larger crews exploratory. | Record both builds, editions, mixed installs, real delivery, native terrain, Hold Grade, seat handoffs and latency. Treat each untested configuration as unverified. |
+
+**Offline comparison v1.** Select one host and one guest excerpt from the same intended checkpoint. Emit a JSON object with exactly `schema` set to `dirt-town.crew-comparison.v1` and `checks` containing exactly `game_build`, `mod_version`, `revision`, `stakes`, `settings`, `overrides`, `geometry` and `ground`. Each value is `match`, `different` or `unknown`. Missing inputs are unknown. Revision refers to the shared design revision, never the source commit. Require a guest overlay for design agreement and shared host ground for ground agreement. No identities, raw hashes, paths, timestamps or log text leave the comparison. This cannot establish a common session, current authority, individual setting values or live compatibility.
+
+### Crew Lab for solo development
+
+Crew Lab (DT-0206) runs three independent simulated guests inside one S&D development build. Each guest receives its own messages through the [wire protocol](../mod/src/sync_wire.h). The [solo publisher](../mod/src/crew_lab_runtime.h) samples live Game stakes and S&D settings. It leaves the game in solo play. The lab has no Steam connection, saved settings, simulated machine control or Operations export.
+
+From the S&D checkout run `python -I dev/crew_lab.py`. The [builder](crew_lab.py) copies the current working sources to a temporary folder, runs the guest and integration tests, and smoke-tests the plugin and standalone editions. After the checks pass it places both development DLLs under `mod/build/crew-lab/<source hash>/`. Ordinary builds omit the panel. The command leaves Steam untouched. These local development artifacts have no beta number.
+
+**Rehearsal on a disposable solo site with the development panel available**
+
+1. Select Game stakes and use an existing road. Press **Ctrl+Shift+F9** to open **S&D Crew Lab**. Wait for a host revision. A blank layout, an import or a clear in progress withholds the design.
+2. Join Guest 1 with zero delay and Guest 2 with 500 ms one-way delay. Compare the revisions, default road width and bank. Hover a revision for the stake layout and geometry identifiers. **Match** compares the delivered design with the host publication. It cannot establish that a second game drew the same road.
+3. Pause Guest 2, edit the road and join Guest 3 late. Expect Guests 1 and 3 to reach the new revision while Guest 2 retains a stale view. Resume Guest 2 to start a fresh handshake. Leave and rejoin a guest to clear its previous data and byte count.
+4. Choose **Override in simulation**, enable **Enforce** and remove Guest 2's access to Red. Compare the outgoing checkbox with each guest's last receipt. **Reset to host** discards overrides. The baseline comes from the named save's rules file at opening, the matching Group owners panel when open, or labelled lab defaults. Changes in the lab never write permissions.
+5. Close the panel to clear the simulation. Changing saves, entering multiplayer or losing session support also closes it. A solo F8 capture must still report solo.
+
+**Limits.** The lab verifies receipt of an original survey separately from the design. To bound work on the game frame, it omits grids above 262,144 samples and attachments over 2 MiB. Simulated delay applies independently in each direction. The guests decode transmitted data without running game physics, a separate terrain model or native stake replication. Test real delivery, shared terrain, authority and handoffs with actual players.
+
+### Rehearse and compare
+
+The following tests use synthetic data and no game session. From the S&D checkout, run each native case with `mod\tests\run_tests.bat` followed by its name.
+
+- [crew_sync_test](../mod/tests/crew_sync_test.cpp) exercises an active guest, a late joiner, a guest reconnecting during a survey and a silent peer. Rotate permissions on all eight colours and check that each guest receives the new rules without restarting the survey.
+- [crew_surface_test](../mod/tests/crew_surface_test.cpp) rebuilds the host and guest surfaces separately from differently ordered stakes. It checks bank, runoff, width and vertical transitions, a loop seam, road cut and fill, and a pad with a gap in the host survey. Sixteen surveyed square metres at two metres of fill give 32 m³. The eight missing square metres stay unknown even when a guest has local ground. Both fixtures use synthetic geometry identifiers.
+- Run `mod\tests\playtest_integration.bat` for [guest save isolation](../mod/tests/crew_save_isolation.h). Rejoin in another player slot and follow Save As into occupied and empty slots. The guest must preserve local projects, source choices, drafts, banks and owner rules, including any cached owner table. Hosts must still be able to carry their rules into a new save.
+
+Operations can bind a work area to the [host measurement](#host-inspection-interchange-v2) and check it before accepting an inspection. The comparison summary below deliberately omits the area identifiers.
+
+Choose host and guest F8 captures from the same checkpoint. Wait for both S&D log attachments to finish. Use a ZIP or a plain UTF-8 `survey_design.log` excerpt for each side. Keep the originals private. With Python 3.10 or later, run this from the S&D checkout.
+
+```powershell
+python -I dev/compare_crew.py host.zip guest.zip
+$comparison = python -I dev/compare_crew.py host.zip guest.zip --json
+if ($LASTEXITCODE -eq 0) { $comparison | Set-Content -Encoding utf8 crew.json }
+```
+
+Use the newly written summary only after a successful comparison. Exit 0 means the pair was readable, including differences and unknowns. Exit 2 indicates invalid, ambiguous or reversed inputs. Review each guest separately. If the overlay is missing or the survey is local, obtain fresh evidence before comparing quantities. The checks identify categories of differences. They cannot reconstruct individual bank angles or prove identical cut and fill totals.
+
+Open the summary in Operations or run its crew review command. Run `python -I dev/test_compare_crew.py` for synthetic comparisons. The numbered stages below retain the earlier release outline and its acceptance cases. The current [player guide](../docs/GUIDE.md#multiplayer) describes available Game stakes sharing. This feature has no assigned release number.
+
+## Host inspection interchange v2
+
+This offline prototype uses the host PC for both Operations and S&D. It requires a build containing the measurement writer. A previous beta's F8 report cannot supply these rows.
+
+1. On the host, use Game stakes. Publish the current design by automatic sharing or a host snapshot. Choose a colour that identifies one whole road or pad. Sections, ambiguous colours and independent S&D points are outside this format.
+2. Set the desired tolerance. Wait for the publication to settle, then use **Ctrl+M > Quantities > Refresh quantities**. Wait for Remaining to finish before pressing F8. Let the S&D attachment finish.
+3. From the S&D checkout, select the colour and write a new file. The same command accepts a plain UTF-8 `survey_design.log`.
+
+```powershell
+python -I dev/export_crew_measurement.py host.zip --colour Red --out initial.json
+```
+
+4. In Operations use that file to create the work area, assign the operator and request an inspection. **Refresh quantities again after the request** and take another F8 capture. Export to a fresh name such as `inspection.json`. Hand that file to Operations for import. Each change to the road or pad, and each reassignment, needs a fresh request and measurement. A host restart or an edit to another colour does not.
+
+Exit 0 publishes the selected row. Exit 2 leaves an existing output untouched. If a row is unavailable, confirm that the host is sharing the intended revision, choose an unambiguous colour and remeasure. Capture rechecks up to 512 retained terrain samples for the job. A changed or unreadable sample suppresses the rows. The sample cannot rule out changes elsewhere. Refresh after every grading pass.
+
+Keep the capture and exported JSON private. Unlike the paired comparison, this file includes a site identifier, a road or pad fingerprint, session code and measurement time. It contains no player identity or coordinates. The file cannot authenticate a sender, detect a later edit by itself or grant authority. The offline integration fixture exercises a clipped road, a separately published footprint-only job and the same road after the host restarts sharing.
+
+Use a complete, current host Game stakes publication. One line per unambiguous whole road or pad in the host F8 excerpt begins with the literal `Crew measurement: ` followed by compact JSON on the same line. The extractor emits only the chosen object. Example with synthetic values
+
+```json
+{"schema":"dirt-town.crew-measurement.v2","site":"1234567890abcdef","design":"12345678","element":"road:Blue","limits":"whole","fingerprint":"fedcba9876543210","revision":"r2","colour":"Blue","source":"remaining","started_ms":1798000000000,"cells":100,"missing":0,"on_grade":95,"missing_band":0,"clipped":0,"tolerance_m":0.05,"max_error_m":0.1,"cut_m3":0.5,"fill_m3":0.25}
+```
+
+All fields required, no extras or duplicate keys. Site is S&D's nonzero 16 lowercase hex site digest. Fingerprint is 16 lowercase hex digits, nonzero, and identifies the road or pad itself. Design and revision only record which publication was measured. Design is the publication session's eight ASCII digits. Revision is r followed by a positive canonical decimal uint64. Element is road or pad, colon, canonical colour Red, Blue, Yellow, Green, Black, Purple, Pink or Cyan. One feature per colour only. Source and limits are fixed. started_ms is a positive Unix millisecond integer at the start of the Remaining job. Counts are nonnegative integers, bounded by 2^53-1. Require cells > missing and on_grade <= cells - missing. Tolerance is in [0.01, 0.50] metres. Maximum absolute error is over measured footprint cells, including cells inside tolerance. Other measurements are finite and nonnegative. All measured cells are on grade if and only if the maximum is within tolerance. Cut and fill are Remaining volumes including slopes. Missing cells, missing slope band or clipped slopes preclude approval. Reports never imply completion or machine authority.
+
+**Follow the road (owner decision, 23 December 2026).** Work records match on site, element, limits and fingerprint. The fingerprint ([ElementId](../mod/src/design_sync.h)) digests the colour's stake identifiers, positions and design heights, whether it is a road or a pad, and the side slopes and reach. A road adds the road settings, its own overrides, leg widths and links. A pad adds the edge trim. It leaves out other colours, the session code and revision, the original survey, tolerance, terrain and the save name. An overlapping pad can take cells from a road without changing the road's fingerprint. Changing a default road setting changes every road, even one that overrides it. Version 1 rows have no fingerprint and the extractor rejects them.
+
 ## Goal and release scope
 
 In 1.1, S&D points is the primary design workflow for multiplayer. The host edits the

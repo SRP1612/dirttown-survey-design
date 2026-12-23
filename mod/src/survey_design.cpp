@@ -69,6 +69,10 @@
 #include "../build/beta_build.h"
 #undef SURVEY_COMMIT
 #define SURVEY_COMMIT SD_BETA_REVISION
+#elif defined(SURVEY_CREW_LAB)
+#define SD_BETA_LABEL "  |  CREW LAB"
+#undef SURVEY_COMMIT
+#define SURVEY_COMMIT "crew-lab"
 #else
 #define SD_BETA_LABEL ""
 #endif
@@ -783,6 +787,12 @@ static std::shared_ptr<const trial::Run> g_trial;  // main thread, retained with
 static stake::Design g_design; static std::string g_designPath; static FILETIME g_designTime = {};
 static constexpr size_t kNoStake = SIZE_MAX;
 static size_t g_stake = kNoStake;
+#ifdef SURVEY_CREW_LAB
+namespace crewlab {
+    static bool open = false;
+    static void Observe(const std::vector<stake::Stick> (&groups)[8], unsigned roads, uint64_t hash);
+}
+#endif
 namespace coop {
     static bool viewing = false;
     static double cell = vol::Params{}.cell, density = vol::Params{}.density;
@@ -1847,6 +1857,9 @@ static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig, coo
         unsigned roads = 0;
         for (int i = 0; i < 8; ++i) if (a[i].mode) roads |= 1u << i;
         sync->Live(st, roads, h);
+#ifdef SURVEY_CREW_LAB
+        if (crewlab::open) crewlab::Observe(st, roads, h);
+#endif
     }
     mix(&stake::g_padMaxEdge, 8);                             // pad max edge m: the pads' triangles change
     {   // a loop colour whose sticks are all new (every stick of it deleted, then a new road planted): an ordinary road.
@@ -3797,6 +3810,9 @@ static std::string CadDir() { return OutputRoot() + "\\civil3d"; }     // Ctrl+E
 #include "sync_session.h"
 #include "design_sync_runtime.h"
 #include "sync_control.h"
+#ifdef SURVEY_CREW_LAB
+#include "crew_lab_runtime.h"
+#endif
 // Up to 0.5.0 the files went to Documents\Dirt Town Surveys (inside OneDrive on many PCs). Once, when the output
 // folder is the default one: copy what is there into OutputRoot (site_data\, share\, import\), never overwriting,
 // and leave the old folder as it was. site_data\moved_from_documents.txt marks it done.
@@ -5738,6 +5754,9 @@ static void ResetDesign() {
     g_roadBakes = {};
     g_bakeWarning.clear();
     coop::ResetSession();
+#ifdef SURVEY_CREW_LAB
+    crewlab::Close();
+#endif
     contour::StopProbe();
     vehicle_wizard::ui={};
     inspector::panel={};
@@ -6284,6 +6303,11 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
     RefreshGeometry();
     const char* bakeWarning = RoadBakeWarning();
     if (sync) sync->Ready();
+#ifdef SURVEY_CREW_LAB
+    // Capture this geometry before EditKeys, StepImport or StepClearAll can
+    // finish a batch and make partially observed stakes look complete.
+    if (sync && crewlab::open) crewlab::Advance(true, false, now);
+#endif
     RefreshSyncQuantities();
     if (g_pass.Current() && !g_pass.scan.done && !g_pass.scan.failed) {
         auto& scan = g_pass.scan;
@@ -7493,7 +7517,10 @@ static void KeysCard(float x, float y) {
 static bool g_fpOpen = false;
 static void MapMouse() {
     const bool inspecting = inspector::panel.machine && !inspector::panel.compact;
-    const bool want = g_mapOpen || g_machinePicker || inspecting || mpown::PanelOpen() || g_fpOpen || vehicle_wizard::ui.Editing();
+    bool want = g_mapOpen || g_machinePicker || inspecting || mpown::PanelOpen() || g_fpOpen || vehicle_wizard::ui.Editing();
+#ifdef SURVEY_CREW_LAB
+    want = want || crewlab::open;
+#endif
     if (want != g_mapFree) { g_mapFree = want; ml->FreeMouse(MOD, want ? 1 : 0); }
 }
 // the sticks a batch event names, as they are now: found by (colour, id), never by index; locked colours left out
@@ -10301,9 +10328,41 @@ static void MachineShortcuts(uintptr_t site, bool gui, bool escape) {
 }
 
 #include "machine_inspector_ui.h"
+#include "crew_measurement.h"
+
+static void LogCrewMeasurements(std::string& log, const coop::Checks& checks, const vol::Ground& readGround) {
+    const auto& s = coop::state;
+    const auto& used = g_volCurrent.Design().Used();
+    const auto& report = g_volCurrent.Result();
+    if (!g_site || !g_fromSticks || g_trial || g_independent || coop::viewing ||
+        s.player != 0 || s.site != g_atSite || s.save != g_atSave ||
+        g_atSite.empty() || g_atSite == "site" || !coop::Published() || checks != s.host ||
+        !g_volOn || !g_volCurrent.Done() || !used.remaining || !report.error.empty() ||
+        used.tolerance != g_map.tolerance || g_volSig != DesignSig() ||
+        g_volSync != coop::QuantityKey() || report.probes.empty())
+        return;
+
+    // Remaining reflects live ground. A completed report can outlive another
+    // grading pass. Require its retained sample to still agree at capture.
+    const auto ground = report.CheckGround(readGround, 0);
+    if (ground.changed || ground.checked != report.probes.size()) return;
+
+    std::array<unsigned, 8> features{};
+    for (const auto& row : report.f)
+        if (row.colour >= 0 && row.colour < 8) ++features[row.colour];
+    const auto view = coop::Current(s.layout).view;   // checks == s.host, so this is the published design
+    for (const auto& row : report.f) {
+        if (row.colour < 0 || row.colour >= 8 || features[row.colour] != 1) continue;
+        const auto fingerprint = design_sync::ElementId(s.layout, view, row.colour, row.pad);
+        const auto json = crew_measurement::Json(design_sync::Digest(s.site), fingerprint, s.code, s.revision,
+                                               report.startedMs, used.tolerance, row);
+        if (!json.empty()) SupportLog(log, "Crew measurement: %s", json.c_str());
+    }
+}
+
 // Keep the old position/height checks for comparison across versions. Also
 // compare exact ID-to-point assignments and inputs without logging coordinates.
-static void LogCoopStakes(std::string& log) {
+static void LogCoopStakes(std::string& log, const vol::Ground& readGround = {}) {
     int player = -1;
     if (ml->version < 5 || !ml->Session) { SupportLog(log,"Session: unavailable"); return; }
     if (!ml->Session(&player)) { SupportLog(log,"Session: solo"); return; }
@@ -10354,6 +10413,15 @@ static void LogCoopStakes(std::string& log) {
     SupportLog(log,"Design checks: stakes=%016llx settings=%016llx overrides=%016llx geometry=%016llx ground=%016llx source=%s inputs=%s",
         checks.layout,checks.settings,checks.overrides,checks.geometry,checks.ground,
         shared ? "host" : snap.ground ? "local" : "none",checks.Code().c_str());
+    if (player == 0) {
+        // The original ground ID in diagnostics can be local even when the
+        // host published design only. Neither ground source is used by Remaining.
+        auto publishedChecks = checks;
+        publishedChecks.ground = coop::state.host.ground;
+        LogCrewMeasurements(log, publishedChecks, readGround ? readGround : vol::Ground{
+            [](float x, float z, float* y) { return DtGround(g_site, x, z, y); }
+        });
+    }
 }
 static bool CapturePressed(bool gui, uint64_t now) {
     auto& dump = recorder::debug.dump;
@@ -10425,6 +10493,11 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     MachineShortcuts(site,gui,escape);
     vehicle_wizard::Frame(gui,escape);
     inspector::Frame(site,gui,escape);
+#ifdef SURVEY_CREW_LAB
+    const bool toggleLab = gui && !CapturingBinding() && !ImGuiWantsText() && RadialWindow() &&
+        ImGui::GetIO().KeyCtrl && ImGui::GetIO().KeyShift && ImGui::IsKeyPressed(ImGuiKey_F9, false);
+    crewlab::Frame(gui, toggleLab, GetTickCount64());
+#endif
     MapMouse();                                                  // closed by the key: give the mouse back at once
     bool captured = false;
     {   // F8 (the game's debug dump): log the camera the overlay uses, to set against the dump's [camera] block
