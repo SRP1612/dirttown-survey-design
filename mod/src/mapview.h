@@ -121,6 +121,7 @@
 #include "ramp.h"
 #include "stretches.h"
 #include "turn.h"
+#include "vehicle_markers.h"
 #include "vehicle_library.h"
 #include "selection.h"
 #include "slot_mask.h"
@@ -369,6 +370,7 @@ struct MapInput {
     bool have = false;                                   // px, pz are good
     double px = 0, pz = 0;
     float heading = 0; bool headingOk = false;           // compass degrees: 0 = north = -z, 90 = east = +x
+    const vehicle_markers::Snapshot* liveVehicles = nullptr; // this frame only, independent of the VEHICLE tool
     double e0 = 0, n0 = 0;                               // easting = x + e0, northing = -z + n0
     double roadHalf = 4;
     // banked curves (bank.h): one surface per entry of aligns (same order); null or none banked: nothing drawn
@@ -865,6 +867,9 @@ struct MapState {
     double vAngle = std::numeric_limits<double>::quiet_NaN();   // its heading (rad, game x toward z), turned by hand (Ctrl+wheel);
                                                          // NaN: along the nearest road (Ctrl+right-click goes back to that)
     double vShown = 0;                                   // the heading it was last drawn at
+    double vFree = 0;                                    // last deliberate drag heading away from roads
+    bool vSteering = false;
+    ImVec2 vSteerFrom{};
     bool grades = false;                                 // GRADES: each road / pad leg tinted works / at your own risk / too steep   // tintOrig: cut / fill vs the original ground
     int shade = 0;                                       // cut / fill style: 0 classic, 1 smooth (per-vertex), 2 bands
     int bandStep = 1;                                    // band / cut-fill contour step: 0 = 0.1, 1 = 0.25, 2 = 0.5 m
@@ -1007,6 +1012,7 @@ struct MapState {
         menuElement=0; openElementMenu=confirmElementDelete=false; overlap.clear(); continueRoad.reset();
         copyColours = 0xFF; copyConfirmUntil = 0; convertPicks.clear(); CancelPlantPreview(); gameBake.reset(); fitBake=false; ClearBakeFault();
         legendTotal = 0; lastFootH = 0; lastBottomBarH = 0; relativeInput[0] = selHeightInput[0] = 0;
+        vSteering = false; vFree = 0;
         vPinned = false; vAngle = std::numeric_limits<double>::quiet_NaN();   // a pinned vehicle belongs to the old map
     }
 };
@@ -1104,17 +1110,21 @@ inline Grid Halved(const Grid& g) {
 }
 // contour a grid at `want`. Over `cap` segments (the draw list's room): first the same interval on a coarser
 // sampling of the grid (so a finer grid arriving does not drop the interval the player sees), then coarser intervals.
-inline double TraceCapped(const Grid& g, double want, size_t cap, std::vector<contour::Seg>& out) {
-    out = g.Trace(want);
+inline double TraceCapped(const Grid& g, double want, size_t cap, std::vector<contour::Seg>& out, bool ground = false) {
+    auto trace = [ground](const Grid& grid, double step) {
+        return ground ? contour::GroundTrace(grid.y.data(), grid.w, grid.h, grid.X(0), grid.Z(0), grid.cell, step)
+                      : grid.Trace(step);
+    };
+    out = trace(g, want);
     if (out.size() <= cap) return want;
     Grid h1 = Halved(g), h2;
-    if (h1.w) { out = h1.Trace(want); if (out.size() <= cap) return want; h2 = Halved(h1); }
-    if (h2.w) { out = h2.Trace(want); if (out.size() <= cap) return want; }
+    if (h1.w) { out = trace(h1, want); if (out.size() <= cap) return want; h2 = Halved(h1); }
+    if (h2.w) { out = trace(h2, want); if (out.size() <= cap) return want; }
     const Grid& c = h2.w ? h2 : h1.w ? h1 : g;
     double iv = want;
     for (int n = 0; n < 8; n++) {
         iv = Coarser(iv);
-        out = c.Trace(iv);
+        out = trace(c, iv);
         if (out.size() <= cap) return iv;
     }
     out.resize(cap);
@@ -1434,6 +1444,47 @@ inline bool Outside(const ImVec2& p, const ImVec2& q, const ImVec2& a, const ImV
     return (p.x < a.x && q.x < a.x) || (p.x > b.x && q.x > b.x) || (p.y < a.y && q.y < a.y) || (p.y > b.y && q.y > b.y);
 }
 inline bool Inside(const ImVec2& p, const ImVec2& a, const ImVec2& b) { return p.x >= a.x && p.x <= b.x && p.y >= a.y && p.y <= b.y; }
+
+inline void DrawFleet(ImDrawList* dl, const MapInput& in, const Proj& P, ImVec2 a, ImVec2 b, float k, float opacity) {
+    if (!in.liveVehicles || !(opacity > 0)) return;
+    const auto here = P(in.px,in.pz);
+    vehicle_markers::Visible visible;
+    const auto halo = paper::Col(IM_COL32(255,255,255,245),opacity);
+    const auto ink = paper::Col(IM_COL32(19,79,93,245),opacity);
+    for (const auto& pos : in.liveVehicles->others) {
+        const auto p = P(pos.x,pos.z);
+        if (!Inside(p,a,b) || (std::abs(p.x-here.x) < 18*k && std::abs(p.y-here.y) < 18*k) ||
+            !visible.Add(p.x,p.y,k)) continue;
+        // A small cab with a light windscreen. Leave the survey points and
+        // their labels on top, and never create an ImGui hit target.
+        auto at = [&](float x, float y) { return ImVec2(p.x+x*k,p.y+y*k); };
+        dl->AddRectFilled(at(-4,-5),at(4,5),halo);
+        dl->AddRectFilled(at(-3,-4),at(3,4),ink);
+        dl->AddRectFilled(at(-2,-2),at(2,-1),halo);
+        if (visible.count == visible.limit) break;
+    }
+}
+
+inline void DrawSeated(ImDrawList* dl, const vehicle_markers::Snapshot& v, ImVec2 p, float k) {
+    using namespace paper;
+    constexpr auto white = IM_COL32(255,255,255,255);
+    if (!v.directed) {
+        dl->AddCircleFilled(p,6*k,kRed);
+        dl->AddCircle(p,6*k,white,0,Px(1.5f));
+        return;
+    }
+    auto at = [&](float side, float forward) {
+        return ImVec2(p.x+k*(forward*v.fx-side*v.fz), p.y+k*(forward*v.fz+side*v.fx));
+    };
+    const ImVec2 hull[] = {at(-6,-10),at(-6,7),at(-4,10),at(4,10),at(6,7),at(6,-10)};
+    dl->AddPolyline(hull,6,white,ImDrawFlags_Closed,Px(4));
+    dl->AddPolyline(hull,6,kRed,ImDrawFlags_Closed,Px(2));
+    for (float side : {-7.f,7.f}) for (float axle : {-6.f,5.f})
+        dl->AddLine(at(side,axle-2),at(side,axle+2),kInk,Px(2.5f));
+    dl->AddTriangleFilled(at(0,16),at(-4,11),at(4,11),kRed);
+    dl->AddLine(at(-4,4),at(4,4),kRed,Px(2));
+    dl->AddCircleFilled(p,2*k,kRed);
+}
 
 // Opacity (Layers > OPACITY): a layer is drawn in full, then the alpha of every vertex it added is scaled at once.
 // Ground layers take terrainOpacity, the design's lines, sticks, surfaces and cut / fill designOpacity, and the
@@ -2713,6 +2764,7 @@ inline void StartSweep(MapState& st) {
     if (st.vehicle && st.sweep) return;
     st.vehicle = st.sweep = true;
     st.flipRoute = st.vPinned = false;
+    st.vFree = 0;
     st.vAngle = std::numeric_limits<double>::quiet_NaN();
 }
 struct RigChoice { rig::Vehicle tow; const rig::Vehicle* trailer = nullptr; };
@@ -2798,7 +2850,7 @@ inline void DrawRig(ImDrawList* dl, const Proj& P, const MapInput& in, MapState&
     const auto trace = rig::Simulate(r, road.hit, st.flipRoute);
     const bool moving = !trace.samples.empty();
     rig::Pose pose{cursor};
-    pose.h.fill(manual ? st.vAngle : st.flipRoute ? turn::kPi : 0.);
+    pose.h.fill(manual ? st.vAngle : st.vFree + (st.flipRoute ? turn::kPi : 0.));
     if (moving) pose = trace.samples[trace.here].pose;
     st.vShown = pose.h[0];
     constexpr ImU32 cab = IM_COL32(15, 68, 155, 255), deck = IM_COL32(159, 68, 8, 255);
@@ -2875,7 +2927,8 @@ inline void DrawRig(ImDrawList* dl, const Proj& P, const MapInput& in, MapState&
     auto place = [&] {                                   // one block beside the nose, clear of the map's cards and edges
         ImVec2 size(0, 18 * k * lines.size());
         for (const auto& [ink, text] : lines) size.x = std::max(size.x, ImGui::CalcTextSize(text.c_str()).x);
-        const ImVec2 at = DraftLabelOrigin(c, size, st.canvasMin, st.canvasMax, st.cardRect, k, {}, st.legendBounds, st.scaleRect);
+        // Properties is drawn later. Its last rectangle survives the stick-card reset.
+        const ImVec2 at = DraftLabelOrigin(c, size, st.canvasMin, st.canvasMax, st.panelRect, k, {}, st.legendBounds, st.scaleRect);
         for (size_t i = 0; i < lines.size(); ++i) Tag(dl, ImVec2(at.x, at.y + 18 * k * i), lines[i].first, lines[i].second.c_str(), taken, true);
     };
     const char* unit = readout::Unit();
@@ -2919,24 +2972,76 @@ inline void DrawRig(ImDrawList* dl, const Proj& P, const MapInput& in, MapState&
 inline void DrawVehiclePanel(MapState& st, const MapInput& in) {
     using namespace paper;
     const float k = S(), h = std::floor(24 * k), gap = 5 * k, full = ImGui::GetContentRegionAvail().x;
-    const auto choice = ChosenRig(st, in);
+    auto choice = ChosenRig(st, in);
     const auto& lib = VehiclesOf(in);
-    const ImVec2 top = ImGui::GetCursorScreenPos();
-    float titleW;
-    { Font f(fBold, kCaps); titleW = ImGui::CalcTextSize("VEHICLES AND TRAILERS").x; ImGui::TextUnformatted("VEHICLES AND TRAILERS"); }
-    const ImVec2 after = ImGui::GetCursorScreenPos();
-    const float ctrl = ButtonW("Rescan") + ButtonW("Use current") + ButtonW("Close") + 2 * gap;
-    ImGui::SetCursorScreenPos(titleW + 12 * k + ctrl <= full ? ImVec2(top.x + full - ctrl, top.y) : ImVec2(top.x, after.y + 2 * k));
+    auto name = [&](const rig::Vehicle& v) {
+        const bool twin = std::any_of(lib.all.begin(), lib.all.end(), [&](const auto& o) { return &o != &v && o.name == v.name; });
+        return v.name + (twin ? " (" + v.source + ")" : "") + (v.onSite ? " *" : "");
+    };
+    const float actions = CaptionWidth("Rescan") + CaptionWidth("Use current") + CaptionWidth("Close") + 2 * gap;
+    const bool wide = full >= 490 * k + actions + 2 * gap;
+    const bool pair = full >= 490 * k;
+    const float field = wide ? (full - actions - 2 * gap) / 2 : pair ? (full - gap) / 2 : full;
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, kPaper);
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, Col(kInk, 0.10f));
+    ImGui::PushStyleColor(ImGuiCol_Header, Col(kInk, 0.18f));
+    auto picker = [&](bool trailer) {
+        auto& picked = trailer ? st.rigTrailer : st.rigTow;
+        const bool noHitch = trailer && choice.tow.hitches.empty();
+        const auto label = l10n::Resolve(trailer ? l10n::RigTrailer : l10n::LayerVehicle, fBold);
+        { Font f(label.font, kCaps); ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(label.text); }
+        const float labelW = ImGui::GetItemRectSize().x;
+        ImGui::SameLine(0, gap);
+        const auto fallback = l10n::Compose(ImGui::GetFont(), [&](l10n::Sentence& tr) {
+            return trailer ? tr(noHitch ? l10n::RigNoHitch : l10n::RigNoTrailer)
+                           : tr(l10n::RigPreset, {VehicleCaption(tr, VehicleOf(in))});
+        });
+        const auto* current = picked.empty() ? nullptr : lib.Find(picked);
+        const std::string visible = current ? name(*current) : fallback.text;
+        ImGui::SetNextItemWidth(std::max(field - labelW - gap, 50 * k));
+        if (noHitch) ImGui::BeginDisabled();
+        ImGui::PushFont(current ? ImGui::GetFont() : fallback.font, 0);
+        const bool opened = ImGui::BeginCombo(trailer ? "##rigTrailer" : "##rigTow", visible.c_str(), ImGuiComboFlags_HeightLarge);
+        ImGui::PopFont();
+        if (noHitch) ImGui::EndDisabled();
+        if (!opened) {
+            if (noHitch) Tip("No hitch position is known for this vehicle.");
+            else if (current) Tip((visible + " - " + current->source + " " + current->note).c_str());
+            return;
+        }
+        auto choose = [&](const std::string& id) {
+            picked = id;
+            st.rigNotice.clear();
+            StartSweep(st);
+            choice = ChosenRig(st, in); // reevaluate the hitch before drawing the second picker
+        };
+        const std::string first = trailer ? "No trailer##vr." : std::string("Map preset: ") + VehicleOf(in).name + "##vt.";
+        if (ReadingSelectable(first.c_str(), fallback, picked.empty())) choose("");
+        if (picked.empty()) ImGui::SetItemDefaultFocus();
+        if (!trailer) Tip("The design vehicle chosen beside Layers > Vehicle, with your own size settings.");
+        for (const auto& v : lib.all) {
+            if (trailer ? !rig::Coupling(choice.tow, v) : v.Trailer() || !v.problem.empty()) continue;
+            const bool selected = picked == v.id;
+            const auto row = name(v) + (trailer ? "##vr." : "##vt.") + v.id;
+            if (ImGui::Selectable(row.c_str(), selected)) choose(v.id);
+            if (selected) ImGui::SetItemDefaultFocus();
+            Tip((v.source + (v.onSite ? ". On this site. " : ". ") + v.note).c_str());
+        }
+        ImGui::EndCombo();
+    };
+    picker(false);
+    if (pair) ImGui::SameLine(0, gap);
+    picker(true);
+    ImGui::PopStyleColor(3);
+    if (wide) ImGui::SameLine(0, gap);
     auto scan = [&](int current) { MapEvent e{MapEvent::ScanVehicles}; e.area = current; st.events.push_back(e); };
-    if (paper::Button("Rescan##vehscan", ImVec2(ButtonW("Rescan"), 0), false, kCaps, h)) scan(0);
+    if (CaptionButton("Rescan##vehscan", ImVec2(0, 0), false, kCaps, h)) scan(0);
     Tip("Read the vehicle and trailer mods this game has loaded again. Updated mods replace their old sizes and removed ones leave the list.");
     ImGui::SameLine(0, gap);
-    if (paper::Button("Use current##vehuse", ImVec2(ButtonW("Use current"), 0), false, kCaps, h)) scan(1);
-    Tip("Rescan, then pick the vehicle you are sitting in. Pick its trailer below. The map cannot see what is hitched.");
+    if (CaptionButton("Use current##vehuse", ImVec2(0, 0), false, kCaps, h)) scan(1);
+    Tip("Rescan and select your current vehicle. Choose its trailer separately.");
     ImGui::SameLine(0, gap);
-    if (paper::Button("Close##vehcls", ImVec2(ButtonW("Close"), 0), false, kCaps, h)) st.vehiclesOpen = false;
-    const ImVec2 done = ImGui::GetCursorScreenPos();
-    ImGui::SetCursorScreenPos(ImVec2(top.x, std::max(after.y, done.y) + 2 * k));
+    if (CaptionButton("Close##vehcls", ImVec2(0, 0), false, kCaps, h)) st.vehiclesOpen = false;
     PanelNote(lib.notice.empty() ? "Stock sizes. Choose Rescan to add the vehicle mods this game has loaded." : lib.notice.c_str(), full);
     if (!st.rigNotice.empty()) PanelNote(st.rigNotice.c_str(), full, kRed);
 
@@ -2953,51 +3058,15 @@ inline void DrawVehiclePanel(MapState& st, const MapInput& in) {
         if (choice.trailer && !choice.trailer->note.empty()) line += " " + choice.trailer->note;
         PanelNote(line.c_str(), full, kInk);
     }
-    BeginSlip("##vehicles", std::floor(230 * k));
-    const float row = ImGui::GetContentRegionAvail().x;
-    float used = 0;
-    auto head = [&](const char* text) { used = 0; Font f(fBold, kSmall); ImGui::TextUnformatted(text); };
-    auto item = [&](const std::string& text, const char* id, bool on) {
-        const std::string lab = text + "##" + id;
-        const float w = std::min(row, ButtonW(lab.c_str()));
-        if (used > 0 && used + gap + w <= row) { ImGui::SameLine(0, gap); used += gap + w; } else used = w;
-        const bool hit = paper::Button(lab.c_str(), ImVec2(w, 0), on, kCaps, h);
-        if (hit) { st.rigNotice.clear(); StartSweep(st); }
-        return hit;
-    };
-    auto name = [&](const rig::Vehicle& v) {
-        const bool twin = std::any_of(lib.all.begin(), lib.all.end(), [&](const auto& o) { return &o != &v && o.name == v.name; });
-        return v.name + (twin ? " (" + v.source + ")" : "") + (v.onSite ? " *" : "");
-    };
-    auto tip = [&](const rig::Vehicle& v) { Tip((v.source + (v.onSite ? ". On this site. " : ". ") + v.note).c_str()); };
-    bool marked = false;
-    head("VEHICLE");
-    if (item(std::string("Map preset: ") + VehicleOf(in).name, "vt.", st.rigTow.empty())) st.rigTow.clear();
-    Tip("The design vehicle chosen beside Layers > Vehicle, with your own size settings.");
-    for (const auto& v : lib.all) {
-        marked |= v.onSite;
-        if (v.Trailer() || !v.problem.empty()) continue;
-        if (item(name(v), ("vt." + v.id).c_str(), st.rigTow == v.id)) st.rigTow = v.id;
-        tip(v);
+    if (std::any_of(lib.all.begin(), lib.all.end(), [](const auto& v) { return v.onSite; }))
+        PanelNote("* on this site at the last scan", full);
+    if (std::any_of(lib.all.begin(), lib.all.end(), [](const auto& v) { return !v.problem.empty(); }) &&
+        ImGui::CollapsingHeader(l10n::Display("Not available##rigProblems", true).get())) {
+        BeginSlip("##vehicles", std::floor(72 * k));
+        for (const auto& v : lib.all) if (!v.problem.empty())
+            PanelNote((name(v) + ": " + v.problem).c_str(), ImGui::GetContentRegionAvail().x);
+        EndSlip();
     }
-    head("TRAILER");
-    if (choice.tow.hitches.empty()) PanelNote("No hitch position is known for this vehicle.", row);
-    else {
-        if (item("No trailer", "vr.", st.rigTrailer.empty())) st.rigTrailer.clear();
-        for (const auto& v : lib.all) {
-            if (!rig::Coupling(choice.tow, v)) continue;
-            if (item(name(v), ("vr." + v.id).c_str(), st.rigTrailer == v.id)) st.rigTrailer = v.id;
-            tip(v);
-        }
-    }
-    if (marked) PanelNote("* on this site at the last scan", row);
-    bool first = true;
-    for (const auto& v : lib.all) if (!v.problem.empty()) {
-        if (first) head("NOT AVAILABLE");
-        first = false;
-        PanelNote((name(v) + ": " + v.problem).c_str(), row);
-    }
-    EndSlip();
     Rule();
 }
 
@@ -3263,6 +3332,8 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "show map", "Ctrl+M", "map window"},
     {"", "show keys", "Ctrl+End", "HUD key card"},
     {"", "cycle slip", "Ctrl+Shift+Home", "Full / Lite / Minimap only"},
+    {"", "minimap zoom in", "Ctrl+=", "zoom in on minimap"},
+    {"", "minimap zoom out", "Ctrl+-", "zoom out on minimap"},
     {"", "independent design", "Ctrl+F6", "switch design source (solo)"},
     {"", "follow curves", "Ctrl+T", "S&D contour tracking"},
     {"", "choose machine", "Alt+V", "choose a machine (solo)"},
@@ -6438,6 +6509,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (LocalTool("Vehicle##veh", LayerVehicle, st.vehicle && !st.sweep, full, &used)) {
                     st.vehicle = !st.vehicle || st.sweep;
                     st.sweep = st.vPinned = false;
+                    st.vFree = 0;
                     st.vAngle = std::numeric_limits<double>::quiet_NaN();
                 }
                 {
@@ -6454,22 +6526,23 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     if (pick >= 0) { MapEvent e{MapEvent::Vehicle}; e.area = pick; st.events.push_back(e); }
                     Tip(LayerVehicleCycle);
                 }
-                if (Tool("Swept path##sweep", st.vehicle && st.sweep, full, &used)) {
+                if (LocalTool("Swept path##sweep", RigPath, st.vehicle && st.sweep, full, &used)) {
                     if (st.vehicle && st.sweep) st.vehicle = st.sweep = st.vPinned = false;
                     else StartSweep(st);
                 }
                 Tip("Drive the vehicle chosen under Vehicles along a road within 6 m of the cursor. Blue: the front axle and all the ground "
                     "the bodies pass over. Orange: the rear tyres. Red: past the road edge, or a path the vehicle cannot follow. A drawing only.");
-                if (Tool("Vehicles...##vehlist", st.vehiclesOpen, full, &used)) {
+                if (LocalTool("Vehicles...##vehlist", RigVehicles, st.vehiclesOpen, full, &used)) {
                     st.vehiclesOpen = !st.vehiclesOpen;
                     if (st.vehiclesOpen) {
+                        ImGui::CloseCurrentPopup();
                         st.focus = false;
                         if (!VehiclesOf(in).scanned) { MapEvent e{MapEvent::ScanVehicles}; e.area = 0; st.events.push_back(e); }
                     }
                 }
                 Tip("Pick the vehicle and trailer for the swept path, or rescan your mods. The design vehicle setting stays as it is.");
                 if (st.vehicle && st.sweep) {
-                    if (Tool("Flip route##sweepflip", st.flipRoute, full, &used)) {
+                    if (LocalTool("Flip route##sweepflip", RigFlip, st.flipRoute, full, &used)) {
                         st.flipRoute = !st.flipRoute;
                         st.vAngle = std::numeric_limits<double>::quiet_NaN();
                     }
@@ -7719,8 +7792,22 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             st.cx = wx - (mouse.x - mid.x) / st.ppm; st.cz = wz - (mouse.y - mid.y) / st.ppm;
             st.follow = false;
         }
+        // View only: a free symbol follows a deliberate left drag. Keep right and middle
+        // pan, pinned views, edit tools and manual rotation independent of steering.
         if (!active) st.panning = false;
-        if (active && !st.drag.on && !st.all.on && !st.box.on && !st.bankResize && !(onBank && !st.panning) &&
+        const bool steer = active && st.vehicle && !st.edit && !st.vPinned && !std::isfinite(st.vAngle) &&
+            !st.ruler.Active() && !st.pen.kind && !st.bankResize && !onBank && !st.panning &&
+            io.MouseDown[0] && !io.MouseDown[1] && !io.MouseDown[2] && !io.KeyCtrl && !io.KeyAlt && !io.KeyShift;
+        if (!steer) st.vSteering = false;
+        else if (ImGui::IsMouseClicked(0)) { st.vSteering = true; st.vSteerFrom = mouse; }
+        if (st.vSteering && hov) {
+            const float dx = mouse.x - st.vSteerFrom.x, dz = mouse.y - st.vSteerFrom.y;
+            if (dx * dx + dz * dz > 16 * k * k) {
+                st.vFree = std::atan2(double(dz), double(dx)) - (st.sweep && st.flipRoute ? turn::kPi : 0.);
+                st.vSteerFrom = mouse;
+            }
+        }
+        if (active && !st.vSteering && !st.drag.on && !st.all.on && !st.box.on && !st.bankResize && !(onBank && !st.panning) &&
             (ImGui::IsMouseDragging(0, 4 * k) || ImGui::IsMouseDragging(1, 4 * k) || ImGui::IsMouseDragging(2, 4 * k))) {
             if (io.MouseDelta.x != 0 || io.MouseDelta.y != 0) {
                 if (!st.panning) st.RememberView();
@@ -7762,11 +7849,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (++st.sincePartial >= 8 || st.egWant != want) {
                 st.sincePartial = 0;
                 st.groundLines.ready = false;
-                st.egStep = TraceCapped(st.groundNext, want, egCap, st.egSegs); st.egWant = want;
+                st.egStep = TraceCapped(st.groundNext, want, egCap, st.egSegs, true); st.egWant = want;
             }
         } else if (!interacting && st.contours && st.ground.w && (st.egDirty || st.egWant != want)) {
             st.groundLines.ready = false;
-            st.egStep = TraceCapped(st.ground, want, egCap, st.egSegs); st.egWant = want; st.egDirty = false;
+            st.egStep = TraceCapped(st.ground, want, egCap, st.egSegs, true); st.egWant = want; st.egDirty = false;
         }
         const double fwant = st.egStep > 0 ? st.egStep : want;
         if (!interacting && st.proposed && st.design.w && (st.fgDirty || st.fgWant != fwant)) { st.fgStep = TraceCapped(st.design, fwant, fgCap, st.fgSegs); st.fgWant = fwant; st.fgDirty = false; }
@@ -8377,6 +8464,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
         }
 
+        DrawFleet(dl,in,P,a,b,k,annA);
         if (st.curves && in.aligns) {                      // alignments: dashed yellow path, numbered rings
             const int annFirst = dl->VtxBuffer.Size; g_labelAlpha = 1;   // annotation, up to the road edges
             const ImU32 yellow = IM_COL32(250, 210, 30, 255);
@@ -8672,7 +8760,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         g_labelAlpha = 1;                                  // from here on: tool feedback and the sheet's furniture, solid
         if (in.have) {                                     // the player and where they look
             const ImVec2 s = P(in.px, in.pz);
-            if (in.headingOk) {
+            if (in.liveVehicles && in.liveVehicles->seated) DrawSeated(dl,*in.liveVehicles,s,k);
+            else if (in.headingOk) {
                 const float r = float(in.heading * 3.14159265358979 / 180.0);
                 const ImVec2 f(std::sin(r), -std::cos(r)), n(-f.y, f.x);
                 const ImVec2 tip(s.x + f.x * 14 * k, s.y + f.y * 14 * k), back(s.x - f.x * 4 * k, s.y - f.y * 4 * k);
@@ -8685,6 +8774,21 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
         }
 
+        // Reserve the scale bar before placing rig labels. Use this frame's
+        // projection even when a selection zoom queues a new view.
+        const double scaleLength = readout::Metres(turn::ScaleLength(readout::Length(160 * k / P.ppm)));
+        const float scaleX = a.x + 14 * k, scaleY = b.y - 14 * k, scaleWidth = float(scaleLength * P.ppm);
+        constexpr float scaleFontSize = 12.0f;
+        char scaleText[32];
+        snprintf(scaleText, sizeof scaleText, "%g %s", readout::Length(scaleLength), readout::Unit());
+        float scaleTextWidth;
+        {
+            Font f(fMonoBold, scaleFontSize);
+            scaleTextWidth = ImGui::CalcTextSize(scaleText).x;
+        }
+        st.scaleRect = ImVec4(scaleX - 8 * k, scaleY - 20 * k,
+                              scaleX + scaleWidth + scaleTextWidth * 0.5f + 10 * k, scaleY + 9 * k);
+
         if (st.vehicle) {                                  // VEHICLE: the design vehicle to scale, and the circle it turns round in
             const turn::Vehicle& veh = VehicleOf(in);
             const bool atMouse = !st.vPinned && hov && ImGui::IsMousePosValid() && held < 0 && !allShow;
@@ -8696,12 +8800,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (show && st.sweep) DrawRig(dl, P, in, st, {cx, cz}, k, taken);
             else if (show) {
                 double ang = st.vAngle;
-                if (!std::isfinite(ang)) {                 // along the nearest road, else (pinned) as it was, else the way you face, else east
+                if (!std::isfinite(ang)) {                 // along the nearest road, else (pinned) as it was, else the way you face or last dragged
                     double dx = 0, dz = 0;
                     if (NearestRoadDir(in, cx, cz, std::max(12.0, 30 * k / st.ppm), &dx, &dz)) ang = std::atan2(dz, dx);
                     else if (st.vPinned) ang = st.vShown;
                     else if (!atMouse && in.headingOk) { const double h = in.heading * turn::kPi / 180; ang = std::atan2(-std::cos(h), std::sin(h)); }
-                    else ang = 0;
+                    else ang = st.vFree;
                 }
                 st.vShown = ang;
                 const double fx = std::cos(ang), fz = std::sin(ang), nx = -fz, nz = fx;
@@ -9687,18 +9791,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
         }
         {                                                  // scale bar
-            const double len = readout::Metres(turn::ScaleLength(readout::Length(160 * k / st.ppm)));   // a round length, 64 to 160 px
-            const float w = float(len * st.ppm), x = a.x + 14 * k, y = b.y - 14 * k;
-            Font f(fMonoBold, 12.0f);
-            char t[32]; snprintf(t, sizeof t, "%g %s", readout::Length(len), readout::Unit());
-            const ImVec2 ts = ImGui::CalcTextSize(t);
-            st.scaleRect = ImVec4(x - 8 * k, y - 20 * k, x + w + ts.x * 0.5f + 10 * k, y + 9 * k);
+            Font f(fMonoBold, scaleFontSize);
             dl->AddRectFilled(ImVec2(st.scaleRect.x, st.scaleRect.y), ImVec2(st.scaleRect.z, st.scaleRect.w), IM_COL32(246, 236, 196, 235), 3);
             for (int i = 0; i < 4; i++)
-                dl->AddRectFilled(ImVec2(x + w * i / 4, y), ImVec2(x + w * (i + 1) / 4, y + 5 * k), i % 2 ? IM_COL32(255, 250, 225, 255) : kInk);
-            dl->AddRect(ImVec2(x, y), ImVec2(x + w, y + 5 * k), kInk);
-            dl->AddText(ImVec2(x - 3 * k, y - 16 * k), kInk, "0");
-            dl->AddText(ImVec2(x + w - ts.x * 0.5f, y - 16 * k), kInk, t);
+                dl->AddRectFilled(ImVec2(scaleX + scaleWidth * i / 4, scaleY),
+                                  ImVec2(scaleX + scaleWidth * (i + 1) / 4, scaleY + 5 * k), i % 2 ? IM_COL32(255, 250, 225, 255) : kInk);
+            dl->AddRect(ImVec2(scaleX, scaleY), ImVec2(scaleX + scaleWidth, scaleY + 5 * k), kInk);
+            dl->AddText(ImVec2(scaleX - 3 * k, scaleY - 16 * k), kInk, "0");
+            dl->AddText(ImVec2(scaleX + scaleWidth - scaleTextWidth * 0.5f, scaleY - 16 * k), kInk, scaleText);
         }
         if (st.tint && st.shade != ShadeClassic) DrawRampLegend(dl, st, b);
         if (!st.focus && st.bankPanel) DrawBankPanel(dl, in, hasSel, selFeature, bankO, bankE, st.bankFolded, st.bankResize ? st.bankResize : bankEdge);
@@ -10081,9 +10181,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (!state.empty()) state += "  -  ";
                 if (st.vehicle && (!st.edit || !st.moveAll)) {
                     auto back = std::isfinite(st.vAngle) ? tr(FootFollow) : "";
+                    if (!st.edit && !st.vPinned && !std::isfinite(st.vAngle)) state += tr(RigDrag) + "  -  ";
                     if (st.sweep)
-                        return state + "Swept path estimate  -  Shift+right-click pins/releases, Ctrl+wheel turns" + back +
-                               "  -  Red bend rings use " + VehicleCaption(tr, VehicleOf(in));
+                        return state + tr(RigHint, {VehicleCaption(tr, VehicleOf(in))}) + back;
                     if (st.edit) return state + tr(in.independent ? FootEditPoint : FootEditStake, {tr(st.vPinned ? FootUnpin : FootFix)}) + back;
                     const auto& vehicle = VehicleOf(in);
                     const auto name = VehicleCaption(tr,vehicle);

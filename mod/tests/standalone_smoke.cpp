@@ -7,6 +7,8 @@
 #include "../src/contour_control.h"
 #include "../src/mpowner.h"
 #include "../src/vehicle_switch.h"
+#include "../src/loader_diagnostic.h"
+#include "../src/loader_height.h"
 
 #include "../standalone/runtime.cpp"
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "Failed at %d: %s\n", __LINE__, #x); return 1; } } while (0)
@@ -54,6 +56,16 @@ int wmain(int argc, wchar_t** argv) {
     g_game[0x971330] ^= 1;
     wchar_t host[MAX_PATH];
     CHECK(GetModuleFileNameW(nullptr, host, MAX_PATH));
+    // The Python harness supplies an isolated APPDATA and pack files.
+    auto account=std::filesystem::absolute("app/Dirt Town/42");
+    if (std::filesystem::exists(account)) {
+        std::filesystem::create_directories(account/"log");
+        std::ofstream log(account/"log"/("run.fixture."+std::to_string(GetCurrentProcessId())+".log"));
+        log<<"mod: loaded 'demo' 1 from "<<(account/"workshop-mods"/"123").string()<<"\n";
+        log<<"mod: loaded 'manual' 1 from "<<(account/"mods"/"manual pack").string()<<"\n";
+        log<<"mod: loaded 'untrusted' 1 from "<<(account/"mods"/".."/"untrusted").string()<<"\n";
+        log<<"site 'start' loaded in 1 ms\n";
+    }
     Start(host);
     CHECK(ready && frame && tick && g_loaderWrites.size() == 5 && g_hooked.size() == 5);
     CHECK(!api.HookCall("test", 0xFAC204, 0xD3DD70, (void*)TestTick, (void**)&tick));
@@ -179,6 +191,12 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(reinterpret_cast<DWORD (WINAPI*)(LPCWSTR, LPDWORD)>(size)((std::filesystem::path(sys)/"kernel32.dll").c_str(), &dummy));
         puts("PASS standalone startup, settings, session, events, ImGui and version exports");
     }
+    if (std::filesystem::exists(account)) {
+        auto root=std::filesystem::path("mod_configs/survey_design/vehicle_profiles");
+        for (int i=0;i<300 && !std::filesystem::exists(root/"candidates.json");++i) Sleep(10);
+        CHECK(std::filesystem::exists(root/"detected.json") && std::filesystem::exists(root/"candidates.json"));
+        puts("PASS startup vehicle discovery before entering a seat");
+    }
     // Exercise lazy game bindings on the same non-executable image.
     CHECK(dtg::g_b == &dtg::kPublic && dtg::g_gameCam && dtg::g_autosaveHz);
     // The public image above is data only. All transitions below use test doubles.
@@ -230,6 +248,30 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(fleet.Read(s) && fleet.Cycle(1,allowed).index == 0);
         put(0x15B5C,0);
         CHECK(fleet.Read(s) && fleet.Cycle(-1,allowed).index == 6);
+        // The camera hook shortens only the transition S&D asked for.
+        static float sentSpeed, sentMinimum;
+        cameraTransition = +[](uintptr_t,const double*,const double*,float,float,float,float v,float m) { sentSpeed=v; sentMinimum=m; };
+        auto glide = [&](double x) {
+            const double pivot[4]={x,0,0,0};
+            Transition(s+kCameraState+0x240,pivot,pivot,0,0,10,20,.3f);
+            return sentSpeed;
+        };
+        put(kCameraState,0); put(0x23E4,-1);
+        const double eye[3]{}, nearby[3]={20,0,0}, distant[3]={300,0,0};
+        CHECK(glide(300) == 20 && sentMinimum == .3f);             // the game's own target change
+        cameraJump.Arm(s,fleet.current,GetTickCount64(),distant,eye);
+        CHECK(glide(0) == 20 && glide(300) == 0 && glide(300) == 20);
+        cameraJump.Arm(s,fleet.current,GetTickCount64(),nearby,eye);
+        CHECK(glide(20) == 1e6f && sentMinimum == .3f && glide(20) == 20);
+        for (int mode : {1,2}) {                                   // cab and free cameras
+            put(kCameraState,mode);
+            cameraJump.Arm(s,fleet.current,GetTickCount64(),distant,eye);
+            CHECK(glide(300) == 20);
+        }
+        put(kCameraState,0); put(0x23E4,0);  CHECK(glide(300) == 20); // replay
+        put(0x23E4,-1); put(0x16D20,uint8_t(1)); put(0x16D80,.5f); CHECK(glide(300) == 20); // scripted blend
+        put(0x16D20,uint8_t(0)); put(0x16D80,0.f);  CHECK(glide(300) == 0);
+        cameraTransition = nullptr; cameraJump = {};
         put(0x15E28,4); CHECK(!fleet.Read(s));
         put(0x15E28,-1); put(0x15B60,1); CHECK(!fleet.Read(s));
         put(0x15B60,2); put(0x15C20,uint64_t(3)); CHECK(!fleet.Read(s));
@@ -239,12 +281,14 @@ int wmain(int argc, wchar_t** argv) {
     }
     {
         const size_t hooks=g_hooked.size();
-        g_game[0x1BAD25B]^=1;
-        CHECK(!vehicle_switch::InstallCamera(&api,"survey_design") && g_hooked.size()==hooks);
-        g_game[0x1BAD25B]^=1;
-        CHECK(vehicle_switch::InstallCamera(&api,"survey_design") && g_hooked.size()==hooks+2);
-        CHECK(vehicle_switch::cameraFilter[0] && vehicle_switch::cameraFilter[1]);
-        puts("PASS distant switch uses both verified native chase position filters");
+        for (auto address : {0x96D15Du,0x973FA7u,0x943409u,0x943D92u,vehicle_switch::kCameraTransition,0x37313u}) {
+            g_game[address]^=1;
+            CHECK(!vehicle_switch::InstallCamera(&api,"survey_design") && g_hooked.size()==hooks);
+            g_game[address]^=1;
+        }
+        CHECK(vehicle_switch::InstallCamera(&api,"survey_design") && g_hooked.size()==hooks+1);
+        CHECK(vehicle_switch::cameraTransition);
+        puts("PASS machine switch shortens only its own verified camera transition");
     }
     CHECK(trial::Supported());
     CHECK(trial::blade_midpoint::Layout());
@@ -273,9 +317,79 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(!correct()); // interchangeable tool
         def[0x1068]=0;
         CHECK(correct() && contact.x==20 && fabs(contact.y-6.9865)<.001 && fabs(contact.z-10.93)<.001);
-        puts("PASS K11 fixed blade transform, name and attachment guards");
+        // Shifted physics origin. Only a verified pair can restore the cutting line.
+        std::vector<uint8_t> parts(3*0x1D0),shapes(3*0x80);
+        put(def,0x20,parts.data());put(parts,2*0x1D0+0x50,shapes.data());
+        put(parts,2*0x1D0+0x58,size_t(3));
+        for (int i:{1,2}) {
+            int box=i*0x80;
+            put(shapes,box,i==1?-3.615f:3.615f);
+            put(shapes,box+4,.367f);put(shapes,box+8,1.12f);
+            put(shapes,box+0x10,.083f);put(shapes,box+0x14,1.47f);
+            put(shapes,box+0x18,.555f);put(shapes,box+0x3c,1.f);
+        }
+        contact={23.615,6.897,11.675,0,1,0,0,0,7.4f};
+        auto raw=contact;
+        CHECK(correct() && contact.x==20 && fabs(contact.y-6.5865)<.001 && fabs(contact.z-11.13)<.001);
+        contact=raw;
+        put(shapes,0x80+0x14,1.4f);
+        CHECK(!correct());
+        put(shapes,0x80+0x14,1.47f);
+        contact.y+=.01;
+        CHECK(!correct());
+        // K11 v11 side plates in body coordinates, including the blade origin.
+        for (int box:{0x80,0x100}) {
+            put(shapes,box+4,.52f);put(shapes,box+8,5.91f);
+        }
+        contact={16.385,7.05,15.355,0,1,0,0,0,7.4f};
+        raw=contact;
+        CHECK(correct() && contact.x==20 && fabs(contact.y-6.7395)<.001 && fabs(contact.z-15.92)<.001);
+        contact=raw;
+        put(shapes,0x80+8,5.92f);
+        CHECK(!correct());
+        put(shapes,0x100+8,5.92f);
+        contact.z+=.01;
+        CHECK(!correct()); // matching pair, wrong origin
+        puts("PASS K11 fixed blade transform, plate geometry, name and attachment guards");
     }
     CHECK(grade_vehicle::MountLayout());
+    CHECK(loader_diagnostic::Layout());
+    CHECK(loader_height::Layout() && dtg::Is(0x3BC81B,"e8b0e4ffff"));
+    {
+        auto table=uintptr_t(g_game+0x1F41C30);
+        auto& pose=*reinterpret_cast<uintptr_t*>(table+0x278);
+        CHECK(pose==nt->OptionalHeader.ImageBase+0x3B2190);
+        CHECK(*reinterpret_cast<uintptr_t*>(table+0x18)==nt->OptionalHeader.ImageBase+0x3BBF40);
+        pose=uintptr_t(g_game+0x3B2190);
+        *reinterpret_cast<uintptr_t*>(table+0x18)=uintptr_t(g_game+0x3BBF40);
+        std::vector<uint8_t> site(0x16400),bucket(0x1060);
+        auto put=[](auto& buf,size_t off,auto value){memcpy(buf.data()+off,&value,sizeof value);};
+        static uintptr_t machine;
+        machine=uintptr_t(&table);
+        uintptr_t tool=uintptr_t(bucket.data()),matched=0,registry[]={uintptr_t(&machine),1};
+        put(site,dtg::kPublic.seat,1);put(site,dtg::kPublic.seat+4,2);
+        put(site,0x11bd8,uintptr_t(registry));put(site,0x11be8,uintptr_t(&tool));put(site,0x11bf0,uint64_t(1));
+        put(bucket,0x1050,machine);
+        auto host=api;
+        const auto saved=dtg::g_ml;
+        host.Controlled=[](uintptr_t){return machine;};
+        host.MachineName=[](uintptr_t,char* name,int n){return snprintf(name,n,"large_loader_bucket");};
+        dtg::g_ml=&host;
+        CHECK(loader_height::Stock(uintptr_t(site.data()),machine,matched) && matched==tool);
+        host.MachineName=[](uintptr_t,char* name,int n){return snprintf(name,n,"forks");};
+        CHECK(!loader_height::Stock(uintptr_t(site.data()),machine,matched));
+        dtg::g_ml=saved;
+        using namespace contour;
+        CHECK(Install(&api,"survey_design",uintptr_t(&table),Mode::Elevation)==Driver::Guidance);
+        CHECK(!loader_height::original);
+        g_game[0x3BC40B]^=1;
+        CHECK(loader_height::Install(&api,"survey_design")==Driver::None && !loader_height::original);
+        g_game[0x3BC40B]^=1;
+        CHECK(loader_height::Install(&api,"survey_design")==Driver::Loader);
+        CHECK(uintptr_t(loader_height::original)==uintptr_t(g_game+0x3BACD0));
+        CHECK(loader_height::Install(&api,"survey_design")==Driver::Loader);
+        puts("PASS stock loader default guidance, hydraulic binding and mismatched input guard");
+    }
     blade::InitGradeControl(&api, "survey_design");
     CHECK(blade::toggleGrade && blade::Install(&api, "survey_design") && blade::readHooked);
     for (bool hooked : blade::g_hooked) CHECK(hooked);

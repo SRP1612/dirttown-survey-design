@@ -10,8 +10,11 @@ inline string Resolve(const std::vector<string>& dirs,const string& id,string& d
     string rev;
     for (const auto& dir:dirs) {
         const auto manifest=Read(dir+"/mod.toml");
-        auto file=grade_profile::ItemFile(manifest,id);
-        if (!SimpleName(file) || !file.ends_with(".toml")) continue;
+        unsigned count=0;
+        auto file=grade_profile::ItemFile(manifest,id,&count);
+        if (count>1) {definition.clear();return "ambiguous";}
+        if (!count) continue;
+        if (!SimpleName(file) || !file.ends_with(".toml")) {definition.clear();return "missing";}
         if (!rev.empty()) {definition.clear();return "ambiguous";}
         definition=Read(dir+"/"+string(file));
         if (definition.empty()) return "missing";
@@ -34,14 +37,14 @@ inline string Resolve(const std::vector<string>& dirs,const string& id,string& d
     }
     return rev;
 }
-enum class Kind { Standard, LeverBucket, Coupler };
+enum class Kind { Standard, LeverBucket, Coupler, LiftTiltOnly };
 struct Preset {
     string_view id, revision, tool;
     float width;
     Kind kind=Kind::Standard;
 };
 inline constexpr Preset catalog[]{
-    {"jk_k11_giant","11-1034978788951196449","none",7.4f},
+    {"jk_k11_giant","11-1034978788951196449","none",7.4f,Kind::LiftTiltOnly},
     {"jk_k8","19-15241371194625315579","none",5.5f},
     {"r9800_hd_standard","29-6538455964286571347","none",4.9f,Kind::LeverBucket},
     {"pc900lc11_default_dig","81-5277325140586993609","none",2.15f},
@@ -57,6 +60,13 @@ inline const Preset* Find(const Model& m,float width) {
         if (m.id==p.id && m.revision==p.revision && m.attachment==p.tool &&
             m.pinned==(p.kind==Kind::Coupler) && std::abs(width-p.width)<=.01f) return &p;
     return nullptr;
+}
+// The K11 step script reads lift and tilt. Angle and pitch use direct ram
+// inputs, so the lever probe cannot command or verify those two ranges.
+inline bool ManualOnly(const Model& m,Role role) {
+    if (!m.fixedBlade || (role!=Role::Angle && role!=Role::Pitch)) return false;
+    const auto* p=Find(m,m.fixedWidth);
+    return p && p->kind==Kind::LiftTiltOnly;
 }
 inline string Registration(const Model& m,float width) {
     auto p=Find(m,width);

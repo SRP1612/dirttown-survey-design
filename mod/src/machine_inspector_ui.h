@@ -118,6 +118,7 @@ static void InputTable() {
 static void Save(const Model& model) {
     auto& p=panel;
     Object record=Report(model,p.attachment,p.overrides,p.data);
+    if (vehicle_wizard::MountMatches()) vehicle_wizard::AddDetected(record);
     Object live;
     CaptureEdge(live);
     record.Add("vehicle_name",vehicle_wizard::ui.name).Add("live_at_export",live);

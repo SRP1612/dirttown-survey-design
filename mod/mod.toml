@@ -26,6 +26,16 @@ default = "Ctrl+Shift+Home"
 help = "Show the next survey slip view: Full, Lite or Minimap only."
 
 [[setting]]
+name = "minimap zoom in"
+default = "Ctrl+="
+help = "Zoom in on the visible survey slip minimap with the main map closed."
+
+[[setting]]
+name = "minimap zoom out"
+default = "Ctrl+-"
+help = "Zoom out on the visible survey slip minimap with the main map closed."
+
+[[setting]]
 name = "minimap lines"
 default = "on"
 help = "Show visible roads and pad outlines on the survey slip minimap."
@@ -474,6 +484,11 @@ help = "Where everything the mod writes goes (exports, share files, original gro
 name = "group owners"
 default = "Ctrl+G"
 help = "Open Group owners. The host chooses which players may edit each colour with the game's stick tool. Guests see their player number and receive the host's rules with Auto sync on. A manual copy also works."
+
+[[setting]]
+name = "vehicle zip folder"
+default = ""
+help = "Optional local folder of downloaded vehicle ZIPs. At startup S&D reads format-2 definitions into a separate offline report. Leave blank to skip. No files are installed."
 
 [[setting]]
 name = "playtest mode"

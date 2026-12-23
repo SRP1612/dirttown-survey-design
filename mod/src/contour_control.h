@@ -14,9 +14,10 @@ using grade_vehicle::Holding;
 
 using grade_profile::Mode;
 using grade_profile::Boom;
-enum class Driver { None, Dozer, Script, Guidance, Excavator };
+enum class Driver { None, Dozer, Script, Guidance, Excavator, Loader };
 inline const char* DriverName(Driver driver) {
     switch (driver) {
+    case Driver::Loader: return "stock loader test";
     case Driver::Excavator: return "stock excavator";
     case Driver::Dozer: return "stock";
     case Driver::Script: return "script";
@@ -24,7 +25,7 @@ inline const char* DriverName(Driver driver) {
     default: return "none";
     }
 }
-enum class Stop { None, Native, Manual, Coverage, Seat, Timeout, Pose, Centre, Pause, GraceExpired, Target };
+enum class Stop { None, Native, Manual, Coverage, Seat, Timeout, Pose, Centre, Pause, GraceExpired, Target, Settled, Guard };
 // Wide blades need room to steer even on a road wider than the tool.
 inline double BladeTipAllowance(double width) {
     return std::clamp(.30 * width, 1.25, junction::Road::kMaxTipMargin);
@@ -131,6 +132,13 @@ struct Session {
     std::atomic<uint64_t> coverageDeadlineMs{0}, observedBladeTick{0};
     ReturnWindow returning;
     std::atomic<float> inputLift{0}, inputTilt{0};
+    struct LoaderMotion {
+        trial::Edge anchor{};
+        double elapsed=0, progressAt=0, best=0;
+        int direction=0;
+        std::atomic<float> output{0};
+        std::atomic<unsigned> commands{0};
+    } loader;
     std::atomic<int> floatState{-1};
     // Only the main-thread simulation tick advances the watchdog.
     unsigned idleTicks=0;

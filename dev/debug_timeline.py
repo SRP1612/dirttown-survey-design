@@ -71,6 +71,11 @@ def video_links(stamp, videos):
 
 def label(row):
     kind = row["event"]
+    if kind == "debug_loader":
+        return (f'Lift input {row.get("lift_input", "?")} · tilt input {row.get("tilt_input", "?")} · '
+                f'arm {row.get("lift_deg", "?")}° · tilt {row.get("tilt_deg", "?")}° · '
+                f'edge {row.get("edge_y_m", "?")} m · Hold {row.get("native_hold", "?")} · '
+                f'engaged {row.get("hold_engaged", "?")}')
     if kind == "debug_state":
         return (f'{"Map" if row.get("map") else "World"} ? tool {row.get("tool")} ? '
                 f'selected {row.get("area")}/{row.get("id")} ? {row.get("menu", "")}')

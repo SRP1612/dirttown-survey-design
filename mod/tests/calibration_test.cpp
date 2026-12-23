@@ -5,6 +5,34 @@
 using namespace calibration;
 
 int main(int argc,char** argv) {
+    Model blade;
+    blade.fixedBlade=true;
+    blade.id="blade";blade.build="test";blade.revision="1";blade.attachment="none";
+    blade.axes={{"pitch","Pitch"},{"tilt","Tilt"}};
+    auto& pitch=blade.axes[0];
+    pitch.low=-10;pitch.high=12;
+    pitch.Set(1,11.96,false);
+    assert(!pitch.EstimateRest() && !pitch.Valid());
+    pitch.Set(2,-4,false);
+    assert(!pitch.EstimateRest() && !pitch.Valid());
+    pitch.Set(2,-10.06,false);
+    assert(pitch.EstimateRest() && FullTravel(pitch) && pitch.estimated && !pitch.manual);
+    assert(std::abs(pitch.value[0]-.95)<1e-8 && pitch.value[1]>pitch.value[2]);
+    auto& tilt=blade.axes[1];
+    tilt.Set(0,2,false);tilt.Set(1,-15,false);tilt.Set(2,15,false);
+    auto encoded=Encode(blade);
+    Model again=blade;
+    for (auto& axis:again.axes) axis.Clear();
+    assert(Decode(again,encoded) && again.axes[0].estimated && !again.axes[1].estimated);
+    assert(again.axes[1].value[0]==2 && Encode(again)==encoded);
+    assert(!Decode(again,"SDCAL2 "+blade.Key()+"\npitch 8 12 -10 0 midpoint\n"));
+    pitch.Set(1,12,true);
+    assert(pitch.estimated && pitch.manual==2 && std::abs(pitch.value[0]-.97)<1e-8);
+    pitch.Set(2,0,false);
+    assert(!pitch.estimated && !pitch.Valid() && pitch.seen==6);
+    pitch.Set(2,-10,false);pitch.Set(0,4,false);
+    assert(!pitch.estimated && pitch.Valid() && Encode(blade).starts_with("SDCAL1 "));
+    assert(Decode(again,Encode(blade)) && !again.axes[0].estimated && again.axes[0].value[0]==4);
     Model fixed,detachable;
     // CAL-FIXED-1. Scripted rams may have no literal lever mapping.
     Definition(fixed,R"(

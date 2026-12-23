@@ -524,6 +524,26 @@ LayerBankTip = { source = "Show bank angle along the selected road. Drag its hea
 LayerGrades = { source = "Grades", text = "坡度" }
 LayerGradesTip = { source = "Colour each road and pad leg by its grade: green works (up to {0} %), amber at your own risk (up to {1} %), red too steep. Set the limits in the settings (grade ok percent, grade max percent).", text = "按坡度给各段道路和场坪边线着色。绿色表示坡度合适（不超过 {0} %），黄色表示需谨慎（不超过 {1} %），红色表示过陡。可在设置中调整阈值（grade ok percent、grade max percent）。" }
 LayerVehicleGroup = { source = "VEHICLE", text = "车辆" }
+RigTrailer = { source = "Trailer", text = "挂车" }
+RigNoHitch = { source = "No known hitch", text = "无已知挂接点" }
+RigNoTrailer = { source = "No trailer", text = "无挂车" }
+RigPreset = { source = "Map preset: {0}", text = "地图预设：{0}" }
+RigVehicles = { source = "Vehicles...", text = "车辆..." }
+RigPath = { source = "Swept path", text = "扫掠路径" }
+RigFlip = { source = "Flip route", text = "反向行驶" }
+RigDrag = { source = "Drag to steer off road, right-drag to pan", text = "在道路外拖动可改变车头朝向，按住右键拖动可平移地图" }
+RigHint = { source = "Swept path estimate  -  Shift+right-click pins/releases, Ctrl+wheel turns  -  Red bend rings use {0}", text = "扫掠路径估算  -  Shift+右键固定或解除固定，Ctrl+滚轮旋转  -  红色弯道圆环使用{0}" }
+UiRigScan = { source = "Rescan", text = "重新扫描" }
+UiRigCurrent = { source = "Use current", text = "使用当前车辆" }
+UiRigProblems = { source = "Not available", text = "不可用" }
+UiRigHitch = { source = "No hitch position is known for this vehicle.", text = "该车辆的挂接点位置未知。" }
+UiRigCurrentTip = { source = "Rescan and select your current vehicle. Choose its trailer separately.", text = "重新扫描并选择当前驾驶的车辆。请另行选择挂车。" }
+UiRigScanTip = { source = "Read the vehicle and trailer mods this game has loaded again. Updated mods replace their old sizes and removed ones leave the list.", text = "重新读取游戏已加载的车辆和挂车模组。已更新的模组将替换旧尺寸，已移除的模组将从列表中消失。" }
+UiRigSite = { source = "* on this site at the last scan", text = "* 上次扫描时位于此工地" }
+UiRigPresetTip = { source = "The design vehicle chosen beside Layers > Vehicle, with your own size settings.", text = "在“图层 > 车辆”旁选择的设计车辆，使用自定义尺寸。" }
+UiRigStock = { source = "Stock sizes. Choose Rescan to add the vehicle mods this game has loaded.", text = "正在使用原版尺寸。选择“重新扫描”以添加游戏已加载的车辆模组。" }
+UiRigListTip = { source = "Pick the vehicle and trailer for the swept path, or rescan your mods. The design vehicle setting stays as it is.", text = "为扫掠路径选择车辆和挂车，或重新扫描模组。设计车辆设置保持不变。" }
+UiRigFlipTip = { source = "Drive forward from the other end of the same road. Returns to road following.", text = "从同一道路的另一端向前行驶。恢复沿路行驶。" }
 LayerVehicle = { source = "Vehicle", text = "车辆预览" }
 LayerVehicleTip = { source = "The design vehicle ({0}) to scale at the cursor: its footprint and the circle it needs to turn round in. It lines up with the nearest road. Shift+right-click pins or releases it. Outside EDIT, right-click releases it or hides the preview. Ctrl+wheel turns it, Ctrl+right-click lines it up with the road again. The button beside it picks the vehicle.", text = "在光标处按比例显示设计车辆（{0}）的占地范围和转弯所需的圆形空间。车辆自动对齐最近的道路。按住 Shift 并右键点击可固定或解除固定。非编辑模式下，右键点击可解除固定或隐藏预览。按住 Ctrl 滚动滚轮可旋转车辆，按住 Ctrl 并右键点击可重新对齐道路。用旁边的按钮选择车型。" }
 LayerHaul = { source = "haul truck", text = "铰接式自卸车" }
@@ -1154,6 +1174,8 @@ UiKeysSurveySlip = { source = "survey slip", text = "测量单" }
 UiKeysMapWindow = { source = "map window", text = "地图窗口" }
 UiKeysHudKeyCard = { source = "HUD key card", text = "HUD 快捷键表" }
 UiKeysFullLiteMinimapOnly = { source = "Full / Lite / Minimap only", text = "完整 / 精简 / 仅小地图" }
+UiKeysMinimapZoomIn = { source = "zoom in on minimap", text = "放大小地图" }
+UiKeysMinimapZoomOut = { source = "zoom out on minimap", text = "缩小小地图" }
 UiKeysSwitchDesignSourceSolo = { source = "switch design source (solo)", text = "切换设计来源（单人）" }
 UiKeysSDContourTracking = { source = "S&D contour tracking", text = "S&D 等高线跟踪" }
 UiKeysChooseAMachineSolo = { source = "choose a machine (solo)", text = "选择机器（单人）" }

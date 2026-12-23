@@ -157,7 +157,7 @@ inline void Write(const std::deque<Entry>& batch) {
         out.flush();
         if (!out) ++dropped;
         // Don't recursively copy previous captures or large geometry into the next snapshot.
-        if (!e.capture && e.event != "perf" && json.size() <= 16384) {
+        if (!e.capture && e.event != "perf" && e.event != "debug_loader" && json.size() <= 16384) {
             if (s.recent.size() == 16) s.recent.pop_front();
             s.recent.push_back(std::move(json));
         }

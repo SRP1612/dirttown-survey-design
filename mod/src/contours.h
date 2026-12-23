@@ -83,4 +83,48 @@ inline std::vector<Seg> Trace(const float* y, int w, int h, double x0, double z0
     return out;
 }
 
+// Existing-ground display only. A flat site exactly on an index elevation can
+// show a heavy outline around even a millimetre of settlement. Ignore a whole
+// connected dip only if every surrounding sample is on that same level.
+// Never round a slope, bridge a hole or change the survey grid.
+inline std::vector<Seg> GroundTrace(const float* y, int w, int h, double x0, double z0, double cell, double interval) {
+    if (!y || w < 3 || h < 3 || !(interval >= 0.1) || !std::isfinite(interval))
+        return Trace(y, w, h, x0, z0, cell, interval);
+    constexpr double maxDip = 0.005;  // below half a centimetre
+    const double eps = interval * 1e-5;
+    const size_t count = size_t(w) * h;
+    std::vector<unsigned char> seen;
+    std::vector<size_t> dip;
+    std::vector<float> display;
+    for (size_t i = 0; i < count; ++i) {
+        if (!std::isfinite(y[i]) || (!seen.empty() && seen[i])) continue;
+        const double level = std::ceil(y[i] / interval) * interval;
+        if (level - y[i] < eps || level - y[i] >= maxDip) continue;
+        if (seen.empty()) seen.resize(count);
+        dip.clear();
+        dip.push_back(i);
+        seen[i] = 1;
+        bool enclosed = true;
+        for (size_t k = 0; k < dip.size(); ++k) {
+            const size_t p = dip[k];
+            const int x = int(p % w), z = int(p / w);
+            for (int dz = -1; dz <= 1; ++dz) for (int dx = -1; dx <= 1; ++dx) {
+                if (x + dx < 0 || x + dx >= w || z + dz < 0 || z + dz >= h) {
+                    enclosed = false;
+                    continue;
+                }
+                const size_t n = size_t(z + dz) * w + (x + dx);
+                const double depth = level - y[n];
+                if (std::fabs(depth) < eps) continue;
+                if (!std::isfinite(depth) || depth < 0 || depth >= maxDip) enclosed = false;
+                else if (!seen[n]) { seen[n] = 1; dip.push_back(n); }
+            }
+        }
+        if (!enclosed) continue;
+        if (display.empty()) display.assign(y, y + count);
+        for (size_t p : dip) display[p] = float(level);
+    }
+    return Trace(display.empty() ? y : display.data(), w, h, x0, z0, cell, interval);
+}
+
 }  // namespace contour

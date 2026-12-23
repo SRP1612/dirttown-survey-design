@@ -3,6 +3,8 @@
 #pragma once
 #include "align.h"
 #include "slot_mask.h"
+#include <algorithm>
+#include <iterator>
 
 namespace minimap {
 
@@ -14,8 +16,21 @@ struct Position {
     bool Valid() const { return have && std::isfinite(x) && std::isfinite(z); }
 };
 
-constexpr double kWidthM = 100;
-inline double GridMetres(bool feet) { return feet ? 50 * readout::metresPerFoot : 10; }
+// Keep the survey slip's scale independent of the editor map and survey radius.
+// Each level has a round grid interval in both unit systems.
+struct Scale {
+    int widthM, gridM, gridFt;
+    double GridMetres(bool feet) const { return feet ? gridFt * readout::metresPerFoot : gridM; }
+};
+class Zoom {
+    static constexpr Scale levels[] = {{25,2,10}, {50,5,20}, {100,10,50}, {200,20,100}, {400,50,200}};
+    int index = 2;
+public:
+    Scale Current() const { return levels[index]; }
+    void Step(bool closer, bool farther) {
+        if (closer != farther) index = std::clamp(index + (closer ? -1 : 1), 0, int(std::size(levels)) - 1);
+    }
+};
 
 // A manual Game stakes chain can begin or end on a different chain of the same colour.
 inline const stake::P* Anchor(const stake::Design& d, const stake::Feature& f, uint32_t id) {

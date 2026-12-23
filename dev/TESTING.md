@@ -16,6 +16,28 @@ Per-save files: bend radii, banks, loops, ramps, colour locks and group owners l
 `mod_configs\survey_design\site_data\<site>\<save>_*.txt` (`~unsaved_*` for a new game before its first save;
 up to 0.8.0 they were in `mods\survey_design\sites\`).
 
+## Stock wheel loader input check
+
+Use [machine.loader](CHECKLIST.md#separate-wheel-loader-lift-from-bucket-curl) in an approved disposable solo session with debug recording. Keep the loader parked and both grade controls off. Confirm the stock bucket, clearance and actual bindings first. Check neutral, short manual lift, release, short lower, release and isolated curl. Allow at least one second of neutral and wait for motion to settle between inputs. If approved, compare curl under native Hold and turn it off before leaving the seat. Stop for unexpected movement, lost focus, contact or a change of machine or attachment.
+
+Filter the recorder timeline for `debug_loader`. Compare the game input readings and timing with lift and tilt angles in the paired game dumps, edge height and the continuous clip. Keep motion after release separate from sustained input. Missing samples cannot establish neutral. This check provides no automatic height control or calibration.
+
+## Parked loader height prototype
+
+Use `machine.loader_height` only for an approved powered test in an isolated solo game. Confirm the ordinary tracking action gives guidance on the stock large loader. For a separate prototype launch, set `SD_LOADER_HEIGHT_TEST=arm-only-v1` in that game process's environment only and enable debug recording. A normal launch leaves the test off.
+
+1. Park on flat ground with the standard bucket level, empty and suspended well clear of contact. Switch off native Hold and float. Confirm neutral controls and stable readings. Select a straight, flat S&D road wide enough to cover the centre and both tips. Set the design 5 cm above the current lowest edge, accounting for any pass offset.
+2. Use the tracking action (default Ctrl+T) once. Leave the controls neutral. Expect one upward correction and automatic release. Wait at least a second after release and check for coast. Stop on unexpected movement, loss of focus, contact, missing evidence or failure to release. A second tracking press while armed cancels the test.
+3. After confirming direction, repeat with the target 5 cm below the new edge. On separate attempts check manual lift and curl override. Verify refusal with Hold on, partial coverage or a different tool. Check pause, target and seat changes independently. Leave tracking off.
+
+Pair the clip with `debug_loader` and `debug_tracking_stop`. Compare `sd_lift_command` (signed S&D contribution), `sd_lift_steps` (cumulative nonzero calls) and `sd_lift_error_m` (positive requests lift) with neutral player inputs, joint response and edge height. A sampled zero can miss a short command. Confirm motion and release independently. Entry requires a gap within 12 cm and a nearly level edge. Demand is capped at 12% and ends within 12 mm of target or on a guard. These are prototype limits, not a measured accuracy claim.
+
+## Startup vehicle profiles
+
+Run `.\mod\tests\one_test.bat vehicle_catalog` to check revision changes, estimate provenance, matching presets, missing files and duplicate IDs. After `.\mod\build.bat both`, run `.\mod\tests\standalone_smoke.bat` to test startup in a disposable account. It exercises manual and Workshop packs, separate ZIP candidates, unchanged restarts, removal and preservation of an existing calibration.
+
+For a local comparison, run `.\mod\tests\build\vehicle_catalog_test.exe "path\to\workshop-mods"` with optional extra pack roots. It scans **every** subdirectory, assumes game build `8bc760ee0dcf` and prints a private JSON report. In game the current run log selects loaded packs. Keep offline results separate from [live checks](CHECKLIST.md#check-automatic-vehicle-profiles).
+
 ## Offline Workshop vehicle suite
 
 Run from the checkout root with Python 3.11+ and Visual Studio C++ installed.

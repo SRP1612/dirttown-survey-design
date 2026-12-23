@@ -563,6 +563,23 @@ static void TestVehicle() {
     CHECK(r.st.vehicle && !r.st.vPinned && std::isnan(r.st.vAngle));
     CHECK(r.log.empty());
 
+    // Off road, left-drag sets the free heading. Hover, jitter and panning do not change it.
+    const auto centre = r.Px(20, 0);
+    r.in.design = nullptr; r.in.aligns = nullptr;
+    r.Move(centre); r.Button(0, true);
+    for (const auto delta : {ImVec2(30,0), ImVec2(30,30), ImVec2(0,30), ImVec2(-30,30),
+                             ImVec2(-30,0), ImVec2(-30,-30), ImVec2(0,-30), ImVec2(30,-30)}) {
+        const auto at = ImGui::GetIO().MousePos;
+        r.Move(Add(at, delta.x, delta.y));
+        CHECK(Near(r.st.vShown, std::atan2(double(delta.y), double(delta.x)), 1e-6));
+    }
+    r.Move(Add(centre, 1, 0)); r.Button(0, false);
+    r.Move(Add(centre, -10, 30));
+    CHECK(Near(r.st.vShown, -turn::kPi / 4, 1e-6) && Near(r.st.cx, 20) && Near(r.st.cz, 0));
+    r.Drag(2, centre, Add(centre, 50, 0));
+    CHECK(r.st.cx < 17 && Near(r.st.vShown, -turn::kPi / 4, 1e-6) && r.log.empty());
+    r.in.design = &r.d; r.in.aligns = &r.al; r.View(); r.Frame();
+
     r.Move(r.Px(10, 1)); r.Frame();                      // beside the red road (east): along it
     CHECK(Near(std::fabs(r.st.vShown), 0, 1e-6));
     r.Move(r.Px(30, 19)); r.Frame();                     // beside the blue road: east too
@@ -677,6 +694,13 @@ static void TestSweptPath() {
     CHECK(Near(r.st.vShown, 0));
     r.Move(r.Px(10, 10)); r.Frame();                     // no road within 6 m: straight, no crash
     CHECK(Near(r.st.vShown, 0));
+    r.Drag(0, r.Px(10, 10), r.Px(5, 10));
+    CHECK(Near(std::fabs(r.st.vShown), turn::kPi) && Near(r.st.cx, 20) && r.log.empty());
+    r.Shift(true); r.Click(1, r.Px(5, 10)); r.Shift(false);
+    r.Move(r.Px(10, 1)); // pinned off the route
+    CHECK(r.st.vPinned && Near(std::fabs(r.st.vShown), turn::kPi));
+    r.Click(1, r.Px(10, 1)); r.Frame();
+    CHECK(!r.st.vPinned && Near(r.st.vShown, 0)); // road following resumes
     r.Shift(true); r.Click(1, r.Px(10, 1)); r.Shift(false);
     CHECK(r.st.vPinned && r.Button("Flip route##sweepflip"));
     CHECK(r.st.flipRoute && Near(std::fabs(r.st.vShown), turn::kPi));
@@ -710,19 +734,26 @@ static void TestSweptPath() {
     lib.all.back().problem = "Only one axle in its file."; lib.all.back().sec.clear();
     r.in.vehicles = &lib; r.Frame(2);
     auto t = text();
-    CHECK(t.find(lib.notice) != t.npos && t.find("Broken rig: Only one axle in its file.") != t.npos);
-    CHECK(!r.Hover("Broken rig##vt.broken"));            // shown with its reason, never as a choice
-    auto pick = [&](const char* label) {                 // the list scrolls in its own child window
-        for (auto* w : GImGui->Windows)
-            if (w->WasActive && strstr(w->Name, "##vehicles") && r.HoverIn(w, label)) { r.Button(0, true); r.Button(0, false); r.Frame(2); return true; }
-        return false;
+    CHECK(t.find(lib.notice) != t.npos && t.find("Broken rig: Only one axle in its file.") == t.npos);
+    CHECK(r.Button("Not available##rigProblems"));
+    t = text();
+    CHECK(t.find("Broken rig: Only one axle in its file.") != t.npos);
+    CHECK(r.Button("Not available##rigProblems"));
+    auto pick = [&](const char* field, const char* label) {
+        if (!r.Hover(field)) return false;
+        r.Button(0, true); r.Button(0, false); r.Frame(2);
+        if (!GImGui->OpenPopupStack.Size) return false;
+        auto* popup = GImGui->OpenPopupStack.back().Window;
+        if (!r.HoverIn(popup, label)) return false;
+        r.Button(0, true); r.Button(0, false); r.Frame(2);
+        return !GImGui->OpenPopupStack.Size;
     };
-    CHECK(pick("Mod truck##vt.modtruck"));
+    CHECK(pick("##rigTow", "Mod truck##vt.modtruck"));
     CHECK(r.st.rigTow == "modtruck" && r.st.vehicle && r.st.sweep && r.st.rigNotice.empty());
-    CHECK(pick("Mod trailer##vr.modtrailer") && r.st.rigTrailer == "modtrailer");
+    CHECK(pick("##rigTrailer", "Mod trailer##vr.modtrailer") && r.st.rigTrailer == "modtrailer");
     r.Move(r.Px(10, 1));
     t = text();
-    CHECK(t.find("Straight length") != t.npos && t.find("NOT AVAILABLE") != t.npos);
+    CHECK(t.find("Straight length") != t.npos && t.find("Not available") != t.npos);
     auto shot = [&] { r.Frame(); int n = 0; for (auto* l : ImGui::GetDrawData()->CmdLists) n += l->VtxBuffer.Size; return n; };
     const int combo = shot();
     r.st.rigTrailer.clear();
@@ -730,7 +761,7 @@ static void TestSweptPath() {
     r.st.rigTrailer = "modtrailer"; r.Frame();
 
     // A tow vehicle without a hitch drops the trailer and says so.
-    CHECK(pick("dump truck##vt.hooklift"));
+    CHECK(pick("##rigTow", "dump truck##vt.hooklift"));
     CHECK(r.st.rigTow == "hooklift" && r.st.rigTrailer.empty() && r.st.rigNotice.find("does not hitch") != std::string::npos);
     r.st.rigTow = "modtruck"; r.st.rigTrailer = "modtrailer"; r.st.rigNotice.clear(); r.Frame();
     CHECK(r.st.rigNotice.empty() && r.log.empty());
@@ -1665,6 +1696,107 @@ static bool PressBottom(Rig& r, const char* label) {
 static bool Intersects(ImVec4 a, ImVec4 b) {
     return a.z > a.x && a.w > a.y && b.z > b.x && b.w > b.y &&
            a.x < b.z && a.z > b.x && a.y < b.w && a.w > b.y;
+}
+
+static void TestSweptPathPropertiesPlacement() {
+    Rig r;
+    ImGui::GetIO().DisplaySize = ImVec2(1600, 1000);
+    ImGui::GetStyle().AntiAliasedLinesUseTex = false;
+    r.st.full = true;
+    r.d.f.front().pts.back().z = 5; // a gentle bend at point 2
+    r.st.vehicle = r.st.sweep = r.st.vPinned = true;
+    r.st.rigTow = "truck";
+    r.st.rigTrailer = "trailer";
+    r.st.vx = 20;
+    r.st.vz = 0;
+    r.Frame(4);
+
+    const auto opened = r.st.panelRect;
+    CHECK(opened.z > opened.x && opened.w > opened.y);
+    // Pan so the pinned rig's nose sits just inside the Properties palette.
+    r.st.cx = 2 * r.st.vx - r.WX(ImVec2(opened.x + 10, 0));
+    r.st.cz = 2 * r.st.vz - r.WZ(ImVec2(0, (opened.y + opened.w) / 2));
+    auto checkLabels = [&] {
+        r.Frame();
+        const auto* map = ImGui::FindWindowByName("##survey_design_map");
+        const auto white = ImGui::GetFontTexUvWhitePixel();
+        // The amber glyphs belong to the trailer and hitch labels. Hull and
+        // track geometry uses the white texel with textured lines disabled.
+        int glyphVertices = 0;
+        bool covered = false;
+        for (const auto& v : map->DrawList->VtxBuffer) {
+            if (v.col != IM_COL32(159, 68, 8, 255) || (v.uv.x == white.x && v.uv.y == white.y)) continue;
+            ++glyphVertices;
+            const auto p = r.st.panelRect;
+            covered |= v.pos.x > p.x && v.pos.x < p.z && v.pos.y > p.y && v.pos.y < p.w;
+        }
+        CHECK(glyphVertices > 4 * 25); // both lines emitted
+        CHECK(!covered);
+    };
+    checkLabels();
+    r.st.flipRoute = true;
+    checkLabels();
+    r.st.panelOpen = false;
+    r.Frame(3);
+    CHECK(r.st.panelRect.w - r.st.panelRect.y < opened.w - opened.y);
+    checkLabels();
+    CHECK(r.st.rigTrailer == "trailer" && r.st.vPinned && r.log.empty());
+}
+
+static void TestSweptPathScalePlacement() {
+    Rig r;
+    ImGui::GetIO().DisplaySize = {1600, 1000};
+    ImGui::GetStyle().AntiAliasedLinesUseTex = false;
+    r.st.winSet = {840, 100, 736, 860};
+    r.in.independent = true;
+    r.in.selected = 1;
+    r.in.roadWidth = 6;
+    r.in.segmentWidth = [](int area, uint32_t a, uint32_t b, double width) {
+        return area == 1 && a == 1 && b == 2 ? 4.8 : width;
+    };
+    r.d.f[0].pts.resize(2);
+    r.d.f[1].pts = {{24.894, 74.158, 30, 1, 1}, {39.098, 74.158, 30, 2, 2}, {48.189, 66.431, 30, 3, 3}};
+    r.al = {align::Build(r.d.f[1], 1, [](const stake::P&) { return 15.; }, 5)};
+    r.st.vehicle = r.st.sweep = r.st.vPinned = true;
+    r.st.rigTow = "truck";
+    r.st.rigTrailer = "trailer";
+    r.st.vx = 41;
+    r.st.vz = 72.5;
+    r.st.ppm = 8.8;
+    r.Frame(4);
+    CHECK(Near(r.st.win.w, 736) && Near(r.st.win.h, 860));
+    CHECK(!r.st.edit && r.st.panelOpen && r.st.panelRect.w > r.st.panelRect.y);
+
+    // Place the pinned rig low and left of the expanded Properties palette,
+    // where the bottom blue line can run through the 0–10 m scale.
+    r.st.cx += r.st.vx - r.WX({r.st.canvasMin.x + 20, 0});
+    r.st.cz += r.st.vz - r.WZ({0, r.st.canvasMax.y - 147});
+    for (bool flip : {false, true}) {
+        r.st.flipRoute = flip;
+        r.Frame();
+        const auto* map = ImGui::FindWindowByName("##survey_design_map");
+        const auto white = ImGui::GetFontTexUvWhitePixel();
+        const auto& vertices = map->DrawList->VtxBuffer;
+        const auto scale = r.st.scaleRect;
+        CHECK(scale.z > scale.x && scale.w > scale.y);
+        // With textured lines disabled, only the cab's text uses non-white
+        // texels in this colour. ImGui emits one quad per visible glyph.
+        int blueLines = 0;
+        bool previousBlue = false, covered = false;
+        for (int i = 0; i < vertices.Size;) {
+            const auto& v = vertices[i++];
+            const bool blue = v.col == IM_COL32(15, 68, 155, 255) && (v.uv.x != white.x || v.uv.y != white.y);
+            if (blue && !previousBlue) ++blueLines;
+            previousBlue = blue;
+            if (!blue) continue;
+            const auto& opposite = vertices[i + 1].pos;
+            covered |= Intersects({v.pos.x, v.pos.y, opposite.x, opposite.y}, scale);
+            i += 3;
+        }
+        CHECK(blueLines == 5); // pickup, size, road use, here and tightest shown
+        CHECK(!covered);
+    }
+    CHECK(r.st.rigTrailer == "trailer" && r.st.vPinned && r.log.empty());
 }
 
 static void TestNoticeAndFooterGeometry() {
@@ -6496,6 +6628,8 @@ static const Case kCases[] = {
     CASE(TestRampRange),
     CASE(TestVehicle),
     CASE(TestSweptPath),
+    CASE(TestSweptPathPropertiesPlacement),
+    CASE(TestSweptPathScalePlacement),
     CASE(TestRigRoadWidth),
     CASE(TestSelectedPointRows),
     CASE(TestMultiSelect),

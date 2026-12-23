@@ -1,5 +1,9 @@
 # Survey and Design handoff · 22 December 2026
 
+**Unreleased camera hotfix.** S&D machine switches replace the game's 20 m/s camera glide with a 0.3 s one, or a cut from 45 m. Both editions built on 23 December. Smoke and 73 native tests passed. Check [machine.camera](CHECKLIST.md#compare-nearby-and-distant-seat-changes) in the first beta after 1.2.0.0.
+
+**Unreleased vehicle discovery.** The shared [startup scanner](ROADMAP.md#automatic-machine-and-implement-profiles) generates file-based drafts. Run the [offline checks](TESTING.md#startup-vehicle-profiles) and verify [machine.discovery](CHECKLIST.md#check-automatic-vehicle-profiles) with a numbered owner beta. Confirm K11 and K8 blade recovery, a PC900 bucket swap and WA900 forks. File estimates alone cannot establish neutral position or hydraulic response.
+
 **1.2.0.0 published on 22 December 2026.** The full release gate passed at `3205b62` with zero failures or warnings. [GitHub](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.2.0.0) lists the five [signed-off SHA-256 hashes](signoff/1.2.0.0.md). [Nexus](https://www.nexusmods.com/dirttown/mods/397?tab=files) cleared all five scans. The public download controls and scan links matched the expected files. Nexus verification covered the listings and scans without downloading the ZIPs again.
 
 The [Nexus description](https://www.nexusmods.com/dirttown/mods/397), changelog, header, walking-route thumbnail, [18 gallery captions in order](nexus/gallery-1.2.0.0.toml) and seven inline images were checked live. The [homepage](https://srp1612.github.io/dirttown-survey-design/), [guide](https://srp1612.github.io/dirttown-survey-design/GUIDE.html) and [translation review](https://srp1612.github.io/dirttown-survey-design/zh-CN-review.html) matched the tagged HTML. Linked images, posters and clips responded successfully.

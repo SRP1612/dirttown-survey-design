@@ -155,9 +155,9 @@ tests = ["mod/tests/mapview_test.cpp", "mod/tests/road_strip_test.cpp"]
 [[case]]
 id = "road.lowboy"
 title = "Read a swept path from a scanned vehicle (prototype)"
-example = "In Layers > Vehicles rescan and pick a tractor and its trailer. Follow a 20 m radius bend on a road narrower than the turn needs. Pin, flip the route, rotate and realign. Pick a vehicle with no hitch, sit in one and choose Use current. Restart without the trailer mod and rescan. Hide the drawing with right-click."
-expect = "Each vehicle is listed once and only matching trailers are offered. The trailer cuts inside the bend, the band turns red past the road edge and the labels agree. Losing a hitch or a mod drops that choice with a note. Vehicles without usable sizes give a reason. The road, undo history and design vehicle setting never change."
-ui = "Show the list with an unavailable entry, then a pinned combination with its band, tyre tracks, hitch angle and distance to the road edge. Capture the same location after flipping."
+example = "In Layers > Vehicles, rescan and pick a tractor and matching trailer from the dropdowns. Expand Not available. On a narrow window in View, left-drag across open ground, then approach a 20 m radius bend on a road narrower than the turn needs. Pin, flip the route, rotate and realign. Pick a vehicle with no hitch, sit in one and choose Use current. Restart without the trailer mod and rescan. Hide the drawing with right-click."
+expect = "Layers closes to reveal the selector. Only matching trailers are offered. Losing a hitch or a mod drops that choice with a note. Vehicles without usable sizes give a reason. The free rig faces the drag direction. Within 6 m of a road it follows the route. The trailer cuts inside the bend, the band turns red past the road edge and the labels agree. The road, undo history and design vehicle setting never change."
+ui = "Show both selectors with the trailer list open and an unavailable entry expanded below. Capture the pinned combination with its band, tyre tracks, hitch angle and clearance, then the same location after flipping."
 guide = "Design vehicle and grades"
 events = ["ScanVehicles"]
 settings = []
@@ -166,9 +166,9 @@ tests = ["mod/tests/swept_path_test.cpp", "mod/tests/mapview_test.cpp"]
 [[case]]
 id = "road.vehicle"
 title = "Check clearance for a design vehicle"
-example = "Outside Edit, enable Layers > Vehicle. Cycle presets, pin on a tight bend, rotate one notch, realign and unpin. Compare with custom dimensions and steering, then restore settings."
-expect = "The footprint stays pinned through the 15 degree turn and realigns to the road. A bend below the vehicle minimum shows a warning. Unpinning returns control to the pointer."
-ui = "Show the front arrow, footprint, turning circle and R min warning with the preset."
+example = "Outside Edit, enable Layers > Vehicle. Away from roads, left-drag in four cardinal and four diagonal directions. Stop, hover and pan with right and middle drag. Cycle presets, pin on a tight bend, rotate one notch, realign and unpin. Compare with custom dimensions and steering, then restore settings."
+expect = "The arrow follows each drag and remains steady through hover, small pointer jitter and panning. The footprint stays pinned through the 15 degree turn and realigns to the road. A bend below the vehicle minimum shows a warning. Unpinning returns control to the pointer. Edit gestures still move points."
+ui = "Show the front arrow after two opposite drags, then the pinned footprint, turning circle and R min warning with the preset."
 guide = "Design vehicle and grades"
 events = ["Vehicle"]
 settings = ["design vehicle", "vehicle wheelbase m", "vehicle width m", "vehicle length m", "vehicle steer deg"]

@@ -79,7 +79,10 @@ int main() {
     {
         const auto previous = api;
         static bool cycle = true, toggle = true, card = false;
+        static bool closer = false, farther = false;
         api.KeyPressed = [](const char*, const char* name) {
+            if (!strcmp(name, "minimap zoom in")) return int(std::exchange(closer, false));
+            if (!strcmp(name, "minimap zoom out")) return int(std::exchange(farther, false));
             if (!strcmp(name, "show hud")) return int(std::exchange(toggle, false));
             if (!strcmp(name, "cycle slip")) return int(std::exchange(cycle, false));
             if (!strcmp(name, "show keys")) return int(std::exchange(card, false));
@@ -99,7 +102,24 @@ int main() {
         REQUIRE(BindingError("cycle slip","Ctrl+Shift+Home").empty());
         REQUIRE(!BindingError("cycle slip","Ctrl+End").empty());
         REQUIRE(!BindingError("show map","Ctrl+Shift+Home").empty());
+        REQUIRE(BindingError("minimap zoom in","Ctrl+=").empty());
+        REQUIRE(BindingError("minimap zoom out","Ctrl+-").empty());
         Hud slip;
+        const auto mapScale = g_map.ppm;
+        const int radius = g_radiusIdx;
+        closer = true;
+        HandleMinimapKeys(false,true,true,slip.minimapZoom);
+        REQUIRE(!closer && slip.minimapZoom.Current().widthM == 100);
+        closer = true;
+        HandleMinimapKeys(false,false,false,slip.minimapZoom);
+        REQUIRE(!closer && slip.minimapZoom.Current().widthM == 100);
+        g_mapOpen = farther = true;
+        HandleMinimapKeys(false,false,true,slip.minimapZoom);
+        REQUIRE(!farther && slip.minimapZoom.Current().widthM == 100);
+        g_mapOpen = false;
+        closer = true;
+        HandleMinimapKeys(false,false,true,slip.minimapZoom);
+        REQUIRE(slip.minimapZoom.Current().widthM == 50);
         slip.on = false;
         HandleSlipKeys(true,true,slip.on,slip.mode);
         REQUIRE(!slip.on && !cycle && !toggle && !card && !g_keysCard && slip.mode == SlipMode::Full);
@@ -107,6 +127,7 @@ int main() {
             cycle = toggle = true;  // loader may report both edges with Shift down
             HandleSlipKeys(true,false,slip.on,slip.mode);
             REQUIRE(slip.on && slip.mode == next && !g_keysCard && !cycle && !toggle && !card);
+            REQUIRE(slip.minimapZoom.Current().widthM == 50);
             slip.typing = true;
             REQUIRE(VisibleSlipMode(slip) == SlipMode::Full);
             slip.typing = false;
@@ -124,6 +145,9 @@ int main() {
         card = true;
         HandleSlipKeys(false,false,slip.on,slip.mode);
         REQUIRE(g_keysCard && slip.mode == SlipMode::Full);
+        farther = true;
+        HandleMinimapKeys(false,false,slip.on,slip.minimapZoom);
+        REQUIRE(slip.minimapZoom.Current().widthM == 100 && g_map.ppm == mapScale && g_radiusIdx == radius);
         g_keysCard = false;
         api = previous;
         puts("PASS slip cycle, key card, hidden HUD, text entry and tracking overrides");
@@ -145,18 +169,66 @@ int main() {
         api.MachineName=[](uintptr_t,char* out,int n) { return snprintf(out,n,"%s",name); };
         uintptr_t mount=0;
         auto profile=[&]{return TrackingProfile(Driver::Excavator,"excavator_2",1.397f,&mount);};
+        // Run the same mount check as the calibration panel and Ctrl+T.
+        // Only the attachment-list layout is present in this synthetic image.
+        std::vector<uint8_t> image(0x116e700);
+        memcpy(image.data()+0x116e631,"\x49\x8b\x97\xf0\x1b\x01\x00",7);
+        memcpy(image.data()+0x116e648,"\x49\x8b\x87\xe8\x1b\x01\x00",7);
+        memcpy(image.data()+0x116e68a,"\x4d\x8b\x06\x49\x39\x98\x50\x10\x00\x00\x75\xe7",12);
+        auto oldImage=dtg::g_ib;
+        auto oldBuild=dtg::g_b;
+        dtg::g_ib=image.data();
+        dtg::g_b=&dtg::kPublic;
+        REQUIRE(grade_vehicle::MountLayout());
+        auto& wizard=vehicle_wizard::ui;
+        wizard={};
+        wizard.machine=g_machine;
+        wizard.name="excavator_2";
+        wizard.model.id="excavator";
+        wizard.model.revision="stock";
+        wizard.model.build=dtg::g_b->id;
+        calibration::StockAxes(wizard.model);
+        REQUIRE(!vehicle_wizard::CheckMount()); // discard the action on a changed mount
+        REQUIRE(wizard.model.attachment=="excavator_bucket" && wizard.tool==attachment);
+        REQUIRE(vehicle_wizard::CheckMount() && vehicle_wizard::MountMatches());
         REQUIRE(profile().mode==Mode::Limit && mount==attachment);
         REQUIRE(TrackingProfile(Driver::Guidance,"excavator_2",1.397f).mode==Mode::Guidance);
         REQUIRE(TrackingProfile(Driver::Excavator,"loader_2",1.397f).mode==Mode::Guidance);
+        wizard.model.attachment="excavator_bucket@custom";
+        REQUIRE(profile().mode==Mode::Guidance);
+        wizard.model.attachment="excavator_bucket";
         name="delivered_planing_bucket";
         REQUIRE(profile().mode==Mode::Guidance);
+        REQUIRE(!vehicle_wizard::CheckMount() && !wizard.tool && wizard.model.attachment.empty());
+        name="delivered_excavator_bucket";
+        wizard.model.revision="custom";
+        REQUIRE(!vehicle_wizard::CheckMount() && !wizard.tool);
+        wizard.model.revision="stock";
         name="excavator_bucket";
+        REQUIRE(!vehicle_wizard::CheckMount() && vehicle_wizard::CheckMount());
         REQUIRE(profile().mode==Mode::Limit);
         carrier.back()=0;
         REQUIRE(profile().mode==Mode::Guidance);
+        REQUIRE(!vehicle_wizard::CheckMount() && !wizard.tool);
         carrier.back()=attachment+0x1058;
+        name="delivered_excavator_bucket";
+        REQUIRE(!vehicle_wizard::CheckMount() && vehicle_wizard::CheckMount());
+        REQUIRE(profile().mode==Mode::Limit);
+        uintptr_t duplicate[]={attachment,attachment};
+        site[0x11be8/8]=uintptr_t(duplicate);
+        site.back()=2;
+        REQUIRE(profile().mode==Mode::Guidance && !vehicle_wizard::CheckMount() && !wizard.tool);
+        site.back()=1;
+        REQUIRE(!vehicle_wizard::CheckMount() && vehicle_wizard::CheckMount());
         tool.back()=0;
         REQUIRE(profile().mode==Mode::Guidance);
+        REQUIRE(!vehicle_wizard::CheckMount() && wizard.model.attachment=="none");
+        tool.back()=g_machine;
+        REQUIRE(!vehicle_wizard::CheckMount() && vehicle_wizard::CheckMount());
+        REQUIRE(profile().mode==Mode::Limit && mount==attachment);
+        wizard={};
+        dtg::g_ib=oldImage;
+        dtg::g_b=oldBuild;
         g_machine=g_site=0;
         api.MachineName=nullptr;
         puts("PASS Flower Hill stock excavator profile and unmatched attachment fallback");
@@ -240,6 +312,14 @@ int main() {
             return false;
         };
         REQUIRE(hasPad());
+        // The pad is 30 m or more west of the player. At 50 m wide it must be clipped.
+        slip.x = 35;
+        REQUIRE(hasPad());
+        slip.minimapZoom.Step(true,false);
+        REQUIRE(!hasPad());
+        slip.minimapZoom.Step(false,true);
+        REQUIRE(hasPad());
+        slip.x = 0;
         g_map.mapHide.Set(0,true);
         REQUIRE(!hasPad());
         g_map.mapHide.Set(0,false);

@@ -65,6 +65,20 @@ class ReviewTests(unittest.TestCase):
         rows[2] = record(3, "debug_project_commit")
         self.assertNotIn("RR4", ev.assess(rows))
 
+    def test_loader_observations(self):
+        sample = record(2, "debug_loader", lift_input=-0.5, tilt_input=0, lift_deg=-12,
+                        tilt_deg=3, native_hold=False, hold_engaged=False, edge_y_m=31.2)
+        rows = [self.ramp, sample, dict(self.undo, seq=3)]
+        self.assertEqual(ev.assess(rows)["RR4"].status, "pass")
+        self.assertEqual(ev.assess([sample]), {})
+        self.journal.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        self.run_cli("--journal-only", "--videos", str(self.root))
+        page = (self.out / "index.html").read_text("utf-8")
+        self.assertIn("Lift input -0.5", page)
+        self.assertIn("tilt input 0", page)
+        self.assertIn("edge 31.2 m", page)
+        self.assertIn("Lift input ?", timeline.label({"event": "debug_loader"}))
+
     def test_bandicam_boundaries(self):
         def atom(tag, data):
             return (len(data) + 8).to_bytes(4, "big") + tag + data

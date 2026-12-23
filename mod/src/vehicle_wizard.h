@@ -1,7 +1,7 @@
 // Included by survey_design.cpp after the seat, input and log helpers.
 // Calibration pairs game snapshots with bounded, explicitly started tool sweeps.
 #pragma once
-#include "vehicle_presets.h"
+#include "vehicle_catalog.h"
 namespace vehicle_wizard {
 using namespace calibration;
 struct Sweep {
@@ -17,6 +17,8 @@ struct Sweep {
     double offset=0;
     double origin[3]{};
     trial::Edge anchor{};
+    trial::blade_midpoint::SweepReference blade;
+    bool usedPlate=false;
     contour::Driver driver=contour::Driver::None;
     bool Running() const {return phase!=Idle;}
     bool Still(const trial::Edge& e,uint64_t now) {
@@ -31,9 +33,14 @@ struct Sweep {
 struct Wizard {
     uintptr_t machine=0;
     Model model;
+    vehicle_catalog::Entry detected,implement;
+    const vehicle_catalog::Draft* CuttingTool() const {
+        return model.pinned?implement.get():detected.get();
+    }
     string name,account,notice,lastZip,source,reason;
     grade_profile::Mode mode=grade_profile::Mode::Guidance;
     float width=0;
+    bool bladeSeen=false;
     vehicle_registration::Saved saved;
     std::vector<string> dirs;
     bool open=false, guidance=false, review=false, eligible=false, sequence=false;
@@ -64,6 +71,23 @@ struct Wizard {
     }
 };
 static Wizard ui;
+// Frame-owned snapshot. The scanner never touches the active wizard or a live seat.
+static std::shared_ptr<const vehicle_catalog::Index> catalog;
+static bool CatalogMatches() {
+    return catalog && catalog->build==ui.model.build && catalog->dirs==ui.dirs;
+}
+static vehicle_catalog::Entry Detected(const string& id,const string& revision,const string& definition) {
+    if (CatalogMatches()) {
+        if (auto draft=catalog->Match(id,revision)) return draft;
+    }
+    // A seat can arrive before startup discovery finishes.
+    if (definition.empty() || revision.empty() || revision=="missing" || revision=="ambiguous") return {};
+    auto draft=std::make_shared<vehicle_catalog::Draft>();
+    draft->model.id=id;draft->model.revision=revision;draft->model.build=ui.model.build;
+    Definition(draft->model,definition,&draft->file);
+    if (draft->model.bodies.empty() || !draft->model.ambiguous.empty()) return {};
+    return draft;
+}
 
 static string File(const Model& m) {
     return OutputRoot()+"\\vehicle_profiles\\"+Digest(m.Key())+".sdcal";
@@ -93,6 +117,7 @@ static void SetTracking(bool readable,grade_profile::Mode mode,float width=0,con
     ui.automatic=readable && mode!=grade_profile::Mode::Guidance;
     ui.leverOnly=false;
     ui.mode=mode;ui.width=readable?width:0;ui.reason=reason;
+    if (readable && ui.model.fixedBlade) ui.bladeSeen=true;
 }
 static void CheckTracking() {
     trial::Edge edge{};
@@ -102,6 +127,23 @@ static void CheckTracking() {
     const auto p=TrackingProfile(family,ui.name,edge.width);
     SetTracking(true,p.mode,edge.width,p.reason);
     ui.leverOnly=p.leverOnly;
+}
+// The lowest contact can change while the player measures the same fixed blade.
+// Recheck the cheap pose first. Only resolve scripts on recovery, not every frame.
+static void RefreshBlade() {
+    if (!ui.eligible || ui.machine!=g_machine || !ui.model.fixedBlade || ui.model.pinned ||
+        ui.toolName!="none" || ui.sweep.Running()) return;
+    trial::Edge e{};
+    using vehicle_registration::BladeUpdate;
+    const auto update=vehicle_registration::CheckBlade(ui.model,ui.width,trial::Pose(g_machine,&e)?e.width:0);
+    if (update==BladeUpdate::Unavailable) return SetTracking(false,grade_profile::Mode::Guidance);
+    if (update==BladeUpdate::Unchanged) return;
+    CheckTracking();
+    if (ui.width && ui.source.empty() && ui.slot<0) {
+        ui.notice.clear();
+        Load();
+        ui.review=vehicle_registration::Measured(ui.model);
+    }
 }
 static bool NeedsPrompt() {
     return ui.source.empty() && (!ui.automatic || (ui.model.revision!="stock" && ui.width));
@@ -176,8 +218,10 @@ static void Enter() {
         m.id=ClassId(m.id);
         m.revision="stock";
         StockAxes(m);
-    } else if (!def.empty()) Definition(m,def);
-    if (m.revision=="ambiguous" || m.revision=="missing") {
+    } else if (auto draft=Detected(m.id,m.revision,def)) {
+        ui.detected=draft;
+        m=draft->model; // copy before applying local measurements, mount or preset
+    } else {
         ui.notice="Vehicle definition unavailable or ambiguous. Check the installed mods.";return;
     }
     if (m.pinned) CheckMount();
@@ -220,13 +264,13 @@ static evidence::Object Snapshot() {
     evidence::Object axes,record;
     for (const auto& a:m.axes) {
         evidence::Object item;
-        item.Add("unit",a.unit).Add("measured_or_entered",a.seen).Add("valid_range",a.Valid()).Add("manual_mask",a.manual);
+        item.Add("unit",a.unit).Add("measured_or_entered",a.estimated?6u:a.seen).Add("valid_range",a.Valid()).Add("manual_mask",a.manual);
         if (auto it=m.leverForJoint.find(a.key);it!=m.leverForJoint.end()) item.Add("control",it->second);
         if (a.low && a.high) item.Add("full_travel",FullTravel(a));
         if (ui.results.contains(a.key)) item.Add("last_sweep",ui.results.at(a.key));
         if (a.low) item.Add("declared_min",*a.low);
         if (a.high) item.Add("declared_max",*a.high);
-        if (a.seen&1) item.Add("rest",a.value[0]);
+        if (a.seen&1) item.Add("rest",a.value[0]).Add("rest_source",a.estimated?"midpoint":(a.manual&1)?"entered":"sample");
         if (a.seen&2) item.Add("first",a.value[1]).Add("first_action",a.first);
         if (a.seen&4) item.Add("second",a.value[2]).Add("second_action",a.second);
         if (a.Valid()) item.Add("min",std::min(a.value[1],a.value[2])).Add("max",std::max(a.value[1],a.value[2]))
@@ -254,16 +298,20 @@ static void ClearTool() {
     ui.restJoints.clear(); ui.restAxis.clear();
     if (ui.discovered) {m.axes.clear();ui.discovered=false;}
     if (m.pinned) {m.verifiedMount=false;m.fixedWidth=0;}
-    for (auto& a:m.axes) {a.seen=a.manual=0;a.value={};}
+    for (auto& a:m.axes) {a.Clear();}
     ui.index=0;ui.review=false;ui.slot=-1;ui.sequence=false;
-    ui.tool=0;ui.toolName.clear();m.attachment.clear();ui.source.clear();
-    ui.saved={};
+    ui.tool=0;ui.implement.reset();ui.toolName.clear();m.attachment.clear();ui.source.clear();
+    ui.saved={};ui.bladeSeen=false;
     SetTracking(false,grade_profile::Mode::Guidance);
+}
+static bool StockBucketPair(const string& id) {
+    return ui.model.revision=="stock" && ui.model.id=="excavator" && id=="excavator_bucket";
 }
 static bool ReadMount(uintptr_t& tool,char (&name)[224]) {
     return ui.machine==g_machine && grade_vehicle::MountLayout() &&
         grade_vehicle::Mounted(g_site,g_machine,tool) && (!tool || ui.model.pinned) &&
-        (!tool || (ml->MachineName && ml->MachineName(tool,name,sizeof name) && SimpleName(name)));
+        (!tool || (ml->MachineName && ml->MachineName(tool,name,sizeof name) && SimpleName(name) &&
+            (!StockBucketPair(Id(name)) || contour::SameBucket(g_machine,tool))));
 }
 // The same answer as CheckMount, leaving the calibration untouched. For exports.
 static bool MountMatches() {
@@ -273,6 +321,13 @@ static bool MountMatches() {
     if (!ReadMount(tool,name)) return false;
     if (!ui.model.pinned) return ui.toolName=="none";
     return tool==ui.tool && ui.toolName==(tool?Id(name):"none");
+}
+// F8 and Ctrl+T require the same unversioned stock identity as the panel.
+// Re-read the carrier and bucket interface even when the cached name matches.
+static uintptr_t StockDiggingBucket(const string& name) {
+    if (ui.name!=name || !ui.model.pinned || !ui.tool || !StockBucketPair(ui.model.attachment) ||
+        ClassId(name)!="excavator" || !MountMatches()) return 0;
+    return ui.tool;
 }
 static bool CheckMount() {
     if (!ui.model.pinned && ui.model.revision=="stock") return true;
@@ -300,17 +355,25 @@ static bool CheckMount() {
     if (tool) {
         string definition;
         auto version=Resolve(ui.dirs,id,definition);
-        if (version=="ambiguous" || version=="missing" || (version.empty() && string_view(name).starts_with("delivered_"))) {
+        // The game also prefixes its own digging bucket on delivery. ReadMount
+        // verified its live interface. Other delivered tools still need a pack.
+        if (version=="ambiguous" || version=="missing" ||
+            (version.empty() && string_view(name).starts_with("delivered_") && !StockBucketPair(id))) {
             ui.notice="Cannot identify this attachment.";return false;
         }
-        if (!version.empty()) key+="@"+version;
+        if (!version.empty()) {
+            key+="@"+version;
+            ui.implement=Detected(id,version,definition);
+            if (!ui.implement) {ui.notice="Cannot identify this attachment.";return false;}
+        }
     }
     ui.tool=tool;ui.toolName=id;ui.model.attachment=key;
     ui.notice=!tool?"No tool mounted. Attach a tool to calibrate it.":
         changed?"Attachment changed. Check the new tool.":"";
     if (tool) {
         CheckTracking();
-        if (auto p=vehicle_presets::Find(ui.model,ui.width); p && p->kind==vehicle_presets::Kind::Coupler) {
+        if (auto p=vehicle_presets::Find(ui.model,ui.width); p && p->kind==vehicle_presets::Kind::Coupler &&
+            ui.implement && ui.implement->Fits(ui.width)) {
             ui.model.verifiedMount=true;
             ui.model.fixedWidth=p->width;
             if (contour::Detect(g_machine)==contour::Driver::Script)
@@ -368,7 +431,7 @@ static void Accept(Pose& p) {
     }
     if (ui.slot==0) {
         ui.restJoints=p.joints; ui.restAxis=a.key;
-        if (ui.sequence) {a.seen=a.manual=0; a.value={};}
+        if (ui.sequence) a.Clear();
     } else if (ui.restAxis==a.key && !(a.manual&1) && std::abs(it->second-a.value[0])<a.MinTravel()) {
         for (const auto& other:m.axes) {
             if (other.key==a.key) continue;
@@ -381,17 +444,28 @@ static void Accept(Pose& p) {
         }
     }
     a.Set(ui.slot,it->second,false);
+    if (m.fixedBlade && !(a.seen&1)) a.EstimateRest();
     ui.source="Draft";
     ui.notice.clear();
     if (!ui.sequence || ++ui.slot==3) {
         ui.slot=-1;
         if (a.TooLittleTravel()) ui.notice="Too little travel. Check the control and retake both ends.";
+        else if ((a.seen&6)==6 && !(a.seen&1)) ui.notice="Check both limits or record a known rest.";
         else ui.notice=a.Valid()?"Check the range and direction before continuing.":"Position recorded. Check the other positions.";
     }
     evidence::Event("vehicle_calibration",Snapshot());
 }
+static void AddDetected(evidence::Object& report) {
+    if (!ui.detected) return;
+    evidence::Object detected;
+    detected.Add("machine",ui.detected->model.id).Add("revision",ui.detected->model.revision)
+            .Add("source","file declarations");
+    if (const auto* tool=ui.CuttingTool()) detected.Add("implement",tool->Tool());
+    report.Add("detected",detected);
+}
 static evidence::Object MachineReport() {
     auto report=inspector::Report(ui.model,ui.model.attachment,ui.bindings,ui.samples);
+    AddDetected(report);
     report.Add("calibration",Snapshot());
     return report;
 }
@@ -411,9 +485,11 @@ static bool CurrentSetup() {
         if (!ui.tool || (rev.empty()?ui.toolName:ui.toolName+"@"+rev)!=m.attachment) return false;
     }
     trial::Edge edge{};
-    return !ui.width || (trial::Pose(g_machine,&edge) && std::abs(edge.width-ui.width)<=.01f);
+    if (!ui.width) return !ui.bladeSeen;
+    return trial::Pose(g_machine,&edge) && std::abs(edge.width-ui.width)<=.01f;
 }
 static bool Save() {
+    RefreshBlade();
     if (!CurrentSetup()) {
         ui.notice="Setup changed or unavailable. Check the mount and re-enter the vehicle.";
         return false;
@@ -428,7 +504,8 @@ static bool Save() {
         return false;
     }
     string existing;
-    if (adding && mpown::ReadText(path,&existing)) {
+    if ((adding || (m.fixedBlade && !ui.width)) && mpown::ReadText(path,&existing) &&
+        (adding || existing.starts_with("SDVEH1 "))) {
         ui.notice="Profile already exists. Check the edge or read the joint list to review it.";
         return false;
     }

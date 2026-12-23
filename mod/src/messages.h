@@ -507,6 +507,26 @@ inline constexpr Message LayerBankTip{{"Show bank angle along the selected road.
 inline constexpr Message LayerGrades{{"Grades", "\345\235\241\345\272\246"}};
 inline constexpr Message LayerGradesTip{{"Colour each road and pad leg by its grade: green works (up to {0} %), amber at your own risk (up to {1} %), red too steep. Set the limits in the settings (grade ok percent, grade max percent).", "\346\214\211\345\235\241\345\272\246\347\273\231\345\220\204\346\256\265\351\201\223\350\267\257\345\222\214\345\234\272\345\235\252\350\276\271\347\272\277\347\235\200\350\211\262\343\200\202\347\273\277\350\211\262\350\241\250\347\244\272\345\235\241\345\272\246\345\220\210\351\200\202\357\274\210\344\270\215\350\266\205\350\277\207 {0} %\357\274\211\357\274\214\351\273\204\350\211\262\350\241\250\347\244\272\351\234\200\350\260\250\346\205\216\357\274\210\344\270\215\350\266\205\350\277\207 {1} %\357\274\211\357\274\214\347\272\242\350\211\262\350\241\250\347\244\272\350\277\207\351\231\241\343\200\202\345\217\257\345\234\250\350\256\276\347\275\256\344\270\255\350\260\203\346\225\264\351\230\210\345\200\274\357\274\210grade ok percent\343\200\201grade max percent\357\274\211\343\200\202"}};
 inline constexpr Message LayerVehicleGroup{{"VEHICLE", "\350\275\246\350\276\206"}};
+inline constexpr Message RigTrailer{{"Trailer", "\346\214\202\350\275\246"}};
+inline constexpr Message RigNoHitch{{"No known hitch", "\346\227\240\345\267\262\347\237\245\346\214\202\346\216\245\347\202\271"}};
+inline constexpr Message RigNoTrailer{{"No trailer", "\346\227\240\346\214\202\350\275\246"}};
+inline constexpr Message RigPreset{{"Map preset: {0}", "\345\234\260\345\233\276\351\242\204\350\256\276\357\274\232{0}"}};
+inline constexpr Message RigVehicles{{"Vehicles...", "\350\275\246\350\276\206..."}};
+inline constexpr Message RigPath{{"Swept path", "\346\211\253\346\216\240\350\267\257\345\276\204"}};
+inline constexpr Message RigFlip{{"Flip route", "\345\217\215\345\220\221\350\241\214\351\251\266"}};
+inline constexpr Message RigDrag{{"Drag to steer off road, right-drag to pan", "\345\234\250\351\201\223\350\267\257\345\244\226\346\213\226\345\212\250\345\217\257\346\224\271\345\217\230\350\275\246\345\244\264\346\234\235\345\220\221\357\274\214\346\214\211\344\275\217\345\217\263\351\224\256\346\213\226\345\212\250\345\217\257\345\271\263\347\247\273\345\234\260\345\233\276"}};
+inline constexpr Message RigHint{{"Swept path estimate  -  Shift+right-click pins/releases, Ctrl+wheel turns  -  Red bend rings use {0}", "\346\211\253\346\216\240\350\267\257\345\276\204\344\274\260\347\256\227  -  Shift+\345\217\263\351\224\256\345\233\272\345\256\232\346\210\226\350\247\243\351\231\244\345\233\272\345\256\232\357\274\214Ctrl+\346\273\232\350\275\256\346\227\213\350\275\254  -  \347\272\242\350\211\262\345\274\257\351\201\223\345\234\206\347\216\257\344\275\277\347\224\250{0}"}};
+inline constexpr Message UiRigScan{{"Rescan", "\351\207\215\346\226\260\346\211\253\346\217\217"}};
+inline constexpr Message UiRigCurrent{{"Use current", "\344\275\277\347\224\250\345\275\223\345\211\215\350\275\246\350\276\206"}};
+inline constexpr Message UiRigProblems{{"Not available", "\344\270\215\345\217\257\347\224\250"}};
+inline constexpr Message UiRigHitch{{"No hitch position is known for this vehicle.", "\350\257\245\350\275\246\350\276\206\347\232\204\346\214\202\346\216\245\347\202\271\344\275\215\347\275\256\346\234\252\347\237\245\343\200\202"}};
+inline constexpr Message UiRigCurrentTip{{"Rescan and select your current vehicle. Choose its trailer separately.", "\351\207\215\346\226\260\346\211\253\346\217\217\345\271\266\351\200\211\346\213\251\345\275\223\345\211\215\351\251\276\351\251\266\347\232\204\350\275\246\350\276\206\343\200\202\350\257\267\345\217\246\350\241\214\351\200\211\346\213\251\346\214\202\350\275\246\343\200\202"}};
+inline constexpr Message UiRigScanTip{{"Read the vehicle and trailer mods this game has loaded again. Updated mods replace their old sizes and removed ones leave the list.", "\351\207\215\346\226\260\350\257\273\345\217\226\346\270\270\346\210\217\345\267\262\345\212\240\350\275\275\347\232\204\350\275\246\350\276\206\345\222\214\346\214\202\350\275\246\346\250\241\347\273\204\343\200\202\345\267\262\346\233\264\346\226\260\347\232\204\346\250\241\347\273\204\345\260\206\346\233\277\346\215\242\346\227\247\345\260\272\345\257\270\357\274\214\345\267\262\347\247\273\351\231\244\347\232\204\346\250\241\347\273\204\345\260\206\344\273\216\345\210\227\350\241\250\344\270\255\346\266\210\345\244\261\343\200\202"}};
+inline constexpr Message UiRigSite{{"* on this site at the last scan", "* \344\270\212\346\254\241\346\211\253\346\217\217\346\227\266\344\275\215\344\272\216\346\255\244\345\267\245\345\234\260"}};
+inline constexpr Message UiRigPresetTip{{"The design vehicle chosen beside Layers > Vehicle, with your own size settings.", "\345\234\250\342\200\234\345\233\276\345\261\202 > \350\275\246\350\276\206\342\200\235\346\227\201\351\200\211\346\213\251\347\232\204\350\256\276\350\256\241\350\275\246\350\276\206\357\274\214\344\275\277\347\224\250\350\207\252\345\256\232\344\271\211\345\260\272\345\257\270\343\200\202"}};
+inline constexpr Message UiRigStock{{"Stock sizes. Choose Rescan to add the vehicle mods this game has loaded.", "\346\255\243\345\234\250\344\275\277\347\224\250\345\216\237\347\211\210\345\260\272\345\257\270\343\200\202\351\200\211\346\213\251\342\200\234\351\207\215\346\226\260\346\211\253\346\217\217\342\200\235\344\273\245\346\267\273\345\212\240\346\270\270\346\210\217\345\267\262\345\212\240\350\275\275\347\232\204\350\275\246\350\276\206\346\250\241\347\273\204\343\200\202"}};
+inline constexpr Message UiRigListTip{{"Pick the vehicle and trailer for the swept path, or rescan your mods. The design vehicle setting stays as it is.", "\344\270\272\346\211\253\346\216\240\350\267\257\345\276\204\351\200\211\346\213\251\350\275\246\350\276\206\345\222\214\346\214\202\350\275\246\357\274\214\346\210\226\351\207\215\346\226\260\346\211\253\346\217\217\346\250\241\347\273\204\343\200\202\350\256\276\350\256\241\350\275\246\350\276\206\350\256\276\347\275\256\344\277\235\346\214\201\344\270\215\345\217\230\343\200\202"}};
+inline constexpr Message UiRigFlipTip{{"Drive forward from the other end of the same road. Returns to road following.", "\344\273\216\345\220\214\344\270\200\351\201\223\350\267\257\347\232\204\345\217\246\344\270\200\347\253\257\345\220\221\345\211\215\350\241\214\351\251\266\343\200\202\346\201\242\345\244\215\346\262\277\350\267\257\350\241\214\351\251\266\343\200\202"}};
 inline constexpr Message LayerVehicle{{"Vehicle", "\350\275\246\350\276\206\351\242\204\350\247\210"}};
 inline constexpr Message LayerVehicleTip{{"The design vehicle ({0}) to scale at the cursor: its footprint and the circle it needs to turn round in. It lines up with the nearest road. Shift+right-click pins or releases it. Outside EDIT, right-click releases it or hides the preview. Ctrl+wheel turns it, Ctrl+right-click lines it up with the road again. The button beside it picks the vehicle.", "\345\234\250\345\205\211\346\240\207\345\244\204\346\214\211\346\257\224\344\276\213\346\230\276\347\244\272\350\256\276\350\256\241\350\275\246\350\276\206\357\274\210{0}\357\274\211\347\232\204\345\215\240\345\234\260\350\214\203\345\233\264\345\222\214\350\275\254\345\274\257\346\211\200\351\234\200\347\232\204\345\234\206\345\275\242\347\251\272\351\227\264\343\200\202\350\275\246\350\276\206\350\207\252\345\212\250\345\257\271\351\275\220\346\234\200\350\277\221\347\232\204\351\201\223\350\267\257\343\200\202\346\214\211\344\275\217 Shift \345\271\266\345\217\263\351\224\256\347\202\271\345\207\273\345\217\257\345\233\272\345\256\232\346\210\226\350\247\243\351\231\244\345\233\272\345\256\232\343\200\202\351\235\236\347\274\226\350\276\221\346\250\241\345\274\217\344\270\213\357\274\214\345\217\263\351\224\256\347\202\271\345\207\273\345\217\257\350\247\243\351\231\244\345\233\272\345\256\232\346\210\226\351\232\220\350\227\217\351\242\204\350\247\210\343\200\202\346\214\211\344\275\217 Ctrl \346\273\232\345\212\250\346\273\232\350\275\256\345\217\257\346\227\213\350\275\254\350\275\246\350\276\206\357\274\214\346\214\211\344\275\217 Ctrl \345\271\266\345\217\263\351\224\256\347\202\271\345\207\273\345\217\257\351\207\215\346\226\260\345\257\271\351\275\220\351\201\223\350\267\257\343\200\202\347\224\250\346\227\201\350\276\271\347\232\204\346\214\211\351\222\256\351\200\211\346\213\251\350\275\246\345\236\213\343\200\202"}};
 inline constexpr Message LayerHaul{{"haul truck", "\351\223\260\346\216\245\345\274\217\350\207\252\345\215\270\350\275\246"}};
@@ -1127,6 +1147,8 @@ inline constexpr Message UiKeysSurveySlip{{"survey slip", "\346\265\213\351\207\
 inline constexpr Message UiKeysMapWindow{{"map window", "\345\234\260\345\233\276\347\252\227\345\217\243"}};
 inline constexpr Message UiKeysHudKeyCard{{"HUD key card", "HUD \345\277\253\346\215\267\351\224\256\350\241\250"}};
 inline constexpr Message UiKeysFullLiteMinimapOnly{{"Full / Lite / Minimap only", "\345\256\214\346\225\264 / \347\262\276\347\256\200 / \344\273\205\345\260\217\345\234\260\345\233\276"}};
+inline constexpr Message UiKeysMinimapZoomIn{{"zoom in on minimap", "\346\224\276\345\244\247\345\260\217\345\234\260\345\233\276"}};
+inline constexpr Message UiKeysMinimapZoomOut{{"zoom out on minimap", "\347\274\251\345\260\217\345\260\217\345\234\260\345\233\276"}};
 inline constexpr Message UiKeysSwitchDesignSourceSolo{{"switch design source (solo)", "\345\210\207\346\215\242\350\256\276\350\256\241\346\235\245\346\272\220\357\274\210\345\215\225\344\272\272\357\274\211"}};
 inline constexpr Message UiKeysSDContourTracking{{"S&D contour tracking", "S&D \347\255\211\351\253\230\347\272\277\350\267\237\350\270\252"}};
 inline constexpr Message UiKeysChooseAMachineSolo{{"choose a machine (solo)", "\351\200\211\346\213\251\346\234\272\345\231\250\357\274\210\345\215\225\344\272\272\357\274\211"}};
@@ -2698,6 +2720,7 @@ inline constexpr Message captions[] = {
     UiHelpAuto,
     UiHelpFixedLength,
     UiHelpVerticalR,
+    UiRigSite,
     UiCoop3Button,
     UiKeys3ButtonClearSelection,
     UiCard3ButtonDeselect,
@@ -2968,6 +2991,7 @@ inline constexpr Message captions[] = {
     UiMapDragAnEdgeToResizeDouble,
     UiMapDragAnywhereOnTheMapTo,
     UiMapDrawARoadOrPadTo,
+    UiRigFlipTip,
     UiSurveyEdge,
     UiStatusEdit,
     UiKeysEditPoints,
@@ -3220,6 +3244,7 @@ inline constexpr Message captions[] = {
     UiRejectNoFreeSDSlot,
     UiMapNoGameStakesToCopy,
     UiOtherNoGroundHeight,
+    UiRigHitch,
     UiInspectorNoJointReadingsYet,
     UiInspectorNoLiveCuttingEdge,
     UiInspectorNoMatchingControlDeclarationsOrOverrides,
@@ -3234,6 +3259,7 @@ inline constexpr Message captions[] = {
     UiSayNoStakeSelected,
     UiActionsNonePlacementOff,
     UiImportNoneYetPutADtdesignFile,
+    UiRigProblems,
     UiOwnersNotInASessionThisTakes,
     UiKeysNumbers,
     UiKeysNumpad,
@@ -3297,6 +3323,7 @@ inline constexpr Message captions[] = {
     UiNoticePassesCouldNotMeasureTheWhole,
     UiRejectPickAnEndpointStickOrBreak,
     UiMapPickFromList,
+    UiRigListTip,
     UiRejectPickTwoDifferentSticksInThe,
     UiRadialPlace,
     UiHelpPlaceARoadEndOnA,
@@ -3354,6 +3381,7 @@ inline constexpr Message captions[] = {
     UiExtraReEnableAutoSnap,
     UiMapReEnableAutoSnapForThis,
     UiOwnersReadAgain,
+    UiRigScanTip,
     UiMapReadOnlyPadEditTheSource,
     UiImportRefresh,
     UiRadialReleaseAndReopenToEdit,
@@ -3374,6 +3402,8 @@ inline constexpr Message captions[] = {
     UiMapRemoveTheActiveSDElement,
     UiMapRemoveTheTransitionAndKeepThe,
     UiActionsRename,
+    UiRigScan,
+    UiRigCurrentTip,
     UiPassRescanSelectedRoad,
     UiImportRescanThisFolderForNewOr,
     UiRejectReservedByWindows,
@@ -3550,6 +3580,7 @@ inline constexpr Message captions[] = {
     UiRejectSticksAreNotAdjacentOnThis,
     UiRejectSticksAreNotOnTheSame,
     UiNoticeStillSavingTheLastSaveS,
+    UiRigStock,
     UiMapStopSDTracking,
     UiMapStopListening,
     UiTrackStowGradeSticksBeforeSwitchingMachines,
@@ -3585,6 +3616,7 @@ inline constexpr Message captions[] = {
     UiPropsTheBendSRadiusToThe,
     UiNoticeTheBladeNeedsOneContinuousRoad,
     UiMapTheColourPlaceStickAddsTo,
+    UiRigPresetTip,
     UiMapTheDrawnOutlineCrossesItselfUsing,
     UiMapTheGameHas8StakeColours,
     UiBakeTheGameHasEightStakeColours,
@@ -3643,6 +3675,7 @@ inline constexpr Message captions[] = {
     UiCoopUseFileOpenSnapshotToSee,
     UiPassUsePreviousToReturnToA,
     UiOtherUseAnUntrimmedPadWithAt,
+    UiRigCurrent,
     UiNoticeUseTheSDMapEditor,
     UiStatusView,
     UiPropsVaries,
@@ -3863,5 +3896,7 @@ inline constexpr Message captions[] = {
     UiKeysWorldDetail,
     UiCardWorldOverlay,
     UiHelpZoomCtrlWheelTurnVehicle,
+    UiKeysMinimapZoomIn,
+    UiKeysMinimapZoomOut,
 };
 } // namespace l10n

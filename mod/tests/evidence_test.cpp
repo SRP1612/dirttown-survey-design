@@ -48,6 +48,7 @@ int main() {
     evidence::Event("move", Object{}.Add("x", 2).Add("name", "R5"));
     Configure(dir); // repeated settings refresh must not start a second session
     evidence::Event("perf", Object{}.Add("fps", 60));
+    for (int i=0;i<20;++i) assert(evidence::Debug("debug_loader",Object{}.Add("mono_ms",50*i),65536));
     evidence::Capture(Object{}.Add("settings", Object{}.Add("edit", true)).Raw("points", "[1,2]"));
     Configure(dir, false);  // no waiting required to finish writes under the original id
     evidence::Event("disabled");
@@ -62,6 +63,8 @@ int main() {
     assert(snapshot.find("\"event\":\"capture\"") != std::string::npos);
     assert(snapshot.find("\"recent_actions\":[{") < snapshot.find("\"event\":\"move\""));
     assert(snapshot.find("\"event\":\"perf\"") == std::string::npos);
+    assert(journal.find("debug_loader") != std::string::npos && snapshot.find("debug_loader")==std::string::npos);
+    assert(snapshot.find("\"event\":\"move\"") != std::string::npos);
     assert(snapshot.find("\"settings\":{\"edit\":true},\"points\":[1,2]") != std::string::npos);
     assert(snapshot.find("\"timestamp\":") != std::string::npos && snapshot.find("\"unix_ms\":") != std::string::npos);
 

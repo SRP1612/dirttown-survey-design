@@ -13,6 +13,7 @@ struct Axis {
     // Endpoints follow lever order, even when the joint moves backwards.
     std::array<double,3> value{}; // rest, first end, second end
     unsigned seen=0, manual=0;
+    bool estimated=false;
     // A stationary joint can jitter a few hundredths of a degree while
     // another control moves. Compare against the declared span when known.
     double MinTravel() const {
@@ -27,16 +28,40 @@ struct Axis {
         return seen==7 && std::abs(a-b)>.0001 && std::max(std::abs(a),std::abs(b))<=10000 &&
                rest>=std::min(a,b)-.1 && rest<=std::max(a,b)+.1;
     }
+    bool AtStops() const {
+        if ((seen&6)!=6 || !low || !high || *high<=*low) return false;
+        auto [lo,hi]=std::minmax(value[1],value[2]);
+        const double tolerance=std::max(.25,(*high-*low)*.03);
+        return std::abs(lo-*low)<=tolerance && std::abs(hi-*high)<=tolerance;
+    }
     bool Valid() const { return Ordered() && !TooLittleTravel(); }
+    // This reference never moves the implement or selects a controller.
+    bool EstimateRest() {
+        if (!AtStops()) return false;
+        const double a=value[1],b=value[2];
+        if (!std::isfinite(a) || !std::isfinite(b) || std::max(std::abs(a),std::abs(b))>10000 ||
+            std::abs(a-b)<=.0001 || std::abs(a-b)<MinTravel()) return false;
+        value[0]=(a+b)*.5;
+        manual&=~1u;seen|=1u;estimated=true;
+        return true;
+    }
+    void Clear() {value={};seen=manual=0;estimated=false;}
     void Set(int slot,double v,bool edited) {
+        if (!slot) estimated=false;
         value[slot]=v;
         seen|=1u<<slot;
         if (edited) manual|=1u<<slot; else manual&=~(1u<<slot);
+        if (estimated) {
+            seen&=~1u;
+            estimated=false;
+            EstimateRest();
+        }
     }
 };
 struct Joint {
     string parent,child,kind,axis,level;
     std::vector<string> vectors, keys;
+    string pivot;
 };
 struct Control {
     string name, label, kind;
@@ -100,8 +125,8 @@ inline Fields InlineFields(string_view text) {
     while (!text.empty()) {
         int level=0; size_t i=0;
         for (;i<text.size();i++) {
-            if (text[i]=='[') ++level;
-            if (text[i]==']') --level;
+            if (text[i]=='[' || text[i]=='{') ++level;
+            if (text[i]==']' || text[i]=='}') --level;
             if (!level && text[i]==',') break;
         }
         auto part=text.substr(0,i); auto eq=part.find('=');
@@ -110,12 +135,36 @@ inline Fields InlineFields(string_view text) {
     }
     return out;
 }
-inline void Definition(Model& model,string_view text) {
+// File metadata is separate from the verified live edge and recorded ranges.
+struct CutFace {
+    string body,origin,at;
+    double width=0,height=0,thickness=0;
+};
+struct FileData {
+    bool hooks=false,seat=false;
+    string edgeBody;
+    double edgeWidth=0;
+    std::map<string,CutFace> faces;
+    std::map<string,string> rams;
+};
+inline Fields Table(string_view raw) {
+    if (!raw.starts_with("{") || !raw.ends_with("}")) return {};
+    return InlineFields(raw.substr(1,raw.size()-2));
+}
+inline double Dimension(const string& raw) {
+    auto n=Number(raw);
+    return n && *n>0 && *n<=100?*n:0;
+}
+inline void Definition(Model& model,string_view text,FileData* file=nullptr) {
     auto spec=grade_profile::Definition(text);
     auto edge=spec.edge;
     model.pinned=edge=="\"pinned\"";
     if (edge.starts_with("{") && edge.ends_with("}")) {
         auto fields=InlineFields(edge.substr(1,edge.size()-2));
+        if (file) {
+            file->edgeBody=Literal(fields["body"]);
+            file->edgeWidth=Dimension(fields["width"]);
+        }
         model.fixedBucket=Literal(fields["body"])=="bucket";
         model.fixedBlade=Literal(fields["body"])=="blade" || Literal(fields["body"])=="moldboard";
         auto width=Number(fields["width"]);
@@ -133,6 +182,14 @@ inline void Definition(Model& model,string_view text) {
         string name(Literal(f["name"]));
         if (section=="[[ram]]") rams.push_back(f);
         if (!SimpleName(name)) return;
+        if (file && section=="[[body]]" && f.contains("cut")) {
+            auto cut=Table(f["cut"]);
+            auto face=Table(cut["face"]);
+            file->faces[name]={name,f["origin"],face["at"],Dimension(face["width"]),
+                Dimension(face["height"]),Dimension(face["thickness"])};
+        }
+        if (file && section=="[[ram]]" && SimpleName(Literal(f["joint"])))
+            file->rams[name]=Literal(f["joint"]);
         if (section=="[[control]]") {
             if (controls.contains(name)) model.ambiguous.insert(name);
             controls[name]=f; controlOrder.push_back(name+".value");
@@ -146,7 +203,7 @@ inline void Definition(Model& model,string_view text) {
         if (model.joints.contains(name)) model.ambiguous.insert(name);
         auto& j=model.joints[name];
         j.parent=Literal(f["parent"]); j.child=Literal(f["child"]);
-        j.kind=Literal(f["kind"]); j.axis=Vector(f["axis"]);
+        j.kind=Literal(f["kind"]); j.axis=Vector(f["axis"]); j.pivot=f["at"];
         auto limit=[&](const string& k,Fields& fields) {
             auto& a=limits[k]; a.key=k;
             bool slider=j.kind=="slider";
@@ -171,7 +228,14 @@ inline void Definition(Model& model,string_view text) {
     };
     while (!text.empty()) {
         auto line=Line(text); line=Trim(line.substr(0,line.find('#')));
-        if (line.starts_with("[")) {flush();f.clear();section=line;continue;}
+        if (line.starts_with("[")) {
+            flush();f.clear();section=line;
+            if (file) {
+                file->hooks|=section=="[hooks]";
+                file->seat|=section=="[[seat]]";
+            }
+            continue;
+        }
         auto eq=line.find('=');
         if (eq==line.npos) continue;
         string key(Trim(line.substr(0,eq)));
@@ -265,10 +329,7 @@ inline Role UniqueRole(const Model& m,const Axis& a) {
     return role;
 }
 inline bool FullTravel(const Axis& a) {
-    if (!a.Valid() || !a.low || !a.high || *a.high<=*a.low) return false;
-    auto [lo,hi]=std::minmax(a.value[1],a.value[2]);
-    const double tolerance=std::max(.25,(*a.high-*a.low)*.03);
-    return std::abs(lo-*a.low)<=tolerance && std::abs(hi-*a.high)<=tolerance;
+    return a.Valid() && a.AtStops();
 }
 inline void Measure(const Model& model,Pose& p) {
     if (model.bodies.size()!=p.bodies.size()) return;
@@ -316,22 +377,29 @@ inline void StockAxes(Model& m) {
 }
 inline string Encode(const Model& m) {
     std::ostringstream os;
-    os<<"SDCAL1 "<<m.Key()<<'\n'<<std::setprecision(12);
+    const bool estimates=std::any_of(m.axes.begin(),m.axes.end(),[](const Axis& a){return a.estimated && a.Valid();});
+    os<<(estimates?"SDCAL2 ":"SDCAL1 ")<<m.Key()<<'\n'<<std::setprecision(12);
     for (auto& a:m.axes) if (a.Valid())
-        os<<a.key<<' '<<a.value[0]<<' '<<a.value[1]<<' '<<a.value[2]<<' '<<a.manual<<'\n';
+        os<<a.key<<' '<<a.value[0]<<' '<<a.value[1]<<' '<<a.value[2]<<' '<<a.manual<<(a.estimated?" midpoint":"")<<'\n';
     return os.str();
 }
 inline bool Decode(Model& m,string_view data) {
-    if (Line(data)!="SDCAL1 "+m.Key()) return false;
+    auto header=Line(data);
+    const bool estimates=header=="SDCAL2 "+m.Key();
+    if (!estimates && header!="SDCAL1 "+m.Key()) return false;
     Model copy=m;
     std::set<string> keys;
     while (!data.empty()) {
         std::istringstream row(string{Line(data)});
         string key,extra; double rest,a,b; unsigned manual;
-        if (!(row>>key>>rest>>a>>b>>manual) || manual>7 || row>>extra || !keys.insert(key).second) return false;
+        if (!(row>>key>>rest>>a>>b>>manual) || manual>7 || !keys.insert(key).second) return false;
         auto* axis=copy.Find(key);
         if (!axis) return false;
-        axis->value={rest,a,b};axis->seen=7;axis->manual=manual;
+        axis->value={rest,a,b};axis->seen=7;axis->manual=manual;axis->estimated=false;
+        if (row>>extra) {
+            if (!estimates || extra!="midpoint" || row>>extra || !m.fixedBlade ||
+                (manual&1) || !axis->EstimateRest() || std::abs(rest-axis->value[0])>1e-6) return false;
+        }
         // Older profiles accepted sensor noise. Keep the other ranges
         // available and show these readings for correction in Review.
         if (!axis->Ordered()) return false;

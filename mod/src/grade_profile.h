@@ -56,8 +56,10 @@ inline std::vector<std::string> Loaded(std::string_view log, std::string account
         for (char& c : dir) if (c == '\\') c = '/';
         if (!dir.starts_with(account)) continue;
         const auto suffix = std::string_view(dir).substr(account.size());
-        if ((suffix.starts_with("/mods/") || suffix.starts_with("/workshop-mods/")) &&
-            SimpleName(suffix.substr(suffix.find('/',1)+1))) dirs.push_back(dir);
+        if (!suffix.starts_with("/mods/") && !suffix.starts_with("/workshop-mods/")) continue;
+        auto folder=std::string(suffix.substr(suffix.find('/',1)+1));
+        for (char& c:folder) if (c==' ') c='_';
+        if (SimpleName(folder)) dirs.push_back(dir);
     }
     return dirs;
 }
@@ -66,14 +68,15 @@ inline std::string_view Field(std::string_view line, std::string_view key) {
     if (eq == line.npos || Trim(line.substr(0, eq)) != key) return {};
     return Trim(line.substr(eq+1));
 }
-inline std::string_view ItemFile(std::string_view manifest, std::string_view id) {
+template<class Visit>
+inline void Items(std::string_view manifest, Visit visit) {
     bool item = false;
     std::string_view name, file;
     while (!manifest.empty()) {
         auto line = Line(manifest);
         line = Trim(line.substr(0,line.find('#')));
         if (line.starts_with("[")) {
-            if (item && name == id) return file;
+            if (item && SimpleName(name)) visit(name,file);
             item = line == "[[item]]";
             name = file = {};
         } else if (item) {
@@ -81,7 +84,16 @@ inline std::string_view ItemFile(std::string_view manifest, std::string_view id)
             if (auto v = Field(line,"file"); !v.empty()) file = Literal(v);
         }
     }
-    return item && name == id ? file : std::string_view{};
+    if (item && SimpleName(name)) visit(name,file);
+}
+inline std::string_view ItemFile(std::string_view manifest, std::string_view id, unsigned* count=nullptr) {
+    std::string_view result;
+    unsigned matches=0;
+    Items(manifest,[&](auto name,auto file) {
+        if (name==id) {++matches;result=file;}
+    });
+    if (count) *count=matches;
+    return matches==1?result:std::string_view{};
 }
 
 // Only one fixed grade edge can own the step's hold answers. Pinned tools
@@ -228,8 +240,11 @@ Profile Resolve(std::string_view machine, const std::vector<std::string>& dirs, 
     std::string path, directory;
     for (const auto& dir : dirs) {
         const std::string manifest = read(dir + "/mod.toml");
-        const auto file = ItemFile(manifest,machine);
-        if (!SimpleName(file) || !file.ends_with(".toml")) continue;
+        unsigned count=0;
+        const auto file = ItemFile(manifest,machine,&count);
+        if (count>1) return {Mode::Guidance,"ambiguous vehicle"};
+        if (!count) continue;
+        if (!SimpleName(file) || !file.ends_with(".toml")) return {Mode::Guidance,"invalid item file"};
         if (!path.empty() && directory != dir) return {Mode::Guidance,"ambiguous vehicle"};
         directory = dir;
         path = dir + "/" + std::string(file);

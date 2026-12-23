@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-139 scenarios cover 84 map event names, 98 settings and 15 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+142 scenarios cover 84 map event names, 101 settings and 15 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -278,10 +278,10 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`display.slip`](checklist/controls.toml) · [Survey slip](../docs/GUIDE.md#survey-slip) · [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp), [minimap_test](../mod/tests/minimap_test.cpp), [settings_spec_test](../mod/tests/settings_spec_test.cpp)
 
-- **Try** Select a point near a curved road and pad. Walk and turn, switch HUD corners, then cycle Full, Lite, Minimap only and Full with Ctrl+Shift+Home. Check the key card with Ctrl+End. Hide and restore the slip with Ctrl+Home. Hide it again and press Ctrl+Shift+Home. Toggle Minimap lines off and on under Settings > Units & HUD. In Lite, start a height entry and cancel.
-- **Expect** North stays up as the marker turns. Moving or hiding the slip preserves coordinates and selection. The lines match the visible map design and toggle together without changing World. Lite keeps elevation, heading and HERE. Height entry temporarily restores Full. Cancel returns to Lite with the height unchanged. Each cycle press advances one view and shows the slip. Ctrl+Home only toggles visibility. Ctrl+End opens the key card without cycling.
-- **UI and guide capture** Compare all three views from one position. Keep the scale, heading, road and pad clear of the game HUD. Show Full coordinates, target and height difference, then the same position with lines off. Expand point info at a banked bend in zh-CN. Compare cross slope, bank, outside rise and the radius warning with en. Compare Lite elevation, heading and HERE in both languages.
-- **Actions and defaults** `ToggleHud`, `Setting`, `show hud = Ctrl+Home`, `hud corner = top left`, `cycle slip = Ctrl+Shift+Home`, `minimap lines = on`
+- **Try** Select a point near a curved road and pad. Walk and turn, switch HUD corners, then cycle Full, Lite, Minimap only and Full with Ctrl+Shift+Home. With the map closed, zoom in with Ctrl+= and out with Ctrl+- through both limits. Check the key card with Ctrl+End. Hide and restore the slip with Ctrl+Home. Hide it again and press Ctrl+Shift+Home. Toggle Minimap lines off and on under Settings > Units & HUD. In Lite, start a height entry and cancel.
+- **Expect** North stays up as the marker turns. The slip starts 100 m wide. Zoom spans 25 to 400 m and survives cycling and hiding the slip. The scale bar matches one grid square. Zoom keys have no effect during text entry, with the slip hidden or with the main map open. The main map scale and survey radius stay unchanged. Moving or hiding the slip preserves coordinates and selection. The lines match the visible map design and toggle together without changing World. Lite keeps elevation, heading and HERE. Height entry temporarily restores Full. Cancel returns to Lite with the height unchanged. Each cycle press advances one view and shows the slip. Ctrl+Home only toggles visibility. Ctrl+End opens the key card without cycling.
+- **UI and guide capture** Compare all three views from one position. Capture both zoom limits, the default width and scale labels in metres and feet. Keep the scale, heading, road and pad clear of the game HUD. Show Full coordinates, target and height difference, then the same position with lines off. Expand point info at a banked bend in zh-CN. Compare cross slope, bank, outside rise and the radius warning with en. Compare Lite elevation, heading and HERE in both languages.
+- **Actions and defaults** `ToggleHud`, `Setting`, `show hud = Ctrl+Home`, `hud corner = top left`, `cycle slip = Ctrl+Shift+Home`, `minimap zoom in = Ctrl+=`, `minimap zoom out = Ctrl+-`, `minimap lines = on`
 
 ### Readout and volume units
 
@@ -646,28 +646,28 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Bucket limiter
 
-[`machine.bucket`](checklist/field.toml) · [Excavator buckets](../docs/GUIDE.md#excavator-buckets) · [contour_control_test](../mod/tests/contour_control_test.cpp)
+[`machine.bucket`](checklist/field.toml) · [Excavator buckets](../docs/GUIDE.md#excavator-buckets) · [contour_control_test](../mod/tests/contour_control_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp)
 
-- **Try** On a solo test cut compare Hard and Soft with a supported bucket, centre over design and one tip outside. Disarm between trials.
-- **Expect** Hard can retain partial braking at the edge. Soft frees the controls outside. Neither mode blocks lifting or swinging away.
-- **UI and guide capture** Capture the mode and EDGE or OUTSIDE at matched positions without cutting input.
-- **Actions and defaults** `excavator limiter = hard`
+- **Try** In solo play lock a delivered digging bucket on a stock excavator. With Game Hold off, check the mount, re-enter and arm on an S&D road. Lower safely, unlock and relock. Repeat with a planing bucket. Compare Hard and Soft with the digging bucket centre over design and one tip outside. Disarm between trials.
+- **Expect** The original and delivered stock digging buckets offer the same limiter. Detaching releases it. A new mount needs a fresh start. Unverified tools cannot arm braking. Hard can retain partial braking at the edge. Soft frees the controls outside. Neither mode blocks lifting or swinging away.
+- **UI and guide capture** Compare Ctrl+F5 attachment and support with F8 before and after the swap. Capture READY, then EDGE or OUTSIDE at matched positions without cutting input.
+- **Actions and defaults** `calibrate vehicle = Ctrl+F5`, `follow curves = Ctrl+T`, `excavator limiter = hard`
 
 ### Record, cancel and save tool ranges
 
 [`machine.calibrate`](checklist/field.toml) · [Calibrate a vehicle or attachment](../docs/GUIDE.md#calibrate-a-vehicle-or-attachment) · [calibration_test](../mod/tests/calibration_test.cpp)
 
-- **Try** Park in solo play with tracking and Hold Grade off. Open calibration on a detachable tool, check the mount and retake one supported axis position. Close at Review without saving and reopen. Retake it, save the local profile and re-enter the seat. If available include an axis whose second direction gives the smaller reading.
-- **Expect** Only the requested sample is replaced. A missing attachment prompts a mount check. Closing restores the previous ranges. Saving keeps complete ranges only, leaves tracking off and shows Local after re-entry. A reversed axis is labelled.
-- **UI and guide capture** Pair the axis prompt with the review range, direction and any reversed label, then Local after re-entry. Keep the active attachment visible.
+- **Try** Park in solo play with tracking and Hold Grade off. Open calibration on a detachable tool, check the mount and retake one supported axis position. Close at Review without saving and reopen. Retake it, save the local profile and re-enter the seat. If available include an axis whose second direction gives the smaller reading. On a fixed modded blade compare Record both ends with a known fresh-spawn pose, then retake a short endpoint.
+- **Expect** Only the requested sample is replaced. A missing attachment prompts a mount check. Closing restores the previous ranges. Saving keeps complete ranges only, leaves tracking off and shows Local after re-entry. A reversed axis is labelled. Two confirmed stops give an estimated midpoint, preserved on reload. Short travel cannot supply it. A separately recorded rest takes precedence.
+- **UI and guide capture** Pair the axis prompt with the review range, direction and any reversed label, then Local after re-entry. Keep the active attachment visible. Show estimated rest and the recorded alternative.
 - **Actions and defaults** `calibrate vehicle = Ctrl+F5`
 
 ### Compare nearby and distant seat changes
 
 [`machine.camera`](checklist/field.toml) · [Switch machines in solo play](../docs/GUIDE.md#switch-machines-in-solo-play) · [contour_control_test](../mod/tests/contour_control_test.cpp)
 
-- **Try** Player only, in solo chase view with parked machines. Switch with Alt+V to a nearby machine and then one over 45 m away. Use Alt+Home twice in quick succession.
-- **Expect** Nearby transitions remain smooth. On supported builds a chase camera left at least 45 m away should catch up to the destination. A rapid return must not snap back to the previous target.
+- **Try** Player only, in solo chase view with parked machines. Switch with Alt+V to a machine 20 to 40 m away and then one over 100 m away. Use Alt+Home twice in quick succession. Repeat a distant switch from on foot. Then walk to a machine and enter it with the game's own key.
+- **Expect** Under 45 m the chase camera glides to the machine in about 0.3 s. From 45 m it cuts straight there. A rapid return ends on the machine you returned to. Entering a machine with the game's own key keeps the usual camera motion.
 - **UI and guide capture** Record continuous transitions with destination names and compare machine_switch times with the final seat and camera.
 - **Actions and defaults** `choose machine = Alt+V`, `return to machine = Alt+Home`, `playtest mode = off`
 
@@ -698,6 +698,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **UI and guide capture** Show the tilted blade, selected road and slip while rearming. Record WAIT and OFF with elapsed time. Compare an unreachable cut, an overcut and a steep bank at 0.15 m tolerance. Take F8 at each warning and compare blade_warning angles to the declared stops. On a machine without joint readings check that a high tip alone shows no limit.
 - **Actions and defaults** `off plane tolerance m = 0.15`
 
+### Check automatic vehicle profiles
+
+[`machine.discovery`](checklist/field.toml) · [Automatic vehicle profiles](../docs/GUIDE.md#automatic-vehicle-profiles) · [vehicle_catalog_test](../mod/tests/vehicle_catalog_test.cpp), [standalone_smoke](../mod/tests/standalone_smoke.cpp)
+
+- **Try** Start with a Workshop blade and a manual pack loaded. Before entering a cab, check detected.json. Park a K11, compare Ctrl+F5 with F8, then try a PC900 coupler with two buckets and detach. Restart unchanged and after removing a pack. Optionally point vehicle zip folder at a separate download with the same ID.
+- **Expect** Discovery leaves controls off and preserves saved measurements. The current revision and mounted tool match the seat. Declared widths and midpoint estimates stay separate from live readings. Swapping or detaching clears the old tool. Removed items disappear. A download appears only in candidates.json.
+- **UI and guide capture** Show From files, Declared width and Standard tracking, then the file midpoint before recording. Compare the attachment and edge after a swap and detach.
+- **Actions and defaults** `calibrate vehicle = Ctrl+F5`, `vehicle zip folder (empty)`
+
 ### Inspect and sample a tool
 
 [`machine.inspect`](checklist/field.toml) · [Machine Inspector](../docs/GUIDE.md#machine-inspector) · [machine_inspector_test](../mod/tests/machine_inspector_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
@@ -725,12 +734,30 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **UI and guide capture** Capture Bucket braking only in Review, LIMIT on the slip near grade and guidance after re-entry. In zh-CN and en, compare the same view. Show the limiter state and the momentum warning. Compare working depth and finished grade.
 - **Actions and defaults** `calibrate vehicle = Ctrl+F5`, `follow curves = Ctrl+T`, `excavator limiter = hard`
 
+### Separate wheel loader lift from bucket curl
+
+[`machine.loader`](checklist/field.toml) · [S&D Contour Tracking (`Ctrl+T`)](../docs/GUIDE.md#sd-contour-tracking-ctrlt) · [loader_diagnostic_test](../mod/tests/loader_diagnostic_test.cpp), [evidence_test](../mod/tests/evidence_test.cpp), [standalone_smoke](../mod/tests/standalone_smoke.cpp)
+
+- **Try** Record a disposable solo session in debug mode. Park the stock large wheel loader with its standard bucket clear of the ground on a flat road. Turn off both grade controls. Capture neutral, then briefly raise, lower and curl separately. Release and wait for at least one second of neutral and a settled bucket between inputs. Bookmark each comparison. If approved, repeat curl with native Hold on and switch it off again.
+- **Expect** Lift and lower give opposite lift readings that return to neutral on release. Curl alone can change edge height without a lift request. Match the input history to the actual joint angles and edge. S&D stays disarmed. Missing or unsupported input readings leave the check open.
+- **UI and guide capture** Show the parked loader, bucket clearance, grade controls and survey slip before and after each movement. Keep a continuous clip of the releases and pair the bookmarks with their F8 dumps.
+- **Actions and defaults** `playtest mode = off`, `debug bookmark = Alt+End`
+
+### Check one parked loader height correction
+
+[`machine.loader_height`](checklist/field.toml) · [S&D Contour Tracking (`Ctrl+T`)](../docs/GUIDE.md#sd-contour-tracking-ctrlt) · [loader_height_test](../mod/tests/loader_height_test.cpp), [standalone_smoke](../mod/tests/standalone_smoke.cpp)
+
+- **Try** Use the separately approved stock loader test in TESTING.md on a blank solo site. Check default guidance first. With the test enabled, select a flat road across the suspended bucket, target 5 cm above the edge, then 5 cm below on a fresh attempt. Test manual lift and curl separately while correcting.
+- **Expect** With neutral input, only the arm receives a correction toward the road. No control persists after reaching the height band, manual input, native Hold, seat or tool change, pause or coverage loss. Curl stays manual. A missing command, unexpected motion or an unverified release leaves the check open.
+- **UI and guide capture** Capture the selected road, parked loader, visible ground clearance, LIFT to OFF transition, final slip and manual release. Pair video with the input, arm command, joint and edge timeline.
+- **Actions and defaults** `playtest mode = off`, `debug bookmark = Alt+End`, `follow curves = Ctrl+T`
+
 ### Add a modded vehicle to contour tracking
 
 [`machine.register`](checklist/field.toml) · [Calibrate a vehicle or attachment](../docs/GUIDE.md#calibrate-a-vehicle-or-attachment) · [vehicle_registration_test](../mod/tests/vehicle_registration_test.cpp), [grade_profile_test](../mod/tests/grade_profile_test.cpp)
 
-- **Try** Park an unlisted mod with a readable edge in solo play. With both grade controls off, open calibration, choose Add vehicle and re-enter the seat. Edit one range, close without saving and reopen. Compare with a reviewed K11 or K8 and watch both tips and centre while tilting.
-- **Expect** Adding leaves tracking off. Local returns only for the same setup. Cancel restores the saved profile. A guidance-only vehicle still requires manual movement. Compare with a supported automatic blade.
+- **Try** Park an unlisted mod with a readable edge in solo play. With both grade controls off, open calibration, choose Add vehicle and re-enter the seat. Edit one range, close without saving and reopen. Compare with a reviewed K11 or K8 and watch both tips and centre while tilting. Compare Ctrl+F5, the saved report and F8 after the blade returns from an unreadable pose.
+- **Expect** Adding leaves tracking off. Local returns only for the same setup. Cancel restores the saved profile. A guidance-only vehicle still requires manual movement. Compare with a supported automatic blade. On recovery the panel and report agree on the edge width and mode without losing draft measurements.
 - **UI and guide capture** Pair the Add vehicle view with Local after re-entry. Include the vehicle, edge width, attachment if present and control status.
 - **Actions and defaults** `calibrate vehicle = Ctrl+F5`, `follow curves = Ctrl+T`
 
@@ -745,11 +772,11 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Measure implement travel automatically
 
-[`machine.sweep`](checklist/field.toml) · [Calibrate a vehicle or attachment](../docs/GUIDE.md#calibrate-a-vehicle-or-attachment) · [calibration_test](../mod/tests/calibration_test.cpp), [contour_control_test](../mod/tests/contour_control_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
+[`machine.sweep`](checklist/field.toml) · [Calibrate a vehicle or attachment](../docs/GUIDE.md#calibrate-a-vehicle-or-attachment) · [calibration_test](../mod/tests/calibration_test.cpp), [contour_control_test](../mod/tests/contour_control_test.cpp), [blade_midpoint_test](../mod/tests/blade_midpoint_test.cpp), [vehicle_hydraulics_test](../mod/tests/vehicle_hydraulics_test.cpp), [standalone_smoke](../mod/tests/standalone_smoke.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
 - **Try** On a disposable solo site park a fixed bucket with clearance and one remapped lever. Open calibration with both grade controls off. Check the override, start the sweep, cancel during motion and retry. In separate runs touch a lever, switch window focus and press Esc. Select an S&D road and try Sweep, save and track, then repeat and change the road mid-sweep. Inspect the last ZIP.
 - **Expect** Only the listed implement axes move, one at a time. Every interruption stops motion, leaves the tool where it is and keeps saved ranges. Missing readings and short travel stay out of the draft. The report identifies the vehicle, controls and poses. A complete single run saves and tries to arm tracking. A partial run stops at Review with tracking off. Changing the road cancels the run.
-- **UI and guide capture** Show the binding list, one moving axis, the stop shortcut, review and tracking mode.
+- **UI and guide capture** Show the binding list, one moving axis, the stop shortcut, review and tracking mode. On a K11 Giant v11 expect manual angle and pitch, five samples and both tilt stops even with a side plate lowest. Compare the estimated midpoint with the fresh spawn and check the saved ranges after re-entry.
 - **Actions and defaults** `calibrate vehicle = Ctrl+F5`, `follow curves = Ctrl+T`
 
 ### Keep the blade on the correct leg
@@ -793,8 +820,8 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`map.layers`](checklist/controls.toml) · [Site map](../docs/GUIDE.md#site-map) · [contours_test](../mod/tests/contours_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
 
-- **Try** On a surveyed slope change contour Step and Detail, zoom out, then return to the previous zoom.
-- **Expect** A coarser drawn interval is identified when needed. Turning off contours leaves the design intact.
+- **Try** On a surveyed slope change contour Step and Detail, zoom out, then return to the previous zoom. Compare a flat site at a contour elevation after driving across it with a deliberate cut nearby.
+- **Expect** A coarser drawn interval is identified when needed. Enclosed dips under 5 mm surrounded by level ground leave no brown ring. The cut and slope remain visible. Survey heights, proposed contours and cut/fill stay unchanged. Turning off contours leaves the design intact.
 - **UI and guide capture** Show the requested and drawn step together with contour labels at both zoom levels. In zh-CN change 地面 to 50% under 不透明度. Verify the design stays at 100%. Compare vehicle presets and right-click back to the first one.
 
 ### Map visibility and picking
@@ -815,11 +842,11 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Find the work site
 
-[`map.navigate`](checklist/controls.toml) · [Site map](../docs/GUIDE.md#site-map) · [mapview_test](../mod/tests/mapview_test.cpp), [map_window_test](../mod/tests/map_window_test.cpp)
+[`map.navigate`](checklist/controls.toml) · [Site map](../docs/GUIDE.md#site-map) · [mapview_test](../mod/tests/mapview_test.cpp), [map_window_test](../mod/tests/map_window_test.cpp), [live_vehicles_test](../mod/tests/live_vehicles_test.cpp)
 
-- **Try** Open the map on foot, use Fit on a spread of points, then Me. Step back and forward through the views.
-- **Expect** The camera returns to each view without moving any point. Closing and reopening still works.
-- **UI and guide capture** Show the full toolbar and extents at Fit, then the player marker at Me. Check wrapping in a narrow window. Compare Me, Fit, View, Edit and the title controls in en and zh-CN.
+- **Try** Open the map on foot near parked machines, use Fit on a spread of points, then Me. Step back and forward through the views. Enter a machine, turn the camera, drive, then get out and reopen the map.
+- **Expect** The camera returns to each view without moving any point. A seated outline follows the machine heading independently of the camera. Other machines have small markers that separate at closer zoom. Leaving the seat restores the on-foot marker. Map picking still works through markers.
+- **UI and guide capture** Show the full toolbar and extents at Fit, then the player marker at Me on foot and seated. Check wrapping in a narrow window. Compare Me, Fit, View, Edit and the title controls in en and zh-CN.
 - **Actions and defaults** `show map = Ctrl+M`
 
 ## Owners
@@ -1025,9 +1052,9 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`road.lowboy`](checklist/design.toml) · [Design vehicle and grades](../docs/GUIDE.md#design-vehicle-and-grades) · [swept_path_test](../mod/tests/swept_path_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
 
-- **Try** In Layers > Vehicles rescan and pick a tractor and its trailer. Follow a 20 m radius bend on a road narrower than the turn needs. Pin, flip the route, rotate and realign. Pick a vehicle with no hitch, sit in one and choose Use current. Restart without the trailer mod and rescan. Hide the drawing with right-click.
-- **Expect** Each vehicle is listed once and only matching trailers are offered. The trailer cuts inside the bend, the band turns red past the road edge and the labels agree. Losing a hitch or a mod drops that choice with a note. Vehicles without usable sizes give a reason. The road, undo history and design vehicle setting never change.
-- **UI and guide capture** Show the list with an unavailable entry, then a pinned combination with its band, tyre tracks, hitch angle and distance to the road edge. Capture the same location after flipping.
+- **Try** In Layers > Vehicles, rescan and pick a tractor and matching trailer from the dropdowns. Expand Not available. On a narrow window in View, left-drag across open ground, then approach a 20 m radius bend on a road narrower than the turn needs. Pin, flip the route, rotate and realign. Pick a vehicle with no hitch, sit in one and choose Use current. Restart without the trailer mod and rescan. Hide the drawing with right-click.
+- **Expect** Layers closes to reveal the selector. Only matching trailers are offered. Losing a hitch or a mod drops that choice with a note. Vehicles without usable sizes give a reason. The free rig faces the drag direction. Within 6 m of a road it follows the route. The trailer cuts inside the bend, the band turns red past the road edge and the labels agree. The road, undo history and design vehicle setting never change.
+- **UI and guide capture** Show both selectors with the trailer list open and an unavailable entry expanded below. Capture the pinned combination with its band, tyre tracks, hitch angle and clearance, then the same location after flipping.
 - **Actions and defaults** `ScanVehicles`
 
 ### Edit a crest in Profile
@@ -1070,9 +1097,9 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`road.vehicle`](checklist/design.toml) · [Design vehicle and grades](../docs/GUIDE.md#design-vehicle-and-grades) · [turn_test](../mod/tests/turn_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
 
-- **Try** Outside Edit, enable Layers > Vehicle. Cycle presets, pin on a tight bend, rotate one notch, realign and unpin. Compare with custom dimensions and steering, then restore settings.
-- **Expect** The footprint stays pinned through the 15 degree turn and realigns to the road. A bend below the vehicle minimum shows a warning. Unpinning returns control to the pointer.
-- **UI and guide capture** Show the front arrow, footprint, turning circle and R min warning with the preset.
+- **Try** Outside Edit, enable Layers > Vehicle. Away from roads, left-drag in four cardinal and four diagonal directions. Stop, hover and pan with right and middle drag. Cycle presets, pin on a tight bend, rotate one notch, realign and unpin. Compare with custom dimensions and steering, then restore settings.
+- **Expect** The arrow follows each drag and remains steady through hover, small pointer jitter and panning. The footprint stays pinned through the 15 degree turn and realigns to the road. A bend below the vehicle minimum shows a warning. Unpinning returns control to the pointer. Edit gestures still move points.
+- **UI and guide capture** Show the front arrow after two opposite drags, then the pinned footprint, turning circle and R min warning with the preset.
 - **Actions and defaults** `Vehicle`, `design vehicle = haul truck`, `vehicle wheelbase m = 0`, `vehicle width m = 0`, `vehicle length m = 0`, `vehicle steer deg = 0`
 
 ### Smooth a grade break

@@ -4,13 +4,16 @@ namespace vehicle_wizard {
 static bool Offered(const Model& m,const Axis& a,contour::Driver d) {
     if (d==contour::Driver::Dozer)
         return m.id=="dozer" && m.revision=="stock" && (a.key=="lift" || a.key=="tilt");
-    return d==contour::Driver::Script && UniqueRole(m,a)!=Role::None;
+    if (d!=contour::Driver::Script) return false;
+    const auto role=UniqueRole(m,a);
+    return role!=Role::None && !vehicle_presets::ManualOnly(m,role);
 }
 static string LeverName(const Model& m,const Axis& a) {
     auto it=m.leverForJoint.find(a.key);
     return it==m.leverForJoint.end()?a.key:it->second;
 }
 static void AbortSweep(const char* reason) {
+    ml->Log(MOD,"Calibration stopped after %u samples: %s",ui.samples.count,reason);
     ui.StopSweep();
     ui.notice=reason;
 }
@@ -65,6 +68,8 @@ static void StartSweep(uint32_t target=0,bool response=false) {
         ui.notice.clear();
         return;
     }
+    if (m.fixedBlade && !m.pinned && m.id=="jk_k11_giant" && vehicle_presets::Find(m,b.anchor.width))
+        b.blade.Begin(g_machine,b.anchor);
     b.draft=m.axes;
     ui.samples={};ui.results.clear();
     b.phase=Sweep::Settle; b.since=b.stable=GetTickCount64();
@@ -95,6 +100,7 @@ static void CompleteSweep() {
     unsigned accepted=0;
     for (auto i:b.axes) {
         auto& a=b.draft[i];
+        if (ui.model.fixedBlade && a.seen==7) a.EstimateRest();
         if (AtLimits(a)) {
             ui.model.axes[i]=a;++accepted;
             ui.results[a.key]=a.low && a.high?"Matched declared limits":"Measured travel";
@@ -128,7 +134,7 @@ static void SweepSample(Pose pose,string_view state,uint64_t now,const trial::Ed
     if (!b.position) {
         for (auto i:b.axes) {
             auto& a=b.draft[i];
-            a.seen=a.manual=0;
+            a.Clear();
             if (auto it=pose.joints.find(a.key);it!=pose.joints.end()) a.Set(0,it->second,false);
         }
         b.position=1;
@@ -154,15 +160,42 @@ static void SweepFrame(uint64_t now) {
     double pos[3]{};
     trial::Edge edge{};
     uintptr_t mounted=0;
-    if (!window || GetFocus()!=window || g_trackingPause.blocked || g_typing || ImGuiWantsText() ||
-        CapturingBinding() || g_machinePicker || !g_haveSeatTick || contour::active.load() ||
-        ui.machine!=g_machine || contour::Vehicle(g_site)!=g_machine ||
-        !dtg::Rd(g_site+dtg::g_b->seat,&seat) || seat!=b.seat ||
-        !grade_vehicle::MountLayout() || !grade_vehicle::Mounted(g_site,g_machine,mounted) || mounted!=ui.tool ||
-        (ui.model.pinned && (!mounted || !ui.model.verifiedMount)) ||
-        !ml->PlayerPos(g_site,pos) || !(std::hypot(pos[0]-b.origin[0],pos[2]-b.origin[2])<.2) ||
-        !trial::Pose(g_machine,&edge) || std::abs(edge.width-b.anchor.width)>.01f)
-        return AbortSweep("Stopped. Check focus, vehicle position, seat and tool.");
+    if (!window || GetFocus()!=window) return AbortSweep("Stopped. The game lost focus.");
+    if (g_trackingPause.blocked || g_typing || ImGuiWantsText() || CapturingBinding() || g_machinePicker)
+        return AbortSweep("Stopped. Resume play and close other controls.");
+    if (!g_haveSeatTick || contour::active.load())
+        return AbortSweep("Stopped. Simulation ticks or tracking state changed.");
+    if (ui.machine!=g_machine || contour::Vehicle(g_site)!=g_machine ||
+        !dtg::Rd(g_site+dtg::g_b->seat,&seat) || seat!=b.seat)
+        return AbortSweep("Stopped. The original seat could not be verified.");
+    if (!grade_vehicle::MountLayout() || !grade_vehicle::Mounted(g_site,g_machine,mounted) || mounted!=ui.tool ||
+        (ui.model.pinned && (!mounted || !ui.model.verifiedMount)))
+        return AbortSweep("Stopped. The mounted tool changed or could not be verified.");
+    if (!ml->PlayerPos || !ml->PlayerPos(g_site,pos) ||
+        !(std::hypot(pos[0]-b.origin[0],pos[2]-b.origin[2])<.2))
+        return AbortSweep("Stopped. The vehicle moved or its position was lost.");
+    trial::Edge raw{};
+    if (!trial::Pose(g_machine,&edge,&raw)) {
+        if (!trial::Valid(raw)) return AbortSweep("Stopped. The cutting edge reading was lost.");
+        if (!b.blade.Recover(g_machine,raw)) {
+            trial::blade_midpoint::Frame f{};
+            uintptr_t bodies=0;
+            if (b.blade.bodies && trial::blade_midpoint::FixedBladeBodies(g_machine,bodies) &&
+                bodies==b.blade.bodies && trial::blade_midpoint::ReadBody(bodies,2,f)) {
+                const trial::blade_midpoint::Vec v{raw.x-f.origin.x,raw.y-f.origin.y,raw.z-f.origin.z};
+                ml->Log(MOD,"Sweep blade local contact %.5f %.5f %.5f",
+                    v.Dot(f.across),v.Dot(f.up)-b.blade.up,v.Dot(f.forward)-b.blade.forward);
+            }
+            ml->Log(MOD,"Rejected sweep contact %.5f %.5f %.5f axis %.5f %.5f %.5f reference %d %.5f %.5f",
+                raw.x,raw.y,raw.z,raw.dx,raw.dy,raw.dz,int(b.blade.bodies!=0),b.blade.up,b.blade.forward);
+            return AbortSweep("Stopped. Cannot confirm the blade midpoint. Level the blade and retry.");
+        }
+        if (!b.usedPlate) ml->Log(MOD,"Sweep verified K11 side plate against the starting edge");
+        b.usedPlate=true;
+        edge=raw;
+    }
+    if (std::abs(edge.width-b.anchor.width)>.01f)
+        return AbortSweep("Stopped. The cutting width changed.");
     if (now>b.since+(b.phase==Sweep::Move?30000:15000))
         return AbortSweep("Stopped. Timed out waiting for movement or a dump.");
     if (b.phase==Sweep::Response) {

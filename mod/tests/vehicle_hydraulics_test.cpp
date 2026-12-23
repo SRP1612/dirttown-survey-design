@@ -29,10 +29,19 @@ static void Presets() {
         const auto record=vehicle_presets::Registration(m,p.width);
         assert(!record.empty() && vehicle_registration::Restore(m,p.width,record));
         assert(!vehicle_registration::Measured(m));
+        if (p.id=="jk_k11_giant" || p.id=="jk_k8") {
+            m.fixedBlade=true;m.fixedWidth=p.width;
+            assert(!vehicle_presets::ManualOnly(m,Role::Lift));
+            assert(!vehicle_presets::ManualOnly(m,Role::Tilt));
+            for (auto role:{Role::Angle,Role::Pitch})
+                assert(vehicle_presets::ManualOnly(m,role)==(p.id=="jk_k11_giant"));
+        }
         assert(!vehicle_presets::Find(m,p.width+.02f));
         m.attachment+="other";
+        assert(!vehicle_presets::ManualOnly(m,Role::Angle));
         assert(!vehicle_presets::Find(m,p.width));
         m.attachment=p.tool;m.revision+="2";
+        assert(!vehicle_presets::ManualOnly(m,Role::Pitch));
         assert(!vehicle_presets::Find(m,p.width));
         m.revision=p.revision;m.build="other";
         assert(!vehicle_presets::Find(m,p.width));
@@ -210,6 +219,15 @@ static void Fleet(const std::vector<string>& dirs) {
         if (p.kind==vehicle_presets::Kind::LeverBucket)
             assert(vehicle_presets::BoomAxis(m,width) && profile.leverOnly && mode==grade_profile::Mode::Guidance);
         if (p.kind==vehicle_presets::Kind::Standard) assert(mode!=grade_profile::Mode::Guidance);
+        if (p.kind==vehicle_presets::Kind::LiftTiltOnly) {
+            assert(mode==grade_profile::Mode::Full);
+            unsigned automatic=0;
+            for (const auto& a:m.axes) {
+                const auto role=UniqueRole(m,a);
+                if (role!=Role::None && !vehicle_presets::ManualOnly(m,role)) ++automatic;
+            }
+            assert(automatic==2);
+        }
         std::cout<<m.id<<" "<<m.attachment<<" "<<width<<" m "<<count<<" axes\n";
     }
 }
