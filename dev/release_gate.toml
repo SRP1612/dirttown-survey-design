@@ -197,6 +197,7 @@ build = "25c710534b58"
 
 [[image]]
 file  = "docs/images/multi_select.jpg"
+used  = "Historical selection count before the ADD and REPLACE labels. Excluded from the 1.2 guide."
 shows = ["selection", "move", "edit"]
 build = "25c710534b58"
 
