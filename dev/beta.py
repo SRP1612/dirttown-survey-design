@@ -27,7 +27,8 @@ BUILD = re.compile(r"B([0-9]{3,})(?:\.([1-9][0-9]*))?")
 INPUTS = ("mod", "docs/images", "docs/media", "docs/build_manual.py", "docs/GUIDE.md",
           "docs/KEYS.md", "README.md", "CHANGELOG.md", "LICENSE", "dev/release_archives.py",
           "dev/release_policy.py", "dev/beta.py", "dev/beta_feedback.py", "dev/evidence.py", "dev/TESTING.md",
-          "dev/debug_timeline.py", "dev/evidence_shots.py")
+          "dev/debug_timeline.py", "dev/evidence_shots.py",
+          "dev/compare_crew.py", "dev/export_crew_measurement.py")
 
 
 def order(number):
