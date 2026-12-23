@@ -1,6 +1,6 @@
 # Survey and Design 1.2.0.0: keys
 
-Survey and Design 1.1 requires Dirt Town 0.2.0 public build 8bc760ee0dcf (Steam 27535554). Complete includes Mod Loader 4.1.1 with its F10 machine menu enabled on fresh installs. Standalone uses the in-game station.
+Survey and Design 1.2.0.0 requires Dirt Town 0.2.0 public build 8bc760ee0dcf (Steam 27535554). Complete includes Mod Loader 4.1.1 with its F10 machine menu enabled on fresh installs. Standalone uses the in-game station.
 
 **Upgrading?** The old **Ctrl+Shift+End** slip default moves to **Ctrl+Shift+Home** if free. Custom bindings stay in place.
 

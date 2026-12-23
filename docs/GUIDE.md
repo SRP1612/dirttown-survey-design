@@ -628,7 +628,7 @@ When you place a single S&D road point on foot or with **Place point** on the ma
 - **Lite** keeps the minimap, elevation and heading. With a design loaded, it also shows **HERE**.
 - **Minimap only** leaves room for warnings and brief messages. Press the shortcut again to return to **Full**.
 
-**Upgrading from B011–B014?** The old **Ctrl+Shift+End** default moves to **Ctrl+Shift+Home** if the new shortcut is free. Custom shortcuts stay in place. Press **Ctrl+End** and look for **cycle slip view**, or change it under [Keys F1 > Change keys](#change-keys).
+**Upgrading from an earlier slip shortcut?** The old **Ctrl+Shift+End** default moves to **Ctrl+Shift+Home** if the new shortcut is free. Custom shortcuts stay in place. Press **Ctrl+End** and look for **cycle slip view**, or change it under [Keys F1 > Change keys](#change-keys).
 
 The centre arrow points along your heading. A dot means the heading is unknown. North stays up as you move. The view spans 100 m (about 328 ft) from left to right. Each grid square measures 10 m in metric or 50 ft in standard units.
 
@@ -847,8 +847,6 @@ Expand the list and scroll to check heights. Hover over a row to locate a point.
 
 Near the bottom of the map, right-click a point to open its menu above it. Scroll if needed.
 
-![Hold Shift and drag from empty ground. Check the count in the dashed box before releasing the mouse.](images/multi_select.jpg)
-
 ![After you release the mouse, rings mark all four selected corners of the red pad.](images/selected_sticks.jpg)
 
 | Goal | Use these controls in Properties |
@@ -895,7 +893,7 @@ Dirt Town controls when the game saves. S&D writes successful edits separately.
 
 ![The first point in Draw. Add to gives you the same preview and Finish button.](images/add_road_preview.jpg)
 
-Check for **Element: Auto (new)** before drawing. On a road, click the first point and follow the preview. Add the rest of the road and choose **Finish**. For a rectangular pad, the second corner finishes the pad immediately.
+Before drawing, check that **Element** is set to **Auto** for a new element. On a road, click the first point and follow the preview. Add the rest of the road and choose **Finish**. For a rectangular pad, the second corner finishes the pad immediately.
 
 To start over, choose **Cancel** once to clear the draft. Choose **Cancel** again to leave the tool. Right-click the map to do both at once.
 
