@@ -4,7 +4,7 @@
 
 [Illustrated guide](docs/GUIDE.md) · [简体中文入门指南（部分译本）](https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.zh-CN.md) · [Website](https://srp1612.github.io/dirttown-survey-design/) · [Keys](docs/KEYS.md) · [Changes](CHANGELOG.md) · [Discord](https://discord.gg/euJyEn5FG)
 
-**Release build 1.2.0.0 (unreleased)** · [GitHub downloads](https://github.com/SRP1612/dirttown-survey-design/releases) · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · Use the guide in your ZIP.
+**Release build 1.2.0.0** · [GitHub downloads](https://github.com/SRP1612/dirttown-survey-design/releases) · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · Use the guide in your ZIP.
 
 [![Seven road points form a loop around a yard on the contour map. Watch three playtest examples.](docs/images/road_loop.jpg)](docs/media/worksite.mp4)
 
@@ -17,9 +17,9 @@
 - **Standalone** for S&D alone or mods that Dirt Town loads directly.
 - **Complete** if another mod needs Dirt Town Mod Loader. It includes the loader.
 
-**Playing multiplayer?** Each player who wants S&D downloads their own copy. Never exchange `version.dll`. On public 1.1.0.0, [send a read-only `.sdsync` snapshot](docs/GUIDE.md#send-or-open-a-multiplayer-snapshot).
+**Playing multiplayer?** Each player who wants S&D downloads their own copy. Never exchange `version.dll`. For manual sharing, [send a read-only `.sdsync` snapshot](docs/GUIDE.md#send-or-open-a-multiplayer-snapshot).
 
-**Survey slip.** **Ctrl+Shift+Home** cycles [Full, Lite and Minimap only](docs/GUIDE.md#survey-slip). **Ctrl+Home** hides or restores the slip. Steam crews on the same build can try [File > Auto sync](docs/GUIDE.md#automatic-sync-on-steam) in Game stakes.
+**Survey slip.** **Ctrl+Shift+Home** cycles [Full, Lite and Minimap only](docs/GUIDE.md#survey-slip). **Ctrl+Home** hides or restores the slip. Steam crews on the same build can try experimental [File > Auto sync](docs/GUIDE.md#automatic-sync-on-steam) in Game stakes. If the designs differ after reconnecting, please tell me what the host and guest each see for MATCH, revision and Original HOST.
 
 **New in 1.2.0.0.** Press **Ctrl+F2** past Lines only to [follow the centreline](docs/GUIDE.md#detail-modes-ctrlf2), then again to see cut and fill. For a delivery, select two points on an open road and open [Quantities > Earthwork report](docs/GUIDE.md#earthwork-report). The [Simplified Chinese preview](docs/GUIDE.md#map-settings) now covers more map controls and survey readings.
 

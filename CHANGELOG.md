@@ -4,7 +4,7 @@ Public releases from 0.6.0 through 0.9.3.3 need Dirt Town Mod Loader 4.0.1 or la
 The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets only staging3 `6b14b4017d86` (2026-12-17, Steam `27489676`) with Dirt Town Mod Loader 4.0.6.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
-## 1.2.0.0 (Unreleased)
+## 1.2.0.0 (2026-12-22)
 
 - **Earthwork report.** Open **Quantities > Earthwork report** on the map for cut, fill, estimated metric tonnes and how much to bring in if you can reuse the cut. Choose **Whole project** to see **On grade %** for each road and pad. To plan a delivery, click one point, Ctrl+click a second on the same open road and choose **Road section**. Drag the report aside and keep using the map while it is open. Double-click its title to collapse it.
 - **Quantity checks.** Refreshing the same design keeps the original survey fixed, and missing original readings stay missing. **Quantities** shows survey coverage, measurement age and how many sampled spots have changed beyond your tolerance since the last Remaining measurement. Unavailable readings are reported separately.

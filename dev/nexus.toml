@@ -61,4 +61,4 @@ category           = "optional"
 archive_previous   = false
 update_mod_version = false
 allow_mod_manager_download = false
-description        = "简体中文入门指南（部分译本）。解压后即可阅读 PDF、图文网页和中英界面用语对照表，无需放入游戏目录。 Optional Simplified Chinese guide {{version}}. Extract anywhere for the illustrated PDF, offline HTML and bilingual reference. Documentation only."
+description        = "简体中文入门指南（部分译本）。解压后可离线阅读 PDF、图文网页和中英术语表，无需安装。很抱歉，这份指南的翻译还很粗糙。我会尽力逐步改进。 Simplified Chinese guide {{version}}. Extract anywhere for the PDF, HTML and glossary. I’m sorry the translation is still very rough. I’ll do my best to improve it over time."
