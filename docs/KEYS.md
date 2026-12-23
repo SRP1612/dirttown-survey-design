@@ -178,4 +178,4 @@ Do not use **Backspace**: it is the game's respawn key.
 | --- | --- | --- |
 | Alt+End | `debug bookmark` | In [debug mode](GUIDE.md#debug-recorder), bookmark the problem and release the keys to request an F8 dump with screenshots. |
 
-Press **F8** when the problem happens, then **Esc > OPEN DUMPS FOLDER**. Check the ZIP for account details, screenshots and logs before you [upload it privately to Stickypow via Dropbox](https://www.dropbox.com/request/gxbbn5achicwwceaolnk). Uploads are optional. Give the dump date and time in your bug report and keep the full filename private.
+Press **F8** when the problem happens, then **Esc > OPEN DUMPS FOLDER**. Check the ZIP for account details, screenshots and logs before optionally sending it in a private Discord DM to Stickypow2821 (`stickypow_2821`). Give the dump date and time in your bug report and keep the full filename private.

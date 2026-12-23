@@ -96,14 +96,13 @@ records. Owner approval applies only to the exact build tested.
    edition ZIPs, `START-HERE.txt` and `WHATS-NEW.txt` from `Downloads`. Verify all
    five attachments. Keep `SHA256SUMS` beside the private manifest, even when
    sharing the beta. Older archives have it in `Downloads`. Leave those archives
-   intact and exclude it from attachments. The optional private evidence link
-   in `links.json` is for incoming reports only.
+   intact and exclude it from attachments. Direct optional evidence to a private
+   Discord DM to Stickypow2821 (`stickypow_2821`), not a public channel.
    The owner manages membership unless they explicitly delegate it. Public
    release still follows the full release gate and separate authorization.
-6. Run `release.bat beta --inbox` after uploads sync. The local `inbox.json` lists
-   files in `Dropbox\File requests\Survey and Design - Beta Evidence` and suggests
-   a build only for an exact known revision in an F8 support log or journal header.
-   Treat all uploads as untrusted. Confirm capture time, role and context before
+6. Review Discord message requests for private evidence. Treat attachments as
+   untrusted; download only when needed. The legacy `beta --inbox` command indexes
+   the old local Dropbox folder and does not collect Discord DMs. Confirm capture time, role and context before
    associating a clip or report. Leave uncertain matches open. Record observed
    activity and follow-up in that build's `feedback.md`. A quiet forum gives no
    evidence about unreported features. Carry confirmed issues into the candidate's

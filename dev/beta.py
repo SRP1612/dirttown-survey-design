@@ -117,9 +117,7 @@ def compile_and_test(work):
     batch(r"mod\tests\run_tests.bat", "run")
 
 
-def welcome(number, evidence_url=None):
-    evidence_destination = (f"the private Beta Evidence request at\n{evidence_url}"
-                            if evidence_url else "the private Beta Evidence request in\n#beta-builds.")
+def welcome(number):
     return f"""Survey and Design | Private beta {number}
 
 Play as you normally would. Tell us what you built or what felt off in #beta-chat.
@@ -151,7 +149,8 @@ If you have a clip, a short one around the problem is plenty.
 
 Optional evidence
 Press F8 at the time, wait a few seconds, then Esc > Open Dumps Folder.
-Review the ZIP before sending it via {evidence_destination}
+Review the ZIP and journal, then send them in a private Discord DM to
+Stickypow2821 (username: stickypow_2821). Ask for help if a DM does not work.
 Include the local capture time and time zone in your report.
 For multiplayer, matching host and guest captures can help.
 
@@ -163,7 +162,7 @@ unconfirmed, check Open Dumps Folder before pressing F8 manually.
 The journal is a separate .jsonl file under your output folder's evidence
 directory. Set playtest mode = off when done. Recording stays local.
 
-Keep raw files and dump names out of Discord. Check for account IDs, save
+Keep raw files and dump names out of public channels. Check for account IDs, save
 names, paths, screenshots, voices, coordinates and controls before sharing.
 A description on its own is always welcome.
 """
@@ -188,13 +187,7 @@ def inspect_archive(path, edition, revision):
 
 def package(work, out, info, notes):
     number = info["beta"]
-    links = BETA / "links.json"
-    evidence_url = None
-    if links.is_file():
-        evidence_url = json.loads(links.read_text("utf-8-sig"))["evidence"]
-        if not evidence_url.startswith("https://www.dropbox.com/request/") or re.search(r"[\s<>]", evidence_url):
-            raise ValueError(f"Check the Dropbox evidence link in {links}")
-    instructions = welcome(number, evidence_url)
+    instructions = welcome(number)
     writers = runpy.run_path(str(work / "dev/release_archives.py"))
     downloads = out / "Downloads"
     downloads.mkdir()
@@ -223,7 +216,7 @@ def package(work, out, info, notes):
         "Play at your own pace. Tell us what you did in #beta-chat, even if everything worked. "
         "Use #beta-bugs for issues. Your build number is on the key card (Ctrl+End by default). "
         "Keep raw files private and review them before uploading. Thanks for helping!\n\n"
-        "Optional private evidence — [private upload request]\n", encoding="utf-8")
+        "Optional private evidence — DM Stickypow2821 (stickypow_2821) on Discord.\n", encoding="utf-8")
 
 
 def checksum_path(folder):
@@ -272,8 +265,8 @@ def prepare_private_files(folder):
     if links.is_file():
         urls = json.loads(links.read_text("utf-8-sig"))
         message = draft.read_text("utf-8")
-        for key, token, prefix in (("downloads", "[view-only folder]", "scl/fo/"),
-                                   ("evidence", "[private upload request]", "request/")):
+        message = message.replace("[private upload request]", "DM Stickypow2821 (stickypow_2821) on Discord")
+        for key, token, prefix in (("downloads", "[view-only folder]", "scl/fo/"),):
             if token not in message:
                 continue
             url = urls[key]

@@ -64,7 +64,7 @@ Reserve host and guest checks for two players. A tester can send a report withou
 - Expected and actual result on each side, including what persisted after rejoining
 - Time with zone, screenshot, session and sequence or F8 ID, relevant redacted journal excerpt
 
-If a tester wants to provide an F8 ZIP, ask them to review it for account details, screenshots, logs and other players' information first. They can [upload it privately to Stickypow via Dropbox](https://www.dropbox.com/request/gxbbn5achicwwceaolnk) and identify it in the report by date, time and host or guest role. Keep the ZIP and full filename out of public reports.
+If a tester wants to provide an F8 ZIP, ask them to review it for account details, screenshots, logs and other players' information first. They can send it privately in a Discord DM to Stickypow2821 (username `stickypow_2821`) and identify it in the report by date, time and host or guest role. Keep the ZIP and full filename out of public reports.
 
 Record one-sided reports as reported. Check both perspectives before closing a synchronization or ownership test. Leave missing evidence open.
 

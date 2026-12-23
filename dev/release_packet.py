@@ -9,7 +9,6 @@ import release_skydive as skydive
 
 GITHUB = "https://github.com/SRP1612/dirttown-survey-design"
 GUIDE = "https://srp1612.github.io/dirttown-survey-design/GUIDE.html"
-DUMP_UPLOAD = "https://www.dropbox.com/request/gxbbn5achicwwceaolnk"
 MODES = {
     "playtest": "Run the listed checks in order. Reuse verified setups and prioritize missing evidence.",
     "bughunt": "Explore boundaries, cancellation halfway through a tool, switching selection, repeated input, "
@@ -224,7 +223,7 @@ Close Dirt Town. Extract the ZIP to Downloads. Copy **only `version.dll`** next 
 
 ## Report a problem
 
-Press **F8** when it happens, then **Esc > OPEN DUMPS FOLDER**. [Review the ZIP]({GUIDE}#f8-debug-dumps-and-bug-reporting) for account details, screenshots and logs. [Send it privately to Stickypow via Dropbox (optional)]({DUMP_UPLOAD}).
+Press **F8** when it happens, then **Esc > OPEN DUMPS FOLDER**. [Review the ZIP]({GUIDE}#f8-debug-dumps-and-bug-reporting) for account details, screenshots and logs. Optionally send it privately via Discord DM to Stickypow2821 (username: `stickypow_2821`).
 
 [Open an issue]({GITHUB}/issues) with your edition, steps and dump date and time. Keep the ZIP and full filename out of public posts."""
     save(folder, "github-release.md", body + "\n\n" + downloads)

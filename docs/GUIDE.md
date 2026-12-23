@@ -2177,9 +2177,7 @@ Turn recording off when done. Keep dumps and journals private. Journals in `<out
 > [!IMPORTANT]
 > The ZIP name can include your Steam account number. Check the contents for account details, folder paths, save names and design coordinates before sharing. Renaming the ZIP changes only its name.
 
-**Optional private upload to Stickypow.** After reviewing the screenshots and logs, you can send the matching F8 ZIP through Dropbox without an account. Include the dump date and time in your bug report. Keep the ZIP and full filename out of public posts.
-
-[https://www.dropbox.com/request/gxbbn5achicwwceaolnk](https://www.dropbox.com/request/gxbbn5achicwwceaolnk)
+**Optional private evidence.** After reviewing the screenshots and logs, send the matching F8 ZIP and journal privately in a Discord DM to Stickypow2821 (username `stickypow_2821`). Include the dump date and time in your bug report. Keep files and full filenames out of public posts; ask for help without posting files if you cannot send a DM.
 
 **For a screenshot** of what you see, press **F8** and use `shot_ui.jpg` from the dump (it includes the mod's
 slip, overlay and map).
