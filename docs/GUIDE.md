@@ -99,7 +99,9 @@ The player who starts the session is the **host**. Everyone who joins is a **cli
 
 **Did the host move a stake?** Moves, height changes, ramps and Undo should reach everyone through Dirt Town, including players without S&D. A change to banking alone needs a synced design or a fresh snapshot. For Hold Grade, check the baked pad separately.
 
-**After rejoining**, check **Ctrl+G** again. Your player number can change. Look for **Live host rules**, then recheck **MATCH** and the revision in **File**. On a downloaded custom map, automatic sync can work even when folder names differ. A manual file can still say **Wrong site. Local view.**
+**After rejoining**, check your player number in **Ctrl+G**. If you paused **Auto sync** and your number changes while the site stays loaded, the old snapshot closes and sync stays paused. Reopen the file or turn **Auto sync** back on. A fresh site load starts with sync on.
+
+With automatic sync on, wait for **Live host rules**, then check **MATCH** and the host’s current revision in **File**. You may see your local view briefly while queued updates arrive. On a downloaded custom map, automatic sync can work even when folder names differ. A manual file can still say **Wrong site. Local view.**
 
 **To pause**, turn **Auto sync** off in **File**. Opening or exporting a manual snapshot pauses sync on that PC too. Turn it back on to resume. Leaving restores the guest’s local view. If the connection stays waiting, compare versions and take [F8 reports](#f8-debug-dumps-and-bug-reporting) on both PCs before trying a manual snapshot.
 
@@ -468,6 +470,10 @@ Use the [map](#site-map) to plan from above, the [radial menu](#on-foot-radial-m
 
 The line under the map reads out position and ground height at the cursor, plus original ground, design and cut or fill where they apply. Contours fill in over about a second as the mod reads the terrain.
 
+The red outline marks your current machine and points along its heading. A dot means the direction is unavailable. Smaller blue-green markers show other machines when the game supplies their locations. Zoom in to separate nearby markers. These symbols show positions only. Use the design vehicle preview to check clearance.
+
+On level ground, the map hides brown contour rings around isolated dips shallower than 5 mm when the surrounding surface lies exactly at the contour elevation. The height readout, proposed contours and cut/fill calculations still use the original samples.
+
 The right end of that line is a status bar:
 
 - **GRADE**: the steepest grade of the design at the cursor, or **GROUND GRADE** off the design. Green, amber and red follow the `grade ok percent` and `grade max percent` settings.
@@ -630,7 +636,7 @@ When you place a single S&D road point on foot or with **Place point** on the ma
 
 **Upgrading from an earlier slip shortcut?** The old **Ctrl+Shift+End** default moves to **Ctrl+Shift+Home** if the new shortcut is free. Custom shortcuts stay in place. Press **Ctrl+End** and look for **cycle slip view**, or change it under [Keys F1 > Change keys](#change-keys).
 
-The centre arrow points along your heading. A dot means the heading is unknown. North stays up as you move. The view spans 100 m (about 328 ft) from left to right. Each grid square measures 10 m in metric or 50 ft in standard units.
+The centre arrow points along your heading. A dot means the heading is unknown. North stays up as you move. With the slip visible and the site map closed, use **Ctrl+=** to zoom in and **Ctrl+-** to zoom out. The view starts at 100 m across and ranges from 25 to 400 m. The scale bar shows the width of one grid square. Your zoom stays the same when you hide the slip or change views. The site map and survey radius have separate controls.
 
 **Only the grid and arrow?** Check the active design source in **Full**. An empty source has no lines to draw. Road centrelines and pad outlines follow the visibility settings on the site map. Press **Ctrl+M** to edit the design or hide individual elements there. To hide both roads and pads on the minimap, turn off **Map > Settings > Units & HUD > Minimap lines**. The grid stays visible and the site map and world overlay stay unchanged. If **Partial design** appears, the inset has reached its limit of 1,800 visible segments. Open the site map to see the rest.
 
@@ -1575,11 +1581,11 @@ Use **Ctrl+F5** for [tool calibration](#calibrate-a-vehicle-or-attachment). Insp
 
 ### Switch machines in solo play
 
-**Experimental, solo only.** Park first. Stow Grade Sticks, close the map and calibration panel, then press **Alt+V** on foot or in a cab. Select a machine to enter it using the game's camera transition. The list skips your current seat and unavailable machines. Press **Alt+V** again to close it.
+**Experimental, solo only.** Park first. Stow Grade Sticks, close the map and calibration panel, then press **Alt+V** on foot or in a cab. Select a machine to enter it. The list skips your current seat and unavailable machines. Press **Alt+V** again to close it.
 
 Use **Alt+PageDown** and **Alt+PageUp** to cycle, or **Alt+Home** to alternate between two machines. The last machine appears in gold. S&D forgets it when the site reloads. Switching releases S&D tracking. Check your tool and target before rearming. You can assign spare controller buttons under **Map > Keys F1 > Change keys**.
 
-When a successful switch leaves the chase camera 45 m or more from the destination, S&D asks the supported game build to snap the chase camera to the new machine. Nearby switches and ordinary driving use the usual camera motion.
+After a switch, the chase camera reaches a nearby machine in about 0.3 seconds and cuts straight to one 45 m or more away. Entering a machine with the game's own controls keeps the usual camera motion.
 
 ### S&D Contour Tracking (`Ctrl+T`)
 
@@ -1645,6 +1651,18 @@ Choose **Hard** or **Soft** in **Settings > Tracking & Bucket Limiter**. With ga
 
 Use Dirt Town’s Hold Grade for game stakes. Its colour and grade offset do not change S&D’s target.
 
+#### Automatic vehicle profiles
+
+**Development build.** Start Dirt Town as usual. Once the game reports which packs it loaded, S&D reads the format-2 vehicle definitions from Workshop and manually installed packs. You can enter a cab while the scan finishes. Discovery leaves the controls alone.
+
+Park in solo play, close the map and turn off tracking and Hold Grade. Press **Ctrl+F5**. **From files** shows the joint and control counts. **Declared width** comes from the cutting tool's definition when available. Compare it with the live edge and check **Standard tracking** before starting. Swap a bucket and check again. Removing a bucket clears its readings.
+
+**Estimated midpoint from files** is halfway between the declared limits. The actual position at spawn can differ. To keep a known rest, record it before moving the tool. For a fixed blade you can also [record both stops](#calibrate-a-vehicle-or-attachment). Your matching **Local** measurements take priority over a **Reviewed** setup.
+
+For troubleshooting, open `vehicle_profiles\detected.json` under the S&D output folder. It lists the latest drafts, matching presets and unresolved items. A preset still needs a live check. The scan refreshes the report when packs change on restart or site load. It leaves saved `.sdcal` files alone. An F8 dump from the seat can also include the machine and mounted tool in `survey_design.machine.json`.
+
+**Optional ZIP check.** Set `vehicle zip folder` to the full path of a local folder containing downloaded vehicle ZIPs, then restart. S&D reads supported definitions directly from the archives into `vehicle_profiles\candidates.json`. It never installs or runs a download. Candidates stay separate from loaded vehicles. Leave the setting blank to skip this check. Any earlier report remains on disk.
+
 #### Calibrate a vehicle or attachment
 
 In solo play, **Ctrl+F5** opens tool calibration while seated. Dirt Town uses **F9** for Record take. If an older configuration shares that key, change `calibrate vehicle` to `Ctrl+F5`. Calibration is optional. You can keep driving or choose **Guidance only this seat** to leave the tool under manual control.
@@ -1665,16 +1683,20 @@ Select an S&D road. Position the whole cutting edge over it with the lowest poin
 
 1. With tracking and game Hold Grade off, park and open **Ctrl+F5 > Automatic calibration**. Compare the implement list with Dirt Town's bindings. S&D shows the mod defaults and saved overrides. It uses the machine's controls directly, so a keyboard remap does not require changing your keys.
 2. Choose **Move to all extents + record** to review before saving. For a single run, select an S&D road first and choose **Sweep, save and track** when offered. Check the road shown. A complete sweep updates the profile and tries to arm tracking immediately. A partial sweep stops at Review. Changing the road or pass cancels the single run.
-   Leave the controls alone. S&D requests an F8 dump at rest, then tries each listed axis in both directions, one at a time. It waits for the cutting edge to settle before each capture. **Ctrl+F5** stops the sweep. **Esc** stops and closes the panel.
+   Leave the controls alone. S&D requests an F8 dump at the starting position, then tries each listed axis in both directions, one at a time. It waits for the cutting edge to settle before each capture. **Ctrl+F5** stops the sweep. **Esc** stops and closes the panel.
 3. Check the ranges in Review. Automatic movement covers supported fixed blades and buckets, matched PC900 quick-coupler buckets and stock dozer lift and tilt. Check the listed direction for each lever, especially if its ends are reversed. Steering, driving, swing and other controls marked manual stay with you. Some scripts read a lever without moving a joint. Missing readings and short travel on a declared axis leave its previous range unchanged. Use manual recording below if needed.
 4. Choose **Save local profile** to leave tracking off. To start now, check clearance and the [selected S&D road](#sd-contour-tracking-ctrlt), then choose **Apply and start tracking** when available. The tool can move immediately. Check the slip before driving. **Bucket braking only** on a compatible fixed bucket reduces downward input near grade for this seat. Dig and raise the boom yourself. Press **Ctrl+T** to disarm.
+
+**Fixed modded blades (development build).** If you cannot reset the blade, choose **Record both ends** and follow the two F8 prompts. When both readings reach the declared limits, S&D labels their midpoint as estimated rest. A complete automatic sweep uses the same estimate unless you recorded or entered a rest. Use **Edit > Use midpoint for rest** to update an existing range, then review and save. This changes the reference only. The blade stays where you left it.
+
+For a known starting pose, choose **Record three positions** and take the first reading before moving the tool. For example, lift limits of -8 and +15 degrees give a midpoint of +3.5 degrees. A newly spawned machine can start elsewhere.
 
 **Manual recording**
 
 1. Park with space to move the tool. Close the map and turn off both S&D tracking and game Hold Grade.
 2. Press **Ctrl+F5**. If the panel says **Fixed bucket**, no attachment check or F8 dump is needed. For a detachable tool, check the name. **Check mount** reads the attachment without exporting a dump. If it says **none**, mount the tool first.
 3. Continue only if the panel offers joint measurements. Enter the values directly or use **Record three positions**. Each **F8** press exports a game debug dump. Leave the tool still and press **F8** for **Rest** before moving it. Wait for the next prompt after every capture.
-4. Move only the named control to the first limit. Hold the tool still and press **F8**. Repeat at the opposite limit. **Blade tilt** raises one corner. **Blade angle** swings one end forward. If another control moved, return it to rest and retry the requested position.
+4. Move only the named control to the first limit. Hold the tool still and press **F8**. Repeat at the opposite limit. **Blade tilt** raises one corner. **Blade angle** swings one end forward. If another control moved, check the bindings and retry the requested position.
 5. Check the directions and units. Use **Retake** for one position, enter values you know, or skip the axis. **Zero** enters zero. **Ctrl+F5** returns to the panel during recording.
 6. Choose **Review**, then **Save local profile**. Only complete ranges with measurable movement are saved. A reversed range means the second lever direction gives a smaller reading.
 
@@ -1852,6 +1874,7 @@ S&D reads Windows DirectInput buttons and the four main directions of a D-pad or
 |---|---|---|
 | **Ctrl+Home** | `show hud` | Show / hide the survey slip |
 | **Ctrl+Shift+Home** | `cycle slip` | Cycle [survey slip views](#survey-slip) |
+| **Ctrl+=** / **Ctrl+-** | `minimap zoom in` / `minimap zoom out` | Zoom the visible [survey slip](#survey-slip) with the site map closed |
 | **Ctrl+End** | `show keys` | Show / hide the key card |
 | **Ctrl+F3** | `show in world` | Show or hide the world overlay. Add Shift (**Ctrl+Shift+F3**) to toggle see-through lines. |
 | **Ctrl+F2** | `world detail` | Cycle [detail modes](#detail-modes-ctrlf2). Continue to Alignment only and Road only after Lines only. |

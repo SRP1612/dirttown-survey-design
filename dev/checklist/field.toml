@@ -122,19 +122,30 @@ tests = ["mod/tests/machine_inspector_test.cpp","mod/tests/playtest_integration.
 [[case]]
 id = "machine.calibrate"
 title = "Record, cancel and save tool ranges"
-example = "Park in solo play with tracking and Hold Grade off. Open calibration on a detachable tool, check the mount and retake one supported axis position. Close at Review without saving and reopen. Retake it, save the local profile and re-enter the seat. If available include an axis whose second direction gives the smaller reading."
-expect = "Only the requested sample is replaced. A missing attachment prompts a mount check. Closing restores the previous ranges. Saving keeps complete ranges only, leaves tracking off and shows Local after re-entry. A reversed axis is labelled."
-ui = "Pair the axis prompt with the review range, direction and any reversed label, then Local after re-entry. Keep the active attachment visible."
+example = "Park in solo play with tracking and Hold Grade off. Open calibration on a detachable tool, check the mount and retake one supported axis position. Close at Review without saving and reopen. Retake it, save the local profile and re-enter the seat. If available include an axis whose second direction gives the smaller reading. On a fixed modded blade compare Record both ends with a known fresh-spawn pose, then retake a short endpoint."
+expect = "Only the requested sample is replaced. A missing attachment prompts a mount check. Closing restores the previous ranges. Saving keeps complete ranges only, leaves tracking off and shows Local after re-entry. A reversed axis is labelled. Two confirmed stops give an estimated midpoint, preserved on reload. Short travel cannot supply it. A separately recorded rest takes precedence."
+ui = "Pair the axis prompt with the review range, direction and any reversed label, then Local after re-entry. Keep the active attachment visible. Show estimated rest and the recorded alternative."
 guide = "Calibrate a vehicle or attachment"
 events = []
 settings = ["calibrate vehicle"]
 tests = ["mod/tests/calibration_test.cpp"]
 
 [[case]]
+id = "machine.discovery"
+title = "Check automatic vehicle profiles"
+example = "Start with a Workshop blade and a manual pack loaded. Before entering a cab, check detected.json. Park a K11, compare Ctrl+F5 with F8, then try a PC900 coupler with two buckets and detach. Restart unchanged and after removing a pack. Optionally point vehicle zip folder at a separate download with the same ID."
+expect = "Discovery leaves controls off and preserves saved measurements. The current revision and mounted tool match the seat. Declared widths and midpoint estimates stay separate from live readings. Swapping or detaching clears the old tool. Removed items disappear. A download appears only in candidates.json."
+ui = "Show From files, Declared width and Standard tracking, then the file midpoint before recording. Compare the attachment and edge after a swap and detach."
+guide = "Automatic vehicle profiles"
+events = []
+settings = ["calibrate vehicle", "vehicle zip folder"]
+tests = ["mod/tests/vehicle_catalog_test.cpp", "mod/tests/standalone_smoke.cpp"]
+
+[[case]]
 id = "machine.register"
 title = "Add a modded vehicle to contour tracking"
-example = "Park an unlisted mod with a readable edge in solo play. With both grade controls off, open calibration, choose Add vehicle and re-enter the seat. Edit one range, close without saving and reopen. Compare with a reviewed K11 or K8 and watch both tips and centre while tilting."
-expect = "Adding leaves tracking off. Local returns only for the same setup. Cancel restores the saved profile. A guidance-only vehicle still requires manual movement. Compare with a supported automatic blade."
+example = "Park an unlisted mod with a readable edge in solo play. With both grade controls off, open calibration, choose Add vehicle and re-enter the seat. Edit one range, close without saving and reopen. Compare with a reviewed K11 or K8 and watch both tips and centre while tilting. Compare Ctrl+F5, the saved report and F8 after the blade returns from an unreadable pose."
+expect = "Adding leaves tracking off. Local returns only for the same setup. Cancel restores the saved profile. A guidance-only vehicle still requires manual movement. Compare with a supported automatic blade. On recovery the panel and report agree on the edge width and mode without losing draft measurements."
 ui = "Pair the Add vehicle view with Local after re-entry. Include the vehicle, edge width, attachment if present and control status."
 guide = "Calibrate a vehicle or attachment"
 events = []
@@ -168,11 +179,11 @@ id = "machine.sweep"
 title = "Measure implement travel automatically"
 example = "On a disposable solo site park a fixed bucket with clearance and one remapped lever. Open calibration with both grade controls off. Check the override, start the sweep, cancel during motion and retry. In separate runs touch a lever, switch window focus and press Esc. Select an S&D road and try Sweep, save and track, then repeat and change the road mid-sweep. Inspect the last ZIP."
 expect = "Only the listed implement axes move, one at a time. Every interruption stops motion, leaves the tool where it is and keeps saved ranges. Missing readings and short travel stay out of the draft. The report identifies the vehicle, controls and poses. A complete single run saves and tries to arm tracking. A partial run stops at Review with tracking off. Changing the road cancels the run."
-ui = "Show the binding list, one moving axis, the stop shortcut, review and tracking mode."
+ui = "Show the binding list, one moving axis, the stop shortcut, review and tracking mode. On a K11 Giant v11 expect manual angle and pitch, five samples and both tilt stops even with a side plate lowest. Compare the estimated midpoint with the fresh spawn and check the saved ranges after re-entry."
 guide = "Calibrate a vehicle or attachment"
 events = []
 settings = ["calibrate vehicle", "follow curves"]
-tests = ["mod/tests/calibration_test.cpp","mod/tests/contour_control_test.cpp","mod/tests/playtest_integration.cpp"]
+tests = ["mod/tests/calibration_test.cpp","mod/tests/contour_control_test.cpp","mod/tests/blade_midpoint_test.cpp","mod/tests/vehicle_hydraulics_test.cpp","mod/tests/standalone_smoke.cpp","mod/tests/playtest_integration.cpp"]
 
 [[case]]
 id = "machine.tracking"
@@ -210,13 +221,46 @@ tests = ["mod/tests/calibration_test.cpp", "mod/tests/contour_control_test.cpp"]
 [[case]]
 id = "machine.bucket"
 title = "Bucket limiter"
-example = "On a solo test cut compare Hard and Soft with a supported bucket, centre over design and one tip outside. Disarm between trials."
-expect = "Hard can retain partial braking at the edge. Soft frees the controls outside. Neither mode blocks lifting or swinging away."
-ui = "Capture the mode and EDGE or OUTSIDE at matched positions without cutting input."
+example = "In solo play lock a delivered digging bucket on a stock excavator. With Game Hold off, check the mount, re-enter and arm on an S&D road. Lower safely, unlock and relock. Repeat with a planing bucket. Compare Hard and Soft with the digging bucket centre over design and one tip outside. Disarm between trials."
+expect = "The original and delivered stock digging buckets offer the same limiter. Detaching releases it. A new mount needs a fresh start. Unverified tools cannot arm braking. Hard can retain partial braking at the edge. Soft frees the controls outside. Neither mode blocks lifting or swinging away."
+ui = "Compare Ctrl+F5 attachment and support with F8 before and after the swap. Capture READY, then EDGE or OUTSIDE at matched positions without cutting input."
 guide = "Excavator buckets"
 events = []
-settings = ["excavator limiter"]
-tests = ["mod/tests/contour_control_test.cpp"]
+settings = ["calibrate vehicle", "follow curves", "excavator limiter"]
+tests = ["mod/tests/contour_control_test.cpp", "mod/tests/slip_volumes_integration.cpp"]
+
+[[case]]
+id = "machine.loader"
+title = "Separate wheel loader lift from bucket curl"
+example = "Record a disposable solo session in debug mode. Park the stock large wheel loader with its standard bucket clear of the ground on a flat road. Turn off both grade controls. Capture neutral, then briefly raise, lower and curl separately. Release and wait for at least one second of neutral and a settled bucket between inputs. Bookmark each comparison. If approved, repeat curl with native Hold on and switch it off again."
+expect = "Lift and lower give opposite lift readings that return to neutral on release. Curl alone can change edge height without a lift request. Match the input history to the actual joint angles and edge. S&D stays disarmed. Missing or unsupported input readings leave the check open."
+ui = "Show the parked loader, bucket clearance, grade controls and survey slip before and after each movement. Keep a continuous clip of the releases and pair the bookmarks with their F8 dumps."
+guide = "S&D Contour Tracking (`Ctrl+T`)"
+events = []
+settings = ["playtest mode", "debug bookmark"]
+tests = ["mod/tests/loader_diagnostic_test.cpp", "mod/tests/evidence_test.cpp", "mod/tests/standalone_smoke.cpp"]
+
+[[case]]
+id = "machine.loader_height"
+title = "Check one parked loader height correction"
+example = "Use the separately approved stock loader test in TESTING.md on a blank solo site. Check default guidance first. With the test enabled, select a flat road across the suspended bucket, target 5 cm above the edge, then 5 cm below on a fresh attempt. Test manual lift and curl separately while correcting."
+expect = "With neutral input, only the arm receives a correction toward the road. No control persists after reaching the height band, manual input, native Hold, seat or tool change, pause or coverage loss. Curl stays manual. A missing command, unexpected motion or an unverified release leaves the check open."
+ui = "Capture the selected road, parked loader, visible ground clearance, LIFT to OFF transition, final slip and manual release. Pair video with the input, arm command, joint and edge timeline."
+guide = "S&D Contour Tracking (`Ctrl+T`)"
+events = []
+settings = ["playtest mode", "debug bookmark", "follow curves"]
+tests = ["mod/tests/loader_height_test.cpp", "mod/tests/standalone_smoke.cpp"]
+
+[[case]]
+id = "machine.loader_follow"
+title = "Follow grade while driving the stock loader"
+example = "Use the separate follow-v1 test in TESTING.md. Arm while parked with the suspended standard bucket over a gently rising road. Wait for FOLLOW. Creep along the road, stop, then reverse on the clear path. Compare two correction directions and a neutral interval without rearming."
+expect = "Throttle and steering remain manual. Automatic lift follows the selected surface and pass offset, stays armed at grade, and releases on lift, curl, pause, Hold, speed limit, seat or tool change, lost coverage or invalid response. After release the active command reads zero and tracking stays off."
+ui = "Show WAIT, FOLLOW and OFF, both covered tips, the selected road and the operator's override. Match the clip to travel, command, joint and edge samples."
+guide = "S&D Contour Tracking (`Ctrl+T`)"
+events = []
+settings = ["playtest mode", "debug bookmark", "follow curves"]
+tests = ["mod/tests/loader_height_test.cpp", "mod/tests/standalone_smoke.cpp"]
 
 [[case]]
 id = "machine.temporary"
@@ -320,8 +364,8 @@ tests = ["mod/tests/contour_control_test.cpp","mod/tests/bladenear_test.cpp"]
 [[case]]
 id = "machine.camera"
 title = "Compare nearby and distant seat changes"
-example = "Player only, in solo chase view with parked machines. Switch with Alt+V to a nearby machine and then one over 45 m away. Use Alt+Home twice in quick succession."
-expect = "Nearby transitions remain smooth. On supported builds a chase camera left at least 45 m away should catch up to the destination. A rapid return must not snap back to the previous target."
+example = "Player only, in solo chase view with parked machines. Switch with Alt+V to a machine 20 to 40 m away and then one over 100 m away. Use Alt+Home twice in quick succession. Repeat a distant switch from on foot. Then walk to a machine and enter it with the game's own key."
+expect = "Under 45 m the chase camera glides to the machine in about 0.3 s. From 45 m it cuts straight there. A rapid return ends on the machine you returned to. Entering a machine with the game's own key keeps the usual camera motion."
 ui = "Record continuous transitions with destination names and compare machine_switch times with the final seat and camera."
 guide = "Switch machines in solo play"
 events = []

@@ -8,16 +8,43 @@ One list of what comes next. Updated 2026-12-21 from the old `PLAN.md` and far-o
 ## Hotfixes for the first beta after 1.2.0.0
 
 - [ ] Speed up the slow camera transition when switching vehicles.
+  Implemented, awaiting an in-game check. The game glides at 20 m/s, about 15 s
+  for 300 m. S&D switches now take 0.3 s nearby and cut from 45 m.
   Retest [`machine.camera`](CHECKLIST.md#compare-nearby-and-distant-seat-changes)
   with nearby and distant vehicles. The camera should settle promptly on the
   selected vehicle and stay on the correct target after a rapid return.
+
+## Automatic machine and implement profiles
+
+**Development build, all three editions.** Startup discovery and profile generation are implemented. [Check the loaded packs and tool changes](CHECKLIST.md#check-automatic-vehicle-profiles) in game before expanding control support. Keep calibration available for corrections. This work is independent of the trailer swept-path prototype.
+
+1. **Resolve the current blade issue first.** On a parked K11, compare live centre and tips with the calibration panel, F8 report and saved profile through both tilt extremes and recovery. Check manual release and native Hold Grade priority on a bank. Repeat on a K8. See [machine coverage](CHECKLIST.md#blade-coverage-and-tolerance) and [registration](CHECKLIST.md#add-a-modded-vehicle-to-contour-tracking).
+2. **Implemented. Index loaded packs.** Once the active account and loaded list are known, read Workshop and manually installed manifests, items and referenced scripts as data. Reuse the existing readers and fall back to first seating if startup is too early. Cache drafts in memory by game build, item ID and content revision. Recheck the source files on restart. Refresh changed entries and retire missing ones. Leave duplicate IDs, incomplete definitions and unknown mappings unresolved. Compare with the [offline suite](TESTING.md#offline-workshop-vehicle-suite). Test an unchanged restart, update, removal, duplicates and missing attachments.
+3. **Implemented. Keep downloads separate.** Optionally inspect bounded entries in a configured local Nexus ZIP folder without extraction or execution. Ignore loader-only packages. Uninstalled candidates cannot replace a loaded definition or affect a live machine.
+4. **Implemented, awaiting live checks. Compose profiles on seating.** Store linkage, joint limits, rams and lever mappings on the machine. Store cutting body, pivot, geometry and width on the implement. Recheck the actual mounted tool, revision and live edge on entry and every change. Disarm on swap or detach and discard the previous tool's readings. Preserve compatible player measurements and reviewed presets separately from the cache. Label file values, estimates, explicit entries and measurements. A reviewed preset still needs a live performance check.
+5. **Verify before automatic control.** Keep the order of lever actions even when the measured endpoints run backwards. Compare a fresh spawn before input with the measured midpoint. Neither zero nor midpoint proves spawn neutral. A draft never moves a tool. Require a supported control path, verified edge and explicit arming. Verify response, manual override, lost coverage and release separately.
+
+| Test setup | What to establish |
+| --- | --- |
+| Stock excavator | Compare the original and delivered digging bucket on the same road. Confirm the panel, F8 and limiter agree after locking, re-entry and a tool change. Reject ambiguous mounts. |
+| Stock large wheel loader | Keep guidance by default and curl manual. Compare the [parked correction](TESTING.md#parked-loader-height-prototype) and [low-speed follow test](TESTING.md#continuous-loader-height-prototype) with an empty standard bucket. Measure moving response and release before considering loaded operation. |
+| K11 Giant and K8 | Recognize 7.4 m and 5.5 m blades. Compare lift and tilt on a bank. Check angle and pitch separately. |
+| PC900 fixed and quick coupler | Match dig 2.15 m, grade 3.2 m and rock 1.96 m. Repeat after swap and detach. |
+| WA900 | Check GP, rock and volume geometry in game where cut width is absent. Forks must clear the bucket edge. Respect the native servo. |
+| R9800 and R9350 | Measure R9800 boom response and stop distance. The R9350 has a 2.9296 m cutting face without a grade hold. Geometry alone cannot establish control. |
+| CAT 24M | Verify both ends of the 7.3152 m moldboard through lift, bank, rotation, side shift and tip. Isolate the ripper. Validate the script separately. |
+| 627F | Track the 3.16 m bowl edge and bowl lift independently of the apron and ejector. Verify lever direction and release before testing height control. |
 
 ## Direction
 
 The **whole loop in game**: survey, design, stake, grade, check, with no outside program. Civil 3D stays an option
 (export Ctrl+E, import `dt_sticks.py`) for those who have it, but nothing new depends on it.
 
-## Next release: S&D points in multiplayer
+## Major feature · Multiplayer crew coordination
+
+**High priority.** Start with a simulated crew and paired F8 comparisons. Verify surface and quantity agreement, save isolation and read-only guidance. Connect S&D grading records to optional Operations assignments and inspection history. See the [shared workflow and acceptance stages](MULTIPLAYER_PLAN.md#major-feature--multiplayer-crew-coordination). Live multiplayer and blade control remain separate checks.
+
+## Earlier release outline for S&D points in multiplayer
 
 Planned on 2026-12-21. In 1.1 the host edits in S&D points, guests review a read-only snapshot and
 compare ORIGINAL quantities, and crews grade baked colours with native Hold Grade. The bake picker

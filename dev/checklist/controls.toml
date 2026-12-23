@@ -12,13 +12,13 @@ tests = ["mod/tests/complete_host.py","mod/tests/manual_install.py"]
 [[case]]
 id = "map.navigate"
 title = "Find the work site"
-example = "Open the map on foot, use Fit on a spread of points, then Me. Step back and forward through the views."
-expect = "The camera returns to each view without moving any point. Closing and reopening still works."
-ui = "Show the full toolbar and extents at Fit, then the player marker at Me. Check wrapping in a narrow window. Compare Me, Fit, View, Edit and the title controls in en and zh-CN."
+example = "Open the map on foot near parked machines, use Fit on a spread of points, then Me. Step back and forward through the views. Enter a machine, turn the camera, drive, then get out and reopen the map."
+expect = "The camera returns to each view without moving any point. A seated outline follows the machine heading independently of the camera. Other machines have small markers that separate at closer zoom. Leaving the seat restores the on-foot marker. Map picking still works through markers."
+ui = "Show the full toolbar and extents at Fit, then the player marker at Me on foot and seated. Check wrapping in a narrow window. Compare Me, Fit, View, Edit and the title controls in en and zh-CN."
 guide = "Site map"
 events = []
 settings = ["show map"]
-tests = ["mod/tests/mapview_test.cpp","mod/tests/map_window_test.cpp"]
+tests = ["mod/tests/mapview_test.cpp","mod/tests/map_window_test.cpp","mod/tests/live_vehicles_test.cpp"]
 
 [[case]]
 id = "map.measure"
@@ -45,8 +45,8 @@ tests = ["mod/tests/mapview_test.cpp"]
 [[case]]
 id = "map.layers"
 title = "Contour layers"
-example = "On a surveyed slope change contour Step and Detail, zoom out, then return to the previous zoom."
-expect = "A coarser drawn interval is identified when needed. Turning off contours leaves the design intact."
+example = "On a surveyed slope change contour Step and Detail, zoom out, then return to the previous zoom. Compare a flat site at a contour elevation after driving across it with a deliberate cut nearby."
+expect = "A coarser drawn interval is identified when needed. Enclosed dips under 5 mm surrounded by level ground leave no brown ring. The cut and slope remain visible. Survey heights, proposed contours and cut/fill stay unchanged. Turning off contours leaves the design intact."
 ui = "Show the requested and drawn step together with contour labels at both zoom levels. In zh-CN change 地面 to 50% under 不透明度. Verify the design stays at 100%. Compare vehicle presets and right-click back to the first one."
 guide = "Site map"
 events = []
@@ -157,12 +157,12 @@ tests = ["mod/tests/fpselect_test.cpp", "mod/tests/playtest_integration.cpp"]
 [[case]]
 id = "display.slip"
 title = "Survey slip"
-example = "Select a point near a curved road and pad. Walk and turn, switch HUD corners, then cycle Full, Lite, Minimap only and Full with Ctrl+Shift+Home. Check the key card with Ctrl+End. Hide and restore the slip with Ctrl+Home. Hide it again and press Ctrl+Shift+Home. Toggle Minimap lines off and on under Settings > Units & HUD. In Lite, start a height entry and cancel."
-expect = "North stays up as the marker turns. Moving or hiding the slip preserves coordinates and selection. The lines match the visible map design and toggle together without changing World. Lite keeps elevation, heading and HERE. Height entry temporarily restores Full. Cancel returns to Lite with the height unchanged. Each cycle press advances one view and shows the slip. Ctrl+Home only toggles visibility. Ctrl+End opens the key card without cycling."
-ui = "Compare all three views from one position. Keep the scale, heading, road and pad clear of the game HUD. Show Full coordinates, target and height difference, then the same position with lines off. Expand point info at a banked bend in zh-CN. Compare cross slope, bank, outside rise and the radius warning with en. Compare Lite elevation, heading and HERE in both languages."
+example = "Select a point near a curved road and pad. Walk and turn, switch HUD corners, then cycle Full, Lite, Minimap only and Full with Ctrl+Shift+Home. With the map closed, zoom in with Ctrl+= and out with Ctrl+- through both limits. Check the key card with Ctrl+End. Hide and restore the slip with Ctrl+Home. Hide it again and press Ctrl+Shift+Home. Toggle Minimap lines off and on under Settings > Units & HUD. In Lite, start a height entry and cancel."
+expect = "North stays up as the marker turns. The slip starts 100 m wide. Zoom spans 25 to 400 m and survives cycling and hiding the slip. The scale bar matches one grid square. Zoom keys have no effect during text entry, with the slip hidden or with the main map open. The main map scale and survey radius stay unchanged. Moving or hiding the slip preserves coordinates and selection. The lines match the visible map design and toggle together without changing World. Lite keeps elevation, heading and HERE. Height entry temporarily restores Full. Cancel returns to Lite with the height unchanged. Each cycle press advances one view and shows the slip. Ctrl+Home only toggles visibility. Ctrl+End opens the key card without cycling."
+ui = "Compare all three views from one position. Capture both zoom limits, the default width and scale labels in metres and feet. Keep the scale, heading, road and pad clear of the game HUD. Show Full coordinates, target and height difference, then the same position with lines off. Expand point info at a banked bend in zh-CN. Compare cross slope, bank, outside rise and the radius warning with en. Compare Lite elevation, heading and HERE in both languages."
 guide = "Survey slip"
 events = ["ToggleHud","Setting"]
-settings = ["show hud","hud corner","cycle slip","minimap lines"]
+settings = ["show hud","hud corner","cycle slip","minimap zoom in","minimap zoom out","minimap lines"]
 tests = ["mod/tests/slip_volumes_integration.cpp","mod/tests/minimap_test.cpp","mod/tests/settings_spec_test.cpp"]
 
 [[case]]

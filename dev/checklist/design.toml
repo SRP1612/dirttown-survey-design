@@ -375,8 +375,8 @@ tests = ["mod/tests/mapview_test.cpp","mod/tests/fpselect_test.cpp","mod/tests/p
 [[case]]
 id = "design.auto"
 title = "Follow the Steam host automatically"
-example = "Use the same beta on two PCs with different local banks and surveys. Join a hosted Game stakes road. Change a bank from 12.5 to 24 degrees and change a colour rule while the survey is transferring. Reconnect in a new slot, pause and resume sync, then leave. Repeat with seven guests and a mixed crew."
-expect = "No files are exchanged by hand. The guest follows the new revision and live permissions, waits on differing stakes, and gets matching Original HOST codes after the survey arrives. Disconnect and manual mode restore local values. No guest setting or game stake is overwritten. Guests without S&D can still play."
+example = "Use the same beta on two PCs with different local banks and surveys. Join a hosted Game stakes road. Change a bank from 12.5 to 24 degrees and change a colour rule while the survey is transferring. Reconnect in a new slot with sync on, then again while paused on the same loaded site. Resume explicitly, then leave and reload. Repeat with seven guests and a mixed crew."
+expect = "Automatic sync follows the current revision and live permissions, waits on differing stakes and gets matching Original HOST codes after transfer. A paused guest changing slots returns to local values and stays paused until resume. A fresh site load starts with sync on. No guest setting or game stake is overwritten. Guests without S&D can still play."
 ui = "Show File > Auto sync, revision and MATCH, live Ctrl+G rules, local quantities during transfer and matching Original HOST codes afterward. Check the waiting and manual states. Hide identities."
 guide = "Automatic sync on Steam"
 events = ["DesignSync","GroupOwners"]
