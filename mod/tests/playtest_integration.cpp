@@ -321,10 +321,22 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
         REQUIRE(frame() && !coop::Active() && g_bankE[key]==1);
         event.name="manual"; MapEdit(event);
         REQUIRE(!coop::enabled && !coop::ready);
+        // A new guest slot invalidates the old overlay without opting back in.
+        coop::state.player=4;
+        api.Session=[](int* p){ *p=2; return 1; };
+        coop::PollNetwork(100);
+        REQUIRE(!coop::Active() && !coop::enabled && !coop::ready && coop::sessionPlayer==2);
+        api.Session=[](int*){ return 0; };
+        coop::PollNetwork(200);
+        api.Session=[](int* p){ *p=3; return 1; };
+        coop::PollNetwork(300);
+        REQUIRE(!coop::enabled && !coop::ready && coop::sessionPlayer==3);
         event.name="auto"; MapEdit(event);
         REQUIRE(coop::enabled);
+        event.name="manual"; MapEdit(event);
         g_atSite="sync_fixture";
         coop::ResetSession();
+        REQUIRE(coop::enabled && !coop::Active() && coop::sessionPlayer==-1);
         api.Session=[](int* p){ *p=0; return 1; };
         g_bankE[key]=bank::DegToPct(12.5);
         event.name = "export"; MapEdit(event);
@@ -1554,6 +1566,8 @@ static int TestTrackingNoTickGuard() {
     g_trackingPause.blocked = false; g_trackingPause.stepped.store(false);
     return 0;
 }
+
+#include "crew_save_isolation.h"
 
 int wmain(int argc, wchar_t** argv) {
     REQUIRE(argc == 2);
@@ -2811,6 +2825,7 @@ key="I / K"
     load("copy");
     REQUIRE(!g_independent && !g_projectLoaded && !g_follow && !g_restorePoints);
     puts("design source restore, legacy saves, multiplayer, Save As and invalid project: ok");
+    REQUIRE(TestCrewSaveIsolation(fixtureRoot, load, online, sessionPlayer) == 0);
 
     load("first");
     REQUIRE(g_independent && independent::Encode(p) == bytes);

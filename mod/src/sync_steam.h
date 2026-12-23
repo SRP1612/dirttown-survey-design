@@ -172,7 +172,12 @@ public:
             from = sender;
             return true;
         }
-        return false;
+        // Four discarded messages used one receive slot. Only an empty
+        // channel ends the batch. Wire ignores sender zero and keeps its
+        // per-tick limit even when an old connection left many packets.
+        from = 0;
+        data.clear();
+        return true;
     }
 };
 } // namespace syncsteam

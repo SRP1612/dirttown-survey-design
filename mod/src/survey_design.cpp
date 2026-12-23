@@ -3359,7 +3359,9 @@ static void CarrySave(const std::string& save, bool leaving) {
     SaveLoops(LoopsFile(scratchRadii));                  // and the loop roads (none now: an old file there is emptied)
     SaveRoadPaths(RoadPathsFile(scratchRadii));
     const bool ownsFile = ownWas != mpown::g_unclaimed;
-    if (mpown::g_file == ownWas || (ownsFile && Exists(ownWas))) {
+    // A guest can follow the host's Save As into a slot with local rules.
+    // Neither the cached table nor a file from the old slot belongs there.
+    if (!Guest() && (mpown::g_file == ownWas || (ownsFile && Exists(ownWas)))) {
         bool saved;
         if (mpown::g_file == ownWas) { mpown::g_file = ownNew; saved = mpown::Save(); }
         else saved = CopyFileW(W(ownWas).c_str(), W(ownNew).c_str(), FALSE) != FALSE;
