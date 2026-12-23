@@ -3,8 +3,9 @@ quick = true
 [[finding]]
 id = "ZH-SLIP-UNIT"
 severity = "cosmetic"
-status = "open"
+status = "deferred"
 steps = "At 1280 × 800 in Full with zh-CN and standard units, select R03.2 and R03.4 on a road with 13868.6 yd³ of original fill. Close the map, measure with Ctrl+B and switch to detail with Ctrl+Shift+B."
 expected = "Keep the cubic unit together when a long cut and fill row wraps."
 actual = "The selected road row ends in yd with the superscript ³ alone on the next line. The amount is correct. English wraps the whole unit together."
 evidence = "Focused Complete 1.2.0.0, DLL f1555d5d542c6541, frame 2457 at 14:19 in clip 1. English comparison at frames 4161 and 4196. BreakFit also splits m³ at the same width boundary in an offline check."
+reason = "Owner deferred the cosmetic wrap beyond 1.2.0.0 on 2026-12-22. The calculated value remains correct. Follow up under DT-0003 in the next localization pass. Keep yd³ and m³ together and retest both languages at 1280 × 800."
