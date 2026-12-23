@@ -225,6 +225,11 @@ public:
     bool connected = false;
     uint64_t epoch = 0, revision = 0, surveyRevision = 0, rulesRevision = 0;
 
+    // A guest silent for `timeout` must rejoin, so its backlog is limited to
+    // what queues during a shorter hitch. Read that in one tick. The host has
+    // several senders and keeps the smaller limit.
+    static constexpr int hostBatch = 32, guestBatch = 256;
+
     // A full receive batch may end on a complete but superseded revision.
     // Keep acknowledging bytes, but wait for a short batch before showing it.
     bool GuestReady() const { return connected && !catchingUp; }
@@ -258,7 +263,7 @@ public:
         else if (connected && (!present(owner) || now-heard >= timeout)) rejoin();
         uint64_t id = 0;
         std::string message;
-        constexpr int batch = 32;
+        const int batch = local == owner ? hostBatch : guestBatch;
         int received = 0;
         for (; received<batch && link.Receive(id,message); ++received)
             if (present(id)) read(id,message,now);

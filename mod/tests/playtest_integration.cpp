@@ -394,6 +394,35 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
         REQUIRE(frame() && !coop::state.compatible);
         pool[0][2].z-=1;
         REQUIRE(frame() && coop::state.compatible);
+        {
+            // Overfill one receive batch. The host view hides, then returns
+            // with the same decoded survey rather than reading it again.
+            auto& net=coop::Network();
+            const auto grid=coop::state.grid;
+            const auto epoch=net.epoch;
+            client.inbox.clear();
+            coop::Network().Tick(client,1600);
+            for (int i=0;i<syncwire::Wire::guestBatch;++i) client.inbox.push_back("x");
+            net.Tick(client,1616);
+            coop::FollowHost(epoch);
+            REQUIRE(net.connected && coop::CatchingUp() && coop::Active());
+            {
+                coop::Frame scope;
+                REQUIRE(LiveSticks(&g_design,&g_liveSig,&scope) && !coop::viewing);
+                REQUIRE(!coop::Matches() && !coop::SharedGround() && g_bankE[key]==1);
+            }
+            REQUIRE(coop::Active() && grid && coop::state.grid==grid);
+            net.Tick(client,1632);
+            coop::FollowHost(epoch);
+            REQUIRE(!coop::CatchingUp());
+            {
+                coop::Frame scope;
+                REQUIRE(LiveSticks(&g_design,&g_liveSig,&scope) && coop::viewing);
+                RefreshGeometry(); scope.Ready();
+                REQUIRE(coop::Matches() && coop::SharedGround()==grid.get());
+                REQUIRE(!coop::state.automatic.worker);
+            }
+        }
         coop::Network().connected=false;
         REQUIRE(frame() && !coop::Active() && g_bankE[key]==1);
         event.name="manual"; MapEdit(event);

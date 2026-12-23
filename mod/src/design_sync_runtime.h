@@ -294,7 +294,7 @@ inline void Frame::Live(const std::vector<stake::Stick> (&groups)[8], unsigned r
                 state.note="Waiting for stakes";
             }
         }
-    } else AutoReset();
+    } else if (!CatchingUp()) AutoReset();
     if (!Active()) return;
     auto& s = state;
     if (s.player != Player() || s.site != g_atSite || s.save != g_atSave || g_independent || !g_fromSticks || g_trial) {
@@ -305,6 +305,8 @@ inline void Frame::Live(const std::vector<stake::Stick> (&groups)[8], unsigned r
         if (s.automatic.enabled && !s.player) PausePublication(s);
         return;
     }
+    // Leave the layout unread so a stake change here is still noticed afterwards.
+    if (s.automatic.enabled && CatchingUp()) { s.note = "Receiving updates"; return; }
     const bool changed = s.raw != hash || !s.layout.signature;
     if (changed) { s.raw = hash; s.layout = Identify(groups,roads); }
     bool received = false;
