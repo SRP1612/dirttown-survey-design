@@ -23,17 +23,26 @@ REPO = policy.ROOT
 BETA = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "SurveyDesign/Beta"
 DOWNLOADS = Path.home() / "Dropbox/Survey and Design - Beta Downloads"
 EDITIONS = ("Standalone", "Complete", "Plugin")
-BUILD = re.compile(r"B[0-9]{3,}")
+BUILD = re.compile(r"B([0-9]{3,})(?:\.([1-9][0-9]*))?")
 INPUTS = ("mod", "docs/images", "docs/media", "docs/build_manual.py", "docs/GUIDE.md",
           "docs/KEYS.md", "README.md", "CHANGELOG.md", "LICENSE", "dev/release_archives.py",
           "dev/release_policy.py", "dev/beta.py", "dev/beta_feedback.py", "dev/evidence.py", "dev/TESTING.md",
           "dev/debug_timeline.py", "dev/evidence_shots.py")
 
 
-def next_id(root, shared=DOWNLOADS):
-    last = max((int(p.name[1:]) for location in (root, shared) if location.is_dir()
-                for p in location.iterdir() if BUILD.fullmatch(p.name)), default=0)
-    return f"B{last+1:03}"
+def order(number):
+    """Sort key. B023.10 follows B023.9, and B024 follows both."""
+    series, step = BUILD.fullmatch(number).groups()
+    return int(series), int(step or 0)
+
+
+def next_id(root, shared=DOWNLOADS, new_series=False):
+    """The next increment. Only a minor or major feature release starts a new series."""
+    series, step = max((order(p.name) for location in (root, shared) if location.is_dir()
+                        for p in location.iterdir() if BUILD.fullmatch(p.name)), default=(0, 0))
+    if new_series or not series:
+        return f"B{series+1:03}"
+    return f"B{series:03}.{step+1}"
 
 
 def digest(data):
@@ -309,7 +318,9 @@ def main(argv):
     options.add_argument("--verify", metavar="B001", help="recheck a saved local beta")
     options.add_argument("--dropbox", metavar="B001", help="copy verified player files to Beta Downloads")
     options.add_argument("--inbox", action="store_true", help="index private evidence locally")
-    options.add_argument("--notes", type=Path, help="player-facing changes for this build")
+    parser.add_argument("--notes", type=Path, help="player-facing changes for this build")
+    options.add_argument("--new-series", action="store_true",
+                         help="advance the main number for the next minor or major feature release")
     args = parser.parse_args(argv)
     if args.inbox:
         import beta_feedback
@@ -319,7 +330,7 @@ def main(argv):
     if args.verify is not None or args.dropbox is not None:
         number = args.dropbox if args.dropbox is not None else args.verify
         if not BUILD.fullmatch(number):
-            raise ValueError("Expected a matching beta number such as B001")
+            raise ValueError("Expected a matching beta number such as B001 or B033.1")
         if args.dropbox:
             stage(BETA / number, DOWNLOADS)
         elif verify(BETA / number) == number:
@@ -332,7 +343,7 @@ def main(argv):
         raise ValueError("Supply 1 to 900 characters of beta notes.")
     check_tools()
     BETA.mkdir(parents=True, exist_ok=True)
-    number = next_id(BETA)
+    number = next_id(BETA, new_series=args.new_series)
     print("Preparing private", number, flush=True)
     with tempfile.TemporaryDirectory(dir=BETA, prefix=".build-") as tmp:
         out = Path(tmp) / "packet"

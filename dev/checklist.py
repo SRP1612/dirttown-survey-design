@@ -292,7 +292,7 @@ def main():
     if args.save and args.batch and not args.build:
         parser.error("save a tracked batch with --build and --edition")
     if args.build is not None or args.edition or args.next or args.progress:
-        if not args.edition or not re.fullmatch("[A-Za-z0-9][A-Za-z0-9_-]*", args.build or ""):
+        if not args.edition or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*(\.[0-9]+)?", args.build or ""):
             parser.error("supply --edition and --build with a beta ID or DLL hash")
         if not (selecting or args.progress):
             parser.error("choose --next, --batch, --sheet or --progress")

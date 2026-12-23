@@ -23,6 +23,12 @@ static void SetAutomatic(bool on) {
     Stop();
     enabled=on;
 }
+// Catching up hides the host view and withholds its rules without discarding
+// the decoded survey. A lost connection or a new host session discards both.
+static void FollowHost(uint64_t oldEpoch) {
+    if (!wire.connected || oldEpoch!=wire.epoch) AutoReset();
+    mpown::LiveRules(wire.GuestReady() ? std::string_view(wire.rules) : std::string_view{});
+}
 static void PollNetwork(uint64_t now) {
     const int player=Player();
     if (sessionPlayer!=player) {
@@ -54,10 +60,7 @@ static void PollNetwork(uint64_t now) {
     // A crew can set permissions before placing the very first stake.
     if (!player) wire.PublishRules(AutoRules());
     wire.Tick(link,now);
-    if (player) {
-        if (!wire.GuestReady() || oldEpoch!=wire.epoch) AutoReset();
-        mpown::LiveRules(wire.GuestReady() ? std::string_view(wire.rules) : std::string_view{});
-    }
+    if (player) FollowHost(oldEpoch);
 }
 static std::string NetworkStatus() {
     if (!enabled) return "Manual snapshots";

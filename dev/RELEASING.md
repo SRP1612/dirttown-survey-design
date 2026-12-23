@@ -47,9 +47,10 @@ Keep patches and hotfixes in the same series. Within a series, number successive
 owner betas `23`, `23.1`, `23.2` and so on. The increment is an integer, so
 `23.10` follows `23.9`. Record the target release when known.
 
-Until the tools support series, keep using the existing sequential archive IDs
-for packaging, verification and feedback. Preserve all existing IDs and test
-records. Owner approval applies only to the exact build tested.
+The series label is also the archive ID. `release.bat beta` cuts the next increment,
+such as `B033.1` after `B033`. Add `--new-series` only for the first beta after a
+minor or major feature release. The first series starts at `B033`, cut after
+1.2.0.0. Preserve all existing IDs and test records. Owner approval applies only to the exact build tested.
 
 ### Prepare and verify a private beta
 
@@ -63,7 +64,7 @@ records. Owner approval applies only to the exact build tested.
    the plugin, Standalone and Complete in an isolated temporary folder, including
    the native, integration, smoke and disposable install checks. Keep the numbered
    folders under `%LOCALAPPDATA%\SurveyDesign\Beta` across releases and checkouts.
-   The next number follows the highest local or synced beta. Use one build machine.
+   The next increment follows the highest local or synced beta. Use one build machine.
    All three private beta ZIPs omit the PDF and link to the online guide.
    Public release packages still include the PDF. Keep earlier numbered ZIPs intact.
 2. **Verify an existing beta.** Start here for a named build. Run

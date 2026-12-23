@@ -33,6 +33,8 @@ static int sessionPlayer=-1;
 static uint64_t nextHints=0;
 static syncwire::Wire& Network() { return wire; }
 static bool AutoActive() { return enabled && ready && (sessionPlayer==0 || wire.GuestReady()); }
+// Still connected to the same host, but newer updates may be waiting unread.
+static bool CatchingUp() { return enabled && ready && sessionPlayer>0 && wire.connected && !wire.GuestReady(); }
 static const std::string& AutoRules() {
     static owners::Table last;
     static std::string rules;

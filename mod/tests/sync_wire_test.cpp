@@ -207,29 +207,45 @@ void queuedRevision() {
     assert(guest.GuestReady() && guest.design && guest.rules=="old");
     // Queue a full batch of host heartbeats, then an edit. The receive
     // budget must not turn the last old heartbeat into a current view.
+    constexpr size_t full=Wire::guestBatch;
     auto& q=n.links[2].queue;
     n.now+=1000;
     host.Tick(n.links[1],n.now);
     assert(q.size()==1);
     const auto heartbeat=q.front();
-    q.assign(32,heartbeat);
+    q.assign(full,heartbeat);
     host.Publish(blob(30,'B'),{},"new");
     n.step();
     assert(guest.connected && !guest.GuestReady() && !q.empty());
     n.step();
     assert(guest.GuestReady() && guest.design && *guest.design==std::string(30,'B') && guest.rules=="new");
 
-    // Exactly 32 messages delay presentation by one poll even with no edit.
+    // An exactly full batch delays presentation by one poll even with no edit.
     n.step(2);
     n.now+=1000;
     host.Tick(n.links[1],n.now);
     assert(q.size()==1);
     const auto latest=q.front();
-    q.assign(32,latest);
+    q.assign(full,latest);
     guest.Tick(n.links[2],n.now);
     assert(!guest.GuestReady() && q.empty());
     n.step();
     assert(guest.GuestReady() && guest.rules=="new");
+
+    // A backlog from an ordinary hitch is read in one tick. The view stays
+    // up, and an edit at the end of the queue replaces it without a gap.
+    n.step(2);
+    n.now+=1000;
+    host.Tick(n.links[1],n.now);
+    assert(q.size()==1);
+    const auto hitch=q.front();
+    q.assign(100,hitch);
+    guest.Tick(n.links[2],n.now);
+    assert(guest.GuestReady() && q.empty());
+    q.assign(100,hitch);
+    host.Publish(blob(40,'C'),{},"newer");
+    n.step();
+    assert(guest.GuestReady() && *guest.design==std::string(40,'C') && guest.rules=="newer");
 }
 void delayedSurvey() {
     Network n;

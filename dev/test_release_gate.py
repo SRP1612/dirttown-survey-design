@@ -66,6 +66,7 @@ class EditionArchives(unittest.TestCase):
                 (b"KEYS{0}\0", "missing public Keys heading"),
                 (self.headings + b"KEYS  |  BETA B007\0", "private beta identity BETA B007"),
                 (b"KEYS - S&D POINTS  |  BETA B1000\0", "private beta identity BETA B1000"),
+                (self.headings + b"B033.1-9062d728-ffc8fd074f48\0", "private beta identity B033.1-"),
                 (self.headings + b"B007-9062d728-ffc8fd074f48\0", "private beta identity B007-"),
                 (b"KEYS\0", "missing public Keys heading"),
                 (b"KEYS - S&D POINTS\0", "missing public Keys heading"),
