@@ -18,6 +18,34 @@ and work ledger let crews rotate more than eight elements through the game's sta
 contour tracking for hosts and guests has a separate release gate, and automatic sharing is follow-up
 work. See [the release plan](MULTIPLAYER_PLAN.md) for the acceptance checks and host-and-stakes fallback.
 
+## Discord suggestions · 22 December 2026
+
+Implemented locally from [#suggestions](https://discord.com/channels/1583524194971426859/1583525788731576351).
+Checks below track implementation. In-game verification and [screenshots](SCREENSHOTS.md) remain open
+for `display.roads`, `survey.report` and `survey.section` in the [tool checklist](CHECKLIST.md).
+
+### World Detail (Ctrl+F2)
+
+The [shared screenshot](https://discord.com/channels/1583524194971426859/1583525788731576351/1585024085417795634)
+shows a dozer on a bend. The yellow line follows the curve while the straight red lines join the stakes.
+The current **Lines only** mode keeps those straight lines and hides the curve.
+
+- [x] [Show only the road alignment](https://discord.com/channels/1583524194971426859/1583525788731576351/1585024085417795634).
+  **Alignment only** follows the fitted centreline without labels, rings, posts or the road ribbon.
+- [x] [Show the road without the coloured lines between stakes](https://discord.com/channels/1583524194971426859/1583525788731576351/1585029825696104511).
+  **Road only** adds the cut/fill ribbon. Cycle again to return to Focus.
+  [Label flicker](https://github.com/SRP1612/dirttown-survey-design/issues/66) remains separate.
+
+### Earthwork and hauling
+
+- [x] [Measure between two points](https://discord.com/channels/1583524194971426859/1583525788731576351/1585028986889707651).
+  **Road section** follows an open road in either selection order. For [lift planning](https://discord.com/channels/1583524194971426859/1583525788731576351/1585029559940681809)
+  the figure covers all remaining work to finished grade. A selected bend splits at the midpoint of its arc.
+- [x] [Show estimated tons for that stretch](https://discord.com/channels/1583524194971426859/1583525788731576351/1585029802115469514).
+  The report shows metric tonnes, the density used, missing ground and clipped slopes.
+- [x] [Whole-project report](https://discord.com/channels/1583524194971426859/1583525788731576351/1585029323952357552).
+  [Earthwork report](../docs/GUIDE.md#earthwork-report) uses the survey slip totals and lists remaining work per element.
+
 ## Parked features
 
 ### Turning / curve guidance ("AutoTURN lite"), added 2026-12-13

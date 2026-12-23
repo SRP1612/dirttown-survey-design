@@ -106,6 +106,6 @@ int main() {
         assert(ValidateSetting(name, "100").normalizedValue == "45");
         assert(ValidateSetting(name, "-1").normalizedValue == "0");
     }
-    assert(MouseHintText() == "Esc: unlock mouse");
+    assert(SlipMapDetailsText() == "More details on the S&D map");
     puts("settings_spec: all checks passed");
 }

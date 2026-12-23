@@ -22,7 +22,9 @@ for authorized installs of the archived edition, normally Complete.
 The owner tests first. Keep the build local until the owner approves distributing
 that number. Before sharing, follow the [download scan](../../../dev/RELEASING.md#download-scan)
 for the exact ZIPs and extracted files. Keep the results private and stop
-distribution on a blocked candidate. Use `beta --dropbox B001` only for that approved set. A changed
+distribution on a blocked candidate. For an authorized Discord post, attach only the three verified ZIPs,
+`START-HERE.txt` and `WHATS-NEW.txt` in private `#beta-builds`. Keep `SHA256SUMS`
+local, including for older betas that store it under `Downloads`. A changed
 package gets a new number and another owner test. Volunteers play freely.
 Use `beta --inbox` for private upload hints. Keep Discord posts, membership
 and public publication separate.

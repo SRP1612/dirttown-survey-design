@@ -1,5 +1,21 @@
 # Feature ledger (what is waiting for an in-game test)
 
+## Small-window and translation checks
+
+At 1280 × 800 on foot, lock the cursor and compare [Full summary and detail](CHECKLIST.md#check-a-grading-pass) in English and Simplified Chinese. With two road points selected and again after clearing, check the remaining quantities, completion and all three warnings through the final glyph during and after a notice. In summary, check point guidance below the warnings. Verify the hide and summary hints with default, changed and unbound keys. Compare the [group count and list heading](CHECKLIST.md#box-select-and-move-a-group) across both languages. Check the plugin, Standalone and Complete separately.
+
+## B019 ground checks
+
+Verify **Ground change beyond tolerance** at fixed sample locations with layers off, across different zoom levels and after grading. Check missing readings and refresh in each edition.
+
+## B018 quantity checks
+
+Check [progress by element](CHECKLIST.md#compare-whole-project-earthwork) in Whole project. Verify the measured footprint percentage, coverage warning and missing value for a road and a pad. Compare refreshed quantities and survey coverage after grading.
+
+## B017 checks still open
+
+Check [report navigation](CHECKLIST.md#review-earthwork-while-navigating-the-map) at low resolution and [new S&D drafts](CHECKLIST.md#start-a-new-sd-element-from-add-to) through Finish, Undo and adding to an existing road. Check the translated controls and Game stakes separately. Repeat both workflows in the plugin and Standalone.
+
 ## Private B010 pending live verification
 
 [Hosted road edits after autosaves](CHECKLIST.md#edit-a-hosted-road-after-autosaves) passed offline in `93eef89`. Confirm host width, Unlink and Undo after repeated autosaves, guest restrictions and agreement after reconnect. Keep multiplayer experimental.

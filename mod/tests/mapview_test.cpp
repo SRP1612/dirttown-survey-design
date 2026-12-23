@@ -1849,6 +1849,43 @@ static void TestStakeConvertPanel() {
     CHECK(r.st.convertPicks.empty() && !r.st.convertConfirmUntil && r.st.copyColours == 0xFF);
 }
 
+static void TestGroundChange() {
+    mapview::MapInput in;
+    mapview::MapState st;
+    vol::Report report;
+    report.Observe({5, 3, 12});
+    report.Observe({-2, 6, 7});
+    in.currentVolumes = &report;
+    float delta = 0;
+    int reads = 0;
+    in.ground = [&](float x, float z, float* y) {
+        ++reads;
+        CHECK((x == 5 && z == 3) || (x == -2 && z == 6));
+        *y = x == 5 ? 12.f + delta : 7.f;
+        return true;
+    };
+    st.ppm = 2.5;
+    auto check = st.groundCheck.Read(in, .03, 1, 0);
+    CHECK(check.checked == 2 && !check.changed && reads == 2);
+    st.ppm = 15; st.cx += 1000; st.unfinished = true;
+    st.ground.Make(100,100,110,110,2);
+    st.design.Make(-5,-5,5,5,1);
+    check = st.groundCheck.Read(in, .03, 2, 1);
+    CHECK(check.checked == 2 && !check.changed && reads == 4);
+    delta = -.05f;
+    CHECK(!st.groundCheck.Read(in, .03, 3, 1.1).changed && reads == 4);
+    CHECK(st.groundCheck.Read(in, .03, 4, 2).changed == 1 && reads == 6);
+    CHECK(!st.groundCheck.Read(in, .10, 5, 2.1).changed && reads == 8);
+    delta = .25f;
+    CHECK(st.groundCheck.Read(in, .10, 8, 2.2).changed == 1 && reads == 10);
+    report.probes[0].ground += delta;
+    report.completed += std::chrono::seconds(1);
+    CHECK(!st.groundCheck.Read(in, .10, 9, 2.3).changed && reads == 12);
+    in.site++;
+    in.ground = {};
+    CHECK(!st.groundCheck.Read(in, .10, 10, 2.4).checked);
+}
+
 static void TestQuantitiesCoverage() {
     Rig r;
     vol::Report original, current;
@@ -1870,6 +1907,14 @@ static void TestQuantitiesCoverage() {
     CHECK(text.find("Footprint complete") != std::string::npos && text.find("missing 0.0%") != std::string::npos);
     CHECK(text.find("Slope search-band readings missing") != std::string::npos);
     CHECK(text.find("clipped") == std::string::npos);
+    CHECK(text.find("No ground samples available for comparison") != std::string::npos);
+    current.Observe({0,0,5});
+    current.Observe({10,0,7});
+    current.Observe({-21,0,2}); // outside this fixture's readable ground
+    current.completed = std::chrono::steady_clock::now();
+    text = capture();
+    CHECK(text.find("Ground change beyond tolerance (1/2 checked)") != std::string::npos);
+    CHECK(text.find("Samples unavailable for recheck (1)") != std::string::npos);
     r.in.survey.originalCoverage = {true, 2, 0, 0};
     r.in.survey.currentCoverage = {true, 2, 0, 0};
     current.total.missing = original.total.missing = 2;
@@ -1879,6 +1924,7 @@ static void TestQuantitiesCoverage() {
     r.in.survey.currentCoverage.clippedSlopeBand = 3;
     r.in.volumesStale = true;
     text = capture();
+    CHECK(text.find("Ground change beyond tolerance") == std::string::npos);
     CHECK(text.find("Quantities are stale") != std::string::npos && text.find("Slope cells clipped") != std::string::npos);
     r.in.volumesReady = r.in.volumesStale = false;
     r.in.volumesRunning = true;
@@ -1929,6 +1975,187 @@ static void TestQuantitiesCoverage() {
         CHECK(PressIn(r, Popup(), "UNFINISHED") && r.st.unfinished);
     }
     language = 0;
+}
+
+static void TestEarthworkReport() {
+    Rig r;
+    r.Left();
+    r.st.edit = true;
+    r.Frame(2); // Edit changes the canvas origin when its toolbar appears.
+    r.Click(0,r.Px(20,0));
+    CHECK(r.in.selected==1);
+    r.Ctrl(true); r.Click(0,r.Px(0,0)); r.Ctrl(false);
+    CHECK(Same(r.st.multi,{{0,1},{0,2}}));
+    r.Clear();
+    CHECK(r.Button("###mqty") && PressIn(r,Popup(),"Earthwork report"));
+    CHECK(r.st.reportSection && r.st.refreshVolumes && r.st.refreshExplicit);
+    CHECK(r.st.reportOpen && !Popup());
+    r.Frame(3);
+    auto* report = Named("###earthworkReport");
+    CHECK(report);
+    if (!report) return;
+    auto spot = ImVec2(r.Mid().x, r.st.canvasMax.y - 55);
+    double before = r.st.cx;
+    r.Drag(1, spot, Add(spot, 40, 0));
+    CHECK(r.st.cx != before && r.st.reportOpen && r.st.reportSection && report->Active);
+    const double zoom = r.st.ppm;
+    ImGui::GetIO().AddMouseWheelEvent(0, 1);
+    r.Frame(2);
+    CHECK(r.st.ppm != zoom && report->Active);
+    r.Press(ImGuiKey_Tab);
+    CHECK(r.st.focus && report->Active);
+    r.Press(ImGuiKey_Tab);
+    CHECK(!r.st.focus && report->Active);
+    auto title = Add(report->Pos, 100, 8);
+    r.Drag(0, title, Add(title, 45, 22));
+    CHECK(report->Pos.x > title.x - 70 && r.log.empty());
+    r.Frame(25);
+    title = Add(report->Pos, 100, 8);
+    r.Click(0, title); r.Click(0, title); r.Frame(2);
+    CHECK(report->Collapsed && r.st.reportOpen);
+    r.Frame(25);
+    r.Click(0, title); r.Click(0, title); r.Frame(2);
+    CHECK(!report->Collapsed && r.st.reportSection);
+    r.st.refreshVolumes = r.st.refreshExplicit = false;
+    r.in.volumesOn = r.in.volumesRunning = true;
+    auto capture = [&]() {
+        std::string text;
+        r.Frame(2);
+        r.Frame(1,&text);
+        return text;
+    };
+    CHECK(capture().find("Measuring cut and fill") != std::string::npos);
+    vol::Job job;
+    vol::Params params;
+    params.remaining = true;
+    params.density = 2;
+    CHECK(job.Start(r.d,params,&r.d));
+    while (job.Running()) job.Step([](float x,float,float* y){ *y = 9 + x*.05f; return true; },512);
+    r.in.originalVolumes = r.in.currentVolumes = &job.Result();
+    r.in.volumeDensity = params.density;
+    r.in.volumesRunning = false; r.in.volumesReady = true;
+    auto text = capture();
+    CHECK(text.find("Red 1 to Red 2") != std::string::npos);
+    CHECK(text.find("Fill left  160.0") != std::string::npos && text.find("320.0 t") != std::string::npos);
+    CHECK(text.find("On grade %") == std::string::npos);
+    CHECK(text.find("metric tonnes at 2 t/") != std::string::npos);
+    r.in.survey.volUnit = "yd3"; r.in.survey.volScale = readout::cubicYardsPerCubicMetre;
+    text = capture();
+    CHECK(text.find("209.3 yd3") != std::string::npos && text.find("320.0 t") != std::string::npos);
+    CHECK(PressIn(r,Named("###earthworkReport"),"Whole project"));
+    text = capture();
+    CHECK(!r.st.reportSection && text.find("Remaining by element") != std::string::npos);
+    CHECK(text.find("Blue road") != std::string::npos && text.find("Red road") != std::string::npos);
+    auto elements = job.Result();
+    elements.f[0].cells = 11;
+    elements.f[0].missing = 3;
+    elements.f[0].onGrade = 3;
+    elements.f[1].cells = elements.f[1].missing = 7;
+    elements.f[1].slopeArea = 1; // Measured slopes do not provide a footprint completion value.
+    elements.f[1].cut = 0;
+    elements.f[1].fill = 0;
+    elements.f[1].cutTonnes = 0;
+    elements.f[1].fillTonnes = 0;
+    elements.total.missing = 10;
+    r.in.currentVolumes = &elements;
+    const auto display = ImGui::GetIO().DisplaySize;
+    for (float width : {display.x, 540.0f}) {
+        ImGui::GetIO().DisplaySize.x = width;
+        text = capture();
+        const auto red = text.find("Red road *",text.find("On grade %"));
+        const auto blue = text.find("Blue road *",red);
+        CHECK(red != text.npos && blue != text.npos);
+        if (red != text.npos && blue != text.npos) {
+            CHECK(text.substr(red,blue-red).find("37.5%") != text.npos);
+            const auto end = text.find("* Missing readings",blue);
+            CHECK(end != text.npos);
+            const auto unmeasured = text.substr(blue,end-blue);
+            CHECK(unmeasured.find("--",unmeasured.find("0.0")) != text.npos);
+            CHECK(unmeasured.find('%') == text.npos);
+        }
+    }
+    ImGui::GetIO().DisplaySize = display;
+    r.in.currentVolumes = &job.Result();
+    r.Frame(3);
+    CHECK(PressIn(r,Named("###earthworkReport"),"Road section") && r.st.reportSection);
+    vol::Job gaps;
+    CHECK(gaps.Start(r.d,params,&r.d));
+    while (gaps.Running()) gaps.Step([](float x,float,float* y){ *y=10; return x>30; },512);
+    r.in.currentVolumes = &gaps.Result();
+    text = capture();
+    CHECK(text.find("No usable ground readings") != std::string::npos && text.find("Fill left")==std::string::npos);
+    CHECK(text.find("Footprint readings missing") != std::string::npos);
+    using namespace l10n;
+    language = settings_spec::LanguageIndex("zh-CN");
+    text = capture(); // no CJK face yet
+    CHECK(text.find("Earthwork report") != text.npos);
+    CHECK(text.find("No usable ground readings") != text.npos);
+    const char* font = "C:/Windows/Fonts/msyh.ttc";
+    if (GetFileAttributesA(font) != INVALID_FILE_ATTRIBUTES) {
+        ImGui::GetIO().Fonts->AddFontFromFileTTF(font, 16);
+        r.in.syncQuantities = "Quantities LOCAL";
+        text = capture();
+        Sentence zh{language};
+        CHECK(text.find(zh(QtyReport)) != text.npos && Named("###earthworkReport") == report);
+        CHECK(text.find(zh(QtyReportNoGround)) != text.npos);
+        CHECK(text.find(zh(QtyFootprintGap)) != text.npos);
+        CHECK(text.find(zh(QtyLocal)) != text.npos);
+        r.in.syncQuantities.clear();
+        r.in.currentVolumes = &job.Result();
+        text = capture();
+        CHECK(text.find(zh(QtyReportEndpoints, {"Red 1", "Red 2", "Red road"})) != text.npos);
+        CHECK(text.find("209.3 yd3") != text.npos && text.find("320.0 t") != text.npos);
+        CHECK(text.find(zh(QtyReportBringIn, {"320.0 t"})) != text.npos);
+        CHECK(text.find(zh(QtyReportOnGrade)) == text.npos);
+        CHECK(PressIn(r, report, "Whole project") && !r.st.reportSection);
+        r.in.currentVolumes = &elements;
+        r.st.multi.clear();
+        text = capture();
+        CHECK(text.find(zh(QtyReportSelect, {"Ctrl"})) != text.npos);
+        CHECK(text.find(zh(QtyReportGrade)) != text.npos && text.find(zh(QtyReportElements)) != text.npos);
+        CHECK(text.find(zh(QtyReportCutVolume, {"yd3"})) != text.npos);
+        CHECK(text.find(zh(QtyReportFillVolume, {"yd3"})) != text.npos);
+        CHECK(text.find(zh(QtyReportCutMass, {"t"})) != text.npos && text.find(zh(QtyReportFillMass, {"t"})) != text.npos);
+        CHECK(text.find(zh(QtyReportOriginal)) != text.npos && text.find(zh(QtyReportRemaining)) != text.npos);
+        CHECK(text.find(zh(QtyReportOnGrade)) != text.npos && text.find(zh(QtyReportIncomplete)) != text.npos);
+        CHECK(text.find("Blue road *") != text.npos && text.find("Red road *") != text.npos);
+        elements.total.cut = 100; elements.total.cutTonnes = 200;
+        elements.total.fill = elements.total.fillTonnes = 0;
+        CHECK(capture().find(zh(QtyReportHaulAway, {"200.0 t"})) != text.npos);
+        elements.total.cut = elements.total.cutTonnes = 0;
+        CHECK(capture().find(zh(QtyReportBalanced, {"0.05 t"})) != text.npos);
+        r.in.volumesReady = false;
+        CHECK(capture().find(zh(QtyReportRefresh)) != text.npos);
+        r.in.volumesRunning = true;
+        CHECK(capture().find(zh(QtyReportRunning)) != text.npos);
+        r.in.volumesRunning = false;
+        r.in.volumesReady = true;
+        r.st.multi = {{0,1},{0,2}};
+        CHECK(PressIn(r, report, "Road section") && r.st.reportSection);
+        CHECK(PressIn(r, report, "Close") && !r.st.reportOpen);
+        CHECK(r.Button("###mqty") && PressIn(r, Popup(), "Earthwork report") && r.st.reportOpen && r.st.reportSection);
+    }
+    language = 0;
+    r.in.currentVolumes = &job.Result();
+    r.in.volumesStale = true;
+    text = capture();
+    CHECK(text.find("Design changed") != std::string::npos && text.find("320.0 t") == std::string::npos);
+    CHECK(text.find("Earthwork report") != text.npos && Named("###earthworkReport") == report);
+    CHECK(PressIn(r,Named("###earthworkReport"),"Refresh quantities") && r.st.refreshVolumes && r.st.refreshExplicit);
+    CHECK(PressIn(r,Named("###earthworkReport"),"Close"));
+    CHECK(!r.st.reportOpen && !Popup() && Same(r.st.multi,{{0,1},{0,2}}) && r.log.empty());
+
+    r.st.multi = {{0,1},{1,2}};
+    CHECK(mapview::ReportEndpoints(r.in,r.st).empty());
+    r.st.multi = {{0,1},{0,2}};
+    for (bool* invalid : {&r.d.f[0].closed,&r.d.f[0].pad,&r.d.f[0].unlinked}) {
+        *invalid = true;
+        CHECK(mapview::ReportEndpoints(r.in,r.st).empty());
+        *invalid = false;
+    }
+    r.d.f[0].elementId = 12;
+    r.in.independent = true;
+    CHECK(mapview::ReportEndpoints(r.in,r.st).size()==2);
 }
 
 static void TestAutoDivide() {
@@ -2233,6 +2460,48 @@ static void TestReversePickLevel() {
         CHECK(r.Count(MapEvent::Heights)==1 && Near(r.log.back().y,independent ? .3048 : .30));
         readout::standard = false;
     }
+}
+
+static void TestLocalizedSelectionPanel() {
+    using namespace l10n;
+    Rig r;
+    r.Left();
+    r.in.independent = true;
+    r.d.f[0].elementId = 3;
+    r.d.f[0].name = "Player {0} 50%";
+    r.st.multi = {{0,2},{0,1}};
+    auto capture = [&] {
+        std::string text;
+        r.Frame(2);
+        r.Frame(1, &text);
+        return text;
+    };
+    language = settings_spec::LanguageIndex("zh-CN");
+    auto text = capture();
+    CHECK(text.find("2 points (R03)") != text.npos && text.find("Selected points") != text.npos);
+    auto* panel = Named("selpanel");
+    CHECK(panel && PressIn(r, panel, "Selected points"));
+    const char* font = "C:/Windows/Fonts/msyh.ttc";
+    if (panel && GetFileAttributesA(font) != INVALID_FILE_ATTRIBUTES) {
+        CHECK(ImGui::GetIO().Fonts->AddFontFromFileTTF(font, 16));
+        Sentence zh{language};
+        text = capture();
+        CHECK(text.find(zh(HistorySelectedPoints, {"2", "R03"})) != text.npos);
+        CHECK(text.find(zh(UiActionsSelectedPoints)) != text.npos);
+        CHECK(text.find("R03.2") == text.npos); // the same collapsed header across languages
+        CHECK(PressIn(r, panel, "Selected points"));
+        text = capture();
+        CHECK(text.find("R03.2") != text.npos && text.find("R03.1") != text.npos);
+        CHECK(r.HoverIn(panel, "##sphdr"));
+        r.Frame(45);
+        text = capture();
+        CHECK(text.find(zh(PropEditPrompt)) != text.npos);
+        CHECK(text.find(zh(PropDockTip).substr(0, 12)) != text.npos);
+        r.st.multi = {{0,2}};
+        r.in.selected = 1;
+        CHECK(capture().find("Player {0} 50%") != text.npos);
+    }
+    language = 0;
 }
 
 static void TestSelectionPanel() {
@@ -4327,6 +4596,22 @@ static void TestBankResizeAndSurveyPanel() {
     CHECK(!r.st.surveyOpen);
 }
 
+static void TestAddToDrafts() {
+    for (int kind : {1,2}) {
+        Rig r; r.Left(); r.in.independent = true;
+        r.st.edit = true; r.st.placeStick = true; r.st.pen.colour = 1;
+        r.Frame(2); r.Clear();
+        CHECK(r.Button("Add to: as selected  v##add"));
+        CHECK(PressIn(r,Popup(),kind == 1 ? "New road" : "New pad"));
+        CHECK(!Popup() && !r.st.edit && !r.st.placeStick && r.st.pen.kind == kind && r.st.pen.colour == -1);
+        r.Frame(3);
+        r.Click(0, r.Px(10,8));
+        CHECK(r.st.pen.draft.size()==1 && r.log.empty());
+        r.Cancel();
+        CHECK(r.st.pen.draft.empty() && r.log.empty());
+    }
+}
+
 static void TestEditNoneAndCancel() {
     Rig r; r.Left();
     r.in.selected = 1;
@@ -6056,7 +6341,9 @@ static const Case kCases[] = {
     CASE(TestAutoDivide),
     CASE(TestDirectBake),
     CASE(TestBakeRefusalNotice),
+    CASE(TestGroundChange),
     CASE(TestQuantitiesCoverage),
+    CASE(TestEarthworkReport),
     CASE(TestTwoPadEntrances),
     CASE(TestForkEditor),
     CASE(TestJunctionNetwork),
@@ -6111,6 +6398,7 @@ static const Case kCases[] = {
     CASE(TestLockedStickMenu),
     CASE(TestRampClickLocked),
     CASE(TestSelectionPanel),
+    CASE(TestLocalizedSelectionPanel),
     CASE(TestPanelLocked),
     CASE(TestStakeConvertPanel),
     CASE(TestReversePickLevel),
@@ -6154,6 +6442,7 @@ static const Case kCases[] = {
     CASE(TestOpacity),
     CASE(TestBankDock),
     CASE(TestBankResizeAndSurveyPanel),
+    CASE(TestAddToDrafts),
     CASE(TestEditNoneAndCancel),
     CASE(TestManualHeightDisplay),
     CASE(TestKeysCardLayer),

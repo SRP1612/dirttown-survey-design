@@ -43,7 +43,7 @@ class BetaTests(unittest.TestCase):
                 z.writestr("mods/survey_design/survey_design.dll" if edition == "Plugin"
                            else f"SurveyDesign-{edition}-B001-123/version.dll", data)
         sums = ("\n".join(beta.policy.checksums(sorted(self.downloads.iterdir()))) + "\n").encode()
-        (self.downloads / "SHA256SUMS").write_bytes(sums)
+        (self.build / "SHA256SUMS").write_bytes(sums)
         (self.build / "manifest.json").write_text(json.dumps(dict(
             beta="B001", revision=REV, source_sha256=beta.digest(b"private"),
             sums_sha256=beta.digest(sums), dll_sha256=dlls)))
@@ -109,6 +109,22 @@ class BetaTests(unittest.TestCase):
                          sorted(p.name for p in self.downloads.iterdir()))
         with self.assertRaises(ValueError):
             beta.stage(self.build, self.shared)
+
+    def test_legacy_checksums_stay_local_when_staging(self):
+        (self.build / "SHA256SUMS").rename(self.downloads / "SHA256SUMS")
+        beta.stage(self.build, self.shared)
+        self.assertEqual({p.name for p in (self.shared / "B001").iterdir()},
+                         {"START-HERE.txt", "WHATS-NEW.txt",
+                          *(beta.archive_name("B001", e) for e in beta.EDITIONS)})
+
+    def test_private_checksums_are_still_required(self):
+        checksum = self.build / "SHA256SUMS"
+        checksum.write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            beta.verify(self.build)
+        checksum.unlink()
+        with self.assertRaisesRegex(ValueError, "missing"):
+            beta.verify(self.build)
 
     def test_unreviewed_or_changed_packages_are_blocked(self):
         extra = self.downloads / "debug.jsonl"

@@ -10,33 +10,38 @@
 
 [Watch the 16-second reel](docs/media/worksite.mp4) · [Close a loop](docs/GUIDE.md#loop-roads-ctrlnum7) · [Narrow one leg on foot](docs/GUIDE.md#adjust-one-leg-on-foot) · [Ride the lakeside route](docs/media/ride.mp4)
 
+## Standalone or Complete?
+
+**Choose one edition per PC.** Both include every S&D tool and work with Steam Workshop mods.
+
+- **Standalone** for S&D alone or mods that Dirt Town loads directly.
+- **Complete** if another mod needs Dirt Town Mod Loader. It includes the loader.
+
+**Playing multiplayer?** Each player who wants S&D downloads their own copy. Never exchange `version.dll`. On public 1.1.0.0, [send a read-only `.sdsync` snapshot](docs/GUIDE.md#send-or-open-a-multiplayer-snapshot).
+
+**Testing a private beta?** Check the number with **Ctrl+End**. From B015, **Ctrl+Shift+Home** cycles [Full, Lite and Minimap only](docs/GUIDE.md#survey-slip). **Ctrl+Home** hides or restores the slip. Steam crews on the same beta can try [File > Auto sync](docs/GUIDE.md#automatic-sync-on-steam) in Game stakes. From B014, use the online guide linked in `START-HERE.txt` and check `WHATS-NEW.txt` for your build.
+
+**New in B016.** Press **Ctrl+F2** past Lines only to [follow the centreline](docs/GUIDE.md#detail-modes-ctrlf2), then again to see cut and fill. For a delivery, select two points on an open road and open [Quantities > Earthwork report](docs/GUIDE.md#earthwork-report). The [Simplified Chinese preview](docs/GUIDE.md#map-settings) now covers more map controls and survey readings.
+
+**Private beta B019.** After a pass, open [Quantities](docs/GUIDE.md#check-what-is-left-after-a-pass) and read **Ground change beyond tolerance**. A narrow strip can fall between samples. Choose **Refresh quantities** even if the count is zero.
+
+### Install Standalone or Complete
+
+1. Close Dirt Town. In Downloads, right-click the ZIP and choose **Extract All**.
+2. In Steam, right-click **Dirt Town > Manage > Browse local files**.
+3. **Updating or already see `version.dll`?** Stop. Follow the update steps in `README.txt`. Never overwrite it.
+4. Copy **only `version.dll`** from the extracted folder next to `dirttown.exe`. Leave the ZIP and folder in Downloads.
+5. Load a site and press **Ctrl+M** to open the map.
+
+**Downloaded the [plugin only](docs/GUIDE.md#regular-plugin)?** With a compatible loader, put the **unopened plugin ZIP** in the game's `mods` folder. Skip this if you chose Standalone or Complete.
+
+Requires Dirt Town 0.2.0 public build `8bc760ee0dcf` (Steam 27535554). [Civil 3D tools](tools/README.md) are optional.
+
 ## Before opening an old save
 
 **Old save? Test a copy first.** Dirt Town can autosave wooden stake edits. S&D writes its projects separately. Restoring the game save alone can leave a newer road on older terrain.
 
 Close Dirt Town. Back up the save, old mod, `mod_configs\survey_design.ini`, all of `mod_configs\survey_design\` and any custom output folder. Restore them together. [Upgrade from 0.9.3.3](docs/GUIDE.md#upgrade-from-0933) · [Recover a project](docs/GUIDE.md#recover-a-project)
-
-## Standalone or Complete?
-
-**Install one edition.** Both give you every S&D tool, the same settings and both point modes (Game stakes and experimental S&D points). Both work with Steam Workshop mods. Check whether any of your other mods require Dirt Town Mod Loader.
-
-| What other mods do you use? | Which edition should you install? |
-|---|---|
-| A mod that requires Dirt Town Mod Loader | [**Complete**](docs/GUIDE.md#sd-complete). Includes Dirt Town Mod Loader 4.1.1 for compatible plugins. F10 is on by default on a fresh install. |
-| No other mods, or only mods that Dirt Town loads directly | [**Standalone**](docs/GUIDE.md#standalone). For Nexus mods, follow the author’s instructions for installing without Mod Loader. |
-
-Both require Dirt Town 0.2.0 public build `8bc760ee0dcf` (Steam 27535554). Neither needs a separate loader or S&D plugin.
-
-The [regular plugin](docs/GUIDE.md#regular-plugin) needs a loader that supports native plugins on this exact build. Dirt Town Mod Loader 4.1.1 supports this build. [Civil 3D tools](tools/README.md) are optional.
-
-### Install Standalone or Complete
-
-1. Close Dirt Town and extract one ZIP to Downloads.
-2. In Steam, right-click **Dirt Town > Manage > Browse local files**.
-3. Copy only `version.dll` from the extracted folder beside `dirttown.exe`. **Never overwrite an existing DLL.** If one is already there, follow the update steps in the ZIP's `README.txt` first.
-4. Load a site and press **Ctrl+M** for the map. S&D creates its folders automatically.
-
-For older downloads with a scripted installer, follow the instructions included with that build.
 
 ## Quick start on a new solo site
 

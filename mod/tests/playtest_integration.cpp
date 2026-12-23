@@ -348,7 +348,7 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
         const auto measure=[] {
             VolumesKey();
             while (g_vol.Running())
-                g_vol.Step([](float x,float z,float* y){ return OriginalGround(0,x,z,y); },10000);
+                g_vol.Step([](float x,float z,float* y){ return OriginalGround(x,z,y); },10000);
             const auto total=g_vol.Result().total;
             VolumesKey();
             return total;
@@ -394,8 +394,8 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
             ApplySetting("cut slope","2");
             REQUIRE(strstr(g_hud.msg,"Close snapshot") && g_cutSlope==3.5);
             float height=0;
-            REQUIRE(OriginalGround(0,3,3,&height) && height==12);
-            REQUIRE(!OriginalGround(0,0,0,&height)); // guest has a value but host has a gap
+            REQUIRE(OriginalGround(3,3,&height) && height==12);
+            REQUIRE(!OriginalGround(0,0,&height)); // guest has a value but host has a gap
             const auto guestTotal=measure();
             REQUIRE(guestTotal.cut==hostTotal.cut && guestTotal.fill==hostTotal.fill &&
                     guestTotal.cutTonnes==hostTotal.cutTonnes && guestTotal.missing==hostTotal.missing);
@@ -458,7 +458,7 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
             RefreshSyncQuantities();
             REQUIRE(g_map.cfDirty && g_volOn && g_vol.Running() && g_volSync==coop::QuantityKey());
             float height=0;
-            REQUIRE(!OriginalGround(0,0,0,&height));
+            REQUIRE(!OriginalGround(0,0,&height));
             VolumesKey();
             REQUIRE(!g_volOn);
             const auto actual=g_projSig;

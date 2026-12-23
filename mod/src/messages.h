@@ -322,7 +322,9 @@ inline constexpr Message MapEnterNumbers{{"Number fields: type a value and press
 inline constexpr Message SlipMapKeys{{"Map: {0}   Keys: {1}", "\345\234\260\345\233\276\357\274\232{0}   \346\214\211\351\224\256\357\274\232{1}"}};
 inline constexpr Message SlipUnbound{{"unbound", "\346\234\252\347\273\221\345\256\232"}};
 inline constexpr Message SlipNumLock{{"Num Lock is off; numpad bindings may not work.", "Num Lock \345\267\262\345\205\263\351\227\255\357\274\214\345\260\217\351\224\256\347\233\230\346\214\211\351\224\256\345\217\257\350\203\275\346\227\240\346\225\210\343\200\202"}};
-inline constexpr Message SlipMouse{{"Esc: unlock mouse", "Esc\357\274\232\350\247\243\351\224\201\351\274\240\346\240\207"}};
+inline constexpr Message SlipMapDetails{{"More details on the S&D map", "\346\233\264\345\244\232\344\277\241\346\201\257\350\247\201 S&D \345\234\260\345\233\276"}};
+inline constexpr Message SlipUseSummary{{"{0} for summary", "\346\214\211 {0} \346\230\276\347\244\272\346\221\230\350\246\201"}};
+inline constexpr Message SlipHideQuantities{{"{0} to hide quantities", "\346\214\211 {0} \351\232\220\350\227\217\345\267\245\347\250\213\351\207\217"}};
 inline constexpr Message SlipSource{{"DESIGN SOURCE", "\350\256\276\350\256\241\346\235\245\346\272\220"}};
 inline constexpr Message SlipMultiplayer{{"Multiplayer", "\345\244\232\344\272\272\346\270\270\346\210\217"}};
 inline constexpr Message SlipProject{{"PROJECT", "\351\241\271\347\233\256"}};
@@ -374,6 +376,34 @@ inline constexpr Message QtyHostTolerance{{"Host tolerance {0} {1}", "\344\270\2
 inline constexpr Message QtyInchesTip{{"Click to increase tolerance by 0.394 in, right-click to decrease.", "\345\267\246\351\224\256\347\202\271\345\207\273\345\260\206\345\205\201\350\256\270\345\201\217\345\267\256\345\242\236\345\244\247 0.394 in\357\274\214\345\217\263\351\224\256\347\202\271\345\207\273\345\210\231\345\207\217\345\260\217\347\233\270\345\220\214\346\225\260\345\200\274\343\200\202"}};
 inline constexpr Message QtyMetricTip{{"The tolerance UNFINISHED and the quantities use: click for 1 cm more, right-click for 1 cm less.", "\346\234\252\350\276\276\346\240\207\345\214\272\345\237\237\345\222\214\345\267\245\347\250\213\351\207\217\350\256\241\347\256\227\345\205\261\347\224\250\346\255\244\345\205\201\350\256\270\345\201\217\345\267\256\343\200\202\345\267\246\351\224\256\347\202\271\345\207\273\345\242\236\345\244\247 1 cm\357\274\214\345\217\263\351\224\256\347\202\271\345\207\273\345\207\217\345\260\217 1 cm\343\200\202"}};
 inline constexpr Message QtyRefresh{{"Refresh quantities", "\345\210\267\346\226\260\345\267\245\347\250\213\351\207\217"}};
+inline constexpr Message QtyReport{{"Earthwork report", "\345\234\237\346\226\271\345\267\245\347\250\213\351\207\217\346\212\245\345\221\212"}};
+inline constexpr Message QtyReportTip{{"Cut, fill and estimated tonnes for the project or two selected points on an open road.", "\346\237\245\347\234\213\346\225\264\344\270\252\351\241\271\347\233\256\346\210\226\345\220\214\344\270\200\346\235\241\346\234\252\351\227\255\345\220\210\351\201\223\350\267\257\344\270\212\344\270\244\344\270\252\351\200\211\345\256\232\347\202\271\344\271\213\351\227\264\347\232\204\346\214\226\346\226\271\343\200\201\345\241\253\346\226\271\345\222\214\344\274\260\347\256\227\345\220\250\346\225\260\343\200\202"}};
+inline constexpr Message QtyReportProject{{"Whole project", "\346\225\264\344\270\252\351\241\271\347\233\256"}};
+inline constexpr Message QtyReportSection{{"Road section", "\351\201\223\350\267\257\345\214\272\346\256\265"}};
+inline constexpr Message QtyReportSelect{{"For a section, select one point and {0}+click another on the same open road.", "\350\246\201\346\237\245\347\234\213\345\214\272\346\256\265\357\274\214\350\257\267\345\234\250\345\220\214\344\270\200\346\235\241\346\234\252\351\227\255\345\220\210\351\201\223\350\267\257\344\270\212\351\200\211\344\270\255\344\270\200\344\270\252\347\202\271\357\274\214\345\206\215\346\214\211\344\275\217 {0} \347\202\271\345\207\273\345\217\246\344\270\200\344\270\252\347\202\271\343\200\202"}};
+inline constexpr Message QtyReportEmpty{{"No points to measure.", "\346\262\241\346\234\211\345\217\257\346\265\213\351\207\217\347\232\204\347\202\271\343\200\202"}};
+inline constexpr Message QtyReportRunning{{"Measuring cut and fill...", "\346\255\243\345\234\250\346\265\213\347\256\227\346\214\226\346\226\271\345\222\214\345\241\253\346\226\271\342\200\246"}};
+inline constexpr Message QtyReportStale{{"Design changed. Refresh quantities to remeasure.", "\350\256\276\350\256\241\345\267\262\346\233\264\346\224\271\343\200\202\350\257\267\345\210\267\346\226\260\345\267\245\347\250\213\351\207\217\344\273\245\351\207\215\346\226\260\346\265\213\347\256\227\343\200\202"}};
+inline constexpr Message QtyReportRefresh{{"Choose Refresh quantities to measure the design.", "\350\257\267\351\200\211\346\213\251\342\200\234\345\210\267\346\226\260\345\267\245\347\250\213\351\207\217\342\200\235\344\273\245\346\265\213\347\256\227\350\256\276\350\256\241\345\267\245\347\250\213\351\207\217\343\200\202"}};
+inline constexpr Message QtyReportLostSection{{"The selected road section is no longer available.", "\346\211\200\351\200\211\351\201\223\350\267\257\345\214\272\346\256\265\345\267\262\344\270\215\345\217\257\347\224\250\343\200\202"}};
+inline constexpr Message QtyReportEndpoints{{"{0} to {1}  |  {2}", "{0} \350\207\263 {1}  |  {2}"}};
+inline constexpr Message QtyReportMissingEndpoints{{"Cannot locate both endpoints along this road. Try another pair.", "\346\227\240\346\263\225\345\234\250\350\277\231\346\235\241\351\201\223\350\267\257\344\270\212\345\256\232\344\275\215\344\270\244\344\270\252\347\253\257\347\202\271\343\200\202\350\257\267\345\217\246\351\200\211\344\270\200\345\257\271\347\202\271\343\200\202"}};
+inline constexpr Message QtyReportSummary{{"Fill left  {0}    |    {1}    |    {2}% on grade", "\345\211\251\344\275\231\345\241\253\346\226\271  {0}    |    {1}    |    \345\267\262\350\276\276\346\240\207\351\253\230 {2}%"}};
+inline constexpr Message QtyReportNoGround{{"No usable ground readings inside this footprint. Try a longer section or refresh the survey.", "\350\256\276\350\256\241\350\214\203\345\233\264\345\206\205\346\262\241\346\234\211\345\217\257\347\224\250\347\232\204\345\234\260\351\235\242\350\257\273\346\225\260\343\200\202\350\257\267\345\260\235\350\257\225\351\200\211\346\213\251\346\233\264\351\225\277\347\232\204\345\214\272\346\256\265\346\210\226\345\210\267\346\226\260\346\265\213\351\207\217\343\200\202"}};
+inline constexpr Message QtyReportDensity{{"Estimated metric tonnes at {0}. No allowance for compaction or bulking.", "\346\214\211 {0} \344\274\260\347\256\227\345\220\250\346\225\260\357\274\214\346\234\252\350\256\241\345\205\245\345\216\213\345\256\236\346\210\226\346\235\276\346\226\271\350\206\250\350\203\200\343\200\202"}};
+inline constexpr Message QtyReportGrade{{"Finished grade", "\350\256\276\350\256\241\345\256\214\346\210\220\351\235\242"}};
+inline constexpr Message QtyReportCutVolume{{"Cut {0}", "\346\214\226\346\226\271 {0}"}};
+inline constexpr Message QtyReportFillVolume{{"Fill {0}", "\345\241\253\346\226\271 {0}"}};
+inline constexpr Message QtyReportCutMass{{"Cut ({0})", "\346\214\226\346\226\271\357\274\210{0}\357\274\211"}};
+inline constexpr Message QtyReportFillMass{{"Fill ({0})", "\345\241\253\346\226\271\357\274\210{0}\357\274\211"}};
+inline constexpr Message QtyReportOnGrade{{"On grade %", "\350\276\276\346\240\207\347\216\207 %"}};
+inline constexpr Message QtyReportOriginal{{"Original", "\345\210\235\345\247\213\345\267\245\347\250\213\351\207\217"}};
+inline constexpr Message QtyReportRemaining{{"Remaining", "\345\211\251\344\275\231\345\267\245\347\250\213\351\207\217"}};
+inline constexpr Message QtyReportBalanced{{"Cut and fill balance within {0}.", "\346\214\226\345\241\253\346\226\271\345\207\200\345\267\256\345\234\250 {0} \344\273\245\345\206\205\343\200\202"}};
+inline constexpr Message QtyReportBringIn{{"Net to bring in  {0} if all cut is reused", "\350\213\245\346\211\200\346\234\211\346\214\226\346\226\271\345\235\207\347\224\250\344\272\216\345\233\236\345\241\253\357\274\214\351\234\200\345\207\200\350\277\220\345\205\245 {0}"}};
+inline constexpr Message QtyReportHaulAway{{"Net to haul away  {0} if all cut is reused", "\350\213\245\346\214\226\346\226\271\345\260\275\351\207\217\347\224\250\344\272\216\345\233\236\345\241\253\357\274\214\351\234\200\345\207\200\350\277\220\345\207\272 {0}"}};
+inline constexpr Message QtyReportElements{{"Remaining by element", "\346\214\211\350\246\201\347\264\240\345\210\227\345\207\272\347\232\204\345\211\251\344\275\231\345\267\245\347\250\213\351\207\217"}};
+inline constexpr Message QtyReportIncomplete{{"* Missing readings or clipped slopes. Totals may be low.", "* \346\234\211\347\274\272\346\265\213\350\257\273\346\225\260\346\210\226\350\276\271\345\235\241\350\242\253\346\210\252\346\226\255\343\200\202\346\200\273\351\207\217\345\217\257\350\203\275\345\201\217\344\275\216\343\200\202"}};
 inline constexpr Message QtyPointCounts{{"POINT QUANTITIES", "\350\256\276\350\256\241\347\202\271\346\225\260\351\207\217"}};
 inline constexpr Message QtyStakeCounts{{"STAKE QUANTITIES", "\346\240\207\346\241\251\346\225\260\351\207\217"}};
 inline constexpr Message QtyNoPoints{{"No S&D points placed.", "\345\260\232\346\234\252\346\224\276\347\275\256 S&D \350\256\276\350\256\241\347\202\271\343\200\202"}};
@@ -387,6 +417,11 @@ inline constexpr Message QtyRecomputing{{"Recomputing quantities...", "\346\255\
 inline constexpr Message QtyStale{{"Quantities are stale. Use Refresh quantities to remeasure.", "\345\267\245\347\250\213\351\207\217\345\267\262\350\277\207\346\234\237\343\200\202\350\257\267\351\200\211\346\213\251\342\200\234\345\210\267\346\226\260\345\267\245\347\250\213\351\207\217\342\200\235\351\207\215\346\226\260\346\265\213\351\207\217\343\200\202"}};
 inline constexpr Message QtyOriginal{{"Site original cut {0} fill {1} {2}", "\345\205\250\345\234\272\345\210\235\345\247\213\346\214\226\346\226\271 {0}\357\274\214\345\241\253\346\226\271 {1} {2}"}};
 inline constexpr Message QtyBalance{{"Remaining cut {0} fill {1} net {2} {3}", "\345\211\251\344\275\231\346\214\226\346\226\271 {0}\357\274\214\345\241\253\346\226\271 {1}\357\274\214\345\207\200\346\226\271\351\207\217 {2} {3}"}};
+inline constexpr Message QtyCoverage{{"Original footprint surveyed {0}%", "\345\216\237\345\247\213\345\234\260\351\235\242\346\265\213\351\207\217\350\246\206\347\233\226\347\216\207 {0}%"}};
+inline constexpr Message QtyAge{{"Remaining measured {0} s ago", "\345\211\251\344\275\231\345\267\245\347\250\213\351\207\217\346\265\213\344\272\216 {0} \347\247\222\345\211\215"}};
+inline constexpr Message QtyCheck{{"Ground change beyond tolerance ({0}/{1} checked)", "\345\234\260\351\235\242\351\253\230\347\250\213\345\217\230\345\214\226\350\266\205\345\207\272\345\205\201\350\256\270\345\201\217\345\267\256\347\232\204\351\207\207\346\240\267\347\202\271\344\270\272 {0}/{1}"}};
+inline constexpr Message QtyCheckMissing{{"Samples unavailable for recheck ({0})", "\346\227\240\346\263\225\345\244\215\346\265\213\347\232\204\351\207\207\346\240\267\347\202\271\346\225\260\344\270\272 {0}"}};
+inline constexpr Message QtyNoCheck{{"No ground samples available for comparison", "\346\262\241\346\234\211\345\217\257\344\276\233\346\257\224\350\276\203\347\232\204\345\234\260\351\235\242\351\207\207\346\240\267\347\202\271"}};
 inline constexpr Message QtyOriginalMissing{{"Original footprint missing {0}%", "\345\216\237\345\247\213\345\234\260\351\235\242\345\234\250\350\256\276\350\256\241\350\214\203\345\233\264\345\206\205\347\274\272\346\265\213 {0}%"}};
 inline constexpr Message QtyProgress{{"Footprint complete {0}% | missing {1}%", "\350\256\276\350\256\241\350\214\203\345\233\264\345\206\205\345\267\262\350\276\276\346\240\207 {0}% | \347\274\272\346\265\213 {1}%"}};
 inline constexpr Message QtyFeatureOriginal{{"{0} original {1} / {2} {3}", "{0} \345\210\235\345\247\213\346\214\226\346\226\271 {1} / \345\241\253\346\226\271 {2} {3}"}};
@@ -1379,6 +1414,8 @@ inline constexpr Message UiSayPlantInGameThePlanChanged{{"Plant in game: the pla
 inline constexpr Message UiSayChooseAnUnlockedSDElement{{"Choose an unlocked S&D element.", "\350\257\267\351\200\211\346\213\251\346\234\252\351\224\201\345\256\232\347\232\204 S&D \350\246\201\347\264\240\343\200\202"}};
 inline constexpr Message UiSayRoadSectionChangedPreviewAgainIn{{"Road section changed. Preview again in Pads.", "\350\267\257\346\256\265\345\267\262\345\217\230\345\214\226\343\200\202\350\257\267\345\234\250\342\200\234\345\234\272\345\235\252\342\200\235\344\270\255\351\207\215\346\226\260\351\242\204\350\247\210\343\200\202"}};
 inline constexpr Message UiSaySelectionChangedPreviewTheCurrentSelection{{"Selection changed. Preview the current selection in Pads.", "\351\200\211\346\213\251\345\267\262\345\217\230\345\214\226\343\200\202\350\257\267\345\234\250\342\200\234\345\234\272\345\235\252\342\200\235\344\270\255\351\242\204\350\247\210\345\275\223\345\211\215\351\200\211\346\213\251\343\200\202"}};
+inline constexpr Message UiSayNoSDPointSelected{{"No S&D point selected", "\346\234\252\351\200\211\346\213\251 S&D \350\256\276\350\256\241\347\202\271"}};
+inline constexpr Message UiSayNoStakeSelected{{"No stake selected", "\346\234\252\351\200\211\346\213\251\346\240\207\346\241\251"}};
 inline constexpr Message UiSayDeleteStickNeedsLiveSticksAnd{{"Delete stick: needs live sticks and the game's stick edit", "\345\210\240\351\231\244\346\240\207\346\241\251\351\234\200\350\246\201\345\256\236\346\227\266\346\240\207\346\241\251\345\222\214\346\270\270\346\210\217\346\240\207\346\241\251\347\274\226\350\276\221\345\212\237\350\203\275"}};
 inline constexpr Message UiSayEditingWorksOnTheGameS{{"Editing works on the game's sticks: set stakeout from = sticks", "\347\274\226\350\276\221\346\270\270\346\210\217\346\240\207\346\241\251\351\234\200\350\246\201\350\256\276\347\275\256 stakeout from = sticks"}};
 inline constexpr Message UiSayRampSelectARoadStickFirst{{"Ramp: select a road stick first", "\345\235\241\351\201\223\357\274\232\350\257\267\345\205\210\351\200\211\346\213\251\351\201\223\350\267\257\346\240\207\346\241\251"}};
@@ -2539,6 +2576,8 @@ inline constexpr Message ResultKeptValue{{"Setting refused: {0}: {1} (kept {2})"
 inline constexpr Message ResultWidthLimit{{"Roadway width limited to {0}.", "\350\267\257\351\235\242\345\256\275\345\272\246\345\267\262\351\231\220\345\210\266\344\270\272 {0}\343\200\202"}};
 inline constexpr Message ResultWidthBelow{{"Roadway width set to {0}. Below the recommended minimum of 1 m.", "\350\267\257\351\235\242\345\256\275\345\272\246\345\267\262\350\256\276\344\270\272 {0}\357\274\214\344\275\216\344\272\216\345\273\272\350\256\256\347\232\204\346\234\200\345\260\217\345\200\274 1 m\343\200\202"}};
 inline constexpr Message PropOrder{{"{0} of {1}", "\347\254\254 {0} \344\270\252\357\274\214\345\205\261 {1} \344\270\252"}};
+inline constexpr Message PropEditPrompt{{"Choose Edit to change the design.", "\351\200\211\346\213\251\342\200\234\347\274\226\350\276\221\342\200\235\344\273\245\346\233\264\346\224\271\350\256\276\350\256\241\343\200\202"}};
+inline constexpr Message PropDockTip{{"Drag to move Properties. Double-click to dock.", "\346\213\226\345\212\250\344\273\245\347\247\273\345\212\250\345\261\236\346\200\247\351\235\242\346\235\277\343\200\202\345\217\214\345\207\273\345\217\257\345\260\206\351\235\242\346\235\277\345\201\234\351\235\240\345\233\236\345\216\237\344\275\215\343\200\202"}};
 inline constexpr Message PropLoose{{"unlinked (auto-snap off)", "\345\267\262\346\226\255\345\274\200\357\274\210\350\207\252\345\212\250\345\220\270\351\231\204\345\205\263\351\227\255\357\274\211"}};
 inline constexpr Message PropChain{{"manual  chain {0}{1}", "\346\211\213\345\212\250  \350\267\257\345\276\204 {0}{1}"}};
 inline constexpr Message PropLoop{{" (loop)", "\357\274\210\351\227\255\345\220\210\357\274\211"}};
@@ -3172,6 +3211,7 @@ inline constexpr Message captions[] = {
     UiRejectNewRoad,
     UiMapNext,
     UiPassNextPass,
+    UiSayNoSDPointSelected,
     UiRejectNoChange,
     UiExtraNoControllerDetectedConnectOneOr,
     UiWheelNoCurveRingOnAnotherVisible,
@@ -3191,6 +3231,7 @@ inline constexpr Message captions[] = {
     UiTrackNoPreviousMachineOnThisSite,
     UiRejectNoRoomForOverlappingEndStakes,
     UiRadialNoRoomForThisStakeHere,
+    UiSayNoStakeSelected,
     UiActionsNonePlacementOff,
     UiImportNoneYetPutADtdesignFile,
     UiOwnersNotInASessionThisTakes,

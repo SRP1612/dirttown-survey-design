@@ -43,11 +43,44 @@ settings = ["volumes","cut slope","fill slope","slope reach m"]
 tests = ["mod/tests/volumes_test.cpp","mod/tests/mapview_test.cpp","mod/tests/slip_volumes_integration.cpp"]
 
 [[case]]
+id = "survey.report"
+title = "Compare whole-project earthwork"
+example = "With a road and a pad, clear the selection and turn volumes off. Open Quantities > Earthwork report. Compare Whole project with the detailed slip at the same tolerance. With layers off, check Quantities at Fit, then pan, zoom and toggle Unfinished without grading. Compare before and after a grading pass, refresh five times, then try a survey gap and a design edit. Switch volume units and restore them."
+expect = "Measurement starts on opening. Original and remaining cut and fill agree with the slip within rounding. Each road and pad has its own On grade % in Remaining by element. Divide on-grade footprint cells by measured footprint cells, excluding gaps and side slopes. Show a dash when no footprint is measured. Changing volume units leaves the percentages unchanged. Tonnes use the displayed density and stay unchanged when switching volume units. Check net haul direction assuming reuse. Missing readings are flagged. Original stays fixed across refreshes and excludes survey gaps after a design edit. Remaining age restarts on completion. Ground change compares fixed footprint heights with the last Remaining measurement. On unchanged terrain with the same readings, zoom, pan and layer toggles keep both counts stable. Count rises or falls beyond tolerance, exclude unavailable reads and reset the baseline on refresh."
+ui = "Show survey coverage, measurement age, ground change and unavailable samples in Quantities, then Whole project with totals, road and pad percentages, units and density. Check an unmeasured row and a measured zero. Check the smallest map size and scroll to the last element. Repeat in zh-CN. Compare the menu entry, report title, actions, section instructions, headings and net haul direction. Keep warning punctuation with the surrounding text and preserve names, IDs, amounts and units."
+guide = "Earthwork report"
+events = ["ToggleVolumes"]
+settings = ["volumes","volume units","language"]
+tests = ["mod/tests/mapview_test.cpp","mod/tests/volumes_test.cpp","mod/tests/slip_volumes_integration.cpp","mod/tests/test_guide_test.cpp"]
+
+[[case]]
+id = "survey.window"
+title = "Review earthwork while navigating the map"
+example = "Open Earthwork report. Drag its title aside, pan, zoom and toggle Focus. Collapse and restore the report. With placement off, select two points on the same open road and switch to Road section. Clear the pair and close the report."
+expect = "The report stays above the map during navigation. Moving and collapsing it leave the design and selection alone. A changed selection updates section availability and never leaves stale totals. Close dismisses only the report. Closing the map dismisses it too."
+ui = "Show the moved window over a panned map, its collapsed title and the restored section controls. Check the window stays reachable at low resolution."
+guide = "Earthwork report"
+events = ["Select"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "survey.section"
+title = "Estimate fill between two road points"
+example = "On a curved open road with fill beyond point 4, stop placement, select point 2 and Ctrl+click point 4. Open Quantities > Earthwork report, compare Whole project and close. Reverse the endpoints. Try a pad, points on different roads and a loop."
+expect = "The valid pair opens Road section. Both orders include the bend and exclude work beyond the ends. Remaining fill uses finished grade. Invalid pairs cannot give a section estimate. Whole project restores site totals and Close leaves geometry and selection unchanged."
+ui = "Capture the selected endpoints, section name and range, remaining fill in volume and tonnes, density and any missing readings. Show the invalid selection guidance."
+guide = "Earthwork report"
+events = ["Select","ToggleVolumes"]
+settings = ["road curves","volumes","volume units"]
+tests = ["mod/tests/mapview_test.cpp","mod/tests/volumes_test.cpp"]
+
+[[case]]
 id = "survey.remaining"
 title = "Check a grading pass"
 example = "On an unchanged design with original and current readings, expand volume details and increase tolerance. Restore it."
 expect = "Wider tolerance cannot reduce completion on identical samples. Missing readings do not count as finished area."
-ui = "Pair original and remaining quantities with completion, tolerance and missing readings. Compare en and zh-CN on the same samples. Check 富余 for surplus cut and 不足 for a shortage, including m³ and yd³."
+ui = "Pair original and remaining quantities with completion, tolerance and missing readings. Compare en and zh-CN on the same samples. Check 富余 for surplus cut and 不足 for a shortage, including m³ and yd³. At 1280 × 800 on foot in Full, select R03.2 and R03.4, close the map and lock the cursor. Capture summary and detail during a notice and after it clears. Repeat with the selection cleared. Show remaining cut and fill, completion and all three warnings through the last glyph. Keep the selected point, distance, bearing, design height and HERE visible in summary. Check the hide and return-to-summary hints with default and changed volumes keys and the map fallback when unbound. Check scrolling only with the cursor free and the slip unobstructed."
 guide = "Remaining work and grade completion"
 events = ["ToggleVolumes"]
 settings = ["volumes"]

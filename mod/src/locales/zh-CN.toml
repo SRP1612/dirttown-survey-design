@@ -331,7 +331,9 @@ MapEnterNumbers = { source = "Number fields: type a value and press Enter.", tex
 SlipMapKeys = { source = "Map: {0}   Keys: {1}", text = "地图：{0}   按键：{1}" }
 SlipUnbound = { source = "unbound", text = "未绑定" }
 SlipNumLock = { source = "Num Lock is off; numpad bindings may not work.", text = "Num Lock 已关闭，小键盘按键可能无效。" }
-SlipMouse = { source = "Esc: unlock mouse", text = "Esc：解锁鼠标" }
+SlipMapDetails = { source = "More details on the S&D map", text = "更多信息见 S&D 地图" }
+SlipUseSummary = { source = "{0} for summary", text = "按 {0} 显示摘要" }
+SlipHideQuantities = { source = "{0} to hide quantities", text = "按 {0} 隐藏工程量" }
 SlipSource = { source = "DESIGN SOURCE", text = "设计来源" }
 SlipMultiplayer = { source = "Multiplayer", text = "多人游戏" }
 SlipProject = { source = "PROJECT", text = "项目" }
@@ -385,6 +387,36 @@ QtyHostTolerance = { source = "Host tolerance {0} {1}", text = "主机允许偏�
 QtyInchesTip = { source = "Click to increase tolerance by 0.394 in, right-click to decrease.", text = "左键点击将允许偏差增大 0.394 in，右键点击则减小相同数值。" }
 QtyMetricTip = { source = "The tolerance UNFINISHED and the quantities use: click for 1 cm more, right-click for 1 cm less.", text = "未达标区域和工程量计算共用此允许偏差。左键点击增大 1 cm，右键点击减小 1 cm。" }
 QtyRefresh = { source = "Refresh quantities", text = "刷新工程量" }
+# Earthwork report window, scope controls, result states and estimates.
+QtyReport = { source = "Earthwork report", text = "土方工程量报告" }
+QtyReportTip = { source = "Cut, fill and estimated tonnes for the project or two selected points on an open road.", text = "查看整个项目或同一条未闭合道路上两个选定点之间的挖方、填方和估算吨数。" }
+QtyReportProject = { source = "Whole project", text = "整个项目" }
+QtyReportSection = { source = "Road section", text = "道路区段" }
+QtyReportSelect = { source = "For a section, select one point and {0}+click another on the same open road.", text = "要查看区段，请在同一条未闭合道路上选中一个点，再按住 {0} 点击另一个点。" }
+QtyReportEmpty = { source = "No points to measure.", text = "没有可测量的点。" }
+QtyReportRunning = { source = "Measuring cut and fill...", text = "正在测算挖方和填方…" }
+QtyReportStale = { source = "Design changed. Refresh quantities to remeasure.", text = "设计已更改。请刷新工程量以重新测算。" }
+QtyReportRefresh = { source = "Choose Refresh quantities to measure the design.", text = "请选择“刷新工程量”以测算设计工程量。" }
+QtyReportLostSection = { source = "The selected road section is no longer available.", text = "所选道路区段已不可用。" }
+QtyReportEndpoints = { source = "{0} to {1}  |  {2}", text = "{0} 至 {1}  |  {2}" }
+QtyReportMissingEndpoints = { source = "Cannot locate both endpoints along this road. Try another pair.", text = "无法在这条道路上定位两个端点。请另选一对点。" }
+QtyReportSummary = { source = "Fill left  {0}    |    {1}    |    {2}% on grade", text = "剩余填方  {0}    |    {1}    |    已达标高 {2}%" }
+QtyReportNoGround = { source = "No usable ground readings inside this footprint. Try a longer section or refresh the survey.", text = "设计范围内没有可用的地面读数。请尝试选择更长的区段或刷新测量。" }
+QtyReportDensity = { source = "Estimated metric tonnes at {0}. No allowance for compaction or bulking.", text = "按 {0} 估算吨数，未计入压实或松方膨胀。" }
+QtyReportGrade = { source = "Finished grade", text = "设计完成面" }
+QtyReportCutVolume = { source = "Cut {0}", text = "挖方 {0}" }
+QtyReportFillVolume = { source = "Fill {0}", text = "填方 {0}" }
+QtyReportCutMass = { source = "Cut ({0})", text = "挖方（{0}）" }
+QtyReportFillMass = { source = "Fill ({0})", text = "填方（{0}）" }
+QtyReportOnGrade = { source = "On grade %", text = "达标率 %" }
+QtyReportOriginal = { source = "Original", text = "初始工程量" }
+QtyReportRemaining = { source = "Remaining", text = "剩余工程量" }
+QtyReportBalanced = { source = "Cut and fill balance within {0}.", text = "挖填方净差在 {0} 以内。" }
+QtyReportBringIn = { source = "Net to bring in  {0} if all cut is reused", text = "若所有挖方均用于回填，需净运入 {0}" }
+QtyReportHaulAway = { source = "Net to haul away  {0} if all cut is reused", text = "若挖方尽量用于回填，需净运出 {0}" }
+QtyReportElements = { source = "Remaining by element", text = "按要素列出的剩余工程量" }
+QtyReportIncomplete = { source = "* Missing readings or clipped slopes. Totals may be low.", text = "* 有缺测读数或边坡被截断。总量可能偏低。" }
+
 QtyPointCounts = { source = "POINT QUANTITIES", text = "设计点数量" }
 QtyStakeCounts = { source = "STAKE QUANTITIES", text = "标桩数量" }
 QtyNoPoints = { source = "No S&D points placed.", text = "尚未放置 S&D 设计点。" }
@@ -398,6 +430,11 @@ QtyRecomputing = { source = "Recomputing quantities...", text = "正在重新计
 QtyStale = { source = "Quantities are stale. Use Refresh quantities to remeasure.", text = "工程量已过期。请选择“刷新工程量”重新测量。" }
 QtyOriginal = { source = "Site original cut {0} fill {1} {2}", text = "全场初始挖方 {0}，填方 {1} {2}" }
 QtyBalance = { source = "Remaining cut {0} fill {1} net {2} {3}", text = "剩余挖方 {0}，填方 {1}，净方量 {2} {3}" }
+QtyCoverage = { source = "Original footprint surveyed {0}%", text = "原始地面测量覆盖率 {0}%" }
+QtyAge = { source = "Remaining measured {0} s ago", text = "剩余工程量测于 {0} 秒前" }
+QtyCheck = { source = "Ground change beyond tolerance ({0}/{1} checked)", text = "地面高程变化超出允许偏差的采样点为 {0}/{1}" }
+QtyCheckMissing = { source = "Samples unavailable for recheck ({0})", text = "无法复测的采样点数为 {0}" }
+QtyNoCheck = { source = "No ground samples available for comparison", text = "没有可供比较的地面采样点" }
 QtyOriginalMissing = { source = "Original footprint missing {0}%", text = "原始地面在设计范围内缺测 {0}%" }
 QtyProgress = { source = "Footprint complete {0}% | missing {1}%", text = "设计范围内已达标 {0}% | 缺测 {1}%" }
 QtyFeatureOriginal = { source = "{0} original {1} / {2} {3}", text = "{0} 初始挖方 {1} / 填方 {2} {3}" }
@@ -1404,6 +1441,8 @@ UiSayPlantInGameThePlanChanged = { source = "Plant in game: the plan changed. Re
 UiSayChooseAnUnlockedSDElement = { source = "Choose an unlocked S&D element.", text = "请选择未锁定的 S&D 要素。" }
 UiSayRoadSectionChangedPreviewAgainIn = { source = "Road section changed. Preview again in Pads.", text = "路段已变化。请在“场坪”中重新预览。" }
 UiSaySelectionChangedPreviewTheCurrentSelection = { source = "Selection changed. Preview the current selection in Pads.", text = "选择已变化。请在“场坪”中预览当前选择。" }
+UiSayNoSDPointSelected = { source = "No S&D point selected", text = "未选择 S&D 设计点" }
+UiSayNoStakeSelected = { source = "No stake selected", text = "未选择标桩" }
 UiSayDeleteStickNeedsLiveSticksAnd = { source = "Delete stick: needs live sticks and the game's stick edit", text = "删除标桩需要实时标桩和游戏标桩编辑功能" }
 UiSayEditingWorksOnTheGameS = { source = "Editing works on the game's sticks: set stakeout from = sticks", text = "编辑游戏标桩需要设置 stakeout from = sticks" }
 UiSayRampSelectARoadStickFirst = { source = "Ramp: select a road stick first", text = "坡道：请先选择道路标桩" }
@@ -2564,6 +2603,8 @@ ResultKeptValue = { source = "Setting refused: {0}: {1} (kept {2})", text = "无
 ResultWidthLimit = { source = "Roadway width limited to {0}.", text = "路面宽度已限制为 {0}。" }
 ResultWidthBelow = { source = "Roadway width set to {0}. Below the recommended minimum of 1 m.", text = "路面宽度已设为 {0}，低于建议的最小值 1 m。" }
 PropOrder = { source = "{0} of {1}", text = "第 {0} 个，共 {1} 个" }
+PropEditPrompt = { source = "Choose Edit to change the design.", text = "选择“编辑”以更改设计。" }
+PropDockTip = { source = "Drag to move Properties. Double-click to dock.", text = "拖动以移动属性面板。双击可将面板停靠回原位。" }
 PropLoose = { source = "unlinked (auto-snap off)", text = "已断开（自动吸附关闭）" }
 PropChain = { source = "manual  chain {0}{1}", text = "手动  路径 {0}{1}" }
 PropLoop = { source = " (loop)", text = "（闭合）" }

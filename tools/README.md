@@ -7,6 +7,8 @@ Press **Ctrl+E** in Dirt Town to export the active layout. Open **File > Files**
 
 **Which file should I send?** Use the same mod version for an editable project. Drawn outlines, interior points and custom colours can require a newer project format. Keep a copy before upgrading. For an experimental read-only co-op view, the host uses **File > Export design**. Guests open the `.sdsync` with **File > Open snapshot** on the same site and compare the revision. Send a new snapshot after edits. The CAD scripts do not read snapshots.
 
+**Steam co-op in the private beta.** With the same beta on both PCs, use Game stakes and check **Ctrl+M > File > Auto sync**. Compare **MATCH** and the revision. For original cut and fill, wait for the same **Original HOST** code in Quantities. Opening or exporting a manual snapshot pauses automatic sync on that PC.
+
 **Ctrl+F6** switches layouts in solo play without copying points. **Ctrl+Insert** previews the newest compatible file in `import\`. Check the source and any replacements before pressing again within 10 seconds to confirm.
 
 ## Choose a tool

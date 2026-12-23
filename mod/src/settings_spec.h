@@ -436,8 +436,8 @@ inline std::string SlipFooter(const std::string& keyMap, const std::string& keyK
     return "Map: " + m + "   Keys: " + k;
 }
 
-inline std::string MouseHintText() {
-    return "Esc: unlock mouse";
+inline std::string SlipMapDetailsText() {
+    return "More details on the S&D map";
 }
 
 inline std::string NumLockWarningText() {

@@ -203,7 +203,7 @@ help = "Imports the newest .dtdesign from the import folder in your output folde
 [[setting]]
 name = "world detail"
 default = "Ctrl+F2"
-help = "Cycle world detail. Focus highlights the selected S&D element or game stake colour and dims the rest. The other modes show everything, points or stakes only, and lines only."
+help = "Cycle world detail through Focus, Everything, Points or Stakes only, Lines only, Alignment only (road centreline) and Road only (centreline and grading ribbon)."
 
 [[setting]]
 name = "show map"
@@ -228,7 +228,7 @@ help = "Cut / fill volumes: auto follows readout units (metric m3, standard yd3)
 [[setting]]
 name = "volumes"
 default = "Ctrl+B"
-help = "Measures cut and fill of every pad and road against the ground (shown on the slip). Again to hide, or to re-measure after the sticks change. With Shift: the slip shows every volume row or just the summary."
+help = "Measure cut and fill on the slip. Press again to hide or remeasure after edits. Hold Shift to switch detail. Open Quantities > Earthwork report on the map for project or road section totals and estimated tonnes."
 
 [[setting]]
 name = "delete stake"

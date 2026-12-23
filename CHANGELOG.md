@@ -6,13 +6,46 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 
 ## Unreleased
 
-- **Simplified Chinese preview (简体中文试行版).** Open **Settings > Units & HUD > Language (pilot)** and choose **zh-CN**. English remains the default and appears for untranslated text or missing characters. Feedback is welcome on [#51](https://github.com/SRP1612/dirttown-survey-design/issues/51).
+**In development after B019**
+
+- **Road sections on joined roads.** The Earthwork report now measures between points on a road whose join curve starts right at the other road's stake. Before, every pair said the endpoints could not be located.
+- **Small screens.** On foot, the Full slip now shows current quantities and warnings above the selected point so you can read the last slope warning without scrolling. When space runs short, the hint shows how to hide quantities or return to summary. If the shortcut is unavailable, it points to the map.
+- **Simplified Chinese preview.** The Earthwork report, group selection headings and notices for clearing S&D points or Game stakes now follow the language setting. Warning text keeps opening and closing punctuation with the words it belongs to.
+
+**Private beta B019**
+
+- **Ground change beyond tolerance.** Quantities checks the same ground locations against the last Remaining measurement at any zoom, even with map layers off. Unavailable readings are reported separately.
+
+**Private beta B018**
+
+- **Progress by road and pad.** In the Earthwork report, choose **Whole project** and read **On grade %** beside each element. Each percentage uses the measured footprint within your chosen tolerance.
+- **Quantity checks.** Refreshing the same design keeps the original survey fixed. Missing original readings stay missing. Check survey coverage, measurement age and sampled differences against the cut and fill map under **Quantities**.
+
+**Private beta B017**
+
+- Drag the Earthwork report beside the map area you want to inspect. Double-click its title to collapse or restore it. Pan, zoom and change the selection without closing the report.
+- In S&D points, **Add to > New road** and **New pad** open the same draft tools as **Draw**. Choose an existing element to add individual points.
+
+**Private beta B016**
+
+- **Clearer road views.** After Lines only, press **Ctrl+F2** once for the yellow centreline and again for the centreline with the cut/fill ribbon. Both hide the straight lines between stakes. The next press returns to Focus.
+- **Earthwork report.** Open **Quantities > Earthwork report** on the map for the whole project. To plan a delivery, click one point and Ctrl+click a second on the same open road before opening the report. See the fill left to finished grade, estimated metric tonnes and how much to bring in if you can reuse the cut.
+
+- **Expanded Simplified Chinese preview (简体中文试行版).** Beyond the B015 pad controls and HERE reading, try Measure, Layers and the survey slip. Open **Settings > Units & HUD > Language (pilot)** and choose **zh-CN**. English remains the default and appears for untranslated text or missing characters. Feedback is welcome on [#51](https://github.com/SRP1612/dirttown-survey-design/issues/51).
   在地图中打开 **Settings > Units & HUD > Language (pilot)**，选择 **zh-CN**。如需切回英语，请选择 **设置 > 单位与 HUD > 语言（试行） > en**。欢迎反馈翻译问题。
 
+**Private betas through B015**
+
+- **Follow the host’s design on Steam (experimental).** Use Game stakes and the same beta on each PC. **Ctrl+M > File > Auto sync** starts on. Check **Design view MATCH** and the revision, then **Ctrl+G** for your colour permissions. Wait for matching **Original HOST** codes before comparing original quantities. Opening or exporting a manual snapshot pauses sync.
+- **Host road edits after autosaves.** A routine autosave should no longer block changes to road width or Unlink. Changing saves can still pause edits.
 - **Host moves and heights reach guests.** While hosting, moving stakes, changing heights, Move All, ramps and Undo in S&D now send the changed colour to everyone, with or without the mod. Before, guests kept the old stakes until that colour was next edited with the game's own stick tool.
 - **Auto sync after someone drops or rejoins (experimental).** A leftover connection no longer blocks later guests, and a guest who reconnects in another slot picks the host's design up again. Auto sync now accepts a downloaded custom map when the guest's folder name differs from the host's. Manual snapshots can still report a site mismatch.
 
-- **Survey slip views.** Ctrl+Shift+Home cycles Full, Lite and Minimap only. Ctrl+Home shows or hides the slip. Check Ctrl+End for your current shortcuts.
+- **Find your road from the cab.** In B015, **Ctrl+Shift+Home** cycles Full, Lite and Minimap only. The earlier **Ctrl+Shift+End** default moves if the new shortcut is free. **Ctrl+Home** hides or restores the slip. Check **Ctrl+End** for your bindings.
+- **Measure before cutting.** Use **Measure** in View or Edit to check rise and grade between two points or follow the length of an entire road, including a loop.
+- **Check a group before moving it.** Shift-drag left from empty ground to add points or right to replace the selection. Review numbers and heights under **Properties > Selected points**.
+- **Check a modded tool in solo play.** Use **Ctrl+F5** while parked to register a setup or review its tracking support. Automatic calibration and boom tests move the tool. Keep clear and use a disposable site. **Ctrl+F5** stops a sweep. **Esc** stops a boom test.
+- **Beta downloads.** From B014, follow the online guide link in START-HERE.txt. The ZIP keeps KEYS.txt and omits the PDF.
 
 - **Bake long roads across colours.** Select one road point or the ends of a section and choose **Auto subdivide** under **Pads**. Review the colours and stake counts before planting. Adjacent pads overlap slightly at the joins. One Undo removes the batch.
 

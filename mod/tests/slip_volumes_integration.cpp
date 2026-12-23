@@ -6,11 +6,37 @@
 
 static void IgnoreLog(const char*, const char*, ...) {}
 
+// Match glyphs in the submitted draw list rather than logging clipped text.
+static bool SlipTextVisible(const ImGuiWindow& window, const l10n::Line& line, float size) {
+    auto* font = line.font ? line.font : ImGui::GetIO().Fonts->Fonts[0];
+    auto* baked = font->GetFontBaked(size);
+    std::vector<ImVec2> glyphs;
+    for (const char* p = line.text.c_str(); *p;) {
+        unsigned int codepoint;
+        p += ImTextCharFromUtf8(&codepoint, p, nullptr);
+        const auto* glyph = baked->FindGlyph(ImWchar(codepoint));
+        if (glyph && glyph->Visible) glyphs.emplace_back(glyph->U0, glyph->V0);
+    }
+    const auto& vertices = window.DrawList->VtxBuffer;
+    const auto& clip = window.InnerClipRect;
+    for (int start = 0; start + 4 * int(glyphs.size()) <= vertices.Size; ++start) {
+        size_t matched = 0;
+        for (const auto uv : glyphs) {
+            const int i = start + 4 * int(matched);
+            const auto& v = vertices[i];
+            if (v.uv.x != uv.x || v.uv.y != uv.y || !clip.Contains(v.pos) || !clip.Contains(vertices[i + 2].pos)) break;
+            ++matched;
+        }
+        if (matched && matched == glyphs.size()) return true;
+    }
+    return false;
+}
+
 int main() {
     static int pressed = 0;
     static int volumeKeyReads = 0;
     static std::vector<std::string> reads;
-    static std::string preset = "3 button", units, volume, languageCode, limiterSetting="hard";
+    static std::string preset = "3 button", units, volume, languageCode, limiterSetting="hard", volumeBinding="Alt+V";
     MLApi api{};
     api.Setting = [](const char*, const char* name, char* out, int n) {
         if (!strcmp(name, "readout units")) snprintf(out, n, "%s", units.c_str());
@@ -35,7 +61,7 @@ int main() {
         reads.push_back(name);
         if (std::strcmp(name, "volumes") == 0) {
             volumeKeyReads++;
-            snprintf(out, size, "Alt+V");
+            snprintf(out, size, "%s", volumeBinding.c_str());
         } else if (!strcmp(name,"cycle slip")) snprintf(out,size,"Ctrl+Shift+Home");
         else if (!strcmp(name,"undo edit")) snprintf(out,size,"F11");
         else if (!strcmp(name,"redo edit")) snprintf(out,size,"F12");
@@ -189,7 +215,7 @@ int main() {
         auto render = [&] {
             for (int i=0; i<4; ++i) {
                 ImGui::NewFrame();
-                DrawSurveySlip(0, slip);
+                DrawSurveySlip(0, slip, false);
                 ImGui::Render();
             }
             return ImGui::FindWindowByName("##survey_design_hud");
@@ -243,6 +269,30 @@ int main() {
         *ground = x < 0 ? 10.02f : 9.f;
         return x < 4;
     }, 1000);
+    REQUIRE(!g_eg.Result().Valid() || g_eg.Result().Empty());
+    float absent = 0;
+    REQUIRE(!OriginalGround(0, 0, &absent));
+    const auto baselineTime = g_vol.Result().completed;
+    for (int pass = 0; pass < 5; ++pass) {
+        g_map.refreshVolumes = g_map.refreshExplicit = true;
+        RefreshMapVolumes();
+        REQUIRE(g_vol.Done() && g_vol.Result().completed == baselineTime && g_volCurrent.Running());
+        REQUIRE(g_volCurrent.Result().probes.empty());
+        while (g_volCurrent.Running()) g_volCurrent.Step([pass](float x, float, float* ground) {
+            *ground = pass == 4 ? (x < 0 ? 10.02f : 9.f) : 10.f;
+            return pass != 4 || x < 4;
+        }, 1000);
+        REQUIRE(g_vol.Result().total.cut == 100 && g_vol.Result().total.fill == 100);
+        if (pass != 4) REQUIRE(g_volCurrent.Result().total.fill == 0);
+    }
+    const auto& measured = g_volCurrent.Result();
+    const auto unchanged = measured.CheckGround([](float x, float, float* y) {
+        *y = x < 0 ? 10.02f : 9.f;
+        return x < 4;
+    }, .03);
+    REQUIRE(unchanged.checked > 0 && unchanged.changed == 0);
+    const auto check = measured.CheckGround([](float, float, float* y) { *y = 10.f; return true; }, .03);
+    REQUIRE(check.checked == unchanged.checked && check.changed > 0 && check.changed < check.checked);
     const auto& original = g_vol.Result().total;
     const auto& current = g_volCurrent.Result().total;
     REQUIRE(original.cut == 100 && original.fill == 100);
@@ -274,7 +324,7 @@ int main() {
         using namespace l10n;
         const Message labels[] = {SlipLite, SlipFull, SlipSurvey, SlipEast, SlipNorth, SlipGround, SlipPosition, SlipHeading, SlipMove,
             SlipElement, SlipStakeout, SlipPoint, SlipStake, SlipNone, SlipBearing, SlipDesign, SlipPointEast, SlipPointNorth,
-            SlipMapKeys, SlipUnbound, SlipNumLock, SlipMouse, SlipSource, SlipMultiplayer, SlipProject, SlipSaved,
+            SlipMapKeys, SlipUnbound, SlipNumLock, SlipMapDetails, SlipSource, SlipMultiplayer, SlipProject, SlipSaved,
             SlipNewProject, SlipUnlinked, SlipAwaiting, SlipCountdown, SlipSetHeight, SlipTypeHint, SlipCross, SlipLevel,
             SlipUphill, SlipMore, SlipLess, SlipOn, SlipBend, SlipCurve, SlipNoCurve, SlipBank, SlipBankSet, SlipBankAuto,
             SlipBankDefault, SlipOutsideRise, SlipRadiusWarn, SlipGameMod,
@@ -288,7 +338,7 @@ int main() {
         REQUIRE(SlipVolumeNet(-0.04).text == "0.0 m\xC2\xB3");
         REQUIRE(draw(hud) == detailHeight);
         REQUIRE(SlipKeyHint("F11", "").text == settings_spec::SlipFooter("F11", ""));
-        REQUIRE(SlipMouse.text[0] == settings_spec::MouseHintText());
+        REQUIRE(SlipMapDetails.text[0] == settings_spec::SlipMapDetailsText());
         REQUIRE(SlipProjectText("Autosave in 1:09").text == "Autosave in 1:09");
         REQUIRE(SlipBankText("level default").text == "level default");
         REQUIRE(SlipBankDetail("outside +18.0 cm at 6 m").text == "outside +18.0 cm at 6 m");
@@ -366,6 +416,166 @@ int main() {
             REQUIRE(DesignSig() == beforeUnits && current.fill == 40);
             puts("PASS Chinese slip labels, fallback and row fit with Microsoft YaHei");
         }
+    }
+    {
+        using namespace l10n;
+        const ImVec2 display = io.DisplaySize;
+        io.DisplaySize = {1280, 800};
+        const auto savedProject = std::exchange(g_projectPath, "fixture.snd");
+        const bool independent = std::exchange(g_independent, true);
+        const bool mapOpen = g_mapOpen;
+        // Fixture data mirrors the three warnings and larger amounts from the 1280x800 run.
+        auto& orig = const_cast<vol::Totals&>(g_vol.Result().total);
+        auto& rem = const_cast<vol::Totals&>(g_volCurrent.Result().total);
+        const auto originalTotals = orig, remainingTotals = rem;
+        orig.cut = 15128; orig.fill = 29114.1; orig.missing = 42; orig.missingBand = 15397; orig.clipped = 227;
+        rem.cut = 15140.5; rem.fill = 29129; rem.missing = 42; rem.missingBand = 15397; rem.clipped = 226;
+        rem.cells = 1042; rem.onGrade = 3;
+        const auto reach = std::exchange(g_volParams.maxReach, 15.2);
+        Hud slip;
+        slip.have = slip.headingOk = slip.design = slip.ground = slip.here = true;
+        slip.vol = 2;
+        slip.heading = 42; slip.dist = 8.31; slip.bearing = 144; slip.sy = 31.398 * 0.3048;
+        strcpy_s(slip.stakeName, "R03 Road 4/11 ID 24");
+        strcpy_s(slip.volFeat, "R03 Road");
+        slip.fcut = 0; slip.ffill = 362.5;
+        auto render = [&](bool free) {
+            for (int frame = 0; frame < 3; ++frame) {
+                ImGui::NewFrame(); DrawSurveySlip(0, slip, free); ImGui::Render();
+            }
+            return ImGui::FindWindowByName("##survey_design_hud");
+        };
+        g_mapOpen = true;
+        render(true); // The player has already opened the map in the recorded run.
+        g_mapOpen = false;
+        const int zh = language;
+        const bool chineseAvailable = Resolve(QtyEarthwork, nullptr).font != nullptr;
+        for (int locale : {0, zh}) {
+            if (locale && !chineseAvailable) continue;
+            language = locale;
+            readout::standard = true; // feet and cubic metres in both captures
+            const auto fallback = Format(SlipMapDetails, nullptr);
+            const Line oldEscape{"Esc", fallback.font};
+            auto checkSlip = [&](ImVec2 size, bool selected, bool detail, bool during) {
+                io.DisplaySize = size;
+                volumeBinding = "Ctrl+B";
+                const auto* window = render(false);
+                REQUIRE(window && window->Pos.y + window->Size.y <= size.y && window->Scroll.y == 0);
+                if (size.y == 800 && (detail || selected)) REQUIRE(window->ScrollbarY);
+                if (size.y == 1080 && !detail) REQUIRE(!window->ScrollbarY);
+                const auto hint = detail ? SlipUseSummary : SlipHideQuantities;
+                const auto key = detail ? "Shift+Ctrl+B" : "Ctrl+B";
+                REQUIRE(SlipTextVisible(*window, window->ScrollbarY ? Format(hint, nullptr, {key}) : fallback, paper::kSmall));
+                REQUIRE(!SlipTextVisible(*window, oldEscape, paper::kSmall));
+                REQUIRE(SlipTextVisible(*window, mapview::PlayerNotice(slip.msg, nullptr), paper::kSmall) == during);
+                const float valueSize = paper::kMono * 1.1f;
+                REQUIRE(SlipTextVisible(*window, Format(QtyComplete, nullptr), paper::kCaps));
+                REQUIRE(SlipTextVisible(*window, {"0.3 %", nullptr}, valueSize));
+                if (detail) {
+                    for (auto caption : {QtyOriginalCut, QtyOriginalFill, QtyOriginalNet, QtyRemaining})
+                        REQUIRE(SlipTextVisible(*window, Format(caption, nullptr), paper::kCaps));
+                    REQUIRE(SlipTextVisible(*window, SlipVolumePair(rem.cut, rem.fill), valueSize));
+                    if (selected) REQUIRE(SlipTextVisible(*window, {slip.volFeat, nullptr}, paper::kCaps));
+                } else {
+                    for (auto caption : {QtyCutLeft, QtyFillLeft})
+                        REQUIRE(SlipTextVisible(*window, Format(caption, nullptr), paper::kCaps));
+                    for (auto amount : {"15140.5 m\xC2\xB3", "29129.0 m\xC2\xB3"})
+                        REQUIRE(SlipTextVisible(*window, {amount, nullptr}, valueSize));
+                    if (selected) {
+                        REQUIRE(SlipTextVisible(*window, {slip.stakeName, nullptr}, valueSize));
+                        REQUIRE(SlipTextVisible(*window, {"27.26 ft", nullptr}, paper::kMono * 1.5f));
+                        REQUIRE(SlipTextVisible(*window, Format(SlipDesign, nullptr), paper::kCaps));
+                        REQUIRE(SlipTextVisible(*window, {"31.398", nullptr}, valueSize));
+                    } else REQUIRE(SlipTextVisible(*window, Format(SlipNone, nullptr), valueSize));
+                    REQUIRE(SlipTextVisible(*window, Format(SlipOnGrade, nullptr), valueSize));
+                }
+                int warnings = 0;
+                mapview::VolumeCoverageNotes(mapview::ReadVolumeCoverage(g_vol), mapview::ReadVolumeCoverage(g_volCurrent),
+                    g_volParams.maxReach, detail, [&](const Line& line) {
+                        if (SlipTextVisible(*window, line, paper::kSmall)) ++warnings;
+                    });
+                if (warnings != 3) printf("%d warnings, locale %d, height %.0f, selected %d, detail %d, notice %d\n",
+                    warnings, locale, size.y, selected, detail, during);
+                REQUIRE(warnings == 3);
+                if (window->ScrollbarY) {
+                    volumeBinding = "F11";
+                    REQUIRE(SlipTextVisible(*render(false), Format(hint, nullptr, {detail ? "Shift+F11" : "F11"}), paper::kSmall));
+                    volumeBinding = "none";
+                    REQUIRE(SlipTextVisible(*render(false), fallback, paper::kSmall));
+                }
+                return 0;
+            };
+            for (bool selected : {true, false}) {
+                slip.stakeSel = slip.volFeatOn = selected;
+                for (bool detail : {true, false}) {
+                    g_volDetail = detail;
+                    strcpy_s(slip.msg, (detail ? QtyDetailed : QtyMeasuringGround).text[0]);
+                    for (bool during : {true, false}) {
+                        slip.msgUntil = during ? GetTickCount64() + 60000 : 0;
+                        for (ImVec2 size : {ImVec2(1280, 800), ImVec2(1920, 1080)}) {
+                            REQUIRE(checkSlip(size, selected, detail, during) == 0);
+                        }
+                    }
+                }
+                // On a shorter window the summary can overflow even without a selected point.
+                io.DisplaySize = {1280, 640};
+                slip.msgUntil = GetTickCount64() + 60000;
+                volumeBinding = "Shift+F11 / Ctrl+F10";
+                const auto* window = render(false);
+                REQUIRE(window->ScrollbarY);
+                REQUIRE(SlipTextVisible(*window, Format(SlipHideQuantities, nullptr, {"Ctrl+F10"}), paper::kSmall));
+                REQUIRE(!SlipTextVisible(*window, oldEscape, paper::kSmall));
+                for (const char* unavailable : {"none", "Shift+F11"}) {
+                    volumeBinding = unavailable;
+                    REQUIRE(SlipTextVisible(*render(false), fallback, paper::kSmall));
+                }
+                io.DisplaySize.y = 800;
+            }
+            volumeBinding = "Ctrl+B";
+            slip.volStale = true;
+            REQUIRE(SlipOverflowHint(slip).text == fallback.text);
+            slip.volStale = false;
+            slip.vol = 1;
+            REQUIRE(SlipOverflowHint(slip).text == fallback.text);
+            slip.vol = 2;
+            slip.typing = true;
+            REQUIRE(SlipOverflowHint(slip).text == fallback.text);
+            slip.typing = false;
+        }
+        volumeBinding = "Alt+V";
+        slip.stakeSel = slip.volFeatOn = true;
+        for (bool detail : {false, true}) {
+            g_volDetail = detail;
+            auto* window = render(true);
+            ImGui::SetScrollY(window, window->ScrollMax.y);
+            REQUIRE(render(true)->Scroll.y > 0);
+            REQUIRE(render(false)->Scroll.y == 0);
+        }
+        // The slip and map translate the original clear notice at draw time.
+        slip.stakeSel = slip.volFeatOn = false;
+        for (bool project : {true, false}) {
+            g_independent = project;
+            g_stake = 3;
+            ClearPointSelection();
+            const char* english = project ? "No S&D point selected" : "No stake selected";
+            REQUIRE(g_stake == kNoStake && !strcmp(g_hud.msg, english));
+            const auto* caption = FindCaption(g_hud.msg);
+            REQUIRE(caption && caption->text[zh] && strcmp(caption->text[zh], english));
+            strcpy_s(slip.msg, g_hud.msg);
+            for (int locale : {zh, 0}) {
+                language = locale;
+                const auto notice = mapview::PlayerNotice(slip.msg, nullptr);
+                REQUIRE(notice.text == caption->text[chineseAvailable ? locale : 0]);
+                const auto* cleared = render(false);
+                REQUIRE(cleared && SlipTextVisible(*cleared, notice, paper::kSmall));
+            }
+        }
+        g_volParams.maxReach = reach;
+        orig = originalTotals; rem = remainingTotals;
+        g_projectPath = savedProject;
+        g_independent = independent; g_mapOpen = mapOpen;
+        language = zh; readout::standard = false; io.DisplaySize = display;
+        puts("PASS compact slip quantities, warnings and current keyboard guidance in detail and summary");
     }
     change.value = "unknown"; MapEdit(change);
     REQUIRE(languageCode == "zh-CN" && DesignSig() == beforeUnits);
@@ -469,6 +679,10 @@ int main() {
         REQUIRE(!strcmp(WorldDetailName(true), project ? "points" : "stakes"));
         CycleWorldDetail();
         REQUIRE(!strcmp(WorldDetailName(), "lines only"));
+        CycleWorldDetail();
+        REQUIRE(!strcmp(g_hud.msg, "World: alignment only") && !strcmp(WorldDetailName(true), "alignment"));
+        MapEdit(mapview::MapEvent{mapview::MapEvent::CycleWorldDetail});
+        REQUIRE(!strcmp(g_hud.msg, "World: road only") && !strcmp(WorldDetailName(true), "road"));
         CycleWorldDetail();
         REQUIRE(!strcmp(g_hud.msg, project ? "World: focus on the selected element" : "World: focus on the selected colour"));
         REQUIRE(!strcmp(WorldDetailName(true), "focus"));
@@ -593,6 +807,54 @@ int main() {
     const auto pad = labelTop(false, 0);
     REQUIRE(pad[0] == road[1] && pad[1] < pad[0]);
     puts("PASS snapped world labels keep their slots on reveal and yield to selection");
+
+    // The straight red stake legs should disappear on the bend. The road
+    // view adds the cut/fill ribbon to the same yellow line, with no target.
+    g_design.f = {{"RedRoad", false, {{-10,20,0}, {0,20,0}, {0,30,0}}, 0},
+                  {"Pad", true, {{-4,20,0}, {4,20,0}, {4,24,0}}, 1}};
+    g_align = {align::Build(g_design.f[0], 0, [](const stake::P&) { return 5.; }, 2)};
+    g_bank = {bank::Make(g_align[0], 0., 0.)};
+    REQUIRE(g_align[0].path.size() > 3 && !g_align[0].rings.empty());
+    struct Ink { int yellow = 0, ribbon = 0, other = 0, target = 0; };
+    auto overlay = [&](int mode) {
+        g_detail = mode;
+        ImGui::NewFrame();
+        auto* dl = ImGui::GetBackgroundDrawList();
+        const int start = dl->VtxBuffer.Size;
+        DrawWorldScene(dl,view,0,0,0);
+        Ink ink;
+        for (int i = start; i < dl->VtxBuffer.Size; ++i) {
+            const auto col = dl->VtxBuffer[i].col;
+            if (!(col & IM_COL32_A_MASK)) continue;
+            if (col == IM_COL32(255,215,30,235)) ++ink.yellow;
+            else if (col == mapview::CutFillCol(NAN,55) || col == mapview::CutFillCol(NAN,235) ||
+                     col == IM_COL32(0,0,0,150)) ++ink.ribbon;
+            else ++ink.other;
+        }
+        const int before = dl->VtxBuffer.Size;
+        DrawSelectionTarget(view,0,0);
+        ink.target = dl->VtxBuffer.Size - before;
+        ImGui::Render();
+        return ink;
+    };
+    for (bool project : {false,true}) {
+        g_independent = project;
+        g_design.f[0].elementId = project ? 1 : 0;
+        const auto line = overlay(kAlignmentOnly);
+        REQUIRE(line.yellow && !line.ribbon && !line.other && !line.target);
+        const auto surface = overlay(kRoadOnly);
+        REQUIRE(surface.yellow == line.yellow && surface.ribbon && !surface.other && !surface.target);
+        g_worldHide.Set(0,true);
+        const auto hidden = overlay(kRoadOnly);
+        REQUIRE(!hidden.yellow && !hidden.ribbon && !hidden.other && !hidden.target);
+        g_worldHide.Set(0,false);
+    }
+    g_independent = false;
+    g_align.clear(); g_bank.clear();
+    g_design.f[0].pts.resize(2);
+    const auto straight = overlay(kRoadOnly);
+    REQUIRE(straight.yellow && straight.ribbon && !straight.other && !straight.target);
+    puts("PASS alignment and road views on a curve and a two-stake road");
     ImGui::DestroyContext();
     puts("Survey slip volumes and key card passed");
     return 0;

@@ -56,13 +56,13 @@ tests = ["mod/tests/save_io_test.cpp", "mod/tests/colour_locks_test.cpp"]
 [[case]]
 id = "edit.navigate"
 title = "Find and clear a stake"
-example = "On foot beside a known stake in a two-colour layout, select nearest, cycle next and previous across the end of a colour, advance a colour and clear selection."
-expect = "Cycling wraps within the colour. Next colour picks its first stake. Clearing removes the target and leaves the player position visible."
-ui = "Compare map rings and slip point numbers, then capture the empty STAKE readout."
+example = "On foot beside a known stake in a two-colour layout, select nearest, cycle next and previous across the end of a colour, advance a colour and clear selection. Repeat the clear with an S&D point. Try both sources in en and zh-CN."
+expect = "Cycling wraps within the colour. Next colour picks its first stake. Clearing removes the target and leaves the player position visible. The slip names the cleared source in the selected language. Clearing again with nothing selected shows no new notice."
+ui = "Compare map rings and slip point numbers, then capture the empty STAKE readout and both brief slip notices in each language."
 guide = "Default shortcuts"
 events = ["SelectNearest", "SelectNext", "SelectPrev", "SelectNextColour"]
 settings = ["nearest stake", "next stake", "previous stake", "next colour", "clear selection"]
-tests = ["mod/tests/mapview_test.cpp"]
+tests = ["mod/tests/mapview_test.cpp", "mod/tests/slip_volumes_integration.cpp"]
 
 [[case]]
 id = "edit.overlap"
@@ -124,7 +124,7 @@ id = "edit.multiselect"
 title = "Box-select and move a group"
 example = "Stop placement in Edit. Shift-drag right around two corners, then left around a third. Use Ctrl+Shift+drag to add another group. Scroll Selected points, hover a row and use minus or Ctrl+click until two remain. Move the pair one compass step. Undo, pan with right-drag and right-click empty ground."
 expect = "Right replaces and left adds. Ctrl adds in either direction. A cancelled box keeps the selection. Minus only deselects. Only the remaining pair moves by 0.5 m. Undo restores both. Panning preserves selection and a right-click clears it."
-ui = "Capture ADD and REPLACE boxes, the scrolling list with the hovered point highlighted, the two remaining rings and the cleared selection. In zh-CN and en, compare the same view. Contrast Set all with Offset. Check drag distance, point count and a rebound snap shortcut. Capture the count on the first delete click, then let it expire."
+ui = "Capture ADD and REPLACE boxes, the scrolling list with the hovered point highlighted, the two remaining rings and the cleared selection. In zh-CN and en, compare the count, element code, Selected points heading and hover text. Switch languages with the list collapsed and check that it stays closed. Contrast Set all with Offset. Check drag distance, point count and a rebound snap shortcut. Capture the count on the first delete click, then let it expire."
 guide = "Editing on the map"
 events = ["Select", "MoveMany"]
 settings = []

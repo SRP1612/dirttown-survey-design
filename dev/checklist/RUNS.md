@@ -9,13 +9,13 @@ Start with **map**. Each row groups cases for one recording by screen or setup. 
 | `select` | Solo | Select and inspect points | `edit.navigate edit.view edit.overlap edit.multiselect edit.pointmenu edit.identity edit.lock edit.rows` |
 | `move` | Solo | Placement, movement and Undo | `edit.place edit.drag edit.movehere edit.moveall edit.deletegroup edit.clear edit.history` |
 | `height` | Solo | Elevations and snapping to roads | `edit.height edit.offset edit.level edit.ground snap.surface snap.corner` |
-| `draw` | Solo | Draw roads and pads | `draw.road draw.snap draw.offset draw.rectangle draw.freeform` |
+| `draw` | Solo | Draw roads and pads | `draw.add draw.road draw.snap draw.offset draw.rectangle draw.freeform` |
 | `pads` | Solo | Pad boundary, trim and copy | `pad.outline pad.trim pad.trim_equal bake.selected bake.whole pad.reload` |
 | `profile` | Solo | Road profile and clearance | `road.grade road.ramp road.profile road.check road.vertical road.width road.vehicle` |
 | `links` | Solo | Links, loops and junctions | `path.manual path.branch path.cap road.split road.continue road.loop junction.fork junction.pad junction.tangent` |
-| `curves` | Solo | Bends, rings and banking | `curve.radius curve.loop curve.rings snap.ring snap.edge bank.angle bank.runoff` |
+| `curves` | Solo | Bends, rings and banking | `curve.radius display.roads curve.loop curve.rings snap.ring snap.edge bank.angle bank.runoff` |
 | `bake` | Solo | Pads menu and road baking | `bank.strip bake.span bake.section bake.divide bank.bake bake.restore` |
-| `survey` | Solo | Survey and quantities | `survey.radius survey.original survey.retake survey.quantities survey.remaining survey.shading survey.daylight` |
+| `survey` | Solo | Survey and quantities | `survey.radius survey.original survey.retake survey.quantities survey.report survey.window survey.section survey.remaining survey.shading survey.daylight` |
 | `files` | Solo | File picker and conversion | `share.files share.export share.project share.stakes share.copy share.conflict share.plant` |
 | `projects` | Fixture | Save copies, reloads and source profiles | `source.switch project.draft project.conflict project.persistence source.file` |
 | `record` | Debug | Bookmark, dumps and timeline | `keys.card evidence.bookmark evidence.dump evidence.attachment evidence.timeline` |

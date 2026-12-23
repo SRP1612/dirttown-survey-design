@@ -97,6 +97,13 @@ int main() {
         assert(tip.size() == 2 && tip[0] == han + han + comma + han && tip[1] == key + han + stop);
         const auto narrow = BreakFit(han + " Ctrl+D " + han + stop, 1, chars);
         assert(narrow.size() == 3 && narrow[0] == han && narrow[1] == "Ctrl+D" && narrow[2] == han + stop);
+        const std::string open = "\xef\xbc\x88", close = "\xef\xbc\x89";
+        const auto closing = BreakFit(han + han + "226" + close + stop, 9, chars);
+        assert((closing == std::vector<std::string>{han + han, "226" + close + stop}));
+        const auto opening = BreakFit(han + open + han + "-0.25m" + close + stop, 6, chars);
+        assert((opening == std::vector<std::string>{han, open + han, "-0.25m" + close + stop}));
+        const auto keyGroup = BreakFit(han + open + key + close + stop, 24, chars);
+        assert((keyGroup == std::vector<std::string>{han, open + key + close + stop}));
         const auto words = BreakFit("game's straight lines", 12, chars);
         assert(words.size() == 3 && words[0] == "game's" && words[1] == "straight" && words[2] == "lines");
     }

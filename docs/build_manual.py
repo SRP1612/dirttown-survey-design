@@ -773,6 +773,29 @@ def build_html(md_text: str) -> str:
   .callout-tip .callout-title {{ color: #047857; }}
   .callout p:last-child, .callout ul:last-child {{ margin-bottom: 0; }}
 
+  /* Keep comparisons together. Wide warning strips need a full row. */
+  .picture-set:has(img:is([src="images/selection_folded_en.png"], [src="images/slip_clear_en.png"],
+      [src="images/slip_road_en.png"],
+      [src="images/here_cut_en.png"], [src="images/measure_leg.png"],
+      [src="images/pads_road_actions.png"], [src="images/notch_warning.png"],
+      [src="images/bake_coverage_notice.png"], [src="images/bank_section_advice.png"],
+      [src="images/spacing_warning.png"])) {{
+    display: grid; gap: 10px; align-items: start; margin-block: 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr)); break-inside: avoid;
+    & > figure {{ margin: 0; }}
+  }}
+  .picture-set:has(img:is([src="images/bake_coverage_notice.png"], [src="images/bank_section_advice.png"],
+                          [src="images/spacing_warning.png"])) > figure,
+  .picture-set:has(img[src="images/notch_warning.png"]) > figure:first-child {{ grid-column: 1 / -1; }}
+  @media screen and (min-width: 651px) {{
+    .content .picture-set:has(img[src="images/section_two_roads.png"]) {{
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+      align-items: start;
+    }}
+  }}
+  @media screen and (max-width: 650px) {{
+    .content .picture-set:has(img) {{ grid-template-columns: minmax(0, 1fr); }}
+  }}
   @media screen {{
     .picture-set {{ display: grid; gap: 10px; margin: 18px 0 22px;
       grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr)); }}
@@ -873,22 +896,18 @@ def build_html(md_text: str) -> str:
     }}
     #connect-four-pads + p + .picture-set figure {{ margin: 0; }}
     #connect-four-pads + p + .picture-set figure:last-child {{ grid-column: 1 / -1; }}
-    .picture-set:has(img[src="images/detail_everything.jpg"]) {{
+    #detail-modes-ctrlf2 + p {{ break-after: avoid; }}
+    #detail-modes-ctrlf2 + p + .table-wrap {{ break-inside: avoid; }}
+    .picture-set:has(img:is([src="images/detail_everything.jpg"], [src="images/add_to_drafts.jpg"])) {{
       display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 10px; break-inside: avoid;
     }}
-    .picture-set:has(img[src="images/detail_everything.jpg"]) figure {{ margin: 0; }}
+    .picture-set:has(img:is([src="images/detail_everything.jpg"], [src="images/add_to_drafts.jpg"])) figure {{ margin: 0; }}
     #f8-debug-dumps-and-bug-reporting ~ :is(p, ol, ul):not(#civil-3d-integration ~ *) {{
       font-size: 10.5pt; line-height: 1.36; margin-block: 6px;
     }}
-    .picture-set:has(img[src="images/bake_pads.jpg"]) + p {{ break-inside: avoid; }}
-    /* Keep both menu paths and the roadside comparison together in print. */
-    .picture-set:has(img:is([src="images/bake_pads.jpg"], [src="images/bake_before.jpg"])) {{
-      break-inside: avoid;
-    }}
-    .picture-set:has(img[src="images/bake_pads.jpg"]) img {{ max-height: 3.8in; }}
     /* Keep each before/after pair together on letter paper. */
-    .picture-set:has(img:is([src="images/yard_loop.jpg"], [src="images/wheel_select.jpg"])) {{
+    .picture-set:has(img:is([src="images/report_collapsed.jpg"], [src="images/bake_before.jpg"], [src="images/yard_loop.jpg"], [src="images/wheel_select.jpg"])) {{
       break-inside: avoid;
     }}
     .picture-set:has(img:is([src="images/yard_loop.jpg"], [src="images/wheel_select.jpg"])) img,
@@ -914,6 +933,21 @@ def build_html(md_text: str) -> str:
     .cad-figure, .callout, .code-wrap, tr {{ page-break-inside: avoid; break-inside: avoid; }}
     .cad-figure img {{ max-height: 4.4in; width: auto; }}
     .cad-figure {{ margin: 12px 0; }}
+    #map-settings ~ :is(p, ul, ol):not(#tools ~ *) {{
+      line-height: 1.34; margin-block: 6px;
+    }}
+    #make-smaller-height-adjustments + ol {{ break-inside: avoid; }}
+    #plant-a-project-pad-as-game-stakes ~ p:has(+ .picture-set, + .cad-figure):not(#before-you-bake ~ *) {{
+      break-inside: avoid; break-after: avoid;
+    }}
+    .picture-set:has(img[src="images/slip_road_en.png"]) img {{ width: 100%; max-height: none; }}
+    .picture-set:has(img[src="images/multi_select.jpg"]) {{ break-inside: avoid; }}
+    .picture-set:has(img[src="images/multi_select.jpg"]) img {{ max-height: 1.8in; }}
+    .picture-set:has(img[src="images/section_two_roads.png"]) {{ break-inside: avoid; }}
+    .cad-figure img[src="images/bake_orange_bend.png"] {{ max-height: 5.25in; }}
+    .cad-figure img[src="images/spacing_locator.png"] {{ max-height: 3.55in; }}
+    .picture-set:has(img[src="images/bake_before.jpg"]) img {{ max-height: 3.2in; }}
+
     thead th {{ -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
     .fig-tag {{ -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
     a {{ color: inherit; text-decoration: none; }}

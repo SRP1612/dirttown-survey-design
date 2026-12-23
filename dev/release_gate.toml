@@ -203,9 +203,95 @@ build = "25c710534b58"
 size  = "1712x792"
 
 [[image]]
+file  = "docs/images/earthwork_project.jpg"
+shows = ["earthwork", "quantities", "fill", "density"]
+build = "8bc760ee0dcf"
+
+[[image]]
+file  = "docs/images/report_collapsed.jpg"
+shows = ["earthwork", "collapse"]
+build = "8bc760ee0dcf"
+
+[[image]]
+file  = "docs/images/report_restored.jpg"
+shows = ["earthwork", "collapse"]
+build = "8bc760ee0dcf"
+
+[[image]]
+file  = "docs/images/selection_folded_en.png"
+shows = ["selected points", "properties", "selection"]
+build = "8bc760ee0dcf"
+
+[[image]]
+file  = "docs/images/selection_folded_zh.png"
+shows = ["selected points", "properties", "selection"]
+build = "8bc760ee0dcf"
+
+[[image]]
+file  = "docs/images/slip_clear_en.png"
+shows = ["slip", "summary", "clear selection"]
+build = "8bc760ee0dcf"
+
+[[image]]
+file  = "docs/images/slip_clear_zh.png"
+shows = ["slip", "summary", "clear selection", "chinese"]
+build = "8bc760ee0dcf"
+
+[[image]]
+file  = "docs/images/slip_road_en.png"
+shows = ["earthwork", "remaining", "slip", "volumes"]
+build = "8bc760ee0dcf"
+
+[[image]]
+file  = "docs/images/slip_road_zh.png"
+shows = ["earthwork", "remaining", "slip", "volumes"]
+build = "8bc760ee0dcf"
+
+[[image]]
+file  = "docs/images/section_delivery.png"
+shows = ["earthwork", "road section", "fill"]
+build = "8bc760ee0dcf"
+
+[[image]]
+file  = "docs/images/section_two_roads.png"
+shows = ["selected points", "properties", "road section"]
+build = "8bc760ee0dcf"
+
+[[image]]
+file  = "docs/images/section_unavailable_zh.png"
+shows = ["earthwork", "road section", "whole project"]
+build = "8bc760ee0dcf"
+
+[[image]]
+file  = "docs/images/earthwork_section.jpg"
+shows = ["earthwork", "road section", "fill"]
+build = "8bc760ee0dcf"
+
+[[image]]
+file  = "docs/images/add_to_drafts.jpg"
+shows = ["add to", "new road", "new pad", "draw"]
+build = "8bc760ee0dcf"
+
+[[image]]
+file  = "docs/images/add_road_preview.jpg"
+shows = ["draw", "finish", "undo point"]
+build = "8bc760ee0dcf"
+
+[[image]]
 file  = "docs/images/quantities_menu.jpg"
 shows = ["quantities", "cut/fill", "volume"]
 build = "25c710534b58"
+
+[[image]]
+file  = "docs/images/ground_change.png"
+shows = ["quantities", "tolerance", "earthwork", "ground change"]
+build = "8bc760ee0dcf"
+
+[[image]]
+file  = "docs/images/quantities_report_menu.jpg"
+used  = "B018 private guide PDF, Check what is left after a pass"
+shows = ["quantities", "cut/fill", "volume", "earthwork"]
+build = "8bc760ee0dcf"
 
 [[image]]
 file  = "docs/images/ramp_profile.jpg"
@@ -434,6 +520,132 @@ size  = "1920x1080"
 used  = "Guide world detail comparison"
 
 [[image]]
+file  = "docs/images/pads_road_actions.png"
+shows = ["pads", "auto subdivide road"]
+build = "8bc760ee0dcf"
+size  = "539x551"
+
+[[image]]
+file  = "docs/images/bake_coverage_notice.png"
+shows = ["pad max edge", "hold grade"]
+build = "8bc760ee0dcf"
+size  = "1910x153"
+
+[[image]]
+file  = "docs/images/bake_orange_bend.png"
+shows = ["orange", "bake"]
+build = "8bc760ee0dcf"
+size  = "820x820"
+
+[[image]]
+file  = "docs/images/bake_confirm.png"
+shows = ["confirm bake", "cancel"]
+build = "8bc760ee0dcf"
+size  = "407x70"
+
+[[image]]
+file  = "docs/images/notch_warning.png"
+shows = ["notch", "bake"]
+build = "8bc760ee0dcf"
+size  = "830x208"
+
+[[image]]
+file  = "docs/images/notch_game_preview.png"
+shows = ["notch", "pad"]
+build = "8bc760ee0dcf"
+size  = "825x800"
+
+[[image]]
+file  = "docs/images/notch_after_cancel.png"
+shows = ["notch", "cancel"]
+build = "8bc760ee0dcf"
+size  = "825x800"
+
+[[image]]
+file  = "docs/images/bank_section_advice.png"
+shows = ["bank", "bake roadway section"]
+build = "8bc760ee0dcf"
+size  = "1262x74"
+
+[[image]]
+file  = "docs/images/bank_section_count.png"
+shows = ["preview", "stakes"]
+build = "8bc760ee0dcf"
+size  = "1070x157"
+
+[[image]]
+file  = "docs/images/bank_section_preview.png"
+shows = ["bake roadway section", "orange"]
+build = "8bc760ee0dcf"
+size  = "1920x768"
+
+[[image]]
+file  = "docs/images/here_cut_en.png"
+shows = ["here", "cut"]
+build = "8bc760ee0dcf"
+size  = "330x46"
+
+[[image]]
+file  = "docs/images/here_cut_zh.png"
+shows = ["here", "cut", "zh-CN"]
+build = "8bc760ee0dcf"
+size  = "330x46"
+
+[[image]]
+file  = "docs/images/here_fill_en.png"
+shows = ["here", "fill"]
+build = "8bc760ee0dcf"
+size  = "330x46"
+
+[[image]]
+file  = "docs/images/here_fill_zh.png"
+shows = ["here", "fill", "zh-CN"]
+build = "8bc760ee0dcf"
+size  = "330x46"
+
+[[image]]
+file  = "docs/images/map_passes_depth.png"
+shows = ["passes", "depth"]
+build = "8bc760ee0dcf"
+size  = "470x49"
+
+[[image]]
+file  = "docs/images/point_menu_corner.png"
+shows = ["select none", "point menu"]
+build = "8bc760ee0dcf"
+size  = "1468x875"
+
+[[image]]
+file  = "docs/images/spacing_warning.png"
+shows = ["spacing", "show on map"]
+build = "8bc760ee0dcf"
+size  = "1280x74"
+
+[[image]]
+file  = "docs/images/spacing_locator.png"
+shows = ["spacing", "road"]
+build = "8bc760ee0dcf"
+size  = "910x740"
+
+[[image]]
+file  = "docs/images/measure_leg.png"
+shows = ["measure", "grade"]
+build = "8bc760ee0dcf"
+size  = "780x826"
+
+[[image]]
+file  = "docs/images/measure_centreline.png"
+shows = ["measure", "entire road"]
+build = "8bc760ee0dcf"
+size  = "854x920"
+
+[[image]]
+file  = "docs/images/bake_colour_counts.png"
+shows = ["auto subdivide", "hold grade"]
+build = "8bc760ee0dcf"
+size  = "757x179"
+
+[[image]]
 file  = "docs/images/bake_elements.jpg"
 shows = ["elements", "bake roadway to game pad"]
 build = "8bc760ee0dcf"
@@ -473,7 +685,7 @@ file  = "docs/images/bake_pads.jpg"
 shows = ["pads", "bake roadway to game pad"]
 build = "8bc760ee0dcf"
 size  = "1440x1024"
-used  = "Guide, Bake roadway to game pad in Pads"
+used  = "Earlier Pads menu retained for reference. The guide uses pads_road_actions.png."
 
 [[image]]
 file  = "docs/images/bank_wheel.jpg"

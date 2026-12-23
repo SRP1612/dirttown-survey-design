@@ -1,4 +1,15 @@
 [[case]]
+id = "draw.add"
+title = "Start a new S&D element from Add to"
+example = "In S&D points, use Edit > Add to > New road. Cancel after one point, then draw and finish a bend. Repeat with New pad and two corners. Compare both with Draw. Choose an existing road under Add to and place one point."
+expect = "Each new element uses the matching Draw preview and starts with a free destination, even after continuing a road. Cancel leaves the project unchanged. Undo removes a finished element in one step. An existing destination still adds one point per click."
+ui = "Show both new choices beside an existing road, then match the draft tools and preview to Draw. Check both languages."
+guide = "Independent S&D elements (solo only)"
+events = ["Add","PlantMany"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp"]
+
+[[case]]
 id = "draw.road"
 title = "Draw a road at a set grade"
 example = "In Game stakes choose Edit > Draw > New road. Use an empty colour, lock grade at -2% for a 20 m leg and add a level leg."

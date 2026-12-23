@@ -169,12 +169,23 @@ tests = ["mod/tests/slip_volumes_integration.cpp","mod/tests/minimap_test.cpp","
 id = "display.world"
 title = "World overlay and depth"
 example = "Show two colours behind a parked machine. Toggle a legend swatch, change depth mode, cycle detail through Focus and restore."
-expect = "The swatch affects its own colour. On supported builds depth hides occluded lines. The selected crosshair and ID remain visible through the machine until the element or overlay is hidden. Focus dims unrelated elements."
+expect = "The swatch affects its own colour. On supported builds depth hides occluded lines. In Focus the selected crosshair and ID remain visible through the machine until the element or overlay is hidden. Focus dims unrelated elements."
 ui = "Pair depth and see-through views from the same camera with the selected label visible. In zh-CN and en, compare the same view. Compare Survey and the bottom toolbar with depth and see-through active in turn."
 guide = "World overlay"
 events = ["World","ToggleWorld","ToggleWorldDepth","CycleWorldDetail"]
 settings = ["show in world","world depth","world detail"]
 tests = ["mod/tests/world_mesh_test.cpp","mod/tests/world_depth_test.cpp","mod/tests/slip_volumes_integration.cpp"]
+
+[[case]]
+id = "display.roads"
+title = "Follow a bend without stake lines"
+example = "Face a curved road beside a pad and a straight road. Starting at Lines only, use Ctrl+F2 for Alignment only and map Detail for Road only. Hide and restore the bent road with its swatch. Cycle back to Focus. Repeat in Game stakes and S&D points."
+expect = "The yellow centreline follows both roads. Road only adds the cut/fill ribbon. Neither view shows pads, stake connectors, labels, posts, rings or the cyan pass grid. A hidden road disappears. Focus restores the selected road's detail."
+ui = "Match the camera through Lines only, Alignment only, Road only and Focus. Include a bend with visible cut and fill and check the overlay mode names."
+guide = "Detail modes (Ctrl+F2)"
+events = ["CycleWorldDetail","World","Select"]
+settings = ["world detail","show in world","road curves"]
+tests = ["mod/tests/slip_volumes_integration.cpp"]
 
 [[case]]
 id = "display.units"

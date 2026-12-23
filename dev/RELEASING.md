@@ -47,6 +47,7 @@ required uploads or deadlines. Keep internal test plans and release sign-off sep
    version stays unchanged. Ctrl+End shows the beta number. Each support excerpt and
    optional journal records the number, base commit and source fingerprint. Keep
    `source.zip`, `manifest.json`, drafts, feedback and inbound evidence private.
+   Use the [download scan](#download-scan) on the exact beta before sharing.
 3. **Install for the owner when requested.** Default to Complete unless the owner
    selects another edition. Use the Dirt Town test-build backup and rollback
    procedure with the game closed. For Complete use only the `version.dll` in
@@ -62,14 +63,14 @@ required uploads or deadlines. Keep internal test plans and release sign-off sep
    a package, preserve the previous set, cut the next number and repeat owner
    testing. Never replace a beta in place.
 5. **Share the tested set.** Wait for the owner to approve volunteer distribution
-   of that exact number. Reverify it, then run `release.bat beta --dropbox B001`.
-   This places the six checked player files under a new numbered subfolder of
-   `%USERPROFILE%\Dropbox\Survey and Design - Beta Downloads`. Never replace a prior
-   build. Confirm Dropbox sync and the viewing link before announcing. Anyone who
-   has that link can download. Keep the request destination outside the shared tree.
-   The private `links.json` next to the numbered folders provides `downloads` and
-   `evidence` URLs for drafts. If missing, supply the links privately before posting.
-   Use the Discord desktop skill for an explicitly requested post to `#beta-builds`.
+   of that exact number. Reverify it with `release.bat beta --verify B001` using
+   the approved number. For an explicitly requested Discord post, use the Discord
+   skill to post the changelog in private `#beta-builds`. Attach only the three
+   edition ZIPs, `START-HERE.txt` and `WHATS-NEW.txt` from `Downloads`. Verify all
+   five attachments. Keep `SHA256SUMS` beside the private manifest, even when
+   sharing the beta. Older archives have it in `Downloads`. Leave those archives
+   intact and exclude it from attachments. The optional private evidence link
+   in `links.json` is for incoming reports only.
    The owner manages membership unless they explicitly delegate it. Public
    release still follows the full release gate and separate authorization.
 6. Run `release.bat beta --inbox` after uploads sync. The local `inbox.json` lists
@@ -223,6 +224,22 @@ Only tick verified cases. An owner exception uses `- [-] ID. ... waived: reason`
 Use the same convention for review rows. Never substitute a waived picture for a previous
 verified capture. Keep private data, raw dumps and unreviewed images out of published assets.
 
+## Download scan
+
+For a beta or public candidate, verify the hashes and put copies of the exact
+download ZIPs and their extracted contents in a clean staging folder. Scan that
+folder with current Microsoft Defender protection. Record the hashes, signature
+version, date and outcome with the private checks. Repeat for changed downloads.
+A clean local result applies to those bytes and that scanner at that time.
+
+If Windows blocks a DLL, stop the affected build or distribution. Check Protection
+History and the Defender Operational log for the file, detection and action.
+A failed copy alone does not identify the cause. Keep quarantine in place, review
+the source and dependencies, and never ask players to turn off protection or add
+an exclusion. With the owner's approval, use [Microsoft's software developer
+review](https://www.microsoft.com/en-us/wdsi/filesubmission) for a suspected
+incorrect detection. Keep private builds and logs local until authorized.
+
 ## Build and approve
 
 1. Commit the candidate sources. Run `release.bat build` to compile the plugin and Standalone
@@ -233,7 +250,8 @@ verified capture. Keep private data, raw dumps and unreviewed images out of publ
    revision or `BETA.txt` blocks the public package even if the version matches.
    If a local Keys window still shows a beta number, compare the installed DLL hash
    with the DLL inside the verified ZIP and the private beta manifest.
-   Check the generated HTML into Git. Test the editions separately on disposable copies.
+   Check the generated HTML into Git. Run the [download scan](#download-scan).
+   Test the editions separately on disposable copies.
 
    | Download | File in `dist\` | Nexus |
    |---|---|---|

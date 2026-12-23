@@ -761,7 +761,7 @@ static double g_anchorX = 0, g_anchorZ = 0; static bool g_anchor = false;
 static eg::Job g_eg; static std::string g_egFile; static bool g_egOn = false, g_egLoaded = false;   // the original ground
 static bool g_egLoading = false;                              // async save io: the snapshot is being read (no snapshot yet)
 static unsigned g_egRev = 0;                                // bumped when LoadEg swaps the grid in (the HUD caches its coverage)
-static bool OriginalGround(uintptr_t site, float x, float z, float* y);
+static bool OriginalGround(float x, float z, float* y);
 static bool EgToSurvey(const std::string& dir, const std::string& name, Grid* out);
 static void WriteAsync(Grid g);
 static ULONGLONG g_nextSettings = 0; static int g_corner = 0;
@@ -1674,13 +1674,13 @@ static void VolumesKey() {
     pr.tolerance = g_map.tolerance; g_volParams = pr; g_volParams.remaining = true;   // the current job: what is left to do
     g_volOrigWait = false;
     if (WaitingForGround()) {
-        if (!g_volCurrent.Start(g_proj.d, g_volParams)) { Say("Volumes: nothing to measure"); g_volOn = false; return; }
+        if (!g_volCurrent.Start(g_proj.d, g_volParams, &g_design, &g_proj.sections)) { Say("Volumes: nothing to measure"); g_volOn = false; return; }
         g_vol.Cancel(); g_volOrigWait = true; g_volOn = true; g_volSig = DesignSig();
         Say("Volumes: waiting for the original ground before calculating original cut and fill");
         return;
     }
-    if (!g_vol.Start(g_proj.d, pr)) { Say("Volumes: %s", g_vol.Result().error.empty() ? "nothing to measure" : g_vol.Result().error.c_str()); g_volOn = false; return; }
-    g_volCurrent.Start(g_proj.d, g_volParams);
+    if (!g_vol.Start(g_proj.d, pr, &g_design, &g_proj.sections)) { Say("Volumes: %s", g_vol.Result().error.empty() ? "nothing to measure" : g_vol.Result().error.c_str()); g_volOn = false; return; }
+    g_volCurrent.Start(g_proj.d, g_volParams, &g_design, &g_proj.sections);
     g_volOn = true; g_volSig = DesignSig();
     Say("Volumes: measuring cut and fill against the ground...");
 }
@@ -1709,14 +1709,25 @@ static void StepVolumes(uintptr_t site) {
     if (g_volOrigWait && !WaitingForGround()) {
         g_volOrigWait = false;
         vol::Params orig = g_volParams; orig.remaining = false;   // the original estimate is the whole earthwork
-        if (!g_vol.Start(g_proj.d, orig)) Say("Volumes: %s", g_vol.Result().error.empty() ? "nothing to measure" : g_vol.Result().error.c_str());
+        if (!g_vol.Start(g_proj.d, orig, &g_design, &g_proj.sections)) Say("Volumes: %s", g_vol.Result().error.empty() ? "nothing to measure" : g_vol.Result().error.c_str());
     }
     if (g_vol.Running()) g_vol.Step([&](float x, float z, float* y) {
-        return inside(x, z) && OriginalGround(site, x, z, y);   // the original ground where captured, else the ground now
+        return inside(x, z) && OriginalGround(x, z, y);
     }, 2000, 2.0);
     if (g_volCurrent.Running()) g_volCurrent.Step([&](float x, float z, float* y) {
         return inside(x, z) && DtGround(site, x, z, y);
     }, 2000, 2.0);
+}
+
+static void RefreshMapVolumes() {
+    if (g_map.refreshVolumes) {
+        const bool explicitClick = g_map.refreshExplicit;   // a tolerance change refreshes quietly; only the button speaks
+        g_map.refreshVolumes = g_map.refreshExplicit = false;
+        if (!g_volOn) { if (explicitClick) VolumesKey(); }   // off: the button turns volumes on and measures; a tolerance step with volumes off does nothing
+        else if (DesignSig() == g_volSig) { g_volParams.tolerance = g_map.tolerance; g_volCurrent.Start(g_proj.d, g_volParams, &g_design, &g_proj.sections); }
+        else if (!g_vol.Running() && !g_volOrigWait) VolumesKey();   // the design changed since: measure both again (the key's own restart)
+        else if (explicitClick) Say("Volumes: not refreshed (still measuring the original, or the design changed meanwhile)");
+    }
 }
 
 // ------------------------------------------------------------------ the game's sticks, live
@@ -5699,13 +5710,12 @@ static void StepEg(uintptr_t site) {
         else Say("Original ground: saving failed: %s", err.c_str());
     }
 }
-// the original ground where captured, else the ground now
-static bool OriginalGround(uintptr_t site, float x, float z, float* y) {
+// A missing baseline sample must never be supplied by live terrain.
+static bool OriginalGround(float x, float z, float* y) {
     // A gap in a shared survey must stay a gap on every PC, including the host.
     if (const auto* shared = coop::SharedGround()) return shared->Height(x,z,y);
     const eg::Grid& gr = g_eg.Result();
-    if (!g_egOn && gr.Valid() && !gr.Empty() && gr.Height(x, z, y)) return true;
-    return DtGround(site, x, z, y) && std::isfinite(*y);
+    return !g_egOn && gr.Valid() && !gr.Empty() && gr.Height(x, z, y);
 }
 // the snapshot as a survey grid for the LandXML / PNEZD writer (Ctrl+E)
 static bool EgToSurvey(const std::string& dir, const std::string& name, Grid* out) {
@@ -6910,8 +6920,10 @@ static void PlaceWorldLabels(ImDrawList* dl) {
 //   full   everything for every colour
 //   stakes stick labels (name, height, cut / fill) and lines; no curves
 //   lines  lines and posts; only the selected stick is labelled; no curves
-enum Detail { kFocus, kFull, kStakes, kLines, kDetails };
+//   alignment / road  just the road centreline, without / with its cut and fill ribbon
+enum Detail { kFocus, kFull, kStakes, kLines, kAlignmentOnly, kRoadOnly, kDetails };
 static int g_detail = kFocus;
+static bool RoadsOnly() { return g_detail == kAlignmentOnly || g_detail == kRoadOnly; }
 static const char* WorldDetailName(bool compact = false) {
     switch (g_detail) {
     case kFocus: return compact ? "focus" : g_independent ? "focus on the selected element" : "focus on the selected colour";
@@ -6919,6 +6931,8 @@ static const char* WorldDetailName(bool compact = false) {
         if (g_independent) return compact ? "points" : "points only";
         return compact ? "stakes" : "stakes only";
     case kLines: return compact ? "lines" : "lines only";
+    case kAlignmentOnly: return compact ? "alignment" : "alignment only";
+    case kRoadOnly: return compact ? "road" : "road only";
     default: return "everything";
     }
 }
@@ -7093,6 +7107,28 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
         LabelAt(dl, sc, x, y + yOff + 0.6, z, sc, BankCol(1, 255), line.text.c_str(), wlbl::BankMid);
     }
 }
+// Plain two-stake roads and roads with curve fitting disabled may have no
+// cached bank. Build their straight ribbon without changing the design.
+static void DrawStraightRibbon(ImDrawList* dl, const View& v, uintptr_t site, size_t fi, double yOff) {
+    const auto& ft = g_design.f[fi];
+    align::Alignment a;
+    a.feature = fi; a.area = ft.area; a.pts = ft.pts;
+    a.closed = ft.closed && a.pts.size() > 2;
+    if (a.closed) a.pts.push_back(a.pts.front());
+    a.bends.resize(a.pts.size() - 2); // all straight
+    const double width = DefaultWidth(ft);
+    std::vector<double> widths;
+    for (size_t i = 1; i < a.pts.size(); ++i)
+        widths.push_back(SegmentWidth(ft.area, a.pts[i-1].id, a.pts[i].id, width));
+    DrawBank(dl, v, site, bank::Make(a, nullptr, 0, 1, nullptr, widths), a, false, yOff);
+}
+static void DrawCentreline(ImDrawList* dl, const View& v, const std::vector<stake::P>& path, bool close, ImU32 colour, double yOff) {
+    auto segment = [&](const stake::P& a, const stake::P& b) {
+        Line3(dl, v, a, a.y + yOff, b, b.y + yOff, colour, 2.5f * paper::S());
+    };
+    for (size_t i = 1; i < path.size(); ++i) segment(path[i-1], path[i]);
+    if (close && path.size() > 2) segment(path.back(), path.front());
+}
 static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t selected, double yOff) {
     using namespace paper;
     const float k = S();
@@ -7108,6 +7144,22 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
         const auto& ft = g_design.f[fidx]; const size_t base = start[fidx];
         if (g_worldHide.Has(ft.area)) continue;   // hidden from the map's legend
         if (!g_pass.finished && g_pass.Includes(fidx)) continue;
+        const align::Alignment* al = nullptr;
+        for (const auto& a : g_align) if (a.feature == fidx) { al = &a; break; }
+        const bool padJoin = fidx < g_proj.pads.size() && g_proj.pads[fidx];
+        if (RoadsOnly()) {
+            if (ft.pad || ft.unlinked || (!al && ft.pts.size() < 2)) continue;
+            if (g_detail == kRoadOnly) {
+                if (!al) DrawStraightRibbon(dl, v, site, fidx, yOff);
+                else if (size_t ai = size_t(al - g_align.data()); ai < g_bank.size())
+                    DrawBank(dl, v, site, g_bank[ai], *al, false, yOff);
+            }
+            // Draw above the ribbon. The joined path includes fitted heights.
+            const bool fork = fidx < g_proj.forks.size() && g_proj.forks[fidx];
+            const auto& path = padJoin || fork ? g_proj.d.f[fidx].pts : al ? al->path : ft.pts;
+            DrawCentreline(dl, v, path, !al && ft.closed, IM_COL32(255, 215, 30, 235), yOff);
+            continue;
+        }
         g_lblBase = fidx == selF ? 0 : wlbl::kOtherColour;      // the selected colour's labels place first
         g_lblFeature = lblplace::FeatureKey(ft.elementId, ft.area, ft.chain, fidx);
         const bool focus = g_detail == kFull || (g_detail == kFocus && fidx == selF);   // this colour gets all its text
@@ -7170,17 +7222,10 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
         }
         // the road's alignment: tangents and PC-PT arcs in yellow, numbered rings where the real road's sticks go
         // (filled once another colour's stick stands on one), and each bend's radius and state at its PI
-        const align::Alignment* al = nullptr;
-        for (auto& a : g_align) if (a.feature == size_t(&ft - g_design.f.data())) al = &a;
         if (al && (g_detail == kFull || (g_detail == kFocus && !other))) {   // stakes / lines / focus's other colours: no curves
             const bool yel = ft.area == 2 || stake::Lower(ft.name).find("yellow") != std::string::npos;
             const ImU32 cc = yel ? IM_COL32(250, 250, 250, 230) : IM_COL32(255, 215, 30, 235);
-            if (fidx < g_proj.pads.size() && g_proj.pads[fidx]) {
-                const auto& path = g_proj.d.f[fidx].pts;
-                for (size_t i = 1; i < path.size(); ++i)
-                    Line3(dl, v, path[i-1], path[i-1].y + yOff, path[i], path[i].y + yOff, cc, 2.5f * k);
-            } else for (size_t i = 0; i + 1 < al->path.size(); i++)
-                Line3(dl, v, al->path[i], al->path[i].y + yOff, al->path[i + 1], al->path[i + 1].y + yOff, cc, 2.5f * k);
+            DrawCentreline(dl, v, padJoin ? g_proj.d.f[fidx].pts : al->path, false, cc, yOff);
             for (auto& r : al->rings) {
                 const double ry = r.p.y + yOff;
                 ImVec2 sp; double dd;
@@ -7259,7 +7304,7 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
         }
     }
     // The final pass is still a working surface. Its grid coincides with the design.
-    if (g_pass.Ready() && g_pass.working) {
+    if (!RoadsOnly() && g_pass.Ready() && g_pass.working) {
         const double offset = g_pass.plan.Offset();
         for (const auto& line : g_pass.scan.lines) {
             if (g_worldHide.Has(line.area)) continue;
@@ -7275,6 +7320,7 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
 // Keep only the active target above the depth pass. Use the true design
 // elevation, even below ground, and leave hidden elements and the HUD alone.
 static void DrawSelectionTarget(const View& v, size_t selected, double yOff) {
+    if (RoadsOnly()) return;
     size_t fi,pi;
     if (!g_design.At(selected,&fi,&pi)) return;
     const auto& ft=g_design.f[fi];
@@ -8945,6 +8991,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         if (g_independent && g_projectPath.empty())
             in.projectWarning = DraftStatus(site, draft, true);
         in.originalVolumes = &g_vol.Result(); in.currentVolumes = &g_volCurrent.Result();
+        in.volumeDensity = g_volCurrent.Design().Used().density;
         in.volumesReady = g_volOn && g_vol.Done() && g_volCurrent.Done();
         in.volumesStale = in.volumesReady && DesignSig() != g_volSig;
         in.volumesRunning = g_volOn && (g_volOrigWait || g_vol.Running() || g_volCurrent.Running());
@@ -9171,18 +9218,11 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         mapview::Draw(g_map, in, &g_mapOpen);
         mapview::observing = nullptr;
         SaveMapWindow();
-        if (g_map.refreshVolumes) {
-            const bool explicitClick = g_map.refreshExplicit;   // a tolerance change refreshes quietly; only the button speaks
-            g_map.refreshVolumes = g_map.refreshExplicit = false;
-            if (!g_volOn) { if (explicitClick) VolumesKey(); }   // off: the button turns volumes on and measures; a tolerance step with volumes off does nothing
-            else if (DesignSig() == g_volSig) { g_volParams.tolerance = g_map.tolerance; g_volCurrent.Start(g_proj.d, g_volParams); }
-            else if (!g_vol.Running() && !g_volOrigWait) VolumesKey();   // the design changed since: measure both again (the key's own restart)
-            else if (explicitClick) Say("Volumes: not refreshed (still measuring the original, or the design changed meanwhile)");
-        }
+        RefreshMapVolumes();
         for (const mapview::MapEvent& e : g_map.events) MapEdit(e, have, p);
         CheckTrackingTarget();
     } else if (g_map.edit || g_map.moveAll) mapview::LeaveEdit(g_map);   // closed by the key or a new site: EDIT off too
-    if (!g_mapOpen) { g_map.ClearBakeFault(); g_map.gameBake.reset(); g_map.continueRoad.reset(); g_map.keyEditor = {}; }
+    if (!g_mapOpen) { g_map.reportOpen = false; g_map.ClearBakeFault(); g_map.gameBake.reset(); g_map.continueRoad.reset(); g_map.keyEditor = {}; }
     MapMouse();
 }
 
@@ -10354,7 +10394,7 @@ static void FinishDump() {
     dump_log::Submit(W(g_dump.completed),std::move(excerpt),std::move(machine));
     g_dump.completed.clear();
 }
-static void DrawSurveySlip(uintptr_t site, const Hud& h);
+static void DrawSurveySlip(uintptr_t site, const Hud& h, bool cursorFree);
 
 static void OnFrameBody(uintptr_t site, double* drawStart) {
     MLImGui g;
@@ -10519,7 +10559,11 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         const float top2 = KeysCardTop(ml->NoticeBottom());
         KeysCard((h.corner & 1) ? io2.DisplaySize.x - (18 + 270 + 12 + kKeysCardW) * k2 : (18 + 270 + 12) * k2, top2);
     }
-    if (h.on) DrawSurveySlip(site, h);
+    if (h.on) {
+        CURSORINFO ci{}; ci.cbSize = sizeof ci;
+        const bool cursorFree = g_mapOpen || (GetCursorInfo(&ci) && (ci.flags & CURSOR_SHOWING) != 0);
+        DrawSurveySlip(site, h, cursorFree);
+    }
 }
 
 static void DrawSlipGrade(ImDrawList* dl, const Hud& h) {
@@ -10540,14 +10584,107 @@ static void DrawSlipGrade(ImDrawList* dl, const Hud& h) {
     else hereRow(l10n::SlipOutside, kInk);
 }
 
+static void DrawSlipPoint(ImDrawList* dl, const Hud& h) {
+    using namespace paper;
+    static bool s_slipExtra = false;
+    const float k = S();
+    char v[64];
+    if (h.design) {
+        Rule();
+        { const auto title = l10n::Resolve(g_independent ? l10n::SlipElement : l10n::SlipStakeout, fBlack);
+          Font f(title.font, kCaps); ImGui::TextUnformatted(title.text); }
+        const auto target = g_independent ? l10n::SlipPoint : l10n::SlipStake;
+        if (h.stakeSel) Row(dl, target, h.stakeName);
+        else {
+            const auto none = l10n::Resolve(l10n::SlipNone, fMonoBold);
+            Row(dl, target, none.text, kMuted, none.font);
+        }
+        if (h.typing) {
+            char t[40]; snprintf(t, sizeof t, "%s%s", h.typed, (GetTickCount64() / 500) % 2 ? "_" : " ");
+            const auto label = l10n::Format(l10n::SlipSetHeight, fBold, {readout::Unit()});
+            Row(dl, label.text.c_str(), t, kRed, label.font);
+            SlipNote(l10n::SlipTypeHint);
+        }
+        if (h.stakeSel) {                                    // the way to the selected stake and its height
+            ToStake(dl, h);
+            snprintf(v, sizeof v, "%.3f", readout::Length(h.sy)); Row(dl, l10n::SlipDesign, v);
+        }
+        DrawSlipGrade(dl, h);
+        if (h.bankHere) {                                    // the design cross-slope where you stand on a banked road
+            const ImU32 colour = IM_COL32(190, 90, 20, 255);
+            if (h.bankQ < 0.05) Row(dl, l10n::SlipCross, l10n::Format(l10n::SlipLevel, fMonoBold), colour);
+            else {
+                snprintf(v, sizeof v, "%.1f\xC2\xB0", bank::PctToDeg(h.bankQ));
+                Row(dl, l10n::SlipCross, l10n::Format(l10n::SlipUphill, fMonoBold, {v, Point(float(h.bankUp))}), colour);
+            }
+        }
+        // Toggleable extra point info section (click when cursor is free)
+        const bool hasExtra = h.stakeSel || (h.here && h.hereOn[0]) || h.bend;
+        if (hasExtra) {
+            ImGui::Dummy(ImVec2(1, 2 * k));
+            const char* exLab = s_slipExtra ? "[-] LESS POINT INFO##slipex" : "[+] MORE POINT INFO##slipex";
+            if (mapview::SlipButton(exLab, s_slipExtra ? l10n::SlipLess : l10n::SlipMore,
+                                    ImGui::GetContentRegionAvail().x, s_slipExtra, std::floor(20 * k)))
+                s_slipExtra = !s_slipExtra;
+            if (s_slipExtra) {
+                if (h.stakeSel) {
+                    snprintf(v, sizeof v, "%.2f", readout::Length(h.sx + h.e0)); Row(dl, l10n::SlipPointEast, v);
+                    snprintf(v, sizeof v, "%.2f", readout::Length(-h.sz + h.n0)); Row(dl, l10n::SlipPointNorth, v);
+                }
+                if (h.here && h.hereOn[0]) Row(dl, l10n::SlipOn, h.hereOn);
+                if (h.bend) {
+                    const ImU32 bc = h.bendState == 1 ? IM_COL32(40, 120, 50, 255) : h.bendState == 2 ? IM_COL32(190, 90, 20, 255) : kRed;
+                    if (h.bendA[0]) Row(dl, l10n::SlipBend, h.bendA, bc);
+                    if (!strcmp(h.bendB, l10n::SlipNoCurve.text[0]))
+                        Row(dl, l10n::SlipCurve, l10n::Format(l10n::SlipNoCurve, fMonoBold));
+                    else if (h.bendB[0]) Row(dl, l10n::SlipCurve, h.bendB);
+                    if (h.bendBank[0]) Row(dl, l10n::SlipBank, SlipBankText(h.bendBank), IM_COL32(190, 90, 20, 255));
+                    if (h.bendBankNote[0]) SlipNote(SlipBankDetail(h.bendBankNote));
+                    if (h.bendBankWarn[0]) SlipNote(SlipBankDetail(h.bendBankWarn));
+                    if (h.bendNote[0]) SlipNote(mapview::BendExplanation(h.bendNote, fLabel));
+                }
+                if (h.gameH && h.here && std::fabs(h.gameHv - h.hereDesign) >= 0.01) {
+                    snprintf(v, sizeof v, "%.3f / %.3f", readout::Length(h.gameHv), readout::Length(h.hereDesign));
+                    Row(dl, l10n::SlipGameMod, v, IM_COL32(120, 60, 160, 255));
+                }
+            }
+        }
+    } else if (h.designErr[0]) { Rule(); SlipNote(h.designErr); }
+}
+
 static SlipMode VisibleSlipMode(const Hud& h) {
     // Keep the height editor and live machine guidance available without changing the preferred view.
     return h.typing || g_follow ? SlipMode::Full : h.mode;
 }
 
-static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float maxHeight);
+static l10n::Line SlipOverflowHint(const Hud& h) {
+    using namespace l10n;
+    const auto fallback = [] { return Format(SlipMapDetails, paper::fLabel); };
+    if (!g_volOn || h.vol != 2 || h.volStale || g_machine || g_follow ||
+        h.typing || g_typing || ImGuiWantsText() || CapturingBinding()) return fallback();
 
-static void DrawSurveySlip(uintptr_t site, const Hud& h) {
+    const auto bindings = CurrentKey("volumes");
+    // Show one usable chord to keep the hint short. A binding with Shift
+    // already held changes detail and cannot hide the quantities.
+    for (std::string_view choices = bindings; !choices.empty();) {
+        const size_t next = choices.find(" / ");
+        const std::string key(choices.substr(0, next));
+        if (!key.empty() && !mapview::SameKey(key.c_str(), "none") &&
+            (g_volDetail || key.find("Shift+") == std::string::npos) &&
+            ((GetKeyState(VK_NUMLOCK) & 1) || !settings_spec::NeedsNumLockWarning(key))) {
+            return Format(g_volDetail ? SlipUseSummary : SlipHideQuantities, paper::fLabel,
+                          {mapview::KeyLabel(key, g_volDetail)});
+        }
+        if (next == std::string_view::npos) break;
+        choices.remove_prefix(next + 3);
+    }
+    return fallback();
+}
+
+static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float maxHeight,
+                             bool volumesFirst, bool overflowing);
+
+static void DrawSurveySlip(uintptr_t site, const Hud& h, bool cursorFree) {
     using namespace paper;
     const float k = S();
     ImGuiIO& io = ImGui::GetIO();
@@ -10559,27 +10696,34 @@ static void DrawSurveySlip(uintptr_t site, const Hud& h) {
     const float maxHeight = std::max(150 * k, io.DisplaySize.y - top - 18 * k);
     ImGui::SetNextWindowSizeConstraints({270 * k, 0}, {270 * k, maxHeight});
     ImGui::SetNextWindowBgAlpha(0);
-    CURSORINFO ci{}; ci.cbSize = sizeof ci;
-    const bool cursorFree = g_mapOpen || (GetCursorInfo(&ci) && (ci.flags & CURSOR_SHOWING) != 0);
-    ImGuiWindowFlags fl = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoNav |
+    // A locked cursor cannot scroll past the design controls to read wrapped warnings.
+    const bool volumesFirst = maxHeight <= 810 * k && h.mode == SlipMode::Full &&
+                              g_volOn && (g_volDetail || (h.vol == 2 && !h.volStale)) &&
+                              !g_machine && !g_follow && !h.typing;
+    if (volumesFirst && !cursorFree) ImGui::SetNextWindowScroll(ImVec2(-1, 0));
+    ImGuiWindowFlags fl = (ImGuiWindowFlags_NoDecoration & ~ImGuiWindowFlags_NoScrollbar) | ImGuiWindowFlags_NoNav |
                           ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoBringToFrontOnFocus;
     if (!cursorFree) fl |= ImGuiWindowFlags_NoInputs;
-    else fl &= ~ImGuiWindowFlags_NoScrollbar;
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 2 * k));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14 * k, 10 * k));
     if (ImGui::Begin("##survey_design_hud", nullptr, fl)) {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
-        dl->PushClipRectFullScreen(); Paper(dl, wp, ImVec2(wp.x + ws.x, wp.y + ws.y)); dl->PopClipRect();
-        DrawSlipContents(site, h, dl, maxHeight);
+        const auto* window = ImGui::GetCurrentWindow();
+        ws.x -= window->ScrollbarSizes.x; // Begin drew the scrollbar before the paper.
+        if (window->ScrollbarY) dl->PushClipRect(ImVec2(0, 0), ImVec2(wp.x + ws.x, io.DisplaySize.y));
+        else dl->PushClipRectFullScreen();
+        Paper(dl, wp, ImVec2(wp.x + ws.x, wp.y + ws.y));
+        dl->PopClipRect();
+        DrawSlipContents(site, h, dl, maxHeight, volumesFirst, window->ScrollbarY);
     }
     ImGui::End();
     ImGui::PopStyleVar(2);
 }
 
-static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float maxHeight) {
+static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float maxHeight,
+                             bool volumesFirst, bool overflowing) {
     using namespace paper;
-    static bool s_slipExtra = false;
     const float k = S();
     const SlipMode mode = VisibleSlipMode(h);
     if (mode != SlipMode::Minimap) {
@@ -10595,6 +10739,7 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
     if (h.msg[0] && GetTickCount64() < h.msgUntil) {
         SlipNote(mapview::PlayerNotice(h.msg, fLabel));
     }
+    if (mode == SlipMode::Full && overflowing) { Rule(); SlipNote(SlipOverflowHint(h)); }
     const float height = mode == SlipMode::Minimap ? 218.f : mode == SlipMode::Lite ? 144.f :
                          maxHeight < 720 * k ? 92.f : 124.f;
     minimap::Draw(dl, height, {h.have, h.x, h.z, h.headingOk, h.heading}, readout::standard,
@@ -10619,6 +10764,10 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
         char v[64];
         DrawSlipReadings(dl, h, true);
         Compass(dl, h.heading, h.headingOk);
+        if (volumesFirst) DrawSlipVolumes(dl, h);
+        // Keep point guidance beside the short summary, ahead of the source and tracking controls.
+        const bool pointFirst = volumesFirst && !g_volDetail;
+        if (pointFirst) DrawSlipPoint(dl, h);
         Rule();
         const auto pointsKey = CurrentKey("independent design");
         const bool solo = SoloSession();
@@ -10763,69 +10912,7 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                 if (blade.limit!=blade_warning::Limit::None) SlipNote(blade.Stop());
             }
         }
-        // Keep the HUD slip compact: main top position/heading plus brief point info, expandable extra point info, and active transient feedback.
-        // Original ground and world overlay details live in Map > Survey.
-        if (h.design) {
-            Rule();
-            { const auto title = l10n::Resolve(g_independent ? l10n::SlipElement : l10n::SlipStakeout, fBlack);
-              Font f(title.font, kCaps); ImGui::TextUnformatted(title.text); }
-            const auto target = g_independent ? l10n::SlipPoint : l10n::SlipStake;
-            if (h.stakeSel) Row(dl, target, h.stakeName);
-            else {
-                const auto none = l10n::Resolve(l10n::SlipNone, fMonoBold);
-                Row(dl, target, none.text, kMuted, none.font);
-            }
-            if (h.typing) {
-                char t[40]; snprintf(t, sizeof t, "%s%s", h.typed, (GetTickCount64() / 500) % 2 ? "_" : " ");
-                const auto label = l10n::Format(l10n::SlipSetHeight, fBold, {readout::Unit()});
-                Row(dl, label.text.c_str(), t, kRed, label.font);
-                SlipNote(l10n::SlipTypeHint);
-            }
-            if (h.stakeSel) {                                    // the way to the selected stake and its height
-                ToStake(dl, h);
-                snprintf(v, sizeof v, "%.3f", readout::Length(h.sy)); Row(dl, l10n::SlipDesign, v);
-            }
-            DrawSlipGrade(dl, h);
-            if (h.bankHere) {                                    // the design cross-slope where you stand on a banked road
-                const ImU32 colour = IM_COL32(190, 90, 20, 255);
-                if (h.bankQ < 0.05) Row(dl, l10n::SlipCross, l10n::Format(l10n::SlipLevel, fMonoBold), colour);
-                else {
-                    snprintf(v, sizeof v, "%.1f\xC2\xB0", bank::PctToDeg(h.bankQ));
-                    Row(dl, l10n::SlipCross, l10n::Format(l10n::SlipUphill, fMonoBold, {v, Point(float(h.bankUp))}), colour);
-                }
-            }
-            // Toggleable extra point info section (click when cursor is free)
-            const bool hasExtra = h.stakeSel || (h.here && h.hereOn[0]) || h.bend;
-            if (hasExtra) {
-                ImGui::Dummy(ImVec2(1, 2 * k));
-                const char* exLab = s_slipExtra ? "[-] LESS POINT INFO##slipex" : "[+] MORE POINT INFO##slipex";
-                if (mapview::SlipButton(exLab, s_slipExtra ? l10n::SlipLess : l10n::SlipMore,
-                                        ImGui::GetContentRegionAvail().x, s_slipExtra, std::floor(20 * k)))
-                    s_slipExtra = !s_slipExtra;
-                if (s_slipExtra) {
-                    if (h.stakeSel) {
-                        snprintf(v, sizeof v, "%.2f", readout::Length(h.sx + h.e0)); Row(dl, l10n::SlipPointEast, v);
-                        snprintf(v, sizeof v, "%.2f", readout::Length(-h.sz + h.n0)); Row(dl, l10n::SlipPointNorth, v);
-                    }
-                    if (h.here && h.hereOn[0]) Row(dl, l10n::SlipOn, h.hereOn);
-                    if (h.bend) {
-                        const ImU32 bc = h.bendState == 1 ? IM_COL32(40, 120, 50, 255) : h.bendState == 2 ? IM_COL32(190, 90, 20, 255) : kRed;
-                        if (h.bendA[0]) Row(dl, l10n::SlipBend, h.bendA, bc);
-                        if (!strcmp(h.bendB, l10n::SlipNoCurve.text[0]))
-                            Row(dl, l10n::SlipCurve, l10n::Format(l10n::SlipNoCurve, fMonoBold));
-                        else if (h.bendB[0]) Row(dl, l10n::SlipCurve, h.bendB);
-                        if (h.bendBank[0]) Row(dl, l10n::SlipBank, SlipBankText(h.bendBank), IM_COL32(190, 90, 20, 255));
-                        if (h.bendBankNote[0]) SlipNote(SlipBankDetail(h.bendBankNote));
-                        if (h.bendBankWarn[0]) SlipNote(SlipBankDetail(h.bendBankWarn));
-                        if (h.bendNote[0]) SlipNote(mapview::BendExplanation(h.bendNote, fLabel));
-                    }
-                    if (h.gameH && h.here && std::fabs(h.gameHv - h.hereDesign) >= 0.01) {
-                        snprintf(v, sizeof v, "%.3f / %.3f", readout::Length(h.gameHv), readout::Length(h.hereDesign));
-                        Row(dl, l10n::SlipGameMod, v, IM_COL32(120, 60, 160, 255));
-                    }
-                }
-            }
-        } else if (h.designErr[0]) { Rule(); SlipNote(h.designErr); }
+        if (!pointFirst) DrawSlipPoint(dl, h);
         if (h.job || h.writing) {
             Rule();
             if (h.job) {
@@ -10834,12 +10921,11 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
             }
             if (h.writing) Row(dl, "WRITING", "...", kRed);
         }
-        DrawSlipVolumes(dl, h);
+        if (!volumesFirst) DrawSlipVolumes(dl, h);
 #ifdef SURVEY_DEPTH_PROBE
         if (h.depthTest) { Rule(); Row(dl, "WORLD", "depth test"); }
 #endif
-        Rule();
-        SlipNote(l10n::SlipMouse);
+        if (!overflowing) { Rule(); SlipNote(l10n::SlipMapDetails); }
     }
 }
 

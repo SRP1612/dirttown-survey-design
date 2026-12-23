@@ -129,7 +129,17 @@ There are no assignments or deadlines. Please keep the build in this group.
 Before playing
 Close Dirt Town. Back up the previous mod, saves, mod_configs and any custom
 survey folder together. Play on a copy. Restore the whole set to roll back.
-Choose one edition and follow its README. Never overwrite an unknown DLL.
+Each player installs one edition on their own PC. Never share version.dll.
+For Steam auto sync, use the same beta ({number}) on the host and guests.
+For manual sharing, send only the exported .sdsync file.
+
+Standalone or Complete
+Extract the ZIP to Downloads. Copy only version.dll next to dirttown.exe.
+Never overwrite it. See README.txt for updates.
+
+Plugin only
+With a compatible loader, put the unopened plugin ZIP in mods.
+
 Illustrated guide online
 https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.md
 Ctrl+End opens the key card by default. Look for BETA {number} in its heading.
@@ -203,17 +213,23 @@ def package(work, out, info, notes):
     (downloads / "START-HERE.txt").write_text(instructions, encoding="utf-8")
     (downloads / "WHATS-NEW.txt").write_text(f"S&D private beta {number}\n\n{notes}\n", encoding="utf-8")
     sums = "\n".join(policy.checksums(sorted(downloads.iterdir()))) + "\n"
-    (downloads / "SHA256SUMS").write_bytes(sums.encode())
+    (out / "SHA256SUMS").write_bytes(sums.encode())
     info["sums_sha256"] = digest(sums.encode())
     (out / "manifest.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
     (out / "discord-draft.md").write_text(
         f"**Survey and Design · Private beta {number}**\n\n{notes}\n\n"
-        "Pick one edition and read START-HERE before installing. Back up your mod, saves, "
+        "Pick one attached ZIP and read START-HERE before installing. Back up your mod, saves, "
         "settings and survey data together and play on a copy.\n\n"
         "Play at your own pace. Tell us what you did in #beta-chat, even if everything worked. "
         "Use #beta-bugs for issues. Your build number is on the key card (Ctrl+End by default). "
         "Keep raw files private and review them before uploading. Thanks for helping!\n\n"
-        "Downloads — [view-only folder]\nBeta Evidence — [private upload request]\n", encoding="utf-8")
+        "Optional private evidence — [private upload request]\n", encoding="utf-8")
+
+
+def checksum_path(folder):
+    # Older numbered archives kept the checksum list beside the player files.
+    private = folder / "SHA256SUMS"
+    return private if private.is_file() else folder / "Downloads" / "SHA256SUMS"
 
 
 def verify(folder):
@@ -225,10 +241,12 @@ def verify(folder):
         raise ValueError("Source archive changed")
     downloads = folder / "Downloads"
     names = {"START-HERE.txt", "WHATS-NEW.txt", *(archive_name(number, e) for e in EDITIONS)}
-    if {p.name for p in downloads.iterdir()} != names | {"SHA256SUMS"}:
+    checksum = checksum_path(folder)
+    expected = names | {"SHA256SUMS"} if checksum.parent == downloads else names
+    if {p.name for p in downloads.iterdir()} != expected:
         raise ValueError("Unexpected or missing download. Keep maintainer files private.")
     sums = ("\n".join(policy.checksums(sorted(downloads / n for n in names))) + "\n").encode()
-    if digest(sums) != info["sums_sha256"] or sums != (downloads / "SHA256SUMS").read_bytes():
+    if digest(sums) != info["sums_sha256"] or sums != checksum.read_bytes():
         raise ValueError("Beta download checksum mismatch")
     for edition in EDITIONS:
         sha = inspect_archive(downloads / archive_name(number, edition), edition, info["revision"])
@@ -256,6 +274,8 @@ def prepare_private_files(folder):
         message = draft.read_text("utf-8")
         for key, token, prefix in (("downloads", "[view-only folder]", "scl/fo/"),
                                    ("evidence", "[private upload request]", "request/")):
+            if token not in message:
+                continue
             url = urls[key]
             if not url.startswith("https://www.dropbox.com/" + prefix) or re.search(r"[\s<>]", url):
                 raise ValueError(f"Check the Dropbox {key} link in {links}")
@@ -277,7 +297,7 @@ def stage(folder, shared):
         payload = Path(tmp) / number
         payload.mkdir()
         downloads = folder / "Downloads"
-        sums = (downloads / "SHA256SUMS").read_bytes()
+        sums = checksum_path(folder).read_bytes()
         if digest(sums) != json.loads((folder / "manifest.json").read_text("utf-8"))["sums_sha256"]:
             raise ValueError("Checksums changed during staging")
         for line in sums.decode().splitlines():
@@ -286,7 +306,6 @@ def stage(folder, shared):
             if digest(data) != sha:
                 raise ValueError("Downloads changed during staging")
             (payload / name).write_bytes(data)
-        (payload / "SHA256SUMS").write_bytes(sums)
         payload.rename(target)
     print("Copied checked downloads to", target, "\nConfirm sync before sharing the draft.")
 
@@ -337,5 +356,5 @@ def main(argv):
             raise ValueError("Number already used by another build. Retry.")
         out.rename(destination)
     prepare_private_files(destination)
-    print("Verified private beta", destination, "\nShare only its Downloads folder. Nothing was uploaded.")
+    print("Verified private beta", destination, "\nDiscord attachments after approval: three ZIPs, START-HERE.txt and WHATS-NEW.txt. Nothing was uploaded.")
     return 0

@@ -35,23 +35,33 @@ template <class Measure> std::vector<std::string> BreakChinese(std::string_view 
         bool space = text.front() == ' ';
         while (!text.empty() && text.front() == ' ') text.remove_prefix(1);
         if (text.empty()) break;
+        // Keep an opening parenthesis with the next token, even before an ASCII number or key.
+        constexpr std::string_view opening = "\xef\xbc\x88";
+        auto content = text;
+        while (content.starts_with(opening)) {
+            const auto next = content.find_first_not_of(' ', opening.size());
+            if (next == std::string_view::npos) break;
+            content.remove_prefix(next);
+        }
+        const size_t prefix = text.size() - content.size();
         size_t n = 1;
-        if (static_cast<unsigned char>(text.front()) < 0x80) {
+        if (static_cast<unsigned char>(content.front()) < 0x80) {
             // ASCII keys, signed numbers and units are indivisible.
-            while (n < text.size() && text[n] != ' ' && static_cast<unsigned char>(text[n]) < 0x80) ++n;
-            if (text.substr(n).starts_with("\xc2\xb0")) n += 2; // keep the degree sign with the angle
+            while (n < content.size() && content[n] != ' ' && static_cast<unsigned char>(content[n]) < 0x80) ++n;
+            if (content.substr(n).starts_with("\xc2\xb0")) n += 2; // keep the degree sign with the angle
         } else {
-            while (n < text.size() && (text[n] & 0xc0) == 0x80) ++n;
+            while (n < content.size() && (content[n] & 0xc0) == 0x80) ++n;
             // Keep "press <key>" together when it can fit on a fresh line.
-            if (text.starts_with("\xe6\x8c\x89 ")) { // U+6309
+            if (content.starts_with("\xe6\x8c\x89 ")) { // U+6309
                 size_t end = n + 1;
-                while (end < text.size() && text[end] != ' ' && static_cast<unsigned char>(text[end]) < 0x80) ++end;
-                if (text.substr(end).starts_with(" \xe9\x94\xae") && measure(std::string(text.substr(0, end + 4))) <= width)
+                while (end < content.size() && content[end] != ' ' && static_cast<unsigned char>(content[end]) < 0x80) ++end;
+                if (content.substr(end).starts_with(" \xe9\x94\xae") && measure(std::string(text.substr(0, prefix + end + 4))) <= width)
                     n = end + 4; // space and U+952E
             }
         }
-        // Full-width comma, full stop, list comma, question and exclamation marks.
-        constexpr std::string_view closing = "\xef\xbc\x8c\xe3\x80\x82\xe3\x80\x81\xef\xbc\x9f\xef\xbc\x81";
+        // Keep closing punctuation, including full-width ), with the preceding token.
+        n += prefix;
+        constexpr std::string_view closing = "\xef\xbc\x8c\xe3\x80\x82\xe3\x80\x81\xef\xbc\x9f\xef\xbc\x81\xef\xbc\x89";
         while (n + 3 <= text.size() && closing.find(text.substr(n, 3)) != std::string_view::npos) n += 3;
         const std::string token(text.substr(0, n));
         const std::string next = line + (space && !line.empty() ? " " : "") + token;

@@ -420,6 +420,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <ul class="pts">
         <li><b>Game stakes · .dtdesign</b>Send custom widths separately. Preview before planting. A replacement import changes wooden stakes.</li>
         <li><b>Experimental S&amp;D points · .sdpoints</b>Use the same map. Edit → File → Import → Add appends the new elements to the solo project.</li>
+        <li><b>Read-only co-op view · .sdsync</b>In Game stakes, the host chooses File → Export design. Guests use File → Open snapshot on the same site. Check <a href="GUIDE.html#send-or-open-a-multiplayer-snapshot">MATCH and the revision</a> after each new file. This leaves wooden stakes in place.</li>
         <li><b>Co-op colour owners</b>The experimental <kbd>Ctrl+G</kbd> panel lets the host set editing permissions by stick colour. Host and guest reconnect testing is still open.</li>
       </ul>
     </div>
@@ -527,7 +528,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
   <div class="wrap">
     <h2>Standalone or Complete?</h2>
     <p>Choose <strong>Standalone</strong> for S&amp;D alone or mods Dirt Town loads directly. Choose <strong>Complete</strong> if another mod needs Dirt Town Mod Loader. Both support Steam Workshop mods.</p>
-    <p><strong>Playing multiplayer?</strong> Each player who wants S&amp;D installs their own copy. Never share <code>version.dll</code>. It cannot sync designs. Share a <a href="GUIDE.html#send-or-open-a-multiplayer-snapshot"><code>.sdsync</code> snapshot</a> instead.</p>
+    <p><strong>Playing multiplayer?</strong> Each player who wants S&amp;D installs their own copy. Never share <code>version.dll</code>. For a read-only view in 1.1.0.0, send a <a href="GUIDE.html#send-or-open-a-multiplayer-snapshot"><code>.sdsync</code> snapshot</a>.</p>
     <div class="steps">
       <div><h3>Extract the ZIP</h3><p>Close Dirt Town. In Downloads, right-click the Standalone or Complete ZIP and choose <strong>Extract All</strong>.</p></div>
       <div><h3>Open the game folder</h3><p>In Steam, right-click Dirt Town &gt; Manage &gt; Browse local files. Updating or already see <code>version.dll</code>? Stop and <a href="#upgrade">back up first</a>. Follow README.txt. Never overwrite it.</p></div>

@@ -110,7 +110,9 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="SlipMapKeys"><td><a href="#SlipMapKeys">SlipMapKeys</a></td><td>地图：{0}   按键：{1}</td><td lang="en">Map: {0}   Keys: {1}</td></tr>
 <tr id="SlipUnbound"><td><a href="#SlipUnbound">SlipUnbound</a></td><td>未绑定</td><td lang="en">unbound</td></tr>
 <tr id="SlipNumLock"><td><a href="#SlipNumLock">SlipNumLock</a></td><td>Num Lock 已关闭，小键盘按键可能无效。</td><td lang="en">Num Lock is off; numpad bindings may not work.</td></tr>
-<tr id="SlipMouse"><td><a href="#SlipMouse">SlipMouse</a></td><td>Esc：解锁鼠标</td><td lang="en">Esc: unlock mouse</td></tr>
+<tr id="SlipMapDetails"><td><a href="#SlipMapDetails">SlipMapDetails</a></td><td>更多信息见 S&amp;D 地图</td><td lang="en">More details on the S&amp;D map</td></tr>
+<tr id="SlipUseSummary"><td><a href="#SlipUseSummary">SlipUseSummary</a></td><td>按 {0} 显示摘要</td><td lang="en">{0} for summary</td></tr>
+<tr id="SlipHideQuantities"><td><a href="#SlipHideQuantities">SlipHideQuantities</a></td><td>按 {0} 隐藏工程量</td><td lang="en">{0} to hide quantities</td></tr>
 <tr id="SlipSource"><td><a href="#SlipSource">SlipSource</a></td><td>设计来源</td><td lang="en">DESIGN SOURCE</td></tr>
 <tr id="SlipMultiplayer"><td><a href="#SlipMultiplayer">SlipMultiplayer</a></td><td>多人游戏</td><td lang="en">Multiplayer</td></tr>
 <tr id="SlipProject"><td><a href="#SlipProject">SlipProject</a></td><td>项目</td><td lang="en">PROJECT</td></tr>
@@ -211,6 +213,34 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="QtyInchesTip"><td><a href="#QtyInchesTip">QtyInchesTip</a></td><td>左键点击将允许偏差增大 0.394 in，右键点击则减小相同数值。</td><td lang="en">Click to increase tolerance by 0.394 in, right-click to decrease.</td></tr>
 <tr id="QtyMetricTip"><td><a href="#QtyMetricTip">QtyMetricTip</a></td><td>未达标区域和工程量计算共用此允许偏差。左键点击增大 1 cm，右键点击减小 1 cm。</td><td lang="en">The tolerance UNFINISHED and the quantities use: click for 1 cm more, right-click for 1 cm less.</td></tr>
 <tr id="QtyRefresh"><td><a href="#QtyRefresh">QtyRefresh</a></td><td>刷新工程量</td><td lang="en">Refresh quantities</td></tr>
+<tr id="QtyReport"><td><a href="#QtyReport">QtyReport</a></td><td>土方工程量报告</td><td lang="en">Earthwork report</td></tr>
+<tr id="QtyReportTip"><td><a href="#QtyReportTip">QtyReportTip</a></td><td>查看整个项目或同一条未闭合道路上两个选定点之间的挖方、填方和估算吨数。</td><td lang="en">Cut, fill and estimated tonnes for the project or two selected points on an open road.</td></tr>
+<tr id="QtyReportProject"><td><a href="#QtyReportProject">QtyReportProject</a></td><td>整个项目</td><td lang="en">Whole project</td></tr>
+<tr id="QtyReportSection"><td><a href="#QtyReportSection">QtyReportSection</a></td><td>道路区段</td><td lang="en">Road section</td></tr>
+<tr id="QtyReportSelect"><td><a href="#QtyReportSelect">QtyReportSelect</a></td><td>要查看区段，请在同一条未闭合道路上选中一个点，再按住 {0} 点击另一个点。</td><td lang="en">For a section, select one point and {0}+click another on the same open road.</td></tr>
+<tr id="QtyReportEmpty"><td><a href="#QtyReportEmpty">QtyReportEmpty</a></td><td>没有可测量的点。</td><td lang="en">No points to measure.</td></tr>
+<tr id="QtyReportRunning"><td><a href="#QtyReportRunning">QtyReportRunning</a></td><td>正在测算挖方和填方…</td><td lang="en">Measuring cut and fill...</td></tr>
+<tr id="QtyReportStale"><td><a href="#QtyReportStale">QtyReportStale</a></td><td>设计已更改。请刷新工程量以重新测算。</td><td lang="en">Design changed. Refresh quantities to remeasure.</td></tr>
+<tr id="QtyReportRefresh"><td><a href="#QtyReportRefresh">QtyReportRefresh</a></td><td>请选择“刷新工程量”以测算设计工程量。</td><td lang="en">Choose Refresh quantities to measure the design.</td></tr>
+<tr id="QtyReportLostSection"><td><a href="#QtyReportLostSection">QtyReportLostSection</a></td><td>所选道路区段已不可用。</td><td lang="en">The selected road section is no longer available.</td></tr>
+<tr id="QtyReportEndpoints"><td><a href="#QtyReportEndpoints">QtyReportEndpoints</a></td><td>{0} 至 {1}  |  {2}</td><td lang="en">{0} to {1}  |  {2}</td></tr>
+<tr id="QtyReportMissingEndpoints"><td><a href="#QtyReportMissingEndpoints">QtyReportMissingEndpoints</a></td><td>无法在这条道路上定位两个端点。请另选一对点。</td><td lang="en">Cannot locate both endpoints along this road. Try another pair.</td></tr>
+<tr id="QtyReportSummary"><td><a href="#QtyReportSummary">QtyReportSummary</a></td><td>剩余填方  {0}    |    {1}    |    已达标高 {2}%</td><td lang="en">Fill left  {0}    |    {1}    |    {2}% on grade</td></tr>
+<tr id="QtyReportNoGround"><td><a href="#QtyReportNoGround">QtyReportNoGround</a></td><td>设计范围内没有可用的地面读数。请尝试选择更长的区段或刷新测量。</td><td lang="en">No usable ground readings inside this footprint. Try a longer section or refresh the survey.</td></tr>
+<tr id="QtyReportDensity"><td><a href="#QtyReportDensity">QtyReportDensity</a></td><td>按 {0} 估算吨数，未计入压实或松方膨胀。</td><td lang="en">Estimated metric tonnes at {0}. No allowance for compaction or bulking.</td></tr>
+<tr id="QtyReportGrade"><td><a href="#QtyReportGrade">QtyReportGrade</a></td><td>设计完成面</td><td lang="en">Finished grade</td></tr>
+<tr id="QtyReportCutVolume"><td><a href="#QtyReportCutVolume">QtyReportCutVolume</a></td><td>挖方 {0}</td><td lang="en">Cut {0}</td></tr>
+<tr id="QtyReportFillVolume"><td><a href="#QtyReportFillVolume">QtyReportFillVolume</a></td><td>填方 {0}</td><td lang="en">Fill {0}</td></tr>
+<tr id="QtyReportCutMass"><td><a href="#QtyReportCutMass">QtyReportCutMass</a></td><td>挖方（{0}）</td><td lang="en">Cut ({0})</td></tr>
+<tr id="QtyReportFillMass"><td><a href="#QtyReportFillMass">QtyReportFillMass</a></td><td>填方（{0}）</td><td lang="en">Fill ({0})</td></tr>
+<tr id="QtyReportOnGrade"><td><a href="#QtyReportOnGrade">QtyReportOnGrade</a></td><td>达标率 %</td><td lang="en">On grade %</td></tr>
+<tr id="QtyReportOriginal"><td><a href="#QtyReportOriginal">QtyReportOriginal</a></td><td>初始工程量</td><td lang="en">Original</td></tr>
+<tr id="QtyReportRemaining"><td><a href="#QtyReportRemaining">QtyReportRemaining</a></td><td>剩余工程量</td><td lang="en">Remaining</td></tr>
+<tr id="QtyReportBalanced"><td><a href="#QtyReportBalanced">QtyReportBalanced</a></td><td>挖填方净差在 {0} 以内。</td><td lang="en">Cut and fill balance within {0}.</td></tr>
+<tr id="QtyReportBringIn"><td><a href="#QtyReportBringIn">QtyReportBringIn</a></td><td>若所有挖方均用于回填，需净运入 {0}</td><td lang="en">Net to bring in  {0} if all cut is reused</td></tr>
+<tr id="QtyReportHaulAway"><td><a href="#QtyReportHaulAway">QtyReportHaulAway</a></td><td>若挖方尽量用于回填，需净运出 {0}</td><td lang="en">Net to haul away  {0} if all cut is reused</td></tr>
+<tr id="QtyReportElements"><td><a href="#QtyReportElements">QtyReportElements</a></td><td>按要素列出的剩余工程量</td><td lang="en">Remaining by element</td></tr>
+<tr id="QtyReportIncomplete"><td><a href="#QtyReportIncomplete">QtyReportIncomplete</a></td><td>* 有缺测读数或边坡被截断。总量可能偏低。</td><td lang="en">* Missing readings or clipped slopes. Totals may be low.</td></tr>
 <tr id="QtyPointCounts"><td><a href="#QtyPointCounts">QtyPointCounts</a></td><td>设计点数量</td><td lang="en">POINT QUANTITIES</td></tr>
 <tr id="QtyStakeCounts"><td><a href="#QtyStakeCounts">QtyStakeCounts</a></td><td>标桩数量</td><td lang="en">STAKE QUANTITIES</td></tr>
 <tr id="QtyNoPoints"><td><a href="#QtyNoPoints">QtyNoPoints</a></td><td>尚未放置 S&amp;D 设计点。</td><td lang="en">No S&amp;D points placed.</td></tr>
@@ -224,6 +254,11 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="QtyStale"><td><a href="#QtyStale">QtyStale</a></td><td>工程量已过期。请选择“刷新工程量”重新测量。</td><td lang="en">Quantities are stale. Use Refresh quantities to remeasure.</td></tr>
 <tr id="QtyOriginal"><td><a href="#QtyOriginal">QtyOriginal</a></td><td>全场初始挖方 {0}，填方 {1} {2}</td><td lang="en">Site original cut {0} fill {1} {2}</td></tr>
 <tr id="QtyBalance"><td><a href="#QtyBalance">QtyBalance</a></td><td>剩余挖方 {0}，填方 {1}，净方量 {2} {3}</td><td lang="en">Remaining cut {0} fill {1} net {2} {3}</td></tr>
+<tr id="QtyCoverage"><td><a href="#QtyCoverage">QtyCoverage</a></td><td>原始地面测量覆盖率 {0}%</td><td lang="en">Original footprint surveyed {0}%</td></tr>
+<tr id="QtyAge"><td><a href="#QtyAge">QtyAge</a></td><td>剩余工程量测于 {0} 秒前</td><td lang="en">Remaining measured {0} s ago</td></tr>
+<tr id="QtyCheck"><td><a href="#QtyCheck">QtyCheck</a></td><td>地面高程变化超出允许偏差的采样点为 {0}/{1}</td><td lang="en">Ground change beyond tolerance ({0}/{1} checked)</td></tr>
+<tr id="QtyCheckMissing"><td><a href="#QtyCheckMissing">QtyCheckMissing</a></td><td>无法复测的采样点数为 {0}</td><td lang="en">Samples unavailable for recheck ({0})</td></tr>
+<tr id="QtyNoCheck"><td><a href="#QtyNoCheck">QtyNoCheck</a></td><td>没有可供比较的地面采样点</td><td lang="en">No ground samples available for comparison</td></tr>
 <tr id="QtyOriginalMissing"><td><a href="#QtyOriginalMissing">QtyOriginalMissing</a></td><td>原始地面在设计范围内缺测 {0}%</td><td lang="en">Original footprint missing {0}%</td></tr>
 <tr id="QtyProgress"><td><a href="#QtyProgress">QtyProgress</a></td><td>设计范围内已达标 {0}% | 缺测 {1}%</td><td lang="en">Footprint complete {0}% | missing {1}%</td></tr>
 <tr id="QtyFeatureOriginal"><td><a href="#QtyFeatureOriginal">QtyFeatureOriginal</a></td><td>{0} 初始挖方 {1} / 填方 {2} {3}</td><td lang="en">{0} original {1} / {2} {3}</td></tr>
@@ -433,6 +468,8 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-Prop">属性与放样 · Properties and planting</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="PropOrder"><td><a href="#PropOrder">PropOrder</a></td><td>第 {0} 个，共 {1} 个</td><td lang="en">{0} of {1}</td></tr>
+<tr id="PropEditPrompt"><td><a href="#PropEditPrompt">PropEditPrompt</a></td><td>选择“编辑”以更改设计。</td><td lang="en">Choose Edit to change the design.</td></tr>
+<tr id="PropDockTip"><td><a href="#PropDockTip">PropDockTip</a></td><td>拖动以移动属性面板。双击可将面板停靠回原位。</td><td lang="en">Drag to move Properties. Double-click to dock.</td></tr>
 <tr id="PropLoose"><td><a href="#PropLoose">PropLoose</a></td><td>已断开（自动吸附关闭）</td><td lang="en">unlinked (auto-snap off)</td></tr>
 <tr id="PropChain"><td><a href="#PropChain">PropChain</a></td><td>手动  路径 {0}{1}</td><td lang="en">manual  chain {0}{1}</td></tr>
 <tr id="PropLoop"><td><a href="#PropLoop">PropLoop</a></td><td>（闭合）</td><td lang="en"> (loop)</td></tr>
@@ -1609,6 +1646,8 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiSayChooseAnUnlockedSDElement"><td><a href="#UiSayChooseAnUnlockedSDElement">UiSayChooseAnUnlockedSDElement</a></td><td>请选择未锁定的 S&amp;D 要素。</td><td lang="en">Choose an unlocked S&amp;D element.</td></tr>
 <tr id="UiSayRoadSectionChangedPreviewAgainIn"><td><a href="#UiSayRoadSectionChangedPreviewAgainIn">UiSayRoadSectionChangedPreviewAgainIn</a></td><td>路段已变化。请在“场坪”中重新预览。</td><td lang="en">Road section changed. Preview again in Pads.</td></tr>
 <tr id="UiSaySelectionChangedPreviewTheCurrentSelection"><td><a href="#UiSaySelectionChangedPreviewTheCurrentSelection">UiSaySelectionChangedPreviewTheCurrentSelection</a></td><td>选择已变化。请在“场坪”中预览当前选择。</td><td lang="en">Selection changed. Preview the current selection in Pads.</td></tr>
+<tr id="UiSayNoSDPointSelected"><td><a href="#UiSayNoSDPointSelected">UiSayNoSDPointSelected</a></td><td>未选择 S&amp;D 设计点</td><td lang="en">No S&amp;D point selected</td></tr>
+<tr id="UiSayNoStakeSelected"><td><a href="#UiSayNoStakeSelected">UiSayNoStakeSelected</a></td><td>未选择标桩</td><td lang="en">No stake selected</td></tr>
 <tr id="UiSayDeleteStickNeedsLiveSticksAnd"><td><a href="#UiSayDeleteStickNeedsLiveSticksAnd">UiSayDeleteStickNeedsLiveSticksAnd</a></td><td>删除标桩需要实时标桩和游戏标桩编辑功能</td><td lang="en">Delete stick: needs live sticks and the game&#x27;s stick edit</td></tr>
 <tr id="UiSayEditingWorksOnTheGameS"><td><a href="#UiSayEditingWorksOnTheGameS">UiSayEditingWorksOnTheGameS</a></td><td>编辑游戏标桩需要设置 stakeout from = sticks</td><td lang="en">Editing works on the game&#x27;s sticks: set stakeout from = sticks</td></tr>
 <tr id="UiSayRampSelectARoadStickFirst"><td><a href="#UiSayRampSelectARoadStickFirst">UiSayRampSelectARoadStickFirst</a></td><td>坡道：请先选择道路标桩</td><td lang="en">Ramp: select a road stick first</td></tr>

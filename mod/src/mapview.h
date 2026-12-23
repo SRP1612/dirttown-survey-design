@@ -348,6 +348,7 @@ struct MapInput {
     settings_spec::Values settings;
     const vol::Report* originalVolumes = nullptr;
     const vol::Report* currentVolumes = nullptr;
+    double volumeDensity = vol::Params{}.density;
     bool volumesReady = false, volumesStale = false, volumesRunning = false;
     const stake::Design* design = nullptr;
     const std::vector<align::Alignment>* aligns = nullptr;
@@ -434,7 +435,7 @@ struct MapInput {
         const char* followMode = nullptr;
         double followWait=0;
         int followRoads = 0;
-        std::string worldMode;                           // "focus", "everything", "stakes", "lines", "no camera yet", "off"
+        std::string worldMode;                           // current detail name, "no camera yet" or "off"
         bool worldNoCam = false;
         bool egCapturing = false; float egProg = 0;
         bool egLoading = false;
@@ -775,6 +776,29 @@ struct Ruler {
     uint64_t designHash = 0;
     bool Active() const { return mode != Off; }
 };
+// Recheck on opening Quantities and once per second while it stays open.
+// Panning, zooming and toggling display layers do not invalidate the measurement.
+struct GroundCheckCache {
+    vol::Report::GroundCheck result;
+    std::chrono::steady_clock::time_point measured{};
+    uint64_t site = 0;
+    double tolerance = 0, next = 0;
+    int lastFrame = -2;
+
+    vol::Report::GroundCheck Read(const MapInput& in, double tol, int frame, double now) {
+        const auto& report = *in.currentVolumes;
+        if (frame > lastFrame + 1 || frame < lastFrame || now >= next ||
+            site != in.site || measured != report.completed || tolerance != tol) {
+            result = report.CheckGround(in.ground, tol);
+            site = in.site;
+            measured = report.completed;
+            tolerance = tol;
+            next = now + 1.0;
+        }
+        lastFrame = frame;
+        return result;
+    }
+};
 struct MapState {
     Ruler ruler;
     LayerTimer timer;
@@ -812,6 +836,9 @@ struct MapState {
     }
     bool contours = true, proposed = false, tint = false, curves = true, tintOrig = false;
     bool unfinished = false, refreshVolumes = false, refreshExplicit = false;   // explicit: the Refresh quantities button (starts volumes if off)
+    GroundCheckCache groundCheck;
+    bool reportOpen = false;
+    bool reportSection = false;                           // Earthwork report scope, independent of selection and the slip
     double tolerance = 0.03;
     map_perf::Detail detail = map_perf::Detail::Normal;
     float terrainOpacity = 1, designOpacity = 1, annotationOpacity = 1;
@@ -961,6 +988,7 @@ struct MapState {
         egSegs.clear(); fgSegs.clear(); cfSegs.clear();
         designHash = designNextHash = 0; surfHash = 0; designRowSurf = 0; groundGen++; egWant = fgWant = egStep = fgStep = cfWant = cfStep = 0;
         egDirty = fgDirty = cfDirty = cfWasOrig = changed = false; refreshAt = 0; sincePartial = 0;
+        reportOpen = reportSection = false;
         previous.clear(); next.clear(); lastZoom = -1; panning = focus = false;
         placed = false; follow = true; cardRect = {}; settleFrames = 0; cacheKeyValid = false;
         connectFrom = {}; segment.clear(); moveAll = placeStick = false; clearArm = -1;
@@ -2433,6 +2461,187 @@ inline void EndToolMenu() {
     const ImVec2 p = ImGui::GetWindowPos(), s = ImGui::GetWindowSize();
     ToolMenuRect() = ImVec4(p.x, p.y, p.x + s.x, p.y + s.y);
     ToolIndent() = 0; ImGui::EndPopup(); ImGui::PopStyleVar(2); ImGui::PopStyleColor(2); }
+
+// Re-resolve the same stable identities as the edit tools. Neither changing the
+// report scope nor closing it changes the selection, the design or the slip.
+inline std::vector<selection::Found> ReportEndpoints(const MapInput& in, const MapState& st) {
+    if (!in.design || st.multi.size() != 2) return {};
+    auto pair = selection::Resolve(*in.design, st.multi);
+    if (pair.size() != 2 || pair[0].feature != pair[1].feature) return {};
+    const auto& road = in.design->f[pair[0].feature];
+    if (road.pad || road.unlinked || road.closed) return {};
+    return pair; // Resolve returns design order regardless of click order.
+}
+
+inline void EarthworkResults(const MapInput& in, bool section, const std::vector<selection::Found>& pair) {
+    using namespace paper;
+    using namespace l10n;
+    if (!in.design || !in.design->Stakes()) { LocalPopupText(QtyReportEmpty); return; }
+    if (in.volumesRunning) { LocalPopupText(QtyReportRunning); return; }
+    if (in.volumesStale) { ShowLine(QtyReportStale, {}, true); return; }
+    if (!in.volumesReady || !in.currentVolumes || !in.originalVolumes) {
+        ShowLine(QtyReportRefresh, {}, true);
+        return;
+    }
+    const auto& orig = *in.originalVolumes;
+    const auto& now = *in.currentVolumes;
+    vol::Totals o = orig.total, c = now.total;
+    if (section) {
+        if (pair.size() != 2) { ShowLine(QtyReportLostSection, {}, true); return; }
+        const auto& a = pair.front();
+        const auto& b = pair.back();
+        ShowLine(QtyReportEndpoints, {selection::Name(*in.design,{a}), selection::Name(*in.design,{b}),
+            in.design->f[a.feature].name}, true);
+        if (!orig.Section(a.feature,a.point,b.point,&o) || !now.Section(a.feature,a.point,b.point,&c)) {
+            ShowLine(QtyReportMissingEndpoints, {}, true);
+            return;
+        }
+    }
+    const double scale = in.survey.volScale;
+    const char* unit = in.survey.volUnit.c_str();
+    auto measured = [](const vol::Totals& t) { return t.cells > t.missing || t.slopeArea > 0; };
+    auto coverage = [](const vol::Totals& t) { return VolumeCoverage{true,t.missing,t.missingBand,t.clipped}; };
+    auto warn = [](const l10n::Line& line) {
+        PanelNote(line.text.c_str(), ImGui::GetContentRegionAvail().x, kRed, line.font);
+    };
+    if (c.cells > c.missing) {
+        Font title(fMonoBold,kSection);
+        ShowLine(QtyReportSummary, {PreviewNumber(c.fill*scale, "%.1f") + " " + unit,
+            PreviewNumber(c.fillTonnes, "%.1f") + " t", PreviewNumber(c.Completion(), "%.1f")}, true);
+    } else warn(Format(QtyReportNoGround, fLabel));
+    VolumeCoverageNotes(coverage(o),coverage(c),in.survey.slopeReach,true,warn);
+    ShowLine(QtyReportDensity, {PreviewNumber(in.volumeDensity, "%.3g") + " t/m\xC2\xB3"}, true);
+    if (!in.syncQuantities.empty()) {
+        const auto status = QuantityStatusLine(in.syncQuantities);
+        PanelNote(status.text.c_str(), ImGui::GetContentRegionAvail().x, kMuted, status.font);
+    }
+
+    // Keep amount columns content-sized so the element name can wrap on narrow displays.
+    Font body(fMono,kSmall);
+    const float k = S();
+    auto begin = [&](const char* id, Message first, bool showCompletion) {
+        const int columns = showCompletion ? 6 : 5;
+        if (!ImGui::BeginTable(id,columns,ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingFixedFit |
+                               ImGuiTableFlags_RowBg)) return false;
+        ImGui::TableSetupColumn(first.text[0],ImGuiTableColumnFlags_WidthStretch);
+        for (const char* label : {"Cut","Fill","Cut (t)","Fill (t)"})
+            ImGui::TableSetupColumn(label,ImGuiTableColumnFlags_WidthFixed);
+        if (showCompletion) ImGui::TableSetupColumn("On grade %",ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableNextRow();
+        Font head(fBold,kCaps);
+        ImGui::TableNextColumn();
+        ShowLine(first, {}, true);
+        for (auto heading : {QtyReportCutVolume, QtyReportFillVolume}) {
+            ImGui::TableNextColumn();
+            ShowLine(heading, {unit});
+        }
+        for (auto heading : {QtyReportCutMass, QtyReportFillMass}) {
+            ImGui::TableNextColumn();
+            ShowLine(heading, {"t"});
+        }
+        if (showCompletion) {
+            ImGui::TableNextColumn();
+            LocalPopupText(QtyReportOnGrade);
+        }
+        return true;
+    };
+    auto row = [&](const Line& name, const vol::Totals& t) {
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::PushFont(name.font, 0);
+        ImGui::TextWrapped("%s", name.text.c_str());
+        ImGui::PopFont();
+        for (double value : {t.cut*scale,t.fill*scale,t.cutTonnes,t.fillTonnes}) {
+            ImGui::TableNextColumn();
+            if (measured(t)) ImGui::Text("%.1f",value);
+            else ImGui::TextUnformatted("--");
+        }
+    };
+    ImGui::Dummy(ImVec2(0,3*k));
+    if (begin("##earthTotals", QtyReportGrade, false)) {
+        row(Format(QtyReportOriginal, ImGui::GetFont()), o);
+        row(Format(QtyReportRemaining, ImGui::GetFont()), c);
+        ImGui::EndTable();
+    }
+    if (measured(c)) {
+        if (std::abs(c.NetTonnes()) < .05) ShowLine(QtyReportBalanced, {"0.05 t"});
+        else ShowLine(c.Net()<0 ? QtyReportBringIn : QtyReportHaulAway,
+            {PreviewNumber(std::abs(c.NetTonnes()), "%.1f") + " t"});
+    }
+    if (!section && !now.f.empty()) {
+        ImGui::Dummy(ImVec2(0,4*k));
+        if (begin("##earthFeatures", QtyReportElements, true)) {
+            for (size_t i=0; i<now.f.size(); ++i) {
+                const auto& t = now.f[i];
+                std::string label = t.name;
+                if (i < in.design->f.size()) {
+                    const auto& ft = in.design->f[i];
+                    if (ft.elementId) label = ft.Code() + "  " + ft.name;
+                    else if (ft.area>=0 && ft.area<8 && in.names[ft.area] && *in.names[ft.area])
+                        label = design_names::Title(t.name.c_str(),in.names[ft.area]);
+                }
+                if (t.missing || t.missingBand || t.clipped) label += " *";
+                row({std::move(label), ImGui::GetFont()}, t);
+                ImGui::TableNextColumn();
+                if (t.cells > t.missing) ImGui::Text("%.1f%%",t.Completion());
+                else ImGui::TextUnformatted("--");
+            }
+            ImGui::EndTable();
+        }
+        if (c.missing || c.missingBand || c.clipped) ShowLine(QtyReportIncomplete, {}, true);
+    }
+}
+
+inline void EarthworkReport(MapState& st, const MapInput& in, bool open) {
+    using namespace paper;
+    using namespace l10n;
+    if (!open && !st.reportOpen) return;
+    const auto pair = ReportEndpoints(in,st);
+    if (open) {
+        st.reportOpen = true;
+        st.reportSection = !pair.empty();
+        if (!in.volumesOn && in.design && in.design->Stakes()) st.refreshVolumes = st.refreshExplicit = true;
+        ImGui::SetNextWindowCollapsed(false);
+        ImGui::SetNextWindowFocus();
+    }
+    // A normal window lets the canvas keep handling clicks, panning and zoom.
+    const auto display = ImGui::GetIO().DisplaySize;
+    const float k = S(), width = std::min(740*k,display.x*.94f);
+    ImGui::SetNextWindowPos(ImVec2(display.x*.5f,display.y*.22f),ImGuiCond_FirstUseEver,ImVec2(.5f,0));
+    ImGui::SetNextWindowSizeConstraints(ImVec2(width,0),ImVec2(width,display.y*.75f));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg,kPaper);
+    ImGui::PushStyleColor(ImGuiCol_Border,kInk);
+    ImGui::PushStyleColor(ImGuiCol_TitleBg,kPaper);
+    ImGui::PushStyleColor(ImGuiCol_TitleBgActive,kPaper);
+    ImGui::PushStyleColor(ImGuiCol_TitleBgCollapsed,kPaper);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize,Px(2));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(16*k,14*k));
+    const auto caption = Resolve(QtyReport, fBold);
+    const std::string label = std::string(caption.text) + "###earthworkReport";
+    Font title(caption.font,kLabel);
+    const bool expanded = ImGui::Begin(label.c_str(), &st.reportOpen,
+        ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize);
+    KeepOnScreen();
+    if (expanded) {
+        Font body(fLabel,kLabel);
+        float used=0;
+        const float full = ImGui::GetContentRegionAvail().x;
+        if (LocalTool("Whole project", QtyReportProject, !st.reportSection, full, &used)) st.reportSection=false;
+        ImGui::BeginDisabled(pair.empty());
+        if (LocalTool("Road section", QtyReportSection, st.reportSection, full, &used)) st.reportSection=true;
+        ImGui::EndDisabled();
+        ImGui::BeginDisabled(in.volumesRunning);
+        if (LocalTool("Refresh quantities", QtyRefresh, false, full, &used)) st.refreshVolumes = st.refreshExplicit = true;
+        ImGui::EndDisabled();
+        if (LocalTool("Close", FileClose, false, full, &used)) st.reportOpen = false;
+        if (pair.empty()) ShowLine(QtyReportSelect, {"Ctrl"}, true);
+        ImGui::Separator();
+        EarthworkResults(in,st.reportSection,pair);
+    }
+    ImGui::End();
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor(5);
+}
 
 // starts a group: on a new row, or after the last group on this row (with a divider) when the label and its
 // first button (fitW wide) still fit
@@ -4109,7 +4318,9 @@ inline StickRef DrawSelectedPoints(const MapInput& in, const std::vector<selecti
                                    const Proj& project, ImDrawList* map, float availH) {
     using namespace paper;
     StickRef remove;
-    if (!ImGui::CollapsingHeader("Selected points", ImGuiTreeNodeFlags_DefaultOpen)) return remove;
+    if (!LocalWidget("Selected points", l10n::UiActionsSelectedPoints, [](const char* label) {
+        return ImGui::CollapsingHeader(label, ImGuiTreeNodeFlags_DefaultOpen);
+    })) return remove;
     const float k = S(), buttonH = std::floor(20 * k);
     const float stride = buttonH + ImGui::GetStyle().ItemSpacing.y;
     const float rows = std::min(float(found.size()), std::clamp(std::floor(availH * 0.25f / stride), 2.f, 4.f));
@@ -5210,7 +5421,7 @@ inline void DrawRuler(ImDrawList* dl, const MapState& st, const MapInput& in, co
 inline int Draw(MapState& st, const MapInput& in, bool* open) {
     st.events.clear();
     g_labelAlpha = 1;
-    if (open && !*open) { LeaveEdit(st); return -1; }
+    if (open && !*open) { st.reportOpen = false; LeaveEdit(st); return -1; }
     using namespace paper;
     if (in.site != st.site) { st.Reset(); st.site = in.site; }
     const bool guestStakes = !in.Access().EditPoints(in.independent);
@@ -5504,8 +5715,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16 * k, 12 * k));
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kInk));
     int clicked = -1;
+    bool openReport = false;
     const ImGuiWindowFlags fl = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
                                 ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNav |
+                                (st.reportOpen ? ImGuiWindowFlags_NoBringToFrontOnFocus : 0) |
                                 (st.full ? ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize : 0);
     if (ImGui::Begin("##survey_design_map", nullptr, fl)) {
         if (!st.full) KeepOnScreen();
@@ -5787,6 +6000,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     const auto status = QuantityStatusLine(in.syncQuantities);
                     PanelNote(status.text.c_str(), full, kMuted, status.font);
                 }
+                if (LocalTool("Earthwork report", QtyReport, false, full, &used)) { openReport = true; ImGui::CloseCurrentPopup(); }
+                Tip(QtyReportTip);
                 // #31: Stake quantities per colour and total
                 {
                     ImGui::Dummy(ImVec2(1, 2 * k));
@@ -5825,6 +6040,18 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     auto pct = [](double n) { return PreviewNumber(n, "%.1f"); };
                     text(QtyOriginal, {amount(o.cut), amount(o.fill), unit});
                     text(QtyBalance, {amount(c.cut), amount(c.fill), amount(c.Net(), "%+.0f"), unit});
+                    text(QtyCoverage, {pct(o.cells ? 100.0 - o.MissingPercent() : 0.0)});
+                    if (!in.volumesStale) {
+                        using namespace std::chrono;
+                        const auto age = duration_cast<seconds>(steady_clock::now() - in.currentVolumes->completed);
+                        text(QtyAge, {std::to_string(age.count())});
+                        const auto check = st.groundCheck.Read(in, st.tolerance, ImGui::GetFrameCount(), ImGui::GetTime());
+                        if (check.checked) {
+                            text(QtyCheck, {std::to_string(check.changed), std::to_string(check.checked)});
+                            const size_t missing = in.currentVolumes->probes.size() - check.checked;
+                            if (missing) text(QtyCheckMissing, {std::to_string(missing)});
+                        } else text(QtyNoCheck);
+                    }
                     if (MissingCoverage(o)) text(QtyOriginalMissing, {pct(o.MissingPercent())});
                     text(QtyProgress, {pct(c.Completion()), pct(c.MissingPercent())});
                     VolumeCoverageNotes(in.survey.originalCoverage, in.survey.currentCoverage, in.survey.slopeReach, true, LocalWrappedText);
@@ -5961,7 +6188,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 const bool openList = Tool(lab, st.addColour >= 0 && st.placeStick, full, &used, "Add to: as selected  v");
                 if (ToolBack()) { st.placeStick = false; }
                 const ImVec2 r0 = ImGui::GetItemRectMin(), r1 = ImGui::GetItemRectMax();
-                Tip(in.independent ? "Choose the element to add points to, or start a new pad or road." : "The colour Place stick adds to. Pick an empty colour to start a new pad or road.");
+                Tip(in.independent ? "Choose an existing element to add one point per click. New road and New pad open the Draw tools." : "The colour Place stick adds to. Pick an empty colour to start a new pad or road.");
                 if (st.addColour >= 0) {
                     const ImU32 c = SlotColour(in, st.addColour);
                     ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(r0.x + 3 * k, r1.y - 5 * k), ImVec2(r1.x - 3 * k, r1.y - 2 * k), c);
@@ -5982,10 +6209,25 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     std::vector<int> choices{kAddNone,kAddSel};
                     choices.insert(choices.end(), destinations.begin(), destinations.end());
                     for (int i : choices) {
+                        if (in.independent && i >= 0 && !grp[i].sticks) {
+                            // New elements use Draw. Never reuse a previous continuation destination.
+                            for (int kind : {1, 2}) {
+                                const auto label = l10n::Resolve(kind == 1 ? l10n::DrawRoadNew : l10n::PadNew, fLabel);
+                                Font face(label.font, kLabel);
+                                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + sw + 6 * k);
+                                if (ImGui::Selectable(label.text, false, in.Locked(i) ? ImGuiSelectableFlags_Disabled : 0, ImVec2(rowW, 0))) {
+                                    PenStart(st, kind);
+                                    st.pen.colour = -1;
+                                }
+                                if (kind == 1) Tip(l10n::RoadNewProjectTip);
+                                else DrawTip(l10n::PadNewTip, undo);
+                            }
+                            continue;
+                        }
                         char row[96];
                         if (i == kAddNone) snprintf(row, sizeof row, "None  (placement off)##rnone");
                         else if (i < 0) snprintf(row, sizeof row, "As selected%s%s##r", selArea0 >= 0 ? ": " : "", selArea0 >= 0 ? SlotLabel(in, selArea0).c_str() : "");
-                        else if (!grp[i].sticks) snprintf(row, sizeof row, in.independent ? "%s pad or road##r%d" : "%-7s  empty: new pad or road##r%d", SlotLabel(in, i).c_str(), i);
+                        else if (!grp[i].sticks) snprintf(row, sizeof row, "%-7s  empty: new pad or road##r%d", SlotLabel(in, i).c_str(), i);
                         else snprintf(row, sizeof row, in.independent ? "%-7s  %s, %d point%s##r%d" : "%-7s  %s, %d stick%s##r%d", SlotLabel(in, i).c_str(), KindOf(grp[i]), grp[i].sticks, grp[i].sticks == 1 ? "" : "s", i);
                         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + sw + 6 * k);
                         if (ImGui::Selectable(row, st.addColour == i, in.Locked(i) ? ImGuiSelectableFlags_Disabled : 0, ImVec2(rowW, 0))) {
@@ -6007,7 +6249,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 ImGui::PopStyleVar(2);
                 ImGui::PopStyleColor(5);
                 // an empty colour picks whether Place stick starts a pad or a road
-                const bool empty = st.addColour >= 0 && !grp[st.addColour].sticks;
+                const bool empty = !in.independent && st.addColour >= 0 && !grp[st.addColour].sticks;
                 if (empty) {
                     if (Tool(st.addRoad ? "Starts: road##kind" : "Starts: pad##kind", true, full, &used, "Starts: road")) st.addRoad = !st.addRoad;
                     Tip("This colour has no sticks: the first placed stick starts a new one of this kind. Click to switch pad / road.");
@@ -6353,6 +6595,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
             ToolIndent() = 0;
         }
+
+        if (!open || *open) EarthworkReport(st,in,openReport);
+        else st.reportOpen = false;
 
         if (!st.focus && st.settingsOpen) {
             Rule();
@@ -8679,6 +8924,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         const ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
                         ImGui::GetWindowDrawList()->AddRectFilled(wp, ImVec2(wp.x + 5 * k, wp.y + ws.y), accentCol, 2);
                         const std::string nm = single ? (pf.name + "  #" + std::to_string(pq.n ? pq.n : int(found[0].point) + 1)) : selection::Name(*in.design, found);
+                        auto caption = [&](l10n::Sentence& tr) { return single ? nm : l10n::result_text::Selection(tr, nm); };
+                        const auto heading = l10n::Compose(fBlack, caption);
                         const float hw = CaptionWidth(st.panelOpen ? "Hide" : "Show");
                         const float hdrW = std::max(40 * k, inner - hw - 8 * k);
                         const ImVec2 h0 = ImGui::GetCursorScreenPos();
@@ -8689,10 +8936,21 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             if (ImGui::IsMouseDown(0)) st.panelOffset = ImVec2(st.panelDragStart.x + (io.MousePos.x - st.panelDragMouse.x), st.panelDragStart.y + (io.MousePos.y - st.panelDragMouse.y));
                             else st.panelDrag = false;
                         }
-                        Tip((nm + (st.edit ? "" : guestStakes ? "\nOnly the host can edit game stakes in S&D." : "\nChoose Edit to change the design.") +
-                             "\nDrag to move Properties. Double-click to dock.").c_str());
+                        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) {
+                            const auto tip = l10n::Compose(fLabel, [&](l10n::Sentence& tr) {
+                                auto text = caption(tr);
+                                if (!st.edit) text += "\n" + tr(guestStakes ? l10n::UiCoopOnlyTheHostCanEditGame : l10n::PropEditPrompt);
+                                return text + "\n" + tr(l10n::PropDockTip);
+                            });
+                            TipNow(tip.text.c_str(), false, tip.font);
+                        }
                         ImGui::PushClipRect(h0,ImVec2(h0.x+hdrW,h0.y+22*k),true);
-                        { Font f(fBlack, kLabel); ImGui::GetWindowDrawList()->AddText(ImVec2(h0.x, h0.y + 2 * k), kInk, nm.c_str()); }
+                        {
+                            Font f(heading.font, kLabel);
+                            ImGui::PushStyleColor(ImGuiCol_Text, kInk);
+                            ImGui::RenderText(ImVec2(h0.x, h0.y + 2 * k), heading.text.c_str(), nullptr, false);
+                            ImGui::PopStyleColor();
+                        }
                         ImGui::PopClipRect();
                         ImGui::SameLine(0, 8 * k);
                         if (CaptionButton(st.panelOpen ? "Hide##sph" : "Show##sph", ImVec2(hw, 0), false, kCaps, std::floor(22 * k))) st.panelOpen = !st.panelOpen;

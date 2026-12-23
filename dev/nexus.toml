@@ -22,7 +22,7 @@ category           = "main"
 archive_previous   = false
 update_mod_version = false
 allow_mod_manager_download = false
-description        = 'Works with Steam Workshop mods and Nexus mods that Dirt Town loads directly. Mod Loader plugins need Complete. Dirt Town {{game_version}} ({{game_build}}). Extract to Downloads. Copy only version.dll beside dirttown.exe. Never overwrite it. See README.txt.'
+description        = 'For S&D alone or mods Dirt Town loads directly. Dirt Town {{game_version}} ({{game_build}}). Extract the ZIP. Copy only version.dll next to dirttown.exe on your PC. Never share or overwrite it. Updating? See README.txt.'
 
 [[file]]
 zip                = "survey_design-complete-{{version}}.zip"
@@ -32,7 +32,7 @@ category           = "main"
 archive_previous   = false
 update_mod_version = true
 allow_mod_manager_download = false
-description        = 'Includes Dirt Town Mod Loader {{loader}} for compatible plugins. No separate loader needed. Dirt Town {{game_version}} ({{game_build}}). Extract to Downloads. Copy only version.dll beside dirttown.exe. Never overwrite it. See README.txt.'
+description        = 'Includes Dirt Town Mod Loader {{loader}}. Dirt Town {{game_version}} ({{game_build}}). Extract the ZIP. Copy only version.dll next to dirttown.exe on your PC. Never share or overwrite it. Updating? See README.txt.'
 
 [[file]]
 zip                = "survey_design-{{version}}.zip"
@@ -41,7 +41,7 @@ name               = "Survey Design Plugin {{version}}"
 category           = "optional"
 archive_previous   = false                # false: the old version shows under "Old versions", as with 0.7.0
 update_mod_version = false
-description        = 'Plugin only. Requires a loader with native plugin support for Dirt Town {{game_version}} ({{game_build}}). Dirt Town Mod Loader {{loader}} supports this build. Put the ZIP in mods. Leave it out if you use Standalone or Complete.'
+description        = 'Plugin only. Skip this for Standalone or Complete. Requires a native plugin loader such as Dirt Town Mod Loader {{loader}} for Dirt Town {{game_version}} ({{game_build}}). Put the unopened ZIP in mods.'
 
 [[file]]
 zip                = "survey_design-tools-{{version}}.zip"

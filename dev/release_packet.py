@@ -209,16 +209,16 @@ def publishing(plan, cfg=None):
 
 Dirt Town {cfg['game_version']} public build `{cfg['game_build']}`. Back up your save and mod data.
 
-**Install one edition.** Both include every S&D tool, Game stakes and experimental S&D points. Neither needs a separate loader or S&D plugin.
+**Choose one edition per PC.** Never share `version.dll`. To share a design, send the [exported `.sdsync` file]({GUIDE}#send-or-open-a-multiplayer-snapshot).
 
-- **Complete** · `{names['complete']}` includes Dirt Town Mod Loader {cfg['loader']} for compatible plugins.
-- **Standalone** · `{names['standalone']}` works with Steam Workshop mods and Nexus mods that Dirt Town loads directly. Follow each mod’s instructions for installing without Mod Loader.
+- **Standalone** for S&D alone or mods Dirt Town loads directly. Download `{names['standalone']}`.
+- **Complete** if a mod needs Dirt Town Mod Loader. `{names['complete']}` includes loader {cfg['loader']}.
 
-[Install or switch editions]({GUIDE}#install-steps)
+Close Dirt Town. Extract the ZIP to Downloads. Copy **only `version.dll`** next to `dirttown.exe`. Never overwrite it. [Install or switch editions]({GUIDE}#install-steps)
 
 ### Optional downloads
 
-- **Plugin only** · `{names['plugin']}` requires a compatible loader. Dirt Town Mod Loader {cfg['loader']} supports this build.
+- **Plugin only** with a compatible loader. Put `{names['plugin']}` unopened in `mods`. Skip this for Standalone and Complete.
 - **Optional Civil 3D tools** · `{names['tools']}`
 
 ## Report a problem

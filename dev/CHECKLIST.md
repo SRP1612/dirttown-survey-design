@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-133 scenarios cover 83 map event names, 98 settings and 15 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+138 scenarios cover 83 map event names, 98 settings and 15 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -265,6 +265,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **UI and guide capture** Record game language and capture the setting, paired slip readings, drawing toolbar, draft footer and both shape tooltips at normal and narrow widths. Check all six settings headings, the tracking shortcut, bucket limiter choices and vehicle list. Check for clipping, missing glyphs, punctuation starting a line and split angle or Enter instructions.
 - **Actions and defaults** `Setting`, `language = en`
 
+### Follow a bend without stake lines
+
+[`display.roads`](checklist/controls.toml) · [Detail modes (Ctrl+F2)](../docs/GUIDE.md#detail-modes-ctrlf2) · [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp)
+
+- **Try** Face a curved road beside a pad and a straight road. Starting at Lines only, use Ctrl+F2 for Alignment only and map Detail for Road only. Hide and restore the bent road with its swatch. Cycle back to Focus. Repeat in Game stakes and S&D points.
+- **Expect** The yellow centreline follows both roads. Road only adds the cut/fill ribbon. Neither view shows pads, stake connectors, labels, posts, rings or the cyan pass grid. A hidden road disappears. Focus restores the selected road's detail.
+- **UI and guide capture** Match the camera through Lines only, Alignment only, Road only and Focus. Include a bend with visible cut and fill and check the overlay mode names.
+- **Actions and defaults** `CycleWorldDetail`, `World`, `Select`, `world detail = Ctrl+F2`, `show in world = Ctrl+F3`, `road curves = on`
+
 ### Survey slip
 
 [`display.slip`](checklist/controls.toml) · [Survey slip](../docs/GUIDE.md#survey-slip) · [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp), [minimap_test](../mod/tests/minimap_test.cpp), [settings_spec_test](../mod/tests/settings_spec_test.cpp)
@@ -288,11 +297,20 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 [`display.world`](checklist/controls.toml) · [World overlay](../docs/GUIDE.md#world-overlay) · [world_mesh_test](../mod/tests/world_mesh_test.cpp), [world_depth_test](../mod/tests/world_depth_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp)
 
 - **Try** Show two colours behind a parked machine. Toggle a legend swatch, change depth mode, cycle detail through Focus and restore.
-- **Expect** The swatch affects its own colour. On supported builds depth hides occluded lines. The selected crosshair and ID remain visible through the machine until the element or overlay is hidden. Focus dims unrelated elements.
+- **Expect** The swatch affects its own colour. On supported builds depth hides occluded lines. In Focus the selected crosshair and ID remain visible through the machine until the element or overlay is hidden. Focus dims unrelated elements.
 - **UI and guide capture** Pair depth and see-through views from the same camera with the selected label visible. In zh-CN and en, compare the same view. Compare Survey and the bottom toolbar with depth and see-through active in turn.
 - **Actions and defaults** `World`, `ToggleWorld`, `ToggleWorldDepth`, `CycleWorldDetail`, `show in world = Ctrl+F3`, `world depth = on`, `world detail = Ctrl+F2`
 
 ## Draw
+
+### Start a new S&D element from Add to
+
+[`draw.add`](checklist/design.toml) · [Independent S&D elements (solo only)](../docs/GUIDE.md#independent-sd-elements-solo-only) · [mapview_test](../mod/tests/mapview_test.cpp)
+
+- **Try** In S&D points, use Edit > Add to > New road. Cancel after one point, then draw and finish a bend. Repeat with New pad and two corners. Compare both with Draw. Choose an existing road under Add to and place one point.
+- **Expect** Each new element uses the matching Draw preview and starts with a free destination, even after continuing a road. Cancel leaves the project unchanged. Undo removes a finished element in one step. An existing destination still adds one point per click.
+- **UI and guide capture** Show both new choices beside an existing road, then match the draft tools and preview to Draw. Check both languages.
+- **Actions and defaults** `Add`, `PlantMany`
 
 ### Draw a sloped freeform pad
 
@@ -445,16 +463,16 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Stop placement in Edit. Shift-drag right around two corners, then left around a third. Use Ctrl+Shift+drag to add another group. Scroll Selected points, hover a row and use minus or Ctrl+click until two remain. Move the pair one compass step. Undo, pan with right-drag and right-click empty ground.
 - **Expect** Right replaces and left adds. Ctrl adds in either direction. A cancelled box keeps the selection. Minus only deselects. Only the remaining pair moves by 0.5 m. Undo restores both. Panning preserves selection and a right-click clears it.
-- **UI and guide capture** Capture ADD and REPLACE boxes, the scrolling list with the hovered point highlighted, the two remaining rings and the cleared selection. In zh-CN and en, compare the same view. Contrast Set all with Offset. Check drag distance, point count and a rebound snap shortcut. Capture the count on the first delete click, then let it expire.
+- **UI and guide capture** Capture ADD and REPLACE boxes, the scrolling list with the hovered point highlighted, the two remaining rings and the cleared selection. In zh-CN and en, compare the count, element code, Selected points heading and hover text. Switch languages with the list collapsed and check that it stays closed. Contrast Set all with Offset. Check drag distance, point count and a rebound snap shortcut. Capture the count on the first delete click, then let it expire.
 - **Actions and defaults** `Select`, `MoveMany`
 
 ### Find and clear a stake
 
-[`edit.navigate`](checklist/editing.toml) · [Default shortcuts](../docs/GUIDE.md#default-shortcuts) · [mapview_test](../mod/tests/mapview_test.cpp)
+[`edit.navigate`](checklist/editing.toml) · [Default shortcuts](../docs/GUIDE.md#default-shortcuts) · [mapview_test](../mod/tests/mapview_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp)
 
-- **Try** On foot beside a known stake in a two-colour layout, select nearest, cycle next and previous across the end of a colour, advance a colour and clear selection.
-- **Expect** Cycling wraps within the colour. Next colour picks its first stake. Clearing removes the target and leaves the player position visible.
-- **UI and guide capture** Compare map rings and slip point numbers, then capture the empty STAKE readout.
+- **Try** On foot beside a known stake in a two-colour layout, select nearest, cycle next and previous across the end of a colour, advance a colour and clear selection. Repeat the clear with an S&D point. Try both sources in en and zh-CN.
+- **Expect** Cycling wraps within the colour. Next colour picks its first stake. Clearing removes the target and leaves the player position visible. The slip names the cleared source in the selected language. Clearing again with nothing selected shows no new notice.
+- **UI and guide capture** Compare map rings and slip point numbers, then capture the empty STAKE readout and both brief slip notices in each language.
 - **Actions and defaults** `SelectNearest`, `SelectNext`, `SelectPrev`, `SelectNextColour`, `nearest stake = Numpad3`, `next stake = Numpad9`, `previous stake = Numpad7`, `next colour = Numpad1`, `clear selection = NumpadMinus`
 
 ### Raise, lower and offset points
@@ -1241,8 +1259,17 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** On an unchanged design with original and current readings, expand volume details and increase tolerance. Restore it.
 - **Expect** Wider tolerance cannot reduce completion on identical samples. Missing readings do not count as finished area.
-- **UI and guide capture** Pair original and remaining quantities with completion, tolerance and missing readings. Compare en and zh-CN on the same samples. Check 富余 for surplus cut and 不足 for a shortage, including m³ and yd³.
+- **UI and guide capture** Pair original and remaining quantities with completion, tolerance and missing readings. Compare en and zh-CN on the same samples. Check 富余 for surplus cut and 不足 for a shortage, including m³ and yd³. At 1280 × 800 on foot in Full, select R03.2 and R03.4, close the map and lock the cursor. Capture summary and detail during a notice and after it clears. Repeat with the selection cleared. Show remaining cut and fill, completion and all three warnings through the last glyph. Keep the selected point, distance, bearing, design height and HERE visible in summary. Check the hide and return-to-summary hints with default and changed volumes keys and the map fallback when unbound. Check scrolling only with the cursor free and the slip unobstructed.
 - **Actions and defaults** `ToggleVolumes`, `volumes = Ctrl+B`
+
+### Compare whole-project earthwork
+
+[`survey.report`](checklist/field.toml) · [Earthwork report](../docs/GUIDE.md#earthwork-report) · [mapview_test](../mod/tests/mapview_test.cpp), [volumes_test](../mod/tests/volumes_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp), [test_guide_test](../mod/tests/test_guide_test.cpp)
+
+- **Try** With a road and a pad, clear the selection and turn volumes off. Open Quantities > Earthwork report. Compare Whole project with the detailed slip at the same tolerance. With layers off, check Quantities at Fit, then pan, zoom and toggle Unfinished without grading. Compare before and after a grading pass, refresh five times, then try a survey gap and a design edit. Switch volume units and restore them.
+- **Expect** Measurement starts on opening. Original and remaining cut and fill agree with the slip within rounding. Each road and pad has its own On grade % in Remaining by element. Divide on-grade footprint cells by measured footprint cells, excluding gaps and side slopes. Show a dash when no footprint is measured. Changing volume units leaves the percentages unchanged. Tonnes use the displayed density and stay unchanged when switching volume units. Check net haul direction assuming reuse. Missing readings are flagged. Original stays fixed across refreshes and excludes survey gaps after a design edit. Remaining age restarts on completion. Ground change compares fixed footprint heights with the last Remaining measurement. On unchanged terrain with the same readings, zoom, pan and layer toggles keep both counts stable. Count rises or falls beyond tolerance, exclude unavailable reads and reset the baseline on refresh.
+- **UI and guide capture** Show survey coverage, measurement age, ground change and unavailable samples in Quantities, then Whole project with totals, road and pad percentages, units and density. Check an unmeasured row and a measured zero. Check the smallest map size and scroll to the last element. Repeat in zh-CN. Compare the menu entry, report title, actions, section instructions, headings and net haul direction. Keep warning punctuation with the surrounding text and preserve names, IDs, amounts and units.
+- **Actions and defaults** `ToggleVolumes`, `volumes = Ctrl+B`, `volume units = auto`, `language = en`
 
 ### Stop a recapture
 
@@ -1253,6 +1280,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **UI and guide capture** Show the confirmation prompt, progress and restored baseline details.
 - **Actions and defaults** `AreaSurvey`, `area survey = Ctrl+F4`
 
+### Estimate fill between two road points
+
+[`survey.section`](checklist/field.toml) · [Earthwork report](../docs/GUIDE.md#earthwork-report) · [mapview_test](../mod/tests/mapview_test.cpp), [volumes_test](../mod/tests/volumes_test.cpp)
+
+- **Try** On a curved open road with fill beyond point 4, stop placement, select point 2 and Ctrl+click point 4. Open Quantities > Earthwork report, compare Whole project and close. Reverse the endpoints. Try a pad, points on different roads and a loop.
+- **Expect** The valid pair opens Road section. Both orders include the bend and exclude work beyond the ends. Remaining fill uses finished grade. Invalid pairs cannot give a section estimate. Whole project restores site totals and Close leaves geometry and selection unchanged.
+- **UI and guide capture** Capture the selected endpoints, section name and range, remaining fill in volume and tonnes, density and any missing readings. Show the invalid selection guidance.
+- **Actions and defaults** `Select`, `ToggleVolumes`, `road curves = on`, `volumes = Ctrl+B`, `volume units = auto`
+
 ### Cut and fill layers
 
 [`survey.shading`](checklist/field.toml) · [Volumes (Ctrl+B)](../docs/GUIDE.md#volumes-ctrlb) · [cutfill_test](../mod/tests/cutfill_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
@@ -1260,3 +1296,12 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Try** Cycle classic, smooth and bands. Change comparison ground, enable C/F lines and move the cursor from design across the slope to bare ground.
 - **Expect** The comparison changes the tint without changing measured totals. The footer stops showing design values outside the footprint and slopes.
 - **UI and guide capture** Capture the key, bold zero line and DESIGN versus SLOPE readouts. In zh-CN compare 对比原始地面 and 对比当前地面 with 挖填等值线 enabled.
+
+### Review earthwork while navigating the map
+
+[`survey.window`](checklist/field.toml) · [Earthwork report](../docs/GUIDE.md#earthwork-report) · [mapview_test](../mod/tests/mapview_test.cpp)
+
+- **Try** Open Earthwork report. Drag its title aside, pan, zoom and toggle Focus. Collapse and restore the report. With placement off, select two points on the same open road and switch to Road section. Clear the pair and close the report.
+- **Expect** The report stays above the map during navigation. Moving and collapsing it leave the design and selection alone. A changed selection updates section availability and never leaves stale totals. Close dismisses only the report. Closing the map dismisses it too.
+- **UI and guide capture** Show the moved window over a panned map, its collapsed title and the restored section controls. Check the window stays reachable at low resolution.
+- **Actions and defaults** `Select`

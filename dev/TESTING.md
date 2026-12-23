@@ -59,12 +59,25 @@ Run `.\mod\tests\run_tests.bat machine_inspector_test` and `.\mod\tests\run_test
 - [ ] In a loader, export with a bucket mounted. Confirm that the two samples have separate body transforms, the bucket is listed under `tool.` and saved binding overrides stay distinct from file defaults. Detach the bucket and confirm the old session closes.
 - [ ] Check **Esc**, seat exit, focus loss and map opening. Confirm the mouse returns and the next session starts empty. Verify the panel stays unavailable in multiplayer.
 
+## Private beta B019
+
+- [ ] Open **Quantities** on unchanged ground with all design layers off. Check **Ground change beyond tolerance** at Fit and zoomed in, pan away, then toggle **Unfinished**. Both counts should stay fixed while readings remain available. Grade a patch covering known samples, check the changed count before refreshing, then refresh and confirm it returns to zero. Test unreadable ground separately.
+
+## Private beta B018
+
+- [ ] [Progress by road and pad](CHECKLIST.md#compare-whole-project-earthwork). Compare two elements with different measured progress. Verify missing cells and slopes stay out of the percentage. Check a measured zero and an unmeasured footprint, change units, refresh and check the last row on a small display.
+
+## Private beta B017
+
+- [ ] [Report window](CHECKLIST.md#review-earthwork-while-navigating-the-map). Pan and zoom, toggle Focus, collapse and restore, then change the selected pair. Check for click-through and stale totals. At low resolution, confirm the title stays reachable and the last element can scroll into view.
+- [ ] [Add to drafts](CHECKLIST.md#start-a-new-sd-element-from-add-to). Compare both new elements with Draw. Cancel and Undo, then verify direct placement on an existing road and the Game stakes colour picker.
+
 ## Next release • Simplified Chinese preview
 
 Include [#51](https://github.com/SRP1612/dirttown-survey-design/issues/51) in the next public release. Keep adding reviewed groups until feature freeze. Before packaging, confirm the latest translation work from `feature/localization-51` is in the candidate and carry the following open checks into its versioned section. English stays the default. Invite corrections from the first preview and describe coverage as partial.
 
-- [ ] ZH-UI. On the packaged plugin, Standalone and Complete, open Settings > Units & HUD > Language (pilot). Switch to zh-CN, reopen the map and compare Full and Lite. Check a narrow map, both unit systems, visible Chinese glyphs and English fallback. Return to en with the same design, shortcuts and units. Record edition, game language and build.
-- [ ] ZH-FIELD. On a sloped pad compare HERE above and below design in both languages. Cancel a one-corner draft, compare original and remaining quantities and switch map layers. Check cut and fill direction, signs, colours and guest editing restrictions.
+- [ ] ZH-UI. On the packaged plugin, Standalone and Complete, open Settings > Units & HUD > Language (pilot). Switch to zh-CN, reopen the map and compare Full and Lite. Check a narrow map, both unit systems, visible Chinese glyphs and English fallback. Select two points on one road. Check that Properties translates the count and Selected points heading while preserving the road code. On foot, clear the selection and check the notice in both S&D points and Game stakes. Return to en with the same design, shortcuts and units. Record edition, game language and build.
+- [ ] ZH-FIELD. On a sloped pad compare HERE above and below design in both languages. Cancel a one-corner draft, compare original and remaining quantities and switch map layers. At 1280 × 800 on foot in Full, select R03.2 and R03.4, close the map and lock the cursor. Measure with Ctrl+B. In both languages check cut and fill left, completion and all three warnings through the last glyph during the notice and after it clears. Check the point, distance, bearing, design height and HERE below the summary warnings. Toggle detail with Ctrl+Shift+B and verify the warning counts. Clear the selection and repeat both views. Follow the hide and summary hints with default and changed volume bindings. Check the map hint when unbound. An unbound key or a pause menu covering the slip must not be presented as a way to scroll. Check cut and fill direction, signs, colours and guest editing restrictions.
 - [ ] ZH-REVIEW. Run `python -I mod/locales.py --strict` and `python -I dev/translation_review.py --check`. Open the bilingual sheet from the candidate homepage, follow a phrase link and check the copyable correction instructions. Confirm the published link after the normal site update.
 
 ## Release 1.1.0.0 check

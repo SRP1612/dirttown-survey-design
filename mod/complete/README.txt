@@ -1,32 +1,34 @@
 Survey and Design Complete | Dirt Town 0.2.0 (Steam 27535554, Windows x64)
-Complete includes Dirt Town Mod Loader 4.1.1 for compatible plugins.
-Do not install a second loader. For Workshop mods or other mods loaded
-directly by Dirt Town, Standalone also works.
+Includes Dirt Town Mod Loader 4.1.1. Skip the separate loader and S&D plugin.
 
-The F10 machine menu is on by default. If the main menu says "F10 menu off",
-close the game, set spawner = true in mod_configs\mod_loader.ini and restart.
-Your existing settings and custom menu key still apply.
-
-Install
-1. Close Dirt Town. Extract the ZIP to Downloads.
+Install on your own PC
+1. Close Dirt Town. In Downloads, right-click the ZIP and choose Extract All.
 2. In Steam, right-click Dirt Town > Manage > Browse local files.
-   If version.dll already exists, stop. Never overwrite it. See below.
-3. Copy only version.dll from the extracted folder beside dirttown.exe.
+3. Updating or already see version.dll? Stop. See Updating below.
+   Never overwrite version.dll.
+4. Open the extracted folder. Copy ONLY version.dll next to dirttown.exe.
+   Leave the ZIP and folder in Downloads. Nothing goes in mods.
+5. Load a site and press Ctrl+M to open the map.
 
-Start the game, load a site and press Ctrl+M for the map. S&D creates
-its folders automatically. See KEYS.txt for controls and GUIDE.pdf for help.
+Multiplayer
+Each player who wants S&D installs their own copy. Never share version.dll.
+For a manual snapshot, the host uses Ctrl+M > File > Export design.
+Send only the .sdsync file. Guests use File > Open snapshot on the same
+site. Compare Design view MATCH and the revision. Resend after edits.
 
-First job in Survey To Design (STD)
-On a new solo site, stow Grade Sticks. Open Ctrl+M in Game stakes.
-View lets you inspect a point. Choose Edit > Draw > New pad, an empty
-colour, 2 corners and Level. Click opposite corners to plant four stakes.
-Close the map and use Ctrl+Home to check HERE. Ctrl+B shows quantities.
+Private betas only
+Press Ctrl+End to check your beta number and shortcuts. From B015,
+Ctrl+Shift+Home cycles Full, Lite and Minimap only. Ctrl+Home hides or
+restores the slip. For experimental Steam auto sync, use the same beta
+on each PC and choose Game stakes. Check Ctrl+M > File > Auto sync.
+Opening or exporting a manual snapshot pauses sync on that PC.
+From B016, cycle Ctrl+F2 past Lines only for the centreline and then the
+cut/fill ribbon. For the whole site or two points on one open road,
+open Ctrl+M > Quantities > Earthwork report.
+From B019, check Ground change beyond tolerance in Quantities after a
+pass. Then choose Refresh quantities, even if no change was detected.
 
-For a separate solo layout, switch to experimental S&D points with Ctrl+F6.
-On foot, hold R and release over Place. Choose New, walk a few metres,
-then repeat Place and pick the same road. Hold R over a road point and
-scroll in the centre for Road tools. Leg width changes one section.
-Road width resets the whole road. Scroll edits take effect immediately.
+See KEYS.txt for controls and GUIDE.pdf for help.
 
 Updating or switching editions?
 Back up your saves, mod_configs and custom survey folders together.
@@ -36,6 +38,10 @@ download. Move a known S&D DLL outside the game folder before copying
 the new one. Follow the old loader's removal steps if switching away
 from it. Move any old S&D plugin ZIP or folder out of mods.
 Use only one edition. Test a copy of your save before driving.
+
+The F10 machine menu is on by default. If the main menu says "F10 menu off",
+close the game, set spawner = true in mod_configs\mod_loader.ini and restart.
+Your existing settings and custom menu key still apply.
 
 Uninstall
 To remove the loader entirely, first prefix other loader mod folders and
