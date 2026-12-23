@@ -90,9 +90,24 @@ class BetaTests(unittest.TestCase):
     def test_sequence_includes_shared_and_ignores_temporary_directories(self):
         (self.private / ".build-temp").mkdir()
         (self.shared / "B099").mkdir()
-        self.assertEqual(beta.next_id(self.private, self.shared), "B100")
+        self.assertEqual(beta.next_id(self.private, self.shared), "B099.1")
+        self.assertEqual(beta.next_id(self.private, self.shared, new_series=True), "B100")
         (self.private / "B999").mkdir()
-        self.assertEqual(beta.next_id(self.private, self.shared), "B1000")
+        self.assertEqual(beta.next_id(self.private, self.shared, new_series=True), "B1000")
+
+    def test_series_increments_are_integers(self):
+        for name in ("B033", "B033.9", "B033.10", "B033.x", "B033.0"):
+            (self.private / name).mkdir()
+        self.assertEqual(beta.next_id(self.private, self.shared), "B033.11")
+        self.assertEqual(beta.next_id(self.private, self.shared, new_series=True), "B034")
+        (self.private / "B033.9999").mkdir()
+        self.assertEqual(beta.next_id(self.private, self.shared), "B033.10000")
+        self.assertEqual(sorted(("B034", "B033.10", "B033", "B033.9"), key=beta.order),
+                         ["B033", "B033.9", "B033.10", "B034"])
+        self.assertEqual(beta.next_id(self.root / "none", self.root / "none"), "B001")
+        for bad in ("B033.0", "B033.01", "B033.", "B033.1.2"):
+            self.assertIsNone(beta.BUILD.fullmatch(bad))
+        self.assertTrue(feedback.REVISION.fullmatch(REV.replace("B001", "B033.1")))
 
     def test_only_player_files_leave_private_storage(self):
         links = {"downloads": "https://www.dropbox.com/scl/fo/fixture",
@@ -153,7 +168,7 @@ class BetaTests(unittest.TestCase):
                 with patch.object(sys, "argv", ["release.py", "beta", option]), \
                         patch.object(sys, "stderr", StringIO()), self.assertRaises(SystemExit):
                     release.main()
-            for number in ("", "../B001", "B1", "b001"):
+            for number in ("", "../B001", "B1", "b001", "B001.0", "B001./x"):
                 with self.assertRaises(ValueError):
                     beta.main(["--dropbox", number])
             publish.assert_not_called()

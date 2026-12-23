@@ -7,7 +7,7 @@ from zipfile import BadZipFile, ZipFile
 import zlib
 
 INBOX = Path.home() / "Dropbox/File requests/Survey and Design - Beta Evidence"
-REVISION = re.compile(r"B[0-9]{3,}-[0-9a-f]{8}-[0-9a-f]{12}")
+REVISION = re.compile(r"B[0-9]{3,}(?:\.[1-9][0-9]*)?-[0-9a-f]{8}-[0-9a-f]{12}")
 EXCERPT = re.compile(r"^S&D F8 excerpt \| (Standalone|Complete|Plugin) \| revision (\S+) \| host ", re.M)
 LIMIT = 65536
 

@@ -70,7 +70,7 @@ def check_public_archive(archive, edition, version=None):
     data = archive.read(dll)
     # beta.snapshot generates both the Keys suffix and the support-log revision.
     # Reject either even when a clean title also appears elsewhere in the DLL.
-    marker = re.search(rb"BETA B[0-9]{3,}|B[0-9]{3,}-[0-9a-f]{8}-[0-9a-f]{12}\x00", data)
+    marker = re.search(rb"BETA B[0-9]{3,}(?:\.[1-9][0-9]*)?|B[0-9]{3,}(?:\.[1-9][0-9]*)?-[0-9a-f]{8}-[0-9a-f]{12}\x00", data)
     if marker:
         identity = marker[0].rstrip(b"\0").decode("ascii")
         raise ValueError(f"{dll}: private beta identity {identity} in public package. Rebuild with release.bat build.")
