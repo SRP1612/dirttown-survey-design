@@ -85,6 +85,7 @@ kbd{font:600 13px/1 Inter,sans-serif;background:var(--soil2);border:1px solid va
 .feat.flip .wrap{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
 .feat.flip .txt{order:2}
 .feat.alt{background:var(--soil2)}
+#highlights .wrap + .wrap{margin-top:32px;padding-top:32px;border-top:1px solid var(--line)}
 .num{color:var(--clay);font-weight:600;font-size:15px;margin-bottom:8px}
 ul.pts{list-style:none;padding:0;margin:16px 0 0}
 ol.pts{padding-left:1.5em}
@@ -193,11 +194,30 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
   <div class="wrap">
     <div class="txt">
       <div class="num">1.2.0.0 · What’s new</div>
+      <h2>Follow the road on the minimap</h2>
+      <p>Close the map and press <kbd>Ctrl+Shift+Home</kbd> to cycle through three <a href="GUIDE.html#survey-slip">survey slip views</a>, on foot or in the cab.</p>
+      <ul class="pts">
+        <li><b>Full</b>Check your coordinates, design source and selected point below the minimap.</li>
+        <li><b>Lite</b>Keep elevation and heading in sight. With a design loaded, read <strong>HERE</strong> to see how much to cut or fill under you.</li>
+        <li><b>Minimap only</b>Clear the readings for a taller view of nearby roads and pads. Press the shortcut again to return to Full.</li>
+      </ul>
+      <p><kbd>Ctrl+Home</kbd> hides and restores your current view.</p>
+    </div>
+    <figure class="replay">
+      <video controls muted loop playsinline preload="none" poster="media/survey-slip.jpg" width="1152" height="768" aria-label="Survey slip cycling through Full, Lite and Minimap only beside a bulldozer" aria-describedby="slip-film">
+        <source src="media/survey-slip.mp4" type="video/mp4">
+        <a href="media/survey-slip.mp4">Watch the three survey slip views</a>
+      </video>
+      <figcaption class="cap" id="slip-film">9 seconds · Slowed down to compare the three views at the same bend. North stays up. The red arrow shows which way you’re facing.</figcaption>
+    </figure>
+  </div>
+  <div class="wrap">
+    <div class="txt">
       <h2>How much fill for this bend?</h2>
       <p>Click the first point on an open road, then <kbd>Ctrl+click</kbd> the last one you want to include. Open <a href="GUIDE.html#earthwork-report">Quantities → Earthwork report</a> for the volume and estimated tonnes between them. Switch to Whole project to compare progress across roads and pads.</p>
       <ul class="pts">
         <li><b>Check a long road</b>Use <a href="GUIDE.html#measure-a-distance-or-a-road">Measure</a> to follow the centreline. Under Pads, preview how <a href="images/bake_colour_counts.png" data-still="266 stakes split across two colours before planting.">Auto subdivide</a> splits a bake across spare colours.</li>
-        <li><b>Keep the bend in sight</b>Press <kbd>Ctrl+F2</kbd> past Lines only for the centreline, then again to add the cut and fill ribbon. <kbd>Ctrl+Shift+Home</kbd> cycles the slip through Full, Lite and Minimap only.</li>
+        <li><b>Keep the bend in sight</b>Press <kbd>Ctrl+F2</kbd> past Lines only for the centreline, then again to add the cut and fill ribbon.</li>
         <li><b>Choose your language</b>Try the Simplified Chinese preview under Settings → Units &amp; HUD → Language (pilot). <a href="zh-CN-review.html" lang="zh-CN">反馈翻译问题</a></li>
       </ul>
     </div>
@@ -205,13 +225,6 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <figure>
         <img src="images/earthwork_section.jpg" width="1368" height="400" alt="Road section from R03.2 to R03.11 with the selected bend beside the report">
         <figcaption class="cap">This bend needs an estimated 317.9 tonnes of fill. Check missing slope readings and the assumed density before ordering.</figcaption>
-      </figure>
-      <figure class="replay">
-      <video controls muted playsinline preload="none" poster="images/road_loop.jpg" width="1280" height="720" aria-label="Closing a loop, changing leg width and riding by the lake" aria-describedby="worksite-film">
-        <source src="media/worksite.mp4" type="video/mp4">
-        <a href="media/worksite.mp4">Watch the 16-second reel</a>
-      </video>
-      <figcaption class="cap" id="worksite-film">16 seconds · Three playtest examples. <a href="media/loop.mp4">Close a loop</a>, <a href="media/road-tools.mp4">narrow one leg</a> and <a href="#lakeside">ride a different road by the lake</a>.</figcaption>
       </figure>
     </div>
   </div>
