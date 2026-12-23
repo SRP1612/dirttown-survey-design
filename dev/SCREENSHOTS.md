@@ -14,6 +14,7 @@ Keep one row per useful view or matched comparison, in capture priority order wi
 
 | Shot ID | Status | Screen | Case | Change or gap | Setup and visible proof | Destination |
 |---|---|---|---|---|---|---|
+| lowboy-trial | Capture | Map | road.lowboy | Prototype only | Pin a tractor and trailer by the exit of a 20 m bend on a narrow road. Show the band turning red at the edge with its labels, then flip the route at the same zoom. | [Design vehicle and grades](../docs/GUIDE.md#design-vehicle-and-grades) |
 | language-pilot | Capture | Field | display.language | Simplified Chinese pilot | Review the earlier pad capture for clipping and retake with both slip views. Show the translated language setting with en and zh-CN visible and both shape tooltips with punctuation and Enter visible. Compare ELEV, DESIGN, expanded coordinates and HERE in both languages on the same sloped pad. Include cut and fill. | [zh-CN · 安装与常用按键](../docs/GUIDE.zh-CN.md#安装与常用按键) |
 | bottom-controls | Done | Map | map.navigate | Toolbar with Passes | `map_passes_depth.png` shows Tracking, Passes, World, Depth, Detail and HUD. | [The toolbar](../docs/GUIDE.md#the-toolbar) |
 | import-language | Capture | Map | share.preflight | Chinese file preview | Compare 添加 and 放置标桩 with the same counts, mismatch and confirmation window. Show the line number for an invalid colour and the replacement count beside a trim difference. | [zh-CN · 联机与文件](../docs/GUIDE.zh-CN.md#联机与文件) |

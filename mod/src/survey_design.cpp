@@ -1424,6 +1424,22 @@ static std::string TrackingMachine() {
     if (g_machine && ml->MachineName) ml->MachineName(g_machine,name,sizeof name);
     return name;
 }
+// The folders of the mods this game process loaded, from its own log. Empty when that log is unavailable.
+static std::vector<std::string> LoadedModDirs() {
+    std::vector<std::string> dirs;
+    WithLogText([&](const std::string& text, unsigned) {
+        const auto pos = g_logTextFile.rfind("\\log\\");
+        const auto suffix = "." + std::to_string(GetCurrentProcessId()) + ".log";
+        if (pos != std::string::npos && g_logTextFile.ends_with(suffix))
+            dirs = grade_profile::Loaded(text,g_logTextFile.substr(0,pos));
+    });
+    return dirs;
+}
+static std::string ReadDefinition(const std::string& path) {
+    std::string text;
+    if (!mpown::ReadText(path,&text) || text.size() >= 65536) return {};
+    return text;
+}
 static grade_profile::Profile TrackingProfile(contour::Driver family, const std::string& name, float width,
                                              uintptr_t* mounted=nullptr) {
     using grade_profile::Mode;
@@ -1440,26 +1456,49 @@ static grade_profile::Profile TrackingProfile(contour::Driver family, const std:
     }
     if (family == contour::Driver::Dozer) return {Mode::Full,"stock hydraulics"};
     if (family != contour::Driver::Script) return {Mode::Guidance,"no automatic driver"};
-    std::vector<std::string> dirs;
-    WithLogText([&](const std::string& text, unsigned) {
-        const auto pos = g_logTextFile.rfind("\\log\\");
-        const auto suffix = "." + std::to_string(GetCurrentProcessId()) + ".log";
-        if (pos != std::string::npos && g_logTextFile.ends_with(suffix))
-            dirs = grade_profile::Loaded(text,g_logTextFile.substr(0,pos));
-    });
+    const auto dirs = LoadedModDirs();
     // Keep the original D11 path usable when the game log is unavailable.
     if (dirs.empty() && (!_stricmp(name.c_str(),"bulldozer_d11") || !_stricmp(name.c_str(),"Bulldozer D11")))
         return {Mode::Full,"legacy D11"};
-    const auto profile = grade_profile::Resolve(name,dirs,[](const std::string& path) {
-        std::string text;
-        if (!mpown::ReadText(path,&text) || text.size() >= 65536) return std::string{};
-        return text;
-    });
+    const auto profile = grade_profile::Resolve(name,dirs,ReadDefinition);
     if (profile.width && std::abs(width-profile.width) > .01f)
         return {Mode::Guidance,"edge width differs from definition"};
     return profile;
 }
 #include "vehicle_wizard.h"
+// The map's swept path list. Reads names and definition files only.
+static rig::Library g_rigs;
+static void ScanVehicles(bool current) {
+    std::vector<std::string> onSite;
+    char name[224];
+    const uint64_t count = ml->MachineName ? dtg::MachineCount(g_site) : 0;
+    for (uint64_t i=0; i<count; ++i) {
+        const auto m = dtg::MachineAt(g_site,int64_t(i));
+        name[0] = 0;
+        if (m && ml->MachineName(m,name,sizeof name) && name[0]) onSite.push_back(name);
+    }
+    const auto dirs = LoadedModDirs();
+    auto next = rig::Scan(dirs,onSite,ReadDefinition);
+    next.useSeq = g_rigs.useSeq;
+    next.use = g_rigs.use;
+    std::string text = dirs.empty() ? "No loaded vehicle mods found. Stock sizes only."
+        : std::to_string(next.measured) + " mod vehicles and trailers measured" +
+          (next.unavailable ? ", " + std::to_string(next.unavailable) + " not available." : ".");
+    if (current) {
+        const auto seat = contour::Vehicle(g_site);
+        name[0] = 0;
+        if (seat && ml->MachineName) ml->MachineName(seat,name,sizeof name);
+        const auto* v = name[0] ? rig::Match(next,name) : nullptr;
+        if (!name[0]) text += " Sit in a vehicle first, then choose Use current.";
+        else if (!v) text += " No sizes are known for the vehicle you are in (" + std::string(name) + ").";
+        else if (!v->problem.empty()) text += " " + v->name + ": " + v->problem;
+        else if (v->Trailer()) text += " " + v->name + " is a trailer. Pick the vehicle that tows it.";
+        else { next.use = v->id; ++next.useSeq; text += " Using " + v->name + "."; }
+    }
+    next.notice = text;
+    g_rigs = std::move(next);
+    Say("%s",text.c_str());
+}
 static trial::Run ProjectRun(const bank::Surface& road) {
     trial::Run run{g_site,g_machine,road};
     run.project = true;
@@ -4767,8 +4806,9 @@ static void DebugAction(const char* event, const mapview::MapEvent& e) {
         "SegmentWidth", "WholeRoadWidth", "JoinFork", "DetachFork", "JoinPad", "DetachPad", "PadLength",
         "SwitchSource", "PlantProjectPad", "PreviewGameBake", "ConfirmGameBake", "PreviewSelectedBake", "ContinueRoad", "RecolourElement",
         "BindController", "CopyStakesToProject", "PlantProjectElements", "PadOutline", "SnapToRoad", "SnapToCentre", "DesignSync",
+        "ScanVehicles",
     };
-    static_assert(std::size(names) == mapview::MapEvent::DesignSync + 1);
+    static_assert(std::size(names) == mapview::MapEvent::ScanVehicles + 1);
     evidence::Object data;
     data.Add("action", size_t(e.kind) < std::size(names) ? names[e.kind] : "unknown")
         .Add("area",e.area).Add("element",e.elementId).Add("refs",e.refs.size())
@@ -8645,6 +8685,7 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
     if (e.kind == mapview::MapEvent::ImportScan) { ScanImports(e.area != 0); return; }
     if (e.kind == mapview::MapEvent::ImportFolder) { PrepareFolders(); OpenFolder(e.area != 0 ? ShareDir() : ImportDir()); return; }
     if (e.kind == mapview::MapEvent::Import) { ImportPick(e.stake); return; }
+    if (e.kind == mapview::MapEvent::ScanVehicles) { ScanVehicles(e.area == 1); return; }
     if (e.kind == mapview::MapEvent::Vehicle) {          // the preset button beside VEHICLE: the other sizes stay
         if (e.area < 0 || e.area >= turn::kPresets) return;
         const char* name = turn::kPreset[e.area].name;
@@ -9109,6 +9150,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.exact = ProposedHeight;                         // curved roads banked, else the game's own surface
         in.surface = &g_proj.d; in.surfaceSig = g_projSig;
         in.cutSlope = g_cutSlope; in.fillSlope = g_fillSlope; in.slopeReach = g_slopeReach;
+        in.vehicles = &g_rigs;
         in.vehicle = &g_vehicle; in.grades = g_grades;     // VEHICLE footprint, bends too tight for it, GRADES bands
         static std::string undoLab, redoLab;               // the next undo / redo step's name, on the map's buttons
         if (!g_undo.Empty()) { undoLab = g_undo.TopLabel(); in.undoLabel = undoLab.c_str(); }

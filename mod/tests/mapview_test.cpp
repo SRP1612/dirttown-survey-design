@@ -665,6 +665,115 @@ static void TestVehicle() {
     CHECK(!r.st.vehicle);
 }
 
+// SWEPT PATH: pick, rescan, pin, flip, turn and cancel. A drawing only: the design and the design vehicle never change.
+static void TestSweptPath() {
+    Rig r;
+    auto points = [&] { std::vector<double> v; for (auto& f : r.d.f) for (auto& p : f.pts) v.insert(v.end(), {p.x, p.z, p.y, double(p.id)}); return v; };
+    const auto before = points();
+    auto text = [&] { std::string t; r.Frame(1, &t); return t; };
+    CHECK(r.Button("Swept path##sweep"));
+    CHECK(r.st.vehicle && r.st.sweep && !r.st.flipRoute && r.log.empty());
+    r.Move(r.Px(10, 1)); r.Frame();
+    CHECK(Near(r.st.vShown, 0));
+    r.Move(r.Px(10, 10)); r.Frame();                     // no road within 6 m: straight, no crash
+    CHECK(Near(r.st.vShown, 0));
+    r.Shift(true); r.Click(1, r.Px(10, 1)); r.Shift(false);
+    CHECK(r.st.vPinned && r.Button("Flip route##sweepflip"));
+    CHECK(r.st.flipRoute && Near(std::fabs(r.st.vShown), turn::kPi));
+    r.Move(r.Px(10, 1)); r.Frame();
+    r.Ctrl(true); ImGui::GetIO().AddMouseWheelEvent(0, 1); r.Frame();
+    CHECK(std::isfinite(r.st.vAngle));
+    r.Click(1, r.Px(10, 1)); r.Ctrl(false);
+    CHECK(std::isnan(r.st.vAngle) && r.st.vPinned);
+    r.Click(1, r.Px(10, 1)); CHECK(!r.st.vPinned && r.st.vehicle);   // right-click lets go, then hides
+    r.Click(1, r.Px(10, 1)); CHECK(!r.st.vehicle);
+    CHECK(r.Button("Swept path##sweep") && r.st.vehicle && r.st.sweep);
+    CHECK(r.Button("Vehicle##veh"));                     // over to the plain footprint, and back off
+    CHECK(r.st.vehicle && !r.st.sweep && !r.st.vPinned);
+    CHECK(r.Button("Vehicle##veh") && !r.st.vehicle && r.log.empty());
+
+    // The list. Opening it before a scan asks for one. View mode allows it.
+    CHECK(mapview::AllowedInView(MapEvent::ScanVehicles));
+    CHECK(r.Button("Vehicles...##vehlist") && r.st.vehiclesOpen);
+    CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::ScanVehicles && r.log[0].area == 0);
+    r.Clear();
+    rig::Library lib;
+    lib.scanned = true; lib.notice = "2 mod vehicles and trailers measured, 1 not available.";
+    auto mod = [&](const char* id, const char* name, const char* like) {
+        auto v = *lib.Find(like);
+        v.id = id; v.name = name; v.source = "test v1"; v.stock = false;
+        return v;
+    };
+    lib.all.push_back(mod("modtruck", "Mod truck", "truck"));
+    lib.all.push_back(mod("modtrailer", "Mod trailer", "trailer"));
+    lib.all.push_back(mod("broken", "Broken rig", "truck"));
+    lib.all.back().problem = "Only one axle in its file."; lib.all.back().sec.clear();
+    r.in.vehicles = &lib; r.Frame(2);
+    auto t = text();
+    CHECK(t.find(lib.notice) != t.npos && t.find("Broken rig: Only one axle in its file.") != t.npos);
+    CHECK(!r.Hover("Broken rig##vt.broken"));            // shown with its reason, never as a choice
+    auto pick = [&](const char* label) {                 // the list scrolls in its own child window
+        for (auto* w : GImGui->Windows)
+            if (w->WasActive && strstr(w->Name, "##vehicles") && r.HoverIn(w, label)) { r.Button(0, true); r.Button(0, false); r.Frame(2); return true; }
+        return false;
+    };
+    CHECK(pick("Mod truck##vt.modtruck"));
+    CHECK(r.st.rigTow == "modtruck" && r.st.vehicle && r.st.sweep && r.st.rigNotice.empty());
+    CHECK(pick("Mod trailer##vr.modtrailer") && r.st.rigTrailer == "modtrailer");
+    r.Move(r.Px(10, 1));
+    t = text();
+    CHECK(t.find("Straight length") != t.npos && t.find("NOT AVAILABLE") != t.npos);
+    auto shot = [&] { r.Frame(); int n = 0; for (auto* l : ImGui::GetDrawData()->CmdLists) n += l->VtxBuffer.Size; return n; };
+    const int combo = shot();
+    r.st.rigTrailer.clear();
+    CHECK(shot() < combo);                               // the trailer was drawn
+    r.st.rigTrailer = "modtrailer"; r.Frame();
+
+    // A tow vehicle without a hitch drops the trailer and says so.
+    CHECK(pick("dump truck##vt.hooklift"));
+    CHECK(r.st.rigTow == "hooklift" && r.st.rigTrailer.empty() && r.st.rigNotice.find("does not hitch") != std::string::npos);
+    r.st.rigTow = "modtruck"; r.st.rigTrailer = "modtrailer"; r.st.rigNotice.clear(); r.Frame();
+    CHECK(r.st.rigNotice.empty() && r.log.empty());
+
+    // Rescan asks again. What it removes or can't measure is dropped with a note.
+    CHECK(r.Button("Rescan##vehscan") && r.Count(MapEvent::ScanVehicles) == 1 && r.log.back().area == 0);
+    CHECK(r.Button("Use current##vehuse") && r.Count(MapEvent::ScanVehicles) == 2 && r.log.back().area == 1);
+    rig::Library next;
+    next.scanned = true;
+    r.in.vehicles = &next; r.Clear(); r.Frame();
+    CHECK(r.st.rigTow.empty() && r.st.rigTrailer.empty());
+    CHECK(r.st.rigNotice.find("modtruck is no longer loaded") != std::string::npos && r.st.rigNotice.find("modtrailer") != std::string::npos);
+    r.st.rigTow = "broken"; r.in.vehicles = &lib; r.Frame();
+    CHECK(r.st.rigTow.empty() && r.st.rigNotice.find("can no longer be measured") != std::string::npos);
+    lib.use = "modtruck"; lib.useSeq = 1; r.st.vehicle = r.st.sweep = false; r.Frame();
+    CHECK(r.st.rigTow == "modtruck" && r.st.sweep && r.st.rigNotice.empty());
+    r.st.rigTow.clear(); r.Frame();
+    CHECK(r.st.rigTow.empty());                          // taken once, then the player's own pick stands
+    CHECK(r.Button("Close##vehcls") && !r.st.vehiclesOpen);
+    CHECK(r.log.empty() && points() == before);
+}
+
+// Clearance reads the road's own width: whole road, then one leg, then the banked surface's stations.
+static void TestRigRoadWidth() {
+    Rig r;
+    r.in.roadWidth = 6;
+    auto at = [&](double x, double z) { const auto road = mapview::FindRigRoad(r.in, r.st, {x, z}); return road.hit.road ? mapview::RigRoadWidth(r.in, road, road.hit.at) : -1; };
+    CHECK(Near(at(10, 1), 6) && at(10, 10) == -1);
+    r.in.roadDefaultWidth = [](const stake::Feature& f) { return f.area == 0 ? 8. : 7.; };
+    CHECK(Near(at(10, 1), 8) && Near(at(10, 19), 7));
+    r.in.segmentWidth = [](int area, uint32_t a, uint32_t b, double w) { return area == 0 && a == 2 && b == 3 ? 5. : w; };
+    CHECK(Near(at(10, 1), 8) && Near(at(30, 1), 5));
+    r.st.mapHide.Toggle(0);
+    CHECK(at(10, 1) == -1);                              // a hidden road is not followed
+    r.st.mapHide.Toggle(0);
+    r.al[0].path = {r.d.f[0].pts[0], r.d.f[0].pts[2]};
+    std::vector<bank::Surface> banks(2);
+    bank::El e{}; e.ax = 0; e.az = 0; e.bx = 40; e.bz = 0; e.tx = 1; e.len = 40;
+    banks[0].el = {e}; banks[0].total = banks[0].roadEnd = 40; banks[0].widths = {{0, 4}, {40, 8}};
+    r.in.banks = &banks;
+    CHECK(Near(at(20, 1), 6, .01) && Near(at(40, 1), 8, .01));
+}
+
 static void TestGridZoom() {                       // samples kept across a zoom (cell x2 or /2)
     auto fill = [](mapview::Grid& g) { g.Fill(1 << 30, [](double x, double z) { return float(x * 10 + z); }); };
     mapview::Grid fine; fine.Make(0, 0, 8, 8, 0.5); fill(fine);
@@ -6386,6 +6495,8 @@ static const Case kCases[] = {
     CASE(TestClearAll),
     CASE(TestRampRange),
     CASE(TestVehicle),
+    CASE(TestSweptPath),
+    CASE(TestRigRoadWidth),
     CASE(TestSelectedPointRows),
     CASE(TestMultiSelect),
     CASE(TestMultiLocked),
