@@ -397,10 +397,10 @@ used  = "Nexus main image and website dozer on R05"
 
 [[image]]
 file  = "docs/images/header_1300x372.jpg"
-shows = ["world overlay", "cut", "fill"]
-build = "8bc760ee0dcf"
+shows = ["world overlay", "bank"]
+build = "25c710534b58"
 size  = "1300x372"
-used  = "Nexus header, dozer across R05"
+used  = "Original Nexus header, D11 on the banked bend. Keep this older photo by owner request."
 
 [[image]]
 file  = "docs/images/hero_thumb.jpg"

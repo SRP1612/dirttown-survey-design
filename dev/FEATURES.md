@@ -1,5 +1,11 @@
 # Feature ledger (what is waiting for an in-game test)
 
+## Released in 1.2.0.0 on 22 December 2026
+
+The [release record](HANDOFF.md#build-and-release-status) covers the earthwork report, ground change, map tools, multi-colour baking, survey slip, experimental Steam sync, solo machine tools and Simplified Chinese preview. Complete includes Mod Loader 4.1.1.
+
+[Three checks passed](signoff/1.2.0.0.md) including QTY-REPORT and QTY-JOIN on Complete and the offline ZH-REVIEW. [Ten gameplay checks](TESTING.md#release-1200-check) were deferred for 1.2.0.0 only. Preserve the remaining checks below and retest the [Chinese cubic unit wrap](releases/1.2.0.0.toml) in the next localization pass. The vehicle scanner and swept paths remain private.
+
 ## Small-window and translation checks
 
 At 1280 × 800 on foot, lock the cursor and compare [Full summary and detail](CHECKLIST.md#check-a-grading-pass) in English and Simplified Chinese. With two road points selected and again after clearing, check the remaining quantities, completion and all three warnings through the final glyph during and after a notice. In summary, check point guidance below the warnings. Verify the hide and summary hints with default, changed and unbound keys. Compare the [group count and list heading](CHECKLIST.md#box-select-and-move-a-group) across both languages. Check the plugin, Standalone and Complete separately.

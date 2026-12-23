@@ -1,5 +1,14 @@
 # Survey and Design
 
+## Local workspace coordination
+
+In the DT workspace, follow the parent AGENTS.md and use
+`dirt-town-dashboard` at `../.agents/skills/dirt-town-dashboard/SKILL.md` when
+present. Check `../dashboard.json` for overlapping work and pending decisions
+before substantial changes. Route new requests and checkpoint updates
+through the coordinator or solo operator. Keep project records authoritative
+and read-only requests unchanged. Standalone checkouts need no dashboard.
+
 ## Rebuilds and feature parity
 
 A request to rebuild S&D covers both the Mod Loader plugin and the standalone
