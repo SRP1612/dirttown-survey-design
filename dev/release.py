@@ -33,7 +33,8 @@ def check(plan, partial=False):
     result = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
     report = result.stdout + result.stderr
     print(report)
-    packet.save(plan.folder, "release-report.md", "# " + ("Preflight" if partial else "Full gate") + "\n\n~~~\n" + report + "\n~~~")
+    title = "Preflight" if partial else ("Express gate" if plan.express else "Full gate")
+    packet.save(plan.folder, "release-report.md", "# " + title + "\n\n~~~\n" + report + "\n~~~")
     if not partial:
         record = plan.folder / "gate-pass.json"
         record.unlink(missing_ok=True)
@@ -101,9 +102,12 @@ def verify(plan):
                 raise ValueError("Incomplete Nexus file set")
             print(*listings, sep="\n")
             lines.extend(listings)
+        art = "header and main image unchanged, " if plan.express else ""
         if not confirm(f"Nexus {plan.version}: all {len(plan.archives)} reviewed uploads live in the right slots, "
-                       "scans clear, links and page including media checked, no discrepancies?"):
+                       f"scans clear, links and page including media checked, {art}no discrepancies?"):
             raise ValueError("Nexus verification remains open")
+        if plan.express:
+            lines.append("Express verification: Nexus header and main image unchanged.")
         lines.append(f"Nexus mod 397 {plan.version} verified by operator against live listings and scans. "
                      "Hashes above cover reviewed ZIPs and GitHub assets only.")
     packet.save(plan.folder, "verified.md", "# Release verification\n\n" + packet.bullets(lines))
@@ -144,6 +148,8 @@ def publish(plan, args):
             print("Nexus pending. Resume with publish or complete the manual upload.")
             return 1
         run(*cmd)
+        if plan.express:
+            print("Update gallery images and captions in the Nexus editor. Preserve the live header and main image.")
     elif plan.nexus_base:
         print("Nexus deferred. Complete the manual upload before verification.")
     print("Next: release.bat verify after all targeted downloads are available. Discord has not been sent.")
@@ -194,9 +200,10 @@ def main():
         return release_tidy.main(sys.argv[2:])
     ap = argparse.ArgumentParser(description=__doc__, epilog=(
         "quick (alias simple) selects a focused review for the current untagged candidate and runs local "
-        "preflight. preview stages promotional images for Nexus targets. Neither publishes."))
+        "preflight. express selects GitHub + Nexus with smoke tests and public page review only. "
+        "preview stages promotional images. Only publish ships files."))
     ap.add_argument("command", nargs="?", default="plan",
-                    choices=["plan", "playtest", "beta", "prepare", "quick", "simple", "build", "preview", "check", "publish", "verify", "discord", "tidy"])
+                    choices=["plan", "playtest", "beta", "prepare", "quick", "simple", "express", "build", "preview", "check", "publish", "verify", "discord", "tidy"])
     ap.add_argument("kind", nargs="?", choices=policy.KINDS, help="plan only: suggest a version without editing files")
     ap.add_argument("--feature", help="playtest only: match a case ID or text")
     modes = ap.add_mutually_exclusive_group()
@@ -225,9 +232,12 @@ def main():
             print(f"{kind:7} {policy.bump(base, kind)}   GitHub" + (" + Nexus" if kind in ("major", "minor") else ""))
         return 0
     plan = policy.load()
-    if cmd in ("quick", "simple"):
-        plan = policy.enable_quick(plan)
+    if cmd in ("quick", "simple", "express"):
+        plan = policy.enable_review(plan, "quick" if cmd == "simple" else cmd)
         cmd = "prepare"
+    if plan.express:
+        print("Express: GitHub + Nexus and website. Keep the live Nexus header and main image. "
+              "Smoke and package checks only, no gameplay or full guide review.")
     if plan.quick:
         print("Quick review: reuse matching evidence, check changed workflows. Full automated gate still required.")
     print(f"{plan.version} {plan.kind} | GitHub" + (f" + Nexus since {plan.nexus_base}" if plan.nexus_base else " only"))
@@ -250,7 +260,7 @@ def main():
         print(plan.folder / "testing" / "short" / "START.md")
         return 0
     if cmd in ("discord", "preview"):
-        message = packet.publishing(plan)
+        message = packet.publishing(plan, announcement=cmd == "discord")
         if cmd == "preview" and plan.nexus_base:
             run(sys.executable, "-I", ".agents/skills/survey-design-documentation/scripts/nexus_preview.py", "--stage")
         print(plan.folder / "publishing", "\n\n" + message)
@@ -258,7 +268,7 @@ def main():
     packet.generate(plan)
     print(plan.folder, flush=True)
     if cmd == "publish" and gate_passed(plan):
-        print("Full gate already passed for this commit and these ZIPs. The tag push runs it once more.", flush=True)
+        print("Release gate already passed for this commit and these ZIPs. The tag push runs it once more.", flush=True)
         return publish(plan, args)
     result = check(plan, partial=cmd == "prepare")
     if result or cmd != "publish":

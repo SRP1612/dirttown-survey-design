@@ -15,6 +15,7 @@ before starting a new candidate or resuming an interrupted release.
 ## Choose the requested phase
 
 **Owner playtests and private betas.** Follow [Private volunteer betas](../../../dev/RELEASING.md#private-volunteer-betas).
+The member-facing [#beta-downloads](https://discord.com/channels/1583524194971426859/1585327829040631870) is separate from private tester history. Require owner approval for that exact number and member-wide audience, and review packages for private links and group-only language. If unsuitable, prepare a new numbered beta and repeat owner testing. Direct feedback to public support channels and keep raw evidence private.
 For a new snapshot, reconcile the intended threads and working files, then run
 `release.bat beta` with current notes. For a named beta, use `release.bat beta --verify B001`
 with the actual number and keep the archives unchanged. Use the test-build skill
@@ -23,7 +24,7 @@ The owner tests first. Keep the build local until the owner approves distributin
 that number. Before sharing, follow the [download scan](../../../dev/RELEASING.md#download-scan)
 for the exact ZIPs and extracted files. Keep the results private and stop
 distribution on a blocked candidate. For an authorized Discord post, attach only the three verified ZIPs,
-`START-HERE.txt` and `WHATS-NEW.txt` in private `#beta-builds`. Keep `SHA256SUMS`
+`START-HERE.txt` and `WHATS-NEW.txt` in the approved beta channel. Keep `SHA256SUMS`
 local, including for older betas that store it under `Downloads`. A changed
 package gets a new number and another owner test. Volunteers play freely.
 Use `beta --inbox` for private upload hints. Keep Discord posts, membership
@@ -57,6 +58,21 @@ or infer a waiver. Use the same package, scan, sign-off and automated gate as us
 Return a short checklist with covered changes, remaining blockers and local previews.
 A request to prepare or simplify does not authorize publication.
 
+**Express release.** Follow the [Express workflow](../../../dev/RELEASING.md#express-release)
+for an owner-selected minor, patch or hotfix. Use `.\release.bat express` on a
+new candidate. Refresh the website and everything visible on Nexus, including
+files, gallery and captions. Keep the live Nexus header and main image unchanged,
+including any thumbnail or gallery entry used as the primary image. Check both
+before and after. The Express rules take precedence over general media, guide
+and testing instructions below. Keep required version and compatibility edits,
+five ZIPs, smoke tests, scans, public page review and verification. Skip the full
+guide update, gameplay cycle and extended regression suite. Leave untested cases open.
+
+“Prepare an Express release” stays local. “Ship an Express release” approves
+the candidate for GitHub, Pages and Nexus including the gallery, in one request.
+When the Express gate is READY, publish and verify without another approval round.
+Keep Discord separate. A request to configure the workflow is never a release.
+
 **Feature freeze.** Record the agreed scope and release date when known. Focus on
 stabilization, tests, documentation and media. For a major release, follow all eight
 launch checks in the handbook. Review migration from the actual Nexus baseline,
@@ -87,6 +103,31 @@ scope changes. Preserve independent site edits and corrections made on `site`.
   Leave missing views text-only and track them in the shot list.
 - Review the rendered local page, links and media. Report the local page link,
   changes and open gaps with the preparation results. Keep publication separate.
+
+## Nexus description
+
+Keep the existing public links at the top of the [Nexus description](../../../dev/nexus/description.bbcode).
+Do not include or promote Dropbox links anywhere on Nexus.
+Immediately below the public links, before screenshots and feature highlights, include the following in order.
+
+1. **Installation** — Give short, step-by-step instructions for each edition.
+2. **Multiplayer is experimental** — Lead the sync instructions with a prominent
+   warning and a personal invitation for feedback. Suggested wording follows.
+
+   > **Multiplayer is still experimental.** I’m still tweaking how sync works,
+   > and I’d love any and all feedback. Tell me what worked, what went wrong,
+   > or what was confusing. If you played together, what did the host and
+   > guests each see?
+
+3. **Manual sync (WIP)** — Explain how to try sharing a design with other players.
+   Show how one player exports and sends a `.sdsync` snapshot and how the others
+   open it and check what they see.
+4. **Auto sync (very WIP)** — Make clear that automatic sync is still highly
+   experimental and may fail. Point players back to the manual steps.
+
+Check the steps and control names against the release build. In the Nexus
+preview, verify the order, multiplayer warning, feedback invitation and both
+WIP labels. Check all Nexus copy and link targets for Dropbox links.
 
 ## Promotional images for every Nexus release
 

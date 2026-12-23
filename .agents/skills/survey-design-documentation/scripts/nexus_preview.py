@@ -84,7 +84,8 @@ def main():
     stage = "--stage" in sys.argv[1:]
     if stage or (ROOT / "dev/nexus" / f"gallery-{version}.toml").is_file():
         import release_media
-        gallery = release_media.gallery(version, source)
+        import release_policy
+        gallery = release_media.gallery(version, source, preserve_art=release_policy.load(version).express)
         page = page.replace("<main>", "<main>" + gallery.preview(), 1)
         if stage:
             print(gallery.stage())

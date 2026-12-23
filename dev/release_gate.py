@@ -27,6 +27,8 @@ It fails (exit 1) when anything a player sees is out of step with the release:
                 migration_integration.bat and memory_tests.bat pass (skip with --no-tests)
   git           clean working tree, on main; a tag vX.Y.Z, if it exists, is HEAD
 
+Express replaces the in-game checklist and extended test suites with edition smoke tests.
+It groups media review under the public pages and omits the full guide review.
 Warnings (stale "(new)" notes, TODOs, unused pictures, planned shots) are printed but only fail with --strict.
 Standard library only (Python 3.11+).
 """
@@ -217,7 +219,8 @@ def needs_evidence(key):
 
 
 def write_signoff(version: str, build: str, groups: list[tuple[str, list[tuple[str, str]]]],
-                  test_record: list[str] | None = None, *, report: Report | None = None) -> tuple[Path, int, int]:
+                  test_record: list[str] | None = None, *, report: Report | None = None,
+                  express=False) -> tuple[Path, int, int]:
     path = SIGNOFF_DIR / f"{version}.md"
     old_ticks: dict[str, bool] = {}
     waivers: dict[str, str] = {}
@@ -262,7 +265,8 @@ def write_signoff(version: str, build: str, groups: list[tuple[str, list[tuple[s
         fail(report.section("Sign-off evidence"),
              "Review with evidence or explicitly waive: " + ", ".join(pending_evidence))
     if test_record:
-        lines += ["## In-game tests that gated this release (from dev/TESTING.md, for the record)", "", *test_record, ""]
+        title = "Express review scope" if express else "In-game tests that gated this release (from dev/TESTING.md, for the record)"
+        lines += ["## " + title, "", *test_record, ""]
     lines.append("## Notes" + notes.rstrip() + "\n")
     SIGNOFF_DIR.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
@@ -661,8 +665,8 @@ def check_dist(rep: Report, version: str, dist: Path | None = None) -> None:
     ok(items)
 
 
-def check_tests(rep: Report) -> None:
-    items = rep.section("Unit tests")
+def check_tests(rep: Report, *, express=False) -> None:
+    items = rep.section("Express edition smoke tests" if express else "Unit tests")
 
     def run(*args: str) -> tuple[bool, list[str]]:
         r = subprocess.run(args, cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -678,6 +682,14 @@ def check_tests(rep: Report) -> None:
             fail(items, f"{name} failed:\n         " + "\n         ".join(shown))
         return passed
 
+    if express:
+        if sys.platform != "win32":
+            fail(items, "Edition smoke tests require Windows")
+            return
+        for name in ("standalone_smoke.bat", "complete_smoke.bat"):
+            report(name, batch(name))
+        ok(items)
+        return
     for folder in policy.PYTHON_TESTS:
         report(folder, run(sys.executable, "-I", "-m", "unittest", "discover", "-s", folder))
     if sys.platform == "win32":
@@ -714,7 +726,7 @@ def check_git(rep: Report, version: str) -> None:
     ok(items)
 
 
-def check_nexus(rep: Report, version: str) -> str:
+def check_nexus(rep: Report, version: str, *, express=False) -> str:
     """The Nexus page text in the repo (dev/nexus/description.bbcode), which release.bat pushes: offline checks."""
     import nexus
     items = rep.section("Nexus page text (dev/nexus)")
@@ -727,11 +739,14 @@ def check_nexus(rep: Report, version: str) -> str:
     import release_media
     try:
         description, _ = nexus.page_text(nexus.load_cfg(), version)
-        gallery = release_media.gallery(version, description)
+        gallery = release_media.gallery(version, description, preserve_art=express)
     except (ValueError, OSError, nexus.NexusError) as e:
         fail(items, str(e))
         return "pending"
-    ok(items, f"{len(gallery.pictures) - 2} gallery images plus main and header")
+    if express:
+        ok(items, f"{len(gallery.pictures)} gallery images. Preserve the live main image and header.")
+    else:
+        ok(items, f"{len(gallery.pictures) - 2} gallery images plus main and header")
     return gallery.fingerprint
 
 
@@ -742,13 +757,19 @@ def review_rows(plan, cfg, media_id):
         key = review["id"]
         if key in launch or (key.startswith("nexus-") and not plan.nexus_base):
             continue
-        if plan.kind == "hotfix" and key in ("showcase", "tools-readme"):
+        if plan.express and key in ("guide", "guide-zh", "keys", "readme", "tools-readme", "testing-status"):
+            continue
+        if not plan.express and plan.kind == "hotfix" and key in ("showcase", "tools-readme"):
             continue
         if plan.quick and key in ("guide", "keys", "readme", "tools-readme", "showcase", "testing-status"):
             continue  # grouped in quick-docs
+        what = review["what"]
         if key == "nexus-media":
             key += "-" + media_id
-        rows.append(("review:" + key, review["what"]))
+            if plan.express:
+                what = ("Review inline highlights, gallery, thumbnail and captions. "
+                        "Keep the live Nexus header and main image unchanged.")
+        rows.append(("review:" + key, what))
     return rows + [("review:" + key, what) for key, what in plan.reviews()]
 
 
@@ -778,27 +799,35 @@ def main() -> int:
     used = check_links(rep, cfg)
     check_wording(rep, cfg, version, secs)
     flagged = check_images(rep, cfg, version, secs, used)
-    media_id = check_nexus(rep, version) if plan.nexus_base else None
-    test_record = check_testing(rep, version)
+    media_id = check_nexus(rep, version, express=plan.express) if plan.nexus_base else None
+    if plan.express:
+        flagged = []  # Public images are reviewed in the website and Nexus rows.
+        scope = "Gameplay, full regression and full guide review omitted. No test pass implied."
+        test_record = ["- " + scope]
+        ok(rep.section("Express release"), scope)
+    else:
+        test_record = check_testing(rep, version)
     if not a.no_dist:
         try:
             check_dist(rep, version)
         except (OSError, zipfile.BadZipFile) as e:
             fail(rep.section("Archive integrity"), str(e))
     if not a.no_tests:
-        check_tests(rep)
+        check_tests(rep, express=plan.express)
     launch = plan.launch_reviews()
     reviews = review_rows(plan, cfg, media_id)
     if all(p.is_file() for p in plan.archives):
         sums = policy.checksums(plan.archives)
         fingerprint = "-".join(line[:12] for line in sums)
-        reviews.append((f"review:archives-{fingerprint}", "Confirm packaged checks and evidence cover these exact ZIPs."))
+        archive_review = ("Confirm edition smoke tests, package checks and scans cover these exact ZIPs."
+                          if plan.express else "Confirm packaged checks and evidence cover these exact ZIPs.")
+        reviews.append((f"review:archives-{fingerprint}", archive_review))
         test_record += ["", "## Reviewed archives (SHA-256)", "", *["- " + line for line in sums]]
     path, done, total = write_signoff(version, cfg["game_build"], [
         ("Major launch", [(f"launch:{key}", text) for key, text in launch.items()]),
         ("Read through before release", reviews),
         ("Pictures that may be out of date", flagged),
-    ], test_record, report=rep)
+    ], test_record, report=rep, express=plan.express)
     check_git(rep, version)
     items = rep.section(f"Sign-off ({path.relative_to(REPO).as_posix()})")
     if done < total:

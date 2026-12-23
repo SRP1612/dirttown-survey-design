@@ -22,6 +22,7 @@ class Gallery:
     pictures: list[Picture]
     thumbnail: int
     fingerprint: str
+    preserve_art: bool = False
 
     def preview(self):
         def figure(pic, label):
@@ -29,11 +30,16 @@ class Gallery:
             return (f'<figure><a href="{url}"><img src="{url}" alt="{escape(pic.caption)}"></a>'
                     f'<figcaption><b>{label}</b> · {escape(pic.caption)}</figcaption></figure>')
 
-        gallery, main, header = self.pictures[:-2], self.pictures[-2], self.pictures[-1]
+        gallery = self.pictures
+        if self.preserve_art:
+            artwork = "<p>Express · Keep the live Nexus header and main image unchanged.</p>"
+        else:
+            gallery, main, header = gallery[:-2], gallery[-2], gallery[-1]
+            artwork = figure(header, "Wide header") + figure(main, "Main image")
         cards = [figure(pic, f"{i:02}" + (" · Thumbnail" if i == self.thumbnail else ""))
                  for i, pic in enumerate(gallery, 1)]
         return (f'<section class="photos"><h2>Gallery · {self.version}</h2>'
-                f'{figure(header, "Wide header")}{figure(main, "Main image")}'
+                f'{artwork}'
                 '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px">'
                 + "".join(cards) + '</div><h2>Listing preview</h2></section>')
 
@@ -55,7 +61,7 @@ class Gallery:
         return folder
 
 
-def gallery(version, description):
+def gallery(version, description, *, preserve_art=False):
     policy.parts(version)
     path = policy.ROOT / "dev/nexus" / f"gallery-{version}.toml"
     if not path.is_file():
@@ -67,6 +73,8 @@ def gallery(version, description):
         raise ValueError("Select a numbered gallery thumbnail and at least one captioned image")
     images = policy.ROOT / "docs/images"
     digest = sha256(description.encode("utf8"))
+    if preserve_art:
+        digest.update(b"express:preserve-art")
     digest.update(selection.encode("utf8"))
 
     def source(name):
@@ -84,13 +92,16 @@ def gallery(version, description):
         if not isinstance(row, dict) or not isinstance(row.get("caption"), str) or not row["caption"].strip():
             raise ValueError(f"Missing gallery caption for slot {i}")
         file, fingerprint = source(row.get("file"))
+        if preserve_art and file.name.lower() in ("hero_main.jpg", "header_1300x372.jpg"):
+            raise ValueError("Express keeps the live main image and header out of gallery uploads")
         if fingerprint in seen:
             raise ValueError(f"Duplicate gallery image: {file.name}")
         seen.add(fingerprint)
         pictures.append(Picture(file, f"{i:02}-{file.name}", row["caption"].strip()))
-    for name in ("hero_main.jpg", "header_1300x372.jpg"):
-        file, _ = source(name)
-        pictures.append(Picture(file, "Main and header/" + name, name))
+    if not preserve_art:
+        for name in ("hero_main.jpg", "header_1300x372.jpg"):
+            file, _ = source(name)
+            pictures.append(Picture(file, "Main and header/" + name, name))
     inline = re.findall(r"\[img\](.*?)\[/img\]", description, re.I)
     if not inline:
         raise ValueError("Include reviewed inline images in the Nexus description")
@@ -99,4 +110,4 @@ def gallery(version, description):
         if not url.startswith(prefix):
             raise ValueError(f"Expected a site image in the Nexus description: {url}")
         source(url[len(prefix):])
-    return Gallery(version, pictures, thumb, digest.hexdigest()[:16])
+    return Gallery(version, pictures, thumb, digest.hexdigest()[:16], preserve_art)
