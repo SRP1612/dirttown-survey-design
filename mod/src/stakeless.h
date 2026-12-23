@@ -95,6 +95,55 @@ inline bool ReadBody(uintptr_t bodies, unsigned index, Frame& frame) {
     frame.forward={z.x,z.y,z.z};
     return true;
 }
+// K11 v11 defines its cutting face at (0, -.247, 4.990) in body space.
+// Keep the existing bound for near-origin frames. Only the known translation
+// is valid outside it, whether inferred from the plates or the starting edge.
+inline bool KnownOrigin(double up,double forward) {
+    return (std::abs(up)<2 && std::abs(forward)<2) ||
+        (std::abs(up+.247)<.001 && std::abs(forward-4.990)<.001);
+}
+inline void ShiftOrigin(Frame& frame,double up,double forward) {
+    auto& [p,x,y,z]=frame;
+    p.x+=up*y.x+forward*z.x;
+    p.y+=up*y.y+forward*z.y;
+    p.z+=up*y.z+forward*z.z;
+}
+// The game's physics transform can be relative to a different origin from the
+// blade coordinates in an F8 dump. Recover that origin only from a matching
+// pair of unrotated K11 side plates, using the layout of the grade reader.
+inline bool PlateFrame(uintptr_t machine, Frame& frame) {
+    static const bool layout=dtg::Is(0x1E1BFA,"4d69c0d00100004c0346204d8b5858498b405049c1e307") &&
+        dtg::Is(0x1E1C40,"c57a106818c57a105014") && dtg::Is(0x1E1C5A,"c578104030");
+    uintptr_t def=0,parts=0,shapes=0;
+    size_t count=0;
+    if (!layout || !dtg::Rd(machine+0x1D70,&def) || !def || !dtg::Rd(def+0x20,&parts) || !parts ||
+        !dtg::Rd(parts+2*0x1D0+0x50,&shapes) || !shapes ||
+        !dtg::Rd(parts+2*0x1D0+0x58,&count) || count<3 || count>64) return false;
+    struct XYZ {float x,y,z;};
+    XYZ plates[2]{};
+    unsigned seen=0;
+    for (size_t i=0;i<count;++i) {
+        const auto box=shapes+i*0x80;
+        XYZ p,h,q;
+        float w;
+        if (!dtg::Rd(box,&p)) return false;
+        if (!(std::abs(std::abs(p.x)-3.615)<.001)) continue;
+        const unsigned side=p.x>0;
+        if ((seen&(1u<<side)) || !dtg::Rd(box+0x10,&h) || !dtg::Rd(box+0x30,&q) ||
+            !dtg::Rd(box+0x3c,&w) || !(std::abs(h.x-.083)<.001 && std::abs(h.y-1.47)<.001 &&
+            std::abs(h.z-.555)<.001 && std::abs(q.x)+std::abs(q.y)+std::abs(q.z)<.0001 &&
+            std::abs(std::abs(w)-1)<.0001)) return false;
+        plates[side]=p;
+        seen|=1u<<side;
+    }
+    const auto& a=plates[0];
+    const auto& b=plates[1];
+    if (seen!=3 || !(std::abs(a.y-b.y)<.001 && std::abs(a.z-b.z)<.001)) return false;
+    const double dy=a.y-.767,dz=a.z-.920;
+    if (!KnownOrigin(dy,dz)) return false;
+    ShiftOrigin(frame,dy,dz);
+    return true;
+}
 inline bool Correct(uintptr_t machine, uintptr_t table, uintptr_t accessor, Edge& edge) {
     const auto base=uintptr_t(dtg::g_ib);
     if (!base || dtg::g_b!=&dtg::kPublic || table!=base+0x1F3F870 || accessor!=base+0x1E1F40 ||
@@ -105,8 +154,47 @@ inline bool Correct(uintptr_t machine, uintptr_t table, uintptr_t accessor, Edge
     static const bool verified=Layout();
     Frame frame{};
     uintptr_t bodies=0;
-    return verified && FixedBladeBodies(machine,bodies) && ReadBody(bodies,2,frame) && Resolve(frame,edge);
+    if (!verified || !FixedBladeBodies(machine,bodies) || !ReadBody(bodies,2,frame)) return false;
+    if (Resolve(frame,edge)) return true;
+    return PlateFrame(machine,frame) && Resolve(frame,edge);
 }
+// Some K11 physics frames have a shifted origin. During a single sweep
+// remember the verified cutting line in blade coordinates, never in world
+// coordinates. A later contact still has to match a known plate corner.
+struct SweepReference {
+    uintptr_t bodies=0;
+    double up=0,forward=0;
+    bool Learn(const Frame& f,const Edge& centre) {
+        if (!f.Orthonormal() || !Valid(centre) || std::abs(centre.width-7.4)>.001 ||
+            !(f.across.Dot({centre.dx,centre.dy,centre.dz})>.999)) return false;
+        const Vec v{centre.x-f.origin.x,centre.y-f.origin.y,centre.z-f.origin.z};
+        if (!(std::abs(v.Dot(f.across))<.005)) return false;
+        up=v.Dot(f.up)+1.0135;
+        forward=v.Dot(f.forward)-.930;
+        return KnownOrigin(up,forward);
+    }
+    void Begin(uintptr_t machine,const Edge& centre) {
+        bodies=0;
+        Frame f{};
+        uintptr_t ptr=0;
+        if (Layout() && FixedBladeBodies(machine,ptr) && ReadBody(ptr,2,f) && Learn(f,centre))
+            bodies=ptr;
+    }
+    bool Corner(Frame f,Edge& contact) const {
+        if (!Valid(contact) || !f.Orthonormal()) return false;
+        auto& [p,x,y,z]=f;
+        const Vec v{contact.x-p.x,contact.y-p.y,contact.z-p.z};
+        if (!(std::abs(std::abs(v.Dot(x))-3.615)<.005)) return false;
+        ShiftOrigin(f,up,forward);
+        return Resolve(f,contact);
+    }
+    bool Recover(uintptr_t machine,Edge& contact) const {
+        uintptr_t ptr=0;
+        Frame f{};
+        return bodies && FixedBladeBodies(machine,ptr) && ptr==bodies &&
+            ReadBody(ptr,2,f) && Corner(f,contact);
+    }
+};
 } // namespace blade_midpoint
 
 inline bool Pose(uintptr_t machine, Edge* edge, Edge* raw=nullptr) {

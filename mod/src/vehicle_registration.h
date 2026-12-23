@@ -18,6 +18,12 @@ inline bool Matches(const Model& m,float width) {
     return Identified(m) && width>.1f && width<=12 &&
         (!m.fixedWidth || std::abs(m.fixedWidth-width)<=.01f);
 }
+enum class BladeUpdate { Unavailable, Unchanged, Resolve };
+inline BladeUpdate CheckBlade(const Model& m,float cached,float live) {
+    if (!m.fixedBlade || m.pinned || m.attachment!="none" || !Matches(m,live))
+        return BladeUpdate::Unavailable;
+    return std::abs(live-cached)<=.01f?BladeUpdate::Unchanged:BladeUpdate::Resolve;
+}
 inline bool Measured(const Model& m) {
     return std::any_of(m.axes.begin(),m.axes.end(),[](const auto& a){return a.Valid();});
 }
@@ -34,7 +40,7 @@ inline string Record(const Model& m,float width) {
 inline bool Restore(Model& m,float width,string_view data) {
     if (!Identified(m) || data.empty() || data.size()>=65536) return false;
     Model clean=m;
-    for (auto& a:clean.axes) {a.seen=a.manual=0;a.value={};}
+    for (auto& a:clean.axes) {a.Clear();}
     if (data.starts_with("SDVEH1 ")) {
         if (!Matches(m,width) || calibration::Line(data)!="SDVEH1 "+m.Key()) return false;
         auto saved=calibration::Number(calibration::Line(data));
@@ -47,7 +53,7 @@ inline bool Restore(Model& m,float width,string_view data) {
 inline string Load(Model& m,float width,string_view local,std::span<const string_view> presets) {
     if (Restore(m,width,local)) return "Local";
     for (auto preset:presets) if (Restore(m,width,preset)) return "Reviewed";
-    for (auto& a:m.axes) {a.seen=a.manual=0;a.value={};}
+    for (auto& a:m.axes) {a.Clear();}
     return {};
 }
 

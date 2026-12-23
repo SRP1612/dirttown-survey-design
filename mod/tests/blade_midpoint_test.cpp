@@ -27,6 +27,40 @@ int main() {
         assert(std::abs(errors.centre-(main.y-8))<.001);
         assert(std::abs(errors.plus-errors.minus-7.4*tilt)<.001);
         auto centred=main;
+        // A sweep begins level and the blade then moves in all three axes.
+        blade_midpoint::SweepReference ref;
+        blade_midpoint::Frame initial{{0,8,0},{0,0,1},{0,1,0},{-1,0,0}};
+        initial.origin={1,8.4,0};
+        assert(!ref.Learn(initial,edgeAt(sign*3.615,-.703,end)));
+        assert(ref.Learn(initial,Edge{-.930,8-1.0135,0,0,0,0,1,0,7.4f}));
+        auto shiftedFrame=frame;
+        shiftedFrame.origin={1,8+.4*level,-.4*tilt};
+        auto plate=edgeAt(sign*3.615,-.703,end);
+        assert(!blade_midpoint::Resolve(shiftedFrame,plate));
+        auto unrelated=plate;
+        unrelated.x+=.01;
+        assert(!ref.Corner(shiftedFrame,unrelated));
+        assert(!ref.Corner(shiftedFrame,centred));
+        assert(ref.Corner(shiftedFrame,plate));
+        assert(std::hypot(plate.x-main.x,plate.y-main.y,plate.z-main.z)<.001);
+        // K11 v11 places the blade origin 4.99 m ahead of the body.
+        // The level reading includes sub-millimetre measurement error.
+        initial.origin={4.99,8.247,0};
+        Edge start{-.92989,8-1.01384,0,0,0,0,1,0,7.4f};
+        if (!ref.Learn(initial,start)) {
+            puts("FAIL K11 v11 rejected the measured level cutting line");
+            return 1;
+        }
+        shiftedFrame.origin={4.99,8+.247*level,-.247*tilt};
+        plate=edgeAt(sign*3.615,-.703,end);
+        assert(ref.Corner(shiftedFrame,plate));
+        assert(std::hypot(plate.x-main.x,plate.y-main.y,plate.z-main.z)<.001);
+        initial.origin.x+=.01;
+        assert(!ref.Learn(initial,start));
+        initial.origin={4.99,8.257,0};
+        assert(!ref.Learn(initial,start));
+        initial.origin={-4.99,8.247,0};
+        assert(!ref.Learn(initial,start));
         assert(blade_midpoint::Resolve(frame,centred) && centred.x==main.x && centred.y==main.y && centred.z==main.z);
         auto wrong=edgeAt(sign*2,-.703,end);
         assert(!blade_midpoint::Resolve(frame,wrong));

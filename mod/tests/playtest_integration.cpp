@@ -2140,6 +2140,24 @@ key="I / K"
         REQUIRE(ui.review && !ui.sweep.Running() && !contour::probe.load() && !ui.limiter);
         REQUIRE(ui.samples.count==3 && FullTravel(m.axes[0]) && Limiter(m).mode==grade_profile::Mode::Limit);
         REQUIRE(ui.results.at("arm")=="Matched declared limits");
+        {   // A fixed blade keeps the player's rest. The sweep's start pose never replaces it.
+            const auto before=ui;
+            m.fixedBlade=true;
+            auto& arm=m.axes[0];
+            auto sweep=[&] {
+                begin();take(5);take(-40);take(60);
+                REQUIRE(!ui.sweep.Running() && FullTravel(arm));
+            };
+            arm.Clear();sweep();
+            REQUIRE(arm.estimated && arm.value[0]==10);
+            arm.Set(0,22,false);sweep();
+            REQUIRE(!arm.estimated && arm.value[0]==22 && !(arm.manual&1));
+            arm.Set(0,-7,true);sweep();
+            REQUIRE(!arm.estimated && arm.value[0]==-7 && (arm.manual&1));
+            arm.Set(0,90,true);sweep(); // outside the measured travel
+            REQUIRE(arm.estimated && arm.value[0]==10 && !(arm.manual&1));
+            ui=before;
+        }
         const string json=MachineReport().Json();
         REQUIRE(json.find("J / K")!=string::npos && json.find("sd.machine.v1")!=string::npos);
         PutFile(fixtureRoot+"\\machine.json",json,false);

@@ -1,5 +1,5 @@
 // Dirt Town Mod Loader 4.0.6 by veilednet (MIT, see LICENSE).
-// Local changes: separate namespace and bounded output for F8 state reads.
+// Local changes: separate namespace, bounded output and per-reader fixed tables for concurrent F8 and ZIP reads.
 // Raw DEFLATE (RFC 1951), after zlib's puff.c: data.pack entries (kit.cpp) and zip mods (mod_dirs.cpp).
 #pragma once
 #include <cstdint>
@@ -59,6 +59,8 @@ struct Inflate {
         }
     }
     bool Run() {
+        Huff fixedLc, fixedDc;
+        bool made = false;
         for (;;) {
             int last = Bits(1), type = Bits(2);
             if (bad) return false;
@@ -70,7 +72,7 @@ struct Inflate {
                 if (len != (~nlen & 0xFFFF) || pos + len > n || len > limit-out.size()) return false;
                 out.append((const char*)in + pos, len); pos += len;
             } else if (type == 1) {
-                static Huff lc, dc; static bool made = false;
+                auto& lc = fixedLc; auto& dc = fixedDc;
                 if (!made) {
                     short l[288];
                     for (int s = 0; s < 144; s++) l[s] = 8; for (int s = 144; s < 256; s++) l[s] = 9;

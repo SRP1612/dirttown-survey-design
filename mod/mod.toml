@@ -486,6 +486,11 @@ default = "Ctrl+G"
 help = "Open Group owners. The host chooses which players may edit each colour with the game's stick tool. Guests see their player number and receive the host's rules with Auto sync on. A manual copy also works."
 
 [[setting]]
+name = "vehicle zip folder"
+default = ""
+help = "Optional local folder of downloaded vehicle ZIPs. At startup S&D reads format-2 definitions into a separate offline report. Leave blank to skip. No files are installed."
+
+[[setting]]
 name = "playtest mode"
 default = "off"
 help = "Local testing only. off, benchmark (timings only), record (events and F8 snapshots), guided (also show the test panel), or debug (automatic recorder, map clicks, machine telemetry and bookmarks). Files go under the output folder in evidence. Captures can include save names, bindings and design coordinates."

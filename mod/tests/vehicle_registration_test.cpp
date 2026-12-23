@@ -7,6 +7,24 @@
 int main() {
     using namespace vehicle_registration;
     using grade_profile::Mode;
+    Model blade;
+    blade.id="test";blade.revision="1";blade.build="build";blade.attachment="none";
+    blade.fixedBlade=true;blade.fixedWidth=7.4f;
+    blade.axes={{"lift","Lift"}};
+    auto& lift=blade.axes.front();
+    lift.low=-8;lift.high=15;
+    lift.Set(1,-7.93,false);lift.Set(2,14.94,false);
+    assert(lift.EstimateRest());
+    assert(CheckBlade(blade,0,0)==BladeUpdate::Unavailable);
+    assert(CheckBlade(blade,0,7.4f)==BladeUpdate::Resolve);
+    assert(CheckBlade(blade,7.4f,7.4f)==BladeUpdate::Unchanged);
+    assert(CheckBlade(blade,7.4f,0)==BladeUpdate::Unavailable);
+    assert(CheckBlade(blade,7.4f,5.5f)==BladeUpdate::Unavailable);
+    auto recovered=Record(blade,7.4f);
+    assert(recovered.starts_with("SDVEH1 ") && !Restore(blade,0,recovered));
+    assert(Restore(blade,7.4f,recovered) && blade.axes[0].estimated);
+    blade.pinned=true;
+    assert(CheckBlade(blade,0,7.4f)==BladeUpdate::Unavailable);
     Model m;
     m.build="game";m.id="custom";m.revision="v1-123";m.attachment="none";
     // A readable edge is enough to register a vehicle with no travel data.

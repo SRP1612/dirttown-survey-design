@@ -83,7 +83,15 @@ static void EditAxis() {
     ImGui::TextWrapped("Axis %d of %d    %s",int(ui.index+1),int(m.axes.size()),a.label.c_str());
     ImGui::ProgressBar(float(ui.index+1)/float(m.axes.size()),ImVec2(-1,4*paper::S()),"");
     if (a.low && a.high) ImGui::TextWrapped("Declared range    %.2f to %.2f %s",*a.low,*a.high,a.unit.c_str());
-    ImGui::TextWrapped("Park clear. Record rest before moving the tool.");
+    if (ui.detected && a.low && a.high && *a.high>*a.low && !(a.seen&1))
+        ImGui::TextDisabled("Estimated midpoint from files    %.3f %s",*a.low*.5+*a.high*.5,a.unit.c_str());
+    if (m.fixedBlade && a.low && a.high) {
+        ImGui::TextWrapped("Park clear. Estimate rest from both limits, or record a known rest first.");
+        if (ImGui::Button("Record both ends")) {
+            a.Clear();ui.source="Draft";ui.restAxis.clear();ui.restJoints.clear();
+            Start(1,true);
+        }
+    } else ImGui::TextWrapped("Park clear. Record rest before moving the tool.");
     AxisHint(a);
     if (ImGui::Button("Record three positions")) Start(0,true);
     ImGui::Spacing();
@@ -91,18 +99,22 @@ static void EditAxis() {
     for (int i=0;i<3;i++) {
         ImGui::PushID(i);
         const bool seen=a.seen&(1<<i);
-        ImGui::TextWrapped("%d. %s (%s)    %s",i+1,labels[i],a.unit.c_str(),!seen?"unset":a.manual&(1<<i)?"entered":"F8");
+        ImGui::TextWrapped("%d. %s (%s)    %s",i+1,labels[i],a.unit.c_str(),!seen?"unset":(!i && a.estimated)?"estimated midpoint":a.manual&(1<<i)?"entered":"F8");
         ImGui::SetNextItemWidth(std::min(135*paper::S(),ImGui::GetContentRegionAvail().x*.42f));
         if (ImGui::InputDouble("##value",&a.value[i],0,0,"%.3f")) {
             a.Set(i,a.value[i],true);ui.source="Draft";
         }
         ImGui::SameLine();
-        ImGui::BeginDisabled(i>0 && !(a.seen&1));
+        ImGui::BeginDisabled(i>0 && !(a.seen&1) && !m.fixedBlade);
         if (ImGui::Button(seen?"Retake":"Record")) Start(i);
         ImGui::EndDisabled();
         ImGui::SameLine();
         if (ImGui::Button("Zero")) {a.Set(i,0,true);ui.source="Draft";}
         ImGui::PopID();
+    }
+    if (m.fixedBlade && !a.estimated && (a.seen&6)==6 && ImGui::Button("Use midpoint for rest")) {
+        if (a.EstimateRest()) {ui.source="Draft";ui.restAxis.clear();ui.notice.clear();}
+        else ui.notice="Check both limits or record a known rest.";
     }
     if (a.Valid()) {
         auto [lo,hi]=std::minmax(a.value[1],a.value[2]);
@@ -141,7 +153,12 @@ static void Review() {
             ++valid;
             ImGui::TextWrapped("%s   %s %.2f / %s %.2f %s%s",a.label.c_str(),a.first.c_str(),a.value[1],
                         a.second.c_str(),a.value[2],a.unit.c_str(),a.value[1]>a.value[2]?" (reversed)":"");
-        } else ImGui::TextWrapped("%s   %s",a.label.c_str(),a.TooLittleTravel()?"Retake both ends - no clear movement":"skipped");
+        } else {
+            const char* reason=a.TooLittleTravel()?"Retake both ends - no clear movement":
+                vehicle_presets::ManualOnly(m,UniqueRole(m,a))?"manual only":"skipped";
+            ImGui::TextWrapped("%s   %s",a.label.c_str(),reason);
+        }
+        if (a.estimated) ImGui::TextDisabled("Estimated rest    %.3f %s (midpoint)",a.value[0],a.unit.c_str());
         if (ui.results.contains(a.key)) ImGui::TextDisabled("Last sweep: %s",ui.results.at(a.key).c_str());
         ImGui::PopID();
     }
@@ -177,11 +194,18 @@ static void Frame(bool gui,bool escape) {
         ui.open=true;ui.review=vehicle_registration::Measured(ui.model);ui.promptUntil=0;
     }
     bool prompt=!inspector::panel.machine && !ui.open && ui.eligible && GetTickCount64()<ui.promptUntil;
+    // Keep the current tool's draft in sync even with the panel closed.
+    if (!ui.open && ui.eligible && ui.model.pinned &&
+        (ui.model.revision!="stock" || ui.model.id=="excavator") &&
+        GetTickCount64()>=ui.nextMountCheck) {
+        CheckMount();
+        ui.nextMountCheck=GetTickCount64()+500;
+    }
     if (!prompt && !ui.open) return;
     if (ui.open) {
         const auto now=GetTickCount64();
         if (key || now>=ui.nextMountCheck) {
-            CheckMount();
+            if (CheckMount()) RefreshBlade();
             ui.nextMountCheck=now+250;
         }
         if (ui.sweep.Running()) SweepFrame(now); else Poll();
@@ -210,6 +234,7 @@ static void Frame(bool gui,bool escape) {
         auto& m=ui.model;
         ImGui::TextColored(ImVec4(1,.81f,.38f,1),"S&D   /   TOOL CALIBRATION");
         ImGui::TextWrapped("%s    %s",m.id.c_str(),ui.source.c_str());
+        if (!ui.notice.empty()) ImGui::TextWrapped("%s",ui.notice.c_str());
         if (prompt) {
             ImGui::TextWrapped("%s    %s",ui.binding,m.revision=="stock" || !ui.width?"Optional tool measurements":"Add vehicle to contour tracking");
         } else if (ui.sweep.phase==Sweep::Response) {
@@ -219,7 +244,7 @@ static void Frame(bool gui,bool escape) {
         } else if (ui.sweep.Running()) {
             const auto& b=ui.sweep;
             const auto& a=b.draft[b.axes[b.current]];
-            if (!b.position) ImGui::TextWrapped("Recording rest for all axes.");
+            if (!b.position) ImGui::TextWrapped(m.fixedBlade?"Recording start. Both limits set the rest unless you recorded one.":"Recording rest for all axes.");
             else ImGui::TextWrapped("%u / %u   %s   %s",unsigned(b.current+1),unsigned(b.axes.size()),
                 a.label.c_str(),(b.position==1?a.first:a.second).c_str());
             ImGui::TextWrapped("%s   /   %u samples",b.phase==Sweep::Move?"Moving":b.phase==Sweep::Settle?"Settling":"Waiting for F8",ui.samples.count);
@@ -228,7 +253,9 @@ static void Frame(bool gui,bool escape) {
             if (ui.slot==3) ImGui::TextWrapped("Press F8 to export a dump for joint readings.");
             else {
                 const auto& a=m.axes[ui.index];
-                ImGui::TextWrapped("%s    %d / 3",a.label.c_str(),ui.slot+1);
+                if (ui.sequence && !(a.seen&1) && ui.slot>0)
+                    ImGui::TextWrapped("%s    %d / 2",a.label.c_str(),ui.slot);
+                else ImGui::TextWrapped("%s    %d / 3",a.label.c_str(),ui.slot+1);
                 if (ui.slot==0) {
                     ImGui::TextWrapped("Keep the tool still at rest.");
                     ImGui::TextWrapped("Press F8 before moving it.");
@@ -242,6 +269,11 @@ static void Frame(bool gui,bool escape) {
             ImGui::TextWrapped("%s to return to the panel.",ui.binding);
         } else {
             ImGui::Separator();
+            if (ui.detected) {
+                ImGui::TextDisabled("From files    %zu joints    %zu controls",m.joints.size(),m.controls.size());
+                if (const auto* tool=ui.CuttingTool(); tool && tool->Width()>0)
+                    ImGui::TextWrapped("Declared width    %.3f m",tool->Width());
+            }
             ImGui::TextWrapped("Standard tracking    %s",vehicle_registration::Support(ui.width>0,ui.mode,ui.guidance,ui.limiter));
             if (ui.width && !ui.automatic && !ui.guidance && !ui.limiter)
                 ImGui::TextWrapped("Standard grade control unavailable (%s).",ui.reason.c_str());
@@ -279,7 +311,6 @@ static void Frame(bool gui,bool escape) {
             ImGui::SameLine();
             if (ImGui::Button("Close")) ui.Close();
         }
-        if (!ui.notice.empty()) ImGui::TextWrapped("%s",ui.notice.c_str());
     }
     ImGui::End();
     ImGui::PopStyleColor(7);

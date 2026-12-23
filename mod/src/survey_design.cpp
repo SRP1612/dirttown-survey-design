@@ -1440,15 +1440,12 @@ static std::string TrackingMachine() {
     if (g_machine && ml->MachineName) ml->MachineName(g_machine,name,sizeof name);
     return name;
 }
+namespace vehicle_wizard { static uintptr_t StockDiggingBucket(const std::string& name); }
 static grade_profile::Profile TrackingProfile(contour::Driver family, const std::string& name, float width,
                                              uintptr_t* mounted=nullptr) {
     using grade_profile::Mode;
     if (family == contour::Driver::Excavator) {
-        uintptr_t tool=0;
-        char id[224]{};
-        if (calibration::ClassId(name)=="excavator" && grade_vehicle::Mounted(g_site,g_machine,tool) &&
-            contour::SameBucket(g_machine,tool) && ml->MachineName && ml->MachineName(tool,id,sizeof id) &&
-            calibration::Id(id)=="excavator_bucket") {
+        if (auto tool=vehicle_wizard::StockDiggingBucket(name)) {
             if (mounted) *mounted=tool;
             return {Mode::Limit,"stock digging bucket",width,grade_profile::Boom::Lift};
         }
@@ -2841,6 +2838,7 @@ static void StartIoWorker(saveio::Queue& q) {
     saveio::Work(q, ExecIo);                                 // no thread: write here, the old way
     if (self) FreeLibrary(self);
 }
+#include "vehicle_startup.h"
 static std::string SaveLeaf(const std::string& path) {
     const size_t k = path.find_last_of("\\/");
     return k == std::string::npos ? path : path.substr(k + 1);
@@ -9331,7 +9329,16 @@ static void CaptureEdge(evidence::Object& tracking, bool activeOnly = false) {
     if (!g_machine || !SoloSession() || !contour::Supported() ||
         contour::Detect(g_machine)==contour::Driver::None) return;
     trial::Edge e{},raw{};
-    if (!trial::Pose(g_machine,&e,&raw)) return;
+    if (!trial::Pose(g_machine,&e,&raw)) {
+        // Preserve the rejected contact separately. Never use it for guidance.
+        if (trial::Valid(raw)) {
+            evidence::Object rejected;
+            rejected.Add("x",raw.x).Add("y",raw.y).Add("z",raw.z).Add("width_m",raw.width)
+                .Add("dx",raw.dx).Add("dy",raw.dy).Add("dz",raw.dz);
+            tracking.Add("rejected_contact",rejected);
+        }
+        return;
+    }
     evidence::Object pose;
     if (raw.x!=e.x || raw.y!=e.y || raw.z!=e.z)
         pose.Add("contact_x",raw.x).Add("contact_y",raw.y).Add("contact_z",raw.z);
@@ -10194,6 +10201,7 @@ static void OnFrame(uintptr_t site) {
             ml->Log(MOD,"Loaded %zu controller shortcuts",g_controllers.bindings.byAction.size());
         }
     }
+    vehicle_startup::Frame(site);
     if (!site) {
         if (g_site) {
             // Drain while the workers can still run. Process detach can strand locks.
@@ -10474,7 +10482,7 @@ static void FinishDump() {
     std::string machine;
     const auto& wizard=vehicle_wizard::ui;
     if (wizard.eligible && wizard.machine==g_machine && SoloSession() &&
-        (wizard.samples.count || wizard.response.Valid() || !wizard.source.empty()) && vehicle_wizard::MountMatches()) {
+        (wizard.detected || wizard.samples.count || wizard.response.Valid() || !wizard.source.empty()) && vehicle_wizard::MountMatches()) {
         machine=vehicle_wizard::MachineReport().Json();
         if (machine.size()>1024*1024) {
             machine.clear();
@@ -10538,6 +10546,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                     int(g_follow), g_trial ? g_trial->road.area : -1, g_roadWidth, int(contour::Supported() && trial::Empty(site)), selectedCode.c_str(), targetCode.c_str());
             }
             if (g_machine && !contour::active.load() && contour::Supported() && SoloSession()) {
+                vehicle_wizard::RefreshBlade();
                 const auto family = contour::Detect(g_machine);
                 const auto name = TrackingMachine();
                 trial::Edge edge{};

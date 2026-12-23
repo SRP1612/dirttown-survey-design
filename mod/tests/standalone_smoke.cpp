@@ -54,6 +54,16 @@ int wmain(int argc, wchar_t** argv) {
     g_game[0x971330] ^= 1;
     wchar_t host[MAX_PATH];
     CHECK(GetModuleFileNameW(nullptr, host, MAX_PATH));
+    // The Python harness supplies an isolated APPDATA and pack files.
+    auto account=std::filesystem::absolute("app/Dirt Town/42");
+    if (std::filesystem::exists(account)) {
+        std::filesystem::create_directories(account/"log");
+        std::ofstream log(account/"log"/("run.fixture."+std::to_string(GetCurrentProcessId())+".log"));
+        log<<"mod: loaded 'demo' 1 from "<<(account/"workshop-mods"/"123").string()<<"\n";
+        log<<"mod: loaded 'manual' 1 from "<<(account/"mods"/"manual pack").string()<<"\n";
+        log<<"mod: loaded 'untrusted' 1 from "<<(account/"mods"/".."/"untrusted").string()<<"\n";
+        log<<"site 'start' loaded in 1 ms\n";
+    }
     Start(host);
     CHECK(ready && frame && tick && g_loaderWrites.size() == 5 && g_hooked.size() == 5);
     CHECK(!api.HookCall("test", 0xFAC204, 0xD3DD70, (void*)TestTick, (void**)&tick));
@@ -179,6 +189,12 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(reinterpret_cast<DWORD (WINAPI*)(LPCWSTR, LPDWORD)>(size)((std::filesystem::path(sys)/"kernel32.dll").c_str(), &dummy));
         puts("PASS standalone startup, settings, session, events, ImGui and version exports");
     }
+    if (std::filesystem::exists(account)) {
+        auto root=std::filesystem::path("mod_configs/survey_design/vehicle_profiles");
+        for (int i=0;i<300 && !std::filesystem::exists(root/"candidates.json");++i) Sleep(10);
+        CHECK(std::filesystem::exists(root/"detected.json") && std::filesystem::exists(root/"candidates.json"));
+        puts("PASS startup vehicle discovery before entering a seat");
+    }
     // Exercise lazy game bindings on the same non-executable image.
     CHECK(dtg::g_b == &dtg::kPublic && dtg::g_gameCam && dtg::g_autosaveHz);
     // The public image above is data only. All transitions below use test doubles.
@@ -299,7 +315,40 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(!correct()); // interchangeable tool
         def[0x1068]=0;
         CHECK(correct() && contact.x==20 && fabs(contact.y-6.9865)<.001 && fabs(contact.z-10.93)<.001);
-        puts("PASS K11 fixed blade transform, name and attachment guards");
+        // Shifted physics origin. Only a verified pair can restore the cutting line.
+        std::vector<uint8_t> parts(3*0x1D0),shapes(3*0x80);
+        put(def,0x20,parts.data());put(parts,2*0x1D0+0x50,shapes.data());
+        put(parts,2*0x1D0+0x58,size_t(3));
+        for (int i:{1,2}) {
+            int box=i*0x80;
+            put(shapes,box,i==1?-3.615f:3.615f);
+            put(shapes,box+4,.367f);put(shapes,box+8,1.12f);
+            put(shapes,box+0x10,.083f);put(shapes,box+0x14,1.47f);
+            put(shapes,box+0x18,.555f);put(shapes,box+0x3c,1.f);
+        }
+        contact={23.615,6.897,11.675,0,1,0,0,0,7.4f};
+        auto raw=contact;
+        CHECK(correct() && contact.x==20 && fabs(contact.y-6.5865)<.001 && fabs(contact.z-11.13)<.001);
+        contact=raw;
+        put(shapes,0x80+0x14,1.4f);
+        CHECK(!correct());
+        put(shapes,0x80+0x14,1.47f);
+        contact.y+=.01;
+        CHECK(!correct());
+        // K11 v11 side plates in body coordinates, including the blade origin.
+        for (int box:{0x80,0x100}) {
+            put(shapes,box+4,.52f);put(shapes,box+8,5.91f);
+        }
+        contact={16.385,7.05,15.355,0,1,0,0,0,7.4f};
+        raw=contact;
+        CHECK(correct() && contact.x==20 && fabs(contact.y-6.7395)<.001 && fabs(contact.z-15.92)<.001);
+        contact=raw;
+        put(shapes,0x80+8,5.92f);
+        CHECK(!correct());
+        put(shapes,0x100+8,5.92f);
+        contact.z+=.01;
+        CHECK(!correct()); // matching pair, wrong origin
+        puts("PASS K11 fixed blade transform, plate geometry, name and attachment guards");
     }
     CHECK(grade_vehicle::MountLayout());
     blade::InitGradeControl(&api, "survey_design");
