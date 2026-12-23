@@ -1,7 +1,9 @@
-Survey and Design 1.2.0.0 plus unfinished vehicle work. For Dirt Town 0.2.0 (8bc760ee0dcf). Back up your saves and play on a copy.
+Survey and Design 1.2.0.0 plus unfinished work. For Dirt Town 0.2.0 (8bc760ee0dcf). Back up your saves and play on a copy.
 
-• Alt+V and Alt+Home: the chase camera now reaches nearby machines in about 0.3 s and cuts to ones 45 m or more away.
-• S&D scans loaded vehicle packs at startup. Ctrl+F5 shows joints, controls and cutting width when known. Changing a bucket clears old readings. Scanning never moves the tool.
-• K11 blade checks handle side plates. Fixed blades can estimate rest from two stops.
-• Ctrl+M > Layers > Vehicles...: pick a truck and trailer, then point within 6 m of a road to see the swept path. Shift+right-click pins it. Try Flip route. Red warns of overhang or a turn the rig cannot follow. An estimate only. Some controls are English only.
+• Co-op: steadier design sync through slow joins, changed slots, Save As and short hitches. Use the same beta on every PC.
+• Minimap: Ctrl+= and Ctrl+- zoom it with the map closed. The map marks other machines and shows your heading. Flat ground no longer draws false contour rings.
+• Alt+V and Alt+Home: quick camera move to nearby machines, a cut to distant ones.
+• Loaded vehicle packs are read at startup. Fixed blades estimate rest from both stops and keep one you recorded.
+• The delivered stock digging bucket works with the limiter.
+• Ctrl+M > Layers > Vehicles...: pick a truck and trailer, then point at a road to see the swept path. An estimate only.
 • Park clear before a powered calibration. Ctrl+F5 stops a sweep.
