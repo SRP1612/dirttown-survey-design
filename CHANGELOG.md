@@ -4,6 +4,11 @@ Public releases from 0.6.0 through 0.9.3.3 need Dirt Town Mod Loader 4.0.1 or la
 The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets only staging3 `6b14b4017d86` (2026-12-17, Steam `27489676`) with Dirt Town Mod Loader 4.0.6.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## Next update (Unreleased)
+
+- **Smoother bucket limiter on slopes.** Moving the boom and arm together near grade could catch repeatedly and cut a staircase. Hard and Soft now ease arm and bucket movement back in instead of releasing it all at once. Tested in simulation only. Feedback from the cab is welcome.
+- **Turn the bucket limiter off.** Choose **Off** to keep the grade readings without any braking. **Alt+T** switches between Off and your last braking mode. **Alt+Y** cycles Off, Soft and Hard. Neither starts or stops tracking. Rebind them under **Map > Keys F1 > Change keys**. Hard is still the default.
+
 ## 1.3.0.0 (2026-12-24)
 
 - **Place stakes as a guest again (experimental).** The host can run plain Dirt Town. Ask for a backup and a colour. Choose Game stakes, turn off File > Auto sync, close any shared view and use Edit. Try one stake and check it together. Simulated placement passed. Live multiplayer confirmation is pending.

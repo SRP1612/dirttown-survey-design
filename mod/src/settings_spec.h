@@ -105,7 +105,7 @@ inline constexpr SettingMeta kSettings[] = {
     {"curve radius", "Default curve radius", "Roads & Curves", "m", "Starting radius for new road bends (2..1000 m).", false},
     {"curve stick spacing", "Curve stick spacing", "Roads & Curves", "m", "Spacing between numbered curve rings (1..100 m).", false},
     {"blades follow curves", "S&D tracking", "Tracking & Bucket Limiter", "", "Allow independent S&D blade control. Select an S&D road and use Tracking to start. Game Hold Grade stays separate.", true, "follow curves"},
-    {"excavator limiter", "Bucket limiter", "Tracking & Bucket Limiter", "", "Hard brakes earlier for bulk digging. Soft allows more travel for feathering. Arm S&D tracking with the stock digging bucket or a supported fixed bucket.", true},
+    {"excavator limiter", "Bucket limiter", "Tracking & Bucket Limiter", "", "Hard brakes earlier for bulk digging. Soft allows more travel for feathering. Off shows clearance without braking. Arm S&D tracking with the stock digging bucket or a supported fixed bucket.", true, "cycle limiter"},
     {"off plane tolerance m", "Off-plane tolerance", "Tracking & Bucket Limiter", "m", "Warning threshold for OFF PLANE (0.02..2.0 m, default 0.15). This does not change bucket braking.", false},
     {"bank angle deg", "Default bank (deg)", "Banking", "deg", "Bank angle with design speed off. Enter 0 to 45 degrees.", false},
     {"bank max deg", "Max auto bank (deg)", "Banking", "deg", "Maximum bank from design speed. Enter 0 to 45 degrees.", false},
@@ -133,11 +133,11 @@ struct Choices {
     int count = 0;
     bool isBool = false;
 };
-inline constexpr const char* kExcavatorLimiters[] = {"hard","soft"};
+inline constexpr const char* kExcavatorLimiters[] = {"off","soft","hard"};
 inline constexpr const char* kOnOff[2] = {"on", "off"};
 
 inline Choices ChoicesFor(const char* name) {
-    if (!strcmp(name, "excavator limiter")) return {kExcavatorLimiters,2,false};
+    if (!strcmp(name, "excavator limiter")) return {kExcavatorLimiters,3,false};
     if (!strcmp(name, "readout units")) return {kReadoutUnits, 2, false};
     if (!strcmp(name, "language")) return {l10n::codes, l10n::count, false};
     if (!strcmp(name, "volume units")) return {kVolumeUnits, 3, false};
@@ -346,7 +346,7 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
     if (key == "curve radius") return numericRange(2.0, 1000.0, 0.0, 2);
     if (key == "curve stick spacing") return numericRange(1.0, 100.0, 0.0, 2);
     if (key == "excavator limiter") {
-        if (val!="hard" && val!="soft") return reject("expected hard or soft");
+        if (val!="hard" && val!="soft" && val!="off") return reject("expected off, soft or hard");
         res.ok=true; res.normalizedValue=val; return res;
     }
     if (key == "off plane tolerance m") return numericRange(0.02, 2.0, 0.01, 2);

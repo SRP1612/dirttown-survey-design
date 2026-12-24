@@ -1708,7 +1708,7 @@ Keep the planned road selected to arm tracking, even on a joined pad. To work on
 
 #### Excavator buckets
 
-Choose **Hard** or **Soft** in **Settings > Tracking & Bucket Limiter**. With game Hold Grade off, select an S&D road and press **Ctrl+T** once. Check the slip. **GUIDE** means you control the tool manually with no braking. **READY** means the bucket control is armed. Press **Ctrl+T** again to disarm.
+Choose **Hard**, **Soft** or **Off** in **Settings > Tracking & Bucket Limiter**. In the cab, **Alt+T** switches between Off and your last braking mode and **Alt+Y** cycles all three. Neither key arms or disarms tracking. With game Hold Grade off, select an S&D road and press **Ctrl+T** once. Check the slip. **GUIDE** means you control the tool manually with no braking. **READY** means the bucket control is armed. Press **Ctrl+T** again to disarm.
 
 **Stock excavator with the standard digging bucket.** Dig manually. The limiter can reduce a cut near the active pass or finished grade. It never raises the boom or blocks a swing. Changing the attachment disarms it.
 
@@ -1720,7 +1720,10 @@ Choose **Hard** or **Soft** in **Settings > Tracking & Bucket Limiter**. With ga
 |---|---|
 | **HARD** | Default for bulk digging. Braking begins earlier. If a tip leaves the surface while the centre stays over it, **EDGE** means braking is still available over the covered portion. |
 | **SOFT** | Gives more room for feathering with stick and curl. If a tip leaves the design, **OUTSIDE** means all controls are free. |
-| **LIMIT** | S&D has reduced a cutting input. This takes priority over **EDGE** and **BELOW GRADE**. Both modes limit boom down and, on supported axes, stick or curl motion into the surface. Lift, swing and reversing out remain free. Momentum can still carry the bucket below grade. |
+| **OFF** | No braking. The slip still shows clearance and warns when you are below grade. **OUTSIDE** appears when a tip leaves the design. Buckets that follow grade automatically still do so. |
+| **LIMIT** | S&D has reduced a cutting input. This takes priority over **EDGE** and **BELOW GRADE**. Hard and Soft limit boom down and, on supported axes, stick or curl motion into the surface. Lift, swing and reversing out remain free. Momentum can still carry the bucket below grade. |
+
+**Moving along a slope.** Move the boom and stick together. As the bucket rises, stick and curl travel returns gradually instead of all at once. If braking still feels too early, try **Soft**.
 
 Use Dirt Town’s Hold Grade for game stakes. Its colour and grade offset do not change S&D’s target.
 
@@ -2034,6 +2037,8 @@ Press **Num5** and look for **SET HEIGHT** on the slip. Dirt Town rounds wooden 
 | Key | Setting | What it does |
 |---|---|---|
 | **Ctrl+T** | `follow curves` | Toggle experimental tracking or the bucket limiter on the selected S&D road in solo play. |
+| **Alt+T** | `toggle limiter` | Switch the [bucket limiter](#excavator-buckets) between Off and your last braking mode. Tracking stays armed. |
+| **Alt+Y** | `cycle limiter` | Cycle the bucket limiter through Off, Soft and Hard. |
 | **Alt+I** | `machine inspector` | Inspect a solo machine. Use **Observe** and **F8** to sample a pose, then **Alt+I** to review. |
 | **Alt+V** | `choose machine` | Choose an available machine from the list in solo play. |
 | **Alt+PageDown** | `cycle machine forward` | Enter the next available machine. |
@@ -2134,7 +2139,8 @@ usually apply without a restart. Restart after changing the vehicle ZIP folder. 
 | `curve radius` | `15` | 2–1000 m | Starting radius for new bends |
 | `curve stick spacing` | `5` | 1–100 m | Distance between numbered rings along a curve |
 | `off plane tolerance m` | `0.15` | 0.02–2.0 m | Maximum edge deviation before S&D tracking can show OFF PLANE |
-| `excavator limiter` | `hard` | `hard` / `soft` | Choose Hard or Soft in **Tracking & Bucket Limiter** for the stock digging bucket or supported fixed buckets. |
+| `excavator limiter` | `hard` | `off` / `soft` / `hard` | Choose the mode in **Tracking & Bucket Limiter** for the stock digging bucket or supported fixed buckets. Off never brakes. |
+| `excavator limiter resume` | `hard` | `hard` / `soft` | Braking mode that `toggle limiter` restores. Saved automatically. |
 | `blades follow curves` | `on` | `on` / `off` | Enables the experimental **S&D tracking** option in **Tracking & Bucket Limiter**. Tracking itself starts off on vehicle entry. |
 | `bank angle deg` | `default` | 0–45° or `default` | Default bank when design speed is off. `default` uses the older setting or 0°. |
 | `bank max deg` | `default` | 0–45° or `default` | Upper limit for automatic banking. `default` uses the older setting or about 4.57°. |

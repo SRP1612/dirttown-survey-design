@@ -4297,6 +4297,7 @@ static void TestSettingsSnapshot() {
     r.in.settings.excavatorLimiter="soft";
     r.Frame(2);
     CHECK(choose("excavator limiter","hard"));
+    CHECK(choose("excavator limiter","off"));
     CHECK(PressIn(r,panel,"Tracking & Bucket Limiter"));
     r.Frame(3);
     CHECK(PressIn(r,panel,"Units & HUD"));

@@ -3378,6 +3378,8 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "minimap zoom out", "Ctrl+-", "zoom out on minimap"},
     {"", "independent design", "Ctrl+F6", "switch design source (solo)"},
     {"", "follow curves", "Ctrl+T", "S&D contour tracking"},
+    {"", "toggle limiter", "Alt+T", "bucket limiter on / off"},
+    {"", "cycle limiter", "Alt+Y", "cycle bucket limiter mode"},
     {"", "choose machine", "Alt+V", "choose a machine (solo)"},
     {"", "cycle machine forward", "Alt+PgDn", "next machine (solo)"},
     {"", "cycle machine backward", "Alt+PgUp", "previous machine (solo)"},
@@ -7109,20 +7111,22 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         if (column + 180*k <= startX + width) ImGui::SameLine(column);
                         auto apply = [&](const char* v) { MapEvent e{MapEvent::Setting}; e.name = spec.name; e.value = v; st.events.push_back(e); };
                         const settings_spec::Choices ch = settings_spec::ChoicesFor(spec.name);
+                        const bool limiter = !strcmp(spec.name, "excavator limiter");
+                        const bool radios = !ch.isBool && ch.count > 0 && (ch.count <= 2 || limiter);
                         if (ch.isBool) {
                             bool on = current == "on";
                             if (LocalWidget(on ? "On###b" : "Off###b", on ? l10n::MapOn : l10n::MapOff,
                                             [&](const char* label) { return ImGui::Checkbox(label, &on); }))
                                 apply(on ? "on" : "off");
-                        } else if (ch.count > 0 && ch.count <= 2) {
+                        } else if (radios) {
                             for (int i = 0; i < ch.count; i++) {
                                 if (i) ImGui::SameLine();
                                 const bool active = current == ch.items[i];
                                 auto radio = [&](const char* label) { return ImGui::RadioButton(label, active); };
                                 const bool pressed = !strcmp(spec.name, "readout units")
                                     ? LocalWidget(ch.items[i], i ? l10n::MapStandard : l10n::MapMetric, radio)
-                                    : !strcmp(spec.name, "excavator limiter")
-                                    ? LocalWidget(ch.items[i], i ? l10n::SettingSoft : l10n::SettingHard, radio)
+                                    : limiter
+                                    ? LocalWidget(ch.items[i], i == 0 ? l10n::SettingOff : i == 1 ? l10n::SettingSoft : l10n::SettingHard, radio)
                                     : radio(ch.items[i]);
                                 help();
                                 if (pressed && !active) apply(ch.items[i]);
@@ -7156,8 +7160,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             if (ImGui::InputText(convert ? "##standard" : "##value", value, sizeof value, ImGuiInputTextFlags_EnterReturnsTrue))
                                 if (!convert || shown != value) apply(convert ? MetricInput(value, speed).c_str() : value);
                         }
-                        if (ch.isBool || !ch.count || ch.count > 2) help();
-                        if (!strcmp(spec.name, "excavator limiter"))
+                        if (!radios) help();
+                        if (limiter)
                             LocalWrappedText(l10n::Format(l10n::SettingLimiterHint, ImGui::GetFont()));
                         ImGui::PopID();
                     }
