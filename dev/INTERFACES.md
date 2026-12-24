@@ -87,6 +87,7 @@ or refuse the batch and say which stick).
 
 - New pure logic gets a `*_test.cpp` in `mod/tests/` and runs in `run_tests.bat` (and `run_tests_zig.bat`).
   Map input changes extend `mapview_test.cpp`.
+- After changing how the map or minimap looks, run the [offline visual check](VISUAL_TESTS.md).
 - A delegate builds with `mod\build.bat`, runs the suites, commits on its own branch
   (`wave1-claude-a` etc.), does not install into the game, and reports in 10 lines or fewer.
 - New behaviour gets TESTING.md items marked "not yet tried in game".
