@@ -1,0 +1,205 @@
+// Included after the bake guards. All actions and observations run on the frame thread.
+#pragma once
+namespace guest_edit {
+// Local S&D metadata and history become visible only once a native batch is observed.
+struct Local {
+    decltype(g_undo) undo = g_undo, redo = g_redo;
+    decltype(g_radius) radius = g_radius, bank = g_bankE, grade = g_gradeM, vertical = g_gradeRadiusM;
+    decltype(g_roadWidths) widths = g_roadWidths;
+    decltype(g_loops) loops = g_loops;
+    decltype(g_roadPaths) paths = g_roadPaths;
+    decltype(g_stretches) stretches = g_stretches;
+    int area = g_pickArea;
+    uint32_t id = g_pickId;
+    void Swap() {
+        using std::swap;
+        swap(g_undo,undo); swap(g_redo,redo);
+        swap(g_radius,radius); swap(g_bankE,bank); swap(g_gradeM,grade); swap(g_gradeRadiusM,vertical);
+        swap(g_roadWidths,widths); swap(g_loops,loops); swap(g_roadPaths,paths);
+        swap(g_stretches,stretches); swap(g_pickArea,area); swap(g_pickId,id);
+        g_stretchesDirty = true;
+        g_liveSig = g_projSig = 0;
+    }
+};
+static void FollowMove(const Replacement& change) {
+    auto [area,from,to] = change;
+    g_undo.Remap(area,from,to); g_redo.Remap(area,from,to);
+    loop::Remap(g_loops,area,from,to);
+    roadpath::Remap(g_roadPaths,area,from,to);
+    RemapRoadWidths(area,from,to);
+    const uint64_t prefix = uint64_t(area+1)<<32;
+    for (auto* values : {&g_radius,&g_bankE,&g_gradeM,&g_gradeRadiusM}) {
+        auto entry = values->extract(prefix|from);
+        if (entry) { entry.key() = prefix|to; values->insert(std::move(entry)); }
+    }
+    for (auto& s : g_stretches) if (s.area == area) {
+        if (s.fromId == from) s.fromId = to;
+        if (s.toId == from) s.toId = to;
+        for (auto& p : s.points) if (p.id == from) p.id = to;
+    }
+    if (g_pickArea == area && g_pickId == from) g_pickId = to;
+    for (auto& r : g_map.multi) if (r.area==area && r.id==from) r.id=to;
+    if (g_map.ramp.area == area) {
+        if (g_map.ramp.from == from) g_map.ramp.from = to;
+        if (g_map.ramp.to == from) g_map.ramp.to = to;
+    }
+}
+struct Context {
+    int player;
+    uintptr_t areas = g_areas, site = g_site;
+    std::string name = g_atSite, save = g_atSave;
+    bool Current() const {
+        const auto access = CurrentToolAccess();
+        return access.RequestStakes() && player == access.player && areas == g_areas && site == g_site &&
+            name == g_atSite && save == g_atSave && !g_independent && !g_trial && !g_importBusy &&
+            !g_clearBusy && g_live && g_fromSticks && gfn::g_edit && !g_guestBake &&
+            !g_guestBakeUnresolved && !g_guestBakePreview && !g_map.gameBake;
+    }
+    bool Allowed(unsigned mask) const {
+        for (int i=0;i<8;++i) if ((mask & (1u<<i)) && !GuestColourAllowed(i,player)) return false;
+        return true;
+    }
+};
+struct Run {
+    Context context;
+    Local after;
+    Copy expected;
+    std::vector<gfn::StickOp> ops;
+    std::vector<Replacement> replacements;
+    unsigned mask, watch, observe;
+    bool map;
+    size_t at = 0;
+    bool pending = false;
+    uint64_t sent = 0;
+    Colour reply;
+};
+static std::optional<Run> run;
+static std::optional<Copy> history;
+static unsigned historyMask = 0;
+static int owner = -1;
+static std::optional<Local> prior;
+static uintptr_t ownerSite = 0;
+static void Forget() {
+    history.reset(); historyMask = 0;
+    g_undo.Clear(); g_redo.Clear();
+}
+static void Reset() {
+    if (owner > 0) Forget();
+    owner = -1;
+    prior.reset();
+    run.reset();
+}
+static void Stop(const char* why) {
+    if (!run) return;
+    if (run->pending) g_guestBakeUnresolved = true;
+    if (run->at || run->pending) Forget();
+    Say("Guest edit stopped (%zu/%zu observed). %s%s", run->at,run->ops.size(),why,
+        run->pending ? " Check with host and reload before editing." : "");
+    run.reset();
+}
+// Before save polling or the first host action, detach guest-only geometry
+// and history. A new load discards both sets through ResetDesign.
+static void CheckRole() {
+    if (owner > 0) {
+        auto access = CurrentToolAccess();
+        if (!access.multiplayer || access.player != owner || ownerSite != g_site) {
+            Stop("Session changed.");
+            if (prior && ownerSite == g_site) prior->Swap();
+            prior.reset();
+            owner = -1;
+            history.reset(); historyMask = 0;
+            mapview::LeaveEdit(g_map);
+            ResetRadial();
+        }
+    }
+}
+static void Step(bool interrupted) {
+    CheckRole();
+    if (!run) return;
+    auto& r = *run;
+    if (interrupted || (r.map && !g_mapOpen) || !r.context.Current() || !r.context.Allowed(r.mask) ||
+        (g_lockedColours & r.watch))
+        return Stop("Session, tool or permission changed.");
+    Copy live;
+    if (!live.Read()) return Stop("Stakes unavailable.");
+    const auto& op = r.ops[r.at];
+    auto now = GetTickCount64();
+    if (r.pending) {
+        if (now-r.sent >= 8000) return Stop("No matching copy in time.");
+        if (live.Matches(r.expected,r.observe)) return;
+        if (!live.Matches(r.expected,r.observe & ~(1u<<op.area)) || !r.reply.Matches(live.groups[op.area]))
+            return Stop("Conflicting stake change.");
+        r.pending = false;
+        r.expected = std::move(live);
+        if (++r.at != r.ops.size()) {
+            if (r.at % 5 == 0) Say("Guest edit observed %zu of %zu requests. Esc stops the rest.",r.at,r.ops.size());
+            return;
+        }
+        r.after.Swap();
+        for (const auto& move : r.replacements) FollowMove(move);
+        historyMask |= r.mask;
+        history = std::move(r.expected);
+        Say("Guest edit observed (%zu requests).",r.at);
+        run.reset();
+        return;
+    }
+    if (!live.Matches(r.expected,r.observe)) return Stop("Stakes changed.");
+    if (op.kind == gfn::kPlant && !live.Room(op,MinGap())) return Stop("No room to plant.");
+    r.reply = live.groups[op.area];
+    if (!r.reply.Apply(op)) return Stop("Invalid target.");
+    if (!gfn::Edit(g_areas,op)) return Stop("Game refused request.");
+    r.pending = true;
+    r.sent = now;
+}
+// Scope one key, radial action, typed height or map command. Host and solo
+// keep the original native editor. Local-only road choices need no network op.
+struct Action {
+    std::optional<Context> context;
+    std::optional<Local> original;
+    Plan plan;
+    bool Begin() {
+        CheckRole();
+        auto access = CurrentToolAccess();
+        if (planning) return true;
+        if (access.EditGameStakes()) return true;
+        if (!access.RequestStakes()) { Say("Close the shared design and wait for a player slot to edit."); return false; }
+        if (run) { Say("Waiting for the previous guest edit. Esc stops remaining requests."); return false; }
+        Context next{access.player};
+        if (!next.Current() || !plan.before.Read()) {
+            Say(g_guestBakeUnresolved ? "Check the last change with the host and reload before editing." :
+                "Guest edit needs live Game stakes and no active bake.");
+            return false;
+        }
+        if (owner != access.player) {
+            prior.emplace();
+            owner = access.player;
+            ownerSite = g_site;
+            Forget();
+        } else if (history && !history->Matches(plan.before,historyMask)) Forget();
+        context = std::move(next);
+        original.emplace();
+        plan.draft = plan.before;
+        plan.gap = MinGap();
+        planning = &plan;
+        return true;
+    }
+    ~Action() {
+        if (!context) return;
+        planning = nullptr;
+        if (!plan.Finish() || !context->Current() || !context->Allowed(plan.mask)) {
+            original->Swap();
+            Say("Guest edit cancelled. Check colour permissions, capacity and room for replacement stakes.");
+            return;
+        }
+        if (plan.ops.empty()) {
+            if (g_undo.Size()!=original->undo.Size() || g_redo.Size()!=original->redo.Size())
+                Say("Guest road settings changed for this session only.");
+            return;
+        }
+        original->Swap();
+        run.emplace(Run{*context,std::move(*original),std::move(plan.before),std::move(plan.ops),
+            std::move(plan.replacements),plan.mask,plan.watch,plan.mask | historyMask | plan.watch,g_mapOpen});
+        Say("Guest edit queued (%zu requests). Esc stops remaining requests.",run->ops.size());
+    }
+};
+} // namespace guest_edit

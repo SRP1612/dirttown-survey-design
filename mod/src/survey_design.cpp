@@ -174,6 +174,7 @@ struct Hud {
     char volFeat[64] = ""; double fcut = 0, ffill = 0; bool volFeatOn = false;
 };
 static Hud g_hud;
+static bool g_mapOpen = false;
 static const float kRadii[] = {10, 25, 50, 100, 200};
 
 static std::vector<std::string> g_pending;                // notes from worker threads, shown by the next frame (W6-8: all of them)
@@ -191,11 +192,15 @@ static void KeepNotice(const char* t) {
     AcquireSRWLockExclusive(&g_lk); snprintf(g_hud.msg, sizeof g_hud.msg, "%s", t); g_hud.msgUntil = GetTickCount64() + 6000;
     ReleaseSRWLockExclusive(&g_lk);
 }
+static void ShowNotice(const char* text) {
+    // The open map draws its own wrapping banner over the canvas.
+    if (!g_mapOpen) ml->Toast(text);
+    KeepNotice(text);
+}
 static void Say(const char* fmt, ...) {
     char t[sizeof g_hud.msg]; va_list a; va_start(a, fmt); vsnprintf(t, sizeof t, fmt, a); va_end(a);
-    ml->Toast(t);
+    ShowNotice(t);
     ml->Log(MOD, "%s", t);
-    KeepNotice(t);
 }
 
 // `async save io` (default off, read once a second): the save-related file writes run on worker threads (save_io.h). The
@@ -1695,7 +1700,7 @@ static double g_e0 = 0, g_n0 = 0; static float g_spacing = 0.5f; static int g_ra
 // ------------------------------------------------------------------ cut / fill volumes of the design (volumes.h)
 static std::vector<stretches::Stretch> g_stretches; static bool g_stretchesDirty = true;
 static void SaveStretches(const std::string& scratch = {});
-static mapview::MapState g_map; static bool g_mapOpen = false, g_mapFree = false;
+static mapview::MapState g_map; static bool g_mapFree = false;
 static keybind::BindingCapture g_bindingCapture;
 static bool MapInView() { return g_mapOpen && !g_map.edit && !g_map.pen.kind; }
 static bool CapturingBinding() { return g_mapOpen && g_map.keyEditor.Capturing(); }
@@ -2040,10 +2045,11 @@ static void RestoreBend(const Was& w, uint32_t id) {
     if (w.bank >= 0) { g_bankE.erase(old); g_bankE[key] = w.bank; }
     if (w.from || w.to) ramp::Put(g_map.ramp, w.area, id, w.to);
 }
+#include "guest_edit.h"
 static bool StickPtr(int area, int idx, stake::Stick** out) {
     if (!g_areas || area < 0 || area > 7 || idx < 0) return false;
     Area a[8] = {};
-    if (!AreasAt(g_areas, a, true)) return false;
+    if (!EditAreas(g_areas, a, true)) return false;
     if ((size_t)idx >= (a[area].e - a[area].b) / 24) return false;
     *out = (stake::Stick*)a[area].b + idx;
     return true;
@@ -2053,6 +2059,12 @@ static bool WriteMark(stake::Stick* s, float mark, int32_t steps) {
     __try { s->steps = steps; s->mark = mark; return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 static bool PokeMark(int area, stake::Stick* s, float mark, int32_t steps) {
+    if (guest_edit::planning) {
+        stake::Stick value = *s;
+        value.steps = steps;
+        value.mark = mark;
+        return guest_edit::planning->Write(area,s,value);
+    }
     if (!WriteMark(s, mark, steps)) return false;
     gfn::Share(g_areas, area);
     return true;
@@ -2065,12 +2077,13 @@ static bool WriteStick(stake::Stick* s, const stake::Stick& v) {   // place and 
     __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 static bool PokeStick(int area, stake::Stick* s, const stake::Stick& v) {
+    if (guest_edit::planning) return guest_edit::planning->Write(area,s,v);
     if (!WriteStick(s, v)) return false;
     gfn::Share(g_areas, area);
     return true;
 }
 // move a stick (area, index in the game's order) to x, z and, when height is finite, that height; one undo step
-// multiplayer: only the host's game owns the sticks (a guest's edits would go nowhere or desync); 0 = host / alone
+// Host authority stays separate from guest request planning and private geometry.
 static ToolAccess CurrentToolAccess() {
     int player = -1; // An online session may not have assigned a number yet.
     const bool online = ml->version >= 5 && ml->Session && ml->Session(&player);
@@ -2084,7 +2097,7 @@ static bool CanEdit() {
     if (g_trial) { Say("Zero stakes: the temporary road is read-only"); return false; }
     if (g_importBusy) { Say("Stick editing: wait, a design is being imported"); return false; }
     if (g_clearBusy) { Say("Stick editing: wait, the sticks are being cleared"); return false; }
-    if (!Guest()) return true;
+    if (guest_edit::planning || !Guest()) return true;
     Say("Stick editing: only the host can edit sticks in multiplayer");
     return false;
 }
@@ -2103,7 +2116,7 @@ struct StickBatch {
     bool ready = false;
     bool Find(int area, int hint, uint32_t id, int& index, stake::Stick*& p, stake::Stick& current) {
         if (!g_areas || area < 0 || area >= 8) return false;
-        if (!ready) ready = AreasAt(g_areas, areas, true);
+        if (!ready) ready = EditAreas(g_areas, areas, true);
         if (!ready) return false;
         const Area& a = areas[area];
         const int count = int((a.e - a.b) / sizeof(stake::Stick));
@@ -2135,7 +2148,7 @@ static double MinGap(double fallback = gap::kDefault) {
 static std::vector<gap::Pt> OtherSticks(int area, uint32_t id, std::vector<int>* areas = nullptr) {
     std::vector<gap::Pt> out;
     Area a[8] = {};
-    if (!g_areas || !AreasAt(g_areas, a, true)) return out;
+    if (!g_areas || !EditAreas(g_areas, a, true)) return out;
     for (int ar = 0; ar < 8; ar++)
         for (size_t k = 0, n = (a[ar].e - a[ar].b) / 24; k < n; k++) {
             stake::Stick s{};
@@ -2189,7 +2202,7 @@ static bool MoveStick(int area, int idx, double x, double z, double height, uint
     }
     if (!PokeStick(area, p, v)) return false;
     // the game keeps road order / pad triangles / grade grid from before the move until something rebuilds them
-    if (v.x != cur.x || v.z != cur.z) gfn::Rebuild(g_areas, area);
+    if (v.x != cur.x || v.z != cur.z) RebuildEditedArea(area);
     g_pickArea = area; g_pickId = cur.id;
     if (session::record) {
         auto point = [](const stake::Stick& s) {
@@ -2233,7 +2246,7 @@ static int GradeHeights(const stake::Feature& ft, const std::vector<HeightTo>& t
     const int changed = SetHeights(to, true, label);
     // Read back the entire road once, including the endpoints and ungraded legs.
     Area areas[8]{};
-    bool complete = g_areas && ft.area >= 0 && ft.area < 8 && AreasAt(g_areas, areas, true);
+    bool complete = g_areas && ft.area >= 0 && ft.area < 8 && EditAreas(g_areas, areas, true);
     double error = 0;
     std::map<uint32_t, double> target;
     for (const auto& t : to) target[t.id] = t.y;
@@ -2364,13 +2377,13 @@ static void ChangeLoop(int area, bool on, std::vector<uint32_t> ids, const char*
 enum class PlantResult { Refused, Tracked, Untracked };
 static PlantResult PlantRecord(const gfn::StickOp& op, Was& added) {
     Area before[8]{};
-    if (op.area > 7 || !g_areas || !AreasAt(g_areas, before, true)) return PlantResult::Refused;
+    if (op.area > 7 || !g_areas || !EditAreas(g_areas, before, true)) return PlantResult::Refused;
     const auto& old = before[op.area];
     const size_t bytes = old.e - old.b;
-    if (!gfn::Edit(g_areas, op)) return PlantResult::Refused;
+    if (!EditOperation(op)) return PlantResult::Refused;
     Area now{};
     stake::Stick last{};
-    if (!dtg::Rd(g_areas + op.area*sizeof(Area), &now) || !AreaRules(now) ||
+    if (!EditArea(op.area,now) ||
         now.next != old.next+1 || now.e-now.b != bytes+sizeof(last) || !Readable(now.b, now.e-now.b) ||
         !PeekStick((const stake::Stick*)(now.b+bytes), &last) || !stake::StickOk(last, now.next) ||
         last.id != old.next || last.x != op.x || last.z != op.z || last.mark != op.y || last.base != op.y || last.steps)
@@ -2390,7 +2403,7 @@ static bool NativeUndoReady(const undo::Step& step, const char* action) {
     if (std::all_of(step.begin(), step.end(), [](const Was& w) { return w.fileKey != 0; })) return true;
     auto unavailable = [&] { Say("%s: needs live sticks (the step is kept)", action); return false; };
     Area areas[8]{};
-    if (!g_live || !g_areas || !AreasAt(g_areas, areas, true)) return unavailable();
+    if (!g_live || !g_areas || !EditAreas(g_areas, areas, true)) return unavailable();
     std::map<std::pair<int, uint32_t>, const Was*> edits;
     unsigned changeMode = 0;
     bool restoring = false;
@@ -2457,7 +2470,7 @@ static void UndoRedo(bool redo) {
             batch.ready = false;
             gfn::StickOp op; op.area = uint8_t(w.area); op.kind = gfn::kPull; op.id = w.old.id;
             verified = false; // no position readback for removal
-            if (!gfn::Edit(g_areas, op)) return false;
+            if (!EditOperation(op)) return false;
             // Before captured the inverse. Drop the old ID's choices even if
             // the player makes a new edit and never redoes this replacement.
             const auto key = HistoryKey(w);
@@ -2470,7 +2483,7 @@ static void UndoRedo(bool redo) {
             batch.ready = false;
             // A pull in this replacement may have been refused after preflight.
             Area area{};
-            if (w.road >= 0 && (!dtg::Rd(g_areas + size_t(w.area)*sizeof(Area), &area) || !AreaRules(area) ||
+            if (w.road >= 0 && (!EditArea(w.area,area) ||
                 (area.b != area.e && int(area.mode) != w.road))) {
                 blockedArea = w.area;
                 return false;
@@ -2481,7 +2494,7 @@ static void UndoRedo(bool redo) {
             if (result == PlantResult::Refused) { refused.push_back(w); return false; }
             verified = false; // replants receive new IDs and bases
             if (result == PlantResult::Untracked) return true; // id remains zero: no retry or guessed inverse
-            if (w.road >= 0) { gfn::StickOp m; m.area = uint8_t(w.area); m.kind = gfn::kMode; m.road = uint8_t(w.road); gfn::Edit(g_areas, m); }
+            if (w.road >= 0) { gfn::StickOp m; m.area = uint8_t(w.area); m.kind = gfn::kMode; m.road = uint8_t(w.road); EditOperation(m); }
             *id = added.old.id;
             RestoreBend(w, *id);
             loops |= loop::Remap(g_loops, w.area, w.old.id, *id);   // a loop: back in its old slot (#11)
@@ -2561,7 +2574,7 @@ static void UndoRedo(bool redo) {
             .Add("back", r.back).Add("kept", r.kept).Add("gone", r.gone).Add("verified", verified));
         if (!redo) session::undone = verified && wasRamp;
     }
-    for (int a = 0; a < 8; a++) if (rebuild[a]) gfn::Rebuild(g_areas, a);
+    for (int a = 0; a < 8; a++) if (rebuild[a]) RebuildEditedArea(a);
     if (r.untrackedArea >= 0) { WarnUntracked(redo ? "Redo" : "Undo", r.untrackedArea, false); return; }
     // read the sticks again now: later this frame the map prunes ramp marks against g_design (a replant's new id)
     // and follows the selected stick's colour
@@ -2609,11 +2622,14 @@ static void Redo() { UndoRedo(true); }
 // the height snapped to the game's 0.02 m steps. One undo step. Returns false with the game's refusal logged.
 static int StickCount(int area) {                          // one read of the areas (StickPtr checks them all each call)
     Area a[8] = {};
-    if (!g_areas || area < 0 || area > 7 || !AreasAt(g_areas, a, true)) return 0;
+    if (!g_areas || area < 0 || area > 7 || !EditAreas(g_areas, a, true)) return 0;
     return int((a[area].e - a[area].b) / 24);
 }
 static PlantResult PlantStick(int area, double x, double z, double y, Was& added) {
-    if (!dtools::NativePointInRange(x, z, y)) return PlantResult::Refused;
+    if (!dtools::NativePointInRange(x, z, y)) {
+        if (guest_edit::planning) guest_edit::planning->invalid=true;
+        return PlantResult::Refused;
+    }
     gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPlant;
     op.x = float(x); op.z = float(z); op.y = dtools::NativeMark(y);
     return PlantRecord(op, added);
@@ -2642,7 +2658,7 @@ static bool DeleteStick(int area, int idx, uint32_t id = 0, int shown = 0, bool 
     stake::Stick* sp; stake::Stick cur;
     if (!StickPtr(area, idx, &sp) || !PeekStick(sp, &cur)) { Say("Delete stick: it is gone"); return false; }
     gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPull; op.id = cur.id;
-    if (!gfn::Edit(g_areas, op)) { Say("Delete stick: the game refused it"); return false; }
+    if (!EditOperation(op)) { Say("Delete stick: the game refused it"); return false; }
     Was w = Deleted(area, idx, cur);
     undo::Step step{w};
     const auto label = undo::Describe("Delete", step);
@@ -2663,7 +2679,7 @@ static int ClearColour(int area) {
     if (!g_live || !gfn::g_edit || area < 0 || area > 7) { Say("Clear: needs live sticks and the game's stick edit"); return 0; }
     std::vector<stake::Stick> all;
     Area areas[8]{};
-    if (!g_areas || !AreasAt(g_areas, areas, true)) return 0;
+    if (!g_areas || !EditAreas(g_areas, areas, true)) return 0;
     all.resize((areas[area].e - areas[area].b) / sizeof(stake::Stick));
     if (!all.empty() && !CopySticks(areas[area], all.data())) return 0;
     int road = -1;
@@ -2671,7 +2687,7 @@ static int ClearColour(int area) {
     std::vector<Was> undo; int n = 0;
     for (size_t i = 0; i < all.size(); i++) {
         gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPull; op.id = all[i].id;
-        if (gfn::Edit(g_areas, op)) { undo.push_back(Removed(area, int(i), all[i], road)); n++; }
+        if (EditOperation(op)) { undo.push_back(Removed(area, int(i), all[i], road)); n++; }
     }
     if (!undo.empty()) { PushUndo(std::move(undo), std::string("Clear ") + stake::kStickCol[area & 7]); }
     Say("%s: %d stick(s) removed%s", stake::kStickCol[area], n, n ? " (undo puts them back)" : "");
@@ -2687,7 +2703,7 @@ static int MoveAllSticks(double dx, double dz) {
     if (!g_live || !g_areas) { Say("Move all: needs live sticks"); return 0; }
     if (!std::isfinite(dx) || !std::isfinite(dz) || std::fabs(dx) >= 1e5 || std::fabs(dz) >= 1e5) return 0;
     Area a[8] = {};
-    if (!AreasAt(g_areas, a, true)) { Say("Move all: the sticks are not readable just now"); return 0; }
+    if (!EditAreas(g_areas, a, true)) { Say("Move all: the sticks are not readable just now"); return 0; }
     struct One { int area, idx; stake::Stick* p; stake::Stick cur; };
     std::vector<One> all;
     for (int ar = 0; ar < 8; ar++)
@@ -2710,14 +2726,14 @@ static int MoveAllSticks(double dx, double dz) {
         stake::Stick v = o.cur; v.x = float(o.cur.x + dx); v.z = float(o.cur.z + dz);
         if (!PokeStick(o.area, o.p, v)) {                             // put back what moved, as if nothing happened
             for (auto& w : undo) { stake::Stick* p; if (StickPtr(w.area, w.idx, &p)) PokeStick(w.area, p, w.old); }
-            for (int ar = 0; ar < 8; ar++) if (touched[ar]) gfn::Rebuild(g_areas, ar);
+            for (int ar = 0; ar < 8; ar++) if (touched[ar]) RebuildEditedArea(ar);
             Say("Move all: the game's sticks changed under it; nothing moved");
             return 0;
         }
         undo.push_back({o.area, o.idx, o.cur});
         if (!touched[o.area]) { touched[o.area] = true; colours++; }
     }
-    for (int ar = 0; ar < 8; ar++) if (touched[ar]) gfn::Rebuild(g_areas, ar);
+    for (int ar = 0; ar < 8; ar++) if (touched[ar]) RebuildEditedArea(ar);
     const int n = int(undo.size());
     PushUndo(std::move(undo), "Move All");
     if (session::record) evidence::Event("move_all", evidence::Object{}.Add("count", n).Add("dx", dx).Add("dz", dz));
@@ -2748,9 +2764,13 @@ static void ClearAllSticks() {
     if (!g_live || !gfn::g_edit || !g_areas) { Say("Clear all: needs live sticks and the game's stick edit"); return; }
     int mode[8]; for (int ar = 0; ar < 8; ar++) mode[ar] = -1;
     for (auto& ft : g_design.f) if (ft.area >= 0 && ft.area < 8 && !ft.pts.empty()) mode[ft.area] = ft.pad ? 0 : 1;
-    // multiplayer: a guest never gets here (CanEdit), and the host may edit every colour (owners.h), so none is skipped
+    if (guest_edit::planning) {
+        UndoGroup group("Clear All");
+        for (int ar=0;ar<8;++ar) if (!Locked(ar) && StickCount(ar)) ClearColour(ar);
+        return;
+    }
     Area a[8] = {};
-    if (!AreasAt(g_areas, a, true)) { Say("Clear all: the sticks are not readable just now"); return; }
+    if (!EditAreas(g_areas, a, true)) { Say("Clear all: the sticks are not readable just now"); return; }
     g_clearOps.clear(); g_clearUndo.clear(); g_clearAt = 0; g_clearRefused = 0;
     int skipped = 0;                                          // locked colours are left alone (their sticks stay)
     for (int ar = 0; ar < 8; ar++)
@@ -2765,26 +2785,33 @@ static void ClearAllSticks() {
 static bool NativeSlotReady();
 static void StepClearAll() {
     if (!g_clearBusy || !NativeSlotReady()) return;
-    if (!g_live || !gfn::g_edit || !g_areas) { EndClearAll(true); return; }
+    if (Guest() || !g_live || !gfn::g_edit || !g_areas) { EndClearAll(true); return; }
     for (int n = 0; n < 64 && g_clearAt < g_clearOps.size(); n++, g_clearAt++) {
         const ClearOp& o = g_clearOps[g_clearAt];
         gfn::StickOp op; op.area = uint8_t(o.area); op.kind = gfn::kPull; op.id = o.old.id;
-        if (gfn::Edit(g_areas, op)) g_clearUndo.push_back(Removed(o.area, 0, o.old, o.road));
+        if (EditOperation(op)) g_clearUndo.push_back(Removed(o.area, 0, o.old, o.road));
         else g_clearRefused++;
     }
     if (g_clearAt >= g_clearOps.size()) EndClearAll(false);
 }
 
+static bool GuestColourAllowed(int colour, int player) {
+    return !Locked(colour) &&
+        (!mpown::HasLiveRules() || owners::Allowed(mpown::g_remote, colour, player)) &&
+        (!mpown::GuestSnapshot() || owners::Allowed(mpown::g_table, colour, player));
+}
 // Find an empty, editable destination for generated sticks.
 static int FreeColour() {
     bool used[8] = {};
     for (auto& ft : g_design.f) if (ft.area >= 0 && !ft.pts.empty()) used[ft.area & 7] = true;
-    for (int a = 0; a < 8; a++) if (!used[a] && !Locked(a)) return a;
+    const int guest = guest_edit::planning ? CurrentToolAccess().player : -1;
+    for (int a = 0; a < 8; a++)
+        if (!used[a] && !Locked(a) && (guest<0 || GuestColourAllowed(a,guest))) return a;
     return -1;
 }
 static int ProjectBakeDestination() {
     Area native[8]{};
-    if (!g_areas || !AreasAt(g_areas, native, true)) return -2;
+    if (!g_areas || !EditAreas(g_areas, native, true)) return -2;
     for (int colour = 0; colour < 8; ++colour)
         if (native[colour].b == native[colour].e && !Locked(colour)) return colour;
     return -1;
@@ -2819,7 +2846,7 @@ static void PlaceCurveSticks(size_t fi) {
         }
         undo.push_back(w);
         all.push_back({r.p.x, r.p.z, r.p.y});
-        if (undo.size() == 1) { gfn::StickOp m; m.area = uint8_t(t); m.kind = gfn::kMode; m.road = 1; gfn::Edit(g_areas, m); }
+        if (undo.size() == 1) { gfn::StickOp m; m.area = uint8_t(t); m.kind = gfn::kMode; m.road = 1; EditOperation(m); }
     }
     if (undo.empty()) { Say("Curve sticks: none placed (%d ring(s) too close to sticks)", skipped); return; }
     const size_t placed = undo.size();
@@ -4139,6 +4166,7 @@ static bool DividedPadsCurrent() {
 }
 static void EndImport(bool stopped, int untrackedArea = -1) {
     g_importBusy = false;
+    if (guest_edit::planning && (stopped || untrackedArea>=0)) guest_edit::planning->invalid = true;
     RoadBake baked = std::exchange(g_pendingBake, RoadBake{});
     if (!g_dividedParts.empty()) {
         const bool verified=!stopped && g_impAdded.size()==g_dividedParts.back().end && DividedPadsCurrent();
@@ -4305,19 +4333,24 @@ static void StartImport() {
 }
 // a batch a frame; stops (keeping what is planted, undoable) when the sticks stop being live or the site changes
 static void StepImport() {
-    if (!g_importBusy || !NativeSlotReady()) return;
-    if (!g_live || !gfn::g_edit || !g_areas || Guest()) { EndImport(true); return; }
+    if (!g_importBusy || (!guest_edit::planning && !NativeSlotReady())) return;
+    if (!g_live || !gfn::g_edit || !g_areas || (!guest_edit::planning && Guest())) { EndImport(true); return; }
     const bool divided=!g_dividedParts.empty();
     if (divided && (!DividedPadsCurrent() || (g_pendingBake.road.area<0 && !SoloSession()))) { EndImport(true); return; }
     for (int n = 0; n < 64 && g_impAt < g_impOps.size(); n++, g_impAt++) {
         const ImpOp& o = g_impOps[g_impAt];
         if (o.pull) {
             gfn::StickOp op; op.area = uint8_t(o.area); op.kind = gfn::kPull; op.id = o.old.id;   // gone already: the game refuses
-            if (!gfn::Edit(g_areas, op)) { EndImport(true); return; }
+            if (guest_edit::planning) { guest_edit::planning->invalid=true; EndImport(true); return; }
+            if (!EditOperation(op)) { EndImport(true); return; }
             g_impRemoved.push_back(Removed(o.area, 0, o.old, o.road ? 1 : 0)); g_impPulled++;
             continue;
         }
-        if (g_impPlanted[o.area] >= 256) { if (divided) { EndImport(true); return; } g_impSkipped[o.area]++; continue; }
+        if (g_impPlanted[o.area] >= dtools::kMaxSticks) {
+            if (divided || guest_edit::planning) { EndImport(true); return; }
+            g_impSkipped[o.area]++;
+            continue;
+        }
         Was w{};
         const auto result = PlantStick(o.area, o.x, o.z, o.y, w);
         if (result == PlantResult::Refused) {
@@ -4340,7 +4373,7 @@ static void StepImport() {
         if (!g_impMode[o.area]) {
             g_impMode[o.area] = true;
             gfn::StickOp m; m.area = uint8_t(o.area); m.kind = gfn::kMode; m.road = o.road ? 1 : 0;
-            if (!gfn::Edit(g_areas,m) && divided) { EndImport(true); return; }
+            if (!EditOperation(m) && divided) { EndImport(true); return; }
         }
     }
     if (g_impAt >= g_impOps.size()) { EndImport(false); return; }
@@ -4397,7 +4430,8 @@ static bool SameBake(const mapview::MapEvent& a, const mapview::MapEvent& b) {
         });
 }
 static bool BakeError(const std::string& name, const std::string& why, const std::string& hint = {});
-static bool DivideRoad(const bank::Surface& surface, double width, mapview::MapEvent& preview) {
+
+static bool DivideRoad(const bank::Surface& surface, double width, mapview::MapEvent& preview, int guest = -1) {
     auto fail=[&](const std::string& why){return BakeError(preview.name,why);};
     if (surface.closed) return fail("Open the loop before subdividing.");
     Area areas[8]{};
@@ -4406,7 +4440,7 @@ static bool DivideRoad(const bank::Surface& surface, double width, mapview::MapE
     std::vector<gap::Pt> existing;
     for (int c=0;c<8;++c) {
         const auto& a=areas[c];
-        if (a.b==a.e && !Locked(c)) free.push_back(c);
+        if (a.b==a.e && !Locked(c) && (guest<0 || GuestColourAllowed(c,guest))) free.push_back(c);
         for (size_t i=0;i<(a.e-a.b)/sizeof(stake::Stick);++i) {
             stake::Stick p{};
             if (!PeekStick(reinterpret_cast<const stake::Stick*>(a.b)+i,&p)) return fail("Cannot read game stakes.");
@@ -4481,8 +4515,109 @@ static void QueueDividedRoad(const mapview::MapEvent& plan, RoadBake source) {
     Say("Planting %zu stakes in %zu pad(s). Wait for verification before grading.",plan.pts.size(),plan.parts.size());
 }
 
+#include "guest_bake.h"
+struct GuestBakeRun {
+    guest_bake::Progress progress;
+    std::vector<guest_bake::Stake> source;
+    uintptr_t areas;
+    std::string site, save;
+    int player, colour, road;
+};
+static std::optional<GuestBakeRun> g_guestBake, g_guestBakePreview;
+static std::string g_guestBakeLog;
+static bool g_guestBakeUnresolved = false;
+static void LogGuestBake(const char* event, size_t step, uint64_t elapsed, const char* result) {
+    char line[256]{};
+    snprintf(line, sizeof line, "guest bake %s t=%llu colour=%d step=%zu elapsed=%llu result=%s\n",
+             event, GetTickCount64(), g_guestBake->colour, step, elapsed, result);
+    g_guestBakeLog += line;
+    ml->Log(MOD, "%s", line);
+}
+#include "guest_edit_runtime.h"
+static int GuestBakePlayer() {
+    int player = -1;
+    if (guest_edit::run || guest_edit::planning || g_guestBakeUnresolved || !ToolAccess::kGuestStakeRequests || g_independent ||
+        g_trial || g_importBusy || g_clearBusy || !g_mapOpen || !g_fromSticks ||
+        !g_live || !gfn::g_edit || coop::viewing || ml->version < 5 ||
+        !ml->Session || !ml->Session(&player)) return -1;
+    return player > 0 ? player : -1;
+}
+static int GuestBakeColour(int player) {
+    Area areas[8]{};
+    if (!g_areas || !AreasAt(g_areas, areas, true)) return -2;
+    for (int i = 0; i < 8; ++i)
+        if (areas[i].b == areas[i].e && GuestColourAllowed(i, player)) return i;
+    return -1;
+}
+static bool ReadGuestBakeGroup(const Area& area, std::vector<guest_bake::Stake>& stakes) {
+    for (uintptr_t p = area.b; p < area.e; p += sizeof(stake::Stick)) {
+        stake::Stick s{};
+        if (!PeekStick(reinterpret_cast<const stake::Stick*>(p), &s) ||
+            !s.id || !stake::StickOk(s, area.next)) return false;
+        stakes.push_back({s.id, {s.x,s.z,s.mark}, s.base,s.steps});
+    }
+    return true;
+}
+static void StopGuestBake(const char* reason) {
+    const auto& progress = g_guestBake->progress;
+    g_guestBakeUnresolved = progress.pending;
+    LogGuestBake("stop", progress.confirmed.size(), progress.pending ? GetTickCount64() - progress.submitted : 0, reason);
+    Say("Guest bake: %s (%zu/%zu stakes observed)", reason, progress.confirmed.size(), progress.plan.size());
+    g_guestBake.reset();
+}
+static void StepGuestBake(bool interrupted) {
+    if (!g_guestBake) return;
+    auto& run = *g_guestBake;
+    if (interrupted || GuestBakePlayer() != run.player || g_areas != run.areas ||
+        g_atSite != run.site || g_atSave != run.save ||
+        !GuestColourAllowed(run.colour, run.player) || Locked(run.road))
+        return StopGuestBake("Interrupted. Check for partial or late placements");
+    Area areas[8]{};
+    std::vector<guest_bake::Stake> source, target;
+    if (!AreasAt(g_areas, areas, true) || !areas[run.road].mode ||
+        !ReadGuestBakeGroup(areas[run.road], source) || source != run.source ||
+        !ReadGuestBakeGroup(areas[run.colour], target))
+        return StopGuestBake("Stakes changed or unavailable. Check for partial placements");
+    auto& progress = run.progress;
+    const auto before = progress.confirmed.size();
+    const auto now = GetTickCount64();
+    using R = guest_bake::Result;
+    switch (progress.Observe(target, areas[run.colour].mode == 0, now, 8000)) {
+    case R::Observed:
+        if (progress.pending)
+            LogGuestBake("reply", before + 1, now - progress.submitted, "pad mode observed");
+        progress.pending = false;
+        return StopGuestBake("Pad observed");
+    case R::Conflict: return StopGuestBake("Conflict. Check for partial placements");
+    case R::Unknown: return StopGuestBake("Timed out. Outcome unknown. Check for partial or late placements");
+    case R::Waiting:
+        if (progress.confirmed.size() != before) {
+            LogGuestBake("reply", progress.confirmed.size(), now - progress.submitted, "observed");
+            Say("Guest bake: %zu/%zu stakes observed", progress.confirmed.size(), progress.plan.size());
+        }
+        return;
+    case R::Ready: break;
+    }
+    gfn::StickOp op;
+    op.area = uint8_t(run.colour);
+    if (before == progress.plan.size()) {
+        op.kind = gfn::kMode;
+        op.road = 0;
+    } else {
+        const auto& point = progress.plan[before];
+        op.kind = gfn::kPlant;
+        op.x = point.x; op.z = point.z; op.y = point.mark;
+    }
+    LogGuestBake("request", before + 1, 0, op.kind == gfn::kMode ? "mode" : "plant");
+    if (!gfn::Edit(g_areas, op)) return StopGuestBake("Locally refused. Check for partial placements");
+    progress.Submitted(now);
+}
+
 static void BakeRoad(size_t fi, const mapview::MapEvent* request=nullptr, int confirm=-1) {
-    if (!CanEdit()) return;
+    const int guest = request && request->nativeBake
+        ? GuestBakePlayer() : -1;
+    if (guest < 0 && !CanEdit()) return;
+    if (g_guestBake) return;
     if (!g_live || !gfn::g_edit || !g_areas) { Say("Bake: needs live sticks and the game's stick edit"); return; }
     size_t ai = g_align.size();
     for (size_t i = 0; i < g_align.size(); i++) if (g_align[i].feature == fi) ai = i;
@@ -4498,22 +4633,57 @@ static void BakeRoad(size_t fi, const mapview::MapEvent* request=nullptr, int co
         if (!ClipBakeRoad(g_design.f[fi],al,bs,preview)) return;
         if (request->autoDivide) {
             g_map.ClearBakeFault();
-            if (!DivideRoad(bs,g_roadWidth,preview)) return;
+            if (!DivideRoad(bs,g_roadWidth,preview,guest) || preview.parts.empty()) return;
+            preview.guestBake = guest > 0;
+            if (guest>0) preview.guestColour = preview.parts.front().colour;
             if (confirm<0) { g_map.PreviewBake(std::move(preview)); return; }
-            if (preview.parts.front().colour!=confirm || !SameBake(*request,preview)) {
+            if (request->guestBake != preview.guestBake ||
+                preview.parts.front().colour!=confirm || !SameBake(*request,preview)) {
                 Say("Road or destinations changed. Preview again in Pads."); return;
+            }
+            if (guest>0) {
+                guest_edit::Action action;
+                if (!action.Begin() || !action.context || action.context->player!=guest) return;
+                action.plan.watch |= 1u<<request->area;
+                undo::Step added;
+                for (const auto& part : preview.parts) {
+                    if (!action.plan.before.groups[part.colour].points.empty()) { action.plan.invalid=true; return; }
+                    while (added.size()<part.end) {
+                        const auto& p = preview.pts[added.size()];
+                        Was w{};
+                        if (PlantStick(part.colour,p.x,p.z,p.y,w)!=PlantResult::Tracked) {
+                            action.plan.invalid=true; return;
+                        }
+                        added.push_back(w);
+                    }
+                    gfn::StickOp mode;
+                    mode.kind=gfn::kMode; mode.area=uint8_t(part.colour); mode.road=0;
+                    if (!EditOperation(mode)) { action.plan.invalid=true; return; }
+                }
+                PushUndo(std::move(added),"Bake road sections");
+                return;
             }
             QueueDividedRoad(preview,{g_bank[ai],g_design.f[fi].chain,g_roadWidth});
             return;
         }
     }
-    int t = FreeColour();
+    int t = guest > 0 ? GuestBakeColour(guest) : FreeColour();
+    if (guest > 0 && t < 0) {
+        Say(t == -1 ? "Guest bake: ask the host for an empty, unlocked colour." :
+                      "Guest bake: live stakes unavailable. Check your session.");
+        return;
+    }
     if (t < 0) { Say("Bake: no unlocked empty colour; clear or unlock one first (the bake needs an empty colour for its pad)"); return; }
     bake::Options o; o.width = g_roadWidth; o.gap = MinGap();
     o.lo = bs.roadStart; o.hi = bs.roadEnd;
     for (auto& ft : g_design.f) for (auto& q : ft.pts) o.others.push_back({q.x, q.z});
     const bake::Result r = bake::Bake(bs, o);
     if (!r.ok) { Say("Bake %s: refused, %s", al.name.c_str(), r.why.c_str()); return; }
+    if (guest > 0 && (r.pts.empty() || r.pts.size() > 24 || (o.hi > 0 ? o.hi : bs.total) - o.lo > 40 ||
+                      g_design.f[fi].closed || g_design.f[fi].unlinked)) {
+        Say("Guest bake needs an open road or section up to 40 m and 24 pad stakes");
+        return;
+    }
     const bake::Tin tin = bake::PadTin(r.pts);
     const bake::Check c = bake::Verify(bs, r.pts, tin, g_roadWidth, 0.02, o.lo, o.hi < 0 ? bs.total : o.hi);
     ml->Log(MOD, "bake %s: %zu sticks at %zu stations, %d pair(s) dropped near other sticks; offline pad: %zu triangles (%d on the road, %d off), %d filled, %d peeled, one loop %d, across %d, wide %d, high %d, worst %.1f mm",
@@ -4524,10 +4694,51 @@ static void BakeRoad(size_t fi, const mapview::MapEvent* request=nullptr, int co
         for (const auto& p : r.pts) preview.pts.push_back({p.x,p.z,p.y});
         if (c.offRoad && preview.warning.empty()) preview.warning="Check for extra coverage inside bends.";
         if (r.nearOthers) preview.warning+=" Nearby stakes removed "+std::to_string(r.nearOthers)+" edge pair(s).";
-        if (confirm<0) { g_map.PreviewBake(std::move(preview)); return; }
-        if (t!=confirm || !SameBake(*request,preview)) {
+        if (guest > 0) {
+            preview.guestBake = true;
+            preview.guestColour = t;
+        }
+        if (confirm<0 && guest < 0) { g_map.PreviewBake(std::move(preview)); return; }
+        if (confirm >= 0 && (request->guestBake != preview.guestBake ||
+            (guest > 0 && request->guestColour != t) || t!=confirm || !SameBake(*request,preview))) {
             Say("Road or destination changed. Preview again in Pads."); return;
         }
+    }
+    if (guest > 0) {
+        Area areas[8]{};
+        GuestBakeRun run{{}, {}, g_areas, g_atSite, g_atSave, guest, t, request->area};
+        if (!AreasAt(g_areas, areas, true) || areas[t].b != areas[t].e ||
+            !areas[run.road].mode || !ReadGuestBakeGroup(areas[run.road], run.source)) {
+            Say("Guest bake: stakes changed or unavailable. Preview again in Pads.");
+            return;
+        }
+        run.progress.initialPad = areas[t].mode == 0;
+        for (const auto& p : r.pts) {
+            if (!dtools::NativePointInRange(p.x, p.z, p.y)) {
+                Say("Guest bake: a pad stake is outside the game's range.");
+                return;
+            }
+            run.progress.plan.push_back({float(p.x), float(p.z), dtools::NativeMark(p.y)});
+        }
+        if (confirm < 0) {
+            g_guestBakePreview = std::move(run);
+            g_map.PreviewBake(std::move(preview));
+            return;
+        }
+        auto reviewed = std::exchange(g_guestBakePreview, std::nullopt);
+        if (!reviewed || reviewed->areas != run.areas || reviewed->site != run.site ||
+            reviewed->save != run.save || reviewed->player != run.player ||
+            reviewed->colour != run.colour || reviewed->road != run.road ||
+            reviewed->source != run.source || reviewed->progress.initialPad != run.progress.initialPad ||
+            reviewed->progress.plan != run.progress.plan) {
+            Say("Guest bake changed. Preview again in Pads");
+            return;
+        }
+        g_guestBake = std::move(run);
+        g_guestBakeLog.clear();
+        LogGuestBake("start", 0, 0, g_guestBake->progress.initialPad ? "initial pad" : "initial road");
+        Say("Guest bake: waiting to plant %zu stakes", r.pts.size());
+        return;
     }
     ResetPlantQueue();
     for (auto& p : r.pts) g_impOps.push_back({t, false, {}, p.x, p.z, p.y, false});
@@ -4641,7 +4852,9 @@ static void ScanImports(bool fromShare) {
 static bool ImportReady() {
     if (g_independent) return true;
     if (g_importBusy) { Say("Import: still planting (%zu of %zu)", g_impAt, g_impOps.size()); return false; }
-    if (Guest()) { Say("Import: only the host can plant sticks in multiplayer"); return false; }
+    if (Guest() && !CurrentToolAccess().RequestStakes()) {
+        Say("Import needs an assigned player slot and a local design."); return false;
+    }
     if (!g_live || !gfn::g_edit) {
         Say(g_fromSticks ? "Import: plant one stick with the game's stick tool first (the mod finds the sticks from it)"
                          : "Import works on the game's sticks: set stakeout from = sticks");
@@ -4696,10 +4909,36 @@ static void ImportProjectFile(const std::string& path, const FILETIME& when, con
 // a file: the first press says what it holds and replaces and whether it fits this map; a second within 10 s plants it
 static void ImportFile(const std::string& path, const FILETIME& when, const char* again, int listIdx) {
     if (g_independent) { ImportProjectFile(path,when,again,listIdx); return; }
+    static int previewPlayer = -1;
+    static uintptr_t previewSite = 0;
+    const auto access = CurrentToolAccess();
+    const int player = access.multiplayer ? access.player : 0;
     const std::string file = path.substr(path.rfind('\\') + 1);
-    if (GetTickCount64() < g_impArm && path == g_impFile && CompareFileTime(&when, &g_impTime) == 0) {
+    if (GetTickCount64() < g_impArm && path == g_impFile && CompareFileTime(&when, &g_impTime) == 0 &&
+        previewPlayer == player && previewSite == g_site) {
         if (!PrepareNativeMutation()) return;
-        g_impArm = 0; g_impArmedIdx = -1; StartImport(); return;
+        g_impArm = 0; g_impArmedIdx = -1;
+        if (access.EditGameStakes()) { StartImport(); return; }
+        guest_edit::Action action;
+        if (!action.Begin() || !action.context || player!=action.context->player) return;
+        for (const auto& k : g_imp.sticks) {
+            if (static_cast<unsigned>(k.colour)>=8 || !action.plan.before.groups[k.colour].points.empty() || !GuestColourAllowed(k.colour,player)) {
+                Say("Guest import needs empty, permitted colours. Check the destination again.");
+                return;
+            }
+        }
+        StartImport();
+        // Reuse the importer's path, loop and bend handling on the private copy.
+        // Never leave a guest job in the host's per-frame import queue.
+        while (g_importBusy) {
+            const size_t at = g_impAt;
+            StepImport();
+            if (g_importBusy && (action.plan.invalid || g_impAt<=at)) {
+                action.plan.invalid=true;
+                EndImport(true);
+            }
+        }
+        return;
     }
     std::string err;
     g_impArm = 0; g_impArmedIdx = -1;
@@ -4727,6 +4966,11 @@ static void ImportFile(const std::string& path, const FILETIME& when, const char
     ml->Log(MOD, "import: %s, site '%s' (here '%s'), exported %s, mod %s: %s; replaces %s; terrain: %s (compared %d, outside %d, map %s)",
             path.c_str(), g_imp.site.c_str(), here.c_str(), g_imp.exported.c_str(), g_imp.mod.c_str(), what.c_str(), repl.empty() ? "nothing" : repl.c_str(),
             FitText(fit, false).c_str(), fit.compared, fit.outside, fit.mapKnown ? (fit.mapSame ? "same" : "other") : "unknown");
+    if (!access.EditGameStakes() && (!access.RequestStakes() || !repl.empty())) {
+        Say("Guest import requires empty colours. Only the host can replace existing stakes.");
+        return;
+    }
+    previewPlayer = player; previewSite = g_site;
     g_impArm = GetTickCount64() + 10000; g_impArmedIdx = listIdx;
     int nrep = 0; for (int a = 0; a < 8; a++) if (cnt[a] && StickCount(a)) nrep++;
     if (listIdx >= 0 && size_t(listIdx) < g_impList.size()) {
@@ -4812,7 +5056,8 @@ static int g_typeArea = -1, g_typeN = 0; static uint32_t g_typeId = 0;
 // a typed height goes to the stick selected when typing began, found by its id (sticks may have been added or deleted
 // meanwhile). The success line only when the stick took it (R2 #5: a locked colour's refusal was overwritten by it).
 static bool ApplyTypedHeight(int area, uint32_t id, int shownN, double to) {
-    if (!CanEdit() || !PrepareNativeMutation()) return false;
+    guest_edit::Action action;
+    if (!PrepareNativeMutation() || !action.Begin() || !CanEdit()) return false;
     if (RefuseLocked(area, "Height edit")) return false;      // locked since typing began
     stake::Stick* sp; stake::Stick cur; int idx = -1;
     for (int k = 0; StickPtr(area, k, &sp); k++) if (PeekStick(sp, &cur) && cur.id == id) { idx = k; break; }
@@ -5096,7 +5341,7 @@ static void BendRadiusStep(size_t fi, size_t pi, bool up, double typed = -1) {
 }
 // a bend's bank 0.5 degrees up / down (the curve bank keys, and the selection panel's buttons)
 static void EditBendBank(size_t fi, size_t pi, int step, double typed = 0) {
-    if (!CanEdit()) return;                                   // host only, as BendRadiusStep
+    if (!CanEdit()) return;
     const auto& ft = g_design.f[fi]; const auto& q = ft.pts[pi];
     const char tag = ft.name.empty() ? '?' : ft.name[0];
     {
@@ -5447,6 +5692,12 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
         return;
     }
     if (!PrepareNativeMutation()) return;
+    guest_edit::Action guestAction;
+    if (bakeK && CurrentToolAccess().RequestStakes()) {
+        Say("Open Pads on the map to preview a guest bake and confirm the destination.");
+        return;
+    }
+    if (!bakeK && !guestAction.Begin()) return;
     if ((undoK || redoK) && !(rup || rdn || bup || bdn || gup || gdn)) {     // undo / redo need no selected stake
         if (undoK) Undo(); else Redo();
         return;
@@ -5823,6 +6074,7 @@ static bool EgToSurvey(const std::string& dir, const std::string& name, Grid* ou
 }
 
 static void ResetDesign() {
+    guest_edit::Reset();
     g_pendingBake = {};
     g_dividedParts.clear();
     g_roadBakes = {};
@@ -6114,7 +6366,7 @@ static void TrialKey(uintptr_t site) {
 static void ConfirmNativeBake(uint32_t element, int colour);
 // Runs at the start of every frame: the loader reads the ground in that hook too (kit_cmd's `ground`), never in a tick.
 static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = nullptr) {
-    if (!site) return;
+    if (!site) { guest_edit::Stop("Left the site."); StepGuestBake(true); return; }
     SayPending();
     static ULONGLONG s_siteCheckUntil = 0, s_nextSiteCheck = 0;
     static unsigned s_loads = SiteLoads();
@@ -6129,11 +6381,16 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
         if (g_egLoaded && !g_egOn && g_egFile != root + "_original_ground.dteg") LoadEg();
     }
     if (site != g_site) {
+        StepGuestBake(true);
+        g_guestBakeUnresolved = false;
+        g_guestBakeLog.clear();
+        g_guestBakePreview.reset();
         FlushSaves("the site changed");                       // the old site's queued files land before anything of the new one is read
         ResetDesign(); ResetRadii();
         g_site = site; g_anchor = false; g_eg.Clear(); g_egOn = false; g_egLoaded = false;
         PrepareFolders();
     }
+    guest_edit::CheckRole();
     FollowSave();
     EnsurePump();
     ReportIoFailures();
@@ -7634,7 +7891,7 @@ static std::vector<selection::Found> BatchSticks(const std::vector<selection::St
 static std::vector<gap::Pt> OthersExcept(const std::vector<selection::Found>& batch) {
     std::vector<gap::Pt> out;
     Area a[8] = {};
-    if (!g_areas || !AreasAt(g_areas, a, true)) return out;
+    if (!g_areas || !EditAreas(g_areas, a, true)) return out;
     for (int ar = 0; ar < 8; ar++)
         for (size_t k = 0, n = (a[ar].e - a[ar].b) / 24; k < n; k++) {
             stake::Stick s{};
@@ -7695,7 +7952,7 @@ static bool LiveRoad(const stake::Feature& f, undo::Step& snapshot, bool split) 
     // exists. Grading can use that verified chain; splitting stays conservative.
     if (g_loops.on[f.area] && (split || !g_roadPaths.col[f.area].manual)) return false;
     Area areas[8]{};
-    if (!AreasAt(g_areas, areas, true)) return false;
+    if (!EditAreas(g_areas, areas, true)) return false;
     const auto& a = areas[f.area];
     const size_t count = (a.e - a.b) / sizeof(stake::Stick);
     if (!a.mode || !count || (split && count != f.pts.size())) return false;
@@ -7729,7 +7986,7 @@ static void SplitRoad(const roadtools::Run& run, int dest, const undo::Step& bef
     const size_t cut = run.first + 1;
     std::string why = roadtools::SplitWhy(run);
     Area areas[8]{};
-    if (!gfn::g_edit || !AreasAt(g_areas, areas, true) || dest < 0 || dest >= 8 || Locked(dest) ||
+    if (!gfn::g_edit || !EditAreas(g_areas, areas, true) || dest < 0 || dest >= 8 || Locked(dest) ||
         g_loops.on[dest] || areas[dest].b != areas[dest].e || before.size()-cut > dtools::kMaxSticks)
         why = "Need an empty unlocked colour and live stick editing.";
     // Manual topology cannot be transferred safely by the stick-only split.
@@ -7774,7 +8031,7 @@ static void SplitRoad(const roadtools::Run& run, int dest, const undo::Step& bef
 
     auto pull = [](const Was& w) {
         gfn::StickOp op; op.kind = gfn::kPull; op.area = uint8_t(w.area); op.id = w.old.id;
-        return gfn::Edit(g_areas, op);
+        return EditOperation(op);
     };
     int untrackedArea = -1;
     auto plant = [&](int area, const Was& w, Was& added) {
@@ -7802,8 +8059,8 @@ static void SplitRoad(const roadtools::Run& run, int dest, const undo::Step& bef
         movedIds[w.old.id] = added.old.id;
         if (i == cut) {
             gfn::StickOp mode; mode.kind = gfn::kMode; mode.area = uint8_t(dest); mode.road = 1;
-            gfn::Edit(g_areas, mode);
-            if (!AreasAt(g_areas, areas, true) || !areas[dest].mode) { ok = false; break; }
+            EditOperation(mode);
+            if (!EditAreas(g_areas, areas, true) || !areas[dest].mode) { ok = false; break; }
         }
     }
     if (!ok) {
@@ -7979,7 +8236,7 @@ static PlantManyResult PlantMany(const mapview::MapEvent& e) {
         added.push_back(w);
         if (fresh && planted == 0) {                          // a colour's first stick: pad or road as drawn
             gfn::StickOp m; m.area = uint8_t(area); m.kind = gfn::kMode; m.road = e.road ? 1 : 0;
-            gfn::Edit(g_areas, m);
+            EditOperation(m);
         }
         planted++;
     }
@@ -7987,7 +8244,7 @@ static PlantManyResult PlantMany(const mapview::MapEvent& e) {
         std::string stuck; size_t stuckN = 0;
         for (size_t i = added.size(); i-- > 0;) {
             gfn::StickOp op; op.area = uint8_t(area); op.kind = gfn::kPull; op.id = added[i].old.id;
-            if (!gfn::Edit(g_areas, op)) { stuckN++; if (stuckN <= 3) { if (!stuck.empty()) stuck += ", "; stuck += std::string(col) + " #" + std::to_string(added[i].old.id); } }
+            if (!EditOperation(op)) { stuckN++; if (stuckN <= 3) { if (!stuck.empty()) stuck += ", "; stuck += std::string(col) + " #" + std::to_string(added[i].old.id); } }
         }
         if (stuckN) { g_redo.Clear(); Say("New %s refused at point %zu; %zu point(s) could not be taken back: %s%s. Pull them by hand", col, planted + 1, stuckN, stuck.c_str(), stuckN > 3 ? " and more" : ""); }
         else Say("New %s refused: the game would not take point %zu (too close to a stick, or off the map)%s", col, planted + 1, planted ? "; the others were taken back" : "");
@@ -8003,7 +8260,7 @@ static bool BakeError(const std::string& name, const std::string& why, const std
     g_map.bakeNameBytes=name.size()+2;
     const std::string detail = "Bake " + name + ": " + why + hint;
     // Loader 4.1.1 renders API toasts through its 96-byte HUD buffer.
-    ml->Toast(mapview::BakeNotice(name,detail,hint,96).c_str());
+    if (!g_mapOpen) ml->Toast(mapview::BakeNotice(name,detail,hint,96).c_str());
     KeepNotice(mapview::BakeNotice(name,detail,hint,sizeof g_hud.msg).c_str());
     ml->Log(MOD,"%s",detail.c_str());
     return false;
@@ -8510,10 +8767,12 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
     // Guard both point sources here, including requests from open panels after a mode change.
     // A native road bake only previews in this path. Planting has its own confirmation.
     if (MapInView() && !mapview::AllowedInView(e.kind)) {
-        // Guests stay in View. Their colour names and locks are session-local.
+        // Guest colour names and locks remain session-local in View.
         const bool localColour = !g_independent && (e.kind == mapview::MapEvent::LockColour ||
             e.kind == mapview::MapEvent::NameColour) && CurrentToolAccess().LocalColours();
-        if (!localColour && !(e.kind == mapview::MapEvent::BakeBank && !g_independent && e.nativeBake)) return;
+        const bool guestConfirm = e.kind == mapview::MapEvent::ConfirmGameBake &&
+            g_map.gameBake && g_map.gameBake->guestBake && GuestBakePlayer() > 0;
+        if (!localColour && !guestConfirm && !(e.kind == mapview::MapEvent::BakeBank && !g_independent && e.nativeBake)) return;
     }
     if (e.kind == mapview::MapEvent::DesignSync) {
         if (e.name == "auto" || e.name == "manual") coop::SetAutomatic(e.name=="auto");
@@ -8676,12 +8935,16 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
     }
     if (e.kind == mapview::MapEvent::GroupOwners) { g_mapWantOwners = true; return; }
     using E = mapview::MapEvent;
+    guest_edit::Action guestAction;
     switch (e.kind) {
     case E::None: case E::Folder: case E::Export: case E::Import: case E::ImportScan:
     case E::ImportFolder: case E::Vehicle: case E::World: case E::Setting:
         break; // Import checks the slot when the player confirms planting.
-    default:
+    case E::LockColour: case E::NameColour: case E::ConfirmGameBake:
         if (!PrepareNativeMutation()) return;
+        break; // Local labels and locks, or the bake's own checked request path.
+    default:
+        if (!PrepareNativeMutation() || !guestAction.Begin()) return;
         break;
     }
     if (e.kind == mapview::MapEvent::PathMode) {
@@ -8868,7 +9131,7 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
         if (!AddStick(area, e.x, e.z, y)) return;
         if (fresh) {                                          // a colour's first stick: pad or road as chosen
             gfn::StickOp m; m.area = uint8_t(area); m.kind = gfn::kMode; m.road = e.road ? 1 : 0;
-            gfn::Edit(g_areas, m);
+            EditOperation(m);
             Say("New %s %s started: right-click to add its next sticks", stake::kStickCol[area], e.road ? "road" : "pad");
         }
         return;
@@ -9180,8 +9443,20 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             }
             sv.volFeatOn = h.volFeatOn; sv.volFeat = h.volFeat; sv.fcut = h.fcut; sv.ffill = h.ffill;
         }
-        if (g_map.gameBake && (!g_fromSticks || (g_map.gameBake->nativeBake ?
-                (g_independent || Guest()) : (!in.canSwitchSource || !g_projectLoaded)))) g_map.gameBake.reset();
+        // Pads needs the guest permission before a preview exists. Never carry
+        // a host preview into a guest session, or a guest preview into solo.
+        in.guestBake = !g_guestBake && GuestBakePlayer() > 0;
+        in.guestBakeUnresolved = g_guestBakeUnresolved;
+        in.guestBakeRunning = g_guestBake.has_value();
+        in.guestEditing = guest_edit::run.has_value();
+        if (g_map.gameBake) {
+            const auto& preview = *g_map.gameBake;
+            const bool allowed = preview.nativeBake
+                ? !g_independent && (preview.guestBake ? in.guestBake : access.EditGameStakes())
+                : in.canSwitchSource && g_projectLoaded;
+            if (!g_fromSticks || !allowed) g_map.gameBake.reset();
+        }
+        if (!g_map.gameBake) g_guestBakePreview.reset();
         if (g_map.gameBake) {
             in.padDestination = g_independent ? ProjectBakeDestination() : g_live ? FreeColour() : -2;
             if (g_independent && g_map.gameBake->autoDivide && g_map.gameBake->parts.empty() && in.padDestination!=-2) {
@@ -9204,7 +9479,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         if (!g_map.importOpen) g_convertLoadTried = false;
         in.worldHide = g_worldHide; in.importArmed = GetTickCount64() < g_impArm ? g_impArmedIdx : -1; in.imports = &g_impList;
         if (h.msg[0] && GetTickCount64() < h.msgUntil) in.notice = h.msg;
-        else if (h.bakeWarning[0]) in.notice = h.bakeWarning;
+        else if (g_map.full && h.bakeWarning[0]) in.notice = h.bakeWarning;
         in.now = (long long)std::time(nullptr);
         in.keyName = CurrentKey;
         in.bindingValue = SettingStr;
@@ -9642,7 +9917,8 @@ static void PlacePointHere(uintptr_t site, int area, bool road) {
         }
         return;
     }
-    if (PrepareNativeMutation()) AddStick(area, pos[0], pos[2], double(gy));
+    guest_edit::Action action;
+    if (PrepareNativeMutation() && action.Begin()) AddStick(area, pos[0], pos[2], double(gy));
 }
 static HWND RadialWindow() {
     HWND window = GetForegroundWindow();
@@ -9974,7 +10250,13 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
                 size_t fi=0, pi=0;
                 if ((sector!=1 && sector!=2) ||
                     (g_design.At(g_stake,&fi,&pi) && RadialBendTarget(fi,pi)))
-                    for (int i=0; i<std::abs(steps); ++i) EditKeys(have,pos,action);
+                {
+                    // One wheel release may contain several detents. Accumulate
+                    // them on the same private copy before queuing the height.
+                    guest_edit::Action wheel;
+                    if (std::abs(steps)<=1 || g_independent || !CurrentToolAccess().RequestStakes() || wheel.Begin())
+                        for (int i=0; i<std::abs(steps); ++i) EditKeys(have,pos,action);
+                }
             }
         }
         if (gesture == fpselect::Gesture::Cancel || (gesture == fpselect::Gesture::Pick && !g_fpPickColour)) {
@@ -10159,7 +10441,7 @@ static void BookmarkF8(uint64_t now, bool mark) {
     if (dump.sent) {
         if (now - dump.sent < 5000) return;
         dump = {};
-        ml->Toast("F8 dump unconfirmed. Check Open Dumps Folder or press F8 manually.");
+        ShowNotice("F8 dump unconfirmed. Check Open Dumps Folder or press F8 manually.");
     }
     if (!mark && !dump.window) return;
     // A manual F8 during the shortcut already serves this bookmark.
@@ -10170,12 +10452,12 @@ static void BookmarkF8(uint64_t now, bool mark) {
         (dump.window && window != dump.window) ||
         CapturingBinding() || g_typing || ImGuiWantsText()) {
         dump = {};
-        ml->Toast("F8 skipped because game input changed. Press F8 when ready.");
+        ShowNotice("F8 skipped because game input changed. Press F8 when ready.");
         return;
     }
     if (dump.window && now >= dump.releaseBy) {
         dump = {};
-        ml->Toast("F8 skipped. Release bookmark keys within two seconds, or press F8.");
+        ShowNotice("F8 skipped. Release bookmark keys within two seconds, or press F8.");
         return;
     }
     if (!dump.window) dump = {window, now + 2000};
@@ -10185,7 +10467,7 @@ static void BookmarkF8(uint64_t now, bool mark) {
     if (ImGui::GetCurrentContext() && ImGui::GetIO().KeyMods) return;
     dump = {};
     if (PostGameF8(window)) dump.sent = now;
-    else ml->Toast("F8 request failed. Press F8 manually.");
+    else ShowNotice("F8 request failed. Press F8 manually.");
 }
 
 // Observe after UI dispatch, including frames that skipped the HUD. Never
@@ -10283,7 +10565,7 @@ static void DebugFrame() {
         trace.Record(now,std::move(sample));
         trace.Deviation(now,following && g_followState == kFollowOn && t && t->OffPlane(now,blade));
     }
-    if (mark) ml->Toast(trace.Mark(now,"debug_bookmark","player") ?
+    if (mark) ShowNotice(trace.Mark(now,"debug_bookmark","player") ?
         "S&D bookmark queued. Release keys for F8." : "S&D bookmark unavailable. Check recorder limit and output.");
     BookmarkF8(now, mark);
 }
@@ -10565,7 +10847,7 @@ static bool CapturePressed(bool gui, uint64_t now) {
     const bool fallback = native && g_f8Time < dump.sent;
     if (native && !g_dump.completed.empty()) {
         dump = {};
-        ml->Toast("Dirt Town finished the F8 dump.");
+        ShowNotice("Dirt Town finished the F8 dump.");
     }
     const bool down = (GetAsyncKeyState(VK_F8) & 0x8000) != 0;
     const bool queued = gui && ImGui::IsKeyDown(ImGuiKey_F8);
@@ -10623,6 +10905,8 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         g_mapWantOwners = false;
         mpown::Frame(ml, MOD, site, openOwners);   // multiplayer: who may edit which group
     }
+    guest_edit::Step(!site || !gui || escape || vehicle_wizard::ui.open);
+    StepGuestBake(!site || !gui || escape || ImGuiWantsText() || vehicle_wizard::ui.open);
     MachineShortcuts(site,gui,escape);
     vehicle_wizard::Frame(gui,escape);
     inspector::Frame(site,gui,escape);
@@ -10635,7 +10919,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     bool captured = false;
     {   // F8 (the game's debug dump): log the camera the overlay uses, to set against the dump's [camera] block
         if (CapturePressed(gui, GetTickCount64())) {
-            g_f8Log.clear();
+            g_f8Log = g_guestBakeLog;
             LogCoopStakes(g_f8Log);
             AcquireSRWLockShared(&g_lk); const bool hudOn=g_hud.on; ReleaseSRWLockShared(&g_lk);
             SupportLog(g_f8Log,"S&D frame active. F8: map_open=%d hud=%d independent=%d tracking=%d",

@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 game = Path(sys.argv[1] if len(sys.argv) > 1 else r"C:\Program Files (x86)\Steam\steamapps\common\Dirt Town\dirttown.exe").resolve()
 image = game.read_bytes()
@@ -22,6 +23,8 @@ if digest != "9f02cd8c62056b51927afb3ed1f094f2ffa8d0e5589c74083d604a2231cc906c":
     sys.exit("Requires an unmodified public 8bc760ee0dcf executable")
 build = Path(__file__).resolve().parents[1] / "build"
 out = build / "standalone"
+settings = tomllib.loads((build.parent / "mod.toml").read_text(encoding="utf-8"))["setting"]
+mode = next(s["default"] for s in settings if s["name"] == "playtest mode")
 for kind in ["standalone", "plugin"]:
     with tempfile.TemporaryDirectory(prefix="S&D test ") as folder:
         root = Path(folder)
@@ -36,7 +39,8 @@ for kind in ["standalone", "plugin"]:
         else:
             subprocess.run([host, game, "fresh"], cwd=root, timeout=30, check=True,
                            env={**os.environ, "APPDATA": str(root/"app")})
-            assert (root / "mod_configs/survey_design.ini").is_file()
+            fresh = (root / "mod_configs/survey_design.ini").read_text(encoding="utf-8").splitlines()
+            assert f"playtest mode = {mode}" in fresh and "debug bookmark = Alt+End" in fresh
 
         controls = root / "mod_configs/survey_design/controllers.ini"
         controls.parent.mkdir(parents=True, exist_ok=True)
@@ -44,7 +48,7 @@ for kind in ["standalone", "plugin"]:
                             "nearest stake=00112233445566778899AABBCCDDEE00/3\n"
                             "show keys=00112233445566778899AABBCCDDEEFF/3\n"
                             "show map=bad\nunknown=00112233445566778899AABBCCDDEEFF/4\n")
-        (root / "mod_configs/survey_design.ini").write_text("show hud = F8\nshow map = Alt+M\narea survey = none\n")
+        (root / "mod_configs/survey_design.ini").write_text("show hud = F8\nshow map = Alt+M\narea survey = none\nplaytest mode = off\n")
         manifest = 'format=2\nversion=1\n[[item]]\nid="{}"\nfile="tool.toml"\n'
         tool = '[[body]]\nname="bucket"\ncut={{face={{width={}}}}}\n[hooks]\n'
         for path, item in [("workshop-mods/123", "a"), ("mods/manual pack", "b"), ("untrusted", "ignored")]:
@@ -88,6 +92,7 @@ for kind in ["standalone", "plugin"]:
         assert local.read_bytes() == b"existing measurements" and not (root / "mod.toml").exists()
         ini = (root / "mod_configs/survey_design.ini").read_text(encoding="utf-8")
         assert "show map = Alt+Shift+M" in ini and "area survey = none" in ini and "show hud = F8" in ini
+        assert "experimental guest bake" not in ini
         assert log.count("ready: frame 1, ground yes") == (2 if kind == "plugin" else 1)
         assert "S&D F8 excerpt | Standalone |" in log and "map Alt+M" in log
         assert ("S&D F8 excerpt | Plugin |" in log) == (kind == "plugin")
@@ -105,7 +110,7 @@ for kind in ["standalone", "plugin"]:
                 (root / "app/Dirt Town/42/mods/manual pack/mod.toml").unlink()
             (profiles / "candidates.json").unlink()
             (root / "mod_configs/survey_design.ini").write_text(
-                f"show hud = F8\nshow map = Alt+M\narea survey = none\nvehicle zip folder = {downloads}\n")
+                f"show hud = F8\nshow map = Alt+M\narea survey = none\nplaytest mode = off\nvehicle zip folder = {downloads}\n")
             subprocess.run([host, game, kind], cwd=root, timeout=30, check=True,
                            env={**os.environ, "APPDATA": str(root/"app")})
             assert (catalog.stat().st_mtime_ns == stamp) == (not removed)

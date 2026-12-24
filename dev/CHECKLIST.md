@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-143 scenarios cover 84 map event names, 101 settings and 15 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+144 scenarios cover 84 map event names, 101 settings and 15 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -40,13 +40,22 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **UI and guide capture** Capture the ordered colour counts and join markers, the refusal with one spare colour and both grade grids at the same join. In zh-CN and en, compare the same view. Show the proposed colour order and confirm button, then a refusal with no free colours. Compare spacing and nearest-point advice, the selected point list and multiline planting notes. Check that a language switch leaves the reviewed plan unchanged.
 - **Actions and defaults** `BakeBank`, `PreviewGameBake`, `ConfirmGameBake`
 
+### Try one guest bake with an unmodded host
+
+[`bake.guest`](checklist/design.toml) · [Guest experience](../docs/GUIDE.md#guest-experience) · [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp), [test_compare_stakes](../dev/test_compare_stakes.py)
+
+- **Try** On an authorized disposable copy, agree on an empty colour. Only the guest runs S&D. Use a build with guest requests enabled and Road curves on. Check that no guest bake switch appears in Settings. Select a short open three-stick Game stakes road in View. In Pads choose Bake roadway to game pad. Cancel once, then preview again and confirm with host consent.
+- **Expect** For a short road or section check the guest preview. Try Auto subdivide and verify each permitted empty destination with the host. A build with guest requests disabled must block the bake even with an old On setting. Cancel sends nothing. Stop on refusal, conflict, timeout or partial placement. After an untouched minute compare the previewed pad mode, count and marks on both PCs with F8. If they agree, raise and restore one stake in the game, compare F8 again, check Hold Grade and repeat F8 after rejoin. A local observation alone cannot verify the other PC.
+- **UI and guide capture** Capture the fresh On switch, disabled Pads action with Off, preview with colour, count and consent, progress and final result. Compare the same colour on the host before any height change. Keep F8 data private and omit player details.
+- **Actions and defaults** `BakeBank`, `road curves = on`
+
 ### Verify a plant and Undo against existing stakes
 
 [`bake.restore`](checklist/editing.toml) · [Plant a project pad as game stakes](../docs/GUIDE.md#plant-a-project-pad-as-game-stakes) · [bake_test](../mod/tests/bake_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [road_strip_test](../mod/tests/road_strip_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp), [test_compare_stakes](../dev/test_compare_stakes.py)
 
 - **Try** Use a disposable named solo save with an unrelated native stake group and an empty unlocked colour. Take F8 before planting. In S&D points Edit use a 6 m road with a banked turn and Pad max edge at 3 m. Preview the whole road from Elements, cancel and repeat via Pads > Bake roadway to game pad. Verify the spare colour, confirm, capture F8, undo once in Game stakes and capture again.
 - **Expect** Elements closes for the preview. Orange marks extra game coverage across the bend. The message reads as advice, is not red and says you can still confirm. It reports the area and how many triangles S&D keeps when trimmed. HERE distinguishes trimmed faces from ground outside the pad. Both edges and the count match the plan. The unrelated group survives. Compare native records before and after Undo with dev/compare_stakes.py. Missing sticks.toml leaves restoration unverified. Check the source road again in S&D points.
-- **UI and guide capture** Show the uncovered controls, orange and teal coverage, trim warning, game grid, HERE on a removed face, colour counts and post-Undo view. Keep dumps private.
+- **UI and guide capture** Show the uncovered controls, orange and teal coverage, trim warning, game grid, HERE on a removed face, colour counts and post-Undo view. At 1600 × 1000 with the default right-hand map, capture the full bake and Undo notices while the toolbar stays in place. Keep dumps private.
 - **Actions and defaults** `PreviewGameBake`, `ConfirmGameBake`, `Undo`, `road curves = on`, `pad max edge m = 0`
 
 ### Preview a fitted roadway section
@@ -81,7 +90,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 [`bake.toolbox`](checklist/editing.toml) · [Check a banked road with a guest](../docs/GUIDE.md#check-a-banked-road-with-a-guest) · [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
 - **Try** Select one road, a pad and a mixed group at two UI scales. Create an S&D pad. In co-op open Pads as host and guest after a host bake.
-- **Expect** Properties has no bake button and notes wrap between words. A project strip stays local. With a road selected, guests see grey bake actions and can still open the snapshot and check MATCH and revision. Only the host plants.
+- **Expect** Properties has no bake button and notes wrap between words. A project strip stays local. In a build with guest requests disabled, guests see grey bake actions and can still open the snapshot and check MATCH and revision. Only the host plants.
 - **UI and guide capture** Capture Properties, the Pads actions and both snapshot panels with revision visible.
 - **Actions and defaults** `BakeBank`, `DesignSync`
 
@@ -119,7 +128,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 [`bank.coop`](checklist/design.toml) · [Check a banked road with a guest](../docs/GUIDE.md#check-a-banked-road-with-a-guest) · [playtest_integration](../mod/tests/playtest_integration.cpp)
 
 - **Try** On a disposable co-op site, have the host bake a banked three-stick road into an empty colour. Compare that colour on both PCs before using Hold Grade. Try S&D tracking as a guest.
-- **Expect** Check whether both grade grids show the same high edge. Stop on any mismatch or incomplete bake and collect paired F8 reports. Guests cannot bake and S&D tracking stays off.
+- **Expect** Check whether both grade grids show the same high edge. Stop on any mismatch or incomplete bake and collect paired F8 reports. The guest stays in View and S&D tracking stays off.
 - **UI and guide capture** Capture the host's new pad colour and count, both game grids at the same bend and the solo-only tracking notice.
 - **Actions and defaults** `BakeBank`, `ToggleFollowCurves`, `bake bank to pad = Ctrl+Numpad6`, `follow curves = Ctrl+T`
 
@@ -544,7 +553,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`evidence.bookmark`](checklist/field.toml) · [Debug recorder](../docs/GUIDE.md#debug-recorder) · [debug_recorder_test](../mod/tests/debug_recorder_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp), [test_evidence](../dev/test_evidence.py)
 
-- **Try** After 30 seconds on site in debug mode select a point, tap Alt+End, release both keys and continue five seconds. Repeat with a rebound shortcut. Restore Alt+End and try holding Alt for over two seconds. Restore original settings.
+- **Try** For a debug-enabled beta, check that a new INI selects debug and an existing off stays off. After 30 seconds on site in debug mode select a point, tap Alt+End, release both keys and continue five seconds. Repeat with a rebound shortcut. Restore Alt+End and try holding Alt for over two seconds. Restore original settings.
 - **Expect** Each quick tap leaves the seat unchanged and produces one bookmark, one matching F8 ZIP and one S&D snapshot. Holding Alt keeps the bookmark but cancels F8. Automatic alerts only mark the journal. Check for the ZIP before any manual F8.
 - **UI and guide capture** Capture the selected point and bookmark toast, the matching shot_ui.jpg and a sanitized timeline. Check the skipped F8 message on timeout.
 - **Actions and defaults** `playtest mode = off`, `debug bookmark = Alt+End`, `debug sample hz = 5`, `debug limit mb = 64`
@@ -569,11 +578,11 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Match a bookmark to the recorded action
 
-[`evidence.timeline`](checklist/field.toml) · [Debug recorder](../docs/GUIDE.md#debug-recorder) · [debug_recorder_test](../mod/tests/debug_recorder_test.cpp), [test_evidence](../dev/test_evidence.py)
+[`evidence.timeline`](checklist/field.toml) · [Debug recorder](../docs/GUIDE.md#debug-recorder) · [debug_recorder_test](../mod/tests/debug_recorder_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp), [test_evidence](../dev/test_evidence.py)
 
-- **Try** Review a debug session with video using python -I dev/evidence.py --journal-only --session ID. Find a bookmark, seek to the clip and compare a visible action with its request and outcome. Check a recording gap if available.
-- **Expect** History covers up to 30 seconds before and five seconds after the bookmark. Verify timing visually. Gaps stay unlinked and overlaps list all candidates. A request alone cannot prove an edit succeeded.
-- **UI and guide capture** Record session, sequence, clip offset and any time correction privately. Pair a clean action frame with the visible result for the guide.
+- **Try** At 1600 × 1000 with the default right-hand map open and Debug recorder on, press Alt+End and release it for F8. Review the session with video using python -I dev/evidence.py --journal-only --session ID. Find the bookmark, seek to the clip and compare a visible action with its request and outcome. Check a recording gap if available.
+- **Expect** The bookmark notice is readable inside the open map. History covers up to 30 seconds before and five seconds after the bookmark. Verify timing visually. Gaps stay unlinked and overlaps list all candidates. A request alone cannot prove an edit succeeded.
+- **UI and guide capture** Capture the full notice with the map open. Record session, sequence, clip offset and any time correction privately. Pair a clean action frame with the visible result for the guide.
 - **Actions and defaults** `playtest mode = off`, `debug sample hz = 5`, `debug bookmark = Alt+End`
 
 ## Junction
@@ -864,7 +873,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`owners.permissions`](checklist/editing.toml) · [Multiplayer group owners (`Ctrl+G`)](../docs/GUIDE.md#multiplayer-group-owners-ctrlg) · [owners_test](../mod/tests/owners_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** On an authorized disposable co-op site, enable Group owners checking. Allow the guest on one colour and reserve another for the host. Try both with the guest's game tool and recheck the player number on reconnect.
+- **Try** On an authorized disposable co-op site, enable Group owners checking. Allow the guest on one colour and reserve another for the host. Try both with the guest's game tool, S&D map and radial menu and recheck the player number on reconnect.
 - **Expect** Only the allowed guest edit appears. The host sees a refusal for the protected colour and can still edit it. Rules follow session numbers.
 - **UI and guide capture** Capture the host grid and refusal. On join and reconnect, compare the guest number with F8. Show waiting while unassigned, unknown permissions before import and the labelled copy after Read again. Check the guest Edit notice. Exclude player identities. In zh-CN and en, compare the same view. Compare checking on and off, host-only and numbered guest access with an imported snapshot.
 - **Actions and defaults** `GroupOwners`, `group owners = Ctrl+G`
@@ -1034,9 +1043,9 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`road.coop`](checklist/design.toml) · [The selected-stick card (top right)](../docs/GUIDE.md#the-selected-stick-card-top-right) · [mapview_test](../mod/tests/mapview_test.cpp), [fpselect_test](../mod/tests/fpselect_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** Host a disposable named save with an unlocked Blue Game stakes road and a guest. After an autosave, change Whole road width from 6 m to 4 m. After another autosave, Unlink one endpoint. Undo each edit. Allow Blue in Group Owners. With auto sync on and off, have the guest try a map width edit, select a stake on foot, scroll Road width and release over Place.
-- **Expect** The host sees 4 m and a narrower road. Unlink leaves the stake in place. Each Undo restores one change. No save warning persists after a completed autosave. Guests stay in View and cannot change width or place stakes through S&D. They can still select, measure, rename and lock colours locally. Neither player can start Tracking.
-- **UI and guide capture** Capture the host width and endpoint before and after Unlink. Show guest Edit, width and Tracking disabled, Import beside active Open snapshot, and both grey wheel pages with the host hint. Check the centre selects or cancels. Take paired F8s on any unexpected refusal and check the host's Game stake save check privately.
+- **Try** Use a disposable hosted save. After autosaves, change Blue width to 4 m, unlink an endpoint and Undo each. Allow Blue and reserve Red. On a guest compare a shared snapshot with a local view after turning off Auto sync. Try width, bank, branch, drawing, radial placement, typing a height, grading, moving, deleting, clearing and Undo. Import into an empty colour and try again once occupied. Interrupt a batch, switch player slots and rejoin.
+- **Expect** Host edits survive autosaves. Guest geometry stays local. With guest requests enabled, each permitted native change must be visible on both PCs before the next step. A move needs room for the replacement before the original is pulled. A protected colour, shared snapshot, occupied import or unassigned player blocks writes. Stop on conflict or lost permission. Compare any partial result before continuing. Reload after an unknown outcome. No guest data enters a host save file. Tracking stays off.
+- **UI and guide capture** Capture paired F8s before and after host Undo, guest Edit and radial placement. Show local width, shared read-only view, colour denial, an interrupted request, and the disabled build. Compare road order and selected IDs after a move. Exclude names and paths.
 - **Actions and defaults** `WholeRoadWidth`, `PathAutoSnap`, `Undo`
 
 ### Apply a signed grade to several points

@@ -1106,11 +1106,11 @@ static void TestImportPanel() {
     CHECK(r.Button("Close##impcls"));
     CHECK(!r.st.importOpen);
 
-    // Issue #22: export confirmation notice is visibly rendered in full-screen map mode
+    // Export confirmation uses the same banner in the windowed and full-screen map.
     r.in.notice = "Exported 12 sticks. To share: send share\\site_01.dtdesign";
     r.st.full = false;
     r.Frame(2);
-    CHECK(!r.st.noticeDrawn);
+    CHECK(r.st.noticeDrawn);
     r.st.full = true;
     r.Frame(2);
     CHECK(r.st.noticeDrawn);
@@ -1118,6 +1118,32 @@ static void TestImportPanel() {
     r.Frame(2);
     CHECK(!r.st.noticeDrawn);
     r.st.full = false;
+}
+
+static void TestWindowedMapNotices() {
+    Rig r;
+    ImGui::GetIO().DisplaySize = {1600,1000};
+    r.st.winSet = {840,100,736,860}; // default right-hand map at 100% UI scale
+    r.Frame(3);
+    const auto top = r.st.canvasMin.y;
+    for (auto notice : {
+        "Copy R01 selected points to Red road: 2 sticks planted (undo the whole road: Ctrl+Z)",
+        "Undone Copy R01 selected points to Red road",
+        "Copy P01 to Red pad: 4 sticks planted (undo the whole pad: Ctrl+Z)",
+        "Undone Copy P01 to Red pad",
+        "S&D bookmark queued. Release keys for F8.",
+        "Dirt Town finished the F8 dump.",
+    }) {
+        r.in.notice = notice;
+        r.Frame();
+        const auto box = r.st.noticeRect;
+        CHECK(r.st.noticeDrawn && r.st.win.x == 840 && r.st.canvasMin.y == top);
+        CHECK(box.x >= r.st.canvasMin.x && box.z <= r.st.canvasMax.x);
+        CHECK(box.y >= r.st.canvasMin.y && box.w <= r.st.canvasMax.y);
+    }
+    r.in.notice = nullptr;
+    r.Frame();
+    CHECK(!r.st.noticeDrawn);
 }
 
 // RAMP FROM / TO: the buttons mark the selected road stick, Ctrl+click marks FROM then TO, another colour or a gone
@@ -1771,9 +1797,7 @@ static void TestSweptPathScalePlacement() {
     // where the bottom blue line can run through the 0–10 m scale.
     r.st.cx += r.st.vx - r.WX({r.st.canvasMin.x + 20, 0});
     r.st.cz += r.st.vz - r.WZ({0, r.st.canvasMax.y - 147});
-    for (bool flip : {false, true}) {
-        r.st.flipRoute = flip;
-        r.Frame();
+    auto checkLabels = [&](ImVec4 obstacle, bool wrapped = false) {
         const auto* map = ImGui::FindWindowByName("##survey_design_map");
         const auto white = ImGui::GetFontTexUvWhitePixel();
         const auto& vertices = map->DrawList->VtxBuffer;
@@ -1781,7 +1805,7 @@ static void TestSweptPathScalePlacement() {
         CHECK(scale.z > scale.x && scale.w > scale.y);
         // With textured lines disabled, only the cab's text uses non-white
         // texels in this colour. ImGui emits one quad per visible glyph.
-        int blueLines = 0;
+        int blueLines = 0, glyphs = 0;
         bool previousBlue = false, covered = false;
         for (int i = 0; i < vertices.Size;) {
             const auto& v = vertices[i++];
@@ -1790,12 +1814,48 @@ static void TestSweptPathScalePlacement() {
             previousBlue = blue;
             if (!blue) continue;
             const auto& opposite = vertices[i + 1].pos;
-            covered |= Intersects({v.pos.x, v.pos.y, opposite.x, opposite.y}, scale);
+            covered |= Intersects({v.pos.x, v.pos.y, opposite.x, opposite.y}, obstacle);
+            ++glyphs;
             i += 3;
         }
-        CHECK(blueLines == 5); // pickup, size, road use, here and tightest shown
+        CHECK(wrapped ? blueLines > 5 : blueLines == 5); // pickup, size, road use, here and tightest shown
         CHECK(!covered);
+        return glyphs;
+    };
+    for (bool flip : {false, true}) {
+        r.st.flipRoute = flip;
+        r.Frame();
+        checkLabels(r.st.scaleRect);
     }
+
+    const auto dock = r.st.panelRect;
+    const ImVec2 title{dock.x + 40, dock.y + 18};
+    r.Drag(0, title, {r.st.canvasMin.x + 50, dock.y + 340});
+    CHECK(r.st.panelRect.x < dock.x && r.st.panelRect.y > dock.y);
+    CHECK(PressIn(r, Named("selpanel"), "Hide##sph"));
+    CHECK(PressIn(r, Named("selpanel"), "Show##sph"));
+    r.st.cx += r.st.vx - r.WX({dock.x + 5, 0});
+    r.st.cz += r.st.vz - r.WZ({0, dock.y + 30});
+    r.Frame(25);
+    const ImVec2 movedTitle{r.st.panelRect.x + 40, r.st.panelRect.y + 18};
+    r.Click(0, movedTitle);
+    r.Button(0, true); // double-click queues docking while this frame still draws the moved child
+    CHECK(Near(r.st.panelOffset.x, 0) && Near(r.st.panelOffset.y, 0));
+    CHECK(r.st.panelRect.x < dock.x);
+    r.Button(0, false); // the first rendered frame with the child at its dock
+    CHECK(Near(r.st.panelRect.x, dock.x) && Near(r.st.panelRect.y, dock.y));
+    checkLabels(r.st.panelRect);
+    r.Frame();
+    const int dockedGlyphs = checkLabels(r.st.panelRect);
+    // The centered, expanded palette leaves too little room for the full-width readout.
+    r.st.winSet = {840, 100, 736, 630};
+    r.in.selected = 2;
+    r.in.original = r.in.ground;
+    r.Frame(4);
+    const ImVec2 narrowTitle{r.st.panelRect.x + 40, r.st.panelRect.y + 18};
+    r.Drag(0, narrowTitle, {r.st.canvasMin.x + 180, narrowTitle.y});
+    CHECK(r.st.panelRect.x < dock.x);
+    CHECK(checkLabels(r.st.panelRect, true) == dockedGlyphs);
     CHECK(r.st.rigTrailer == "trailer" && r.st.vPinned && r.log.empty());
 }
 
@@ -2433,7 +2493,7 @@ static void TestMultiplayerPads() {
         CHECK(r.Hover("Edit") && GImGui->HoveredIdIsDisabled);
         r.in.followingHost = false;
         r.in.autoSync = false;
-        CHECK(r.Hover("Edit") && GImGui->HoveredIdIsDisabled);
+        CHECK(r.Hover("Edit") && bool(GImGui->HoveredIdIsDisabled)==!ToolAccess::kGuestStakeRequests);
         r.in.isMultiplayer = false;
         CHECK(r.Button("Edit") && r.st.edit);
     }
@@ -2447,18 +2507,22 @@ static void TestMultiplayerPads() {
         guest.in.syncPlayer = player;
         guest.Frame(2);
         CHECK(!guest.st.edit && !guest.st.placeStick && !guest.st.importOpen);
-        CHECK(guest.Hover("Edit") && GImGui->HoveredIdIsDisabled);
+        const bool allowed = player>0 && ToolAccess::kGuestStakeRequests;
+        CHECK(guest.Hover("Edit") && bool(GImGui->HoveredIdIsDisabled)==!allowed);
         guest.Button(0,true); guest.Button(0,false);
-        CHECK(!guest.st.edit);
+        CHECK(guest.st.edit==allowed);
         CHECK(PressBottom(guest, "Tracking##btfc") && GImGui->HoveredIdIsDisabled);
         CHECK(!guest.Count(MapEvent::ToggleFollowCurves));
         CHECK(PressBottom(guest, "Next##btnxt") && guest.Count(MapEvent::SelectNext)==1);
         CHECK(guest.Button("###mfile"));
-        CHECK(PressIn(guest,Popup(),"Import##imp") && GImGui->HoveredIdIsDisabled);
-        CHECK(!guest.st.importOpen && !guest.Count(MapEvent::ImportScan));
+        CHECK(PressIn(guest,Popup(),"Import##imp"));
+        CHECK(guest.st.importOpen==allowed && guest.Count(MapEvent::ImportScan)==int(allowed));
+        if (allowed) { guest.st.importOpen=false; guest.Frame(2); CHECK(guest.Button("###mfile")); }
         CHECK(PressIn(guest,Popup(),"Export") && guest.Count(MapEvent::Export)==1);
         guest.Frame(2);
         guest.in.syncPlayer = 0;
+        guest.Frame(2);
+        CHECK(!guest.st.edit);
         CHECK(guest.Button("Edit") && guest.st.edit);
         CHECK(PressBottom(guest, "Tracking##btfc") && GImGui->HoveredIdIsDisabled);
         guest.in.followCurvesOn = true;
@@ -2493,11 +2557,25 @@ static void TestMultiplayerPads() {
     CHECK(r.Button("###pads"));
     std::string text;
     r.Frame(2,&text);
-    CHECK(text.find("Only the host")!=text.npos);
+    CHECK(text.find(ToolAccess::kGuestStakeRequests ? "Guest bake unavailable" : "Only the host")!=text.npos);
     CHECK(PressIn(r,Popup(),"Bake roadway to game pad") && GImGui->HoveredIdIsDisabled);
     CHECK(!r.Count(MapEvent::BakeBank));
     CHECK(PressIn(r,Popup(),"Open snapshot"));
     CHECK(r.Count(MapEvent::DesignSync)==1 && r.log.back().name=="open");
+    if (!ToolAccess::kGuestStakeRequests) return;
+    r.in.guestBake=true; r.Clear();
+    r.Frame(2);
+    if (GImGui->OpenPopupStack.empty()) r.Button("###pads");
+    CHECK(PressIn(r,Popup(),"Bake roadway to game pad") && r.Count(MapEvent::BakeBank)==1);
+    CHECK(r.log.back().nativeBake && !r.log.back().roadSection && !r.log.back().autoDivide);
+    preview.guestBake=true; preview.guestColour=4;
+    r.st.PreviewBake(preview);
+    r.Frame(40);
+    CHECK(!r.st.edit && !r.Hover("Switch to Edit##editGameBake"));
+    CHECK(r.Button("Confirm bake##confirmGameBake4") && r.Count(MapEvent::ConfirmGameBake)==1);
+    CHECK(r.log.back().area==4);
+    CHECK(r.Button("Cancel##cancelGameBake") && !r.st.gameBake);
+
 }
 
 // Red vertices above the map canvas, where the bake messages are drawn.
@@ -2560,6 +2638,43 @@ static void TestBakeRefusalNotice() {
     }
     CHECK(mapview::BakeNotice(std::string(200,'X'),std::string(200,'X'),{},160) ==
           "Bake refused. See the map banner.");
+}
+
+
+#include "../src/guest_bake.h"
+static void TestGuestBakeObservedCopies() {
+    using namespace guest_bake;
+    using R = Result;
+    Progress empty;
+    empty.Submitted(1);
+    CHECK(empty.Observe({},true,2,100)==R::Conflict);
+
+    const Point first{1,2,3}, second{4,5,6};
+    const Stake stakes[]{{18,first,3,0},{19,second,6,0}};
+    const auto one = std::span(stakes).first(1);
+    for (bool initialPad : {false,true}) {
+        Progress run{{first,second},{},initialPad};
+        CHECK(run.Observe({},initialPad,1,10)==R::Ready);
+        run.Submitted(2);
+        CHECK(run.Observe({},initialPad,3,10)==R::Waiting);
+        CHECK(run.Observe(stakes,initialPad,4,10)==R::Conflict);
+        CHECK(run.Observe(one,initialPad,5,10)==R::Waiting);
+        CHECK(run.Observe(one,initialPad,6,10)==R::Ready);
+        run.Submitted(7);
+        const Stake duplicate[]{stakes[0],{18,second,6,0}};
+        CHECK(run.Observe(duplicate,initialPad,8,10)==R::Conflict);
+        const Stake changed[]{{17,first,3,0},stakes[1]};
+        CHECK(run.Observe(changed,initialPad,8,10)==R::Conflict);
+        CHECK(run.Observe(stakes,initialPad,17,10)==R::Unknown);
+        CHECK(run.Observe(stakes,initialPad,8,10)==R::Waiting);
+        CHECK(run.Observe(stakes,initialPad,9,10)==(initialPad ? R::Observed : R::Ready));
+        if (!initialPad) {
+            run.Submitted(10);
+            CHECK(run.Observe(stakes,false,11,10)==R::Waiting);
+            CHECK(run.Observe(stakes,true,20,10)==R::Unknown);
+            CHECK(run.Observe(stakes,true,12,10)==R::Observed);
+        }
+    }
 }
 
 static void TestDirectBake() {
@@ -4390,6 +4505,12 @@ static void TestProfilePanel() {
     text.clear(); r.Frame(1, &text);
     CHECK(text.find(Resolve(ProfileLocked, nullptr).text) != std::string::npos);
     r.in.locked=0; r.in.isMultiplayer=true; r.in.syncPlayer=2;
+    r.Frame(2);
+    r.st.edit=true;
+    r.Frame(2); r.Clear();
+    CHECK(PressIn(r,Named("profileSlip"),"+##profileHeight"));
+    CHECK(r.Count(MapEvent::SetHeight)==int(ToolAccess::kGuestStakeRequests));
+    r.in.followingHost=true;
     readout::standard=true;
     text.clear(); r.Frame(2, &text);
     CHECK(text.find(Resolve(ProfileHost, nullptr).text) != std::string::npos);
@@ -6581,7 +6702,9 @@ static const Case kCases[] = {
     CASE(TestMultiplayerPads),
     CASE(TestAutoDivide),
     CASE(TestDirectBake),
+    CASE(TestGuestBakeObservedCopies),
     CASE(TestBakeRefusalNotice),
+    CASE(TestWindowedMapNotices),
     CASE(TestGroundChange),
     CASE(TestQuantitiesCoverage),
     CASE(TestEarthworkReport),

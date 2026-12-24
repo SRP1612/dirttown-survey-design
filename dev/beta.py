@@ -56,11 +56,19 @@ def inputs():
             if name and (REPO / name).is_file()}
 
 
-def snapshot(work, out, number):
+def enable_debug_recorder(path):
+    """Change only the isolated beta manifest, before hashing or compiling it."""
+    source = path.read_bytes()
+    updated, count = re.subn(rb'(?m)^(name = "playtest mode"\r?\ndefault = )"off"(?=\r?$)',
+                             rb'\1"debug"', source)
+    if count != 1:
+        raise ValueError("Check the playtest mode default before preparing a debug beta.")
+    path.write_bytes(updated)
+
+
+def snapshot(work, out, number, *, debug_recorder=False):
     head = policy.git("rev-parse", "HEAD")
     files = inputs()
-    fingerprint = digest(json.dumps(files, sort_keys=True).encode())
-    revision = f"{number}-{head[:8]}-{fingerprint[:12]}"
     for name, expected in files.items():
         dest = work / name
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -69,6 +77,11 @@ def snapshot(work, out, number):
             raise ValueError(f"Source changed while copying {name}. Try again.")
     if files != inputs() or head != policy.git("rev-parse", "HEAD"):
         raise ValueError("Working inputs changed during the snapshot. Try again.")
+    if debug_recorder:
+        enable_debug_recorder(work / "mod/mod.toml")
+        files["mod/mod.toml"] = digest((work / "mod/mod.toml").read_bytes())
+    fingerprint = digest(json.dumps(files, sort_keys=True).encode())
+    revision = f"{number}-{head[:8]}-{fingerprint[:12]}"
     header = work / "mod/build/beta_build.h"
     header.parent.mkdir(exist_ok=True)
     header.write_text(f'#define SD_BETA_LABEL "  |  BETA {number}"\n'
@@ -77,7 +90,8 @@ def snapshot(work, out, number):
         for name in [*files, "mod/build/beta_build.h"]:
             z.write(work / name, name)
     manifest = tomllib.loads((work / "mod/mod.toml").read_text("utf-8"))
-    return dict(beta=number, revision=revision, version=manifest["version"], head=head,
+    mode = next(s["default"] for s in manifest["setting"] if s["name"] == "playtest mode")
+    return dict(beta=number, revision=revision, version=manifest["version"], head=head, playtest_mode=mode,
                 inputs_sha256=fingerprint, source_sha256=digest((out / "source.zip").read_bytes()),
                 created=datetime.now(timezone.utc).isoformat())
 
@@ -127,7 +141,9 @@ def compile_and_test(work):
     batch(r"mod\tests\run_tests.bat", "run")
 
 
-def welcome(number):
+def welcome(number, mode="off"):
+    recorder = ("Local debug recording starts on for new installations." if mode == "debug"
+                else "Local debug recording is optional and starts off.")
     return f"""Survey and Design | Private beta {number}
 
 Play as you normally would. Tell us what you built or what felt off in #beta-chat.
@@ -157,24 +173,28 @@ Use #beta-bugs. One issue per post. What did you do, what did you expect,
 and what happened? Include {number}, edition, game build and solo, host or guest.
 If you have a clip, a short one around the problem is plenty.
 
-Optional evidence
-Press F8 at the time, wait a few seconds, then Esc > Open Dumps Folder.
-Review the ZIP and journal, then send them in a private Discord DM to
-Stickypow2821 (username: stickypow_2821). Ask for help if a DM does not work.
-Include the local capture time and time zone in your report.
-For multiplayer, matching host and guest captures can help.
+Local debug recorder
+{recorder} Existing settings stay in effect.
+Before launching, check mod_configs\\survey_design.ini in your game folder.
+Set playtest mode = debug to record, or playtest mode = off to opt out.
+Turn it off after testing. This setting can carry over to other builds.
+S&D logs actions, timings and available machine readings locally. No automatic upload.
 
-Optional recorder
-Before launching, set playtest mode = debug in mod_configs\\survey_design.ini.
-Tap Alt+End and release both keys to bookmark an issue and request an F8
-dump with screenshots. Keep playing for five more seconds. If the dump is
-unconfirmed, check Open Dumps Folder before pressing F8 manually.
-The journal is a separate .jsonl file under your output folder's evidence
-directory. Set playtest mode = off when done. Recording stays local.
+Mark a problem with Alt+End
+1. On site, finish typing and tap Alt+End once. Release both keys promptly
+   (within two seconds). Keep the game in focus and play for five more seconds.
+2. S&D marks up to 30 seconds before and five seconds after the tap in the
+   journal. Releasing the keys requests an F8 ZIP with screenshots and game data.
+3. Check Esc > Open Dumps Folder. If the ZIP is missing after a few seconds,
+   press F8 once. If you rebound the shortcut, see Map > Keys F1 > Change keys.
 
-Keep raw files and dump names out of public channels. Check for account IDs, save
-names, paths, screenshots, voices, coordinates and controls before sharing.
-A description on its own is always welcome.
+Optional private evidence
+A description is enough. Include local time and time zone. The matching .jsonl
+journal is separate, in the evidence folder under your S&D output folder
+(normally mod_configs\\survey_design\\evidence). Review both files for account
+IDs, save names, paths, screenshots, coordinates and controls. Keep files and
+dump names out of channels. Send reviewed files only by private Discord DM
+to Stickypow2821 (stickypow_2821). If DMs fail, ask for help without files.
 """
 
 
@@ -197,7 +217,8 @@ def inspect_archive(path, edition, revision):
 
 def package(work, out, info, notes):
     number = info["beta"]
-    instructions = welcome(number)
+    mode = info["playtest_mode"]
+    instructions = welcome(number, mode)
     writers = runpy.run_path(str(work / "dev/release_archives.py"))
     downloads = out / "Downloads"
     downloads.mkdir()
@@ -214,15 +235,25 @@ def package(work, out, info, notes):
             writers["check_contents"](z.namelist(), edition.lower(), beta=True)
         info["dll_sha256"][edition] = inspect_archive(path, edition, info["revision"])
     (downloads / "START-HERE.txt").write_text(instructions, encoding="utf-8")
-    (downloads / "WHATS-NEW.txt").write_text(f"S&D private beta {number}\n\n{notes}\n", encoding="utf-8")
+    tip = ("Debug recording is on for fresh settings. Upgrading? Check playtest mode = debug "
+           "in mod_configs\\survey_design.ini. To mark a problem, tap Alt+End, release both keys "
+           "and play for five more seconds. See START-HERE for opt-out and private reporting.\n\n"
+           if mode == "debug" else "")
+    (downloads / "WHATS-NEW.txt").write_text(f"S&D private beta {number}\n\n{tip}{notes}\n", encoding="utf-8")
     sums = "\n".join(policy.checksums(sorted(downloads.iterdir()))) + "\n"
     (out / "SHA256SUMS").write_bytes(sums.encode())
     info["sums_sha256"] = digest(sums.encode())
     (out / "manifest.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
+    recorder = ("Debug recording starts **on** for fresh settings." if mode == "debug"
+                else "Debug recording is optional and starts off.")
     (out / "discord-draft.md").write_text(
         f"**Survey and Design · Private beta {number}**\n\n{notes}\n\n"
         "Pick one attached ZIP and read START-HERE before installing. Back up your mod, saves, "
         "settings and survey data together and play on a copy.\n\n"
+        f"{recorder} Existing settings stay in effect. Check `playtest mode = debug` "
+        "in `mod_configs\\survey_design.ini` before launch, or use `playtest mode = off` to opt out. "
+        "To mark an issue, **tap Alt+End once, release both keys promptly and keep playing for five seconds**. "
+        "Check Esc > Open Dumps Folder for the F8 ZIP. The journal stays local. See START-HERE for details.\n\n"
         "Play at your own pace. Tell us what you did in #beta-chat, even if everything worked. "
         "Use #beta-bugs for issues. Your build number is on the key card (Ctrl+End by default). "
         "Keep raw files private and review them before uploading. Thanks for helping!\n\n"
@@ -320,9 +351,13 @@ def main(argv):
     options.add_argument("--dropbox", metavar="B001", help="copy verified player files to Beta Downloads")
     options.add_argument("--inbox", action="store_true", help="index private evidence locally")
     parser.add_argument("--notes", type=Path, help="player-facing changes for this build")
+    parser.add_argument("--debug-recorder", action="store_true",
+                        help="default to local debug recording in this new beta only")
     options.add_argument("--new-series", action="store_true",
                          help="advance the main number for the next minor or major feature release")
     args = parser.parse_args(argv)
+    if args.debug_recorder and (args.inbox or args.verify is not None or args.dropbox is not None):
+        parser.error("--debug-recorder is only for preparing a new beta")
     if args.inbox:
         import beta_feedback
         BETA.mkdir(parents=True, exist_ok=True)
@@ -351,7 +386,7 @@ def main(argv):
         out.mkdir()
         with tempfile.TemporaryDirectory(prefix="sd-beta-") as src:
             work = Path(src)
-            info = snapshot(work, out, number)
+            info = snapshot(work, out, number, debug_recorder=args.debug_recorder)
             print("Snapshot", info["revision"], flush=True)
             compile_and_test(work)
             package(work, out, info, notes)

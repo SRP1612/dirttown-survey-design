@@ -2716,6 +2716,14 @@ inline constexpr Message PropRadiusHelp3{{"If In/Out length does not grow, it is
 inline constexpr Message PropRadiusHelp4{{"Entering a Vertical R replaces any manual Length override; 0 makes a sharp grade break.", "\350\276\223\345\205\245\347\253\226\346\233\262\347\272\277\345\215\212\345\276\204\344\274\232\346\233\277\346\215\242\346\211\213\345\212\250\351\225\277\345\272\246\343\200\202\350\276\223\345\205\245 0 \345\217\257\347\233\264\346\216\245\345\217\230\345\235\241\343\200\202"}};
 inline constexpr Message PropManualHelp1{{"Manual transition length (0 to 30 m or 0 to 98.42 ft). Press Enter to force a fixed length directly (replaces Vertical R).", "\346\211\213\345\212\250\350\277\207\346\270\241\351\225\277\345\272\246\357\274\2100 \350\207\263 30 m \346\210\226 0 \350\207\263 98.42 ft\357\274\211\343\200\202\346\214\211 Enter \345\272\224\347\224\250\345\233\272\345\256\232\351\225\277\345\272\246\357\274\214\346\233\277\346\215\242\347\253\226\346\233\262\347\272\277\345\215\212\345\276\204\343\200\202"}};
 inline constexpr Message PropManualHelp2{{"Applies to both ends of a bend (still limited by adjacent segment lengths). 0 keeps a sharp break.", "\345\274\257\351\201\223\344\270\244\347\253\257\345\235\207\351\207\207\347\224\250\346\255\244\351\225\277\345\272\246\357\274\214\344\273\215\345\217\227\347\233\270\351\202\273\350\267\257\346\256\265\351\225\277\345\272\246\351\231\220\345\210\266\343\200\202\350\276\223\345\205\245 0 \345\217\257\347\233\264\346\216\245\345\217\230\345\235\241\343\200\202"}};
+inline constexpr Message GuestBakeSetting{{"Experimental guest bake", "\345\256\236\351\252\214\346\200\247\350\256\277\345\256\242\347\203\230\347\204\231"}};
+inline constexpr Message GuestBakeHelp{{"Allow one short game roadway bake as a guest, with host agreement.", "\347\273\217\344\270\273\346\234\272\345\220\214\346\204\217\345\220\216\357\274\214\345\205\201\350\256\270\350\256\277\345\256\242\347\203\230\347\204\231\344\270\200\346\256\265\350\276\203\347\237\255\347\232\204\346\270\270\346\210\217\351\201\223\350\267\257\343\200\202"}};
+inline constexpr Message UiGuestBakeNotice{{"Experimental guest bake requires host agreement.", "\345\256\236\351\252\214\346\200\247\350\256\277\345\256\242\347\203\230\347\204\231\351\234\200\350\246\201\344\270\273\346\234\272\345\220\214\346\204\217\343\200\202"}};
+inline constexpr Message UiGuestBakeConsent{{"Get host approval for this empty colour. Keep the map open until baking finishes.", "\350\257\267\345\205\210\345\276\201\345\276\227\344\270\273\346\234\272\345\220\214\346\204\217\344\275\277\347\224\250\346\255\244\347\251\272\351\227\262\351\242\234\350\211\262\343\200\202\347\203\230\347\204\231\345\256\214\346\210\220\345\211\215\350\257\267\345\213\277\345\205\263\351\227\255\345\234\260\345\233\276\343\200\202"}};
+inline constexpr Message UiGuestBakeRunning{{"Guest bake in progress. Keep the map open.", "\350\256\277\345\256\242\346\255\243\345\234\250\347\203\230\347\204\231\343\200\202\350\257\267\345\213\277\345\205\263\351\227\255\345\234\260\345\233\276\343\200\202"}};
+inline constexpr Message UiGuestBakeUnresolved{{"Bake outcome unknown. Check with the host and reload the site before another bake.", "\347\203\230\347\204\231\347\273\223\346\236\234\346\234\252\347\237\245\343\200\202\350\257\267\345\205\210\344\270\216\344\270\273\346\234\272\346\240\270\345\256\236\345\271\266\351\207\215\346\226\260\345\212\240\350\275\275\345\267\245\345\234\260\357\274\214\345\206\215\346\254\241\347\203\230\347\204\231\343\200\202"}};
+inline constexpr Message UiGuestBakeFollowing{{"Turn off Auto sync and close the shared design before baking.", "\347\203\230\347\204\231\345\211\215\350\257\267\345\205\263\351\227\255\350\207\252\345\212\250\345\220\214\346\255\245\345\271\266\351\200\200\345\207\272\345\205\261\344\272\253\350\256\276\350\256\241\343\200\202"}};
+inline constexpr Message UiGuestBakeUnavailable{{"Guest bake unavailable. Check the live Game stakes and your session.", "\350\256\277\345\256\242\347\203\230\347\204\231\344\270\215\345\217\257\347\224\250\343\200\202\350\257\267\346\243\200\346\237\245\345\256\236\346\227\266\346\270\270\346\210\217\346\241\251\345\222\214\345\275\223\345\211\215\344\274\232\350\257\235\343\200\202"}};
 inline constexpr Message captions[] = {
     UiHelpAuto,
     UiHelpFixedLength,
@@ -2790,6 +2798,7 @@ inline constexpr Message captions[] = {
     UiMapBakeDesignPadToGamePad,
     UiActionsBakeEntirePadToGameStakes,
     UiBakeBakeNeedsPointsFromOneElement,
+    UiGuestBakeUnresolved,
     UiRejectBakeRefusedSeeTheMapBanner,
     UiMapBakeRoadwaySection,
     UiMapBakeRoadwayToGamePad,
@@ -3020,6 +3029,7 @@ inline constexpr Message captions[] = {
     UiMapEnterTheThroughRoadDirectly,
     UiPropsEnteringAVerticalRReplacesAny,
     UiExtraEscStopsListeningUseSaveTo,
+    UiGuestBakeNotice,
     UiInspectorExportJson,
     UiNoticeExportNoDesignOrSticksTo,
     UiOtherExtendTheOtherEndBeyondThe,
@@ -3056,12 +3066,15 @@ inline constexpr Message captions[] = {
     UiBakeGameStakesWouldBridgeOrMiss,
     UiBakeGameStakesWouldFillThisPad,
     UiBakeGameStakesWouldOpenThisLoop,
+    UiGuestBakeConsent,
     UiRadialGradeBreak,
     UiNoticeGradeBreakSelectARoadPoint,
     UiNoticeGradeBreakSelectARoadPointMore,
     UiRejectGradePutsAHeightOutsideThe,
     UiNoticeGradeRoadNeedsARoadOf,
     UiOtherGradeWithDirtTown,
+    UiGuestBakeRunning,
+    UiGuestBakeUnavailable,
     UiTrackHard,
     UiExtraHeight,
     UiMapHide,
@@ -3649,6 +3662,7 @@ inline constexpr Message captions[] = {
     UiMapTracking,
     UiRejectTransitionsOverlapShortenATransitionOr,
     UiPropsTurnOnManualRoadPathingFor,
+    UiGuestBakeFollowing,
     UiNoticeTurnOffContourTrackingBeforeEditing,
     UiOtherTurnOnRoadCurvesBeforeBaking,
     UiRejectTurnOnRoadCurvesInRoads,

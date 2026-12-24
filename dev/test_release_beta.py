@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -47,6 +48,34 @@ class BetaTests(unittest.TestCase):
         (self.build / "manifest.json").write_text(json.dumps(dict(
             beta="B001", revision=REV, source_sha256=beta.digest(b"private"),
             sums_sha256=beta.digest(sums), dll_sha256=dlls)))
+
+    def test_debug_snapshot_is_isolated_and_fingerprinted(self):
+        manifest = "mod/mod.toml"
+        src = beta.REPO / manifest
+        original = src.read_bytes()
+        with patch.object(beta.policy, "git", return_value="0123abcd"), \
+                patch.object(beta, "inputs", side_effect=lambda: {manifest: beta.digest(original)}):
+            for debug in (False, True):
+                work = self.root / str(debug)
+                info = beta.snapshot(work, self.build, "B001", debug_recorder=debug)
+                with ZipFile(self.build / "source.zip") as archive:
+                    staged = archive.read(manifest)
+                expected = "debug" if debug else "off"
+                self.assertEqual(info["playtest_mode"], expected)
+                self.assertEqual(src.read_bytes(), original)
+                self.assertEqual(info["inputs_sha256"], beta.digest(json.dumps({manifest: beta.digest(staged)}).encode()))
+                parsed = tomllib.loads(original.decode())
+                next(s for s in parsed["setting"] if s["name"] == "playtest mode")["default"] = expected
+                self.assertEqual(tomllib.loads(staged.decode()), parsed)
+                help_text = beta.welcome("B001", expected)
+                self.assertIn("starts on" if debug else "starts off", help_text)
+                for text in ("Alt+End", "five more seconds", "Open Dumps Folder", "playtest mode = off",
+                             "playtest mode = debug", "Existing settings", "private Discord DM"):
+                    self.assertIn(text, help_text)
+
+    def test_debug_override_requires_a_new_beta(self):
+        with patch.object(sys, "stderr", StringIO()), self.assertRaises(SystemExit):
+            beta.main(["--debug-recorder", "--verify", "B001"])
 
     def test_beta_waits_for_background_checks_and_stops_on_failure(self):
         (self.root / "mod/complete").mkdir(parents=True)

@@ -2743,3 +2743,11 @@ PropRadiusHelp3 = { source = "If In/Out length does not grow, it is capped by 'M
 PropRadiusHelp4 = { source = "Entering a Vertical R replaces any manual Length override; 0 makes a sharp grade break.", text = "输入竖曲线半径会替换手动长度。输入 0 可直接变坡。" }
 PropManualHelp1 = { source = "Manual transition length (0 to 30 m or 0 to 98.42 ft). Press Enter to force a fixed length directly (replaces Vertical R).", text = "手动过渡长度（0 至 30 m 或 0 至 98.42 ft）。按 Enter 应用固定长度，替换竖曲线半径。" }
 PropManualHelp2 = { source = "Applies to both ends of a bend (still limited by adjacent segment lengths). 0 keeps a sharp break.", text = "弯道两端均采用此长度，仍受相邻路段长度限制。输入 0 可直接变坡。" }
+GuestBakeSetting = { source = "Experimental guest bake", text = "实验性访客烘焙" }
+GuestBakeHelp = { source = "Allow one short game roadway bake as a guest, with host agreement.", text = "经主机同意后，允许访客烘焙一段较短的游戏道路。" }
+UiGuestBakeNotice = { source = "Experimental guest bake requires host agreement.", text = "实验性访客烘焙需要主机同意。" }
+UiGuestBakeConsent = { source = "Get host approval for this empty colour. Keep the map open until baking finishes.", text = "请先征得主机同意使用此空闲颜色。烘焙完成前请勿关闭地图。" }
+UiGuestBakeRunning = { source = "Guest bake in progress. Keep the map open.", text = "访客正在烘焙。请勿关闭地图。" }
+UiGuestBakeUnresolved = { source = "Bake outcome unknown. Check with the host and reload the site before another bake.", text = "烘焙结果未知。请先与主机核实并重新加载工地，再次烘焙。" }
+UiGuestBakeFollowing = { source = "Turn off Auto sync and close the shared design before baking.", text = "烘焙前请关闭自动同步并退出共享设计。" }
+UiGuestBakeUnavailable = { source = "Guest bake unavailable. Check the live Game stakes and your session.", text = "访客烘焙不可用。请检查实时游戏桩和当前会话。" }

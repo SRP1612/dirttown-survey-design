@@ -2,13 +2,15 @@
 from contextlib import redirect_stdout
 from io import StringIO
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import warnings
-from zipfile import ZipFile
+from zipfile import ZIP_BZIP2, ZIP_DEFLATED, ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compare_stakes as cs
@@ -195,6 +197,220 @@ class CompareStakes(unittest.TestCase):
         self.assertIn("capture evidence", result.stderr)
         self.assertNotIn("private-comparison", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
+
+
+RED = [(1.5, -4.25, 7.02)]
+PAD = [(10, 20, 3), (10.1000004, 26, 3.05999994), (30, 20, 3.5), (30, 26, 3.55999994)]
+
+
+def native(groups, player, tick=500, anchor="(1.00, 2.00)"):
+    """Write what the game writes: all stakes by group, then one mode per occupied group."""
+    text = f"# grade sticks at tick {tick}, player {player}, mark anchor {anchor}\n"
+    for area, (_, rows) in groups.items():
+        text += "".join(f"[[stick]]\narea = {area}\nx = {x:.9g}\nz = {z:.9g}\ny = {y:.9g}\n" for x, z, y in rows)
+    text += "".join(f'[[stick_edit]]\narea = {area}\nop = "{mode}"\n' for area, (mode, _) in groups.items())
+    return text.replace("\n", "\r\n").encode()
+
+
+class CompareRaw(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="PRIVATE-raw-")
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.good = {0: ("road", RED), 3: ("pad", PAD)}
+        self.captures = [(role, self.root / f"PRIVATE_{i}.zip") for i, role in enumerate(("Host", "Guest", "Observer 1"))]
+        for i in range(3):
+            self.dump(i)
+
+    def dump(self, i, groups=None, *, sticks=None, state=None, omit=(), extra=(), compression=ZIP_DEFLATED, **header):
+        # Player, tick and anchor all differ between PCs.
+        header = dict(dict(player=i, tick=500 + 7 * i, anchor=f"({i}.00, -2.00)"), **header)
+        if state is None:
+            state = (f"[world]\ntick {900 + i}\nsite PRIVATE_site\nplayer {header['player']}\n"
+                     f"net_active 1\nsettling 0\n[camera]\n").encode()
+        if sticks is None:
+            sticks = native(self.good if groups is None else groups, **header)
+        members = [("log.txt", b"PRIVATE"), ("state.txt", state), ("sticks.toml", sticks), *extra]
+        with ZipFile(self.captures[i][1], "w", compression) as z, warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            for name, contents in members:
+                if name not in omit:
+                    z.writestr(name, contents)
+
+    def compare(self, captures=None):
+        before = sorted(self.root.rglob("*"))
+        with redirect_stdout(StringIO()) as output:
+            code = cs.compare_raw(captures or self.captures)
+        self.assertNotIn("PRIVATE", output.getvalue())
+        self.assertNotIn("player", output.getvalue().lower())
+        self.assertEqual(before, sorted(self.root.rglob("*")))  # Nothing extracted.
+        return code, output.getvalue()
+
+    def reject(self, reason="", captures=None):
+        with redirect_stdout(StringIO()) as output, self.assertRaises(cs.EvidenceError) as exc:
+            cs.compare_raw(captures or self.captures)
+        self.assertEqual("", output.getvalue())
+        self.assertNotIn("PRIVATE", str(exc.exception))
+        self.assertIn(reason, str(exc.exception))
+
+    def test_agreement_ignores_tick_player_and_anchor(self):
+        code, text = self.compare()
+        self.assertEqual(0, code)
+        self.assertIn("Observer 1: Red 1 stake road, Green 4 stakes pad", text)
+        self.assertIn("RESULT: AGREEMENT", text)
+        self.assertIn("UNKNOWN: stake IDs", text)
+        self.assertEqual(0, self.compare(self.captures[:2])[0])
+
+    def test_each_mismatch_is_named_without_coordinates(self):
+        moved = [(11, 20, 3), *PAD[1:]]
+        raised = [(10, 20, 3.02), *PAD[1:]]
+        for pad, expected in (
+                (("road", PAD), "Green is pad on Host and road on Observer 1"),
+                (("pad", moved), "Green positions differ, 1 only on Host and 1 only on Observer 1"),
+                (("pad", PAD[:3]), "Green positions differ, 1 only on Host and 0 only"),
+                (("pad", raised), "Green heights differ at 1 shared position, by up to 0.02 m"),
+                (("pad", PAD[::-1]), "Green stakes are in a different order")):
+            with self.subTest(expected=expected):
+                self.dump(2, {0: ("road", RED), 3: pad})
+                code, text = self.compare()
+                self.assertEqual(1, code)
+                self.assertIn(expected, text)
+                self.assertIn("MATCH: Guest and Host", text)
+                self.assertEqual(1, text.count("DIFFERENT:"))
+
+    def test_missing_or_recoloured_group(self):
+        self.dump(2, {0: ("road", RED)})
+        code, text = self.compare()
+        self.assertEqual(1, code)
+        self.assertIn("Green has 4 stakes on Host and none on Observer 1", text)
+        self.dump(2, {0: ("road", RED), 4: ("pad", PAD)})
+        self.assertEqual(2, self.compare()[1].count("DIFFERENT:"))
+
+    def test_smallest_float_change_is_a_mismatch(self):
+        self.dump(1, {0: ("road", [(1.5, -4.25, 7.02000046)]), 3: ("pad", PAD)})
+        self.assertEqual(1, self.compare()[0])
+
+    def test_missing_stake_file_is_unknown_not_empty(self):
+        for missing in range(3):
+            with self.subTest(missing=missing):
+                for i in range(3):
+                    self.dump(i, omit=("sticks.toml",) if i == missing else ())
+                code, text = self.compare()
+                self.assertEqual(2, code)
+                self.assertIn("INCONCLUSIVE", text)
+                self.assertIn("UNKNOWN. No sticks.toml", text)
+        for i in range(3):
+            self.dump(i, omit=("sticks.toml",))
+        self.assertEqual(2, self.compare()[0])
+
+    def test_mismatch_outranks_a_missing_file(self):
+        self.dump(1, {0: ("road", RED)})
+        self.dump(2, omit=("sticks.toml",))
+        self.assertEqual(1, self.compare()[0])
+
+    def test_roles_sites_and_sessions(self):
+        for change in (dict(player=0), dict(player=1)):
+            self.dump(2, **change)
+            self.reject()
+        self.reject(captures=[("Host", self.captures[1][1]), ("Guest", self.captures[0][1])])
+        good = b"[world]\ntick 1\nsite PRIVATE_site\nplayer 2\nnet_active 1\nsettling 0\n"
+        for state, reason in ((good.replace(b"PRIVATE_site", b"PRIVATE_other"), "Site names differ"),
+                              (good.replace(b"active 1", b"active 0"), "multiplayer session"),
+                              (good.replace(b"player 2", b"player 3"), "disagree"),
+                              (good * 2, "world record"), (b"PRIVATE", "world record")):
+            with self.subTest(reason=reason):
+                self.dump(2, state=state)
+                self.reject(reason)
+        self.dump(2, omit=("state.txt",))
+        self.reject("no state.txt")
+
+    def test_malformed_stake_records(self):
+        text = native(self.good, 2)
+        cut = text.rindex(b"[[stick_edit]]")
+        for bad in (b"", b"PRIVATE", text.split(b"\n", 1)[1], text[:cut], text[:text.index(b"[[stick_edit]]")], text[:-6],
+                    text + b'[[stick_edit]]\narea = 3\nop = "road"\n', text + b'[[stick_edit]]\narea = 5\nop = "pad"\n',
+                    text.replace(b'"pad"', b'"PRIVATE"'), text.replace(b"area = 3", b"area = 8"),
+                    text.replace(b"area = 0", b"area = false"), text.replace(b"x = 1.5", b"x = nan"),
+                    text.replace(b"x = 1.5", b"x = 1e9"), text.replace(b"x = 1.5", b"x = '1.5'"),
+                    text.replace(b"x = 1.5", b"x = 1.5\nx = 1.5"), text.replace(b"x = 1.5", b"x = 1.5\nid = 4"),
+                    text.replace(b"x = 1.5\r\n", b""), text + b"PRIVATE = 1\n", text.replace(b"x = 1.5", b"x = \xff"),
+                    text.replace(b"x = 1.5", b"x = " + b"[" * 5000), text.replace(b"x = 1.5", b"x = " + b"9" * 5000),
+                    text.replace(b"player 2", b"player " + b"2" * 5000)):
+            with self.subTest(bad=bad[:40]):
+                self.dump(2, sticks=bad)
+                self.reject()
+        self.dump(2, {0: ("road", RED), 3: ("pad", PAD + [PAD[0]])})
+        self.reject("repeats a stake position")
+        self.dump(2, {0: ("road", [(i, 0, 0) for i in range(257)])})
+        self.reject("overfull")
+
+    def test_ambiguous_members(self):
+        for name in ("sticks.toml", "copy/sticks.toml", "copy\\STICKS.TOML", "state.txt"):
+            with self.subTest(name=name):
+                self.dump(2, extra=((name, b"PRIVATE"),))
+                self.reject("ambiguous")
+        self.dump(2, omit=("sticks.toml",), extra=(("../sticks.toml", native(self.good, 2)),))
+        self.reject("ambiguous")
+
+    def test_oversized_and_unsupported_archives(self):
+        self.dump(2, sticks=b" " * (cs.MAX_STICKS + 1))
+        self.reject("size limit")
+        self.dump(2, state=b" " * (cs.MAX_STATE + 1))
+        self.reject("size limit")
+        self.dump(2, extra=[(f"{i}", b"") for i in range(cs.MAX_ENTRIES)])
+        self.reject("too many entries")
+        self.dump(2, compression=ZIP_BZIP2)
+        self.reject("unsupported compression")
+        self.dump(2)
+        with mock.patch.object(cs, "MAX_ZIP", 100):
+            self.reject("size limit")
+        data = self.captures[2][1].read_bytes()
+        end = data.rindex(b"PK\5\6")
+        self.captures[2][1].write_bytes(data[:end] + b"PK\6\7" + bytes(16) + data[end:])
+        self.reject("unsupported directory")
+
+    def test_understated_size_and_corruption(self):
+        path = self.captures[2][1]
+        data = path.read_bytes()
+        entry = data.rindex(b"PK\1\2")  # sticks.toml is written last.
+        path.write_bytes(data[:entry + 24] + (50).to_bytes(4, "little") + data[entry + 28:])
+        self.reject("Observer 1")
+        at = data.index(b"sticks.toml") + 40
+        path.write_bytes(data[:at] + bytes([data[at] ^ 255]) + data[at + 1:])
+        self.reject("Observer 1")
+        for bad in (b"", b"PRIVATE", data[:-30], data[:len(data) // 2]):
+            path.write_bytes(bad)
+            self.reject("Observer 1")
+        path.unlink()
+        self.reject("missing")
+        path.mkdir()
+        self.reject("missing")
+
+    def cli(self, *args):
+        env = dict(os.environ, PYTHONIOENCODING="utf-8")
+        result = subprocess.run([sys.executable, "-I", cs.__file__, *map(str, args)], capture_output=True, text=True, env=env)
+        for text in (result.stdout, result.stderr):
+            self.assertNotIn("PRIVATE", text)
+            self.assertNotIn("Traceback", text)
+        return result
+
+    def test_command_line(self):
+        host, guest, observer = (path for _, path in self.captures)
+        args = ("--host", host, "--guest", guest, "--observer", observer)
+        result = self.cli(*args)
+        self.assertEqual((0, ""), (result.returncode, result.stderr))
+        self.dump(2, {0: ("road", RED)})
+        self.assertEqual(1, self.cli(*args).returncode)
+        observer.write_bytes(b"PRIVATE")
+        result = self.cli(*args)
+        self.assertEqual((2, ""), (result.returncode, result.stdout))
+        self.assertIn("INCONCLUSIVE", result.stderr)
+        for bad in (("--host", host), ("--guest", guest), (*args, "123_456:2"), (*args, "--dumps", self.root),
+                    (*args, f"--PRIVATE={host}"), ("--host",)):
+            with self.subTest(bad=len(bad)):
+                self.assertEqual(2, self.cli(*bad).returncode)
+        self.assertEqual(1, self.cli("--dumps", self.root, host, guest).returncode)
+        self.assertEqual(1, self.cli("--dumps", self.root).returncode)
 
 
 if __name__ == "__main__":

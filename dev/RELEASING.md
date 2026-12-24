@@ -59,7 +59,15 @@ minor or major feature release. The first series starts at `B033`, cut after
    Only work present in the selected checkout enters the snapshot. Compare
    `source.zip` with current inputs before claiming an existing beta is up to date.
    Update [the beta notes](beta-notes.md) for this snapshot, or pass `--notes PATH`.
-   From this checkout run `release.bat beta`. This takes a private copy of working
+   From this checkout run `release.bat beta`. For a private tester build requested
+   with local debug recording on, use `release.bat beta --debug-recorder`.
+   This changes the staged playtest mode before hashing the snapshot. Compare
+   the archived manifest with that single default change in mind. Existing
+   settings still win. Verify fresh debug and saved off in the packaged editions.
+   In the private post and START-HERE, tell testers to tap **Alt+End**, release
+   both keys promptly and play for five seconds, then check **Esc > Open Dumps
+   Folder** before any manual F8. Explain opt-out and private evidence handling.
+   The beta command takes a private copy of working
    inputs, including uncommitted and untracked source files. It compiles and tests
    the plugin, Standalone and Complete in an isolated temporary folder, including
    the native, integration, smoke and disposable install checks. Keep the numbered
