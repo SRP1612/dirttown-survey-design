@@ -2,18 +2,19 @@
 #include "../src/live_vehicles.h"
 #include <cassert>
 #include <cstdio>
+#include <cstring>
 
 namespace {
 using namespace vehicle_markers;
 using ReadPos = void* (*)(double*,uintptr_t);
-struct Machine {
+struct FakeMachine {
     ReadPos* table;
     double x, z;
 };
 static int reads = 0;
 void* PositionAt(double* p, uintptr_t m) {
     ++reads;
-    const auto& v = *reinterpret_cast<Machine*>(m);
+    const auto& v = *reinterpret_cast<FakeMachine*>(m);
     p[0] = v.x; p[1] = 0; p[2] = v.z;
     return p;
 }
@@ -35,8 +36,8 @@ void TestFleet() {
     api.Controlled = Controlled;
     ReadPos vehicle[31]{}, walker[31]{};
     vehicle[30] = walker[30] = PositionAt;
-    Machine me{vehicle,1,2}, other{vehicle,4,5}, bad{vehicle,NAN,4};
-    Machine person{walker,0,0}, guest{walker,0,0};
+    FakeMachine me{vehicle,1,2}, other{vehicle,4,5}, bad{vehicle,NAN,4};
+    FakeMachine person{walker,0,0}, guest{walker,0,0};
     uintptr_t list[]{uintptr_t(&me),uintptr_t(&person),uintptr_t(&guest),uintptr_t(&other),0,uintptr_t(&bad)};
     std::vector<unsigned char> site(b.player+16);
     const auto s = uintptr_t(site.data());
@@ -68,6 +69,15 @@ void TestFleet() {
     put(b.seat+4,2);
     list[0] = 0;
     assert(fleet.Read(s,&api,{0,0},230)->others.size() == 1);
+    // Names come from the loader's own reader. Attached tools and loads are not machines.
+    static const char* id = "";
+    api.MachineName = [](uintptr_t,char* out,int n) { return snprintf(out,size_t(n),"%s",id); };
+    uint64_t at = 1000;
+    auto named = [&](const char* name) { id = name; return fleet.Read(s,&api,{0,0},at += 200); };
+    assert(named("dozer_3")->others[0].kind == Kind::Dozer);
+    assert(named("")->others[0].kind == Kind::Unknown);
+    assert(named("large_loader_2_bucket")->others.empty());
+    assert(named("delivered_volvo_l350h_2")->others[0].kind == Kind::Named);
     put(b.mach+8,uint64_t(4097));
     assert(!fleet.Read(s,&api,{0,0},231));
     dtg::g_b = nullptr;
@@ -85,8 +95,27 @@ int main() {
     assert(frame.Direction(north) && frame.fx == 0 && frame.fz == -1);
     assert(!frame.Direction(invalid) && !frame.Direction(vertical));
     Visible visible{};
-    assert(visible.Add(0,0,1) && !visible.Add(10,8,1) && visible.Add(11,8,1));
-    for (int i = 2; i < Visible::limit; ++i) assert(visible.Add(11*i,0,1));
-    assert(!visible.Add(10000,0,1));
+    assert(visible.Add(0,0,1) && !visible.Add(22,8,1) && visible.Add(23,8,1));
+    assert(visible.marks[0].more == 1 && visible.marks[1].more == 0);
+    for (int i = 2; i < Visible::limit; ++i) assert(visible.Add(23*i,0,1));
+    assert(!visible.Add(10000,0,1) && visible.count == Visible::limit);
+    assert(!visible.Add(1,0,1) && visible.marks[0].more == 2); // still counted when full
+
+    auto kind = [](const char* id) { Machine m; Identify(id,m); return m.kind; };
+    auto name = [](const char* id) { Machine m; Identify(id,m); return std::string_view(m.kind == Kind::Named ? m.name : "?") == id; };
+    assert(kind("hauler") == Kind::Haul && kind("delivered_hauler_12") == Kind::Haul && kind("truck_2") == Kind::Pickup);
+    assert(kind("hooklift") == Kind::Dump && kind("medium_loader") == Kind::Loader && kind("dirtbike_6") == Kind::Bike);
+    for (const char* tool : {"large_loader_bucket","excavator_own_bucket","excavator_2_own_bucket","delivered_pipe_12",
+                             "delivered_pipe_small_2","hooklift_tipper","truck_forward_station","breaker","delivered_planing_bucket"})
+        assert(kind(tool) == Kind::Tool);
+    // A mod keeps its own ID, numbers included. Never a stock name that merely looks alike.
+    for (const char* mod : {"hauler_l60d","excavator_x","dozer_","bulldozer_d11","cat_797","d12_blade","my_bucket"}) assert(kind(mod) == Kind::Named);
+    Machine m;
+    Identify("delivered_volvo_l350h_2",m);
+    assert(!strcmp(m.name,"volvo l350h 2"));
+    Identify("delivered_a_very_long_machine_identifier",m);
+    assert(m.kind == Kind::Named && strlen(m.name) == sizeof m.name - 1 && std::string_view(m.name).ends_with("..."));
+    assert(name("tc100"));
+    for (const char* bad : {"","delivered_","123","_","bad\x01id","caf\xc3\xa9","50%d"}) assert(kind(bad) == Kind::Unknown);
     puts("live vehicle markers OK");
 }

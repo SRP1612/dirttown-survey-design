@@ -9406,6 +9406,7 @@ static void DrawPassControls() {
 }
 
 static mapview::ToolObservation g_debugTools;
+static vehicle_markers::MapFleet g_fleet;                // the map and the minimap share one 8 Hz sample
 static void MapFrame(uintptr_t site, const Hud& h) {
     if (g_mapOpen) {
         double p[3] = {}; const bool have = ml->PlayerPos(site, p) != 0;
@@ -9430,8 +9431,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.survey.slopeReach = g_volParams.maxReach;
         in.design = &g_design; in.aligns = &g_align; in.selected = g_stake;
         in.have = have; in.px = p[0]; in.pz = p[2]; in.heading = h.heading; in.headingOk = h.headingOk;
-        static vehicle_markers::MapFleet fleet;
-        if (have) in.liveVehicles = fleet.Read(site,ml,{p[0],p[2]},GetTickCount64());
+        if (have) in.liveVehicles = g_fleet.Read(site,ml,{p[0],p[2]},GetTickCount64());
         in.e0 = g_e0; in.n0 = g_n0; in.roadHalf = g_roadHalf; in.site = (uint64_t)site;
         // Keep the usual first-open map position unless the wider reference is visible.
         in.left = (h.corner & 1) ? 20.f : 18 + 270 + 12 + (g_keysCard ? kKeysCardW : 520) + 20;
@@ -11276,7 +11276,8 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
     const float height = mode == SlipMode::Minimap ? 218.f : mode == SlipMode::Lite ? 144.f :
                          maxHeight < 720 * k ? 92.f : 124.f;
     minimap::Draw(dl, height, {h.have, h.x, h.z, h.headingOk, h.heading}, h.minimapZoom.Current(), readout::standard,
-                  g_minimapLines ? &g_design : nullptr, g_align, g_map.mapHide, g_map.curves);
+                  g_minimapLines ? &g_design : nullptr, g_align, g_map.mapHide, g_map.curves,
+                  h.have ? g_fleet.Read(site, ml, {h.x, h.z}, GetTickCount64()) : nullptr);
     if (mode == SlipMode::Lite) {
         DrawSlipReadings(dl, h, false);
         if (h.design) DrawSlipGrade(dl, h);

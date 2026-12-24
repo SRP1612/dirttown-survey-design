@@ -67,7 +67,12 @@ struct MapFleet {
                 uintptr_t table = 0;
                 Point pos{};
                 if (!m || m == current || !dtg::Rd(m,&table) || !table || table == walkerTable) continue;
-                if (Position(m,pos)) frame.others.push_back(pos);
+                Machine found;
+                char id[224]{};
+                if (api->MachineName && api->MachineName(m,id,sizeof id) > 0) Identify(id,found);
+                if (found.kind == Kind::Tool || !Position(m,pos)) continue;
+                found.x = pos.x; found.z = pos.z;
+                frame.others.push_back(found);
             }
         }
         return &frame;

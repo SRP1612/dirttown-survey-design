@@ -59,7 +59,7 @@ Upgrading from 0.9.0 also moves the original **Numpad 0** undo shortcut to **Ctr
 | Ctrl+Home | `show hud` | Show or hide the survey slip |
 | Ctrl+Shift+Home | `cycle slip` | Cycle [Full, Lite and Minimap only](GUIDE.md#survey-slip). Cycling shows the next view even when hidden. |
 | Ctrl+= | `minimap zoom in` | With the map closed, zoom the visible [slip minimap](GUIDE.md#survey-slip) in to 25 m across. |
-| Ctrl+- | `minimap zoom out` | Zoom the same view out to 400 m across. |
+| Ctrl+- | `minimap zoom out` | Zoom the same view out to 2 km across. |
 | Ctrl+End | `show keys` | Show or hide the key card |
 | Ctrl+F4 | `area survey` | Capture the original ground (automatic on a site's first load); twice to re-take it; while capturing, stop |
 | Ctrl+PageUp | `radius up` | With no design loaded, a bigger original-ground capture round you (10, 25, 50, 100, 200 m half-width) |

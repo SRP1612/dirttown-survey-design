@@ -6,7 +6,8 @@
 namespace minimap {
 
 inline void Draw(ImDrawList* dl, float height, Position at, Scale scale, bool feet, const stake::Design* design,
-                 const std::vector<align::Alignment>& roads, const slots::Mask& hidden, bool curves) {
+                 const std::vector<align::Alignment>& roads, const slots::Mask& hidden, bool curves,
+                 const vehicle_markers::Snapshot* live = nullptr) {
     using namespace paper;
     const float k = S(), w = ImGui::GetContentRegionAvail().x, h = height * k;
     if (w < 90*k || h < 48*k) return;
@@ -59,6 +60,13 @@ inline void Draw(ImDrawList* dl, float height, Position at, Scale scale, bool fe
         });
     }
 
+    vehicle_markers::Visible fleet;
+    const float mark = 0.78f * k;
+    if (live) {
+        vehicle_markers::Gather(*live, project, a, b, &mid, mark, fleet);
+        vehicle_markers::DrawSymbols(dl, fleet, mark);
+    }
+
     // The dot deliberately has no direction until a heading is available.
     if (at.headingOk && std::isfinite(at.heading)) {
         const double r = at.heading * align::kPi / 180;
@@ -90,6 +98,19 @@ inline void Draw(ImDrawList* dl, float height, Position at, Scale scale, bool fe
         const char* note = truncated ? "Partial design" : "Lines off";
         dl->AddRectFilled(a, {a.x + 12*k + ImGui::CalcTextSize(note).x, a.y + 21*k}, sheet);
         dl->AddText({a.x + 6*k, a.y + 4*k}, kMuted, note);
+    }
+    if (fleet.count && scale.widthM <= 400) {             // farther out only the symbols fit
+        std::vector<ImVec4> avoid{vehicle_markers::Around(mid, 13*k, 13*k), {x - 9*k, a.y, b.x, y + 25*k},
+            {a.x, base - 14*k, left + pitch + 8*k + ImGui::CalcTextSize(label).x, b.y}};
+        if (!design || truncated) avoid.push_back({a.x, a.y, a.x + 110*k, a.y + 21*k});
+        // Outlined text instead of a patch, so the design's lines still show through.
+        vehicle_markers::DrawLabels(fleet, a, b, mark, 12, avoid, [&](ImVec2 p, const char* s) {
+            p = {std::floor(p.x), std::floor(p.y)};
+            const float o = Px(1);
+            for (const ImVec2 d : {ImVec2(-o,0), ImVec2(o,0), ImVec2(0,-o), ImVec2(0,o), ImVec2(-o,-o), ImVec2(o,o), ImVec2(-o,o), ImVec2(o,-o)})
+                dl->AddText({p.x + d.x, p.y + d.y}, sheet, s);
+            dl->AddText(p, IM_COL32(19, 79, 93, 255), s);
+        });
     }
     Frame(dl, a, b, Px(1), kRule);
     dl->PopClipRect();

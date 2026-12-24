@@ -21,6 +21,18 @@ SlipCut = { source = "CUT", text = "需挖" }
 SlipFill = { source = "FILL", text = "需填" }
 SlipTrimmed = { source = "pad trimmed", text = "此处场坪面已裁剪" }
 SlipOutside = { source = "off design", text = "设计范围外" }
+
+FleetMachine = { source = "machine", text = "机械" }
+FleetGrader = { source = "grader", text = "平地机" }
+FleetCompactor = { source = "compactor", text = "压路机" }
+FleetBike = { source = "dirt bike", text = "越野摩托车" }
+FleetTrailer = { source = "trailer", text = "拖车" }
+FleetStation = { source = "forward station", text = "前方补给站" }
+FleetCrusher = { source = "crusher", text = "破碎机" }
+FleetScreener = { source = "screener", text = "筛分机" }
+FleetFeeder = { source = "feeder", text = "给料机" }
+FleetMore = { source = "{0} +{1}", text = "{0} +{1}" }
+
 PadNew = { source = "New pad", text = "新建场坪" }
 PadCorners = { source = "2 corners", text = "对角两点" }
 PadFreeform = { source = "Freeform", text = "自由轮廓" }

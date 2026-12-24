@@ -6691,10 +6691,89 @@ static void TestClipEdge() {
     CHECK(!mapview::ClipEdge(p, q, {0, 0}, {10, 10}));
 }
 
+static void TestFleetMarkers() {
+    using namespace vehicle_markers;
+    Rig r;
+    Snapshot fleet;
+    auto put = [&](double x, double z, const char* id) {
+        Machine m; Identify(id, m); m.x = x; m.z = z; fleet.others.push_back(m);
+    };
+    // on a stick, beside it, in a tight cluster, unnamed, and out of view
+    put(20, 0, "dozer"); put(23, 1, "large_loader_2"); put(24, 1, "delivered_volvo_l350h"); put(24, 1.2, "hauler");
+    put(0, 10, ""); put(5000, 0, "truck");
+    auto vertices = [&] { r.Frame(2); int n = 0; for (auto* w : GImGui->Windows) n += w->DrawList->VtxBuffer.Size; return n; };
+    const int bare = vertices();
+    r.in.liveVehicles = &fleet;
+    const int marked = vertices();
+    CHECK(marked > bare);
+    r.st.annotationOpacity = 0;
+    r.in.liveVehicles = nullptr;
+    const int faded = vertices();
+    r.in.liveVehicles = &fleet;
+    CHECK(vertices() == faded);
+    r.st.annotationOpacity = 1;
+
+    // The stick under a machine is still the thing a click finds, and nothing else changes.
+    r.Clear();
+    r.Click(0, r.Px(20, 0));
+    CHECK(r.hit == 1);
+    r.Clear();
+    r.Click(0, r.Px(0, 10));
+    CHECK(r.hit < 0);
+
+    // Placement at three paper scales, including the cluster.
+    r.Frame();
+    ImGui::NewFrame();
+    ImGui::Begin("##fleet");
+    for (float k : {1.f, 4/3.f, 2.f}) for (double ppm : {0.1, 1., 10., 40.}) {
+        paper::g_k = k;
+        const ImVec2 a(0, 0), b(1000*k, 700*k);
+        const mapview::Proj P{20, 0, ppm, ImVec2(500*k, 350*k)};
+        Visible seen;
+        Gather(fleet, P, a, b, nullptr, k, seen);
+        int stood = seen.count;
+        for (int i = 0; i < seen.count; ++i) stood += seen.marks[i].more;
+        CHECK(stood == (ppm == .1 ? 6 : 5) || ppm == 40.);  // merged, never lost
+        CHECK(ppm > 1 || seen.count <= 3);
+        const ImVec2 stick = P(20, 0);
+        std::vector<ImVec4> avoid{Around(stick, 8*k, 8*k), {stick.x + 8*k, stick.y - 17*k, stick.x + 30*k, stick.y - 2*k}};
+        const auto before = avoid;
+        std::vector<ImVec4> labels;
+        DrawLabels(seen, a, b, k, paper::kSmall, avoid, [&](ImVec2 p, const char* s) {
+            const ImVec2 ts = ImGui::CalcTextSize(s);
+            labels.push_back({p.x, p.y, p.x + ts.x, p.y + ts.y});
+        });
+        CHECK(!labels.empty() && avoid.size() == before.size());
+        for (size_t i = 0; i < labels.size(); ++i) {
+            const auto& l = labels[i];
+            CHECK(l.x >= a.x && l.y >= a.y && l.z <= b.x && l.w <= b.y);
+            for (const auto& o : before) CHECK(!Hits(l, o));
+            for (size_t j = 0; j < i; ++j) CHECK(!Hits(l, labels[j]));
+            for (int j = 0; j < seen.count; ++j)
+                CHECK(!Hits(l, Around(ImVec2(float(seen.marks[j].x), float(seen.marks[j].y)), kHalfW*k, kHalfH*k)));
+        }
+    }
+    paper::g_k = 1;
+    ImGui::End();
+    ImGui::Render();
+
+    const Visible::Mark lone{0, 0, &fleet.others[0], 0}, group{0, 0, &fleet.others[1], 2}, modded{0, 0, &fleet.others[2], 0}, blank{0, 0, &fleet.others[4], 0};
+    CHECK(Name(lone, nullptr).text == "dozer" && Name(group, nullptr).text == "loader +2");
+    CHECK(Name(modded, nullptr).text == "volvo l350h" && Name(blank, nullptr).text == "machine");
+
+    // The wheel reaches both ends of the wider range and stops there.
+    r.Move(r.Mid());
+    for (int i = 0; i < 60; ++i) { ImGui::GetIO().AddMouseWheelEvent(0, -1); r.Frame(); }
+    CHECK(Near(r.st.ppm, .1));
+    for (int i = 0; i < 60; ++i) { ImGui::GetIO().AddMouseWheelEvent(0, 1); r.Frame(); }
+    CHECK(Near(r.st.ppm, 80));
+}
+
 struct Case { const char* name; void (*run)(); };
 #define CASE(f) {#f, f}
 // Every case builds its own Rig, so native_tests.py can run them in separate processes.
 static const Case kCases[] = {
+    CASE(TestFleetMarkers),
     CASE(TestRadialLayout),
     CASE(TestNearestProjectEnd),
     CASE(TestInsertOnClosingLeg),
