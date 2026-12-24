@@ -2,7 +2,7 @@
 
 ## Hotfix and tweaks batch · B033.8
 
-B033.8 on local branch `hotfix/1.3.0.1` for Steam public 27535554. It holds everything from B033.7 plus the tweaks the owner approved on 24 December.
+`B033.8-778f3ff3-c9e443d7fe63` on local branch `hotfix/1.3.0.1` for Steam public 27535554. It holds everything from B033.7 plus the tweaks the owner approved on 24 December.
 
 - **DT-0235** Ctrl+Num6, the More menu and a new **Bake road** wheel wedge open the Pads preview. Only **Confirm bake** plants. The shared preview in one sidebar is still open.
 - **Bake help (DT-0312)** Four steps in Pads, English and Chinese. Guest bake notices are translated.
