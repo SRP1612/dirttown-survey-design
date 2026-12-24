@@ -1,5 +1,18 @@
 # Survey and Design handoff · 24 December 2026
 
+## 1.3.0.1 hotfix candidate · B033.7
+
+`B033.7-ac7fdf84-2ddd290489fe` on local branch `hotfix/1.3.0.1` (fixes in `b81f7c3`) for Steam public 27535554. Contains four cards:
+
+- **DT-0287** Guest road splits are refused before any request. Host and solo splits are unchanged.
+- **DT-0286** Any guest edit that stops partway locks guest editing until reload. A stopped move names the stake that may be duplicated.
+- **DT-0295** The "Bake road sections" Undo step is translated.
+- **DT-0300** Smoother limiter on slopes, an Off mode, Alt+T and Alt+Y (`3740a41`).
+
+Offline only: the beta gate passed in all three editions with 81 native tests. Crew Lab passed 141 guest cases on a simulated vanilla host, plus the disabled-requests run. The map visual check matched 12 of 12.
+
+**Owner route.** On a copied solo save, hold boom and arm along a steep road near grade in Hard, then Soft. Try Alt+T and Alt+Y. Decide whether the catching is gone. The guest fixes need a second PC and stay open. Not installed, pushed or shared. The version number is still 1.3.0.0 until a release is authorized.
+
 ## 1.3.0.0 published on 24 December 2026
 
 [GitHub Latest](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.3.0.0) and the [website](https://srp1612.github.io/dirttown-survey-design/) shipped from `59d209f`. Express passed with zero failures or warnings, including offline smoke tests in all three editions on Steam public 27535554. All five GitHub assets match the [reviewed SHA-256 hashes](signoff/1.3.0.0.md). Complete includes Mod Loader 4.1.1. Verified all 124 website files including the English PDF.
