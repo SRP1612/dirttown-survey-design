@@ -16,7 +16,16 @@ B033.8 on local branch `hotfix/1.3.0.1` for Steam public 27535554. It holds ever
 
 Offline only: 81 native tests, both integration suites, standalone smoke and Crew Lab passed. The visual check changed in all 12 pictures because of the marker merge. The new pictures were reviewed and accepted. At the furthest map zoom contours look blocky.
 
-**Owner route.** Use a copied solo save. Follow [the beta notes](beta-notes.md). Guest changes need a second PC and stay open. Nothing is installed, pushed or shared. The version number is still 1.3.0.0 until a release is authorized. DT-0306 waits for the owner.
+**Owner route.** Use a copied solo save.
+
+1. Select a banked road point and press Ctrl+Num6. Nothing plants. Read Pads > How baking works, then confirm, check the grid and undo. Repeat from Bake road on the second wheel page.
+2. Try a bake that is refused and tap Alt+End. Both messages stay readable and clear of the legend.
+3. Raise a point on one road, walk past its end and press Alt+P. Undo it.
+4. Turn Layers > Lines off and on. Zoom the minimap out and check the vehicle markers.
+5. Hold boom and arm along a steep road near grade in Hard, then Soft. Try Alt+T and Alt+Y.
+6. Set Coverage wait to 20, drive the blade off the road and return.
+
+Guest changes need a second PC and stay open. Nothing is installed, pushed or shared. The version number is still 1.3.0.0 until a release is authorized. DT-0306 waits for the owner.
 
 ## 1.3.0.0 published on 24 December 2026
 
