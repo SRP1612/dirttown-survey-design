@@ -53,6 +53,7 @@ figcaption {font-size:.9em; color:#554337}
   figure, table {break-inside:avoid}
   .fig-link {display:contents}
   img {max-height:5.8in}
+  img[src="images/selection_folded_zh.png"] {max-height:2.35in}
   img[src="images/section_two_roads.png"] {max-height:1.36in}
   figure:has(img[src*="section_"]) {margin:.45em 0; padding:.35em}
 }

@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Survey and Design for Dirt Town · 1.2.0.0</title>
-<meta name="description" content="Plan a haul road in Dirt Town without moving your game stakes. Fit a fork, join a yard and check cut and fill on the contour map.">
+<title>Survey and Design for Dirt Town · 1.3.0.0</title>
+<meta name="description" content="Choose Game stakes or S&amp;D points in Dirt Town. Lay out your first pad, draw a road and bake it into wooden stakes for Hold Grade.">
 <link rel="canonical" href="https://srp1612.github.io/dirttown-survey-design/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Survey and Design for Dirt Town">
-<meta property="og:description" content="Plan roads and pads on a contour map, compare grades and check how much dirt is left to move in Dirt Town.">
+<meta property="og:description" content="See why Dirt Town has two ways to lay out a road. Compare six design points with 90 wooden stakes and learn when to bake.">
 <meta property="og:url" content="https://srp1612.github.io/dirttown-survey-design/">
 <meta property="og:image" content="https://srp1612.github.io/dirttown-survey-design/images/hero_thumb.jpg">
 <meta property="og:image:width" content="1200">
@@ -40,22 +40,31 @@ a{color:inherit}
 kbd{font:600 13px/1 Inter,sans-serif;background:var(--soil2);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:3px 6px;white-space:nowrap}
 .band{padding-block:clamp(36px,5vw,80px);padding-inline:max(5vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
-.hero{background:var(--soil);color:#f5efe6}
-.hero .wrap{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:clamp(20px,4vw,56px);align-items:center}
-.hero p.lede{font-size:19px;color:#e7dccd;margin-top:18px}
-.hero .tag{color:var(--yellow);font-size:clamp(20px,2.4vw,26px);font-family:Archivo,sans-serif;font-weight:800;margin-top:14px;line-height:1.2}
-.hero figure{margin:0}
-.hero .eyebrow{font-size:14px;letter-spacing:.1em;text-transform:uppercase;color:var(--yellow);font-weight:600;margin-bottom:16px}
-.hero .secondary{margin-top:18px;display:flex;flex-wrap:wrap;gap:8px 22px;font-size:15px}
-@media(max-width:480px){.hero .btn{width:100%;justify-content:center}.hero .secondary{gap:8px 14px;font-size:14px}}
-.hero .secondary a:hover,.compare a:focus-visible{color:var(--yellow)}
+.hero{background:var(--soil);color:#f5efe6;padding-block:0}
+.mast{display:flex;align-items:center;justify-content:space-between;gap:10px 24px;flex-wrap:wrap;padding-block:18px;border-bottom:1px solid #564638}
+.mast strong{font:800 20px Archivo,sans-serif;color:var(--yellow)}
+.mast nav{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap;font-size:15px}
+.mast a,.hero p a{font-weight:600;text-underline-offset:4px}
+.mast a:hover,.hero p a:hover{color:var(--yellow)}
+.intro{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(24px,4vw,56px);align-items:center;padding-block:clamp(28px,4vw,64px)}
+.hero h1{margin-bottom:22px;text-wrap:balance}
+.hero .eyebrow{font-size:14px;letter-spacing:.1em;text-transform:uppercase;color:var(--yellow);font-weight:600;margin-bottom:12px}
+.hero p{color:#e7dccd}
+.hero p strong{color:white}
+.hero p a{white-space:nowrap}
+.hero kbd,.pro kbd{background:#413427;border-color:#806d59;color:white}
+.hero .hint{font-size:14px;margin:16px 0 0;max-width:none}
+.hero .btn:hover{background:#ffe16b;color:#1b1408}
+@media(max-width:480px){.hero .btn{flex:auto;justify-content:center;padding-inline:12px}.mast nav{font-size:14px;column-gap:14px}}
 .compare{margin:0;padding:0;border:0}
-.compare legend{padding:0 0 10px;color:#f5efe6;font-weight:600}
+.compare legend{padding:0 0 10px;font-weight:600}
 .compare input{position:absolute;opacity:0;width:1px;height:1px}
-.compare label{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:0 4px 12px 0;border-radius:5px;padding:6px 14px;border:1px solid #ab9782;cursor:pointer;font-weight:600;font-size:clamp(14px,2vw,16px)}
+.compare label{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:0 4px 12px 0;border-radius:5px;padding:6px 14px;border:1px solid #948571;cursor:pointer;font-weight:600;font-size:clamp(14px,2vw,16px)}
 .compare input:checked+label{background:var(--yellow);border-color:var(--yellow);color:#1b1408}
-.compare input:focus-visible+label{outline:3px solid white;outline-offset:3px}
-#stakes:checked~.points-view,#points:checked~.stakes-view{display:none}
+.compare input:focus-visible+label{outline:3px solid var(--ink);outline-offset:3px}
+.compare input:first-of-type:checked~figure:last-of-type,
+.compare input:last-of-type:checked~figure:first-of-type{display:none}
+.hero .compare input:focus-visible+label{outline-color:white}
 .compare .shot{width:100%}
 .compare img{width:100%}
 .hero .shot:focus-visible{outline-color:var(--yellow)}
@@ -69,12 +78,20 @@ kbd{font:600 13px/1 Inter,sans-serif;background:var(--soil2);border:1px solid va
 .btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
 .btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:6px;font-weight:600;text-decoration:none;border:2px solid var(--yellow)}
 .btn.main{background:var(--yellow);color:#1b1408}
-.btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
-.facts{background:var(--yellow);color:#1b1408}
-.facts .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 32px}
-.facts b{display:block;font-family:Archivo,sans-serif;font-size:22px;line-height:1.15}
-.facts span{font-size:15px}
-.facts.band{padding-block:26px}
+.btn:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.hero .btn:focus-visible{outline-color:white}
+.lessons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px clamp(24px,4vw,56px)}
+.lessons article:target{border-color:var(--yellow)}
+.lessons article{display:flex;flex-direction:column;border-top:4px solid var(--clay);padding-top:18px}
+.lessons figure{margin-top:auto;padding-top:12px}
+.lessons h2{font-size:clamp(26px,3vw,34px)}
+.lessons ol{margin-block:0 8px}
+.lessons li:first-child{border:0}
+.lessons a,#bake a{font-weight:600;text-underline-offset:3px}
+#bake .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)}
+#bake .alternative{margin-top:20px;border-left:4px solid var(--clay);padding-left:16px}
+#bake .alternative p:last-child{margin:0}
+#highlights{border-top:6px solid var(--yellow)}
 .nav{background:var(--bg);position:sticky;top:0;z-index:3;display:flex;gap:6px 22px;flex-wrap:wrap;font-weight:600;font-size:15px;padding-block:14px;border-bottom:1px solid var(--line)}
 .nav .scroll{display:flex;gap:22px;overflow-x:auto;scrollbar-width:thin}
 .nav a{flex:none;white-space:nowrap;text-decoration:none;color:var(--mute);padding:8px 0}
@@ -118,7 +135,6 @@ code{overflow-wrap:anywhere}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;margin-top:22px;counter-reset:s}
 .steps div{border-top:4px solid var(--clay);padding-top:12px}
 .steps div::before{counter-increment:s;content:counter(s);font:800 34px/1 Archivo,sans-serif;color:var(--clay);display:block;margin-bottom:6px}
-#start figure{max-width:916px;margin:20px auto 0}
 .gal{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px;margin-top:20px}
 .gal figure{flex:0 0 min(78vw,620px);scroll-snap-align:start;margin:0}
 .galhead{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
@@ -132,76 +148,181 @@ code{overflow-wrap:anywhere}
 .pro p{overflow-wrap:anywhere}
 .pro .num{color:var(--yellow)}
 footer{padding-block:28px;font-size:14px;color:var(--mute)}
-@media(max-width:860px){.hero .wrap,.feat .wrap,.feat.flip .wrap{grid-template-columns:minmax(0,1fr)}.feat.flip .txt{order:0}}
+@media(max-width:860px){.intro,.lessons,#bake .wrap,.feat .wrap,.feat.flip .wrap{grid-template-columns:minmax(0,1fr)}.feat.flip .txt{order:0}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
 
-<header class="hero band">
-  <div class="wrap">
+<header class="hero band" id="points-guide">
+  <div class="wrap mast">
+    <strong>Survey and Design 1.3.0.0</strong>
+    <nav aria-label="Resources">
+      <a href="#highlights">What’s new</a>
+      <a href="GUIDE.html">Guide</a>
+      <a href="#install">Install</a>
+      <a href="#upgrade">Upgrade</a>
+      <a href="https://www.nexusmods.com/dirttown/mods/397?tab=files" aria-label="Nexus downloads">Nexus ↗</a>
+    </nav>
+  </div>
+  <div class="wrap intro">
     <div>
-      <div class="eyebrow">Dirt Town &nbsp; / &nbsp; 1.2.0.0</div>
-      <h1>Survey and Design</h1>
-      <p class="tag">Every work site needs STD.</p>
-      <p class="lede">With Survey To Design, you can fit a haul road around a yard, check the climb and see whether a truck can make the bend. Follow the coloured road from the cab, then see how much dirt is left to move.</p>
-      <p><strong>Game stakes</strong> edits the wooden stakes in your save. Use it for Hold Grade and multiplayer. <strong>S&amp;D points is experimental and solo only.</strong> It starts blank and saves separately. Switch with <kbd>Ctrl+F6</kbd> to see your stakes again.</p>
-      <p><strong>Old save?</strong> <a href="#upgrade">Back up both layouts</a> and test a copy. Restoring the save alone can leave a newer project on older ground.</p>
+      <div class="eyebrow">Dirt Town &nbsp; / &nbsp; Getting started</div>
+      <h1>Place stakes on a friend’s server</h1>
+      <p><strong>Experimental in 1.3.</strong> Your host can keep playing plain Dirt Town. Use S&amp;D to request a wooden stake, then check it together. <a href="#highlights">Read the precautions first</a>.</p>
+      <p>Start with <strong>Game stakes</strong> for Hold Grade or multiplayer. You edit the wooden stakes in your save. You can <a href="#start">make a level pad</a> or build and bake a whole road here.</p>
+      <p>Use <strong>S&amp;D points</strong> to <a href="#radial">try another route</a> without moving a single stake. This experimental solo mode saves your design in a separate project.</p>
+      <p>Happy with the route? Bake it into wooden stakes for Hold Grade. Still tweaking the bends? Try S&amp;D tracking directly on the design.</p>
       <div class="btns">
-        <a class="btn main" href="#radial">Try the radial menu</a>
-        <a class="btn" href="GUIDE.html">Open the 1.2 guide</a>
+        <a class="btn main" href="quick-start.html">Getting Started · Your first road</a>
+        <a class="btn" href="#bake">Bake a road</a>
+        <a class="btn" href="Survey-and-Design-1.3.0.0.pdf" download>Download PDF guide</a>
       </div>
-      <div class="secondary">
-        <a href="https://www.nexusmods.com/dirttown/mods/397?tab=files">Nexus downloads</a>
-        <a href="https://github.com/SRP1612/dirttown-survey-design">GitHub</a>
-        <a href="https://discord.gg/euJyEn5FG">Discord</a>
-        <a href="zh-CN-review.html"><span lang="zh-CN">校对简体中文</span> · Review Chinese translations</a>
-      </div>
+      <p class="hint">Using an old save? <a href="#upgrade">Back up both layouts</a> and test a copy first.</p>
     </div>
     <fieldset class="compare">
-      <legend>Compare layouts on Flower Hill</legend>
-      <input id="stakes" type="radio" name="source"><label for="stakes">Game stakes</label>
-      <input id="points" type="radio" name="source" checked><label for="points">S&amp;D points</label>
-      <figure class="stakes-view">
-        <img src="images/sd_source_stakes.jpg" alt="Flower Hill with Game stakes highlighted on the survey slip and wooden stakes across the slope" width="1900" height="1068">
-        <figcaption>Game stakes · The eight wooden stakes belong to the game save. Dirt Town’s Hold Grade uses this layout.</figcaption>
+      <legend>Compare the same hillside</legend>
+      <input id="stakes" type="radio" name="source" checked><label for="stakes">Game stakes</label>
+      <input id="points" type="radio" name="source"><label for="points">S&amp;D points</label>
+      <figure>
+        <img src="images/sd_source_stakes.jpg" alt="Flower Hill with Game stakes highlighted on the survey slip and wooden stakes across the slope" width="1900" height="1068" fetchpriority="high">
+        <figcaption>Flower Hill · Hold Grade follows these eight wooden stakes. Choose S&amp;D points above to see a second route across the same slope.</figcaption>
       </figure>
-      <figure class="points-view">
-        <img src="images/sd_source_points.jpg" alt="Flower Hill with S&amp;D points highlighted and the coloured edges of road R01 visible beside the wooden stakes" width="1900" height="1068" fetchpriority="high">
-        <figcaption>S&amp;D points · Follow the coloured edges of R01. The wooden stakes are still in the grass. This road lives in a separate solo project.</figcaption>
+      <figure>
+        <img src="images/sd_source_points.jpg" alt="Flower Hill with S&amp;D points highlighted and the coloured edges of road R01 visible beside the wooden stakes" width="1900" height="1068">
+        <figcaption>Flower Hill · The coloured edges show road R01. Look in the grass and you’ll still see the wooden stakes.</figcaption>
       </figure>
+      <p class="hint">Stow <strong>Grade Sticks</strong>. Press <kbd>Ctrl+M</kbd> and check <strong>Design source</strong>. In solo play, <kbd>Ctrl+F6</kbd> switches layouts without copying them. A blank first project is normal. Switch back to see your stakes.</p>
     </fieldset>
   </div>
 </header>
 
-<section class="facts band" aria-label="At a glance">
-  <div class="wrap">
-    <div><b>Survey and Design 1.2.0.0</b><span><a href="https://www.nexusmods.com/dirttown/mods/397?tab=files">Nexus downloads</a> · <a href="#upgrade">Upgrading?</a></span></div>
-    <div><b>Choose your install</b><span><a href="#install">Standalone or Complete?</a></span></div>
-    <div><b>Dirt Town 0.2.0</b><span>Public build 8bc760ee0dcf</span></div>
-    <div><b>Experimental tools</b><span><a href="#testing">Experimental features and build notes</a></span></div>
-  </div>
-</section>
-
 <nav class="band nav" aria-label="Sections" style="padding-block:6px">
   <div class="wrap scroll">
-    <a href="#highlights">What’s new</a><a href="#radial">Quick start</a><a href="#start">First pad</a><a href="#project">S&amp;D points</a><a href="#fork">Junctions</a><a href="#map">Map editor</a><a href="#curves">Road design</a><a href="#dig">Dig to grade</a><a href="#dirt">Volumes</a><a href="#share">Sharing</a><a href="#galt">Gallery</a><a href="#upgrade">Upgrade</a><a href="#install">Install</a><a href="GUIDE.html">Guide ↗</a>
+    <a href="#points-guide">Point systems</a>
+    <a href="#bake">Baking</a>
+    <a href="#first-jobs">First jobs</a>
+    <a href="#highlights">What’s new</a>
+    <a href="#project">More tools</a>
+    <a href="#dig">Dig to grade</a>
+    <a href="#dirt">Volumes</a>
+    <a href="#share">Sharing</a>
+    <a href="#galt">Gallery</a>
+    <a href="#install">Install</a>
+    <a href="GUIDE.html">Guide ↗</a>
   </div>
 </nav>
 
 <main>
+<section class="feat alt band" id="bake">
+  <div class="wrap">
+    <div class="txt">
+      <div class="num">From design to Hold Grade</div>
+      <h2>Bake a road into wooden stakes</h2>
+      <p>Baking plants wooden stakes along both edges of your road to make a game pad. Anyone on site can use Hold Grade on it, even without the mod. If you change the road later, the stakes keep their old heights.</p>
+      <ol class="pts">
+        <li><b>Pick a road</b>On a solo site, open the map with <kbd>Ctrl+M</kbd>. Turn on <strong>Road curves</strong> and leave one game colour empty and unlocked. In <strong>S&amp;D points</strong>, select a point on an open road with no joins. In <strong>Game stakes</strong>, select a road with at least three sticks.</li>
+        <li><b>Preview the pad</b>Choose <strong>Pads → Bake roadway to game pad</strong>. Check the colour and stake count. <a href="images/bake_orange_bend.png" data-still="A different bend. Orange marks extra ground inside the curve that Hold Grade may cut or fill.">Orange shading</a> marks extra ground the game may grade. If it crosses ground you want to keep, cancel and try a shorter section.</li>
+        <li><b>Plant and check</b>In View, choose <strong>Switch to Edit</strong>. Choose <strong>Confirm bake</strong> to plant the stakes. Dirt Town can autosave them. Check the grid inside the bend, then select the baked colour for Hold Grade. <kbd>Ctrl+Z</kbd> in Game stakes undoes a fresh bake.</li>
+      </ol>
+      <p><a href="GUIDE.html#plant-a-project-pad-as-game-stakes">Bake a section or pad</a> · <a href="GUIDE.html#bake-a-game-stakes-road">Rebake a Game stakes road</a></p>
+    </div>
+    <div>
+      <fieldset class="compare">
+        <legend>One bend, before and after baking</legend>
+        <input id="before" type="radio" name="bake" checked><label for="before">6 design points</label>
+        <input id="after" type="radio" name="bake"><label for="after">90 game stakes</label>
+        <figure>
+          <img src="images/bake_before.jpg" alt="Blue road design on grass beside an orange truck" width="1920" height="1080">
+          <figcaption class="cap">Before · Six S&amp;D points define the blue bend. Watch the grass beside the orange truck as you switch views.</figcaption>
+        </figure>
+        <figure>
+          <img src="images/bake_after.jpg" alt="Red-topped stakes along both edges of the same bend beside the truck" width="1920" height="1080">
+          <figcaption class="cap">After · Two rows of red-topped stakes follow the road edges. Check where the game grid cuts across the grass inside the bend.</figcaption>
+        </figure>
+      </fieldset>
+      <div class="alternative" id="tracking">
+        <h3>Track the road without baking</h3>
+        <p>Still adjusting the bank? Try <a href="GUIDE.html#sd-contour-tracking-ctrlt">S&amp;D Contour Tracking</a> on a practice site. This experimental solo tool follows your design directly.</p>
+        <p>Enable <strong>Road curves</strong> and <strong>S&amp;D tracking</strong> in Settings. Select a road point in <strong>S&amp;D points</strong>. Stop the dozer with the blade centre over the road and check <strong>GAME HOLD OFF</strong>.</p>
+        <p><strong>The blade can move immediately.</strong> Press <kbd>Ctrl+T</kbd> and <a href="#dig">check the mode on the slip</a>. Press again and confirm <strong>OFF</strong> before repositioning.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="first-jobs" aria-label="First jobs on a new solo site">
+  <div class="wrap lessons">
+    <article id="start">
+      <div class="num">Game stakes · On the map</div>
+      <h2>Make a level pad in two clicks</h2>
+      <p>On a new solo site, stow <strong>Grade Sticks</strong>. Open the map with <kbd>Ctrl+M</kbd> and choose <strong>Game stakes</strong>.</p>
+      <ol class="pts">
+        <li>Choose <strong>Edit → Draw → New pad</strong>. Check for an empty colour, choose <strong>2 corners</strong> and set Height to <strong>Level</strong>.</li>
+        <li>Click where the ground is at the height you want. Move diagonally to preview cut and fill. Right-click to cancel or click the opposite corner to plant four stakes. Dirt Town can autosave them.</li>
+        <li>Close the map and walk to the low corner. Show the survey slip with <kbd>Ctrl+Home</kbd>. Read <strong>HERE</strong> to see how much dirt to add. <a href="GUIDE.html#your-first-level-pad">Check your grade</a>.</li>
+      </ol>
+      <figure class="replay">
+        <video controls muted playsinline preload="none" poster="media/pad.jpg" width="1904" height="1072" aria-label="Placing a level pad with two opposite corners" aria-describedby="pad-film">
+          <source src="media/pad.mp4" type="video/mp4">
+          <a href="media/pad.mp4">Open the pad placement video</a>
+        </video>
+        <figcaption class="cap" id="pad-film">1.5× speed · The second click plants all four corners of a 30 × 12 m pad. <a href="images/first_pad_edit.jpg" data-still="B4 selected at the upper left of the blue pad. Its height is 7.58 m and the ground is at 3.73 m.">Check the height at B4</a> to see why it needs 3.85 m of fill.</figcaption>
+      </figure>
+    </article>
+    <article id="radial">
+      <div class="num">S&amp;D points · Experimental solo</div>
+      <h2>Lay out a road on foot</h2>
+      <p>Stow <strong>Grade Sticks</strong>. They always edit wooden stakes. Open the map with <kbd>Ctrl+M</kbd>, choose <strong>S&amp;D points</strong> and close the map.</p>
+      <ol class="pts">
+        <li>Stand where the road starts. Hold <kbd>R</kbd>, point to <strong>Place</strong> and release. Click <strong>New</strong> on the second wheel.</li>
+        <li>Walk a few metres. Repeat <strong>Place</strong> and click the road you just started. Each point lands at your feet. Add a third point to make a bend. Press <kbd>Ctrl+F3</kbd> if the road is hidden.</li>
+        <li>Hold <kbd>R</kbd> over a point. Scroll in the centre to <strong>Road tools</strong>, hover over <strong>Leg width</strong> and scroll down to narrow that stretch. <a href="#bake">Try a bake preview</a>.</li>
+      </ol>
+      <p>Before widening a bend, <a href="GUIDE.html#check-a-turn-before-widening-the-road">check the turning radius</a>. <a href="quick-start.html#turn">Watch the experimental trailer preview</a> or <a href="quick-start.html#ramp">smooth a steep approach</a>.</p>
+      <figure class="replay">
+        <video controls muted loop playsinline preload="none" poster="media/road-tools.jpg" width="1280" height="720" aria-label="Switching to Road tools and narrowing the leg to point 4" aria-describedby="leg-film">
+          <source src="media/road-tools.mp4" type="video/mp4">
+          <a href="media/road-tools.mp4">Open the radial menu video</a>
+        </video>
+        <figcaption class="cap" id="leg-film">The leg to point 4 narrows from 24.02 ft to 15.81 ft. Scrolling over a setting changes a value immediately, so use Ctrl+Z to undo it. <a href="GUIDE.html#on-foot-radial-menu">See all radial controls</a>.</figcaption>
+      </figure>
+    </article>
+  </div>
+</section>
+
 <section class="feat alt band" id="highlights">
   <div class="wrap">
     <div class="txt">
-      <div class="num">1.2.0.0 · What’s new</div>
-      <h2>Follow the road on the minimap</h2>
+      <div class="num">24 December 2026 · Experimental multiplayer</div>
+      <h2>What’s new in 1.3.0.0</h2>
+      <h3>Place a stake even when the host plays without S&amp;D</h3>
+      <ol class="pts">
+        <li><b>Agree on a colour</b>Ask the host to back up the site first. Put away Grade Sticks.</li>
+        <li><b>Work in your own view</b>Open <kbd>Ctrl+M</kbd> → Game stakes. In File, turn off Auto sync and close any snapshot.</li>
+        <li><b>Try one stake</b>Choose Edit and place a point. Ask the host to check the position and height before placing more.</li>
+      </ol>
+      <p><strong>Interrupted moves can duplicate stakes. Interrupted road splits can lose a stake.</strong> Stop and compare both PCs before retrying. Placement has passed simulation. Live multiplayer confirmation is pending. <a href="GUIDE.html#guest-experience">Guest editing and recovery</a></p>
+    </div>
+    <div class="shots">
+      <figure>
+        <a href="quick-start.html#turn"><img src="media/start-turn.jpg" width="800" height="462" alt="A haul truck and trailer preview on a 12 m bend"></a>
+        <figcaption class="cap"><strong>Also new · Experimental turn guide.</strong> This solo example shows the trailer cutting inside the bend. <a href="quick-start.html#turn">Watch the radius change from 5 m to 12 m</a>. Allow extra room and check by driving.</figcaption>
+      </figure>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="txt">
+      <h2>Zoom in on your route</h2>
+      <p>With the survey slip visible and map closed, press <kbd>Ctrl+=</kbd> or <kbd>Ctrl+-</kbd> to change the minimap scale.</p>
+      <h3>Follow the road on the minimap</h3>
       <p>Close the map and press <kbd>Ctrl+Shift+Home</kbd> to cycle through three <a href="GUIDE.html#survey-slip">survey slip views</a>, on foot or in the cab.</p>
       <ul class="pts">
         <li><b>Full</b>Check your coordinates, design source and selected point below the minimap.</li>
         <li><b>Lite</b>Keep elevation and heading in sight. With a design loaded, read <strong>HERE</strong> to see how much to cut or fill under you.</li>
         <li><b>Minimap only</b>Clear the readings for a taller view of nearby roads and pads. Press the shortcut again to return to Full.</li>
       </ul>
-      <p><kbd>Ctrl+Home</kbd> hides and restores your current view.</p>
+      <p><kbd>Ctrl+Home</kbd> hides and restores your current view. <a href="https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.3.0.0">Full release notes</a>.</p>
     </div>
     <figure class="replay">
       <video controls muted loop playsinline preload="none" poster="media/survey-slip.jpg" width="1152" height="768" aria-label="Survey slip cycling through Full, Lite and Minimap only beside a bulldozer" aria-describedby="slip-film">
@@ -216,7 +337,8 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <h2>How much fill for this bend?</h2>
       <p>Click the first point on an open road, then <kbd>Ctrl+click</kbd> the last one you want to include. Open <a href="GUIDE.html#earthwork-report">Quantities → Earthwork report</a> for the volume and estimated tonnes between them. Switch to Whole project to compare progress across roads and pads.</p>
       <ul class="pts">
-        <li><b>Check a long road</b>Use <a href="GUIDE.html#measure-a-distance-or-a-road">Measure</a> to follow the centreline. Under Pads, preview how <a href="images/bake_colour_counts.png" data-still="266 stakes split across two colours before planting.">Auto subdivide</a> splits a bake across spare colours.</li>
+        <li><b>Bake longer roads</b>Under Pads, preview how <a href="images/bake_colour_counts.png" data-still="266 stakes split across two colours before planting.">Auto subdivide</a> splits 266 stakes across two spare colours. One Undo removes the batch.</li>
+        <li><b>Measure a route</b>Use <a href="GUIDE.html#measure-a-distance-or-a-road">Measure</a> to follow the centreline, even around a loop.</li>
         <li><b>Keep the bend in sight</b>Press <kbd>Ctrl+F2</kbd> past Lines only for the centreline, then again to add the cut and fill ribbon.</li>
         <li><b>Choose your language</b>Try the Simplified Chinese preview under Settings → Units &amp; HUD → Language (pilot). <a href="zh-CN-review.html" lang="zh-CN">反馈翻译问题</a></li>
       </ul>
@@ -230,59 +352,13 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
   </div>
 </section>
 
-<section class="feat band" id="radial">
+<section class="feat band" id="project">
   <div class="wrap">
     <div class="txt">
-      <div class="num">Quick start · On foot</div>
-      <h2>Lay out a road with the radial menu</h2>
-      <p>Try this on a new solo site. Close the map and stow <strong>Grade Sticks</strong>. They always edit wooden stakes. Check the slip (<kbd>Ctrl+Home</kbd>) and switch to experimental <strong>S&amp;D points</strong> with <kbd>Ctrl+F6</kbd>.</p>
-      <ol class="pts">
-        <li><b>Place the first point</b>Hold <kbd>R</kbd>, point down to <strong>Place</strong> and release. Left-click <strong>New</strong> on the second wheel.</li>
-        <li><b>Walk a few metres</b>Hold <kbd>R</kbd> and release over <strong>Place</strong> again, then click the road you just started. Right-click cancels the picker. Each point lands at your feet. Show the road with <kbd>Ctrl+F3</kbd> if hidden.</li>
-        <li><b>Raise the first point</b>Look back, aim for the gold ring and tap <kbd>R</kbd> to select. Hold <kbd>R</kbd>, hover over <strong>Height</strong>, check the point ID and scroll up one notch. Release to close. Press <kbd>Ctrl+Z</kbd> to undo the change.</li>
-        <li><b>Set the width</b>Hold <kbd>R</kbd> over a road point. Scroll in the centre for Road tools, hover over Leg width and scroll down to narrow the indicated leg. Road width resets every leg.</li>
-      </ol>
-      <p>Hold right-click to open the wheel with the default mouse preset. <kbd>Ctrl+End</kbd> shows your bindings. <a href="GUIDE.html#quick-start-with-the-radial-menu">Follow along in the guide.</a></p>
-    </div>
-    <figure class="replay">
-      <video controls muted loop playsinline preload="none" poster="media/road-tools.jpg" width="1280" height="720" aria-label="Switching to Road tools and narrowing the leg to point 4" aria-describedby="leg-film">
-        <source src="media/road-tools.mp4" type="video/mp4">
-        <a href="media/road-tools.mp4">Open the radial menu video</a>
-      </video>
-      <figcaption class="cap" id="leg-film">The leg to point 4 narrows from 24.02 ft to 15.81 ft. Scrolling over a setting changes a value immediately, so use Ctrl+Z to undo it. <a href="GUIDE.html#on-foot-radial-menu">See all radial controls</a>.</figcaption>
-    </figure>
-  </div>
-</section>
-
-<section class="band" id="start">
-  <div class="wrap">
-    <div class="num">New solo site · Game stakes</div>
-    <h2>Your first level pad in two clicks</h2>
-    <div class="steps">
-      <div><h3>Choose Game stakes</h3><p>Press <kbd>Ctrl+M</kbd> and select <strong>Game stakes</strong>. Choose Edit → Draw → New pad and check that the colour is empty.</p></div>
-      <div><h3>Pick the height</h3><p>Choose 2 corners and Level. Set Pad Rot to line up the yard, then click where the ground is at the height you want.</p></div>
-      <div><h3>Plant the pad</h3><p>Move diagonally and read the cut or fill at the pointer. Click the opposite corner to plant four real stakes. Dirt Town can autosave them.</p></div>
-      <div><h3>Check the grade</h3><p>Select a corner to compare Height with Ground. Close the map and dig or fill until the slip reads On grade.</p></div>
-    </div>
-    <figure class="replay">
-      <video controls muted playsinline preload="none" poster="media/pad.jpg" width="1904" height="1072" aria-label="Placing a level pad with two opposite corners" aria-describedby="pad-film">
-        <source src="media/pad.mp4" type="video/mp4">
-        <a href="media/pad.mp4">Open the pad placement video</a>
-      </video>
-      <figcaption class="cap" id="pad-film">1.5× speed · The second click plants all four corners of a 30 × 12 m pad. <a href="images/first_pad_edit.jpg" data-still="B4 selected at the upper left of the blue pad. Its height is 7.58 m and the ground is at 3.73 m.">Check the height at B4</a> to see why it needs 3.85 m of fill.</figcaption>
-    </figure>
-    <p>Want to try an alternative layout first? <a href="GUIDE.html#plan-a-solo-road-and-yard-in-sd-points">Draw a road and yard in a separate solo project.</a></p>
-  </div>
-</section>
-
-
-<section class="feat alt band" id="project">
-  <div class="wrap">
-    <div class="txt">
-      <div class="num">Experimental · Solo only</div>
+      <div class="num">More tools · Experimental solo projects</div>
       <h2>Keep your stakes. Try another route.</h2>
       <p>Already staked the yard? Sketch a second approach on the same hill. See the grade through each bend, ease the road into the pad and check how much dirt the job will take.</p>
-      <p>Use the map buttons or <kbd>Ctrl+F6</kbd> to switch between <strong>Game stakes</strong> and <strong>S&amp;D points</strong>. Stow Grade Sticks first. Each design keeps its own points and undo history. An empty first project is normal.</p>
+      <p>Each layout keeps its own undo history. Stow Grade Sticks and press <kbd>Ctrl+F6</kbd> to compare the two. Then try a <a href="#fork">junction</a>, <a href="#map">move the yard</a> or <a href="#curves">bank a bend</a>.</p>
       <p><a href="GUIDE.html#plan-a-solo-road-and-yard-in-sd-points">Draw your first road and yard</a> · <a href="GUIDE.html#choose-a-design-source">Compare controls and file formats</a></p>
     </div>
     <figure class="replay">
@@ -295,7 +371,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
   </div>
 </section>
 
-<section class="feat flip band" id="fork">
+<section class="feat flip alt band" id="fork">
   <div class="wrap">
     <div class="txt">
       <div class="num">S&amp;D points · Junctions</div>
@@ -379,7 +455,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <h2>See your grade while you dig</h2>
       <p>Design lines, posts, vertical transitions and slopes are drawn right in the world (<kbd>Ctrl+F3</kbd>). The compact survey slip (<kbd>Ctrl+Home</kbd>) tells you if the spot under you needs a CUT, a FILL or is ON GRADE.</p>
       <ul class="pts">
-        <li><b>Choose the grade control</b>Use Hold Grade for wooden stakes. For experimental solo S&amp;D tracking, enable Road curves and S&amp;D tracking. In S&amp;D points, select a road or a joined pad’s approach. Stop with the blade midpoint over that surface. Release Hold Grade before pressing <kbd>Ctrl+T</kbd>. The blade can move immediately.</li>
+        <li><b>Choose the grade control</b>Use Hold Grade for wooden stakes. With <a href="#tracking">experimental solo tracking</a>, check that the slip names your intended road. The game grid can show a different height.</li>
         <li><b>Read the slip</b>ON controls lift and tilt. LIFT controls elevation only. GUIDE gives manual corrections. Press <kbd>Ctrl+T</kbd> and check OFF before pausing. <a href="GUIDE.html#sd-contour-tracking-ctrlt">Check blade limits</a>.</li>
         <li><b>Cut in <a href="GUIDE.html#deep-cuts-in-steps">passes</a></b>With tracking off, select the road and choose Passes → Plan passes. The cyan grid shows the current target. Map cut/fill and quantities use finished grade.</li>
         <li><b>Dig with a <a href="GUIDE.html#excavator-buckets">bucket limiter</a></b>The stock digging bucket brakes cutting inputs. You can swing outside to dig out a rock and return below grade. At BELOW GRADE, raise the boom manually. Supported fixed buckets can also follow grade. <a href="GUIDE.html#calibrate-a-vehicle-or-attachment">Calibration</a> is optional.</li>
@@ -465,8 +541,6 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <figure><img src="images/walk_grade.jpg" alt="A surveyor walks alongside a rutted road with red cut and blue fill bands" width="1920" height="1080" loading="lazy"><figcaption class="cap">On foot · Cut the high ground on the left and use the dirt to fill the right side.</figcaption></figure>
       <figure><img src="images/wheel_select.jpg" alt="Point wheel targeting R05 point 1 with the Road tools prompt below" width="1920" height="1080" loading="lazy"><figcaption class="cap">Point wheel · Check the target below the wheel. Scroll in the centre for Road tools.</figcaption></figure>
       <figure><img src="images/lakeside_route.jpg" alt="Coloured road design across the ruts toward a red truck beside the lake" width="1920" height="1080" loading="lazy"><figcaption class="cap">Along the lake · Follow the coloured strip to see where the route crosses uneven ground.</figcaption></figure>
-      <figure><img src="images/bake_before.jpg" alt="Blue road design on grass beside an orange truck" width="1920" height="1080" loading="lazy"><figcaption class="cap">Before baking · Six S&amp;D points define this bend. Look at the grass by the orange truck.</figcaption></figure>
-      <figure><img src="images/bake_after.jpg" alt="Red-topped stakes along both edges of the same bend beside the truck" width="1920" height="1080" loading="lazy"><figcaption class="cap">After baking · The Red pad has 90 stakes. Check the grid inside the bend before using Hold Grade.</figcaption></figure>
       <figure><img src="images/dozer_cut.jpg" alt="Dozer pushing earth along a red road beside a haul truck" width="1920" height="1080" loading="lazy"><figcaption class="cap">Cut · Follow the centreline through the red strip.</figcaption></figure>
       <figure><img src="images/excavator_fill.jpg" alt="Excavator bucket over a blue section of road beside a trailer" width="1920" height="1080" loading="lazy"><figcaption class="cap">Fill · The blue strip by the excavator is below the road design.</figcaption></figure>
       <figure><img src="images/blade_edge.jpg" alt="K11 dozer straddling the change from blue to red on a bend" width="1920" height="1080" loading="lazy"><figcaption class="cap">At the bend · The target crosses the blade. Check both edges before the next pass.</figcaption></figure>
@@ -538,14 +612,16 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
     <h2>What’s still in testing?</h2>
     <p>S&amp;D points, tracking and the bucket limiter are experimental solo features. So are <a href="GUIDE.html#switch-machines-in-solo-play">machine switching</a> and <a href="GUIDE.html#machine-inspector">Machine Inspector</a>. The road loop, wheel and lakeside ride are separate solo playtest examples. Follow the current <a href="GUIDE.html">guide</a> for button names and shortcuts.</p>
     <p>To share a solo layout with players who use the game’s Hold Grade, <a href="GUIDE.html#plant-a-project-pad-as-game-stakes">plant an S&amp;D pad or baked road as wooden stakes</a>.</p>
-    <p>For co-op, keep using Game stakes. Host and guest controls still need a multiplayer check. For a released version, follow the PDF included in its ZIP.</p>
+    <p>For co-op, keep using Game stakes. Host and guest controls still need a multiplayer check. The English PDF is now a <a href="Survey-and-Design-1.3.0.0.pdf" download>separate download</a>.</p>
     <p><a href="https://github.com/SRP1612/dirttown-survey-design/issues">Report a problem</a> with your game build, edition, mod version, steps and result. Press <kbd>F8</kbd> when it happens, then choose <strong>Esc &gt; OPEN DUMPS FOLDER</strong>. <a href="GUIDE.html#f8-debug-dumps-and-bug-reporting">Check your F8 ZIP for private details</a> before optionally sending it in a private Discord DM to Stickypow2821 (username: <code>stickypow_2821</code>). Include the dump date and time in your report and keep the ZIP and full filename private.</p>
   </div>
 </section>
 
 <section class="band" id="install">
   <div class="wrap">
+    <div class="num">Every work site needs STD.</div>
     <h2>Standalone or Complete?</h2>
+    <p>Look for <strong>Survey To Design</strong> on Nexus and <strong>Survey and Design</strong> in Dirt Town. <a href="#testing">Check experimental features and build notes</a>.</p>
     <p>Choose <strong>Standalone</strong> for S&amp;D alone or mods Dirt Town loads directly. Choose <strong>Complete</strong> if another mod needs Dirt Town Mod Loader. Version 4.1.1 of the loader is included. Both support Steam Workshop mods.</p>
     <p><strong>Playing multiplayer?</strong> Each player who wants S&amp;D installs their own copy. Never share <code>version.dll</code>. For manual sharing, send a <a href="GUIDE.html#send-or-open-a-multiplayer-snapshot"><code>.sdsync</code> snapshot</a>.</p>
     <div class="steps">
@@ -554,6 +630,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <div><h3>Copy one file</h3><p>Copy only <code>version.dll</code> from the extracted folder next to <code>dirttown.exe</code>. Leave the ZIP and folder in Downloads. Load a site and press <kbd>Ctrl+M</kbd>.</p></div>
     </div>
     <p><strong>Downloaded the <a href="GUIDE.html#regular-plugin">plugin only</a>?</strong> With a compatible loader, put the unopened plugin ZIP in the game's <code>mods</code> folder. Skip this for Standalone and Complete.</p>
+    <p><strong>On Steam staging4?</strong> For build 27634278 only, choose one B033.6 beta under <a href="https://www.nexusmods.com/dirttown/mods/397?tab=files">Nexus Optional Files</a>. Solo road placement and Undo were tested on Complete and Standalone. Read the limits in BETA.txt and use a copy of your site.</p>
     <p>Requires Dirt Town 0.2.0 public build <strong>8bc760ee0dcf</strong> (Steam 27535554). For older downloads, follow the instructions in your ZIP.</p>
     <div class="btns">
       <a class="btn main" href="https://www.nexusmods.com/dirttown/mods/397">Nexus downloads</a>
@@ -565,7 +642,9 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 
 </main>
 
-<footer class="band"><div class="wrap">Survey and Design is an independent fan project with no affiliation to the makers of Dirt Town. Thanks to veilednet for <a href="https://github.com/veilednet/DirtTownModLoader">Dirt Town Mod Loader</a> and its plugin SDK (MIT). Screenshots captured in game.</div></footer>
+<footer class="band"><div class="wrap">
+  <p><a href="https://github.com/SRP1612/dirttown-survey-design">GitHub</a> · <a href="zh-CN-review.html"><span lang="zh-CN">校对简体中文</span> · Review Chinese translations</a></p>
+  Survey and Design is an independent fan project with no affiliation to the makers of Dirt Town. Thanks to veilednet for <a href="https://github.com/veilednet/DirtTownModLoader">Dirt Town Mod Loader</a> and its plugin SDK (MIT). Screenshots captured in game.</div></footer>
 
 <dialog aria-label="Screenshot viewer">
   <div class="viewer-tools">

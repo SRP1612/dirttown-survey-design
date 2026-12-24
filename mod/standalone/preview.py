@@ -14,6 +14,10 @@ OUT = ROOT / "dist/preview"
 ONLINE_GUIDE = "https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.md"
 
 
+def pdf_url(version):
+    return f"https://srp1612.github.io/dirttown-survey-design/Survey-and-Design-{version}.pdf"
+
+
 def text_copy(path, *, beta=False):
     text = path.read_text("utf-8")
     text = re.sub(r"\b(KEYS|README|CHANGELOG)\.md\b", r"\1.txt", text)
@@ -21,7 +25,7 @@ def text_copy(path, *, beta=False):
         text = re.sub(r"(?<![\w/])(?:docs/)?GUIDE\.(?:md|pdf)\b", ONLINE_GUIDE, text)
         text = text.replace("Use the guide in your ZIP.", "Use the online guide linked above.")
     else:
-        text = text.replace("docs/GUIDE.md", "docs/GUIDE.pdf")
+        text = re.sub(r"(?<![\w/])(?:docs/)?GUIDE\.md\b", "https://srp1612.github.io/dirttown-survey-design/GUIDE.html", text)
     return text.replace("\n", "\r\n")
 
 
@@ -35,7 +39,17 @@ def write_plugin(archive, *, beta=False):
     with ZipFile(archive, "w", compression=ZIP_DEFLATED) as z:
         z.write(plugin, folder + "survey_design.dll")
         z.write(MOD / "mod.toml", folder + "mod.toml")
-        z.writestr(folder + "README.txt", text_copy(ROOT / "README.md", beta=beta))
+        readme = text_copy(ROOT / "README.md", beta=beta)
+        if not beta:
+            version = tomllib.loads((MOD / "mod.toml").read_text("utf-8"))["version"]
+            site = "https://srp1612.github.io/dirttown-survey-design/"
+            repo = f"https://github.com/SRP1612/dirttown-survey-design/blob/v{version}/"
+            readme = readme.replace("](CHANGELOG.txt)", "](docs/CHANGELOG.txt)")
+            readme = re.sub(r"\]\(docs/(media|images)/", rf"]({site}\1/", readme)
+            readme = readme.replace("](tools/README.txt)", f"]({repo}tools/README.md)")
+            readme = readme.replace("](dev/RELEASING.md)", f"]({repo}dev/RELEASING.md)")
+            readme += f"\r\nDownload the illustrated PDF: {pdf_url(version)}\r\n"
+        z.writestr(folder + "README.txt", readme)
         write_docs(z, folder + "docs/", beta=beta)
 
 
@@ -43,13 +57,6 @@ def write_docs(z, docs, *, beta=False):
     z.write(ROOT / "LICENSE", docs + "LICENSE.txt")
     z.writestr(docs + "KEYS.txt", text_copy(ROOT / "docs/KEYS.md", beta=beta))
     z.writestr(docs + "CHANGELOG.txt", text_copy(ROOT / "CHANGELOG.md"))
-    if beta:
-        return
-    guide = ROOT / "docs/GUIDE.pdf"
-    if guide.is_file():
-        z.write(guide, docs + "GUIDE.pdf")
-    else:
-        z.write(ROOT / "docs/GUIDE.md", docs + "GUIDE.txt")
 
 
 def write_standalone(archive, version, compression=ZIP_DEFLATED, *, beta=False):
@@ -70,7 +77,9 @@ def write_edition(z, dll, edition, version, *, beta=False):
     z.writestr(folder + "version.dll", data)
     readme = (MOD / edition.lower() / "README.txt").read_text("utf-8")
     if beta:
-        readme = readme.replace("GUIDE.pdf for help.", f"the online guide for help.\n{ONLINE_GUIDE}")
+        readme += f"\nOnline guide: {ONLINE_GUIDE}\n"
+    else:
+        readme += f"\nDownload the illustrated PDF: {pdf_url(version)}\n"
     readme = readme.rstrip() + f"\n\nS&D {version} | version.dll SHA-256\n{digest}\n"
     z.writestr(folder + "README.txt", readme.replace("\n", "\r\n"))
     write_docs(z, folder, beta=beta)

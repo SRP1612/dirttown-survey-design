@@ -2,9 +2,9 @@
 
 **Every work site needs STD.** Find **Survey To Design** on Nexus and **Survey and Design** in Dirt Town. Fit a haul road around the yard, check whether your truck can make the turn and see how much fill the low corner needs. After a pass, refresh Quantities to find the work that’s left.
 
-[Illustrated guide](docs/GUIDE.md) · [简体中文入门指南（部分译本）](https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.zh-CN.md) · [Website](https://srp1612.github.io/dirttown-survey-design/) · [Keys](docs/KEYS.md) · [Changes](CHANGELOG.md) · [Discord](https://discord.gg/euJyEn5FG)
+[Getting Started](https://srp1612.github.io/dirttown-survey-design/quick-start.html) · [Illustrated guide](docs/GUIDE.md) · [简体中文入门指南（部分译本）](https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.zh-CN.md) · [Website](https://srp1612.github.io/dirttown-survey-design/) · [Keys](docs/KEYS.md) · [Changes](CHANGELOG.md) · [Discord](https://discord.gg/euJyEn5FG)
 
-**Release build 1.2.0.0** · [GitHub downloads](https://github.com/SRP1612/dirttown-survey-design/releases) · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · Use the guide in your ZIP.
+**Release build 1.3.0.0** · [GitHub downloads](https://github.com/SRP1612/dirttown-survey-design/releases) · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · [Illustrated guide online](https://srp1612.github.io/dirttown-survey-design/GUIDE.html).
 
 [![Seven road points form a loop around a yard on the contour map. Watch three playtest examples.](docs/images/road_loop.jpg)](docs/media/worksite.mp4)
 
@@ -21,7 +21,11 @@
 
 **Survey slip.** **Ctrl+Shift+Home** cycles [Full, Lite and Minimap only](docs/GUIDE.md#survey-slip). **Ctrl+Home** hides or restores the slip. Steam crews on the same build can try experimental [File > Auto sync](docs/GUIDE.md#automatic-sync-on-steam) in Game stakes. If the designs differ after reconnecting, please tell me what the host and guest each see for MATCH, revision and Original HOST.
 
-**New in 1.2.0.0.** Press **Ctrl+F2** past Lines only to [follow the centreline](docs/GUIDE.md#detail-modes-ctrlf2), then again to see cut and fill. For a delivery, select two points on an open road and open [Quantities > Earthwork report](docs/GUIDE.md#earthwork-report). The [Simplified Chinese preview](docs/GUIDE.md#map-settings) now covers more map controls and survey readings.
+**New in 1.3.0.0 · Experimental guest placement.** Join a host running plain Dirt Town and [try placing one Game stake](docs/GUIDE.md#guest-experience). Agree on a colour, work on a copy and ask the host to check the result. Live replication is unverified. Interrupted moves can leave duplicate stakes. Interrupted road splits can leave a stake missing. Stop and check both PCs before retrying.
+
+**Turn checks.** Preview a vehicle and trailer in **Layers > Vehicles**. Compare both directions with **Flip route** and allow extra room. [Watch a turn](https://srp1612.github.io/dirttown-survey-design/quick-start.html#turn).
+
+**From the cab.** Press **Ctrl+F2** past Lines only to [follow the centreline](docs/GUIDE.md#detail-modes-ctrlf2), then again to see cut and fill. For a delivery, select two points on an open road and open [Quantities > Earthwork report](docs/GUIDE.md#earthwork-report). The [Simplified Chinese preview](docs/GUIDE.md#map-settings) now covers more map controls and survey readings.
 
 **After grading.** After a pass, open [Quantities](docs/GUIDE.md#check-what-is-left-after-a-pass) and read **Ground change beyond tolerance**. A narrow strip can fall between samples. Choose **Refresh quantities** even if the count is zero.
 
@@ -56,7 +60,7 @@ Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check 
 2. Click once to set the height. Move diagonally. Click again to plant all four corners.
 3. Close the map and walk onto the pad. Read **HERE** on the slip. **CUT** means remove dirt. **FILL** means add it. **Ctrl+B** shows quantities.
 
-[See the two clicks](https://srp1612.github.io/dirttown-survey-design/#start) · [Try the radial menu](docs/GUIDE.md#quick-start-with-the-radial-menu) · [Connect four pads](docs/GUIDE.md#connect-four-pads) · [Check progress](docs/GUIDE.md#remaining-work-and-grade-completion)
+[Draw your first road](docs/GUIDE.md#your-first-road-on-the-map) · [Check a turn](docs/GUIDE.md#check-a-turn-before-widening-the-road) · [See the two clicks](https://srp1612.github.io/dirttown-survey-design/#start) · [Try the radial menu](docs/GUIDE.md#quick-start-with-the-radial-menu) · [Connect four pads](docs/GUIDE.md#connect-four-pads) · [Check progress](docs/GUIDE.md#remaining-work-and-grade-completion)
 
 ## Before driving
 

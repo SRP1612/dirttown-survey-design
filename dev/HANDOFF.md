@@ -1,6 +1,16 @@
-# Survey and Design handoff · 23 December 2026
+# Survey and Design handoff · 24 December 2026
 
-**B033.1 is the current combined owner beta. Complete is installed fresh, awaiting its first launch.** Older Survey and Design settings, projects and folders were removed from the game and saved in the local `before-B033.1-Complete-20261223-104249` backup, with restore steps. `B033.1-7842b8a2-682281d94df2` is the first build under the [beta series numbering](RELEASING.md#owner-beta-series). Built on `beta/vehicle-symbols` with `main` merged, it adds multiplayer sync fixes, host crew measurements, the recorded blade rest fix and the opt-in loader height and follow tests to B033's map and vehicle work. The full gate passed in all three editions, including 81 native tests. Crew Lab stays a separate build. Live verification and sharing approval are pending.
+## 1.3.0.0 Express candidate
+
+Local public-branch build only. The [release notes](../CHANGELOG.md) lead with experimental guest Game stakes on a plain Dirt Town host. Keep all guest edits enabled with warnings. Interrupted moves can duplicate a stake and interrupted splits can lose one. The [turn preview](research/lowboy.md) is experimental. [Getting Started](../docs/quick-start.html) includes seven playtest clips. The English guide is a separate [website PDF](../docs/Survey-and-Design-1.3.0.0.pdf). The five ZIPs include the optional Simplified Chinese supplement.
+
+The three editions passed offline smoke checks on public Steam 27535554 during the build. The subsequent Express check encountered staging4, which this candidate does not support. Rerun on public after staging work. Reconcile concurrent edits and complete [release review](signoff/1.3.0.0.md) before any tag. No install, publication or waiver. [Multiplayer and driving checks](TESTING.md#13-experimental-checks) remain open.
+
+## Earlier builds
+
+B033.5 superseded B033.1 in the private beta series. The following installation notes describe earlier sessions.
+
+**B033.1 combined owner beta at installation.** Older Survey and Design settings, projects and folders were removed from the game and saved in the local `before-B033.1-Complete-20261223-104249` backup, with restore steps. `B033.1-7842b8a2-682281d94df2` is the first build under the [beta series numbering](RELEASING.md#owner-beta-series). Built on `beta/vehicle-symbols` with `main` merged, it adds multiplayer sync fixes, host crew measurements, the recorded blade rest fix and the opt-in loader height and follow tests to B033's map and vehicle work. The full gate passed in all three editions, including 81 native tests. Crew Lab stays a separate build. Live verification and sharing approval are pending.
 
 **B030 loader baseline. Superseded by B033.1.** `B030-ae033529-2fe747bc0e02` on `beta/vehicle-symbols` adds [read-only wheel loader input diagnostics](TESTING.md#stock-wheel-loader-input-check) to B029. Check manual lift, lower, curl and release. Loader height remains guidance only. Crew Lab stays separate. Live verification and sharing approval are pending.
 

@@ -21,7 +21,7 @@ here. The [roadmap](ROADMAP.md) summarizes the release scope.
 
 ### Crew Lab for solo development
 
-Crew Lab (DT-0206) runs three independent simulated guests inside one S&D development build. Each guest receives its own messages through the [wire protocol](../mod/src/sync_wire.h). The [solo publisher](../mod/src/crew_lab_runtime.h) samples live Game stakes and S&D settings. It leaves the game in solo play. The lab has no Steam connection, saved settings, simulated machine control or Operations export.
+Crew Lab (DT-0206) offers two modes in one S&D development build. **S&D host** runs three independent guests through the [wire protocol](../mod/src/sync_wire.h). The [solo publisher](../mod/src/crew_lab_runtime.h) samples live Game stakes and S&D settings. **Vanilla host** models ordinary stake requests and the copies that players might receive. Both modes leave the game in solo play. The lab has no Steam connection, saved settings, simulated machine control or Operations export.
 
 From the S&D checkout run `python -I dev/crew_lab.py`. The [builder](crew_lab.py) copies the current working sources to a temporary folder, runs the guest and integration tests, and smoke-tests the plugin and standalone editions. After the checks pass it places both development DLLs under `mod/build/crew-lab/<source hash>/`. Ordinary builds omit the panel. The command leaves Steam untouched. These local development artifacts have no beta number.
 
@@ -33,7 +33,36 @@ From the S&D checkout run `python -I dev/crew_lab.py`. The [builder](crew_lab.py
 4. Choose **Override in simulation**, enable **Enforce** and remove Guest 2's access to Red. Compare the outgoing checkbox with each guest's last receipt. **Reset to host** discards overrides. The baseline comes from the named save's rules file at opening, the matching Group owners panel when open, or labelled lab defaults. Changes in the lab never write permissions.
 5. Close the panel to clear the simulation. Changing saves, entering multiplayer or losing session support also closes it. A solo F8 capture must still report solo.
 
-**Limits.** The lab verifies receipt of an original survey separately from the design. To bound work on the game frame, it omits grids above 262,144 samples and attachments over 2 MiB. Simulated delay applies independently in each direction. The guests decode transmitted data without running game physics, a separate terrain model or native stake replication. Test real delivery, shared terrain, authority and handoffs with actual players.
+**Limits.** The S&D host verifies receipt of an original survey separately from the design. To bound work on the game frame, it omits grids above 262,144 samples and attachments over 2 MiB. Simulated delay applies independently in each direction. Test real delivery, shared terrain, authority and handoffs with actual players.
+
+### Vanilla host rehearsal
+
+Select **Stake requests** to open the [eight-colour host](../mod/src/crew_lab_edits.h). Choose a colour, plant a stake, change its height, switch between road and pad, then pull it. Compare the host, designer and two observers. Sliders set one-way delays in milliseconds. **Refuse next** discards one request. **Miss copies** skips new deliveries to that peer. Clear it and reconnect to read all colours again. **Reset edits** starts an empty site. This panel uses synthetic stakes and stays separate from the sample bake below.
+
+#### Run the guest editor offline
+
+From the Crew Lab checkout, point the [test runner](crew_guest_edits.py) at a checkout with the guest editor. It needs the Windows native test dependencies, generated shader headers and ImGui objects from the integration tests. It compiles temporary test executables and leaves the original policy unchanged.
+
+```powershell
+python -I dev/crew_guest_edits.py --guest ../survey_design_vehicle_beta
+python -I dev/crew_guest_edits.py --guest ../survey_design_vehicle_beta --disabled --ui
+```
+
+The [driver](../mod/tests/crew_guest_edits.cpp) feeds the guest editor simulated game buffers, a clock and a request callback. It checks the returned stakes, IDs, modes, heights, empty-colour imports, local geometry, history and interrupted work. Compare each peer after delivery settles. A refusal or late copy may leave part of a batch on the host. Check an interrupted move for duplicates and an interrupted split for a missing stake. The host cannot commit those operations as one transaction in this model.
+
+Use `--ui` to include the guest map and radial tests. Use `--disabled` to check the developer switch in the temporary copy. These offline checks cannot establish actual game acceptance, replication, persistence or Hold Grade.
+
+#### Rehearse a single pad
+
+On a disposable solo site with the development build, open **Ctrl+Shift+F9 → Vanilla host**. Keep **Sample bend** for a reproducible 38-stake road, or use **Copy first road** to freeze the first available Game stakes road with curves. The copy uses the current widths, banking and unavailable colours. The [model](../mod/src/crew_lab_vanilla.h) computes a single pad with the normal bake and geometry checks. It uses synthetic IDs, a 0.5 m gap and an otherwise empty test area. It never calls the game’s stake tool. Copy again after changing a road.
+
+1. Set one-way delays for the designer and two observers. Choose **Normal delivery** and **Simulate bake**. Watch the first stake return to the designer before another request leaves. The designer checks the whole colour after each placement and requests pad mode last. **All copies match** requires every connected copy to agree with the design, all three peers online and all deliveries complete.
+2. Choose **Observer 2 misses the bake** and repeat. Compare the host with the stale observer before touching the height. Try **Raise 2 cm** and **Restore height**. Repeat using **Disconnect** and **Reconnect** instead. Rejoining discards old deliveries and reads the current host colour.
+3. Try **Refuse last stake**, **Refuse pad mode** and **Stop after first request**. A height change cannot supply the missing work. Restore the height and choose **Retry missing** after delivery settles. The model injects each refusal once. Disconnecting the designer stops new requests. Reconnect and check the returned copy before retrying. **Private design only** keeps the target local and sends nothing.
+4. Try **All eight colours occupied**. Expect zero requests. For **Foreign stake during bake** and **Two guests claim one colour**, expect a partial road and a conflict. In the second case Observer 1 models the rival guest. Both claimants should see the merge. Retry and height changes stay disabled. The lab never clears a colour or removes another player's stakes.
+5. **Reset trial** clears the simulated copies, requests and replies. Changing scenario or replacing the road also resets the trial. Switching back to **S&D host** discards the vanilla trial. Closing the panel or leaving the solo save clears both modes.
+
+The [offline checks](../mod/tests/crew_lab_test.cpp) exercise nine scenarios at four delay settings. Modeled refusals are visible in the lab even if a real guest gets no response. A matching returned stake cannot prove authorship or reserve a colour. A competing placement can still arrive between the last check and the mode change. Keep the small native trial (DT-0242), two-PC replication, vanilla Hold Grade and save persistence (DT-0260) separate from these results.
 
 ### Rehearse and compare
 

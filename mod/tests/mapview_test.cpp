@@ -563,6 +563,23 @@ static void TestVehicle() {
     CHECK(r.st.vehicle && !r.st.vPinned && std::isnan(r.st.vAngle));
     CHECK(r.log.empty());
 
+    // Off road, left-drag sets the free heading. Hover, jitter and panning do not change it.
+    const auto centre = r.Px(20, 0);
+    r.in.design = nullptr; r.in.aligns = nullptr;
+    r.Move(centre); r.Button(0, true);
+    for (const auto delta : {ImVec2(30,0), ImVec2(30,30), ImVec2(0,30), ImVec2(-30,30),
+                             ImVec2(-30,0), ImVec2(-30,-30), ImVec2(0,-30), ImVec2(30,-30)}) {
+        const auto at = ImGui::GetIO().MousePos;
+        r.Move(Add(at, delta.x, delta.y));
+        CHECK(Near(r.st.vShown, std::atan2(double(delta.y), double(delta.x)), 1e-6));
+    }
+    r.Move(Add(centre, 1, 0)); r.Button(0, false);
+    r.Move(Add(centre, -10, 30));
+    CHECK(Near(r.st.vShown, -turn::kPi / 4, 1e-6) && Near(r.st.cx, 20) && Near(r.st.cz, 0));
+    r.Drag(2, centre, Add(centre, 50, 0));
+    CHECK(r.st.cx < 17 && Near(r.st.vShown, -turn::kPi / 4, 1e-6) && r.log.empty());
+    r.in.design = &r.d; r.in.aligns = &r.al; r.View(); r.Frame();
+
     r.Move(r.Px(10, 1)); r.Frame();                      // beside the red road (east): along it
     CHECK(Near(std::fabs(r.st.vShown), 0, 1e-6));
     r.Move(r.Px(30, 19)); r.Frame();                     // beside the blue road: east too
@@ -663,6 +680,129 @@ static void TestVehicle() {
     CHECK(r.log.empty());
     CHECK(r.Button("Vehicle##veh"));
     CHECK(!r.st.vehicle);
+}
+
+// SWEPT PATH: pick, rescan, pin, flip, turn and cancel. A drawing only: the design and the design vehicle never change.
+static void TestSweptPath() {
+    Rig r;
+    auto points = [&] { std::vector<double> v; for (auto& f : r.d.f) for (auto& p : f.pts) v.insert(v.end(), {p.x, p.z, p.y, double(p.id)}); return v; };
+    const auto before = points();
+    auto text = [&] { std::string t; r.Frame(1, &t); return t; };
+    CHECK(r.Button("Swept path##sweep"));
+    CHECK(r.st.vehicle && r.st.sweep && !r.st.flipRoute && r.log.empty());
+    r.Move(r.Px(10, 1)); r.Frame();
+    CHECK(Near(r.st.vShown, 0));
+    r.Move(r.Px(10, 10)); r.Frame();                     // no road within 6 m: straight, no crash
+    CHECK(Near(r.st.vShown, 0));
+    r.Drag(0, r.Px(10, 10), r.Px(5, 10));
+    CHECK(Near(std::fabs(r.st.vShown), turn::kPi) && Near(r.st.cx, 20) && r.log.empty());
+    r.Shift(true); r.Click(1, r.Px(5, 10)); r.Shift(false);
+    r.Move(r.Px(10, 1)); // pinned off the route
+    CHECK(r.st.vPinned && Near(std::fabs(r.st.vShown), turn::kPi));
+    r.Click(1, r.Px(10, 1)); r.Frame();
+    CHECK(!r.st.vPinned && Near(r.st.vShown, 0)); // road following resumes
+    r.Shift(true); r.Click(1, r.Px(10, 1)); r.Shift(false);
+    CHECK(r.st.vPinned && r.Button("Flip route##sweepflip"));
+    CHECK(r.st.flipRoute && Near(std::fabs(r.st.vShown), turn::kPi));
+    r.Move(r.Px(10, 1)); r.Frame();
+    r.Ctrl(true); ImGui::GetIO().AddMouseWheelEvent(0, 1); r.Frame();
+    CHECK(std::isfinite(r.st.vAngle));
+    r.Click(1, r.Px(10, 1)); r.Ctrl(false);
+    CHECK(std::isnan(r.st.vAngle) && r.st.vPinned);
+    r.Click(1, r.Px(10, 1)); CHECK(!r.st.vPinned && r.st.vehicle);   // right-click lets go, then hides
+    r.Click(1, r.Px(10, 1)); CHECK(!r.st.vehicle);
+    CHECK(r.Button("Swept path##sweep") && r.st.vehicle && r.st.sweep);
+    CHECK(r.Button("Vehicle##veh"));                     // over to the plain footprint, and back off
+    CHECK(r.st.vehicle && !r.st.sweep && !r.st.vPinned);
+    CHECK(r.Button("Vehicle##veh") && !r.st.vehicle && r.log.empty());
+
+    // The list. Opening it before a scan asks for one. View mode allows it.
+    CHECK(mapview::AllowedInView(MapEvent::ScanVehicles));
+    CHECK(r.Button("Vehicles...##vehlist") && r.st.vehiclesOpen);
+    CHECK(r.log.size() == 1 && r.log[0].kind == MapEvent::ScanVehicles && r.log[0].area == 0);
+    r.Clear();
+    rig::Library lib;
+    lib.scanned = true; lib.notice = "2 mod vehicles and trailers measured, 1 not available.";
+    auto mod = [&](const char* id, const char* name, const char* like) {
+        auto v = *lib.Find(like);
+        v.id = id; v.name = name; v.source = "test v1"; v.stock = false;
+        return v;
+    };
+    lib.all.push_back(mod("modtruck", "Mod truck", "truck"));
+    lib.all.push_back(mod("modtrailer", "Mod trailer", "trailer"));
+    lib.all.push_back(mod("broken", "Broken rig", "truck"));
+    lib.all.back().problem = "Only one axle in its file."; lib.all.back().sec.clear();
+    r.in.vehicles = &lib; r.Frame(2);
+    auto t = text();
+    CHECK(t.find(lib.notice) != t.npos && t.find("Broken rig: Only one axle in its file.") == t.npos);
+    CHECK(r.Button("Not available##rigProblems"));
+    t = text();
+    CHECK(t.find("Broken rig: Only one axle in its file.") != t.npos);
+    CHECK(r.Button("Not available##rigProblems"));
+    auto pick = [&](const char* field, const char* label) {
+        if (!r.Hover(field)) return false;
+        r.Button(0, true); r.Button(0, false); r.Frame(2);
+        if (!GImGui->OpenPopupStack.Size) return false;
+        auto* popup = GImGui->OpenPopupStack.back().Window;
+        if (!r.HoverIn(popup, label)) return false;
+        r.Button(0, true); r.Button(0, false); r.Frame(2);
+        return !GImGui->OpenPopupStack.Size;
+    };
+    CHECK(pick("##rigTow", "Mod truck##vt.modtruck"));
+    CHECK(r.st.rigTow == "modtruck" && r.st.vehicle && r.st.sweep && r.st.rigNotice.empty());
+    CHECK(pick("##rigTrailer", "Mod trailer##vr.modtrailer") && r.st.rigTrailer == "modtrailer");
+    r.Move(r.Px(10, 1));
+    t = text();
+    CHECK(t.find("Straight length") != t.npos && t.find("Not available") != t.npos);
+    auto shot = [&] { r.Frame(); int n = 0; for (auto* l : ImGui::GetDrawData()->CmdLists) n += l->VtxBuffer.Size; return n; };
+    const int combo = shot();
+    r.st.rigTrailer.clear();
+    CHECK(shot() < combo);                               // the trailer was drawn
+    r.st.rigTrailer = "modtrailer"; r.Frame();
+
+    // A tow vehicle without a hitch drops the trailer and says so.
+    CHECK(pick("##rigTow", "dump truck##vt.hooklift"));
+    CHECK(r.st.rigTow == "hooklift" && r.st.rigTrailer.empty() && r.st.rigNotice.find("does not hitch") != std::string::npos);
+    r.st.rigTow = "modtruck"; r.st.rigTrailer = "modtrailer"; r.st.rigNotice.clear(); r.Frame();
+    CHECK(r.st.rigNotice.empty() && r.log.empty());
+
+    // Rescan asks again. What it removes or can't measure is dropped with a note.
+    CHECK(r.Button("Rescan##vehscan") && r.Count(MapEvent::ScanVehicles) == 1 && r.log.back().area == 0);
+    CHECK(r.Button("Use current##vehuse") && r.Count(MapEvent::ScanVehicles) == 2 && r.log.back().area == 1);
+    rig::Library next;
+    next.scanned = true;
+    r.in.vehicles = &next; r.Clear(); r.Frame();
+    CHECK(r.st.rigTow.empty() && r.st.rigTrailer.empty());
+    CHECK(r.st.rigNotice.find("modtruck is no longer loaded") != std::string::npos && r.st.rigNotice.find("modtrailer") != std::string::npos);
+    r.st.rigTow = "broken"; r.in.vehicles = &lib; r.Frame();
+    CHECK(r.st.rigTow.empty() && r.st.rigNotice.find("can no longer be measured") != std::string::npos);
+    lib.use = "modtruck"; lib.useSeq = 1; r.st.vehicle = r.st.sweep = false; r.Frame();
+    CHECK(r.st.rigTow == "modtruck" && r.st.sweep && r.st.rigNotice.empty());
+    r.st.rigTow.clear(); r.Frame();
+    CHECK(r.st.rigTow.empty());                          // taken once, then the player's own pick stands
+    CHECK(r.Button("Close##vehcls") && !r.st.vehiclesOpen);
+    CHECK(r.log.empty() && points() == before);
+}
+
+// Clearance reads the road's own width: whole road, then one leg, then the banked surface's stations.
+static void TestRigRoadWidth() {
+    Rig r;
+    r.in.roadWidth = 6;
+    auto at = [&](double x, double z) { const auto road = mapview::FindRigRoad(r.in, r.st, {x, z}); return road.hit.road ? mapview::RigRoadWidth(r.in, road, road.hit.at) : -1; };
+    CHECK(Near(at(10, 1), 6) && at(10, 10) == -1);
+    r.in.roadDefaultWidth = [](const stake::Feature& f) { return f.area == 0 ? 8. : 7.; };
+    CHECK(Near(at(10, 1), 8) && Near(at(10, 19), 7));
+    r.in.segmentWidth = [](int area, uint32_t a, uint32_t b, double w) { return area == 0 && a == 2 && b == 3 ? 5. : w; };
+    CHECK(Near(at(10, 1), 8) && Near(at(30, 1), 5));
+    r.st.mapHide.Toggle(0);
+    CHECK(at(10, 1) == -1);                              // a hidden road is not followed
+    r.st.mapHide.Toggle(0);
+    r.al[0].path = {r.d.f[0].pts[0], r.d.f[0].pts[2]};
+    std::vector<bank::Surface> banks(2);
+    bank::El e{}; e.ax = 0; e.az = 0; e.bx = 40; e.bz = 0; e.tx = 1; e.len = 40;
+    banks[0].el = {e}; banks[0].total = banks[0].roadEnd = 40; banks[0].widths = {{0, 4}, {40, 8}};
+    r.in.banks = &banks;
+    CHECK(Near(at(20, 1), 6, .01) && Near(at(40, 1), 8, .01));
 }
 
 static void TestGridZoom() {                       // samples kept across a zoom (cell x2 or /2)
@@ -966,11 +1106,11 @@ static void TestImportPanel() {
     CHECK(r.Button("Close##impcls"));
     CHECK(!r.st.importOpen);
 
-    // Issue #22: export confirmation notice is visibly rendered in full-screen map mode
+    // Export confirmation uses the same banner in the windowed and full-screen map.
     r.in.notice = "Exported 12 sticks. To share: send share\\site_01.dtdesign";
     r.st.full = false;
     r.Frame(2);
-    CHECK(!r.st.noticeDrawn);
+    CHECK(r.st.noticeDrawn);
     r.st.full = true;
     r.Frame(2);
     CHECK(r.st.noticeDrawn);
@@ -978,6 +1118,32 @@ static void TestImportPanel() {
     r.Frame(2);
     CHECK(!r.st.noticeDrawn);
     r.st.full = false;
+}
+
+static void TestWindowedMapNotices() {
+    Rig r;
+    ImGui::GetIO().DisplaySize = {1600,1000};
+    r.st.winSet = {840,100,736,860}; // default right-hand map at 100% UI scale
+    r.Frame(3);
+    const auto top = r.st.canvasMin.y;
+    for (auto notice : {
+        "Copy R01 selected points to Red road: 2 sticks planted (undo the whole road: Ctrl+Z)",
+        "Undone Copy R01 selected points to Red road",
+        "Copy P01 to Red pad: 4 sticks planted (undo the whole pad: Ctrl+Z)",
+        "Undone Copy P01 to Red pad",
+        "S&D bookmark queued. Release keys for F8.",
+        "Dirt Town finished the F8 dump.",
+    }) {
+        r.in.notice = notice;
+        r.Frame();
+        const auto box = r.st.noticeRect;
+        CHECK(r.st.noticeDrawn && r.st.win.x == 840 && r.st.canvasMin.y == top);
+        CHECK(box.x >= r.st.canvasMin.x && box.z <= r.st.canvasMax.x);
+        CHECK(box.y >= r.st.canvasMin.y && box.w <= r.st.canvasMax.y);
+    }
+    r.in.notice = nullptr;
+    r.Frame();
+    CHECK(!r.st.noticeDrawn);
 }
 
 // RAMP FROM / TO: the buttons mark the selected road stick, Ctrl+click marks FROM then TO, another colour or a gone
@@ -1556,6 +1722,141 @@ static bool PressBottom(Rig& r, const char* label) {
 static bool Intersects(ImVec4 a, ImVec4 b) {
     return a.z > a.x && a.w > a.y && b.z > b.x && b.w > b.y &&
            a.x < b.z && a.z > b.x && a.y < b.w && a.w > b.y;
+}
+
+static void TestSweptPathPropertiesPlacement() {
+    Rig r;
+    ImGui::GetIO().DisplaySize = ImVec2(1600, 1000);
+    ImGui::GetStyle().AntiAliasedLinesUseTex = false;
+    r.st.full = true;
+    r.d.f.front().pts.back().z = 5; // a gentle bend at point 2
+    r.st.vehicle = r.st.sweep = r.st.vPinned = true;
+    r.st.rigTow = "truck";
+    r.st.rigTrailer = "trailer";
+    r.st.vx = 20;
+    r.st.vz = 0;
+    r.Frame(4);
+
+    const auto opened = r.st.panelRect;
+    CHECK(opened.z > opened.x && opened.w > opened.y);
+    // Pan so the pinned rig's nose sits just inside the Properties palette.
+    r.st.cx = 2 * r.st.vx - r.WX(ImVec2(opened.x + 10, 0));
+    r.st.cz = 2 * r.st.vz - r.WZ(ImVec2(0, (opened.y + opened.w) / 2));
+    auto checkLabels = [&] {
+        r.Frame();
+        const auto* map = ImGui::FindWindowByName("##survey_design_map");
+        const auto white = ImGui::GetFontTexUvWhitePixel();
+        // The amber glyphs belong to the trailer and hitch labels. Hull and
+        // track geometry uses the white texel with textured lines disabled.
+        int glyphVertices = 0;
+        bool covered = false;
+        for (const auto& v : map->DrawList->VtxBuffer) {
+            if (v.col != IM_COL32(159, 68, 8, 255) || (v.uv.x == white.x && v.uv.y == white.y)) continue;
+            ++glyphVertices;
+            const auto p = r.st.panelRect;
+            covered |= v.pos.x > p.x && v.pos.x < p.z && v.pos.y > p.y && v.pos.y < p.w;
+        }
+        CHECK(glyphVertices > 4 * 25); // both lines emitted
+        CHECK(!covered);
+    };
+    checkLabels();
+    r.st.flipRoute = true;
+    checkLabels();
+    r.st.panelOpen = false;
+    r.Frame(3);
+    CHECK(r.st.panelRect.w - r.st.panelRect.y < opened.w - opened.y);
+    checkLabels();
+    CHECK(r.st.rigTrailer == "trailer" && r.st.vPinned && r.log.empty());
+}
+
+static void TestSweptPathScalePlacement() {
+    Rig r;
+    ImGui::GetIO().DisplaySize = {1600, 1000};
+    ImGui::GetStyle().AntiAliasedLinesUseTex = false;
+    r.st.winSet = {840, 100, 736, 860};
+    r.in.independent = true;
+    r.in.selected = 1;
+    r.in.roadWidth = 6;
+    r.in.segmentWidth = [](int area, uint32_t a, uint32_t b, double width) {
+        return area == 1 && a == 1 && b == 2 ? 4.8 : width;
+    };
+    r.d.f[0].pts.resize(2);
+    r.d.f[1].pts = {{24.894, 74.158, 30, 1, 1}, {39.098, 74.158, 30, 2, 2}, {48.189, 66.431, 30, 3, 3}};
+    r.al = {align::Build(r.d.f[1], 1, [](const stake::P&) { return 15.; }, 5)};
+    r.st.vehicle = r.st.sweep = r.st.vPinned = true;
+    r.st.rigTow = "truck";
+    r.st.rigTrailer = "trailer";
+    r.st.vx = 41;
+    r.st.vz = 72.5;
+    r.st.ppm = 8.8;
+    r.Frame(4);
+    CHECK(Near(r.st.win.w, 736) && Near(r.st.win.h, 860));
+    CHECK(!r.st.edit && r.st.panelOpen && r.st.panelRect.w > r.st.panelRect.y);
+
+    // Place the pinned rig low and left of the expanded Properties palette,
+    // where the bottom blue line can run through the 0–10 m scale.
+    r.st.cx += r.st.vx - r.WX({r.st.canvasMin.x + 20, 0});
+    r.st.cz += r.st.vz - r.WZ({0, r.st.canvasMax.y - 147});
+    auto checkLabels = [&](ImVec4 obstacle, bool wrapped = false) {
+        const auto* map = ImGui::FindWindowByName("##survey_design_map");
+        const auto white = ImGui::GetFontTexUvWhitePixel();
+        const auto& vertices = map->DrawList->VtxBuffer;
+        const auto scale = r.st.scaleRect;
+        CHECK(scale.z > scale.x && scale.w > scale.y);
+        // With textured lines disabled, only the cab's text uses non-white
+        // texels in this colour. ImGui emits one quad per visible glyph.
+        int blueLines = 0, glyphs = 0;
+        bool previousBlue = false, covered = false;
+        for (int i = 0; i < vertices.Size;) {
+            const auto& v = vertices[i++];
+            const bool blue = v.col == IM_COL32(15, 68, 155, 255) && (v.uv.x != white.x || v.uv.y != white.y);
+            if (blue && !previousBlue) ++blueLines;
+            previousBlue = blue;
+            if (!blue) continue;
+            const auto& opposite = vertices[i + 1].pos;
+            covered |= Intersects({v.pos.x, v.pos.y, opposite.x, opposite.y}, obstacle);
+            ++glyphs;
+            i += 3;
+        }
+        CHECK(wrapped ? blueLines > 5 : blueLines == 5); // pickup, size, road use, here and tightest shown
+        CHECK(!covered);
+        return glyphs;
+    };
+    for (bool flip : {false, true}) {
+        r.st.flipRoute = flip;
+        r.Frame();
+        checkLabels(r.st.scaleRect);
+    }
+
+    const auto dock = r.st.panelRect;
+    const ImVec2 title{dock.x + 40, dock.y + 18};
+    r.Drag(0, title, {r.st.canvasMin.x + 50, dock.y + 340});
+    CHECK(r.st.panelRect.x < dock.x && r.st.panelRect.y > dock.y);
+    CHECK(PressIn(r, Named("selpanel"), "Hide##sph"));
+    CHECK(PressIn(r, Named("selpanel"), "Show##sph"));
+    r.st.cx += r.st.vx - r.WX({dock.x + 5, 0});
+    r.st.cz += r.st.vz - r.WZ({0, dock.y + 30});
+    r.Frame(25);
+    const ImVec2 movedTitle{r.st.panelRect.x + 40, r.st.panelRect.y + 18};
+    r.Click(0, movedTitle);
+    r.Button(0, true); // double-click queues docking while this frame still draws the moved child
+    CHECK(Near(r.st.panelOffset.x, 0) && Near(r.st.panelOffset.y, 0));
+    CHECK(r.st.panelRect.x < dock.x);
+    r.Button(0, false); // the first rendered frame with the child at its dock
+    CHECK(Near(r.st.panelRect.x, dock.x) && Near(r.st.panelRect.y, dock.y));
+    checkLabels(r.st.panelRect);
+    r.Frame();
+    const int dockedGlyphs = checkLabels(r.st.panelRect);
+    // The centered, expanded palette leaves too little room for the full-width readout.
+    r.st.winSet = {840, 100, 736, 630};
+    r.in.selected = 2;
+    r.in.original = r.in.ground;
+    r.Frame(4);
+    const ImVec2 narrowTitle{r.st.panelRect.x + 40, r.st.panelRect.y + 18};
+    r.Drag(0, narrowTitle, {r.st.canvasMin.x + 180, narrowTitle.y});
+    CHECK(r.st.panelRect.x < dock.x);
+    CHECK(checkLabels(r.st.panelRect, true) == dockedGlyphs);
+    CHECK(r.st.rigTrailer == "trailer" && r.st.vPinned && r.log.empty());
 }
 
 static void TestNoticeAndFooterGeometry() {
@@ -2192,7 +2493,7 @@ static void TestMultiplayerPads() {
         CHECK(r.Hover("Edit") && GImGui->HoveredIdIsDisabled);
         r.in.followingHost = false;
         r.in.autoSync = false;
-        CHECK(r.Hover("Edit") && GImGui->HoveredIdIsDisabled);
+        CHECK(r.Hover("Edit") && bool(GImGui->HoveredIdIsDisabled)==!ToolAccess::kGuestStakeRequests);
         r.in.isMultiplayer = false;
         CHECK(r.Button("Edit") && r.st.edit);
     }
@@ -2206,18 +2507,22 @@ static void TestMultiplayerPads() {
         guest.in.syncPlayer = player;
         guest.Frame(2);
         CHECK(!guest.st.edit && !guest.st.placeStick && !guest.st.importOpen);
-        CHECK(guest.Hover("Edit") && GImGui->HoveredIdIsDisabled);
+        const bool allowed = player>0 && ToolAccess::kGuestStakeRequests;
+        CHECK(guest.Hover("Edit") && bool(GImGui->HoveredIdIsDisabled)==!allowed);
         guest.Button(0,true); guest.Button(0,false);
-        CHECK(!guest.st.edit);
+        CHECK(guest.st.edit==allowed);
         CHECK(PressBottom(guest, "Tracking##btfc") && GImGui->HoveredIdIsDisabled);
         CHECK(!guest.Count(MapEvent::ToggleFollowCurves));
         CHECK(PressBottom(guest, "Next##btnxt") && guest.Count(MapEvent::SelectNext)==1);
         CHECK(guest.Button("###mfile"));
-        CHECK(PressIn(guest,Popup(),"Import##imp") && GImGui->HoveredIdIsDisabled);
-        CHECK(!guest.st.importOpen && !guest.Count(MapEvent::ImportScan));
+        CHECK(PressIn(guest,Popup(),"Import##imp"));
+        CHECK(guest.st.importOpen==allowed && guest.Count(MapEvent::ImportScan)==int(allowed));
+        if (allowed) { guest.st.importOpen=false; guest.Frame(2); CHECK(guest.Button("###mfile")); }
         CHECK(PressIn(guest,Popup(),"Export") && guest.Count(MapEvent::Export)==1);
         guest.Frame(2);
         guest.in.syncPlayer = 0;
+        guest.Frame(2);
+        CHECK(!guest.st.edit);
         CHECK(guest.Button("Edit") && guest.st.edit);
         CHECK(PressBottom(guest, "Tracking##btfc") && GImGui->HoveredIdIsDisabled);
         guest.in.followCurvesOn = true;
@@ -2252,11 +2557,25 @@ static void TestMultiplayerPads() {
     CHECK(r.Button("###pads"));
     std::string text;
     r.Frame(2,&text);
-    CHECK(text.find("Only the host")!=text.npos);
+    CHECK(text.find(ToolAccess::kGuestStakeRequests ? "Guest bake unavailable" : "Only the host")!=text.npos);
     CHECK(PressIn(r,Popup(),"Bake roadway to game pad") && GImGui->HoveredIdIsDisabled);
     CHECK(!r.Count(MapEvent::BakeBank));
     CHECK(PressIn(r,Popup(),"Open snapshot"));
     CHECK(r.Count(MapEvent::DesignSync)==1 && r.log.back().name=="open");
+    if (!ToolAccess::kGuestStakeRequests) return;
+    r.in.guestBake=true; r.Clear();
+    r.Frame(2);
+    if (GImGui->OpenPopupStack.empty()) r.Button("###pads");
+    CHECK(PressIn(r,Popup(),"Bake roadway to game pad") && r.Count(MapEvent::BakeBank)==1);
+    CHECK(r.log.back().nativeBake && !r.log.back().roadSection && !r.log.back().autoDivide);
+    preview.guestBake=true; preview.guestColour=4;
+    r.st.PreviewBake(preview);
+    r.Frame(40);
+    CHECK(!r.st.edit && !r.Hover("Switch to Edit##editGameBake"));
+    CHECK(r.Button("Confirm bake##confirmGameBake4") && r.Count(MapEvent::ConfirmGameBake)==1);
+    CHECK(r.log.back().area==4);
+    CHECK(r.Button("Cancel##cancelGameBake") && !r.st.gameBake);
+
 }
 
 // Red vertices above the map canvas, where the bake messages are drawn.
@@ -2319,6 +2638,43 @@ static void TestBakeRefusalNotice() {
     }
     CHECK(mapview::BakeNotice(std::string(200,'X'),std::string(200,'X'),{},160) ==
           "Bake refused. See the map banner.");
+}
+
+
+#include "../src/guest_bake.h"
+static void TestGuestBakeObservedCopies() {
+    using namespace guest_bake;
+    using R = Result;
+    Progress empty;
+    empty.Submitted(1);
+    CHECK(empty.Observe({},true,2,100)==R::Conflict);
+
+    const Point first{1,2,3}, second{4,5,6};
+    const Stake stakes[]{{18,first,3,0},{19,second,6,0}};
+    const auto one = std::span(stakes).first(1);
+    for (bool initialPad : {false,true}) {
+        Progress run{{first,second},{},initialPad};
+        CHECK(run.Observe({},initialPad,1,10)==R::Ready);
+        run.Submitted(2);
+        CHECK(run.Observe({},initialPad,3,10)==R::Waiting);
+        CHECK(run.Observe(stakes,initialPad,4,10)==R::Conflict);
+        CHECK(run.Observe(one,initialPad,5,10)==R::Waiting);
+        CHECK(run.Observe(one,initialPad,6,10)==R::Ready);
+        run.Submitted(7);
+        const Stake duplicate[]{stakes[0],{18,second,6,0}};
+        CHECK(run.Observe(duplicate,initialPad,8,10)==R::Conflict);
+        const Stake changed[]{{17,first,3,0},stakes[1]};
+        CHECK(run.Observe(changed,initialPad,8,10)==R::Conflict);
+        CHECK(run.Observe(stakes,initialPad,17,10)==R::Unknown);
+        CHECK(run.Observe(stakes,initialPad,8,10)==R::Waiting);
+        CHECK(run.Observe(stakes,initialPad,9,10)==(initialPad ? R::Observed : R::Ready));
+        if (!initialPad) {
+            run.Submitted(10);
+            CHECK(run.Observe(stakes,false,11,10)==R::Waiting);
+            CHECK(run.Observe(stakes,true,20,10)==R::Unknown);
+            CHECK(run.Observe(stakes,true,12,10)==R::Observed);
+        }
+    }
 }
 
 static void TestDirectBake() {
@@ -4149,6 +4505,12 @@ static void TestProfilePanel() {
     text.clear(); r.Frame(1, &text);
     CHECK(text.find(Resolve(ProfileLocked, nullptr).text) != std::string::npos);
     r.in.locked=0; r.in.isMultiplayer=true; r.in.syncPlayer=2;
+    r.Frame(2);
+    r.st.edit=true;
+    r.Frame(2); r.Clear();
+    CHECK(PressIn(r,Named("profileSlip"),"+##profileHeight"));
+    CHECK(r.Count(MapEvent::SetHeight)==int(ToolAccess::kGuestStakeRequests));
+    r.in.followingHost=true;
     readout::standard=true;
     text.clear(); r.Frame(2, &text);
     CHECK(text.find(Resolve(ProfileHost, nullptr).text) != std::string::npos);
@@ -6340,7 +6702,9 @@ static const Case kCases[] = {
     CASE(TestMultiplayerPads),
     CASE(TestAutoDivide),
     CASE(TestDirectBake),
+    CASE(TestGuestBakeObservedCopies),
     CASE(TestBakeRefusalNotice),
+    CASE(TestWindowedMapNotices),
     CASE(TestGroundChange),
     CASE(TestQuantitiesCoverage),
     CASE(TestEarthworkReport),
@@ -6386,6 +6750,10 @@ static const Case kCases[] = {
     CASE(TestClearAll),
     CASE(TestRampRange),
     CASE(TestVehicle),
+    CASE(TestSweptPath),
+    CASE(TestSweptPathPropertiesPlacement),
+    CASE(TestSweptPathScalePlacement),
+    CASE(TestRigRoadWidth),
     CASE(TestSelectedPointRows),
     CASE(TestMultiSelect),
     CASE(TestMultiLocked),

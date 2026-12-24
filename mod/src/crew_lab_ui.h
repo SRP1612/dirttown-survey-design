@@ -1,5 +1,6 @@
 #pragma once
 #include "crew_lab_model.h"
+#include "crew_lab_vanilla.h"
 #include "imgui.h"
 #include <algorithm>
 
@@ -150,9 +151,167 @@ inline void Permissions(Controls& controls, const Host& host, const std::array<G
     }
     ImGui::EndTable();
 }
+inline void StakeRequests(Vanilla& v, float width) {
+    auto& h=v.edits;
+    ImGui::TextWrapped("Synthetic requests only. Change a colour, then compare the host with each returned copy.");
+    ImGui::SetNextItemWidth(12*ImGui::GetFontSize());
+    if (ImGui::BeginCombo("Colour",owners::kGroup[v.editArea])) {
+        for (int i=0;i<8;++i) if (ImGui::Selectable(owners::kGroup[i],i==v.editArea)) v.editArea=i;
+        ImGui::EndCombo();
+    }
+    const unsigned a=unsigned(v.editArea);
+    ImGui::SameLine();
+    ImGui::Checkbox("Refuse next",&h.rejectNext);
+    ImGui::SameLine();
+    if (ImGui::Button("Reset edits")) { h={}; h.now=v.now; }
+    const auto& c=h.peers[0].view[a];
+    ImGui::BeginDisabled(!h.Settled() || !h.peers[0].online);
+    if (ImGui::Button("Plant stake"))
+        h.RequestFromDesigner({EditHost::Plant,a,0,float(c.next)*2,float(a)*4,10});
+    ImGui::SameLine();
+    if (ImGui::Button(c.road ? "Make pad" : "Make road")) {
+        EditHost::Request r{EditHost::Mode,a}; r.road=!c.road; h.RequestFromDesigner(r);
+    }
+    ImGui::SameLine();
+    ImGui::BeginDisabled(c.points.empty());
+    if (ImGui::Button("Raise last 2 cm") && !c.points.empty()) {
+        EditHost::Request r{EditHost::Height,a,c.points.back().id};
+        r.steps=c.points.back().steps+1; h.RequestFromDesigner(r);
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Pull last") && !c.points.empty())
+        h.RequestFromDesigner({EditHost::Pull,a,c.points.back().id});
+    ImGui::EndDisabled();
+    ImGui::EndDisabled();
+    ImGui::Text("Accepted %u   Refused %u   %s",h.accepted,h.refused,
+        h.Shared() ? "All eight colours match" : h.Settled() ? "Check stale copies" : "In transit");
+    if (ImGui::BeginTable("Stake copies",6,tableFlags,{width,0})) {
+        for (auto label:{"Peer","Mode","Count","Last ID","Mark (m)","State"}) ImGui::TableSetupColumn(label);
+        ImGui::TableHeadersRow();
+        auto row=[&](const char* name,const EditHost::Colour& group,const char* status) {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn(); ImGui::TextUnformatted(name);
+            ImGui::TableNextColumn(); ImGui::TextUnformatted(group.road?"Road":"Pad");
+            ImGui::TableNextColumn(); ImGui::Text("%zu",group.points.size());
+            ImGui::TableNextColumn(); if (!group.points.empty()) ImGui::Text("%u",group.points.back().id);
+            ImGui::TableNextColumn(); if (!group.points.empty()) ImGui::Text("%.2f",group.points.back().mark);
+            ImGui::TableNextColumn(); ImGui::TextUnformatted(status);
+        };
+        row("Host",h.site[a],"Vanilla");
+        int i=0;
+        for (auto name:{"Designer","Observer 1","Observer 2"}) {
+            auto& peer=h.peers[i++];
+            row(name,peer.view[a],!peer.online?"Offline":peer.view[a]==h.site[a]?"Match":"Stale");
+        }
+        ImGui::EndTable();
+    }
+    for (int i=0;i<3;++i) {
+        ImGui::PushID(i);
+        auto& p=h.peers[i];
+        ImGui::SetNextItemWidth(width*.33f);
+        ImGui::SliderInt(i==0?"Designer":i==1?"Observer 1":"Observer 2",&p.delay,0,1000,"%d ms");
+        ImGui::SameLine(); ImGui::Checkbox("Miss copies",&p.drop);
+        ImGui::SameLine();
+        if (ImGui::Button(p.online?"Disconnect":"Reconnect")) h.Connect(i,!p.online);
+        ImGui::PopID();
+    }
+}
+
+inline void VanillaPanel(Vanilla& v, float width) {
+    ImGui::SameLine();
+    ImGui::Checkbox("Stake requests",&v.editPanel);
+    if (v.editPanel) { StakeRequests(v,width); return; }
+    ImGui::TextWrapped("Compare a private design with the simulated host and guests. No game stakes are changed.");
+    if (ImGui::Button("Sample bend")) v.Sample();
+    ImGui::SameLine();
+    if (ImGui::Button("Copy first road")) v.copyRoad = true;
+    ImGui::SetItemTooltip("Freeze the first Game stakes road with curves. Use an empty simulated colour. Replaces the trial.");
+    ImGui::SameLine();
+    ImGui::Text("%s  (%zu stakes)", v.source.c_str(), v.target.size());
+    if (!v.message.empty()) ImGui::TextWrapped("%s", v.message.c_str());
+    ImGui::SetNextItemWidth(19 * ImGui::GetFontSize());
+    if (ImGui::Combo("##scenario", &v.scenario, Vanilla::scenarios, IM_ARRAYSIZE(Vanilla::scenarios)))
+        v.ResetRun();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(v.started || v.target.empty() || v.copyRoad || !v.Settled() || !v.peers[0].online);
+    if (ImGui::Button("Simulate bake")) v.Submit(false);
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Reset trial")) v.ResetRun();
+    ImGui::SameLine();
+    const int slot = v.FreeSlot();
+    ImGui::TextColored(slot < 0 ? amber : muted, "%s", slot < 0 ? "No free colour" : owners::kGroup[slot]);
+
+    if (ImGui::BeginTable("Vanilla links", 5, tableFlags, {width, 0})) {
+        for (auto label : {"Simulated", "Designer", "Host", v.scenario == Vanilla::Race ? "Rival guest" : "Observer 1", "Observer 2"})
+            ImGui::TableSetupColumn(label);
+        ImGui::TableHeadersRow();
+        auto row = [&](const char* label, auto cell) {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextColored(muted, "%s", label);
+            for (int i : {0, -1, 1, 2}) {
+                ImGui::TableNextColumn();
+                ImGui::PushID(i);
+                cell(i, i < 0 ? v.host : v.peers[i].view);
+                ImGui::PopID();
+            }
+        };
+        row("Connection", [&](int i, const Vanilla::Colour&) {
+            if (i < 0) { ImGui::TextUnformatted("Vanilla"); return; }
+            auto& p = v.peers[i];
+            if (ImGui::Button(p.online ? "Disconnect" : "Reconnect")) v.Connect(i, !p.online);
+        });
+        row("One-way delay", [&](int i, const Vanilla::Colour&) {
+            if (i < 0) { ImGui::TextDisabled("Local"); return; }
+            ImGui::BeginDisabled(!v.Settled());
+            ImGui::SetNextItemWidth(-1);
+            ImGui::SliderInt("##delay", &v.peers[i].delay, 0, 2000, "%d ms", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::EndDisabled();
+        });
+        row("Received", [&](int i, const Vanilla::Colour& c) {
+            const bool stale = i >= 0 && (!v.peers[i].online || c != v.host);
+            ImGui::TextColored(stale ? amber : v.Matches(c) ? mint : muted, "%zu / %zu  r%u",
+                               c.stakes.size(), v.target.size(), c.revision);
+        });
+        row("Mode", [](int, const Vanilla::Colour& c) {
+            ImGui::TextUnformatted(c.pad ? "Pad" : c.stakes.empty() ? "-" : "Road");
+        });
+        row("First mark", [](int, const Vanilla::Colour& c) {
+            if (c.stakes.empty()) ImGui::TextDisabled("-");
+            else ImGui::Text("#%u  %.2f m", c.stakes.front().id, c.stakes.front().steps * .02);
+        });
+        row("Comparison", [&](int i, const Vanilla::Colour& c) {
+            if (i >= 0 && !v.peers[i].online) ImGui::TextColored(amber, "Offline");
+            else if (i >= 0 && v.peers[i].conflict) ImGui::TextColored(amber, "Conflict");
+            else if (i >= 0 && !v.peers[i].pending.empty()) ImGui::TextDisabled("In transit");
+            else if (c != v.host) ImGui::TextColored(amber, "Stale");
+            else if (v.Matches(c)) ImGui::TextColored(mint, "Match");
+            else ImGui::TextUnformatted(c.stakes.empty() ? "Empty" : "Different");
+        });
+        ImGui::EndTable();
+    }
+    ImGui::Text("Sent %u    Observed stakes %zu    Refused %u", v.sent, v.confirmed.size(), v.refused);
+    ImGui::BeginDisabled(!v.CanAdjust());
+    if (ImGui::Button(v.Raised() ? "Restore height" : "Raise 2 cm")) v.Adjust();
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!v.CanRetry());
+    if (ImGui::Button("Retry missing")) v.Submit(true);
+    ImGui::EndDisabled();
+    ImGui::SetItemTooltip("After replies settle, resubmit only missing stakes or pad mode. The simulated refusal happens once.");
+    ImGui::SameLine();
+    ImGui::TextColored(v.Shared() ? mint : amber, "%s", slot < 0 || v.target.empty() ? "Unavailable" :
+        v.conflict ? "Conflict" : !v.started ? "Ready for trial" :
+        !v.Settled() ? "Waiting for delivery" : v.Shared() ? "All copies match" :
+        v.scenario == Vanilla::Private ? "Private only" : "Check copies");
+    ImGui::TextWrapped("Compare the received colour with the design. A height edit can refresh a stale view. "
+                       "It cannot plant missing stakes. Reconnect to read the host again.");
+}
 } // namespace ui
 
-inline void Draw(bool& open, Controls& controls, const Host& host, const std::array<Guest,3>& guests) {
+inline void Draw(bool& open, Controls& controls, const Host& host, const std::array<Guest,3>& guests,
+                 Vanilla& vanilla) {
     if (!open) return;
     const float em = ImGui::GetFontSize();
     const auto screen = ImGui::GetIO().DisplaySize;
@@ -170,10 +329,19 @@ inline void Draw(bool& open, Controls& controls, const Host& host, const std::ar
         ImGui::TextColored(ui::amber, "SIMULATION ONLY");
         ImGui::SameLine();
         ImGui::TextWrapped("Close to disconnect all guests and clear test rules.");
-        if (!host.status.empty()) ImGui::TextWrapped("%s", host.status.c_str());
+        if (ImGui::RadioButton("S&D host", !vanilla.active)) vanilla = {};
+        ImGui::SameLine();
+        if (ImGui::RadioButton("Vanilla host", vanilla.active) && !vanilla.active) {
+            vanilla.active = true;
+            vanilla.Sample();
+        }
         const float width = (std::max)(47 * em, ImGui::GetContentRegionAvail().x);
-        ui::Connections(controls, host, guests, width);
-        ui::Permissions(controls, host, guests, width);
+        if (vanilla.active) ui::VanillaPanel(vanilla, width);
+        else {
+            if (!host.status.empty()) ImGui::TextWrapped("%s", host.status.c_str());
+            ui::Connections(controls, host, guests, width);
+            ui::Permissions(controls, host, guests, width);
+        }
     }
     ImGui::End();
     ImGui::PopStyleVar(2);

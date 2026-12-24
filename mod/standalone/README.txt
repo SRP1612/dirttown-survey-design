@@ -16,7 +16,7 @@ For a manual snapshot, the host uses Ctrl+M > File > Export design.
 Send only the .sdsync file. Guests use File > Open snapshot on the same
 site. Compare Design view MATCH and the revision. Resend after edits.
 
-Survey and Design 1.2.0.0
+Survey and Design 1.3.0.0
 Press Ctrl+End to check your version and shortcuts.
 Ctrl+Shift+Home cycles Full, Lite and Minimap only. Ctrl+Home hides or
 restores the slip. For experimental Steam auto sync, use the same build
@@ -28,7 +28,15 @@ open Ctrl+M > Quantities > Earthwork report.
 Check Ground change beyond tolerance in Quantities after a
 pass. Then choose Refresh quantities, even if no change was detected.
 
-See KEYS.txt for controls and GUIDE.pdf for help.
+Guest placement (experimental)
+Ask the host to back up the site and agree on a free colour. The host can play
+without S&D. Choose Ctrl+M > Game stakes. Turn off File > Auto sync and close
+any snapshot. Choose Edit and place one stake. Have the host check it first.
+Interrupted moves can duplicate stakes. Interrupted road splits can lose one.
+If copies differ, stop and check both PCs before reloading. Never retry blindly.
+See KEYS.txt for controls.
+Getting Started with short clips, including a turn check:
+https://srp1612.github.io/dirttown-survey-design/quick-start.html
 
 Updating or switching editions?
 Back up your saves, mod_configs and custom survey folders together.

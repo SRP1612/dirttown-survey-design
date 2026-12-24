@@ -72,6 +72,34 @@ class Playtest(unittest.TestCase):
         with self.assertRaises(ValueError):
             pt.validate_scene(self.rows + [dict(seq=3, event="save")], "map", 2)
 
+    def test_road_pen_is_separate_from_edit_and_view(self):
+        road = dict(self.rows[-1], draw_tool=1, draft_points=0, solo=True, save_solo=True,
+                    machine_detected=False, restore_pending=False)
+        self.assertEqual(pt.POINTER["road-click"], 4)
+        for count in (0, 1, 2, 3):
+            pt.validate_scene([dict(road, draft_points=count)], "road-click", 2)
+        for action in ("click", "edit-click", "ctrl-click", "shift-click", "box"):
+            with self.subTest(action=action), self.assertRaises(ValueError):
+                pt.validate_scene([road], action, 2)
+        for change in (dict(draw_tool=0), dict(draw_tool=2), dict(draw_tool=True), dict(draw_tool=None),
+                       dict(draft_points=-1), dict(draft_points=None), dict(edit=True), dict(map_open=False),
+                       dict(solo=False), dict(save_solo=False), dict(machine_detected=True),
+                       dict(restore_pending=True), dict(unix_ms=0)):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                pt.validate_scene([dict(road, **change)], "road-click", 2)
+        with self.assertRaises(ValueError):
+            pt.validate_scene([road, dict(seq=3, event="debug_input")], "road-click", 2)
+        pt.validate_scene([dict(road, draw_tool=0, edit=True)], "edit-click", 2)
+
+    def test_road_pen_accepts_solo_project_but_not_ambiguous_sources(self):
+        project = dict(self.rows[-1], live=False, independent=True, site="flat", draw_tool=1,
+                       draft_points=3, solo=True, save_solo=True, machine_detected=False,
+                       restore_pending=False)
+        pt.validate_scene([project], "road-click", 2)
+        for change in (dict(live=True), dict(independent=False), dict(site="")):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                pt.validate_scene([dict(project, **change)], "road-click", 2)
+
     def test_only_periodic_debug_samples_leave_source_valid(self):
         pt.validate_scene(self.rows + [dict(seq=3, event="debug_sample")], "map", 2)
         for kind in ("debug_state", "debug_click", "debug_input", "debug_request", "debug_bookmark"):

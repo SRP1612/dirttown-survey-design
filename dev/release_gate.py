@@ -450,7 +450,7 @@ def check_wording(rep: Report, cfg: dict, version: str, secs) -> None:
         for n, line in enumerate(read(doc).splitlines(), 1):
             if re.search(r"\b(TODO|TBD|FIXME|XXX)\b|lorem ipsum", line):
                 warn(items, f"{doc}:{n}: placeholder text: {line.strip()[:90]}")
-            for m in re.finditer(r"\(new(?: in (\d+\.\d+(?:\.\d+){0,2}))?[,)]", line, re.I):
+            for m in re.finditer(r"(?<!Auto )\(new(?: in (\d+\.\d+(?:\.\d+){0,2}))?[,)]", line, re.I):
                 if not m.group(1):
                     warn(items, f"{doc}:{n}: bare '(new)' note: new since which version?")
                 elif prev and vtuple(m.group(1)) < vtuple(prev):
@@ -625,8 +625,15 @@ def check_dist(rep: Report, version: str, dist: Path | None = None) -> None:
         return
     with zipfile.ZipFile(z) as zf:
         names = set(zf.namelist())
+        if vtuple(version) >= (1, 3, 0, 0):
+            pdf = REPO / "docs" / f"Survey-and-Design-{version}.pdf"
+            source = REPO / "docs/GUIDE.pdf"
+            data = pdf.read_bytes() if pdf.is_file() else b""
+            if (not data.startswith(b"%PDF-") or not data.rstrip().endswith(b"%%EOF")
+                    or (source.exists() and data != source.read_bytes())):
+                fail(items, "Repackage the current English website PDF")
         # package.bat (0.8.1, #9): everything under mods/survey_design/, the layout the loader reads from a zip
-        for need in (MZ + "mod.toml", MZ + "survey_design.dll", MZ + "docs/GUIDE.pdf", MZ + "docs/KEYS.txt",
+        for need in (MZ + "mod.toml", MZ + "survey_design.dll", MZ + "docs/KEYS.txt",
                      MZ + "README.txt", MZ + "docs/CHANGELOG.txt", MZ + "docs/LICENSE.txt"):
             if need not in names:
                 fail(items, f"{z.name} lacks {need}")

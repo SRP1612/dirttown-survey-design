@@ -33,29 +33,34 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
     loader_ini = configs / "mod_loader.ini"
     assert "spawner on" in launch()
     assert "spawner = true" in loader_ini.read_text()
-    assert (configs / "survey_design.ini").is_file()
-    (configs / "survey_design.ini").write_text("show hud = F8\n")
+    survey_ini = configs / "survey_design.ini"
+    mode = next(s["default"] for s in manifest["setting"] if s["name"] == "playtest mode")
+    assert f"playtest mode = {mode}" in survey_ini.read_text(encoding="utf-8").splitlines()
+    assert "experimental guest bake" not in survey_ini.read_text(encoding="utf-8")
+    survey_ini.write_text("show hud = F8\n")
     loader_ini.write_text("spawner = false\n")
 
-    def check():
+    def check(recorder="off"):
         log = launch()
         assert "Survey and Design Complete" in log and "Dirt Town Mod Loader 4.1.1" in log and "veilednet" in log, log
         assert "game: Dirt Town 0.2.0 8bc760ee0dcf" in log and "survey_design.ini" in log, log
         assert "spawner off" in log and "spawner = false" in loader_ini.read_text() and "0 native plugins" in log, log
         assert "Unsupported build" in log and "starting built-in" not in log, log
-        settings = (configs / "survey_design.ini").read_text(encoding="utf-8")
+        settings = survey_ini.read_text(encoding="utf-8")
         keys = [line.split("=", 1)[0].strip() for line in settings.splitlines()
                 if "=" in line and not line.startswith("#")]
         assert all(keys.count(item["name"]) == 1 for item in manifest["setting"]), settings
         assert "show hud = F8" in settings
-        for binding in ("debug bookmark = Alt+End", "playtest mode = off", "debug sample hz = 5", "debug limit mb = 64",
+        assert "async save io = off" in settings.splitlines()
+        for binding in ("debug bookmark = Alt+End", f"playtest mode = {recorder}", "debug sample hz = 5", "debug limit mb = 64",
                         "show keys = Ctrl+End", "cycle slip = Ctrl+Shift+Home", "world detail = Ctrl+F2", "show in world = Ctrl+F3",
                         "area survey = Ctrl+F4", "machine inspector = Alt+I", "choose machine = Alt+V", "return to machine = Alt+Home",
                         "cycle machine forward = Alt+PageDown", "cycle machine backward = Alt+PageUp", "import design = Ctrl+Insert"):
             assert binding in settings.splitlines(), binding
         return log
 
-    check()
+    check(recorder=mode)
+    survey_ini.write_text("show hud = F8\nexperimental guest bake = off\nplaytest mode = off\n")
     with ZipFile(mods / "extra.zip", "w") as z:
         z.writestr("mods/survey_design/mod.toml", 'name="Duplicate"')
         z.writestr("mods/survey_design/survey_design.dll", "dummy")

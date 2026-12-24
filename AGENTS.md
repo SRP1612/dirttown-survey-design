@@ -11,6 +11,10 @@ and read-only requests unchanged. Standalone checkouts need no dashboard.
 
 ## Rebuilds and feature parity
 
+Use [Plan A](dev/RELEASING.md#plan-a) for every build, beta and release.
+Include the outcome, evidence, remaining risk and smallest necessary owner
+check in the handoff. Ordinary rebuilds default to zero owner tasks.
+
 A request to rebuild S&D covers both the Mod Loader plugin and the standalone
 edition unless the user names a narrower scope. Run `.\mod\build.bat both` from
 the checkout root, then `.\mod\tests\standalone_smoke.bat` to check both DLLs.

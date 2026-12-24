@@ -1,10 +1,14 @@
 # Feature ledger (what is waiting for an in-game test)
 
+## 1.3.0.0 local candidate
+
+Guest placement, other guest edits, vehicle discovery and the trailer preview are included for the public game build. Keep guest editing and trailer turns experimental. Simulation covers requests and partial failures. The [live checks](TESTING.md#13-experimental-checks) remain open.
+
 ## Released in 1.2.0.0 on 22 December 2026
 
 The [release record](HANDOFF.md#build-and-release-status) covers the earthwork report, ground change, map tools, multi-colour baking, survey slip, experimental Steam sync, solo machine tools and Simplified Chinese preview. Complete includes Mod Loader 4.1.1.
 
-[Three checks passed](signoff/1.2.0.0.md) including QTY-REPORT and QTY-JOIN on Complete and the offline ZH-REVIEW. [Ten gameplay checks](TESTING.md#release-1200-check) were deferred for 1.2.0.0 only. Preserve the remaining checks below and retest the [Chinese cubic unit wrap](releases/1.2.0.0.toml) in the next localization pass. The vehicle scanner and swept paths remain private.
+[Three checks passed](signoff/1.2.0.0.md) including QTY-REPORT and QTY-JOIN on Complete and the offline ZH-REVIEW. [Ten gameplay checks](TESTING.md#release-1200-check) were deferred for 1.2.0.0 only. Preserve the remaining checks below and retest the [Chinese cubic unit wrap](releases/1.2.0.0.toml) in the next localization pass. The vehicle scanner and swept paths were private in 1.2.0.0.
 
 ## Small-window and translation checks
 

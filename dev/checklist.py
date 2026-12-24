@@ -272,9 +272,40 @@ def progress_page(scope, batches, cases, results):
                       *lines])
 
 
+def build_brief(cases, batches, results, requested, scope):
+    selected = set(requested)
+    if unknown := selected - cases.keys():
+        raise ValueError("Unknown case IDs: " + ", ".join(sorted(unknown)))
+    lines = [f"# Plan A | {scope}", "Proposed checks only. No run or sign-off recorded."]
+    tests = sorted({test for name in selected for test in cases[name]["tests"]})
+    lines.append("Related offline test sources: " + (", ".join(tests) or "review coverage manually"))
+    pending = 0
+    for key, (setup, title, names) in batches.items():
+        rows = []
+        for name in names:
+            if name not in selected:
+                continue
+            case = cases[name]
+            state = results.get(name, {})
+            checks = []
+            for field, target in (("Behavior", "expect"), ("UI", "ui")):
+                verdict = state.get(field, ("open",))[0]
+                if verdict != "pass":
+                    checks.append(f"  {field} ({verdict}): {case[target]}")
+            if checks:
+                pending += 1
+                rows.extend([f"- {name}: {case['example']}", *checks])
+        if rows:
+            lines.extend(["", f"## {setup} | {key} | {title}", *rows])
+    lines.append(f"\n{pending}/{len(selected)} selected cases need behavior or UI review.")
+    lines.append("Resolve failures and blockers before repeating. Review guide gaps separately.")
+    return "\n".join(lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--brief", nargs="+", metavar="ID", help="preview remaining checks for affected cases")
     mode.add_argument("--write", action="store_true", help="regenerate dev/CHECKLIST.md")
     mode.add_argument("--sheet", nargs="*", metavar="ID", help="print selected cases or all if empty")
     mode.add_argument("--batch", metavar="NAME", help="select one group from checklist/RUNS.md")
@@ -291,11 +322,11 @@ def main():
         parser.error("--save needs --sheet, --batch or --next")
     if args.save and args.batch and not args.build:
         parser.error("save a tracked batch with --build and --edition")
-    if args.build is not None or args.edition or args.next or args.progress:
+    if args.build is not None or args.edition or args.next or args.progress or args.brief:
         if not args.edition or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*(\.[0-9]+)?", args.build or ""):
             parser.error("supply --edition and --build with a beta ID or DLL hash")
-        if not (selecting or args.progress):
-            parser.error("choose --next, --batch, --sheet or --progress")
+        if not (selecting or args.progress or args.brief):
+            parser.error("choose --brief, --next, --batch, --sheet or --progress")
     try:
         cases = load_cases(ROOT / "dev/checklist")
         defaults, counts = validate(ROOT, cases)
@@ -306,6 +337,9 @@ def main():
             scope = f"{args.edition}-{args.build.lower()}"
             folder /= scope
             results = reviewed_results(folder, scope, cases)
+            if args.brief:
+                print(build_brief(cases, batches, results, args.brief, scope))
+                return 0
             page = progress_page(scope, batches, cases, results)
             folder.mkdir(parents=True, exist_ok=True)
             progress = folder / "PROGRESS.md"

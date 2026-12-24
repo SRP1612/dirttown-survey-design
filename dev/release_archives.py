@@ -78,6 +78,12 @@ def check_public_archive(archive, edition, version=None):
         # Localized headings reserve {0} for SD_BETA_LABEL, empty in public builds.
         if title + b"\0" not in data and title + b"{0}\0" not in data:
             raise ValueError(f"{dll}: missing public Keys heading {title.decode('ascii')!r}")
+    if version and policy.parts(version) >= (1, 3, 0, 0):
+        if any(name.lower().endswith(".pdf") for name in names):
+            raise ValueError(f"{edition}: the English PDF is a separate download")
+        readme = Path(dll).with_name("README.txt").as_posix()
+        if readme not in names or standalone["pdf_url"](version).encode() not in archive.read(readme):
+            raise ValueError(f"{edition}: missing versioned PDF download link")
     if any(Path(name).name.lower() == "beta.txt" for name in names):
         raise ValueError(f"{edition}: private BETA.txt in public package")
 
@@ -96,7 +102,7 @@ def check_edition(path, edition, version, *, beta=False):
         if beta:  # Only dev/beta.py asks for this. Public paths always check the identity.
             check_contents(actual.namelist(), edition, beta=True)
         else:
-            check_public_archive(actual, edition)
+            check_public_archive(actual, edition, version)
         if sorted(actual.namelist()) != sorted(ref.namelist()):
             raise ValueError(f"{path.name}: unexpected edition layout or wrong build")
         for name in ref.namelist():
@@ -105,8 +111,6 @@ def check_edition(path, edition, version, *, beta=False):
                 raise ValueError(f"{path.name}: stale or modified {name}")
             if name.endswith("/version.dll") and version.encode() + b"\0" not in data:
                 raise ValueError(f"{path.name}: missing candidate version in {name}")
-        if not beta and not any(n.endswith("/GUIDE.pdf") for n in actual.namelist()):
-            raise ValueError(f"{path.name}: missing PDF guide")
 
 
 def package(out):
@@ -127,6 +131,8 @@ def package(out):
             tools.write(ROOT / "LICENSE", "LICENSE")
         build_zh_guide.write_archive(stage / names["guide_zh"], version)
         check_public_set(stage, version)
+        guide = ROOT / "docs/GUIDE.pdf"
+        (ROOT / "docs" / standalone["pdf_url"](version).split("/")[-1]).write_bytes(guide.read_bytes())
         for name in names.values():
             (stage / name).replace(out / name)
             print("Built", out / name)

@@ -69,12 +69,15 @@ template <class T> inline bool Rd(uintptr_t a, T* v) {
     __try { *v = *(const T*)a; return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 // a machine by number in the site's vector<Machine*> (src/ml_api.cpp:190-194, MachineAt)
+inline uint64_t MachineCount(uintptr_t s) {
+    uintptr_t b = 0, e = 0;
+    if (!s || !g_b || !Rd(s + g_b->mach, &b) || !Rd(s + g_b->mach + 8, &e) || !b) return 0;
+    const uint64_t count = g_b == &kPublic ? e : (e >= b ? (e-b)/8 : 0);
+    return count > 4096 ? 0 : count;
+}
 inline uintptr_t MachineAt(uintptr_t s, int64_t n) {
-    uintptr_t b = 0, e = 0, m = 0;
-    if (!Rd(s + g_b->mach, &b) || !Rd(s + g_b->mach + 8, &e)) return 0;
-    if (!b || n < 0) return 0;
-    const auto count = g_b == &kPublic ? e : (e >= b ? (e-b)/8 : 0);
-    if (count > 4096 || uint64_t(n) >= count) return 0;
+    uintptr_t b = 0, m = 0;
+    if (n < 0 || uint64_t(n) >= MachineCount(s) || !Rd(s + g_b->mach, &b)) return 0;
     return Rd(b + (uint64_t)n * 8, &m) ? m : 0;
 }
 // compass bearing of a horizontal direction (fx, fz): north = -Z, east = +X

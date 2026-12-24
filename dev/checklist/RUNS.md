@@ -11,7 +11,7 @@ Start with **map**. Each row groups cases for one recording by screen or setup. 
 | `height` | Solo | Elevations and snapping to roads | `edit.height edit.offset edit.level edit.ground snap.surface snap.corner` |
 | `draw` | Solo | Draw roads and pads | `draw.add draw.road draw.snap draw.offset draw.rectangle draw.freeform` |
 | `pads` | Solo | Pad boundary, trim and copy | `pad.outline pad.trim pad.trim_equal bake.selected bake.whole pad.reload` |
-| `profile` | Solo | Road profile and clearance | `road.grade road.ramp road.profile road.check road.vertical road.width road.vehicle` |
+| `profile` | Solo | Road profile and clearance | `road.grade road.ramp road.profile road.check road.vertical road.width road.vehicle road.lowboy` |
 | `links` | Solo | Links, loops and junctions | `path.manual path.branch path.cap road.split road.continue road.loop junction.fork junction.pad junction.tangent` |
 | `curves` | Solo | Bends, rings and banking | `curve.radius display.roads curve.loop curve.rings snap.ring snap.edge bank.angle bank.runoff` |
 | `bake` | Solo | Pads menu and road baking | `bank.strip bake.span bake.section bake.divide bank.bake bake.restore` |
@@ -21,7 +21,7 @@ Start with **map**. Each row groups cases for one recording by screen or setup. 
 | `record` | Debug | Bookmark, dumps and timeline | `keys.card evidence.bookmark evidence.dump evidence.attachment evidence.timeline` |
 | `cab` | Player | Machine list, camera and attachments | `machine.choose machine.camera machine.inspect machine.calibrate machine.register machine.sweep machine.response machine.coupler machine.limiter machine.bucket` |
 | `tracking` | Player | Vehicle profiles, tracking and recovery | `machine.loader machine.loader_height machine.loader_follow machine.discovery road.tracking machine.tracking machine.coverage machine.interrupt machine.switchback machine.temporary` |
-| `coop` | Two PCs | Permissions, road edits, baking and snapshots | `owners.permissions road.coop bake.toolbox bank.coop bank.rebake design.auto design.sync design.sync.quantities evidence.coop` |
+| `coop` | Two PCs | Permissions, road edits, baking and snapshots | `owners.permissions road.coop bake.toolbox bank.coop bake.guest bank.rebake design.auto design.sync design.sync.quantities evidence.coop` |
 | `loader` | Loader | Complete menu and live survey | `complete.spawner data.coordinates data.terrain` |
 | `offline` | Offline | CAD files and native fixtures | `share.preflight data.return pad.legacy` |
 

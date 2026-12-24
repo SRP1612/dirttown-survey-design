@@ -157,14 +157,20 @@ def render_markdown(md_text: str) -> tuple[str, list[tuple[int, str, str]]]:
             )
             continue
 
-        # A linked poster [![caption](still)](clip.mp4) also works on GitHub.
-        clip = re.fullmatch(r"\[" + image_pattern + r"\]\((media/[^)]+\.mp4)\)", line.strip())
+        # Linked posters keep motion opt-in and give print a stable frame.
+        clip = re.fullmatch(r"\[" + image_pattern + r"\]\((media/[^)]+\.(?:mp4|gif))\)", line.strip())
         img_m = clip or re.fullmatch(image_pattern, line.strip())
         if img_m:
             alt, src = map(html.escape, img_m.group(1, 2))
             fig_num += 1
             caption = alt
-            if clip:
+            if clip and clip.group(3).endswith(".gif"):
+                movie = html.escape(clip.group(3))
+                media = (
+                    f'<a href="{movie}" class="fig-link" data-fig="{fig_num}" data-caption="{alt}">'
+                    f'<img src="{src}" alt="{alt}"><span class="play-gif">Play GIF</span></a>'
+                )
+            elif clip:
                 movie = html.escape(clip.group(3))
                 caption = f'<span>{alt} <a class="still-link" href="{src}">Open full-size still</a></span>'
                 media = (
@@ -718,6 +724,7 @@ def build_html(md_text: str) -> str:
     background: #2a2018;
   }}
   .cad-figure video {{ width: 100%; }}
+  .play-gif {{ display: block; text-align: center; margin-top: 6px; font-weight: 700; }}
   video[poster="images/controller_binding.jpg"] {{ aspect-ratio: 1100 / 420; }}
   @media screen {{ .cad-figure .print-still {{ display: none; }} }}
   .cad-figure figcaption {{
@@ -868,6 +875,7 @@ def build_html(md_text: str) -> str:
     .table-wrap {{ overflow: visible; }}
     #settings-reference + p + .table-wrap td:first-child {{ overflow-wrap: normal; }}
     thead th {{ white-space: normal; }}
+    #settings-reference + p + .table-wrap :is(th, td):nth-child(2) {{ white-space: nowrap; }}
     thead th, tbody td {{ padding: 5px 7px; }}
     table {{ font-size: 12px; }}
     @page {{ @bottom-center {{ content: "Survey and Design  ·  {MOD_VERSION}     /     " counter(page); font: 9pt Arial; color: #5b5248; }} }}
@@ -893,7 +901,10 @@ def build_html(md_text: str) -> str:
     :is(#key-card, #change-keys) ~ p:not(#joysticks-and-controllers ~ p) {{
       margin-block: 6px; line-height: 1.37;
     }}
-    #connect-four-pads, #joysticks-and-controllers {{ break-before: page; }}
+    #ramping-part-of-a-road-ramp, #connect-four-pads, #joysticks-and-controllers {{ break-before: page; }}
+    #how-do-i-change-the-height-on-foot, #where-are-the-width-controls,
+    #how-do-i-turn-the-lines-into-wooden-stakes, #why-stakes-need-half-a-metre,
+    #troubleshooting-and-faq {{ break-before: page; }}
     #connect-four-pads + p + .picture-set {{
       display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
     }}
@@ -921,7 +932,7 @@ def build_html(md_text: str) -> str:
     hr.section-rule:has(+ h2.chapter-heading) {{ display: none; }}
     /* Image lightbox links have no PDF purpose and otherwise embed local paths. */
     .cad-figure a.fig-link {{ display: contents; }}
-    .cad-figure video, .cad-figure .still-link {{ display: none; }}
+    .cad-figure video, .cad-figure .still-link, .play-gif {{ display: none; }}
     /* A PDF cannot scroll horizontally to reveal the ends of long commands. */
     pre {{ white-space: pre-wrap; overflow-wrap: anywhere; }}
     h2.chapter-heading {{
@@ -987,8 +998,10 @@ def build_html(md_text: str) -> str:
           <a href="#multiplayer">Sync with players</a>
           <a href="#host-and-client-permissions">Host vs client</a>
           <a href="#common-keys">Common keys</a>
+          <a href="quick-start.html">Getting Started</a>
+          <a href="#your-first-road-on-the-map">Road on the map</a>
           <a href="#your-first-level-pad">Your first pad</a>
-          <a href="#quick-start-with-the-radial-menu">Your first road</a>
+          <a href="#quick-start-with-the-radial-menu">Road on foot</a>
         </nav>
         <div class="spec-strip">
           <div class="spec-cell"><span>S&amp;D version</span><strong>{MOD_VERSION}</strong></div>

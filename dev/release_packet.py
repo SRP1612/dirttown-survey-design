@@ -218,6 +218,7 @@ Close Dirt Town. Extract the ZIP to Downloads. Copy **only `version.dll`** next 
 ### Optional downloads
 
 - **Plugin only** with a compatible loader. Put `{names['plugin']}` unopened in `mods`. Skip this for Standalone and Complete.
+- [English PDF guide]({GUIDE.rsplit("/", 1)[0]}/Survey-and-Design-{plan.version}.pdf) · [Getting Started]({GUIDE.rsplit("/", 1)[0]}/quick-start.html)
 - **Optional Civil 3D tools** · `{names['tools']}`
 - **Simplified Chinese guide · 简体中文入门指南（部分译本）** · `{names['guide_zh']}`. Extract anywhere for the illustrated PDF, HTML and bilingual reference. No game installation needed.
 

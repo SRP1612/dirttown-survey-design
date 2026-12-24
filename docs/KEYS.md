@@ -1,6 +1,8 @@
-# Survey and Design 1.2.0.0: keys
+# Survey and Design 1.3.0.0: keys
 
-Survey and Design 1.2.0.0 requires Dirt Town 0.2.0 public build 8bc760ee0dcf (Steam 27535554). Complete includes Mod Loader 4.1.1 with its F10 machine menu enabled on fresh installs. Standalone uses the in-game station.
+Survey and Design 1.3.0.0 requires Dirt Town 0.2.0 public build 8bc760ee0dcf (Steam 27535554). Complete includes Mod Loader 4.1.1 with its F10 machine menu enabled on fresh installs. Standalone uses the in-game station.
+
+**Guest placement (experimental).** With the host’s permission, open **Ctrl+M > Game stakes**, turn off **File > Auto sync**, close any snapshot and choose **Edit**. [Check one stake together](GUIDE.md#guest-experience). **Esc** stops pending work. Interrupted moves can leave duplicate stakes. Interrupted road splits can leave a stake missing. Stop and check both PCs before retrying.
 
 **Upgrading?** The old **Ctrl+Shift+End** slip default moves to **Ctrl+Shift+Home** if free. Custom bindings stay in place.
 
@@ -19,6 +21,10 @@ To rebind a shortcut, open **Map > Keys F1 > Change keys**. Select an action, pr
 **Test a copy of an old save.** [Back up the save and project together](GUIDE.md#upgrade-from-0933). Restoring the game save alone leaves the latest project in place.
 
 Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes real stakes and supports Hold Grade and multiplayer. **S&D points is experimental and solo only.** It starts blank and saves separately. **Ctrl+F6** switches layouts without copying points. Check the slip with **Ctrl+Home**.
+
+**Start on the map.** In **S&D points**, choose **Edit > Add to > New road**. Click three points and press **Enter**. Switch to **View > Layers > Vehicle** to [check the turn](GUIDE.md#check-a-turn-before-widening-the-road). Try a larger radius if the bend is too tight. [First road walkthrough](GUIDE.md#your-first-road-on-the-map)
+
+**Start on foot.**
 
 1. On foot with the map closed in **S&D points**, hold **R**, point to **Place** and release. Left-click **New** to start a road at your feet.
 2. Walk a few metres, repeat **Place** and click your road. Aim back at the first point and tap **R** on the gold ring to select it.
@@ -52,7 +58,8 @@ Upgrading from 0.9.0 also moves the original **Numpad 0** undo shortcut to **Ctr
 |---|---|---|
 | Ctrl+Home | `show hud` | Show or hide the survey slip |
 | Ctrl+Shift+Home | `cycle slip` | Cycle [Full, Lite and Minimap only](GUIDE.md#survey-slip). Cycling shows the next view even when hidden. |
-| Ctrl+= / Ctrl+- | `minimap zoom in` / `minimap zoom out` | Zoom the visible [survey slip](GUIDE.md#survey-slip) between 25 and 400 m with the site map closed. |
+| Ctrl+= | `minimap zoom in` | With the map closed, zoom the visible [slip minimap](GUIDE.md#survey-slip) in to 25 m across. |
+| Ctrl+- | `minimap zoom out` | Zoom the same view out to 400 m across. |
 | Ctrl+End | `show keys` | Show or hide the key card |
 | Ctrl+F4 | `area survey` | Capture the original ground (automatic on a site's first load); twice to re-take it; while capturing, stop |
 | Ctrl+PageUp | `radius up` | With no design loaded, a bigger original-ground capture round you (10, 25, 50, 100, 200 m half-width) |
@@ -145,7 +152,7 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 - While drawing, **Alt** bypasses snapping, **Backspace** removes the last point, **Enter** finishes and right-click cancels. **Shift+click** a point with Snap on to [start an S&D branch](GUIDE.md#start-a-branch-at-a-trunk-point).
 - **Ctrl+Shift+click** two road points to mark a ramp. Leave at least one point between them. Select a bend and type **Bank** in degrees. See [transition controls](GUIDE.md#choose-a-transition).
 - Right-click a legend name to rename, select all, lock or hide. Double-click to zoom. Click the swatch for world visibility.
-- With **Vehicle** on, **Shift+right-click** pins or releases it. In View, right-click releases the pin or hides the preview. **Ctrl+wheel** turns the preview and **Ctrl+right-click** restores Follow road.
+- With **Vehicle** on, **Shift+right-click** pins or releases it. In View, right-click releases the pin or hides the preview. **Ctrl+wheel** turns the preview 15° per notch and **Ctrl+right-click** restores Follow road.
 
 ## In the cab
 

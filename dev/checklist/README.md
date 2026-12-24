@@ -10,6 +10,23 @@ python -I dev/checklist.py --sheet draw.road bake.selected --save road-plugin-01
 
 The first command audits the inventory and generated page. The second prints a blank checklist. The third creates a UTF-8 copy in the ignored `surveys/checklist/` folder and refuses to overwrite an existing run. Omit the IDs after `--sheet` for the whole catalog.
 
+## Plan A brief
+
+From the checkout root, replace the example build and affected IDs with the
+verified build and cases selected from the change review.
+
+```powershell
+python -I dev/checklist.py --brief display.labels bake.selected machine.camera --edition complete --build B033.3
+```
+
+This read-only preview lists related test sources and groups remaining checks
+by setup. It skips evidenced behavior and UI passes independently for the same
+case revision, edition and build. Guide work stays in progress tracking.
+Review the scenario for relevance, add missing acceptance checks from the
+issue and investigate failed or blocked checks before assigning a run.
+Use the numbered sheet workflow below for approved sessions. A clear brief
+only covers the selected cases.
+
 ## Add or change a tool
 
 1. Compare player-facing changes with the closest cases in [controls](controls.toml), [editing](editing.toml), [design](design.toml) and [field work](field.toml). Keep IDs stable across renames. Add a case for a distinct workflow or regression. Preserve the accepted expectation until a behavior change has been reviewed.

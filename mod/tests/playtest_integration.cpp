@@ -24,6 +24,334 @@ static void IgnoreLog(const char*, const char*, ...) {}
 // The game keeps its stick rules after the eight colours and the mod reads the minimum gap there (MinGap).
 // Fake colours need room for it, or that read returns whatever sits next on the stack.
 constexpr size_t kGameAreas = (0x448 + sizeof(float) + sizeof(Area) - 1) / sizeof(Area);
+
+// Exercise the real frame, including access checks before the first preview and
+// the later frame that consumes Confirm. No game, renderer or native edit call.
+#include "imgui_internal.h"
+static int TestGuestBakeMap(MLApi& api, Area* areas, const std::vector<gfn::StickOp>& calls, const char*& setting) {
+    auto oldMap = std::move(g_map);
+    auto oldDesign = std::move(g_design);
+    auto oldAlign = std::move(g_align);
+    auto oldBank = std::move(g_bank);
+    const auto oldStake = g_stake;
+    const auto oldCheck = g_mapWinCheck;
+    const bool loaded = g_mapWinLoaded, freeMouse = g_mapFree, curves = g_curves;
+    auto oldContext = ImGui::GetCurrentContext();
+    ImGui::SetCurrentContext(ImGui::CreateContext());
+    auto& io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.DisplaySize = {1920,1080};
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures | ImGuiBackendFlags_RendererHasVtxOffset;
+    api.PlayerPos = [](uintptr_t, double*) { return 0; };
+    g_mapWinLoaded = g_curves = true;
+    g_mapWinCheck = UINT64_MAX; // keep the fixture out of map_window.txt
+    g_map = {};
+    g_map.full = true;
+    g_stake = 0;
+    stake::Stick road[]={{20,80,10,10,0,1},{25,80,10,10,0,2},{30,80,10,10,0,3}}, pad[24]{};
+    areas[0]={1,4,uintptr_t(road),uintptr_t(road+3),uintptr_t(road+3)};
+    areas[1]={1,1,uintptr_t(pad),uintptr_t(pad),uintptr_t(pad+24)};
+    g_design.f={{"Red road",false,{{20,80,10,1,1},{25,80,10,2,2},{30,80,10,3,3}},0}};
+    g_align={align::Build(g_design.f[0],0,[](const stake::P&){return 10.;},5)};
+    g_bank={bank::Make(g_align[0],0,20)};
+    auto frame = [&] {
+        ImGui::NewFrame();
+        MapFrame(0, g_hud);
+        ImGui::Render();
+    };
+    auto click = [&](ImGuiWindow* w, const char* label, float bottom, bool expectDisabled=false) {
+        if (!w) return false;
+        const auto id = w->GetID(label);
+        for (float y=w->Pos.y+3; y<bottom; y+=10)
+            for (float x=w->Pos.x+3; x<w->Pos.x+w->Size.x; x+=12) {
+                io.AddMousePosEvent(x,y); frame();
+                if (GImGui->HoveredId != id) continue;
+                if (expectDisabled) return bool(GImGui->HoveredIdIsDisabled);
+                if (GImGui->HoveredIdIsDisabled) return false;
+                io.AddMouseButtonEvent(0,true); frame();
+                io.AddMouseButtonEvent(0,false); frame();
+                frame();
+                return true;
+            }
+        return false;
+    };
+    setting = "off"; // A stale INI cannot disable this build.
+    g_guestBakeUnresolved = true;
+    frame(); frame(); frame();
+    auto* window = ImGui::FindWindowByName("##survey_design_map");
+    REQUIRE(MapInView() && click(window,"###pads",g_map.canvasMin.y));
+    REQUIRE(!GImGui->OpenPopupStack.empty());
+    auto* popup = GImGui->OpenPopupStack.back().Window;
+    REQUIRE(popup && click(popup,"Bake roadway to game pad",popup->Pos.y+popup->Size.y,true));
+    g_guestBakeUnresolved = false;
+    frame(); frame();
+    REQUIRE(click(popup,"Bake roadway to game pad",popup->Pos.y+popup->Size.y));
+    REQUIRE(g_map.gameBake && g_map.gameBake->guestBake && calls.empty());
+    g_guestBakeUnresolved = true;
+    frame();
+    REQUIRE(!g_map.gameBake && !g_guestBakePreview && calls.empty());
+    g_guestBakeUnresolved = false;
+    frame(); frame();
+    REQUIRE(click(window,"###pads",g_map.canvasMin.y));
+    REQUIRE(!GImGui->OpenPopupStack.empty());
+    popup = GImGui->OpenPopupStack.back().Window;
+    REQUIRE(popup && click(popup,"Bake roadway to game pad",popup->Pos.y+popup->Size.y));
+    for (int i=0;i<40;++i) frame();
+    REQUIRE(g_map.gameBake && g_map.gameBake->guestBake && g_map.gameBake->guestColour==1);
+    REQUIRE(calls.empty() && !g_guestBake && MapInView());
+    REQUIRE(click(window,"Cancel##cancelGameBake",g_map.canvasMin.y));
+    for (int i=0;i<40;++i) { frame(); StepGuestBake(false); }
+    REQUIRE(!g_map.gameBake && !g_guestBakePreview && !g_guestBake && calls.empty());
+    REQUIRE(click(window,"###pads",g_map.canvasMin.y));
+    REQUIRE(!GImGui->OpenPopupStack.empty());
+    popup = GImGui->OpenPopupStack.back().Window;
+    REQUIRE(popup && click(popup,"Bake roadway to game pad",popup->Pos.y+popup->Size.y));
+    for (int i=0;i<40;++i) frame();
+    REQUIRE(click(window,"Confirm bake##confirmGameBake1",g_map.canvasMin.y));
+    REQUIRE(!g_map.gameBake && g_guestBake && calls.empty());
+    StepGuestBake(false);
+    REQUIRE(calls.size()==1 && calls[0].kind==gfn::kPlant && calls[0].area==1);
+    REQUIRE(g_guestBakeLog.find("colour=1")!=std::string::npos);
+    StepGuestBake(true);
+    REQUIRE(!g_guestBake && g_guestBakeUnresolved);
+    ImGui::DestroyContext();
+    ImGui::SetCurrentContext(oldContext);
+    g_map=std::move(oldMap); g_design=std::move(oldDesign);
+    g_align=std::move(oldAlign); g_bank=std::move(oldBank);
+    g_stake=oldStake; g_mapWinCheck=oldCheck; g_mapWinLoaded=loaded;
+    g_mapFree=freeMouse; g_curves=curves;
+    puts("guest Pads click through MapFrame, preview, confirm and first request: ok");
+    return 0;
+}
+
+static int TestGuestBakeNative(MLApi& api) {
+    static std::vector<gfn::StickOp> calls;
+    static const char* setting;
+    static bool refuse;
+    static int player;
+    const auto old = api;
+    api.version = 5;
+    api.Setting = [](const char*, const char* key, char* out, int n) {
+        return setting && !strcmp(key, "experimental guest bake") ? snprintf(out,n,"%s",setting) : 0;
+    };
+    api.Session = [](int* out) { *out = player; return player >= 0 ? 1 : 0; };
+    const auto oldEdit = gfn::g_edit;
+    gfn::g_edit = [](void*, const void* op) {
+        calls.push_back(*static_cast<const gfn::StickOp*>(op));
+        return !refuse;
+    };
+    const auto oldAreas = g_areas;
+    const bool oldLive = g_live, oldMap = g_mapOpen, oldFrom = g_fromSticks;
+    const unsigned oldLocks = g_lockedColours;
+    g_live = g_mapOpen = g_fromSticks = true;
+    g_lockedColours = 0;
+    Area areas[kGameAreas]{};
+    g_areas = uintptr_t(areas);
+    *reinterpret_cast<float*>(g_areas + 0x42C) = .02f;
+    stake::Stick source[]{ {0,0,2,2,0,1} }, target[3]{};
+    const auto road = Area{1,2,uintptr_t(source),uintptr_t(source+1),uintptr_t(source+1)};
+    player = 2;
+    setting = "off";
+    {   // Simulate delayed native replication. No callback writes the guest's copy.
+        using E = mapview::MapEvent;
+        auto saved = g_design;
+        const auto selected = g_stake;
+        const bool edit = g_map.edit, mapFree = g_mapFree;
+        g_map.edit = true;
+        g_stake = 0;
+        for (int i=0;i<8;++i) areas[i]={1,1,0,0,0};
+        stake::Stick points[4]{{0,0,2,2,0,1},{5,0,2,2,0,2}};
+        auto expose = [&](int n, uint32_t next) {
+            areas[0]={1,next,uintptr_t(points),uintptr_t(points+n),uintptr_t(points+4)};
+            g_design={};
+            stake::AddArea(g_design,0,false,points,n);
+            guest_edit::Step(false);
+        };
+        expose(2,3);
+        E add{E::Add}; add.area=0; add.x=10; add.z=0; add.y=2;
+        MapEdit(add);
+        REQUIRE(calls.empty() && areas[0].next==3 && Guest() && !CanEdit());
+        REQUIRE(bool(guest_edit::run)==ToolAccess::kGuestStakeRequests);
+        if (ToolAccess::kGuestStakeRequests) {
+            REQUIRE(g_undo.Empty() && GuestBakePlayer()<0);
+            for (int i=0;i<4;++i) guest_edit::Step(false);
+            MapEdit(add);
+            REQUIRE(calls.size()==1 && calls.back().kind==gfn::kPlant && g_undo.Empty());
+            points[2]={10,0,2,2,0,3};
+            expose(3,4);
+            REQUIRE(!guest_edit::run && g_undo.Size()==1);
+            MapEdit(E{E::Undo});
+            guest_edit::Step(false);
+            REQUIRE(calls.size()==2 && calls.back().kind==gfn::kPull && calls.back().id==3);
+            expose(2,4);
+            REQUIRE(!guest_edit::run && g_undo.Empty() && g_redo.Size()==1);
+            REQUIRE(ApplyTypedHeight(0,2,2,2.1) && points[1].mark==2);
+            guest_edit::Step(false);
+            REQUIRE(calls.size()==3 && calls.back().kind==gfn::kSteps && calls.back().id==2 && calls.back().steps==5);
+            points[1].steps=5; points[1].mark=2.1f;
+            expose(2,4);
+            REQUIRE(!guest_edit::run && g_undo.Size()==1);
+            E width{E::WholeRoadWidth}; width.refs={{0,1}}; width.value="4";
+            MapEdit(width);
+            REQUIRE(!guest_edit::run && calls.size()==3 && DefaultWidth(g_design.f.front())==4);
+            E move{E::Move}; move.stake=independent::Index(g_design,{0,1}); move.z=0; move.y=NAN;
+            move.x=.1;
+            MapEdit(move);
+            REQUIRE(!guest_edit::run && points[0].x==0 && calls.size()==3);
+            move.x=-3;
+            MapEdit(move);
+            guest_edit::Step(false);
+            guest_edit::Step(false);
+            REQUIRE(calls.size()==4 && calls.back().kind==gfn::kPlant && points[0].x==0);
+            points[2]={-3,0,2,2,0,4}; expose(3,5);
+            guest_edit::Step(false);
+            REQUIRE(calls.size()==5 && calls.back().kind==gfn::kPull && calls.back().id==1);
+            points[0]=points[1]; points[1]=points[2]; expose(2,5);
+            REQUIRE(!guest_edit::run && g_pickId==4 && !g_undo.Empty());
+            REQUIRE(g_undo.At(g_undo.Size()-1).front().old.id==4);
+            MapEdit(add);
+            g_lockedColours=1;
+            guest_edit::Step(false);
+            REQUIRE(!guest_edit::run && calls.size()==5);
+            g_lockedColours=0;
+            MapEdit(add);
+            points[0].x+=1;
+            guest_edit::Step(false);
+            REQUIRE(!guest_edit::run && calls.size()==5);
+            refuse=true;
+            MapEdit(add);
+            guest_edit::Step(false);
+            REQUIRE(!guest_edit::run && calls.size()==6 && !g_guestBakeUnresolved);
+            refuse=false;
+            MapEdit(add);
+            guest_edit::Step(false);
+            REQUIRE(calls.size()==7 && guest_edit::run && guest_edit::run->pending);
+            player=0;
+            guest_edit::Step(false);
+            REQUIRE(!guest_edit::run && calls.size()==7 && g_guestBakeUnresolved);
+            player=2;
+            g_map.edit=true;
+            MapEdit(add);
+            REQUIRE(!guest_edit::run);
+            g_guestBakeUnresolved=false;
+        }
+        calls.clear();
+        g_design=std::move(saved); g_stake=selected; g_map.edit=edit; g_mapFree=mapFree;
+    }
+    if (!ToolAccess::kGuestStakeRequests) {
+        setting = "on";
+        REQUIRE(GuestBakePlayer() < 0 && !CanEdit() && calls.empty());
+        api = old;
+        gfn::g_edit = oldEdit; g_areas = oldAreas; g_lockedColours = oldLocks;
+        g_live = oldLive; g_mapOpen = oldMap; g_fromSticks = oldFrom;
+        puts("disabled guest policy rejects legacy On: ok");
+        return 0;
+    }
+    // Legacy settings cannot override the build policy.
+    REQUIRE(GuestBakePlayer() == (ToolAccess::kGuestStakeRequests ? 2 : -1) && !CanEdit());
+    setting = nullptr;
+    for (int i=0;i<60;++i) StepGuestBake(false);
+    REQUIRE(!g_guestBake && calls.empty());
+    for (int i=0;i<8;++i) areas[i] = road;
+    REQUIRE(GuestBakeColour(player) == -1 && calls.empty());
+    auto begin = [&](bool pad) {
+        calls.clear();
+        g_guestBakeUnresolved = false;
+        refuse = false;
+        areas[0] = road;
+        areas[1] = {pad ? 0u : 1u, 1, uintptr_t(target), uintptr_t(target), uintptr_t(target+3)};
+        g_guestBake = GuestBakeRun{{}, {}, g_areas, g_atSite, g_atSave, 2, 1, 0};
+        auto& run = *g_guestBake;
+        run.progress.plan = {{10,5,2},{20,5,3}};
+        run.progress.initialPad = pad;
+        ReadGuestBakeGroup(areas[0],run.source);
+    };
+    auto reply = [&](size_t i) {
+        const auto op = calls.back();
+        target[i] = {op.x,op.z,op.y,op.y,0,uint32_t(i+1)};
+        areas[1].next = uint32_t(i+2);
+        areas[1].e = uintptr_t(target+i+1);
+    };
+    for (bool pad : {false,true}) {
+        begin(pad);
+        REQUIRE(GuestBakeColour(player)==1);
+        StepGuestBake(false);
+        REQUIRE(calls.size()==1 && calls[0].kind==gfn::kPlant);
+        StepGuestBake(false);
+        REQUIRE(calls.size()==1);
+        reply(0);
+        StepGuestBake(false);
+        REQUIRE(calls.size()==1 && g_guestBake->progress.confirmed.size()==1);
+        StepGuestBake(false);
+        REQUIRE(calls.size()==2 && calls[1].kind==gfn::kPlant);
+        reply(1);
+        StepGuestBake(false);
+        REQUIRE(calls.size()==2 && g_guestBake);
+        StepGuestBake(false);
+        if (!pad) {
+            REQUIRE(calls.size()==3 && calls.back().kind==gfn::kMode && g_guestBake);
+            StepGuestBake(false);
+            REQUIRE(calls.size()==3 && g_guestBake);
+            areas[1].mode=0;
+            StepGuestBake(false);
+        }
+        REQUIRE(!g_guestBake && strstr(g_hud.msg,"Pad observed"));
+    }
+    for (int fault=0;fault<8;++fault) {
+        begin(false);
+        if (fault==0) refuse=true;
+        StepGuestBake(false);
+        REQUIRE(calls.size()==1);
+        if (fault==1) { reply(0); target[0].z+=1; }
+        if (fault==2) player=0;
+        const auto save=g_atSave;
+        if (fault==3) g_atSave += "_different";
+        if (fault==4) g_guestBake->progress.submitted = GetTickCount64()-8000;
+        if (fault==5) g_mapOpen=false;
+        if (fault==6) player=-1;
+        if (fault!=0) StepGuestBake(fault==7);
+        REQUIRE(!g_guestBake && calls.size()==1 && !strstr(g_hud.msg,"Pad observed"));
+        g_atSave=save;
+        player=2;
+        g_mapOpen=true;
+    }
+    for (bool foreign : {false,true}) {
+        begin(false);
+        StepGuestBake(false);
+        reply(0);
+        StepGuestBake(false);
+        StepGuestBake(false);
+        REQUIRE(calls.size()==2);
+        reply(1);
+        if (foreign) {
+            target[2] = {30,5,3,3,0,3};
+            areas[1].next = 4;
+            areas[1].e = uintptr_t(target+3);
+            StepGuestBake(false);
+            REQUIRE(!g_guestBake && calls.size()==2 && strstr(g_hud.msg,"Conflict"));
+        } else {
+            StepGuestBake(false);
+            StepGuestBake(false);
+            REQUIRE(g_guestBake && calls.size()==3 && calls.back().kind==gfn::kMode);
+            g_guestBake->progress.submitted = GetTickCount64()-8000;
+            StepGuestBake(false);
+            REQUIRE(!g_guestBake && calls.size()==3 && strstr(g_hud.msg,"Outcome unknown"));
+        }
+        REQUIRE(g_guestBakeUnresolved && GuestBakePlayer() < 0);
+        StepGuestBake(false);
+        REQUIRE(calls.size()==(foreign ? 2u : 3u));
+    }
+    g_guestBakeUnresolved = false;
+    calls.clear();
+    REQUIRE(TestGuestBakeMap(api, areas, calls, setting)==0);
+    g_guestBakeUnresolved = false;
+    api = old;
+    gfn::g_edit = oldEdit; g_areas = oldAreas; g_lockedColours = oldLocks;
+    g_live = oldLive; g_mapOpen = oldMap; g_fromSticks = oldFrom;
+    puts("native guest bake requests, delayed copies, mode and interruption: ok");
+    return 0;
+}
+
 static int TestRoadGrade(const std::string& scratch) {
     const std::string previousRadiiFile = g_radiiFile;
     g_radiiFile = scratch + "\\mixed-road-fixture.txt";
@@ -298,6 +626,16 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
             REQUIRE(step() && !m.design && m.rejectedGeometry);
             g_map.tolerance = .09;
             REQUIRE(step() && m.design && !m.rejectedGeometry);
+            auto& v = m.vanilla;
+            v.active = v.copyRoad = true;
+            REQUIRE(step() && !v.copyRoad && v.source.starts_with("Frozen copy") && (v.occupied & 1));
+            v.Sample();
+            v.Submit(false);
+            now += 10000;
+            REQUIRE(step() && v.Shared() && !g_importBusy && !g_clearBusy);
+            REQUIRE(areas[0].next == 4 && areas[1].next == 1 && g_roadWidth == 7);
+            v.Adjust();
+            REQUIRE(!v.Settled());
             std::string unchanged;
             REQUIRE(mpown::ReadText(rulesFile, &unchanged) && unchanged == savedRules);
             std::string log;
@@ -306,6 +644,7 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
             api.Session = hostSession;
             crewlab::Advance(true, false, now += 16);
             REQUIRE(!crewlab::open && !m.controls.overrideRules && !m.lab.guests[0].hasRules);
+            REQUIRE(!m.vanilla.active && m.vanilla.Settled() && m.vanilla.target.empty());
             crewlab::Advance(true, true, now += 16);
             REQUIRE(!crewlab::open);
             api.Session = nullptr;
@@ -944,10 +1283,17 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
         REQUIRE(StickCount(1)==0 && g_undo.Empty());
         api.Session = [](int*) { return 0; };
         g_map.gameBake = direct;
+        const auto originalToast = api.Toast;
+        static int hostToasts;
+        hostToasts = 0;
+        api.Toast = [](const char*) { ++hostToasts; };
         MapEdit(confirm);
         REQUIRE(!g_map.gameBake && StickCount(1)==4 && g_undo.Size()==1);
+        REQUIRE(!hostToasts && strstr(g_hud.msg,"4 sticks planted") && strstr(g_hud.msg,"undo the whole pad"));
         Undo();
         REQUIRE(!StickCount(1) && StickCount(0)==3);
+        REQUIRE(!hostToasts && strstr(g_hud.msg,"Undone"));
+        api.Toast = originalToast;
         MapEdit(confirm);
         REQUIRE(!StickCount(1) && g_undo.Empty());
         mapview::MapEvent request{mapview::MapEvent::PreviewSelectedBake};
@@ -2297,6 +2643,7 @@ key="I / K"
         g_map.addColour = mapview::kAddSel; g_map.placeStick = false; g_stake = prior;
         api.KeyPressed = nullptr;
     }
+    REQUIRE(TestGuestBakeNative(api) == 0);
     REQUIRE(TestRoadGrade(fixtureRoot) == 0);
     REQUIRE(TestSplitSafety(fixtureRoot) == 0);
     REQUIRE(TestImportSafety() == 0);
@@ -2327,11 +2674,11 @@ key="I / K"
     api.version = 5; api.Session = [](int* player) { *player = 1; return 1; };
     api.KeyPressed = [](const char*, const char* key) { return int(strcmp(key, "loop road") == 0); };
     EditKeys(false, nullptr);
-    REQUIRE(!g_loops.on[0] && strstr(g_hud.msg, "only the host") != nullptr);
+    REQUIRE(!g_loops.on[0] && (strstr(g_hud.msg,"Guest edit needs") || strstr(g_hud.msg,"player slot")));
     api.KeyPressed = [](const char*, const char* key) { return int(strcmp(key, "loop stick later") == 0); };
     g_loops.on[0] = true; g_loops.ids[0] = {1, 2, 3, 4};
     EditKeys(false, nullptr);
-    REQUIRE(g_loops.ids[0] == std::vector<uint32_t>({1, 2, 3, 4}) && strstr(g_hud.msg, "only the host") != nullptr);
+    REQUIRE(g_loops.ids[0] == std::vector<uint32_t>({1, 2, 3, 4}) && (strstr(g_hud.msg,"Guest edit needs") || strstr(g_hud.msg,"player slot")));
     g_loops = loop::Set(); api.version = 0; api.Session = nullptr; api.KeyPressed = nullptr;
     // R1-5: a capture after a completed estimate marks it for a fresh run.
     g_volOn = true; g_volOrigWait = false; g_egOn = true;
@@ -2411,7 +2758,7 @@ key="I / K"
     REQUIRE(stretches::MarkEdited(g_stretches, g_design));
     SaveStretches(); REQUIRE(g_stretches[0].edited && readRamp() == hostRamp);
     api.version = 0; api.Session = nullptr; g_stretches.clear();
-    // 6.6A: a guest's bend radius / bank step is refused on every path (numpad keys, radial menu, map buttons) and
+    // Without the native request API a guest cannot start an action on these paths and
     // writes no radii / bank file; a lone player's (or the host's) still works.
     {
         g_radiiFile = SaveFile("_curve_radii.txt");
@@ -2431,18 +2778,18 @@ key="I / K"
         auto noBend = [&]() { return g_radius.empty() && g_bankE.empty() && !Exists(g_radiiFile) && !Exists(bankFile); };
         api.version = 5; api.Session = [](int* player) { *player = 1; return 1; };
         g_hud.msg[0] = 0; BendRadiusStep(0, 1, true);
-        REQUIRE(noBend() && strstr(g_hud.msg, "only the host") != nullptr);
+        REQUIRE(noBend() && (strstr(g_hud.msg,"only the host") || strstr(g_hud.msg,"Guest edit needs") || strstr(g_hud.msg,"player slot")));
         g_hud.msg[0] = 0; EditBendBank(0, 1, 1);
-        REQUIRE(noBend() && strstr(g_hud.msg, "only the host") != nullptr);
+        REQUIRE(noBend() && (strstr(g_hud.msg,"only the host") || strstr(g_hud.msg,"Guest edit needs") || strstr(g_hud.msg,"player slot")));
         for (int action : {3, 4, 9, 10}) {                     // the radial menu: radius up, bank up, radius down, bank down
             g_hud.msg[0] = 0; EditKeys(false, nullptr, action);
-            REQUIRE(noBend() && strstr(g_hud.msg, "only the host") != nullptr);
+            REQUIRE(noBend() && (strstr(g_hud.msg,"only the host") || strstr(g_hud.msg,"Guest edit needs") || strstr(g_hud.msg,"player slot")));
         }
         static const char* s_key = nullptr;
         api.KeyPressed = [](const char*, const char* key) { return int(s_key && strcmp(key, s_key) == 0); };
         for (const char* k : {"curve radius up", "curve radius down", "curve bank up", "curve bank down"}) {   // numpad keys
             s_key = k; g_hud.msg[0] = 0; EditKeys(false, nullptr);
-            REQUIRE(noBend() && strstr(g_hud.msg, "only the host") != nullptr);
+            REQUIRE(noBend() && (strstr(g_hud.msg,"only the host") || strstr(g_hud.msg,"Guest edit needs") || strstr(g_hud.msg,"player slot")));
         }
         for (const char* k : {"curve bank up", "curve bank down"}) {
             s_key = k; g_hud.msg[0] = 0; EditKeys(false, nullptr, 0, true);
@@ -2452,7 +2799,7 @@ key="I / K"
         for (auto kind : {mapview::MapEvent::Radius, mapview::MapEvent::Bank}) {   // the map's selection panel
             mapview::MapEvent e; e.kind = kind; e.refs.push_back({0, bendStick.id}); e.x = 1;
             g_hud.msg[0] = 0; MapEdit(e);
-            REQUIRE(noBend() && strstr(g_hud.msg, "only the host") != nullptr);
+            REQUIRE(noBend() && (strstr(g_hud.msg,"only the host") || strstr(g_hud.msg,"Guest edit needs") || strstr(g_hud.msg,"player slot")));
         }
         g_radius[12345] = 9; g_bankE[12345] = 2;                // the writers themselves never write a guest's file
         SaveRadii(); SaveBank();
@@ -2709,10 +3056,10 @@ key="I / K"
         REQUIRE(Deleted(3, 0, sticks[0]).road == 0 && Deleted(5, 0, sticks[0]).road == -1);
         g_design = keep;
     }
-    // A guest typing the existing height must keep the host-only refusal.
+    // A guest without a native request API must not get a false success.
     api.version = 5;
     api.Session = [](int* player) { *player = 1; return 1; };
-    REQUIRE(!ApplyTypedHeight(0, 3, 3, sticks[2].mark) && strstr(g_hud.msg, "only the host") != nullptr);
+    REQUIRE(!ApplyTypedHeight(0, 3, 3, sticks[2].mark) && (strstr(g_hud.msg,"Guest edit needs") || strstr(g_hud.msg,"player slot")));
     api.version = 0; api.Session = nullptr;
     // R2 #5: a typed height on a locked colour is refused, and no success line overwrites the refusal
     g_lockedColours = 1;
@@ -2771,7 +3118,7 @@ key="I / K"
         owners::Table live;
         live.on=true; live.mask[1]=1u<<7;
         REQUIRE(mpown::LiveRules(owners::Serialise(live)) && mpown::HasLiveRules());
-        REQUIRE(Guest() && !CurrentToolAccess().EditPoints(false));
+        REQUIRE(Guest() && CurrentToolAccess().EditPoints(false)==ToolAccess::kGuestStakeRequests);
         REQUIRE(strstr(mpown::Legend(1),"7") && mpown::g_table.mask[1]==(1u<<4));
         REQUIRE(!mpown::LiveRules("invalid") && !mpown::HasLiveRules());
         REQUIRE(strstr(mpown::Legend(1),"snapshot"));
@@ -3202,7 +3549,7 @@ key="I / K"
         sessionPlayer = 2;
         width.value = "5";
         MapEdit(width);
-        sessionCheck(g_undo.Size() == 2 && strstr(g_hud.msg, "only the host"), "guest edits remain refused");
+        sessionCheck(g_undo.Size() == 2 && DefaultWidth(g_design.f.front()) == 4, "no request API keeps host state intact");
         g_mapOpen = true;
         REQUIRE(MapInView());
         mapview::MapEvent localLock{mapview::MapEvent::LockColour};
@@ -3480,9 +3827,12 @@ key="I / K"
         REQUIRE(!tap() && !dump.window && !dump.sent);
         bookmark = true;
         fixtureHeld = VK_MENU;
+        g_mapOpen = true;
+        notice.clear();
         DebugFrame();
         bookmark = false;
         REQUIRE(recorder::debug.history.size() == 1 && dump.window == game && !tap());
+        REQUIRE(notice.empty() && strstr(g_hud.msg,"bookmark queued"));
         PlaytestSettings();
         REQUIRE(recorder::debug.history.size() == 1);
         fixtureHeld = 0;
@@ -3503,7 +3853,8 @@ key="I / K"
         CapturePlaytest();
         g_dump.Line(run,"debug dump done in 1.2 s -> "+target+".zip",GetCurrentProcessId(),sent+1300);
         REQUIRE(!CapturePressed(false,sent+1300) && !dump.sent);
-        REQUIRE(notice.find("finished the F8 dump") != std::string::npos);
+        REQUIRE(notice.empty() && strstr(g_hud.msg,"finished the F8 dump"));
+        g_mapOpen = false;
         g_dump = {};
         // Typing and leaving the game cannot forward the shortcut. A manual
         // F8 during the wait for modifiers consumes the request only once.

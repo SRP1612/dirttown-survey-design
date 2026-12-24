@@ -4,6 +4,14 @@ Public releases from 0.6.0 through 0.9.3.3 need Dirt Town Mod Loader 4.0.1 or la
 The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets only staging3 `6b14b4017d86` (2026-12-17, Steam `27489676`) with Dirt Town Mod Loader 4.0.6.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## 1.3.0.0 (2026-12-24)
+
+- **Place stakes as a guest again (experimental).** The host can run plain Dirt Town. Ask for a backup and a colour. Choose Game stakes, turn off File > Auto sync, close any shared view and use Edit. Try one stake and check it together. Simulated placement passed. Live multiplayer confirmation is pending.
+- **Check before retrying.** Interrupted moves can leave duplicate stakes. Interrupted road splits can leave a stake missing. Stop and check both PCs before retrying. Esc stops remaining requests. Accepted changes may stay. Width and banking stay local. Guest imports require empty permitted colours. Keep the map open during a guest bake.
+- **Preview a trailer turn (experimental).** Choose Layers > Vehicles, pick a compatible trailer and flip the route. Watch the inside wheels and road edge. Leave extra room. The estimate still needs a driving comparison.
+- **Find your bearings.** Zoom the minimap with Ctrl+= and Ctrl+-. Check machine locations on the map. Vehicle profiles are detected at startup. Wheel loader height and follow trials are experimental and solo only.
+- **Smaller downloads.** Get the English PDF separately from the website. Getting Started includes seven short clips. Back up the save, settings and projects together before upgrading.
+
 ## 1.2.0.0 (2026-12-22)
 
 - **Earthwork report.** Open **Quantities > Earthwork report** on the map for cut, fill, estimated metric tonnes and how much to bring in if you can reuse the cut. Choose **Whole project** to see **On grade %** for each road and pad. To plan a delivery, click one point, Ctrl+click a second on the same open road and choose **Road section**. Drag the report aside and keep using the map while it is open. Double-click its title to collapse it.

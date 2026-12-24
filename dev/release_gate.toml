@@ -6,7 +6,7 @@ game_build   = "8bc760ee0dcf"
 loader       = "4.1.1"  # Mod Loader base for Complete.
 
 # Player-facing docs: links, images and wording are checked in all of these.
-player_docs = ["README.md", "docs/GUIDE.md", "docs/GUIDE.zh-CN.md", "docs/KEYS.md", "tools/README.md", "CHANGELOG.md", "docs/index.html"]
+player_docs = ["README.md", "docs/GUIDE.md", "docs/GUIDE.zh-CN.md", "docs/KEYS.md", "tools/README.md", "CHANGELOG.md", "docs/index.html", "docs/quick-start.html"]
 
 # ---------------------------------------------------------------------------------------------------------------
 # Read-throughs: a person signs each one off for every release in dev/signoff/<version>.md.
@@ -709,3 +709,17 @@ shows = ["bank", "radial"]
 build = "8bc760ee0dcf"
 size  = "1248x720"
 used  = "Guide, bank in degrees on foot"
+
+[[image]]
+file = "docs/images/turn_guide.jpg"
+shows = ["vehicle", "trailer", "bend"]
+build = "8bc760ee0dcf"
+size = "800x462"
+used = "Nexus trailer preview and gallery"
+
+[[image]]
+file = "docs/images/road_bake_coverage.jpg"
+shows = ["bake", "coverage", "orange"]
+build = "8bc760ee0dcf"
+size = "800x462"
+used = "Nexus solo road bake preview and gallery"

@@ -70,6 +70,9 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(ready && frame && tick && g_loaderWrites.size() == 5 && g_hooked.size() == 5);
     CHECK(!api.HookCall("test", 0xFAC204, 0xD3DD70, (void*)TestTick, (void**)&tick));
     CHECK(!memcmp((void*)g_kitMouseNext, "\x3a\x9c\x24\x50\x02\x00\x00\xff\x25", 9));
+    char setting[48];
+    CHECK(!api.Setting("survey_design", "experimental guest bake", setting, sizeof setting));
+    CHECK(api.Setting("survey_design", "async save io", setting, sizeof setting) && !strcmp(setting, "off"));
     if (!wcscmp(argv[2], L"fresh")) {
         CHECK(std::filesystem::is_regular_file("mod_configs/survey_design.ini"));
         frame(0);
@@ -81,7 +84,6 @@ int wmain(int argc, wchar_t** argv) {
         puts("PASS first launch creates Standalone settings, survey folders and instructions");
         return 0;
     }
-    char setting[48];
     CHECK(api.Setting("survey_design", "show hud", setting, sizeof setting) && !strcmp(setting, "F8"));
     CHECK(api.Setting("survey_design", "show keys", setting, sizeof setting) && !strcmp(setting, "Ctrl+End"));
     CHECK(api.Setting("survey_design", "minimap lines", setting, sizeof setting) && !strcmp(setting, "on"));

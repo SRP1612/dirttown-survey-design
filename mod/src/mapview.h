@@ -122,6 +122,7 @@
 #include "stretches.h"
 #include "turn.h"
 #include "vehicle_markers.h"
+#include "vehicle_library.h"
 #include "selection.h"
 #include "slot_mask.h"
 #include <map>
@@ -358,6 +359,8 @@ struct MapInput {
     const char* owners[8] = {};                          // multiplayer: who may edit each group (null: anyone / not in a session)
     const char* names[8] = {};                           // the design manager's colour names (null / "": none), kept per save by the mod
     const std::vector<ImportItem>* imports = nullptr;    // the IMPORT panel's files, newest first
+    bool guestBake = false;
+    bool guestBakeUnresolved = false, guestBakeRunning = false, guestEditing = false;
     int padDestination = -1;
     const std::vector<stake::Feature>* projectFeatures = nullptr; // opened solo project, while viewing Game stakes
     // First click checks the live stakes. Confirmation rechecks the plan before planting.
@@ -410,6 +413,7 @@ struct MapInput {
     // the design vehicle (turn.h): the VEHICLE footprint, bends tighter than it can drive (always flagged with the
     // curves), the widening a bend needs; null: the first preset. grades: the GRADES bands on road and pad legs.
     const turn::Vehicle* vehicle = nullptr;
+    const rig::Library* vehicles = nullptr;              // swept path choices; null: the stock sizes
     turn::Grades grades;
     // history: the label of the step Undo / Redo would take, null when there is none ("" = a step without a label)
     const char* undoLabel = nullptr;
@@ -458,7 +462,7 @@ struct MapInput {
         double slopeReach = 0;
     };
     SurveyInfo survey;
-    const char* notice = nullptr;                        // active toast / status message from Say(), shown inside full-screen map
+    const char* notice = nullptr;                        // active toast / status message shown on the map canvas
     // Num5 manual height entry (TypeKeys in survey_design.cpp): rendered inside map mode as well as on the survey slip
     bool typing = false;
     const char* typed = "";                              // characters typed so far (without cursor)
@@ -533,7 +537,9 @@ struct MapEvent {
                 // #57: area / elementId = an S&D pad: switch between its drawn outline and the convex hull
                 PadOutline,
                 // #55: the selected point to the proposed road under it (height only), or onto the nearest road centre
-                SnapToRoad, SnapToCentre, DesignSync };
+                SnapToRoad, SnapToCentre, DesignSync,
+                // Swept path: read the loaded mods' vehicles again. area 1 = and pick the one you sit in. Changes no design.
+                ScanVehicles };
     // Vehicle: the preset button next to VEHICLE, area = the design vehicle picked (turn::kPreset index)
     // Folder / Export: the FILES / EXPORT buttons. ImportScan: the IMPORT panel opened (list the folder again);
     // Import: PLANT on the panel, stake = the file's index in MapInput::imports. World: a legend row clicked, area = the colour to
@@ -560,6 +566,8 @@ struct MapEvent {
     std::vector<std::array<int,3>> coverage; // Native triangulation, calculated once per preview.
     std::vector<bool> extraCoverage; // One flag per triangle, in coverage order.
     bool nativeBake = false, roadSection = false;
+    bool guestBake = false;
+    int guestColour = -1;
     bool autoDivide = false;
     std::vector<bake_sections::Part> parts; // confirmed in this exact order, one pad per colour
     uint64_t penFinish = 0; // Matches the drawing awaiting this placement's result.
@@ -571,7 +579,7 @@ inline bool AllowedInView(MapEvent::Kind kind) {
     switch (kind) {
     case E::Select: case E::SelectPrev: case E::SelectNext: case E::SelectNextColour: case E::SelectNearest:
     case E::Folder: case E::Export: case E::ImportScan: case E::ImportFolder:
-    case E::World: case E::Vehicle: case E::ToggleFollowCurves: case E::ToggleWorld:
+    case E::World: case E::Vehicle: case E::ScanVehicles: case E::ToggleFollowCurves: case E::ToggleWorld:
     case E::ToggleWorldDepth: case E::CycleWorldDetail: case E::ToggleVolumes: case E::ToggleHud:
     case E::AreaSurvey: case E::GroupOwners: case E::Setting: case E::Rebind: case E::BindController:
     case E::SwitchSource: case E::DesignSync: case E::PreviewGameBake: case E::PreviewSelectedBake:
@@ -855,10 +863,17 @@ struct MapState {
     ImVec2 bankOffset{}, bankStartOffset{};
     ImVec4 bankRect{};
     bool vehicle = false;                                // VEHICLE: the design vehicle's footprint and turn circle at the cursor
+    // Swept path: a drawing for this session only. An empty rigTow follows the design vehicle, own sizes included.
+    bool sweep = false, flipRoute = false, vehiclesOpen = false;
+    std::string rigTow, rigTrailer, rigNotice;           // library IDs, and why a choice was dropped
+    unsigned rigUse = 0;                                 // the last Library::useSeq taken
     bool vPinned = false; double vx = 0, vz = 0;         // ... pinned there (Shift+right-click; again lets it go)
     double vAngle = std::numeric_limits<double>::quiet_NaN();   // its heading (rad, game x toward z), turned by hand (Ctrl+wheel);
                                                          // NaN: along the nearest road (Ctrl+right-click goes back to that)
     double vShown = 0;                                   // the heading it was last drawn at
+    double vFree = 0;                                    // last deliberate drag heading away from roads
+    bool vSteering = false;
+    ImVec2 vSteerFrom{};
     bool grades = false;                                 // GRADES: each road / pad leg tinted works / at your own risk / too steep   // tintOrig: cut / fill vs the original ground
     int shade = 0;                                       // cut / fill style: 0 classic, 1 smooth (per-vertex), 2 bands
     int bandStep = 1;                                    // band / cut-fill contour step: 0 = 0.1, 1 = 0.25, 2 = 0.5 m
@@ -866,6 +881,7 @@ struct MapState {
     int step = 1;                                        // contour interval: 0 auto, else 0.5 / 1 / 2 / 5 m (0.5 to start;
                                                          // coarser by itself when a wide view would draw too many)
     // editing
+    int editPlayer = -2;                                 // invalidate gestures on a role change
     bool edit = false;                                   // the EDIT button
     int addColour = -1; bool addRoad = false;
     bool placeStick = false;                             // Place stick tool in EDIT mode: left-click on open ground adds a stick
@@ -927,7 +943,7 @@ struct MapState {
     bool importAll = false;                              // ... lists every file, not only the last 7 days'
     bool importFromShare = false;                        // ... list exported files in share/ instead of import/
     ImVec4 noticeRect{};                                  // full-screen notice screen rect last frame
-    bool noticeDrawn = false;                            // full-screen confirmation banner drawn last frame (tests)
+    bool noticeDrawn = false;                            // notice banner drawn last frame (tests)
     ImVec4 fileMenuRect{};                               // FILE popup screen rect last frame (tests)
     bool settingsOpen = false;
     bool profileOpen = false;
@@ -1001,6 +1017,7 @@ struct MapState {
         menuElement=0; openElementMenu=confirmElementDelete=false; overlap.clear(); continueRoad.reset();
         copyColours = 0xFF; copyConfirmUntil = 0; convertPicks.clear(); CancelPlantPreview(); gameBake.reset(); fitBake=false; ClearBakeFault();
         legendTotal = 0; lastFootH = 0; lastBottomBarH = 0; relativeInput[0] = selHeightInput[0] = 0;
+        vSteering = false; vFree = 0;
         vPinned = false; vAngle = std::numeric_limits<double>::quiet_NaN();   // a pinned vehicle belongs to the old map
     }
 };
@@ -2745,6 +2762,356 @@ inline ImU32 BandCol(turn::Band b) {
 inline ImU32 BandColWorld(turn::Band b) {
     return b == turn::Works ? IM_COL32(150, 235, 150, 255) : b == turn::Risky ? IM_COL32(255, 195, 70, 255) : IM_COL32(255, 110, 95, 255);
 }
+// ------------------------------------------------------------------ swept path (vehicle_library.h, swept_path.h)
+
+inline const rig::Library& VehiclesOf(const MapInput& in) { static const rig::Library stock; return in.vehicles ? *in.vehicles : stock; }
+inline void StartSweep(MapState& st) {
+    if (st.vehicle && st.sweep) return;
+    st.vehicle = st.sweep = true;
+    st.flipRoute = st.vPinned = false;
+    st.vFree = 0;
+    st.vAngle = std::numeric_limits<double>::quiet_NaN();
+}
+struct RigChoice { rig::Vehicle tow; const rig::Vehicle* trailer = nullptr; };
+// The picked vehicle and trailer as the library knows them now. A rescan can remove or refuse either one. That choice
+// goes back to its default and says so, so an outdated size is never drawn.
+inline RigChoice ChosenRig(MapState& st, const MapInput& in) {
+    const auto& lib = VehiclesOf(in);
+    if (st.rigUse != lib.useSeq) {                         // Use current
+        st.rigUse = lib.useSeq;
+        if (lib.Find(lib.use)) { st.rigTow = lib.use; st.rigNotice.clear(); StartSweep(st); }
+    }
+    RigChoice c;
+    const rig::Vehicle* tow = st.rigTow.empty() ? nullptr : lib.Find(st.rigTow);
+    if (!st.rigTow.empty() && (!tow || !tow->problem.empty() || tow->Trailer())) {
+        st.rigNotice = (tow ? tow->name + " can no longer be measured." : st.rigTow + " is no longer loaded.") + " Showing the map preset.";
+        st.rigTow.clear(); tow = nullptr;
+    }
+    c.tow = tow ? *tow : rig::FromPreset(VehicleOf(in));
+    if (!st.rigTrailer.empty()) {
+        const auto* t = lib.Find(st.rigTrailer);
+        if (t && rig::Coupling(c.tow, *t)) c.trailer = t;
+        else {
+            if (!st.rigNotice.empty()) st.rigNotice += " ";
+            st.rigNotice += !t ? st.rigTrailer + " is no longer loaded." : !t->problem.empty() ? t->name + " can no longer be measured."
+                                                                        : t->name + " does not hitch to " + c.tow.name + ".";
+            st.rigNotice += " Showing no trailer.";
+            st.rigTrailer.clear();
+        }
+    }
+    return c;
+}
+
+// Pointers in the hit are good for this frame only. Use the drawn curves instead of cutting across their PIs.
+struct RigRoad {
+    rig::Hit hit;
+    const bank::Surface* surface = nullptr;              // the road's own widths by station
+    const stake::Feature* feature = nullptr;
+};
+inline RigRoad FindRigRoad(const MapInput& in, const MapState& st, rig::Point cursor) {
+    RigRoad out;
+    std::vector<size_t> curved;
+    if (in.aligns) for (size_t i = 0; i < in.aligns->size(); ++i) {
+        const auto& al = (*in.aligns)[i];
+        if (al.path.size() < 2) continue;
+        curved.push_back(al.feature);
+        if (st.mapHide.Has(al.area)) continue;
+        rig::Nearest(out.hit, cursor, al.path, al.closed, 6);
+        if (out.hit.road != &al.path) continue;
+        out.surface = in.banks && i < in.banks->size() && !(*in.banks)[i].el.empty() ? &(*in.banks)[i] : nullptr;
+        out.feature = in.design && al.feature < in.design->f.size() ? &in.design->f[al.feature] : nullptr;
+    }
+    if (in.design) for (size_t f = 0; f < in.design->f.size(); ++f) {
+        const auto& ft = in.design->f[f];
+        if (ft.pad || ft.unlinked || st.mapHide.Has(ft.area) ||
+            std::find(curved.begin(), curved.end(), f) != curved.end()) continue;
+        rig::Nearest(out.hit, cursor, ft.pts, ft.closed, 6);
+        if (out.hit.road == &ft.pts) { out.surface = nullptr; out.feature = &ft; }
+    }
+    return out;
+}
+// The road's full design width beside a point on its line, as its drawn edges and Properties have it.
+inline double RigRoadWidth(const MapInput& in, const RigRoad& r, rig::Point at) {
+    bank::Where w;
+    if (r.surface && bank::Locate(*r.surface, at.x, at.z, &w)) return bank::WidthAt(*r.surface, w.s, in.roadWidth);
+    if (!r.feature) return in.roadWidth;
+    const double whole = in.roadDefaultWidth ? in.roadDefaultWidth(*r.feature) : in.roadWidth;
+    rig::Hit leg;
+    rig::Nearest(leg, at, r.feature->pts, r.feature->closed, 1e9);
+    if (!leg.road || !in.segmentWidth) return whole;
+    const auto& p = r.feature->pts;
+    return in.segmentWidth(r.feature->area, p[leg.segment].id, p[(leg.segment + 1) % p.size()].id, whole);
+}
+
+struct RigReadout {
+    ImVec2 nose{};
+    std::vector<std::pair<ImU32, std::string>> lines;
+};
+
+inline void DrawRigReadout(ImDrawList* dl, const MapState& st, RigReadout& readout,
+                           float k, std::vector<ImVec4>& taken) {
+    if (readout.lines.empty()) return;
+    paper::Font font(paper::fMonoBold, paper::kSmall);
+    const auto a = st.canvasMin, b = st.canvasMax;
+    const auto panel = st.panelRect;
+    auto width = [](const std::string& text) { return ImGui::CalcTextSize(text.c_str()).x; };
+    auto measure = [&](const auto& lines) {
+        ImVec2 size(0, 18 * k * lines.size());
+        for (const auto& line : lines) size.x = std::max(size.x, width(line.second));
+        return size;
+    };
+    auto place = [&](ImVec2 size) {
+        return DraftLabelOrigin(readout.nose, size, a, b, panel, k, {}, st.legendBounds, st.scaleRect);
+    };
+    auto coversPanel = [&](ImVec2 at, ImVec2 size) {
+        return panel.z > panel.x && panel.w > panel.y &&
+            at.x < panel.z && at.x + size.x > panel.x &&
+            at.y < panel.w && at.y + size.y > panel.y;
+    };
+    const ImVec2 size = measure(readout.lines);
+    ImVec2 at = place(size);
+    // A floating palette can leave room on either side only after wrapping.
+    const float side = std::max(panel.x - a.x, b.x - panel.z) - 10 * k;
+    if (coversPanel(at, size) && side > 0 && side < size.x) {
+        std::vector<std::pair<ImU32, std::string>> wrapped;
+        for (const auto& [ink, text] : readout.lines)
+            for (auto& line : wordwrap::BreakLines(text, side, width))
+                wrapped.emplace_back(ink, std::move(line));
+        const ImVec2 wrappedSize = measure(wrapped);
+        const ImVec2 wrappedAt = place(wrappedSize);
+        if (wrappedSize.x <= side && wrappedSize.y <= b.y - a.y - 10 * k &&
+            !coversPanel(wrappedAt, wrappedSize)) {
+            readout.lines.swap(wrapped);
+            at = wrappedAt;
+        }
+    }
+    for (const auto& [ink, text] : readout.lines) {
+        Tag(dl, at, ink, text.c_str(), taken, true);
+        at.y += 18 * k;
+    }
+}
+
+inline void DrawRig(ImDrawList* dl, const Proj& P, const MapInput& in, MapState& st,
+                    rig::Point cursor, RigReadout& readout) {
+    using namespace paper;
+    using rig::Point;
+    const auto choice = ChosenRig(st, in);
+    const auto r = rig::Combine(choice.tow, choice.trailer);
+    if (!r.Ok()) return;
+    const bool manual = std::isfinite(st.vAngle);
+    const auto road = manual ? RigRoad{} : FindRigRoad(in, st, cursor);
+    const auto trace = rig::Simulate(r, road.hit, st.flipRoute);
+    const bool moving = !trace.samples.empty();
+    rig::Pose pose{cursor};
+    pose.h.fill(manual ? st.vAngle : st.vFree + (st.flipRoute ? turn::kPi : 0.));
+    if (moving) pose = trace.samples[trace.here].pose;
+    st.vShown = pose.h[0];
+    constexpr ImU32 cab = IM_COL32(15, 68, 155, 255), deck = IM_COL32(159, 68, 8, 255);
+    const size_t rear = r.sec.size() - 1;
+    auto screen = [&](Point p) { return P(p.x, p.z); };
+
+    // The ground every outline passes over, against the design road's edges.
+    double here = 0, worst = 1e9;
+    struct Edge { ImVec2 a, b; bool out; };
+    std::vector<Edge> edges;
+    if (moving) {
+        const auto flags = dl->Flags;
+        dl->Flags &= ~ImDrawListFlags_AntiAliasedFill;   // soft quad borders would show as stripes across the band
+        const auto* at = trace.Here();
+        const rig::Room* prev = nullptr;
+        bool outL = false, outR = false;
+        for (const auto& m : trace.room) {
+            const double half = RigRoadWidth(in, road, m.at) / 2, left = half - m.left, right = half - m.right;
+            worst = std::min({worst, left, right});
+            if (&m == at) here = std::min(left, right);
+            if (prev) {
+                const Point a = prev->at - prev->side * prev->left, b = prev->at + prev->side * prev->right;
+                const Point c = m.at + m.side * m.right, d = m.at - m.side * m.left;
+                const ImVec2 q[] = {screen(a), screen(b), screen(c), screen(d)};
+                dl->AddQuadFilled(q[0], q[1], q[2], q[3], Col(cab, .13f));
+                edges.push_back({q[0], q[3], outL || left < -.005});
+                edges.push_back({q[1], q[2], outR || right < -.005});
+            }
+            outL = left < -.005; outR = right < -.005;
+            prev = &m;
+        }
+        dl->Flags = flags;
+        for (size_t i = trace.first + 1; i <= trace.last; ++i) {
+            const auto &a = trace.samples[i-1], &b = trace.samples[i];
+            const bool warn = b.overLock || b.folded;
+            dl->AddLine(screen(a.pose.front), screen(b.pose.front), warn ? kRed : cab, Px(2));
+            const auto& s = r.sec[rear];
+            for (double side : {-s.tyre, s.tyre})
+                dl->AddLine(screen(rig::On(r, a.pose, rear, {s.axle, side})), screen(rig::On(r, b.pose, rear, {s.axle, side})),
+                            warn ? kRed : deck, Px(1.6f));
+        }
+        for (const auto& e : edges) dl->AddLine(e.a, e.b, e.out ? kRed : Col(cab, .7f), Px(e.out ? 2.2f : 1.2f));   // over the tyre tracks
+    }
+    for (size_t i = 0; i <= rear; ++i) {
+        const auto& s = r.sec[i];
+        const ImU32 ink = i < r.tow ? cab : deck;
+        std::vector<ImVec2> q;
+        for (auto p : s.hull) q.push_back(screen(rig::On(r, pose, i, p)));
+        dl->AddConvexPolyFilled(q.data(), int(q.size()), Col(ink, 0.32f));
+        dl->AddPolyline(q.data(), int(q.size()), IM_COL32_WHITE, ImDrawFlags_Closed, Px(3.6f));
+        dl->AddPolyline(q.data(), int(q.size()), ink, ImDrawFlags_Closed, Px(1.8f));
+        for (double x : s.axles)
+            dl->AddLine(screen(rig::On(r, pose, i, {x, -s.tyre})), screen(rig::On(r, pose, i, {x, s.tyre})), ink, Px(1.5f));
+    }
+    for (size_t i = 1; i <= rear; ++i) {                 // hitches and frame hinges
+        const auto c = screen(rig::Pivot(r, pose, i));
+        dl->AddCircleFilled(c, Px(4), IM_COL32_WHITE);
+        dl->AddCircleFilled(c, Px(2.7f), kInk);
+    }
+    const double nose = r.sec[0].Front();
+    dl->AddTriangleFilled(screen(rig::On(r, pose, 0, {nose + 1.5, 0})), screen(rig::On(r, pose, 0, {nose, 1})),
+                          screen(rig::On(r, pose, 0, {nose, -1})), cab);
+
+    readout.nose = screen(pose.front);
+    auto label = [&](ImU32 ink, std::string text) { readout.lines.emplace_back(ink, std::move(text)); };
+    auto shortName = [](const std::string& s) {          // mod names can be a sentence
+        if (s.size() <= 34) return s;
+        size_t cut = 31;
+        while (cut && (s[cut] & 0xC0) == 0x80) --cut;    // never through a UTF-8 character
+        return s.substr(0, cut) + "...";
+    };
+    const char* unit = readout::Unit();
+    char t[200];
+    label(cab, shortName(choice.tow.name) + (st.vPinned ? "  (pinned)" : ""));
+    if (choice.trailer) label(deck, "+ " + shortName(choice.trailer->name));
+    snprintf(t, sizeof t, "%.1f x %.1f %s", readout::Length(rig::Length(r)), readout::Length(rig::Width(r)), unit);
+    label(cab, t);
+    if (!moving) {
+        label(kMuted, manual ? "Turned by hand, drawn straight" : "Move near a road to see the turn");
+        return;
+    }
+    // Only the angle that matters most: the hitch, else the vehicle's own frame hinge.
+    const size_t joint = r.tow < r.sec.size() ? r.tow : r.steer == rig::Steer::Hinge && rear ? 1 : 0;
+    std::string turnText;
+    if (joint) {
+        snprintf(t, sizeof t, "%s %.0f deg  |  ", joint == r.tow ? "hitch" : "frame hinge",
+                 std::fabs(rig::Delta(pose.h[joint-1], pose.h[joint])) / rig::kDeg);
+        turnText = t;
+    }
+    if (std::fabs(trace.cutIn) < .05) snprintf(t, sizeof t, "rear axles on the line");
+    else snprintf(t, sizeof t, "rear axles %.1f %s %s of the line", readout::Length(std::fabs(trace.cutIn)), unit, trace.cutIn < 0 ? "left" : "right");
+    label(deck, turnText + t);
+    auto clearance = [&](const char* where, double v) {
+        snprintf(t, sizeof t, v < -.005 ? "%s: %.1f %s past the road edge" : "%s: %.1f %s to the road edge", where, readout::Length(std::fabs(v)), unit);
+        label(v < -.005 ? kRed : cab, t);
+    };
+    if (const auto* at = trace.Here()) {
+        snprintf(t, sizeof t, "uses %.1f %s left, %.1f right", readout::Length(at->left), unit, readout::Length(at->right));
+        label(cab, t);
+        clearance("here", here);
+        if (worst < here - .05) clearance("tightest shown", worst);
+    }
+    if (trace.folded) label(kRed, "Trailer folds past its limit - path unreliable");
+    if (trace.overLock) label(kRed, "Bend is past the steering limit - path unreliable");
+}
+
+// The list of vehicles and trailers: pick, rescan, or take the one you sit in. It never touches the design.
+inline void DrawVehiclePanel(MapState& st, const MapInput& in) {
+    using namespace paper;
+    const float k = S(), h = std::floor(24 * k), gap = 5 * k, full = ImGui::GetContentRegionAvail().x;
+    auto choice = ChosenRig(st, in);
+    const auto& lib = VehiclesOf(in);
+    auto name = [&](const rig::Vehicle& v) {
+        const bool twin = std::any_of(lib.all.begin(), lib.all.end(), [&](const auto& o) { return &o != &v && o.name == v.name; });
+        return v.name + (twin ? " (" + v.source + ")" : "") + (v.onSite ? " *" : "");
+    };
+    const float actions = CaptionWidth("Rescan") + CaptionWidth("Use current") + CaptionWidth("Close") + 2 * gap;
+    const bool wide = full >= 490 * k + actions + 2 * gap;
+    const bool pair = full >= 490 * k;
+    const float field = wide ? (full - actions - 2 * gap) / 2 : pair ? (full - gap) / 2 : full;
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, kPaper);
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, Col(kInk, 0.10f));
+    ImGui::PushStyleColor(ImGuiCol_Header, Col(kInk, 0.18f));
+    auto picker = [&](bool trailer) {
+        auto& picked = trailer ? st.rigTrailer : st.rigTow;
+        const bool noHitch = trailer && choice.tow.hitches.empty();
+        const auto label = l10n::Resolve(trailer ? l10n::RigTrailer : l10n::LayerVehicle, fBold);
+        { Font f(label.font, kCaps); ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(label.text); }
+        const float labelW = ImGui::GetItemRectSize().x;
+        ImGui::SameLine(0, gap);
+        const auto fallback = l10n::Compose(ImGui::GetFont(), [&](l10n::Sentence& tr) {
+            return trailer ? tr(noHitch ? l10n::RigNoHitch : l10n::RigNoTrailer)
+                           : tr(l10n::RigPreset, {VehicleCaption(tr, VehicleOf(in))});
+        });
+        const auto* current = picked.empty() ? nullptr : lib.Find(picked);
+        const std::string visible = current ? name(*current) : fallback.text;
+        ImGui::SetNextItemWidth(std::max(field - labelW - gap, 50 * k));
+        if (noHitch) ImGui::BeginDisabled();
+        ImGui::PushFont(current ? ImGui::GetFont() : fallback.font, 0);
+        const bool opened = ImGui::BeginCombo(trailer ? "##rigTrailer" : "##rigTow", visible.c_str(), ImGuiComboFlags_HeightLarge);
+        ImGui::PopFont();
+        if (noHitch) ImGui::EndDisabled();
+        if (!opened) {
+            if (noHitch) Tip("No hitch position is known for this vehicle.");
+            else if (current) Tip((visible + " - " + current->source + " " + current->note).c_str());
+            return;
+        }
+        auto choose = [&](const std::string& id) {
+            picked = id;
+            st.rigNotice.clear();
+            StartSweep(st);
+            choice = ChosenRig(st, in); // reevaluate the hitch before drawing the second picker
+        };
+        const std::string first = trailer ? "No trailer##vr." : std::string("Map preset: ") + VehicleOf(in).name + "##vt.";
+        if (ReadingSelectable(first.c_str(), fallback, picked.empty())) choose("");
+        if (picked.empty()) ImGui::SetItemDefaultFocus();
+        if (!trailer) Tip("The design vehicle chosen beside Layers > Vehicle, with your own size settings.");
+        for (const auto& v : lib.all) {
+            if (trailer ? !rig::Coupling(choice.tow, v) : v.Trailer() || !v.problem.empty()) continue;
+            const bool selected = picked == v.id;
+            const auto row = name(v) + (trailer ? "##vr." : "##vt.") + v.id;
+            if (ImGui::Selectable(row.c_str(), selected)) choose(v.id);
+            if (selected) ImGui::SetItemDefaultFocus();
+            Tip((v.source + (v.onSite ? ". On this site. " : ". ") + v.note).c_str());
+        }
+        ImGui::EndCombo();
+    };
+    picker(false);
+    if (pair) ImGui::SameLine(0, gap);
+    picker(true);
+    ImGui::PopStyleColor(3);
+    if (wide) ImGui::SameLine(0, gap);
+    auto scan = [&](int current) { MapEvent e{MapEvent::ScanVehicles}; e.area = current; st.events.push_back(e); };
+    if (CaptionButton("Rescan##vehscan", ImVec2(0, 0), false, kCaps, h)) scan(0);
+    Tip("Read the vehicle and trailer mods this game has loaded again. Updated mods replace their old sizes and removed ones leave the list.");
+    ImGui::SameLine(0, gap);
+    if (CaptionButton("Use current##vehuse", ImVec2(0, 0), false, kCaps, h)) scan(1);
+    Tip("Rescan and select your current vehicle. Choose its trailer separately.");
+    ImGui::SameLine(0, gap);
+    if (CaptionButton("Close##vehcls", ImVec2(0, 0), false, kCaps, h)) st.vehiclesOpen = false;
+    PanelNote(lib.notice.empty() ? "Stock sizes. Choose Rescan to add the vehicle mods this game has loaded." : lib.notice.c_str(), full);
+    if (!st.rigNotice.empty()) PanelNote(st.rigNotice.c_str(), full, kRed);
+
+    if (const auto r = rig::Combine(choice.tow, choice.trailer); r.Ok()) {
+        char t[200];
+        snprintf(t, sizeof t, "Straight length %.1f %s, width %.1f %s.", readout::Length(rig::Length(r)), readout::Unit(), readout::Length(rig::Width(r)), readout::Unit());
+        std::string line = choice.tow.name + (choice.trailer ? " + " + choice.trailer->name : "") + ". " + t;
+        if (const double m = rig::MinRadius(choice.tow); m > 0) {
+            snprintf(t, sizeof t, " R min %.1f %s.", readout::Length(m), readout::Unit());
+            line += t;
+        }
+        if (choice.tow.steer == rig::Steer::Tracks) line += " Turns on the spot.";
+        if (!choice.tow.note.empty()) line += " " + choice.tow.note;
+        if (choice.trailer && !choice.trailer->note.empty()) line += " " + choice.trailer->note;
+        PanelNote(line.c_str(), full, kInk);
+    }
+    if (std::any_of(lib.all.begin(), lib.all.end(), [](const auto& v) { return v.onSite; }))
+        PanelNote("* on this site at the last scan", full);
+    if (std::any_of(lib.all.begin(), lib.all.end(), [](const auto& v) { return !v.problem.empty(); }) &&
+        ImGui::CollapsingHeader(l10n::Display("Not available##rigProblems", true).get())) {
+        BeginSlip("##vehicles", std::floor(72 * k));
+        for (const auto& v : lib.all) if (!v.problem.empty())
+            PanelNote((name(v) + ": " + v.problem).c_str(), ImGui::GetContentRegionAvail().x);
+        EndSlip();
+    }
+    Rule();
+}
+
 // the direction (unit dx, dz) of the road line nearest (x, z) within `within` m: a curve's path where the road has
 // one, else the legs between its sticks. false: no road that near.
 inline bool NearestRoadDir(const MapInput& in, double x, double z, double within, double* dx, double* dz) {
@@ -5322,7 +5689,13 @@ inline void PadToolsMenu(MapState& st, const MapInput& in, const std::vector<Sti
     if (l10n::language) ImGui::TextUnformatted(l10n::Display("Grade with Dirt Town").get());
     else Sub("Grade with Dirt Town");
     PanelNote("Bake both road edges into a spare game colour. Everyone can use Hold Grade on that pad, even without S&D.",width);
-    if (guest) PanelNote("Only the host can plant. Choose the host's pad colour and compare the grade grid before grading.",width);
+    if (guest && in.guestBake) PanelNote("Get host agreement. For more than 40 m or 24 stakes, use Auto subdivide.",width);
+    else if (guest && in.guestEditing) PanelNote("Waiting for the host copy. Esc stops remaining requests.",width);
+    else if (guest && in.guestBakeRunning) PanelNote("Guest bake in progress. Keep the map open.",width);
+    else if (guest && in.guestBakeUnresolved) PanelNote("Stake change unresolved. Check with the host and reload the site before editing.",width);
+    else if (guest && ToolAccess::kGuestStakeRequests && in.followingHost) PanelNote("Turn off Auto sync and close the shared design before baking.",width);
+    else if (guest && ToolAccess::kGuestStakeRequests) PanelNote("Guest bake unavailable. Check the live Game stakes and your session.",width);
+    else if (guest) PanelNote("Only the host can plant. Choose the host's pad colour and compare the grade grid before grading.",width);
     if (st.gameBake) PanelNote("Confirm or cancel the current preview first.",width);
     else if (st.pen.kind) PanelNote("Finish or cancel drawing first.",width);
     else if (!ft) PanelNote(chosen.empty() ? "Select a road or pad on the map." : "Choose points from one element.",width);
@@ -5344,7 +5717,7 @@ inline void PadToolsMenu(MapState& st, const MapInput& in, const std::vector<Sti
         if (!in.fromSticks) PanelNote("Choose Game stakes as your configured design source to plant.",width);
         else if (!in.independent && ft->pad) PanelNote("This is already a game pad. Select its colour for Hold Grade.",width);
         else if (!in.independent || in.canSwitchSource) {
-            ImGui::BeginDisabled(guest);
+            ImGui::BeginDisabled(guest && (!in.guestBake || in.independent || ft->pad));
             if (ft->pad) action("Bake design pad to game pad",E::PreviewGameBake);
             else {
                 const auto kind=in.independent ? E::PreviewGameBake : E::BakeBank;
@@ -5473,13 +5846,23 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     if (open && !*open) { st.reportOpen = false; LeaveEdit(st); return -1; }
     using namespace paper;
     if (in.site != st.site) { st.Reset(); st.site = in.site; }
+    const int editPlayer = in.isMultiplayer ? in.syncPlayer : -3;
+    if (st.editPlayer != -2 && st.editPlayer != editPlayer) {
+        LeaveEdit(st);
+        st.gameBake.reset();
+        st.importOpen = false;
+    }
+    st.editPlayer = editPlayer;
     const bool guestStakes = !in.Access().EditPoints(in.independent);
     const bool localColours = !in.independent && in.Access().LocalColours();
     const char* editHint = guestStakes ? ToolAccess::hostHint : kEditOnlyHint;
     if (guestStakes) {
         if (st.edit || st.pen.kind || st.pendingPen) LeaveEdit(st);
         st.importOpen = false;
-        st.gameBake.reset();
+    }
+    const bool guestFiles = !in.independent && !in.Access().EditGameStakes();
+    if (guestFiles) {
+        if (!in.guestBake || (st.gameBake && !st.gameBake->guestBake)) st.gameBake.reset();
     }
     const auto undoKey = BoundKey(in, "undo edit"), redoKey = BoundKey(in, "redo edit");
     const auto rampKey = BoundKey(in, "grade road");
@@ -5851,6 +6234,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
                 ImGui::EndDisabled();
                 if (guestStakes) Tip(FileGuest);
+                else if (guestFiles) Tip("Guest import can plant only in empty colours allowed by the host.");
                 else if (in.independent) Tip(FileAppend);
                 else fileTip([&](Sentence& t) { return t(FilePlant, {undoKey.empty() ? t(FileUndoKey) : undoKey}); });
                 if (LocalTool("Files", FileFolder, false, full, &used)) { st.events.push_back(MapEvent{MapEvent::Folder}); ImGui::CloseCurrentPopup(); }
@@ -5925,7 +6309,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             ImGui::BeginDisabled(guestStakes || !pen.draft.empty());
             if (LocalBar("Edit", l10n::MapEdit, st.edit || pen.kind, full, &used) && !st.edit) { pen.returnToEdit = false; PenEnd(pen); st.edit = true; }
             ImGui::EndDisabled();
-            Tip(guestStakes ? l10n::MapGuestEdit : in.independent ? l10n::MapEditPoints : l10n::MapEditStakes);
+            if (!in.independent && in.Access().RequestStakes())
+                Tip("Game stake requests go to the host. Allow room for a replacement when moving. Road settings stay local.", true);
+            else if (in.followingHost && ToolAccess::kGuestStakeRequests)
+                Tip("Turn off Auto sync and close the shared design to edit Game stakes.", true);
+            else Tip(guestStakes ? l10n::MapGuestEdit : in.independent ? l10n::MapEditPoints : l10n::MapEditStakes);
             ToolSep(&used);
             if (in.canSwitchSource) {
                 ImGui::BeginDisabled(!pen.draft.empty() || st.pendingPen.has_value());
@@ -5938,6 +6326,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 Tip(l10n::SourceProjectTip,true);
                 ImGui::EndDisabled();
                 ToolSep(&used);
+            }
+            if (st.edit && in.fromSticks && !in.independent && in.Access().RequestStakes()) {
+                PanelNote("Experimental guest edits. Interrupted moves can duplicate stakes. Interrupted splits can lose them. Check with the host before retrying.", full, kRed);
+                used = 0;
             }
             if (in.independent && in.projectWarning) {
                 const auto warning = ProjectWarning(in.projectWarning);
@@ -6181,7 +6573,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     Tip(l10n::QtyLinesTip);
                 }
                 group(LayerVehicleGroup);
-                if (LocalTool("Vehicle##veh", LayerVehicle, st.vehicle, full, &used)) { st.vehicle = !st.vehicle; st.vPinned = false; st.vAngle = std::numeric_limits<double>::quiet_NaN(); }
+                if (LocalTool("Vehicle##veh", LayerVehicle, st.vehicle && !st.sweep, full, &used)) {
+                    st.vehicle = !st.vehicle || st.sweep;
+                    st.sweep = st.vPinned = false;
+                    st.vFree = 0;
+                    st.vAngle = std::numeric_limits<double>::quiet_NaN();
+                }
                 {
                     static constexpr Message names[] = {LayerHaul, LayerDump, LayerLoader, LayerExcavator, LayerPickup, LayerDozer};
                     static_assert(std::size(names) == turn::kPresets);
@@ -6195,6 +6592,28 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     else if (ToolBack()) pick = (cur + turn::kPresets - 1) % turn::kPresets;
                     if (pick >= 0) { MapEvent e{MapEvent::Vehicle}; e.area = pick; st.events.push_back(e); }
                     Tip(LayerVehicleCycle);
+                }
+                if (LocalTool("Swept path##sweep", RigPath, st.vehicle && st.sweep, full, &used)) {
+                    if (st.vehicle && st.sweep) st.vehicle = st.sweep = st.vPinned = false;
+                    else StartSweep(st);
+                }
+                Tip("Drive the vehicle chosen under Vehicles along a road within 6 m of the cursor. Blue: the front axle and all the ground "
+                    "the bodies pass over. Orange: the rear tyres. Red: past the road edge, or a path the vehicle cannot follow. A drawing only.");
+                if (LocalTool("Vehicles...##vehlist", RigVehicles, st.vehiclesOpen, full, &used)) {
+                    st.vehiclesOpen = !st.vehiclesOpen;
+                    if (st.vehiclesOpen) {
+                        ImGui::CloseCurrentPopup();
+                        st.focus = false;
+                        if (!VehiclesOf(in).scanned) { MapEvent e{MapEvent::ScanVehicles}; e.area = 0; st.events.push_back(e); }
+                    }
+                }
+                Tip("Pick the vehicle and trailer for the swept path, or rescan your mods. The design vehicle setting stays as it is.");
+                if (st.vehicle && st.sweep) {
+                    if (LocalTool("Flip route##sweepflip", RigFlip, st.flipRoute, full, &used)) {
+                        st.flipRoute = !st.flipRoute;
+                        st.vAngle = std::numeric_limits<double>::quiet_NaN();
+                    }
+                    Tip("Drive forward from the other end of the same road. Returns to road following.");
                 }
                 if (st.vehicle && std::isfinite(st.vAngle)) {
                     if (LocalTool("Follow road##vfollow", LayerFollow, false, full, &used))
@@ -7096,8 +7515,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         if (st.gameBake && !st.focus) {
             Rule();
             const auto& copy = *st.gameBake;
-            const int colour = in.padDestination;
-            const bool ready = (copy.nativeBake ? in.Access().EditGameStakes() : in.canSwitchSource)
+            const int colour = copy.guestBake ? copy.guestColour : in.padDestination;
+            const bool ready = copy.guestBake ? in.guestBake && in.fromSticks && colour >= 0 && colour < 8 : (copy.nativeBake ? in.Access().EditGameStakes() : in.canSwitchSource)
                 && in.fromSticks && colour >= 0 && colour < 8 && (!copy.autoDivide || !copy.parts.empty());
             if (ready && !copy.parts.empty() && colour!=copy.parts.front().colour) {
                 ImGui::TextWrapped("%s", l10n::Display("Empty colours changed. Cancel and preview again.").get());
@@ -7121,9 +7540,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     PanelNote(advice.text.c_str(),ImGui::GetContentRegionAvail().x,kInk,advice.font,true);
                 }
                 if (!copy.road) PanelNote("Shading estimates game coverage. Check the grade grid after planting before using Hold Grade.",ImGui::GetContentRegionAvail().x);
-                if (!st.edit) PanelNote("You are in View. Switch to Edit, then confirm the bake.",ImGui::GetContentRegionAvail().x);
+                if (copy.guestBake) PanelNote("Get host approval for all listed colours. Keep the map open until baking finishes.",ImGui::GetContentRegionAvail().x);
+                if (!st.edit && !copy.guestBake) PanelNote("You are in View. Switch to Edit, then confirm the bake.",ImGui::GetContentRegionAvail().x);
                 else if (in.independent) PanelNote("Confirm to switch to Game stakes and plant.",ImGui::GetContentRegionAvail().x);
-                if (!st.edit) {
+                if (!st.edit && !copy.guestBake) {
                     if (CaptionButton("Switch to Edit##editGameBake", ImVec2(0,0), false, kCaps, std::floor(24*k))) {
                         st.pen.returnToEdit = false; PenEnd(st.pen); st.edit = true;
                         st.bakeArmAt = ImGui::GetTime() + .6;   // Confirm takes this spot: a double-click must not plant
@@ -7150,6 +7570,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
             Rule();
         }
+
+        if (!st.focus && st.vehiclesOpen) { Rule(); DrawVehiclePanel(st, in); }
 
         // ---- the IMPORT panel: the files in the import (or share) folder, newest first, each with PLANT; the last 7 days unless
         // ALL FILES. Indices (PLANT's stake, importArmed) are into the full list.
@@ -7438,8 +7860,22 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             st.cx = wx - (mouse.x - mid.x) / st.ppm; st.cz = wz - (mouse.y - mid.y) / st.ppm;
             st.follow = false;
         }
+        // View only: a free symbol follows a deliberate left drag. Keep right and middle
+        // pan, pinned views, edit tools and manual rotation independent of steering.
         if (!active) st.panning = false;
-        if (active && !st.drag.on && !st.all.on && !st.box.on && !st.bankResize && !(onBank && !st.panning) &&
+        const bool steer = active && st.vehicle && !st.edit && !st.vPinned && !std::isfinite(st.vAngle) &&
+            !st.ruler.Active() && !st.pen.kind && !st.bankResize && !onBank && !st.panning &&
+            io.MouseDown[0] && !io.MouseDown[1] && !io.MouseDown[2] && !io.KeyCtrl && !io.KeyAlt && !io.KeyShift;
+        if (!steer) st.vSteering = false;
+        else if (ImGui::IsMouseClicked(0)) { st.vSteering = true; st.vSteerFrom = mouse; }
+        if (st.vSteering && hov) {
+            const float dx = mouse.x - st.vSteerFrom.x, dz = mouse.y - st.vSteerFrom.y;
+            if (dx * dx + dz * dz > 16 * k * k) {
+                st.vFree = std::atan2(double(dz), double(dx)) - (st.sweep && st.flipRoute ? turn::kPi : 0.);
+                st.vSteerFrom = mouse;
+            }
+        }
+        if (active && !st.vSteering && !st.drag.on && !st.all.on && !st.box.on && !st.bankResize && !(onBank && !st.panning) &&
             (ImGui::IsMouseDragging(0, 4 * k) || ImGui::IsMouseDragging(1, 4 * k) || ImGui::IsMouseDragging(2, 4 * k))) {
             if (io.MouseDelta.x != 0 || io.MouseDelta.y != 0) {
                 if (!st.panning) st.RememberView();
@@ -8406,6 +8842,22 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
         }
 
+        // Reserve the scale bar before placing rig labels. Use this frame's
+        // projection even when a selection zoom queues a new view.
+        const double scaleLength = readout::Metres(turn::ScaleLength(readout::Length(160 * k / P.ppm)));
+        const float scaleX = a.x + 14 * k, scaleY = b.y - 14 * k, scaleWidth = float(scaleLength * P.ppm);
+        constexpr float scaleFontSize = 12.0f;
+        char scaleText[32];
+        snprintf(scaleText, sizeof scaleText, "%g %s", readout::Length(scaleLength), readout::Unit());
+        float scaleTextWidth;
+        {
+            Font f(fMonoBold, scaleFontSize);
+            scaleTextWidth = ImGui::CalcTextSize(scaleText).x;
+        }
+        st.scaleRect = ImVec4(scaleX - 8 * k, scaleY - 20 * k,
+                              scaleX + scaleWidth + scaleTextWidth * 0.5f + 10 * k, scaleY + 9 * k);
+
+        RigReadout rigReadout;
         if (st.vehicle) {                                  // VEHICLE: the design vehicle to scale, and the circle it turns round in
             const turn::Vehicle& veh = VehicleOf(in);
             const bool atMouse = !st.vPinned && hov && ImGui::IsMousePosValid() && held < 0 && !allShow;
@@ -8414,14 +8866,15 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             else if (atMouse) { cx = P.X(mouse.x); cz = P.Z(mouse.y); }
             else if (in.have) { cx = in.px; cz = in.pz; }
             else show = false;
-            if (show) {
+            if (show && st.sweep) DrawRig(dl, P, in, st, {cx, cz}, rigReadout);
+            else if (show) {
                 double ang = st.vAngle;
-                if (!std::isfinite(ang)) {                 // along the nearest road, else (pinned) as it was, else the way you face, else east
+                if (!std::isfinite(ang)) {                 // along the nearest road, else (pinned) as it was, else the way you face or last dragged
                     double dx = 0, dz = 0;
                     if (NearestRoadDir(in, cx, cz, std::max(12.0, 30 * k / st.ppm), &dx, &dz)) ang = std::atan2(dz, dx);
                     else if (st.vPinned) ang = st.vShown;
                     else if (!atMouse && in.headingOk) { const double h = in.heading * turn::kPi / 180; ang = std::atan2(-std::cos(h), std::sin(h)); }
-                    else ang = 0;
+                    else ang = st.vFree;
                 }
                 st.vShown = ang;
                 const double fx = std::cos(ang), fz = std::sin(ang), nx = -fz, nz = fx;
@@ -9406,19 +9859,17 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 ImGui::SetCursorScreenPos(keep);
             }
         }
+        // Properties now has the bounds of the child drawn in this frame.
+        DrawRigReadout(dl, st, rigReadout, k, taken);
         {                                                  // scale bar
-            const double len = readout::Metres(turn::ScaleLength(readout::Length(160 * k / st.ppm)));   // a round length, 64 to 160 px
-            const float w = float(len * st.ppm), x = a.x + 14 * k, y = b.y - 14 * k;
-            Font f(fMonoBold, 12.0f);
-            char t[32]; snprintf(t, sizeof t, "%g %s", readout::Length(len), readout::Unit());
-            const ImVec2 ts = ImGui::CalcTextSize(t);
-            st.scaleRect = ImVec4(x - 8 * k, y - 20 * k, x + w + ts.x * 0.5f + 10 * k, y + 9 * k);
+            Font f(fMonoBold, scaleFontSize);
             dl->AddRectFilled(ImVec2(st.scaleRect.x, st.scaleRect.y), ImVec2(st.scaleRect.z, st.scaleRect.w), IM_COL32(246, 236, 196, 235), 3);
             for (int i = 0; i < 4; i++)
-                dl->AddRectFilled(ImVec2(x + w * i / 4, y), ImVec2(x + w * (i + 1) / 4, y + 5 * k), i % 2 ? IM_COL32(255, 250, 225, 255) : kInk);
-            dl->AddRect(ImVec2(x, y), ImVec2(x + w, y + 5 * k), kInk);
-            dl->AddText(ImVec2(x - 3 * k, y - 16 * k), kInk, "0");
-            dl->AddText(ImVec2(x + w - ts.x * 0.5f, y - 16 * k), kInk, t);
+                dl->AddRectFilled(ImVec2(scaleX + scaleWidth * i / 4, scaleY),
+                                  ImVec2(scaleX + scaleWidth * (i + 1) / 4, scaleY + 5 * k), i % 2 ? IM_COL32(255, 250, 225, 255) : kInk);
+            dl->AddRect(ImVec2(scaleX, scaleY), ImVec2(scaleX + scaleWidth, scaleY + 5 * k), kInk);
+            dl->AddText(ImVec2(scaleX - 3 * k, scaleY - 16 * k), kInk, "0");
+            dl->AddText(ImVec2(scaleX + scaleWidth - scaleTextWidth * 0.5f, scaleY - 16 * k), kInk, scaleText);
         }
         if (st.tint && st.shade != ShadeClassic) DrawRampLegend(dl, st, b);
         if (!st.focus && st.bankPanel) DrawBankPanel(dl, in, hasSel, selFeature, bankO, bankE, st.bankFolded, st.bankResize ? st.bankResize : bankEdge);
@@ -9801,6 +10252,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (!state.empty()) state += "  -  ";
                 if (st.vehicle && (!st.edit || !st.moveAll)) {
                     auto back = std::isfinite(st.vAngle) ? tr(FootFollow) : "";
+                    if (!st.edit && !st.vPinned && !std::isfinite(st.vAngle)) state += tr(RigDrag) + "  -  ";
+                    if (st.sweep)
+                        return state + tr(RigHint, {VehicleCaption(tr, VehicleOf(in))}) + back;
                     if (st.edit) return state + tr(in.independent ? FootEditPoint : FootEditStake, {tr(st.vPinned ? FootUnpin : FootFix)}) + back;
                     const auto& vehicle = VehicleOf(in);
                     const auto name = VehicleCaption(tr,vehicle);
@@ -9818,8 +10272,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const float footEndY = ImGui::GetCursorScreenPos().y;
             st.lastFootH = std::max(0.0f, footEndY - footStartY + std::floor((st.full ? 12.0f : 6.0f) * k));
         }
-        // Full-screen confirmation / status toast: in full-screen map mode the loader toast and HUD slip sit behind
-        // this window, so render the active notice visibly over the top of the map canvas.
+        // The host toast can be obscured by the map. Draw the active notice over
+        // the canvas so it can wrap without moving the toolbar or taking input.
         // Menus remain open while their actions are used. Keep both banners clear of
         // the current popup and the movable Properties panel without moving either.
         auto bannerY = [&](float x, float width, float height, float start) {
@@ -9831,7 +10285,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             return std::floor(y);
         };
         float noticeBottom = a.y + 12 * k;
-        if (st.full && in.notice && *in.notice) {
+        if (in.notice && *in.notice) {
             const auto caption = PlayerNotice(in.notice, fBold);
             Font f(caption.font, kSmall);
             const float padX = std::floor(14 * k), padY = std::floor(8 * k);

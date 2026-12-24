@@ -153,11 +153,22 @@ settings = []
 tests = ["mod/tests/mapview_test.cpp", "mod/tests/road_strip_test.cpp"]
 
 [[case]]
+id = "road.lowboy"
+title = "Read a swept path from a scanned vehicle (prototype)"
+example = "In Layers > Vehicles, rescan and pick a tractor and matching trailer from the dropdowns. Expand Not available. On a narrow window in View, left-drag across open ground, then approach a 20 m radius bend on a road narrower than the turn needs. Pin, flip the route, rotate and realign. Pick a vehicle with no hitch, sit in one and choose Use current. Restart without the trailer mod and rescan. Hide the drawing with right-click."
+expect = "Layers closes to reveal the selector. Only matching trailers are offered. Losing a hitch or a mod drops that choice with a note. Vehicles without usable sizes give a reason. The free rig faces the drag direction. Within 6 m of a road it follows the route. The trailer cuts inside the bend, the band turns red past the road edge and the labels agree. The road, undo history and design vehicle setting never change."
+ui = "Show both selectors with the trailer list open and an unavailable entry expanded below. Capture the pinned combination with its band, tyre tracks, hitch angle and clearance, then the same location after flipping."
+guide = "Design vehicle and grades"
+events = ["ScanVehicles"]
+settings = []
+tests = ["mod/tests/swept_path_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
 id = "road.vehicle"
 title = "Check clearance for a design vehicle"
-example = "Outside Edit, enable Layers > Vehicle. Cycle presets, pin on a tight bend, rotate one notch, realign and unpin. Compare with custom dimensions and steering, then restore settings."
-expect = "The footprint stays pinned through the 15 degree turn and realigns to the road. A bend below the vehicle minimum shows a warning. Unpinning returns control to the pointer."
-ui = "Show the front arrow, footprint, turning circle and R min warning with the preset."
+example = "Outside Edit, enable Layers > Vehicle. Away from roads, left-drag in four cardinal and four diagonal directions. Stop, hover and pan with right and middle drag. Cycle presets, pin on a tight bend, rotate one notch, realign and unpin. Compare with custom dimensions and steering, then restore settings."
+expect = "The arrow follows each drag and remains steady through hover, small pointer jitter and panning. The footprint stays pinned through the 15 degree turn and realigns to the road. A bend below the vehicle minimum shows a warning. Unpinning returns control to the pointer. Edit gestures still move points."
+ui = "Show the front arrow after two opposite drags, then the pinned footprint, turning circle and R min warning with the preset."
 guide = "Design vehicle and grades"
 events = ["Vehicle"]
 settings = ["design vehicle", "vehicle wheelbase m", "vehicle width m", "vehicle length m", "vehicle steer deg"]
@@ -364,9 +375,9 @@ tests = ["mod/tests/playtest_integration.cpp"]
 [[case]]
 id = "road.coop"
 title = "Edit a hosted road after autosaves"
-example = "Host a disposable named save with an unlocked Blue Game stakes road and a guest. After an autosave, change Whole road width from 6 m to 4 m. After another autosave, Unlink one endpoint. Undo each edit. Allow Blue in Group Owners. With auto sync on and off, have the guest try a map width edit, select a stake on foot, scroll Road width and release over Place."
-expect = "The host sees 4 m and a narrower road. Unlink leaves the stake in place. Each Undo restores one change. No save warning persists after a completed autosave. Guests stay in View and cannot change width or place stakes through S&D. They can still select, measure, rename and lock colours locally. Neither player can start Tracking."
-ui = "Capture the host width and endpoint before and after Unlink. Show guest Edit, width and Tracking disabled, Import beside active Open snapshot, and both grey wheel pages with the host hint. Check the centre selects or cancels. Take paired F8s on any unexpected refusal and check the host's Game stake save check privately."
+example = "Use a disposable hosted save. After autosaves, change Blue width to 4 m, unlink an endpoint and Undo each. Allow Blue and reserve Red. On a guest compare a shared snapshot with a local view after turning off Auto sync. Try width, bank, branch, drawing, radial placement, typing a height, grading, moving, deleting, clearing and Undo. Import into an empty colour and try again once occupied. Interrupt a batch, switch player slots and rejoin."
+expect = "Host edits survive autosaves. Guest geometry stays local. With guest requests enabled, each permitted native change must be visible on both PCs before the next step. A move needs room for the replacement before the original is pulled. A protected colour, shared snapshot, occupied import or unassigned player blocks writes. Stop on conflict or lost permission. Compare any partial result before continuing. Reload after an unknown outcome. No guest data enters a host save file. Tracking stays off."
+ui = "Capture paired F8s before and after host Undo, guest Edit and radial placement. Show the experimental move and split warning, local width, shared read-only view, colour denial, an interrupted request, and the disabled build. Compare road order and selected IDs after a move. Exclude names and paths."
 guide = "The selected-stick card (top right)"
 events = ["WholeRoadWidth", "PathAutoSnap", "Undo"]
 settings = []
@@ -409,12 +420,23 @@ tests = ["mod/tests/design_sync_test.cpp","mod/tests/mapview_test.cpp","mod/test
 id = "bank.coop"
 title = "Compare a baked bank with a guest"
 example = "On a disposable co-op site, have the host bake a banked three-stick road into an empty colour. Compare that colour on both PCs before using Hold Grade. Try S&D tracking as a guest."
-expect = "Check whether both grade grids show the same high edge. Stop on any mismatch or incomplete bake and collect paired F8 reports. Guests cannot bake and S&D tracking stays off."
+expect = "Check whether both grade grids show the same high edge. Stop on any mismatch or incomplete bake and collect paired F8 reports. The guest stays in View and S&D tracking stays off."
 ui = "Capture the host's new pad colour and count, both game grids at the same bend and the solo-only tracking notice."
 guide = "Check a banked road with a guest"
 events = ["BakeBank","ToggleFollowCurves"]
 settings = ["bake bank to pad","follow curves"]
 tests = ["mod/tests/playtest_integration.cpp"]
+
+[[case]]
+id = "bake.guest"
+title = "Try one guest bake with an unmodded host"
+example = "On an authorized disposable copy, agree on an empty colour. Only the guest runs S&D. Use a build with guest requests enabled and Road curves on. Check that no guest bake switch appears in Settings. Select a short open three-stick Game stakes road in View. In Pads choose Bake roadway to game pad. Cancel once, then preview again and confirm with host consent."
+expect = "For a short road or section check the guest preview. Try Auto subdivide and verify each permitted empty destination with the host. A build with guest requests disabled must block the bake even with an old On setting. Cancel sends nothing. Stop on refusal, conflict, timeout or partial placement. After an untouched minute compare the previewed pad mode, count and marks on both PCs with F8. If they agree, raise and restore one stake in the game, compare F8 again, check Hold Grade and repeat F8 after rejoin. A local observation alone cannot verify the other PC."
+ui = "Capture the guest build without a Settings switch, disabled Pads action in a build with guest requests off, preview with colour, count and consent, progress and final result. Compare the same colour on the host before any height change. Keep F8 data private and omit player details."
+guide = "Guest experience"
+events = ["BakeBank"]
+settings = ["road curves"]
+tests = ["mod/tests/mapview_test.cpp", "mod/tests/playtest_integration.cpp", "dev/test_compare_stakes.py"]
 
 [[case]]
 id = "bank.strip"

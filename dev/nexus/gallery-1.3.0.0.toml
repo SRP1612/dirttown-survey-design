@@ -1,0 +1,81 @@
+thumbnail = 1
+
+[[image]]
+file = "walk_grade.jpg"
+caption = "Walk the route before the first cut. Move dirt from the red strip on the left to the blue strip on the right."
+
+[[image]]
+file = "sd_source_stakes.jpg"
+caption = "Trying guest placement? Choose Game stakes, shown here in solo play. Agree on a colour with the host first."
+
+[[image]]
+file = "wheel_select.jpg"
+caption = "Hold R on foot. Place is at the bottom of the wheel. Ask the host to check your first stake."
+
+[[image]]
+file = "turn_guide.jpg"
+caption = "Check the inside of the 12 m bend. The trailer takes a tighter line than the truck in this experimental preview."
+
+[[image]]
+file = "road_bake_coverage.jpg"
+caption = "Solo bake preview. The orange triangle marks extra ground Hold Grade may affect inside the bend."
+
+[[image]]
+file = "earthwork_section.jpg"
+caption = "Check how much fill is left between two points on the bend."
+
+[[image]]
+file = "earthwork_project.jpg"
+caption = "Compare the share of each road and pad already on grade."
+
+[[image]]
+file = "measure_centreline.png"
+caption = "Measure all 188.25 ft of the road, including the bend."
+
+[[image]]
+file = "bake_colour_counts.png"
+caption = "Preview the split across two colours before planting 266 stakes."
+
+[[image]]
+file = "road_loop.jpg"
+caption = "Close the last bend around the yard. Check both edges before you dig."
+
+[[image]]
+file = "yard_loop.jpg"
+caption = "Lift or lower the middle at a brown diamond. The circles mark the edge of P11."
+
+[[image]]
+file = "site_balance.jpg"
+caption = "The western pad needs fill on the right. The red ground beside it could supply the dirt."
+
+[[image]]
+file = "view_point.jpg"
+caption = "Inspect point 3 without moving it. Switch to Edit to change the road."
+
+[[image]]
+file = "leg_width.jpg"
+caption = "Narrow the leg to point 4 while keeping the other approaches wide."
+
+[[image]]
+file = "element_colours.jpg"
+caption = "Check R08 above the swatches. Two roads can share a colour."
+
+[[image]]
+file = "lakeside_route.jpg"
+caption = "Follow the coloured route across the ruts towards the truck by the lake."
+
+[[image]]
+file = "lakeside.jpg"
+caption = "Follow the blue road surface beside the water."
+
+[[image]]
+file = "bake_before.jpg"
+caption = "Six design points set the route past the orange truck."
+
+[[image]]
+file = "bake_after.jpg"
+caption = "The Red pad follows the same bend with 90 wooden stakes."
+
+[[image]]
+file = "bake_field.jpg"
+caption = "Check the grid inside the bend before using Hold Grade."

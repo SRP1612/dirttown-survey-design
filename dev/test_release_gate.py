@@ -83,6 +83,24 @@ class EditionArchives(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, "BETA.txt"):
                             archives.check_public_archive(z, edition)
 
+    def test_public_mod_requires_separate_versioned_pdf(self):
+        import release_archives as archives
+
+        version = "1.3.0.0"
+        url = archives.standalone["pdf_url"](version)
+        for edition in ("plugin", "standalone", "complete"):
+            folder = "mods/survey_design/" if edition == "plugin" else f"SurveyDesign-{edition.title()}-test/"
+            dll = "survey_design.dll" if edition == "plugin" else "version.dll"
+            with self.subTest(edition=edition), ZipFile(BytesIO(), "w") as z:
+                z.writestr(folder + dll, self.headings)
+                z.writestr(folder + "README.txt", url)
+                archives.check_public_archive(z, edition, version)
+                with self.assertRaisesRegex(ValueError, "missing versioned PDF"):
+                    archives.check_public_archive(z, edition, "1.3.0.1")
+                z.writestr(folder + "docs/GUIDE.PDF", "unwanted")
+                with self.assertRaisesRegex(ValueError, "separate download"):
+                    archives.check_public_archive(z, edition, version)
+
     def test_private_plugin_cannot_replace_reviewed_archives_or_pass_gate(self):
         import release_archives as archives
 

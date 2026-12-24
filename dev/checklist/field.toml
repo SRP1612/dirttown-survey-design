@@ -309,7 +309,7 @@ tests = ["tools/tests/test_dt_sticks.py"]
 [[case]]
 id = "evidence.bookmark"
 title = "Mark a debug event"
-example = "After 30 seconds on site in debug mode select a point, tap Alt+End, release both keys and continue five seconds. Repeat with a rebound shortcut. Restore Alt+End and try holding Alt for over two seconds. Restore original settings."
+example = "For a debug-enabled beta, check that a new INI selects debug and an existing off stays off. After 30 seconds on site in debug mode select a point, tap Alt+End, release both keys and continue five seconds. Repeat with a rebound shortcut. Restore Alt+End and try holding Alt for over two seconds. Restore original settings."
 expect = "Each quick tap leaves the seat unchanged and produces one bookmark, one matching F8 ZIP and one S&D snapshot. Holding Alt keeps the bookmark but cancels F8. Automatic alerts only mark the journal. Check for the ZIP before any manual F8."
 ui = "Capture the selected point and bookmark toast, the matching shot_ui.jpg and a sanitized timeline. Check the skipped F8 message on timeout."
 guide = "Debug recorder"
@@ -386,13 +386,13 @@ tests = ["mod/tests/dump_log_test.cpp","mod/tests/playtest_integration.cpp"]
 [[case]]
 id = "evidence.timeline"
 title = "Match a bookmark to the recorded action"
-example = "Review a debug session with video using python -I dev/evidence.py --journal-only --session ID. Find a bookmark, seek to the clip and compare a visible action with its request and outcome. Check a recording gap if available."
-expect = "History covers up to 30 seconds before and five seconds after the bookmark. Verify timing visually. Gaps stay unlinked and overlaps list all candidates. A request alone cannot prove an edit succeeded."
-ui = "Record session, sequence, clip offset and any time correction privately. Pair a clean action frame with the visible result for the guide."
+example = "At 1600 × 1000 with the default right-hand map open and Debug recorder on, press Alt+End and release it for F8. Review the session with video using python -I dev/evidence.py --journal-only --session ID. Find the bookmark, seek to the clip and compare a visible action with its request and outcome. Check a recording gap if available."
+expect = "The bookmark notice is readable inside the open map. History covers up to 30 seconds before and five seconds after the bookmark. Verify timing visually. Gaps stay unlinked and overlaps list all candidates. A request alone cannot prove an edit succeeded."
+ui = "Capture the full notice with the map open. Record session, sequence, clip offset and any time correction privately. Pair a clean action frame with the visible result for the guide."
 guide = "Debug recorder"
 events = []
 settings = ["playtest mode","debug sample hz","debug bookmark"]
-tests = ["mod/tests/debug_recorder_test.cpp","dev/test_evidence.py"]
+tests = ["mod/tests/debug_recorder_test.cpp","mod/tests/playtest_integration.cpp","dev/test_evidence.py"]
 
 [[case]]
 id = "evidence.coop"

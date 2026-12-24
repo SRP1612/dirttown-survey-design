@@ -46,6 +46,24 @@ radial = ["Show", "Road width"]
     def validate(self):
         return catalog.validate(self.root, self.cases)
 
+    def test_build_brief(self):
+        batches = {"map": ("Solo", "Map", ["map.open"])}
+        state = {"Behavior": ("pass", "run"), "UI": ("blocked", "run")}
+        def brief(*ids):
+            return catalog.build_brief(self.cases, batches, {"map.open": state}, ids, "plugin-b1")
+        report = brief("map.open", "map.open")
+        self.assertIn("1/1", report)
+        self.assertIn("Solo | map", report)
+        self.assertIn("UI (blocked): Check title.", report)
+        self.assertNotIn("Map opens.", report)
+        self.assertIn("probe.cpp", report)
+        state["UI"] = ("pass", "run")
+        self.assertIn("0/1", brief("map.open"))
+        state["Behavior"] = ("fail", "run")
+        self.assertIn("Behavior (fail)", brief("map.open"))
+        with self.assertRaises(ValueError):
+            brief("unknown")
+
     def test_real_inventory_and_generated_page(self):
         cases = catalog.load_cases(catalog.ROOT / "dev/checklist")
         details = catalog.validate(catalog.ROOT, cases)

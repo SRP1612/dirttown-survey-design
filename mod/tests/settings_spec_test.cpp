@@ -15,6 +15,7 @@ int main() {
     for (auto key : {"excavator limiter","blades follow curves","off plane tolerance m"})
         assert(FindSpec(key) && !strcmp(FindSpec(key)->group,kGroups[0]));
     assert(ChoicesFor("minimap lines").isBool && CurrentValueString("minimap lines", v)=="on");
+    assert(!ChoicesFor("experimental guest bake").isBool);
     assert(ValidateSetting("minimap lines","False").normalizedValue=="off");
     assert(!ValidateSetting("minimap lines","roads").ok);
     assert(v.excavatorLimiter=="hard" && ChoicesFor("excavator limiter").count==2);
@@ -84,6 +85,7 @@ int main() {
             assert(listed);
         }
         assert(numpad == int(sizeof kNumLockBindings / sizeof *kNumLockBindings));
+    assert(t.find("experimental guest bake") == std::string::npos);
         // 6.6A: the bake / curve sticks help names the colour they really use (locked empty colours are skipped)
         assert(t.find("first colour with no sticks") == std::string::npos);
         assert(t.find("first unlocked colour with no sticks") != std::string::npos);

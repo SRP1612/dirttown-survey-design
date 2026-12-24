@@ -21,6 +21,41 @@ by asking in plain language or naming `$survey-design-release`.
 The prompts can also target one feature, a bug hunt, documentation captures or retests.
 Send one message at a time in the same Skydive chat and bring the evidence back for review.
 
+## Plan A
+
+Start every build with one player outcome and a baseline. Compare the actual
+checkout and local edits against that baseline. List changed behavior, shared
+paths, adjacent regressions, exclusions and the decision this build should
+enable. Keep experiments isolated from maintenance candidates.
+
+1. **Development builds.** Agents run relevant unit, fixture and integration
+   tests, both edition builds and smoke checks per AGENTS.md. Include Complete
+   when targeted. Turn reproducible bugs into regression tests where possible.
+   Use simulation for timing and conflicts. Report the limits of each check.
+   A routine rebuild needs no owner session.
+2. **Live checks.** Use the [focused brief](checklist/README.md#plan-a-brief)
+   on the verified edition and build. Inspect existing evidence first. Agents
+   handle approved solo routes, capture review, guide updates and retests.
+   Combine checks sharing a setup and reuse footage for different observations.
+   Keep unapproved or unavailable runs open. Never infer replication from a
+   simulator or reuse another binary's results as passes.
+3. **Numbered beta.** Consolidate fixes before cutting a number. Preserve the
+   owner's first play on every number before sharing. Aim for one 5–10 minute
+   route with up to three observations. Give the starting state, actions,
+   expected result, stop condition and one decision. Reserve player controls,
+   feel and design judgments for the player. Arrange real host/guest checks
+   separately when required. Split longer checks and explain why they remain.
+4. **Release.** Review the full unfiltered packet against the published
+   baseline, including packaging, scanning and the applicable channel gates.
+   Widen testing for shared code, data loss, compatibility or multiplayer
+   risk. Fix, exclude or explicitly surface unresolved scope before sign-off.
+   The brief never replaces required checks, approval or distribution consent.
+
+At handoff record build identity, outcome, agent evidence, failures, gaps,
+owner route (or none), and next decision in the existing private record.
+Track owner minutes when known, repeated requests and which repeatable
+check to automate next. Leave unknown time unknown. No extra owner log.
+
 ## Private volunteer betas
 
 Server members may access an owner-approved beta in [#beta-downloads](https://discord.com/channels/1583524194971426859/1585327829040631870). This member-facing channel is separate from the existing private beta channels and their history. Do not expose old private posts, evidence links, or a prior beta merely by changing channel permissions. The owner still tests each numbered beta first and approves that exact number for this wider audience; approval for a private tester group does not by itself approve member-wide distribution.
@@ -66,7 +101,7 @@ minor or major feature release. The first series starts at `B033`, cut after
    folders under `%LOCALAPPDATA%\SurveyDesign\Beta` across releases and checkouts.
    The next increment follows the highest local or synced beta. Use one build machine.
    All three private beta ZIPs omit the PDF and link to the online guide.
-   Public release packages still include the PDF. Keep earlier numbered ZIPs intact.
+   From 1.3, the three public mod ZIPs link to a separate versioned English PDF on Pages. Include the generated website PDF in the release commit and scan. Keep earlier numbered ZIPs intact.
 2. **Verify an existing beta.** Start here for a named build. Run
    `release.bat beta --verify B001` with the actual number. Review the exact
    editions, START-HERE, notes and private Discord draft. The normal four-part S&D
@@ -117,6 +152,25 @@ stay unpublished until `release.bat publish` moves `site` to the release commit.
 `site` by hand except to fix the live site. Don't point players at main or GitHub for builds
 between releases. The next version bump is decided at release time, and every pending change
 ships together.
+
+## Game branches
+
+Develop on staging, release on public. Owner decision, 24 December 2026.
+
+- **One main.** Keep support for the public build and the current staging build in `main`,
+  selected by exact executable ID. Avoid a long-lived staging branch. Unknown builds stay inactive.
+- **Daily work.** Develop and cut owner betas on the current staging build. Port a new staging
+  build when it looks settled or adds something S&D needs. Skipping one is fine.
+- **Releases and hotfixes.** Nexus files target public. Run the full gate with Steam on the
+  public build before tagging. A staging pass never stands in for it. Back up saves before
+  switching branches.
+- **Staging builds for players.** Share them only as numbered betas under the
+  [private beta rules](#private-volunteer-betas). Add no new staging files to Nexus.
+- **When staging goes public.** Compare the executable SHA-256 with the port. If it matches, run
+  the gate and prepare a compatibility release. Otherwise repeat the
+  [port checks](LOADER_UPDATES.md#when-steam-updates) first. Drop the old public build after that
+  release unless Steam still offers it to players.
+- **No staging branch.** Work on public.
 
 ## Command line
 

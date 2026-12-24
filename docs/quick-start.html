@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Getting Started · Your first road · Survey &amp; Design</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#faf8f1;color:#173137;font:17px/1.54 "Segoe UI",sans-serif}
+main {max-width:1060px;margin:auto;padding:28px clamp(18px,4vw,50px)}
+header {border-top:5px solid #ebaa36;padding:25px 0}
+small,button,b {font:700 14px/1.4 "Segoe UI",sans-serif}
+small {color:#386362;letter-spacing:.13em;text-transform:uppercase}
+h1,h2,p {margin:0}
+h1 {font-size:clamp(38px,6vw,62px);letter-spacing:-.045em;line-height:1.15;margin:5px 0 12px}
+header p {max-width:660px}
+section {display:grid;grid-template-columns:1fr 1.14fr;align-items:center;gap:4%;padding:30px 0;border-top:1px solid #c5cbbf}
+h2 {font-size:23px;line-height:1.2;letter-spacing:-.02em;margin-bottom:12px}
+b {background:#173137;color:#ffcc68;padding:4px 7px;vertical-align:3px;margin-right:9px}
+button {display:block;background:#173137;color:white;cursor:pointer;border:0;padding:0;width:100%;border-radius:6px;overflow:hidden}
+button:focus-visible {outline:4px solid #b25b00;outline-offset:3px}
+button:hover {background:#285459}
+img {display:block;width:100%;height:auto}
+span {display:block;padding:9px;color:#ffcf73}
+nav {display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:18px}
+a {color:#185753;text-underline-offset:4px;font-weight:600}
+a:hover {color:#973900}
+section {scroll-margin-top:16px}
+section p+p {margin-top:12px}
+section img {border-radius:5px}
+button img {border-radius:0}
+section:target b {background:#ffcc68;color:#173137}
+aside {margin:22px 0 0;padding:16px 20px;border-left:5px solid #ebaa36;background:#eeeade}
+aside h2 {margin-bottom:4px}
+@media(max-width:740px){section {grid-template-columns:1fr;gap:16px;padding:23px 0}h2 {font-size:21px}}
+@media print {section {break-inside:avoid}span,nav {display:none}section {gap:14px;padding:16px 0}button {background:transparent}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <small>Survey &amp; Design &nbsp; / &nbsp; Getting Started · Solo</small>
+  <h1>Your first road</h1>
+  <p>Try this on a new solo site with <strong>Grade Sticks</strong> put away. Use <strong>S&amp;D points</strong> to practise in a separate project. This experimental mode is solo only. You can stop before step 5 and leave all wooden stakes untouched.</p>
+  <nav aria-label="Jump to a task">
+    <a href="#road">Draw</a><a href="#height">Height</a><a href="#turn">Check a turn</a><a href="#width">Width</a><a href="#bake">Bake</a><a href="#spacing">Spacing</a><a href="#ramp">Ramp</a><a href="#soil">Soil</a>
+  </nav>
+</header>
+<section id="road">
+  <div>
+    <h2><b>01</b>Draw a road</h2>
+    <p><strong>Ctrl+M → S&amp;D points → Edit → Add to → New road</strong>. Click the start, a bend and the end. Press <strong>Enter</strong>. Turn on <strong>Cut/Fill</strong>. Dig where it’s red and add soil where it’s blue.</p>
+  </div>
+  <button type="button" data-clip="media/start-road.gif" aria-pressed="false">
+    <img src="media/start-road.jpg" width="800" height="462" alt="The centreline bends uphill. Red shading marks the cut and blue shading marks the fill.">
+    <span>▶ Play GIF</span>
+  </button>
+</section>
+<section id="height">
+  <div>
+    <h2><b>02</b>Walk it and adjust the height</h2>
+    <p>Close the map with <strong>Ctrl+M</strong>. No lines? Press <strong>Ctrl+F3</strong>. Aim at a point, hold <strong>R</strong> or the <strong>right mouse button</strong> and scroll over <strong>Height</strong>. Watch the slope change. <strong>Ctrl+Z</strong> undoes an edit.</p>
+  </div>
+  <button type="button" data-clip="media/start-height.gif" aria-pressed="false">
+    <img src="media/start-height.jpg" width="800" height="462" alt="The Height wedge lowers point 6 from fill to cut, then raises it again. The slope warning changes with it.">
+    <span>▶ Play GIF</span>
+  </button>
+</section>
+<section id="turn">
+  <div>
+    <h2><b>03</b>Will the truck make the turn?</h2>
+    <p>Open <strong>Ctrl+M → View</strong>. Enable <strong>Road curves</strong> in <strong>Settings → Roads &amp; Curves</strong>. Turn on <strong>Layers → Vehicle</strong> and choose a preset beside it. Move along the bend. <strong>Shift+right-click</strong> pins or releases the outline. <strong>Ctrl+wheel</strong> turns it and <strong>Ctrl+right-click</strong> lines it up again.</p>
+    <p>A red ring means the bend is too tight for the preset. In <strong>Edit</strong>, select the bend and choose <strong>Bigger</strong> under <strong>Radius</strong>. Recheck before adding width.</p>
+    <p><strong>Experimental trailer preview.</strong> This example uses <strong>Layers → Vehicles…</strong> to preview a trailer. The red ring still uses the separate preset. At 5 m the path is unreliable. At 12 m the warning clears. Leave extra room and test your own route.</p>
+  </div>
+  <button type="button" data-clip="media/start-turn.gif" aria-pressed="false">
+    <img src="media/start-turn.jpg" width="800" height="462" alt="A haul truck and forward station trailer round the revised bend. The rear wheels track inside the truck’s path.">
+    <span>▶ Play GIF</span>
+  </button>
+</section>
+<section id="width">
+  <div>
+    <h2><b>04</b>Give the rear wheels room</h2>
+    <p>If the radius works but the wheels still cut inside, widen just that stretch. Close the map. On foot, aim at the bend, hold <strong>R</strong> and scroll in the centre for <strong>Road tools</strong>. Check the point number under <strong>Leg width</strong>, then scroll up to widen or down to narrow. The clip narrows the leg to point 6. <strong>Road width</strong> resets every leg.</p>
+  </div>
+  <button type="button" data-clip="media/start-width.gif" aria-pressed="false">
+    <img src="media/start-width.jpg" width="800" height="462" alt="The wheel switches from Bank to Road tools. Leg width adjusts the stretch to point 6.">
+    <span>▶ Play GIF</span>
+  </button>
+</section>
+<section id="bake">
+  <div>
+    <h2><b>05</b>Plant stakes for Hold Grade</h2>
+    <p><strong>Optional. Dirt Town can autosave these stakes.</strong> Back on the map, stay in <strong>S&amp;D points</strong> with <strong>Road curves</strong> on. In <strong>Elements</strong>, right-click your road → <strong>Bake roadway to game pad</strong>. Check the colour and count. Orange shows extra ground the game may grade. Cancel if it covers too much. Otherwise switch to <strong>Edit</strong> if prompted, then <strong>Confirm bake</strong>. Check the game grid before using <strong>Hold Grade</strong>.</p>
+  </div>
+  <button type="button" data-clip="media/start-bake.gif" aria-pressed="false">
+    <img src="media/start-bake.jpg" width="800" height="462" alt="The bend preview fills in orange. Confirming plants 60 Red stakes along the road edges.">
+    <span>▶ Play GIF</span>
+  </button>
+</section>
+<section id="spacing">
+  <div>
+    <h2><b>06</b>Fix a spacing warning</h2>
+    <p>Dirt Town requires <strong>0.50 m (about 1.64 ft) horizontally</strong> between wooden stakes, even across colours. Raising a stake won’t help. Choose <strong>Show on map</strong>, find the red rings at the road edge, move the new road end in <strong>S&amp;D points</strong> and preview again. Here <strong>0.061 m</strong> failed. After the fix the closest Red and Blue stakes were <strong>0.63 m</strong> apart.</p>
+  </div>
+  <button type="button" data-clip="media/start-spacing.gif" aria-pressed="false">
+    <img src="media/start-spacing.jpg" width="800" height="462" alt="Two red rings mark the conflict. After the road ends move, eight Blue stakes fit beside the Red pad.">
+    <span>▶ Play GIF</span>
+  </button>
+</section>
+<aside>
+  <h2>Two more checks on a larger job</h2>
+  <p>This site now has two roads and a pad. Try these checks in S&amp;D points before planting.</p>
+</aside>
+<section id="ramp">
+  <div>
+    <h2><b>A</b>Smooth a steep approach</h2>
+    <p>Check <strong>To next</strong> on the middle point. Here the last leg climbs 28.9%. In <strong>Edit</strong>, click the shared end and choose <strong>R04 point 3</strong>. With no ramp ends marked, <strong>Ramp</strong> spreads the rise over the whole open road. Check the new grade before you continue.</p>
+  </div>
+  <button type="button" data-clip="media/start-ramp.gif" aria-pressed="false">
+    <img src="media/start-ramp.jpg" width="800" height="462" alt="A green line marks an even 3.4% climb from point 1 to point 3.">
+    <span>▶ Play GIF</span>
+  </button>
+</section>
+<section id="soil">
+  <div>
+    <h2><b>B</b>How much soil should I bring?</h2>
+    <p>Choose <strong>Quantities → Refresh quantities</strong>. Read <strong>Remaining</strong>. This site needs 1,883 m³ of fill. If you can reuse all 237 m³ of cut, bring in <strong>1,646 m³</strong>. A negative net means you’re short.</p>
+  </div>
+  <img src="media/start-soil.jpg" width="762" height="362" alt="Quantities for two roads and one pad. Remaining net is minus 1,646 cubic metres.">
+</section>
+<nav aria-label="More help">
+  <a href="#road">Back to the first step</a>
+  <a href="GUIDE.html#check-a-turn-before-widening-the-road">Turn guide</a>
+  <a href="GUIDE.html">Full illustrated guide</a>
+</nav>
+</main>
+<script>
+const clips = document.querySelectorAll('button[data-clip]');
+for (const button of clips) {
+  const image = button.querySelector('img');
+  const still = image.src;
+  const title = button.closest('section').querySelector('h2').lastChild.textContent;
+  button.setAttribute('aria-label', 'Play GIF · ' + title);
+  button.onclick = () => {
+    const play = button.getAttribute('aria-pressed') === 'false';
+    if (play) {
+      for (const other of clips) {
+        if (other.getAttribute('aria-pressed') === 'true') other.click();
+      }
+    }
+    image.src = play ? button.dataset.clip : still;
+    button.setAttribute('aria-pressed', String(play));
+    button.querySelector('span').textContent = play ? '■ Stop GIF' : '▶ Play GIF';
+    button.setAttribute('aria-label', (play ? 'Stop GIF · ' : 'Play GIF · ') + title);
+  };
+}
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') document.querySelector('button[aria-pressed="true"]')?.click();
+});
+</script>
+</body>
+</html>

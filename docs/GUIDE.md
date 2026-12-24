@@ -6,7 +6,7 @@
 |---|---|
 | [Installation](#installation) | [Choose an edition](#what-you-need) · [Install](#install-steps) · [Update](#updating-or-switching-editions) |
 | [Multiplayer](#multiplayer) | [Share a snapshot](#send-or-open-a-multiplayer-snapshot) · [Steam auto sync](#automatic-sync-on-steam) · [Host vs client](#host-and-client-permissions) · [Colours](#multiplayer-group-owners-ctrlg) |
-| [First steps](#first-steps) | [Common keys](#common-keys) · [Point modes](#check-the-point-mode) · [First pad](#your-first-level-pad) · [Find a stake](#find-a-stake-and-check-the-ground-between-stakes) |
+| [First steps](#first-steps) | [Common keys](#common-keys) · [Point modes](#check-the-point-mode) · [First road](#your-first-road-on-the-map) · [Stake spacing](#why-stakes-need-half-a-metre) · [First pad](#your-first-level-pad) · [Find a stake](#find-a-stake-and-check-the-ground-between-stakes) |
 | [How-to examples](#how-to-examples) | [First road on foot](#quick-start-with-the-radial-menu) · [Grades](#draw-a-road-and-control-its-grade) · [Road and yard](#plan-a-solo-road-and-yard-in-sd-points) · [Junctions](#branches-and-junctions) · [Check a pass](#check-what-is-left-after-a-pass) |
 | [Menus](#menus) | [Site map](#site-map) · [Toolbar](#the-toolbar) · [Radial menu](#on-foot-radial-menu) · [Survey slip](#survey-slip) · [World overlay](#world-overlay) · [Units](#choose-metric-or-standard-units) |
 | [Design tools](#design-tools) | [Edit points](#editing-on-the-map) · [Draw](#drawing-roads-and-pads) · [Profile](#road-profile) · [Curves](#road-alignments-and-curves) · [Bank a bend](#banked-curves-superelevation) · [Bake](#bake-a-game-stakes-road) |
@@ -17,12 +17,12 @@
 | [Setup and troubleshooting](#setup-and-troubleshooting) | [Upgrade from 0.9.3.3](#upgrade-from-0933) · [Settings](#settings-reference) · [FAQ](#troubleshooting-and-faq) · [Report a bug](#f8-debug-dumps-and-bug-reporting) |
 | [Civil 3D integration](#civil-3d-integration) | [Coordinates](#overview-and-coordinates) · [Export terrain](#exporting-terrain-and-designs) · [Feature lines](#drawing-and-naming-feature-lines-in-civil-3d) · [Bring a design back](#bringing-a-civil-3d-design-back-into-dirt-town) |
 
-**First session?** [Install S&D](#install-steps). If you're joining friends, [sync with the host](#multiplayer). Playing solo? Go straight to [common keys and your first pad](#first-steps).
+**First session?** [Install S&D](#install-steps). If you're joining friends, [sync with the host](#multiplayer). Playing solo? [Draw a practice road](#your-first-road-on-the-map) or [plant a level pad](#your-first-level-pad).
 
 > [!WARNING]
 > **Back up an old site before editing.** Dirt Town can autosave wooden stakes. S&D saves projects separately. [Keep the save and project together](#updating-or-switching-editions).
 
-**Survey and Design** (version `1.2.0.0`) appears on Nexus as **Survey To Design (STD)**. Check **Ctrl+End** for your build. For the public release, use the guide in your ZIP.
+**Survey and Design** (version `1.3.0.0`) appears on Nexus as **Survey To Design (STD)**. Check **Ctrl+End** for your build.
 
 ## Installation
 
@@ -65,6 +65,7 @@ For **Standalone** or **Complete**, download your own copy. Never exchange `vers
 
 Join the same site and select **Game stakes** on the map (**Ctrl+M**). Dirt Town shares wooden stakes. To see the host's curves and banking, [install S&D](#installation) and choose a sharing method below.
 
+- **Host without S&D** — [Place a stake as a guest](#guest-experience) and confirm it together.
 - **Manual sharing** — The host [sends a snapshot](#send-or-open-a-multiplayer-snapshot) after each design change.
 - **Steam players on the same build** — Try [automatic sync](#automatic-sync-on-steam).
 - **Playing without S&D** — For **Hold Grade** on a bank, [select the host’s baked pad colour](#check-a-banked-road-with-a-guest).
@@ -76,8 +77,8 @@ The player who starts the session is the **host**. Everyone who joins is a **cli
 | Task | Host | Client (guest) |
 |---|---|---|
 | Inspect a road in S&D | Select stakes and measure | Select and measure in **View** |
-| Change wooden stakes | Edit any colour | Use Dirt Town's stick tool on permitted colours |
-| Edit in S&D, import or bake a pad | Use **Edit**, **File** or **Pads** | View only, even on your own colour |
+| Change wooden stakes | Edit any colour | Use the native tool or [experimental guest placement](#guest-experience) on permitted colours |
+| Edit in S&D, import or bake a pad | Use **Edit**, **File** or **Pads** | Use a local Game stakes view. Shared snapshots stay read-only. |
 | Set colour permissions | Assign players with **Ctrl+G** | Check your number and rules with **Ctrl+G** |
 | Use S&D points or contour tracking | Solo only | Solo only |
 
@@ -107,7 +108,7 @@ With automatic sync on, wait for **Live host rules**, then check **MATCH** and t
 
 ### Multiplayer group owners (`Ctrl+G`)
 
-Give each crew a colour and select that colour in Dirt Town for grading. **Checking** controls guest stake edits. It does not grant access to S&D editing tools.
+Give each crew a colour and select that colour in Dirt Town for grading. **Checking** controls guest stake edits. Editing also requires a local view.
 
 #### Host setup
 
@@ -121,13 +122,23 @@ Only the host sees a refusal such as `Group owners: player 2's stick on Blue ref
 
 #### Guest experience
 
-Press **Ctrl+G** to check your player number. With automatic sync connected, look for **Live host rules**. For a manual copy, ask the host for the rules file. Put `<save>_owners.txt` in `import\` and click **Read again**. Check the copy with the host after any change.
+**Experimental guest placement.** You can request wooden stakes from S&D when the host runs plain Dirt Town. The host controls the save. Placement passed in simulation. Live multiplayer confirmation is pending.
 
-You can [select stakes on foot](#on-foot-radial-menu). **Edit**, **File > Import** and baking in **Pads** are greyed out. Guest locks and local road settings end with the session.
+> [!WARNING]
+> Ask the host to back up the site first. Interrupted moves can leave duplicate stakes. Interrupted road splits can leave a stake missing. Stop and check both PCs before retrying.
+
+1. Agree on a colour. Stow **Grade Sticks**. Open **Ctrl+M > Game stakes**. In **File**, turn **Auto sync** off and close any open snapshot. A shared design is read-only.
+2. Switch to **Edit** and place one point on the agreed colour. On foot, hold **R** and choose **Place**. Wait for **Guest edit observed** and ask the host to confirm the stake and height. A local match alone cannot confirm what other players see.
+3. Width, banking, paths and loops stay local. Imports need empty permitted colours. For a bake, agree on an empty pad colour, review the preview and keep the map open until it finishes.
+4. **Esc** stops remaining requests. Accepted changes can persist. If the copies disagree, inspect both locations and colours with the host, then reload before another edit. Avoid simultaneous edits on the same road.
+
+**When the host also runs S&D**, press **Ctrl+G** to check your player number. With automatic sync connected, look for **Live host rules**. For a manual copy, ask the host for the rules file. Put `<save>_owners.txt` in `import\` and click **Read again**. Check the copy with the host after any change.
+
+Guest locks and local road settings end with the session.
 
 #### Current limitations
 
-- If a guest's stake never appears, ask the host to check for a refusal. The guest gets no message.
+- If a guest's stake never appears, ask the host to check for a refusal. The guest may see a timeout without the reason.
 - **Host permissions unknown** means no live rules or valid copy. Ask before placing stakes.
 - Rules follow session numbers. Check your number again after rejoining.
 - Test permissions on a disposable site on Steam 27535554. Reconnect testing is still open.
@@ -180,6 +191,54 @@ Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check 
 In solo play, **Ctrl+F6** switches layouts without copying points. Switch back to see your stakes. To transfer a design, use [Copy between game stakes and S&D points](#copy-between-game-stakes-and-sd-points).
 
 On a new solo site, [plant a pad](#your-first-level-pad) and walk across it to read the grade. To practise without planting anything, [lay out a short road on foot](#quick-start-with-the-radial-menu) instead.
+
+### Your first road on the map
+
+Start on a new solo site. Stow **Grade Sticks**, press **Ctrl+M** and choose **S&D points**. You can draw and walk the road before you plant any wooden stakes. In the HTML guide, select a picture in this walkthrough to play its GIF.
+
+1. Choose **Edit > Add to > New road**. **Draw > New road** opens the same tool. Check that **Element** says **Auto (new)**.
+2. Click the start, a bend and the far end. Press **Enter** to finish. Right-click during drawing to discard the draft and exit.
+3. Turn on **Cut/Fill**. Red means dig here. Blue means add soil. Close the map with **Ctrl+M** and walk the route. Press **Ctrl+F3** if the lines are hidden.
+
+[![Six clicks set this road’s centreline. The bend needs cutting and the approach needs fill.](media/start-road.jpg)](media/start-road.gif)
+
+#### How do I change the height on foot?
+
+Aim at the gold target and hold **R**. Check the point number under the wheel. Move onto **Height** and scroll up to raise the point or down to lower it. Each notch edits immediately. Release **R** to close and use **Ctrl+Z** to undo an edit.
+
+Watch the slope to the next point too. Here, lowering the end to **3.52 m** leaves only **0.30 m** to cut, but the last stretch reads **TOO STEEP**. Raising it to **5.02 m** needs **1.20 m** of fill and eases the slope.
+
+[![Watch point 6 change from FILL to CUT as the target passes below ground level.](media/start-height.jpg)](media/start-height.gif)
+
+#### Where are the width controls?
+
+Hold **R** over a bend. **Bank** tilts the road across the turn. If **Bank** and **Radius** are grey, check whether you aimed at an end point. A bend needs a point on either side.
+
+Keep holding **R** and scroll in the **centre** to open **Road tools**. Hover over **Leg width**, check the point named below the wheel and scroll to change just that stretch. **Road width** resets every stretch. [Check the turn](#check-a-turn-before-widening-the-road) with the vehicle you plan to use.
+
+[![The second wheel shows Road width at the top and Leg width at the lower right. Only the stretch to point 6 changes here.](media/start-width.jpg)](media/start-width.gif)
+
+#### How do I turn the lines into wooden stakes?
+
+**Ctrl+F6** switches layouts without copying anything. To use Dirt Town’s **Hold Grade**, bake the road into an empty game colour. Dirt Town can autosave these stakes. Use a test site or back up your save first.
+
+1. Press **Ctrl+M** and choose **S&D points**. With **Road curves** on, open **Elements**, right-click the road and choose **Bake roadway to game pad**.
+2. Check the colour, count and shaded area. Orange inside a bend shows extra ground the game may grade. If that would cut across your yard, **Cancel** and [try a shorter section](#plant-a-project-pad-as-game-stakes).
+3. In **View**, choose **Switch to Edit** first. **Confirm bake** plants the stakes and switches to **Game stakes**. Check the count and walk the game grade grid before using **Hold Grade**. **Ctrl+Z** in Game stakes undoes the planting in one step.
+
+[![The six design points become 60 Red stakes along both edges. Look inside the bend for extra ground covered by the game pad.](media/start-bake.jpg)](media/start-bake.gif)
+
+#### Why stakes need half a metre
+
+**Dirt Town requires at least 0.50 m (50 cm, about 1.64 ft) horizontally between wooden stakes.** The game checks each new stake against every planted stake across all eight colours. Raising a stake or choosing another colour leaves the horizontal gap unchanged.
+
+Two **S&D points** can share a spot. When you bake a road, S&D works out where the wooden stakes would go along **both edges** and checks the game’s spacing rule. Even when the road ends look far enough apart, an edge stake can land too close to a neighbour.
+
+1. Choose **Show on map** in the warning. The red rings mark the pair. **Bake point #7** means the seventh proposed stake. **Nearest road point #3** tells you where to edit the centreline.
+2. In **S&D points**, move the new road end a little along the road and preview again. Leave some room above the minimum. If two points overlap, use **Choose a point** and check the road code before dragging. Moving the original design leaves its previously planted stakes in place.
+3. If the gap is still too small, try the suggested endpoints under **Pads > Bake roadway section**. After planting, check both colours’ grade grids at the join.
+
+[![A proposed stake was only 0.061 m from Red. After adjusting the road ends and baking eight Blue stakes, the closest Red–Blue pair was 0.63 m apart.](media/start-spacing.jpg)](media/start-spacing.gif)
 
 ### Your first level pad
 
@@ -308,10 +367,16 @@ The **−** and **+** buttons change a displayed width by 0.5 m. The minimum is 
 
 #### Check a turn before widening the road
 
-1. Leave **EDIT** off. Open **LAYERS v**, turn on **Vehicle** and cycle the adjacent preset to the machine you plan to drive.
+1. Turn on **Road curves** in **Settings > Roads & Curves**. Leave **EDIT** off. Open **LAYERS v**, turn on **Vehicle** and cycle the adjacent preset to the machine you plan to drive.
 2. Move the cursor along the approach. Shift+right-click to pin the footprint at the tightest spot. Use **Ctrl+wheel** to see where the corners swing, then **Ctrl+right-click** to restore road alignment.
 3. Select the bend stick. For a red **R min** warning, try a larger bend radius. For a **widen** message, check the inside edge for rear-wheel clearance. The dashed circle shows the space for turning round.
-4. Right-click to unpin and check the exit too. Treat this as a planning estimate and try the route with the machine.
+4. **Shift+right-click** again to release the pin. Check the exit too. If the bend is too tight, switch to **Edit**, select the bend and choose **Bigger** under **Radius**. Return to **View** to check again.
+
+**Experimental trailer turns.** Open **Layers > Vehicles...** and choose a **Vehicle** and **Trailer** there. Move the pointer along the road. The blue band shows the space the bodies sweep through. Watch the orange tyre tracks on the inside of the bend. The red bend rings still use the separate design vehicle preset.
+
+[![A haul truck towing the forward station exceeds its steering limit at 5 m. At a 12 m radius the warning clears and the trailer tracks inside the turn.](media/start-turn.jpg)](media/start-turn.gif)
+
+**Read the warning first.** If the path says **unreliable**, ease the bend before judging clearance. Here the road stayed 6 m wide. The preview estimates a slow forward turn on level ground. Leave extra room and try the route before digging.
 
 ### Plan a solo road and yard in S&D points
 
@@ -592,7 +657,7 @@ Choose **Survey** on the map toolbar. If the panels are hidden, leave **Focus** 
 
 Hold **R** or the mouse button below to open the wheel. Check the point ID before you act.
 
-**Multiplayer guests.** Both wheel pages show grey editing tools. Tap **R** or release in the centre to select a stake. Scroll in the centre to switch pages. If you gain editing access while the wheel is open, release and reopen it before editing.
+**Multiplayer guests.** Use a [local Game stakes view](#guest-experience) to edit. Shared designs disable editing on both pages. Tap **R** or release in the centre to select a stake. Scroll in the centre to switch pages. If you gain editing access while the wheel is open, release and reopen it before editing.
 
 | Preset | Open radial | Deselect |
 |---|---|---|
@@ -867,7 +932,7 @@ Near the bottom of the map, right-click a point to open its menu above it. Scrol
 **Ctrl+Z** undoes a batch. **Ctrl+Y** redoes it. Drag any selected point to move the group or use the compass buttons for 0.5 m steps. Confirm group deletion with a second click within three seconds.
 
 > [!NOTE]
-> The game's limits still apply: sticks must be at least `0.5 m` apart, and each colour holds up to `256`. In multiplayer, only the host can edit with the mod.
+> The game's limits still apply: sticks must be at least `0.5 m` apart, and each colour holds up to `256`. In multiplayer, [guest edits](#guest-experience) need host confirmation.
 
 #### When Undo skips a stake
 
@@ -1006,7 +1071,11 @@ Set `pad max edge m` (for example `20`) to leave out every triangle with an edge
 > [!WARNING]
 > Check the heights on the slip after a ramp.
 
-**Num/** on its own ramps a whole open road, from its first stick to its last. To ramp only part of it, mark the two
+**Solo example · S&D points.** The last leg of a three-point approach climbs **28.9%**. In **Edit**, click the shared end. **Choose a point** lists both roads at 5.02 m. Pick **R04 point 3** to change the approach. With no range marked, choose **Ramp** on the bottom bar. Check the grade and use **Ctrl+Z** to undo if you chose the wrong road.
+
+[![Ramp keeps both ends at their original heights and raises the low middle point. The green line shows an even +3.4% from R04 point 1 to point 3.](media/start-ramp.jpg)](media/start-ramp.gif)
+
+**Game stakes.** **Num/** on its own ramps a whole open road, from its first stick to its last. To ramp only part of it, mark the two
 ends on the map first:
 
 1. Set the heights of the two sticks where the ramp starts and ends (**Num5**, **Num8** / **Num2**).
@@ -1368,7 +1437,7 @@ Baking copies a road or pad into an empty game colour. Dirt Town can autosave th
 
 **If the preview cannot fit**, check the eight game colours. Each section needs its own empty, unlocked colour. Each colour holds up to 256 stakes. The usual minimum spacing is 0.5 m. S&D fits short bank transitions within that spacing where it can and leaves the road unchanged.
 
-**Find a spacing problem.** Compare the gap with the minimum in the warning. Choose **Show on map** to find the pair. The sample numbers identify proposed stakes along the edge. Use the road point numbers in the suggested section when you try again.
+**Find a spacing problem.** [See the half-metre rule and a worked example](#why-stakes-need-half-a-metre). Compare the gap with the minimum in the warning. Choose **Show on map** to find the pair. The sample numbers identify proposed stakes along the edge. Use the road point numbers in the suggested section when you try again.
 
 ![On this whole-road preview, samples 22 and 23 are 1.287 ft apart. The minimum is 1.64 ft.](images/spacing_warning.png)
 
@@ -1460,6 +1529,10 @@ The mod remembers which version of a map each snapshot came from. If the map fil
 **Ctrl+B** measures the earth your pads and roads move, sampling every `0.5 m`. A progress bar shows while it works.
 
 For example, 12 m³ of original cut and 8 m³ of original fill leaves 4 m³ **spare**. Reverse the amounts and you’re 4 m³ **short**.
+
+**Planning a delivery?** Open **Ctrl+M > Quantities** and choose **Refresh quantities**. Read **Remaining** for the work left today. **Site original** describes the job before you started.
+
+![Two roads and a pad still need 1,883 m³ of fill. Reusing all 237 m³ of cut leaves 1,646 m³ to bring in. The negative net shows the shortfall.](media/start-soil.jpg)
 
 The survey slip shows **CUT LEFT**, **FILL LEFT** and **COMPLETE** after measuring the current ground. With quantities on, press **Ctrl+Shift+B** to see the original earthwork and net balance as well. If you changed the `volumes` binding, hold **Shift** with your assigned key.
 
@@ -1810,7 +1883,7 @@ plants it.
 - **Ctrl+Insert** with nothing in `import\` opens the folder in Explorer.
 - To try it on your own, copy a `.dtdesign` from `share\` into `import\`.
 - **Ctrl+Z** undoes the whole import in one step.
-- Only the host can import in multiplayer.
+- Guests can request imports only into empty permitted colours. Check the result with the host.
 
 #### Import preflight
 
@@ -1874,7 +1947,8 @@ S&D reads Windows DirectInput buttons and the four main directions of a D-pad or
 |---|---|---|
 | **Ctrl+Home** | `show hud` | Show / hide the survey slip |
 | **Ctrl+Shift+Home** | `cycle slip` | Cycle [survey slip views](#survey-slip) |
-| **Ctrl+=** / **Ctrl+-** | `minimap zoom in` / `minimap zoom out` | Zoom the visible [survey slip](#survey-slip) with the site map closed |
+| **Ctrl+=** | `minimap zoom in` | With the map closed, zoom the visible [slip minimap](#survey-slip) in to 25 m across. |
+| **Ctrl+-** | `minimap zoom out` | Zoom the same view out to 400 m across. |
 | **Ctrl+End** | `show keys` | Show / hide the key card |
 | **Ctrl+F3** | `show in world` | Show or hide the world overlay. Add Shift (**Ctrl+Shift+F3**) to toggle see-through lines. |
 | **Ctrl+F2** | `world detail` | Cycle [detail modes](#detail-modes-ctrlf2). Continue to Alignment only and Road only after Lines only. |
@@ -2036,7 +2110,7 @@ Hold **Shift** with your world overlay key for see-through lines (**Ctrl+Shift+F
 ### Settings reference
 
 Settings live in `<game folder>\mod_configs\survey_design.ini`. The mod re-reads it about once a second, so changes
-apply without a restart. Your own values are kept when you update the mod.
+usually apply without a restart. Restart after changing the vehicle ZIP folder. Your own values are kept when you update the mod.
 
 | Setting | Default | Range | What it does |
 |---|---|---|---|
@@ -2090,15 +2164,28 @@ apply without a restart. Your own values are kept when you update the mod.
 | `survey spacing` | `0.5` | 0.25–10 m | Grid spacing for original-ground capture |
 | `origin easting` | `0` | −1,000,000,000 to 1,000,000,000 | Added to easting (`easting = x + origin easting`) |
 | `origin northing` | `0` | −1,000,000,000 to 1,000,000,000 | Added to northing (`northing = −z + origin northing`) |
+| `vehicle zip folder` | *(empty)* | Local folder path | At startup, list downloaded vehicle definitions in `vehicle_profiles\candidates.json` without installing them. Leave blank to skip. |
 | `output folder` | *(empty)* | Folder path | Root for `share\`, `import\`, `civil3d\`, `site_data\`. Empty = `<game folder>\mod_configs\survey_design` |
 
 The vehicle overrides apply to whichever `design vehicle` preset is picked. A value of `0` keeps the preset's own size.
 
-**INI only.** Edit `stakeout from`, `design file`, custom vehicle dimensions and steering, `survey spacing`, origins, `output folder`, `playtest mode`, `debug sample hz`, `debug limit mb` and `async save io` in `survey_design.ini`.
+**INI only.** Edit `stakeout from`, `design file`, custom vehicle dimensions and steering, `survey spacing`, origins, `vehicle zip folder`, `output folder`, `playtest mode`, `debug sample hz`, `debug limit mb` and `async save io` in `survey_design.ini`.
 
 **Hitch log.** All active playtest modes log the first 600 frames over 100 ms in `<output folder>\evidence\`. Each record breaks down game and mod time by layer and hook. Later hitches are counted only.
 
 ### Troubleshooting and FAQ
+
+**Why does an empty colour still say the stakes are too close?** Dirt Town checks the horizontal gap across all colours. Use **Show on map** to [find the pair and clear the 0.50 m minimum](#why-stakes-need-half-a-metre).
+
+**I drew a road but Hold Grade can’t see it.** Check the highlighted source. [Bake the S&D road into a game pad](#how-do-i-turn-the-lines-into-wooden-stakes), then choose that pad’s colour in Dirt Town. Switching layouts alone leaves the wooden stakes unchanged.
+
+**Why does my approach dip between two good ends?** Check the middle point in **Profile**. On an open road, select a point and use **Ramp** to spread the rise evenly between the ends. On one three-point approach, the last leg climbed **28.9%**. Ramping the road gave it an even **+3.4%**. [Watch the ramp example](#ramping-part-of-a-road-ramp) or mark a shorter stretch to keep the rest unchanged.
+
+**Why does blue shading spill past my pad?** Fill slopes down from the level edge to the ground. At the default **2:1**, each metre of drop takes two metres of horizontal space. Check **Settings > Slopes & Pad trimming**. To compare just the footprint, note your settings, set **Cut slope** and **Fill slope** to **0**, then choose **Quantities > Refresh quantities**. Restore both values and refresh again when you finish.
+
+**How much soil do I need to bring in?** Read **Remaining** under **Quantities**. Subtract the cut you can reuse from the fill you need. For example, **1,883 m³** of fill minus **237 m³** of cut leaves **1,646 m³** to bring in. [Check the survey coverage](#volumes-ctrlb) before planning the haul.
+
+**Will a wider road fix a tight turn?** Check the [vehicle preview](#check-a-turn-before-widening-the-road). If the bend radius is below the vehicle’s minimum, ease the bend first. Widening gives the wheels room but leaves the centreline just as tight.
 
 **My points disappeared.** [Check the source](#choose-a-design-source), then check **Elements** for a hidden road or pad. Switching clears the selection. In Focus view, select a point to see the full overlay again. For save warnings, follow [Recover a project](#recover-a-project).
 

@@ -22,7 +22,7 @@ category           = "main"
 archive_previous   = false
 update_mod_version = false
 allow_mod_manager_download = false
-description        = 'For S&D alone or mods Dirt Town loads directly. Dirt Town {{game_version}} ({{game_build}}). Extract the ZIP. Copy only version.dll next to dirttown.exe on your PC. Never share or overwrite it. Updating? See README.txt.'
+description        = 'For S&D alone or native mods. Guest stake placement (experimental). Hosts can play without S&D. Dirt Town {{game_version}} ({{game_build}}). Extract and copy only version.dll next to dirttown.exe. Never share or overwrite it. See README.txt. PDF online.'
 
 [[file]]
 zip                = "survey_design-complete-{{version}}.zip"
@@ -32,7 +32,7 @@ category           = "main"
 archive_previous   = false
 update_mod_version = true
 allow_mod_manager_download = false
-description        = 'Includes Dirt Town Mod Loader {{loader}}. Dirt Town {{game_version}} ({{game_build}}). Extract the ZIP. Copy only version.dll next to dirttown.exe on your PC. Never share or overwrite it. Updating? See README.txt.'
+description        = 'Includes Dirt Town Mod Loader {{loader}}. Guest stake placement (experimental). Hosts can play without S&D. Dirt Town {{game_version}} ({{game_build}}). Extract and copy only version.dll next to dirttown.exe. Never share or overwrite it. See README.txt. PDF online.'
 
 [[file]]
 zip                = "survey_design-{{version}}.zip"
@@ -41,7 +41,7 @@ name               = "Survey Design Plugin {{version}}"
 category           = "optional"
 archive_previous   = false                # false: the old version shows under "Old versions", as with 0.7.0
 update_mod_version = false
-description        = 'Plugin only. Skip this for Standalone or Complete. Requires a native plugin loader such as Dirt Town Mod Loader {{loader}} for Dirt Town {{game_version}} ({{game_build}}). Put the unopened ZIP in mods.'
+description        = 'Plugin only. Skip for Standalone or Complete. Requires a compatible loader such as Dirt Town Mod Loader {{loader}} for Dirt Town {{game_version}} ({{game_build}}). Put the unopened ZIP in mods. Guest stake placement (experimental). Hosts can play without S&D.'
 
 [[file]]
 zip                = "survey_design-tools-{{version}}.zip"

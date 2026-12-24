@@ -204,7 +204,7 @@ def tap(pid, key, ctrl=False, shift=False, *, alt=False, while_held=None, held_m
             u.keybd_event(code, u.MapVirtualKeyW(code, 0), 3 if code in (0x23, 0x24) else 2, 0)
 
 
-POINTER = {"click":4, "edit-click":4, "right-click":4, "edit-right-click":4, "ctrl-click":4,
+POINTER = {"click":4, "edit-click":4, "road-click":4, "right-click":4, "edit-right-click":4, "ctrl-click":4,
            "shift-click":4, "edit-shift-click":4, "hover":4, "edit-hover":4, "box":6}
 
 
@@ -290,8 +290,20 @@ def validate_scene(rows, action, source, demo_start=None):
     require(prior.get("solo", True) is True and prior.get("machine_detected", False) is False,
             "This tool is for solo use on foot.")
     if action in POINTER:
-        require(prior.get("map_open") and prior.get("edit") is action.startswith("edit-"),
-                "Map or EDIT state does not match the requested pointer action.")
+        # The Edit tab stays highlighted while the separate road pen owns clicks.
+        tool = prior.get("draw_tool")
+        if action == "road-click":
+            require(prior.get("map_open") is True and prior.get("edit") is False
+                    and type(tool) is int and tool == 1 and type(prior.get("draft_points")) is int
+                    and prior["draft_points"] >= 0 and prior.get("solo") is True
+                    and prior.get("save_solo") is True and prior.get("machine_detected") is False
+                    and prior.get("restore_pending") is False,
+                    "road-click requires an inspected solo road drawing on foot, with EDIT off.")
+        else:
+            require(prior.get("map_open") and prior.get("edit") is action.startswith("edit-"),
+                    "Map or EDIT state does not match the requested pointer action.")
+            require(tool != 1 or action in ("hover", "right-click"),
+                    "Road drawing is active. Inspect the draft and use road-click for a left click.")
     elif action in FOOT_KEYS or action in EXTRA_HUBS or action in DEMO_STEPS:
         if action in DEMO_STEPS:
             require(demo_start is not None and prior.get("independent") is False,

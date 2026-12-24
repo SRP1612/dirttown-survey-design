@@ -8,6 +8,7 @@
 namespace crewlab {
 struct Mirror {
     Lab lab;
+    Vanilla vanilla;
     Controls controls;
     Host host;
     std::string site, save, ownersFile;
@@ -115,6 +116,22 @@ static void Advance(bool gui, bool toggle, uint64_t now) {
         mirror.ReadSavedRules();
     }
     mirror.Publish();
+    auto& v = mirror.vanilla;
+    if (v.active) {
+        if (v.copyRoad) {
+            v.copyRoad = false;
+            size_t i = 0;
+            while (i < g_bank.size() && g_bank[i].el.empty()) ++i;
+            if (mirror.design && i < g_bank.size() && i < g_align.size()) {
+                unsigned occupied = g_lockedColours;
+                for (int a = 0; a < 8; ++a)
+                    if (!mirror.layout.ids[a].empty()) occupied |= 1u << a;
+                v.Load(g_bank[i], g_roadWidth, "Frozen copy / " + g_align[i].name, occupied);
+            } else
+                v.message = "No road copied. Enable Road curves on a live Game stakes road.";
+        }
+        v.Tick(now);
+    }
     if (!mirror.ownersFile.empty() && mpown::g_open && mpown::g_site == g_site &&
         !mpown::g_online && mpown::g_file == mirror.ownersFile && mpown::g_err.empty()) {
         mirror.host.rules = mpown::g_table;
@@ -129,7 +146,7 @@ static void Frame(bool gui, bool toggle, uint64_t now) {
     if (!gui || toggle) Advance(gui, toggle, now);
     if (!open) return;
     bool visible = true;
-    Draw(visible, mirror.controls, mirror.host, mirror.lab.guests);
+    Draw(visible, mirror.controls, mirror.host, mirror.lab.guests, mirror.vanilla);
     if (!visible) Close();
 }
 }

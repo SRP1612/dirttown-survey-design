@@ -1,4 +1,5 @@
 #include "../src/crew_lab.h"
+#include "../src/crew_lab_vanilla.h"
 #include <cassert>
 #include <iostream>
 
@@ -102,6 +103,169 @@ void LatencyAndIsolation() {
     assert(!a.ready && !a.design.revision && a.status == "Invalid design");
 }
 
+void VanillaTrials() {
+    using V = crewlab::Vanilla;
+    V v;
+    v.Sample();
+    assert(v.target.size() == 38 && !v.Shared());
+    for (int delay : {0,50,300,1000}) {
+        for (int scenario = V::Normal; scenario <= V::Race; ++scenario) {
+            v.ResetRun();
+            v.scenario = scenario;
+            v.peers[0].delay = delay;
+            v.peers[1].delay = 0;
+            v.peers[2].delay = delay * 2;
+            v.Submit(false);
+            if (scenario == V::Full) {
+                assert(!v.started && !v.sent && v.Settled() && !v.message.empty() && !v.CanRetry());
+                continue;
+            }
+            if (scenario != V::Private) {
+                assert(v.requests.size() == 1 && v.requests.front().action == V::Plant);
+                if (delay) {
+                    v.Tick(v.now+delay);
+                    assert(v.sent == 1 && v.confirmed.empty() && !v.host.pad);
+                    assert(!v.host.stakes.empty() && v.peers[0].view.stakes.empty());
+                }
+            }
+            v.Tick(v.now);
+            if (!v.Settled()) {
+                const auto queued = v.requests.size();
+                v.Submit(false);
+                v.Submit(true);
+                v.Adjust();
+                assert(v.requests.size() == queued && !v.Shared());
+            }
+            v.Tick(v.now + 100000);
+            assert(v.Settled() && v.Shared() == (scenario == V::Normal));
+            assert(v.refused == unsigned(scenario == V::RefuseStake || scenario == V::RefuseMode));
+            if (scenario == V::Private) {
+                v.Adjust();
+                v.Submit(true);
+                assert(!v.CanAdjust() && !v.CanRetry() && v.host.stakes.empty() && v.requests.empty());
+                continue;
+            }
+            if (scenario == V::Intrusion || scenario == V::Race) {
+                const unsigned expected = scenario == V::Race ? 1 : 3;
+                assert(v.conflict && v.sent == expected && v.confirmed.size() == expected-1);
+                assert(v.peers[0].conflict && (v.peers[1].conflict == (scenario == V::Race)));
+                assert(v.host.stakes.size() == expected+1 && !v.host.pad && !v.Shared());
+                auto merged = v.host;
+                v.Submit(true);
+                v.Adjust();
+                v.Tick(v.now+10000);
+                assert(v.host == merged && !v.CanRetry() && !v.CanAdjust() && v.sent == expected);
+                continue;
+            }
+            const auto count = scenario == V::Interrupted ? 1u : scenario == V::RefuseStake ? 37u : 38u;
+            assert(v.host.stakes.size() == count);
+            assert(v.host.pad == (scenario == V::Normal || scenario == V::Missed));
+            assert(v.peers[0].view == v.host && v.peers[1].view == v.host);
+            assert(v.peers[2].view.stakes.empty() == (scenario == V::Missed));
+            auto original = v.host;
+            v.Adjust();
+            v.Tick(v.now + 4000);
+            assert(v.Raised() && !v.Shared() && v.host.stakes.size() == count);
+            assert(v.host.stakes[0].steps == original.stakes[0].steps+1 && !v.CanRetry());
+            for (const auto& p : v.peers) assert(p.view == v.host);
+            v.Adjust();
+            v.Tick(v.now + 4000);
+            assert(v.host.stakes == original.stakes && v.host.pad == original.pad);
+            assert(v.Shared() == (scenario == V::Normal || scenario == V::Missed));
+            if (!v.Shared()) {
+                assert(v.CanRetry());
+                v.Submit(true);
+                assert(v.requests.size() == 1 && v.requests.front().index == count);
+                v.Tick(v.now + 100000);
+                assert(v.Shared() && !v.CanRetry());
+                assert(std::equal(original.stakes.begin(), original.stakes.end(), v.host.stakes.begin()));
+            }
+        }
+    }
+    v.ResetRun();
+    v.scenario = V::Normal;
+    v.occupied = 255;
+    v.Submit(false);
+    assert(!v.started && !v.sent && v.host.stakes.empty());
+    v.occupied = 127;
+    v.Submit(false);
+    assert(v.destination == 7);
+    v.Tick(v.now+1200);
+    assert(!v.peers[2].pending.empty() && !v.host.stakes.empty());
+    v.Connect(2,false);
+    v.Connect(0,false);
+    v.Tick(v.now+5000);
+    assert(v.host.stakes.size() == 1 && !v.Shared() && !v.CanAdjust());
+    assert(v.peers[2].pending.empty() && v.peers[2].view.stakes.empty());
+    v.Connect(2,true);
+    v.Connect(0,true);
+    v.Tick(v.now+1000);
+    assert(!v.Shared() && v.peers[0].view == v.host);
+    v.Tick(v.now+1000);
+    assert(v.CanRetry() && v.confirmed.size() == 1);
+    v.Submit(true);
+    v.Tick(v.now+100000);
+    assert(v.Shared());
+    auto wrong = v.host;
+    ++wrong.stakes.back().id;
+    assert(!v.Matches(wrong));
+    wrong = v.host;
+    wrong.stakes[1].z += 1;
+    assert(!v.Matches(wrong));
+    v.Adjust();
+    v.Tick(v.now+1000);
+    assert(!v.Settled());
+    v.ResetRun();
+    v.Tick(v.now+10000);
+    assert(v.Settled() && !v.started && !v.host.revision);
+    for (const auto& peer : v.peers) assert(peer.online && !peer.view.revision);
+    v.Load({},6,"No road");
+    v.Submit(false);
+    assert(!v.started && !v.message.empty() && v.target.empty());
+    std::cout << "Vanilla host: 36 trials, recovery, conflicts, reconnect and reset passed.\n";
+}
+
+void StakeRequests() {
+    using H=crewlab::EditHost;
+    H h;
+    h.peers[0].delay=100;
+    h.peers[1].delay=0;
+    h.peers[2].drop=true;
+    H::Request plant{H::Plant,7,0,10,10,10};
+    assert(h.RequestFromDesigner(plant) && !h.RequestFromDesigner(plant));
+    h.Tick(99);
+    assert(h.site[7].points.empty());
+    h.Tick(100);
+    assert(h.accepted==1 && h.peers[1].view==h.site && h.peers[0].view!=h.site);
+    H::Request raise{H::Height,7,1};
+    raise.steps=-2;
+    h.peers[0].delay=0;
+    assert(h.RequestFromDesigner(raise));
+    h.Tick(101);
+    assert(h.peers[0].view[7].points.empty()); // cannot overtake the first reply
+    h.Tick(200);
+    assert(h.Settled() && !h.Shared() && h.peers[0].view==h.site);
+    assert(h.site[7].points[0].mark==9.96f);
+    h.peers[2].drop=false;
+    h.Connect(2,true);
+    h.Tick(300);
+    assert(h.Shared());
+    h.denied=1u<<7;
+    assert(h.RequestFromDesigner({H::Pull,7,1}));
+    h.Tick(301);
+    assert(h.refused==1 && h.Shared() && h.site[7].points.size()==1);
+    assert(!h.Apply({H::Plant,1,0,10.49f,10,10},301));
+    assert(h.Apply({H::Plant,1,0,10.5f,10,10},301));
+    assert(!h.Apply({H::Height,1,42},301));
+    for (int i=1;i<256;++i) assert(h.Apply({H::Plant,1,0,float(i+11),10,10},301));
+    assert(!h.Apply({H::Plant,1,0,999,10,10},301));
+    assert(h.Apply({H::Pull,1,1},301));
+    assert(h.Apply({H::Plant,1,0,999,10,10},301));
+    h.Tick(400);
+    assert(h.Shared() && h.site[1].points.back().id==257);
+    std::cout << "Stake requests: delay order, reconnect, permissions, spacing, capacity and IDs passed.\n";
+}
+
 void RejectWrongSurvey() {
     Crew c;
     c.control.config[0].join = true;
@@ -121,6 +285,8 @@ void RejectWrongSurvey() {
 }
 
 int main() {
+    StakeRequests();
+    VanillaTrials();
     Rehearse();
     LatencyAndIsolation();
     RejectWrongSurvey();
