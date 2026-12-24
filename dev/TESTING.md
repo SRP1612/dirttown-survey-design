@@ -4,7 +4,7 @@
 
 These live checks are open. Express omits gameplay. Keep the public and staging builds separate.
 
-- With an unmodded public host and a guest running S&D, back up a disposable site. Stow Grade Sticks, select Game stakes in the guest's local view and disable Auto sync. Agree on a colour and place one stake. Compare position, height and count on both PCs, then reconnect and reload the host save. Check guest bake separately. If a move or a split stops partway, compare both sites before retrying. Preserve the original save.
+- With an unmodded public host and a guest running S&D, back up a disposable site. Stow Grade Sticks, select Game stakes in the guest's local view and disable Auto sync. Agree on a colour and place one stake. Compare position, height and count on both PCs, then reconnect and reload the host save. Check guest bake separately. If a move stops partway, check the named stake on both PCs, confirm guest editing stays off and reload before retrying. Try a guest split and confirm that it is refused with no stake changes. Preserve the original save.
 - For road.lowboy compare the inner tyre and deck corners with the preview on a level 20 m bend in both directions. Follow the [driving comparison](research/lowboy.md#pending-owner-tests-roadlowboy). Record the largest error. The playtest clip demonstrates radius changes only.
 
 For game updates and machine switching, see [loader checks and solo trials](LOADER_UPDATES.md).

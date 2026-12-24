@@ -6,6 +6,8 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 
 ## Next update (Unreleased)
 
+- **Safer guest edits (experimental).** Guests can no longer split a road, because an interrupted split could lose a stake. Ask the host to split it. If any guest edit stops partway, guest editing now stays off until you check with the host and reload. A stopped move names the stake that may be duplicated. Tested in simulation only.
+- **Chinese preview.** The Undo step for a road baked in sections is now translated.
 - **Smoother bucket limiter on slopes.** Moving the boom and arm together near grade could catch repeatedly and cut a staircase. Hard and Soft now ease arm and bucket movement back in instead of releasing it all at once. Tested in simulation only. Feedback from the cab is welcome.
 - **Turn the bucket limiter off.** Choose **Off** to keep the grade readings without any braking. **Alt+T** switches between Off and your last braking mode. **Alt+Y** cycles Off, Soft and Hard. Neither starts or stops tracking. Rebind them under **Map > Keys F1 > Change keys**. Hard is still the default.
 

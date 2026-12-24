@@ -8166,6 +8166,12 @@ static void SplitRoad(const roadtools::Run& run, int dest, const undo::Step& bef
 static void RoadEdit(const mapview::MapEvent& e) {
     if (!CanEdit()) return;
     const bool split = e.kind == mapview::MapEvent::SplitRoad;
+    // A split pulls each stake before replanting it in the new colour. If the
+    // host refuses or drops the plant, a guest cannot safely restore the stake.
+    if (split && guest_edit::planning) {
+        Say("Split refused: a guest split could lose stakes. Ask the host to split the road.");
+        return;
+    }
     roadtools::Run r;
     const auto why = roadtools::Plan(g_design, e.refs, g_lockedColours, split ? 0 : e.y, r);
     if (!why.empty()) { Say("Road edit refused: %s", why.c_str()); return; }

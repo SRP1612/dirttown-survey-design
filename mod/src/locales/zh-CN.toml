@@ -2084,6 +2084,7 @@ UiNoticeSnapToGroundNoGroundUnder = { source = "Snap to ground: no ground under 
 UiNoticeSnapToGroundNoGroundUnderMore = { source = "Snap to ground: no ground under this point", text = "无法吸附到地面。此点下方没有地面。" }
 UiNoticeSplitInterruptedCheckBothColoursAnd = { source = "Split interrupted: check both colours and use Undo to recover remaining sticks.", text = "拆分中断。请检查两种颜色，并用撤销恢复剩余桩点。" }
 UiNoticeSplitRefusedByGamePreviousSticks = { source = "Split refused by game. Previous sticks replanted.", text = "游戏拒绝拆分。已重新放置原有桩点。" }
+UiNoticeSplitRefusedGuest = { source = "Split refused: a guest split could lose stakes. Ask the host to split the road.", text = "已拒绝拆分：访客拆分可能丢失木桩。请让主机拆分道路。" }
 UiNoticeSplitRefusedCannotPreserveManualPath = { source = "Split refused: cannot preserve Manual path links when moving sticks to another colour.", text = "无法拆分。将桩点移到另一种颜色时，无法保留手动路径连接。" }
 UiNoticeStickEditingOnlyTheHostCan = { source = "Stick editing: only the host can edit sticks in multiplayer", text = "多人游戏中只有主机可以编辑桩点" }
 UiNoticeStickEditingWaitADesignIs = { source = "Stick editing: wait, a design is being imported", text = "正在导入设计，请稍后再编辑桩点" }
@@ -2403,6 +2404,7 @@ HistoryStepVerticalRadius = { source = "Vertical radius", text = "竖曲线半�
 HistoryStepToggleRoadLoop = { source = "Toggle road loop", text = "切换道路闭合状态" }
 HistoryStepSwapLoopPoints = { source = "Swap loop points", text = "互换闭合道路上的点" }
 HistoryStepCurvePoints = { source = "Curve points", text = "曲线点" }
+HistoryStepBakeRoadSections = { source = "Bake road sections", text = "烘焙道路分段" }
 HistoryStepBakeRoadToPad = { source = "Bake road to pad", text = "将道路烘焙为场坪" }
 HistoryStepBreakRoadLink = { source = "Break road link", text = "断开道路连接" }
 HistoryStepConnectPoints = { source = "Connect points", text = "连接点" }
@@ -2754,7 +2756,7 @@ PropManualHelp1 = { source = "Manual transition length (0 to 30 m or 0 to 98.42 
 PropManualHelp2 = { source = "Applies to both ends of a bend (still limited by adjacent segment lengths). 0 keeps a sharp break.", text = "弯道两端均采用此长度，仍受相邻路段长度限制。输入 0 可直接变坡。" }
 GuestBakeSetting = { source = "Experimental guest bake", text = "实验性访客烘焙" }
 GuestBakeHelp = { source = "Allow one short game roadway bake as a guest, with host agreement.", text = "经主机同意后，允许访客烘焙一段较短的游戏道路。" }
-UiGuestEditRisk = { source = "Experimental guest edits. Interrupted moves can duplicate stakes. Interrupted splits can lose them. Check with the host before retrying.", text = "访客编辑为实验功能。移动中断可能导致木桩重复，拆分中断可能导致木桩丢失。重试前请与主机核对。" }
+UiGuestEditRisk = { source = "Experimental guest edits. An interrupted move can leave a duplicate stake. Check with the host, then reload before editing again.", text = "访客编辑为实验功能。移动中断可能留下重复木桩。请与主机核对，重新加载后再编辑。" }
 UiGuestBakeNotice = { source = "Experimental guest bake requires host agreement.", text = "实验性访客烘焙需要主机同意。" }
 UiGuestBakeConsent = { source = "Get host approval for this empty colour. Keep the map open until baking finishes.", text = "请先征得主机同意使用此空闲颜色。烘焙完成前请勿关闭地图。" }
 UiGuestBakeRunning = { source = "Guest bake in progress. Keep the map open.", text = "访客正在烘焙。请勿关闭地图。" }

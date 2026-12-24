@@ -2,7 +2,7 @@
 
 Survey and Design 1.3.0.0 requires Dirt Town 0.2.0 public build 8bc760ee0dcf (Steam 27535554). Complete includes Mod Loader 4.1.1 with its F10 machine menu enabled on fresh installs. Standalone uses the in-game station.
 
-**Guest placement (experimental).** With the host’s permission, open **Ctrl+M > Game stakes**, turn off **File > Auto sync**, close any snapshot and choose **Edit**. [Check one stake together](GUIDE.md#guest-experience). **Esc** stops pending work. Interrupted moves can leave duplicate stakes. Interrupted road splits can leave a stake missing. Stop and check both PCs before retrying.
+**Guest placement (experimental).** With the host’s permission, open **Ctrl+M > Game stakes**, turn off **File > Auto sync**, close any snapshot and choose **Edit**. [Check one stake together](GUIDE.md#guest-experience). **Esc** stops pending work. Interrupted moves can leave a duplicate stake. Check both PCs and reload before editing again. Ask the host to split roads.
 
 **Upgrading?** The old **Ctrl+Shift+End** slip default moves to **Ctrl+Shift+Home** if free. Custom bindings stay in place.
 

@@ -330,7 +330,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="SettingTracking"><td><a href="#SettingTracking">SettingTracking</a></td><td>S&amp;D 跟踪</td><td lang="en">S&amp;D tracking</td></tr>
 <tr id="SettingTrackingTip"><td><a href="#SettingTrackingTip">SettingTrackingTip</a></td><td>允许 S&amp;D 独立控制铲刀。选择一条 S&amp;D 道路，再使用 Tracking 启动跟踪。游戏自带的 Hold Grade 功能与此相互独立。</td><td lang="en">Allow independent S&amp;D blade control. Select an S&amp;D road and use Tracking to start. Game Hold Grade stays separate.</td></tr>
 <tr id="SettingLimiter"><td><a href="#SettingLimiter">SettingLimiter</a></td><td>铲斗限位</td><td lang="en">Bucket limiter</td></tr>
-<tr id="SettingLimiterTip"><td><a href="#SettingLimiterTip">SettingLimiterTip</a></td><td>强制动较早介入，适合大量开挖。柔和制动允许铲斗多移动一段距离，便于精细修整。请使用原版挖掘铲斗或受支持的固定式铲斗启用 S&amp;D 跟踪。</td><td lang="en">Hard brakes earlier for bulk digging. Soft allows more travel for feathering. Arm S&amp;D tracking with the stock digging bucket or a supported fixed bucket.</td></tr>
+<tr id="SettingLimiterTip"><td><a href="#SettingLimiterTip">SettingLimiterTip</a></td><td>强制动较早介入，适合大量开挖。柔和制动允许铲斗多移动一段距离，便于精细修整。关闭时只显示余量，不制动。请使用原版挖掘铲斗或受支持的固定式铲斗启用 S&amp;D 跟踪。</td><td lang="en">Hard brakes earlier for bulk digging. Soft allows more travel for feathering. Off shows clearance without braking. Arm S&amp;D tracking with the stock digging bucket or a supported fixed bucket.</td></tr>
 <tr id="SettingOffPlane"><td><a href="#SettingOffPlane">SettingOffPlane</a></td><td>偏离设计面警告阈值</td><td lang="en">Off-plane tolerance</td></tr>
 <tr id="SettingOffPlaneTip"><td><a href="#SettingOffPlaneTip">SettingOffPlaneTip</a></td><td>设置触发 OFF PLANE 警告的偏差值（0.02 至 2.0 m，默认 0.15 m）。此设置不会改变铲斗制动行为。</td><td lang="en">Warning threshold for OFF PLANE (0.02..2.0 m, default 0.15). This does not change bucket braking.</td></tr>
 <tr id="SettingBank"><td><a href="#SettingBank">SettingBank</a></td><td>默认超高角（度）</td><td lang="en">Default bank (deg)</td></tr>
@@ -371,7 +371,8 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="SettingExperimental"><td><a href="#SettingExperimental">SettingExperimental</a></td><td>[试验性功能]</td><td lang="en">[Experimental]</td></tr>
 <tr id="SettingHard"><td><a href="#SettingHard">SettingHard</a></td><td>强制动</td><td lang="en">hard</td></tr>
 <tr id="SettingSoft"><td><a href="#SettingSoft">SettingSoft</a></td><td>柔和制动</td><td lang="en">soft</td></tr>
-<tr id="SettingLimiterHint"><td><a href="#SettingLimiterHint">SettingLimiterHint</a></td><td>强制动和柔和制动都会在接近设计标高时对原版挖掘铲斗和受支持的固定式铲斗施加制动。只有固定式铲斗能自动跟随设计面。</td><td lang="en">Hard and Soft brake the stock digging bucket and supported fixed buckets near grade. Only fixed buckets can follow grade automatically.</td></tr>
+<tr id="SettingOff"><td><a href="#SettingOff">SettingOff</a></td><td>关闭</td><td lang="en">off</td></tr>
+<tr id="SettingLimiterHint"><td><a href="#SettingLimiterHint">SettingLimiterHint</a></td><td>强制动和柔和制动都会在接近设计标高时对原版挖掘铲斗和受支持的固定式铲斗施加制动。关闭时不会制动。只有固定式铲斗能自动跟随设计面。</td><td lang="en">Hard and Soft brake the stock digging bucket and supported fixed buckets near grade. Off never brakes. Only fixed buckets can follow grade automatically.</td></tr>
 <tr id="SettingAutoHost"><td><a href="#SettingAutoHost">SettingAutoHost</a></td><td>当前正在跟随主机。请在“文件”菜单中关闭“自动同步”，再修改自己的设置。</td><td lang="en">Following the host. Turn off File &gt; Auto sync to edit your own settings.</td></tr>
 <tr id="SettingHost"><td><a href="#SettingHost">SettingHost</a></td><td>当前正在查看主机快照。请选择“文件 &gt; 关闭快照”，再修改自己的设置。</td><td lang="en">Host snapshot. Choose File &gt; Close snapshot to edit your own.</td></tr>
 <tr id="SettingShortcut"><td><a href="#SettingShortcut">SettingShortcut</a></td><td>{0}快捷键：{1}</td><td lang="en">{0} Shortcut: {1}</td></tr>
@@ -897,6 +898,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiTrackMoveBothTipsOverTheRoad"><td><a href="#UiTrackMoveBothTipsOverTheRoad">UiTrackMoveBothTipsOverTheRoad</a></td><td>将两端都移到道路上方。</td><td lang="en">Move both tips over the road.</td></tr>
 <tr id="UiTrackBelowGradeRaiseBoom"><td><a href="#UiTrackBelowGradeRaiseBoom">UiTrackBelowGradeRaiseBoom</a></td><td>低于设计标高。请抬起动臂。</td><td lang="en">Below grade. Raise boom.</td></tr>
 <tr id="UiTrackDigManuallyBrakingArmed"><td><a href="#UiTrackDigManuallyBrakingArmed">UiTrackDigManuallyBrakingArmed</a></td><td>手动开挖。制动已就绪。</td><td lang="en">Dig manually. Braking armed.</td></tr>
+<tr id="UiTrackDigManuallyBrakingOff"><td><a href="#UiTrackDigManuallyBrakingOff">UiTrackDigManuallyBrakingOff</a></td><td>手动开挖。制动已关闭。</td><td lang="en">Dig manually. Braking is off.</td></tr>
 <tr id="UiTrackBelowRangeRaiseBoom"><td><a href="#UiTrackBelowRangeRaiseBoom">UiTrackBelowRangeRaiseBoom</a></td><td>低于范围。请抬起动臂。</td><td lang="en">Below range. Raise boom.</td></tr>
 <tr id="UiTrackLowerSlowlyTowardGrade"><td><a href="#UiTrackLowerSlowlyTowardGrade">UiTrackLowerSlowlyTowardGrade</a></td><td>缓慢降低至设计标高。</td><td lang="en">Lower slowly toward grade.</td></tr>
 <tr id="UiTrackReleaseBoomToTrack"><td><a href="#UiTrackReleaseBoomToTrack">UiTrackReleaseBoomToTrack</a></td><td>松开动臂控制以跟踪。</td><td lang="en">Release boom to track.</td></tr>
@@ -921,7 +923,8 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiTrackBoomTip"><td><a href="#UiTrackBoomTip">UiTrackBoomTip</a></td><td>已测试的动臂高度控制要求两端均在设计范围内。手动操作控制杆将解除控制。</td><td lang="en">Tested boom height control needs both tips over the design. Manual lever input releases control.</td></tr>
 <tr id="UiTrackRelease"><td><a href="#UiTrackRelease">UiTrackRelease</a></td><td>{0} 解除。</td><td lang="en">{0} to disarm.</td></tr>
 <tr id="UiTrackSteady"><td><a href="#UiTrackSteady">UiTrackSteady</a></td><td>稳住铲斗，在低于设计标高 {0} {1} 至高于设计标高 {2} {3} 之间松开动臂控制。</td><td lang="en">Steady the bucket and release the boom from {0} {1} below to {2} {3} above grade.</td></tr>
-<tr id="UiTrackHardSoft"><td><a href="#UiTrackHardSoft">UiTrackHardSoft</a></td><td>大量开挖用强制动，精细修整用柔和制动。请在跟踪与铲斗限位中选择。</td><td lang="en">Hard for bulk digging, Soft for feathering. Choose in Tracking &amp; Bucket Limiter.</td></tr>
+<tr id="UiTrackHardSoft"><td><a href="#UiTrackHardSoft">UiTrackHardSoft</a></td><td>大量开挖用强制动，精细修整用柔和制动，不需要制动时选关闭。请在跟踪与铲斗限位中选择。</td><td lang="en">Hard for bulk digging, Soft for feathering, Off for no braking. Choose in Tracking &amp; Bucket Limiter.</td></tr>
+<tr id="UiTrackLimiterOffTip"><td><a href="#UiTrackLimiterOffTip">UiTrackLimiterOffTip</a></td><td>请手动开挖。铲斗限位已关闭，接近设计标高时不会减速。</td><td lang="en">Dig manually. The limiter is Off, so nothing slows the bucket near grade.</td></tr>
 <tr id="UiTrackMomentum"><td><a href="#UiTrackMomentum">UiTrackMomentum</a></td><td>限制器会减弱输入。惯性仍可能使铲斗低于设计标高。</td><td lang="en">LIMIT reduces input. Momentum can still carry the bucket below grade.</td></tr>
 <tr id="UiTrackFollow"><td><a href="#UiTrackFollow">UiTrackFollow</a></td><td>{0} 跟踪所选 S&amp;D 道路及相连场坪。</td><td lang="en">{0} to follow the selected S&amp;D road and any linked pad.</td></tr>
 <tr id="UiTrackMidpoint"><td><a href="#UiTrackMidpoint">UiTrackMidpoint</a></td><td>保持铲刀中点在设计范围内。两端仅可伸出道路两侧。</td><td lang="en">Keep the blade midpoint on the design. Tips can overhang road sides only.</td></tr>
@@ -1005,6 +1008,10 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiNoticeDeleteStickTheGameRefusedIt"><td><a href="#UiNoticeDeleteStickTheGameRefusedIt">UiNoticeDeleteStickTheGameRefusedIt</a></td><td>游戏拒绝删除桩点</td><td lang="en">Delete stick: the game refused it</td></tr>
 <tr id="UiNoticeDetachTheJunctionBeforeBakingThis"><td><a href="#UiNoticeDetachTheJunctionBeforeBakingThis">UiNoticeDetachTheJunctionBeforeBakingThis</a></td><td>烘焙这条道路前请先断开交叉口</td><td lang="en">Detach the junction before baking this road</td></tr>
 <tr id="UiNoticeEnableRoadCurvesInRoadsCurves"><td><a href="#UiNoticeEnableRoadCurvesInRoadsCurves">UiNoticeEnableRoadCurvesInRoadsCurves</a></td><td>要使用 S&amp;D 跟踪，请在道路与曲线中启用道路曲线</td><td lang="en">Enable Road curves in Roads &amp; Curves to use S&amp;D tracking</td></tr>
+<tr id="UiNoticeLimiterOff"><td><a href="#UiNoticeLimiterOff">UiNoticeLimiterOff</a></td><td>铲斗限位已关闭。接近设计标高时不制动。</td><td lang="en">Bucket limiter Off. No braking near grade.</td></tr>
+<tr id="UiNoticeLimiterSoft"><td><a href="#UiNoticeLimiterSoft">UiNoticeLimiterSoft</a></td><td>铲斗限位：柔和制动。接近设计标高时逐渐制动。</td><td lang="en">Bucket limiter Soft. Progressive braking near grade.</td></tr>
+<tr id="UiNoticeLimiterHard"><td><a href="#UiNoticeLimiterHard">UiNoticeLimiterHard</a></td><td>铲斗限位：强制动。接近设计标高时强力制动。</td><td lang="en">Bucket limiter Hard. Firm braking near grade.</td></tr>
+<tr id="UiNoticeLimiterArmedOff"><td><a href="#UiNoticeLimiterArmedOff">UiNoticeLimiterArmedOff</a></td><td>铲斗引导已开启。限位已关闭，接近设计标高时不会制动。</td><td lang="en">Bucket guidance on. The limiter is Off, so nothing brakes near grade.</td></tr>
 <tr id="UiNoticeEnableSDTrackingInTracking"><td><a href="#UiNoticeEnableSDTrackingInTracking">UiNoticeEnableSDTrackingInTracking</a></td><td>请先在跟踪与铲斗限位器中启用 S&amp;D 跟踪</td><td lang="en">Enable S&amp;D tracking in Tracking &amp; Bucket Limiter first</td></tr>
 <tr id="UiNoticeEnableRoadCurvesBeforeJoiningRoads"><td><a href="#UiNoticeEnableRoadCurvesBeforeJoiningRoads">UiNoticeEnableRoadCurvesBeforeJoiningRoads</a></td><td>连接道路前请先启用道路曲线</td><td lang="en">Enable road curves before joining roads</td></tr>
 <tr id="UiNoticeEnableRoadCurvesToFitA"><td><a href="#UiNoticeEnableRoadCurvesToFitA">UiNoticeEnableRoadCurvesToFitA</a></td><td>拟合场坪过渡前请先启用道路曲线</td><td lang="en">Enable road curves to fit a pad transition</td></tr>
@@ -1061,6 +1068,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiNoticeSnapToGroundNoGroundUnderMore"><td><a href="#UiNoticeSnapToGroundNoGroundUnderMore">UiNoticeSnapToGroundNoGroundUnderMore</a></td><td>无法吸附到地面。此点下方没有地面。</td><td lang="en">Snap to ground: no ground under this point</td></tr>
 <tr id="UiNoticeSplitInterruptedCheckBothColoursAnd"><td><a href="#UiNoticeSplitInterruptedCheckBothColoursAnd">UiNoticeSplitInterruptedCheckBothColoursAnd</a></td><td>拆分中断。请检查两种颜色，并用撤销恢复剩余桩点。</td><td lang="en">Split interrupted: check both colours and use Undo to recover remaining sticks.</td></tr>
 <tr id="UiNoticeSplitRefusedByGamePreviousSticks"><td><a href="#UiNoticeSplitRefusedByGamePreviousSticks">UiNoticeSplitRefusedByGamePreviousSticks</a></td><td>游戏拒绝拆分。已重新放置原有桩点。</td><td lang="en">Split refused by game. Previous sticks replanted.</td></tr>
+<tr id="UiNoticeSplitRefusedGuest"><td><a href="#UiNoticeSplitRefusedGuest">UiNoticeSplitRefusedGuest</a></td><td>已拒绝拆分：访客拆分可能丢失木桩。请让主机拆分道路。</td><td lang="en">Split refused: a guest split could lose stakes. Ask the host to split the road.</td></tr>
 <tr id="UiNoticeSplitRefusedCannotPreserveManualPath"><td><a href="#UiNoticeSplitRefusedCannotPreserveManualPath">UiNoticeSplitRefusedCannotPreserveManualPath</a></td><td>无法拆分。将桩点移到另一种颜色时，无法保留手动路径连接。</td><td lang="en">Split refused: cannot preserve Manual path links when moving sticks to another colour.</td></tr>
 <tr id="UiNoticeStickEditingOnlyTheHostCan"><td><a href="#UiNoticeStickEditingOnlyTheHostCan">UiNoticeStickEditingOnlyTheHostCan</a></td><td>多人游戏中只有主机可以编辑桩点</td><td lang="en">Stick editing: only the host can edit sticks in multiplayer</td></tr>
 <tr id="UiNoticeStickEditingWaitADesignIs"><td><a href="#UiNoticeStickEditingWaitADesignIs">UiNoticeStickEditingWaitADesignIs</a></td><td>正在导入设计，请稍后再编辑桩点</td><td lang="en">Stick editing: wait, a design is being imported</td></tr>
@@ -1158,6 +1166,8 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiKeysMinimapZoomOut"><td><a href="#UiKeysMinimapZoomOut">UiKeysMinimapZoomOut</a></td><td>缩小小地图</td><td lang="en">zoom out on minimap</td></tr>
 <tr id="UiKeysSwitchDesignSourceSolo"><td><a href="#UiKeysSwitchDesignSourceSolo">UiKeysSwitchDesignSourceSolo</a></td><td>切换设计来源（单人）</td><td lang="en">switch design source (solo)</td></tr>
 <tr id="UiKeysSDContourTracking"><td><a href="#UiKeysSDContourTracking">UiKeysSDContourTracking</a></td><td>S&amp;D 等高线跟踪</td><td lang="en">S&amp;D contour tracking</td></tr>
+<tr id="UiKeysToggleLimiter"><td><a href="#UiKeysToggleLimiter">UiKeysToggleLimiter</a></td><td>开关铲斗限位</td><td lang="en">bucket limiter on / off</td></tr>
+<tr id="UiKeysCycleLimiter"><td><a href="#UiKeysCycleLimiter">UiKeysCycleLimiter</a></td><td>切换铲斗限位模式</td><td lang="en">cycle bucket limiter mode</td></tr>
 <tr id="UiKeysChooseAMachineSolo"><td><a href="#UiKeysChooseAMachineSolo">UiKeysChooseAMachineSolo</a></td><td>选择机器（单人）</td><td lang="en">choose a machine (solo)</td></tr>
 <tr id="UiKeysNextMachineSolo"><td><a href="#UiKeysNextMachineSolo">UiKeysNextMachineSolo</a></td><td>下一台机器（单人）</td><td lang="en">next machine (solo)</td></tr>
 <tr id="UiKeysPreviousMachineSolo"><td><a href="#UiKeysPreviousMachineSolo">UiKeysPreviousMachineSolo</a></td><td>上一台机器（单人）</td><td lang="en">previous machine (solo)</td></tr>
@@ -1978,7 +1988,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiRejectExpectedHaulTruckDumpTruckLoader"><td><a href="#UiRejectExpectedHaulTruckDumpTruckLoader">UiRejectExpectedHaulTruckDumpTruckLoader</a></td><td>请输入 haul truck、dump truck、loader、excavator、pickup 或 dozer</td><td lang="en">expected haul truck, dump truck, loader, excavator, pickup or dozer</td></tr>
 <tr id="UiRejectUnsupportedSetting"><td><a href="#UiRejectUnsupportedSetting">UiRejectUnsupportedSetting</a></td><td>不支持此设置</td><td lang="en">unsupported setting</td></tr>
 <tr id="UiPropsSureApplyRamp"><td><a href="#UiPropsSureApplyRamp">UiPropsSureApplyRamp</a></td><td>确认应用坡道？</td><td lang="en">Sure? apply ramp</td></tr>
-<tr id="UiGuestEditRisk"><td><a href="#UiGuestEditRisk">UiGuestEditRisk</a></td><td>访客编辑为实验功能。移动中断可能导致木桩重复，拆分中断可能导致木桩丢失。重试前请与主机核对。</td><td lang="en">Experimental guest edits. Interrupted moves can duplicate stakes. Interrupted splits can lose them. Check with the host before retrying.</td></tr>
+<tr id="UiGuestEditRisk"><td><a href="#UiGuestEditRisk">UiGuestEditRisk</a></td><td>访客编辑为实验功能。移动中断可能留下重复木桩。请与主机核对，重新加载后再编辑。</td><td lang="en">Experimental guest edits. An interrupted move can leave a duplicate stake. Check with the host, then reload before editing again.</td></tr>
 <tr id="UiGuestBakeNotice"><td><a href="#UiGuestBakeNotice">UiGuestBakeNotice</a></td><td>实验性访客烘焙需要主机同意。</td><td lang="en">Experimental guest bake requires host agreement.</td></tr>
 <tr id="UiGuestBakeConsent"><td><a href="#UiGuestBakeConsent">UiGuestBakeConsent</a></td><td>请先征得主机同意使用此空闲颜色。烘焙完成前请勿关闭地图。</td><td lang="en">Get host approval for this empty colour. Keep the map open until baking finishes.</td></tr>
 <tr id="UiGuestBakeRunning"><td><a href="#UiGuestBakeRunning">UiGuestBakeRunning</a></td><td>访客正在烘焙。请勿关闭地图。</td><td lang="en">Guest bake in progress. Keep the map open.</td></tr>
@@ -2557,6 +2567,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="HistoryStepToggleRoadLoop"><td><a href="#HistoryStepToggleRoadLoop">HistoryStepToggleRoadLoop</a></td><td>切换道路闭合状态</td><td lang="en">Toggle road loop</td></tr>
 <tr id="HistoryStepSwapLoopPoints"><td><a href="#HistoryStepSwapLoopPoints">HistoryStepSwapLoopPoints</a></td><td>互换闭合道路上的点</td><td lang="en">Swap loop points</td></tr>
 <tr id="HistoryStepCurvePoints"><td><a href="#HistoryStepCurvePoints">HistoryStepCurvePoints</a></td><td>曲线点</td><td lang="en">Curve points</td></tr>
+<tr id="HistoryStepBakeRoadSections"><td><a href="#HistoryStepBakeRoadSections">HistoryStepBakeRoadSections</a></td><td>烘焙道路分段</td><td lang="en">Bake road sections</td></tr>
 <tr id="HistoryStepBakeRoadToPad"><td><a href="#HistoryStepBakeRoadToPad">HistoryStepBakeRoadToPad</a></td><td>将道路烘焙为场坪</td><td lang="en">Bake road to pad</td></tr>
 <tr id="HistoryStepBreakRoadLink"><td><a href="#HistoryStepBreakRoadLink">HistoryStepBreakRoadLink</a></td><td>断开道路连接</td><td lang="en">Break road link</td></tr>
 <tr id="HistoryStepConnectPoints"><td><a href="#HistoryStepConnectPoints">HistoryStepConnectPoints</a></td><td>连接点</td><td lang="en">Connect points</td></tr>

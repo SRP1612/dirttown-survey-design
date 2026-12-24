@@ -32,7 +32,7 @@ Guest placement (experimental)
 Ask the host to back up the site and agree on a free colour. The host can play
 without S&D. Choose Ctrl+M > Game stakes. Turn off File > Auto sync and close
 any snapshot. Choose Edit and place one stake. Have the host check it first.
-Interrupted moves can duplicate stakes. Interrupted road splits can lose one.
+Interrupted moves can duplicate a stake. Ask the host to split roads.
 If copies differ, stop and check both PCs before reloading. Never retry blindly.
 See KEYS.txt for controls.
 Getting Started with short clips, including a turn check:

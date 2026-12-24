@@ -125,12 +125,12 @@ Only the host sees a refusal such as `Group owners: player 2's stick on Blue ref
 **Experimental guest placement.** You can request wooden stakes from S&D when the host runs plain Dirt Town. The host controls the save. Placement passed in simulation. Live multiplayer confirmation is pending.
 
 > [!WARNING]
-> Ask the host to back up the site first. Interrupted moves can leave duplicate stakes. Interrupted road splits can leave a stake missing. Stop and check both PCs before retrying.
+> Ask the host to back up the site first. Interrupted moves can leave a duplicate stake. Check both PCs and reload before editing again. Ask the host to split roads.
 
 1. Agree on a colour. Stow **Grade Sticks**. Open **Ctrl+M > Game stakes**. In **File**, turn **Auto sync** off and close any open snapshot. A shared design is read-only.
 2. Switch to **Edit** and place one point on the agreed colour. On foot, hold **R** and choose **Place**. Wait for **Guest edit observed** and ask the host to confirm the stake and height. A local match alone cannot confirm what other players see.
 3. Width, banking, paths and loops stay local. Imports need empty permitted colours. For a bake, agree on an empty pad colour, review the preview and keep the map open until it finishes.
-4. **Esc** stops remaining requests. Accepted changes can persist. If the copies disagree, inspect both locations and colours with the host, then reload before another edit. Avoid simultaneous edits on the same road.
+4. **Esc** stops remaining requests. Accepted changes can persist. After a partial edit, guest editing stays off until you reload. A stopped move names the stake that may be duplicated. Inspect it with the host before you reload. Avoid simultaneous edits on the same road.
 
 **When the host also runs S&D**, press **Ctrl+G** to check your player number. With automatic sync connected, look for **Live host rules**. For a manual copy, ask the host for the rules file. Put `<save>_owners.txt` in `import\` and click **Read again**. Check the copy with the host after any change.
 

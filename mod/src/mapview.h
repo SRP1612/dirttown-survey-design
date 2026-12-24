@@ -6330,7 +6330,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 ToolSep(&used);
             }
             if (st.edit && in.fromSticks && !in.independent && in.Access().RequestStakes()) {
-                PanelNote("Experimental guest edits. Interrupted moves can duplicate stakes. Interrupted splits can lose them. Check with the host before retrying.", full, kRed);
+                PanelNote("Experimental guest edits. An interrupted move can leave a duplicate stake. Check with the host, then reload before editing again.", full, kRed);
                 used = 0;
             }
             if (in.independent && in.projectWarning) {

@@ -89,12 +89,36 @@ static void Reset() {
     prior.reset();
     run.reset();
 }
+// A move plants its replacement before pulling the original. Name the original
+// if a stop leaves both on the host, or might once a late reply lands.
+static std::string LeftoverStake(const Run& r) {
+    const size_t reached = r.at + r.pending;
+    for (const auto& [area,from,to] : r.replacements) {
+        // Plan::Finish queues the plant, an optional height, then the pull.
+        size_t planted = r.ops.size(), pulled = 0;
+        for (;pulled<r.ops.size();++pulled) if (r.ops[pulled].area == area) {
+            if (r.ops[pulled].kind == gfn::kPlant) planted = pulled;
+            if (r.ops[pulled].kind == gfn::kPull && r.ops[pulled].id == from) break;
+        }
+        if (planted >= reached || pulled < r.at) continue;
+        for (const auto& f : g_design.f) if (f.area == area)
+            for (size_t i=0;i<f.pts.size();++i) if (f.pts[i].id == from)
+                return std::string(" ") + stake::kStickCol[area] + " #" + std::to_string(i+1) + " may be duplicated.";
+        return std::string(" A ") + stake::kStickCol[area] + " stake may be duplicated.";
+    }
+    return {};
+}
+// Any request that may have reached the host makes this a partial edit. Lock
+// guest editing until reload, even if every reply so far was observed.
 static void Stop(const char* why) {
     if (!run) return;
-    if (run->pending) g_guestBakeUnresolved = true;
-    if (run->at || run->pending) Forget();
-    Say("Guest edit stopped (%zu/%zu observed). %s%s", run->at,run->ops.size(),why,
-        run->pending ? " Check with host and reload before editing." : "");
+    if (run->at || run->pending) {
+        g_guestBakeUnresolved = true;
+        // The leftover and the instruction must fit in one notice.
+        Say("Guest edit stopped (%zu/%zu). %s%s Check with host and reload before editing.",
+            run->at,run->ops.size(),why,LeftoverStake(*run).c_str());
+        Forget();
+    } else Say("Guest edit stopped. %s",why);
     run.reset();
 }
 // Before save polling or the first host action, detach guest-only geometry

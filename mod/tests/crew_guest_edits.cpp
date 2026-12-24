@@ -176,9 +176,23 @@ static void Moves() {
     for(auto& p:v) EXPECT(p.z>=85);
 }
 static void Split() {
-    E split{E::SplitRoad}; split.area=1; split.refs={{0,2},{0,3}}; Send(split);
-    EXPECT(host.site[0].points.size()==2 && host.site[1].points.size()==2);
-    Send(E{E::Undo}); EXPECT(host.site[1].points.empty() && host.site[0].points.size()==4);
+    const auto initial=host.site;
+    E split{E::SplitRoad}; split.area=1; split.refs={{0,2},{0,3}};
+    for (int refusal=0;refusal<3;++refusal) {
+        host.rejectNext=refusal==1; host.denied=refusal==2 ? 2 : 0;
+        MapEdit(split); Drain();
+        EXPECT(!sent && host.site==initial && !g_guestBakeUnresolved && g_undo.Empty());
+        EXPECT(strstr(g_hud.msg,"Ask the host to split"));
+    }
+    host.rejectNext=false; host.denied=0;
+    Send(Add()); // A refusal leaves other guest edits available.
+}
+static void Locked(const char* leftover=nullptr) {
+    EXPECT(!guest_edit::run && g_guestBakeUnresolved && g_undo.Empty() && g_redo.Empty());
+    EXPECT(strstr(g_hud.msg,"reload before editing."));
+    EXPECT(leftover ? strstr(g_hud.msg,leftover)!=nullptr : !strstr(g_hud.msg,"duplicated"));
+    const auto before=sent;
+    MapEdit(Add()); Tick(); EXPECT(sent==before && !guest_edit::run);
 }
 static void Local() {
     Seed(3,true);
@@ -304,16 +318,28 @@ static void InterruptedMove() {
     auto& pts=host.site[0].points;
     EXPECT(pts.size()==5 && pts.back().x==18 && pts.front().x==20);
     host.rejectNext=true; Drain();
-    EXPECT(sent==2 && host.refused==1 && g_guestBakeUnresolved && g_undo.Empty() && pts.size()==5);
+    EXPECT(sent==2 && host.refused==1 && pts.size()==5);
+    // The replacement comes first along the road, so the original is now #2.
+    Locked("Red #2 may be duplicated");
 }
-static void InterruptedSplit() {
-    E split{E::SplitRoad}; split.area=1; split.refs={{0,2},{0,3}};
-    MapEdit(split); FirstObserved();
-    host.denied=2; Drain();
-    // Moving to another colour at the same coordinates must first release the old slot.
-    // Record the partial result. Never assume that the host rolled back a pull.
-    EXPECT(sent==2 && host.refused==1 && g_guestBakeUnresolved && g_undo.Empty());
-    EXPECT(host.site[0].points.size()==3 && host.site[1].points.empty());
+// The replacement is confirmed and the pull was never sent.
+static void MoveStoppedBetween(bool escape) {
+    E e{E::Move}; e.stake=independent::Index(g_design,{0,1}); e.x=18; e.z=80;
+    MapEdit(e); FirstObserved();
+    if (escape) Tick(10,true); else { g_lockedColours=1; Tick(); g_lockedColours=0; }
+    EXPECT(sent==1 && host.site[0].points.size()==5);
+    // The replacement comes first along the road, so the original is now #2.
+    Locked("Red #2 may be duplicated");
+}
+// Between two moves of a group nothing is duplicated, but the group is partial.
+static void GroupStoppedBetween() {
+    E e{E::MoveMany}; e.refs={{0,2},{0,3}}; e.x=0; e.z=2;
+    MapEdit(e); FirstObserved();
+    for(int t=0;t<400 && guest_edit::run && guest_edit::run->at<2;++t) Tick();
+    EXPECT(guest_edit::run && guest_edit::run->at==2 && !guest_edit::run->pending);
+    Tick(10,true);
+    EXPECT(sent==2 && host.site[0].points.size()==4);
+    Locked();
 }
 
 static void Junction() {
@@ -373,7 +399,9 @@ int Run() {
         Trial("snap curve",[]{Snap(E::SnapToCurve);});
         Trial("move here",MoveHere);
         Trial("partial move",InterruptedMove);
-        Trial("partial split",InterruptedSplit);
+        Trial("move stopped by Esc",[]{MoveStoppedBetween(true);});
+        Trial("move stopped by lock",[]{MoveStoppedBetween(false);});
+        Trial("group stopped between moves",GroupStoppedBetween);
         Trial("full colour",[]{
             Seed(256); MapEdit(Add(0,1500)); Drain(); EXPECT(!sent && host.site[0].points.size()==256);
         });
@@ -388,12 +416,13 @@ int Run() {
         });
         Trial("stop after reply",[]{
             MapEdit(Road()); FirstObserved(); Tick(10,true); Drain();
-            EXPECT(sent==1 && !g_guestBakeUnresolved && g_undo.Empty() && host.site[1].points.size()==1);
-            Send(Add());
+            EXPECT(sent==1 && host.site[1].points.size()==1);
+            Locked();
         });
         Trial("last moment lock",[]{
             MapEdit(Road()); FirstObserved(); g_lockedColours=2; Drain();
-            EXPECT(sent==1 && !g_guestBakeUnresolved && host.site[1].points.size()==1 && g_undo.Empty());
+            EXPECT(sent==1 && host.site[1].points.size()==1);
+            Locked();
         });
         Trial("manual paths",Paths);
         Trial("loop",[]{ Seed(3,true); MapEdit(E{E::LoopRoad}); EXPECT(!sent && g_loops.on[0]); });
