@@ -2394,6 +2394,7 @@ HistoryStepVerticalRadius = { source = "Vertical radius", text = "竖曲线半�
 HistoryStepToggleRoadLoop = { source = "Toggle road loop", text = "切换道路闭合状态" }
 HistoryStepSwapLoopPoints = { source = "Swap loop points", text = "互换闭合道路上的点" }
 HistoryStepCurvePoints = { source = "Curve points", text = "曲线点" }
+HistoryStepBakeRoadSections = { source = "Bake road sections", text = "烘焙道路分段" }
 HistoryStepBakeRoadToPad = { source = "Bake road to pad", text = "将道路烘焙为场坪" }
 HistoryStepBreakRoadLink = { source = "Break road link", text = "断开道路连接" }
 HistoryStepConnectPoints = { source = "Connect points", text = "连接点" }

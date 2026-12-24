@@ -21,6 +21,7 @@ inline const Message* Fixed(View step) {
         HistoryStepApplyRamp, HistoryStepBendRadius, HistoryStepRoadBank,
         HistoryStepAutomaticGrade, HistoryStepGradeTransition, HistoryStepVerticalRadius,
         HistoryStepToggleRoadLoop, HistoryStepSwapLoopPoints, HistoryStepCurvePoints,
+        HistoryStepBakeRoadSections,
         HistoryStepBakeRoadToPad, HistoryStepBreakRoadLink, HistoryStepConnectPoints,
         HistoryStepUnlinkPoint, HistoryStepSegmentWidth, HistoryStepRoadWidth,
         HistoryStepJoinRoads, HistoryStepDetachFork, HistoryStepJoinPad,

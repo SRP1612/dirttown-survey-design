@@ -1,4 +1,4 @@
-Survey and Design Standalone | Dirt Town 0.2.0 (Steam 27535554, Windows x64)
+Survey and Design Standalone | Dirt Town 0.2.0 (Steam staging4 only, 27634278, Windows x64)
 If another mod needs Dirt Town Mod Loader, use Complete instead.
 
 Install on your own PC

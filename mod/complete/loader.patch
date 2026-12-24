@@ -3,7 +3,7 @@
 @@ -41,4 +41,5 @@
  // Steam build id ("27184849"). Read by Prepare.
  const std::string& GameId();
-+inline bool BuiltinSurvey() { return GameId() == "8bc760ee0dcf"; }
++inline bool BuiltinSurvey() { return GameId() == "778e4f870e24"; }
  
  const std::string& GameNumber();
 --- a/src/mod_dirs.cpp
@@ -96,8 +96,8 @@
  #include <winver.h>
 +#include "survey_version.h"
  VS_VERSION_INFO VERSIONINFO
- FILEVERSION 4,1,1,0
--PRODUCTVERSION 4,1,1,0
+ FILEVERSION 4,1,4,0
+-PRODUCTVERSION 4,1,4,0
 +PRODUCTVERSION SD_PRODUCT_VERSION
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0
@@ -106,9 +106,9 @@
              VALUE "CompanyName", "veilednet"
 -            VALUE "FileDescription", "Dirt Town Mod Loader"
 +            VALUE "FileDescription", "Survey and Design Complete with Dirt Town Mod Loader"
-             VALUE "FileVersion", "4.1.1"
+             VALUE "FileVersion", "4.1.4"
 -            VALUE "ProductName", "Dirt Town Mod Loader"
--            VALUE "ProductVersion", "4.1.1"
+-            VALUE "ProductVersion", "4.1.4"
 +            VALUE "ProductName", "Survey and Design Complete"
 +            VALUE "ProductVersion", SD_VERSION
              VALUE "OriginalFilename", "version.dll"

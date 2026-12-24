@@ -12,7 +12,7 @@
 extern "C" {
     uint8_t g_modMouse = 0;
     extern uintptr_t g_kitHudNext, g_kitLateNext, g_kitLightSprings, g_kitMouseNext;
-    void KitHudThunkR14(), KitHudLateThunkR14(), KitLightSprings(), KitMouseThunkBl();
+    void KitHudThunkR15(), KitHudLateThunkR15(), KitLightSprings(), KitMouseThunkBl();
 }
 void StartSurvey(const MLApi* api);
 
@@ -33,8 +33,8 @@ void Log(const char* fmt, ...) {
 #include "keys.h"
 #include "site.h"
 
-constexpr char buildId[] = "8bc760ee0dcf";
-constexpr uint32_t imguiContext = 0x22BA728, allocFn = 0x1D25678, freeFn = 0x1D25670, allocUser = 0x22BA7A0;
+constexpr char buildId[] = "778e4f870e24";
+constexpr uint32_t imguiContext = 0x2204A28, allocFn = 0x1CC3258, freeFn = 0x1CC3250, allocUser = 0x2204AA0;
 
 using Callback = void (*)(uintptr_t);
 Callback tick, frame;
@@ -132,15 +132,15 @@ void Draw(uintptr_t site) {
     gui.context = nullptr;
 }
 
-// Public Steam 27535554. Check the mapped image and all five event sites before
+// Steam staging4 27634278. Check the mapped image and all five event sites before
 // changing any of them. The two HUD paths can run in the same ImGui frame.
 bool Matches(size_t size) {
-    return size == 34397464 && ImageSize() == 0x2305000 &&
-        !memcmp(g_game + 0x1E075B9, "8bc760ee0dcf\0" "0.2.0", 19) &&
-        !memcmp(g_game + 0x1BE01D0, "\x56\x53\x48\x83\xEC\x58", 6) &&
-        !memcmp(g_game + 0x1843E90, "\x48\x8b\x05\x91\x68\xa7\x00\x48\x8b\x09\x83\x88\x58\x20\x00\x00\x02", 17) &&
-        !memcmp(g_game + 0x18960CE, "\x48\x8b\x15\xcb\x46\xa2\x00\x48\x89\xcb\xb9\x60\x2d\x00\x00\xff\x15\x95\xf5\x48\x00", 21) &&
-        !memcmp(g_game + 0x974640, "\x4c\x89\xf2\x4c\x89\xe9", 6);
+    return size == 33650456 && ImageSize() == 0x224F000 &&
+        !memcmp(g_game + 0x1D61879, "778e4f870e24\0" "0.2.0", 19) &&
+        !memcmp(g_game + 0x1B770F0, "\x56\x53\x48\x81\xec\xe8", 6) &&
+        !memcmp(g_game + 0x17F3250, "\x48\x8b\x05\xd1\x17\xa1\x00\x48\x8b\x09\x83\x88\x58\x20\x00\x00\x02", 17) &&
+        !memcmp(g_game + 0x184548E, "\x48\x8b\x15\x0b\xf6\x9b\x00\x48\x89\xcb\xb9\x60\x2d\x00\x00\xff\x15\xb5\xdd\x47\x00", 21) &&
+        !memcmp(g_game + 0x95B0B0, "\x48\x8b\x8c\x24\xb0\x00\x00\x00\x4c\x89\xfa", 11);
 }
 bool AttachEvents() {
     struct Event {
@@ -151,17 +151,17 @@ bool AttachEvents() {
         DWORD protection = 0;
     };
     Event events[] = {
-        {0xFAC204, 0xD3DD70, (void*)KitLightSprings, &g_kitLightSprings},
-        {0xFAED43, 0xD3DD70, (void*)KitLightSprings, &g_kitLightSprings},
-        {0x97AAA4, 0x947150, (void*)KitHudThunkR14, &g_kitHudNext},
-        {0x974646, 0xD486E0, (void*)KitHudLateThunkR14, &g_kitLateNext},
-        {0x971330, 0, (void*)KitMouseThunkBl, &g_kitMouseNext},
+        {0xEF9182, 0xCBC6F0, (void*)KitLightSprings, &g_kitLightSprings},
+        {0xEFBE10, 0xCBC6F0, (void*)KitLightSprings, &g_kitLightSprings},
+        {0x961BF8, 0x92BBF0, (void*)KitHudThunkR15, &g_kitHudNext},
+        {0x95B0BB, 0xCC6E10, (void*)KitHudLateThunkR15, &g_kitLateNext},
+        {0x957B10, 0, (void*)KitMouseThunkBl, &g_kitMouseNext},
     };
     for (auto& e : events) {
         auto p = g_game + e.at;
         if (e.target) {
             if (*p != 0xE8 || e.at + 5 + At<int32_t>(uintptr_t(p+1)) != e.target) return false;
-        } else if (memcmp(p, "\x3a\x9c\x24\x50\x02\x00\x00", 7)) return false;
+        } else if (memcmp(p, "\x3a\x9c\x24\x0e\x03\x00\x00", 7)) return false;
     }
     g_loaderWrites.reserve(std::size(events));
     for (auto& e : events) {
@@ -203,7 +203,7 @@ void Start(const std::filesystem::path& exe) {
     logFile = _wfopen((root / "survey_design.log").c_str(), L"w");
     Log("Survey and Design standalone");
     if (!Matches(std::filesystem::file_size(exe))) {
-        Log("Unsupported Dirt Town executable. S&D inactive. Expected public %s.", buildId);
+        Log("Unsupported Dirt Town executable. S&D inactive. Expected staging4 %s.", buildId);
         return;
     }
     cfg::Declare("survey_design", "Survey and Design", {
@@ -231,7 +231,7 @@ void Start(const std::filesystem::path& exe) {
     api.HookCall = ApiHookCall;
     api.game_id = buildId;
     api.game_version = "0.2.0";
-    api.steam_branch = "public";
+    api.steam_branch = "staging4";
     api.engine = 1;
     api.Session = Session;
     StartSurvey(&api);

@@ -130,7 +130,10 @@ def compile_and_test(work):
 def welcome(number):
     return f"""Survey and Design | Private beta {number}
 
-Play as you normally would. Tell us what you built or what felt off in #beta-chat.
+For Steam staging4 build 27634278 only (778e4f870e24). Start on a disposable
+solo site. Machine switching, tracking, grade automation and group ownership
+enforcement are unavailable. World lines show through terrain. See WHATS-NEW.txt.
+Tell us what you built or what felt off in #beta-chat.
 Even a quick "I made a haul road with a friend and it worked" helps.
 There are no assignments or deadlines. Please keep the build in this group.
 
@@ -146,7 +149,7 @@ Extract the ZIP to Downloads. Copy only version.dll next to dirttown.exe.
 Never overwrite it. See README.txt for updates.
 
 Plugin only
-With a compatible loader, put the unopened plugin ZIP in mods.
+With Dirt Town Mod Loader 4.1.4, put the unopened plugin ZIP in mods.
 
 Illustrated guide online
 https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.md

@@ -1,4 +1,4 @@
-"""Offline checks with an installed public game as read-only data. Never start Dirt Town."""
+"""Offline checks with an installed staging4 game as read-only data. Never start Dirt Town."""
 from pathlib import Path
 import hashlib
 import json
@@ -19,8 +19,8 @@ print(f"Game {len(image)} bytes, SHA-256 {digest}", flush=True)
 for build_id, version in ids:
     print(f"Embedded build {build_id.decode()} ({version.decode()})", flush=True)
 del image
-if digest != "9f02cd8c62056b51927afb3ed1f094f2ffa8d0e5589c74083d604a2231cc906c":
-    sys.exit("Requires an unmodified public 8bc760ee0dcf executable")
+if digest != "d89a27086e3216095316de691b247a2f03c538ccd04f6ec7aaa48a646bdb8876":
+    sys.exit("Requires an unmodified staging4 778e4f870e24 executable")
 build = Path(__file__).resolve().parents[1] / "build"
 out = build / "standalone"
 settings = tomllib.loads((build.parent / "mod.toml").read_text(encoding="utf-8"))["setting"]
@@ -97,8 +97,8 @@ for kind in ["standalone", "plugin"]:
         assert "S&D F8 excerpt | Standalone |" in log and "map Alt+M" in log
         assert ("S&D F8 excerpt | Plugin |" in log) == (kind == "plugin")
         assert log.count("Loaded 2 controller shortcuts") == 1, log[-1500:]
-        assert log.count("machine switch: verified game routines") == (2 if kind == "plugin" else 1)
-        assert "stick edit found" in log and "world depth: hooks installed" in log
+        assert log.count("machine switch: unavailable") == (2 if kind == "plugin" else 1)
+        assert "stick edit found" in log and "world depth: unsupported build or hook failure, using see-through" in log
 
         # A fresh process rechecks inputs, preserving an identical report and
         # replacing it when a loaded item disappears. Wait on the second report.

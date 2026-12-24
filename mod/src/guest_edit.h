@@ -169,6 +169,7 @@ static bool EditAreas(uintptr_t p, Area* out, bool allowEmpty = false) {
 static bool EditArea(int i, Area& a) {
     if (i<0 || i>=8) return false;
     if (guest_edit::planning) { a = guest_edit::planning->draft.groups[i].View(); return true; }
+    if (dtg::g_b == &dtg::kStaging4 && !gfn::Sane(g_areas)) return false;
     return dtg::Rd(g_areas+size_t(i)*sizeof(Area), &a) && AreaRules(a);
 }
 static bool EditOperation(const gfn::StickOp& op) {

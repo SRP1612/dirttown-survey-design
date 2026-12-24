@@ -9,10 +9,10 @@ from zipfile import ZipFile
 HERE = Path(__file__).resolve().parent
 MOD = HERE.parent
 REPO = MOD.parent
-SOURCE = MOD / "build/upstream-411"
+SOURCE = MOD / "build/upstream-414"
 STAGE = MOD / "build/complete"
 URL = "https://github.com/veilednet/DirtTownModLoader.git"
-REVISION = "dbbd011960a63fce36ac0310672165aa3a3b04f2"
+REVISION = "755ca042192628cfa3fc0e950d277897b008bcd5"
 
 
 def verify_sdk(archive):
@@ -30,7 +30,7 @@ def verify_sdk(archive):
 
 def prepare():
     if not SOURCE.exists():
-        subprocess.run(["git", "clone", "--no-checkout", "--branch", "v4.1.1",
+        subprocess.run(["git", "clone", "--no-checkout", "--branch", "v4.1.4",
                         "--depth", "1", URL, SOURCE], check=True)
     # Never patch the upstream checkout. Only use files from the pinned commit.
     archive = subprocess.check_output(["git", "-C", SOURCE, "archive", "--format=zip", REVISION])

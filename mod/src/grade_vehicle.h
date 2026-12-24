@@ -24,7 +24,7 @@ inline bool MountLayout() {
 inline bool Mounted(uintptr_t site,uintptr_t carrier,uintptr_t& matched) {
     uintptr_t list=0, tool=0;
     uint64_t count=0;
-    if (!site || !carrier || !dtg::Rd(site+0x11BE8,&list) ||
+    if (dtg::g_b == &dtg::kStaging4 || !site || !carrier || !dtg::Rd(site+0x11BE8,&list) ||
         !dtg::Rd(site+0x11BF0,&count) || count>4096 || (count && !list)) return false;
     for (uint64_t i=0;i<count;++i) {
         uintptr_t item=0, owner=0;
@@ -38,6 +38,6 @@ inline bool Mounted(uintptr_t site,uintptr_t carrier,uintptr_t& matched) {
 }
 inline bool Holding(uintptr_t m) {
     uint8_t on = 0;
-    return m && dtg::Rd(m + 0x5BC + dtg::g_machShift, &on) && on == 1;
+    return dtg::g_b != &dtg::kStaging4 && m && dtg::Rd(m + 0x5BC + dtg::g_machShift, &on) && on == 1;
 }
 }

@@ -3,10 +3,10 @@
 // ---- the site
 template <class T> T At(std::uintptr_t a) { return *(const T*)a; }
 struct SiteOffsets {
-    uint32_t machines = 0x15760, seat = 0x15B5C, player = 0x15C14, walkers = 0x15690, online = 0x163B8;
+    uint32_t machines = 0x11870, seat = 0x11A84, player = 0x11B34, walkers = 0x117A0, online = 0x121E0;
 };
 constexpr SiteOffsets g_site;
-constexpr int g_posSlot = 30;
+constexpr int g_posSlot = 31;
 std::uintptr_t MachineAt(std::uintptr_t s, std::int64_t n) {
     std::uintptr_t b = At<std::uintptr_t>(s + g_site.machines), e = At<std::uintptr_t>(s + g_site.machines + 8);
     if (n < 0 || !b || e > 4096 || (std::uint64_t)n >= e) return 0;
@@ -38,7 +38,7 @@ int ApiPlayerPos(std::uintptr_t s, double xyz[3]) {
     if (!w) return 0;
     alignas(32) double c[4] = {};
     using Centre = double* (*)(double*, uintptr_t);
-    __try { reinterpret_cast<Centre>(g_game + 0x1BE01D0)(c, w); }
+    __try { reinterpret_cast<Centre>(g_game + 0x1B770F0)(c, w); }
     __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
     if (!std::isfinite(c[0]) || !std::isfinite(c[1]) || !std::isfinite(c[2])) return 0;
     std::copy_n(c, 3, xyz);

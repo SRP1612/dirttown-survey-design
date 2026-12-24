@@ -1826,7 +1826,7 @@ struct Area { uint32_t mode, next; uintptr_t b, e, c; };
 // The signed public build stores element counts, not end pointers. Convert
 // only our copy, keeping the rest of the editing code in byte ranges.
 static bool AreaRules(Area& a) {
-    if (dtg::g_b == &dtg::kPublic) {
+    if (dtg::g_b == &dtg::kPublic || dtg::g_b == &dtg::kStaging4) {
         if (a.e > a.c || a.c > 1000000 || (!a.b && a.c) || a.b > UINTPTR_MAX - a.c*24) return false;
         a.e = a.b + a.e*24;
         a.c = a.b + a.c*24;
@@ -1849,6 +1849,7 @@ static bool Readable(uintptr_t p, size_t n) {
     return true;
 }
 static bool AreasAt(uintptr_t p, Area* out, bool allowEmpty = false) {   // the 8 blocks at p, and every stick in them, pass the rules
+    if (dtg::g_b == &dtg::kStaging4 && !gfn::Sane(p)) return false;
     for (int i = 0; i < 8; i++) out[i] = Area{};
     __try {
         size_t sticks = 0;
@@ -1869,6 +1870,11 @@ static bool CopySticks(const Area& a, stake::Stick* dst) {
 // Search live game frames in short slices. Retain the verified address across
 // view changes, and forget it when the site/save context resets.
 static __declspec(noinline) bool ReadLiveAreas(Area (&areas)[8], uintptr_t callerStack) {
+    if (dtg::g_b == &dtg::kStaging4) {
+        const auto p = gfn::CurrentAreas();
+        g_areas = p && AreasAt(p, areas, true) ? p : 0;
+        return g_areas != 0;
+    }
     if (g_areas && AreasAt(g_areas, areas, true)) {
         g_stickSearchNext = 0;
         return true;
@@ -2065,6 +2071,7 @@ static bool PokeMark(int area, stake::Stick* s, float mark, int32_t steps) {
         value.mark = mark;
         return guest_edit::planning->Write(area,s,value);
     }
+    if (dtg::g_b == &dtg::kStaging4 && !gfn::Sane(g_areas)) return false;
     if (!WriteMark(s, mark, steps)) return false;
     gfn::Share(g_areas, area);
     return true;
@@ -2078,6 +2085,7 @@ static bool WriteStick(stake::Stick* s, const stake::Stick& v) {   // place and 
 }
 static bool PokeStick(int area, stake::Stick* s, const stake::Stick& v) {
     if (guest_edit::planning) return guest_edit::planning->Write(area,s,v);
+    if (dtg::g_b == &dtg::kStaging4 && !gfn::Sane(g_areas)) return false;
     if (!WriteStick(s, v)) return false;
     gfn::Share(g_areas, area);
     return true;
@@ -6712,7 +6720,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             reason == contour::Stop::Centre ? "S&D off. Blade centre outside the design." :
             reason == contour::Stop::Pose ? "S&D off. Check tool position and attachment." : "S&D off. Seat or session changed.");
     }
-    g_nativeSticks = gfn::GradeSticks(g_live && g_areas ? g_areas - dtg::g_areasOff : site, g_logSticks);
+    g_nativeSticks = gfn::GradeSticks(g_live && g_areas ? gfn::SiteFor(g_areas) : site, g_logSticks);
     const bool nativeInput = g_nativeSticks && !g_mapOpen;
     const bool typingBefore = g_typing;
     TypeKeys(nativeInput || CapturingBinding());
@@ -7740,7 +7748,7 @@ static void DrawWorld(uintptr_t site, size_t selected) {
     }
     const double yOff = (g_independent || g_trial) ? 0 : worlddepth::ActiveGradeOffset(ml, site);
     if (g_worldDepth && worlddepth::ready.load()) {
-        const uintptr_t state = g_live && g_areas ? g_areas - dtg::g_areasOff : site;
+        const uintptr_t state = g_live && g_areas ? gfn::SiteFor(g_areas) : site;
         worlddepth::Builder builder(v.e, state, io.DisplaySize);
         g_worldDepthBuild = &builder;
         DrawWorldScene(&builder.list, v, site, selected, yOff);
@@ -10571,6 +10579,7 @@ static void DebugFrame() {
 }
 static void OnFrameBody(uintptr_t site, double* drawStart);
 static void OnFrame(uintptr_t site) {
+    gfn::frameSite = site;
     if (!site) { g_bindingCapture.Stop(); g_controllers.Close(); worlddepth::Publish(); }
 #ifdef SURVEY_DEPTH_PROBE
     if (!site) depthprobe::Publish();
@@ -11012,7 +11021,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
 #ifdef SURVEY_DEPTH_PROBE
     depthprobe::Segment probe;
     if (drawOverlay && h.stakeSel && g_live && g_areas && depthprobe::ready)
-        probe = depthprobe::Select(g_design, h.stakeIdx, g_areas - dtg::g_areasOff, g_worldHide.Native());
+        probe = depthprobe::Select(g_design, h.stakeIdx, gfn::SiteFor(g_areas), g_worldHide.Native());
     depthprobe::Publish(probe);
     h.depthTest = probe.state != 0;
     if (probe.state) drawOverlay = false; // isolate the segment, with no ImGui copy over the vehicle
@@ -11444,7 +11453,7 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID reserved) {
     SupportLog(g_startLog, "survey_design %s on game build %s", kModVersion, ml->version >= 3 && ml->game_id && *ml->game_id ? ml->game_id : "(unknown)");
     const bool ground = DtGameInit(ml, MOD);
     if (!ground || !dtg::g_grid || !dtg::g_rot || !gfn::Init(ml, MOD) || !gfn::g_edit) {
-        ml->Log(MOD, "S&D inactive. Requires Dirt Town Steam 27535554 (8bc760ee0dcf) and verified game functions.");
+        ml->Log(MOD, "S&D inactive. Requires Dirt Town staging4 27634278 (778e4f870e24) and verified game functions.");
 #ifdef SURVEY_STANDALONE
         return;
 #else

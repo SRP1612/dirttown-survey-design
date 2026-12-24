@@ -1,5 +1,5 @@
-Survey and Design Complete | Dirt Town 0.2.0 (Steam 27535554, Windows x64)
-Includes Dirt Town Mod Loader 4.1.1. Skip the separate loader and S&D plugin.
+Survey and Design Complete | Dirt Town 0.2.0 (Steam staging4 only, 27634278, Windows x64)
+Includes Dirt Town Mod Loader 4.1.4. Skip the separate loader and S&D plugin.
 
 Install on your own PC
 1. Close Dirt Town. In Downloads, right-click the ZIP and choose Extract All.

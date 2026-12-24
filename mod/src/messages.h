@@ -2367,6 +2367,7 @@ inline constexpr Message HistoryStepVerticalRadius{{"Vertical radius", "\347\253
 inline constexpr Message HistoryStepToggleRoadLoop{{"Toggle road loop", "\345\210\207\346\215\242\351\201\223\350\267\257\351\227\255\345\220\210\347\212\266\346\200\201"}};
 inline constexpr Message HistoryStepSwapLoopPoints{{"Swap loop points", "\344\272\222\346\215\242\351\227\255\345\220\210\351\201\223\350\267\257\344\270\212\347\232\204\347\202\271"}};
 inline constexpr Message HistoryStepCurvePoints{{"Curve points", "\346\233\262\347\272\277\347\202\271"}};
+inline constexpr Message HistoryStepBakeRoadSections{{"Bake road sections", "\347\203\230\347\204\231\351\201\223\350\267\257\345\210\206\346\256\265"}};
 inline constexpr Message HistoryStepBakeRoadToPad{{"Bake road to pad", "\345\260\206\351\201\223\350\267\257\347\203\230\347\204\231\344\270\272\345\234\272\345\235\252"}};
 inline constexpr Message HistoryStepBreakRoadLink{{"Break road link", "\346\226\255\345\274\200\351\201\223\350\267\257\350\277\236\346\216\245"}};
 inline constexpr Message HistoryStepConnectPoints{{"Connect points", "\350\277\236\346\216\245\347\202\271"}};

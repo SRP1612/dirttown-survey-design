@@ -1483,6 +1483,25 @@ static int TestNativeUndoSafety() {
         return gfn::Edit(g_areas, op) && refresh();
     };
     auto move = [&] { return MoveStick(0,1,10,10,NAN,2) && refresh(); };
+    {   // Steam staging4. The site and the counted stake lists are separate allocations.
+        std::vector<uint64_t> site(0x13000/8);
+        auto previousBuild = std::exchange(dtg::g_b, &dtg::kStaging4);
+        auto previousSite = std::exchange(gfn::frameSite, uintptr_t(site.data()));
+        site[0x950/8] = uintptr_t(areas);
+        for (int i=0; i<8; ++i) areas[i] = {1,1,0,0,0};
+        for (int i=0; i<3; ++i) pool[0][i] = {float(i*10),0,10,10,0,uint32_t(i+1)};
+        areas[0] = {1,4,uintptr_t(pool[0]),3,16};
+        REQUIRE(refresh() && g_design.f.size()==1 && g_design.f.front().pts.size()==3);
+        REQUIRE(move() && pool[0][1].z==10);
+        Undo();
+        REQUIRE(refresh() && pool[0][1].z==0);
+        site[0x950/8]=0;
+        REQUIRE(!PokeMark(0,pool[0],11,50) && pool[0][0].mark==10);
+        REQUIRE(!refresh() && !g_areas);
+        dtg::g_b=previousBuild;
+        gfn::frameSite=previousSite;
+        puts("PASS staging4 road read, move, Undo and stale site refusal");
+    }
     {   // Direct writes skip the game's apply. While hosting they must flag the colour for the guests.
         std::vector<uint64_t> store(0x163C0/8+1);
         auto* g = reinterpret_cast<uint8_t*>(store.data());

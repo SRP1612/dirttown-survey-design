@@ -58,7 +58,7 @@ def check(edition, beta=False):
             license_text = (folder / "licenses/Dirt Town Mod Loader.txt").read_bytes()
             assert b"Copyright (c) 2026 veilednet" in license_text
             assert license_text == (archives["complete"]["STAGE"] / "LICENSE").read_bytes()
-            assert b"DT-MOD-LOADER-VERSION=4.1.1;" in data and "4.1.1" in readme
+            assert b"DT-MOD-LOADER-VERSION=4.1.4;" in data and "4.1.4" in readme
             assert (folder / "licenses/Dear ImGui.txt").is_file()
         else:
             assert data == (MOD / "build/standalone/version.dll").read_bytes()

@@ -1,7 +1,8 @@
-// Offline. Only operate on a private, non-executable data copy of the public game image.
+// Offline. Only operate on a private, non-executable data copy of the staging4 game image.
 // Link the real standalone S&D object. The second process uses the ordinary plugin via a mock SDK host.
 #include <fstream>
 #include "../src/keybind.h"
+#include "../src/gamefn.h"
 #include "../src/controller_input.h"
 #include "../src/bladehook.h"
 #include "../src/contour_control.h"
@@ -25,22 +26,22 @@ static void TestTick(uintptr_t) { ++ticks; }
 int wmain(int argc, wchar_t** argv) {
     CHECK(argc == 3);
     std::ifstream input(argv[1], std::ios::binary);
-    std::vector<char> raw(34397464);
+    std::vector<char> raw(33650456);
     CHECK(input.read(raw.data(), raw.size()));
     auto nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(raw.data() + reinterpret_cast<const IMAGE_DOS_HEADER*>(raw.data())->e_lfanew);
-    CHECK(nt->OptionalHeader.SizeOfImage == 0x2305000);
-    g_game = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x2305000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    CHECK(nt->OptionalHeader.SizeOfImage == 0x224F000);
+    g_game = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x224F000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
     CHECK(g_game);
     memcpy(g_game, raw.data(), nt->OptionalHeader.SizeOfHeaders);
     auto section = IMAGE_FIRST_SECTION(nt);
     for (unsigned i=0; i<nt->FileHeader.NumberOfSections; ++i, ++section) {
         CHECK(size_t(section->PointerToRawData) + section->SizeOfRawData <= raw.size());
-        CHECK(size_t(section->VirtualAddress) + section->SizeOfRawData <= 0x2305000);
+        CHECK(size_t(section->VirtualAddress) + section->SizeOfRawData <= 0x224F000);
         memcpy(g_game + section->VirtualAddress, raw.data() + section->PointerToRawData, section->SizeOfRawData);
     }
     CHECK(!Matches(33303552)); // former public
     CHECK(!Matches(34386712)); // former staging
-    CHECK(!Matches(34397465));
+    CHECK(!Matches(33650457) && !Matches(34397464));
     MLApi old{};
     old.version = ML_API_VERSION;
     old.game_id = "25c710534b58";
@@ -48,12 +49,12 @@ int wmain(int argc, wchar_t** argv) {
     old.Log = ApiLog;
     CHECK(!DtGameInit(&old, "survey_design") && !dtg::g_b);
     CHECK(Matches(raw.size()));
-    g_game[0x1E075B9] ^= 1;
+    g_game[0x1D61879] ^= 1;
     CHECK(!Matches(raw.size()));
-    g_game[0x1E075B9] ^= 1;
-    g_game[0x971330] ^= 1;
+    g_game[0x1D61879] ^= 1;
+    g_game[0x957B10] ^= 1;
     CHECK(!AttachEvents() && g_loaderWrites.empty() && g_stubUsed == 0);
-    g_game[0x971330] ^= 1;
+    g_game[0x957B10] ^= 1;
     wchar_t host[MAX_PATH];
     CHECK(GetModuleFileNameW(nullptr, host, MAX_PATH));
     // The Python harness supplies an isolated APPDATA and pack files.
@@ -67,9 +68,9 @@ int wmain(int argc, wchar_t** argv) {
         log<<"site 'start' loaded in 1 ms\n";
     }
     Start(host);
-    CHECK(ready && frame && tick && g_loaderWrites.size() == 5 && g_hooked.size() == 5);
-    CHECK(!api.HookCall("test", 0xFAC204, 0xD3DD70, (void*)TestTick, (void**)&tick));
-    CHECK(!memcmp((void*)g_kitMouseNext, "\x3a\x9c\x24\x50\x02\x00\x00\xff\x25", 9));
+    CHECK(ready && frame && tick && g_loaderWrites.size() == 5 && g_hooked.empty());
+    CHECK(!api.HookCall("test", 0xEF9182, 0xCBC6F0, (void*)TestTick, (void**)&tick));
+    CHECK(!memcmp((void*)g_kitMouseNext, "\x3a\x9c\x24\x0e\x03\x00\x00\xff\x25", 9));
     char setting[48];
     CHECK(!api.Setting("survey_design", "experimental guest bake", setting, sizeof setting));
     CHECK(api.Setting("survey_design", "async save io", setting, sizeof setting) && !strcmp(setting, "off"));
@@ -181,8 +182,8 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(LoadLibraryW(std::filesystem::absolute("survey_design.dll").c_str()));
         CHECK(tick && frame && g_loaderWrites.size() == 5);
         frame(0); // exercise the same settings path through the plugin
-        for (const auto& hook : g_hooked) CHECK(hook.mods == 2);
-        puts("PASS standard plugin binds to the existing API and chains hooks");
+        CHECK(g_hooked.empty()); // The public depth hooks must stay off.
+        puts("PASS standard plugin binds to the existing API without public-only hooks");
     } else {
         CHECK(!bind);
         auto size = GetProcAddress(proxy, "GetFileVersionInfoSizeW");
@@ -198,6 +199,47 @@ int wmain(int argc, wchar_t** argv) {
         for (int i=0;i<300 && !std::filesystem::exists(root/"candidates.json");++i) Sleep(10);
         CHECK(std::filesystem::exists(root/"detected.json") && std::filesystem::exists(root/"candidates.json"));
         puts("PASS startup vehicle discovery before entering a seat");
+    }
+    // Staging4 runs against a read-only copy of the real Steam image. Never
+    // call its code. Use synthetic site and stake objects for the data paths.
+    if (dtg::g_b == &dtg::kStaging4) {
+        CHECK(dtg::g_gameCam && dtg::g_autosaveHz && dtg::g_grid && dtg::g_ground && dtg::g_rot);
+        CHECK(gfn::g_ok && gfn::g_edit && gfn::g_share);
+        CHECK(!vehicle_switch::Supported() && !trial::Supported() && !grade_vehicle::MountLayout());
+        CHECK(!loader_diagnostic::Layout() && !loader_height::Layout());
+        CHECK(g_posSlot==31 && g_site.seat==dtg::g_b->seat && g_site.player==dtg::g_b->player);
+        std::vector<uint8_t> state(0x26000), stakes(0x500);
+        auto base = uintptr_t(state.data()), obj = uintptr_t(stakes.data());
+        auto put = [](uintptr_t ptr, auto value) { memcpy((void*)ptr, &value, sizeof value); };
+        put(base+0x1CE4, uint32_t(400)); put(base+0x1CE8, uint32_t(200));
+        put(base+0x1CF4, .25f); put(base+0x1D04, -200); put(base+0x1D08, -100);
+        DtMap rect{};
+        CHECK(DtMapRect(base,&rect) && rect.x0==-50 && rect.z1==25 && rect.x1==50);
+        put(base+0x1214,1.f); put(base+0x12C04,600);
+        CHECK(DtFirstAutosaveSeconds(base)==50);
+        put(base+0x250A8,60.f); put(base+0x250B0,.1f);
+        DtCam cam{};
+        CHECK(DtCamera(base,&cam) && cam.fwd[2]==-1 && cam.fov==60);
+        gfn::frameSite=base;
+        put(base+0x870,1); CHECK(gfn::GradeSticks(base,false));
+        CHECK(!gfn::Sane(obj)); put(base+0x950,obj); CHECK(!gfn::Sane(obj));
+        put(obj+0x42C,.02f); CHECK(gfn::Sane(obj) && gfn::SiteFor(obj)==base);
+        put(base+0x121E0,uint8_t(1)); put(obj+0x40C,uint8_t(1));
+        CHECK(!gfn::Share(obj,3) && !stakes[0x429]);
+        put(base+0x11A60,uint8_t(1));
+        CHECK(gfn::Share(obj,3) && stakes[0x429]==8);
+        put(base+0x950,uintptr_t(0));
+        CHECK(!gfn::Sane(obj) && !gfn::Share(obj,4) && stakes[0x429]==8);
+        gfn::frameSite=0;
+        for (auto addr : {0x117334C,0x1173B20,0xCB37BD,0xB9C696}) {
+            g_game[addr]^=1;
+            gfn::Init(&api,"survey_design");
+            CHECK(!gfn::g_ok || !gfn::g_edit || !gfn::g_share);
+            g_game[addr]^=1;
+            CHECK(gfn::Init(&api,"survey_design") && gfn::g_edit && gfn::g_share);
+        }
+        puts("PASS staging4 terrain, camera, autosave, stake identity, host flags and public feature guards");
+        return 0;
     }
     // Exercise lazy game bindings on the same non-executable image.
     CHECK(dtg::g_b == &dtg::kPublic && dtg::g_gameCam && dtg::g_autosaveHz);
