@@ -151,6 +151,11 @@ default = "Numpad4"
 help = "Editing: moves the selected stick to where you stand (its height kept)."
 
 [[setting]]
+name = "add point here"
+default = "Alt+P"
+help = "On foot, add a point where you stand to the road or pad you edited last. Without a recent edit it uses the selected element."
+
+[[setting]]
 name = "snap to curve"
 default = "Numpad6"
 help = "Editing: moves the selected stick onto the nearest numbered ring of another colour's road curve (place, height). Release Ctrl before snapping."
@@ -389,6 +394,11 @@ help = "Bucket limiter for the stock digging bucket and supported fixed buckets.
 name = "excavator limiter resume"
 default = "hard"
 help = "Braking mode (hard or soft) that toggle limiter restores from Off. Saved automatically."
+
+[[setting]]
+name = "coverage wait s"
+default = "5"
+help = "Seconds S&D tracking waits when the blade leaves the road or loses coverage (5 to 60, default 5). Automatic blade control stays idle while waiting and resumes by itself once coverage is stable."
 
 [[setting]]
 name = "off plane tolerance m"

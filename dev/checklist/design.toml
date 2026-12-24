@@ -353,8 +353,8 @@ tests = ["mod/tests/bank_test.cpp", "mod/tests/mapview_test.cpp"]
 [[case]]
 id = "bank.bake"
 title = "Bake a banked road to game stakes"
-example = "On a disposable solo Game stakes site with curves enabled, select a three-stick banked bend in Edit. Choose Pads > Bake roadway to game pad. Check the preview, confirm into an empty unlocked colour and undo. Repeat the preview with no spare colour."
-expect = "Paired edge heights follow local width and bank. One undo clears the baked pad. With no spare colour the bake refuses without planting."
+example = "On a disposable solo Game stakes site with curves enabled, select a three-stick banked bend in Edit. Choose Pads > Bake roadway to game pad. Check the preview, confirm into an empty unlocked colour and undo. Repeat with Ctrl+Num6 and with Bake road on the second wheel page, in Game stakes and S&D points. Open How baking works in Pads. Repeat the preview with no spare colour."
+expect = "Every entry opens the same map preview in Edit and plants nothing until Confirm bake. Pressing the shortcut again never confirms. The help lists four steps and the original road stays unchanged. Paired edge heights follow local width and bank. One undo clears the baked pad. With no spare colour the bake refuses without planting."
 ui = "Show the new pad colour, reported count and edge pairs at the bend. Capture the refusal separately."
 guide = "Bake a Game stakes road"
 events = ["BakeBank","ConfirmGameBake"]

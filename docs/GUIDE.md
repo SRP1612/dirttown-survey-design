@@ -683,9 +683,11 @@ Hold **R** or the mouse button below to open the wheel. Check the point ID befor
 
 [![The leg to point 4 narrows from 24.02 ft to 15.81 ft. Road width at the top would reset the widths along the entire road.](media/road-tools.jpg)](media/road-tools.mp4)
 
-**Other Road tools.** Check the gold ring and hint before releasing over **Road centre**, **Road edge**, **To road** or **Curve ring**. **Road edge** takes a pad point or an open road end. **To road** keeps the position and takes the height of the road underneath. **Level** sets the entire element to the target’s height.
+**Other Road tools.** Check the gold ring and hint before releasing over **Road centre**, **Road edge**, **To road**, **Curve ring** or **Bake road**. **Bake road** opens the [bake preview](#baking-a-banked-road-to-pad-sticks-ctrlnum6) on the map without planting. **Road edge** takes a pad point or an open road end. **To road** keeps the position and takes the height of the road underneath. **Level** sets the entire element to the target’s height.
 
-**Place** adds a point at ground height under your feet. In **S&D points**, release over **Place** to open the element picker every time. Click a road, a pad or **New** to start a road. Scroll if there are more elements and right-click to cancel. In **Game stakes**, **Place** uses the selected stake’s colour or opens the colour picker when no stake is selected. Start [pads on the map](#build-a-rectangular-or-freeform-pad).
+**Alt+P** adds a point at ground height under your feet to the road or pad you edited last. If you have not edited one, it uses the selected element. It skips baked pads and locked elements.
+
+**Place** does the same from the wheel and lets you choose the element. In **S&D points**, release over **Place** to open the element picker every time. Click a road, a pad or **New** to start a road. Scroll if there are more elements and right-click to cancel. In **Game stakes**, **Place** uses the selected stake’s colour or opens the colour picker when no stake is selected. Start [pads on the map](#build-a-rectangular-or-freeform-pad).
 
 When you place a single S&D road point on foot or with **Place point** on the map, the nearest road leg splits if your placement falls between its ends. The new point keeps the position and elevation where you placed it. Placing beyond the end of an open road extends the road.
 
@@ -811,6 +813,8 @@ Press **Ctrl+F2** or click **Detail** on the map to cycle through the views in o
 | **Lines only** | Lines without point posts or labels | Lines and posts with only the selected stick labelled |
 | **Alignment only** | Yellow road centreline | Yellow road centreline |
 | **Road only** | Centreline and cut/fill ribbon | Centreline and cut/fill ribbon |
+
+**Which view do I need?** Use **Road only** to see where to cut and fill, **Alignment only** to follow the centreline and **Focus** to work on one element. If a hill or machine hides the lines, switch to see-through with **See-thru** on the bottom toolbar. Colours show the work left. Red is cut, where the ground is above the design. Blue is fill, where it is below.
 
 Turn on **World** and cycle past **Lines only** to follow a bend in **Alignment only**. The yellow line follows the fitted curve. Press **Ctrl+F2** again for **Road only** to see where to cut or fill across the road. Both views hide the straight coloured lines between stakes, posts, rings, labels, pads and the cyan pass grid. The next press returns to **Focus**.
 
@@ -1349,7 +1353,7 @@ The ribbon samples live ground in strips about 1 m wide, up to 12 across the roa
 
 #### What you see on the map (Ctrl+M)
 
-Enable **Curves** to see edge shading and the high-side arrow. **Layers > Bank Diagram** plots the left edge in blue and the right in red, looking ahead from the first point. Positive means above the centreline. Yellow spans run from PC to PT. The dashed lines mark the transitions.
+Enable **Curves** to see edge shading and the high-side arrow. Turn off **Layers > Lines** to hide the straight links between points and see the curve and grades alone. Points and labels stay. **Layers > Bank Diagram** plots the left edge in blue and the right in red, looking ahead from the first point. Positive means above the centreline. Yellow spans run from PC to PT. The dashed lines mark the transitions.
 
 ![The Bank Diagram traces three bends on R01. Follow the red edge up through each yellow band and back towards level.](images/loop_bank.jpg)
 
@@ -1376,6 +1380,15 @@ In solo play, switch to **Game stakes**, choose **Edit** and open **File > Impor
 - Fitted forks, pad transitions, per-leg widths, ramps and locks stay in S&D. The game stakes are a snapshot. Later S&D edits do not move them.
 
 ### Baking a banked road to pad sticks (`Ctrl+Num6`)
+
+**How baking works.** S&D points and road curves are a plan that only S&D can read. A bake copies that shape into Dirt Town's own wooden stakes so the game can grade it.
+
+1. **Preview.** Press **Ctrl+Num6**, release over **Bake road** on the wheel's Road tools page, or open **Pads** on the map. S&D shades the area and names the empty colour and stake count. Nothing is planted yet.
+2. **Confirm bake.** S&D plants stakes along both road edges in that colour. The road you drew stays unchanged.
+3. **Check, then grade.** Close the map, select the new colour in Dirt Town and compare its grade grid with the road before using **Hold Grade**.
+4. **Redo after changes.** A bake does not follow later edits. Undo it, adjust the road and bake again. Guests should ask the host to check the pad first.
+
+Choose **How baking works** in the **Pads** menu to see these steps in the game.
 
 #### Plant a project pad as game stakes
 
@@ -1445,9 +1458,9 @@ Baking copies a road or pad into an empty game colour. Dirt Town can autosave th
 
 **After an edit**, the wooden stakes still show the old design. The bake is a snapshot. Return to **S&D points** with **Ctrl+F6** to continue designing.
 
-**Keep a strip in S&D.** Use **Pads > Create S&D pad** or **Ctrl+Num6** to create a read-only pad in **Elements**. To plant it later, use **Bake entire pad to game stakes** on the strip, or switch to **Game stakes** and plant it with [Copy between game stakes and S&D points](#copy-between-game-stakes-and-sd-points). No external file is needed.
+**Keep a strip in S&D.** Use **Pads > Create S&D pad** to create a read-only pad in **Elements**. To plant it later, use **Bake entire pad to game stakes** on the strip, or switch to **Game stakes** and plant it with [Copy between game stakes and S&D points](#copy-between-game-stakes-and-sd-points). No external file is needed.
 
-For a road already drawn in **Game stakes**, use **Ctrl+Num6** to plant the edges in a spare colour.
+For a road already drawn in **Game stakes**, **Ctrl+Num6** opens the same preview.
 
 #### Before you bake
 
@@ -1464,7 +1477,7 @@ Select points from one S&D element and choose **Pads > Copy selected points to g
 
 #### Bake a Game stakes road
 
-1. Select a road with at least three sticks. Choose **Pads > Bake roadway to game pad** or select the ends and use **Bake roadway section**. Review the coverage. Choose **Confirm bake** in **Edit**. You can also choose **Switch to Edit** in a **View** preview. **Cancel** leaves the stakes unchanged. **Ctrl+Num6** still plants the whole road directly.
+1. Select a road with at least three sticks. Choose **Pads > Bake roadway to game pad** or select the ends and use **Bake roadway section**. Review the coverage. Choose **Confirm bake** in **Edit**. You can also choose **Switch to Edit** in a **View** preview. **Cancel** leaves the stakes unchanged. **Ctrl+Num6** opens the preview for the whole road and never plants by itself.
 2. Select that colour for Hold Grade. Compare the grid, contours and slip heights, especially at crests, dips and any skipped pairs.
 3. To redo a fresh bake, press **Ctrl+Z** once, adjust the road and bake again.
 
@@ -1678,7 +1691,7 @@ To select a nearby point and toggle tracking from the cab, [bind two joystick or
 | **ON** | Automatic lift and tilt, as on the stock dozer. Leave tilt control on automatic. |
 | **LIFT** | S&D holds elevation. You control tilt. |
 | **GUIDE** | Move the tool yourself. **Manual** gives the height correction. Use this reading when a vehicle mod or attachment lacks automatic control. |
-| **WAIT 5.0 s** | Automatic blade control is idle. Steer back over the same local stretch. The centre and both tips must regain stable coverage before the countdown ends. At a tight switchback, a tip over the neighbouring leg can trigger this wait. |
+| **WAIT 5.0 s** | Automatic blade control is idle. Steer back over the same local stretch. The centre and both tips must regain stable coverage before the countdown ends. Change the wait from 5 to 60 seconds with **Coverage wait** in **Settings > Tracking & Bucket Limiter**. Tracking resumes by itself, so choose a short wait if people work nearby. At a tight switchback, a tip over the neighbouring leg can trigger this wait. |
 | **SETTLING** | The blade is coming down toward grade just after you engage tracking. This lasts up to one second. Automatic control stays active. |
 | **OFF PLANE** | The centre or a tip has stayed outside tolerance (15 cm by default). **BLADE HIGH** (+) or **BLADE LOW** (−) identifies the largest error and where it occurs. |
 | **LIFT LIMIT** or **TILT LIMIT** | S&D can verify the joint is at the end of travel in the direction needed. Disengage tracking and try a shallower pass for lift, or reposition the tracks for tilt. Machines without joint readings show the blade error alone. |
@@ -1951,7 +1964,7 @@ S&D reads Windows DirectInput buttons and the four main directions of a D-pad or
 | **Ctrl+Home** | `show hud` | Show / hide the survey slip |
 | **Ctrl+Shift+Home** | `cycle slip` | Cycle [survey slip views](#survey-slip) |
 | **Ctrl+=** | `minimap zoom in` | With the map closed, zoom the visible [slip minimap](#survey-slip) in to 25 m across. |
-| **Ctrl+-** | `minimap zoom out` | Zoom the same view out to 400 m across. |
+| **Ctrl+-** | `minimap zoom out` | Zoom the same view out to 2 km across. |
 | **Ctrl+End** | `show keys` | Show / hide the key card |
 | **Ctrl+F3** | `show in world` | Show or hide the world overlay. Add Shift (**Ctrl+Shift+F3**) to toggle see-through lines. |
 | **Ctrl+F2** | `world detail` | Cycle [detail modes](#detail-modes-ctrlf2). Continue to Alignment only and Road only after Lines only. |
@@ -1998,6 +2011,7 @@ In **Game stakes**, stow Grade Sticks on foot and select a wooden stake. These s
 | Numpad * | `level colour` | Set every stick of the colour to the selected stick's height |
 | **Num/** | `grade road` | Grade an open road with at least three sticks or the stretch between RAMP FROM and TO. Loops require both marks. |
 | **Num4** | `move stake here` | Move the stick to where you stand (keeps its height) |
+| **Alt+P** | `add point here` | On foot, add a point where you stand to the road or pad you edited last |
 | **Num6** | `snap to curve` | Snap onto the nearest ring of another colour's curve (30 m) |
 | **Ctrl+Num4** | `snap to edge` | Snap a pad stick or road end onto the nearest edge of another road (30 m), at its height |
 | **Ctrl+Num0** | `delete stake` | Delete the selected stick |
@@ -2028,7 +2042,7 @@ Press **Num5** and look for **SET HEIGHT** on the slip. Dirt Town rounds wooden 
 | **Ctrl+Num9** | `curve bank up` | Increase bank by 0.5° up to 45° |
 | **Ctrl+Num3** | `curve bank down` | Decrease bank by 0.5°. Press again at 0° for auto or default. |
 | **Ctrl+Num5** | `place curve sticks` | Plant curve sticks in a spare game colour or create a separate S&D road through the rings. |
-| **Ctrl+Num6** | `bake bank to pad` | In Game stakes, create a pad in an empty colour. In S&D points, make a read-only strip from the road. |
+| **Ctrl+Num6** | `bake bank to pad` | Open the map and preview the selected road as a game pad. Choose **Confirm bake** to plant. |
 | **Ctrl+Num7** | `loop road` | Close a road. On a loop, press once to reopen in S&D points. In Game stakes, press once to tidy or twice within 4 seconds to reopen. |
 | **Ctrl+Num1** | `loop stick later` | Swap the selected stick with the next one on the loop |
 
@@ -2138,6 +2152,7 @@ usually apply without a restart. Restart after changing the vehicle ZIP folder. 
 | `road curves` | `on` | `on` / `off` | Enables curves and rings at bends. Banking, baking, S&D tracking, forks and pad joins require it. A straight S&D road can track with two points. |
 | `curve radius` | `15` | 2–1000 m | Starting radius for new bends |
 | `curve stick spacing` | `5` | 1–100 m | Distance between numbered rings along a curve |
+| `coverage wait s` | `5` | 5 to 60 s | How long S&D tracking waits for the blade to return to the road before turning off |
 | `off plane tolerance m` | `0.15` | 0.02–2.0 m | Maximum edge deviation before S&D tracking can show OFF PLANE |
 | `excavator limiter` | `hard` | `off` / `soft` / `hard` | Choose the mode in **Tracking & Bucket Limiter** for the stock digging bucket or supported fixed buckets. Off never brakes. |
 | `excavator limiter resume` | `hard` | `hard` / `soft` | Braking mode that `toggle limiter` restores. Saved automatically. |
@@ -2243,7 +2258,7 @@ straight part, as the slip says.
 
 For a local playtest, set `playtest mode = debug` in `mod_configs\survey_design.ini` before starting Dirt Town. Play normally. S&D records map actions, selections, project saves, frame timings and available machine readings. You can record video separately in Bandicam.
 
-When something looks wrong, **tap Alt+End and release both keys**. Stay in the game and keep playing for five seconds. S&D bookmarks up to 30 seconds before the press and five seconds after it. Once you release the keys, it also requests an [F8 dump](#f8-debug-dumps-and-bug-reporting) with screenshots and game data. You can change `debug bookmark` under **Map > Keys F1 > Change keys**.
+When something looks wrong, **tap Alt+End and release both keys**. The bookmark message appears below the last result, so a refused bake stays readable in the screenshot. Stay in the game and keep playing for five seconds. S&D bookmarks up to 30 seconds before the press and five seconds after it. Once you release the keys, it also requests an [F8 dump](#f8-debug-dumps-and-bug-reporting) with screenshots and game data. You can change `debug bookmark` under **Map > Keys F1 > Change keys**.
 
 Finish typing or changing a key before you use the shortcut. Switching windows or holding Alt for two seconds cancels the pending F8 request. If S&D cannot confirm the dump, check **Esc > Open Dumps Folder**. Press **F8** yourself if the ZIP is missing. Automatic alerts for failed saves, tracking stops and sustained off-plane readings only mark the journal.
 

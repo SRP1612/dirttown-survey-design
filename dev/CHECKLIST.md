@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-144 scenarios cover 84 map event names, 104 settings and 15 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+146 scenarios cover 84 map event names, 106 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -118,8 +118,8 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`bank.bake`](checklist/design.toml) · [Bake a Game stakes road](../docs/GUIDE.md#bake-a-game-stakes-road) · [bake_test](../mod/tests/bake_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** On a disposable solo Game stakes site with curves enabled, select a three-stick banked bend in Edit. Choose Pads > Bake roadway to game pad. Check the preview, confirm into an empty unlocked colour and undo. Repeat the preview with no spare colour.
-- **Expect** Paired edge heights follow local width and bank. One undo clears the baked pad. With no spare colour the bake refuses without planting.
+- **Try** On a disposable solo Game stakes site with curves enabled, select a three-stick banked bend in Edit. Choose Pads > Bake roadway to game pad. Check the preview, confirm into an empty unlocked colour and undo. Repeat with Ctrl+Num6 and with Bake road on the second wheel page, in Game stakes and S&D points. Open How baking works in Pads. Repeat the preview with no spare colour.
+- **Expect** Every entry opens the same map preview in Edit and plants nothing until Confirm bake. Pressing the shortcut again never confirms. The help lists four steps and the original road stays unchanged. Paired edge heights follow local width and bank. One undo clears the baked pad. With no spare colour the bake refuses without planting.
 - **UI and guide capture** Show the new pad colour, reported count and edge pairs at the bend. Capture the refusal separately.
 - **Actions and defaults** `BakeBank`, `ConfirmGameBake`, `bake bank to pad = Ctrl+Numpad6`, `road width m = 6`
 
@@ -367,6 +367,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ## Edit
 
+### Add a point to the last edited road or pad
+
+[`edit.addhere`](checklist/editing.toml) · [On-foot radial menu](../docs/GUIDE.md#on-foot-radial-menu) · [playtest_integration](../mod/tests/playtest_integration.cpp)
+
+- **Try** On foot on a disposable solo site, raise a point on one road, then select a point on another. Stand beyond the first road's end and press Alt+P. Repeat in S&D points and Game stakes, from a machine, with the map open and with the target locked.
+- **Expect** The point joins the road edited last, at ground height under the player. One Undo removes it. A machine, an open map, a lock or a baked pad adds nothing.
+- **UI and guide capture** Show the new point under the player and its road name. Capture the message from a machine.
+- **Actions and defaults** `add point here = Alt+P`
+
 ### Clear one colour or all stakes
 
 [`edit.clear`](checklist/editing.toml) · [Editing on the map](../docs/GUIDE.md#editing-on-the-map) · [mapview_test](../mod/tests/mapview_test.cpp), [undo_test](../mod/tests/undo_test.cpp)
@@ -554,7 +563,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 [`evidence.bookmark`](checklist/field.toml) · [Debug recorder](../docs/GUIDE.md#debug-recorder) · [debug_recorder_test](../mod/tests/debug_recorder_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp), [test_evidence](../dev/test_evidence.py)
 
 - **Try** For a debug-enabled beta, check that a new INI selects debug and an existing off stays off. After 30 seconds on site in debug mode select a point, tap Alt+End, release both keys and continue five seconds. Repeat with a rebound shortcut. Restore Alt+End and try holding Alt for over two seconds. Restore original settings.
-- **Expect** Each quick tap leaves the seat unchanged and produces one bookmark, one matching F8 ZIP and one S&D snapshot. Holding Alt keeps the bookmark but cancels F8. Automatic alerts only mark the journal. Check for the ZIP before any manual F8.
+- **Expect** With a refused bake on screen, the bookmark status appears below the refusal and both show in the F8 screenshot. Each quick tap leaves the seat unchanged and produces one bookmark, one matching F8 ZIP and one S&D snapshot. Holding Alt keeps the bookmark but cancels F8. Automatic alerts only mark the journal. Check for the ZIP before any manual F8.
 - **UI and guide capture** Capture the selected point and bookmark toast, the matching shot_ui.jpg and a sanitized timeline. Check the skipped F8 message on timeout.
 - **Actions and defaults** `playtest mode = off`, `debug bookmark = Alt+End`, `debug sample hz = 5`, `debug limit mb = 64`
 
@@ -702,10 +711,10 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`machine.coverage`](checklist/field.toml) · [S&D Contour Tracking (`Ctrl+T`)](../docs/GUIDE.md#sd-contour-tracking-ctrlt) · [contour_control_test](../mod/tests/contour_control_test.cpp), [bladenear_test](../mod/tests/bladenear_test.cpp), [blade_midpoint_test](../mod/tests/blade_midpoint_test.cpp), [blade_warning_test](../mod/tests/blade_warning_test.cpp)
 
-- **Try** On a 7.32 m solo road, centre a K11 Giant with Game Hold off. Release tracking manually, raise and tilt the blade each way and rearm while stopped. Drive out of coverage without touching the blade. Return once before the countdown expires, then stay out for the full wait. Separately check a bank beyond the tilt range.
-- **Expect** With both tips in range, rearming follows the cutting edge even when a side plate is lowest. SETTLING lasts at most one second during initial descent. Automatic output stops during WAIT. Stable coverage under the centre and both tips on the same stretch resumes tracking within five seconds. After expiry it stays off until rearmed. Sustained mismatch reports OFF PLANE with BLADE HIGH or BLADE LOW at the worst point. LIFT LIMIT and TILT LIMIT require a measured stop in the correction direction.
+- **Try** On a 7.32 m solo road, centre a K11 Giant with Game Hold off. Release tracking manually, raise and tilt the blade each way and rearm while stopped. Drive out of coverage without touching the blade. Return once before the countdown expires, then stay out for the full wait. Repeat with Coverage wait set to 20 and turn around during the wait. Separately check a bank beyond the tilt range.
+- **Expect** With both tips in range, rearming follows the cutting edge even when a side plate is lowest. SETTLING lasts at most one second during initial descent. Automatic output stops during WAIT. Stable coverage under the centre and both tips on the same stretch resumes tracking within five seconds. After expiry it stays off until rearmed. With Coverage wait at 20, WAIT counts down from 20 and values outside 5 to 60 are limited. Sustained mismatch reports OFF PLANE with BLADE HIGH or BLADE LOW at the worst point. LIFT LIMIT and TILT LIMIT require a measured stop in the correction direction.
 - **UI and guide capture** Show the tilted blade, selected road and slip while rearming. Record WAIT and OFF with elapsed time. Compare an unreachable cut, an overcut and a steep bank at 0.15 m tolerance. Take F8 at each warning and compare blade_warning angles to the declared stops. On a machine without joint readings check that a high tip alone shows no limit.
-- **Actions and defaults** `off plane tolerance m = 0.15`
+- **Actions and defaults** `off plane tolerance m = 0.15`, `coverage wait s = 5`
 
 ### Check automatic vehicle profiles
 
@@ -849,6 +858,14 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Try** Hide one of two nearby colours on the map. Try picking the hidden road, compare quantities, then restore it.
 - **Expect** Hidden points cannot be picked or snapped to. Totals still include the hidden colour.
 - **UI and guide capture** Capture the legend state and visible neighbour. Distinguish map hiding from the world swatch. In zh-CN compare 在地图上隐藏 with 在场景中隐藏 and restore both. In zh-CN and en, compare the same view. Keep a named, locked row in view while opening Rename, Zoom and Delete. Compare the player name and code.
+
+### Hide straight design lines
+
+[`map.lines`](checklist/controls.toml) · [Read a busy map](../docs/GUIDE.md#read-a-busy-map) · [mapview_test](../mod/tests/mapview_test.cpp)
+
+- **Try** On a curved road and a pad, turn on Grades and Curves, then turn Layers > Lines off and on. Also try Lines off with Curves off. With the legend open and a notice showing, narrow the map window.
+- **Expect** Only the straight coloured links disappear. Points, labels, curves and grade bands stay. The site and selection do not change. Notices never cover the legend, side panel or lower toolbar.
+- **UI and guide capture** Pair the same bend with Lines on and off. Capture a long notice beside the legend at the default window size.
 
 ### Measure two locations and a road
 
@@ -1008,7 +1025,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Try** Open the road tools page over a middle road point. Compare road and leg width hints, then centre and cancel without scrolling.
 - **Expect** The active wedge describes the intended scope. Cancelling leaves both widths unchanged.
 - **UI and guide capture** Show both width choices and the road snapping options legibly.
-- **Actions and defaults** `Road width`, `Road centre`, `Road edge`, `Leg width`, `To road`, `Curve ring`, `Level`
+- **Actions and defaults** `Road width`, `Road centre`, `Road edge`, `Leg width`, `To road`, `Curve ring`, `Level`, `Bake road`
 
 ### Aim, select and clear
 

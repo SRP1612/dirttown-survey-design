@@ -6,6 +6,14 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 
 ## Next update (Unreleased)
 
+- **Preview every bake.** **Ctrl+Num6** and **Bake bank** now open the Pads preview instead of planting straight away. Check the area, colour and stake count, then choose **Confirm bake**. **Bake road** is also on the wheel's second page.
+- **How baking works.** The Pads menu explains preview, planting and checking in four steps, in English and Simplified Chinese.
+- **Add a point where you stand.** Press **Alt+P** on foot to add to the road or pad you edited last.
+- **More time to turn.** Set how long tracking waits for the blade to return, from 5 to 60 seconds, with **Coverage wait** in **Settings > Tracking & Bucket Limiter**. The default is still 5.
+- **Hide the straight lines.** Turn off **Layers > Lines** to see curves and grades without the links between points.
+- **Clearer machine markers.** Large machines are drawn closer to their real size on the map and the minimap zooms out to 2 km.
+- **Tidier messages.** Map notices keep clear of the legend and lower toolbar. An **Alt+End** bookmark no longer replaces the last bake result.
+- **Clearer tips** for detail modes, cut and fill colours and see-through.
 - **Safer guest edits (experimental).** Guests can no longer split a road, because an interrupted split could lose a stake. Ask the host to split it. If any guest edit stops partway, guest editing now stays off until you check with the host and reload. A stopped move names the stake that may be duplicated. Tested in simulation only.
 - **Chinese preview.** The Undo step for a road baked in sections is now translated.
 - **Smoother bucket limiter on slopes.** Moving the boom and arm together near grade could catch repeatedly and cut a staircase. Hard and Soft now ease arm and bucket movement back in instead of releasing it all at once. Tested in simulation only. Feedback from the cab is welcome.

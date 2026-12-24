@@ -1100,6 +1100,28 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
         REQUIRE(g_map.gameBake && !g_map.gameBake->coverage.empty() && !g_importBusy && !StickCount(1));
         auto preview=std::move(*g_map.gameBake);
         g_map.gameBake.reset();
+        {   // Ctrl+Num6 and the radial open the same preview and plant nothing.
+            const auto oldSource = std::exchange(g_fromSticks,true);
+            const auto oldStake = std::exchange(g_stake,size_t(0));
+            for (int action : {24,24}) {
+                g_mapOpen = false; g_map.edit = false;
+                EditKeys(false,nullptr,action);
+                REQUIRE(g_mapOpen && g_map.edit && g_map.gameBake && g_map.gameBake->nativeBake);
+                REQUIRE(g_map.gameBake->pts.size()==preview.pts.size() && !g_importBusy && !StickCount(1) && g_undo.Empty());
+                EditKeys(false,nullptr,action);  // repeating the shortcut never confirms
+                REQUIRE(g_map.gameBake && !g_importBusy && strstr(g_hud.msg,"Confirm or cancel"));
+                g_map.gameBake.reset();
+            }
+            g_design.f[0].pad = true;
+            EditKeys(false,nullptr,24);
+            REQUIRE(!g_map.gameBake && strstr(g_hud.msg,"this is a pad"));
+            g_design.f[0].pad = false;
+            g_lockedColours = 1;
+            EditKeys(false,nullptr,24);
+            REQUIRE(!g_map.gameBake);
+            g_lockedColours = 0;
+            g_fromSticks = oldSource; g_stake = oldStake; g_mapOpen = false;
+        }
         BakeRoad(0,&preview,2);
         REQUIRE(!g_importBusy && !StickCount(1));
         BakeRoad(0,&preview,1);
@@ -1246,6 +1268,21 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
             project.autoDivide=true; project.elementId=pad.elementId;
             PreviewGameBake(project);
             REQUIRE(g_map.gameBake && !g_map.gameBake->parts.empty() && !g_importBusy);
+            {   // The shortcut previews an S&D road too and leaves the project alone.
+                const auto divided = std::exchange(g_map.gameBake,std::nullopt);
+                const auto whole = pad;
+                pad.pts.resize(3);               // short enough for one colour
+                const auto shown = g_design;
+                g_design = {}; g_design.f = {pad};
+                const auto oldStake = std::exchange(g_stake,size_t(0));
+                const auto elements = g_editor.project.features.size();
+                g_mapOpen = false;
+                EditKeys(false,nullptr,24);
+                REQUIRE(g_mapOpen && !g_importBusy && g_editor.project.features.size()==elements && !StickCount(1));
+                REQUIRE(g_map.edit && g_map.gameBake && g_map.gameBake->elementId==pad.elementId && !g_map.gameBake->nativeBake);
+                pad = whole;
+                g_design = shown; g_stake = oldStake; g_map.gameBake = divided; g_mapOpen = true;
+            }
             g_independent=false;
             ConfirmNativeBake(project.elementId,1);
             REQUIRE(g_importBusy);
@@ -1812,6 +1849,32 @@ static int TestRadialGround(MLApi& api) {
     api.PlayerPos=validPos;
     PlacePointHere(uintptr_t(bytes),0,true);
     REQUIRE(areas[0].e==uintptr_t(pool[0]+1) && std::fabs(pool[0][0].mark-12.34f)<.011 && g_undo.Size()==1);
+    {   // Alt+P adds to the element edited last, not to the selected one.
+        static bool addKey;
+        auto oldKey=api.KeyPressed;
+        api.KeyPressed=[](const char*,const char* key) { return int(addKey && !strcmp(key,"add point here")); };
+        const auto standing=[](uintptr_t,double* p) { p[0]=70; p[1]=99; p[2]=50; return 1; };
+        const auto count=[&](int area) { return (areas[area].e-areas[area].b)/sizeof(stake::Stick); };
+        const auto site=uintptr_t(bytes);
+        g_mapOpen=false; g_machine=0; addKey=true;
+        REQUIRE(LiveSticks(&g_design,&g_liveSig));
+        g_stake=kNoStake;
+        api.PlayerPos=standing;
+        AddPointKey(site,false,true);                    // typing or a blocked frame
+        REQUIRE(count(0)==1);
+        AddPointKey(site,false,false);
+        REQUIRE(count(0)==2 && g_undo.Size()==2);
+        REQUIRE(LiveSticks(&g_design,&g_liveSig));
+        g_machine=1; AddPointKey(site,false,false); g_machine=0;
+        REQUIRE(count(0)==2 && strstr(g_hud.msg,"Leave the machine"));
+        g_lockedColours=1; AddPointKey(site,false,false); g_lockedColours=0;
+        REQUIRE(count(0)==2);
+        g_roadBakes[0].pad={{0,0,0}}; AddPointKey(site,false,false); g_roadBakes[0]={};
+        REQUIRE(count(0)==2 && strstr(g_hud.msg,"baked pad"));
+        g_undo.Clear(); AddPointKey(site,false,false);
+        REQUIRE(count(0)==2 && strstr(g_hud.msg,"Edit or select a road or pad"));
+        api.KeyPressed=oldKey;
+    }
     api.PlayerPos=oldPos; dtg::g_ground=oldGround; g_projectLog=oldLog;
     gfn::g_edit=nullptr; splitAreas=nullptr; g_undo.Clear(); g_redo.Clear();
     g_live=false; g_areas=g_liveSig=0; g_design={}; g_pickArea=-1;
@@ -3245,7 +3308,7 @@ key="I / K"
         REQUIRE(selected && !g_pass.source);
         auto tracking=std::make_shared<contour::Session>(std::make_shared<trial::Run>(ProjectRun(*selected)),
             contour::Driver::Dozer,100);
-        tracking->coverageDeadlineMs = GetTickCount64() + contour::kCoverageWaitMs;
+        tracking->coverageDeadlineMs = GetTickCount64() + contour::coverageWaitMs;
         g_trackingElement=TrackingElement();
         g_follow=true;
         contour::active.store(tracking);
@@ -3828,11 +3891,12 @@ key="I / K"
         bookmark = true;
         fixtureHeld = VK_MENU;
         g_mapOpen = true;
+        Say("Bake: refused, fixture"); // The capture must keep the result it was made for.
         notice.clear();
         DebugFrame();
         bookmark = false;
         REQUIRE(recorder::debug.history.size() == 1 && dump.window == game && !tap());
-        REQUIRE(notice.empty() && strstr(g_hud.msg,"bookmark queued"));
+        REQUIRE(notice.empty() && !strcmp(g_hud.msg,"Bake: refused, fixture") && strstr(g_hud.recorder,"bookmark queued"));
         PlaytestSettings();
         REQUIRE(recorder::debug.history.size() == 1);
         fixtureHeld = 0;
@@ -3853,7 +3917,7 @@ key="I / K"
         CapturePlaytest();
         g_dump.Line(run,"debug dump done in 1.2 s -> "+target+".zip",GetCurrentProcessId(),sent+1300);
         REQUIRE(!CapturePressed(false,sent+1300) && !dump.sent);
-        REQUIRE(notice.empty() && strstr(g_hud.msg,"finished the F8 dump"));
+        REQUIRE(notice.empty() && !strcmp(g_hud.msg,"Bake: refused, fixture") && strstr(g_hud.recorder,"finished the F8 dump"));
         g_mapOpen = false;
         g_dump = {};
         // Typing and leaving the game cannot forward the shortcut. A manual

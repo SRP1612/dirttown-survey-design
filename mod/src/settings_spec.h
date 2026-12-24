@@ -41,6 +41,7 @@ struct Values {
     double curveStickSpacing = 5.0;
     bool bladesFollowCurves = true;      // experimental; on by default since loop roads (Wave 5)
     std::string excavatorLimiter = "hard";
+    double coverageWaitS = 5;            // seconds tracking waits for lost blade coverage (5..60)
     double offPlaneToleranceM = 0.15;    // OFF PLANE indicator tolerance in metres (0.02..2.0, default 0.15)
     double bankAngleDeg = 0.0;
     double bankMaxDeg = 4.5739;          // display angle for the original 8% cap
@@ -106,6 +107,7 @@ inline constexpr SettingMeta kSettings[] = {
     {"curve stick spacing", "Curve stick spacing", "Roads & Curves", "m", "Spacing between numbered curve rings (1..100 m).", false},
     {"blades follow curves", "S&D tracking", "Tracking & Bucket Limiter", "", "Allow independent S&D blade control. Select an S&D road and use Tracking to start. Game Hold Grade stays separate.", true, "follow curves"},
     {"excavator limiter", "Bucket limiter", "Tracking & Bucket Limiter", "", "Hard brakes earlier for bulk digging. Soft allows more travel for feathering. Off shows clearance without braking. Arm S&D tracking with the stock digging bucket or a supported fixed bucket.", true, "cycle limiter"},
+    {"coverage wait s", "Coverage wait", "Tracking & Bucket Limiter", "s", "Seconds S&D tracking waits for the blade to return to the road (5 to 60, default 5). Tracking then resumes by itself, so keep it short unless you need time to turn.", false},
     {"off plane tolerance m", "Off-plane tolerance", "Tracking & Bucket Limiter", "m", "Warning threshold for OFF PLANE (0.02..2.0 m, default 0.15). This does not change bucket braking.", false},
     {"bank angle deg", "Default bank (deg)", "Banking", "deg", "Bank angle with design speed off. Enter 0 to 45 degrees.", false},
     {"bank max deg", "Max auto bank (deg)", "Banking", "deg", "Maximum bank from design speed. Enter 0 to 45 degrees.", false},
@@ -226,6 +228,7 @@ inline std::string CurrentValueString(const std::string& name, const Values& cur
     if (key == "curve stick spacing") return FormatNum(cur.curveStickSpacing, 2);
     if (key == "blades follow curves") return cur.bladesFollowCurves ? "on" : "off";
     if (key == "excavator limiter") return cur.excavatorLimiter;
+    if (key == "coverage wait s") return FormatNum(cur.coverageWaitS);
     if (key == "off plane tolerance m") return FormatNum(cur.offPlaneToleranceM, 2);
     if (key == "bank angle deg") return FormatNum(cur.bankAngleDeg);
     if (key == "bank max deg") return FormatNum(cur.bankMaxDeg);
@@ -349,6 +352,7 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
         if (val!="hard" && val!="soft" && val!="off") return reject("expected off, soft or hard");
         res.ok=true; res.normalizedValue=val; return res;
     }
+    if (key == "coverage wait s") return numericRange(5, 60, 1, 0);
     if (key == "off plane tolerance m") return numericRange(0.02, 2.0, 0.01, 2);
     if (key == "bank angle deg" || key == "bank max deg") return numericRange(0.0, 45.0, 0.0, 4);
     if (key == "design speed kmh") return numericRange(0.0, 200.0, 0.0, 1);

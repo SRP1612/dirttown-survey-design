@@ -10,9 +10,9 @@ constexpr ImU32 muted = IM_COL32(151, 163, 174, 255), aqua = IM_COL32(91, 236, 2
 inline constexpr const char* labels[fpselect::sectorCount] = {
     "Height","Radius","Bank","Grade\nbreak","Place","Move","To\nground","Delete"
 };
-// #56: the road tools page (fpselect::roadPage); empty wedges are drawn unavailable
+// #56: the road tools page (fpselect::roadPage)
 inline constexpr const char* roadLabels[fpselect::sectorCount] = {
-    "Road\nwidth","Road\ncentre","Road\nedge","Leg\nwidth","To\nroad","Curve\nring","Level",""
+    "Road\nwidth","Road\ncentre","Road\nedge","Leg\nwidth","To\nroad","Curve\nring","Level","Bake\nroad"
 };
 struct Wheel {
     ImDrawList* dl;
@@ -56,13 +56,13 @@ struct Wheel {
             }
         }
     }
-    void Wedge(int i, const char* label, bool active, bool available, ImU32 dot = 0, bool literal = false) const {
+    void Wedge(int i, const char* label, bool active, bool available, ImU32 dot = 0, bool literal = false, bool removes = true) const {
         const double angle = i*fpselect::sectorAngle-fpselect::quarterTurn;
         const double half = fpselect::sectorAngle*.5;
         const auto polar = [&](double a, float r) { return At(float(r*std::cos(a)),float(r*std::sin(a))); };
         // A sector with a round outside and a straight inner chord. The hub covers the chord.
         const ImU32 fill = !available ? IM_COL32(30,35,42,232) :
-            !active ? ink : i == 7 && !dot ? IM_COL32(255,131,109,255) : gold;
+            !active ? ink : i == 7 && !dot && removes ? IM_COL32(255,131,109,255) : gold;
         dl->PathArcTo(c, 178*k, float(angle-half+.007), float(angle+half-.007), 18);
         dl->PathLineTo(polar(angle+half-.007, 45));
         dl->PathLineTo(polar(angle-half+.007, 45));

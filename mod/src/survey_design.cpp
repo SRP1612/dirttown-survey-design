@@ -164,7 +164,8 @@ struct Hud {
     bool job = false, egLoading = false; float egProg = 0, egCover = -1, egW = 0, egD = 0; char egDate[16] = ""; bool writing = false;
     char msg[160] = "";
     char bakeWarning[160] = "";
-    ULONGLONG msgUntil = 0;
+    char recorder[96] = "";               // bookmark and F8 status: never replaces msg, a result the capture should show
+    ULONGLONG msgUntil = 0, recorderUntil = 0;
     bool typing = false; char typed[24] = "";
     bool bend = false; int bendState = 0; char bendA[64] = "", bendB[48] = "", bendNote[128] = "";
     char bendBank[40] = "", bendBankNote[64] = "", bendBankWarn[96] = "";   // warn: "R below min for 40 km/h (R min 50 m)"        // the selected bend's bank: "3.4 deg", "outside +18 cm at 6 m"
@@ -196,6 +197,16 @@ static void ShowNotice(const char* text) {
     // The open map draws its own wrapping banner over the canvas.
     if (!g_mapOpen) ml->Toast(text);
     KeepNotice(text);
+}
+static void RecorderNotice(const char* text) {
+    if (!g_mapOpen) ml->Toast(text);
+    AcquireSRWLockExclusive(&g_lk);
+    const ULONGLONG now = GetTickCount64();
+    snprintf(g_hud.recorder, sizeof g_hud.recorder, "%s", text);
+    g_hud.recorderUntil = now + 6000;
+    // Keep a current result long enough for the paired F8 screenshots.
+    if (g_hud.msg[0] && now < g_hud.msgUntil) g_hud.msgUntil = now + 6000;
+    ReleaseSRWLockExclusive(&g_lk);
 }
 static void Say(const char* fmt, ...) {
     char t[sizeof g_hud.msg]; va_list a; va_start(a, fmt); vsnprintf(t, sizeof t, fmt, a); va_end(a);
@@ -5116,6 +5127,8 @@ static void DebugAction(const char* event, const mapview::MapEvent& e) {
     if (e.stake != kNoStake) data.Add("index",e.stake);
     recorder::debug.Write(event,data);
 }
+static int g_lastProjectArea = -1;                        // the S&D element the last project edit changed
+static void AddPointKey(uintptr_t site, bool shift, bool blocked);
 static bool ProjectEdit(const mapview::MapEvent& e) {
     if (g_follow) { Say("Turn off contour tracking before editing S&D points"); return false; }
     if (!PrepareProjectMutation()) return false;
@@ -5182,6 +5195,8 @@ static bool ProjectEdit(const mapview::MapEvent& e) {
     }
     g_design = independent::Design(g_editor.project);
     g_stake = independent::Index(g_design, selected);
+    if (e.kind != mapview::MapEvent::Undo && e.kind != mapview::MapEvent::Redo)
+        g_lastProjectArea = !e.refs.empty() ? e.refs.front().area : selected.Ok() ? selected.area : e.area;
     size_t feature = 0, point = 0;
     if (g_design.At(g_stake, &feature, &point))
         g_map.legendPage = int(feature / mapview::MapState::legendPageSize);
@@ -5582,6 +5597,35 @@ static mapview::MapInput::RoadSnap RoadSnapPreview(size_t fi, size_t pi, bool ce
     out.text = out.describe(english);
     return out;
 }
+static void PreviewGameBake(const mapview::MapEvent& e);
+// Ctrl+Num6, the radial and Properties share the Pads preview in both point
+// sources. This opens the map in Edit and never plants.
+static void PreviewRoadBake() {
+    size_t fi, pi;
+    if (!g_design.At(g_stake, &fi, &pi)) { Say("Select a road point before baking."); return; }
+    const auto& road = g_design.f[fi];
+    if (road.pad) { Say(g_independent ? "This is a pad. Use Pads on the map to bake it." : "Bake: select a stick of a road (this is a pad)"); return; }
+    if (Locked(road.area)) { RefuseLocked(road.area, "Bake"); return; }
+    if (!g_fromSticks) { Say("Choose Game stakes as your configured design source to plant."); return; }
+    if (g_map.gameBake) { Say("Confirm or cancel the current preview first."); return; }
+    if (g_map.pen.kind) { Say("Finish or cancel drawing first."); return; }
+    if (g_importBusy || g_clearBusy) { Say("Wait for the current stake changes to finish."); return; }
+    mapview::MapEvent e{g_independent ? mapview::MapEvent::PreviewGameBake : mapview::MapEvent::BakeBank};
+    e.area = road.area; e.stake = fi; e.elementId = road.elementId;
+    e.nativeBake = !g_independent;
+    if (g_independent) {
+        if (!SoloSession()) { Say("Baking S&D points to game stakes is solo only."); return; }
+        if (!g_projectLoaded) { Say("Wait for the S&D project to load before baking."); return; }
+        if (const char* why = mapview::RoadBakeBlock(road, &g_editor.project, g_curves)) { Say("%s", why); return; }
+    } else if (!CanEdit()) return;
+    if (!g_mapOpen) g_map.follow = true;
+    g_mapOpen = true;
+    g_map.focus = false;
+    g_map.edit = true;
+    // A second press of the shortcut or a click carried over from the radial must not plant.
+    if (ImGui::GetCurrentContext()) g_map.bakeArmAt = ImGui::GetTime() + .6;
+    if (g_independent) PreviewGameBake(e); else BakeRoad(fi, &e);
+}
 static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtPoll = false, bool blocked = false) {
     const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;   // Ctrl+Num8 / 2 are the radius keys
     const bool up = action == 1 || (!action && ShortcutPressed("raise stake", ctrlDown, false));
@@ -5608,6 +5652,7 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
     const bool roadK = action == 28, centreK = action == 29;  // #55 / #56: to the road surface under it, onto a road centre
     const bool undoK = undo && !del;                          // a key bound to both: delete wins (the loader matches Ctrl / Shift / Alt exactly)
     if (!(up || down || level || grade || undoK || redoK || here || snap || edgeK || rup || rdn || bup || bdn || gup || gdn || place || bakeK || del || loopK || laterK || groundK || roadK || centreK) || g_typing || blocked || MapInView()) return;
+    if (g_independent && bakeK) { PreviewRoadBake(); return; }
     if (g_independent) {
         using E = mapview::MapEvent;
         E e;
@@ -5616,7 +5661,6 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
         if (ref.Ok()) e.refs = {ref};
         if (undoK || redoK) e.kind = undoK ? E::Undo : E::Redo;
         else if (place) e.kind = E::PlaceCurveSticks;
-        else if (bakeK) e.kind = E::BakeBank;
         else if (loopK) e.kind = E::LoopRoad;
         else if (laterK) e.kind = E::LoopStickLater;
         else if (snap || edgeK || grade) {
@@ -5714,7 +5758,7 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
         if (!g_live) { Say("Editing works on the game's sticks: set stakeout from = sticks"); return; }
         if (undoK) { Undo(); return; }
         if (place) { PlaceCurveSticks(fi); return; }
-        if (bakeK) { if (ft.pad) Say("Bake: select a stick of a road (this is a pad)"); else BakeRoad(fi); return; }
+        if (bakeK) { PreviewRoadBake(); return; }
         if (del && ft.area >= 0 && q.idx >= 0) { DeleteStick(ft.area, q.idx, q.id, q.n); return; }
         if (ft.area < 0 || q.idx < 0) return;                 // edits go by the game's index (idx) and id, never the shown n
     }
@@ -6473,6 +6517,8 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
                 if (!g_contourEnabled && g_follow) StopContour();
             }
             contour::limiter=contour::ParseLimiter(settings_spec::TrimLower(SettingStr("excavator limiter")));
+            contour::coverageWaitMs = uint64_t(1000 * std::clamp(SettingNum("coverage wait s", settings_spec::Values{}.coverageWaitS),
+                contour::kMinCoverageWaitS, contour::kMaxCoverageWaitS));
             g_offPlaneTol = std::clamp(SettingNum("off plane tolerance m", settings_spec::Values{}.offPlaneToleranceM), 0.02, 2.0);
             contour::tolerance.store(float(g_offPlaneTol), std::memory_order_relaxed);
             g_bankPct = BankSettingPct("bank angle deg", "bank percent", 0);
@@ -6737,7 +6783,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             reason == contour::Stop::Target ? "S&D off. Tracking target changed." :
             reason == contour::Stop::Manual ? "S&D off. Manual blade control." :
             reason == contour::Stop::Timeout ? "S&D off. No machine updates." :
-            reason == contour::Stop::GraceExpired ? "S&D off. Coverage did not return within five seconds." :
+            reason == contour::Stop::GraceExpired ? "S&D off. Coverage did not return in time." :
             reason == contour::Stop::Coverage ? "S&D off. Blade needs one continuous road surface." :
             reason == contour::Stop::Centre ? "S&D off. Blade centre outside the design." :
             reason == contour::Stop::Pose ? "S&D off. Check tool position and attachment." : "S&D off. Seat or session changed.");
@@ -6789,6 +6835,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
     HandleMinimapKeys(shift, textInput, on, minimapZoom);
     // also with no sticks: undo puts back a Clear All or the last stick deleted
     EditKeys(have, p, 0, shift, editingBlocked);   // always drain presses, including while the game owns the tool
+    AddPointKey(site, shift, editingBlocked);
     if (ShortcutPressed("export design", false, shift) && !editingBlocked) ExportDesign();
     if (ShortcutPressed("import design", false, shift) && !editingBlocked && !MapInView()) ImportKey();
     if (g_independent) ns = g_design.Stakes();
@@ -7829,7 +7876,7 @@ static void KeysCard(float x, float y) {
         {"", "next colour", "next colour"}, {"", "nearest stake", "nearest stake"}, {"", "clear selection", "select no stake"},
         {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"},
         {"", "curve bank up", "bend bank +0.5\xC2\xB0 (0-45)"}, {"", "curve bank down", "bend bank -0.5\xC2\xB0 (0-45)"}, {"", "place curve sticks", "sticks on every ring"},
-        {"", "bake bank to pad", "bake bank to a pad"},
+        {"", "bake bank to pad", "preview a road bake"},
         {"", "loop road", "loop / tidy (twice off)"}, {"", "loop stick later", "swap loop sticks"},
         {"RADIAL ON FOOT", "radial key", "select / hold for radial"},
         {"", "select target", "5-button select", false, nullptr, RadialMouse::Five},
@@ -7840,7 +7887,7 @@ static void KeysCard(float x, float y) {
         {"", "select target alternate", "clear selection", false, nullptr, RadialMouse::Right},
         {"EDIT STICKS", "raise stake", "raise"}, {"", "lower stake", "lower"}, {"", "type height", "type a height"},
         {"", "level colour", "level the colour"}, {"", "grade road", "ramp the road"},
-        {"", "move stake here", "move to where I stand"}, {"", "snap to curve", "snap to a ring"},
+        {"", "move stake here", "move to where I stand"}, {"", "add point here", "add to the last road or pad"}, {"", "snap to curve", "snap to a ring"},
         {"", "snap to edge", "snap to road edge"},
         {"", "delete stake", "delete the stick"}, {"", "undo edit", "undo"}, {"", "redo edit", "redo"}};
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14 * k, 10 * k));
@@ -8671,7 +8718,7 @@ static settings_spec::Values SettingsSnapshot() {
     v.undoSteps = int(g_undo.Cap()); v.roadHalfWidth = g_roadHalf; v.roadWidthM = g_roadWidth;
     v.roadCurves = g_curves; v.curveRadius = g_curveR; v.curveStickSpacing = g_curveSpacing;
     v.excavatorLimiter=contour::LimiterName();
-    v.bladesFollowCurves = g_contourEnabled; v.offPlaneToleranceM = g_offPlaneTol; v.bankAngleDeg = bank::PctToDeg(g_bankPct); v.bankMaxDeg = bank::PctToDeg(g_eMax);
+    v.bladesFollowCurves = g_contourEnabled; v.coverageWaitS = contour::coverageWaitMs / 1000.; v.offPlaneToleranceM = g_offPlaneTol; v.bankAngleDeg = bank::PctToDeg(g_bankPct); v.bankMaxDeg = bank::PctToDeg(g_eMax);
     v.gradeRadius = g_gradeRadius; v.gradeLength = g_gradeLength;
     v.designSpeedKmh = g_speed; v.bankRunoffM = g_bankRunoff; v.bankRunoffOnTangent = g_bankTan; v.bankAutoTransition = g_bankAutoTrans;
     v.cutSlope = g_cutSlope; v.fillSlope = g_fillSlope; v.slopeReachM = g_slopeReach; v.padMaxEdgeM = g_padMaxEdge;
@@ -9518,6 +9565,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         }
         if (!g_map.importOpen) g_convertLoadTried = false;
         in.worldHide = g_worldHide; in.importArmed = GetTickCount64() < g_impArm ? g_impArmedIdx : -1; in.imports = &g_impList;
+        if (h.recorder[0] && GetTickCount64() < h.recorderUntil) in.recorderNotice = h.recorder;
         if (h.msg[0] && GetTickCount64() < h.msgUntil) in.notice = h.msg;
         else if (g_map.full && h.bakeWarning[0]) in.notice = h.bakeWarning;
         in.now = (long long)std::time(nullptr);
@@ -9792,7 +9840,7 @@ static void CapturePlaytest() {
     using evidence::Object;
     Object settings, bindings, snapshot;
     settings.Add("pad max edge m", g_padMaxEdge).Add("blades follow curves", g_contourEnabled)
-        .Add("excavator limiter",contour::LimiterName()).Add("off plane tolerance m", g_offPlaneTol)
+        .Add("excavator limiter",contour::LimiterName()).Add("coverage wait s", contour::coverageWaitMs / 1000.).Add("off plane tolerance m", g_offPlaneTol)
         .Add("bank percent", g_bankPct).Add("bank max percent", g_eMax).Add("design speed kmh", g_speed)
         .Add("grade radius m", g_gradeRadius).Add("grade length m", g_gradeLength)
         .Add("bank runoff m", g_bankRunoff).Add("bank runoff on tangent", g_bankTan)
@@ -9807,7 +9855,7 @@ static void CapturePlaytest() {
          "minimap zoom in", "minimap zoom out",
          "next stake", "previous stake", "next colour", "nearest stake", "clear selection", "show in world",
          "radial key", "select target", "clear target", "select target alternate", "clear target alternate",
-         "raise stake", "lower stake", "level colour", "grade road", "move stake here", "snap to curve",
+         "raise stake", "lower stake", "level colour", "grade road", "move stake here", "add point here", "snap to curve",
          "snap to edge", "curve radius up", "curve radius down", "curve bank up", "curve bank down",
          "place curve sticks", "bake bank to pad", "loop road", "loop stick later", "export design", "import design", "world detail", "volumes",
          "delete stake", "undo edit", "redo edit", "type height", "follow curves", "toggle limiter", "cycle limiter", "calibrate vehicle", "independent design", "group owners"}) {
@@ -9960,6 +10008,28 @@ static void PlacePointHere(uintptr_t site, int area, bool road) {
     guest_edit::Action action;
     if (PrepareNativeMutation() && action.Begin()) AddStick(area, pos[0], pos[2], double(gy));
 }
+// The road or pad the player last changed, otherwise the selected one. Baked
+// pads are snapshots of a road, so an extra stake would spoil their grade.
+static int LastEditedElement() {
+    auto exists = [](int area) {
+        return std::any_of(g_design.f.begin(), g_design.f.end(), [&](const auto& f) { return f.area == area && !f.pts.empty(); });
+    };
+    int area = -1;
+    if (g_independent) area = g_lastProjectArea;
+    else if (!g_undo.Empty() && !g_undo.At(g_undo.Size()-1).empty()) area = g_undo.At(g_undo.Size()-1).front().area;
+    return area >= 0 && exists(area) ? area : independent::At(g_design, g_stake).area;
+}
+static void AddPointKey(uintptr_t site, bool shift, bool blocked) {
+    // Drain blocked presses, as for the other edit keys.
+    if (!ShortcutPressed("add point here", false, shift) || blocked || g_mapOpen) return;
+    if (g_machine) { Say("Leave the machine to add a point where you stand."); return; }
+    const int area = LastEditedElement();
+    if (area < 0) { Say("Edit or select a road or pad first."); return; }
+    const auto f = std::find_if(g_design.f.begin(), g_design.f.end(), [&](const auto& q) { return q.area == area; });
+    if (!g_independent && !g_roadBakes[area].pad.empty()) { Say("That colour is a baked pad. Select a road or pad to add to."); return; }
+    if (Locked(area)) { RefuseLocked(area, "Add point"); return; }
+    PlacePointHere(site, area, !f->pad);
+}
 static HWND RadialWindow() {
     HWND window = GetForegroundWindow();
     DWORD pid = 0;
@@ -10110,6 +10180,12 @@ static bool RadialRoadValue(int sector, size_t fi, size_t pi, l10n::Line& value,
         value = l10n::Format(l10n::WheelRing, face, {std::to_string(hit.ring->num),
             hit.ring->tag.empty() ? "" : " " + hit.ring->tag,
             length(std::hypot(hit.ring->p.x - q.x, hit.ring->p.z - q.z)), unit, length(hit.ring->p.y), unit});
+        return true;
+    }
+    if (sector == fpselect::roadBakeSector) {
+        if (f.pad) { *why = "Aim at a road point to bake"; return false; }
+        if (CurrentToolAccess().RequestStakes()) { *why = "Guests bake from Pads on the map"; return false; }
+        value = l10n::Format(l10n::WheelBake, face, {f.name});
         return true;
     }
     if (sector == fpselect::levelSector) {
@@ -10340,7 +10416,8 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     const bool bendTarget=editable && target && RadialBendTarget(fi,pi);
     const bool roadPage = g_fpHold.page == fpselect::roadPage;
     for (int i=0; i<fpselect::sectorCount; ++i) {
-        if (roadPage) wheel.Wedge(i,radial::roadLabels[i],i==sector && i<fpselect::roadTools,editable && target && i<fpselect::roadTools);
+        if (roadPage) wheel.Wedge(i,radial::roadLabels[i],i==sector,editable && target &&
+            (i!=fpselect::roadBakeSector || (!g_design.f[fi].pad && !CurrentToolAccess().RequestStakes())),0,false,false);
         else wheel.Wedge(i,radial::labels[i],i==sector,
             editable && ((i==1 || i==2) ? bendTarget : target || i==fpselect::placeSector));
     }
@@ -10352,8 +10429,8 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     }
     if (roadPage) {                                         // #56: the road tools page
         if (!target) { wheel.Hint("Road tools 2/2   Aim at a point   Scroll in the centre for the main page"); return; }
-        if (sector < 0 || sector == fpselect::selectSector || sector >= fpselect::roadTools) {
-            wheel.Hint(sector < 0 || sector == fpselect::selectSector ? "Road tools 2/2   Scroll in the centre for the main page" : "Release to cancel");
+        if (sector < 0 || sector == fpselect::selectSector) {
+            wheel.Hint("Road tools 2/2   Scroll in the centre for the main page");
             return;
         }
         const auto& q = g_design.f[fi].pts[pi];
@@ -10364,7 +10441,7 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
             return;
         }
         const bool scroll = fpselect::Adjustable(sector, fpselect::roadPage);
-        if (!scroll && sector != fpselect::levelSector) {      // the destination, as for Move
+        if (!scroll && sector != fpselect::levelSector && sector != fpselect::roadBakeSector) {      // the destination, as for Move
             roadtarget::Hit h; std::string none;
             double tx = 0, tz = 0, ty = 0; bool have = false;
             if ((sector == fpselect::roadCentreSector || sector == fpselect::roadSurfaceSector) &&
@@ -10386,7 +10463,8 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
             }
         }
         wheel.Hint(scroll ? "Road tools 2/2   Scroll up to widen, down to narrow" :
-                   sector == fpselect::levelSector ? "Road tools 2/2   Release to level" : "Road tools 2/2   Release to snap", value);
+                   sector == fpselect::levelSector ? "Road tools 2/2   Release to level" :
+                   sector == fpselect::roadBakeSector ? "Road tools 2/2   Release to preview a bake" : "Road tools 2/2   Release to snap", value);
         return;
     }
     if (g_fpHold.scrolled && !fpselect::Adjustable(sector)) {
@@ -10481,7 +10559,7 @@ static void BookmarkF8(uint64_t now, bool mark) {
     if (dump.sent) {
         if (now - dump.sent < 5000) return;
         dump = {};
-        ShowNotice("F8 dump unconfirmed. Check Open Dumps Folder or press F8 manually.");
+        RecorderNotice("F8 dump unconfirmed. Check Open Dumps Folder or press F8 manually.");
     }
     if (!mark && !dump.window) return;
     // A manual F8 during the shortcut already serves this bookmark.
@@ -10492,12 +10570,12 @@ static void BookmarkF8(uint64_t now, bool mark) {
         (dump.window && window != dump.window) ||
         CapturingBinding() || g_typing || ImGuiWantsText()) {
         dump = {};
-        ShowNotice("F8 skipped because game input changed. Press F8 when ready.");
+        RecorderNotice("F8 skipped because game input changed. Press F8 when ready.");
         return;
     }
     if (dump.window && now >= dump.releaseBy) {
         dump = {};
-        ShowNotice("F8 skipped. Release bookmark keys within two seconds, or press F8.");
+        RecorderNotice("F8 skipped. Release bookmark keys within two seconds, or press F8.");
         return;
     }
     if (!dump.window) dump = {window, now + 2000};
@@ -10507,7 +10585,7 @@ static void BookmarkF8(uint64_t now, bool mark) {
     if (ImGui::GetCurrentContext() && ImGui::GetIO().KeyMods) return;
     dump = {};
     if (PostGameF8(window)) dump.sent = now;
-    else ShowNotice("F8 request failed. Press F8 manually.");
+    else RecorderNotice("F8 request failed. Press F8 manually.");
 }
 
 // Observe after UI dispatch, including frames that skipped the HUD. Never
@@ -10605,7 +10683,7 @@ static void DebugFrame() {
         trace.Record(now,std::move(sample));
         trace.Deviation(now,following && g_followState == kFollowOn && t && t->OffPlane(now,blade));
     }
-    if (mark) ShowNotice(trace.Mark(now,"debug_bookmark","player") ?
+    if (mark) RecorderNotice(trace.Mark(now,"debug_bookmark","player") ?
         "S&D bookmark queued. Release keys for F8." : "S&D bookmark unavailable. Check recorder limit and output.");
     BookmarkF8(now, mark);
 }
@@ -10887,7 +10965,7 @@ static bool CapturePressed(bool gui, uint64_t now) {
     const bool fallback = native && g_f8Time < dump.sent;
     if (native && !g_dump.completed.empty()) {
         dump = {};
-        ShowNotice("Dirt Town finished the F8 dump.");
+        RecorderNotice("Dirt Town finished the F8 dump.");
     }
     const bool down = (GetAsyncKeyState(VK_F8) & 0x8000) != 0;
     const bool queued = gui && ImGui::IsKeyDown(ImGuiKey_F8);
@@ -11272,6 +11350,7 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
     if (h.msg[0] && GetTickCount64() < h.msgUntil) {
         SlipNote(mapview::PlayerNotice(h.msg, fLabel));
     }
+    if (h.recorder[0] && GetTickCount64() < h.recorderUntil) SlipNote(mapview::PlayerNotice(h.recorder, fLabel));
     if (mode == SlipMode::Full && overflowing) { Rule(); SlipNote(SlipOverflowHint(h)); }
     const float height = mode == SlipMode::Minimap ? 218.f : mode == SlipMode::Lite ? 144.f :
                          maxHeight < 720 * k ? 92.f : 124.f;

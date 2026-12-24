@@ -284,6 +284,14 @@ inline l10n::Line PlayerNotice(const char* text, ImFont* face) {
         if (result_text::Translate(raw,face,result)) return result;
         if (!FindCaption(text) && CompoundNotice(raw,face,result)) return result;
         if (raw.starts_with("Import: ") && !FindCaption(text)) return result_text::Import(raw,face);
+        if (raw.starts_with("Guest bake: ") && !FindCaption(text)) {
+            std::string_view args[5]{};
+            for (auto rule : {notice_fields::Rule{GuestBakeProgress,"dd"}, notice_fields::Rule{GuestBakeWaiting,"d"}})
+                if (notice_fields::Fields(raw,rule,args)) return Format(rule.msg,face,{args[0],args[1]});
+            if (notice_fields::Fields(raw,{GuestBakeStopped,"sdd"},args)) return Compose(face,[&](Sentence& tr) {
+                return tr(GuestBakeStopped,{bake_text::Detail(tr,args[0]),args[1],args[2]});
+            });
+        }
         for (auto msg : {HistoryDone, HistoryAgain, BakePlantFailure}) {
             const std::string_view pattern(msg.text[0]);
             const auto prefix = pattern.substr(0,pattern.find('{'));
@@ -463,6 +471,7 @@ struct MapInput {
         double slopeReach = 0;
     };
     SurveyInfo survey;
+    const char* recorderNotice = nullptr;                // bookmark and dump status, shown beside a notice
     const char* notice = nullptr;                        // active toast / status message shown on the map canvas
     // Num5 manual height entry (TypeKeys in survey_design.cpp): rendered inside map mode as well as on the survey slip
     bool typing = false;
@@ -875,6 +884,7 @@ struct MapState {
     double vFree = 0;                                    // last deliberate drag heading away from roads
     bool vSteering = false;
     ImVec2 vSteerFrom{};
+    bool lines = true;                                   // LINES: the straight links between points
     bool grades = false;                                 // GRADES: each road / pad leg tinted works / at your own risk / too steep   // tintOrig: cut / fill vs the original ground
     int shade = 0;                                       // cut / fill style: 0 classic, 1 smooth (per-vertex), 2 bands
     int bandStep = 1;                                    // band / cut-fill contour step: 0 = 0.1, 1 = 0.25, 2 = 0.5 m
@@ -923,6 +933,7 @@ struct MapState {
     // Review the bake in the current view. Only explicit confirmation plants it.
     std::optional<MapEvent> gameBake;
     bool fitBake = false;
+    bool bakeHelp = false;                               // Pads: the How baking works steps are open
     double bakeArmAt = 0;                                // Confirm bake waits this long after Switch to Edit
     std::vector<stake::P> bakeFault;
     std::string bakeError;
@@ -943,6 +954,7 @@ struct MapState {
     bool importOpen = false;                             // the IMPORT panel
     bool importAll = false;                              // ... lists every file, not only the last 7 days'
     bool importFromShare = false;                        // ... list exported files in share/ instead of import/
+    ImVec4 recorderRect{};                                // recorder status banner under it
     ImVec4 noticeRect{};                                  // full-screen notice screen rect last frame
     bool noticeDrawn = false;                            // notice banner drawn last frame (tests)
     ImVec4 fileMenuRect{};                               // FILE popup screen rect last frame (tests)
@@ -2371,7 +2383,7 @@ inline SettingText SettingCaption(const settings_spec::SettingMeta& spec) {
         {SettingHalfWidth, SettingHalfWidthTip}, {SettingRoadCurves, SettingRoadCurvesTip},
         {SettingRadius, SettingRadiusTip}, {SettingSpacing, SettingSpacingTip},
         {SettingTracking, SettingTrackingTip}, {SettingLimiter, SettingLimiterTip},
-        {SettingOffPlane, SettingOffPlaneTip}, {SettingBank, SettingBankTip},
+        {SettingCoverageWait, SettingCoverageWaitTip}, {SettingOffPlane, SettingOffPlaneTip}, {SettingBank, SettingBankTip},
         {SettingMaxBank, SettingMaxBankTip}, {SettingSpeed, SettingSpeedTip},
         {SettingGradeRadius, SettingGradeRadiusTip}, {SettingGradeLength, SettingGradeLengthTip},
         {SettingSmoothBank, SettingSmoothBankTip}, {SettingRunoff, SettingRunoffTip},
@@ -3402,6 +3414,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "level colour", "Num*", "level the colour"},
     {"", "grade road", "Num/", "ramp the road"},
     {"", "move stake here", "Num4", "move to where I stand"},
+    {"", "add point here", "Alt+P", "add to the last road or pad"},
     {"", "snap to curve", "Num6", "snap onto a ring"},
     {"", "snap to edge", "Ctrl+Num4", "snap onto road edge"},
     {"", "delete stake", "Ctrl+Num0", "delete the stick"},
@@ -3415,7 +3428,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "curve bank up", "Ctrl+Num9", "bend bank +0.5\xC2\xB0 (0-45)"},
     {"", "curve bank down", "Ctrl+Num3", "bend bank -0.5\xC2\xB0 (0-45)"},
     {"", "place curve sticks", "Ctrl+Num5", "sticks on every ring"},
-    {"", "bake bank to pad", "Ctrl+Num6", "bake bank to a pad"},
+    {"", "bake bank to pad", "Ctrl+Num6", "preview a road bake"},
     {"", "loop road", "Ctrl+Num7", "loop road on / tidy"},
     {"", "loop stick later", "Ctrl+Num1", "loop: swap with next"},
     {"SHARE & MP", "export design", "Ctrl+E", "export / share file"},
@@ -5013,13 +5026,13 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
     if (BarTool("World##btwo", in.worldOn, full, &used)) st.events.push_back(MapEvent{MapEvent::ToggleWorld});
     shortcutTip(l10n::UiHintShowOrHideTheDesignIn, {KeyHint(in, "show in world")});
     if (BarTool(in.worldDepthOn ? "Depth##btwd" : "See-thru##btwd", in.worldDepthOn, full, &used)) st.events.push_back(MapEvent{MapEvent::ToggleWorldDepth});
-    shortcutTip(l10n::UiHintToggleWorldOverlayBetweenDepthTested, {KeyHint(in, "show in world", true)});
+    shortcutTip(l10n::UiHintSeeThrough, {KeyHint(in, "show in world", true)});
     if (BarTool("Detail##btdet", false, full, &used)) st.events.push_back(MapEvent{MapEvent::CycleWorldDetail});
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) {
         const auto line = l10n::Compose(paper::fLabel,[&](l10n::Sentence& tr) {
             const char* mode = in.worldDetailName ? in.worldDetailName : "focus";
             const auto* label = l10n::FindCaption(mode);
-            return tr(l10n::UiHintCycleWorldOverlayDetailNow0,{label ? tr(*label) : std::string(mode),KeyHint(in,"world detail")});
+            return tr(l10n::UiHintCycleWorldOverlayDetailNow0,{label ? tr(*label) : std::string(mode),KeyHint(in,"world detail")}) + "\n" + tr(l10n::HintDetailModes);
         });
         TipNow(line.text.c_str(),true,line.font);
     }
@@ -5681,6 +5694,14 @@ inline void PadToolsMenu(MapState& st, const MapInput& in, const std::vector<Sti
     if (l10n::language) ImGui::TextUnformatted(l10n::Display("Grade with Dirt Town").get());
     else Sub("Grade with Dirt Town");
     PanelNote("Bake both road edges into a spare game colour. Everyone can use Hold Grade on that pad, even without S&D.",width);
+    if (MapButton("How baking works##bakeHelp",ImVec2(width,0),st.bakeHelp,kCaps,std::floor(25*S()))) st.bakeHelp = !st.bakeHelp;
+    if (st.bakeHelp) {
+        PanelNote("1. Preview. Check the shaded area, colour and stake count. Nothing is planted yet.",width);
+        PanelNote("2. Confirm bake. S&D plants stakes along both road edges in that colour. Your road stays unchanged.",width);
+        PanelNote("3. Check. Close the map, select the new colour in Dirt Town and compare its grade grid before using Hold Grade.",width);
+        PanelNote(guest ? "4. Compare. Ask the host to confirm the pad before anyone grades." :
+                          "4. Redo. A bake does not follow later road changes. Undo it, adjust the road and bake again.",width);
+    }
     if (guest && in.guestBake) PanelNote("Get host agreement. For more than 40 m or 24 stakes, use Auto subdivide.",width);
     else if (guest && in.guestEditing) PanelNote("Waiting for the host copy. Esc stops remaining requests.",width);
     else if (guest && in.guestBakeRunning) PanelNote("Guest bake in progress. Keep the map open.",width);
@@ -5952,7 +5973,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         return size_t(-1);
     };
     st.noticeDrawn = false;
-    st.noticeRect = ImVec4{};
+    st.noticeRect = st.recorderRect = ImVec4{};
     st.fileMenuRect = ImVec4{};
     st.typingRect = ImVec4{};
     st.scaleRect = st.draftHintRect = st.draftReadoutRect = ImVec4{};
@@ -6528,6 +6549,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 Tip(LayerDetailTip);
                 group(LayerDesign);
                 if (LocalTool("Proposed", LayerProposed, st.proposed, full, &used)) st.proposed = !st.proposed; Tip(in.independent ? LayerPointsTip : LayerStakesTip);
+                if (LocalTool("Lines##ln", LayerLines, st.lines, full, &used)) st.lines = !st.lines; Tip(LayerLinesTip);
                 if (LocalTool("Curves", LayerCurves, st.curves, full, &used)) st.curves = !st.curves; Tip(LayerCurvesTip);
                 if (LocalTool("Bank diagram##se", LayerBank, st.bankPanel, full, &used)) st.bankPanel = !st.bankPanel;
                 Tip(LayerBankTip);
@@ -6862,11 +6884,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         const char* block=RoadBakeBlock(in.design->f[selFeature],in.project,in.settings.roadCurves);
                         ImGui::BeginDisabled(block!=nullptr);
                         if (Tool("Bake bank##sprb", false, full, &used)) {
-                            st.events.push_back(MapEvent{MapEvent::BakeBank});
+                            const auto& road = in.design->f[selFeature];
+                            MapEvent e{MapEvent::PreviewGameBake};
+                            e.area = road.area; e.elementId = road.elementId; e.stake = selFeature;
+                            st.events.push_back(std::move(e));
                             ImGui::CloseCurrentPopup();
                         }
                         ImGui::EndDisabled();
-                        Tip(block ? block : "Create a separate read-only S&D pad along this road.");
+                        Tip(block ? block : "Preview this road as a game pad. Nothing is planted until you confirm.");
                         ForkTools(st,in,selFeature,selPoint,full,used);
                         ImGui::Separator();
                         used = 0;
@@ -7535,6 +7560,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
                 if (!copy.road) PanelNote("Shading estimates game coverage. Check the grade grid after planting before using Hold Grade.",ImGui::GetContentRegionAvail().x);
                 if (copy.guestBake) PanelNote("Get host approval for all listed colours. Keep the map open until baking finishes.",ImGui::GetContentRegionAvail().x);
+                PanelNote("Confirm bake plants these stakes in the empty colour. Your design stays unchanged. Then select that colour for Hold Grade.",ImGui::GetContentRegionAvail().x);
                 if (!st.edit && !copy.guestBake) PanelNote("You are in View. Switch to Edit, then confirm the bake.",ImGui::GetContentRegionAvail().x);
                 else if (in.independent) PanelNote("Confirm to switch to Game stakes and plant.",ImGui::GetContentRegionAvail().x);
                 if (!st.edit && !copy.guestBake) {
@@ -8454,7 +8480,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
             }
         }
-        if (in.design) {                                   // the design's lines: pads closed, roads as chains
+        if (st.lines && in.design) {                       // the design's lines: pads closed, roads as chains
             Fade fd(dl, designA);
             for (auto& ft : in.design->f) {
                 if (mapOff(ft.area)) continue;                  // hidden on the map (design manager)
@@ -10285,31 +10311,42 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         // the canvas so it can wrap without moving the toolbar or taking input.
         // Menus remain open while their actions are used. Keep both banners clear of
         // the current popup and the movable Properties panel without moving either.
-        auto bannerY = [&](float x, float width, float height, float start) {
-            float y = start;
-            const ImVec4 obstacles[] = {ToolMenuRect(), st.panelRect};
-            for (int pass = 0; pass < 2; ++pass) for (const ImVec4& r : obstacles)
-                if (r.z > r.x && r.w > r.y && x < r.z && x + width > r.x && y < r.w && y + height > r.y)
-                    y = r.w + 8 * k;
-            return std::floor(y);
+        // The legend moves a banner sideways first. If nothing leaves room above
+        // the lower toolbar, stay inside the canvas instead of covering its buttons.
+        auto bannerAt = [&](float width, float height, float start) {
+            const ImVec4 obstacles[] = {ToolMenuRect(), st.panelRect, st.legendBounds};
+            const float left = a.x + 8 * k, right = b.x - 8 * k - width, bottom = b.y - 8 * k - height;
+            const float centre = a.x + (size.x - width) * 0.5f;
+            ImVec2 best(centre, std::numeric_limits<float>::infinity());
+            for (float x : {centre, st.legendBounds.z + 8 * k, st.panelRect.x - 8 * k - width, right, left}) {
+                if (x != centre && (x < left || x > right)) continue;
+                float y = start;
+                for (int pass = 0; pass < 3; ++pass) for (const ImVec4& r : obstacles)
+                    if (r.z > r.x && r.w > r.y && x < r.z && x + width > r.x && y < r.w && y + height > r.y)
+                        y = r.w + 8 * k;
+                if (y <= bottom && y < best.y) best = ImVec2(x, y);
+            }
+            if (!std::isfinite(best.y)) best.y = std::max(a.y, std::min(start, bottom));
+            return ImVec2(std::floor(best.x), std::floor(best.y));
         };
         float noticeBottom = a.y + 12 * k;
-        if (in.notice && *in.notice) {
-            const auto caption = PlayerNotice(in.notice, fBold);
+        // A recorder status goes under the result it would otherwise replace.
+        for (const char* text : {in.notice, in.recorderNotice}) {
+            if (!text || !*text) continue;
+            const auto caption = PlayerNotice(text, fBold);
             Font f(caption.font, kSmall);
             const float padX = std::floor(14 * k), padY = std::floor(8 * k);
             const float maxBoxW = std::max(160 * k, std::min(size.x - 32 * k, 680 * k));
             const float maxTextW = std::max(80 * k, maxBoxW - 2 * padX);
-            const std::string notice = caption.text == in.notice ? NoticeText(in.notice, maxTextW) : WrappedText(caption.text.c_str(), maxTextW);
+            const std::string notice = caption.text == text ? NoticeText(text, maxTextW) : WrappedText(caption.text.c_str(), maxTextW);
             // Fall back to ImGui wrapping for a token wider than the entire card.
             ImVec2 ts = ImGui::CalcTextSize(notice.c_str());
             const float wrap = ts.x > std::ceil(maxTextW) ? maxTextW : 0;
             if (wrap) ts = ImGui::CalcTextSize(notice.c_str(), nullptr, false, wrap);
             const float boxW = std::min(maxBoxW, ts.x + 2 * padX);
             const float boxH = ts.y + 2 * padY;
-            const float bx = std::floor(a.x + (size.x - boxW) * 0.5f);
-            const float by = bannerY(bx, boxW, boxH, noticeBottom);
-            st.noticeRect = ImVec4(bx, by, bx + boxW, by + boxH);
+            const auto [bx, by] = bannerAt(boxW, boxH, noticeBottom);
+            (text == in.notice ? st.noticeRect : st.recorderRect) = ImVec4(bx, by, bx + boxW, by + boxH);
             ImDrawList* wdl = ImGui::GetWindowDrawList();
             wdl->AddRectFilled(ImVec2(bx + 3 * k, by + 3 * k), ImVec2(bx + boxW + 3 * k, by + boxH + 3 * k), IM_COL32(0, 0, 0, 48));
             wdl->AddRectFilled(ImVec2(bx, by), ImVec2(bx + boxW, by + boxH), IM_COL32(252, 244, 212, 248));
@@ -10336,8 +10373,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const float row1H = std::max(tsTitle.y, tsVal.y);
             const float boxW = std::min(maxBoxW, std::max(topW, tsHint.x) + 2 * padX);
             const float boxH = row1H + 4 * k + tsHint.y + 2 * padY;
-            const float bx = std::floor(a.x + (size.x - boxW) * 0.5f);
-            const float by = bannerY(bx, boxW, boxH, noticeBottom);
+            const auto [bx, by] = bannerAt(boxW, boxH, noticeBottom);
             ImDrawList* wdl = ImGui::GetWindowDrawList();
             wdl->AddRectFilled(ImVec2(bx + 3 * k, by + 3 * k), ImVec2(bx + boxW + 3 * k, by + boxH + 3 * k), IM_COL32(0, 0, 0, 52));
             wdl->AddRectFilled(ImVec2(bx, by), ImVec2(bx + boxW, by + boxH), IM_COL32(252, 244, 212, 248));

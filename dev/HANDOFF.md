@@ -1,17 +1,22 @@
 # Survey and Design handoff · 24 December 2026
 
-## 1.3.0.1 hotfix candidate · B033.7
+## Hotfix and tweaks batch · B033.8
 
-`B033.7-ac7fdf84-2ddd290489fe` on local branch `hotfix/1.3.0.1` (fixes in `b81f7c3`) for Steam public 27535554. Contains four cards:
+B033.8 on local branch `hotfix/1.3.0.1` for Steam public 27535554. It holds everything from B033.7 plus the tweaks the owner approved on 24 December.
 
-- **DT-0287** Guest road splits are refused before any request. Host and solo splits are unchanged.
-- **DT-0286** Any guest edit that stops partway locks guest editing until reload. A stopped move names the stake that may be duplicated.
-- **DT-0295** The "Bake road sections" Undo step is translated.
-- **DT-0300** Smoother limiter on slopes, an Off mode, Alt+T and Alt+Y (`3740a41`).
+- **DT-0235** Ctrl+Num6, the More menu and a new **Bake road** wheel wedge open the Pads preview. Only **Confirm bake** plants. The shared preview in one sidebar is still open.
+- **Bake help (DT-0312)** Four steps in Pads, English and Chinese. Guest bake notices are translated.
+- **DT-0275** Coverage wait, 5 to 60 seconds, default 5.
+- **DT-0307** Alt+P adds a point underfoot to the road or pad edited last.
+- **DT-0281** Layers > Lines hides the straight links. Points, labels, curves and grades stay.
+- **DT-0270, DT-0271** Notices clear the legend and toolbar. Alt+End no longer replaces a bake result.
+- **DT-0305** Clearer tips for detail modes, cut and fill, and see-through.
+- **DT-0276** Larger vehicle markers and minimap zoom to 2 km, merged from `feature/map-vehicle-markers`.
+- **From B033.7** DT-0286, DT-0287, DT-0295 and DT-0300 (`b81f7c3`).
 
-Offline only: the beta gate passed in all three editions with 81 native tests. Crew Lab passed 141 guest cases on a simulated vanilla host, plus the disabled-requests run. The map visual check matched 12 of 12.
+Offline only: 81 native tests, both integration suites, standalone smoke and Crew Lab passed. The visual check changed in all 12 pictures because of the marker merge. The new pictures were reviewed and accepted. At the furthest map zoom contours look blocky.
 
-**Owner route.** On a copied solo save, hold boom and arm along a steep road near grade in Hard, then Soft. Try Alt+T and Alt+Y. Decide whether the catching is gone. The guest fixes need a second PC and stay open. Not installed, pushed or shared. The version number is still 1.3.0.0 until a release is authorized.
+**Owner route.** Use a copied solo save. Follow [the beta notes](beta-notes.md). Guest changes need a second PC and stay open. Nothing is installed, pushed or shared. The version number is still 1.3.0.0 until a release is authorized. DT-0306 waits for the owner.
 
 ## 1.3.0.0 published on 24 December 2026
 
@@ -65,10 +70,10 @@ B019 and later include [Ground change beyond tolerance](TESTING.md#private-beta-
 
 | Scope | Verified state |
 | --- | --- |
-| Public | [Verified Nexus baseline](nexus.toml) 1.2.0.0. Standalone 1854 and Complete 1855 are main files. Plugin 1856, Tools 1857 and Simplified Chinese Guide 1858 are optional. Staging3 remains separate. [Previous release](RELEASE_1.1.md). |
-| Source | Tag `v1.2.0.0` and `site` point to `3205b62`. The release and B022 base share the same gameplay sources and manifest. The vehicle scanner and swept paths are excluded from the release. B020 used `18e4805`. B019’s private source archive preserves its uncommitted changes. |
-| Steam | The verified 1.2.0.0 Complete package replaced B020. The local backup in `%LOCALAPPDATA%\SurveyDesign\Backups\before-1200-Complete-20261222-210958` preserves B020 Complete and data. See `install.json` there for rollback. |
-| Previous beta | `B020-18e48053-6b71b12299bd`. Its mod sources match `18e4805`. The source archive also holds guide edits and two screenshots that were uncommitted at build time. Python, integration, migration, smoke, disposable installs and 72 native programs passed. Owner playtest and sharing approval remain open. |
+| Public | 1.3.0.0. [Nexus](https://www.nexusmods.com/dirttown/mods/397?tab=files) Standalone 2099 and Complete 2101 are main files. Plugin 2102, Tools 2103 and the Simplified Chinese guide 2104 are optional. Staging4 B033.6 (2097, 2098, 2100) stays separate. |
+| Source | Tag `v1.3.0.0` and `site` point to `59d209f`. The hotfix batch is on local branch `hotfix/1.3.0.1`, unpushed. |
+| Steam | The public 1.3.0.0 Complete package is installed. Its `version.dll` matches the released archive (SHA-256 `fda55880…`), checked 24 December 2026. |
+| Previous beta | `B033.7-ac7fdf84-2ddd290489fe`. Superseded by B033.8 without being installed. |
 
 **Earlier evidence.** B010 (`B010-93eef89c-ade8ddfeabff`) added host save handling and F8 diagnostics. B009 (`B009-d9f80732-b5666b52f952`) combined the B008 fixes in `914fd56` with the Chinese pilot through `9a6bf54`. Clone DLL and key card confirmed B009 on Dirt Town `8bc760ee0dcf`. B008 and B009 archives verified. B009 passed 185 Python tests, 68 native executables (16,544 map checks), integration, migration, smoke and disposable installs. The separate clean `d9f8073` test run passed with AddressSanitizer. The full public gate remains outstanding for any new candidate.
 

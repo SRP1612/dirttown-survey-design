@@ -671,6 +671,8 @@ static void TestVehicle() {
     CHECK(r.Count(MapEvent::Vehicle) == 1 && r.log.back().area == 0);
     r.in.vehicle = nullptr; r.Clear(); r.Frame();
 
+    CHECK(r.st.lines && r.Button("Lines##ln") && !r.st.lines);
+    CHECK(r.Button("Lines##ln") && r.st.lines);
     CHECK(r.Button("Grades##gr"));                       // GRADES and a vehicle that can't make the bends: draws, reports nothing
     CHECK(r.st.grades);
     turn::Vehicle big = turn::Make("haul truck", 0, 0, 0, 0);
@@ -1141,7 +1143,25 @@ static void TestWindowedMapNotices() {
         CHECK(box.x >= r.st.canvasMin.x && box.z <= r.st.canvasMax.x);
         CHECK(box.y >= r.st.canvasMin.y && box.w <= r.st.canvasMax.y);
     }
+    auto apart = [](const ImVec4& p, const ImVec4& q) {
+        return q.z <= q.x || p.z <= q.x || p.x >= q.z || p.w <= q.y || p.y >= q.w;
+    };
+    // Results and recorder status both clear the legend and the lower toolbar.
+    r.in.recorderNotice = "S&D bookmark queued. Release keys for F8.";
+    for (float width : {736.f, 1100.f}) {
+        r.st.winSet = {840-(width-736),100,width,860};
+        r.Frame(3);
+        const auto a = r.st.noticeRect, b = r.st.recorderRect;
+        CHECK(a.z > a.x && b.z > b.x && apart(a,b));
+        for (const auto& box : {a,b}) {
+            CHECK(apart(box,r.st.legendBounds) && apart(box,r.st.panelRect));
+            CHECK(box.x >= r.st.canvasMin.x && box.z <= r.st.canvasMax.x && box.w <= r.st.canvasMax.y);
+        }
+    }
     r.in.notice = nullptr;
+    r.Frame();
+    CHECK(r.st.recorderRect.z > r.st.recorderRect.x && r.st.noticeRect.z == 0);
+    r.in.recorderNotice = nullptr;
     r.Frame();
     CHECK(!r.st.noticeDrawn);
 }
@@ -1998,7 +2018,8 @@ static void TestDraftHintGeometry() {
         if (GImGui->OpenPopupStack.Size > 0 && r.HoverIn(GImGui->OpenPopupStack.back().Window, "Bake bank##sprb")) {
             r.Button(0, true); r.Button(0, false); r.Frame(2);
         }
-        CHECK(r.Count(MapEvent::BakeBank) == 1 && !GImGui->OpenPopupStack.Size);
+        // Native stakes route this event through EditKeys to the same preview.
+        CHECK(r.Count(independent ? MapEvent::PreviewGameBake : MapEvent::BakeBank) == 1 && r.log.size() == 1 && !GImGui->OpenPopupStack.Size);
     }
     for (const ImVec2 display : {ImVec2(2560, 1440), ImVec2(1280, 720)})
         for (bool independent : {false, true}) for (int kind : {1, 2}) {
@@ -2462,7 +2483,9 @@ static void TestEarthworkReport() {
 static void TestAutoDivide() {
     Rig r; r.Left();
     r.in.padDestination=1;
-    CHECK(r.Button("###pads") && PressIn(r,Popup(),"Auto subdivide road"));
+    CHECK(r.Button("###pads") && !r.st.bakeHelp && PressIn(r,Popup(),"How baking works##bakeHelp") && r.st.bakeHelp && Popup());
+    CHECK(PressIn(r,Popup(),"How baking works##bakeHelp") && !r.st.bakeHelp);
+    CHECK(PressIn(r,Popup(),"Auto subdivide road"));
     CHECK(r.Count(MapEvent::BakeBank)==1 && r.log.back().autoDivide && !r.log.back().roadSection);
     r.Clear();
     r.in.independent=r.in.canSwitchSource=true;
@@ -5587,7 +5610,7 @@ static void TestKeybindsPanel() {
     CHECK(nativeText.find("EDIT STICKS") != std::string::npos && nativeText.find("snap onto a ring") != std::string::npos);
     CHECK(nativeText.find("SHARE & MP") != std::string::npos && nativeText.find("export / share file") != std::string::npos);
     CHECK(projectText.find("EDIT POINTS") != std::string::npos && projectText.find("POINTS & PICKING") != std::string::npos);
-    CHECK(projectText.find("next element") != std::string::npos && projectText.find("bake bank to a pad") != std::string::npos);
+    CHECK(projectText.find("next element") != std::string::npos && projectText.find("preview a road bake") != std::string::npos);
     CHECK(projectText.find("EDIT STICKS") == std::string::npos && projectText.find("snap onto a ring") != std::string::npos);
     CHECK(projectText.find("export S&D project and CAD") != std::string::npos && projectText.find("add a shared design") != std::string::npos);
     CHECK(projectText.find("SHARE & MP") == std::string::npos && projectText.find("export / share file") == std::string::npos);

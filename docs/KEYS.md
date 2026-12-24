@@ -103,6 +103,7 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 | Numpad * | `level colour` | Set every stick of the colour to the selected stick's height |
 | Numpad / | `grade road` | Grade an open road or the stretch between RAMP FROM and TO. Loops require both marks. |
 | Numpad 4 | `move stake here` | Move the selected stick to where you stand, keeping its height |
+| Alt+P | `add point here` | On foot, add a point where you stand to the road or pad you edited last |
 | Numpad 6 | `snap to curve` | Snap the selected stick onto a ring of another colour's road curve |
 | Ctrl+Numpad 4 | `snap to edge` | Snap the selected pad stick or road end onto the nearest edge of another colour's road, at its height |
 | Ctrl+Numpad 0 | `delete stake` | Delete the selected project point or game stake. Ctrl+Z undoes the edit. |
@@ -118,7 +119,7 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 | Ctrl+Numpad 5 | `place curve sticks` | Create a separate S&D road with a point on each ring, or plant curve sticks in a free game colour. |
 | Ctrl+Numpad 9 | `curve bank up` | Increase bank by 0.5° up to 45° |
 | Ctrl+Numpad 3 | `curve bank down` | Decrease bank by 0.5°. Press again at 0° to restore Auto or the default. |
-| Ctrl+Numpad 6 | `bake bank to pad` | In Game stakes, plant the whole road directly in a spare colour. In S&D points, create a read-only strip. For a native Hold Grade pad, choose [Pads > Bake roadway to game pad](GUIDE.md#plant-a-project-pad-as-game-stakes). |
+| Ctrl+Numpad 6 | `bake bank to pad` | Open the map and preview the selected road as a game pad in both point sources. Nothing is planted until you choose **Confirm bake**. See [how baking works](GUIDE.md#baking-a-banked-road-to-pad-sticks-ctrlnum6). |
 | Ctrl+Numpad 7 | `loop road` | Close a road with at least three points. On an S&D loop, press once to reopen. On a Game stakes loop, press once to tidy or twice within 4 seconds to reopen. |
 | Ctrl+Numpad 1 | `loop stick later` | Swap the selected point or stick with the next one on its loop. |
 | Ctrl+T | `follow curves` | Toggle experimental tracking or bucket limiting on an S&D road in solo play. Check the slip and [cab controls](#in-the-cab). |

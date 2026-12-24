@@ -90,8 +90,7 @@ int main() {
           EditAction(levelSector,true,roadPage)==6, "to road, curve ring and level are one-shot");
     for (int sector : {roadSurfaceSector,curveRingSector,levelSector})
         check(!Adjustable(sector,roadPage), "release tools do not scroll");
-    for (int sector=roadTools; sector<sectorCount; ++sector)
-        check(EditAction(sector,false,roadPage)==0 && !Adjustable(sector,roadPage), "empty road wedges do nothing");
+    check(roadTools==sectorCount && EditAction(selectSector,false,roadPage)==0, "the hub never edits on the road page");
     check(openMenu() && h.page==0 && h.Update(true,4.4,0.25,true,selectSector,1)==Gesture::Page && h.page==roadPage,
           "hub scroll turns to road tools");
     check(h.Update(true,4.5,0.25,true,roadCentreSector)==Gesture::None &&
@@ -103,8 +102,7 @@ int main() {
     check(h.Update(false,4.6,0.25,true,roadWidthSector)==Gesture::Cancel, "release after a width step does not apply again");
     check(openMenu() && h.Update(true,4.4,0.25,true,selectSector,1)==Gesture::Page &&
           h.Hit(0,0,1,false)==-1 && h.Update(false,4.5,0.25,true,-1)==Gesture::Cancel, "release in the hub after a page turn cancels");
-    check(openMenu() && h.Update(true,4.4,0.25,true,selectSector,1)==Gesture::Page &&
-          h.Update(false,4.5,0.25,true,roadTools)==Gesture::Cancel, "an empty road wedge cancels");
+    check(EditAction(roadBakeSector,true,roadPage)==24 && !Adjustable(roadBakeSector,roadPage), "bake road is one-shot");
     check(openMenu() && h.Update(true,4.4,0.25,true,selectSector,1)==Gesture::Page &&
           h.Update(true,4.5,0.25,true,legWidthSector,-2)==Gesture::Step && h.TakeSteps()==-2 &&
           h.Update(false,4.6,0.25,true,levelSector)==Gesture::Cancel, "scrolling leg width then releasing over Level cannot level");

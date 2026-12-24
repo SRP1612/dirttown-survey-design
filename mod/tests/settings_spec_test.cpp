@@ -45,6 +45,9 @@ int main() {
     assert(ValidateSetting("curve radius", "999").normalizedValue == "999");
     assert(ValidateSetting("slope reach m", "200").clamped);
     assert(ValidateSetting("pad max edge m", "1").normalizedValue == "2");
+    assert(ValidateSetting("coverage wait s", "20").normalizedValue == "20");
+    assert(ValidateSetting("coverage wait s", "0").normalizedValue == "5"); // never unlimited or instant
+    assert(ValidateSetting("coverage wait s", "600").normalizedValue == "60");
     assert(ValidateSetting("off plane tolerance m", "0.15").normalizedValue == "0.15");
     assert(ValidateSetting("off plane tolerance m", "0.001").normalizedValue == "0.02");
     assert(ValidateSetting("off plane tolerance m", "5").normalizedValue == "2");

@@ -141,7 +141,7 @@ guide = "On-foot radial menu"
 events = []
 settings = []
 tests = ["mod/tests/fpselect_test.cpp"]
-radial = ["Road width","Road centre","Road edge","Leg width","To road","Curve ring","Level"]
+radial = ["Road width","Road centre","Road edge","Leg width","To road","Curve ring","Level","Bake road"]
 
 [[case]]
 id = "radial.edit"
@@ -186,6 +186,17 @@ guide = "Detail modes (Ctrl+F2)"
 events = ["CycleWorldDetail","World","Select"]
 settings = ["world detail","show in world","road curves"]
 tests = ["mod/tests/slip_volumes_integration.cpp"]
+
+[[case]]
+id = "map.lines"
+title = "Hide straight design lines"
+example = "On a curved road and a pad, turn on Grades and Curves, then turn Layers > Lines off and on. Also try Lines off with Curves off. With the legend open and a notice showing, narrow the map window."
+expect = "Only the straight coloured links disappear. Points, labels, curves and grade bands stay. The site and selection do not change. Notices never cover the legend, side panel or lower toolbar."
+ui = "Pair the same bend with Lines on and off. Capture a long notice beside the legend at the default window size."
+guide = "Read a busy map"
+events = []
+settings = []
+tests = ["mod/tests/mapview_test.cpp"]
 
 [[case]]
 id = "display.units"

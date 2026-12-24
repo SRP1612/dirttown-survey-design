@@ -455,7 +455,7 @@ inline constexpr Message QtyTint{{"Cut/fill", "\346\214\226\345\241\253\346\226\
 inline constexpr Message QtyTintTip{{"Tint the design by cut / fill: red = cut (ground above design), blue = fill. Layers > CUT/FILL has the shading, vs original and C/F lines.", "\346\214\211\346\214\226\345\241\253\346\226\271\347\273\231\350\256\276\350\256\241\347\235\200\350\211\262\343\200\202\347\272\242\350\211\262\350\241\250\347\244\272\351\234\200\346\214\226\357\274\210\345\234\260\351\235\242\351\253\230\344\272\216\350\256\276\350\256\241\346\240\207\351\253\230\357\274\211\357\274\214\350\223\235\350\211\262\350\241\250\347\244\272\351\234\200\345\241\253\343\200\202\345\234\250\342\200\234\345\233\276\345\261\202 > \346\214\226\345\241\253\346\226\271\342\200\235\344\270\255\345\217\257\351\200\211\346\213\251\347\235\200\350\211\262\346\226\271\345\274\217\343\200\201\345\210\207\346\215\242\345\210\260\345\216\237\345\247\213\345\234\260\351\235\242\346\210\226\346\230\276\347\244\272\346\214\226\345\241\253\347\255\211\345\200\274\347\272\277\343\200\202"}};
 inline constexpr Message QtyGroup{{"CUT/FILL", "\346\214\226\345\241\253\346\226\271"}};
 inline constexpr Message QtyLayer{{"Cut / fill", "\346\214\226\345\241\253\346\226\271"}};
-inline constexpr Message QtyLayerTip{{"Tint the design: red = cut (ground above design), blue = fill.", "\347\273\231\350\256\276\350\256\241\347\235\200\350\211\262\343\200\202\347\272\242\350\211\262\350\241\250\347\244\272\351\234\200\346\214\226\357\274\210\345\234\260\351\235\242\351\253\230\344\272\216\350\256\276\350\256\241\346\240\207\351\253\230\357\274\211\357\274\214\350\223\235\350\211\262\350\241\250\347\244\272\351\234\200\345\241\253\343\200\202"}};
+inline constexpr Message QtyLayerTip{{"Tint the design by the work left. Red = cut, ground above the design. Blue = fill, ground below it. Green = on grade.", "\346\214\211\345\211\251\344\275\231\345\267\245\344\275\234\351\207\217\347\273\231\350\256\276\350\256\241\347\235\200\350\211\262\343\200\202\347\272\242\350\211\262\350\241\250\347\244\272\351\234\200\346\214\226\357\274\214\345\234\260\351\235\242\351\253\230\344\272\216\350\256\276\350\256\241\346\240\207\351\253\230\343\200\202\350\223\235\350\211\262\350\241\250\347\244\272\351\234\200\345\241\253\357\274\214\345\234\260\351\235\242\344\275\216\344\272\216\350\256\276\350\256\241\346\240\207\351\253\230\343\200\202\347\273\277\350\211\262\350\241\250\347\244\272\345\267\262\350\276\276\345\210\260\350\256\276\350\256\241\346\240\207\351\253\230\343\200\202"}};
 inline constexpr Message QtyVsOriginal{{"vs original", "\345\257\271\346\257\224\345\216\237\345\247\213\345\234\260\351\235\242"}};
 inline constexpr Message QtyVsNow{{"vs now", "\345\257\271\346\257\224\345\275\223\345\211\215\345\234\260\351\235\242"}};
 inline constexpr Message QtyCompareTip{{"Cut / fill against the ground as it is now, or against the original ground captured when the site first loaded.", "\351\200\211\346\213\251\344\273\245\345\275\223\345\211\215\345\234\260\351\235\242\346\210\226\351\246\226\346\254\241\345\212\240\350\275\275\345\234\272\345\234\260\346\227\266\350\256\260\345\275\225\347\232\204\345\216\237\345\247\213\345\234\260\351\235\242\344\270\272\345\237\272\345\207\206\350\256\241\347\256\227\346\214\226\345\241\253\346\226\271\343\200\202"}};
@@ -993,7 +993,7 @@ inline constexpr Message UiMapCreateASeparateSDRoad{{"Create a separate S&D road
 inline constexpr Message UiMapSwapNext{{"Swap next", "\344\270\216\344\270\213\344\270\200\347\202\271\344\272\244\346\215\242"}};
 inline constexpr Message UiMapSwapTheSelectedPointWithThe{{"Swap the selected point with the next point on the loop.", "\345\260\206\351\200\211\344\270\255\347\202\271\344\270\216\347\216\257\350\267\257\344\270\212\347\232\204\344\270\213\344\270\200\347\202\271\344\272\244\346\215\242\343\200\202"}};
 inline constexpr Message UiMapBakeBank{{"Bake bank", "\347\203\230\347\204\231\350\266\205\351\253\230"}};
-inline constexpr Message UiMapCreateASeparateReadOnlyS{{"Create a separate read-only S&D pad along this road.", "\346\262\277\346\255\244\351\201\223\350\267\257\346\226\260\345\273\272\347\213\254\347\253\213\347\232\204\345\217\252\350\257\273 S&D \345\234\272\345\235\252\343\200\202"}};
+inline constexpr Message UiMapPreviewThisRoadAsAGamePad{{"Preview this road as a game pad. Nothing is planted until you confirm.", "\345\260\206\346\255\244\351\201\223\350\267\257\351\242\204\350\247\210\344\270\272\346\270\270\346\210\217\345\234\272\345\235\252\343\200\202\347\241\256\350\256\244\344\271\213\345\211\215\344\270\215\344\274\232\346\224\276\347\275\256\344\273\273\344\275\225\346\241\251\343\200\202"}};
 inline constexpr Message UiMapCurveSticks{{"Curve sticks", "\346\233\262\347\272\277\346\240\207\346\241\251"}};
 inline constexpr Message UiMapTidyUnloop{{"Tidy / unloop", "\346\225\264\347\220\206 / \346\226\255\345\274\200\347\216\257\350\267\257"}};
 inline constexpr Message UiMapManualPathIsOnUseConnect{{"Manual path is on. Use Connect to close a manual road.", "\346\211\213\345\212\250\350\267\257\345\276\204\345\267\262\345\274\200\345\220\257\343\200\202\350\257\267\347\224\250\342\200\234\350\277\236\346\216\245\342\200\235\351\227\255\345\220\210\346\211\213\345\212\250\351\201\223\350\267\257\343\200\202"}};
@@ -1203,7 +1203,7 @@ inline constexpr Message UiKeysRedo{{"redo", "\351\207\215\345\201\232"}};
 inline constexpr Message UiKeysBendRadiusBigger{{"bend radius bigger", "\345\242\236\345\244\247\345\274\257\351\201\223\345\215\212\345\276\204"}};
 inline constexpr Message UiKeysBendRadiusSmaller{{"bend radius smaller", "\345\207\217\345\260\217\345\274\257\351\201\223\345\215\212\345\276\204"}};
 inline constexpr Message UiKeysSticksOnEveryRing{{"sticks on every ring", "\345\234\250\346\257\217\344\270\252\345\234\206\347\216\257\346\224\276\347\275\256\346\240\207\346\241\251"}};
-inline constexpr Message UiKeysBakeBankToAPad{{"bake bank to a pad", "\345\260\206\350\266\205\351\253\230\347\203\230\347\204\231\344\270\272\345\234\272\345\235\252"}};
+inline constexpr Message UiKeysPreviewARoadBake{{"preview a road bake", "\351\242\204\350\247\210\351\201\223\350\267\257\347\203\230\347\204\231"}};
 inline constexpr Message UiKeysLoopRoadOnTidy{{"loop road on / tidy", "\351\227\255\345\220\210\351\201\223\350\267\257 / \346\225\264\347\220\206"}};
 inline constexpr Message UiKeysLoopSwapWithNext{{"loop: swap with next", "\347\216\257\350\267\257\357\274\232\344\270\216\344\270\213\344\270\200\347\202\271\344\272\244\346\215\242"}};
 inline constexpr Message UiKeysExportShareFile{{"export / share file", "\345\257\274\345\207\272 / \345\210\206\344\272\253\346\226\207\344\273\266"}};
@@ -1496,8 +1496,8 @@ inline constexpr Message UiHintMoveSelectedStickToWhereYou{{"Move selected stick
 inline constexpr Message UiHintGradeTheRoadOrMarkedStretch{{"Grade the road or marked stretch to an even slope ({0}).", "\345\260\206\351\201\223\350\267\257\346\210\226\346\240\207\350\256\260\350\267\257\346\256\265\350\260\203\344\270\272\345\235\207\345\214\200\345\235\241\345\272\246\357\274\210{0}\357\274\211\343\200\202"}};
 inline constexpr Message UiHintGradeRoadOrMarkedRampStretch{{"Grade road (or marked ramp stretch) to an even slope ({0}).", "\345\260\206\351\201\223\350\267\257\346\210\226\346\240\207\350\256\260\347\232\204\345\235\241\351\201\223\346\256\265\350\260\203\344\270\272\345\235\207\345\214\200\345\235\241\345\272\246\357\274\210{0}\357\274\211\343\200\202"}};
 inline constexpr Message UiHintShowOrHideTheDesignIn{{"Show or hide the design in the world ({0}).", "\345\234\250\344\270\226\347\225\214\344\270\255\346\230\276\347\244\272\346\210\226\351\232\220\350\227\217\350\256\276\350\256\241\357\274\210{0}\357\274\211\343\200\202"}};
-inline constexpr Message UiHintToggleWorldOverlayBetweenDepthTested{{"Toggle world overlay between depth-tested and see-through ({0}).", "\345\210\207\346\215\242\344\270\226\347\225\214\345\217\240\345\212\240\345\261\202\347\232\204\346\267\261\345\272\246\346\265\213\350\257\225\345\222\214\351\200\217\350\247\206\346\250\241\345\274\217\357\274\210{0}\357\274\211\343\200\202"}};
-inline constexpr Message UiHintCycleWorldOverlayDetailNow0{{"Cycle world overlay detail (now: {0}; {1}).", "\345\210\207\346\215\242\344\270\226\347\225\214\345\217\240\345\212\240\345\261\202\347\273\206\350\212\202\357\274\210\345\275\223\345\211\215\357\274\232{0}\357\274\233{1}\357\274\211\343\200\202"}};
+inline constexpr Message UiHintSeeThrough{{"See-through ({0}). On: design lines show through ground and machines. Off: anything in front hides them.", "\351\200\217\350\247\206\346\250\241\345\274\217\357\274\210{0}\357\274\211\343\200\202\345\274\200\345\220\257\346\227\266\357\274\214\350\256\276\350\256\241\347\272\277\344\274\232\351\200\217\350\277\207\345\234\260\351\235\242\345\222\214\350\275\246\350\276\206\346\230\276\347\244\272\343\200\202\345\205\263\351\227\255\346\227\266\357\274\214\345\211\215\346\226\271\347\211\251\344\275\223\344\274\232\351\201\256\346\214\241\350\256\276\350\256\241\347\272\277\343\200\202"}};
+inline constexpr Message UiHintCycleWorldOverlayDetailNow0{{"Choose what the world view draws (now: {0}; {1}).", "\351\200\211\346\213\251\344\270\226\347\225\214\350\247\206\345\233\276\346\230\276\347\244\272\347\232\204\345\206\205\345\256\271\357\274\210\345\275\223\345\211\215\344\270\272 {0}\357\274\233{1}\357\274\211\343\200\202"}};
 inline constexpr Message UiHintShowOrHideTheSurveySlip{{"Show or hide the survey slip HUD ({0}).", "\346\230\276\347\244\272\346\210\226\351\232\220\350\227\217\346\265\213\351\207\217\345\215\225 HUD\357\274\210{0}\357\274\211\343\200\202"}};
 inline constexpr Message UiHintOpenMultiplayerGroupOwnersPanel0{{"Open multiplayer group owners panel ({0}).", "\346\211\223\345\274\200\345\244\232\344\272\272\347\273\204\346\211\200\346\234\211\350\200\205\351\235\242\346\235\277\357\274\210{0}\357\274\211\343\200\202"}};
 inline constexpr Message UiHintStartOrStopSDTracking{{"Start or stop S&D tracking ({0}) on the selected project road. The blade can move immediately. Game Hold Grade takes priority.", "\345\234\250\346\211\200\351\200\211\351\241\271\347\233\256\351\201\223\350\267\257\344\270\212\345\220\257\345\212\250\346\210\226\345\201\234\346\255\242 S&D \350\267\237\350\270\252\357\274\210{0}\357\274\211\343\200\202\351\223\262\345\210\200\345\217\257\350\203\275\347\253\213\345\215\263\347\247\273\345\212\250\343\200\202\346\270\270\346\210\217 Hold Grade \344\274\230\345\205\210\343\200\202"}};
@@ -2708,7 +2708,7 @@ inline constexpr Message PropSavedName{{"{0}: {1}{2}", "{0}\357\274\232{1}{2}"}}
 inline constexpr Message PropSavedGrade{{"{0}: {1} ({2}%){3}", "{0}\357\274\232{1}\357\274\210{2}%\357\274\211{3}"}};
 inline constexpr Message PropEdited{{" [edited]", "\357\274\273\345\267\262\347\274\226\350\276\221\357\274\275"}};
 inline constexpr Message PropRampName{{"ramp", "\345\235\241\351\201\223"}};
-inline constexpr Message PropBakeHint{{"Bake this road's curves and banks into a pad of grade sticks in a free colour ({0}).", "\344\275\277\347\224\250\347\251\272\351\227\262\351\242\234\350\211\262\357\274\214\345\260\206\346\255\244\351\201\223\350\267\257\347\232\204\346\233\262\347\272\277\345\222\214\350\266\205\351\253\230\347\203\230\347\204\231\344\270\272\346\225\264\345\271\263\346\241\251\347\202\271\345\234\272\345\235\252\357\274\210{0}\357\274\211\343\200\202"}};
+inline constexpr Message PropBakeHint{{"Preview this road's curves and banks as a game pad in a free colour ({0}). Nothing is planted until you confirm.", "\344\275\277\347\224\250\347\251\272\351\227\262\351\242\234\350\211\262\357\274\214\345\260\206\346\255\244\351\201\223\350\267\257\347\232\204\346\233\262\347\272\277\345\222\214\350\266\205\351\253\230\351\242\204\350\247\210\344\270\272\346\270\270\346\210\217\345\234\272\345\235\252\357\274\210{0}\357\274\211\343\200\202\347\241\256\350\256\244\344\271\213\345\211\215\344\270\215\344\274\232\346\224\276\347\275\256\344\273\273\344\275\225\346\241\251\343\200\202"}};
 inline constexpr Message PropOlder{{"{0} older file{1} hidden (ALL FILES lists them)", "\345\267\262\351\232\220\350\227\217 {0} \344\270\252\350\276\203\346\227\251\347\232\204\346\226\207\344\273\266\357\274\210\347\202\271\345\207\273\342\200\234\345\205\250\351\203\250\346\226\207\344\273\266\342\200\235\346\237\245\347\234\213\357\274\211{1}"}};
 inline constexpr Message PropNewRoad{{"New {0} road", "\346\226\260\345\273\272 {0} \351\201\223\350\267\257"}};
 inline constexpr Message PropSelectedPoints{{"{0} selected points", "\345\267\262\351\200\211 {0} \344\270\252\347\202\271"}};
@@ -2746,16 +2746,64 @@ inline constexpr Message UiGuestBakeRunning{{"Guest bake in progress. Keep the m
 inline constexpr Message UiGuestBakeUnresolved{{"Bake outcome unknown. Check with the host and reload the site before another bake.", "\347\203\230\347\204\231\347\273\223\346\236\234\346\234\252\347\237\245\343\200\202\350\257\267\345\205\210\344\270\216\344\270\273\346\234\272\346\240\270\345\256\236\345\271\266\351\207\215\346\226\260\345\212\240\350\275\275\345\267\245\345\234\260\357\274\214\345\206\215\346\254\241\347\203\230\347\204\231\343\200\202"}};
 inline constexpr Message UiGuestBakeFollowing{{"Turn off Auto sync and close the shared design before baking.", "\347\203\230\347\204\231\345\211\215\350\257\267\345\205\263\351\227\255\350\207\252\345\212\250\345\220\214\346\255\245\345\271\266\351\200\200\345\207\272\345\205\261\344\272\253\350\256\276\350\256\241\343\200\202"}};
 inline constexpr Message UiGuestBakeUnavailable{{"Guest bake unavailable. Check the live Game stakes and your session.", "\350\256\277\345\256\242\347\203\230\347\204\231\344\270\215\345\217\257\347\224\250\343\200\202\350\257\267\346\243\200\346\237\245\345\256\236\346\227\266\346\270\270\346\210\217\346\241\251\345\222\214\345\275\223\345\211\215\344\274\232\350\257\235\343\200\202"}};
+inline constexpr Message LayerLines{{"Lines", "\350\277\236\347\272\277"}};
+inline constexpr Message LayerLinesTip{{"Straight design lines between points. Turn off to see curves and grades alone. Points and labels stay.", "\347\202\271\344\271\213\351\227\264\347\232\204\350\256\276\350\256\241\347\233\264\347\272\277\343\200\202\345\205\263\351\227\255\345\220\216\345\217\257\345\215\225\347\213\254\346\237\245\347\234\213\346\233\262\347\272\277\345\222\214\345\235\241\345\272\246\343\200\202\347\202\271\345\222\214\346\240\207\347\255\276\344\273\215\344\274\232\346\230\276\347\244\272\343\200\202"}};
+inline constexpr Message HintDetailModes{{"Road only shows cut and fill on the road. Alignment only shows its centreline. Focus labels just your selection.", "\342\200\234\344\273\205\351\201\223\350\267\257\342\200\235\346\230\276\347\244\272\350\267\257\351\235\242\346\214\226\345\241\253\343\200\202\342\200\234\344\273\205\347\272\277\345\275\242\342\200\235\346\230\276\347\244\272\351\201\223\350\267\257\344\270\255\345\277\203\347\272\277\343\200\202\342\200\234\344\270\223\346\263\250\342\200\235\345\217\252\344\270\272\346\211\200\351\200\211\345\206\205\345\256\271\346\230\276\347\244\272\346\240\207\347\255\276\343\200\202"}};
+inline constexpr Message SettingCoverageWait{{"Coverage wait", "\350\256\276\350\256\241\351\235\242\344\270\242\345\244\261\347\255\211\345\276\205\346\227\266\351\227\264"}};
+inline constexpr Message SettingCoverageWaitTip{{"Seconds S&D tracking waits for the blade to return to the road (5 to 60, default 5). Tracking then resumes by itself, so keep it short unless you need time to turn.", "\351\223\262\345\210\200\347\246\273\345\274\200\351\201\223\350\267\257\345\220\216\357\274\214S&D \350\267\237\350\270\252\347\255\211\345\276\205\345\205\266\350\277\224\345\233\236\347\232\204\347\247\222\346\225\260\357\274\2105 \350\207\263 60\357\274\214\351\273\230\350\256\244 5\357\274\211\343\200\202\350\277\224\345\233\236\345\220\216\350\267\237\350\270\252\344\274\232\350\207\252\345\212\250\346\201\242\345\244\215\357\274\214\345\233\240\346\255\244\351\231\244\351\235\236\351\234\200\350\246\201\346\227\266\351\227\264\346\216\211\345\244\264\357\274\214\345\220\246\345\210\231\350\257\267\344\277\235\346\214\201\350\276\203\347\237\255\343\200\202"}};
+inline constexpr Message UiNoticeCoverageDidNotReturn{{"S&D off. Coverage did not return in time.", "S&D \345\267\262\345\205\263\351\227\255\343\200\202\351\223\262\345\210\200\346\234\252\345\217\212\346\227\266\350\277\224\345\233\236\350\256\276\350\256\241\351\235\242\343\200\202"}};
+inline constexpr Message UiKeysAddPointHere{{"add to the last road or pad", "\345\234\250\344\270\212\346\254\241\347\274\226\350\276\221\347\232\204\351\201\223\350\267\257\346\210\226\345\234\272\345\235\252\344\270\212\345\212\240\347\202\271"}};
+inline constexpr Message UiNoticeAddPointLeaveMachine{{"Leave the machine to add a point where you stand.", "\350\257\267\345\205\210\347\246\273\345\274\200\350\275\246\350\276\206\357\274\214\345\206\215\345\234\250\347\253\231\347\253\213\345\244\204\346\267\273\345\212\240\347\202\271\343\200\202"}};
+inline constexpr Message UiNoticeAddPointNoElement{{"Edit or select a road or pad first.", "\350\257\267\345\205\210\347\274\226\350\276\221\346\210\226\351\200\211\346\213\251\351\201\223\350\267\257\346\210\226\345\234\272\345\235\252\343\200\202"}};
+inline constexpr Message UiNoticeAddPointBaked{{"That colour is a baked pad. Select a road or pad to add to.", "\350\257\245\351\242\234\350\211\262\346\230\257\347\203\230\347\204\231\345\234\272\345\235\252\343\200\202\350\257\267\351\200\211\346\213\251\350\246\201\346\267\273\345\212\240\347\202\271\347\232\204\351\201\223\350\267\257\346\210\226\345\234\272\345\235\252\343\200\202"}};
+inline constexpr Message UiRadialBakeRoad{{"Bake road", "\347\203\230\347\204\231\351\201\223\350\267\257"}};
+inline constexpr Message UiRadialReleaseToPreviewBake{{"Road tools 2/2   Release to preview a bake", "\351\201\223\350\267\257\345\267\245\345\205\267 2/2   \346\235\276\345\274\200\351\242\204\350\247\210\347\203\230\347\204\231"}};
+inline constexpr Message UiRadialAimAtRoadToBake{{"Aim at a road point to bake", "\350\257\267\345\257\271\345\207\206\350\246\201\347\203\230\347\204\231\347\232\204\351\201\223\350\267\257\347\202\271"}};
+inline constexpr Message UiRadialGuestsBakeFromPads{{"Guests bake from Pads on the map", "\350\256\277\345\256\242\350\257\267\345\234\250\345\234\260\345\233\276\347\232\204\342\200\234\345\234\272\345\235\252\342\200\235\344\270\255\347\203\230\347\204\231"}};
+inline constexpr Message WheelBake{{"Preview a bake of {0}", "\351\242\204\350\247\210 {0} \347\232\204\347\203\230\347\204\231"}};
+inline constexpr Message UiNoticeBakeSelectRoadPoint{{"Select a road point before baking.", "\347\203\230\347\204\231\345\211\215\350\257\267\351\200\211\346\213\251\344\270\200\344\270\252\351\201\223\350\267\257\347\202\271\343\200\202"}};
+inline constexpr Message UiNoticeBakeThisIsAPad{{"This is a pad. Use Pads on the map to bake it.", "\350\277\231\346\230\257\345\234\272\345\235\252\343\200\202\350\257\267\345\234\250\345\234\260\345\233\276\347\232\204\342\200\234\345\234\272\345\235\252\342\200\235\344\270\255\347\203\230\347\204\231\343\200\202"}};
+inline constexpr Message UiNoticeBakeWaitStakeChanges{{"Wait for the current stake changes to finish.", "\350\257\267\347\255\211\345\276\205\345\275\223\345\211\215\347\232\204\346\241\251\347\202\271\346\233\264\346\224\271\345\256\214\346\210\220\343\200\202"}};
+inline constexpr Message UiNoticeBakeSoloOnly{{"Baking S&D points to game stakes is solo only.", "\344\273\205\345\215\225\344\272\272\346\250\241\345\274\217\345\217\257\345\260\206 S&D \347\202\271\347\203\230\347\204\231\344\270\272\346\270\270\346\210\217\346\241\251\343\200\202"}};
+inline constexpr Message UiNoticeBakeWaitProject{{"Wait for the S&D project to load before baking.", "\350\257\267\347\255\211\345\276\205 S&D \351\241\271\347\233\256\345\212\240\350\275\275\345\256\214\346\210\220\345\220\216\345\206\215\347\203\230\347\204\231\343\200\202"}};
+inline constexpr Message UiMapHowBakingWorks{{"How baking works", "\347\203\230\347\204\231\350\257\264\346\230\216"}};
+inline constexpr Message UiMapBakeHelpPreview{{"1. Preview. Check the shaded area, colour and stake count. Nothing is planted yet.", "1. \351\242\204\350\247\210\343\200\202\346\243\200\346\237\245\347\235\200\350\211\262\345\214\272\345\237\237\343\200\201\351\242\234\350\211\262\345\222\214\346\241\251\346\225\260\343\200\202\346\255\244\346\227\266\345\260\232\346\234\252\346\224\276\347\275\256\344\273\273\344\275\225\346\241\251\343\200\202"}};
+inline constexpr Message UiMapBakeHelpConfirm{{"2. Confirm bake. S&D plants stakes along both road edges in that colour. Your road stays unchanged.", "2. \347\241\256\350\256\244\347\203\230\347\204\231\343\200\202S&D \344\274\232\347\224\250\350\257\245\351\242\234\350\211\262\346\262\277\351\201\223\350\267\257\344\270\244\344\276\247\350\276\271\347\274\230\346\224\276\347\275\256\346\241\251\343\200\202\345\216\237\351\201\223\350\267\257\344\277\235\346\214\201\344\270\215\345\217\230\343\200\202"}};
+inline constexpr Message UiMapBakeHelpCheck{{"3. Check. Close the map, select the new colour in Dirt Town and compare its grade grid before using Hold Grade.", "3. \346\243\200\346\237\245\343\200\202\345\205\263\351\227\255\345\234\260\345\233\276\357\274\214\345\234\250 Dirt Town \344\270\255\351\200\211\346\213\251\346\226\260\351\242\234\350\211\262\357\274\214\345\205\210\346\240\270\345\257\271\345\235\241\345\272\246\347\275\221\346\240\274\357\274\214\345\206\215\344\275\277\347\224\250 Hold Grade\343\200\202"}};
+inline constexpr Message UiMapBakeHelpGuest{{"4. Compare. Ask the host to confirm the pad before anyone grades.", "4. \346\240\270\345\257\271\343\200\202\346\225\264\345\271\263\345\211\215\350\257\267\344\270\273\346\234\272\347\241\256\350\256\244\350\257\245\345\234\272\345\235\252\343\200\202"}};
+inline constexpr Message UiMapBakeHelpRedo{{"4. Redo. A bake does not follow later road changes. Undo it, adjust the road and bake again.", "4. \351\207\215\345\201\232\343\200\202\347\203\230\347\204\231\345\220\216\347\232\204\345\234\272\345\235\252\344\270\215\344\274\232\351\232\217\351\201\223\350\267\257\346\233\264\346\224\271\343\200\202\350\257\267\346\222\244\351\224\200\347\203\230\347\204\231\357\274\214\350\260\203\346\225\264\351\201\223\350\267\257\345\220\216\351\207\215\346\226\260\347\203\230\347\204\231\343\200\202"}};
+inline constexpr Message UiMapBakeCardConfirm{{"Confirm bake plants these stakes in the empty colour. Your design stays unchanged. Then select that colour for Hold Grade.", "\347\241\256\350\256\244\347\203\230\347\204\231\345\220\216\357\274\214\344\274\232\347\224\250\347\251\272\351\227\262\351\242\234\350\211\262\346\224\276\347\275\256\350\277\231\344\272\233\346\241\251\343\200\202\350\256\276\350\256\241\344\277\235\346\214\201\344\270\215\345\217\230\343\200\202\351\232\217\345\220\216\350\257\267\351\200\211\346\213\251\350\257\245\351\242\234\350\211\262\344\275\277\347\224\250 Hold Grade\343\200\202"}};
+inline constexpr Message UiNoticeGuestBakeNoColour{{"Guest bake: ask the host for an empty, unlocked colour.", "\350\256\277\345\256\242\347\203\230\347\204\231\357\274\232\350\257\267\344\270\273\346\234\272\346\217\220\344\276\233\344\270\200\344\270\252\347\251\272\351\227\262\344\270\224\346\234\252\351\224\201\345\256\232\347\232\204\351\242\234\350\211\262\343\200\202"}};
+inline constexpr Message UiNoticeGuestBakeNoStakes{{"Guest bake: live stakes unavailable. Check your session.", "\350\256\277\345\256\242\347\203\230\347\204\231\357\274\232\346\227\240\346\263\225\350\257\273\345\217\226\345\256\236\346\227\266\346\241\251\347\202\271\343\200\202\350\257\267\346\243\200\346\237\245\345\275\223\345\211\215\344\274\232\350\257\235\343\200\202"}};
+inline constexpr Message UiNoticeGuestBakeLimit{{"Guest bake needs an open road or section up to 40 m and 24 pad stakes", "\350\256\277\345\256\242\347\203\230\347\204\231\351\234\200\350\246\201\344\270\215\351\227\255\345\220\210\347\232\204\351\201\223\350\267\257\346\210\226\350\267\257\346\256\265\357\274\214\351\225\277\345\272\246\344\270\215\350\266\205\350\277\207 40 m\357\274\214\345\234\272\345\235\252\346\241\251\344\270\215\350\266\205\350\277\207 24 \344\270\252"}};
+inline constexpr Message UiNoticeGuestBakeChangedStakes{{"Guest bake: stakes changed or unavailable. Preview again in Pads.", "\350\256\277\345\256\242\347\203\230\347\204\231\357\274\232\346\241\251\347\202\271\345\267\262\346\233\264\346\224\271\346\210\226\344\270\215\345\217\257\347\224\250\343\200\202\350\257\267\345\234\250\342\200\234\345\234\272\345\235\252\342\200\235\344\270\255\351\207\215\346\226\260\351\242\204\350\247\210\343\200\202"}};
+inline constexpr Message UiNoticeGuestBakeRange{{"Guest bake: a pad stake is outside the game's range.", "\350\256\277\345\256\242\347\203\230\347\204\231\357\274\232\346\234\211\345\234\272\345\235\252\346\241\251\350\266\205\345\207\272\346\270\270\346\210\217\345\205\201\350\256\270\350\214\203\345\233\264\343\200\202"}};
+inline constexpr Message UiNoticeGuestBakeChanged{{"Guest bake changed. Preview again in Pads", "\350\256\277\345\256\242\347\203\230\347\204\231\345\206\205\345\256\271\345\267\262\346\233\264\346\224\271\343\200\202\350\257\267\345\234\250\342\200\234\345\234\272\345\235\252\342\200\235\344\270\255\351\207\215\346\226\260\351\242\204\350\247\210"}};
+inline constexpr Message UiNoticeGuestBakeOpenPads{{"Open Pads on the map to preview a guest bake and confirm the destination.", "\350\257\267\345\234\250\345\234\260\345\233\276\344\270\255\346\211\223\345\274\200\342\200\234\345\234\272\345\235\252\342\200\235\357\274\214\351\242\204\350\247\210\350\256\277\345\256\242\347\203\230\347\204\231\345\271\266\347\241\256\350\256\244\347\233\256\346\240\207\351\242\234\350\211\262\343\200\202"}};
+inline constexpr Message GuestBakeProgress{{"Guest bake: {0}/{1} stakes observed", "\350\256\277\345\256\242\347\203\230\347\204\231\357\274\232\345\267\262\347\241\256\350\256\244 {0}/{1} \344\270\252\346\241\251"}};
+inline constexpr Message GuestBakeWaiting{{"Guest bake: waiting to plant {0} stakes", "\350\256\277\345\256\242\347\203\230\347\204\231\357\274\232\347\255\211\345\276\205\346\224\276\347\275\256 {0} \344\270\252\346\241\251"}};
+inline constexpr Message GuestBakeStopped{{"Guest bake: {0} ({1}/{2} stakes observed)", "\350\256\277\345\256\242\347\203\230\347\204\231\357\274\232{0}\357\274\210\345\267\262\347\241\256\350\256\244 {1}/{2} \344\270\252\346\241\251\357\274\211"}};
+inline constexpr Message UiBakeGuestInterrupted{{"Interrupted. Check for partial or late placements", "\345\267\262\344\270\255\346\226\255\343\200\202\350\257\267\346\243\200\346\237\245\346\230\257\345\220\246\346\234\211\351\203\250\345\210\206\346\224\276\347\275\256\346\210\226\345\273\266\350\277\237\346\224\276\347\275\256\347\232\204\346\241\251"}};
+inline constexpr Message UiBakeGuestChanged{{"Stakes changed or unavailable. Check for partial placements", "\346\241\251\347\202\271\345\267\262\346\233\264\346\224\271\346\210\226\344\270\215\345\217\257\347\224\250\343\200\202\350\257\267\346\243\200\346\237\245\346\230\257\345\220\246\346\234\211\351\203\250\345\210\206\346\224\276\347\275\256\347\232\204\346\241\251"}};
+inline constexpr Message UiBakeGuestDone{{"Pad observed", "\345\234\272\345\235\252\345\267\262\347\241\256\350\256\244"}};
+inline constexpr Message UiBakeGuestConflict{{"Conflict. Check for partial placements", "\345\217\221\347\224\237\345\206\262\347\252\201\343\200\202\350\257\267\346\243\200\346\237\245\346\230\257\345\220\246\346\234\211\351\203\250\345\210\206\346\224\276\347\275\256\347\232\204\346\241\251"}};
+inline constexpr Message UiBakeGuestTimeout{{"Timed out. Outcome unknown. Check for partial or late placements", "\345\267\262\350\266\205\346\227\266\357\274\214\347\273\223\346\236\234\346\234\252\347\237\245\343\200\202\350\257\267\346\243\200\346\237\245\346\230\257\345\220\246\346\234\211\351\203\250\345\210\206\346\224\276\347\275\256\346\210\226\345\273\266\350\277\237\346\224\276\347\275\256\347\232\204\346\241\251"}};
+inline constexpr Message UiBakeGuestRefused{{"Locally refused. Check for partial placements", "\346\234\254\346\234\272\346\213\222\347\273\235\344\272\206\346\223\215\344\275\234\343\200\202\350\257\267\346\243\200\346\237\245\346\230\257\345\220\246\346\234\211\351\203\250\345\210\206\346\224\276\347\275\256\347\232\204\346\241\251"}};
 inline constexpr Message captions[] = {
     UiHelpAuto,
     UiHelpFixedLength,
     UiHelpVerticalR,
     UiRigSite,
+    UiMapBakeHelpPreview,
+    UiMapBakeHelpConfirm,
     UiCoop3Button,
     UiKeys3ButtonClearSelection,
     UiCard3ButtonDeselect,
     UiCard3ButtonSelect,
     UiKeys3ButtonSelectHoldRadial,
+    UiMapBakeHelpCheck,
+    UiMapBakeHelpGuest,
+    UiMapBakeHelpRedo,
     UiCoop5Button,
     UiKeys5ButtonClearSelection,
     UiCard5ButtonDeselect,
@@ -2785,6 +2833,7 @@ inline constexpr Message captions[] = {
     UiRadialAfter,
     UiWheelAimAtAGameStakeFirst,
     UiRadialAimAtAGameStakeOr,
+    UiRadialAimAtRoadToBake,
     UiWheelAimAtAnSDPoint,
     UiRadialAimAtAnSDPoint,
     UiOwnersAll,
@@ -2822,6 +2871,7 @@ inline constexpr Message captions[] = {
     UiBakeBakeNeedsPointsFromOneElement,
     UiGuestBakeUnresolved,
     UiRejectBakeRefusedSeeTheMapBanner,
+    UiRadialBakeRoad,
     UiMapBakeRoadwaySection,
     UiMapBakeRoadwayToGamePad,
     UiNoticeBakeStoppedNoSticksPlanted,
@@ -2831,6 +2881,7 @@ inline constexpr Message captions[] = {
     UiSayBakeSelectAStickOfA,
     UiNoticeBakedAnSDPadTo,
     UiActionsBakedPad,
+    UiNoticeBakeSoloOnly,
     UiRadialBank,
     UiSayBankEnterAnAngleFrom0,
     UiNoticeBankSelectARoadStickWith,
@@ -2940,12 +2991,14 @@ inline constexpr Message captions[] = {
     UiNoticeCloseToolCalibrationBeforeStartingTracking,
     UiRejectClosedChainIntoALoop,
     UiOtherConfirmBake,
+    UiMapBakeCardConfirm,
     UiMapConfirmCopy,
     UiActionsConfirmDeleteThisElement,
     UiMapConfirmOrCancelTheCurrentPreview,
     UiActionsConfirmPlant,
     UiMapConfirmToSwitchToGameStakes,
     UiMapConfirmWithin30SToPlant,
+    UiBakeGuestConflict,
     UiMapConnect,
     UiRejectConnectSticks,
     UiMapConnectTheSelectedStickToAnother,
@@ -2973,7 +3026,6 @@ inline constexpr Message captions[] = {
     UiSayCouldNotSaveTheRadialMouse,
     UiMapCreateSDPad,
     UiMapCreateASeparateSDRoad,
-    UiMapCreateASeparateReadOnlyS,
     UiHelpCtrlClickTogglesPointsShiftDrag,
     UiMapCtrlClickTwoEndsOnOne,
     UiPassCurrentPassInWorldCyan,
@@ -3036,6 +3088,7 @@ inline constexpr Message captions[] = {
     UiImportExportedDesignsShareFolder,
     UiBakeEachElementNeedsItsOwnGame,
     UiBakeEdgePairsCannotFitTheStake,
+    UiNoticeAddPointNoElement,
     UiSayEditingWorksOnTheGameS,
     UiRejectElementAlreadyInUse,
     UiRejectElementSelectionChanged,
@@ -3102,8 +3155,15 @@ inline constexpr Message captions[] = {
     UiRejectGradePutsAHeightOutsideThe,
     UiNoticeGradeRoadNeedsARoadOf,
     UiOtherGradeWithDirtTown,
+    UiNoticeGuestBakeChanged,
     UiGuestBakeRunning,
+    UiNoticeGuestBakeLimit,
     UiGuestBakeUnavailable,
+    UiNoticeGuestBakeRange,
+    UiNoticeGuestBakeNoColour,
+    UiNoticeGuestBakeNoStakes,
+    UiNoticeGuestBakeChangedStakes,
+    UiRadialGuestsBakeFromPads,
     UiTrackHard,
     UiExtraHeight,
     UiMapHide,
@@ -3124,6 +3184,7 @@ inline constexpr Message captions[] = {
     UiOwnersHost,
     UiOwnersHostPermissionsUnknownNoValidSnapshot,
     UiSayHoverMoveToPreviewTheDestination,
+    UiMapHowBakingWorks,
     UiImportImportFolder,
     UiNoticeImportRefusedTheLiveSticksAre,
     UiNoticeImportRefusedTheLiveSticksChanged,
@@ -3144,6 +3205,7 @@ inline constexpr Message captions[] = {
     UiInspectorInputs,
     UiOtherInsufficientLengthForPadTransition,
     UiExtraInteriorDiamond,
+    UiBakeGuestInterrupted,
     UiReaderInvalidElementDisplayColour,
     UiReaderInvalidFeatureHeader,
     UiReaderInvalidForkAttachment,
@@ -3196,6 +3258,7 @@ inline constexpr Message captions[] = {
     UiImportLast7Days,
     UiInspectorLastF8,
     UiRejectLeaveAtLeastTwoSticksOn,
+    UiNoticeAddPointLeaveMachine,
     UiMapLeftClickOnOpenGroundTo,
     UiRadialLegWidth,
     UiWheelLegWidthNeedsARoadPoint,
@@ -3215,6 +3278,7 @@ inline constexpr Message captions[] = {
     UiImportListYourOwnExportedDesignsIn,
     UiOwnersLiveHostRulesCheckingOff,
     UiOwnersLiveHostRulesCheckingOn,
+    UiBakeGuestRefused,
     UiMapLoopRoad,
     UiNoticeLoopRoadsWorkOnTheGame,
     UiNoticeLoopUnavailableWhileManualPathIs,
@@ -3325,6 +3389,7 @@ inline constexpr Message captions[] = {
     UiTrackOnGrade,
     UiCoopOnlyTheHostCanEditGame,
     UiMapOnlyTheHostCanPlantChoose,
+    UiNoticeGuestBakeOpenPads,
     UiMapOpenPadsToShareTheDesign,
     UiImportOpenFolder,
     UiMapOpenLoop,
@@ -3358,6 +3423,7 @@ inline constexpr Message captions[] = {
     UiNoticePadDetachedOriginalRoadElevationsRestored,
     UiOtherPadFaceExceedsTransitionGrade,
     UiMapPadMaxEdgeSettingsSlopesPad,
+    UiBakeGuestDone,
     UiRejectPadTransitionSelectionChanged,
     UiMapPadsV,
     UiBakePadsOverlapAtJoinsSelectEach,
@@ -3389,6 +3455,7 @@ inline constexpr Message captions[] = {
     UiMapPrev,
     UiRejectPreviewSearchLimitReached,
     UiRejectPreviewTheRoadContinuationAgain,
+    UiMapPreviewThisRoadAsAGamePad,
     UiPassPrevious,
     UiOtherProjectOnly,
     UiActionsPurple,
@@ -3477,6 +3544,7 @@ inline constexpr Message captions[] = {
     UiRadialRoadTools22AimAt,
     UiRadialRoadTools22ReleaseTo,
     UiRadialRoadTools22ReleaseToMore,
+    UiRadialReleaseToPreviewBake,
     UiRadialRoadTools22ReleaseToMoreMore,
     UiRadialRoadTools22ScrollIn,
     UiRadialRoadTools22ScrollUp,
@@ -3500,6 +3568,7 @@ inline constexpr Message captions[] = {
     UiNoticeSDContourTrackingOff,
     UiNoticeSDCouldNotConnectTo,
     UiMapSDKeepsPointOrderClose,
+    UiNoticeCoverageDidNotReturn,
     UiNoticeSDPointsCurrentlyRequireSolo,
     UiCardSDPointsSelectedGameStake,
     UiImportSDProjectClickAddTo,
@@ -3535,6 +3604,7 @@ inline constexpr Message captions[] = {
     UiNoticeSelectAPointOnAnS,
     UiRejectSelectARoadForTheRamp,
     UiMapSelectARoadOrPadOn,
+    UiNoticeBakeSelectRoadPoint,
     UiRejectSelectARoadToBake,
     UiRejectSelectARoadWithRingsAnd,
     UiNoticeSelectAStakeFirstNextNearest,
@@ -3604,6 +3674,7 @@ inline constexpr Message captions[] = {
     UiNoticeSplitRefusedGuest,
     UiNoticeSplitRefusedCannotPreserveManualPath,
     UiMapSplitRoadMoveLaterSticks,
+    UiBakeGuestChanged,
     UiPassStartFt,
     UiPassStartM,
     UiExtraStartARampFromHere,
@@ -3655,6 +3726,7 @@ inline constexpr Message captions[] = {
     UiActionsTeal,
     UiTrackBoomTip,
     UiTrackTestedHeight,
+    UiNoticeAddPointBaked,
     UiBakeTheSDSelectionChangedChoose,
     UiPropsTheBendSRadiusToThe,
     UiNoticeTheBladeNeedsOneContinuousRoad,
@@ -3679,12 +3751,14 @@ inline constexpr Message captions[] = {
     UiBakeTheStripNeedsTwoCompleteEdge,
     UiMapThisColourHasNoSticksThe,
     UiImportThisFileWasMadeOnOther,
+    UiNoticeBakeThisIsAPad,
     UiMapThisIsAlreadyAGamePad,
     UiRejectThisPadTransitionHasChanged,
     UiRejectThisPointHasNoFork,
     UiRejectThisRoadAlreadyJoinsThePad,
     UiRejectThisToolIsUnavailableInThe,
     UiMapTidyUnloop,
+    UiBakeGuestTimeout,
     UiTrackTipOutCentreTheBucket,
     UiMapToGround,
     UiMapToRoad,
@@ -3729,6 +3803,8 @@ inline constexpr Message captions[] = {
     UiPropsWholeRoadWidthM,
     UiSurveyWorldOverlay,
     UiTrackWaitForControlOfYourCharacter,
+    UiNoticeBakeWaitProject,
+    UiNoticeBakeWaitStakeChanges,
     UiMapWaitingForLiveGameStakes,
     UiOwnersWaitingForYourPlayerNumber,
     UiMapWorld,
@@ -3749,8 +3825,8 @@ inline constexpr Message captions[] = {
     UiTrackAbove,
     UiKeysAddASharedDesign,
     UiHelpAddBoxEitherWay,
+    UiKeysAddPointHere,
     UiPropsAppliedCheck,
-    UiKeysBakeBankToAPad,
     UiTrackBelow,
     UiHelpBendBank05045,
     UiHelpBendBank05045More,
@@ -3884,6 +3960,7 @@ inline constexpr Message captions[] = {
     UiSurveyPointsDepth,
     UiSurveyPointsSeeThrough,
     UiSurveyPointsOnly,
+    UiKeysPreviewARoadBake,
     UiKeysPreviousMachineSolo,
     UiKeysPreviousPoint,
     UiKeysPreviousStake,

@@ -31,7 +31,10 @@ enum class Stop { None, Native, Manual, Coverage, Seat, Timeout, Pose, Centre, P
 inline double BladeTipAllowance(double width) {
     return std::clamp(.30 * width, 1.25, junction::Road::kMaxTipMargin);
 }
-inline constexpr uint64_t kCoverageWaitMs = 5000;
+// How long a blade may stay off the surface before tracking lets go. Tracking resumes
+// by itself within this time, so it stays bounded.
+inline constexpr double kMinCoverageWaitS = 5, kMaxCoverageWaitS = 60;
+inline std::atomic<uint64_t> coverageWaitMs{5000}; // settings_spec::Values::coverageWaitS
 inline constexpr unsigned kReturnTicks = 8;
 inline constexpr unsigned kTimeoutTicks = 75;
 // Buckets stay armed during swings. Only scripted machines can power a return to grade.
@@ -420,7 +423,7 @@ inline bool Measure(Session& s, Demand& cmd) {
                 s.Cancel(trial::Target(*s.run,edge.x,edge.z,&centre) ? Stop::Coverage : Stop::Centre);
                 return false;
             }
-            s.coverageDeadlineMs = now + kCoverageWaitMs;
+            s.coverageDeadlineMs = now + coverageWaitMs;
             s.returning.stable=0;
             s.bladeWarning.Lost();
             s.offSince=0; s.lift=0; s.tilt=0;

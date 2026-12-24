@@ -470,7 +470,7 @@ QtyTint = { source = "Cut/fill", text = "挖填方" }
 QtyTintTip = { source = "Tint the design by cut / fill: red = cut (ground above design), blue = fill. Layers > CUT/FILL has the shading, vs original and C/F lines.", text = "按挖填方给设计着色。红色表示需挖（地面高于设计标高），蓝色表示需填。在“图层 > 挖填方”中可选择着色方式、切换到原始地面或显示挖填等值线。" }
 QtyGroup = { source = "CUT/FILL", text = "挖填方" }
 QtyLayer = { source = "Cut / fill", text = "挖填方" }
-QtyLayerTip = { source = "Tint the design: red = cut (ground above design), blue = fill.", text = "给设计着色。红色表示需挖（地面高于设计标高），蓝色表示需填。" }
+QtyLayerTip = { source = "Tint the design by the work left. Red = cut, ground above the design. Blue = fill, ground below it. Green = on grade.", text = "按剩余工作量给设计着色。红色表示需挖，地面高于设计标高。蓝色表示需填，地面低于设计标高。绿色表示已达到设计标高。" }
 QtyVsOriginal = { source = "vs original", text = "对比原始地面" }
 QtyVsNow = { source = "vs now", text = "对比当前地面" }
 QtyCompareTip = { source = "Cut / fill against the ground as it is now, or against the original ground captured when the site first loaded.", text = "选择以当前地面或首次加载场地时记录的原始地面为基准计算挖填方。" }
@@ -1022,7 +1022,7 @@ UiMapCreateASeparateSDRoad = { source = "Create a separate S&D road with a point
 UiMapSwapNext = { source = "Swap next", text = "与下一点交换" }
 UiMapSwapTheSelectedPointWithThe = { source = "Swap the selected point with the next point on the loop.", text = "将选中点与环路上的下一点交换。" }
 UiMapBakeBank = { source = "Bake bank", text = "烘焙超高" }
-UiMapCreateASeparateReadOnlyS = { source = "Create a separate read-only S&D pad along this road.", text = "沿此道路新建独立的只读 S&D 场坪。" }
+UiMapPreviewThisRoadAsAGamePad = { source = "Preview this road as a game pad. Nothing is planted until you confirm.", text = "将此道路预览为游戏场坪。确认之前不会放置任何桩。" }
 UiMapCurveSticks = { source = "Curve sticks", text = "曲线标桩" }
 UiMapTidyUnloop = { source = "Tidy / unloop", text = "整理 / 断开环路" }
 UiMapManualPathIsOnUseConnect = { source = "Manual path is on. Use Connect to close a manual road.", text = "手动路径已开启。请用“连接”闭合手动道路。" }
@@ -1232,7 +1232,7 @@ UiKeysRedo = { source = "redo", text = "重做" }
 UiKeysBendRadiusBigger = { source = "bend radius bigger", text = "增大弯道半径" }
 UiKeysBendRadiusSmaller = { source = "bend radius smaller", text = "减小弯道半径" }
 UiKeysSticksOnEveryRing = { source = "sticks on every ring", text = "在每个圆环放置标桩" }
-UiKeysBakeBankToAPad = { source = "bake bank to a pad", text = "将超高烘焙为场坪" }
+UiKeysPreviewARoadBake = { source = "preview a road bake", text = "预览道路烘焙" }
 UiKeysLoopRoadOnTidy = { source = "loop road on / tidy", text = "闭合道路 / 整理" }
 UiKeysLoopSwapWithNext = { source = "loop: swap with next", text = "环路：与下一点交换" }
 UiKeysExportShareFile = { source = "export / share file", text = "导出 / 分享文件" }
@@ -1525,8 +1525,8 @@ UiHintMoveSelectedStickToWhereYou = { source = "Move selected stick to where you
 UiHintGradeTheRoadOrMarkedStretch = { source = "Grade the road or marked stretch to an even slope ({0}).", text = "将道路或标记路段调为均匀坡度（{0}）。" }
 UiHintGradeRoadOrMarkedRampStretch = { source = "Grade road (or marked ramp stretch) to an even slope ({0}).", text = "将道路或标记的坡道段调为均匀坡度（{0}）。" }
 UiHintShowOrHideTheDesignIn = { source = "Show or hide the design in the world ({0}).", text = "在世界中显示或隐藏设计（{0}）。" }
-UiHintToggleWorldOverlayBetweenDepthTested = { source = "Toggle world overlay between depth-tested and see-through ({0}).", text = "切换世界叠加层的深度测试和透视模式（{0}）。" }
-UiHintCycleWorldOverlayDetailNow0 = { source = "Cycle world overlay detail (now: {0}; {1}).", text = "切换世界叠加层细节（当前：{0}；{1}）。" }
+UiHintSeeThrough = { source = "See-through ({0}). On: design lines show through ground and machines. Off: anything in front hides them.", text = "透视模式（{0}）。开启时，设计线会透过地面和车辆显示。关闭时，前方物体会遮挡设计线。" }
+UiHintCycleWorldOverlayDetailNow0 = { source = "Choose what the world view draws (now: {0}; {1}).", text = "选择世界视图显示的内容（当前为 {0}；{1}）。" }
 UiHintShowOrHideTheSurveySlip = { source = "Show or hide the survey slip HUD ({0}).", text = "显示或隐藏测量单 HUD（{0}）。" }
 UiHintOpenMultiplayerGroupOwnersPanel0 = { source = "Open multiplayer group owners panel ({0}).", text = "打开多人组所有者面板（{0}）。" }
 UiHintStartOrStopSDTracking = { source = "Start or stop S&D tracking ({0}) on the selected project road. The blade can move immediately. Game Hold Grade takes priority.", text = "在所选项目道路上启动或停止 S&D 跟踪（{0}）。铲刀可能立即移动。游戏 Hold Grade 优先。" }
@@ -2737,7 +2737,7 @@ PropSavedName = { source = "{0}: {1}{2}", text = "{0}：{1}{2}" }
 PropSavedGrade = { source = "{0}: {1} ({2}%){3}", text = "{0}：{1}（{2}%）{3}" }
 PropEdited = { source = " [edited]", text = "［已编辑］" }
 PropRampName = { source = "ramp", text = "坡道" }
-PropBakeHint = { source = "Bake this road's curves and banks into a pad of grade sticks in a free colour ({0}).", text = "使用空闲颜色，将此道路的曲线和超高烘焙为整平桩点场坪（{0}）。" }
+PropBakeHint = { source = "Preview this road's curves and banks as a game pad in a free colour ({0}). Nothing is planted until you confirm.", text = "使用空闲颜色，将此道路的曲线和超高预览为游戏场坪（{0}）。确认之前不会放置任何桩。" }
 PropOlder = { source = "{0} older file{1} hidden (ALL FILES lists them)", text = "已隐藏 {0} 个较早的文件（点击“全部文件”查看）{1}" }
 PropNewRoad = { source = "New {0} road", text = "新建 {0} 道路" }
 PropSelectedPoints = { source = "{0} selected points", text = "已选 {0} 个点" }
@@ -2775,3 +2775,46 @@ UiGuestBakeRunning = { source = "Guest bake in progress. Keep the map open.", te
 UiGuestBakeUnresolved = { source = "Bake outcome unknown. Check with the host and reload the site before another bake.", text = "烘焙结果未知。请先与主机核实并重新加载工地，再次烘焙。" }
 UiGuestBakeFollowing = { source = "Turn off Auto sync and close the shared design before baking.", text = "烘焙前请关闭自动同步并退出共享设计。" }
 UiGuestBakeUnavailable = { source = "Guest bake unavailable. Check the live Game stakes and your session.", text = "访客烘焙不可用。请检查实时游戏桩和当前会话。" }
+LayerLines = { source = "Lines", text = "连线" }
+LayerLinesTip = { source = "Straight design lines between points. Turn off to see curves and grades alone. Points and labels stay.", text = "点之间的设计直线。关闭后可单独查看曲线和坡度。点和标签仍会显示。" }
+HintDetailModes = { source = "Road only shows cut and fill on the road. Alignment only shows its centreline. Focus labels just your selection.", text = "“仅道路”显示路面挖填。“仅线形”显示道路中心线。“专注”只为所选内容显示标签。" }
+SettingCoverageWait = { source = "Coverage wait", text = "设计面丢失等待时间" }
+SettingCoverageWaitTip = { source = "Seconds S&D tracking waits for the blade to return to the road (5 to 60, default 5). Tracking then resumes by itself, so keep it short unless you need time to turn.", text = "铲刀离开道路后，S&D 跟踪等待其返回的秒数（5 至 60，默认 5）。返回后跟踪会自动恢复，因此除非需要时间掉头，否则请保持较短。" }
+UiNoticeCoverageDidNotReturn = { source = "S&D off. Coverage did not return in time.", text = "S&D 已关闭。铲刀未及时返回设计面。" }
+UiKeysAddPointHere = { source = "add to the last road or pad", text = "在上次编辑的道路或场坪上加点" }
+UiNoticeAddPointLeaveMachine = { source = "Leave the machine to add a point where you stand.", text = "请先离开车辆，再在站立处添加点。" }
+UiNoticeAddPointNoElement = { source = "Edit or select a road or pad first.", text = "请先编辑或选择道路或场坪。" }
+UiNoticeAddPointBaked = { source = "That colour is a baked pad. Select a road or pad to add to.", text = "该颜色是烘焙场坪。请选择要添加点的道路或场坪。" }
+UiRadialBakeRoad = { source = "Bake road", text = "烘焙道路" }
+UiRadialReleaseToPreviewBake = { source = "Road tools 2/2   Release to preview a bake", text = "道路工具 2/2   松开预览烘焙" }
+UiRadialAimAtRoadToBake = { source = "Aim at a road point to bake", text = "请对准要烘焙的道路点" }
+UiRadialGuestsBakeFromPads = { source = "Guests bake from Pads on the map", text = "访客请在地图的“场坪”中烘焙" }
+WheelBake = { source = "Preview a bake of {0}", text = "预览 {0} 的烘焙" }
+UiNoticeBakeSelectRoadPoint = { source = "Select a road point before baking.", text = "烘焙前请选择一个道路点。" }
+UiNoticeBakeThisIsAPad = { source = "This is a pad. Use Pads on the map to bake it.", text = "这是场坪。请在地图的“场坪”中烘焙。" }
+UiNoticeBakeWaitStakeChanges = { source = "Wait for the current stake changes to finish.", text = "请等待当前的桩点更改完成。" }
+UiNoticeBakeSoloOnly = { source = "Baking S&D points to game stakes is solo only.", text = "仅单人模式可将 S&D 点烘焙为游戏桩。" }
+UiNoticeBakeWaitProject = { source = "Wait for the S&D project to load before baking.", text = "请等待 S&D 项目加载完成后再烘焙。" }
+UiMapHowBakingWorks = { source = "How baking works", text = "烘焙说明" }
+UiMapBakeHelpPreview = { source = "1. Preview. Check the shaded area, colour and stake count. Nothing is planted yet.", text = "1. 预览。检查着色区域、颜色和桩数。此时尚未放置任何桩。" }
+UiMapBakeHelpConfirm = { source = "2. Confirm bake. S&D plants stakes along both road edges in that colour. Your road stays unchanged.", text = "2. 确认烘焙。S&D 会用该颜色沿道路两侧边缘放置桩。原道路保持不变。" }
+UiMapBakeHelpCheck = { source = "3. Check. Close the map, select the new colour in Dirt Town and compare its grade grid before using Hold Grade.", text = "3. 检查。关闭地图，在 Dirt Town 中选择新颜色，先核对坡度网格，再使用 Hold Grade。" }
+UiMapBakeHelpGuest = { source = "4. Compare. Ask the host to confirm the pad before anyone grades.", text = "4. 核对。整平前请主机确认该场坪。" }
+UiMapBakeHelpRedo = { source = "4. Redo. A bake does not follow later road changes. Undo it, adjust the road and bake again.", text = "4. 重做。烘焙后的场坪不会随道路更改。请撤销烘焙，调整道路后重新烘焙。" }
+UiMapBakeCardConfirm = { source = "Confirm bake plants these stakes in the empty colour. Your design stays unchanged. Then select that colour for Hold Grade.", text = "确认烘焙后，会用空闲颜色放置这些桩。设计保持不变。随后请选择该颜色使用 Hold Grade。" }
+UiNoticeGuestBakeNoColour = { source = "Guest bake: ask the host for an empty, unlocked colour.", text = "访客烘焙：请主机提供一个空闲且未锁定的颜色。" }
+UiNoticeGuestBakeNoStakes = { source = "Guest bake: live stakes unavailable. Check your session.", text = "访客烘焙：无法读取实时桩点。请检查当前会话。" }
+UiNoticeGuestBakeLimit = { source = "Guest bake needs an open road or section up to 40 m and 24 pad stakes", text = "访客烘焙需要不闭合的道路或路段，长度不超过 40 m，场坪桩不超过 24 个" }
+UiNoticeGuestBakeChangedStakes = { source = "Guest bake: stakes changed or unavailable. Preview again in Pads.", text = "访客烘焙：桩点已更改或不可用。请在“场坪”中重新预览。" }
+UiNoticeGuestBakeRange = { source = "Guest bake: a pad stake is outside the game's range.", text = "访客烘焙：有场坪桩超出游戏允许范围。" }
+UiNoticeGuestBakeChanged = { source = "Guest bake changed. Preview again in Pads", text = "访客烘焙内容已更改。请在“场坪”中重新预览" }
+UiNoticeGuestBakeOpenPads = { source = "Open Pads on the map to preview a guest bake and confirm the destination.", text = "请在地图中打开“场坪”，预览访客烘焙并确认目标颜色。" }
+GuestBakeProgress = { source = "Guest bake: {0}/{1} stakes observed", text = "访客烘焙：已确认 {0}/{1} 个桩" }
+GuestBakeWaiting = { source = "Guest bake: waiting to plant {0} stakes", text = "访客烘焙：等待放置 {0} 个桩" }
+GuestBakeStopped = { source = "Guest bake: {0} ({1}/{2} stakes observed)", text = "访客烘焙：{0}（已确认 {1}/{2} 个桩）" }
+UiBakeGuestInterrupted = { source = "Interrupted. Check for partial or late placements", text = "已中断。请检查是否有部分放置或延迟放置的桩" }
+UiBakeGuestChanged = { source = "Stakes changed or unavailable. Check for partial placements", text = "桩点已更改或不可用。请检查是否有部分放置的桩" }
+UiBakeGuestDone = { source = "Pad observed", text = "场坪已确认" }
+UiBakeGuestConflict = { source = "Conflict. Check for partial placements", text = "发生冲突。请检查是否有部分放置的桩" }
+UiBakeGuestTimeout = { source = "Timed out. Outcome unknown. Check for partial or late placements", text = "已超时，结果未知。请检查是否有部分放置或延迟放置的桩" }
+UiBakeGuestRefused = { source = "Locally refused. Check for partial placements", text = "本机拒绝了操作。请检查是否有部分放置的桩" }

@@ -199,12 +199,12 @@ tests = ["mod/tests/contour_control_test.cpp"]
 [[case]]
 id = "machine.coverage"
 title = "Blade coverage and tolerance"
-example = "On a 7.32 m solo road, centre a K11 Giant with Game Hold off. Release tracking manually, raise and tilt the blade each way and rearm while stopped. Drive out of coverage without touching the blade. Return once before the countdown expires, then stay out for the full wait. Separately check a bank beyond the tilt range."
-expect = "With both tips in range, rearming follows the cutting edge even when a side plate is lowest. SETTLING lasts at most one second during initial descent. Automatic output stops during WAIT. Stable coverage under the centre and both tips on the same stretch resumes tracking within five seconds. After expiry it stays off until rearmed. Sustained mismatch reports OFF PLANE with BLADE HIGH or BLADE LOW at the worst point. LIFT LIMIT and TILT LIMIT require a measured stop in the correction direction."
+example = "On a 7.32 m solo road, centre a K11 Giant with Game Hold off. Release tracking manually, raise and tilt the blade each way and rearm while stopped. Drive out of coverage without touching the blade. Return once before the countdown expires, then stay out for the full wait. Repeat with Coverage wait set to 20 and turn around during the wait. Separately check a bank beyond the tilt range."
+expect = "With both tips in range, rearming follows the cutting edge even when a side plate is lowest. SETTLING lasts at most one second during initial descent. Automatic output stops during WAIT. Stable coverage under the centre and both tips on the same stretch resumes tracking within five seconds. After expiry it stays off until rearmed. With Coverage wait at 20, WAIT counts down from 20 and values outside 5 to 60 are limited. Sustained mismatch reports OFF PLANE with BLADE HIGH or BLADE LOW at the worst point. LIFT LIMIT and TILT LIMIT require a measured stop in the correction direction."
 ui = "Show the tilted blade, selected road and slip while rearming. Record WAIT and OFF with elapsed time. Compare an unreachable cut, an overcut and a steep bank at 0.15 m tolerance. Take F8 at each warning and compare blade_warning angles to the declared stops. On a machine without joint readings check that a high tip alone shows no limit."
 guide = "S&D Contour Tracking (`Ctrl+T`)"
 events = []
-settings = ["off plane tolerance m"]
+settings = ["off plane tolerance m", "coverage wait s"]
 tests = ["mod/tests/contour_control_test.cpp","mod/tests/bladenear_test.cpp","mod/tests/blade_midpoint_test.cpp","mod/tests/blade_warning_test.cpp"]
 
 [[case]]
@@ -310,7 +310,7 @@ tests = ["tools/tests/test_dt_sticks.py"]
 id = "evidence.bookmark"
 title = "Mark a debug event"
 example = "For a debug-enabled beta, check that a new INI selects debug and an existing off stays off. After 30 seconds on site in debug mode select a point, tap Alt+End, release both keys and continue five seconds. Repeat with a rebound shortcut. Restore Alt+End and try holding Alt for over two seconds. Restore original settings."
-expect = "Each quick tap leaves the seat unchanged and produces one bookmark, one matching F8 ZIP and one S&D snapshot. Holding Alt keeps the bookmark but cancels F8. Automatic alerts only mark the journal. Check for the ZIP before any manual F8."
+expect = "With a refused bake on screen, the bookmark status appears below the refusal and both show in the F8 screenshot. Each quick tap leaves the seat unchanged and produces one bookmark, one matching F8 ZIP and one S&D snapshot. Holding Alt keeps the bookmark but cancels F8. Automatic alerts only mark the journal. Check for the ZIP before any manual F8."
 ui = "Capture the selected point and bookmark toast, the matching shot_ui.jpg and a sanitized timeline. Check the skipped F8 message on timeout."
 guide = "Debug recorder"
 events = []
