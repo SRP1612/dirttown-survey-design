@@ -470,7 +470,7 @@ Use the [map](#site-map) to plan from above, the [radial menu](#on-foot-radial-m
 
 The line under the map reads out position and ground height at the cursor, plus original ground, design and cut or fill where they apply. Contours fill in over about a second as the mod reads the terrain.
 
-The red outline marks your current machine and points along its heading. A dot means the direction is unavailable. Smaller blue-green markers show other machines when the game supplies their locations. Zoom in to separate nearby markers. These symbols show positions only. Use the design vehicle preview to check clearance.
+The red outline marks your current machine and points along its heading. A dot means the direction is unavailable. Blue-green markers show other machines when the game supplies their locations, with a name beside each one. Mod machines show the ID from their mod, and a machine without a readable name says **machine**. Machines close together share one marker, so **dozer +2** means a dozer and two more. Zoom in to separate them. Names give way to survey points and labels, and disappear when you zoom far out. Attached stock buckets and loose pipes are left out. These symbols show positions only. Use the design vehicle preview to check clearance.
 
 On level ground, the map hides brown contour rings around isolated dips shallower than 5 mm when the surrounding surface lies exactly at the contour elevation. The height readout, proposed contours and cut/fill calculations still use the original samples.
 
@@ -636,7 +636,7 @@ When you place a single S&D road point on foot or with **Place point** on the ma
 
 **Upgrading from an earlier slip shortcut?** The old **Ctrl+Shift+End** default moves to **Ctrl+Shift+Home** if the new shortcut is free. Custom shortcuts stay in place. Press **Ctrl+End** and look for **cycle slip view**, or change it under [Keys F1 > Change keys](#change-keys).
 
-The centre arrow points along your heading. A dot means the heading is unknown. North stays up as you move. With the slip visible and the site map closed, use **Ctrl+=** to zoom in and **Ctrl+-** to zoom out. The view starts at 100 m across and ranges from 25 to 400 m. The scale bar shows the width of one grid square. Your zoom stays the same when you hide the slip or change views. The site map and survey radius have separate controls.
+The centre arrow points along your heading. A dot means the heading is unknown. North stays up as you move. With the slip visible and the site map closed, use **Ctrl+=** to zoom in and **Ctrl+-** to zoom out. The view starts at 100 m across and ranges from 25 m to 2 km. The scale bar shows the width of one grid square. Blue-green markers show [other machines](#site-map), with names up to 400 m across. Your zoom stays the same when you hide the slip or change views. The site map and survey radius have separate controls.
 
 **Only the grid and arrow?** Check the active design source in **Full**. An empty source has no lines to draw. Road centrelines and pad outlines follow the visibility settings on the site map. Press **Ctrl+M** to edit the design or hide individual elements there. To hide both roads and pads on the minimap, turn off **Map > Settings > Units & HUD > Minimap lines**. The grid stays visible and the site map and world overlay stay unchanged. If **Partial design** appears, the inset has reached its limit of 1,800 visible segments. Open the site map to see the rest.
 

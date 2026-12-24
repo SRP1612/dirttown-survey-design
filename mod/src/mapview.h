@@ -128,6 +128,7 @@
 #include "road_tools.h"
 #include "design_tools.h"
 #include "validate.h"
+#include "fleet_draw.h"
 
 namespace mapview {
 
@@ -1433,24 +1434,13 @@ inline bool Outside(const ImVec2& p, const ImVec2& q, const ImVec2& a, const ImV
 }
 inline bool Inside(const ImVec2& p, const ImVec2& a, const ImVec2& b) { return p.x >= a.x && p.x <= b.x && p.y >= a.y && p.y <= b.y; }
 
-inline void DrawFleet(ImDrawList* dl, const MapInput& in, const Proj& P, ImVec2 a, ImVec2 b, float k, float opacity) {
+// The symbols only. Their names wait until every survey point and label has its place.
+inline void DrawFleet(ImDrawList* dl, const MapInput& in, const Proj& P, ImVec2 a, ImVec2 b, float k, float opacity,
+                      vehicle_markers::Visible& visible) {
     if (!in.liveVehicles || !(opacity > 0)) return;
-    const auto here = P(in.px,in.pz);
-    vehicle_markers::Visible visible;
-    const auto halo = paper::Col(IM_COL32(255,255,255,245),opacity);
-    const auto ink = paper::Col(IM_COL32(19,79,93,245),opacity);
-    for (const auto& pos : in.liveVehicles->others) {
-        const auto p = P(pos.x,pos.z);
-        if (!Inside(p,a,b) || (std::abs(p.x-here.x) < 18*k && std::abs(p.y-here.y) < 18*k) ||
-            !visible.Add(p.x,p.y,k)) continue;
-        // A small cab with a light windscreen. Leave the survey points and
-        // their labels on top, and never create an ImGui hit target.
-        auto at = [&](float x, float y) { return ImVec2(p.x+x*k,p.y+y*k); };
-        dl->AddRectFilled(at(-4,-5),at(4,5),halo);
-        dl->AddRectFilled(at(-3,-4),at(3,4),ink);
-        dl->AddRectFilled(at(-2,-2),at(2,-1),halo);
-        if (visible.count == visible.limit) break;
-    }
+    const ImVec2 here = P(in.px,in.pz);
+    vehicle_markers::Gather(*in.liveVehicles,P,a,b,in.have ? &here : nullptr,k,visible);
+    vehicle_markers::DrawSymbols(dl,visible,k,opacity);
 }
 
 inline void DrawSeated(ImDrawList* dl, const vehicle_markers::Snapshot& v, ImVec2 p, float k) {
@@ -7304,7 +7294,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         bool released = !recording && ImGui::IsItemDeactivated();
         ImGui::EndDisabled();
         const ImVec2 mid(a.x + size.x * 0.5f, a.y + size.y * 0.5f), mouse = io.MousePos;
-        const double minPpm = 0.4, maxPpm = 80 * k;
+        const double minPpm = 0.1, maxPpm = 80 * k;
 
         const Box all = Bounds(in.design, in.roadHalf);
         if (!(st.ppm > 0)) st.ppm = size.x / 80.0;
@@ -7465,7 +7455,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         st.cacheKey = key; st.cacheKeyValid = true;
         const bool bigLists = (io.BackendFlags & ImGuiBackendFlags_RendererHasVtxOffset) != 0;   // else 64k vertices
         const bool interacting = map_perf::Settling((hov && io.MouseWheel != 0) || (active && (ImGui::IsMouseDragging(0, 4 * k) || ImGui::IsMouseDragging(1, 4 * k) || ImGui::IsMouseDragging(2, 4 * k))) || st.drag.on || st.all.on, st.settleFrames);
-        const size_t egCap = bigLists ? map_perf::Cap(40000, st.detail) : 4000, fgCap = bigLists ? map_perf::Cap(6000, st.detail) : 2000, cfCap = bigLists ? map_perf::Cap(12000, st.detail) : 2000;
+        const double shrunk = std::min(1.0, st.ppm / 0.4);    // zoomed far out the site covers less paper: draw a coarser interval, not a solid patch
+        const size_t egCap = size_t(double(bigLists ? map_perf::Cap(40000, st.detail) : 4000) * shrunk * shrunk), fgCap = bigLists ? map_perf::Cap(6000, st.detail) : 2000, cfCap = bigLists ? map_perf::Cap(12000, st.detail) : 2000;
         const int tintCap = bigLists ? 8000 : 2000;
         double started = st.timer.Start();
         UpdateGround(st, in, view, NiceCell(span / (bigLists ? 256 : 128) * map_perf::CellScale(st.detail), 0.5));   // finer ground for 0.5 m contours
@@ -8096,7 +8087,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
         }
 
-        DrawFleet(dl,in,P,a,b,k,annA);
+        vehicle_markers::Visible fleet;
+        DrawFleet(dl,in,P,a,b,k,annA,fleet);
         if (st.curves && in.aligns) {                      // alignments: dashed yellow path, numbered rings
             const int annFirst = dl->VtxBuffer.Size; g_labelAlpha = 1;   // annotation, up to the road edges
             const ImU32 yellow = IM_COL32(250, 210, 30, 255);
@@ -8389,6 +8381,19 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
         }
 
+        if (fleet.count && st.ppm >= 0.35 * k) {           // machine names fill the gaps left by survey work, close enough to read
+            auto avoid = taken;
+            auto keep = [&](double x, double z, float r) {
+                const ImVec2 s = P(x, z);
+                if (Inside(s, a, b)) avoid.push_back(vehicle_markers::Around(s, r * k, r * k));
+            };
+            if (in.design) for (auto& ft : in.design->f) if (!mapOff(ft.area)) for (auto& q : ft.pts) keep(q.x, q.z, 8);
+            if (st.curves && in.aligns) for (auto& al : *in.aligns) if (!mapOff(al.area)) for (auto& r : al.rings) keep(r.p.x, r.p.z, 9);
+            if (in.have) keep(in.px, in.pz, 17);
+            vehicle_markers::DrawLabels(fleet, a, b, k, kSmall, avoid, [&](ImVec2 p, const char* s) {
+                Tag(dl, p, IM_COL32(19, 79, 93, 255), s, taken, true);
+            });
+        }
         g_labelAlpha = 1;                                  // from here on: tool feedback and the sheet's furniture, solid
         if (in.have) {                                     // the player and where they look
             const ImVec2 s = P(in.px, in.pz);

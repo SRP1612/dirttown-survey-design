@@ -23,7 +23,8 @@ struct Scale {
     double GridMetres(bool feet) const { return feet ? gridFt * readout::metresPerFoot : gridM; }
 };
 class Zoom {
-    static constexpr Scale levels[] = {{25,2,10}, {50,5,20}, {100,10,50}, {200,20,100}, {400,50,200}};
+    static constexpr Scale levels[] = {{25,2,10}, {50,5,20}, {100,10,50}, {200,20,100}, {400,50,200},
+                                       {1000,100,500}, {2000,200,1000}};
     int index = 2;
 public:
     Scale Current() const { return levels[index]; }
