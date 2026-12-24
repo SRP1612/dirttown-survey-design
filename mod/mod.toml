@@ -368,7 +368,7 @@ help = "Open solo tool calibration while seated. Attachment checks are automatic
 [[setting]]
 name = "follow curves"
 default = "Ctrl+T"
-help = "Start or stop S&D tracking on the selected road. ON controls lift and tilt, LIFT controls elevation, and GUIDE shows manual corrections. Game Hold Grade takes priority."
+help = "Start or stop S&D tracking on the selected road. ON controls lift and tilt, LIFT controls elevation, and GUIDE shows manual corrections. On the stock dozer, game Hold Grade can stay on."
 
 [[setting]]
 name = "toggle limiter"
@@ -404,6 +404,11 @@ help = "Seconds S&D tracking waits when the blade leaves the road or loses cover
 name = "off plane tolerance m"
 default = "0.15"
 help = "S&D Contour Tracking shows OFF PLANE on the slip when a blade edge stays outside this tolerance (metres, 0.02 to 2.0, default 0.15)."
+
+[[setting]]
+name = "hold grade handover cm"
+default = "15"
+help = "Stock dozer with S&D tracking and game Hold Grade both on. Leaving the S&D road, Hold Grade takes the blade when its surface is within this many centimetres of the centre and both tips (5 to 50, default 15). S&D takes it back within the same distance. Otherwise, or with off, the blade is released."
 
 [[setting]]
 name = "bank angle deg"

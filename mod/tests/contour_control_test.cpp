@@ -240,7 +240,180 @@ static void TimberRoadReplay() {
            std::abs(err.minus-.6711330)<1e-5);
 }
 
+// Stock dozer with S&D tracking and game Hold Grade both on. Offline fixture. The game's
+// refresh, its hold command and the clearing of the flag are simulated here.
+static uintptr_t toggledSite;
+static std::array<uint8_t,0x1D00> shared;
+static int FakeToggle(uintptr_t site) { toggledSite=site; shared[0x5BC]=!shared[0x5BC]; return 0; }
+static void SharedHoldReplay() {
+    using namespace contour;
+    shared.fill(0);
+    std::array<uintptr_t,90> table{};
+    table[0x268/8]=table[0x278/8]=uintptr_t(&Pose);
+    const auto m=uintptr_t(shared.data());
+    const auto vt=uintptr_t(table.data());
+    memcpy(shared.data(),&vt,sizeof vt);
+    shared[0xCA4]=2;
+    auto put=[&](size_t at,float v) { memcpy(shared.data()+at,&v,sizeof v); };
+    const trial::Edge on{100,10.05,200,0,0,0,1,0,4};
+    trial::Edge off=on; off.z+=20;
+    edge=on;
+    auto road=trial::Surface(trial::Alignment(trial::Road({100,10,200,0,0,0,1,0,4},90,10)));
+    auto target=std::make_shared<trial::Run>(trial::Run{1,m,road});
+    target->project=true; target->tipAllowance=BladeTipAllowance(4);
+    hydraulics=Original;
+    std::shared_ptr<Session> s;
+    // The game's surface, read as a plane through the grading edge.
+    auto surface=[&](double y,float gz=0,float offset=0) { put(0x5C0,float(y)); put(0x5D4,gz); put(0x5D8,offset); };
+    auto hold=[&](bool v) { shared[0x5BC]=v; };
+    auto levers=[&](float lift,float tilt) { put(0x1CE8,lift); put(0x1CEC,tilt); };
+    auto arm=[&](bool held) {
+        blockedHold=0; holdHandover=.15f; hold(held); levers(0,0); edge=on; surface(10);
+        s=std::make_shared<Session>(target,Driver::Dozer,GetTickCount64(),Mode::Full,4.f);
+        s->sharesHold=true;
+        s->returning.anchor=trial::CentreLocation(*target,edge); s->returning.haveAnchor=true;
+        active.store(s);
+    };
+    // Held arguments are the game's command. Unheld they are the levers.
+    auto step=[&](float lift=.8f,float tilt=-.6f) {
+        fixtureClock+=20; s->Tick();
+        const int n=forwarded;
+        Drive(m,lift,.7f,-.3f,tilt,.5f,.02f);
+        assert(forwarded==n+1);
+    };
+    auto native=[&] { return liftOut==.8f && tiltOut==-.6f; };
+    auto idle=[&] { return liftOut==0 && tiltOut==0; };
+    auto tracks=[&] { return std::abs(liftOut+.5f)<.001f && std::abs(tiltOut)<.001f; };
+    auto leave=[&] { edge=off; for (unsigned i=1;i<kReturnTicks;++i) { step(); assert(idle() && s->blade==Blade::Idle); } step(); };
+
+    // Hold Grade alone, then Ctrl+T alone. Both keep their existing rules.
+    active.store(nullptr); blockedHold=0; hold(true);
+    Drive(m,.8f,.7f,-.3f,-.6f,.5f,.02f); assert(native());
+    arm(false);
+    step(0,0); assert(tracks() && s->blade==Blade::SD);
+    levers(0,0); step(.2f,0); assert(s->stopped==Stop::Manual && liftOut==.2f); // stored levers are ignored unheld
+    arm(false); edge=off;
+    for (int i=0;i<30;++i) { step(0,0); assert(idle() && s->GraceSeconds()>0 && !s->handovers); }
+    arm(true); s->sharesHold=false; step(); assert(s->stopped==Stop::Native && native()); // unverified layout
+
+    // Both on. A large hold command is not a hand on the lever.
+    arm(true);
+    for (int i=0;i<200;++i) { step(-1,1); assert(tracks() && s->stopped==Stop::None && s->blade==Blade::SD); }
+    assert(s->inputLift==0 && Holding(m));
+    levers(.09f,-.09f); step(); assert(tracks());
+    levers(0,.2f); step(); assert(s->stopped==Stop::Manual && s->inputTilt==.2f && native() && Holding(m));
+    // The same lever input with the game surface out of reach moves the blade by hand only.
+    arm(true); surface(9); levers(.2f,0); step();
+    assert(s->stopped==Stop::Manual && blockedHold==m && liftOut==.2f && tiltOut==0);
+    arm(true); shared[0xCCC]=1; step(); assert(s->stopped==Stop::Manual); shared[0xCCC]=0;
+
+    // Off the road, within reach. S&D stays armed far beyond the coverage wait.
+    arm(true); step(); leave();
+    assert(native() && s->blade==Blade::Game && s->handovers==1 && std::abs(s->holdGap-.05f)<.001f);
+    for (int i=0;i<1000;++i) { step(); assert(native() && s->stopped==Stop::None && !s->GraceSeconds() && !Following(fixtureClock)); }
+    // Back on, 8 m farther back. Eight steady steps, then S&D takes over.
+    edge=on; edge.x=92;
+    for (unsigned i=1;i<kReturnTicks;++i) { step(); assert(native()); }
+    step(); assert(tracks() && s->blade==Blade::SD && s->returns==1 && Following(fixtureClock));
+    // Too high above the S&D road, or one tip out of reach. Hold Grade keeps the blade.
+    leave(); edge=on; edge.y=10.4;
+    for (int i=0;i<40;++i) { step(); assert(native() && std::abs(s->roadGap-.4f)<.001f); }
+    edge.y=10.05; edge.dy=.1f; edge.dz=std::sqrt(.99f); // centre 5 cm, one tip 25 cm
+    for (int i=0;i<40;++i) { step(); assert(native() && s->blade==Blade::Game); }
+    edge=on;
+    for (unsigned i=0;i<kReturnTicks;++i) step();
+    assert(tracks() && s->returns==2);
+
+    // One missed step is not a handover, and neither side moves the blade in between.
+    edge=off; step(); assert(idle());
+    edge=on; for (unsigned i=1;i<kReturnTicks;++i) { step(); assert(idle()); }
+    step(); assert(tracks() && s->handovers==2);
+    // A tip off the S&D road with its centre still on it hands over as well.
+    edge.z+=3.75; edge.width=6; s->edgeWidth=0; for (unsigned i=0;i<kReturnTicks;++i) step();
+    assert(native() && s->handovers==3);
+
+    // Out of reach: nothing is sent and the hold is blocked until released.
+    for (double gap:{.16,.5,-.2}) {
+        arm(true); step(); surface(10.05-gap); leave();
+        assert(idle() && s->blade==Blade::Idle && blockedHold==m && s->refusals==1 && s->stopped==Stop::None);
+        step(); assert(idle() && s->refusals==1);
+        hold(false); blockedHold=0;              // released, S&D alone keeps its usual wait
+        step(0,0); assert(idle() && s->GraceSeconds()>0);
+        edge=on; for (unsigned i=0;i<kReturnTicks;++i) step(0,0);
+        assert(tracks());
+    }
+    // The centre is within reach but a banked game surface would let one tip dig.
+    arm(true); step(); surface(10,.12f); leave();
+    assert(idle() && blockedHold==m && std::abs(s->holdGap)>.15f);
+    arm(true); holdHandover=.3f; step(); surface(10,.12f); leave(); assert(native());
+    // The game's grade offset moves its surface.
+    arm(true); step(); surface(9.5,0,.5f); leave(); assert(native());
+    arm(true); step(); surface(10,0,.5f); leave(); assert(idle() && blockedHold==m);
+    put(0x5C0,NAN); blockedHold=0; step(); assert(blockedHold==m && idle());
+    // Off never hands over, however close.
+    arm(true); holdHandover=0; step(); surface(10.05); leave(); assert(idle() && blockedHold==m);
+
+    // A hold that drops itself leaves S&D running, on the road and off it.
+    arm(true); step(); hold(false); step(0,0); assert(tracks() && s->stopped==Stop::None);
+    hold(true); step(); assert(tracks());
+    leave(); step(); assert(s->blade==Blade::Game);
+    hold(false); step(0,0);
+    assert(idle() && s->blade==Blade::SD && s->stopped==Stop::None && s->GraceSeconds()>4.9);
+    for (int i=0;i<249;++i) step(0,0);
+    step(0,0); assert(s->stopped==Stop::GraceExpired);
+
+    // Turning S&D off keeps the hold, even out of reach.
+    arm(true); surface(9); step(); Clear();
+    Drive(m,.8f,.7f,-.3f,-.6f,.5f,.02f); assert(native() && !blockedHold && Holding(m));
+    // S&D ending by itself does not. Pause, seat and co-op stops.
+    for (auto why:{Stop::Pause,Stop::Target,Stop::Timeout}) {
+        arm(true); surface(9); step(); s->Cancel(why); step(); assert(idle() && blockedHold==m);
+        arm(true); step(); s->Cancel(why); step(); assert(native() && !blockedHold);
+        arm(true); step(); leave(); surface(9); s->Cancel(why); step(); assert(native() && !blockedHold); // already its blade
+    }
+    arm(true); step(); leave();
+    PauseGuard pause; pause.Frame(1000,true,true); step(); assert(s->stopped==Stop::Pause && native());
+    arm(true); surface(9); step(); s->Cancel(Stop::Seat); step(); assert(native() && !blockedHold); // left to the game
+    arm(true); shared[0xCA4]=0; step(); assert(s->stopped==Stop::Seat); shared[0xCA4]=2;
+
+    // The grade offset is part of the target. A pass replaces it. Neither is added twice.
+    auto raised=std::make_shared<trial::Run>(*target); raised->workingOffset=.3;
+    for (bool pass:{false,true}) {
+        arm(true); put(0x5D8,.3f);
+        if (pass) raised->workingOffset=1.5;
+        s=std::make_shared<Session>(raised,Driver::Dozer,GetTickCount64(),Mode::Full,4.f);
+        s->sharesHold=true; s->onPass=pass; s->gameOffset=pass ? 0 : .3; active.store(s);
+        edge.y=10.05+raised->workingOffset;
+        step(); assert(tracks());
+        put(0x5D8,.6f); step(); assert(tracks()); // locked until rearmed
+    }
+
+    // Main thread release. Only the seated machine, and never a toggle that would engage.
+    const auto savedBuild=dtg::g_b; const auto savedLoader=dtg::g_ml;
+    std::vector<uint8_t> site(0x18000);
+    const auto base=uintptr_t(site.data());
+    uintptr_t rows[]={m};
+    *reinterpret_cast<uintptr_t**>(base+0x15760)=rows;
+    *reinterpret_cast<size_t*>(base+0x15768)=1;
+    *reinterpret_cast<int64_t*>(base+0x15690)=1;
+    *reinterpret_cast<int*>(base+0x15B60)=2;
+    MLApi api{};
+    api.Controlled=[](uintptr_t v) { return dtg::MachineAt(v,*reinterpret_cast<int*>(v+0x15B5C)); };
+    dtg::g_b=&dtg::kPublic; dtg::g_ml=&api;
+    hold(true); blockedHold=m; toggledSite=0;
+    assert(!ReleaseBlockedHold(base,nullptr) && blockedHold==m && Holding(m));
+    assert(ReleaseBlockedHold(base,FakeToggle) && toggledSite==base && !Holding(m) && !blockedHold);
+    toggledSite=0; assert(!ReleaseBlockedHold(base,FakeToggle) && !toggledSite);
+    blockedHold=m; assert(ReleaseBlockedHold(base,FakeToggle) && !toggledSite && !Holding(m)); // dropped by itself
+    hold(true); blockedHold=m+8;
+    assert(!ReleaseBlockedHold(base,FakeToggle) && !toggledSite && !blockedHold && Holding(m)); // another seat
+    dtg::g_b=savedBuild; dtg::g_ml=savedLoader;
+    Clear(); holdHandover=.15f; blockedHold=0;
+    puts("PASS stock dozer with Hold Grade: levers, handover both ways, tips, Off, self-drop, offset, pass and stops (simulated)");
+}
+
 int main() {
+    SharedHoldReplay();
     TimberRoadReplay();
     StockBucketReplay();
     using namespace contour;

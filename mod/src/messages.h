@@ -570,7 +570,7 @@ inline constexpr Message SettingRadiusTip{{"Starting radius for new road bends (
 inline constexpr Message SettingSpacing{{"Curve stick spacing", "\346\233\262\347\272\277\346\241\251\351\227\264\350\267\235"}};
 inline constexpr Message SettingSpacingTip{{"Spacing between numbered curve rings (1..100 m).", "\346\233\262\347\272\277\344\270\212\347\233\270\351\202\273\347\274\226\345\217\267\345\234\206\347\216\257\344\271\213\351\227\264\347\232\204\350\267\235\347\246\273\357\274\2101 \350\207\263 100 m\357\274\211\343\200\202"}};
 inline constexpr Message SettingTracking{{"S&D tracking", "S&D \350\267\237\350\270\252"}};
-inline constexpr Message SettingTrackingTip{{"Allow independent S&D blade control. Select an S&D road and use Tracking to start. Game Hold Grade stays separate.", "\345\205\201\350\256\270 S&D \347\213\254\347\253\213\346\216\247\345\210\266\351\223\262\345\210\200\343\200\202\351\200\211\346\213\251\344\270\200\346\235\241 S&D \351\201\223\350\267\257\357\274\214\345\206\215\344\275\277\347\224\250 Tracking \345\220\257\345\212\250\350\267\237\350\270\252\343\200\202\346\270\270\346\210\217\350\207\252\345\270\246\347\232\204 Hold Grade \345\212\237\350\203\275\344\270\216\346\255\244\347\233\270\344\272\222\347\213\254\347\253\213\343\200\202"}};
+inline constexpr Message SettingTrackingTip{{"Allow independent S&D blade control. Select an S&D road and use Tracking to start. On the stock dozer, game Hold Grade can stay on.", "\345\205\201\350\256\270 S&D \347\213\254\347\253\213\346\216\247\345\210\266\351\223\262\345\210\200\343\200\202\351\200\211\346\213\251\344\270\200\346\235\241 S&D \351\201\223\350\267\257\357\274\214\345\206\215\344\275\277\347\224\250 Tracking \345\220\257\345\212\250\350\267\237\350\270\252\343\200\202\345\216\237\347\211\210\346\216\250\345\234\237\346\234\272\345\217\257\345\220\214\346\227\266\344\277\235\346\214\201\346\270\270\346\210\217 Hold Grade \345\274\200\345\220\257\343\200\202"}};
 inline constexpr Message SettingLimiter{{"Bucket limiter", "\351\223\262\346\226\227\351\231\220\344\275\215"}};
 inline constexpr Message SettingLimiterTip{{"Hard brakes earlier for bulk digging. Soft allows more travel for feathering. Off shows clearance without braking. Arm S&D tracking with the stock digging bucket or a supported fixed bucket.", "\345\274\272\345\210\266\345\212\250\350\276\203\346\227\251\344\273\213\345\205\245\357\274\214\351\200\202\345\220\210\345\244\247\351\207\217\345\274\200\346\214\226\343\200\202\346\237\224\345\222\214\345\210\266\345\212\250\345\205\201\350\256\270\351\223\262\346\226\227\345\244\232\347\247\273\345\212\250\344\270\200\346\256\265\350\267\235\347\246\273\357\274\214\344\276\277\344\272\216\347\262\276\347\273\206\344\277\256\346\225\264\343\200\202\345\205\263\351\227\255\346\227\266\345\217\252\346\230\276\347\244\272\344\275\231\351\207\217\357\274\214\344\270\215\345\210\266\345\212\250\343\200\202\350\257\267\344\275\277\347\224\250\345\216\237\347\211\210\346\214\226\346\216\230\351\223\262\346\226\227\346\210\226\345\217\227\346\224\257\346\214\201\347\232\204\345\233\272\345\256\232\345\274\217\351\223\262\346\226\227\345\220\257\347\224\250 S&D \350\267\237\350\270\252\343\200\202"}};
 inline constexpr Message SettingOffPlane{{"Off-plane tolerance", "\345\201\217\347\246\273\350\256\276\350\256\241\351\235\242\350\255\246\345\221\212\351\230\210\345\200\274"}};
@@ -1500,7 +1500,7 @@ inline constexpr Message UiHintSeeThrough{{"See-through ({0}). On: design lines 
 inline constexpr Message UiHintCycleWorldOverlayDetailNow0{{"Choose what the world view draws (now: {0}; {1}).", "\351\200\211\346\213\251\344\270\226\347\225\214\350\247\206\345\233\276\346\230\276\347\244\272\347\232\204\345\206\205\345\256\271\357\274\210\345\275\223\345\211\215\344\270\272 {0}\357\274\233{1}\357\274\211\343\200\202"}};
 inline constexpr Message UiHintShowOrHideTheSurveySlip{{"Show or hide the survey slip HUD ({0}).", "\346\230\276\347\244\272\346\210\226\351\232\220\350\227\217\346\265\213\351\207\217\345\215\225 HUD\357\274\210{0}\357\274\211\343\200\202"}};
 inline constexpr Message UiHintOpenMultiplayerGroupOwnersPanel0{{"Open multiplayer group owners panel ({0}).", "\346\211\223\345\274\200\345\244\232\344\272\272\347\273\204\346\211\200\346\234\211\350\200\205\351\235\242\346\235\277\357\274\210{0}\357\274\211\343\200\202"}};
-inline constexpr Message UiHintStartOrStopSDTracking{{"Start or stop S&D tracking ({0}) on the selected project road. The blade can move immediately. Game Hold Grade takes priority.", "\345\234\250\346\211\200\351\200\211\351\241\271\347\233\256\351\201\223\350\267\257\344\270\212\345\220\257\345\212\250\346\210\226\345\201\234\346\255\242 S&D \350\267\237\350\270\252\357\274\210{0}\357\274\211\343\200\202\351\223\262\345\210\200\345\217\257\350\203\275\347\253\213\345\215\263\347\247\273\345\212\250\343\200\202\346\270\270\346\210\217 Hold Grade \344\274\230\345\205\210\343\200\202"}};
+inline constexpr Message UiHintStartOrStopSDTracking{{"Start or stop S&D tracking ({0}) on the selected project road. The blade can move immediately. On the stock dozer, game Hold Grade can stay on.", "\345\234\250\346\211\200\351\200\211\351\241\271\347\233\256\351\201\223\350\267\257\344\270\212\345\220\257\345\212\250\346\210\226\345\201\234\346\255\242 S&D \350\267\237\350\270\252\357\274\210{0}\357\274\211\343\200\202\351\223\262\345\210\200\345\217\257\350\203\275\347\253\213\345\215\263\347\247\273\345\212\250\343\200\202\345\216\237\347\211\210\346\216\250\345\234\237\346\234\272\345\217\257\345\220\214\346\227\266\344\277\235\346\214\201\346\270\270\346\210\217 Hold Grade \345\274\200\345\220\257\343\200\202"}};
 inline constexpr Message UiCoopSDTrackingIsSoloOnly{{"S&D tracking is solo only. Use Dirt Town's Hold Grade on game stakes. For banked roads, select the host's baked pad colour.", "S&D \350\267\237\350\270\252\344\273\205\351\231\220\345\215\225\344\272\272\343\200\202\350\257\267\345\257\271\346\270\270\346\210\217\346\240\207\346\241\251\344\275\277\347\224\250 Hold Grade\343\200\202\345\257\271\344\272\216\350\266\205\351\253\230\351\201\223\350\267\257\357\274\214\350\257\267\351\200\211\346\213\251\344\270\273\346\234\272\347\203\230\347\204\231\347\232\204\345\234\272\345\235\252\351\242\234\350\211\262\343\200\202"}};
 inline constexpr Message UiCoopUseFileOpenSnapshotToSee{{"Use File > Open snapshot to see the host's bank in S&D. For Dirt Town's Hold Grade the host must bake both edges into a spare colour.", "\351\200\232\350\277\207\342\200\234\346\226\207\344\273\266 > \346\211\223\345\274\200\345\277\253\347\205\247\342\200\235\346\237\245\347\234\213\344\270\273\346\234\272\350\256\276\347\275\256\347\232\204\350\266\205\351\253\230\343\200\202\344\275\277\347\224\250\346\270\270\346\210\217 Hold Grade \346\227\266\357\274\214\344\270\273\346\234\272\351\241\273\345\260\206\344\270\244\344\276\247\350\276\271\347\274\230\347\203\230\347\204\231\345\210\260\347\251\272\351\227\262\351\242\234\350\211\262\343\200\202"}};
 inline constexpr Message UiCoopOnlyTheHostCanEditGame{{"Only the host can edit game stakes in S&D.", "\345\234\250 S&D \344\270\255\345\217\252\346\234\211\344\270\273\346\234\272\345\217\257\347\274\226\350\276\221\346\270\270\346\210\217\346\240\207\346\241\251\343\200\202"}};
@@ -1735,7 +1735,7 @@ inline constexpr Message UiTrackLimiterOffTip{{"Dig manually. The limiter is Off
 inline constexpr Message UiTrackMomentum{{"LIMIT reduces input. Momentum can still carry the bucket below grade.", "\351\231\220\345\210\266\345\231\250\344\274\232\345\207\217\345\274\261\350\276\223\345\205\245\343\200\202\346\203\257\346\200\247\344\273\215\345\217\257\350\203\275\344\275\277\351\223\262\346\226\227\344\275\216\344\272\216\350\256\276\350\256\241\346\240\207\351\253\230\343\200\202"}};
 inline constexpr Message UiTrackFollow{{"{0} to follow the selected S&D road and any linked pad.", "{0} \350\267\237\350\270\252\346\211\200\351\200\211 S&D \351\201\223\350\267\257\345\217\212\347\233\270\350\277\236\345\234\272\345\235\252\343\200\202"}};
 inline constexpr Message UiTrackMidpoint{{"Keep the blade midpoint on the design. Tips can overhang road sides only.", "\344\277\235\346\214\201\351\223\262\345\210\200\344\270\255\347\202\271\345\234\250\350\256\276\350\256\241\350\214\203\345\233\264\345\206\205\343\200\202\344\270\244\347\253\257\344\273\205\345\217\257\344\274\270\345\207\272\351\201\223\350\267\257\344\270\244\344\276\247\343\200\202"}};
-inline constexpr Message UiTrackTolerance{{"Game Hold Grade takes priority. Off-plane tolerance: {0} {1}", "\346\270\270\346\210\217 Hold Grade \344\274\230\345\205\210\343\200\202\345\201\217\347\246\273\350\256\276\350\256\241\351\235\242\345\205\201\350\256\270\345\201\217\345\267\256\357\274\232{0} {1}"}};
+inline constexpr Message UiTrackTolerance{{"On the stock dozer, game Hold Grade can stay on. Off-plane tolerance: {0} {1}", "\345\216\237\347\211\210\346\216\250\345\234\237\346\234\272\345\217\257\345\220\214\346\227\266\344\277\235\346\214\201\346\270\270\346\210\217 Hold Grade \345\274\200\345\220\257\343\200\202\345\201\217\347\246\273\350\256\276\350\256\241\351\235\242\345\205\201\350\256\270\345\201\217\345\267\256\357\274\232{0} {1}"}};
 inline constexpr Message UiTrackBelowGap{{"{0} {1} below", "\344\275\216\344\272\216\350\256\276\350\256\241\346\240\207\351\253\230 {0} {1}"}};
 inline constexpr Message UiTrackAboveGap{{"{0} {1} above", "\351\253\230\344\272\216\350\256\276\350\256\241\346\240\207\351\253\230 {0} {1}"}};
 inline constexpr Message UiTrackLiftUp{{"Raise {0} {1}", "\345\215\207\351\253\230 {0} {1}"}};
@@ -2789,6 +2789,20 @@ inline constexpr Message UiBakeGuestDone{{"Pad observed", "\345\234\272\345\235\
 inline constexpr Message UiBakeGuestConflict{{"Conflict. Check for partial placements", "\345\217\221\347\224\237\345\206\262\347\252\201\343\200\202\350\257\267\346\243\200\346\237\245\346\230\257\345\220\246\346\234\211\351\203\250\345\210\206\346\224\276\347\275\256\347\232\204\346\241\251"}};
 inline constexpr Message UiBakeGuestTimeout{{"Timed out. Outcome unknown. Check for partial or late placements", "\345\267\262\350\266\205\346\227\266\357\274\214\347\273\223\346\236\234\346\234\252\347\237\245\343\200\202\350\257\267\346\243\200\346\237\245\346\230\257\345\220\246\346\234\211\351\203\250\345\210\206\346\224\276\347\275\256\346\210\226\345\273\266\350\277\237\346\224\276\347\275\256\347\232\204\346\241\251"}};
 inline constexpr Message UiBakeGuestRefused{{"Locally refused. Check for partial placements", "\346\234\254\346\234\272\346\213\222\347\273\235\344\272\206\346\223\215\344\275\234\343\200\202\350\257\267\346\243\200\346\237\245\346\230\257\345\220\246\346\234\211\351\203\250\345\210\206\346\224\276\347\275\256\347\232\204\346\241\251"}};
+inline constexpr Message SettingHandover{{"Hold Grade handover", "Hold Grade \344\272\244\346\216\245\350\267\235\347\246\273"}};
+inline constexpr Message SettingHandoverTip{{"Stock dozer with S&D tracking and game Hold Grade both on. Leaving the S&D road, Hold Grade takes the blade when its surface is this close, and S&D takes it back the same way. Otherwise, or with Off, the blade is released. Separate from off-plane tolerance.", "\351\200\202\347\224\250\344\272\216\345\216\237\347\211\210\346\216\250\345\234\237\346\234\272\345\220\214\346\227\266\345\274\200\345\220\257 S&D \350\267\237\350\270\252\345\222\214\346\270\270\346\210\217 Hold Grade\343\200\202\351\223\262\345\210\200\347\246\273\345\274\200 S&D \351\201\223\350\267\257\346\227\266\357\274\214\350\213\245 Hold Grade \347\232\204\350\256\276\350\256\241\351\235\242\345\234\250\346\255\244\350\267\235\347\246\273\345\206\205\357\274\214\345\210\231\347\224\261\345\205\266\346\216\245\347\256\241\351\223\262\345\210\200\343\200\202\350\277\224\345\233\236\346\227\266 S&D \346\214\211\345\220\214\346\240\267\350\267\235\347\246\273\346\216\245\345\233\236\343\200\202\350\266\205\345\207\272\350\267\235\347\246\273\346\210\226\351\200\211\346\213\251\345\205\263\351\227\255\346\227\266\357\274\214\345\260\206\346\235\276\345\274\200\351\223\262\345\210\200\346\216\247\345\210\266\343\200\202\346\255\244\350\256\276\347\275\256\344\270\216\345\201\217\347\246\273\350\256\276\350\256\241\351\235\242\350\255\246\345\221\212\351\230\210\345\200\274\346\227\240\345\205\263\343\200\202"}};
+inline constexpr Message UiNoticeHoldReleasedReach{{"Hold Grade released. Its surface is out of reach of the blade.", "\345\267\262\350\247\243\351\231\244 Hold Grade\343\200\202\345\205\266\350\256\276\350\256\241\351\235\242\350\266\205\345\207\272\351\223\262\345\210\200\344\272\244\346\216\245\350\267\235\347\246\273\343\200\202"}};
+inline constexpr Message UiNoticeHoldReleasedOff{{"Hold Grade released. Hold Grade handover is Off.", "\345\267\262\350\247\243\351\231\244 Hold Grade\343\200\202Hold Grade \344\272\244\346\216\245\345\267\262\345\205\263\351\227\255\343\200\202"}};
+inline constexpr Message UiNoticeHoldHasControl{{"S&D off. Game Hold Grade has control.", "S&D \345\267\262\345\205\263\351\227\255\343\200\202\347\224\261\346\270\270\346\210\217 Hold Grade \346\216\247\345\210\266\343\200\202"}};
+inline constexpr Message UiNoticeHoldArmed{{"S&D armed. Hold Grade takes over off the road, within reach.", "S&D \345\267\262\345\260\261\347\273\252\343\200\202\347\246\273\345\274\200\351\201\223\350\267\257\345\220\216\357\274\214\345\234\250\344\272\244\346\216\245\350\267\235\347\246\273\345\206\205\347\224\261 Hold Grade \346\216\245\347\256\241\343\200\202"}};
+inline constexpr Message UiTrackHoldGrade{{"HOLD GRADE", "HOLD GRADE"}};
+inline constexpr Message UiTrackBladeControl{{"BLADE CONTROL", "\351\223\262\345\210\200\346\216\247\345\210\266"}};
+inline constexpr Message UiTrackBladeHold{{"Hold Grade", "Hold Grade"}};
+inline constexpr Message UiTrackBladeReleased{{"Released", "\345\267\262\346\235\276\345\274\200"}};
+inline constexpr Message UiTrackBladeSD{{"S&D tracking", "S&D \350\267\237\350\270\252"}};
+inline constexpr Message UiTrackGradeOffset{{"GRADE OFFSET", "\345\235\241\345\272\246\345\201\217\347\247\273"}};
+inline constexpr Message UiTrackHoldKeeps{{"S&D road out of reach. Hold Grade keeps the blade.", "S&D \351\201\223\350\267\257\350\266\205\345\207\272\344\272\244\346\216\245\350\267\235\347\246\273\343\200\202Hold Grade \347\273\247\347\273\255\346\216\247\345\210\266\351\223\262\345\210\200\343\200\202"}};
+inline constexpr Message UiTrackOffsetChanged{{"Grade offset changed. Turn tracking off and on to use it.", "\345\235\241\345\272\246\345\201\217\347\247\273\345\267\262\346\233\264\346\224\271\343\200\202\350\257\267\345\205\263\351\227\255\345\271\266\351\207\215\346\226\260\345\274\200\345\220\257\350\267\237\350\270\252\344\273\245\345\272\224\347\224\250\343\200\202"}};
 inline constexpr Message captions[] = {
     UiHelpAuto,
     UiHelpFixedLength,
@@ -2859,6 +2873,7 @@ inline constexpr Message captions[] = {
     UiRejectBank,
     UiRejectBankAuto,
     UiSurveyBelowGrade,
+    UiTrackBladeControl,
     UiSurveyBladeHigh,
     UiSurveyBladeLow,
     UiTrackBoom,
@@ -3138,6 +3153,7 @@ inline constexpr Message captions[] = {
     UiMapGameStakesToSDPoints,
     UiStatusGrade,
     UiHelpGradeBreak,
+    UiTrackGradeOffset,
     UiRejectGround,
     UiStatusGroundGrade,
     UiOwnersGroupOwners,
@@ -3152,6 +3168,7 @@ inline constexpr Message captions[] = {
     UiRadialGradeBreak,
     UiNoticeGradeBreakSelectARoadPoint,
     UiNoticeGradeBreakSelectARoadPointMore,
+    UiTrackOffsetChanged,
     UiRejectGradePutsAHeightOutsideThe,
     UiNoticeGradeRoadNeedsARoadOf,
     UiOtherGradeWithDirtTown,
@@ -3167,6 +3184,7 @@ inline constexpr Message captions[] = {
     UiTrackHard,
     UiExtraHeight,
     UiMapHide,
+    UiTrackHoldGrade,
     UiKeysHudKeyCard,
     UiTrackHardSoft,
     UiRadialHeight,
@@ -3180,6 +3198,9 @@ inline constexpr Message captions[] = {
     UiMapHeightsDifferShiftDragTheRoad,
     UiMapHideMore,
     UiMapHideTools,
+    UiTrackBladeHold,
+    UiNoticeHoldReleasedOff,
+    UiNoticeHoldReleasedReach,
     UiTrackHoldStillToTrack,
     UiOwnersHost,
     UiOwnersHostPermissionsUnknownNoValidSnapshot,
@@ -3503,6 +3524,7 @@ inline constexpr Message captions[] = {
     UiRadialReleaseToChooseAColour,
     UiRadialReleaseToChooseAnElement,
     UiRadialReleaseToClose,
+    UiTrackBladeReleased,
     UiMapRelink,
     UiMapRemoveAllSDElementsGame,
     UiMapRemoveEverySelectedPointClickTwice,
@@ -3562,6 +3584,7 @@ inline constexpr Message captions[] = {
     UiTrackSDContourTracking,
     UiPassSDDigPasses,
     UiMapSDPointsToGameStakes,
+    UiNoticeHoldArmed,
     UiNoticeSDCannotReadAGrading,
     UiKeysSDContourTracking,
     UiNoticeSDContourTrackingIsUnavailable,
@@ -3569,10 +3592,13 @@ inline constexpr Message captions[] = {
     UiNoticeSDCouldNotConnectTo,
     UiMapSDKeepsPointOrderClose,
     UiNoticeCoverageDidNotReturn,
+    UiNoticeHoldHasControl,
     UiNoticeSDPointsCurrentlyRequireSolo,
     UiCardSDPointsSelectedGameStake,
     UiImportSDProjectClickAddTo,
+    UiTrackHoldKeeps,
     UiNoticeSDSurfaceSettingsChangedRe,
+    UiTrackBladeSD,
     UiCoopSDTrackingIsSoloOnly,
     UiNoticeSDTrackingRequiresSimulationTicks,
     UiSurveySelectedBend,

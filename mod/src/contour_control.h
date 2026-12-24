@@ -1,4 +1,5 @@
-// Solo S&D controller. Never toggles, captures or refreshes Dirt Town Hold Grade.
+// Solo S&D controller. Never captures or refreshes Dirt Town Hold Grade. On the stock
+// dozer both can stay on and one of them moves the blade at a time (hold_share.h).
 // Outputs affect only the current machine step, including manual bucket limits.
 #pragma once
 #include "grade_vehicle.h"
@@ -66,6 +67,8 @@ inline Limiter NextLimiter(Limiter mode) {
     return mode==Limiter::Off ? Limiter::Soft : mode==Limiter::Soft ? Limiter::Hard : Limiter::Off;
 }
 enum class Coverage { None, Partial, Full };
+// Who moves the stock dozer's blade while S&D and game Hold Grade are both on.
+enum class Blade { SD, Idle, Game };
 struct ReturnWindow {
     uint64_t lastVote=0;
     unsigned stable=0;
@@ -164,6 +167,16 @@ struct Session {
         std::atomic<unsigned> commands{0};
     } loader;
     std::atomic<int> floatState{-1};
+    // Stock dozer with game Hold Grade. Fixed when tracking starts.
+    bool sharesHold=false, onPass=false;
+    double gameOffset=0;
+    std::atomic<Blade> blade{Blade::SD};
+    unsigned lost=0;
+    uint64_t lostTick=0;
+    std::atomic<unsigned> handovers{0}, returns{0}, refusals{0};
+    // Worst signed distance to the game surface at the last handover check, and
+    // to the S&D road while Hold Grade has the blade. NAN when unreadable.
+    std::atomic<float> holdGap{NAN}, roadGap{NAN};
     // Only the main-thread simulation tick advances the watchdog.
     unsigned idleTicks=0;
     uint64_t observed=0;
@@ -231,7 +244,7 @@ struct Session {
     }
     double GraceSeconds() const {
         const auto deadline = coverageDeadlineMs.load(), now = GetTickCount64();
-        return deadline > now && stopped == Stop::None ? (deadline - now) / 1000. : 0.;
+        return blade != Blade::Game && deadline > now && stopped == Stop::None ? (deadline - now) / 1000. : 0.;
     }
     bool HasSample() const { return updates && !coverageDeadlineMs && !tipMisses && stopped==Stop::None && (!excavator || bucket==Bucket::Tracking); }
     void Cancel(Stop why) {
@@ -330,7 +343,7 @@ inline bool Available(Session& s) {
         }
     }
     uint8_t native = 0, driver = 0;
-    if (!dtg::Rd(m+0x5BC+dtg::g_machShift,&native) || native) { s.Cancel(Stop::Native); return false; }
+    if (!dtg::Rd(m+0x5BC+dtg::g_machShift,&native) || (native && !s.sharesHold)) { s.Cancel(Stop::Native); return false; }
     if (!dtg::Rd(m+0xCA4+dtg::g_machShift,&driver) || driver != 2) { s.Cancel(Stop::Seat); return false; }
     return s.stopped == Stop::None;
 }
@@ -449,6 +462,8 @@ inline bool Measure(Session& s, Demand& cmd) {
     return true;
 }
 
+#include "hold_share.h"
+
 // 8bc7 stock dozer. Inputs at the hydraulic step are machine, lift,
 // two auxiliary controls, tilt, hydraulic speed and elapsed seconds.
 using Hydraulics = void (*)(uintptr_t,float,float,float,float,float,float);
@@ -456,6 +471,13 @@ inline Hydraulics hydraulics = nullptr;
 inline void Drive(uintptr_t m,float lift,float a,float b,float tilt,float speed,float dt) {
     {
         auto s = active.load();
+        const bool shared=s && s->sharesHold && s->driver==Driver::Dozer && s->run->machine==m;
+        const bool holding=(shared || blockedHold==m) && Holding(m);
+        // The hold has already replaced both arguments. Read the player's levers instead.
+        Levers hand{lift,tilt};
+        if (holding && !RawLevers(m,hand)) hand={NAN,NAN};
+        const bool neutral=std::abs(hand.lift)<=.1f && std::abs(hand.tilt)<=.1f;
+        bool commanded=false;
         if (auto p=probe.load(); !s && p && p->machine==m && p->driver==Driver::Dozer) {
             uint8_t floating=0;
             if (!dtg::Rd(m+0xCCC+dtg::g_machShift,&floating) || floating ||
@@ -466,17 +488,28 @@ inline void Drive(uintptr_t m,float lift,float a,float b,float tilt,float speed,
             uint8_t floating = 0;
             const bool known=dtg::Rd(m+0xCCC+dtg::g_machShift,&floating);
             // Keep the requested inputs separate from S&D's hydraulic outputs.
-            s->inputLift.store(lift,std::memory_order_relaxed);
-            s->inputTilt.store(tilt,std::memory_order_relaxed);
-            if (!known || floating || !(std::abs(lift)<=.1f && std::abs(tilt)<=.1f)) {
+            s->inputLift.store(hand.lift,std::memory_order_relaxed);
+            s->inputTilt.store(hand.tilt,std::memory_order_relaxed);
+            if (!known || floating || !neutral) {
                 s->floatState=known ? int(floating) : -1;
                 s->Cancel(Stop::Manual);
             } else {
                 Demand cmd;
-                if (Measure(*s,cmd)) {
+                commanded = holding ? Share(*s,cmd) : Measure(*s,cmd);
+                if (commanded) {
+                    s->lost = 0;
                     lift = float(std::clamp(10*cmd.lift,-1.,1.));
                     tilt = float(std::clamp(10*cmd.tilt,-1.,1.));
                 }
+                if (!holding || commanded) s->blade = Blade::SD;
+            }
+        }
+        if (holding && !commanded) {
+            // Tracking ended by itself. The hold gets the blade only within reach.
+            if (shared && s->stopped!=Stop::None && s->stopped!=Stop::Seat) GateHold(*s);
+            if (blockedHold==m || (shared && s->stopped==Stop::None && s->blade!=Blade::Game)) {
+                auto free=[](float v) { return std::abs(v)>.1f ? v : 0.f; };
+                lift=free(hand.lift); tilt=free(hand.tilt);
             }
         }
     }

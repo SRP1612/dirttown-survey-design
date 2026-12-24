@@ -1678,8 +1678,8 @@ After a switch, the chase camera reaches a nearby machine in about 0.3 seconds a
 **Experimental, solo only on public build `8bc760ee0dcf`.** Try a disposable site first. The blade can move as soon as tracking starts.
 
 1. In **Settings**, enable **Road curves** under **Roads & Curves** and **S&D tracking** under **Tracking & Bucket Limiter**. Choose **S&D points** and select a point on a road with at least two points. For a [joined pad](#join-a-road-to-a-pad), choose **Select R01 (joined)** in Properties or select a point on that approach. Tracking can follow a fitted road network or a road and its joined pad. Simply crossing another road or ending inside a pad leaves the surfaces separate.
-2. Stop and confirm **GAME HOLD OFF** on the slip. For a dozer, put the blade midpoint over the chosen surface. For an excavator, [check the bucket type](#excavator-buckets). Press **Ctrl+T** or click **Tracking** once. Check the slip for the mode your machine supports.
-3. While armed, press **Ctrl+T** again to disarm. Confirm **OFF** before repositioning, pausing or leaving the seat. Manual blade input, float, Game Hold Grade, invalid tool position, a seat or target change, a surface change, a pause or an expired countdown releases tracking. Use **Ctrl+T** to rearm.
+2. Stop and check **GAME HOLD** on the slip. It must be **OFF** unless you are in the stock dozer and want [both controls on](#hold-grade-and-sd-tracking-together). For a dozer, put the blade midpoint over the chosen surface. For an excavator, [check the bucket type](#excavator-buckets). Press **Ctrl+T** or click **Tracking** once. Check the slip for the mode your machine supports.
+3. While armed, press **Ctrl+T** again to disarm. Confirm **OFF** before repositioning, pausing or leaving the seat. Manual blade input, float, Game Hold Grade on any machine except the stock dozer, invalid tool position, a seat or target change, a surface change, a pause or an expired countdown releases tracking. Use **Ctrl+T** to rearm.
 
 To select a nearby point and toggle tracking from the cab, [bind two joystick or controller buttons](#joysticks-and-controllers). Check which road you selected on the slip before arming.
 
@@ -1690,6 +1690,7 @@ To select a nearby point and toggle tracking from the cab, [bind two joystick or
 | **READY** | Armed and waiting for machine updates. On an excavator, check the limiter and clearance rows below. |
 | **ON** | Automatic lift and tilt, as on the stock dozer. Leave tilt control on automatic. |
 | **LIFT** | S&D holds elevation. You control tilt. |
+| **HOLD GRADE** | Stock dozer with both controls on. The game's Hold Grade is moving the blade and S&D is waiting for the road. |
 | **GUIDE** | Move the tool yourself. **Manual** gives the height correction. Use this reading when a vehicle mod or attachment lacks automatic control. |
 | **WAIT 5.0 s** | Automatic blade control is idle. Steer back over the same local stretch. The centre and both tips must regain stable coverage before the countdown ends. Change the wait from 5 to 60 seconds with **Coverage wait** in **Settings > Tracking & Bucket Limiter**. Tracking resumes by itself, so choose a short wait if people work nearby. At a tight switchback, a tip over the neighbouring leg can trigger this wait. |
 | **SETTLING** | The blade is coming down toward grade just after you engage tracking. This lasts up to one second. Automatic control stays active. |
@@ -1699,6 +1700,21 @@ To select a nearby point and toggle tracking from the cab, [bind two joystick or
 **Dozer blade coverage.** Keep the blade midpoint on the selected surface. Each tip can extend past the shoulder by 30% of blade width, with a minimum allowance of 1.25 m. If the blade is wider than the road, add half the difference. That blade allowance stops at 2.25 m per tip. Each tip also gets a shoulder allowance of one third of the local road width. S&D uses the larger allowance. On a 24 ft (7.32 m) road, the shoulder allowance gives each tip 8 ft (2.44 m) past the edge. S&D continues the local cross slope under an overhanging tip. The allowance ends at road ends and pad boundaries.
 
 **On a bank**, check the tool position as well as the road width. In **ON**, you still control dozer blade angle and pitch. If the tool reaches its travel limit, turn tracking off, reposition and try a shallower pass.
+
+#### Hold Grade and S&D tracking together
+
+**Experimental, stock dozer only, solo.** Tested in simulation only. Try it on a disposable site first.
+
+Turn on Dirt Town's Hold Grade and S&D tracking in either order. S&D moves the blade on its selected road. Hold Grade moves it elsewhere, following game stakes. Only one of them moves the blade at a time, and **BLADE CONTROL** on the slip names it. With just one turned on, each works as before.
+
+- **Leaving the road.** Hold Grade takes over when its surface is within the **Hold Grade handover** distance of the blade centre and both tips. Otherwise S&D releases Hold Grade, shows a warning and leaves the blade to you.
+- **Coming back.** S&D takes over again once the blade is steady over the road and within the same distance of it. If the road is farther away, Hold Grade keeps the blade. Move the blade closer by hand, then press **Ctrl+T** to rearm.
+- **Set the distance.** Choose **Off** or 5 to 50 cm under **Settings > Tracking & Bucket Limiter**. The default is 15 cm. **Off** always releases Hold Grade when you leave the road.
+- **Starting tracking.** The distance applies to handovers. Pressing **Ctrl+T** on the road moves the blade to the S&D surface straight away, as it does with Hold Grade off.
+- **Turning one off.** The other stays on. If you press **Ctrl+T** off the road or far from the game surface, Hold Grade can move the blade to its own height, so check the area first.
+- **Grade offset.** With both on, S&D uses the game's grade offset from the moment you press **Ctrl+T**. The road in **World** moves by the same amount. If you change the offset, turn tracking off and on to use it. An active [pass](#deep-cuts-in-steps) replaces the offset.
+
+Moving the blade by hand turns S&D tracking off. The lift may respond faster than with S&D alone.
 
 #### Track an S&D road beside game stakes
 
@@ -1738,7 +1754,7 @@ Choose **Hard**, **Soft** or **Off** in **Settings > Tracking & Bucket Limiter**
 
 **Moving along a slope.** Move the boom and stick together. As the bucket rises, stick and curl travel returns gradually instead of all at once. If braking still feels too early, try **Soft**.
 
-Use Dirt Town’s Hold Grade for game stakes. Its colour and grade offset do not change S&D’s target.
+Use Dirt Town’s Hold Grade for game stakes. Its colour does not change S&D’s target. Its grade offset applies only on the stock dozer with [both controls on](#hold-grade-and-sd-tracking-together).
 
 #### Automatic vehicle profiles
 
@@ -2153,6 +2169,7 @@ usually apply without a restart. Restart after changing the vehicle ZIP folder. 
 | `curve radius` | `15` | 2–1000 m | Starting radius for new bends |
 | `curve stick spacing` | `5` | 1–100 m | Distance between numbered rings along a curve |
 | `coverage wait s` | `5` | 5 to 60 s | How long S&D tracking waits for the blade to return to the road before turning off |
+| `hold grade handover cm` | `15` | `off` or 5–50 cm | Stock dozer with both controls on. How far the Hold Grade and S&D surfaces may be from the blade when one hands over to the other |
 | `off plane tolerance m` | `0.15` | 0.02–2.0 m | Maximum edge deviation before S&D tracking can show OFF PLANE |
 | `excavator limiter` | `hard` | `off` / `soft` / `hard` | Choose the mode in **Tracking & Bucket Limiter** for the stock digging bucket or supported fixed buckets. Off never brakes. |
 | `excavator limiter resume` | `hard` | `hard` / `soft` | Braking mode that `toggle limiter` restores. Saved automatically. |

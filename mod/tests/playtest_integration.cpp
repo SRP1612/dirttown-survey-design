@@ -2337,10 +2337,31 @@ int wmain(int argc, wchar_t** argv) {
         *reinterpret_cast<int*>(base+0x15B5C) = 1;
         ValidateSeat(base,false);
         REQUIRE(session->stopped == contour::Stop::Seat);
+        // Game Hold Grade on. Only a stock dozer that shares the blade keeps tracking,
+        // and a seat change or co-op session still stops it without touching the hold.
+        *reinterpret_cast<int*>(base+0x15B5C) = 0;
+        machines[0][0x5BC+dtg::g_machShift] = 1;
+        auto start = [&](bool shares) {
+            session = std::make_shared<contour::Session>(run,contour::Driver::Dozer,GetTickCount64());
+            session->sharesHold = shares;
+            contour::active.store(session);
+            ValidateSeat(base,false);
+            return session->stopped.load();
+        };
+        REQUIRE(start(false) == contour::Stop::Native && start(true) == contour::Stop::None);
+        *reinterpret_cast<int*>(base+0x15B5C) = 1;
+        ValidateSeat(base,false);
+        REQUIRE(session->stopped == contour::Stop::Seat);
+        *reinterpret_cast<int*>(base+0x15B5C) = 0;
+        REQUIRE(start(true) == contour::Stop::None);
+        api.Session = [](int*) { return 1; };
+        ValidateSeat(base,false);
+        REQUIRE(session->stopped == contour::Stop::Seat);
+        REQUIRE(contour::Holding(rows[0]) && !contour::blockedHold && !g_holdReleased);
         contour::Clear();
         api = saved;
         dtg::g_b = nullptr; dtg::g_ml = nullptr;
-        puts("PASS public stake counts and same-model seat change");
+        puts("PASS public stake counts, same-model seat change and Hold Grade sharing stops");
     }
     // The loader appends new keys to existing configs. Its sentinel preserves old slopes.
     REQUIRE(BankSettingPct("bank max deg", "bank max percent", 8) == 8);

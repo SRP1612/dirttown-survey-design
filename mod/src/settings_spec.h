@@ -43,6 +43,7 @@ struct Values {
     std::string excavatorLimiter = "hard";
     double coverageWaitS = 5;            // seconds tracking waits for lost blade coverage (5..60)
     double offPlaneToleranceM = 0.15;    // OFF PLANE indicator tolerance in metres (0.02..2.0, default 0.15)
+    double holdHandoverCm = 15;          // stock dozer: Hold Grade takes over within this distance (0 = off, 5..50)
     double bankAngleDeg = 0.0;
     double bankMaxDeg = 4.5739;          // display angle for the original 8% cap
     double designSpeedKmh = 0.0;
@@ -105,10 +106,11 @@ inline constexpr SettingMeta kSettings[] = {
     {"road curves", "Road curves", "Roads & Curves", "", "Show circular curve alignments and rings on 3+ stick roads (on / off).", false},
     {"curve radius", "Default curve radius", "Roads & Curves", "m", "Starting radius for new road bends (2..1000 m).", false},
     {"curve stick spacing", "Curve stick spacing", "Roads & Curves", "m", "Spacing between numbered curve rings (1..100 m).", false},
-    {"blades follow curves", "S&D tracking", "Tracking & Bucket Limiter", "", "Allow independent S&D blade control. Select an S&D road and use Tracking to start. Game Hold Grade stays separate.", true, "follow curves"},
+    {"blades follow curves", "S&D tracking", "Tracking & Bucket Limiter", "", "Allow independent S&D blade control. Select an S&D road and use Tracking to start. On the stock dozer, game Hold Grade can stay on.", true, "follow curves"},
     {"excavator limiter", "Bucket limiter", "Tracking & Bucket Limiter", "", "Hard brakes earlier for bulk digging. Soft allows more travel for feathering. Off shows clearance without braking. Arm S&D tracking with the stock digging bucket or a supported fixed bucket.", true, "cycle limiter"},
     {"coverage wait s", "Coverage wait", "Tracking & Bucket Limiter", "s", "Seconds S&D tracking waits for the blade to return to the road (5 to 60, default 5). Tracking then resumes by itself, so keep it short unless you need time to turn.", false},
     {"off plane tolerance m", "Off-plane tolerance", "Tracking & Bucket Limiter", "m", "Warning threshold for OFF PLANE (0.02..2.0 m, default 0.15). This does not change bucket braking.", false},
+    {"hold grade handover cm", "Hold Grade handover", "Tracking & Bucket Limiter", "", "Stock dozer with S&D tracking and game Hold Grade both on. Leaving the S&D road, Hold Grade takes the blade when its surface is this close, and S&D takes it back the same way. Otherwise, or with Off, the blade is released. Separate from off-plane tolerance.", true},
     {"bank angle deg", "Default bank (deg)", "Banking", "deg", "Bank angle with design speed off. Enter 0 to 45 degrees.", false},
     {"bank max deg", "Max auto bank (deg)", "Banking", "deg", "Maximum bank from design speed. Enter 0 to 45 degrees.", false},
     {"design speed kmh", "Design speed", "Banking", "km/h", "Target speed for automatic bend banking (0 = off, up to 200 km/h).", false},
@@ -136,10 +138,12 @@ struct Choices {
     bool isBool = false;
 };
 inline constexpr const char* kExcavatorLimiters[] = {"off","soft","hard"};
+inline constexpr const char* kHandovers[] = {"off","5","10","15","20","25","30","35","40","45","50"};
 inline constexpr const char* kOnOff[2] = {"on", "off"};
 
 inline Choices ChoicesFor(const char* name) {
     if (!strcmp(name, "excavator limiter")) return {kExcavatorLimiters,3,false};
+    if (!strcmp(name, "hold grade handover cm")) return {kHandovers,11,false};
     if (!strcmp(name, "readout units")) return {kReadoutUnits, 2, false};
     if (!strcmp(name, "language")) return {l10n::codes, l10n::count, false};
     if (!strcmp(name, "volume units")) return {kVolumeUnits, 3, false};
@@ -230,6 +234,7 @@ inline std::string CurrentValueString(const std::string& name, const Values& cur
     if (key == "excavator limiter") return cur.excavatorLimiter;
     if (key == "coverage wait s") return FormatNum(cur.coverageWaitS);
     if (key == "off plane tolerance m") return FormatNum(cur.offPlaneToleranceM, 2);
+    if (key == "hold grade handover cm") return cur.holdHandoverCm > 0 ? FormatNum(cur.holdHandoverCm, 0) : "off";
     if (key == "bank angle deg") return FormatNum(cur.bankAngleDeg);
     if (key == "bank max deg") return FormatNum(cur.bankMaxDeg);
     if (key == "design speed kmh") return FormatNum(cur.designSpeedKmh, 1);
@@ -354,6 +359,11 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
     }
     if (key == "coverage wait s") return numericRange(5, 60, 1, 0);
     if (key == "off plane tolerance m") return numericRange(0.02, 2.0, 0.01, 2);
+    if (key == "hold grade handover cm") {
+        double cm = 0;
+        if (val == "off" || (ParseNumber(val, &cm) && cm == 0)) { res.ok = true; res.normalizedValue = "off"; return res; }
+        return numericRange(5, 50, 1, 0);
+    }
     if (key == "bank angle deg" || key == "bank max deg") return numericRange(0.0, 45.0, 0.0, 4);
     if (key == "design speed kmh") return numericRange(0.0, 200.0, 0.0, 1);
     if (key == "grade radius m") return numericRange(0.0, 200.0, 0.0, 1);
@@ -393,6 +403,13 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
     }
 
     return reject("unsupported setting");
+}
+
+// The saved distance in centimetres, 0 for Off. Unreadable text keeps the default.
+inline double HandoverCm(const std::string& saved) {
+    const auto result = ValidateSetting("hold grade handover cm", saved);
+    double cm = 0;
+    return !result.ok ? Values{}.holdHandoverCm : ParseNumber(result.normalizedValue, &cm) ? cm : 0;
 }
 
 // ------------------------------------------------------------------ onboarding & binding hints

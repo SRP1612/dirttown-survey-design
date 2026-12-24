@@ -197,6 +197,17 @@ settings = ["follow curves","blades follow curves"]
 tests = ["mod/tests/contour_control_test.cpp"]
 
 [[case]]
+id = "machine.holdshare"
+title = "Hold Grade and S&D tracking together"
+example = "Player only, in the stock dozer on a clear disposable solo site. Plant game stakes beside an S&D road with surfaces a few centimetres apart at one edge and over 50 cm apart at another. Try Hold Grade alone and Ctrl+T alone first. Then turn both on and drive off and back over each edge at the 15 cm default. Repeat the close edge with Handover Off. Try a hand on the lever, each control turned off in turn, a grade offset with and without a pass, and Esc. Stop on unexpected motion."
+expect = "Each control alone behaves as before. With both on, S&D has the blade on its road. Past the close edge Hold Grade takes over without a jump and S&D resumes on return. Past the far edge, or with Handover Off, Hold Grade is released with a warning and the blade stays put. Manual input releases S&D. Turning one off leaves the other on. The World road matches the cut with the offset applied once, and a pass replaces it. Note whether the lift feels faster than with S&D alone."
+ui = "Keep the blade, GAME HOLD, BLADE CONTROL and the state on the slip visible through each handover. Take F8 after each one and compare the S&D and Hold Grade line."
+guide = "Hold Grade and S&D tracking together"
+events = ["ToggleFollowCurves"]
+settings = ["hold grade handover cm"]
+tests = ["mod/tests/contour_control_test.cpp","mod/tests/settings_spec_test.cpp","mod/tests/playtest_integration.cpp","mod/tests/standalone_smoke.cpp"]
+
+[[case]]
 id = "machine.coverage"
 title = "Blade coverage and tolerance"
 example = "On a 7.32 m solo road, centre a K11 Giant with Game Hold off. Release tracking manually, raise and tilt the blade each way and rearm while stopped. Drive out of coverage without touching the blade. Return once before the countdown expires, then stay out for the full wait. Repeat with Coverage wait set to 20 and turn around during the wait. Separately check a bank beyond the tilt range."
@@ -342,7 +353,7 @@ tests = ["mod/tests/volumes_test.cpp","mod/tests/mapview_test.cpp"]
 [[case]]
 id = "machine.interrupt"
 title = "Check for unexpected tracking restarts"
-example = "Player only, on a clear disposable solo site. Review separate trials of Esc and resume while armed and during WAIT, a parked seat change, manual input and Game Hold Grade takeover. Start each freshly armed with Game Hold off. Stop on unexpected motion."
+example = "Player only, on a clear disposable solo site. Review separate trials of Esc and resume while armed and during WAIT, a parked seat change, manual input and Game Hold Grade takeover. Use a machine other than the stock dozer for the takeover. Start each freshly armed with Game Hold off. Stop on unexpected motion."
 expect = "Each interruption releases S&D control. Resuming, returning to the seat or regaining coverage cannot rearm it. Distinguish native Hold Grade movement from S&D output."
 ui = "Keep the blade, target, ON or WAIT, Game Hold state and subsequent OFF visible through each transition."
 guide = "S&D Contour Tracking (`Ctrl+T`)"

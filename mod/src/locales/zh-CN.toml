@@ -593,7 +593,7 @@ SettingRadiusTip = { source = "Starting radius for new road bends (2..1000 m).",
 SettingSpacing = { source = "Curve stick spacing", text = "曲线桩间距" }
 SettingSpacingTip = { source = "Spacing between numbered curve rings (1..100 m).", text = "曲线上相邻编号圆环之间的距离（1 至 100 m）。" }
 SettingTracking = { source = "S&D tracking", text = "S&D 跟踪" }
-SettingTrackingTip = { source = "Allow independent S&D blade control. Select an S&D road and use Tracking to start. Game Hold Grade stays separate.", text = "允许 S&D 独立控制铲刀。选择一条 S&D 道路，再使用 Tracking 启动跟踪。游戏自带的 Hold Grade 功能与此相互独立。" }
+SettingTrackingTip = { source = "Allow independent S&D blade control. Select an S&D road and use Tracking to start. On the stock dozer, game Hold Grade can stay on.", text = "允许 S&D 独立控制铲刀。选择一条 S&D 道路，再使用 Tracking 启动跟踪。原版推土机可同时保持游戏 Hold Grade 开启。" }
 SettingLimiter = { source = "Bucket limiter", text = "铲斗限位" }
 SettingLimiterTip = { source = "Hard brakes earlier for bulk digging. Soft allows more travel for feathering. Off shows clearance without braking. Arm S&D tracking with the stock digging bucket or a supported fixed bucket.", text = "强制动较早介入，适合大量开挖。柔和制动允许铲斗多移动一段距离，便于精细修整。关闭时只显示余量，不制动。请使用原版挖掘铲斗或受支持的固定式铲斗启用 S&D 跟踪。" }
 SettingOffPlane = { source = "Off-plane tolerance", text = "偏离设计面警告阈值" }
@@ -1529,7 +1529,7 @@ UiHintSeeThrough = { source = "See-through ({0}). On: design lines show through 
 UiHintCycleWorldOverlayDetailNow0 = { source = "Choose what the world view draws (now: {0}; {1}).", text = "选择世界视图显示的内容（当前为 {0}；{1}）。" }
 UiHintShowOrHideTheSurveySlip = { source = "Show or hide the survey slip HUD ({0}).", text = "显示或隐藏测量单 HUD（{0}）。" }
 UiHintOpenMultiplayerGroupOwnersPanel0 = { source = "Open multiplayer group owners panel ({0}).", text = "打开多人组所有者面板（{0}）。" }
-UiHintStartOrStopSDTracking = { source = "Start or stop S&D tracking ({0}) on the selected project road. The blade can move immediately. Game Hold Grade takes priority.", text = "在所选项目道路上启动或停止 S&D 跟踪（{0}）。铲刀可能立即移动。游戏 Hold Grade 优先。" }
+UiHintStartOrStopSDTracking = { source = "Start or stop S&D tracking ({0}) on the selected project road. The blade can move immediately. On the stock dozer, game Hold Grade can stay on.", text = "在所选项目道路上启动或停止 S&D 跟踪（{0}）。铲刀可能立即移动。原版推土机可同时保持游戏 Hold Grade 开启。" }
 UiCoopSDTrackingIsSoloOnly = { source = "S&D tracking is solo only. Use Dirt Town's Hold Grade on game stakes. For banked roads, select the host's baked pad colour.", text = "S&D 跟踪仅限单人。请对游戏标桩使用 Hold Grade。对于超高道路，请选择主机烘焙的场坪颜色。" }
 UiCoopUseFileOpenSnapshotToSee = { source = "Use File > Open snapshot to see the host's bank in S&D. For Dirt Town's Hold Grade the host must bake both edges into a spare colour.", text = "通过“文件 > 打开快照”查看主机设置的超高。使用游戏 Hold Grade 时，主机须将两侧边缘烘焙到空闲颜色。" }
 UiCoopOnlyTheHostCanEditGame = { source = "Only the host can edit game stakes in S&D.", text = "在 S&D 中只有主机可编辑游戏标桩。" }
@@ -1764,7 +1764,7 @@ UiTrackLimiterOffTip = { source = "Dig manually. The limiter is Off, so nothing 
 UiTrackMomentum = { source = "LIMIT reduces input. Momentum can still carry the bucket below grade.", text = "限制器会减弱输入。惯性仍可能使铲斗低于设计标高。" }
 UiTrackFollow = { source = "{0} to follow the selected S&D road and any linked pad.", text = "{0} 跟踪所选 S&D 道路及相连场坪。" }
 UiTrackMidpoint = { source = "Keep the blade midpoint on the design. Tips can overhang road sides only.", text = "保持铲刀中点在设计范围内。两端仅可伸出道路两侧。" }
-UiTrackTolerance = { source = "Game Hold Grade takes priority. Off-plane tolerance: {0} {1}", text = "游戏 Hold Grade 优先。偏离设计面允许偏差：{0} {1}" }
+UiTrackTolerance = { source = "On the stock dozer, game Hold Grade can stay on. Off-plane tolerance: {0} {1}", text = "原版推土机可同时保持游戏 Hold Grade 开启。偏离设计面允许偏差：{0} {1}" }
 UiTrackBelowGap = { source = "{0} {1} below", text = "低于设计标高 {0} {1}" }
 UiTrackAboveGap = { source = "{0} {1} above", text = "高于设计标高 {0} {1}" }
 UiTrackLiftUp = { source = "Raise {0} {1}", text = "升高 {0} {1}" }
@@ -2818,3 +2818,17 @@ UiBakeGuestDone = { source = "Pad observed", text = "场坪已确认" }
 UiBakeGuestConflict = { source = "Conflict. Check for partial placements", text = "发生冲突。请检查是否有部分放置的桩" }
 UiBakeGuestTimeout = { source = "Timed out. Outcome unknown. Check for partial or late placements", text = "已超时，结果未知。请检查是否有部分放置或延迟放置的桩" }
 UiBakeGuestRefused = { source = "Locally refused. Check for partial placements", text = "本机拒绝了操作。请检查是否有部分放置的桩" }
+SettingHandover = { source = "Hold Grade handover", text = "Hold Grade 交接距离" }
+SettingHandoverTip = { source = "Stock dozer with S&D tracking and game Hold Grade both on. Leaving the S&D road, Hold Grade takes the blade when its surface is this close, and S&D takes it back the same way. Otherwise, or with Off, the blade is released. Separate from off-plane tolerance.", text = "适用于原版推土机同时开启 S&D 跟踪和游戏 Hold Grade。铲刀离开 S&D 道路时，若 Hold Grade 的设计面在此距离内，则由其接管铲刀。返回时 S&D 按同样距离接回。超出距离或选择关闭时，将松开铲刀控制。此设置与偏离设计面警告阈值无关。" }
+UiNoticeHoldReleasedReach = { source = "Hold Grade released. Its surface is out of reach of the blade.", text = "已解除 Hold Grade。其设计面超出铲刀交接距离。" }
+UiNoticeHoldReleasedOff = { source = "Hold Grade released. Hold Grade handover is Off.", text = "已解除 Hold Grade。Hold Grade 交接已关闭。" }
+UiNoticeHoldHasControl = { source = "S&D off. Game Hold Grade has control.", text = "S&D 已关闭。由游戏 Hold Grade 控制。" }
+UiNoticeHoldArmed = { source = "S&D armed. Hold Grade takes over off the road, within reach.", text = "S&D 已就绪。离开道路后，在交接距离内由 Hold Grade 接管。" }
+UiTrackHoldGrade = { source = "HOLD GRADE", text = "HOLD GRADE" }
+UiTrackBladeControl = { source = "BLADE CONTROL", text = "铲刀控制" }
+UiTrackBladeHold = { source = "Hold Grade", text = "Hold Grade" }
+UiTrackBladeReleased = { source = "Released", text = "已松开" }
+UiTrackBladeSD = { source = "S&D tracking", text = "S&D 跟踪" }
+UiTrackGradeOffset = { source = "GRADE OFFSET", text = "坡度偏移" }
+UiTrackHoldKeeps = { source = "S&D road out of reach. Hold Grade keeps the blade.", text = "S&D 道路超出交接距离。Hold Grade 继续控制铲刀。" }
+UiTrackOffsetChanged = { source = "Grade offset changed. Turn tracking off and on to use it.", text = "坡度偏移已更改。请关闭并重新开启跟踪以应用。" }

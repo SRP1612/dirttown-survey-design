@@ -51,6 +51,16 @@ int main() {
     assert(ValidateSetting("off plane tolerance m", "0.15").normalizedValue == "0.15");
     assert(ValidateSetting("off plane tolerance m", "0.001").normalizedValue == "0.02");
     assert(ValidateSetting("off plane tolerance m", "5").normalizedValue == "2");
+    // Off or 5 to 50 cm. Separate from the off-plane tolerance, with no unlimited choice.
+    assert(!strcmp(FindSpec("hold grade handover cm")->group,kGroups[0]) && v.holdHandoverCm == 15);
+    assert(CurrentValueString("hold grade handover cm", v) == "15" && ChoicesFor("hold grade handover cm").count == 11);
+    for (auto off : {"off", " OFF ", "0"}) assert(ValidateSetting("hold grade handover cm", off).normalizedValue == "off" && HandoverCm(off) == 0);
+    assert(ValidateSetting("hold grade handover cm", "3").normalizedValue == "5");
+    assert(ValidateSetting("hold grade handover cm", "-10").normalizedValue == "5");
+    assert(ValidateSetting("hold grade handover cm", "500").normalizedValue == "50");
+    assert(!ValidateSetting("hold grade handover cm", "always").ok);
+    assert(HandoverCm("30") == 30 && HandoverCm("17") == 17 && HandoverCm("") == 15 && HandoverCm("always") == 15);
+    v.holdHandoverCm = 0; assert(CurrentValueString("hold grade handover cm", v) == "off"); v.holdHandoverCm = 15;
     assert(ValidateSetting("grade max percent", "5", v).normalizedValue == "15");
     {
         const auto wide = ValidateSetting("road width m", "60.25");
