@@ -695,7 +695,7 @@ Hold **R** or the mouse button below to open the wheel. Check the point ID befor
 
 **Other Road tools.** Check the gold ring and hint before releasing over **Road centre**, **Road edge**, **To road**, **Curve ring** or **Bake road**. **Bake road** opens the [bake preview](#baking-a-banked-road-to-pad-sticks-ctrlnum6) on the map without planting. **Road edge** takes a pad point or an open road end. **To road** keeps the position and takes the height of the road underneath. **Level** sets the entire element to the target’s height.
 
-**Alt+P** adds a point at ground height under your feet to the road or pad you edited last. If you have not edited one, it uses the selected element. It skips baked pads and locked elements.
+**Alt+Insert** adds a point at ground height under your feet to the road or pad you edited last. If you have not edited one, it uses the selected element. It skips baked pads and locked elements.
 
 **Place** does the same from the wheel and lets you choose the element. In **S&D points**, release over **Place** to open the element picker every time. Click a road, a pad or **New** to start a road. Scroll if there are more elements and right-click to cancel. In **Game stakes**, **Place** uses the selected stake’s colour or opens the colour picker when no stake is selected. Start [pads on the map](#build-a-rectangular-or-freeform-pad).
 
@@ -1748,7 +1748,7 @@ Keep the planned road selected to arm tracking, even on a joined pad. To work on
 
 #### Excavator buckets
 
-Choose **Hard**, **Soft** or **Off** in **Settings > Tracking & Bucket Limiter**. In the cab, **Alt+T** switches between Off and your last braking mode and **Alt+Y** cycles all three. Neither key arms or disarms tracking. With game Hold Grade off, select an S&D road and press **Ctrl+T** once. Check the slip. **GUIDE** means you control the tool manually with no braking. **READY** means the bucket control is armed. Press **Ctrl+T** again to disarm.
+Choose **Hard**, **Soft** or **Off** in **Settings > Tracking & Bucket Limiter**. In the cab, **Alt+T** switches between Off and your last braking mode and **Alt+F7** cycles all three. Neither key arms or disarms tracking. With game Hold Grade off, select an S&D road and press **Ctrl+T** once. Check the slip. **GUIDE** means you control the tool manually with no braking. **READY** means the bucket control is armed. Press **Ctrl+T** again to disarm.
 
 **Stock excavator with the standard digging bucket.** Dig manually. The limiter can reduce a cut near the active pass or finished grade. It never raises the boom or blocks a swing. Changing the attachment disarms it.
 
@@ -1956,6 +1956,8 @@ To free up right-click on foot, open **Ctrl+M > Keys F1 > Change keys**. Under *
 
 The preset saves immediately. **Cancel** discards only the shortcut you are editing.
 
+Upgrading from a beta with **Alt+P** or **Alt+Y**? S&D moves those exact defaults once to **Alt+Insert** (add a point) and **Alt+F7** (cycle the limiter). Alt+P can record a route in Operations and Alt+Y can detach the bucket. If another S&D action uses a replacement key, the affected action stays unbound. Choose a free key under **Map > Keys F1 > Change keys**. Other custom bindings stay in place.
+
 Open the map (**Ctrl+M** by default), press **F1** and select **Change keys**. Pick an action or click its shortcut in the reference. Press the new key or mouse button (Mouse3, Mouse4 or Mouse5), holding any modifiers first. Release the shortcut, check **New**, then choose **Save**. The key card and map guide update in game. Both editions save changes in `mod_configs\survey_design.ini`.
 
 **Press a key** starts listening again. **Esc** stops listening and keeps the previous choice. While listening, S&D pauses its shortcuts and keeps normal key presses and Mouse3-5 clicks out of the game until you release them. Switching windows stops listening. Controls that read the keyboard directly may still react. Use **Pick from list** to avoid pressing a key.
@@ -2038,7 +2040,7 @@ In **Game stakes**, stow Grade Sticks on foot and select a wooden stake. These s
 | Numpad * | `level colour` | Set every stick of the colour to the selected stick's height |
 | **Num/** | `grade road` | Grade an open road with at least three sticks or the stretch between RAMP FROM and TO. Loops require both marks. |
 | **Num4** | `move stake here` | Move the stick to where you stand (keeps its height) |
-| **Alt+P** | `add point here` | On foot, add a point where you stand to the road or pad you edited last |
+| **Alt+Insert** | `add point here` | On foot, add a point where you stand to the road or pad you edited last |
 | **Num6** | `snap to curve` | Snap onto the nearest ring of another colour's curve (30 m) |
 | **Ctrl+Num4** | `snap to edge` | Snap a pad stick or road end onto the nearest edge of another road (30 m), at its height |
 | **Ctrl+Num0** | `delete stake` | Delete the selected stick |
@@ -2079,7 +2081,7 @@ Press **Num5** and look for **SET HEIGHT** on the slip. Dirt Town rounds wooden 
 |---|---|---|
 | **Ctrl+T** | `follow curves` | Toggle experimental tracking or the bucket limiter on the selected S&D road in solo play. |
 | **Alt+T** | `toggle limiter` | Switch the [bucket limiter](#excavator-buckets) between Off and your last braking mode. Tracking stays armed. |
-| **Alt+Y** | `cycle limiter` | Cycle the bucket limiter through Off, Soft and Hard. |
+| **Alt+F7** | `cycle limiter` | Cycle the bucket limiter through Off, Soft and Hard. |
 | **Alt+I** | `machine inspector` | Inspect a solo machine. Use **Observe** and **F8** to sample a pose, then **Alt+I** to review. |
 | **Alt+V** | `choose machine` | Choose an available machine from the list in solo play. |
 | **Alt+PageDown** | `cycle machine forward` | Enter the next available machine. |

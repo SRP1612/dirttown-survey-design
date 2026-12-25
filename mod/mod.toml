@@ -152,7 +152,7 @@ help = "Editing: moves the selected stick to where you stand (its height kept)."
 
 [[setting]]
 name = "add point here"
-default = "Alt+P"
+default = "Alt+Insert"
 help = "On foot, add a point where you stand to the road or pad you edited last. Without a recent edit it uses the selected element."
 
 [[setting]]
@@ -377,7 +377,7 @@ help = "Switch the bucket limiter between Off and your last braking mode (Hard o
 
 [[setting]]
 name = "cycle limiter"
-default = "Alt+Y"
+default = "Alt+F7"
 help = "Cycle the bucket limiter through Off, Soft and Hard. Tracking stays as it is."
 
 [[setting]]

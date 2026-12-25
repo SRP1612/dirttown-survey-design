@@ -9,7 +9,7 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 - **Hold Grade and S&D tracking together (experimental).** In the stock dozer, solo, S&D can move the blade on its road and Dirt Town's Hold Grade everywhere else. The slip shows which one has the blade. **Hold Grade handover** in **Settings > Tracking & Bucket Limiter** sets how close the surfaces must be, from 5 to 50 cm or Off. It also applies when you turn tracking off, so Hold Grade is released if its surface is out of reach. The default is 15. Tested in simulation only.
 - **Preview every bake.** **Ctrl+Num6** and **Bake bank** now open the Pads preview instead of planting straight away. Check the area, colour and stake count, then choose **Confirm bake**. **Bake road** is also on the wheel's second page.
 - **How baking works.** The Pads menu explains preview, planting and checking in four steps, in English and Simplified Chinese.
-- **Add a point where you stand.** Press **Alt+P** on foot to add to the road or pad you edited last.
+- **Add a point where you stand.** Press **Alt+Insert** on foot to add to the road or pad you edited last.
 - **More time to turn.** Set how long tracking waits for the blade to return, from 5 to 60 seconds, with **Coverage wait** in **Settings > Tracking & Bucket Limiter**. The default is still 5.
 - **Hide the straight lines.** Turn off **Layers > Lines** to see curves and grades without the links between points.
 - **Clearer machine markers.** Large machines are drawn closer to their real size on the map and the minimap zooms out to 2 km.
@@ -19,7 +19,7 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 - **Safer guest edits (experimental).** Guests can no longer split a road, because an interrupted split could lose a stake. Ask the host to split it. If any guest edit stops partway, guest editing now stays off until you check with the host and reload. A stopped move names the stake that may be duplicated. Tested in simulation only.
 - **Chinese preview.** The Undo step for a road baked in sections is now translated.
 - **Smoother bucket limiter on slopes.** Moving the boom and arm together near grade could catch repeatedly and cut a staircase. Hard and Soft now ease arm and bucket movement back in instead of releasing it all at once. Tested in simulation only. Feedback from the cab is welcome.
-- **Turn the bucket limiter off.** Choose **Off** to keep the grade readings without any braking. **Alt+T** switches between Off and your last braking mode. **Alt+Y** cycles Off, Soft and Hard. Neither starts or stops tracking. Rebind them under **Map > Keys F1 > Change keys**. Hard is still the default.
+- **Turn the bucket limiter off.** Choose **Off** to keep the grade readings without any braking. **Alt+T** switches between Off and your last braking mode. **Alt+F7** cycles Off, Soft and Hard. Neither starts or stops tracking. Rebind them under **Map > Keys F1 > Change keys**. Hard is still the default.
 
 ## 1.3.0.0 (2026-12-24)
 

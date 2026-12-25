@@ -232,13 +232,13 @@ tests = ["mod/tests/calibration_test.cpp", "mod/tests/contour_control_test.cpp"]
 [[case]]
 id = "machine.bucket"
 title = "Bucket limiter"
-example = "In solo play lock a delivered digging bucket on a stock excavator. With Game Hold off, check the mount, re-enter and arm on an S&D road. Lower safely, unlock and relock. Repeat with a planing bucket. Compare Hard and Soft with the digging bucket centre over design and one tip outside. Disarm between trials. Then hold boom and stick together along a steep road grade and a flat road in Hard and Soft. While armed near grade, press Alt+T twice and Alt+Y three times."
-expect = "The original and delivered stock digging buckets offer the same limiter. Detaching releases it. A new mount needs a fresh start. Unverified tools cannot arm braking. Hard can retain partial braking at the edge. Soft frees the controls outside. Neither mode blocks lifting or swinging away. Travel along the slope stays smooth without repeated stops. Off shows GUIDE and clearance with no braking. Each key changes the mode without arming or disarming, and the last braking mode survives a restart."
+example = "In solo play lock a delivered digging bucket on a stock excavator. With Game Hold off, check the mount, re-enter and arm on an S&D road. Lower safely, unlock and relock. Repeat with a planing bucket. Compare Hard and Soft with the digging bucket centre over design and one tip outside. Disarm between trials. Then hold boom and stick together along a steep road grade and a flat road in Hard and Soft. While armed near grade, press Alt+T twice and Alt+F7 three times."
+expect = "The original and delivered stock digging buckets offer the same limiter. Detaching releases it. A new mount needs a fresh start. Unverified tools cannot arm braking. Hard can retain partial braking at the edge. Soft frees the controls outside. Neither mode blocks lifting or swinging away. Travel along the slope stays smooth without repeated stops. Off shows GUIDE and clearance with no braking. The bucket stays attached and the coupler stays locked. Each key changes the mode without arming or disarming, and the last braking mode survives a restart."
 ui = "Compare Ctrl+F5 attachment and support with F8 before and after the swap. Capture READY, then EDGE or OUTSIDE at matched positions without cutting input. Show LIMITER as OFF, SOFT and HARD on the slip."
 guide = "Excavator buckets"
 events = []
 settings = ["calibrate vehicle", "follow curves", "excavator limiter", "excavator limiter resume", "toggle limiter", "cycle limiter"]
-tests = ["mod/tests/contour_control_test.cpp", "mod/tests/slip_volumes_integration.cpp"]
+tests = ["mod/tests/contour_control_test.cpp", "mod/tests/slip_volumes_integration.cpp", "mod/tests/playtest_integration.cpp"]
 
 [[case]]
 id = "machine.loader"

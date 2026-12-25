@@ -36,6 +36,8 @@ Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes r
 
 Before driving, open **Map > Keys F1 > Change keys**. A 0.9.3.3 INI may keep **Numpad .** for the key card and **Numpad +** for `follow curves`. The latter now arms experimental tracking and can move a blade immediately. Use Dirt Town’s Hold Grade for wooden stakes.
 
+Upgrading from a beta with **Alt+P** or **Alt+Y**? S&D moves those exact defaults once to **Alt+Insert** (add a point) and **Alt+F7** (cycle the limiter). Alt+P can record a route in Operations and Alt+Y can detach the bucket. If another S&D action uses a replacement key, the affected action stays unbound. Choose a free key under **Map > Keys F1 > Change keys**. Other custom bindings stay in place.
+
 On first run, S&D moves six old Ctrl shortcuts off excavator controls when the old binding matches exactly and the new shortcut is free in S&D. Other custom bindings stay in place. Check the [old and new keys](GUIDE.md#upgrade-from-0933) if a shortcut still moves the machine. Add **Shift** to the world overlay shortcut to change depth.
 
 Upgrading from 0.9.0 also moves the original **Numpad 0** undo shortcut to **Ctrl+Z** once. Use **Change keys** to reassign it.
@@ -103,7 +105,7 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 | Numpad * | `level colour` | Set every stick of the colour to the selected stick's height |
 | Numpad / | `grade road` | Grade an open road or the stretch between RAMP FROM and TO. Loops require both marks. |
 | Numpad 4 | `move stake here` | Move the selected stick to where you stand, keeping its height |
-| Alt+P | `add point here` | On foot, add a point where you stand to the road or pad you edited last |
+| Alt+Insert | `add point here` | On foot, add a point where you stand to the road or pad you edited last |
 | Numpad 6 | `snap to curve` | Snap the selected stick onto a ring of another colour's road curve |
 | Ctrl+Numpad 4 | `snap to edge` | Snap the selected pad stick or road end onto the nearest edge of another colour's road, at its height |
 | Ctrl+Numpad 0 | `delete stake` | Delete the selected project point or game stake. Ctrl+Z undoes the edit. |
@@ -124,7 +126,7 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 | Ctrl+Numpad 1 | `loop stick later` | Swap the selected point or stick with the next one on its loop. |
 | Ctrl+T | `follow curves` | Toggle experimental tracking or bucket limiting on an S&D road in solo play. Check the slip and [cab controls](#in-the-cab). |
 | Alt+T | `toggle limiter` | Switch the [bucket limiter](GUIDE.md#excavator-buckets) between Off and your last braking mode. Tracking stays armed. |
-| Alt+Y | `cycle limiter` | Cycle the bucket limiter through Off, Soft and Hard. |
+| Alt+F7 | `cycle limiter` | Cycle the bucket limiter through Off, Soft and Hard. |
 | **Alt+I** | `machine inspector` | Inspect a solo machine. Use **Observe** and **F8** to sample a pose, then **Alt+I** to review. |
 | **Alt+V** | `choose machine` | Choose an available machine from the list in solo play. |
 | **Alt+PageDown** | `cycle machine forward` | Enter the next available machine. |
@@ -163,7 +165,7 @@ For [experimental solo tracking](GUIDE.md#sd-contour-tracking-ctrlt), enable **R
 
 - **Blade.** Stop with the midpoint on the surface before arming. The blade can move immediately. **ON** controls lift and tilt. **LIFT** controls elevation only. **GUIDE** leaves you in manual control.
 - **Passes.** The cyan grid shows the active target for tracking and bucket braking. The map and quantities use finished grade. Disarm before changing passes.
-- **Stock digging bucket.** Choose **Hard**, **Soft** or **Off** under **Tracking & Bucket Limiter**, or press **Alt+Y** to cycle. **READY** means armed. **GUIDE** with the limiter Off means no braking. **LIMIT** means braking. Swing outside to dig out a rock and you can return below the target. At **BELOW GRADE**, raise the boom manually.
+- **Stock digging bucket.** Choose **Hard**, **Soft** or **Off** under **Tracking & Bucket Limiter**, or press **Alt+F7** to cycle. **READY** means armed. **GUIDE** with the limiter Off means no braking. **LIMIT** means braking. Swing outside to dig out a rock and you can return below the target. At **BELOW GRADE**, raise the boom manually.
 - **Supported fixed buckets** can also follow grade. Centre both tips over the surface, release the boom near grade and hold steady. Look for **TRACKING**. [Bucket coverage and recovery](GUIDE.md#excavator-buckets)
 - **Automatic calibration.** A sweep moves the tool. Park in clear space on a disposable solo site. **Ctrl+F5** stops the sweep. **Esc** stops it and closes the panel.
 - **Modded buckets.** Use **Ctrl+F5** to check a PC900 quick-coupler attachment or run a [boom response test](GUIDE.md#calibrate-a-vehicle-or-attachment) when offered. Start tested boom control from that panel. **Esc** stops a test. **Ctrl+T** disarms tracking.

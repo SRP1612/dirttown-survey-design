@@ -1952,7 +1952,7 @@ static int TestRadialGround(MLApi& api) {
     api.PlayerPos=validPos;
     PlacePointHere(uintptr_t(bytes),0,true);
     REQUIRE(areas[0].e==uintptr_t(pool[0]+1) && std::fabs(pool[0][0].mark-12.34f)<.011 && g_undo.Size()==1);
-    {   // Alt+P adds to the element edited last, not to the selected one.
+    {   // Alt+Insert adds to the element edited last, not to the selected one.
         static bool addKey;
         auto oldKey=api.KeyPressed;
         api.KeyPressed=[](const char*,const char* key) { return int(addKey && !strcmp(key,"add point here")); };
@@ -2404,6 +2404,21 @@ int wmain(int argc, wchar_t** argv) {
         REQUIRE(values["show hud"]=="Ctrl+U" && values["show map"]=="Ctrl+Shift+Home");
         REQUIRE(values["show keys"]=="none" && values["world detail"]=="Alt+A");
         REQUIRE(values["show in world"]=="Ctrl+O or Alt+K" && values["area survey"]=="Ctrl+F4");
+        values = {{"add point here","alt + p"}, {"cycle limiter","Alt+Y"}, {"toggle limiter","Alt+T"}};
+        MovePointAndLimiterKeys(root);
+        REQUIRE(values["add point here"]=="Alt+Insert" && CurrentKey("add point here")=="Alt+Ins");
+        REQUIRE(values["cycle limiter"]=="Alt+F7" && values["toggle limiter"]=="Alt+T");
+        values["cycle limiter"]="Alt+Y";
+        MovePointAndLimiterKeys(root);
+        REQUIRE(values["cycle limiter"]=="Alt+Y"); // intentional rebind after migration
+        values = {{"add point here","Alt+P or F11"}, {"cycle limiter","none"}};
+        MovePointAndLimiterKeys(root+"\\custom");
+        REQUIRE(values["add point here"]=="Alt+P or F11" && values["cycle limiter"]=="none");
+        values = {{"add point here","Alt+P"}, {"cycle limiter","Alt+Y"},
+                  {"show map","Alt+Insert"}, {"show keys","Alt+Shift+F7"}};
+        MovePointAndLimiterKeys(root+"\\conflict");
+        REQUIRE(values["show map"]=="Alt+Insert" && values["show keys"]=="Alt+Shift+F7");
+        REQUIRE(values["add point here"]=="none" && values["cycle limiter"]=="none");
         api = previous;
     }
     REQUIRE(TestTrackingNoTickGuard() == 0);

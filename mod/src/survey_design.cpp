@@ -8868,7 +8868,7 @@ static std::string SaveBinding(const std::string& name, const std::string& value
 }
 
 // Hosts retain old defaults in the INI. Check each upgrade once so players can rebind afterwards.
-struct OldShortcut { const char *name, *oldKey; };
+struct OldShortcut { const char *name, *oldKey; bool clearOnConflict = false; };
 static void MoveDefaultKeys(const std::string& root, const char* marker, std::initializer_list<OldShortcut> changes) {
     if (root.empty() || !ml->SetSetting) return;
     const auto mark = root + "\\" + marker;
@@ -8878,10 +8878,14 @@ static void MoveDefaultKeys(const std::string& root, const char* marker, std::in
         if (keybind::Compact(SettingStr(name)) != keybind::Compact(change.oldKey)) continue;
         const auto spec = mapview::BindingSpec(name);
         if (!spec) continue;
-        const auto next = keybind::Parse(spec->defaultKey).Text(true);
+        auto next = keybind::Parse(spec->defaultKey).Text(true);
         if (auto problem = BindingError(name, next); !problem.empty()) {
-            ml->Log(MOD, "%s: kept %s. %s", name, change.oldKey, problem.c_str());
-            continue;
+            if (!change.clearOnConflict) {
+                ml->Log(MOD, "%s: kept %s. %s", name, change.oldKey, problem.c_str());
+                continue;
+            }
+            ml->Log(MOD, "%s: cannot use %s. %s", name, next.c_str(), problem.c_str());
+            next = "none";
         }
         if (ml->SetSetting(MOD, name, next.c_str()) != 1) {
             ml->Log(MOD, "%s: could not save %s. Retrying next launch.", name, next.c_str());
@@ -8905,6 +8909,14 @@ static void MoveExcavatorKeys(const std::string& root) {
 
 static void MoveSlipKey(const std::string& root) {
     MoveDefaultKeys(root, "slip_key_moved.txt", {{"cycle slip","Ctrl+Shift+End"}});
+}
+
+// Operations records routes on Alt+P. Dirt Town opens the coupler even with Alt held.
+// Leave an action unbound if its replacement is taken instead of retaining either conflict.
+static void MovePointAndLimiterKeys(const std::string& root) {
+    MoveDefaultKeys(root, "point_limiter_keys_moved.txt", {
+        {"add point here", "Alt+P", true}, {"cycle limiter", "Alt+Y", true}
+    });
 }
 
 static void ApplySetting(const std::string& name, const std::string& value) {
@@ -10805,6 +10817,7 @@ static void OnFrame(uintptr_t site) {
         keysChecked = true;
         MoveExcavatorKeys(DataRoot());
         MoveSlipKey(DataRoot());
+        MovePointAndLimiterKeys(DataRoot());
         std::string buttons;
         if (!DataRoot().empty() && mpown::ReadText(DataRoot() + "\\controllers.ini",&buttons)) {
             g_controllers.bindings.Load(buttons,mapview::BindingSpec);
