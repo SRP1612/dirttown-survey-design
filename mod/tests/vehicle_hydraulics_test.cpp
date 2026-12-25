@@ -22,6 +22,17 @@ static void Presets() {
     assert(vehicle_presets::Resolve({"d"},"hoe",found,read)!=rev);
     script="-- function step(dt) ram:ask(machine.lever(\"hoist\"))";
     assert(!grade_profile::Resolve("hoe",{"d"},read).leverOnly);
+    for (const auto* revision:{"11-1034978788951196449","21-5994956421737838004"}) {
+        Model m;
+        m.id="jk_k11_giant";m.revision=revision;m.attachment="none";m.build="8bc760ee0dcf";
+        m.fixedBlade=true;m.fixedWidth=7.4f;
+        const auto* preset=vehicle_presets::Find(m,m.fixedWidth);
+        assert(preset && preset->kind==vehicle_presets::Kind::LiftTiltOnly);
+        assert(!vehicle_presets::ManualOnly(m,Role::Lift) && !vehicle_presets::ManualOnly(m,Role::Tilt));
+        assert(vehicle_presets::ManualOnly(m,Role::Angle) && vehicle_presets::ManualOnly(m,Role::Pitch));
+        m.fixedWidth=7.42f;
+        assert(!vehicle_presets::ManualOnly(m,Role::Angle) && !vehicle_presets::ManualOnly(m,Role::Pitch));
+    }
     for (const auto& p:vehicle_presets::catalog) {
         Model m;
         m.id=p.id;m.revision=p.revision;m.attachment=p.tool;m.build="8bc760ee0dcf";
@@ -235,7 +246,10 @@ static void Fleet(const std::vector<string>& dirs) {
             string_view tail=string_view(def).substr(pos+13);
             width=float(2*Number(Line(tail)).value());
         }
-        assert(vehicle_presets::Find(m,width)==&p);
+        const auto* installed=vehicle_presets::Find(m,width);
+        assert(installed && installed->id==p.id && installed->tool==p.tool);
+        // One installed revision is checked for each vehicle and tool combination.
+        if (installed!=&p) continue;
         if (m.pinned) {m.verifiedMount=true;m.fixedWidth=width;}
         unsigned count=0;
         for (auto& a:m.axes) if (UniqueRole(m,a)!=Role::None) ++count;

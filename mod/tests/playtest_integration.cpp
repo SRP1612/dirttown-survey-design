@@ -2826,7 +2826,7 @@ key="I / K"
             const auto oldBuild=dtg::g_b;
             const auto oldImage=dtg::g_ib;
             const auto oldMl=dtg::g_ml;
-            std::vector<uint8_t> image(0x11C0000),site(0x18000),machine(0x1D00),tool(0x1100);
+            std::vector<uint8_t> image(0x1F3FAF8),site(0x18000),machine(0x1D00),tool(0x1100);
             // Same read-only layout checks as trial::Supported and MountLayout.
             auto signature=[&](size_t at,const char* bytes) {
                 for (;*bytes;bytes+=2) image[at++]=uint8_t(strtoul(string(bytes,2).c_str(),nullptr,16));
@@ -2894,6 +2894,50 @@ key="I / K"
             const auto path=File(m);
             REQUIRE(mpown::WriteText(path,original));
             REQUIRE(SweepTarget()==42);
+            // An edge reading is one visual unit, even when the panel needs more rows.
+            for (float width : {525.f,235.f}) {
+                const bool narrow=width<525;
+                edge.y=narrow?-12345.678:30.8937;
+                edge.dy=narrow?.25f:-.3014f;
+                edge.dz=std::sqrt(1-edge.dy*edge.dy);
+                ImGui::NewFrame();
+                ImGui::SetNextWindowPos({0,0});
+                ImGui::SetNextWindowSize({width,200});
+                ImGui::Begin("Edge preview layout",nullptr,ImGuiWindowFlags_NoSavedSettings);
+                ImGui::PushFont(nullptr,22);
+                auto& draw=*ImGui::GetWindowDrawList();
+                const auto start=ImGui::GetCursorScreenPos();
+                const float right=start.x+ImGui::GetContentRegionAvail().x;
+                const int first=draw.VtxBuffer.Size;
+                EdgePreview();
+                const int end=draw.VtxBuffer.Size;
+                int actual=first;
+                for (const char* item : {"Edge height (m)",narrow?"Tip -12345.928":"Tip 31.195",
+                                         narrow?"Centre -12345.678":"Centre 30.894",
+                                         narrow?"Tip -12345.428":"Tip 30.592"}) {
+                    // Reference glyphs drawn together. Compare UVs and positions within
+                    // each item so the test allows either a shared row or a fresh row.
+                    const int ref=draw.VtxBuffer.Size;
+                    draw.AddText(start,IM_COL32_WHITE,item);
+                    const int count=draw.VtxBuffer.Size-ref;
+                    REQUIRE(count>0 && actual+count<=end);
+                    const ImVec2 origin=draw.VtxBuffer[actual].pos,expected=draw.VtxBuffer[ref].pos;
+                    for (int i=0;i<count;++i) {
+                        const auto& a=draw.VtxBuffer[actual+i];
+                        const auto& b=draw.VtxBuffer[ref+i];
+                        REQUIRE(a.uv.x==b.uv.x && a.uv.y==b.uv.y);
+                        REQUIRE(a.pos.x-origin.x==b.pos.x-expected.x);
+                        REQUIRE(a.pos.y-origin.y==b.pos.y-expected.y);
+                        REQUIRE(a.pos.x<=right);
+                    }
+                    actual+=count;
+                }
+                REQUIRE(actual==end);
+                ImGui::PopFont();
+                ImGui::End();
+                ImGui::EndFrame();
+            }
+            reset();
             // Single-member F8 archive with one uncompressed DEFLATE block.
             auto dump=[&](int angle) {
                 const string state="[machine 2 fixture_digger]\nseated 1\ncarries -\nspeed 0\njoints arm "+std::to_string(angle)+"\n";
@@ -2936,6 +2980,75 @@ key="I / K"
                 SweepFrame(GetTickCount64());
                 return b.phase==Sweep::Move && p->Input("boom",0)==-.55;
             };
+            auto wizardText=[&] {
+                ImGui::NewFrame();
+                ImGui::LogToBuffer();
+                vehicle_wizard::Frame(true,false);
+                const string text=GImGui->LogBuffer.c_str();
+                ImGui::LogFinish();
+                ImGui::EndFrame();
+                return text;
+            };
+            ui=ready;
+            ui.open=ui.configure=true;
+            ui.nextMountCheck=UINT64_MAX;
+            std::snprintf(ui.binding,sizeof ui.binding,"Ctrl+F9");
+            // Model a detected script driver without calling its pose slot.
+            signature(0x1E1F40,"534881ece0000000c5f811b424d0000000");
+            auto* scriptTable=reinterpret_cast<uintptr_t*>(image.data()+0x1F3F870);
+            scriptTable[0x278/8]=uintptr_t(image.data()+0x1E1F40);
+            *reinterpret_cast<uintptr_t**>(g_machine)=scriptTable;
+            ImGui::GetIO().DisplaySize={1600,1000};
+            wizardText(); // Let the options panel auto-size before checking its contents.
+            const string options=wizardText();
+            *reinterpret_cast<uintptr_t**>(g_machine)=table;
+            const auto startButton=options.find("Move to all extents + record");
+            REQUIRE(startButton!=string::npos);
+            const string warning=string("Park clear on a test site.")+IM_NEWLINE+
+                "The tool can move as soon as you start."+IM_NEWLINE+
+                "Ground contact can lift or tip the vehicle."+IM_NEWLINE+
+                "The tool can dig or hit objects."+IM_NEWLINE+
+                "The tool will not return to rest."+IM_NEWLINE+
+                "Esc or Ctrl+F9 stops the sweep."+IM_NEWLINE;
+            REQUIRE(options.find(warning)<startButton);
+            const auto trackButton=options.find("Sweep, save and track");
+            REQUIRE(trackButton!=string::npos && trackButton>startButton);
+            ImGui::GetIO().DisplaySize={1920,1080};
+            bool correctCounts=true;
+            for (unsigned count : {0u,1u,2u,5u}) {
+                ui=ready;
+                ui.open=true;
+                begin();
+                ui.sweep.since=GetTickCount64();
+                ui.sweep.anchor=edge;
+                ui.samples.count=count;
+                const string expected="Waiting for F8   /   "+std::to_string(count)+(count==1?" sample":" samples")+IM_NEWLINE;
+                if (wizardText().find(expected)==string::npos) {
+                    printf("FAIL sweep sample-count wording at %u\n",count);
+                    correctCounts=false;
+                }
+            }
+            ui=ready;
+            ui.open=ui.review=true;
+            ui.nextMountCheck=UINT64_MAX;
+            ui.results[m.axes.front().key]="Measured travel";
+            auto& disabled=ImGui::GetStyle().Colors[ImGuiCol_TextDisabled];
+            const auto oldDisabled=disabled;
+            const ImU32 gameDisabled=IM_COL32(100,92,61,255);
+            disabled=ImGui::ColorConvertU32ToFloat4(gameDisabled);
+            wizardText(); // The full Review window auto-sizes after leaving the compact sweep.
+            REQUIRE(wizardText().find("Last sweep: Measured travel")!=string::npos);
+            const auto* wizard=ImGui::FindWindowByName("##sd_vehicle_calibration");
+            REQUIRE(wizard);
+            const auto& vertices=wizard->DrawList->VtxBuffer;
+            const bool legibleStatus=std::any_of(vertices.begin(),vertices.end(),[](const auto& v) {
+                return v.col==IM_COL32(180,170,140,255);
+            });
+            REQUIRE(ImGui::ColorConvertFloat4ToU32(disabled)==gameDisabled);
+            disabled=oldDisabled;
+            ui=ready;
+            if (!legibleStatus) puts("FAIL sweep outcome inherits low-contrast game color");
+            REQUIRE(correctCounts && legibleStatus);
             enum Stop { Shortcut,Escape,Focus,Map,Panel,Picker,Typing,Pause,Seat,Mount,Moved,Lost,Width,
                 Ticks,Timeout,Tracking,Session,Hold,Road,Pass,Geometry,Gui,Coop,Manual,Refresh,Read,NeutralExpiry };
             for (auto phase:{Sweep::Move,Sweep::Settle,Sweep::Capture}) {

@@ -57,7 +57,8 @@ inline constexpr Preset catalog[]{
     {"pc900lc11_default_grade","81-3855420559133920212","none",3.2f},
     {"pc900lc11_test_quick","81-3202158293012301224","pc900lc11_test_dig@81-16049708280087456588",2.15f,Kind::Coupler},
     {"pc900lc11_test_quick","81-3202158293012301224","pc900lc11_test_rock@81-7538482610299951673",1.96f,Kind::Coupler},
-    {"pc900lc11_test_quick","81-3202158293012301224","pc900lc11_test_grade@81-4066034719066942102",3.2f,Kind::Coupler}
+    {"pc900lc11_test_quick","81-3202158293012301224","pc900lc11_test_grade@81-4066034719066942102",3.2f,Kind::Coupler},
+    {"jk_k11_giant","21-5994956421737838004","none",7.4f,Kind::LiftTiltOnly}
 };
 inline const Preset* Find(const Model& m,float width) {
     if (m.build!="8bc760ee0dcf" || !vehicle_registration::Matches(m,width)) return nullptr;
