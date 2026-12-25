@@ -1,10 +1,109 @@
 #define NOMINMAX
 #include "../src/machine_inspector.h"
+#include "../src/vehicle_presets.h"
 #include <cassert>
 #include <iostream>
 using namespace inspector;
 
+struct Comparison { double first=0, second=0; const char* verdict="no reading"; };
+static Comparison CompareAxis(const Axis& a,const Reading* r) {
+    if (!r || !r->count) return {};
+    Comparison c;
+    c.first=(a.value[1]<a.value[2]?r->low:r->high)-a.value[1];
+    c.second=(a.value[1]<a.value[2]?r->high:r->low)-a.value[2];
+    const double tol=a.unit=="deg"?.25:.005;
+    auto [lo,hi]=std::minmax(a.value[1],a.value[2]);
+    c.verdict=r->low<lo-tol || r->high>hi+tol ? "outside saved range" :
+        std::abs(c.first)>tol || std::abs(c.second)>tol ? "end not visited" : "matched";
+    return c;
+}
+
+// Offline comparison: identity comes from the pack and caller-supplied game build.
+static int Compare(int argc,char** argv) {
+    if (argc<7) { std::cerr<<"usage: --compare machine profile pack-directory game-build dump.zip [...]\n"; return 2; }
+    auto read=[](const fs::path& path) {
+        std::ifstream in(path,std::ios::binary|std::ios::ate);
+        auto size=in.tellg();
+        if (size<=0 || size>=65536) return string{};
+        in.seekg(0);
+        string result(static_cast<size_t>(size),'\0');
+        if (!in.read(result.data(),size)) return string{};
+        return result;
+    };
+    Model m;
+    const string name=argv[2]; m.id=Id(name); m.build=argv[5];
+    string definition;
+    const string pack=argv[4];
+    m.revision=vehicle_presets::Resolve(std::vector<string>{pack},m.id,definition,
+        [&](const string& path) {return read(fs::path(path));});
+    if (m.revision.empty() || m.revision=="missing" || m.revision=="ambiguous") {
+        std::cerr<<"refused: machine or pack revision unresolved\n"; return 2;
+    }
+    Definition(m,definition);
+    Observations obs; int seat=-1;
+    for (int i=6;i<argc;++i) {
+        auto state=StateFile(argv[i]); Pose pose;
+        if (state.empty() || !ParseSeat(state,name,pose) || pose.seat<0) {
+            std::cerr<<"refused: corrupt dump or different seated machine: "<<argv[i]<<"\n"; return 2;
+        }
+        if (seat<0) {seat=pose.seat; m.attachment=pose.attachment;}
+        if (!obs.Accept(m,seat,m.attachment,pose)) {
+            std::cerr<<"refused: seat or attachment changed, or too many dumps\n"; return 2;
+        }
+    }
+    if (m.attachment!="none") {
+        std::cerr<<"refused: attachment revision cannot be established from dump\n"; return 2;
+    }
+    if (!vehicle_registration::Restore(m,m.fixedWidth,read(argv[3]))) {
+        std::cerr<<"refused: invalid profile or machine, revision, build, attachment or width mismatch\n"; return 2;
+    }
+    std::cout<<"recorded evidence review; game build is caller supplied and cannot be checked from state.txt; "
+                "attachment revision is not present in state.txt\n"<<std::setprecision(10);
+    unsigned saved=0,usable=0; bool failed=false;
+    for (const auto& a:m.axes) {
+        if (!a.seen) continue;
+        ++saved; const auto it=obs.joints.find(a.key);
+        std::cout<<a.key<<" "<<a.unit<<" rest="<<a.value[0]<<(a.estimated?" (midpoint estimate)":"")<<" first="<<a.value[1]<<" second="<<a.value[2];
+        std::cout<<" declared="; if (a.low) std::cout<<*a.low; else std::cout<<"unknown";
+        std::cout<<".."; if (a.high) std::cout<<*a.high; else std::cout<<"unknown";
+        if (it==obs.joints.end()) { std::cout<<" observed=unknown difference=unknown verdict=no reading\n"; failed=true; continue; }
+        ++usable; auto& r=it->second;
+        auto c=CompareAxis(a,&r);
+        if (string_view(c.verdict)=="outside saved range") failed=true;
+        std::cout<<" observed="<<r.low<<".."<<r.high<<" differences="<<c.first<<","<<c.second<<" verdict="<<c.verdict<<"\n";
+    }
+    std::cout<<"saved axes="<<saved<<"; unsaved axes were not compared\n";
+    return failed || !usable ? 1 : 0;
+}
+
 int main(int argc,char** argv) {
+    if (argc>1 && string_view(argv[1])=="--compare") return Compare(argc,argv);
+    // An actual deflated archive exercises the same bounded ZIP reader as replay.
+    const unsigned char zip[] = {80,75,3,4,20,0,0,0,8,0,34,178,152,93,50,5,134,66,54,0,0,0,52,0,0,0,9,0,0,0,115,116,97,116,101,46,116,120,116,139,206,77,76,206,200,204,75,85,48,84,200,201,79,76,73,45,138,229,42,78,77,44,73,77,81,48,228,74,78,44,42,202,76,45,86,208,229,202,202,207,204,43,41,86,200,201,76,43,81,48,229,2,0,80,75,1,2,20,0,20,0,0,0,8,0,34,178,152,93,50,5,134,66,54,0,0,0,52,0,0,0,9,0,0,0,0,0,0,0,0,0,0,0,128,1,0,0,0,0,115,116,97,116,101,46,116,120,116,80,75,5,6,0,0,0,0,1,0,1,0,55,0,0,0,93,0,0,0,0,0};
+    fs::path tmp;
+    for (int n=0;n<1000 && tmp.empty();++n) {
+        auto candidate=fs::temp_directory_path()/("sd-inspector-fixture-"+std::to_string(n));
+        std::error_code ec; if (fs::create_directory(candidate,ec)) tmp=candidate;
+    }
+    assert(!tmp.empty());
+    const auto archive=tmp/"fixture.zip";
+    auto writeZip=[&](const string& bytes) { std::ofstream f(archive,std::ios::binary); f.write(bytes.data(),bytes.size()); };
+    string bytes(reinterpret_cast<const char*>(zip),sizeof zip);
+    writeZip(bytes); Pose zipped;
+    assert(ParseSeat(StateFile(archive),"loader",zipped) && zipped.joints.at("lift")==5);
+    writeZip(bytes.substr(0,bytes.size()-3)); assert(StateFile(archive).empty());
+    bytes[40]^=1; writeZip(bytes); assert(StateFile(archive).empty());
+    fs::remove(archive); fs::remove(tmp);
+    Axis fixture{"lift","Lift"}; fixture.value={0,-10,10}; fixture.seen=7;
+    Reading reading; reading.Add(-10,1); reading.Add(10,2);
+    assert(string_view(CompareAxis(fixture,&reading).verdict)=="matched");
+    fixture.value={0,10,-10};
+    assert(string_view(CompareAxis(fixture,&reading).verdict)=="matched");
+    reading={}; reading.Add(-5,1); reading.Add(10,2);
+    assert(string_view(CompareAxis(fixture,&reading).verdict)=="end not visited");
+    reading.Add(11,3);
+    assert(string_view(CompareAxis(fixture,&reading).verdict)=="outside saved range");
+    assert(string_view(CompareAxis(fixture,nullptr).verdict)=="no reading");
     Model m;
     m.id="loader"; m.build="fixture"; m.revision="test";
     Definition(m,R"(
