@@ -185,6 +185,24 @@ class VehicleSuiteTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "No item definitions"):
             self.scan()
 
+    def test_missing_reviewed_attachment(self):
+        """Presets match exact private revisions, so supply the probe's missing-tool field."""
+        self.assertEqual(self.scan(accept=True), 0)
+        real = suite.probe
+
+        def missing(files):
+            result = real(files)
+            result["items"]["hoe"]["attachment_unresolved.bucket"] = "missing"
+            return result
+
+        suite.probe = missing
+        try:
+            self.assertEqual(self.scan(accept=True), 1)
+        finally:
+            suite.probe = real
+        self.assertEqual(self.read("report")["errors"], ["hoe attachment bucket: missing"])
+        self.assertNotIn("attachment_unresolved.bucket", self.read("baseline")["items"]["hoe"])
+
     def test_bounds_and_paths(self):
         for file in ("../outside.toml", r"C:/vehicle.toml", "tool.dll", "NUL.toml"):
             (self.folder / "mod.toml").write_text(MANIFEST.replace("hoe.toml", file))
