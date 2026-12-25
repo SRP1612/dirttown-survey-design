@@ -280,8 +280,9 @@ static int TestGuestBakeNative(MLApi& api) {
             MapEdit(add);
             REQUIRE(calls.size()==1 && calls.back().kind==gfn::kPlant && g_undo.Empty());
             points[2]={10,0,2,2,0,3};
+            guest_edit::run->sent-=9000;                       // a freeze: the copy is here, the wait is over
             expose(3,4);
-            REQUIRE(!guest_edit::run && g_undo.Size()==1);
+            REQUIRE(!guest_edit::run && g_undo.Size()==1 && !g_guestBakeUnresolved);
             MapEdit(E{E::Undo});
             guest_edit::Step(false);
             REQUIRE(calls.size()==2 && calls.back().kind==gfn::kPull && calls.back().id==3);
@@ -328,9 +329,16 @@ static int TestGuestBakeNative(MLApi& api) {
             MapEdit(add);
             guest_edit::Step(false);
             REQUIRE(calls.size()==7 && guest_edit::run && guest_edit::run->pending);
-            player=0;
+            guest_edit::run->sent-=8000;                       // no copy at all still times out
             guest_edit::Step(false);
             REQUIRE(!guest_edit::run && calls.size()==7 && g_guestBakeUnresolved);
+            g_guestBakeUnresolved=false;
+            MapEdit(add);
+            guest_edit::Step(false);
+            REQUIRE(calls.size()==8 && guest_edit::run && guest_edit::run->pending);
+            player=0;
+            guest_edit::Step(false);
+            REQUIRE(!guest_edit::run && calls.size()==8 && g_guestBakeUnresolved);
             player=2;
             g_map.edit=true;
             MapEdit(add);
@@ -416,6 +424,22 @@ static int TestGuestBakeNative(MLApi& api) {
         g_atSave=save;
         player=2;
         g_mapOpen=true;
+    }
+    {   // a freeze longer than the wait: copies already here still count
+        begin(false);
+        StepGuestBake(false);
+        for (size_t i=0;i<2;++i) {
+            reply(i);
+            g_guestBake->progress.submitted -= 9000;
+            StepGuestBake(false);
+            REQUIRE(g_guestBake && g_guestBake->progress.confirmed.size()==i+1);
+            StepGuestBake(false);
+        }
+        REQUIRE(calls.size()==3 && calls.back().kind==gfn::kMode);
+        areas[1].mode=0;
+        g_guestBake->progress.submitted -= 9000;
+        StepGuestBake(false);
+        REQUIRE(!g_guestBake && !g_guestBakeUnresolved && strstr(g_hud.msg,"Pad observed"));
     }
     for (bool foreign : {false,true}) {
         begin(false);
