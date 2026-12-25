@@ -29,6 +29,7 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 - **Smoother bucket limiter on slopes.** Moving the boom and arm together near grade could catch repeatedly and cut a staircase. Hard and Soft now ease arm and bucket movement back in instead of releasing it all at once. Tested in simulation only. Feedback from the cab is welcome.
 - **Turn the bucket limiter off.** Choose **Off** to keep the grade readings without any braking. **Alt+T** switches between Off and your last braking mode. **Alt+F7** cycles Off, Soft and Hard. Neither starts or stops tracking. Rebind them under **Map > Keys F1 > Change keys**. Hard is still the default.
 - **Updated K8 and PC900 packs.** S&D recognizes K8 v32 and the PC900 v114 quick coupler with its dig and grade buckets. Automatic calibration on the K8 now covers lift and tilt only. Record angle and pitch manually. Not yet checked in the game.
+- **Blade height on modded graders.** F8 recordings in calibration now read parts that slide, such as the blade height and sideshift on the Cat 24M. The grader still has guidance only, with no automatic calibration or tracking. Checked against recorded game data only.
 
 ## 1.3.0.0 (2026-12-24)
 
