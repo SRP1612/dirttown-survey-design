@@ -1707,11 +1707,12 @@ To select a nearby point and toggle tracking from the cab, [bind two joystick or
 
 Turn on Dirt Town's Hold Grade and S&D tracking in either order. S&D moves the blade on its selected road. Hold Grade moves it elsewhere, following game stakes. Only one of them moves the blade at a time, and **BLADE CONTROL** on the slip names it. With just one turned on, each works as before.
 
-- **Leaving the road.** Hold Grade takes over when its surface is within the **Hold Grade handover** distance of the blade centre and both tips. Otherwise S&D releases Hold Grade, shows a warning and leaves the blade to you.
+- **Leaving the road or turning tracking off.** Hold Grade takes over when its surface is within the **Hold Grade handover** distance of the blade centre and both tips. Otherwise S&D releases Hold Grade, shows a warning and leaves the blade to you.
 - **Coming back.** S&D takes over again once the blade is steady over the road and within the same distance of it. If the road is farther away, Hold Grade keeps the blade. Move the blade closer by hand, then press **Ctrl+T** to rearm.
-- **Set the distance.** Choose **Off** or 5 to 50 cm under **Settings > Tracking & Bucket Limiter**. The default is 15 cm. **Off** always releases Hold Grade when you leave the road.
+- **Set the distance.** Choose **Off** or 5 to 50 cm under **Settings > Tracking & Bucket Limiter**. The default is 15 cm. **Off** always releases Hold Grade when S&D gives up the blade.
 - **Starting tracking.** The distance applies to handovers. Pressing **Ctrl+T** on the road moves the blade to the S&D surface straight away, as it does with Hold Grade off.
-- **Turning one off.** The other stays on. If you press **Ctrl+T** off the road or far from the game surface, Hold Grade can move the blade to its own height, so check the area first.
+- **Turning Hold Grade off.** S&D tracking carries on alone.
+- **After the handover.** The limit applies when control changes hands. After that Hold Grade follows the game's rules. On **Nearest** it can switch to another colour's height, so pick a fixed colour near other designs.
 - **Grade offset.** With both on, S&D uses the game's grade offset from the moment you press **Ctrl+T**. The road in **World** moves by the same amount. If you change the offset, turn tracking off and on to use it. An active [pass](#deep-cuts-in-steps) replaces the offset.
 
 Moving the blade by hand turns S&D tracking off. The lift may respond faster than with S&D alone.

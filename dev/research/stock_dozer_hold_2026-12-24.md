@@ -82,7 +82,9 @@ wording on the slip. The vehicle wizard and probes should keep requiring the hol
 - The raw levers are stored at `0x2D1526` before the hold replaces them. `HoldLayout()` checks the bytes at every address used.
 - Neither side takes over during the first 8 steps off the road. The handover does not wait for the coverage countdown,
   and S&D stays armed while the hold has the blade.
-- Turning tracking off by hand leaves the hold on without a distance check.
+- Turning tracking off by hand uses the same limit (owner decision, 2026-12-24). The hold is blocked before tracking clears,
+  so its command cannot move the blade before the release. If it already has the blade it carries on unchecked.
+- The limit is checked only at a handover. Afterwards the game's Nearest choice can still switch to another colour's height.
 - `ToggleHold` engages when the hold is off, so the release reads the flag on the main thread immediately before calling it.
 
 Real blade movement, the faster lift and the offset control with the hold off still need the cab test.

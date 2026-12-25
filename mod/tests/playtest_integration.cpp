@@ -2318,7 +2318,7 @@ int wmain(int argc, wchar_t** argv) {
         raw[0].e = 5;
         REQUIRE(!AreasAt(uintptr_t(raw),view));
         std::vector<unsigned char> site(0x18000);
-        unsigned char machines[2][0x700]{};
+        static unsigned char machines[2][0x1D00]{};
         uintptr_t rows[] = {uintptr_t(machines[0]),uintptr_t(machines[1])};
         uintptr_t base = uintptr_t(site.data());
         *reinterpret_cast<uintptr_t**>(base+0x15760) = rows;
@@ -2358,6 +2358,56 @@ int wmain(int argc, wchar_t** argv) {
         ValidateSeat(base,false);
         REQUIRE(session->stopped == contour::Stop::Seat);
         REQUIRE(contour::Holding(rows[0]) && !contour::blockedHold && !g_holdReleased);
+        api.Session = [](int*) { return 0; };
+        // Turning tracking off. The key and slip call ToggleFollow, the map goes through its
+        // event, and the S&D tracking setting calls StopContour. All must judge the hold alike.
+        static uintptr_t accessors[90]{};
+        accessors[0x278/8] = uintptr_t(+[](uintptr_t, trial::Edge* e) { *e = {100,10.05,200,0,0,0,1,0,4}; return true; });
+        *reinterpret_cast<uintptr_t*>(rows[0]) = uintptr_t(accessors);
+        static float moved[2];
+        const auto oldHydraulics = std::exchange(contour::hydraulics,
+            contour::Hydraulics(+[](uintptr_t,float lift,float,float,float tilt,float,float) { moved[0] = lift; moved[1] = tilt; }));
+        const auto oldSite = std::exchange(g_site,base), oldMachine = std::exchange(g_machine,rows[0]);
+        const bool oldFollow = g_follow;
+        auto put = [&](size_t at, float v) { memcpy(machines[0]+at,&v,sizeof v); };
+        auto hold = [&](bool on) { machines[0][0x5BC+dtg::g_machShift] = on; };
+        auto release = +[](uintptr_t) { machines[0][0x5BC+dtg::g_machShift] = 0; return 0; };
+        auto viaToggle = [] { ToggleFollow(); };
+        auto viaMap = [] { mapview::MapEvent e; e.kind = mapview::MapEvent::ToggleFollowCurves; MapEdit(e); };
+        auto viaSetting = [] { StopContour(); };
+        for (void (*turnOff)() : {+viaToggle,+viaMap,+viaSetting}) {
+            const bool says = turnOff != +viaSetting;
+            // Height and cross slope of the game surface, handover distance, owner and expected result.
+            struct Case { float y, slope, reach; contour::Blade blade; bool kept; };
+            for (const Case c : {Case{10,0,.15f,contour::Blade::SD,true}, {9,0,.15f,contour::Blade::SD,false},
+                                 {10,.12f,.15f,contour::Blade::SD,false}, {NAN,0,.15f,contour::Blade::Idle,false},
+                                 {10.05f,0,0,contour::Blade::SD,false}, {9,0,.15f,contour::Blade::Game,true}}) {
+                hold(true); g_follow = true; g_hud.msg[0] = 0;
+                put(0x5C0+dtg::g_machShift,c.y); put(0x5D4+dtg::g_machShift,c.slope); contour::holdHandover = c.reach;
+                REQUIRE(start(true) == contour::Stop::None);
+                session->blade = c.blade;
+                turnOff();
+                REQUIRE(!g_follow && !contour::active.load() && contour::Holding(rows[0]));
+                contour::Drive(rows[0],.8f,0,0,-.6f,.5f,.02f);
+                REQUIRE(c.kept ? moved[0] == .8f && moved[1] == -.6f && !contour::blockedHold
+                               : !moved[0] && !moved[1] && contour::blockedHold == rows[0]);
+                if (says) REQUIRE(!strcmp(g_hud.msg,c.kept ? "S&D off. Game Hold Grade has control." : "S&D contour tracking off"));
+                g_holdReleased = contour::ReleaseBlockedHold(base,release);
+                REQUIRE(g_holdReleased == !c.kept && contour::Holding(rows[0]) == c.kept);
+                ReportHeldBlade();
+                if (!c.kept) REQUIRE(!strcmp(g_hud.msg,c.reach > 0 ? "Hold Grade released. Its surface is out of reach of the blade."
+                                                                 : "Hold Grade released. Hold Grade handover is Off."));
+            }
+            // Ctrl+T alone never blocks or warns.
+            hold(false); g_follow = true; g_hud.msg[0] = 0;
+            REQUIRE(start(true) == contour::Stop::None);
+            turnOff(); ReportHeldBlade();
+            REQUIRE(!g_follow && !contour::blockedHold && !g_holdReleased);
+            REQUIRE(!strcmp(g_hud.msg,says ? "S&D contour tracking off" : ""));
+        }
+        contour::holdHandover = .15f; contour::hydraulics = oldHydraulics;
+        g_site = oldSite; g_machine = oldMachine; g_follow = oldFollow;
+        puts("PASS turning tracking off by toggle, map and setting applies the handover limit and reports the result");
         contour::Clear();
         api = saved;
         dtg::g_b = nullptr; dtg::g_ml = nullptr;

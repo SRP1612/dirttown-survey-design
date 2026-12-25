@@ -408,7 +408,7 @@ help = "S&D Contour Tracking shows OFF PLANE on the slip when a blade edge stays
 [[setting]]
 name = "hold grade handover cm"
 default = "15"
-help = "Stock dozer with S&D tracking and game Hold Grade both on. Leaving the S&D road, Hold Grade takes the blade when its surface is within this many centimetres of the centre and both tips (5 to 50, default 15). S&D takes it back within the same distance. Otherwise, or with off, the blade is released."
+help = "Stock dozer with S&D tracking and game Hold Grade both on. When the blade leaves the S&D road or you turn tracking off, Hold Grade takes over only if its surface is within this many centimetres of the centre and both tips (5 to 50, default 15). S&D takes it back within the same distance. Otherwise, or with off, Hold Grade is released."
 
 [[setting]]
 name = "bank angle deg"

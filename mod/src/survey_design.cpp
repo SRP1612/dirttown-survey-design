@@ -1397,16 +1397,22 @@ static bank::GradeOverride GradeOverrides(const align::Alignment& al) {
         return bank::GradeChoice{GradeSetting(key), GradeRadiusSetting(key)};
     };
 }
-// Tracking can end by itself while game Hold Grade is also on. The hold then keeps the
-// blade only within the handover distance. A player who turns tracking off keeps the hold.
-static void StopContour(bool byPlayer = false) {
-    if (auto s = contour::active.load(); s && !byPlayer && s->sharesHold && s->stopped != contour::Stop::Seat &&
-        s->run->site == g_site && contour::Vehicle(g_site) == s->run->machine) contour::GateHold(*s);
+// Tracking ends while game Hold Grade may also be on, by itself or by the player. The hold
+// gets the blade only within the handover distance. It is blocked before tracking clears, so
+// its command cannot move the blade first. True when the hold keeps the blade.
+static bool StopContour() {
+    bool kept = false;
+    if (auto s = contour::active.load(); s && s->sharesHold && s->stopped != contour::Stop::Seat &&
+        s->run->site == g_site && contour::Vehicle(g_site) == s->run->machine) {
+        contour::GateHold(*s);
+        kept = contour::Holding(s->run->machine) && contour::blockedHold != s->run->machine;
+    }
     contour::Clear();
     g_follow = false;
     g_followState = kFollowOff;
     g_followN = 0;
     if (g_independent) g_trial.reset();
+    return kept;
 }
 static uint32_t TrackingElement() {
     size_t fi=0, pi=0;
@@ -1567,10 +1573,8 @@ static trial::Run ProjectRun(const bank::Surface& road) {
 }
 static void ToggleFollow() {
     if (g_follow) {
-        const auto s = contour::active.load();
-        const bool held = s && s->sharesHold && contour::Holding(g_machine) && !contour::blockedHold;
-        StopContour(true);
-        if (held) Say("S&D off. Game Hold Grade has control.");
+        // A hold out of reach is released on the next frame, which shows its own warning.
+        if (StopContour()) Say("S&D off. Game Hold Grade has control.");
         else Say("S&D contour tracking off");
         return;
     }
@@ -6558,7 +6562,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             std::string bf = SettingStr("blades follow curves"); for (auto& ch : bf) ch = (char)tolower((unsigned char)ch);
             if (bf != g_followSetting) {
                 g_followSetting = bf; g_contourEnabled = bf.empty() ? settings_spec::Values{}.bladesFollowCurves : (bf == "on" || bf == "yes" || bf == "true" || bf == "1");
-                if (!g_contourEnabled && g_follow) StopContour();
+                if (!g_contourEnabled && g_follow && StopContour()) Say("S&D off. Game Hold Grade has control.");
             }
             contour::limiter=contour::ParseLimiter(settings_spec::TrimLower(SettingStr("excavator limiter")));
             contour::coverageWaitMs = uint64_t(1000 * std::clamp(SettingNum("coverage wait s", settings_spec::Values{}.coverageWaitS),
@@ -6814,13 +6818,12 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             if (trial::Pose(g_machine,&edge))
                 ml->Log(MOD,"S&D stopped at: %s",trial::Explain(*s->run,edge).c_str());
         }
-        StopContour();
+        const bool kept = StopContour();
         if (reason==contour::Stop::Guard) {
             const auto fault=s->loader.follow.fault.load();
             if (fault==loader_follow::Fault::Travel) Say("Loader follow off. Edge speed exceeded 2 m/s.");
             else Say("Loader test off. Check %s.",loader_follow::Reason(fault));
-        } else Say(s->sharesHold && reason != contour::Stop::Seat && contour::Holding(s->run->machine) && !contour::blockedHold ?
-                "S&D off. Game Hold Grade has control." :
+        } else Say(kept ? "S&D off. Game Hold Grade has control." :
             reason == contour::Stop::Settled ? "Loader test off. Bucket reached the height band." :
             reason == contour::Stop::Coverage && s->driver==contour::Driver::Loader ?
                 "Loader test off. Keep the whole bucket on the same road." :

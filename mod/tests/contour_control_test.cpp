@@ -362,10 +362,21 @@ static void SharedHoldReplay() {
     for (int i=0;i<249;++i) step(0,0);
     step(0,0); assert(s->stopped==Stop::GraceExpired);
 
-    // Turning S&D off keeps the hold, even out of reach.
-    arm(true); surface(9); step(); Clear();
-    Drive(m,.8f,.7f,-.3f,-.6f,.5f,.02f); assert(native() && !blockedHold && Holding(m));
-    // S&D ending by itself does not. Pause, seat and co-op stops.
+    // The player turns S&D off, as StopContour does. The hold needs the same reach.
+    auto turnOff=[&] { GateHold(*s); Clear(); Drive(m,.8f,.7f,-.3f,-.6f,.5f,.02f); };
+    auto kept=[&] { return native() && !blockedHold && Holding(m); };
+    auto refused=[&] { return idle() && blockedHold==m && s->refusals==1; };
+    arm(true); step(); turnOff(); assert(kept() && s->handovers==1);
+    for (double y:{9.,10.25}) { arm(true); step(); surface(y); turnOff(); assert(refused()); }
+    levers(.4f,0); Drive(m,.8f,.7f,-.3f,-.6f,.5f,.02f); assert(liftOut==.4f && tiltOut==0); // only the hand moves it
+    arm(true); step(); surface(10,.12f); turnOff(); assert(refused());     // one tip out of reach
+    arm(true); step(); put(0x5C0,NAN); turnOff(); assert(refused());
+    arm(true); holdHandover=0; surface(10.05); step(); turnOff(); assert(refused());
+    arm(true); step(); leave(); surface(9); holdHandover=0; turnOff(); assert(kept() && s->handovers==1); // already its blade
+    arm(true); step(); surface(9); edge=off; step(); assert(s->blade==Blade::Idle); turnOff(); assert(refused());
+    arm(false); step(0,0); GateHold(*s); Clear(); Drive(m,.2f,.7f,-.3f,.1f,.5f,.02f);
+    assert(liftOut==.2f && tiltOut==.1f && !blockedHold && !s->handovers); // Ctrl+T alone
+    // S&D ending by itself follows the same rule. Pause, seat and co-op stops.
     for (auto why:{Stop::Pause,Stop::Target,Stop::Timeout}) {
         arm(true); surface(9); step(); s->Cancel(why); step(); assert(idle() && blockedHold==m);
         arm(true); step(); s->Cancel(why); step(); assert(native() && !blockedHold);

@@ -2819,7 +2819,7 @@ UiBakeGuestConflict = { source = "Conflict. Check for partial placements", text 
 UiBakeGuestTimeout = { source = "Timed out. Outcome unknown. Check for partial or late placements", text = "已超时，结果未知。请检查是否有部分放置或延迟放置的桩" }
 UiBakeGuestRefused = { source = "Locally refused. Check for partial placements", text = "本机拒绝了操作。请检查是否有部分放置的桩" }
 SettingHandover = { source = "Hold Grade handover", text = "Hold Grade 交接距离" }
-SettingHandoverTip = { source = "Stock dozer with S&D tracking and game Hold Grade both on. Leaving the S&D road, Hold Grade takes the blade when its surface is this close, and S&D takes it back the same way. Otherwise, or with Off, the blade is released. Separate from off-plane tolerance.", text = "适用于原版推土机同时开启 S&D 跟踪和游戏 Hold Grade。铲刀离开 S&D 道路时，若 Hold Grade 的设计面在此距离内，则由其接管铲刀。返回时 S&D 按同样距离接回。超出距离或选择关闭时，将松开铲刀控制。此设置与偏离设计面警告阈值无关。" }
+SettingHandoverTip = { source = "Stock dozer with S&D tracking and game Hold Grade both on. When the blade leaves the S&D road or you turn tracking off, Hold Grade takes over only if its surface is this close. S&D takes the blade back the same way. Otherwise, or with Off, Hold Grade is released. Separate from off-plane tolerance.", text = "适用于原版推土机同时开启 S&D 跟踪和游戏 Hold Grade。铲刀离开 S&D 道路或你关闭跟踪时，只有 Hold Grade 的设计面在此距离内，才由其接管铲刀。返回时 S&D 按同样距离接回。超出距离或选择关闭时，将解除 Hold Grade。此设置与偏离设计面警告阈值无关。" }
 UiNoticeHoldReleasedReach = { source = "Hold Grade released. Its surface is out of reach of the blade.", text = "已解除 Hold Grade。其设计面超出铲刀交接距离。" }
 UiNoticeHoldReleasedOff = { source = "Hold Grade released. Hold Grade handover is Off.", text = "已解除 Hold Grade。Hold Grade 交接已关闭。" }
 UiNoticeHoldHasControl = { source = "S&D off. Game Hold Grade has control.", text = "S&D 已关闭。由游戏 Hold Grade 控制。" }
