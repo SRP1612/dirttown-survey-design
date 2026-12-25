@@ -635,10 +635,10 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Add a controller button
 
-[`keys.controller`](checklist/controls.toml) · [Joysticks and controllers](../docs/GUIDE.md#joysticks-and-controllers) · [controller_test](../mod/tests/controller_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
+[`keys.controller`](checklist/controls.toml) · [Joysticks and controllers](../docs/GUIDE.md#joysticks-and-controllers) · [controller_test](../mod/tests/controller_test.cpp), [controller_input_test](../mod/tests/controller_input_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
 
-- **Try** While parked, assign a spare button to nearest stake and test both bindings. Try the same button on another action, then restore.
-- **Expect** The keyboard still works. A conflicting assignment requires clearing the first one.
+- **Try** While parked, assign a spare button to nearest stake and test both bindings. Try the same button on another action. Alt+Tab away and back, then press the button again. Restore.
+- **Expect** The keyboard still works. A conflicting assignment requires clearing the first one. The button works after returning to the game, without a freeze.
 - **UI and guide capture** Show the device and button under New and the duplicate warning.
 - **Actions and defaults** `BindController`
 

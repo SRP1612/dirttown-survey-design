@@ -30,8 +30,10 @@ inline double Now() {
 }
 struct Counters {
     // Layers (ground..tint) are inside `map`; `map`, `world`, `fp`, `mp` and `capture` are inside the draw half;
+    // `controllers` and `startup` (vehicle discovery) are inside the update half.
     // `io` (save/design file work) can fall in either half.
-    double ground = 0, design = 0, contours = 0, tint = 0, world = 0, io = 0, capture = 0, map = 0, fp = 0, mp = 0;
+    double ground = 0, design = 0, contours = 0, tint = 0, world = 0, io = 0, capture = 0, map = 0, fp = 0, mp = 0,
+           controllers = 0, startup = 0;
     unsigned rebuilds = 0;
 };
 // Timers write to the current frame only. Its scene is known after the frame finishes.
@@ -106,7 +108,8 @@ struct Hitches {
         evidence::Object layers, hooks;
         layers.Add("ground_ms", c.ground).Add("design_ms", c.design).Add("contours_ms", c.contours).Add("tint_ms", c.tint);
         hooks.Add("update_ms", update).Add("draw_ms", draw).Add("map_ms", c.map).Add("world_ms", c.world)
-             .Add("first_person_ms", c.fp).Add("multiplayer_ms", c.mp).Add("io_ms", c.io).Add("capture_ms", c.capture);
+             .Add("first_person_ms", c.fp).Add("multiplayer_ms", c.mp).Add("io_ms", c.io).Add("capture_ms", c.capture)
+             .Add("controllers_ms", c.controllers).Add("startup_ms", c.startup);
         evidence::Object o;
         o.Add("scene", scene).Add("frame_ms", frameMs).Add("mod_ms", mod)
          .Add("game_ms", std::max(0.0, frameMs - mod)).Add("threshold_ms", kHitchMs)

@@ -317,13 +317,15 @@ METRICS = ("fps", "low_1_fps", "frame_max_ms", "spikes_32ms", "update_ms", "draw
 RATES = ("spikes_32ms", "rebuilds")
 
 
-HITCH_PARTS = ("update_ms", "world_ms", "first_person_ms", "multiplayer_ms", "io_ms", "capture_ms")
+HITCH_PARTS = ("update_ms", "world_ms", "first_person_ms", "multiplayer_ms", "io_ms", "capture_ms",
+               "controllers_ms", "startup_ms")
 
 
 def hitches(rows):
     """Spike frames (over 100 ms) the mod logged, with its measured share and largest timed part.
 
     Parts: the layers, the map window's own work besides them (map_other_ms) and the hooks outside the map.
+    update_ms excludes the separately timed controllers_ms and startup_ms, which older journals lack.
     update_ms and io_ms can overlap (file work in the update half)."""
     out = []
     for r in rows:
@@ -334,6 +336,8 @@ def hitches(rows):
         hooks = r.get("hooks") if isinstance(r.get("hooks"), dict) else {}
         parts = {k: v for k, v in layers.items() if number(v)}
         parts.update({k: hooks[k] for k in HITCH_PARTS if number(hooks.get(k))})
+        if "update_ms" in parts:
+            parts["update_ms"] = max(0.0, parts["update_ms"] - parts.get("controllers_ms", 0) - parts.get("startup_ms", 0))
         if number(hooks.get("map_ms")):
             parts["map_other_ms"] = max(0.0, hooks["map_ms"] - sum(v for v in layers.values() if number(v)))
         share = mod / frame

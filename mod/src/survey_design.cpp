@@ -10862,7 +10862,8 @@ static void OnFrame(uintptr_t site) {
             ml->Log(MOD,"Loaded %zu controller shortcuts",g_controllers.bindings.byAction.size());
         }
     }
-    vehicle_startup::Frame(site);
+    const double t0 = perf::Now(); double t1 = 0;
+    { session::Timer timer{session::costs.startup}; vehicle_startup::Frame(site); }
     if (!site) {
         if (g_site) {
             // Drain while the workers can still run. Process detach can strand locks.
@@ -10876,7 +10877,6 @@ static void OnFrame(uintptr_t site) {
         perf::g_update = perf::g_draw = perf::g_frame = perf::Acc(); perf::g_n = perf::g_slow = 0; perf::g_last = perf::g_since = 0;
         return;
     }
-    const double t0 = perf::Now(); double t1 = 0;
     const double prev = perf::g_last;
     session::ramped = session::undone = false;
     if (recorder::debug.Enabled()) g_debugTools = {};
@@ -11166,6 +11166,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     const bool editing = g_mapOpen && !g_map.keyEditor.setting.empty();
     const bool listening = editing && g_map.keyEditor.gamepad;
     if (listening || !g_controllers.bindings.byAction.empty() || g_controllers.Open()) {
+        session::Timer timer{session::costs.controllers};
         g_controllers.Frame(site == g_site ? RadialWindow() : nullptr,editing,listening);
         // A disconnected stick must never confirm a radial edit on release.
         if (g_controllers.LostHold() && g_fpHold.down) ResetRadial();

@@ -273,6 +273,14 @@ class ReviewTests(unittest.TestCase):
         self.assertNotIn("<th>Blame</th>", page)
         self.assertNotIn("Recording limit reached", page)
 
+    def test_hitch_names_the_part_of_the_update(self):
+        hooks = dict(update_ms=130, draw_ms=2, io_ms=0, controllers_ms=125, startup_ms=1)
+        old = {k: v for k, v in hooks.items() if k not in ("controllers_ms", "startup_ms")}
+        rows = [record(n, "hitch", scene="world", frame_ms=200, mod_ms=132, hooks=h) for n, h in ((1, hooks), (2, old))]
+        new, before = ev.hitches(rows)
+        self.assertEqual((new["top"], new["top_ms"], new["parts"]["update_ms"]), ("controllers_ms", 125, 4))
+        self.assertEqual((before["top"], before["top_ms"]), ("update_ms", 130))
+
     def test_hitch_limit_and_legacy_scene(self):
         rows = [record(1, "hitch", scene="", frame_ms=200, mod_ms=20),
                 record(2, "hitch", scene="world", frame_ms=200, mod_ms=100),

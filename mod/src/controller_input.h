@@ -6,6 +6,11 @@
 #define DIRECTINPUT_VERSION 0x0800
 #endif
 #include <dinput.h>
+#include <atomic>
+#include <exception>
+#include <memory>
+#include <set>
+#include <vector>
 #pragma comment(lib, "dinput8.lib")
 #pragma comment(lib, "dxguid.lib")
 
@@ -19,21 +24,55 @@ inline Buttons ReadButtons(const DIJOYSTATE2& data) {
     return buttons;
 }
 
-// Only accessed on the frame thread. No exclusive ownership, input injection
-// or changes to the game's device registrations or keyboard configuration.
-class Input {
-    struct Device {
-        ComPtr<IDirectInputDevice8W> handle;
-        std::wstring name;
-        State state;
-    };
-    std::map<std::string,Device> devices;
+// One opened controller. These calls never search for devices, so they
+// are cheap enough for the frame thread.
+struct Source {
+    virtual ~Source() = default;
+    virtual HRESULT Bind(HWND window) = 0;  // once per focused window, before Acquire
+    virtual HRESULT Acquire() = 0;
+    virtual void Release() = 0;
+    virtual HRESULT Read(Buttons* down) = 0;
+};
+struct Found {
+    std::string id;
+    std::wstring name;
+    std::unique_ptr<Source> source;
+};
+using Known = std::set<std::string>;
+// Opens every attached controller that is not already known. Runs on a worker.
+using Search = std::vector<Found> (*)(const Known& known);
+
+// No exclusive ownership, input injection or changes to the game's device
+// registrations or keyboard configuration.
+class DirectSource : public Source {
     ComPtr<IDirectInput8W> api;
-    HWND window = nullptr;
-    ULONGLONG nextScan = 0;
-    bool editing = false, lostHold = false;
-    static BOOL CALLBACK Attach(const DIDEVICEINSTANCEW* info, void* context) {
-        auto& self = *static_cast<Input*>(context);
+    ComPtr<IDirectInputDevice8W> device;
+public:
+    DirectSource(ComPtr<IDirectInput8W> a, ComPtr<IDirectInputDevice8W> d) : api(std::move(a)), device(std::move(d)) {}
+    HRESULT Bind(HWND window) override { return device->SetCooperativeLevel(window,DISCL_FOREGROUND | DISCL_NONEXCLUSIVE); }
+    HRESULT Acquire() override { return device->Acquire(); }
+    void Release() override { device->Unacquire(); }
+    HRESULT Read(Buttons* down) override {
+        DIJOYSTATE2 data{};
+        HRESULT result = device->Poll();
+        if (SUCCEEDED(result)) result = device->GetDeviceState(sizeof data,&data);
+        if (SUCCEEDED(result)) *down = ReadButtons(data);
+        return result;
+    }
+};
+// The address identifies this DLL, which must stay loaded while a worker runs.
+inline HMODULE Module(DWORD flags) {
+    HMODULE module = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | flags,reinterpret_cast<LPCWSTR>(&Module),&module);
+    return module;
+}
+inline std::vector<Found> DirectSearch(const Known& known) {
+    struct Context { const Known& known; ComPtr<IDirectInput8W> api; std::vector<Found> found; } context{known};
+    const HMODULE module = Module(GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT);
+    if (!module || FAILED(DirectInput8Create(module,DIRECTINPUT_VERSION,IID_IDirectInput8W,
+            reinterpret_cast<void**>(context.api.GetAddressOf()),nullptr))) return {};
+    context.api->EnumDevices(DI8DEVCLASS_GAMECTRL,[](const DIDEVICEINSTANCEW* info, void* data) -> BOOL {
+        auto& self = *static_cast<Context*>(data);
         const auto bytes = reinterpret_cast<const unsigned char*>(&info->guidInstance);
         constexpr char digits[] = "0123456789ABCDEF";
         std::string id;
@@ -41,61 +80,125 @@ class Input {
             id += digits[bytes[i] >> 4];
             id += digits[bytes[i] & 15];
         }
-        if (self.devices.contains(id)) return DIENUM_CONTINUE;
-        ComPtr<IDirectInputDevice8W> handle;
-        if (SUCCEEDED(self.api->CreateDevice(info->guidInstance,&handle,nullptr)) &&
-            SUCCEEDED(handle->SetDataFormat(&c_dfDIJoystick2)) &&
-            SUCCEEDED(handle->SetCooperativeLevel(self.window,DISCL_FOREGROUND | DISCL_NONEXCLUSIVE)) &&
-            SUCCEEDED(handle->Acquire()))
-            self.devices.emplace(id,Device{std::move(handle),info->tszInstanceName});
+        if (self.known.contains(id)) return DIENUM_CONTINUE;
+        ComPtr<IDirectInputDevice8W> device;
+        if (SUCCEEDED(self.api->CreateDevice(info->guidInstance,&device,nullptr)) &&
+            SUCCEEDED(device->SetDataFormat(&c_dfDIJoystick2)))
+            self.found.push_back({id,info->tszInstanceName,std::make_unique<DirectSource>(self.api,std::move(device))});
         return DIENUM_CONTINUE;
-    }
+    },&context,DIEDFL_ATTACHEDONLY);
+    return std::move(context.found);
+}
+
+// Only accessed on the frame thread. Searching for controllers takes about 80 ms
+// or more, so a worker does it. Opened controllers are kept while the game is in the background.
+class Input {
+    struct Device {
+        std::unique_ptr<Source> source;
+        std::wstring name;
+        State state;
+        bool bound = false, acquired = false;
+    };
+    struct Scan {
+        Search search;
+        Known known;
+        std::vector<Found> found;
+        std::atomic<bool> done = false;  // publishes `found`
+    };
+    std::map<std::string,Device> devices;
+    std::shared_ptr<Scan> scan;
+    Search search;
+    HWND window = nullptr;
+    ULONGLONG nextScan = 0;
+    bool editing = false, lostHold = false;
     bool Missing() const {
         for (const auto& [name,b] : bindings.byAction)
             if (!devices.contains(b.device)) return true;
         return false;
     }
+    static void CALLBACK Work(PTP_CALLBACK_INSTANCE instance, void* context) {
+        // Keep the DLL mapped through the return instruction, including across a hot reload.
+        FreeLibraryWhenCallbackReturns(instance,Module(GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT));
+        CallbackMayRunLong(instance);
+        const std::unique_ptr<std::shared_ptr<Scan>> job(static_cast<std::shared_ptr<Scan>*>(context));
+        auto& s = **job;
+        try { s.found = s.search(s.known); } catch (const std::exception&) { s.found.clear(); }
+        s.done.store(true,std::memory_order_release);
+    }
+    void StartScan() {
+        auto next = std::make_shared<Scan>();
+        next->search = search;
+        for (const auto& [id,d] : devices) next->known.insert(id);
+        auto job = std::make_unique<std::shared_ptr<Scan>>(next);
+        const HMODULE module = Module(0);  // released by Work
+        if (!module) return;
+        if (!TrySubmitThreadpoolCallback(Work,job.get(),nullptr)) { FreeLibrary(module); return; }
+        job.release();
+        scan = std::move(next);
+    }
+    void FinishScan() {
+        if (!scan || !scan->done.load(std::memory_order_acquire)) return;
+        for (auto& f : scan->found) devices.try_emplace(std::move(f.id),Device{std::move(f.source),std::move(f.name)});
+        scan.reset();
+    }
+    // Buttons held across a focus change must be released before they count again.
+    void Suspend() {
+        for (auto& [id,d] : devices) {
+            if (d.acquired) d.source->Release();
+            d.state = {};
+            d.bound = d.acquired = false;
+        }
+        window = nullptr;
+    }
 public:
     Bindings bindings;
+    explicit Input(Search find = DirectSearch) : search(find) {}
     void Close() {
-        for (auto& [id,d] : devices) d.handle->Unacquire();
+        Suspend();
         devices.clear();
-        api.Reset();
-        window = nullptr;
+        scan.reset();  // a running worker frees its own result
         nextScan = 0;
     }
     void Frame(HWND focused, bool editorOpen, bool listen) {
         editing = editorOpen;
         lostHold = false;
-        if (!focused || (!listen && bindings.byAction.empty())) { Close(); return; }
-        if (window != focused) { Close(); window = focused; }
+        if (!listen && bindings.byAction.empty()) { Close(); return; }
+        if (!focused) { Suspend(); return; }
+        if (window != focused) { Suspend(); window = focused; nextScan = 0; }
+        FinishScan();
         const auto now = GetTickCount64();
-        if (now >= nextScan && (listen || Missing())) {
+        if (!scan && now >= nextScan && (listen || Missing())) {
             nextScan = now + (listen ? 1500 : 5000);
-            if (!api) {
-                HMODULE module = nullptr;
-                if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                        reinterpret_cast<LPCWSTR>(&Attach),&module) ||
-                    FAILED(DirectInput8Create(module,DIRECTINPUT_VERSION,IID_IDirectInput8W,
-                        reinterpret_cast<void**>(api.GetAddressOf()),nullptr))) return;
-            }
-            api->EnumDevices(DI8DEVCLASS_GAMECTRL,Attach,this,DIEDFL_ATTACHEDONLY);
+            StartScan();
         }
         for (auto it=devices.begin(); it!=devices.end();) {
             auto& d = it->second;
-            DIJOYSTATE2 data{};
-            if (FAILED(d.handle->Poll()) || FAILED(d.handle->GetDeviceState(sizeof data,&data))) {
-                lostHold |= d.state.held.any();
-                d.handle->Unacquire();
-                it = devices.erase(it);
+            const bool fresh = !d.acquired;
+            HRESULT result = S_OK;
+            if (!d.bound) { result = d.source->Bind(window); d.bound = SUCCEEDED(result); }
+            if (SUCCEEDED(result) && fresh) {
+                result = d.source->Acquire();
+                // Windows has not finished handing over the focus. Try again next frame.
+                if (result == DIERR_OTHERAPPHASPRIO) { ++it; continue; }
+                d.acquired = SUCCEEDED(result);
+            }
+            Buttons down;
+            if (SUCCEEDED(result)) result = d.source->Read(&down);
+            if (SUCCEEDED(result)) {
+                d.state.Sample(down,!editing);
+                ++it;
                 continue;
             }
-            d.state.Sample(ReadButtons(data),!editing);
-            ++it;
+            lostHold |= d.state.held.any();
+            if (d.acquired) d.source->Release();
+            d.state = {};
+            d.acquired = false;
+            // A dropped connection gets one attempt to resume. An unplugged one is searched for again.
+            if (fresh) it = devices.erase(it); else ++it;
         }
     }
     bool LostHold() const { return lostHold; }
-    bool Open() const { return window != nullptr; }
+    bool Open() const { return window || scan || !devices.empty(); }
     size_t Count() const { return devices.size(); }
     std::wstring Name(const Button& b) const {
         auto it = devices.find(b.device);

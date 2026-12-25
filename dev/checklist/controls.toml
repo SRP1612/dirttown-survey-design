@@ -100,13 +100,13 @@ tests = ["mod/tests/mapview_test.cpp","mod/tests/playtest_integration.cpp","mod/
 [[case]]
 id = "keys.controller"
 title = "Add a controller button"
-example = "While parked, assign a spare button to nearest stake and test both bindings. Try the same button on another action, then restore."
-expect = "The keyboard still works. A conflicting assignment requires clearing the first one."
+example = "While parked, assign a spare button to nearest stake and test both bindings. Try the same button on another action. Alt+Tab away and back, then press the button again. Restore."
+expect = "The keyboard still works. A conflicting assignment requires clearing the first one. The button works after returning to the game, without a freeze."
 ui = "Show the device and button under New and the duplicate warning."
 guide = "Joysticks and controllers"
 events = ["BindController"]
 settings = []
-tests = ["mod/tests/controller_test.cpp","mod/tests/mapview_test.cpp"]
+tests = ["mod/tests/controller_test.cpp","mod/tests/controller_input_test.cpp","mod/tests/mapview_test.cpp"]
 
 [[case]]
 id = "radial.target"

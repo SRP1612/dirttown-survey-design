@@ -82,11 +82,12 @@ int main() {
     // Record format: the reader in dev/evidence.py depends on these names.
     h.Check(250.0);
     costs.tint = 40; costs.map = 60; costs.ground = 7; costs.io = 2.5; costs.fp = 1; costs.mp = 0.5;
+    costs.controllers = 1.5; costs.startup = 0.25;
     const std::string j = h.Record(250, 4, 66, "map/3", costs).Json();
     for (const char* f : {"\"scene\":\"map/3\"", "\"frame_ms\":250", "\"mod_ms\":70", "\"game_ms\":180",
                           "\"threshold_ms\":100", "\"layers\":{\"ground_ms\":7,\"design_ms\":0,\"contours_ms\":0,\"tint_ms\":40}",
                           "\"hooks\":{\"update_ms\":4,\"draw_ms\":66,\"map_ms\":60,\"world_ms\":0,\"first_person_ms\":1,"
-                          "\"multiplayer_ms\":0.5,\"io_ms\":2.5,\"capture_ms\":0}", "\"n\":2", "\"suppressed\":0"})
+                          "\"multiplayer_ms\":0.5,\"io_ms\":2.5,\"capture_ms\":0,\"controllers_ms\":1.5,\"startup_ms\":0.25}", "\"n\":2", "\"suppressed\":0"})
         if (j.find(f) == std::string::npos) { printf("missing %s in %s\n", f, j.c_str()); return 1; }
     // The mod can be slower than the interval it sits in (first frame after a load): game share clamps at 0.
     assert(h.Record(120, 150, 0, "", {}).Json().find("\"game_ms\":0") != std::string::npos);

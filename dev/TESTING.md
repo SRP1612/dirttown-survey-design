@@ -1506,6 +1506,7 @@ recorded per session. A `hitch_limit` event marks the first omitted spike.
       intervals. Report measured S&D time separately. The remaining time can include game work,
       recording and other system activity. A low S&D share alone cannot identify the cause.
 - [ ] HL-5. Opening a save / F8 capture during a hitch: `io_ms` / `capture_ms` show the file work in that frame.
+- [ ] HL-7. With a controller shortcut saved, Alt+Tab away and back 5 times: no hitch with a large `hooks.controllers_ms`. `hooks.startup_ms` covers vehicle discovery. Both are inside `update_ms`.
 - [ ] HL-6. A hitch during export or import scan shows the time under `hooks.io_ms`, and `spike_mod_ms` does not count it twice.
 
 ## Wave 5: loop roads (branch `w5/closed-loop`; built + unit-tested)
