@@ -19,6 +19,7 @@
 #include <windows.h>
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -79,6 +80,32 @@ inline uintptr_t MachineAt(uintptr_t s, int64_t n) {
     uintptr_t b = 0, m = 0;
     if (n < 0 || uint64_t(n) >= MachineCount(s) || !Rd(s + g_b->mach, &b)) return 0;
     return Rd(b + (uint64_t)n * 8, &m) ? m : 0;
+}
+// A machine's forward (local +Z) in the world, from vtable slot 31 beside the position in slot 30. The slot fills
+// three float columns and a double translation at +0x40. Every class with a seat returns its own transform. Loads
+// and attachments inherit a base version with no rotation, which must not pass for a heading. g_rot reads the
+// walking figure's fields, so on a machine it returns unrelated memory.
+inline bool MachineForward(uintptr_t m, float f[3]) {
+    if (!m || g_b != &kPublic) return false;
+    using Transform = void* (*)(void*, uintptr_t);
+    struct alignas(32) { float c[3][4]; float pad[4]; double at[4]; } t;
+    static_assert(offsetof(decltype(t), at) == 0x40);
+    memset(&t, 0xFF, sizeof t);                                // NaN until the game fills it
+    __try {
+        const auto table = *reinterpret_cast<Transform**>(m);
+        if (!table || !table[31]) return false;
+        table[31](&t, m);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    for (int i = 0; i < 3; ++i) {
+        if (!std::isfinite(t.at[i])) return false;
+        for (int j = i; j < 3; ++j) {
+            const float dot = t.c[i][0] * t.c[j][0] + t.c[i][1] * t.c[j][1] + t.c[i][2] * t.c[j][2];
+            if (!(std::fabs(dot - (i == j ? 1.f : 0.f)) < .01f)) return false;
+        }
+    }
+    if (t.c[0][0] == 1 && t.c[1][1] == 1 && t.c[2][2] == 1) return false;
+    for (int i = 0; i < 3; ++i) f[i] = t.c[2][i];
+    return true;
 }
 // compass bearing of a horizontal direction (fx, fz): north = -Z, east = +X
 inline bool Bearing(float fx, float fz, float* deg) {
@@ -238,7 +265,7 @@ inline bool DtGround(uintptr_t site, float x, float z, float* y) {
 // Compass heading, degrees [0, 360): 0 = north = -Z, 90 = east = +X.
 //  1. the camera's look direction (luau_bridge.cpp:823-849, 1466): what the player looks at, any build; fails
 //     when looking straight down or before the camera is found (the search runs at most every 2 s);
-//  2. seated: the machine's forward (+Z) from the game's rotation routine, as kit_bring.cpp:217-220 computes it;
+//  2. seated: the machine's forward (+Z) from its own transform (MachineForward);
 //  3. on foot: the figure's heading, radians at figure+heading, x = sin, z = cos (kit_bring.cpp:27, 212, 218).
 // Seated vs on foot: ml->Controlled (the machine at the seat number, ml_api.cpp:195) against the local figure
 // (machine number player + walkers, ml_api.cpp:201) - the same test as ApiPlayerPos (ml_api.cpp:215-217).
@@ -258,10 +285,8 @@ inline bool DtHeading(uintptr_t site, float* deg) {
     int32_t player = 0; int64_t walkers = 0; uintptr_t w = 0;
     if (Rd(site + g_b->player, &player) && Rd(site + g_b->walkers, &walkers)) w = MachineAt(site, (int64_t)player + walkers);
     if (m && m != w) {
-        if (!g_rot) return false;
-        alignas(16) float q[4] = {};
-        __try { g_rot(q, m); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
-        return Bearing(2 * (q[0] * q[2] + q[3] * q[1]), 1 - 2 * (q[0] * q[0] + q[1] * q[1]), deg);
+        float f[3];
+        return MachineForward(m, f) && Bearing(f[0], f[2], deg);
     }
     float yaw = 0;
     if (!w || !Rd(w + g_b->heading, &yaw) || !std::isfinite(yaw)) return false;

@@ -1,10 +1,12 @@
-Survey and Design 1.3.0.0 tweaks candidate for Dirt Town 0.2.0 on Steam public 27535554 (8bc760ee0dcf). Back up your saves and play on a copy. See START-HERE.
+Survey and Design 1.3.0.0 for Dirt Town 0.2.0, Steam public 27535554 (8bc760ee0dcf). Back up saves and play on a copy. See START-HERE.
 
-- Alt+Insert adds a point to the last road or pad on foot. Alt+P stays available for Operations routes.
-- Alt+F7 cycles bucket limiter modes. Alt+T toggles braking. Avoid Alt+Y on an excavator because it can release the bucket.
-- Old defaults move once. If a new key is taken, set the unbound action in Map > Keys F1 > Change keys.
-- Stock dozer in solo play can share Ctrl+T and Hold Grade. Check handovers on a clear site. Stop on unexpected movement.
-- Coverage wait is 5 to 60 seconds. Keep clear for automatic restart.
-- Ctrl+Num6 and Bake road preview a bake. Only Confirm bake plants.
-- Check road colours, Layers > Lines and larger vehicle markers.
-- Guests cannot split roads. A partial guest edit locks edits until reload.
+- Layers > Vehicles lists stock vehicles and your enabled mods. Compare lists as host and guest.
+- Spawn a stock vehicle beside you. Check both maps as it moves and the red marker when seated.
+- Alt+Insert adds a point to the last road or pad on foot. Alt+P stays free for Operations.
+- Alt+F7 cycles limiter modes. Alt+T toggles braking. Alt+Y can release the excavator bucket.
+- Defaults move once. Rebind conflicts in Map > Keys F1 > Change keys.
+- Solo stock dozer supports Ctrl+T with Hold Grade. Stop on unexpected movement.
+- Coverage wait is 5 to 60 seconds. Stay clear for auto restart.
+- Ctrl+Num6 previews. Only Confirm bake plants.
+- Check road colours and Layers > Lines.
+- Guests cannot split roads. Partial edits lock guest editing until reload.

@@ -6780,6 +6780,35 @@ static void TestFleetMarkers() {
     ImGui::End();
     ImGui::Render();
 
+    // A machine spawned beside the player, zoomed right out: drawn once, on foot and seated. A mod's own bucket or
+    // blade stays off the seated machine, and mod machines are drawn like the rest on foot.
+    {
+        const mapview::Proj P{0, 0, .5, ImVec2(500, 350)};
+        const ImVec2 me = P(0, 0);
+        Snapshot beside;
+        for (const char* id : {"dozer", "my_bucket"}) { Machine m; Identify(id, m); m.x = beside.others.empty() ? 6 : -60; beside.others.push_back(m); }
+        auto count = [&] { Visible seen; Gather(beside, P, ImVec2(0, 0), ImVec2(1000, 700), &me, 1, seen); return seen.count; };
+        CHECK(count() == 2);
+        beside.others[1].x = -6;
+        beside.seated = true;
+        CHECK(count() == 1);
+        beside.others[0].x = -100;
+        beside.seated = false;
+        CHECK(count() == 2);
+    }
+    // Seated with no known heading: still a vehicle symbol, not a dot.
+    r.in.have = true;
+    fleet.seated = true; fleet.directed = false;
+    r.Frame();
+    auto reds = [&](ImVec2 at) {
+        float most = 0;
+        for (auto* w : GImGui->Windows) for (const auto& v : w->DrawList->VtxBuffer)
+            if (v.col == paper::kRed && std::abs(v.pos.x - at.x) < 12 && std::abs(v.pos.y - at.y) < 12) most = std::max(most, std::abs(v.pos.y - at.y));
+        return most;
+    };
+    CHECK(reds(r.Px(r.in.px, r.in.pz)) > 8);                  // the old dot reached 6
+    fleet.seated = false;
+
     const Visible::Mark lone{0, 0, &fleet.others[0], 0}, group{0, 0, &fleet.others[1], 2}, modded{0, 0, &fleet.others[2], 0}, blank{0, 0, &fleet.others[4], 0};
     CHECK(Name(lone, nullptr).text == "dozer" && Name(group, nullptr).text == "loader +2");
     CHECK(Name(modded, nullptr).text == "volvo l350h" && Name(blank, nullptr).text == "machine");

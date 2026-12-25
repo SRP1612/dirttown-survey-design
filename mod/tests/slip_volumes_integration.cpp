@@ -365,7 +365,13 @@ int main() {
             for (float k : {1.f,4/3.f,2.f}) {
                 const int named = vertices(&live,100,k)-vertices(nullptr,100,k);
                 const int wide = vertices(&live,1000,k)-vertices(nullptr,1000,k);
-                REQUIRE(named > wide && wide == 0); // 20 m away is under the arrow at 1 km
+                REQUIRE(named > wide && wide > 0); // 20 m away touches the arrow at 1 km and keeps its symbol under it
+                live.seated = true;
+                REQUIRE(vertices(&live,1000,k)-vertices(nullptr,1000,k) == wide);
+                live.others[0].kind = vehicle_markers::Kind::Named; // could be the seated mod machine's own bucket
+                REQUIRE(vertices(&live,1000,k) == vertices(nullptr,1000,k));
+                live.others[0].kind = vehicle_markers::Kind::Dozer;
+                live.seated = false;
                 live.others[0].x = 300;
                 const int symbol = vertices(&live,1000,k)-vertices(nullptr,1000,k);
                 REQUIRE(symbol > 0 && symbol < named && vertices(&live,100,k) == vertices(nullptr,100,k));

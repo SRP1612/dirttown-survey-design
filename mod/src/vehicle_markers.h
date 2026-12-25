@@ -75,10 +75,7 @@ struct Snapshot {
     float fx = 0, fz = 0;
 
     // The vehicle's local +Z in plan, independent of chase camera and travel.
-    bool Direction(const float q[4]) {
-        const float norm = q[0]*q[0] + q[1]*q[1] + q[2]*q[2] + q[3]*q[3];
-        if (!(std::abs(norm - 1) < .01f)) return false;
-        const float x = 2*(q[0]*q[2] + q[3]*q[1]), z = norm - 2*(q[0]*q[0] + q[1]*q[1]);
+    bool Direction(float x, float z) {
         const float length = std::hypot(x,z);
         if (!(length > .01f)) return false;
         fx = x / length; fz = z / length;

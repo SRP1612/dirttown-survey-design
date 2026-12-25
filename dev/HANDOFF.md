@@ -1,5 +1,14 @@
 # Survey and Design handoff · 24 December 2026
 
+## Vehicle list and map markers awaiting live checks
+
+Include DT-0330 and DT-0331 from `hotfix/1.3.0.1` in the next owner beta, planned as B033.11. Rebuild and run the combined checks from a consistent checkout before packaging. The installed B033.10 does not include these changes.
+
+- **DT-0330** reads the latest local set of enabled mods for Layers > Vehicles. It ignores the host's temporary set and refreshes a previously scanned list when mod folders change between sites. This filter applies to the selector only.
+- **DT-0331** keeps nearby stock markers visible and uses the seated machine's transform for heading, with a red vehicle symbol when heading is unknown. A nearby modded or unnamed machine can still be suppressed while seated because it may be an attachment. The original cause of the reported missing spawn remains unconfirmed.
+
+Offline tests used simulated mod logs, files, machines and positions. Before the unit wrap merge at `2285d89`, 81 native tests, integration, plugin and Standalone builds and Standalone smoke passed. The [live checks](FEATURES.md#vehicle-list-and-map-markers) remain open, including the new heading read in the game.
+
 ## B033.10 Complete installed for local owner testing
 
 `B033.10-d1776307-3c83a03fbbb7` targets Steam public 27535554. The private archive includes the working shortcut changes on top of d177630. All 468 source inputs matched at installation. Use the archive for this number. Live verification and sharing approval are pending.

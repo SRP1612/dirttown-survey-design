@@ -11,31 +11,33 @@ inline constexpr float kHalfW = 9, kHalfH = 11;          // the symbol with its 
 inline bool Hits(const ImVec4& a, const ImVec4& b) { return a.x < b.z && a.z > b.x && a.y < b.w && a.w > b.y; }
 inline ImVec4 Around(ImVec2 p, float w, float h) { return {p.x-w,p.y-h,p.x+w,p.y+h}; }
 
-// Stock machines claim a crowded spot first, then mod machines, then unnamed ones.
+// Stock machines claim a crowded spot first, then mod machines, then unnamed ones. A machine beside the player keeps
+// its symbol under theirs. A mod's own bucket or blade has no telling name, so while seated those stay hidden there.
 template<class Project>
 inline void Gather(const Snapshot& frame, Project at, ImVec2 a, ImVec2 b, const ImVec2* player, float scale, Visible& out) {
     for (int rank = 0; rank < 3; ++rank) for (const auto& m : frame.others) {
         if (rank != (m.kind < Kind::Named ? 0 : m.kind == Kind::Named ? 1 : 2)) continue;
         const ImVec2 p = at(m.x,m.z);
         if (!(p.x >= a.x && p.x <= b.x && p.y >= a.y && p.y <= b.y)) continue;
-        if (player && std::abs(p.x-player->x) < 14*scale && std::abs(p.y-player->y) < 14*scale) continue;
+        if (player && frame.seated && m.kind >= Kind::Named && std::abs(p.x-player->x) < 14*scale && std::abs(p.y-player->y) < 14*scale) continue;
         out.Add(p.x,p.y,scale,&m);
     }
 }
 
 // A cab seen from above with a light windscreen. Always upright: it marks a
 // place, not a heading or a clearance.
-inline void DrawSymbols(ImDrawList* dl, const Visible& v, float scale, float opacity = 1) {
+inline void DrawSymbol(ImDrawList* dl, ImVec2 p, float scale, ImU32 colour, float opacity = 1) {
     const auto halo = paper::Col(IM_COL32(255,255,255,245),opacity);
-    const auto ink = paper::Col(IM_COL32(19,79,93,255),opacity);
-    for (int i = 0; i < v.count; ++i) {
-        const ImVec2 p(float(v.marks[i].x),float(v.marks[i].y));
-        auto at = [&](float x, float y) { return ImVec2(p.x+x*scale,p.y+y*scale); };
-        dl->AddRectFilled(at(-kHalfW,-kHalfH),at(kHalfW,kHalfH),halo,3*scale);
-        dl->AddRectFilled(at(-7,-9),at(7,9),ink,2*scale);
-        dl->AddRectFilled(at(-5,-6),at(5,-2),halo);
-        dl->AddRectFilled(at(-5,3),at(5,4.5f),halo);
-    }
+    const auto ink = paper::Col(colour,opacity);
+    auto at = [&](float x, float y) { return ImVec2(p.x+x*scale,p.y+y*scale); };
+    dl->AddRectFilled(at(-kHalfW,-kHalfH),at(kHalfW,kHalfH),halo,3*scale);
+    dl->AddRectFilled(at(-7,-9),at(7,9),ink,2*scale);
+    dl->AddRectFilled(at(-5,-6),at(5,-2),halo);
+    dl->AddRectFilled(at(-5,3),at(5,4.5f),halo);
+}
+inline void DrawSymbols(ImDrawList* dl, const Visible& v, float scale, float opacity = 1) {
+    for (int i = 0; i < v.count; ++i)
+        DrawSymbol(dl,{float(v.marks[i].x),float(v.marks[i].y)},scale,IM_COL32(19,79,93,255),opacity);
 }
 
 inline l10n::Line Name(const Visible::Mark& mark, ImFont* preferred) {

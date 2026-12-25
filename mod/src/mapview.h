@@ -1475,11 +1475,7 @@ inline void DrawFleet(ImDrawList* dl, const MapInput& in, const Proj& P, ImVec2 
 inline void DrawSeated(ImDrawList* dl, const vehicle_markers::Snapshot& v, ImVec2 p, float k) {
     using namespace paper;
     constexpr auto white = IM_COL32(255,255,255,255);
-    if (!v.directed) {
-        dl->AddCircleFilled(p,6*k,kRed);
-        dl->AddCircle(p,6*k,white,0,Px(1.5f));
-        return;
-    }
+    if (!v.directed) { vehicle_markers::DrawSymbol(dl,p,k,kRed); return; }   // still a vehicle, just no known heading
     auto at = [&](float side, float forward) {
         return ImVec2(p.x+k*(forward*v.fx-side*v.fz), p.y+k*(forward*v.fz+side*v.fx));
     };
