@@ -6,6 +6,7 @@ Survey and Design 1.3.0.0 for Dirt Town 0.2.0, Steam public 27535554 (8bc760ee0d
 - Layers > Vehicles lists stock vehicles and your enabled mods.
 - Spawn a stock vehicle beside you. Check both maps.
 - Alt+Insert adds a point on foot. Alt+F7 cycles limiter modes. Alt+Y can release the excavator bucket.
+- Group owner rules stay on if the rules file is locked or damaged.
 - Solo stock dozer supports Ctrl+T with Hold Grade.
 - Ctrl+Num6 previews. Only Confirm bake plants.
 - Guests cannot split roads. Partial edits lock guest editing until reload.

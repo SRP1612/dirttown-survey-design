@@ -47,16 +47,28 @@ int main() {
         CHECK(t.mask[2] == (1u << 2));
         CHECK(t.mask[0] == kEveryone && t.mask[4] == kEveryone);
     }
-    {   // bad lines: reported, the good ones still count, a bad group line keeps that group open
+    {   // bad lines: reported, the good ones still count, a mistake never opens a group
         Table t; std::string err;
         CHECK(!Parse("enforce = on\nBlue = 1 99\nRed = 2\nOrange = 1\nGreen\n", &t, &err));
         printf("   err: %s\n", err.c_str());
         CHECK(err.find("line 2") == 0);
         CHECK(t.on);
         CHECK(t.mask[0] == (1u << 2));
-        CHECK(t.mask[1] == kEveryone);
-        CHECK(!Parse("enforce = maybe\n", &t, &err));
-        CHECK(!Parse("Blue =\n", &t, &err));
+        CHECK(t.mask[1] == (1u << 1));                       // the player that could be read
+        CHECK(t.mask[3] == 0);                               // Green without '='
+        CHECK(t.mask[2] == 0 && t.mask[7] == 0);             // Orange could have meant any group with no line
+        CHECK(!Parse("enforce = on\nBlue = 1 bob\nRed = everyone bob\n", &t, &err));
+        CHECK(Allowed(t, 1, 1) && !Allowed(t, 1, 2) && !Allowed(t, 0, 1));
+        CHECK(Allowed(t, 2, 2));                             // every line names its group: the others stay as written
+        CHECK(!Parse("Blue = 1\nBlue = bob\n", &t, &err) && t.mask[1] == 0 && !t.on);
+        CHECK(!Parse("enforce = on\nBleu = 1\nRed = everyone\n", &t, &err) && t.on);
+        CHECK(!Allowed(t, 1, 2) && Allowed(t, 0, 2));
+        CHECK(!Parse("enfroce = on\nBlue = 1\n", &t, &err) && t.on && !Allowed(t, 1, 2));
+        CHECK(!Parse("enforce = off\nBleu = 1\n", &t, &err) && !t.on);   // off is still the host's choice
+        CHECK(!Parse("enforce = maybe\n", &t, &err) && t.on);
+        CHECK(!Parse("enforce on\n", &t, &err) && t.on && t.mask[1] == kEveryone);
+        CHECK(!Parse("Blue =\n", &t, &err) && t.mask[1] == 0);
+        CHECK(!Parse("Blue: 1 3\n", &t, &err) && t.mask[1] == 0 && t.mask[0] == kEveryone);
         CHECK(Parse("", &t, &err) && !t.on);
         CHECK(Parse("Blue = 0\n", &t, &err) && t.mask[1] == 0);   // 0 is the host
         CHECK(Parse("enforce = off\nBlue = all", &t, &err) && !t.on && t.mask[1] == kEveryone);   // no newline at the end

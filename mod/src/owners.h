@@ -100,11 +100,13 @@ inline std::string Lower(std::string s) { for (char& c : s) c = char(tolower((un
 }  // namespace detail
 
 // Reads a table; false (with *err naming the first bad line) when a line could not be read. Lines that were read
-// still count, so a typo in one group does not open the others. Starts from a fresh table (everything open, off).
+// still count. A mistake can only narrow access: a group keeps the players that could be read (none = host only), a
+// line that names no known group makes every group without a line of its own host only, and an unclear enforce is on.
+// Starts from a fresh table (everything open, off).
 inline bool Parse(const std::string& text, Table* out, std::string* err = nullptr) {
     using namespace detail;
     Table t;
-    bool ok = true; int lineNo = 0;
+    bool ok = true, stray = false, enforce = false, listed[8] = {}; int lineNo = 0;
     auto bad = [&](const std::string& why) { if (ok && err) *err = "line " + std::to_string(lineNo) + ": " + why; ok = false; };
     size_t pos = 0;
     if (text.size() >= 3 && (unsigned char)text[0] == 0xEF && (unsigned char)text[1] == 0xBB && (unsigned char)text[2] == 0xBF) pos = 3;
@@ -118,16 +120,25 @@ inline bool Parse(const std::string& text, Table* out, std::string* err = nullpt
         line = Trim(line);
         if (line.empty()) { if (e == text.size()) break; continue; }
         const size_t eq = line.find('=');
-        if (eq == std::string::npos) { bad("no '='"); continue; }
+        if (eq == std::string::npos) {
+            bad("no '='");
+            const std::string word = Lower(line.substr(0, line.find_first_of(" \t:")));
+            if (word == "enforce") t.on = enforce = true;
+            else if (const int g = GroupIndex(word); g >= 0) { t.mask[g] = 0; listed[g] = true; }
+            else stray = true;
+            continue;
+        }
         const std::string key = Lower(Trim(line.substr(0, eq))), val = Lower(Trim(line.substr(eq + 1)));
         if (key == "enforce") {
+            enforce = true;
             if (val == "on" || val == "yes" || val == "1" || val == "true") t.on = true;
             else if (val == "off" || val == "no" || val == "0" || val == "false") t.on = false;
-            else bad("enforce is on or off");
+            else { bad("enforce is on or off"); t.on = true; }
             continue;
         }
         const int g = GroupIndex(key);
-        if (g < 0) { bad("'" + key + "' is not a group (Red, Blue, Yellow, Green, Black, Purple, Pink, Cyan)"); continue; }
+        if (g < 0) { stray = true; bad("'" + key + "' is not a group (Red, Blue, Yellow, Green, Black, Purple, Pink, Cyan)"); continue; }
+        listed[g] = true;
         uint32_t m = 0; bool every = false, lineOk = true;
         std::string tok;
         auto take = [&]() {
@@ -151,9 +162,12 @@ inline bool Parse(const std::string& text, Table* out, std::string* err = nullpt
             else tok += c;
         }
         take();
-        if (!lineOk) continue;
-        if (val.empty()) { bad("no players after '='"); continue; }
-        t.mask[g] = every ? kEveryone : m;
+        if (val.empty()) bad("no players after '='");
+        t.mask[g] = every && lineOk ? kEveryone : m;
+    }
+    if (stray) {
+        for (int g = 0; g < 8; g++) if (!listed[g]) t.mask[g] = 0;
+        if (!enforce) t.on = true;
     }
     *out = t;
     return ok;
