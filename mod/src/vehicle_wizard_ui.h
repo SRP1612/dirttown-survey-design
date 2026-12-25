@@ -174,12 +174,29 @@ static void Review() {
     ImGui::EndDisabled();
 }
 static void Frame(bool gui,bool escape) {
-    if (!gui || !g_machine || !contour::Supported() || !SoloSession()) {
+    // Report before Close, Enter or a seat reset can discard the notice.
+    const bool available=gui && g_machine && contour::Supported() && SoloSession();
+    if (ui.sweep.Running()) {
+        const char* reason=nullptr;
+        if (!available || g_machine!=ui.machine) reason="Calibration stopped. Seat or solo session unavailable.";
+        else if (escape) reason="Calibration cancelled. Existing ranges unchanged.";
+        else if (g_mapOpen || mpown::PanelOpen()) reason="Calibration stopped. Another panel opened.";
+        else if (g_follow || contour::active.load()) reason="Calibration stopped. S&D tracking interrupted the sweep.";
+        else if (contour::Holding(g_machine)) reason="Calibration stopped. Game Hold Grade is on.";
+        if (reason) {
+            AbortSweep(reason);
+            Say("%s",reason);
+            // Hide the sweep without discarding a draft measured before it.
+            ui.open=false;ui.promptUntil=0;
+            return;
+        }
+    }
+    if (!available) {
         contour::StopProbe();
         if (ui.machine) ui={};
         return;
     }
-    if (g_machine!=ui.machine || (ui.retryAt && GetTickCount64()>=ui.retryAt)) Enter();
+    if (g_machine!=ui.machine || (!ui.sweep.Running() && ui.retryAt && GetTickCount64()>=ui.retryAt)) Enter();
     bool key=ShortcutPressed("calibrate vehicle") && !ImGuiWantsText();
     if (escape || g_mapOpen || mpown::PanelOpen() || g_follow || contour::Holding(g_machine)) {
         if (key) Say("Close other panels and turn off both grade controls before calibration.");
@@ -204,7 +221,9 @@ static void Frame(bool gui,bool escape) {
     if (!prompt && !ui.open) return;
     if (ui.open) {
         const auto now=GetTickCount64();
-        if (key || now>=ui.nextMountCheck) {
+        // SweepFrame verifies the mount every frame. CheckMount would
+        // clear measurements and stop silently before it could report a swap.
+        if (!ui.sweep.Running() && (key || now>=ui.nextMountCheck)) {
             if (CheckMount()) RefreshBlade();
             ui.nextMountCheck=now+250;
         }

@@ -2773,18 +2773,292 @@ key="I / K"
             auto& arm=m.axes[0];
             auto sweep=[&] {
                 begin();take(5);take(-40);take(60);
-                REQUIRE(!ui.sweep.Running() && FullTravel(arm));
+                return !ui.sweep.Running() && FullTravel(arm);
             };
-            arm.Clear();sweep();
+            arm.Clear();REQUIRE(sweep());
             REQUIRE(arm.estimated && arm.value[0]==10);
-            arm.Set(0,22,false);sweep();
+            arm.Set(0,22,false);REQUIRE(sweep());
             REQUIRE(!arm.estimated && arm.value[0]==22 && !(arm.manual&1));
-            arm.Set(0,-7,true);sweep();
+            arm.Set(0,-7,true);REQUIRE(sweep());
             REQUIRE(!arm.estimated && arm.value[0]==-7 && (arm.manual&1));
-            arm.Set(0,90,true);sweep(); // outside the measured travel
+            arm.Set(0,90,true);REQUIRE(sweep()); // outside the measured travel
             REQUIRE(arm.estimated && arm.value[0]==10 && !(arm.manual&1));
             ui=before;
         }
+        // Simulate the game boundary only. The fixture has no signed driver or
+        // executable hooks, so enter at the first rest capture after installation.
+        auto interruptions=[&]() -> int {
+            const auto before=ui;
+            const auto oldApi=api;
+            const auto oldSite=g_site,oldMachine=g_machine;
+            const auto oldDesign=g_design;
+            const auto oldBank=g_bank;
+            const auto oldPass=g_pass;
+            const auto oldStake=g_stake;
+            const auto oldDump=g_dump;
+            const auto oldRev=g_geomRev;
+            const bool independent=g_independent,curves=g_curves,enabled=g_contourEnabled,
+                tick=g_haveSeatTick,map=g_mapOpen;
+            const auto oldBuild=dtg::g_b;
+            const auto oldImage=dtg::g_ib;
+            const auto oldMl=dtg::g_ml;
+            std::vector<uint8_t> image(0x11C0000),site(0x18000),machine(0x1D00),tool(0x1100);
+            // Same read-only layout checks as trial::Supported and MountLayout.
+            auto signature=[&](size_t at,const char* bytes) {
+                for (;*bytes;bytes+=2) image[at++]=uint8_t(strtoul(string(bytes,2).c_str(),nullptr,16));
+            };
+            signature(0xD2B8AA,"41ff9078020000");signature(0xD2BDD9,"ff9078020000");
+            signature(0x11BE86F,"488d8704060000");signature(0x11BE88D,"488d8700060000");
+            signature(0x11BE899,"488d87f0050000");signature(0x11BE8AC,"e80fccb6ff");
+            signature(0x116E631,"498b97f01b0100");signature(0x116E648,"498b87e81b0100");
+            signature(0x116E68A,"4d8b064939985010000075e7");
+            dtg::g_b=&dtg::kPublic;dtg::g_ib=image.data();dtg::g_ml=&api;
+            g_site=uintptr_t(site.data());g_machine=uintptr_t(machine.data());
+            static trial::Edge edge;
+            uintptr_t table[90]{},rows[]={0,0,g_machine},mount=uintptr_t(tool.data());
+            table[0x278/8]=uintptr_t(+[](uintptr_t,trial::Edge* e){*e=edge;return true;});
+            *reinterpret_cast<uintptr_t**>(g_machine)=table;
+            *reinterpret_cast<uintptr_t**>(g_site+0x15760)=rows;
+            *reinterpret_cast<size_t*>(g_site+0x15768)=3;
+            auto& seat=*reinterpret_cast<int*>(g_site+dtg::g_b->seat);
+            *reinterpret_cast<int*>(g_site+dtg::g_b->seat+4)=2;
+            *reinterpret_cast<uintptr_t**>(g_site+0x11BE8)=&mount;
+            *reinterpret_cast<uintptr_t*>(mount+0x1050)=g_machine;
+            auto& mounted=*reinterpret_cast<uint64_t*>(g_site+0x11BF0);
+            auto& hold=machine[0x5BC+dtg::g_machShift];
+            machine[0xCA4+dtg::g_machShift]=2;
+            static bool key,online;
+            static double x;
+            static string sweepLog;
+            api.version=5;
+            api.Controlled=[](uintptr_t s){return dtg::MachineAt(s,*reinterpret_cast<int*>(s+dtg::g_b->seat));};
+            api.Session=[](int*){return int(online);};
+            api.PlayerPos=[](uintptr_t,double* p){p[0]=x;p[1]=p[2]=0;return 1;};
+            api.KeyPressed=[](const char*,const char* name){return int(key && !strcmp(name,"calibrate vehicle"));};
+            api.Log=[](const char*,const char* fmt,...) {
+                char line[512];va_list args;va_start(args,fmt);
+                vsnprintf(line,sizeof line,fmt,args);va_end(args);sweepLog+=line;
+            };
+            auto* previous=ImGui::GetCurrentContext();
+            auto* context=ImGui::CreateContext();
+            ImGui::SetCurrentContext(context);
+            ImGui::GetIO().IniFilename=nullptr;
+            ImGui::GetIO().DisplaySize={1920,1080};
+            ImGui::GetIO().BackendFlags|=ImGuiBackendFlags_RendererHasTextures;
+            const HWND game=CreateWindowExW(0,L"STATIC",L"",0,0,0,0,0,HWND_MESSAGE,nullptr,nullptr,nullptr);
+            REQUIRE(game && contour::Supported() && grade_vehicle::MountLayout());
+            stake::Feature road;road.elementId=42;road.pts={{20,80,10,1},{80,80,10,2}};
+            g_design.f={road};
+            g_bank={bank::Make(align::Build(road,0,[](const stake::P&){return 10.;},5),6,20)};
+            g_independent=g_curves=g_contourEnabled=true;
+            g_pass={};g_pass.source=std::make_shared<trial::Run>(ProjectRun(g_bank.front()));
+            g_pass.element=42;g_pass.scan.done=true;g_pass.revision=g_geomRev;
+            REQUIRE(g_pass.plan.FromOffset(.5,1));
+            auto reset=[&] {
+                fixtureFocus=game;seat=2;mounted=hold=0;x=0;
+                edge={50,10,80,0,0,0,1,0,2};
+                g_stake=0;g_geomRev=oldRev;g_pass.plan.index=0;
+                g_haveSeatTick=true;g_dump={};
+                key=online=g_mapOpen=mpown::g_open=g_machinePicker=g_typing=g_trackingPause.blocked=false;
+            };
+            reset();
+            ui.machine=g_machine;ui.eligible=ui.automatic=true;ui.width=2;ui.source="Local";
+            ui.toolName="none";ui.name=m.id;
+            ui.saved={m.axes,ui.source};
+            const auto ready=ui;
+            const string original=calibration::Encode(m);
+            const auto path=File(m);
+            REQUIRE(mpown::WriteText(path,original));
+            REQUIRE(SweepTarget()==42);
+            // Single-member F8 archive with one uncompressed DEFLATE block.
+            auto dump=[&](int angle) {
+                const string state="[machine 2 fixture_digger]\nseated 1\ncarries -\nspeed 0\njoints arm "+std::to_string(angle)+"\n";
+                uint32_t crc=~0u;
+                for (unsigned char c:state) {
+                    crc^=c;
+                    for (int i=0;i<8;++i) crc=(crc>>1)^((crc&1)?0xedb88320u:0u);
+                }
+                auto word=[](size_t v){return string{char(v),char(v>>8)};};
+                auto dword=[&](size_t v){return word(v)+word(v>>16);};
+                const string fields=word(20)+word(0)+word(8)+dword(0)+dword(~crc)+dword(state.size()+5)+
+                    dword(state.size())+word(9)+word(0);
+                const string file=dword(0x04034b50)+fields+"state.txt"+char(1)+word(state.size())+word(~state.size())+state;
+                const string dir=dword(0x02014b50)+word(20)+fields+string(14,'\0')+"state.txt";
+                const string zip=file+dir+dword(0x06054b50)+dword(0)+word(1)+word(1)+dword(dir.size())+dword(file.size())+word(0);
+                const string name=fixtureRoot+"\\sweep"+std::to_string(angle)+".zip";
+                PutFile(name,zip,false);
+                return name;
+            };
+            const string rest=dump(8),low=dump(-40),high=dump(60);
+            auto capture=[&](const string& file) {
+                g_dump.completed=file;g_dump.marked=GetTickCount64();
+                SweepFrame(g_dump.marked);
+                g_dump.completed.clear();
+            };
+            auto start=[&] {
+                begin();
+                auto& b=ui.sweep;
+                b.target=SweepTarget();b.revision=g_geomRev;b.offset=g_pass.plan.Offset();
+                b.anchor=edge;b.since=GetTickCount64();b.stable=b.since-800;
+                // A previous capture can finish while a retry awaits its own mark.
+                g_dump.completed=low;g_dump.marked=b.since-1;
+                SweepFrame(b.since);
+                if (b.phase!=Sweep::Capture || ui.samples.count || contour::probe.load()) return false;
+                capture(rest);
+                if (b.phase!=Sweep::Move) return false;
+                b.since-=401;
+                auto p=contour::probe.load();
+                if (!p || p->key!="boom" || p->Input("J",.02)!=.02 || p->read || p->Input("boom",0)!=0) return false;
+                SweepFrame(GetTickCount64());
+                return b.phase==Sweep::Move && p->Input("boom",0)==-.55;
+            };
+            enum Stop { Shortcut,Escape,Focus,Map,Panel,Picker,Typing,Pause,Seat,Mount,Moved,Lost,Width,
+                Ticks,Timeout,Tracking,Session,Hold,Road,Pass,Geometry,Gui,Coop,Manual,Refresh,Read,NeutralExpiry };
+            for (auto phase:{Sweep::Move,Sweep::Settle,Sweep::Capture}) {
+                for (int stop=Shortcut;stop<=(phase==Sweep::Move?NeutralExpiry:Coop);++stop) {
+                    ui=ready;
+                    REQUIRE(start());
+                    auto& b=ui.sweep;
+                    auto p=contour::probe.load();
+                    if (phase!=Sweep::Move) {
+                        b.stable=GetTickCount64()-800;
+                        SweepFrame(GetTickCount64());
+                        REQUIRE(b.phase==Sweep::Settle && p->cancelled && !contour::probe.load());
+                    }
+                    if (phase==Sweep::Capture) {
+                        b.stable=GetTickCount64()-800;
+                        SweepFrame(GetTickCount64());
+                        MSG msg{};
+                        REQUIRE(PeekMessageW(&msg,game,WM_KEYDOWN,WM_KEYDOWN,PM_REMOVE) && msg.wParam==VK_F8);
+                        REQUIRE(PeekMessageW(&msg,game,WM_KEYUP,WM_KEYUP,PM_REMOVE) && msg.wParam==VK_F8);
+                    }
+                    REQUIRE(b.phase==phase);
+                    sweepLog.clear();g_hud.msg[0]=0;ui.notice.clear();
+                    bool frame=false;
+                    const auto now=GetTickCount64();
+                    switch (stop) {
+                    case Shortcut:key=frame=true;break;
+                    case Escape:frame=true;break;
+                    case Focus:fixtureFocus=nullptr;break;
+                    case Map:g_mapOpen=frame=true;break;
+                    case Panel:mpown::g_open=frame=true;break;
+                    case Picker:g_machinePicker=true;break;
+                    case Typing:g_typing=true;break;
+                    case Pause:g_trackingPause.blocked=true;break;
+                    case Seat:seat=1;ValidateSeat(g_site,false);break;
+                    case Mount:mounted=1;frame=true;ui.nextMountCheck=0;break;
+                    case Moved:x=.21;break;
+                    case Lost:edge.width=0;break;
+                    case Width:edge.width+=.02f;break;
+                    case Ticks:g_haveSeatTick=false;break;
+                    case Timeout:b.since=now-30001;break;
+                    case Tracking:g_follow=frame=true;break;
+                    case Session:contour::active.store(std::make_shared<contour::Session>(g_pass.source,contour::Driver::Script,now));break;
+                    case Hold:hold=1;ValidateSeat(g_site,false);frame=true;break;
+                    case Road:g_stake=kNoStake;break;
+                    case Pass:g_pass.plan.Step(1);break;
+                    case Geometry:++g_geomRev;break;
+                    case Gui:frame=true;break;
+                    case Coop:online=frame=true;break;
+                    case Manual:REQUIRE(p->Input("boom",.061)==.061 && p->cancelled);break;
+                    case Refresh:p->refreshed=now-251;break;
+                    case Read:p->read=now-251;break;
+                    case NeutralExpiry:p->direction=0;p->read=now-251;break;
+                    }
+                    if (frame) {
+                        ImGui::NewFrame();
+                        vehicle_wizard::Frame(stop!=Gui,stop==Escape);
+                        ImGui::EndFrame();
+                    }
+                    else SweepFrame(now);
+                    const string reason=ui.open?ui.notice:g_hud.msg;
+                    REQUIRE(!b.Running() && !contour::probe.load() && p->cancelled && p->Input("boom",.02)==.02);
+                    REQUIRE(!reason.empty() && sweepLog.find(reason)!=string::npos);
+                    if (stop==Mount) REQUIRE(reason.find("mounted tool")!=string::npos);
+                    if (stop==NeutralExpiry) REQUIRE(reason=="Control stopped responding.");
+                    REQUIRE(!g_follow && !contour::active.load());
+                    string disk;
+                    REQUIRE(mpown::ReadText(path,&disk) && disk==original && calibration::Encode(m)==original);
+                    REQUIRE(ui.saved.axes[0].value==ready.saved.axes[0].value);
+                    reset();
+                    capture(low);
+                    REQUIRE(ui.samples.count==1 && !b.Running() && !contour::probe.load() && !g_follow);
+                    g_dump={};ui.open=true;
+                    REQUIRE(start() && p->Input("boom",0)==0);
+                    AbortSweep("Retry stopped.");
+                }
+            }
+            // Raw levers follow the declared end order. Grade callbacks instead
+            // need the physical lift/tilt sign for reversed blade labels.
+            ui=ready;
+            auto& axis=m.axes[0];
+            axis.first="raise";axis.second="lower";
+            REQUIRE(ReversedLever(axis) && start());
+            auto p=contour::probe.load();
+            AbortSweep("Raw lever checked.");
+            ui.mode=grade_profile::Mode::Full;
+            m.fixedBlade=true;m.fixedBucket=false;
+            m.joints.at("arm").child="blade";
+            m.controls[0].name=m.leverForJoint["arm"]="lift";
+            begin();ui.sweep.anchor=edge;ui.sweep.since=GetTickCount64();ui.sweep.stable=ui.sweep.since-800;
+            capture(rest);
+            p=contour::probe.load();
+            REQUIRE(p && p->blade==1 && p->key=="lift" && p->Input("lift",0)==0);
+            ui.sweep.since-=401;
+            SweepFrame(GetTickCount64());
+            REQUIRE(p->direction==1 && p->Input("lift",0)==0);
+            ui.sweep.position=2;
+            SweepFrame(GetTickCount64());
+            REQUIRE(p->direction==-1);
+            AbortSweep("Direction checked.");
+            // Even one blocked axis makes the whole draft ineligible.
+            ui=ready;
+            REQUIRE(start());
+            ui.sweep.axes.push_back(1);
+            auto blocked=m.axes[0];blocked.key="blocked";blocked.Set(1,-20,false);
+            ui.sweep.draft.push_back(blocked);
+            m.axes.push_back(blocked);
+            ui.sweep.draft[0].Set(1,-40,false);ui.sweep.draft[0].Set(2,60,false);
+            CompleteSweep();
+            REQUIRE(m.axes[0].value==ready.model.axes[0].value && !g_follow && !contour::probe.load());
+            REQUIRE(ui.notice.find("Tracking stayed off")!=string::npos && sweepLog.find(ui.notice)!=string::npos);
+            // The stock save path needs no workshop files. The substitute edge
+            // accessor can arm guidance, never a native hydraulic hook.
+            ui=ready;m.revision="stock";
+            const auto stockPath=File(m);
+            REQUIRE(start());
+            for (const auto& file:{low,high}) {
+                auto& b=ui.sweep;
+                auto probe=contour::probe.load();
+                REQUIRE(probe);
+                probe->Input("boom",0);
+                b.since=GetTickCount64()-401;
+                SweepFrame(GetTickCount64());
+                REQUIRE(probe->Input("boom",0)==(file==low?-.55:.55));
+                b.stable=GetTickCount64()-800;
+                SweepFrame(GetTickCount64());
+                REQUIRE(b.phase==Sweep::Settle && probe->cancelled);
+                b.stable=GetTickCount64()-800;
+                SweepFrame(GetTickCount64());
+                REQUIRE(b.phase==Sweep::Capture);
+                capture(file);
+            }
+            if (!g_follow) printf("Sweep did not arm: %s %s\n",ui.notice.c_str(),sweepLog.c_str());
+            REQUIRE(g_follow && contour::active.load() && !ui.open && !contour::probe.load());
+            string saved;
+            REQUIRE(mpown::ReadText(stockPath,&saved) && saved==calibration::Encode(m) && m.axes[0].value[0]==8);
+            StopContour();
+            fixtureFocus=nullptr;DestroyWindow(game);
+            ImGui::DestroyContext(context);ImGui::SetCurrentContext(previous);
+            ui=before;api=oldApi;g_site=oldSite;g_machine=oldMachine;
+            dtg::g_b=oldBuild;dtg::g_ib=oldImage;dtg::g_ml=oldMl;
+            g_design=oldDesign;g_bank=oldBank;g_pass=oldPass;g_stake=oldStake;
+            g_dump=oldDump;g_geomRev=oldRev;g_independent=independent;g_curves=curves;
+            g_contourEnabled=enabled;g_haveSeatTick=tick;g_mapOpen=map;
+            puts("PASS sweep interruptions, probe cancellation, retry, partial travel and save-and-track");
+            return 0;
+        };
+        REQUIRE(interruptions()==0);
         const string json=MachineReport().Json();
         REQUIRE(json.find("J / K")!=string::npos && json.find("sd.machine.v1")!=string::npos);
         PutFile(fixtureRoot+"\\machine.json",json,false);
