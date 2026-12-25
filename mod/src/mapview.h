@@ -3904,6 +3904,15 @@ inline std::string LengthField(double metres, const char* metricFormat = "%.12g"
     snprintf(buf, sizeof buf, metricFormat, metres);
     return buf;
 }
+// What one press of the bend's radius buttons changes, such as "+3 m". Empty when it changes nothing: the button is
+// then off and keeps its word. capR: the most the legs allow (0: unknown).
+inline std::string RadiusChange(double radius, double capR, int dir, bool metre) {
+    double to = align::StepRadius(radius, dir, metre);
+    if (capR >= align::kMinEditR) to = std::min(to, capR);
+    const double by = (to - radius) * dir;
+    if (!(by > 1e-6)) return "";
+    return (dir > 0 ? "+" : "-") + settings_spec::FormatNum(std::max(readout::Length(by), 0.01), 2) + " " + readout::Unit();
+}
 inline std::string MetricInput(const char* text, bool speed = false) {
     if (!readout::standard) return text;
     double value;
@@ -9759,12 +9768,15 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 if (bi.requestedR > bi.R + 1e-6) {
                                     dimValue(l10n::PropSaved,{PreviewNumber(readout::Length(bi.R),"%.1f"),readout::Unit(),PreviewNumber(readout::Length(bi.requestedR),"%.1f")});
                                 } else if (bi.capR > 0) dimValue(l10n::PropLimit,{PreviewNumber(readout::Length(bi.capR),"%.1f"),readout::Unit()});
-                                Tip("The most radius this bend's legs allow with the curves beside it as they are. Bigger and typed values stop there.");
+                                Tip("The most radius this bend's legs allow with the curves beside it as they are. Steps and typed values stop there.");
                                 ImGui::PopID(); ImGui::PopID();
-                                if (Step("Smaller##rd", hw2, &first, radius <= 3 + 1e-6)) { e = MapEvent{MapEvent::Radius}; e.x = -1; e.refs = chosen; st.events.push_back(e); }
-                                if (Step("Bigger##ru", hw2, &first, atCap)) { e = MapEvent{MapEvent::Radius}; e.x = 1; e.refs = chosen; st.events.push_back(e); }
+                                const std::string down = RadiusChange(radius, bi.capR, -1, in.independent);
+                                const std::string up = atCap ? "" : RadiusChange(radius, bi.capR, 1, in.independent);
+                                auto shown = [](const std::string& s) { return s.empty() ? l10n::Label{} : l10n::Label{s.c_str(), paper::fBold}; };
+                                if (Step("Smaller##rd", hw2, &first, down.empty(), shown(down))) { e = MapEvent{MapEvent::Radius}; e.x = -1; e.refs = chosen; st.events.push_back(e); }
+                                if (Step("Bigger##ru", hw2, &first, up.empty(), shown(up))) { e = MapEvent{MapEvent::Radius}; e.x = 1; e.refs = chosen; st.events.push_back(e); }
                                 Tip(atCap ? "At the most this bend's legs allow. Move a neighbouring stick further away for a bigger curve."
-                                          : "The bend's radius, to the next step down / up (as the curve radius keys), up to its limit.");
+                                          : "Change the radius by the amount shown, up to the bend's limit. Steps can vary with the radius.");
                                 ImGui::PushID(chosen.front().area);
                                 ImGui::PushID(int(chosen.front().id));
                                 snprintf(v, sizeof v, "%s", settings_spec::FormatNum(bank::PctToDeg(bi.bank)).c_str());

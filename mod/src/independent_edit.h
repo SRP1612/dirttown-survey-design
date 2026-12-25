@@ -582,7 +582,7 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
                     for (const auto& c : opt.alignment->bends) if (c.id == q.id) { b = &c; break; }
                 const double now = b ? align::CurrentRadius(*b) : (q.r>0?q.r:opt.radius);
                 double to;
-                if (e.x) to=std::clamp(now+e.x,align::kMinEditR,align::kMaxEditR);
+                if (e.x) to=align::StepRadius(now,e.x>0?1:-1,true);
                 else if (!mapview::ParseRange(e.value.c_str(),to,align::kMinEditR,align::kMaxEditR)) return fail("Invalid radius");
                 if (b) switch (align::LimitRadius(*b,e.x>0?1:e.x<0?-1:0,to)) {
                 case align::RadiusEdit::NoFit: return fail(b->note.empty() ? "No room for a curve here" : b->note.c_str());

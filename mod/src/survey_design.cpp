@@ -5404,13 +5404,9 @@ static void BendRadiusStep(size_t fi, size_t pi, bool up, double typed = -1) {
     {
         const auto* b = PointBend(fi, q.n);
         if (!b) { Say("Curve radius: select a road stick with a stick either side (a bend)"); return; }
-        static const double R[] = {3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200};
         // Step from the radius the curve has (a saved request over the limit is not the drawn curve)
         const double cur = align::CurrentRadius(*b);
-        double to = cur;
-        if (typed >= 0) to = typed;
-        else if (up) { for (double r : R) if (r > cur + 1e-6) { to = r; break; } }
-        else for (int i = int(sizeof R / sizeof *R) - 1; i >= 0; i--) if (R[i] < cur - 1e-6) { to = R[i]; break; }
+        double to = typed >= 0 ? typed : align::StepRadius(cur, up ? 1 : -1, false);
         const double asked = to;
         switch (align::LimitRadius(*b, typed >= 0 ? 0 : up ? 1 : -1, to)) {
         case align::RadiusEdit::NoFit: Say("%c%d curve radius: %s", tag, q.n, b->note.empty() ? "no room for a curve here" : b->note.c_str()); return;

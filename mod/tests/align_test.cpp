@@ -51,6 +51,8 @@ int main() {
         if (align::LimitRadius(big.bends[0], 1, to) != align::RadiusEdit::Limit) { printf("FAIL limit no-op\n"); bad++; }
         to = 15;                                                                  // a step down from a saved request over the limit
         if (align::LimitRadius(big.bends[0], -1, to) != align::RadiusEdit::Change || !near(to, 15) || !near(align::CurrentRadius(big.bends[0]), 20)) { printf("FAIL step down\n"); bad++; }
+        if (align::StepRadius(12, 1, false) != 15 || align::StepRadius(12, -1, false) != 10 || align::StepRadius(12, 1, true) != 13 ||
+            align::StepRadius(200, 1, false) != 200 || align::StepRadius(3, -1, false) != 3 || align::StepRadius(3.4, -1, true) != 3) { printf("FAIL step radius\n"); bad++; }
         to = 2;                                                                   // never under the smallest edit radius
         if (align::LimitRadius(a.bends[0], -1, to) != align::RadiusEdit::Change || !near(to, align::kMinEditR)) { printf("FAIL floor %g\n", to); bad++; }
     }
