@@ -2,7 +2,7 @@
 
 Survey and Design 1.3.0.0 requires Dirt Town 0.2.0 public build 8bc760ee0dcf (Steam 27535554). Complete includes Mod Loader 4.1.1 with its F10 machine menu enabled on fresh installs. Standalone uses the in-game station.
 
-**Guest placement (experimental).** With the host’s permission, open **Ctrl+M > Game stakes**, turn off **File > Auto sync**, close any snapshot and choose **Edit**. [Check one stake together](GUIDE.md#guest-experience). **Esc** stops pending work. Interrupted moves can leave duplicate stakes. Interrupted road splits can leave a stake missing. Stop and check both PCs before retrying.
+**Guest placement (experimental).** With the host’s permission, open **Ctrl+M > Game stakes**, turn off **File > Auto sync**, close any snapshot and choose **Edit**. [Check one stake together](GUIDE.md#guest-experience). **Esc** stops pending work. Interrupted moves can leave duplicate stakes. Interrupted road splits can leave a stake missing. Leave splits to the host. If an edit stops, check both PCs and reload before retrying.
 
 **Upgrading?** The old **Ctrl+Shift+End** slip default moves to **Ctrl+Shift+Home** if free. Custom bindings stay in place.
 
@@ -118,7 +118,7 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 | Ctrl+Numpad 5 | `place curve sticks` | Create a separate S&D road with a point on each ring, or plant curve sticks in a free game colour. |
 | Ctrl+Numpad 9 | `curve bank up` | Increase bank by 0.5° up to 45° |
 | Ctrl+Numpad 3 | `curve bank down` | Decrease bank by 0.5°. Press again at 0° to restore Auto or the default. |
-| Ctrl+Numpad 6 | `bake bank to pad` | In Game stakes, plant the whole road directly in a spare colour. In S&D points, create a read-only strip. For a native Hold Grade pad, choose [Pads > Bake roadway to game pad](GUIDE.md#plant-a-project-pad-as-game-stakes). |
+| Ctrl+Numpad 6 | `bake bank to pad` | In Game stakes, plant the whole road directly in a spare colour. In S&D points, create a read-only strip. To [preview before planting](GUIDE.md#baking-a-banked-road-to-pad-sticks-ctrlnum6), choose **Pads > Bake roadway to game pad**. |
 | Ctrl+Numpad 7 | `loop road` | Close a road with at least three points. On an S&D loop, press once to reopen. On a Game stakes loop, press once to tidy or twice within 4 seconds to reopen. |
 | Ctrl+Numpad 1 | `loop stick later` | Swap the selected point or stick with the next one on its loop. |
 | Ctrl+T | `follow curves` | Toggle experimental tracking or bucket limiting on an S&D road in solo play. Check the slip and [cab controls](#in-the-cab). |
