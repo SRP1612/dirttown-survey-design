@@ -1,5 +1,20 @@
 # Survey and Design handoff · 24 December 2026
 
+## Vehicle scan and automatic calibration awaiting live checks
+
+Branch `feature/auto-calibrate`, from `f6fbeca`. Not merged, packaged or installed. Merge into the next owner beta after review.
+
+- **DT-0334** Every stop now gives a reason and a log line, releases the lever, keeps saved ranges and leaves tracking off. A partial run still offers the axes that reached both stops in Review. Closing drops an unsaved draft.
+- **DT-0041** `dev/vehicle_suite.py --manual-root` adds manually installed packs. The 15 installed Workshop packs matched the accepted baseline, 28 of 28 items. No manual packs were installed, so those are covered by test fixtures only.
+- **DT-0335** `machine_inspector_test.exe --compare` checks a saved profile against F8 dumps. See [Machine Inspector](TESTING.md#machine-inspector). For the K11, B027 dumps taken after the sweep confirm the upper lift stop and both tilt stops. The lower lift stop has no independent reading.
+
+Offline only: plugin and Standalone builds, Standalone smoke, 81 native tests, both integration suites and 236 Python tests passed. The interruption tests simulate the game and start after the control hook is installed. Real motion, stopping distance and F8 timing need a live run.
+
+**Owner route, about 5 minutes, K11 on a clear disposable solo site.** Remap one blade lever first.
+1. Start **Move to all extents + record**. Press Ctrl+F5 while the blade moves. It stops, says why, and the saved ranges are unchanged.
+2. Repeat with Esc, then by touching the lever.
+3. Let a sweep finish and save. Leave the seat and return. Lower the blade fully by hand and press F8. Stop on unexpected motion.
+
 ## Vehicle list and map markers awaiting live checks
 
 Include DT-0330 and DT-0331 from `hotfix/1.3.0.1` in the next owner beta, planned as B033.11. Rebuild and run the combined checks from a consistent checkout before packaging. The installed B033.10 does not include these changes.
