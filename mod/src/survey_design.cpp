@@ -2859,9 +2859,7 @@ static void StepClearAll() {
 }
 
 static bool GuestColourAllowed(int colour, int player) {
-    return !Locked(colour) &&
-        (!mpown::HasLiveRules() || owners::Allowed(mpown::g_remote, colour, player)) &&
-        (!mpown::GuestSnapshot() || owners::Allowed(mpown::g_table, colour, player));
+    return !Locked(colour) && mpown::GuestMayEdit(colour, player);
 }
 // Find an empty, editable destination for generated sticks.
 static int FreeColour() {

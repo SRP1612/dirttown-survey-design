@@ -497,6 +497,72 @@ static void OwnersFailures() {
     mpown::g_hookState = 0;
     mpown::g_paths.file = {}; mpown::g_ml = nullptr;
 }
+// A guest's imported copy is the only check on a host without the mod: a mistake must never open every colour.
+static void GuestOwnersImport() {
+    const std::string dir = SaveFile("_guest_import");
+    CreateDirectoryW(W(dir).c_str(), nullptr);
+    const std::string file = dir + "\\host_owners.txt";
+    const auto session = ml->Session;
+    const_cast<MLApi*>(ml)->Session = [](int* p) { if (p) *p = 2; return 1; };
+    mpown::g_ml = ml;
+    mpown::g_paths.import = [] { return SaveFile("_guest_import"); };
+    mpown::LiveRules("");
+    const auto allowed = [](int colour) { return GuestColourAllowed(colour, 2); };
+    const auto join = [&](uintptr_t site) { mpown::Frame(ml, "test", site, false); };
+
+    join(90);
+    Check(!mpown::g_host && !mpown::GuestSnapshot() && allowed(1), "no imported copy leaves the host's rules unknown");
+    PutFile(file, "enforce = on\nBlue = 1\n", false);
+    mpown::Load();
+    Check(mpown::GuestSnapshot() && !allowed(1) && allowed(0), "a clean imported copy applies");
+
+    int told = toasts;
+    PutFile(file, "enforce = on\nBlue = 1\nRed = 2 bob\nGreen = bob\n", false);
+    join(91);
+    Check(!allowed(1), "a typo elsewhere keeps the readable rules");
+    Check(allowed(0) && !allowed(3), "a typo keeps the readable players and closes an unclear colour");
+    Check(allowed(2), "a colour with no line stays open when every line names its colour");
+    Check(!mpown::g_on.load(), "a guest's copy never drives the host's checking");
+    Check(toasts == told + 1, "a guest is told about the mistake");
+    PutFile(file, "enforce = on\nBleu = 1\nRed = everyone\n", false);
+    mpown::Load();
+    Check(allowed(0) && !allowed(1) && !allowed(5), "an unknown colour name closes every colour without a line");
+
+    // The host's live rules are exact, so a guess from a damaged copy does not narrow them.
+    owners::Table live; live.on = true; live.mask[4] = 0;
+    Check(mpown::LiveRules(owners::Serialise(live)) && allowed(1) && !allowed(4), "live rules replace a damaged copy");
+    mpown::LiveRules("");
+    Check(!allowed(1), "the damaged copy applies again without live rules");
+
+    PutFile(file, "enforce = on\nBlue = 1\n", false);
+    mpown::Load();
+    auto lock = [&] { return CreateFileW(W(file).c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr); };
+    HANDLE held = lock();
+    Check(held != INVALID_HANDLE_VALUE, "hold the imported copy");
+    mpown::Load();
+    Check(!allowed(1) && allowed(0), "a locked copy keeps the rules already read");
+    told = toasts;
+    mpown::g_table = owners::Table(); mpown::g_from.clear();
+    join(92);
+    join(92);
+    Check(!allowed(0) && !allowed(1) && !allowed(7), "a copy never read closes every colour");
+    Check(toasts == told + 1, "a guest is told once that the copy cannot be read");
+    Check(mpown::LiveRules(owners::Serialise(live)) && allowed(1), "live rules replace an unread copy");
+    mpown::LiveRules("");
+    CloseHandle(held);
+    Sleep(2100);
+    join(92);
+    Check(!allowed(1) && allowed(0), "the copy is read by itself once it is free");
+    DeleteFileW(W(file).c_str());
+    mpown::Load();
+    Check(!mpown::GuestSnapshot() && allowed(1), "a removed copy leaves the host's rules unknown again");
+
+    RemoveDirectoryW(W(dir).c_str());
+    const_cast<MLApi*>(ml)->Session = session;
+    online = false;
+    mpown::Frame(ml, "test", 0, false);
+    mpown::g_paths.import = {}; mpown::g_ml = nullptr;
+}
 static void DelayedFirstSave() {
     Load("");
     const auto from = SaveFile("_names.txt"), to = File("queued", "_names.txt");
@@ -1033,6 +1099,7 @@ int wmain(int argc, wchar_t** argv) {
     FirstSaveFailures(false);
     FirstSaveFailures(true);
     OwnersFailures();
+    GuestOwnersImport();
     DelayedFirstSave();
     OrderedWrites();
     LeavingCases();
