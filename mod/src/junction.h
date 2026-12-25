@@ -12,6 +12,8 @@ struct Road {
     bank::Surface surface;
     double width = 0; // full width when a station has no override
     double Half(double s) const { return bank::WidthAt(surface, s, width) * .5; }
+    // to the edge on the side of off (> 0: left of travel)
+    double Half(double s, double off) const { return bank::HalfAt(surface, s, width, off); }
     double End() const { return surface.roadEnd > 0 ? surface.roadEnd : surface.total; }
     bool Contains(const bank::Where& w, double x, double z, double extra = 0) const {
         return ContainsAt(surface, width, w, x, z, extra);
@@ -54,7 +56,7 @@ struct Road {
                 (w.s >= end - 1e-7 && along > 1e-7)) return false;
         }
         return w.s >= surface.roadStart - 1e-7 && w.s <= end + 1e-7 &&
-               w.d <= bank::WidthAt(surface,w.s,width)*.5 + extra + 1e-7;
+               w.d <= bank::HalfAt(surface,w.s,width,w.off) + extra + 1e-7;
     }
     static double LocalReach(double span) {
         // Allow for the outside centreline of a tight curve when the edge
@@ -71,7 +73,7 @@ struct Road {
             const double px=x+sides[i]*dx, pz=z+sides[i]*dz;
             auto& w=samples[i];
             if (!bank::Locate(s,px,pz,&w)) continue;
-            const double margin = i ? TipMargin(extra,arm,bank::WidthAt(s,w.s,width)*.5) : 0;
+            const double margin = i ? TipMargin(extra,arm,bank::HalfAt(s,w.s,width,w.off)) : 0;
             covered[i]=ContainsAt(s,width,w,px,pz,margin);
             if (!covered[i]) continue;
             // Near a tie, small motion can change the winning leg even when
@@ -109,12 +111,13 @@ struct Fork {
         return atEnd ? branch.End() - station : station - branch.surface.roadStart;
     }
 
-    // Lateral position as a fraction of the local half width. Follow the same
+    // Lateral position as a fraction of the width on that side. Follow the same
     // fraction through tapers so the patch never spills beyond the road edges.
     bank::Edge Point(double t, double u) const {
         const double s = Station(t);
         bank::Edge l, r;
-        bank::Edges(branch.surface, s, u * branch.Half(s), &l, &r);
+        const bank::Width w = bank::SidesAt(branch.surface, s, branch.width);
+        bank::Edges(branch.surface, s, u * (u < 0 ? w.Right() : w.Left()) - w.shift, &l, &r); // Edges adds the shift
         return l;
     }
 
@@ -189,7 +192,7 @@ public:
             for (const auto* road : roads) {
                 bank::Where w;
                 if (!bank::Locate(road->surface,px,pz,&w)) continue;
-                const double half = road->Half(w.s);
+                const double half = road->Half(w.s,w.off);
                 const double margin = Road::TipMargin(overhang,halfBlade,half);
                 if (!road->Contains(w,px,pz,margin)) continue;
                 const double off = std::copysign(half,w.off);
@@ -256,9 +259,9 @@ inline bool Build(Road main, Road branch, Options options, Fork* out, std::strin
             !(road->surface.roadStart >= 0 && road->End() > road->surface.roadStart &&
               road->End() <= road->surface.total && std::isfinite(road->surface.total))) return fail("Invalid road extent");
         double prev = -1;
-        for (auto [at,width] : road->surface.widths) {
+        for (auto [at,width,shift] : road->surface.widths) {
             if (!(at >= 0 && at <= road->surface.total && at > prev && width > 0 &&
-                  std::isfinite(width))) return fail("Invalid width transition");
+                  std::isfinite(width) && bank::ValidSides({width,shift}))) return fail("Invalid width transition");
             prev = at;
         }
     }
@@ -287,7 +290,7 @@ inline bool Build(Road main, Road branch, Options options, Fork* out, std::strin
     }
     f.exit = lo;
     inside(lo,w);
-    if (std::abs(w.d-f.main.Half(w.s)) > 1e-4) return fail("Expected a side junction");
+    if (std::abs(w.d-f.main.Half(w.s,w.off)) > 1e-4) return fail("Expected a side junction");
     const double centre = w.s;
     struct Boundary { double x,z,y,gx,gz; };
     std::vector<Boundary> boundary;

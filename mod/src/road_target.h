@@ -2,7 +2,7 @@
 //
 // "To road surface" keeps a point's plan position and takes the height of the road it sits on: the fitted
 // centreline's grade and the bank across, at the point's own offset, as the design surface (bank.h) and the map
-// draw it. Only the road's own footprint counts: within its local half width (bank::WidthAt), between its physical
+// draw it. Only the road's own footprint counts: within its local width on that side (bank::HalfAt), between its physical
 // ends, never the side slopes. Where roads overlap (a fork, a pad transition, a crossing) the projection's own owner
 // of that spot wins, so the snap agrees with the contours and quantities; otherwise the nearest centreline.
 // "To road centre" moves a point onto the nearest centreline at its height there.
@@ -20,7 +20,7 @@ struct Hit {
     bool ok = false;
     size_t feature = 0;           // the road's index in the design
     double s = 0, off = 0;        // station along it, offset to the left of travel
-    double half = 0;              // its half width there
+    double half = 0;              // from the centreline to its edge on that side
     double x = 0, z = 0, y = 0;   // the target: the point itself (surface) or the centreline foot (centre); its height
     double d = 0;                 // plan distance to the centreline
     int roads = 0;                // how many roads hold the point (surface): over 1 is an overlap
@@ -31,7 +31,7 @@ using HeightFn = std::function<bool(size_t feature, double x, double z, double* 
 // where (x, z) falls on road s: its nearest centreline part, and whether that is inside the road
 inline bool Place(const bank::Surface& s, double fallbackHalf, double x, double z, bank::Where* w, double* half, bool* inside) {
     if (!bank::Locate(s, x, z, w)) return false;
-    *half = std::max(s.halfWidth, bank::WidthAt(s, w->s, 2 * fallbackHalf) * 0.5);
+    *half = std::max(s.halfWidth, bank::HalfAt(s, w->s, 2 * fallbackHalf, w->off));
     // Outside an internal corner the nearest foot is the vertex. Use radial distance
     // there, including the seam of a loop. Only physical ends cut the road square.
     const double along = (x - w->fx) * w->tx + (z - w->fz) * w->tz;

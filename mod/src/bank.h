@@ -25,7 +25,37 @@ namespace bank {
 // A road-wide default is recorded on each of the road's current stick IDs.
 // Two distinct IDs identify a leg override. A single surviving default is enough for extensions.
 using WidthKey = std::tuple<int, uint32_t, uint32_t>;
-using RoadWidths = std::map<WidthKey, double>;
+// One leg's full width, and how far its middle sits from the survey line. The points stay put, so a leg can be wider on
+// one side. shift > 0 is toward the left. In RoadWidths that is the left of travel from the lower point ID to the higher
+// one, so reversing a road cannot swap its sides. Read a leg with LegSides and store it with SetLegWidth.
+struct Width {
+    double total = 0, shift = 0;
+    Width() = default;
+    Width(double full, double toLeft = 0) : total(full), shift(toLeft) {}
+    bool operator==(const Width&) const = default;
+    double Left() const { return total * .5 + shift; }
+    double Right() const { return total * .5 - shift; }
+    double Reach() const { return total + 2 * std::fabs(shift); }  // the full width if both sides matched the wider one
+};
+inline Width Sides(double left, double right) { return {left + right, (left - right) * .5}; }
+// "Left" in this file is the side of n = (-tz, tx). North is -z, so on the map and from the cab that is the RIGHT of
+// travel. Convert what a player types or reads here, and nowhere else: LEFT is Width::Right(), RIGHT is Width::Left().
+inline Width SeenSides(double seenLeft, double seenRight) { return Sides(seenRight, seenLeft); }
+inline constexpr double kMinSide = .005;                           // half the narrowest road (settings_spec.h)
+inline bool ValidSides(const Width& w) {
+    return std::isfinite(w.shift) && (w.shift == 0 || w.total * .5 - std::fabs(w.shift) >= kMinSide - 1e-9);
+}
+// a new full width for a leg: both sides change alike, and the narrow one stops at its minimum
+inline Width Resized(const Width& w, double total) {
+    const double most = std::max(0., total * .5 - kMinSide);
+    return {total, std::clamp(w.shift, -most, most)};
+}
+// between the stored direction (lower ID to higher) and travel from a to b: the same flip either way
+inline Width Oriented(Width w, uint32_t a, uint32_t b) {
+    if (a > b && w.shift != 0) w.shift = -w.shift;
+    return w;
+}
+using RoadWidths = std::map<WidthKey, Width>;
 inline WidthKey RoadWidthKey(int area, uint32_t a, uint32_t b) {
     return {area, std::min(a, b), std::max(a, b)};
 }
@@ -36,13 +66,21 @@ inline double RoadDefaultWidth(const RoadWidths& widths, const stake::Feature& r
         const auto it = widths.find(RoadWidthKey(road.area, point.id, point.id));
         if (it == widths.end()) continue;
         owner = point.id;
-        fallback = it->second;
+        fallback = it->second.total;
     }
     return fallback;
 }
 inline double LegWidth(const RoadWidths& widths, int area, uint32_t a, uint32_t b, double fallback) {
     const auto it = widths.find(RoadWidthKey(area, a, b));
-    return it == widths.end() ? fallback : it->second;
+    return it == widths.end() ? fallback : it->second.total;
+}
+// the same with its sides, left and right of travel from a to b
+inline Width LegSides(const RoadWidths& widths, int area, uint32_t a, uint32_t b, double fallback) {
+    const auto it = widths.find(RoadWidthKey(area, a, b));
+    return it == widths.end() ? Width(fallback) : Oriented(it->second, a, b);
+}
+inline void SetLegWidth(RoadWidths& widths, int area, uint32_t a, uint32_t b, const Width& travel) {
+    widths[RoadWidthKey(area, a, b)] = Oriented(travel, a, b);
 }
 
 struct El {                       // one piece of the centreline
@@ -70,12 +108,16 @@ struct GradeBreak {
     bool operator==(const GradeBreak&) const = default;
     double station, half, change, limit;
 };
+struct WidthPoint {               // station, full roadway width, and its shift to the left of travel
+    double first = 0, second = 0, shift = 0;
+    bool operator==(const WidthPoint&) const = default;
+};
 struct Surface {
     std::vector<GradeBreak> grades;
     int area = -1; size_t feature = 0;
     std::vector<El> el;
     std::vector<Curve> cv;        // the arcs, in station order
-    std::vector<std::pair<double, double>> widths; // station and full roadway width at each transition point
+    std::vector<WidthPoint> widths; // at each transition point
     double e = 0;                 // the largest bank of any curve (0: none banked)
     double runoff = 20, onTan = 1, total = 0;
     // Physical road stations exclude virtual tangents used to fit junctions.
@@ -88,14 +130,21 @@ struct Surface {
     bool Banked() const { return e > 0; }
 };
 
-inline double WidthAt(const Surface& s, double station, double fallback) {
+inline Width SidesAt(const Surface& s, double station, double fallback) {
     if (s.widths.empty()) return fallback;
     const auto next = std::upper_bound(s.widths.begin(), s.widths.end(), station,
         [](double st, const auto& point) { return st < point.first; });
-    if (next == s.widths.begin()) return next->second;
-    const auto& [at, width] = *std::prev(next);
-    if (next == s.widths.end()) return width;
-    return std::lerp(width, next->second, (station - at) / (next->first - at));
+    if (next == s.widths.begin()) return {next->second, next->shift};
+    const auto& [at, width, shift] = *std::prev(next);
+    if (next == s.widths.end()) return {width, shift};
+    const double t = (station - at) / (next->first - at);
+    return {std::lerp(width, next->second, t), std::lerp(shift, next->shift, t)};
+}
+inline double WidthAt(const Surface& s, double station, double fallback) { return SidesAt(s, station, fallback).total; }
+// from the survey line to the edge on the side of `off` (> 0: the left of travel, as Where::off)
+inline double HalfAt(const Surface& s, double station, double fallback, double off) {
+    const Width w = SidesAt(s, station, fallback);
+    return off < 0 ? w.Right() : w.Left();
 }
 
 // Equal-tangent vertical parabolas. Limit each side to half its element so
@@ -250,7 +299,7 @@ inline void EaseBankTransitions(Surface& s) {
 // runoffFor (may be empty): a curve's own runoff in m from its bank (c.e, fraction) and radius (c.R), instead of
 // the one `runoff` for every curve (the "bank runoff m = 0" auto rule, AutoRunoff)
 inline Surface Make(const align::Alignment& a, const std::function<double(const align::Bend&)>& bankPct, double runoff, double onTan = 1.0,
-                    const std::function<double(const Curve&)>& runoffFor = nullptr, const std::vector<double>& legWidths = {}) {
+                    const std::function<double(const Curve&)>& runoffFor = nullptr, const std::vector<Width>& legWidths = {}) {
     Surface s; s.area = a.area; s.feature = a.feature; s.closed = a.closed;
     s.tieStart = a.tieStart; s.tieEnd = a.tieEnd;
     s.runoff = std::isfinite(runoff) ? std::clamp(runoff, 0.0, 500.0) : 20.0;
@@ -259,9 +308,15 @@ inline Surface Make(const align::Alignment& a, const std::function<double(const 
     if (p.size() < 2) return s;
     const bool variableWidth = legWidths.size() == p.size() - 1;
     double st = 0;
-    auto widthPoint = [&](double station, double width) {
-        if (!s.widths.empty() && s.widths.back().first == station) s.widths.back().second = width;
-        else s.widths.emplace_back(station, width);
+    auto widthPoint = [&](double station, const Width& width) {
+        if (!s.widths.empty() && s.widths.back().first == station) s.widths.pop_back();
+        s.widths.push_back({station, width.total, width.shift});
+    };
+    auto mix = [](const Width& from, const Width& to, double t) {
+        return Width{std::lerp(from.total, to.total, t), std::lerp(from.shift, to.shift, t)};
+    };
+    auto mean = [](const Width& from, const Width& to) {
+        return Width{(from.total + to.total) * .5, (from.shift + to.shift) * .5};
     };
     auto curved = [](const align::Bend& b) {
         return (b.st == align::Ok || b.st == align::Reduced) && b.R > 0 && b.delta > 0;
@@ -269,7 +324,7 @@ inline Surface Make(const align::Alignment& a, const std::function<double(const 
     auto lineWidths = [&](size_t leg, double L, bool taperStart, bool taperEnd) {
         // The virtual seam splits a single tangent. Size both tapers on
         // the whole straight stretch, then sample only this fragment.
-        const double width = legWidths[leg];
+        const Width width = legWidths[leg];
         double before = 0, after = 0;
         size_t first = leg, last = leg;
         if (a.closed && !a.bends.empty() && legWidths.size() > 2 && legWidths.front() == legWidths.back()) {
@@ -287,21 +342,21 @@ inline Surface Make(const align::Alignment& a, const std::function<double(const 
                 after = std::hypot(to.x - p.front().x, to.z - p.front().z);
             }
         }
-        const double startWidth = taperStart ? (legWidths[first - 1] + width) * .5 : width;
-        const double endWidth = taperEnd ? (width + legWidths[last + 1]) * .5 : width;
+        const Width startWidth = taperStart ? mean(legWidths[first - 1], width) : width;
+        const Width endWidth = taperEnd ? mean(width, legWidths[last + 1]) : width;
         const double length = before + L + after;
         const double taper = std::min(2., length * .5);
         auto value = [&](double d) {
-            if (d < taper) return std::lerp(startWidth, width, d / taper);
-            if (d > length - taper) return std::lerp(endWidth, width, (length - d) / taper);
+            if (d < taper) return mix(startWidth, width, d / taper);
+            if (d > length - taper) return mix(endWidth, width, (length - d) / taper);
             return width;
         };
         widthPoint(st, value(before));
         auto interior = [&](double d) {
             if (d > before && d < before + L) widthPoint(st + (d - before), width);
         };
-        if (startWidth != width) interior(taper);
-        if (endWidth != width) interior(length - taper);
+        if (!(startWidth == width)) interior(taper);
+        if (!(endWidth == width)) interior(length - taper);
         widthPoint(st + L, value(before + L));
     };
     auto line = [&](const stake::P& A, const stake::P& B, size_t owner, size_t leg, bool taperStart, bool taperEnd) {
@@ -464,8 +519,11 @@ inline double Cross(const Surface& s, double st, double* full = nullptr) {
 inline bool Height(const Surface& s, double x, double z, double* h, Where* where = nullptr) {
     Where w;
     if (!Locate(s, x, z, &w)) return false;
-    const double half = std::max(s.halfWidth, WidthAt(s, w.s, 0) * 0.5);
-    const double off = s.halfWidth > 0 ? std::clamp(w.off, -half, half) : w.off;
+    double off = w.off;
+    if (s.halfWidth > 0) {
+        const Width sides = SidesAt(s, w.s, 0);
+        off = std::clamp(off, -std::max(s.halfWidth, sides.Right()), std::max(s.halfWidth, sides.Left()));
+    }
     const double v = w.base + Cross(s, w.s) * off;
     if (!std::isfinite(v)) return false;
     *h = v;
@@ -524,14 +582,16 @@ inline std::vector<Tick> Ticks(const Surface& s, double every) {
 }
 
 // the road's two edges at station st, `half` m either side of the centreline at the design height: left (of
-// travel) and right. q gets the cross-slope there (may be null)
+// travel) and right. A one-sided width there moves both edges sideways, so pass half the full width.
+// q gets the cross-slope there (may be null)
 struct Edge { double x = 0, z = 0, y = 0; };
 inline bool Edges(const Surface& s, double st, double half, Edge* L, Edge* R, double* q = nullptr) {
     double x, z, y, tx, tz;
     if (!At(s, st, &x, &z, &y, &tx, &tz)) return false;
-    const double c = Cross(s, st), nx = -tz, nz = tx;
-    L->x = x + nx * half; L->z = z + nz * half; L->y = y + c * half;
-    R->x = x - nx * half; R->z = z - nz * half; R->y = y - c * half;
+    const double c = Cross(s, st), nx = -tz, nz = tx, shift = SidesAt(s, st, 0).shift;
+    const double left = half + shift, right = half - shift;
+    L->x = x + nx * left; L->z = z + nz * left; L->y = y + c * left;
+    R->x = x - nx * right; R->z = z - nz * right; R->y = y - c * right;
     if (q) *q = c;
     return true;
 }

@@ -367,6 +367,8 @@ In **S&D points** or **Game stakes**, you can narrow an 8 m haul road to 5 m at 
 2. Select the stick just before the yard. Find **WIDTH TO #** with the number of the last stick. Enter `5` and press **Enter**. The edges taper into the narrower stretch. Check the other side of the selected stick still reads 8 m.
 3. **Varies** now means the legs have different widths. **New legs** tells you what the next extension will use. To make every leg 6 m, type `6` over **Varies**. One **Ctrl+Z** restores the mixed widths. **Ctrl+Y** reapplies 6 m.
 
+**Widen one side.** Under each **WIDTH TO #**, type a new **LEFT** or **RIGHT** width and press **Enter**. Left and right are as you look ahead from the road's first point. For a passing bay on a 6 m road, set **RIGHT** to `8` on one leg. The right edge moves out while the points and left edge stay put. Changing the full width later moves both edges by the same amount. **WHOLE ROAD WIDTH** makes both sides equal again.
+
 [![The leg towards R4 narrows while the approach from R2 stays at 8 m.](media/width.jpg)](media/width.mp4)
 
 ![At R3, Width to #2 reads 8 m and Width to #4 reads 5 m. The edges taper at the bend. New legs still start at 8 m.](images/road_leg_width.jpg)

@@ -148,7 +148,8 @@ public:
                     const stake::P& nx = pts[(i + 1) % pts.size()];
                     if (!Finite(pts[i]) || !Finite(nx)) continue;
                     Prim pm{false, int(fi), i, pts[i].x, pts[i].z, pts[i].x, pts[i].z};
-                    pm.half = std::max(pts[i].projectedHalf,nx.projectedHalf);
+                    pm.half = std::max(pts[i].projectedHalf+std::fabs(pts[i].projectedShift),
+                                       nx.projectedHalf+std::fabs(nx.projectedShift));
                     pm.Grow(nx);
                     prim_.push_back(pm);
                 }
@@ -259,7 +260,7 @@ private:
             if (pm.pad) continue;
             const stake::P &a = f_[pm.feature].pts[pm.seg], &b = f_[pm.feature].pts[(pm.seg + 1) % f_[pm.feature].pts.size()];
             double t, dist = Near(a, b, x, z, &t);
-            if ((!got || dist <= best) && dist <= stake::RoadHalf(a,b,t,p_.roadHalf)) {
+            if ((!got || dist <= best) && dist <= stake::RoadHalf(a,b,t,p_.roadHalf,x,z)) {
                 best = dist; *feature = pm.feature; *y = a.y + (b.y - a.y) * t; got = true;
                 if (station) *station = pm.seg + t;
             }
@@ -289,7 +290,7 @@ private:
                 }
             } else {
                 const stake::P &a = pts[pm.seg], &b = pts[(pm.seg + 1) % pts.size()];
-                double t, dist = Near(a, b, x, z, &t), half = stake::RoadHalf(a,b,t,p_.roadHalf), d = dist - half;
+                double t, dist = Near(a, b, x, z, &t), half = stake::RoadHalf(a,b,t,p_.roadHalf,x,z), d = dist - half;
                 if (d >= 0 && (got ? d < best : d <= best)) {
                     best = d; got = true;
                     double cx = a.x + (b.x - a.x) * t, cz = a.z + (b.z - a.z) * t, s = dist > 0 ? half / dist : 0;

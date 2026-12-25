@@ -183,6 +183,7 @@ inline bool Translate(View raw, ImFont* face, Line& out) {
         {ResultSegmentLimitedNarrow,"u"},
         {ResultSegmentSet,"u"},
         {ResultSegmentSetNarrow,"u"},
+        {ResultSegmentSides,"uu"},
         {ResultGuestName,"ss"}, {ResultLaterName,"ss"}, {ResultRenamed,"ss"},
         {ResultMoveGap,"puffus"},
         {ResultLinkedPad,"s"}, {ResultUnlinkedPad,"s"},

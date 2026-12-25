@@ -182,7 +182,7 @@ inline bool ProjectEdge(const bank::Surface& s, double half, double x, double z,
                 const double d = std::hypot(q.x-x,q.z-z);
                 if (!(d < best.d)) continue;
                 bank::Where w;
-                if (bank::Locate(s,q.x,q.z,&w) && w.d+.0001 < bank::WidthAt(s,w.s,half*2)*.5) continue;
+                if (bank::Locate(s,q.x,q.z,&w) && w.d+.0001 < bank::HalfAt(s,w.s,half*2,w.off)) continue;
                 best = {true,s.feature,side,q.x,q.z,q.y,at,d,bank::Cross(s,at),at==s.roadStart || at==end};
             }
         }

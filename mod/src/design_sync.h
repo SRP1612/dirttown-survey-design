@@ -164,7 +164,9 @@ inline string RoadOverrides(const Design& d) {
     w << d.widths.size() << '\n';
     for (const auto& [k,v]:d.widths) {
         const auto [a,i,j]=k;
-        w << a << ' ' << i << ' ' << j << ' ' << v << '\n';
+        w << a << ' ' << i << ' ' << j << ' ' << v.total;
+        if (v.shift != 0) w << ' ' << v.shift; // left out for an even width, so earlier versions still read it
+        w << '\n';
     }
     w << loop::Write(d.loops) << "paths\n" << roadpath::Write(d.paths);
     return w.str();
@@ -226,8 +228,11 @@ inline bool Decode(const string& bytes,Snapshot& out) {
     if (!overrides(d.radii,.001,10000) || !overrides(d.banks,0,100) || !overrides(d.grades,0,30) ||
         !overrides(d.verticals,0,200) || !(r>>n) || n>4096) return false;
     for (size_t k=0;k<n;++k) {
-        int a; uint32_t i,j; double width;
-        if (!(r>>a>>i>>j) || !number(width,.01,25) || !d.widths.emplace(bank::RoadWidthKey(a,i,j),width).second) return false;
+        int a; uint32_t i,j; double width, shift=0;
+        if (!(r>>a>>i>>j) || !number(width,.01,25)) return false;
+        if (r.peek()==' ' && (i>=j || !number(shift,-12.5,12.5) || shift==0)) return false;
+        const bank::Width sides{width,shift};
+        if (!bank::ValidSides(sides) || !d.widths.emplace(bank::RoadWidthKey(a,i,j),sides).second) return false;
     }
     if (r.get()!='\n') return false;
     const size_t start=size_t(r.tellg()), paths=bytes.find("paths\n",start);

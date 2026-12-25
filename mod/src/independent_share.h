@@ -99,7 +99,7 @@ inline bool AppendProject(Project& dest, const Project& src, std::string& error)
     }
     for (const auto& [key,width] : src.widths) {
         auto [area,a,b] = key;
-        dest.widths[bank::RoadWidthKey(slots.at(area),ids.at(a),ids.at(b))] = width;
+        bank::SetLegWidth(dest.widths,slots.at(area),ids.at(a),ids.at(b),width);
     }
     for (auto id : src.locks) dest.locks.insert(elements.at(id));
     for (auto ramp : src.ramps) {

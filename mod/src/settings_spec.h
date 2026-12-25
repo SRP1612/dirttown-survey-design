@@ -16,6 +16,11 @@ namespace settings_spec {
 inline constexpr double kRecommendedRoadWidthMinM = 1.0;
 inline constexpr double kMinRoadWidthM = 0.01;
 inline constexpr double kMaxRoadWidthM = 25.0;
+// a leg's left and right widths from the survey line: the whole road still fits its usual limits
+inline bool ValidSideWidths(double left, double right) {
+    return std::isfinite(left) && std::isfinite(right) && left >= kMinRoadWidthM - 1e-9 &&
+           right >= kMinRoadWidthM - 1e-9 && left + right <= kMaxRoadWidthM + 1e-9;
+}
 
 inline const char* RoadWidthWarning(double width) {
     if (width < kRecommendedRoadWidthMinM) return "Below the recommended minimum of 1 m.";

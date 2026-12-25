@@ -118,8 +118,8 @@ inline bool Build(const bank::Surface& s, double width, stake::Feature* out, std
         return fail("Invalid road extent");
     if (!std::isfinite(width) || width <= 0) return fail("Invalid road width");
     double prev = -1;
-    for (auto [at,w] : s.widths) {
-        if (!(at >= 0 && at <= s.total && at > prev && w > 0 && std::isfinite(w)))
+    for (auto [at,w,shift] : s.widths) {
+        if (!(at >= 0 && at <= s.total && at > prev && w > 0 && std::isfinite(w) && bank::ValidSides({w,shift})))
             return fail("Invalid road width transition");
         prev = at;
     }

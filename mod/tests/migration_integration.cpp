@@ -232,13 +232,14 @@ static void SourceIsolation() {
     Load("banks");
     g_bankE = {{Key(1), 0}, {Key(2), 30.5}, {Key(3), 84}, {Key(4), 100}, {Key(5), 100.5}, {Key(6), -1}};
     g_gradeM = {{Key(1), 30}, {Key(2), 31}};
-    g_roadWidths[bank::RoadWidthKey(0, 1, 2)] = 8;
+    g_roadWidths[bank::RoadWidthKey(0, 1, 2)] = bank::Sides(3, 5);
     SaveBank();
     Load("banks");
     Check(HasBank(1, 0) && HasBank(2, 30.5) && HasBank(3, 84) && HasBank(4, 100),
           "Game stakes banks 0, 30.5, 84 and 100 survive save/reload");
     Check(!g_bankE.count(Key(5)) && !g_bankE.count(Key(6)), "reject out-of-range Game stakes banks");
-    Check(g_gradeM.size() == 1 && GradeSetting(Key(1)) == 30 && g_roadWidths.size() == 1,
+    Check(g_gradeM.size() == 1 && GradeSetting(Key(1)) == 30 && g_roadWidths.size() == 1 &&
+          g_roadWidths.at(bank::RoadWidthKey(0, 1, 2)) == bank::Sides(3, 5),
           "distinct 30 m grade limit and segment width survive bank load");
 }
 static void SaveAsCases() {
