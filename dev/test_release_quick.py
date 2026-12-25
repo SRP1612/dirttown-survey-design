@@ -211,6 +211,35 @@ class Candidate(unittest.TestCase):
             gallery.stage()
         self.assertEqual((out / "01-site.jpg").read_bytes(), b"private changes")
 
+    def test_inline_starter_gifs_are_reviewed_but_not_staged(self):
+        version = self.minor.version
+        gallery = self.root / "dev/nexus/gallery-1.2.0.0.toml"
+        gallery.parent.mkdir()
+        gallery.write_text('thumbnail=1\n[[image]]\nfile="site.jpg"\ncaption="Site"')
+        photo = self.root / "docs/images/site.jpg"
+        photo.parent.mkdir(parents=True)
+        photo.write_bytes(b"photo")
+        clip = self.root / "docs/media/start-road.gif"
+        clip.parent.mkdir()
+        clip.write_bytes(b"first")
+        site = "https://srp1612.github.io/dirttown-survey-design/"
+
+        def render(url):
+            return media.gallery(version, f"[img]{url}[/img]", preserve_art=True)
+
+        url = site + "media/start-road.gif"
+        first = render(url)
+        self.assertEqual([p.name for p in first.stage().iterdir()], ["01-site.jpg"])
+        clip.write_bytes(b"revised")
+        self.assertNotEqual(first.fingerprint, render(url).fingerprint)
+        for path in ("other.gif", "start-road.mp4"):
+            (clip.parent / path).write_bytes(b"not a starter gif")
+        for invalid in ("other.gif", "start-road.mp4", "../media/start-road.gif", "start-missing.gif"):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                render(site + "media/" + invalid)
+        with self.assertRaises(ValueError):
+            render("https://example.org/media/start-road.gif")
+
     def test_verify_uses_current_listings_and_stops_on_discrepancies(self):
         plan = self.minor
         plan.folder.mkdir(parents=True)
