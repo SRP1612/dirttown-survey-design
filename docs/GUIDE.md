@@ -252,7 +252,7 @@ Only the host sees a refusal such as `Group owners: player 2's stick on Blue ref
 
 #### Guest permissions
 
-When the host runs S&D, press **Ctrl+G** to check your player number. With automatic sync connected, look for **Live host rules**. For a manual copy, ask the host for the rules file. Put `<save>_owners.txt` in `import\` and click **Read again**. Check the copy with the host after any change.
+When the host runs S&D, press **Ctrl+G** to check your player number. With automatic sync connected, look for **Live host rules**. For a manual copy, ask the host for the rules file. Put `<save>_owners.txt` in `import\` and click **Read again**. Check the copy with the host after any change. If the copy has a mistake, the clear rules apply and unclear colours are left to the host. If S&D cannot open it, it keeps the last rules it read, or leaves every colour to the host, and tries again.
 
 Guest locks and local road settings end with the session. Width, banking, paths and loops stay local. Imports need empty permitted colours.
 

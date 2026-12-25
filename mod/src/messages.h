@@ -1293,6 +1293,9 @@ inline constexpr Message UiOwnersOffOnThisGameBuildSee{{"Off on this game build 
 inline constexpr Message UiOwnersCannotReadSavedRules{{"Cannot read the saved rules. Changes are paused until the file can be read.", "\346\227\240\346\263\225\350\257\273\345\217\226\345\267\262\344\277\235\345\255\230\347\232\204\350\247\204\345\210\231\343\200\202\345\234\250\350\203\275\350\257\273\345\217\226\346\226\207\344\273\266\344\271\213\345\211\215\346\232\202\345\201\234\346\233\264\346\224\271\343\200\202"}};
 inline constexpr Message UiOwnersCouldNotSaveRules{{"Could not save. These rules last until you leave the site.", "\346\227\240\346\263\225\344\277\235\345\255\230\343\200\202\350\277\231\344\272\233\350\247\204\345\210\231\345\234\250\344\275\240\347\246\273\345\274\200\345\234\272\345\234\260\345\211\215\346\234\211\346\225\210\343\200\202"}};
 inline constexpr Message UiOwnersUnclearRules{{"Unclear rules allow only the host. A change here rewrites the file.", "\344\270\215\346\230\216\347\241\256\347\232\204\350\247\204\345\210\231\344\273\205\345\205\201\350\256\270\344\270\273\346\234\272\347\274\226\350\276\221\343\200\202\345\234\250\346\255\244\346\233\264\346\224\271\344\274\232\351\207\215\345\206\231\346\226\207\344\273\266\343\200\202"}};
+inline constexpr Message UiOwnersCannotReadImportedRules{{"Cannot read the imported rules. Only the host can edit until the file can be read.", "\346\227\240\346\263\225\350\257\273\345\217\226\345\257\274\345\205\245\347\232\204\350\247\204\345\210\231\343\200\202\345\234\250\350\203\275\350\257\273\345\217\226\346\226\207\344\273\266\344\271\213\345\211\215\344\273\205\344\270\273\346\234\272\345\217\257\347\274\226\350\276\221\343\200\202"}};
+inline constexpr Message UiOwnersImportedRulesLastApply{{"Cannot read the imported rules. The last rules still apply.", "\346\227\240\346\263\225\350\257\273\345\217\226\345\257\274\345\205\245\347\232\204\350\247\204\345\210\231\343\200\202\344\270\212\346\254\241\347\232\204\350\247\204\345\210\231\344\273\215\347\204\266\346\234\211\346\225\210\343\200\202"}};
+inline constexpr Message UiOwnersUnclearImportedRules{{"Unclear rules allow only the host. Ask the host for a new copy.", "\344\270\215\346\230\216\347\241\256\347\232\204\350\247\204\345\210\231\344\273\205\345\205\201\350\256\270\344\270\273\346\234\272\347\274\226\350\276\221\343\200\202\350\257\267\345\220\221\344\270\273\346\234\272\347\264\242\345\217\226\346\226\260\345\211\257\346\234\254\343\200\202"}};
 inline constexpr Message UiOwnersCheckingOn{{"Checking: on", "\346\243\200\346\237\245\357\274\232\345\274\200"}};
 inline constexpr Message UiOwnersCheckingOff{{"Checking: off", "\346\243\200\346\237\245\357\274\232\345\205\263"}};
 inline constexpr Message UiOwnersLiveHostRulesCheckingOn{{"Live host rules \302\267 checking on", "\344\270\273\346\234\272\345\256\236\346\227\266\350\247\204\345\210\231 \302\267 \346\243\200\346\237\245\345\267\262\345\274\200\345\220\257"}};
@@ -2927,6 +2930,8 @@ inline constexpr Message captions[] = {
     UiRejectCancel,
     UiMapCancelTheActiveEditToolOr,
     UiBakeCannotReadGameStakes,
+    UiOwnersCannotReadImportedRules,
+    UiOwnersImportedRulesLastApply,
     UiOwnersCannotReadSavedRules,
     UiBakeCannotSampleRoadEdges,
     UiRejectCannotSplitARoadWithManual,
@@ -3810,6 +3815,7 @@ inline constexpr Message captions[] = {
     UiWheelUnavailableHere,
     UiExtraUncapEndpointAllowAutoAppend,
     UiOwnersUnclearRules,
+    UiOwnersUnclearImportedRules,
     UiSayUnknownRadialMousePreset,
     UiMapUnlink,
     UiExtraUnlinkPoint,
