@@ -7560,15 +7560,17 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
     };
     auto quad = [&](const Edge& a, const Edge& b, const Edge& c, const Edge& d, ImU32 color) {   // cut at the near plane
         const Edge in[4] = {a, b, c, d};
-        Edge p[5]; double depth[4]; ImVec2 q[5];
+        double depth[4];
         for (int i = 0; i < 4; i++) { double cam[3]; v.Cam(in[i].x, in[i].y, in[i].z, cam); depth[i] = cam[2]; }
-        const int n = cutfill::ClipNear(in, depth, 4, 0.3, p);
-        for (int i = 0; i < n; i++) { double cam[3]; v.Cam(p[i].x, p[i].y, p[i].z, cam); q[i] = v.Scr(cam); }
-        for (int i = 1; i + 1 < n; i += 2) {
-            const int j = i + 1, m = std::min(i + 2, n - 1);
-            if (g_worldDepthBuild) g_worldDepthBuild->Quad(p[0], p[i], p[j], p[m], q[0], q[i], q[j], q[m], color);
-            else dl->AddQuadFilled(q[0], q[i], q[j], q[m], color);
-        }
+        cutfill::ClipQuad(in, depth, 0.3, [&](const Edge* p, int n) {
+            ImVec2 q[cutfill::kClipMax];
+            for (int i = 0; i < n; i++) { double cam[3]; v.Cam(p[i].x, p[i].y, p[i].z, cam); q[i] = v.Scr(cam); }
+            for (int i = 1; i + 1 < n; i += 2) {
+                const int j = i + 1, m = std::min(i + 2, n - 1);
+                if (g_worldDepthBuild) g_worldDepthBuild->Quad(p[0], p[i], p[j], p[m], q[0], q[i], q[j], q[m], color);
+                else dl->AddQuadFilled(q[0], q[i], q[j], q[m], color);
+            }
+        });
     };
     auto across = [&](const Edge& L, const Edge& R, float hw, float w) {
         const int split = g_worldDepthBuild ? 2 : 1;

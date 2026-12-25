@@ -14,6 +14,7 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 - **More time to turn.** Set how long tracking waits for the blade to return, from 5 to 60 seconds, with **Coverage wait** in **Settings > Tracking & Bucket Limiter**. The default is still 5.
 - **Hide the straight lines.** Turn off **Layers > Lines** to see curves and grades without the links between points.
 - **Clearer machine markers.** Large machines are drawn closer to their real size on the map and the minimap zooms out to 2 km.
+- **No crash beside an uneven road.** Turning the camera close to an S&D road on rough ground could close the game while the cut and fill colours were on. Not yet checked in the game.
 - **No freeze when you return to the game.** With a controller shortcut saved, S&D searched for controllers each time you switched back to the game, which could freeze it for a moment. Controllers now stay connected and S&D searches in the background. Not yet checked in the game.
 - **Tidier messages.** Map notices keep clear of the legend and lower toolbar. An **Alt+End** bookmark no longer replaces the last bake result.
 - **Steadier cut and fill colours.** Red no longer disappears under ground that still needs cutting, and nearby colours stay on when you turn the camera. Where ground is high, the colours lie on it. Not yet checked in the game.

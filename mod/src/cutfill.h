@@ -77,22 +77,44 @@ inline double Drape(double design, double ground) {
     return std::isfinite(ground) ? std::max(design, ground + kDrapeLift) : design;
 }
 
-// Cut a convex polygon at the near plane. depth[i] is point i's distance ahead of the eye. Returns the number of
-// points written to out, which needs room for n + 1.
-template<class Point>
-int ClipNear(const Point* in, const double* depth, int n, double nearest, Point* out) {
-    int count = 0;
-    for (int i = 0; i < n; ++i) {
-        const int j = (i + 1) % n;
+// Cut a triangle or quad at the near plane. depth[i] is point i's distance ahead of the eye. Returns the number of
+// points written to out. The plane may cross the outline twice at most: ClipQuad below handles a bent quad.
+template<class Point, size_t N>
+int ClipNear(const Point (&in)[N], const double (&depth)[N], double nearest, Point (&out)[N + 1]) {
+    size_t count = 0;
+    auto put = [&](const Point& p) { if (count <= N) out[count] = p; ++count; };
+    for (size_t i = 0; i < N; ++i) {
+        const size_t j = (i + 1) % N;
         const bool a = depth[i] > nearest, b = depth[j] > nearest;
-        if (a) out[count++] = in[i];
+        if (a) put(in[i]);
         if (a == b) continue;
         const double t = (nearest - depth[i]) / (depth[j] - depth[i]);
         Point p = in[i];
         p.x += (in[j].x - p.x) * t; p.y += (in[j].y - p.y) * t; p.z += (in[j].z - p.z) * t;
-        out[count++] = p;
+        put(p);
     }
-    return count;
+    return count <= N + 1 ? int(count) : 0;                    // more than two crossings: draw nothing, never overrun
+}
+
+// Cut a quad at the near plane and pass each visible piece to emit(points, count), at most kClipMax points each.
+// On uneven ground opposite corners can lie on the same side of the plane with the other two across it. The plane
+// then crosses all four edges, so cut the two triangles the quad is drawn as (corners 0 1 2 and 0 2 3) instead.
+inline constexpr int kClipMax = 5;
+template<class Point, class Emit>
+void ClipQuad(const Point (&in)[4], const double (&depth)[4], double nearest, Emit emit) {
+    const bool a = depth[0] > nearest, b = depth[1] > nearest, c = depth[2] > nearest, d = depth[3] > nearest;
+    auto pass = [&](const Point* p, int n) { if (n >= 3) emit(p, n); };
+    if (a != c || b != d || a == b) {
+        Point out[kClipMax];
+        pass(out, ClipNear(in, depth, nearest, out));
+        return;
+    }
+    for (int k = 1; k <= 2; ++k) {
+        const Point half[3] = {in[0], in[k], in[k + 1]};
+        const double at[3] = {depth[0], depth[k], depth[k + 1]};
+        Point out[4];
+        pass(out, ClipNear(half, at, nearest, out));
+    }
 }
 
 // Cache live ground per 0.1 m spot for at most one refresh interval.

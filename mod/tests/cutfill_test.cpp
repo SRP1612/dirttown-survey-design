@@ -91,10 +91,44 @@ int main() {
         struct P {double x,y,z;};
         const P q[4]={{0,0,-1},{2,0,-1},{2,0,1},{0,0,1}}; P out[5];
         const double ahead[4]={1,1,1,1}, behind[4]={-1,-1,-1,-1}, half[4]={-1,-1,1,1}, corner[4]={-1,1,1,1};
-        True("all ahead: unchanged", ClipNear(q,ahead,4,0.0,out)==4 && out[2].x==2 && out[2].z==1);
-        True("all behind: nothing", ClipNear(q,behind,4,0.0,out)==0);
-        True("half behind: cut across", ClipNear(q,half,4,0.0,out)==4 && out[0].x==2 && out[0].z==0);
-        True("one corner behind: five points", ClipNear(q,corner,4,0.0,out)==5);
+        True("all ahead: unchanged", ClipNear(q,ahead,0.0,out)==4 && out[2].x==2 && out[2].z==1);
+        True("all behind: nothing", ClipNear(q,behind,0.0,out)==0);
+        True("half behind: cut across", ClipNear(q,half,0.0,out)==4 && out[0].x==2 && out[0].z==0);
+        True("one corner behind: five points", ClipNear(q,corner,0.0,out)==5);
+        const double bent[4]={1,-1,1,-1};
+        True("bent quad: refused, not overrun", ClipNear(q,bent,0.0,out)==0);
+        // Every mix of corners ahead of, behind and exactly on the plane. The visible area is known from the triangles.
+        auto area=[](const P* p, int n) {
+            double sum=0; for (int i=0;i<n;++i) sum+=p[i].x*p[(i+1)%n].z-p[(i+1)%n].x*p[i].z; return std::fabs(sum)/2;
+        };
+        const double level[3]={-0.7,0,1.3};
+        bool bounded=true, ahead0=true, whole=true, apart=true; int bentCases=0;
+        for (int mix=0; mix<81; ++mix) {
+            double d[4]; for (int i=0, m=mix; i<4; ++i, m/=3) d[i]=level[m%3];
+            double got=0; int pieces=0; bool touching=false;
+            ClipQuad(q,d,0.0,[&](const P* p, int n) {
+                ++pieces; bounded&=n>=3 && n<=kClipMax; got+=area(p,n);
+                for (int i=0;i<n;++i) {
+                    ahead0&=std::isfinite(p[i].x) && std::isfinite(p[i].z);
+                    touching|=std::fabs(p[i].x-p[i].z-1)<1e-9;   // on the line between corners 0 and 2
+                }
+            });
+            const bool v[4]={d[0]>0,d[1]>0,d[2]>0,d[3]>0};
+            if (v[0]!=v[2] || v[1]!=v[3] || v[0]==v[1]) {
+                whole&=(got>0)==(v[0]||v[1]||v[2]||v[3]) && pieces<=1;
+                continue;
+            }
+            ++bentCases;
+            double want=0;                                        // each triangle has area 2
+            auto part=[](double a, double b) { return a/(a-b); };
+            if (v[0]) for (int k : {1,3}) want+=2*(1-part(d[k],d[0])*part(d[k],d[2]));
+            else for (int k : {1,3}) want+=2*part(d[k],d[0])*part(d[k],d[2]);
+            whole&=std::fabs(got-want)<1e-9 && pieces==2;
+            if (!v[0]) apart&=!touching || d[0]==0 || d[2]==0;    // two separate corners, nothing drawn between them
+        }
+        True("clip: at most five finite points",bounded && ahead0);
+        True("clip: visible area exact on bent quads",whole && bentCases==8);
+        True("clip: opposite corners stay apart",apart);
         int cells=0; auto count=[&](P,P,P,P,P) { cells++; };
         Strips(P{-3,0,0},P{3,0,0},P{-3,0,1},P{3,0,1},count); True("6 m road: six strips",cells==6);
         cells=0; Strips(P{-3,0,0},P{3,0,0},P{-3,0,1},P{3,0,1},count,2); True("split near you: twelve",cells==12);

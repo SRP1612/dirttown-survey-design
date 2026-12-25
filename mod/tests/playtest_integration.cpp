@@ -28,7 +28,10 @@ constexpr size_t kGameAreas = (0x448 + sizeof(float) + sizeof(Area) - 1) / sizeo
 // The cut / fill ribbon must stay on every visible part of the road as the view turns and, with the depth test on,
 // above ground still left to cut (DT-0306). Runs the real DrawBank against a stand-in ground. No renderer.
 static double g_ribbonGround = 10;
-static float RibbonGround(uintptr_t, float, float) { return float(g_ribbonGround); }
+static double g_ribbonBumps = 0;                                // height of the bumps on that ground
+static float RibbonGround(uintptr_t, float x, float z) {
+    return float(g_ribbonGround + g_ribbonBumps * std::sin(5 * x) * std::sin(5 * z));
+}
 static int TestRibbon() {
     const auto oldGround = dtg::g_ground;
     const auto oldWidth = g_roadWidth;
@@ -60,6 +63,10 @@ static int TestRibbon() {
             for (int j = 0; j < 3; j++) {
                 const int at = b.list.IdxBuffer[i + j];
                 t.p[j] = b.list.VtxBuffer[at].pos;
+                if (depth && size_t(at) < b.tagged.size()) {        // nothing behind the near plane
+                    const auto& w = b.tagged[at].xyz; double cam[3] = {w[0], w[1], w[2]};
+                    if (cam[0]*v.f[0] + cam[1]*v.f[1] + cam[2]*v.f[2] < 0.299) return false;
+                }
                 if (depth) { const double y = b.tagged[at].xyz[1] + v.e[1]; *low = std::min(*low, y); *high = std::max(*high, y); }
             }
             *red |= (first.col & 255) > ((first.col >> 16) & 255);
@@ -67,11 +74,11 @@ static int TestRibbon() {
         }
         return !depth || int(b.tagged.size()) == b.list.VtxBuffer.Size;
     };
-    auto camera = [&](double x, double yaw, double fov) {
+    auto camera = [&](double x, double yaw, double fov, double pitch = -15, double eye = 13.5) {
         yaw *= 3.14159265358979 / 180;
-        const double pitch = -15 * 3.14159265358979 / 180;
+        pitch *= 3.14159265358979 / 180;
         View v{};
-        v.e[0] = x; v.e[1] = 13.5; v.e[2] = -20;
+        v.e[0] = x; v.e[1] = eye; v.e[2] = -20;
         v.f[0] = std::sin(yaw) * std::cos(pitch); v.f[1] = std::sin(pitch); v.f[2] = -std::cos(yaw) * std::cos(pitch);
         v.r[0] = std::cos(yaw); v.r[2] = std::sin(yaw);
         v.u[0] = -v.f[1] * v.r[2]; v.u[1] = v.r[2] * v.f[0] - v.r[0] * v.f[2]; v.u[2] = v.f[1] * v.r[0];
@@ -118,6 +125,15 @@ static int TestRibbon() {
     std::vector<Tri> tris;
     REQUIRE(draw(ahead, true, &tris, &low, &high, &red) && !tris.empty() && !red);
     REQUIRE(std::fabs(low - 10) < 1e-4 && std::fabs(high - 10) < 1e-4);
+    // Rough ground can put opposite corners of a strip behind the eye. That overran the clip buffer (DT-0396).
+    g_ribbonGround = 11; g_ribbonBumps = 0.8;
+    for (bool depth : {false, true}) for (double pitch : {-15., -40., -65.}) for (double x : {-2., 0.3, 2.})
+        for (double yaw = 0; yaw < 360; yaw += 15) {
+            const View v = camera(x, yaw, 60, pitch, 12.2);
+            REQUIRE(draw(v, depth, &tris, &low, &high, &red));
+            for (const auto& t : tris) for (const auto& p : t.p) REQUIRE(std::isfinite(p.x) && std::isfinite(p.y));
+        }
+    g_ribbonBumps = 0;
     ImGui::EndFrame();
     ImGui::DestroyContext(context);
     ImGui::SetCurrentContext(oldContext);
