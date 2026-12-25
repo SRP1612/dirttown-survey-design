@@ -45,16 +45,15 @@ struct Progress {
                 return Result::Conflict;
             for (const auto& previous : confirmed)
                 if (previous.id == added.id) return Result::Conflict;
-            if (now - submitted >= timeout) return Result::Unknown;
+            // A matching copy counts however late this frame is: the game may have frozen past the wait.
             confirmed.push_back(added);
             pending = false;
             return Result::Waiting;
         }
 
         if (!pending) return initialPad && confirmed.size() == plan.size() ? Result::Observed : Result::Ready;
-        if (now - submitted >= timeout) return Result::Unknown;
         if (awaitingMode && pad) return Result::Observed;
-        return Result::Waiting;
+        return now - submitted >= timeout ? Result::Unknown : Result::Waiting;
     }
 
     void Submitted(uint64_t now) {

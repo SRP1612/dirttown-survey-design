@@ -147,6 +147,9 @@ struct Paths {
 inline Paths g_paths;
 inline owners::Table g_table;
 inline std::string g_file, g_from, g_err;     // the file used; where the table was read; its first bad line
+inline bool g_unread = false;                 // the host's file exists but cannot be read: retried, never replaced
+inline std::string g_unsavedFile;             // the last save to this file failed: g_table is newer than the disk
+inline uintptr_t g_unsavedSite = 0;           // ... in this visit only
 inline std::string g_unclaimed;               // unnamed path not yet written by this site load
 inline bool g_open = false, g_online = false, g_host = false;
 inline int g_player = 0;
@@ -168,9 +171,16 @@ inline bool ReadText(const std::string& path, std::string* out) {
     if (!f) return false;
     char buf[4096]; size_t n; out->clear();
     while ((n = fread(buf, 1, sizeof buf, f)) > 0 && out->size() < 65536) out->append(buf, n);
+    const bool ok = !ferror(f);
     fclose(f);
-    return true;
+    return ok;
 }
+inline bool Missing(const std::string& path) {
+    if (GetFileAttributesW(Wide(path).c_str()) != INVALID_FILE_ATTRIBUTES) return false;
+    const DWORD e = GetLastError();
+    return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND;
+}
+inline bool Save();
 inline bool WriteText(const std::string& path, const std::string& text) {
     const std::wstring w = Wide(path), t = Wide(path + ".tmp");
     FILE* f = _wfopen(t.c_str(), L"wb");
@@ -182,10 +192,17 @@ inline bool WriteText(const std::string& path, const std::string& text) {
 }
 // the host's own file; a guest: the newest *_owners.txt in its import folder (the host's copy)
 inline void Load() {
-    g_table = owners::Table(); g_err.clear(); g_from.clear();
     std::string path;
-    if (g_host || !g_online) {
+    const bool own = g_host || !g_online;
+    if (own) {
         path = g_paths.file ? g_paths.file() : "";
+        // The disk is behind the rules in use. Try the save again, never go back to the old file.
+        if (!path.empty() && path == g_unsavedFile && g_site == g_unsavedSite) { g_file = path; Save(); return; }
+    }
+    const owners::Table was = g_table;
+    const std::string from = g_from;
+    g_table = owners::Table(); g_err.clear(); g_from.clear(); g_unread = false; g_unsavedFile.clear();
+    if (own) {
         if (path == g_unclaimed) path.clear(); // Save resolves the path on an actual edit
         g_file = path;
     } else if (g_paths.import) {
@@ -207,16 +224,27 @@ inline void Load() {
     if (!path.empty() && ReadText(path, &text)) {
         owners::Parse(text, &g_table, &g_err);
         g_from = path;
-        if (!g_err.empty()) g_ml->Log(g_mod, "group owners: %s: %s (that line is ignored)", path.c_str(), g_err.c_str());
+        if (!g_err.empty()) g_ml->Log(g_mod, "group owners: %s: %s (anything unclear is limited to the host)", path.c_str(), g_err.c_str());
+        if (!g_err.empty() && g_host && !g_open) g_ml->Toast("Group owners: the rules file has a mistake. Unclear rules allow only the host. Check the panel.");
+    } else if (own && !path.empty() && !Missing(path)) {
+        // Another program can hold the file for a moment. That must not open every colour to guests.
+        g_unread = true;
+        if (from == path) { g_table = was; g_from = from; }
     }
     if (g_host || !g_online) Publish();
 }
 inline bool Save() {
+    // The rules on disk were never read. Do not write defaults over them or into another save.
+    if (g_unread && g_from.empty()) return false;
     Publish();
+    g_unread = false;
     if (g_file.empty() && g_paths.file) g_file = g_paths.file();
     const std::string text = owners::Serialise(g_table);
     const bool a = !g_file.empty() && WriteText(g_file, text);
     if (a && g_file == g_unclaimed) g_unclaimed.clear();
+    if (a) { g_from = g_file; g_err.clear(); }
+    g_unsavedFile = a ? std::string() : g_file;
+    g_unsavedSite = g_site;
     const std::string sh = g_paths.share ? g_paths.share() : "";
     const bool b = !sh.empty() && WriteText(sh, text);
     if (!a) g_ml->Log(g_mod, "group owners: could not write %s", g_file.c_str());
@@ -282,7 +310,10 @@ inline void Panel() {
         else { l10n::ShowLine(l10n::UiOwnerPlayer, {std::to_string(g_player)}); }
         if (g_online && g_host && g_hookState < 0) mapview::CaptionDim("Off on this game build (see the log): nothing is checked.", kRed);
         Rule();
+        if (edit && g_unread) mapview::CaptionDim("Cannot read the saved rules. Changes are paused until the file can be read.", kRed);
+        if (edit && !g_unsavedFile.empty()) mapview::CaptionDim("Could not save. These rules last until you leave the site.", kRed);
         bool changed = false;
+        const owners::Table before = g_table;
         if (edit) {
             ImGui::PushID("enforce");
             if (mapview::CaptionButton(g_table.on ? "Checking: on" : "Checking: off", ImVec2(0, 0), g_table.on)) { g_table.on = !g_table.on; changed = true; }
@@ -328,8 +359,12 @@ inline void Panel() {
             if (mapview::CaptionButton("Read again", ImVec2(0, 0), false)) Load();
             ImGui::PopID();
         }
-        if (!g_err.empty()) { snprintf(t, sizeof t, "File: %s (ignored)", g_err.c_str()); mapview::CaptionDim(t, kRed); }
-        if (changed) Save();
+        if (!g_err.empty()) {
+            snprintf(t, sizeof t, "File: %s", g_err.c_str()); mapview::CaptionDim(t, kRed);
+            if (edit) mapview::CaptionDim("Unclear rules allow only the host. A change here rewrites the file.", kRed);
+        }
+        if (changed && g_unread) g_table = before;             // saving would replace rules nobody has seen
+        else if (changed) Save();
     }
     ImGui::End();
     ImGui::PopStyleVar();
@@ -344,10 +379,13 @@ inline void Frame(const MLApi* ml, const char* mod, uintptr_t site, bool key) {
     // A guest's number can settle after joining or change on reconnect without a site or role change.
     const int player = !online ? 0 : (p < 0 || p > owners::kMaxPlayer ? -1 : p);
     const bool changed = online != g_online || host != g_host || site != g_site;
+    static ULONGLONG retryAt = 0;
     if (changed) {
+        retryAt = 0;                                       // a new visit or role gets its own notice
+        if (site != g_site) g_unsavedFile.clear();         // another visit reads its own file
         g_online = online; g_host = host; g_site = site;
         if (online) Load();                                // single player: nothing read until the panel opens
-        else { g_table = owners::Table(); g_file.clear(); g_from.clear(); g_err.clear(); }
+        else if (g_unsavedFile.empty()) { g_table = owners::Table(); g_file.clear(); g_from.clear(); g_err.clear(); g_unread = false; }
         if (!host) { g_on = false; }                       // only the host's game checks
     }
     if (changed || player != g_player) {
@@ -356,6 +394,20 @@ inline void Frame(const MLApi* ml, const char* mod, uintptr_t site, bool key) {
         else if (online && player >= 0) ml->Log(mod, "group owners: in a session as player %d, %s", player,
             GuestSnapshot() ? "imported snapshot" : "host permissions unknown");
     }
+    if (g_unread && (host || !online)) {
+        const ULONGLONG now = GetTickCount64();
+        if (!retryAt) {
+            ml->Log(mod, "group owners: cannot read %s. Checking stays %s. Trying again.", g_file.c_str(), g_table.on ? "on" : "off");
+            if (host) ml->Toast(g_table.on ? "Group owners: cannot read the saved rules. The last rules still apply."
+                                           : "Group owners: cannot read the saved rules. Guests' edits are not checked yet.");
+            retryAt = now + 2000;
+        } else if (now >= retryAt) {
+            retryAt = now + 2000;
+            Load();
+            if (!g_unread) ml->Log(mod, "group owners: rules read, checking %s", g_table.on ? "on" : "off");
+        }
+    }
+    if (!g_unread) retryAt = 0;
     if (host && g_table.on && g_hookState == 0) Install();
     std::vector<Refusal> r;
     AcquireSRWLockExclusive(&g_rlk); r.swap(g_refused); ReleaseSRWLockExclusive(&g_rlk);

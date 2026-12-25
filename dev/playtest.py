@@ -62,6 +62,22 @@ FOOT_KEYS = {
     "old-keys": ("show keys", "Ctrl+End", 0x6E, False),  # Unbound Num. in 1.0
 }
 
+# Action -> binding, displayed name, virtual key, Ctrl, Shift, Alt, where it may run.
+# Machine switching is not in the snapshot bindings. Its keys come from the settings file.
+SHORTCUTS = {
+    "add-point": ("add point here", "Alt+Ins", 0x2D, False, False, True, "foot"),
+    "bake-preview": ("bake bank to pad", "Ctrl+Num6", 0x66, True, False, False, "foot"),
+    "machine-list": ("choose machine", "Alt+V", ord("V"), False, False, True, "either"),
+    "machine-return": ("return to machine", "Alt+Home", 0x24, False, False, True, "either"),
+    "limiter-cycle": ("cycle limiter", "Alt+F7", 0x76, False, False, True, "seat"),
+    "limiter-toggle": ("toggle limiter", "Alt+T", ord("T"), False, False, True, "seat"),
+    "slip-view": ("cycle slip", "Ctrl+Shift+Home", 0x24, True, True, False, "either"),
+    "minimap-in": ("minimap zoom in", "Ctrl+=", 0xBB, True, False, False, "either"),
+    "minimap-out": ("minimap zoom out", "Ctrl+-", 0xBD, True, False, False, "either"),
+}
+UNRECORDED = {"machine-list", "machine-return"}
+NEXT_LIMITER = {"off": "soft", "soft": "hard", "hard": "off"}
+
 
 def require(ok, reason):
     if not ok:
@@ -129,6 +145,9 @@ def bundle(session, seq, action="review", start=None, fresh=None, bookmark_seq=N
                                          and prior.get("site") and prior["site"] == row.get("site")
                                          and prior.get("save") == row.get("save")
                                          and row.get("independent") is (not prior["independent"]))
+    if action in SHORTCUTS and start is not None:
+        prior = next((r for r in reversed(rows) if r["event"] == "capture" and r["seq"] <= start), None)
+        summary.update(shortcut_result(action, prior, row, events))
     stem = action.split()[0]
     (folder / (stem + ".json")).write_text(json.dumps(summary, indent=2), encoding="utf-8")
     (folder / "snapshot.json").write_text(json.dumps({k:v for k,v in row.items() if not k.startswith("_")},
@@ -145,8 +164,76 @@ def bundle(session, seq, action="review", start=None, fresh=None, bookmark_seq=N
             encoding="utf-8")
     print(json.dumps(summary, indent=2))
     require(not summary["incomplete"] and summary.get("map_event_matches", True)
-            and summary.get("source_changed", True) and active_design(row),
+            and summary.get("source_changed", True) and summary.get("input_matches", True)
+            and summary.get("result_matches", True) and active_design(row),
             "Inconclusive. Inspect the recording before proceeding.")
+
+
+def shortcut_result(action, prior, row, events):
+    """Check that only the intended shortcut registered, and any state it should change."""
+    name = SHORTCUTS[action][0]
+    inputs = [r for r in events if r["event"] == "debug_input" and r.get("action") != "debug bookmark"]
+    if action == "slip-view":  # The loader can report the plain Home shortcut too. The mod ignores it.
+        inputs = [r for r in inputs if r.get("action") != "show hud"]
+    result = dict(input_matches=len(inputs) == 1 and inputs[0].get("action") == name
+                  and inputs[0].get("keyboard") is True and inputs[0].get("controller") is False)
+    before, after = prior or {}, row
+    if action.startswith("limiter-"):
+        old, new = (r.get("settings", {}).get("excavator limiter") for r in (before, after))
+        result.update(limiter=[old, new], result_matches=old in NEXT_LIMITER and new in NEXT_LIMITER and
+                      (new == NEXT_LIMITER[old] if action == "limiter-cycle" else (old == "off") != (new == "off")))
+    elif action in ("add-point", "bake-preview"):
+        result["undo"] = [before.get("undo_depth"), after.get("undo_depth")]
+        if action == "bake-preview":  # A refusal can leave the map closed. Neither outcome may plant.
+            result["result_matches"] = type(before.get("undo_depth")) is int \
+                and before["undo_depth"] == after.get("undo_depth")
+    return result
+
+
+def saved_binding(name):
+    """Read a shortcut the snapshot leaves out from the settings of the copy under test."""
+    path = ev.GAME / "mod_configs/survey_design.ini"
+    require(path.is_file(), "Settings file not found. Cannot verify the shortcut.")
+    found = [value.strip() for key, sep, value in
+             (line.partition("=") for line in path.read_text(encoding="utf-8-sig").splitlines()
+              if not line.lstrip().startswith(("#", ";")))
+             if sep and key.strip().lower() == name]
+    require(len(found) == 1, "Shortcut missing or repeated in the settings file.")
+    return found[0]
+
+
+def validate_shortcut(prior, action):
+    name, label, _, _, _, _, where = SHORTCUTS[action]
+    tracking = prior.get("tracking", {})
+    require(prior.get("solo") is True and prior.get("save_solo") is True and prior.get("restore_pending") is False
+            and prior.get("site") and prior["site"] != "site" and type(prior.get("independent")) is bool
+            and prior.get("map_open") is False and prior.get("edit") is False
+            and prior.get("draw_tool") == 0 and prior.get("draft_points") == 0
+            and prior.get("grade_sticks_equipped") is False and prior.get("radial", {}).get("open") is False
+            and all(tracking.get(k) is False for k in ("enabled", "following", "native_hold")),
+            "Use a solo site with the map and wheel closed, Grade Sticks stowed and tracking off.")
+    seated = prior.get("machine_detected")
+    require(type(seated) is bool and (where == "either" or seated is (where == "seat")),
+            {"foot": "Leave the machine first.", "seat": "Take the machine's seat first."}.get(where, "Seat state unknown."))
+    bindings = prior.get("bindings", {})
+    actual = saved_binding(name) if action in UNRECORDED else bindings.get(name)
+    require(actual == label and list(bindings.values()).count(label) == (action not in UNRECORDED),
+            "Check the current shortcut and remove any conflicting binding.")
+    if where == "foot":
+        require(prior.get("save"), "Use a named disposable save for design actions.")
+    if action == "bake-preview":
+        require(prior.get("selected"), "Select one road point first.")
+    if where == "seat":
+        require(prior.get("settings", {}).get("excavator limiter") in NEXT_LIMITER, "Unknown limiter mode.")
+
+
+def shortcut_probe(pid, action):
+    _, _, vk, ctrl, shift, alt, _ = SHORTCUTS[action]
+    u = ct.windll.user32
+    foreground(pid)
+    require(action != "bake-preview" or u.GetKeyState(0x90) & 1, "Turn Num Lock on.")
+    require(not u.GetAsyncKeyState(vk) & 0x8000, "Release the test key first.")
+    tap(pid, vk, ctrl, shift, alt=alt)
 
 
 def foreground(pid, *, held_mouse=None):
@@ -184,6 +271,9 @@ def shortcut_vk(action):
     return ord(key) if len(key) == 1 else {"Home": 0x24, "End": 0x23, "F3": 0x72, "F6": 0x75}[key]
 
 
+EXTENDED = (0x23, 0x24, 0x2D)  # End, Home, Insert. Without the flag these are numpad keys.
+
+
 def tap(pid, key, ctrl=False, shift=False, *, alt=False, while_held=None, held_mouse=None):
     u = ct.windll.user32
     if held_mouse is None:
@@ -195,13 +285,13 @@ def tap(pid, key, ctrl=False, shift=False, *, alt=False, while_held=None, held_m
     keys = ([17] if ctrl else []) + ([16] if shift else []) + ([18] if alt else []) + [key]
     try:
         for code in keys:
-            u.keybd_event(code, u.MapVirtualKeyW(code, 0), 1 if code in (0x23, 0x24) else 0, 0)  # extended End/Home
+            u.keybd_event(code, u.MapVirtualKeyW(code, 0), 1 if code in EXTENDED else 0, 0)
         time.sleep(.55 if key == 0x77 else .12)  # F8 can stall the game before the mod polls it.
         if while_held:
             while_held()
     finally:
         for code in reversed(keys):
-            u.keybd_event(code, u.MapVirtualKeyW(code, 0), 3 if code in (0x23, 0x24) else 2, 0)
+            u.keybd_event(code, u.MapVirtualKeyW(code, 0), 3 if code in EXTENDED else 2, 0)
 
 
 POINTER = {"click":4, "edit-click":4, "road-click":4, "right-click":4, "edit-right-click":4, "ctrl-click":4,
@@ -287,6 +377,9 @@ def validate_scene(rows, action, source, demo_start=None):
     require(prior and active_design(prior) and prior["seq"] == source and age < 120
             and not any(r["event"] not in ("perf", "hitch", "debug_sample") for r in rows if r["seq"] > source),
             "Capture the current scene first and supply its sequence with --source.")
+    if action in SHORTCUTS:
+        validate_shortcut(prior, action)
+        return
     require(prior.get("solo", True) is True and prior.get("machine_detected", False) is False,
             "This tool is for solo use on foot.")
     if action in POINTER:
@@ -515,6 +608,8 @@ def live(session, action, point, source, demo_start=None):
             action += " " + " ".join(map(str, point))
         elif action in FOOT_KEYS or action in EXTRA_HUBS or action in DEMO_STEPS:
             foot_probe(pid, action, prior.get("settings", {}).get("radial mouse"))
+        elif action in SHORTCUTS:
+            shortcut_probe(pid, action)
         else:
             tap(pid, shortcut_vk(action), True, action == "volume-details")
         time.sleep(.8)
@@ -548,7 +643,7 @@ def main():
     p.add_argument("session")
     p.add_argument("--source", type=int, help="sequence of the last inspected F8 capture for live input")
     p.add_argument("--demo-start", type=int, help="initial empty solo capture for a four-stick native Move trial")
-    p.add_argument("action", choices=["review", "capture", *POINTER, *KEYS, *FOOT_KEYS,
+    p.add_argument("action", choices=["review", "capture", *POINTER, *KEYS, *FOOT_KEYS, *SHORTCUTS,
                                       *sorted(EXTRA_HUBS), *DEMO_STEPS])
     p.add_argument("values", type=int, nargs="*", help="review: SEQ, click: X Y WIDTH HEIGHT, box: X Y X2 Y2 WIDTH HEIGHT")
     args = p.parse_args()

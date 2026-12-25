@@ -47,6 +47,18 @@ Use `volume-details` for Ctrl+Shift+B once the capture shows volumes on. For SDE
 
 For multi-selection, use `ctrl-click X Y WIDTH HEIGHT` to toggle one stick or `box X1 Y1 X2 Y2 WIDTH HEIGHT` to Shift-drag from empty terrain. Both require VIEW with EDIT off. Check the screenshot for any active drawing tool first. Inspect the rings and the selected count after release. The snapshot names only the primary stick.
 
+**Newer shortcuts.** Each takes `--source SEQ`, needs its default key and a solo site with the map closed, Grade Sticks stowed and tracking off. A blank Test Drive works except where a named save is listed.
+
+| Action | Key | Where |
+|---|---|---|
+| `add-point` | Alt+Insert | On foot, named save. Changes the design |
+| `bake-preview` | Ctrl+Num6 | On foot, named save, one road point selected |
+| `machine-list`, `machine-return` | Alt+V, Alt+Home | On foot or seated, parked. Return changes seats |
+| `limiter-cycle`, `limiter-toggle` | Alt+F7, Alt+T | Seated. Changes the saved limiter mode |
+| `slip-view`, `minimap-in`, `minimap-out` | Ctrl+Shift+Home, Ctrl+=, Ctrl+- | On foot or seated |
+
+The result is inconclusive unless the journal shows that one shortcut and no other. Limiter actions also check the mode, and a bake preview must leave Undo unchanged. The journal cannot show a clash with a game key, so check the image. The helper cannot click a machine list row or press Alt+Home twice quickly.
+
 ## Evidence, fixes and documentation
 
 At handoff, review each observed case against its [checklist](CHECKLIST.md) expectation and capture target. Fill its Result line, retain the evidence reference and run `python -I dev/checklist.py --progress --edition EDITION --build ID` with the tested values. Include the private progress link, outstanding bugs and missing guide shots in the handoff. Repeat after verified guide edits. Keep proposed changes open until applied and checked.
