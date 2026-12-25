@@ -1319,6 +1319,9 @@ UiOwnersNotInASessionThisTakes = { source = "Not in a session: this takes effect
 UiOwnersYouHostGuestsStickEditsAre = { source = "You host: guests' stick edits are checked against this.", text = "你是主机。将按此规则检查访客的标桩编辑。" }
 UiOwnersWaitingForYourPlayerNumber = { source = "Waiting for your player number.", text = "正在等待玩家编号。" }
 UiOwnersOffOnThisGameBuildSee = { source = "Off on this game build (see the log): nothing is checked.", text = "此游戏版本未启用检查（详见日志）。" }
+UiOwnersCannotReadSavedRules = { source = "Cannot read the saved rules. Changes are paused until the file can be read.", text = "无法读取已保存的规则。在能读取文件之前暂停更改。" }
+UiOwnersCouldNotSaveRules = { source = "Could not save. These rules last until you leave the site.", text = "无法保存。这些规则在你离开场地前有效。" }
+UiOwnersUnclearRules = { source = "Unclear rules allow only the host. A change here rewrites the file.", text = "不明确的规则仅允许主机编辑。在此更改会重写文件。" }
 UiOwnersCheckingOn = { source = "Checking: on", text = "检查：开" }
 UiOwnersCheckingOff = { source = "Checking: off", text = "检查：关" }
 UiOwnersLiveHostRulesCheckingOn = { source = "Live host rules · checking on", text = "主机实时规则 · 检查已开启" }
