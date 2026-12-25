@@ -186,8 +186,7 @@ static void Frame(bool gui,bool escape) {
         if (reason) {
             AbortSweep(reason);
             Say("%s",reason);
-            // Hide the sweep without discarding a draft measured before it.
-            ui.open=false;ui.promptUntil=0;
+            ui.Close(); // an unsaved draft never stays active behind a closed panel
             return;
         }
     }

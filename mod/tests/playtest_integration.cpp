@@ -3011,7 +3011,14 @@ key="I / K"
             SweepFrame(GetTickCount64());
             REQUIRE(p->direction==-1);
             AbortSweep("Direction checked.");
-            // Even one blocked axis makes the whole draft ineligible.
+            // Closing on Esc drops an unsaved draft along with the sweep.
+            ui=ready;
+            m.axes[0].Set(1,-39,false);ui.source="Draft";
+            REQUIRE(start());
+            ImGui::NewFrame();vehicle_wizard::Frame(true,true);ImGui::EndFrame();
+            REQUIRE(!ui.open && !ui.sweep.Running() && ui.source=="Local" && calibration::Encode(m)==original);
+            // One blocked axis keeps tracking off and the saved file as it was.
+            // The other axis still reaches Review as a draft.
             ui=ready;
             REQUIRE(start());
             ui.sweep.axes.push_back(1);
@@ -3020,7 +3027,10 @@ key="I / K"
             m.axes.push_back(blocked);
             ui.sweep.draft[0].Set(1,-40,false);ui.sweep.draft[0].Set(2,60,false);
             CompleteSweep();
-            REQUIRE(m.axes[0].value==ready.model.axes[0].value && !g_follow && !contour::probe.load());
+            string kept;
+            REQUIRE(ui.source=="Draft" && ui.review && FullTravel(m.axes[0]) && m.axes[1].value==blocked.value);
+            REQUIRE(ui.results.at("blocked")!="Matched declared limits" && !g_follow && !contour::probe.load());
+            REQUIRE(mpown::ReadText(path,&kept) && kept==original);
             REQUIRE(ui.notice.find("Tracking stayed off")!=string::npos && sweepLog.find(ui.notice)!=string::npos);
             // The stock save path needs no workshop files. The substitute edge
             // accessor can arm guidance, never a native hydraulic hook.

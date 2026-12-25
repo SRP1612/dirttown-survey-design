@@ -116,27 +116,24 @@ static void CompleteSweep() {
         auto& a=b.draft[i];
         if (ui.model.fixedBlade) SetSweepRest(a,ui.model.axes[i]);
         if (AtLimits(a)) {
-            ++accepted;
+            ui.model.axes[i]=a;++accepted;
             ui.results[a.key]=a.low && a.high?"Matched declared limits":"Measured travel";
         } else if (!a.seen) ui.results[a.key]="No rest reading";
         else if (a.seen!=7) ui.results[a.key]="No live lever response";
         else ui.results[a.key]="Limits not reached";
     }
     const bool complete=accepted==b.axes.size() && accepted>0;
-    if (complete && (!requested || sameTarget)) {
-        for (auto i:b.axes) ui.model.axes[i]=b.draft[i];
-        ui.source="Draft";
-    }
+    // Ranges that reached both stops go to Review. Only the player saves a partial run.
+    if (accepted) ui.source="Draft";
     ui.review=true;
     ui.notice=std::to_string(accepted)+" of "+std::to_string(b.axes.size())+
-        (complete && (!requested || sameTarget) ? " ranges measured. Check the tool before tracking." :
-            " ranges measured. Existing ranges unchanged. Tracking stayed off.");
+        " ranges measured. Other ranges unchanged. Check the tool before tracking.";
     ui.StopSweep();
     evidence::Event("vehicle_calibration",Snapshot());
     if (requested) {
         const bool brake=!ui.automatic && Limiter(ui.model).mode==grade_profile::Mode::Limit;
         if (sameTarget && complete && (ui.automatic || brake)) ApplyTracking(brake);
-        else if (complete && sameTarget) ui.notice+=" Tracking stayed off. Review the ranges and selected road.";
+        else ui.notice+=" Tracking stayed off. Review the ranges and selected road.";
     }
     if (!complete || (requested && !sameTarget))
         ml->Log(MOD,"Calibration stopped: %s",ui.notice.c_str());
