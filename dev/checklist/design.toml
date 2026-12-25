@@ -155,13 +155,13 @@ tests = ["mod/tests/mapview_test.cpp", "mod/tests/road_strip_test.cpp"]
 [[case]]
 id = "road.lowboy"
 title = "Read a swept path from a scanned vehicle (prototype)"
-example = "In Layers > Vehicles, rescan and pick a tractor and matching trailer from the dropdowns. Expand Not available. On a narrow window in View, left-drag across open ground, then approach a 20 m radius bend on a road narrower than the turn needs. Pin, flip the route, rotate and realign. Pick a vehicle with no hitch, sit in one and choose Use current. Restart without the trailer mod and rescan. Hide the drawing with right-click."
-expect = "Layers closes to reveal the selector. Only matching trailers are offered. Losing a hitch or a mod drops that choice with a note. Vehicles without usable sizes give a reason. The free rig faces the drag direction. Within 6 m of a road it follows the route. The trailer cuts inside the bend, the band turns red past the road edge and the labels agree. The road, undo history and design vehicle setting never change."
+example = "In Layers > Vehicles, rescan and pick a tractor and matching trailer from the dropdowns. Expand Not available. On a narrow window in View, left-drag across open ground, then approach a 20 m radius bend on a road narrower than the turn needs. Pin, flip the route, rotate and realign. Pick a vehicle with no hitch, sit in one and choose Use current. Restart without the trailer mod and rescan. Hide the drawing with right-click. In multiplayer give both players one shared mod and each a different mod of their own, then compare both lists. Remove one mod on one PC, restart, rejoin and rescan."
+expect = "Layers closes to reveal the selector. Only matching trailers are offered. Losing a hitch or a mod drops that choice with a note. Vehicles without usable sizes give a reason. Each player sees stock, the shared mod and only their own other mod. The removed mod leaves that player's list and the other list is unchanged. Machines from any mod keep their map markers. The free rig faces the drag direction. Within 6 m of a road it follows the route. The trailer cuts inside the bend, the band turns red past the road edge and the labels agree. The road, undo history and design vehicle setting never change."
 ui = "Show both selectors with the trailer list open and an unavailable entry expanded below. Capture the pinned combination with its band, tyre tracks, hitch angle and clearance, then the same location after flipping."
 guide = "Design vehicle and grades"
 events = ["ScanVehicles"]
 settings = []
-tests = ["mod/tests/swept_path_test.cpp", "mod/tests/mapview_test.cpp"]
+tests = ["mod/tests/swept_path_test.cpp", "mod/tests/mapview_test.cpp", "mod/tests/grade_profile_test.cpp"]
 
 [[case]]
 id = "road.vehicle"

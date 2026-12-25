@@ -239,6 +239,39 @@ static void TestLibrary() {
     CHECK(Scan({}, {}, read).all.size() == stock.all.size());
 }
 
+// Simulated: two players with stock, one shared mod and one of their own each. Every list shows what that player has.
+static void TestTwoPlayers() {
+    const std::map<string, string> disk{
+        {"H/mods/shared/mod.toml", "id='shared'\n[[item]]\nid='tractor'\nfile='t.toml'\n"}, {"H/mods/shared/t.toml", kTractor},
+        {"H/mods/host/mod.toml", "id='host'\n[[item]]\nid='host_truck'\nfile='t.toml'\n"}, {"H/mods/host/t.toml", kTractor},
+        {"G/workshop-mods/7/mod.toml", "id='shared'\n[[item]]\nid='tractor'\nfile='t.toml'\n"}, {"G/workshop-mods/7/t.toml", kTractor},
+        {"G/mods/guest/mod.toml", "id='guest'\n[[item]]\nid='guest_lowboy'\nfile='l.toml'\n"}, {"G/mods/guest/l.toml", kLowboy},
+        {"G/remote-mods/host-1/mod.toml", "id='host'\n[[item]]\nid='host_truck'\nfile='t.toml'\n"}, {"G/remote-mods/host-1/t.toml", kTractor}};
+    auto read = [&](const string& p) { const auto it = disk.find(p); return it == disk.end() ? string() : it->second; };
+    auto line = [](const char* dir) { return "mod: loaded 'x' 1 from " + string(dir) + "\n"; };
+    // Everything on the site, the host's machine included, is on both maps either way.
+    const std::vector<string> onSite{"tractor", "host_truck", "guest_lowboy", "dozer"};
+    auto list = [&](const string& log, const char* account) {
+        const auto lib = Scan(grade_profile::Loaded(log, account), onSite, read);
+        std::vector<string> mods;
+        size_t stock = 0;
+        for (const auto& v : lib.all) if (v.stock) ++stock; else { CHECK(v.problem.empty()); mods.push_back(v.id); }
+        CHECK(stock == Library{}.all.size());
+        std::sort(mods.begin(), mods.end());
+        return mods;
+    };
+    using Ids = std::vector<string>;
+    const string hostLog = line("H/mods/shared") + line("H/mods/host") + "site 'hill' loaded in 1 s\n";
+    const string guestLog = line("G/workshop-mods/7") + line("G/mods/guest") + "net: connected\n" + line("G/remote-mods/host-1") +
+        "net: playing with the host's 2 mod(s), 2 of this game's own 2 off for the session\nsite 'hill' loaded in 1 s\n";
+    CHECK(list(hostLog, "H") == Ids({"host_truck", "tractor"}));
+    CHECK(list(guestLog, "G") == Ids({"guest_lowboy", "tractor"}));
+    // One player removes a mod, restarts and rescans. The other's list does not change.
+    CHECK(list(line("G/workshop-mods/7") + "site 'hill' loaded in 1 s\n", "G") == Ids({"tractor"}));
+    CHECK(list(hostLog, "H") == Ids({"host_truck", "tractor"}));
+    CHECK(list("site 'hill' loaded in 1 s\n", "G").empty());
+}
+
 static void TestSweep() {
     bool vehicle;
     const auto tractor = Measure("t", kTractor, &vehicle), lowboy = Measure("l", kLowboy, &vehicle), pole = Measure("p", kPole, &vehicle);
@@ -340,7 +373,7 @@ static int Print(const char* folder) {
 }
 int main(int argc, char** argv) {
     if (argc > 1) return Print(argv[1]);
-    TestMeasure(); TestLibrary(); TestSweep();
+    TestMeasure(); TestLibrary(); TestTwoPlayers(); TestSweep();
     printf("Swept path: %d failed\n", fails);
     return fails != 0;
 }

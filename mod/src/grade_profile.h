@@ -43,25 +43,38 @@ inline bool SimpleName(std::string_view name) {
     return !name.empty() && name.size() < 160 && name.front() != '.' &&
         name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.") == name.npos;
 }
-// Limit discovery to mod directories immediately below this run's account.
+// The player's own mods as the game last read them, limited to directories immediately below this run's account.
+// The game writes one unbroken block of lines per read, and each read replaces the one before it. As a guest it reads
+// the host's mods instead: from remote-mods, or from the player's own copy. That set lasts for the session only, so
+// the player's own stays.
 inline std::vector<std::string> Loaded(std::string_view log, std::string account) {
-    std::vector<std::string> dirs;
+    std::vector<std::string> dirs, before;
+    bool reading = false, host = false;
     for (char& c : account) if (c == '\\') c = '/';
     while (!log.empty()) {
         const auto line = Line(log);
-        if (!line.starts_with("mod: loaded '")) continue;
+        const bool loaded = line.starts_with("mod: loaded '");
+        if (!loaded && !line.starts_with("mod: refused ") && !(line.starts_with("mod: '") && line.ends_with("switched off"))) {
+            if (reading && (host || line.starts_with("net: playing with the host's"))) dirs = before;
+            reading = host = false;
+            if (line.starts_with("main menu: mods read again")) dirs.clear();   // no block follows once the last mod is gone
+            continue;
+        }
+        if (!reading) { reading = true; before = std::move(dirs); dirs.clear(); }
+        if (!loaded) continue;
         const auto from = line.find(" from ");
         if (from == line.npos) continue;
         std::string dir(line.substr(from+6));
         for (char& c : dir) if (c == '\\') c = '/';
         if (!dir.starts_with(account)) continue;
         const auto suffix = std::string_view(dir).substr(account.size());
+        if (suffix.starts_with("/remote-mods/")) host = true;
         if (!suffix.starts_with("/mods/") && !suffix.starts_with("/workshop-mods/")) continue;
         auto folder=std::string(suffix.substr(suffix.find('/',1)+1));
         for (char& c:folder) if (c==' ') c='_';
         if (SimpleName(folder)) dirs.push_back(dir);
     }
-    return dirs;
+    return host ? before : dirs;
 }
 inline std::string_view Field(std::string_view line, std::string_view key) {
     const auto eq = line.find('=');

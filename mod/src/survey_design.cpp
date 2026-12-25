@@ -1532,6 +1532,7 @@ static grade_profile::Profile TrackingProfile(contour::Driver family, const std:
 #include "vehicle_wizard.h"
 // The map's swept path list. Reads names and definition files only.
 static rig::Library g_rigs;
+static std::vector<std::string> g_rigDirs;               // the mod folders that list was read from
 static void ScanVehicles(bool current) {
     std::vector<std::string> onSite;
     char name[224];
@@ -1542,6 +1543,7 @@ static void ScanVehicles(bool current) {
         if (m && ml->MachineName(m,name,sizeof name) && name[0]) onSite.push_back(name);
     }
     const auto dirs = LoadedModDirs();
+    g_rigDirs = dirs;
     auto next = rig::Scan(dirs,onSite,ReadDefinition);
     next.useSeq = g_rigs.useSeq;
     next.use = g_rigs.use;
@@ -6510,6 +6512,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
         FlushSaves("the site changed");                       // the old site's queued files land before anything of the new one is read
         ResetDesign(); ResetRadii();
         g_site = site; g_anchor = false; g_eg.Clear(); g_egOn = false; g_egLoaded = false;
+        if (g_rigs.scanned && LoadedModDirs() != g_rigDirs) ScanVehicles(false);   // mods can change at the main menu
         PrepareFolders();
     }
     guest_edit::CheckRole();
