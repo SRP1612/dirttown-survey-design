@@ -2365,6 +2365,7 @@ ResultWholeSetNarrow = { source = "Whole road width set to {0}. Below the recomm
 ResultSegmentLimited = { source = "Segment width limited to {0}.", text = "路段宽度已限制为 {0}。" }
 ResultSegmentLimitedNarrow = { source = "Segment width limited to {0}. Below the recommended minimum.", text = "路段宽度已限制为 {0}。低于建议的最小值。" }
 ResultSegmentSet = { source = "Segment width set to {0}.", text = "路段宽度已设为 {0}。" }
+ResultSegmentSides = { source = "Segment width set to {0} left and {1} right.", text = "路段宽度已设为左侧 {0}，右侧 {1}。" }
 ResultSegmentSetNarrow = { source = "Segment width set to {0}. Below the recommended minimum.", text = "路段宽度已设为 {0}。低于建议的最小值。" }
 FileAgainAdd = { source = "{0}. {1} again within 10 s to add {2} elements ({3} points).", text = "{0}。请在 10 秒内再次按 {1} 添加 {2} 个元素（{3} 个点）。" }
 FileAgainPlant = { source = "{0} again within 10 s to plant {1} sticks ({2})", text = "请在 10 秒内再次按 {0} 放置 {1} 个桩点（{2}）" }
@@ -2832,3 +2833,8 @@ UiTrackBladeSD = { source = "S&D tracking", text = "S&D 跟踪" }
 UiTrackGradeOffset = { source = "GRADE OFFSET", text = "坡度偏移" }
 UiTrackHoldKeeps = { source = "S&D road out of reach. Hold Grade keeps the blade.", text = "S&D 道路超出交接距离。Hold Grade 继续控制铲刀。" }
 UiTrackOffsetChanged = { source = "Grade offset changed. Turn tracking off and on to use it.", text = "坡度偏移已更改。请关闭并重新开启跟踪以应用。" }
+UiPropsSideLeft = { source = "LEFT", text = "左侧" }
+UiPropsSideRight = { source = "RIGHT", text = "右侧" }
+UiPropsSideWidthTip = { source = "Width from the survey line to this edge, looking ahead from the road's first point. The points and the other edge stay put. Press Enter to apply. Both sides together: maximum 25 m (82.02 ft).", text = "从测量线到此边缘的宽度，方向为从道路第一个点向前看。测量点和另一侧边缘保持不动。按 Enter 应用。两侧合计最大 25 m（82.02 ft）。" }
+UiSaySideWidthsUnchanged = { source = "Roadway width unchanged. Enter at least 0.01 m on each side and up to 25 m in total.", text = "道路宽度未更改。每侧至少输入 0.01 m，两侧合计不超过 25 m。" }
+UiRejectSideWidths = { source = "Enter at least 0.01 m on each side and up to 25 m in total", text = "每侧至少输入 0.01 m，两侧合计不超过 25 m" }

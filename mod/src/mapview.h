@@ -388,6 +388,7 @@ struct MapInput {
     const std::vector<bank::Surface>* banks = nullptr;
     double roadWidth = 6;                                // the width the banked edges are drawn at
     std::function<double(int, uint32_t, uint32_t, double)> segmentWidth;
+    std::function<bank::Width(int, uint32_t, uint32_t, double)> segmentSides;   // left and right of travel from the first point
     std::function<double(const stake::Feature&)> roadDefaultWidth;
     std::function<independent::Continuation(uint32_t,uint32_t,uint32_t,double,double)> continuation;
     float left = 580;                                    // where the map first opens (px at 100 % UI): past the slip and key card
@@ -549,7 +550,9 @@ struct MapEvent {
                 // #55: the selected point to the proposed road under it (height only), or onto the nearest road centre
                 SnapToRoad, SnapToCentre, DesignSync,
                 // Swept path: read the loaded mods' vehicles again. area 1 = and pick the one you sit in. Changes no design.
-                ScanVehicles };
+                ScanVehicles,
+                // One leg's two sides: refs = its points in the direction of travel, x = left and z = right metres as seen on the map.
+                SegmentSides };
     // Vehicle: the preset button next to VEHICLE, area = the design vehicle picked (turn::kPreset index)
     // Folder / Export: the FILES / EXPORT buttons. ImportScan: the IMPORT panel opened (list the folder again);
     // Import: PLANT on the panel, stake = the file's index in MapInput::imports. World: a legend row clicked, area = the colour to
@@ -1204,7 +1207,7 @@ inline Box Bounds(const stake::Design* d, double roadHalf, double padM = 0) {
     if (!d) return b;
     for (auto& ft : d->f) {
         double m = ft.pad ? padM : roadHalf;
-        if (!ft.pad) for (const auto& q : ft.pts) m = std::max(m,q.projectedHalf+padM);
+        if (!ft.pad) for (const auto& q : ft.pts) m = std::max(m,q.projectedHalf+std::fabs(q.projectedShift)+padM);
         for (auto& q : ft.pts) { b.x0 = std::min(b.x0, q.x - m); b.z0 = std::min(b.z0, q.z - m); b.x1 = std::max(b.x1, q.x + m); b.z1 = std::max(b.z1, q.z + m); }
     }
     return b;
@@ -9697,13 +9700,39 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             if (!std::isfinite(roadWidth) || roadWidth != defaultWidth) {
                                 dimValue(l10n::PropNewLegs,{LengthField(defaultWidth,"%.4g"),readout::Unit()});
                             }
-                            auto legWidth = [&](size_t other) {
+                            auto legWidth = [&](size_t other, bool ahead) {
                                 const auto& q = pf.pts[other];
                                 if (!q.id) return;
                                 widthControl(nullptr, in.segmentWidth(pf.area, pq.id, q.id, defaultWidth), q.id, q.n);
+                                if (!in.segmentSides) return;
+                                // Left and right follow the road's own direction, whichever end is selected.
+                                const uint32_t from = ahead ? pq.id : q.id, to = ahead ? q.id : pq.id;
+                                const auto sides = in.segmentSides(pf.area, from, to, defaultWidth);
+                                ImGui::PushID(int(q.id));
+                                for (const bool left : {true, false}) {
+                                    if (!left) ImGui::SameLine(0, 8 * k);
+                                    const double seenLeft = sides.Right(), seenRight = sides.Left(); // see bank::SeenSides
+                                    const double side = left ? seenLeft : seenRight;
+                                    CaptionDim(left ? "LEFT" : "RIGHT");
+                                    ImGui::SameLine(0, 4 * k);
+                                    snprintf(v, sizeof v, "%s", settings_spec::FormatNum(readout::Length(side), 2).c_str());
+                                    ImGui::SetNextItemWidth(54 * k);
+                                    if (ImGui::InputText(left ? "##left" : "##right", v, sizeof v, ImGuiInputTextFlags_CharsDecimal |
+                                            ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll)) {
+                                        const std::string metres = MetricLengthInput(v, side);
+                                        char* end = nullptr;
+                                        const double typed = std::strtod(metres.c_str(), &end);
+                                        MapEvent e{MapEvent::SegmentSides};
+                                        e.refs = {{pf.area, from}, {pf.area, to}};
+                                        e.x = left ? typed : seenLeft; e.z = left ? seenRight : typed;
+                                        if (end != metres.c_str() && !*end) st.events.push_back(std::move(e));
+                                    }
+                                    Tip("Width from the survey line to this edge, looking ahead from the road's first point. The points and the other edge stay put. Press Enter to apply. Both sides together: maximum 25 m (82.02 ft).");
+                                }
+                                ImGui::PopID();
                             };
-                            if (at > 0 || pf.closed) legWidth((at + count - 1) % count);
-                            if (at + 1 < count || (pf.closed && count > 2)) legWidth((at + 1) % count);
+                            if (at > 0 || (pf.closed && count > 2)) legWidth((at + count - 1) % count, false);
+                            if (at + 1 < count || (pf.closed && count > 2)) legWidth((at + 1) % count, true);
                             ImGui::PopID();
                             ImGui::PopID();
                         }

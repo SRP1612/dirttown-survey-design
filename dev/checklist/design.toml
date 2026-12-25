@@ -153,6 +153,17 @@ settings = []
 tests = ["mod/tests/mapview_test.cpp", "mod/tests/road_strip_test.cpp"]
 
 [[case]]
+id = "road.sides"
+title = "Add a passing bay on one side"
+example = "On a 6 m road with four S&D points, set the middle leg's right width to 8 m. Repeat on a road drawn the other way, then bake a copy."
+expect = "Only the right edge moves and it tapers at both ends. The points and left edge stay fixed. Cut and fill, tracking coverage and the bake follow the new edge. Undo restores 6 m. With Game stakes, cut and fill keeps the road half width setting."
+ui = "Show the bay on the map with the LEFT and RIGHT fields, then the same edges in the field."
+guide = "Pads and roads with Game stakes"
+events = ["SegmentSides"]
+settings = []
+tests = ["mod/tests/road_sides_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
 id = "road.lowboy"
 title = "Read a swept path from a scanned vehicle (prototype)"
 example = "In Layers > Vehicles, rescan and pick a tractor and matching trailer from the dropdowns. Expand Not available. On a narrow window in View, left-drag across open ground, then approach a 20 m radius bend on a road narrower than the turn needs. Pin, flip the route, rotate and realign. Pick a vehicle with no hitch, sit in one and choose Use current. Restart without the trailer mod and rescan. Hide the drawing with right-click. In multiplayer give both players one shared mod and each a different mod of their own, then compare both lists. Remove one mod on one PC, restart, rejoin and rescan."

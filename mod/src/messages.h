@@ -2336,6 +2336,7 @@ inline constexpr Message ResultWholeSetNarrow{{"Whole road width set to {0}. Bel
 inline constexpr Message ResultSegmentLimited{{"Segment width limited to {0}.", "\350\267\257\346\256\265\345\256\275\345\272\246\345\267\262\351\231\220\345\210\266\344\270\272 {0}\343\200\202"}};
 inline constexpr Message ResultSegmentLimitedNarrow{{"Segment width limited to {0}. Below the recommended minimum.", "\350\267\257\346\256\265\345\256\275\345\272\246\345\267\262\351\231\220\345\210\266\344\270\272 {0}\343\200\202\344\275\216\344\272\216\345\273\272\350\256\256\347\232\204\346\234\200\345\260\217\345\200\274\343\200\202"}};
 inline constexpr Message ResultSegmentSet{{"Segment width set to {0}.", "\350\267\257\346\256\265\345\256\275\345\272\246\345\267\262\350\256\276\344\270\272 {0}\343\200\202"}};
+inline constexpr Message ResultSegmentSides{{"Segment width set to {0} left and {1} right.", "\350\267\257\346\256\265\345\256\275\345\272\246\345\267\262\350\256\276\344\270\272\345\267\246\344\276\247 {0}\357\274\214\345\217\263\344\276\247 {1}\343\200\202"}};
 inline constexpr Message ResultSegmentSetNarrow{{"Segment width set to {0}. Below the recommended minimum.", "\350\267\257\346\256\265\345\256\275\345\272\246\345\267\262\350\256\276\344\270\272 {0}\343\200\202\344\275\216\344\272\216\345\273\272\350\256\256\347\232\204\346\234\200\345\260\217\345\200\274\343\200\202"}};
 inline constexpr Message FileAgainAdd{{"{0}. {1} again within 10 s to add {2} elements ({3} points).", "{0}\343\200\202\350\257\267\345\234\250 10 \347\247\222\345\206\205\345\206\215\346\254\241\346\214\211 {1} \346\267\273\345\212\240 {2} \344\270\252\345\205\203\347\264\240\357\274\210{3} \344\270\252\347\202\271\357\274\211\343\200\202"}};
 inline constexpr Message FileAgainPlant{{"{0} again within 10 s to plant {1} sticks ({2})", "\350\257\267\345\234\250 10 \347\247\222\345\206\205\345\206\215\346\254\241\346\214\211 {0} \346\224\276\347\275\256 {1} \344\270\252\346\241\251\347\202\271\357\274\210{2}\357\274\211"}};
@@ -2803,6 +2804,11 @@ inline constexpr Message UiTrackBladeSD{{"S&D tracking", "S&D \350\267\237\350\2
 inline constexpr Message UiTrackGradeOffset{{"GRADE OFFSET", "\345\235\241\345\272\246\345\201\217\347\247\273"}};
 inline constexpr Message UiTrackHoldKeeps{{"S&D road out of reach. Hold Grade keeps the blade.", "S&D \351\201\223\350\267\257\350\266\205\345\207\272\344\272\244\346\216\245\350\267\235\347\246\273\343\200\202Hold Grade \347\273\247\347\273\255\346\216\247\345\210\266\351\223\262\345\210\200\343\200\202"}};
 inline constexpr Message UiTrackOffsetChanged{{"Grade offset changed. Turn tracking off and on to use it.", "\345\235\241\345\272\246\345\201\217\347\247\273\345\267\262\346\233\264\346\224\271\343\200\202\350\257\267\345\205\263\351\227\255\345\271\266\351\207\215\346\226\260\345\274\200\345\220\257\350\267\237\350\270\252\344\273\245\345\272\224\347\224\250\343\200\202"}};
+inline constexpr Message UiPropsSideLeft{{"LEFT", "\345\267\246\344\276\247"}};
+inline constexpr Message UiPropsSideRight{{"RIGHT", "\345\217\263\344\276\247"}};
+inline constexpr Message UiPropsSideWidthTip{{"Width from the survey line to this edge, looking ahead from the road's first point. The points and the other edge stay put. Press Enter to apply. Both sides together: maximum 25 m (82.02 ft).", "\344\273\216\346\265\213\351\207\217\347\272\277\345\210\260\346\255\244\350\276\271\347\274\230\347\232\204\345\256\275\345\272\246\357\274\214\346\226\271\345\220\221\344\270\272\344\273\216\351\201\223\350\267\257\347\254\254\344\270\200\344\270\252\347\202\271\345\220\221\345\211\215\347\234\213\343\200\202\346\265\213\351\207\217\347\202\271\345\222\214\345\217\246\344\270\200\344\276\247\350\276\271\347\274\230\344\277\235\346\214\201\344\270\215\345\212\250\343\200\202\346\214\211 Enter \345\272\224\347\224\250\343\200\202\344\270\244\344\276\247\345\220\210\350\256\241\346\234\200\345\244\247 25 m\357\274\21082.02 ft\357\274\211\343\200\202"}};
+inline constexpr Message UiSaySideWidthsUnchanged{{"Roadway width unchanged. Enter at least 0.01 m on each side and up to 25 m in total.", "\351\201\223\350\267\257\345\256\275\345\272\246\346\234\252\346\233\264\346\224\271\343\200\202\346\257\217\344\276\247\350\207\263\345\260\221\350\276\223\345\205\245 0.01 m\357\274\214\344\270\244\344\276\247\345\220\210\350\256\241\344\270\215\350\266\205\350\277\207 25 m\343\200\202"}};
+inline constexpr Message UiRejectSideWidths{{"Enter at least 0.01 m on each side and up to 25 m in total", "\346\257\217\344\276\247\350\207\263\345\260\221\350\276\223\345\205\245 0.01 m\357\274\214\344\270\244\344\276\247\345\220\210\350\256\241\344\270\215\350\266\205\350\277\207 25 m"}};
 inline constexpr Message captions[] = {
     UiHelpAuto,
     UiHelpFixedLength,
@@ -3121,6 +3127,7 @@ inline constexpr Message captions[] = {
     UiRejectEnterAFiniteGradeInPercent,
     UiNoticeEnterAMachineWithAGrading,
     UiRejectEnterARoadWidthOfAt,
+    UiRejectSideWidths,
     UiOtherEnterEditModeToUse,
     UiMapEnterTheThroughRoadDirectly,
     UiPropsEnteringAVerticalRReplacesAny,
@@ -3268,6 +3275,7 @@ inline constexpr Message captions[] = {
     UiMapKeepTheLowestNumberedPointFixed,
     UiInspectorKeyboard,
     UiMapKeyboardMouse,
+    UiPropsSideLeft,
     UiTrackLift,
     UiTrackLiftError,
     UiSurveyLiftLimit,
@@ -3490,6 +3498,7 @@ inline constexpr Message captions[] = {
     UiExtraRaiseLower,
     UiHelpRamp,
     UiTrackReady,
+    UiPropsSideRight,
     UiCardRoadCurves,
     UiOtherRoadTools,
     UiExtraRadialMousePresetSavesImmediately,
@@ -3575,6 +3584,7 @@ inline constexpr Message captions[] = {
     UiWheelRoadWidthNeedsARoadPoint,
     UiSayRoadWidthAimAtARoad,
     UiSayRoadwayWidthUnchangedEnterAtLeast,
+    UiSaySideWidthsUnchanged,
     UiActionsRose,
     UiOtherRouteTheRoadSoItEnters,
     UiOwnersRulesUpdateAutomaticallyForTheGame,
@@ -3833,6 +3843,7 @@ inline constexpr Message captions[] = {
     UiNoticeBakeWaitStakeChanges,
     UiMapWaitingForLiveGameStakes,
     UiOwnersWaitingForYourPlayerNumber,
+    UiPropsSideWidthTip,
     UiMapWorld,
     UiNoticeWorldOverlayDepthTestedHiddenBehind,
     UiSayWorldOverlayDepthTestedRequestedActive,

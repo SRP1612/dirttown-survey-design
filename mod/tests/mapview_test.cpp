@@ -4404,6 +4404,37 @@ static void TestRoadWidthControls(bool project) {
     r.Press(ImGuiKey_Enter);
     CHECK(r.Count(MapEvent::WholeRoadWidth) == 1 && r.log.back().value == "3.048");
     readout::standard = false;
+    // One side of a leg. Both neighbours report left and right along the road, whichever end is selected.
+    r.in.segmentSides = [](int, uint32_t a, uint32_t b, double fallback) {
+        return a == 2 && b == 3 ? bank::SeenSides(3, 5) : a == 3 && b == 2 ? bank::SeenSides(5, 3) : bank::Width(fallback);
+    };
+    r.Frame(2);
+    auto clickSide = [&](int other, const char* label) {
+        ImGuiWindow* panel = Named("selpanel");
+        if (!panel) return false;
+        const int area = 0, selected = 2;
+        const ImGuiID id = ImHashStr(label, 0, ImHashData(&other, sizeof other,
+            ImHashData(&selected, sizeof selected, ImHashData(&area, sizeof area, panel->ID))));
+        for (float y = panel->Pos.y + 3; y < panel->Pos.y + panel->Size.y; y += 6)
+            for (float x = panel->Pos.x + 5; x < panel->Pos.x + panel->Size.x; x += 8) {
+                r.Move({x, y});
+                if (GImGui->HoveredId == id) { r.Click(0, {x, y}); return true; }
+            }
+        return false;
+    };
+    r.Clear();
+    CHECK(clickSide(3, "##right"));
+    CHECK(!strcmp(GImGui->InputTextState.GetText(), "5"));
+    ImGui::GetIO().AddInputCharactersUTF8("8"); r.Frame(2);
+    r.Press(ImGuiKey_Enter);
+    CHECK(r.Count(MapEvent::SegmentSides) == 1 && Near(r.log.back().x, 3) && Near(r.log.back().z, 8) &&
+          Same(r.log.back().refs, {{0, 2}, {0, 3}}));
+    r.Clear();
+    CHECK(clickSide(1, "##left"));
+    ImGui::GetIO().AddInputCharactersUTF8("2"); r.Frame(2);
+    r.Press(ImGuiKey_Enter);
+    CHECK(r.Count(MapEvent::SegmentSides) == 1 && Near(r.log.back().x, 2) && Near(r.log.back().z, 4) &&
+          Same(r.log.back().refs, {{0, 1}, {0, 2}}));
 }
 
 // the CHECK panel: findings listed by severity; a click selects the sticks the finding names

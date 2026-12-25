@@ -2117,7 +2117,7 @@ static int TestSplitSafety(const std::string& scratch) {
         auto renderedWidth = [&](const stake::Feature& f) {
             align::Alignment al; al.area=f.area; al.pts=f.pts;
             const double fallback = DefaultWidth(f);
-            const std::vector<double> legs{SegmentWidth(f.area,f.pts[0].id,f.pts[1].id,fallback)};
+            const std::vector<bank::Width> legs{SegmentWidth(f.area,f.pts[0].id,f.pts[1].id,fallback)};
             const auto surface = bank::Make(al, {}, 20, 1, nullptr, legs);
             return bank::WidthAt(surface,surface.total*0.5,fallback);
         };
@@ -2169,6 +2169,32 @@ static int TestSplitSafety(const std::string& scratch) {
     memcpy(pool[0],initial.data(),sizeof pool[0]); areas[0].e=uintptr_t(pool[0]+4); areas[0].next=5;
     areas[1].e=areas[1].b; areas[1].next=1; g_undo.Clear(); g_redo.Clear(); splitCalls=0;
     g_roadWidths.clear(); g_liveSig=0; REQUIRE(LiveSticks(&g_design,&g_liveSig));
+    {   // One-sided legs: the same edges survive undo, a replaced stick and both directions of a split.
+        auto legSides = [](size_t f, size_t i) {
+            const auto& r=g_design.f[f];
+            return SegmentSides(r.area,r.pts[i].id,r.pts[i+1].id,6);
+        };
+        mapview::MapEvent sides{mapview::MapEvent::SegmentSides};
+        sides.refs={{0,4},{0,3}}; sides.x=3; sides.z=8; // named against the road's direction
+        MapEdit(sides);
+        REQUIRE(legSides(0,2)==bank::Sides(3,8) && g_undo.Size()==1);
+        MapEdit(sides); REQUIRE(g_undo.Size()==1); // no change, no step
+        sides.x=0; MapEdit(sides); REQUIRE(legSides(0,2)==bank::Sides(3,8) && g_undo.Size()==1);
+        mapview::MapEvent full{mapview::MapEvent::SegmentWidth}; full.refs={{0,3},{0,4}}; full.value="12";
+        MapEdit(full); REQUIRE(legSides(0,2)==bank::Sides(3.5,8.5));
+        Undo(); REQUIRE(legSides(0,2)==bank::Sides(3,8));
+        Undo(); REQUIRE(g_roadWidths.empty());
+        Redo(); REQUIRE(legSides(0,2)==bank::Sides(3,8));
+        REQUIRE(RemapRoadWidths(0,3,50) && SegmentSides(0,50,4,6)==bank::Sides(3,8)); // 50 sorts after 4
+        REQUIRE(RemapRoadWidths(0,50,3) && legSides(0,2)==bank::Sides(3,8));
+        MapEdit(split); g_liveSig=0; REQUIRE(LiveSticks(&g_design,&g_liveSig) && g_design.f.size()==2);
+        REQUIRE(legSides(1,0)==bank::Sides(3,8));
+        Undo(); g_liveSig=0; REQUIRE(LiveSticks(&g_design,&g_liveSig) && g_design.f.size()==1);
+        REQUIRE(legSides(0,2)==bank::Sides(3,8));
+        memcpy(pool[0],initial.data(),sizeof pool[0]); areas[0].e=uintptr_t(pool[0]+4); areas[0].next=5;
+        areas[1].e=areas[1].b; areas[1].next=1; g_undo.Clear(); g_redo.Clear(); splitCalls=0;
+        g_roadWidths.clear(); g_liveSig=0; REQUIRE(LiveSticks(&g_design,&g_liveSig));
+    }
     roadpath::SeedFromOrder(g_roadPaths.col[0], {1,2,3,4});
     g_liveSig = 0; REQUIRE(LiveSticks(&g_design,&g_liveSig));
     const auto sourcePath = g_roadPaths.col[0];
@@ -2208,7 +2234,7 @@ static int TestSplitSafety(const std::string& scratch) {
     g_roadWidths[bank::RoadWidthKey(0,3,4)] = NAN;
     MapEdit(split);
     REQUIRE(splitCalls == 0 && g_undo.Empty() && strstr(g_hud.msg,"invalid") != nullptr);
-    REQUIRE(std::isnan(g_roadWidths.at(bank::RoadWidthKey(0,3,4))));
+    REQUIRE(std::isnan(g_roadWidths.at(bank::RoadWidthKey(0,3,4)).total));
     g_roadWidths.clear();
     g_roadWidths[bank::RoadWidthKey(2,1,1)] = 9; // unrelated colour stays untouched
     g_liveSig = 0; REQUIRE(LiveSticks(&g_design,&g_liveSig));

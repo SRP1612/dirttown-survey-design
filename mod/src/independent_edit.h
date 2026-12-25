@@ -148,10 +148,10 @@ inline bool SyncForks(Project& p, const std::vector<Ref>& refs, std::string& err
 inline void InsertPoint(Project& p,stake::Feature& f,size_t at,const stake::P& q) {
     if (at && (at < f.pts.size() || (at == f.pts.size() && f.closed))) {
         const auto a=f.pts[at-1].id, b=f.pts[at%f.pts.size()].id;
-        auto it = p.widths.find(bank::RoadWidthKey(f.area,a,b));
-        if (it != p.widths.end()) {
-            p.widths[bank::RoadWidthKey(f.area,a,q.id)] = it->second;
-            p.widths[bank::RoadWidthKey(f.area,q.id,b)] = it->second;
+        if (p.widths.contains(bank::RoadWidthKey(f.area,a,b))) {
+            const auto w = bank::LegSides(p.widths,f.area,a,b,0); // the new ID can sort differently
+            bank::SetLegWidth(p.widths,f.area,a,q.id,w);
+            bank::SetLegWidth(p.widths,f.area,q.id,b,w);
         }
         for (auto& l : p.forks)
             if ((l.main==a && l.approach==b) || (l.main==b && l.approach==a)) l.approach=q.id;
@@ -176,7 +176,8 @@ inline void RetainWidths(Project& p) {
 }
 inline bool PathEdit(Project& p, const Event& e, Ref& selected, const Options& opt, std::string& error) {
     auto fail = [&](const char* why){ error = why; return false; };
-    const bool pair = e.kind == Event::PathConnect || e.kind == Event::PathBreak || e.kind == Event::SegmentWidth;
+    const bool pair = e.kind == Event::PathConnect || e.kind == Event::PathBreak ||
+                      e.kind == Event::SegmentWidth || e.kind == Event::SegmentSides;
     if (e.refs.size() != (pair ? 2 : 1)) return fail("Select road points first");
     const Ref a = e.refs.front(), b = e.refs.back();
     auto *f = Group(p,a.area), *g = Group(p,b.area);
@@ -186,12 +187,21 @@ inline bool PathEdit(Project& p, const Event& e, Ref& selected, const Options& o
     if (i >= n || j >= g->pts.size() || (pair && a.id == b.id)) return fail("Road selection changed");
     const bool adjacent = f == g && (i+1 == j || j+1 == i || (f->closed && std::min(i,j)==0 && std::max(i,j)==n-1));
     const auto baseKey = bank::RoadWidthKey(a.area,0,0);
+    if (e.kind == Event::SegmentSides) {
+        if (!adjacent) return fail("Select two adjacent road points");
+        if (!settings_spec::ValidSideWidths(e.x,e.z)) return fail("Enter at least 0.01 m on each side and up to 25 m in total");
+        bank::SetLegWidth(p.widths,a.area,a.id,b.id,bank::SeenSides(e.x,e.z));
+        return true;
+    }
     if (e.kind == Event::WholeRoadWidth || e.kind == Event::SegmentWidth) {
         if (pair && !adjacent) return fail("Select two adjacent road points");
         const auto value = settings_spec::ValidateSetting("road width m",e.value,{});
         if (!value.ok) return fail("Enter a road width of at least 0.01 m");
         if (!pair) std::erase_if(p.widths,[&](const auto& item){ return std::get<0>(item.first)==a.area; });
-        p.widths[pair ? bank::RoadWidthKey(a.area,a.id,b.id) : baseKey] = std::stod(value.normalizedValue);
+        const double width = std::stod(value.normalizedValue);
+        if (pair) bank::SetLegWidth(p.widths,a.area,a.id,b.id,
+            bank::Resized(bank::LegSides(p.widths,a.area,a.id,b.id,width),width)); // keep a wider side
+        else p.widths[baseKey] = width;
         return true;
     }
     selected = a;
@@ -217,9 +227,9 @@ inline bool PathEdit(Project& p, const Event& e, Ref& selected, const Options& o
             const double base = bank::LegWidth(p.widths,a.area,0,0,opt.width);
             const double other = bank::LegWidth(p.widths,b.area,0,0,opt.width);
             ForLegs(*g,[&](auto u,auto v){
-                const auto w = bank::LegWidth(p.widths,b.area,u,v,other);
-                if (w != base || p.widths.count(bank::RoadWidthKey(b.area,u,v)))
-                    p.widths[bank::RoadWidthKey(a.area,u,v)] = w;
+                const auto w = bank::LegSides(p.widths,b.area,u,v,other);
+                if (!(w == base) || p.widths.count(bank::RoadWidthKey(b.area,u,v)))
+                    bank::SetLegWidth(p.widths,a.area,u,v,w);
             });
             f->pts.insert(i ? f->pts.end() : f->pts.begin(),g->pts.begin(),g->pts.end());
             std::erase_if(p.features,[&](const auto& road){return road.area == b.area;});
@@ -303,7 +313,7 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         selected = {p.features[first].area,p.features[first].pts.front().id};
     } else if (e.kind == Event::PathConnect || e.kind == Event::PathBreak || e.kind == Event::PathAutoSnap ||
         e.kind == Event::LoopRoad || e.kind == Event::LoopStickLater ||
-        e.kind == Event::WholeRoadWidth || e.kind == Event::SegmentWidth) {
+        e.kind == Event::WholeRoadWidth || e.kind == Event::SegmentWidth || e.kind == Event::SegmentSides) {
         if (!PathEdit(p,e,selected,opt,error)) return false;
     } else if (e.kind == Event::PlaceCurveSticks) {
         // Use the displayed alignment, including fork tangents and the loop seam.
@@ -703,7 +713,7 @@ inline const char* EditLabel(const Event& e, const Project& before) {
     case Event::PathBreak: return "Break road link";
     case Event::PathConnect: return "Connect points";
     case Event::PathAutoSnap: return "Unlink point";
-    case Event::SegmentWidth: return "Segment width";
+    case Event::SegmentWidth: case Event::SegmentSides: return "Segment width";
     case Event::WholeRoadWidth: return "Road width";
     case Event::JoinFork: return "Join roads";
     case Event::DetachFork: return "Detach fork";

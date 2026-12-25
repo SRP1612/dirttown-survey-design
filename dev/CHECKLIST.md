@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-147 scenarios cover 84 map event names, 107 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+148 scenarios cover 85 map event names, 107 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -1118,6 +1118,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Expect** Only stick 3 moves onto the slope by distance. Undo restores its height. With only a start marked the shortcut requests the end.
 - **UI and guide capture** Compare the dashed FROM and TO preview with the solid stretch and its grade in Profile. In zh-CN and en, compare the same view. Capture both endpoints and the large-change preview before pressing Apply again.
 - **Actions and defaults** `RampApply`, `grade road = NumpadSlash`
+
+### Add a passing bay on one side
+
+[`road.sides`](checklist/design.toml) · [Pads and roads with Game stakes](../docs/GUIDE.md#pads-and-roads-with-game-stakes) · [road_sides_test](../mod/tests/road_sides_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
+
+- **Try** On a 6 m road with four S&D points, set the middle leg's right width to 8 m. Repeat on a road drawn the other way, then bake a copy.
+- **Expect** Only the right edge moves and it tapers at both ends. The points and left edge stay fixed. Cut and fill, tracking coverage and the bake follow the new edge. Undo restores 6 m. With Game stakes, cut and fill keeps the road half width setting.
+- **UI and guide capture** Show the bay on the map with the LEFT and RIGHT fields, then the same edges in the field.
+- **Actions and defaults** `SegmentSides`
 
 ### Split a road or start a branch
 

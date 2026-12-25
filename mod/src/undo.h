@@ -38,7 +38,7 @@ struct Was { int area, idx; stake::Stick old; bool added = false, removed = fals
     std::vector<uint32_t> order;
     roadpath::ColourPath roadPath;
     uint32_t segmentEnd = 0;
-    double width = 0;
+    double width = 0, widthShift = 0; // widthShift: toward the left from old.id to segmentEnd (bank::Width)
 };
 using Step = std::vector<Was>;
 

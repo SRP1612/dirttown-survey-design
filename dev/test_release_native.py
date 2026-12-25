@@ -195,7 +195,7 @@ class NativeBuildTests(unittest.TestCase):
                     native_tests.main("run")
                     self.assertEqual({c for n, c in ran if n == "mapview_test"}, set(cases))
                     self.assertEqual(ran[-1], ("map_draw_perf_test", None))
-                    self.assertEqual(len(ran), 6)
+                    self.assertEqual(len(ran), len(cases) + len(native_tests.UI))
                     self.assertIn(b"mapview: 6 checks, 0 failed (3 cases)", out.buffer.getvalue())
 
 
