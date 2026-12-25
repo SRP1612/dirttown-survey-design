@@ -457,7 +457,14 @@ int Run() {
             EXPECT(host.accepted==1 && !host.Shared()); Resume(0); Blocked();
         });
         Trial("deadline",[]{
-            host.peers[0].delay=4000; MapEdit(Road()); Drain(); Blocked(); EXPECT(host.accepted==1);
+            host.peers[0].delay=4050; MapEdit(Road()); Drain(); Blocked(); EXPECT(host.accepted==1);
+        });
+        Trial("deadline frame",[]{   // the copy lands on the frame the wait ends
+            host.peers[0].delay=4000; MapEdit(Road()); Finish(); EXPECT(host.accepted==3);
+        });
+        Trial("freeze",[]{           // no frames for 9 s, the copy arrived meanwhile
+            MapEdit(Road()); Tick(); EXPECT(sent==1 && guest_edit::run); Tick(9000); EXPECT(guest_edit::run);
+            Drain(); EXPECT(sent==3 && host.accepted==3 && !g_guestBakeUnresolved);
         });
         Trial("conflict",[]{
             MapEdit(Road()); Tick();

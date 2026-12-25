@@ -149,8 +149,11 @@ static void Step(bool interrupted) {
     const auto& op = r.ops[r.at];
     auto now = GetTickCount64();
     if (r.pending) {
-        if (now-r.sent >= 8000) return Stop("No matching copy in time.");
-        if (live.Matches(r.expected,r.observe)) return;
+        // Look for the copy before the clock: a freeze can outlast the wait with the reply already here.
+        if (live.Matches(r.expected,r.observe)) {
+            if (now-r.sent >= 8000) Stop("No matching copy in time.");
+            return;
+        }
         if (!live.Matches(r.expected,r.observe & ~(1u<<op.area)) || !r.reply.Matches(live.groups[op.area]))
             return Stop("Conflicting stake change.");
         r.pending = false;

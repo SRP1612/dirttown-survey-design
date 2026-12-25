@@ -2688,14 +2688,15 @@ static void TestGuestBakeObservedCopies() {
         CHECK(run.Observe(duplicate,initialPad,8,10)==R::Conflict);
         const Stake changed[]{{17,first,3,0},stakes[1]};
         CHECK(run.Observe(changed,initialPad,8,10)==R::Conflict);
-        CHECK(run.Observe(stakes,initialPad,17,10)==R::Unknown);
-        CHECK(run.Observe(stakes,initialPad,8,10)==R::Waiting);
-        CHECK(run.Observe(stakes,initialPad,9,10)==(initialPad ? R::Observed : R::Ready));
+        CHECK(run.Observe(one,initialPad,16,10)==R::Waiting);
+        CHECK(run.Observe(one,initialPad,17,10)==R::Unknown);    // no copy by the deadline
+        CHECK(run.Observe(stakes,initialPad,30,10)==R::Waiting);  // a frame after a freeze: the copy is here
+        CHECK(run.Observe(stakes,initialPad,31,10)==(initialPad ? R::Observed : R::Ready));
         if (!initialPad) {
             run.Submitted(10);
             CHECK(run.Observe(stakes,false,11,10)==R::Waiting);
-            CHECK(run.Observe(stakes,true,20,10)==R::Unknown);
-            CHECK(run.Observe(stakes,true,12,10)==R::Observed);
+            CHECK(run.Observe(stakes,false,20,10)==R::Unknown);
+            CHECK(run.Observe(stakes,true,30,10)==R::Observed);
         }
     }
 }
