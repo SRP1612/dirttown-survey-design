@@ -77,11 +77,11 @@ def gallery(version, description, *, preserve_art=False):
         digest.update(b"express:preserve-art")
     digest.update(selection.encode("utf8"))
 
-    def source(name):
+    def source(name, folder=images):
         if not isinstance(name, str) or not re.fullmatch(r"[\w-]+\.(?:jpe?g|png|gif|webp)", name, re.I):
-            raise ValueError(f"Use a filename from docs/images: {name!r}")
-        file = images / name
-        if not file.is_file() or file.resolve().parent != images.resolve() or not file.stat().st_size:
+            raise ValueError(f"Use a filename from docs/{folder.name}: {name!r}")
+        file = folder / name
+        if not file.is_file() or file.resolve().parent != folder.resolve() or not file.stat().st_size:
             raise ValueError(f"Missing or invalid promotional image: {name}")
         fingerprint = sha256(file.read_bytes()).digest()
         digest.update(fingerprint)
@@ -105,9 +105,12 @@ def gallery(version, description, *, preserve_art=False):
     inline = re.findall(r"\[img\](.*?)\[/img\]", description, re.I)
     if not inline:
         raise ValueError("Include reviewed inline images in the Nexus description")
+    site = "https://srp1612.github.io/dirttown-survey-design/"
     for url in inline:
-        prefix = "https://srp1612.github.io/dirttown-survey-design/images/"
-        if not url.startswith(prefix):
+        if url.startswith(site + "images/"):
+            source(url.removeprefix(site + "images/"))
+        elif clip := re.fullmatch(re.escape(site) + r"media/(start-[a-z-]+\.gif)", url):
+            source(clip[1], policy.ROOT / "docs/media")
+        else:
             raise ValueError(f"Expected a site image in the Nexus description: {url}")
-        source(url[len(prefix):])
     return Gallery(version, pictures, thumb, digest.hexdigest()[:16], preserve_art)

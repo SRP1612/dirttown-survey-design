@@ -1,1 +1,1 @@
-Try placing stakes as a guest again, even when the host plays without S&D. Guest editing and trailer turns are experimental. Use 1.3.0.0 for public Dirt Town or the separate B033.6 beta for Steam staging4 build 27634278.
+Design a haul road solo. Bank bends, shape grades and track the road with your dozer, or bake it into wooden stakes everyone can use with Hold Grade. Only the designer needs S&D. Guest editing is experimental.
