@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 import time
+import tomllib
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -15,6 +16,16 @@ import playtest as pt
 
 
 class Playtest(unittest.TestCase):
+    def test_autodump_recording_shortcuts(self):
+        manifest = Path(__file__).resolve().parents[1] / "mod" / "mod.toml"
+        defaults = {s["name"]: s["default"] for s in tomllib.loads(manifest.read_text("utf8"))["setting"]}
+        self.assertEqual(defaults["zero stake road"], "Ctrl+F1")
+        self.assertEqual(defaults["cycle limiter"], "Alt+F5")
+        self.assertEqual(pt.SHORTCUTS["limiter-cycle"],
+                         ("cycle limiter", defaults["cycle limiter"], 0x74, False, False, True, "seat"))
+        for name, value in defaults.items():
+            self.assertFalse({"F7", "Ctrl+F7", "Alt+F7"}.intersection(str(value).split(" or ")), name)
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

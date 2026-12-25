@@ -54,7 +54,7 @@ For multi-selection, use `ctrl-click X Y WIDTH HEIGHT` to toggle one stick or `b
 | `add-point` | Alt+Insert | On foot, named save. Changes the design |
 | `bake-preview` | Ctrl+Num6 | On foot, named save, one road point selected |
 | `machine-list`, `machine-return` | Alt+V, Alt+Home | On foot or seated, parked. Return changes seats |
-| `limiter-cycle`, `limiter-toggle` | Alt+F7, Alt+T | Seated. Changes the saved limiter mode |
+| `limiter-cycle`, `limiter-toggle` | Alt+F5, Alt+T | Seated. Changes the saved limiter mode |
 | `slip-view`, `minimap-in`, `minimap-out` | Ctrl+Shift+Home, Ctrl+=, Ctrl+- | On foot or seated |
 
 The result is inconclusive unless the journal shows that one shortcut and no other. Limiter actions also check the mode, and a bake preview must leave Undo unchanged. The journal cannot show a clash with a game key, so check the image. The helper cannot click a machine list row or press Alt+Home twice quickly.

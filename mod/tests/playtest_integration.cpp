@@ -2473,7 +2473,7 @@ int wmain(int argc, wchar_t** argv) {
         values = {{"add point here","alt + p"}, {"cycle limiter","Alt+Y"}, {"toggle limiter","Alt+T"}};
         MovePointAndLimiterKeys(root);
         REQUIRE(values["add point here"]=="Alt+Insert" && CurrentKey("add point here")=="Alt+Ins");
-        REQUIRE(values["cycle limiter"]=="Alt+F7" && values["toggle limiter"]=="Alt+T");
+        REQUIRE(values["cycle limiter"]=="Alt+F5" && values["toggle limiter"]=="Alt+T");
         values["cycle limiter"]="Alt+Y";
         MovePointAndLimiterKeys(root);
         REQUIRE(values["cycle limiter"]=="Alt+Y"); // intentional rebind after migration
@@ -2481,10 +2481,26 @@ int wmain(int argc, wchar_t** argv) {
         MovePointAndLimiterKeys(root+"\\custom");
         REQUIRE(values["add point here"]=="Alt+P or F11" && values["cycle limiter"]=="none");
         values = {{"add point here","Alt+P"}, {"cycle limiter","Alt+Y"},
-                  {"show map","Alt+Insert"}, {"show keys","Alt+Shift+F7"}};
+                  {"show map","Alt+Insert"}, {"show keys","Alt+Shift+F5"}};
         MovePointAndLimiterKeys(root+"\\conflict");
-        REQUIRE(values["show map"]=="Alt+Insert" && values["show keys"]=="Alt+Shift+F7");
+        REQUIRE(values["show map"]=="Alt+Insert" && values["show keys"]=="Alt+Shift+F5");
         REQUIRE(values["add point here"]=="none" && values["cycle limiter"]=="none");
+        const auto beta = root+"\\beta";
+        MoveDefaultKeys(beta, "point_limiter_keys_moved.txt", {});
+        values = {{"zero stake road","ctrl + f7"}, {"cycle limiter","Alt+F7"}};
+        MovePointAndLimiterKeys(beta);
+        REQUIRE(values["zero stake road"]=="Ctrl+F1" && values["cycle limiter"]=="Alt+F5");
+        values["cycle limiter"]="Alt+F7";
+        MovePointAndLimiterKeys(beta);
+        REQUIRE(values["cycle limiter"]=="Alt+F7"); // intentional rebind after upgrade
+        values = {{"zero stake road","Ctrl+F7 or F11"}, {"cycle limiter","none"}};
+        MovePointAndLimiterKeys(root+"\\alternatives");
+        REQUIRE(values["zero stake road"]=="Ctrl+F7 or F11" && values["cycle limiter"]=="none");
+        values = {{"zero stake road","Ctrl+F7"}, {"cycle limiter","Alt+F7"},
+                  {"show map","Ctrl+Shift+F1"}, {"show keys","F11 or Alt+F5"}};
+        MovePointAndLimiterKeys(root+"\\taken");
+        REQUIRE(values["zero stake road"]=="none" && values["cycle limiter"]=="none");
+        REQUIRE(values["show map"]=="Ctrl+Shift+F1" && values["show keys"]=="F11 or Alt+F5");
         api = previous;
     }
     REQUIRE(TestTrackingNoTickGuard() == 0);

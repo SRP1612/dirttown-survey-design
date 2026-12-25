@@ -653,12 +653,12 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Change a shortcut
 
-[`keys.rebind`](checklist/controls.toml) · [Change keys](../docs/GUIDE.md#change-keys) · [settings_spec_test](../mod/tests/settings_spec_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
+[`keys.rebind`](checklist/controls.toml) · [Change keys](../docs/GUIDE.md#change-keys) · [settings_spec_test](../mod/tests/settings_spec_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** Open F1 > Change keys. Reassign the slip shortcut, save, reopen and test it. Cancel a second change and restore the original.
-- **Expect** The saved shortcut survives reopening. Cancel keeps it and the map remains accessible.
+- **Try** Open F1 > Change keys. Check the temporary road and limiter defaults on a fresh profile and after upgrading an old default profile. Reassign the slip shortcut, save, reopen and test it. Cancel a second change and restore the original.
+- **Expect** With no conflicting custom keys, the road shows Ctrl+F1 and the limiter cycle shows Alt+F5. Both F7 recording shortcuts are free. The saved shortcut survives reopening. Cancel keeps it and the map remains accessible.
 - **UI and guide capture** Capture the old and new keys before Save and the updated key card. In zh-CN and en, compare the same view. Show the current shortcut and reserved-key refusal. Compare the F1 list and Ctrl+End card after saving.
-- **Actions and defaults** `Rebind`
+- **Actions and defaults** `Rebind`, `zero stake road = Ctrl+F1`, `cycle limiter = Alt+F5`
 
 ## Machine
 
@@ -666,10 +666,10 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`machine.bucket`](checklist/field.toml) · [Excavator buckets](../docs/GUIDE.md#excavator-buckets) · [contour_control_test](../mod/tests/contour_control_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** In solo play lock a delivered digging bucket on a stock excavator. With Game Hold off, check the mount, re-enter and arm on an S&D road. Lower safely, unlock and relock. Repeat with a planing bucket. Compare Hard and Soft with the digging bucket centre over design and one tip outside. Disarm between trials. Then hold boom and stick together along a steep road grade and a flat road in Hard and Soft. While armed near grade, press Alt+T twice and Alt+F7 three times.
+- **Try** In solo play lock a delivered digging bucket on a stock excavator. With Game Hold off, check the mount, re-enter and arm on an S&D road. Lower safely, unlock and relock. Repeat with a planing bucket. Compare Hard and Soft with the digging bucket centre over design and one tip outside. Disarm between trials. Then hold boom and stick together along a steep road grade and a flat road in Hard and Soft. While armed near grade, press Alt+T twice and Alt+F5 three times.
 - **Expect** The original and delivered stock digging buckets offer the same limiter. Detaching releases it. A new mount needs a fresh start. Unverified tools cannot arm braking. Hard can retain partial braking at the edge. Soft frees the controls outside. Neither mode blocks lifting or swinging away. Travel along the slope stays smooth without repeated stops. Off shows GUIDE and clearance with no braking. The bucket stays attached and the coupler stays locked. Each key changes the mode without arming or disarming, and the last braking mode survives a restart.
 - **UI and guide capture** Compare Ctrl+F5 attachment and support with F8 before and after the swap. Capture READY, then EDGE or OUTSIDE at matched positions without cutting input. Show LIMITER as OFF, SOFT and HARD on the slip.
-- **Actions and defaults** `calibrate vehicle = Ctrl+F5`, `follow curves = Ctrl+T`, `excavator limiter = hard`, `excavator limiter resume = hard`, `toggle limiter = Alt+T`, `cycle limiter = Alt+F7`
+- **Actions and defaults** `calibrate vehicle = Ctrl+F5`, `follow curves = Ctrl+T`, `excavator limiter = hard`, `excavator limiter resume = hard`, `toggle limiter = Alt+T`, `cycle limiter = Alt+F5`
 
 ### Record, cancel and save tool ranges
 
@@ -831,7 +831,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Try** In a disposable supported solo dozer fixture with empty groups, map closed, S&D points and Game Hold off, toggle the temporary road on and off.
 - **Expect** The temporary banked road disappears on the second toggle. No game stakes are planted.
 - **UI and guide capture** Show the temporary target and empty group counts before and after.
-- **Actions and defaults** `zero stake road = Ctrl+F7`
+- **Actions and defaults** `zero stake road = Ctrl+F1`
 
 ### Arm and release tracking
 

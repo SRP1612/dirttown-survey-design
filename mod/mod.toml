@@ -332,7 +332,7 @@ help = "In solo play, switch between S&D points and your configured design. The 
 
 [[setting]]
 name = "zero stake road"
-default = "Ctrl+F7"
+default = "Ctrl+F1"
 help = "Experimental solo test. Create/remove a temporary banked road at your blade with all stake groups empty. Use the follow curves shortcut to engage independent tracking."
 
 [[setting]]
@@ -377,7 +377,7 @@ help = "Switch the bucket limiter between Off and your last braking mode (Hard o
 
 [[setting]]
 name = "cycle limiter"
-default = "Alt+F7"
+default = "Alt+F5"
 help = "Cycle the bucket limiter through Off, Soft and Hard. Tracking stays as it is."
 
 [[setting]]

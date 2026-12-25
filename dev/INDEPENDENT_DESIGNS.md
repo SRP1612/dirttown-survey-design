@@ -37,7 +37,7 @@ The radial menu, [explicit road forks](JUNCTIONS.md), contour pilot, road widths
 
 **Road-to-pad joins** use v5. The link stores the endpoint point ID, pad element ID, length and slope limit. The projection and vehicle use the same fitted surface. The original point heights survive detach. See [the fitting rules](JUNCTIONS.md) and [focused checks](TESTING.md#release-1000-check).
 
-**Native coexistence** is experimental. The initial Flower Hill result above used game Hold Grade. The independent controller needs a fresh vehicle test. It ignores game stake groups, Nearest, game bank settings and grade offset. A native hold blocks engagement and takes priority during tracking. The Ctrl+F7 demonstration still requires an empty site.
+**Native coexistence** is experimental. The initial Flower Hill result above used game Hold Grade. The independent controller needs a fresh vehicle test. It ignores game stake groups, Nearest, game bank settings and grade offset. A native hold blocks engagement and takes priority during tracking. The Ctrl+F1 demonstration still requires an empty site.
 
 On public build 25c710534b58, `contour_control.h` samples an immutable road and any explicit fork or pad join at the blade centre and both tips. The stock dozer receives lift and tilt inputs at its hydraulic step. The supported D11 receives step-local engagement, lock and error responses for its script. Neither path writes the game hold flag. The live mod leaves the game selector, height refresh, readout and grid alone. Unsupported builds and machines decline engagement.
 
@@ -47,7 +47,7 @@ This implements the authoring and road pilot portions of steps 1 and 2. The mode
 
 ### Test drive
 
-1. Use a solo test save. Close the map. Turn off the Ctrl+F7 demonstration if it is active. Press **Ctrl+F6** to enter S&D points. Use **Ctrl+M** to open the map. Verify the status says S&D points. Existing native stakes stay in the game.
+1. Use a solo test save. Close the map. Turn off the Ctrl+F1 demonstration if it is active. Press **Ctrl+F6** to enter S&D points. Use **Ctrl+M** to open the map. Verify the status says S&D points. Existing native stakes stay in the game.
 2. Draw a new road with three points and a broad turn. Select a free slot for a pad or a second road. Use **Place point** and Shift+click a visible point to copy its X, Z and elevation. Shift+drag also snaps onto a point or curve ring. The two points retain distinct IDs. Turn placement off and click the shared position to cycle through visible points.
 3. Try moving, raising and deleting a point, then **Ctrl+Z** and **Ctrl+Y**. Edit a bend radius, bank and grade transition. Check the map, world and proposed surface. **Ctrl+I** cycles world detail. Lines only omits point markers.
 4. With road curves enabled and a road point selected, use **Bake bank** or **Ctrl+Numpad6**. A separate read-only pad occupies a free slot. Inspect the inside bend for a shortcut line and check its proposed footprint with the original road hidden. Clear the pad and rebake to update it. Loops, folds and self-intersections are refused. Ordinary hand-drawn pads still use a convex hull.

@@ -88,7 +88,8 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(api.Setting("survey_design", "show keys", setting, sizeof setting) && !strcmp(setting, "Ctrl+End"));
     CHECK(api.Setting("survey_design", "minimap lines", setting, sizeof setting) && !strcmp(setting, "on"));
     CHECK(api.KeyName("survey_design", "add point here", setting, sizeof setting) && !strcmp(setting, "Alt+Ins"));
-    CHECK(api.KeyName("survey_design", "cycle limiter", setting, sizeof setting) && !strcmp(setting, "Alt+F7"));
+    CHECK(api.KeyName("survey_design", "cycle limiter", setting, sizeof setting) && !strcmp(setting, "Alt+F5"));
+    CHECK(api.KeyName("survey_design", "zero stake road", setting, sizeof setting) && !strcmp(setting, "Ctrl+F1"));
     CHECK(api.KeyName("survey_design", "cycle slip", setting, sizeof setting) && !strcmp(setting, "Ctrl+Shift+Home"));
     CHECK(api.KeyName("survey_design", "show map", setting, sizeof setting) && !strcmp(setting, "Alt+M"));
     CHECK(!api.KeyName("survey_design", "area survey", setting, sizeof setting) && !*setting);

@@ -78,13 +78,13 @@ tests = ["mod/tests/mapview_test.cpp"]
 [[case]]
 id = "keys.rebind"
 title = "Change a shortcut"
-example = "Open F1 > Change keys. Reassign the slip shortcut, save, reopen and test it. Cancel a second change and restore the original."
-expect = "The saved shortcut survives reopening. Cancel keeps it and the map remains accessible."
+example = "Open F1 > Change keys. Check the temporary road and limiter defaults on a fresh profile and after upgrading an old default profile. Reassign the slip shortcut, save, reopen and test it. Cancel a second change and restore the original."
+expect = "With no conflicting custom keys, the road shows Ctrl+F1 and the limiter cycle shows Alt+F5. Both F7 recording shortcuts are free. The saved shortcut survives reopening. Cancel keeps it and the map remains accessible."
 ui = "Capture the old and new keys before Save and the updated key card. In zh-CN and en, compare the same view. Show the current shortcut and reserved-key refusal. Compare the F1 list and Ctrl+End card after saving."
 guide = "Change keys"
 events = ["Rebind"]
-settings = []
-tests = ["mod/tests/settings_spec_test.cpp","mod/tests/mapview_test.cpp"]
+settings = ["zero stake road", "cycle limiter"]
+tests = ["mod/tests/settings_spec_test.cpp","mod/tests/mapview_test.cpp","mod/tests/playtest_integration.cpp"]
 
 [[case]]
 id = "keys.radial"

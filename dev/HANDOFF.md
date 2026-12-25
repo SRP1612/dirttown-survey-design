@@ -1,5 +1,9 @@
 # Survey and Design handoff · 24 December 2026
 
+## AutoDump shortcuts (unreleased)
+
+DT-0385 moves the temporary road to Ctrl+F1 and the limiter cycle to Alt+F5. Use the matching playtest helper for this checkout. B033.16 and B033.17 still use the previous defaults. Verify the upgrade in both editions and check that AutoDump recording stays idle before claiming live compatibility.
+
 ## Vehicle scan and automatic calibration awaiting live checks
 
 Branch `feature/auto-calibrate`, from `f6fbeca`. Not merged, packaged or installed. Merge into the next owner beta after review.

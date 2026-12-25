@@ -296,7 +296,7 @@ struct Run {
     bank::Surface road;
     std::shared_ptr<const junction::Network> fork;
     double tipAllowance = 0;
-    bool project = false; // Ctrl+F7 still requires a completely empty site.
+    bool project = false; // Ctrl+F1 still requires a completely empty site.
     std::shared_ptr<const junction::PadTransition> pad;
     double workingOffset = 0; // immutable vertical translation for this armed pass
     bool Ready() const { return SiteReady(site,project); }

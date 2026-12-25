@@ -8934,6 +8934,10 @@ static void MovePointAndLimiterKeys(const std::string& root) {
     MoveDefaultKeys(root, "point_limiter_keys_moved.txt", {
         {"add point here", "Alt+P", true}, {"cycle limiter", "Alt+Y", true}
     });
+    // AutoDump records routes on both F7 chords. Older betas already wrote the first marker.
+    MoveDefaultKeys(root, "autodump_keys_moved.txt", {
+        {"zero stake road", "Ctrl+F7", true}, {"cycle limiter", "Alt+F7", true}
+    });
 }
 
 static void ApplySetting(const std::string& name, const std::string& value) {
