@@ -124,6 +124,12 @@ int main() {
         closer = true;
         HandleMinimapKeys(false,false,true,slip.minimapZoom);
         REQUIRE(slip.minimapZoom.Current().widthM == 50);
+        minimap::Zoom outer;
+        for (int width : {200,400,1000,2000,2000}) {
+            farther = true;
+            HandleMinimapKeys(false,false,true,outer);
+            REQUIRE(!farther && outer.Current().widthM == width);
+        }
         slip.on = false;
         HandleSlipKeys(true,true,slip.on,slip.mode);
         REQUIRE(!slip.on && !cycle && !toggle && !card && !g_keysCard && slip.mode == SlipMode::Full);
@@ -335,6 +341,43 @@ int main() {
         g_minimapLines = true;
         slip.have = false;
         REQUIRE(!hasPad());
+        {   // Other machines on the minimap: symbols at every width, names up to 400 m.
+            vehicle_markers::Snapshot live;
+            vehicle_markers::Machine m;
+            vehicle_markers::Identify("dozer",m); m.x = 20; m.z = 10;
+            live.others.push_back(m);
+            auto vertices = [&](const vehicle_markers::Snapshot* v, int width, float k) {
+                paper::g_k = k;
+                minimap::Zoom zoom;
+                while (zoom.Current().widthM < width) zoom.Step(false,true);
+                ImGui::NewFrame();
+                ImGui::SetNextWindowSize({270*k,300*k});
+                ImGui::Begin("##minimap_fleet");
+                auto* dl = ImGui::GetWindowDrawList();
+                const int before = dl->VtxBuffer.Size;
+                minimap::Draw(dl,218,{true,0,0,true,0},zoom.Current(),false,nullptr,g_align,g_map.mapHide,true,v);
+                const int drawn = dl->VtxBuffer.Size-before;
+                ImGui::End();
+                ImGui::Render();
+                paper::g_k = 1;
+                return drawn;
+            };
+            for (float k : {1.f,4/3.f,2.f}) {
+                const int named = vertices(&live,100,k)-vertices(nullptr,100,k);
+                const int wide = vertices(&live,1000,k)-vertices(nullptr,1000,k);
+                REQUIRE(named > wide && wide > 0); // 20 m away touches the arrow at 1 km and keeps its symbol under it
+                live.seated = true;
+                REQUIRE(vertices(&live,1000,k)-vertices(nullptr,1000,k) == wide);
+                live.others[0].kind = vehicle_markers::Kind::Named; // could be the seated mod machine's own bucket
+                REQUIRE(vertices(&live,1000,k) == vertices(nullptr,1000,k));
+                live.others[0].kind = vehicle_markers::Kind::Dozer;
+                live.seated = false;
+                live.others[0].x = 300;
+                const int symbol = vertices(&live,1000,k)-vertices(nullptr,1000,k);
+                REQUIRE(symbol > 0 && symbol < named && vertices(&live,100,k) == vertices(nullptr,100,k));
+                live.others[0].x = 20;
+            }
+        }
         puts("PASS survey slip layouts, map visibility, missing position and independent minimap lines");
     }
     g_proj = proj::Build(g_design, {}, 1);

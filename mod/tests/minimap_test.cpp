@@ -15,14 +15,14 @@ int main() {
         zoom.Step(true, false);
         assert(zoom.Current().widthM == width);
     }
-    for (int width : {25, 50, 100, 200, 400, 400}) {
+    for (int width : {25, 50, 100, 200, 400, 1000, 2000, 2000}) {
         zoom.Step(true, true);
         zoom.Step(false, false);
         const auto scale = zoom.Current();
         assert(scale.widthM == width);
         for (bool feet : {false, true}) {
             const auto cells = width / scale.GridMetres(feet);
-            assert(cells >= 6 && cells <= 13);
+            assert(cells >= 6 && cells <= 13.2);
         }
         zoom.Step(false, true);
     }

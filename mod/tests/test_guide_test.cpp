@@ -107,6 +107,51 @@ int main() {
         const auto words = BreakFit("game's straight lines", 12, chars);
         assert(words.size() == 3 && words[0] == "game's" && words[1] == "straight" && words[2] == "lines");
     }
+    // DT-0003: "yd" and its superscript three landed on separate lines of the Chinese slip.
+    {
+        auto glyphs = [](const std::string& t) {
+            size_t n = 0;
+            for (unsigned char c : t) n += (c & 0xc0) != 0x80;
+            return float(n);
+        };
+        const auto plain = [](std::string t) { std::erase(t, ' '); return t; };
+        const std::string cut = "\xe6\x8c\x96\xe6\x96\xb9", fill = "\xe5\xa1\xab\xe6\x96\xb9";
+        const std::string stop = "\xe3\x80\x82", open = "\xef\xbc\x88", close = "\xef\xbc\x89";
+        int split = 0;
+        for (const std::string unit : {"m\xc2\xb3", "yd\xc2\xb3", "m\xc2\xb2", "ft\xc2\xb2", "t/m\xc2\xb3"}) {
+            const std::string value = "5978.1 " + unit;
+            for (const std::string& text : {
+                    cut + " 12345.6 / " + fill + " " + value, fill + value + stop, cut + open + value + close + stop,
+                    cut + open + unit + close, "cut 12345.6 / fill " + value, value + " short", value, unit,
+                    open + value + close, open + unit + close}) {   // the last two: full-width text without Han
+                for (int width = 1; width <= 48; ++width) {
+                    std::string joined;
+                    bool whole = false, together = false;
+                    for (const auto& line : BreakFit(text, float(width), glyphs)) {
+                        joined += line;
+                        whole |= line.find(unit) != std::string::npos;
+                        together |= line.find(value) != std::string::npos;
+                    }
+                    assert(plain(joined) == plain(text));   // only spaces at the breaks may go
+                    // The value stays with its unit once both, and any punctuation around them, fit on a line.
+                    const bool fits = text.find(value) != std::string::npos && width >= glyphs(open + value + close + stop);
+                    if (!whole || (fits && !together)) {
+                        if (++split <= 12) std::fprintf(stderr, "split at width %d: %s\n", width, text.c_str());
+                    }
+                }
+            }
+        }
+        if (split) std::fprintf(stderr, "%d wraps split a unit\n", split);
+        assert(split == 0);
+        // Too narrow for both: break at the space, so the pair never makes a line wider than its longest part.
+        const std::string yards = "yd\xc2\xb3";
+        assert((BreakFit(fill + " 5978.1 " + yards, 9, glyphs) == std::vector<std::string>{fill + " 5978.1", yards}));
+        assert((BreakFit(fill + " 5978.1 " + yards, 10, glyphs) == std::vector<std::string>{fill, "5978.1 " + yards}));
+        assert((BreakFit("fill 5978.1 " + yards, 9, glyphs) == std::vector<std::string>{"fill", "5978.1", yards}));
+        assert((BreakFit("fill 5978.1 " + yards, 11, glyphs) == std::vector<std::string>{"fill", "5978.1 " + yards}));
+        // Closing punctuation counts towards the fit.
+        assert((BreakFit(fill + "5978.1 " + yards + stop, 10, glyphs) == std::vector<std::string>{fill + "5978.1", yards + stop}));
+    }
     std::puts("test_guide_test: ok");
     return 0;
 }

@@ -17,7 +17,7 @@ sys.path.insert(0, str(MOD))
 from native_build import FLAGS, imgui
 import locales
 
-UI = ("mapview_test", "world_mesh_test", "map_draw_perf_test")
+UI = ("mapview_test", "world_mesh_test", "map_draw_perf_test", "road_sides_test")
 # These measure elapsed time. Keep every other test and compiler out of their way.
 TIMED = ("evidence_test", "map_perf_test", "map_draw_perf_test")
 # The longest map cases. Starting them first evens out the workers. Order never affects coverage.

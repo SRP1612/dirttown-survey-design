@@ -179,12 +179,7 @@ inline bool readHooked = false;
 inline void InitGradeControl(const MLApi* ml, const char* mod) {
     if (!dtg::g_b || !ml->game || !ml->Controlled) return;
     if (dtg::g_b != &dtg::kPublic) return;
-    constexpr uint32_t action = 0xD2C1C0;
-    if (dtg::Is(0xD2BDB0, kFnPat[5]) &&
-        dtg::Is(action, "4883ec384989c883b9605b0100020f857c000000") &&
-        dtg::Is(0xD2C236, "80baec0500000075214c89c14883c438e965fbffff") &&
-        dtg::Is(0xD2C260, "31c0c682ec05000000"))
-        toggleGrade = (ToggleFn)(ml->game + action);
+    toggleGrade = grade_vehicle::VerifiedToggle();
     ml->Log(mod, "STD Hold grade action: %s", toggleGrade ? "verified" : "unavailable, use in-game control");
 }
 

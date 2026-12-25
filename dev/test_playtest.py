@@ -473,6 +473,141 @@ class Playtest(unittest.TestCase):
             move.assert_not_called()
             self.assertEqual(u.keybd_event.call_args.args[2], 2)
 
+    def shortcut_row(self, action):
+        where = pt.SHORTCUTS[action][-1]
+        return dict(self.rows[-1], solo=True, save_solo=True, restore_pending=False, independent=False,
+                    machine_detected=where == "seat", map_open=False, site="flat",
+                    save="flat_1" if where == "foot" else "", draw_tool=0, draft_points=0,
+                    grade_sticks_equipped=False, radial=dict(open=False), undo_depth=2, selected="Red road 1/3",
+                    tracking=dict(enabled=False, following=False, native_hold=False),
+                    settings={"excavator limiter": "hard"},
+                    bindings={v[0]: v[1] for k, v in pt.SHORTCUTS.items() if k not in pt.UNRECORDED})
+
+    def settings(self, text):
+        self.enterContext(patch.object(pt.ev, "GAME", self.root))
+        path = self.root / "mod_configs/survey_design.ini"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_shortcut_guards(self):
+        good = "# choose machine = Alt+X\nchoose machine = Alt+V\nreturn to machine = Alt+Home\n"
+        path = self.settings(good)
+        for action, (name, label, *_, where) in pt.SHORTCUTS.items():
+            row = self.shortcut_row(action)
+            pt.validate_scene([row], action, 2)
+            bad = [dict(solo=None), dict(save_solo=False), dict(restore_pending=True), dict(site=""), dict(site="site"),
+                   dict(map_open=True), dict(edit=True), dict(draw_tool=1), dict(draft_points=1), dict(unix_ms=0),
+                   dict(grade_sticks_equipped=True), dict(radial=dict(open=True)), dict(radial={}), dict(tracking={}),
+                   dict(machine_detected=None), dict(bindings=dict(row["bindings"], other=label))]
+            bad += [dict(tracking=dict(row["tracking"], **{k: True})) for k in row["tracking"]]
+            if action not in pt.UNRECORDED:
+                bad += [dict(bindings={}), dict(bindings=dict(row["bindings"], **{name: "Alt+P"}))]
+            if where != "either":
+                bad.append(dict(machine_detected=not row["machine_detected"]))
+            if where == "foot":
+                bad.append(dict(save=""))
+            if where == "seat":
+                bad.append(dict(settings={}))
+            if action == "bake-preview":
+                bad.append(dict(selected=""))
+            for change in bad:
+                with self.subTest(action=action, change=change), self.assertRaises(ValueError):
+                    pt.validate_scene([dict(row, **change)], action, 2)
+            with self.subTest(action=action), self.assertRaises(ValueError):
+                pt.validate_scene([row], action, 1)
+            with self.subTest(action=action), self.assertRaises(ValueError):
+                pt.validate_scene([row, dict(seq=3, event="debug_input")], action, 2)
+            if where == "either":
+                pt.validate_scene([dict(row, machine_detected=True)], action, 2)
+        for action in pt.UNRECORDED:
+            for text in ("", good + good, good.replace("Alt+V", "Alt+X").replace("Alt+Home", "Alt+X"), None):
+                path.unlink(missing_ok=True) if text is None else path.write_text(text, encoding="utf-8")
+                with self.subTest(action=action, text=text), self.assertRaises(ValueError):
+                    pt.validate_scene([self.shortcut_row(action)], action, 2)
+
+    def test_refused_shortcut_sends_no_input(self):
+        send = self.mock_controller()
+        for action in pt.SHORTCUTS:
+            self.rows = [dict(self.rows[0], event="debug_start", bookmark="Alt+End"),
+                         dict(self.shortcut_row(action), map_open=True)]
+            self.write_records()
+            with self.subTest(action=action), self.assertRaises(ValueError):
+                pt.live(self.session, action, [], 2)
+        send.assert_not_called()
+
+    def test_shortcut_keys_release_and_respect_focus(self):
+        for action, (_, _, vk, ctrl, shift, alt, _) in pt.SHORTCUTS.items():
+            mods = [17] * ctrl + [16] * shift + [18] * alt
+            with self.subTest(action=action), patch.object(pt.ct, "windll", create=True) as dll, \
+                    patch.object(pt.time, "sleep") as sleep, patch.object(pt, "foreground") as focus:
+                u = dll.user32
+                u.GetKeyState.return_value = 1
+                u.GetAsyncKeyState.return_value = 0
+                pt.shortcut_probe(456, action)
+                extended = vk in (0x24, 0x2D)
+                keys = [(c.args[0], c.args[2]) for c in u.keybd_event.call_args_list]
+                self.assertEqual(keys, [(m, 0) for m in mods] + [(vk, int(extended)), (vk, 2 + extended)]
+                                 + [(m, 2) for m in reversed(mods)])
+                u.keybd_event.reset_mock()
+                sleep.side_effect = RuntimeError("interrupted")
+                with self.assertRaises(RuntimeError):
+                    pt.shortcut_probe(456, action)
+                self.assertEqual({c.args[0] for c in u.keybd_event.call_args_list if c.args[2] & 2}, {vk, *mods})
+                u.keybd_event.reset_mock()
+                u.GetAsyncKeyState.return_value = 0x8000
+                with self.assertRaises(ValueError):
+                    pt.shortcut_probe(456, action)
+                u.GetAsyncKeyState.return_value = 0
+                focus.side_effect = ValueError("lost focus")
+                with self.assertRaises(ValueError):
+                    pt.shortcut_probe(456, action)
+                focus.side_effect = None
+                u.GetKeyState.return_value = 0
+                if action == "bake-preview":
+                    with self.assertRaises(ValueError):
+                        pt.shortcut_probe(456, action)
+                u.keybd_event.assert_not_called()
+
+    def test_shortcut_result_needs_one_matching_input_and_change(self):
+        def key(name, **change):
+            return dict(dict(event="debug_input", action=name, keyboard=True, controller=False), **change)
+        mark = key("debug bookmark")
+        for action, (name, *_) in pt.SHORTCUTS.items():
+            before = self.shortcut_row(action)
+            after = dict(before, settings={"excavator limiter": "off"})
+            self.assertTrue(pt.shortcut_result(action, before, after, [key(name), mark])["input_matches"])
+            for events in ([mark], [key(name), key(name)], [key("undo edit")], [key(name), key("undo edit")],
+                           [key(name, controller=True)], [key(name, keyboard=False)]):
+                with self.subTest(action=action, events=events):
+                    self.assertFalse(pt.shortcut_result(action, before, after, events)["input_matches"])
+        self.assertTrue(pt.shortcut_result("slip-view", {}, {}, [key("cycle slip"), key("show hud")])["input_matches"])
+        mode = lambda value: {"settings": {"excavator limiter": value}}
+        for action, old, new, ok in (("limiter-cycle", "off", "soft", True), ("limiter-cycle", "soft", "hard", True),
+                                     ("limiter-cycle", "hard", "off", True), ("limiter-cycle", "hard", "soft", False),
+                                     ("limiter-toggle", "off", "soft", True), ("limiter-toggle", "off", "hard", True),
+                                     ("limiter-toggle", "soft", "off", True), ("limiter-toggle", "soft", "hard", False),
+                                     ("limiter-toggle", "off", "off", False), ("limiter-cycle", None, "soft", False)):
+            with self.subTest(action=action, old=old, new=new):
+                self.assertIs(pt.shortcut_result(action, mode(old), mode(new), [])["result_matches"], ok)
+        self.assertTrue(pt.shortcut_result("bake-preview", dict(undo_depth=2), dict(undo_depth=2), [])["result_matches"])
+        self.assertFalse(pt.shortcut_result("bake-preview", dict(undo_depth=2), dict(undo_depth=3), [])["result_matches"])
+
+    def test_shortcut_bundle_keeps_evidence_but_flags_a_missed_key(self):
+        row = self.shortcut_row("minimap-in")
+        self.rows = [dict(row, seq=1, timestamp="2026-12-16T09:59:50"),
+                     dict(row, seq=2, event="debug_input", action="minimap zoom in", keyboard=True, controller=False),
+                     dict(row, seq=3)]
+        self.write_records()
+        with contextlib.redirect_stdout(io.StringIO()):
+            pt.bundle(self.session, 3, "minimap-in", 1)
+            self.rows[1]["action"] = "volumes"
+            self.write_records()
+            with self.assertRaisesRegex(ValueError, "Inconclusive"):
+                pt.bundle(self.session, 3, "minimap-in", 1)
+        saved = json.loads((self.root / self.session / "3/minimap-in.json").read_text())
+        self.assertFalse(saved["input_matches"])
+
     def test_selection_requires_open_map_and_edit_off(self):
         for action in ("ctrl-click", "box"):
             pt.validate_scene(self.rows, action, 2)

@@ -671,6 +671,8 @@ static void TestVehicle() {
     CHECK(r.Count(MapEvent::Vehicle) == 1 && r.log.back().area == 0);
     r.in.vehicle = nullptr; r.Clear(); r.Frame();
 
+    CHECK(r.st.lines && r.Button("Lines##ln") && !r.st.lines);
+    CHECK(r.Button("Lines##ln") && r.st.lines);
     CHECK(r.Button("Grades##gr"));                       // GRADES and a vehicle that can't make the bends: draws, reports nothing
     CHECK(r.st.grades);
     turn::Vehicle big = turn::Make("haul truck", 0, 0, 0, 0);
@@ -1141,7 +1143,25 @@ static void TestWindowedMapNotices() {
         CHECK(box.x >= r.st.canvasMin.x && box.z <= r.st.canvasMax.x);
         CHECK(box.y >= r.st.canvasMin.y && box.w <= r.st.canvasMax.y);
     }
+    auto apart = [](const ImVec4& p, const ImVec4& q) {
+        return q.z <= q.x || p.z <= q.x || p.x >= q.z || p.w <= q.y || p.y >= q.w;
+    };
+    // Results and recorder status both clear the legend and the lower toolbar.
+    r.in.recorderNotice = "S&D bookmark queued. Release keys for F8.";
+    for (float width : {736.f, 1100.f}) {
+        r.st.winSet = {840-(width-736),100,width,860};
+        r.Frame(3);
+        const auto a = r.st.noticeRect, b = r.st.recorderRect;
+        CHECK(a.z > a.x && b.z > b.x && apart(a,b));
+        for (const auto& box : {a,b}) {
+            CHECK(apart(box,r.st.legendBounds) && apart(box,r.st.panelRect));
+            CHECK(box.x >= r.st.canvasMin.x && box.z <= r.st.canvasMax.x && box.w <= r.st.canvasMax.y);
+        }
+    }
     r.in.notice = nullptr;
+    r.Frame();
+    CHECK(r.st.recorderRect.z > r.st.recorderRect.x && r.st.noticeRect.z == 0);
+    r.in.recorderNotice = nullptr;
     r.Frame();
     CHECK(!r.st.noticeDrawn);
 }
@@ -1998,7 +2018,8 @@ static void TestDraftHintGeometry() {
         if (GImGui->OpenPopupStack.Size > 0 && r.HoverIn(GImGui->OpenPopupStack.back().Window, "Bake bank##sprb")) {
             r.Button(0, true); r.Button(0, false); r.Frame(2);
         }
-        CHECK(r.Count(MapEvent::BakeBank) == 1 && !GImGui->OpenPopupStack.Size);
+        // Native stakes route this event through EditKeys to the same preview.
+        CHECK(r.Count(independent ? MapEvent::PreviewGameBake : MapEvent::BakeBank) == 1 && r.log.size() == 1 && !GImGui->OpenPopupStack.Size);
     }
     for (const ImVec2 display : {ImVec2(2560, 1440), ImVec2(1280, 720)})
         for (bool independent : {false, true}) for (int kind : {1, 2}) {
@@ -2462,7 +2483,9 @@ static void TestEarthworkReport() {
 static void TestAutoDivide() {
     Rig r; r.Left();
     r.in.padDestination=1;
-    CHECK(r.Button("###pads") && PressIn(r,Popup(),"Auto subdivide road"));
+    CHECK(r.Button("###pads") && !r.st.bakeHelp && PressIn(r,Popup(),"How baking works##bakeHelp") && r.st.bakeHelp && Popup());
+    CHECK(PressIn(r,Popup(),"How baking works##bakeHelp") && !r.st.bakeHelp);
+    CHECK(PressIn(r,Popup(),"Auto subdivide road"));
     CHECK(r.Count(MapEvent::BakeBank)==1 && r.log.back().autoDivide && !r.log.back().roadSection);
     r.Clear();
     r.in.independent=r.in.canSwitchSource=true;
@@ -2665,14 +2688,15 @@ static void TestGuestBakeObservedCopies() {
         CHECK(run.Observe(duplicate,initialPad,8,10)==R::Conflict);
         const Stake changed[]{{17,first,3,0},stakes[1]};
         CHECK(run.Observe(changed,initialPad,8,10)==R::Conflict);
-        CHECK(run.Observe(stakes,initialPad,17,10)==R::Unknown);
-        CHECK(run.Observe(stakes,initialPad,8,10)==R::Waiting);
-        CHECK(run.Observe(stakes,initialPad,9,10)==(initialPad ? R::Observed : R::Ready));
+        CHECK(run.Observe(one,initialPad,16,10)==R::Waiting);
+        CHECK(run.Observe(one,initialPad,17,10)==R::Unknown);    // no copy by the deadline
+        CHECK(run.Observe(stakes,initialPad,30,10)==R::Waiting);  // a frame after a freeze: the copy is here
+        CHECK(run.Observe(stakes,initialPad,31,10)==(initialPad ? R::Observed : R::Ready));
         if (!initialPad) {
             run.Submitted(10);
             CHECK(run.Observe(stakes,false,11,10)==R::Waiting);
-            CHECK(run.Observe(stakes,true,20,10)==R::Unknown);
-            CHECK(run.Observe(stakes,true,12,10)==R::Observed);
+            CHECK(run.Observe(stakes,false,20,10)==R::Unknown);
+            CHECK(run.Observe(stakes,true,30,10)==R::Observed);
         }
     }
 }
@@ -4381,6 +4405,37 @@ static void TestRoadWidthControls(bool project) {
     r.Press(ImGuiKey_Enter);
     CHECK(r.Count(MapEvent::WholeRoadWidth) == 1 && r.log.back().value == "3.048");
     readout::standard = false;
+    // One side of a leg. Both neighbours report left and right along the road, whichever end is selected.
+    r.in.segmentSides = [](int, uint32_t a, uint32_t b, double fallback) {
+        return a == 2 && b == 3 ? bank::SeenSides(3, 5) : a == 3 && b == 2 ? bank::SeenSides(5, 3) : bank::Width(fallback);
+    };
+    r.Frame(2);
+    auto clickSide = [&](int other, const char* label) {
+        ImGuiWindow* panel = Named("selpanel");
+        if (!panel) return false;
+        const int area = 0, selected = 2;
+        const ImGuiID id = ImHashStr(label, 0, ImHashData(&other, sizeof other,
+            ImHashData(&selected, sizeof selected, ImHashData(&area, sizeof area, panel->ID))));
+        for (float y = panel->Pos.y + 3; y < panel->Pos.y + panel->Size.y; y += 6)
+            for (float x = panel->Pos.x + 5; x < panel->Pos.x + panel->Size.x; x += 8) {
+                r.Move({x, y});
+                if (GImGui->HoveredId == id) { r.Click(0, {x, y}); return true; }
+            }
+        return false;
+    };
+    r.Clear();
+    CHECK(clickSide(3, "##right"));
+    CHECK(!strcmp(GImGui->InputTextState.GetText(), "5"));
+    ImGui::GetIO().AddInputCharactersUTF8("8"); r.Frame(2);
+    r.Press(ImGuiKey_Enter);
+    CHECK(r.Count(MapEvent::SegmentSides) == 1 && Near(r.log.back().x, 3) && Near(r.log.back().z, 8) &&
+          Same(r.log.back().refs, {{0, 2}, {0, 3}}));
+    r.Clear();
+    CHECK(clickSide(1, "##left"));
+    ImGui::GetIO().AddInputCharactersUTF8("2"); r.Frame(2);
+    r.Press(ImGuiKey_Enter);
+    CHECK(r.Count(MapEvent::SegmentSides) == 1 && Near(r.log.back().x, 2) && Near(r.log.back().z, 4) &&
+          Same(r.log.back().refs, {{0, 1}, {0, 2}}));
 }
 
 // the CHECK panel: findings listed by severity; a click selects the sticks the finding names
@@ -5587,7 +5642,7 @@ static void TestKeybindsPanel() {
     CHECK(nativeText.find("EDIT STICKS") != std::string::npos && nativeText.find("snap onto a ring") != std::string::npos);
     CHECK(nativeText.find("SHARE & MP") != std::string::npos && nativeText.find("export / share file") != std::string::npos);
     CHECK(projectText.find("EDIT POINTS") != std::string::npos && projectText.find("POINTS & PICKING") != std::string::npos);
-    CHECK(projectText.find("next element") != std::string::npos && projectText.find("bake bank to a pad") != std::string::npos);
+    CHECK(projectText.find("next element") != std::string::npos && projectText.find("preview a road bake") != std::string::npos);
     CHECK(projectText.find("EDIT STICKS") == std::string::npos && projectText.find("snap onto a ring") != std::string::npos);
     CHECK(projectText.find("export S&D project and CAD") != std::string::npos && projectText.find("add a shared design") != std::string::npos);
     CHECK(projectText.find("SHARE & MP") == std::string::npos && projectText.find("export / share file") == std::string::npos);
@@ -6691,10 +6746,118 @@ static void TestClipEdge() {
     CHECK(!mapview::ClipEdge(p, q, {0, 0}, {10, 10}));
 }
 
+static void TestFleetMarkers() {
+    using namespace vehicle_markers;
+    Rig r;
+    Snapshot fleet;
+    auto put = [&](double x, double z, const char* id) {
+        Machine m; Identify(id, m); m.x = x; m.z = z; fleet.others.push_back(m);
+    };
+    // on a stick, beside it, in a tight cluster, unnamed, and out of view
+    put(20, 0, "dozer"); put(23, 1, "large_loader_2"); put(24, 1, "delivered_volvo_l350h"); put(24, 1.2, "hauler");
+    put(0, 10, ""); put(5000, 0, "truck");
+    auto vertices = [&] { r.Frame(2); int n = 0; for (auto* w : GImGui->Windows) n += w->DrawList->VtxBuffer.Size; return n; };
+    const int bare = vertices();
+    r.in.liveVehicles = &fleet;
+    const int marked = vertices();
+    CHECK(marked > bare);
+    r.st.annotationOpacity = 0;
+    r.in.liveVehicles = nullptr;
+    const int faded = vertices();
+    r.in.liveVehicles = &fleet;
+    CHECK(vertices() == faded);
+    r.st.annotationOpacity = 1;
+
+    // The stick under a machine is still the thing a click finds, and nothing else changes.
+    r.Clear();
+    r.Click(0, r.Px(20, 0));
+    CHECK(r.hit == 1);
+    r.Clear();
+    r.Click(0, r.Px(0, 10));
+    CHECK(r.hit < 0);
+
+    // Placement at three paper scales, including the cluster.
+    r.Frame();
+    ImGui::NewFrame();
+    ImGui::Begin("##fleet");
+    for (float k : {1.f, 4/3.f, 2.f}) for (double ppm : {0.1, 1., 10., 40.}) {
+        paper::g_k = k;
+        const ImVec2 a(0, 0), b(1000*k, 700*k);
+        const mapview::Proj P{20, 0, ppm, ImVec2(500*k, 350*k)};
+        Visible seen;
+        Gather(fleet, P, a, b, nullptr, k, seen);
+        int stood = seen.count;
+        for (int i = 0; i < seen.count; ++i) stood += seen.marks[i].more;
+        CHECK(stood == (ppm == .1 ? 6 : 5) || ppm == 40.);  // merged, never lost
+        CHECK(ppm > 1 || seen.count <= 3);
+        const ImVec2 stick = P(20, 0);
+        std::vector<ImVec4> avoid{Around(stick, 8*k, 8*k), {stick.x + 8*k, stick.y - 17*k, stick.x + 30*k, stick.y - 2*k}};
+        const auto before = avoid;
+        std::vector<ImVec4> labels;
+        DrawLabels(seen, a, b, k, paper::kSmall, avoid, [&](ImVec2 p, const char* s) {
+            const ImVec2 ts = ImGui::CalcTextSize(s);
+            labels.push_back({p.x, p.y, p.x + ts.x, p.y + ts.y});
+        });
+        CHECK(!labels.empty() && avoid.size() == before.size());
+        for (size_t i = 0; i < labels.size(); ++i) {
+            const auto& l = labels[i];
+            CHECK(l.x >= a.x && l.y >= a.y && l.z <= b.x && l.w <= b.y);
+            for (const auto& o : before) CHECK(!Hits(l, o));
+            for (size_t j = 0; j < i; ++j) CHECK(!Hits(l, labels[j]));
+            for (int j = 0; j < seen.count; ++j)
+                CHECK(!Hits(l, Around(ImVec2(float(seen.marks[j].x), float(seen.marks[j].y)), kHalfW*k, kHalfH*k)));
+        }
+    }
+    paper::g_k = 1;
+    ImGui::End();
+    ImGui::Render();
+
+    // A machine spawned beside the player, zoomed right out: drawn once, on foot and seated. A mod's own bucket or
+    // blade stays off the seated machine, and mod machines are drawn like the rest on foot.
+    {
+        const mapview::Proj P{0, 0, .5, ImVec2(500, 350)};
+        const ImVec2 me = P(0, 0);
+        Snapshot beside;
+        for (const char* id : {"dozer", "my_bucket"}) { Machine m; Identify(id, m); m.x = beside.others.empty() ? 6 : -60; beside.others.push_back(m); }
+        auto count = [&] { Visible seen; Gather(beside, P, ImVec2(0, 0), ImVec2(1000, 700), &me, 1, seen); return seen.count; };
+        CHECK(count() == 2);
+        beside.others[1].x = -6;
+        beside.seated = true;
+        CHECK(count() == 1);
+        beside.others[0].x = -100;
+        beside.seated = false;
+        CHECK(count() == 2);
+    }
+    // Seated with no known heading: still a vehicle symbol, not a dot.
+    r.in.have = true;
+    fleet.seated = true; fleet.directed = false;
+    r.Frame();
+    auto reds = [&](ImVec2 at) {
+        float most = 0;
+        for (auto* w : GImGui->Windows) for (const auto& v : w->DrawList->VtxBuffer)
+            if (v.col == paper::kRed && std::abs(v.pos.x - at.x) < 12 && std::abs(v.pos.y - at.y) < 12) most = std::max(most, std::abs(v.pos.y - at.y));
+        return most;
+    };
+    CHECK(reds(r.Px(r.in.px, r.in.pz)) > 8);                  // the old dot reached 6
+    fleet.seated = false;
+
+    const Visible::Mark lone{0, 0, &fleet.others[0], 0}, group{0, 0, &fleet.others[1], 2}, modded{0, 0, &fleet.others[2], 0}, blank{0, 0, &fleet.others[4], 0};
+    CHECK(Name(lone, nullptr).text == "dozer" && Name(group, nullptr).text == "loader +2");
+    CHECK(Name(modded, nullptr).text == "volvo l350h" && Name(blank, nullptr).text == "machine");
+
+    // The wheel reaches both ends of the wider range and stops there.
+    r.Move(r.Mid());
+    for (int i = 0; i < 60; ++i) { ImGui::GetIO().AddMouseWheelEvent(0, -1); r.Frame(); }
+    CHECK(Near(r.st.ppm, .1));
+    for (int i = 0; i < 60; ++i) { ImGui::GetIO().AddMouseWheelEvent(0, 1); r.Frame(); }
+    CHECK(Near(r.st.ppm, 80));
+}
+
 struct Case { const char* name; void (*run)(); };
 #define CASE(f) {#f, f}
 // Every case builds its own Rig, so native_tests.py can run them in separate processes.
 static const Case kCases[] = {
+    CASE(TestFleetMarkers),
     CASE(TestRadialLayout),
     CASE(TestNearestProjectEnd),
     CASE(TestInsertOnClosingLeg),

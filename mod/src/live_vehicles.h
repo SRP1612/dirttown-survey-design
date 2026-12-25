@@ -24,11 +24,8 @@ inline bool Position(uintptr_t machine, Point& out) {
     return true;
 }
 inline bool Facing(uintptr_t machine, Snapshot& frame) {
-    if (!dtg::g_rot) return false;
-    alignas(16) float q[4]{};
-    __try { dtg::g_rot(q,machine); }
-    __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
-    return frame.Direction(q);
+    float f[3];
+    return dtg::MachineForward(machine,f) && frame.Direction(f[0],f[2]);
 }
 
 struct MapFleet {
@@ -67,7 +64,12 @@ struct MapFleet {
                 uintptr_t table = 0;
                 Point pos{};
                 if (!m || m == current || !dtg::Rd(m,&table) || !table || table == walkerTable) continue;
-                if (Position(m,pos)) frame.others.push_back(pos);
+                Machine found;
+                char id[224]{};
+                if (api->MachineName && api->MachineName(m,id,sizeof id) > 0) Identify(id,found);
+                if (found.kind == Kind::Tool || !Position(m,pos)) continue;
+                found.x = pos.x; found.z = pos.z;
+                frame.others.push_back(found);
             }
         }
         return &frame;

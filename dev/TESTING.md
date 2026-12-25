@@ -4,7 +4,7 @@
 
 These live checks are open. Express omits gameplay. Keep the public and staging builds separate.
 
-- With an unmodded public host and a guest running S&D, back up a disposable site. Stow Grade Sticks, select Game stakes in the guest's local view and disable Auto sync. Agree on a colour and place one stake. Compare position, height and count on both PCs, then reconnect and reload the host save. Check guest bake separately. If a move or a split stops partway, compare both sites before retrying. Preserve the original save.
+- With an unmodded public host and a guest running S&D, back up a disposable site. Stow Grade Sticks, select Game stakes in the guest's local view and disable Auto sync. Agree on a colour and place one stake. Compare position, height and count on both PCs, then reconnect and reload the host save. Check guest bake separately. If a move stops partway, check the named stake on both PCs, confirm guest editing stays off and reload before retrying. Try a guest split and confirm that it is refused with no stake changes. Preserve the original save.
 - For road.lowboy compare the inner tyre and deck corners with the preview on a level 20 m bend in both directions. Follow the [driving comparison](research/lowboy.md#pending-owner-tests-roadlowboy). Record the largest error. The playtest clip demonstrates radius changes only.
 
 For game updates and machine switching, see [loader checks and solo trials](LOADER_UPDATES.md).
@@ -63,7 +63,7 @@ Run `.\mod\tests\one_test.bat vehicle_catalog` to check revision changes, estima
 
 For a local comparison, run `.\mod\tests\build\vehicle_catalog_test.exe "path\to\workshop-mods"` with optional extra pack roots. It scans **every** subdirectory, assumes game build `8bc760ee0dcf` and prints a private JSON report. In game the current run log selects loaded packs. Keep offline results separate from [live checks](CHECKLIST.md#check-automatic-vehicle-profiles).
 
-## Offline Workshop vehicle suite
+## Offline vehicle suite
 
 Run from the checkout root with Python 3.11+ and Visual Studio C++ installed.
 Each command builds the probe against the current shared S&D headers. No game
@@ -75,6 +75,8 @@ launch, mod installation, subscription or DLL rebuild is involved.
 | `python -I dev/vehicle_suite.py --accept` | After review, rescan and save the current files and expected results as the baseline. |
 | `python -I dev/vehicle_suite.py --replay` | Exercise the accepted files without reading the live Workshop. Append a full baseline ID for an older run. |
 | `python -I dev/test_vehicle_suite.py` | Run regression tests using disposable definitions, independent of Steam. |
+
+Use `--manual-root "path\to\mods"` for a directory containing manually installed pack folders; repeat it for additional roots. Each pack keeps its source, and duplicate item IDs across sources remain unresolved. For a manual-only scan, supply an empty directory with `--workshop`. Missing referenced definitions or scripts fail collection; missing reviewed attachments are reported unresolved. Replay uses only frozen files.
 
 With multiple accounts, select one using `--workshop "path\to\workshop-mods"`
 and keep a separate `--store` directory per collection. The default is
@@ -91,7 +93,7 @@ A version or file change alone is informational. Changed results, unresolved
 IDs and failed scans return nonzero. Check the exit status because a failed
 collection can leave the last successful report in place.
 
-The suite treats installed format-2 Workshop item packs as loaded together.
+The suite treats collected format-2 Workshop and manual item packs as loaded together. The report also compares each item with the startup catalog scanner.
 It cannot confirm the actual loaded set, working edge, tool mount or lever
 response. Guidance is also the fallback for non-grading items. Use the
 [field cases](CHECKLIST.md#add-a-modded-vehicle-to-contour-tracking) for
@@ -100,6 +102,10 @@ in-game verification. The suite never writes a calibration profile.
 ## Machine Inspector
 
 Run `.\mod\tests\run_tests.bat machine_inspector_test` and `.\mod\tests\run_tests.bat calibration_test`. The inspector test also accepts a local replay with `.\mod\tests\build\machine_inspector_test.exe <machine-name> <dump.zip>`. Use the exact name from the seated section. Optionally append a vehicle definition path (or `-` to skip it) and a player bindings path to exercise control discovery. Keep real dumps and reports out of Git.
+
+For a recorded evidence review, run `mod\tests\build\machine_inspector_test.exe --compare <seated-name> <profile.sdcal> <pack-directory> <game-build> <dump.zip> [dump.zip ...]`. Build it first with the inspector test command above. The pack directory must contain the matching `mod.toml`, vehicle definition and referenced step script. Use only captures from the same seat and setup. The resolver verifies the pack revision and profile identity; the build is supplied by the operator and cannot be checked from `state.txt`. Attached tools are refused because their revision cannot be established from the dump. The profile is read only.
+
+The output compares saved lever-order endpoints with observed extrema, including reversed axes. A match allows 0.25 degrees or 0.005 metres of rounding and jitter; an end not visited means the dumps do not reach an endpoint. A reading beyond that tolerance is outside the saved range. Missing readings and invalid inputs return nonzero, as does an outside-range reading. Unsaved axes are not compared; midpoint rests are estimates, not observed poses. Select relevant dumps using the capture index and keep the results private. A profile always matches the sweep dumps it was built from. To check it independently, pass only dumps taken after the save, with the tool moved by hand or by tracking.
 
 - [ ] In solo play, open **Alt+I** in a truck without a selected design. Check that the inspector opens even when calibration has no tool to offer. An existing dump should leave the count at zero.
 - [ ] In a dozer, choose **Observe**. Check that the mouse returns to the cab. Take a rest sample with **F8**, move the blade manually, then take a second sample. Wait for the count after each press. Review with **Alt+I**. Compare the live edge to the last F8 readings and confirm no profile changed.

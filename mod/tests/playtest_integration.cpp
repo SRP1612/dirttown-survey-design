@@ -25,6 +25,108 @@ static void IgnoreLog(const char*, const char*, ...) {}
 // Fake colours need room for it, or that read returns whatever sits next on the stack.
 constexpr size_t kGameAreas = (0x448 + sizeof(float) + sizeof(Area) - 1) / sizeof(Area);
 
+// The cut / fill ribbon must stay on every visible part of the road as the view turns and, with the depth test on,
+// above ground still left to cut (DT-0306). Runs the real DrawBank against a stand-in ground. No renderer.
+static double g_ribbonGround = 10;
+static float RibbonGround(uintptr_t, float, float) { return float(g_ribbonGround); }
+static int TestRibbon() {
+    const auto oldGround = dtg::g_ground;
+    const auto oldWidth = g_roadWidth;
+    auto* oldContext = ImGui::GetCurrentContext();
+    auto* context = ImGui::CreateContext();
+    ImGui::SetCurrentContext(context);
+    auto& io = ImGui::GetIO();
+    io.IniFilename = nullptr; io.DisplaySize = {1920,1080};
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures | ImGuiBackendFlags_RendererHasVtxOffset;
+    ImGui::NewFrame();
+    dtg::g_ground = reinterpret_cast<decltype(dtg::g_ground)>(&RibbonGround);
+    g_roadWidth = 6;
+    stake::Feature road{"Road",false,{{0,0,10,1,1},{0,-40,10,2,2},{0,-80,10,3,3}},0};
+    const auto al = align::Build(road, 0, [](const stake::P&) { return 10.; }, 6);
+    const auto bs = bank::Make(al, 0, 20);
+    static uintptr_t site = 0x1000;
+    struct Tri { ImVec2 p[3]; };
+    auto draw = [&](const View& v, bool depth, std::vector<Tri>* tris, double* low, double* high, bool* red) {
+        ++site;                                                 // a new site starts with an empty ground cache
+        worlddepth::Builder b(v.e, 0, io.DisplaySize);
+        g_worldDepthBuild = depth ? &b : nullptr;
+        DrawBank(&b.list, v, site, bs, al, false, 0);
+        g_worldDepthBuild = nullptr;
+        *low = 1e9; *high = -1e9; *red = false;
+        for (int i = 0; i + 2 < b.list.IdxBuffer.Size; i += 3) {
+            const auto& first = b.list.VtxBuffer[b.list.IdxBuffer[i]];
+            if (first.col >> 24 != 55) continue;                // the fill, not its lines
+            Tri t;
+            for (int j = 0; j < 3; j++) {
+                const int at = b.list.IdxBuffer[i + j];
+                t.p[j] = b.list.VtxBuffer[at].pos;
+                if (depth) { const double y = b.tagged[at].xyz[1] + v.e[1]; *low = std::min(*low, y); *high = std::max(*high, y); }
+            }
+            *red |= (first.col & 255) > ((first.col >> 16) & 255);
+            tris->push_back(t);
+        }
+        return !depth || int(b.tagged.size()) == b.list.VtxBuffer.Size;
+    };
+    auto camera = [&](double x, double yaw, double fov) {
+        yaw *= 3.14159265358979 / 180;
+        const double pitch = -15 * 3.14159265358979 / 180;
+        View v{};
+        v.e[0] = x; v.e[1] = 13.5; v.e[2] = -20;
+        v.f[0] = std::sin(yaw) * std::cos(pitch); v.f[1] = std::sin(pitch); v.f[2] = -std::cos(yaw) * std::cos(pitch);
+        v.r[0] = std::cos(yaw); v.r[2] = std::sin(yaw);
+        v.u[0] = -v.f[1] * v.r[2]; v.u[1] = v.r[2] * v.f[0] - v.r[0] * v.f[2]; v.u[2] = v.f[1] * v.r[0];
+        v.t = std::tan(fov * 0.5 * 3.14159265358979 / 180); v.w = 1920; v.h = 1080; v.aspect = v.w / v.h;
+        return v;
+    };
+    double low, high; bool red;
+    g_ribbonGround = 9.9;                                       // fill, so both views draw at design height
+    int samples = 0;
+    for (bool depth : {false, true}) for (double fov : {50., 60.}) for (double x : {0., 2., 4.})
+        for (double yaw = -60; yaw <= 60; yaw += 20) {
+            const View v = camera(x, yaw, fov);
+            std::vector<Tri> tris;
+            REQUIRE(draw(v, depth, &tris, &low, &high, &red));
+            for (int py = 8; py < 1080; py += 24) for (int px = 8; px < 1920; px += 24) {
+                const double cx = (px / v.w * 2 - 1) * v.t * v.aspect, cy = (1 - py / v.h * 2) * v.t;
+                double d[3];
+                for (int i = 0; i < 3; i++) d[i] = v.f[i] + cx * v.r[i] + cy * v.u[i];
+                const double at = d[1] < 0 ? (10 - v.e[1]) / d[1] : -1;
+                const double wx = v.e[0] + at * d[0], wz = v.e[2] + at * d[2];
+                if (at < 0.4 || at > 60 || std::abs(wx) > 2.9 || wz > -0.1 || wz < -79.9) continue;
+                samples++;
+                bool hit = false;
+                for (const auto& t : tris) {
+                    auto side = [&](int a, int b) {
+                        return (double(t.p[b].x) - t.p[a].x) * (py - t.p[a].y) - (double(t.p[b].y) - t.p[a].y) * (px - t.p[a].x);
+                    };
+                    const double a = side(0, 1), b = side(1, 2), c = side(2, 0);
+                    if ((a >= 0 && b >= 0 && c >= 0) || (a <= 0 && b <= 0 && c <= 0)) { hit = true; break; }
+                }
+                REQUIRE(hit);
+            }
+        }
+    REQUIRE(samples > 10000);
+    const View ahead = camera(0, 0, 50);
+    for (double cut : {0.0, 0.03, 0.1, 0.3, 2.0}) {             // tint lies on the ground, never under it
+        g_ribbonGround = 10 + cut;
+        std::vector<Tri> tris;
+        REQUIRE(draw(ahead, true, &tris, &low, &high, &red) && !tris.empty());
+        REQUIRE(std::fabs(low - (10 + cut + cutfill::kDrapeLift)) < 1e-4 && std::fabs(high - low) < 1e-4);
+        REQUIRE(red == (cut >= 0.1));
+    }
+    g_ribbonGround = 9.5;                                       // fill stays at design height
+    std::vector<Tri> tris;
+    REQUIRE(draw(ahead, true, &tris, &low, &high, &red) && !tris.empty() && !red);
+    REQUIRE(std::fabs(low - 10) < 1e-4 && std::fabs(high - 10) < 1e-4);
+    ImGui::EndFrame();
+    ImGui::DestroyContext(context);
+    ImGui::SetCurrentContext(oldContext);
+    dtg::g_ground = oldGround;
+    g_roadWidth = oldWidth;
+    puts("ribbon coverage and depth: ok");
+    return 0;
+}
+
 // Exercise the real frame, including access checks before the first preview and
 // the later frame that consumes Confirm. No game, renderer or native edit call.
 #include "imgui_internal.h"
@@ -178,8 +280,9 @@ static int TestGuestBakeNative(MLApi& api) {
             MapEdit(add);
             REQUIRE(calls.size()==1 && calls.back().kind==gfn::kPlant && g_undo.Empty());
             points[2]={10,0,2,2,0,3};
+            guest_edit::run->sent-=9000;                       // a freeze: the copy is here, the wait is over
             expose(3,4);
-            REQUIRE(!guest_edit::run && g_undo.Size()==1);
+            REQUIRE(!guest_edit::run && g_undo.Size()==1 && !g_guestBakeUnresolved);
             MapEdit(E{E::Undo});
             guest_edit::Step(false);
             REQUIRE(calls.size()==2 && calls.back().kind==gfn::kPull && calls.back().id==3);
@@ -226,9 +329,16 @@ static int TestGuestBakeNative(MLApi& api) {
             MapEdit(add);
             guest_edit::Step(false);
             REQUIRE(calls.size()==7 && guest_edit::run && guest_edit::run->pending);
-            player=0;
+            guest_edit::run->sent-=8000;                       // no copy at all still times out
             guest_edit::Step(false);
             REQUIRE(!guest_edit::run && calls.size()==7 && g_guestBakeUnresolved);
+            g_guestBakeUnresolved=false;
+            MapEdit(add);
+            guest_edit::Step(false);
+            REQUIRE(calls.size()==8 && guest_edit::run && guest_edit::run->pending);
+            player=0;
+            guest_edit::Step(false);
+            REQUIRE(!guest_edit::run && calls.size()==8 && g_guestBakeUnresolved);
             player=2;
             g_map.edit=true;
             MapEdit(add);
@@ -315,6 +425,22 @@ static int TestGuestBakeNative(MLApi& api) {
         player=2;
         g_mapOpen=true;
     }
+    {   // a freeze longer than the wait: copies already here still count
+        begin(false);
+        StepGuestBake(false);
+        for (size_t i=0;i<2;++i) {
+            reply(i);
+            g_guestBake->progress.submitted -= 9000;
+            StepGuestBake(false);
+            REQUIRE(g_guestBake && g_guestBake->progress.confirmed.size()==i+1);
+            StepGuestBake(false);
+        }
+        REQUIRE(calls.size()==3 && calls.back().kind==gfn::kMode);
+        areas[1].mode=0;
+        g_guestBake->progress.submitted -= 9000;
+        StepGuestBake(false);
+        REQUIRE(!g_guestBake && !g_guestBakeUnresolved && strstr(g_hud.msg,"Pad observed"));
+    }
     for (bool foreign : {false,true}) {
         begin(false);
         StepGuestBake(false);
@@ -343,6 +469,7 @@ static int TestGuestBakeNative(MLApi& api) {
     }
     g_guestBakeUnresolved = false;
     calls.clear();
+    REQUIRE(TestRibbon() == 0);
     REQUIRE(TestGuestBakeMap(api, areas, calls, setting)==0);
     g_guestBakeUnresolved = false;
     api = old;
@@ -1100,6 +1227,28 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
         REQUIRE(g_map.gameBake && !g_map.gameBake->coverage.empty() && !g_importBusy && !StickCount(1));
         auto preview=std::move(*g_map.gameBake);
         g_map.gameBake.reset();
+        {   // Ctrl+Num6 and the radial open the same preview and plant nothing.
+            const auto oldSource = std::exchange(g_fromSticks,true);
+            const auto oldStake = std::exchange(g_stake,size_t(0));
+            for (int action : {24,24}) {
+                g_mapOpen = false; g_map.edit = false;
+                EditKeys(false,nullptr,action);
+                REQUIRE(g_mapOpen && g_map.edit && g_map.gameBake && g_map.gameBake->nativeBake);
+                REQUIRE(g_map.gameBake->pts.size()==preview.pts.size() && !g_importBusy && !StickCount(1) && g_undo.Empty());
+                EditKeys(false,nullptr,action);  // repeating the shortcut never confirms
+                REQUIRE(g_map.gameBake && !g_importBusy && strstr(g_hud.msg,"Confirm or cancel"));
+                g_map.gameBake.reset();
+            }
+            g_design.f[0].pad = true;
+            EditKeys(false,nullptr,24);
+            REQUIRE(!g_map.gameBake && strstr(g_hud.msg,"this is a pad"));
+            g_design.f[0].pad = false;
+            g_lockedColours = 1;
+            EditKeys(false,nullptr,24);
+            REQUIRE(!g_map.gameBake);
+            g_lockedColours = 0;
+            g_fromSticks = oldSource; g_stake = oldStake; g_mapOpen = false;
+        }
         BakeRoad(0,&preview,2);
         REQUIRE(!g_importBusy && !StickCount(1));
         BakeRoad(0,&preview,1);
@@ -1246,6 +1395,21 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
             project.autoDivide=true; project.elementId=pad.elementId;
             PreviewGameBake(project);
             REQUIRE(g_map.gameBake && !g_map.gameBake->parts.empty() && !g_importBusy);
+            {   // The shortcut previews an S&D road too and leaves the project alone.
+                const auto divided = std::exchange(g_map.gameBake,std::nullopt);
+                const auto whole = pad;
+                pad.pts.resize(3);               // short enough for one colour
+                const auto shown = g_design;
+                g_design = {}; g_design.f = {pad};
+                const auto oldStake = std::exchange(g_stake,size_t(0));
+                const auto elements = g_editor.project.features.size();
+                g_mapOpen = false;
+                EditKeys(false,nullptr,24);
+                REQUIRE(g_mapOpen && !g_importBusy && g_editor.project.features.size()==elements && !StickCount(1));
+                REQUIRE(g_map.edit && g_map.gameBake && g_map.gameBake->elementId==pad.elementId && !g_map.gameBake->nativeBake);
+                pad = whole;
+                g_design = shown; g_stake = oldStake; g_map.gameBake = divided; g_mapOpen = true;
+            }
             g_independent=false;
             ConfirmNativeBake(project.elementId,1);
             REQUIRE(g_importBusy);
@@ -1831,6 +1995,32 @@ static int TestRadialGround(MLApi& api) {
     api.PlayerPos=validPos;
     PlacePointHere(uintptr_t(bytes),0,true);
     REQUIRE(areas[0].e==uintptr_t(pool[0]+1) && std::fabs(pool[0][0].mark-12.34f)<.011 && g_undo.Size()==1);
+    {   // Alt+Insert adds to the element edited last, not to the selected one.
+        static bool addKey;
+        auto oldKey=api.KeyPressed;
+        api.KeyPressed=[](const char*,const char* key) { return int(addKey && !strcmp(key,"add point here")); };
+        const auto standing=[](uintptr_t,double* p) { p[0]=70; p[1]=99; p[2]=50; return 1; };
+        const auto count=[&](int area) { return (areas[area].e-areas[area].b)/sizeof(stake::Stick); };
+        const auto site=uintptr_t(bytes);
+        g_mapOpen=false; g_machine=0; addKey=true;
+        REQUIRE(LiveSticks(&g_design,&g_liveSig));
+        g_stake=kNoStake;
+        api.PlayerPos=standing;
+        AddPointKey(site,false,true);                    // typing or a blocked frame
+        REQUIRE(count(0)==1);
+        AddPointKey(site,false,false);
+        REQUIRE(count(0)==2 && g_undo.Size()==2);
+        REQUIRE(LiveSticks(&g_design,&g_liveSig));
+        g_machine=1; AddPointKey(site,false,false); g_machine=0;
+        REQUIRE(count(0)==2 && strstr(g_hud.msg,"Leave the machine"));
+        g_lockedColours=1; AddPointKey(site,false,false); g_lockedColours=0;
+        REQUIRE(count(0)==2);
+        g_roadBakes[0].pad={{0,0,0}}; AddPointKey(site,false,false); g_roadBakes[0]={};
+        REQUIRE(count(0)==2 && strstr(g_hud.msg,"baked pad"));
+        g_undo.Clear(); AddPointKey(site,false,false);
+        REQUIRE(count(0)==2 && strstr(g_hud.msg,"Edit or select a road or pad"));
+        api.KeyPressed=oldKey;
+    }
     api.PlayerPos=oldPos; dtg::g_ground=oldGround; g_projectLog=oldLog;
     gfn::g_edit=nullptr; splitAreas=nullptr; g_undo.Clear(); g_redo.Clear();
     g_live=false; g_areas=g_liveSig=0; g_design={}; g_pickArea=-1;
@@ -1970,7 +2160,7 @@ static int TestSplitSafety(const std::string& scratch) {
         auto renderedWidth = [&](const stake::Feature& f) {
             align::Alignment al; al.area=f.area; al.pts=f.pts;
             const double fallback = DefaultWidth(f);
-            const std::vector<double> legs{SegmentWidth(f.area,f.pts[0].id,f.pts[1].id,fallback)};
+            const std::vector<bank::Width> legs{SegmentWidth(f.area,f.pts[0].id,f.pts[1].id,fallback)};
             const auto surface = bank::Make(al, {}, 20, 1, nullptr, legs);
             return bank::WidthAt(surface,surface.total*0.5,fallback);
         };
@@ -2022,6 +2212,32 @@ static int TestSplitSafety(const std::string& scratch) {
     memcpy(pool[0],initial.data(),sizeof pool[0]); areas[0].e=uintptr_t(pool[0]+4); areas[0].next=5;
     areas[1].e=areas[1].b; areas[1].next=1; g_undo.Clear(); g_redo.Clear(); splitCalls=0;
     g_roadWidths.clear(); g_liveSig=0; REQUIRE(LiveSticks(&g_design,&g_liveSig));
+    {   // One-sided legs: the same edges survive undo, a replaced stick and both directions of a split.
+        auto legSides = [](size_t f, size_t i) {
+            const auto& r=g_design.f[f];
+            return SegmentSides(r.area,r.pts[i].id,r.pts[i+1].id,6);
+        };
+        mapview::MapEvent sides{mapview::MapEvent::SegmentSides};
+        sides.refs={{0,4},{0,3}}; sides.x=3; sides.z=8; // named against the road's direction
+        MapEdit(sides);
+        REQUIRE(legSides(0,2)==bank::Sides(3,8) && g_undo.Size()==1);
+        MapEdit(sides); REQUIRE(g_undo.Size()==1); // no change, no step
+        sides.x=0; MapEdit(sides); REQUIRE(legSides(0,2)==bank::Sides(3,8) && g_undo.Size()==1);
+        mapview::MapEvent full{mapview::MapEvent::SegmentWidth}; full.refs={{0,3},{0,4}}; full.value="12";
+        MapEdit(full); REQUIRE(legSides(0,2)==bank::Sides(3.5,8.5));
+        Undo(); REQUIRE(legSides(0,2)==bank::Sides(3,8));
+        Undo(); REQUIRE(g_roadWidths.empty());
+        Redo(); REQUIRE(legSides(0,2)==bank::Sides(3,8));
+        REQUIRE(RemapRoadWidths(0,3,50) && SegmentSides(0,50,4,6)==bank::Sides(3,8)); // 50 sorts after 4
+        REQUIRE(RemapRoadWidths(0,50,3) && legSides(0,2)==bank::Sides(3,8));
+        MapEdit(split); g_liveSig=0; REQUIRE(LiveSticks(&g_design,&g_liveSig) && g_design.f.size()==2);
+        REQUIRE(legSides(1,0)==bank::Sides(3,8));
+        Undo(); g_liveSig=0; REQUIRE(LiveSticks(&g_design,&g_liveSig) && g_design.f.size()==1);
+        REQUIRE(legSides(0,2)==bank::Sides(3,8));
+        memcpy(pool[0],initial.data(),sizeof pool[0]); areas[0].e=uintptr_t(pool[0]+4); areas[0].next=5;
+        areas[1].e=areas[1].b; areas[1].next=1; g_undo.Clear(); g_redo.Clear(); splitCalls=0;
+        g_roadWidths.clear(); g_liveSig=0; REQUIRE(LiveSticks(&g_design,&g_liveSig));
+    }
     roadpath::SeedFromOrder(g_roadPaths.col[0], {1,2,3,4});
     g_liveSig = 0; REQUIRE(LiveSticks(&g_design,&g_liveSig));
     const auto sourcePath = g_roadPaths.col[0];
@@ -2061,7 +2277,7 @@ static int TestSplitSafety(const std::string& scratch) {
     g_roadWidths[bank::RoadWidthKey(0,3,4)] = NAN;
     MapEdit(split);
     REQUIRE(splitCalls == 0 && g_undo.Empty() && strstr(g_hud.msg,"invalid") != nullptr);
-    REQUIRE(std::isnan(g_roadWidths.at(bank::RoadWidthKey(0,3,4))));
+    REQUIRE(std::isnan(g_roadWidths.at(bank::RoadWidthKey(0,3,4)).total));
     g_roadWidths.clear();
     g_roadWidths[bank::RoadWidthKey(2,1,1)] = 9; // unrelated colour stays untouched
     g_liveSig = 0; REQUIRE(LiveSticks(&g_design,&g_liveSig));
@@ -2229,30 +2445,6 @@ int wmain(int argc, wchar_t** argv) {
         MapEdit(change);
         REQUIRE(!g_map.keyEditor.error.empty() && CurrentKey("show map") == "Alt+Shift+M");
         g_map.keyEditor = {};
-        {   // Alt+Y also opens the coupler. "add point here" is unknown here but a beta may have saved it.
-            const auto dir = U8(argv[1]) + "\\limiter", shared = dir + "\\point_limiter_keys_moved.txt";
-            values = {{"cycle limiter","alt + y"}, {"toggle limiter","Alt+T"}, {"add point here","Alt+P"}};
-            MoveLimiterKey(dir);
-            REQUIRE(values["cycle limiter"]=="Alt+F7" && CurrentKey("cycle limiter")=="Alt+F7");
-            REQUIRE(values["toggle limiter"]=="Alt+T" && values["add point here"]=="Alt+P");
-            REQUIRE(GetFileAttributesW(W(shared).c_str())==INVALID_FILE_ATTRIBUTES); // a later beta still moves Alt+P
-            values["cycle limiter"]="Alt+Y";
-            MoveLimiterKey(dir);
-            REQUIRE(values["cycle limiter"]=="Alt+Y"); // intentional rebind after migration
-            values = {{"cycle limiter","Alt+Y or F11"}};
-            MoveLimiterKey(dir+"_custom");
-            REQUIRE(values["cycle limiter"]=="Alt+Y or F11");
-            values = {{"cycle limiter","Alt+Y"}, {"show keys","Alt+Shift+F7"}};
-            MoveLimiterKey(dir+"_conflict");
-            REQUIRE(values["cycle limiter"]=="none" && values["show keys"]=="Alt+Shift+F7");
-            const auto beta = dir + "_beta"; // a beta already checked both keys
-            REQUIRE(MakeDir(beta));
-            FILE* mark = stake::Open(beta + "\\point_limiter_keys_moved.txt", "w");
-            REQUIRE(mark && !fclose(mark));
-            values = {{"cycle limiter","Alt+Y"}};
-            MoveLimiterKey(beta);
-            REQUIRE(values["cycle limiter"]=="Alt+Y");
-        }
         values = {{"show hud","Ctrl+U"}, {"show keys","Ctrl+K"}, {"show in world","Ctrl+O"},
                   {"world detail","Ctrl+I"}, {"area survey","Ctrl+L"}, {"import design","Ctrl+J"}};
         const auto root = U8(argv[1]);
@@ -2281,6 +2473,21 @@ int wmain(int argc, wchar_t** argv) {
         REQUIRE(values["show hud"]=="Ctrl+U" && values["show map"]=="Ctrl+Shift+Home");
         REQUIRE(values["show keys"]=="none" && values["world detail"]=="Alt+A");
         REQUIRE(values["show in world"]=="Ctrl+O or Alt+K" && values["area survey"]=="Ctrl+F4");
+        values = {{"add point here","alt + p"}, {"cycle limiter","Alt+Y"}, {"toggle limiter","Alt+T"}};
+        MovePointAndLimiterKeys(root);
+        REQUIRE(values["add point here"]=="Alt+Insert" && CurrentKey("add point here")=="Alt+Ins");
+        REQUIRE(values["cycle limiter"]=="Alt+F7" && values["toggle limiter"]=="Alt+T");
+        values["cycle limiter"]="Alt+Y";
+        MovePointAndLimiterKeys(root);
+        REQUIRE(values["cycle limiter"]=="Alt+Y"); // intentional rebind after migration
+        values = {{"add point here","Alt+P or F11"}, {"cycle limiter","none"}};
+        MovePointAndLimiterKeys(root+"\\custom");
+        REQUIRE(values["add point here"]=="Alt+P or F11" && values["cycle limiter"]=="none");
+        values = {{"add point here","Alt+P"}, {"cycle limiter","Alt+Y"},
+                  {"show map","Alt+Insert"}, {"show keys","Alt+Shift+F7"}};
+        MovePointAndLimiterKeys(root+"\\conflict");
+        REQUIRE(values["show map"]=="Alt+Insert" && values["show keys"]=="Alt+Shift+F7");
+        REQUIRE(values["add point here"]=="none" && values["cycle limiter"]=="none");
         api = previous;
     }
     REQUIRE(TestTrackingNoTickGuard() == 0);
@@ -2298,7 +2505,7 @@ int wmain(int argc, wchar_t** argv) {
         raw[0].e = 5;
         REQUIRE(!AreasAt(uintptr_t(raw),view));
         std::vector<unsigned char> site(0x18000);
-        unsigned char machines[2][0x700]{};
+        static unsigned char machines[2][0x1D00]{};
         uintptr_t rows[] = {uintptr_t(machines[0]),uintptr_t(machines[1])};
         uintptr_t base = uintptr_t(site.data());
         *reinterpret_cast<uintptr_t**>(base+0x15760) = rows;
@@ -2317,10 +2524,81 @@ int wmain(int argc, wchar_t** argv) {
         *reinterpret_cast<int*>(base+0x15B5C) = 1;
         ValidateSeat(base,false);
         REQUIRE(session->stopped == contour::Stop::Seat);
+        // Game Hold Grade on. Only a stock dozer that shares the blade keeps tracking,
+        // and a seat change or co-op session still stops it without touching the hold.
+        *reinterpret_cast<int*>(base+0x15B5C) = 0;
+        machines[0][0x5BC+dtg::g_machShift] = 1;
+        auto start = [&](bool shares) {
+            session = std::make_shared<contour::Session>(run,contour::Driver::Dozer,GetTickCount64());
+            session->sharesHold = shares;
+            contour::active.store(session);
+            ValidateSeat(base,false);
+            return session->stopped.load();
+        };
+        REQUIRE(start(false) == contour::Stop::Native && start(true) == contour::Stop::None);
+        *reinterpret_cast<int*>(base+0x15B5C) = 1;
+        ValidateSeat(base,false);
+        REQUIRE(session->stopped == contour::Stop::Seat);
+        *reinterpret_cast<int*>(base+0x15B5C) = 0;
+        REQUIRE(start(true) == contour::Stop::None);
+        api.Session = [](int*) { return 1; };
+        ValidateSeat(base,false);
+        REQUIRE(session->stopped == contour::Stop::Seat);
+        REQUIRE(contour::Holding(rows[0]) && !contour::blockedHold && !g_holdReleased);
+        api.Session = [](int*) { return 0; };
+        // Turning tracking off. The key and slip call ToggleFollow, the map goes through its
+        // event, and the S&D tracking setting calls StopContour. All must judge the hold alike.
+        static uintptr_t accessors[90]{};
+        accessors[0x278/8] = uintptr_t(+[](uintptr_t, trial::Edge* e) { *e = {100,10.05,200,0,0,0,1,0,4}; return true; });
+        *reinterpret_cast<uintptr_t*>(rows[0]) = uintptr_t(accessors);
+        static float moved[2];
+        const auto oldHydraulics = std::exchange(contour::hydraulics,
+            contour::Hydraulics(+[](uintptr_t,float lift,float,float,float tilt,float,float) { moved[0] = lift; moved[1] = tilt; }));
+        const auto oldSite = std::exchange(g_site,base), oldMachine = std::exchange(g_machine,rows[0]);
+        const bool oldFollow = g_follow;
+        auto put = [&](size_t at, float v) { memcpy(machines[0]+at,&v,sizeof v); };
+        auto hold = [&](bool on) { machines[0][0x5BC+dtg::g_machShift] = on; };
+        auto release = +[](uintptr_t) { machines[0][0x5BC+dtg::g_machShift] = 0; return 0; };
+        auto viaToggle = [] { ToggleFollow(); };
+        auto viaMap = [] { mapview::MapEvent e; e.kind = mapview::MapEvent::ToggleFollowCurves; MapEdit(e); };
+        auto viaSetting = [] { StopContour(); };
+        for (void (*turnOff)() : {+viaToggle,+viaMap,+viaSetting}) {
+            const bool says = turnOff != +viaSetting;
+            // Height and cross slope of the game surface, handover distance, owner and expected result.
+            struct Case { float y, slope, reach; contour::Blade blade; bool kept; };
+            for (const Case c : {Case{10,0,.15f,contour::Blade::SD,true}, {9,0,.15f,contour::Blade::SD,false},
+                                 {10,.12f,.15f,contour::Blade::SD,false}, {NAN,0,.15f,contour::Blade::Idle,false},
+                                 {10.05f,0,0,contour::Blade::SD,false}, {9,0,.15f,contour::Blade::Game,true}}) {
+                hold(true); g_follow = true; g_hud.msg[0] = 0;
+                put(0x5C0+dtg::g_machShift,c.y); put(0x5D4+dtg::g_machShift,c.slope); contour::holdHandover = c.reach;
+                REQUIRE(start(true) == contour::Stop::None);
+                session->blade = c.blade;
+                turnOff();
+                REQUIRE(!g_follow && !contour::active.load() && contour::Holding(rows[0]));
+                contour::Drive(rows[0],.8f,0,0,-.6f,.5f,.02f);
+                REQUIRE(c.kept ? moved[0] == .8f && moved[1] == -.6f && !contour::blockedHold
+                               : !moved[0] && !moved[1] && contour::blockedHold == rows[0]);
+                if (says) REQUIRE(!strcmp(g_hud.msg,c.kept ? "S&D off. Game Hold Grade has control." : "S&D contour tracking off"));
+                g_holdReleased = contour::ReleaseBlockedHold(base,release);
+                REQUIRE(g_holdReleased == !c.kept && contour::Holding(rows[0]) == c.kept);
+                ReportHeldBlade();
+                if (!c.kept) REQUIRE(!strcmp(g_hud.msg,c.reach > 0 ? "Hold Grade released. Its surface is out of reach of the blade."
+                                                                 : "Hold Grade released. Hold Grade handover is Off."));
+            }
+            // Ctrl+T alone never blocks or warns.
+            hold(false); g_follow = true; g_hud.msg[0] = 0;
+            REQUIRE(start(true) == contour::Stop::None);
+            turnOff(); ReportHeldBlade();
+            REQUIRE(!g_follow && !contour::blockedHold && !g_holdReleased);
+            REQUIRE(!strcmp(g_hud.msg,says ? "S&D contour tracking off" : ""));
+        }
+        contour::holdHandover = .15f; contour::hydraulics = oldHydraulics;
+        g_site = oldSite; g_machine = oldMachine; g_follow = oldFollow;
+        puts("PASS turning tracking off by toggle, map and setting applies the handover limit and reports the result");
         contour::Clear();
         api = saved;
         dtg::g_b = nullptr; dtg::g_ml = nullptr;
-        puts("PASS public stake counts and same-model seat change");
+        puts("PASS public stake counts, same-model seat change and Hold Grade sharing stops");
     }
     // The loader appends new keys to existing configs. Its sentinel preserves old slopes.
     REQUIRE(BankSettingPct("bank max deg", "bank max percent", 8) == 8);
@@ -2564,18 +2842,415 @@ key="I / K"
             auto& arm=m.axes[0];
             auto sweep=[&] {
                 begin();take(5);take(-40);take(60);
-                REQUIRE(!ui.sweep.Running() && FullTravel(arm));
+                return !ui.sweep.Running() && FullTravel(arm);
             };
-            arm.Clear();sweep();
+            arm.Clear();REQUIRE(sweep());
             REQUIRE(arm.estimated && arm.value[0]==10);
-            arm.Set(0,22,false);sweep();
+            arm.Set(0,22,false);REQUIRE(sweep());
             REQUIRE(!arm.estimated && arm.value[0]==22 && !(arm.manual&1));
-            arm.Set(0,-7,true);sweep();
+            arm.Set(0,-7,true);REQUIRE(sweep());
             REQUIRE(!arm.estimated && arm.value[0]==-7 && (arm.manual&1));
-            arm.Set(0,90,true);sweep(); // outside the measured travel
+            arm.Set(0,90,true);REQUIRE(sweep()); // outside the measured travel
             REQUIRE(arm.estimated && arm.value[0]==10 && !(arm.manual&1));
             ui=before;
         }
+        // Simulate the game boundary only. The fixture has no signed driver or
+        // executable hooks, so enter at the first rest capture after installation.
+        auto interruptions=[&]() -> int {
+            const auto before=ui;
+            const auto oldApi=api;
+            const auto oldSite=g_site,oldMachine=g_machine;
+            const auto oldDesign=g_design;
+            const auto oldBank=g_bank;
+            const auto oldPass=g_pass;
+            const auto oldStake=g_stake;
+            const auto oldDump=g_dump;
+            const auto oldRev=g_geomRev;
+            const bool independent=g_independent,curves=g_curves,enabled=g_contourEnabled,
+                tick=g_haveSeatTick,map=g_mapOpen;
+            const auto oldBuild=dtg::g_b;
+            const auto oldImage=dtg::g_ib;
+            const auto oldMl=dtg::g_ml;
+            std::vector<uint8_t> image(0x1F3FAF8),site(0x18000),machine(0x1D00),tool(0x1100);
+            // Same read-only layout checks as trial::Supported and MountLayout.
+            auto signature=[&](size_t at,const char* bytes) {
+                for (;*bytes;bytes+=2) image[at++]=uint8_t(strtoul(string(bytes,2).c_str(),nullptr,16));
+            };
+            signature(0xD2B8AA,"41ff9078020000");signature(0xD2BDD9,"ff9078020000");
+            signature(0x11BE86F,"488d8704060000");signature(0x11BE88D,"488d8700060000");
+            signature(0x11BE899,"488d87f0050000");signature(0x11BE8AC,"e80fccb6ff");
+            signature(0x116E631,"498b97f01b0100");signature(0x116E648,"498b87e81b0100");
+            signature(0x116E68A,"4d8b064939985010000075e7");
+            dtg::g_b=&dtg::kPublic;dtg::g_ib=image.data();dtg::g_ml=&api;
+            g_site=uintptr_t(site.data());g_machine=uintptr_t(machine.data());
+            static trial::Edge edge;
+            uintptr_t table[90]{},rows[]={0,0,g_machine},mount=uintptr_t(tool.data());
+            table[0x278/8]=uintptr_t(+[](uintptr_t,trial::Edge* e){*e=edge;return true;});
+            *reinterpret_cast<uintptr_t**>(g_machine)=table;
+            *reinterpret_cast<uintptr_t**>(g_site+0x15760)=rows;
+            *reinterpret_cast<size_t*>(g_site+0x15768)=3;
+            auto& seat=*reinterpret_cast<int*>(g_site+dtg::g_b->seat);
+            *reinterpret_cast<int*>(g_site+dtg::g_b->seat+4)=2;
+            *reinterpret_cast<uintptr_t**>(g_site+0x11BE8)=&mount;
+            *reinterpret_cast<uintptr_t*>(mount+0x1050)=g_machine;
+            auto& mounted=*reinterpret_cast<uint64_t*>(g_site+0x11BF0);
+            auto& hold=machine[0x5BC+dtg::g_machShift];
+            machine[0xCA4+dtg::g_machShift]=2;
+            static bool key,online;
+            static double x;
+            static string sweepLog;
+            api.version=5;
+            api.Controlled=[](uintptr_t s){return dtg::MachineAt(s,*reinterpret_cast<int*>(s+dtg::g_b->seat));};
+            api.Session=[](int*){return int(online);};
+            api.PlayerPos=[](uintptr_t,double* p){p[0]=x;p[1]=p[2]=0;return 1;};
+            api.KeyPressed=[](const char*,const char* name){return int(key && !strcmp(name,"calibrate vehicle"));};
+            api.Log=[](const char*,const char* fmt,...) {
+                char line[512];va_list args;va_start(args,fmt);
+                vsnprintf(line,sizeof line,fmt,args);va_end(args);sweepLog+=line;
+            };
+            auto* previous=ImGui::GetCurrentContext();
+            auto* context=ImGui::CreateContext();
+            ImGui::SetCurrentContext(context);
+            ImGui::GetIO().IniFilename=nullptr;
+            ImGui::GetIO().DisplaySize={1920,1080};
+            ImGui::GetIO().BackendFlags|=ImGuiBackendFlags_RendererHasTextures;
+            const HWND game=CreateWindowExW(0,L"STATIC",L"",0,0,0,0,0,HWND_MESSAGE,nullptr,nullptr,nullptr);
+            REQUIRE(game && contour::Supported() && grade_vehicle::MountLayout());
+            stake::Feature road;road.elementId=42;road.pts={{20,80,10,1},{80,80,10,2}};
+            g_design.f={road};
+            g_bank={bank::Make(align::Build(road,0,[](const stake::P&){return 10.;},5),6,20)};
+            g_independent=g_curves=g_contourEnabled=true;
+            g_pass={};g_pass.source=std::make_shared<trial::Run>(ProjectRun(g_bank.front()));
+            g_pass.element=42;g_pass.scan.done=true;g_pass.revision=g_geomRev;
+            REQUIRE(g_pass.plan.FromOffset(.5,1));
+            auto reset=[&] {
+                fixtureFocus=game;seat=2;mounted=hold=0;x=0;
+                edge={50,10,80,0,0,0,1,0,2};
+                g_stake=0;g_geomRev=oldRev;g_pass.plan.index=0;
+                g_haveSeatTick=true;g_dump={};
+                key=online=g_mapOpen=mpown::g_open=g_machinePicker=g_typing=g_trackingPause.blocked=false;
+            };
+            reset();
+            ui.machine=g_machine;ui.eligible=ui.automatic=true;ui.width=2;ui.source="Local";
+            ui.toolName="none";ui.name=m.id;
+            ui.saved={m.axes,ui.source};
+            const auto ready=ui;
+            const string original=calibration::Encode(m);
+            const auto path=File(m);
+            REQUIRE(mpown::WriteText(path,original));
+            REQUIRE(SweepTarget()==42);
+            // An edge reading is one visual unit, even when the panel needs more rows.
+            for (float width : {525.f,235.f}) {
+                const bool narrow=width<525;
+                edge.y=narrow?-12345.678:30.8937;
+                edge.dy=narrow?.25f:-.3014f;
+                edge.dz=std::sqrt(1-edge.dy*edge.dy);
+                ImGui::NewFrame();
+                ImGui::SetNextWindowPos({0,0});
+                ImGui::SetNextWindowSize({width,200});
+                ImGui::Begin("Edge preview layout",nullptr,ImGuiWindowFlags_NoSavedSettings);
+                ImGui::PushFont(nullptr,22);
+                auto& draw=*ImGui::GetWindowDrawList();
+                const auto start=ImGui::GetCursorScreenPos();
+                const float right=start.x+ImGui::GetContentRegionAvail().x;
+                const int first=draw.VtxBuffer.Size;
+                EdgePreview();
+                const int end=draw.VtxBuffer.Size;
+                int actual=first;
+                for (const char* item : {"Edge height (m)",narrow?"Tip -12345.928":"Tip 31.195",
+                                         narrow?"Centre -12345.678":"Centre 30.894",
+                                         narrow?"Tip -12345.428":"Tip 30.592"}) {
+                    // Reference glyphs drawn together. Compare UVs and positions within
+                    // each item so the test allows either a shared row or a fresh row.
+                    const int ref=draw.VtxBuffer.Size;
+                    draw.AddText(start,IM_COL32_WHITE,item);
+                    const int count=draw.VtxBuffer.Size-ref;
+                    REQUIRE(count>0 && actual+count<=end);
+                    const ImVec2 origin=draw.VtxBuffer[actual].pos,expected=draw.VtxBuffer[ref].pos;
+                    for (int i=0;i<count;++i) {
+                        const auto& a=draw.VtxBuffer[actual+i];
+                        const auto& b=draw.VtxBuffer[ref+i];
+                        REQUIRE(a.uv.x==b.uv.x && a.uv.y==b.uv.y);
+                        REQUIRE(a.pos.x-origin.x==b.pos.x-expected.x);
+                        REQUIRE(a.pos.y-origin.y==b.pos.y-expected.y);
+                        REQUIRE(a.pos.x<=right);
+                    }
+                    actual+=count;
+                }
+                REQUIRE(actual==end);
+                ImGui::PopFont();
+                ImGui::End();
+                ImGui::EndFrame();
+            }
+            reset();
+            // Single-member F8 archive with one uncompressed DEFLATE block.
+            auto dump=[&](int angle) {
+                const string state="[machine 2 fixture_digger]\nseated 1\ncarries -\nspeed 0\njoints arm "+std::to_string(angle)+"\n";
+                uint32_t crc=~0u;
+                for (unsigned char c:state) {
+                    crc^=c;
+                    for (int i=0;i<8;++i) crc=(crc>>1)^((crc&1)?0xedb88320u:0u);
+                }
+                auto word=[](size_t v){return string{char(v),char(v>>8)};};
+                auto dword=[&](size_t v){return word(v)+word(v>>16);};
+                const string fields=word(20)+word(0)+word(8)+dword(0)+dword(~crc)+dword(state.size()+5)+
+                    dword(state.size())+word(9)+word(0);
+                const string file=dword(0x04034b50)+fields+"state.txt"+char(1)+word(state.size())+word(~state.size())+state;
+                const string dir=dword(0x02014b50)+word(20)+fields+string(14,'\0')+"state.txt";
+                const string zip=file+dir+dword(0x06054b50)+dword(0)+word(1)+word(1)+dword(dir.size())+dword(file.size())+word(0);
+                const string name=fixtureRoot+"\\sweep"+std::to_string(angle)+".zip";
+                PutFile(name,zip,false);
+                return name;
+            };
+            const string rest=dump(8),low=dump(-40),high=dump(60);
+            auto capture=[&](const string& file) {
+                g_dump.completed=file;g_dump.marked=GetTickCount64();
+                SweepFrame(g_dump.marked);
+                g_dump.completed.clear();
+            };
+            auto start=[&] {
+                begin();
+                auto& b=ui.sweep;
+                b.target=SweepTarget();b.revision=g_geomRev;b.offset=g_pass.plan.Offset();
+                b.anchor=edge;b.since=GetTickCount64();b.stable=b.since-800;
+                // A previous capture can finish while a retry awaits its own mark.
+                g_dump.completed=low;g_dump.marked=b.since-1;
+                SweepFrame(b.since);
+                if (b.phase!=Sweep::Capture || ui.samples.count || contour::probe.load()) return false;
+                capture(rest);
+                if (b.phase!=Sweep::Move) return false;
+                b.since-=401;
+                auto p=contour::probe.load();
+                if (!p || p->key!="boom" || p->Input("J",.02)!=.02 || p->read || p->Input("boom",0)!=0) return false;
+                SweepFrame(GetTickCount64());
+                return b.phase==Sweep::Move && p->Input("boom",0)==-.55;
+            };
+            auto wizardText=[&] {
+                ImGui::NewFrame();
+                ImGui::LogToBuffer();
+                vehicle_wizard::Frame(true,false);
+                const string text=GImGui->LogBuffer.c_str();
+                ImGui::LogFinish();
+                ImGui::EndFrame();
+                return text;
+            };
+            ui=ready;
+            ui.open=ui.configure=true;
+            ui.nextMountCheck=UINT64_MAX;
+            std::snprintf(ui.binding,sizeof ui.binding,"Ctrl+F9");
+            // Model a detected script driver without calling its pose slot.
+            signature(0x1E1F40,"534881ece0000000c5f811b424d0000000");
+            auto* scriptTable=reinterpret_cast<uintptr_t*>(image.data()+0x1F3F870);
+            scriptTable[0x278/8]=uintptr_t(image.data()+0x1E1F40);
+            *reinterpret_cast<uintptr_t**>(g_machine)=scriptTable;
+            ImGui::GetIO().DisplaySize={1600,1000};
+            wizardText(); // Let the options panel auto-size before checking its contents.
+            const string options=wizardText();
+            *reinterpret_cast<uintptr_t**>(g_machine)=table;
+            const auto startButton=options.find("Move to all extents + record");
+            REQUIRE(startButton!=string::npos);
+            const string warning=string("Park clear on a test site.")+IM_NEWLINE+
+                "The tool can move as soon as you start."+IM_NEWLINE+
+                "Ground contact can lift or tip the vehicle."+IM_NEWLINE+
+                "The tool can dig or hit objects."+IM_NEWLINE+
+                "The tool will not return to rest."+IM_NEWLINE+
+                "Esc or Ctrl+F9 stops the sweep."+IM_NEWLINE;
+            REQUIRE(options.find(warning)<startButton);
+            const auto trackButton=options.find("Sweep, save and track");
+            REQUIRE(trackButton!=string::npos && trackButton>startButton);
+            ImGui::GetIO().DisplaySize={1920,1080};
+            bool correctCounts=true;
+            for (unsigned count : {0u,1u,2u,5u}) {
+                ui=ready;
+                ui.open=true;
+                begin();
+                ui.sweep.since=GetTickCount64();
+                ui.sweep.anchor=edge;
+                ui.samples.count=count;
+                const string expected="Waiting for F8   /   "+std::to_string(count)+(count==1?" sample":" samples")+IM_NEWLINE;
+                if (wizardText().find(expected)==string::npos) {
+                    printf("FAIL sweep sample-count wording at %u\n",count);
+                    correctCounts=false;
+                }
+            }
+            ui=ready;
+            ui.open=ui.review=true;
+            ui.nextMountCheck=UINT64_MAX;
+            ui.results[m.axes.front().key]="Measured travel";
+            auto& disabled=ImGui::GetStyle().Colors[ImGuiCol_TextDisabled];
+            const auto oldDisabled=disabled;
+            const ImU32 gameDisabled=IM_COL32(100,92,61,255);
+            disabled=ImGui::ColorConvertU32ToFloat4(gameDisabled);
+            wizardText(); // The full Review window auto-sizes after leaving the compact sweep.
+            REQUIRE(wizardText().find("Last sweep: Measured travel")!=string::npos);
+            const auto* wizard=ImGui::FindWindowByName("##sd_vehicle_calibration");
+            REQUIRE(wizard);
+            const auto& vertices=wizard->DrawList->VtxBuffer;
+            const bool legibleStatus=std::any_of(vertices.begin(),vertices.end(),[](const auto& v) {
+                return v.col==IM_COL32(180,170,140,255);
+            });
+            REQUIRE(ImGui::ColorConvertFloat4ToU32(disabled)==gameDisabled);
+            disabled=oldDisabled;
+            ui=ready;
+            if (!legibleStatus) puts("FAIL sweep outcome inherits low-contrast game color");
+            REQUIRE(correctCounts && legibleStatus);
+            enum Stop { Shortcut,Escape,Focus,Map,Panel,Picker,Typing,Pause,Seat,Mount,Moved,Lost,Width,
+                Ticks,Timeout,Tracking,Session,Hold,Road,Pass,Geometry,Gui,Coop,Manual,Refresh,Read,NeutralExpiry };
+            for (auto phase:{Sweep::Move,Sweep::Settle,Sweep::Capture}) {
+                for (int stop=Shortcut;stop<=(phase==Sweep::Move?NeutralExpiry:Coop);++stop) {
+                    ui=ready;
+                    REQUIRE(start());
+                    auto& b=ui.sweep;
+                    auto p=contour::probe.load();
+                    if (phase!=Sweep::Move) {
+                        b.stable=GetTickCount64()-800;
+                        SweepFrame(GetTickCount64());
+                        REQUIRE(b.phase==Sweep::Settle && p->cancelled && !contour::probe.load());
+                    }
+                    if (phase==Sweep::Capture) {
+                        b.stable=GetTickCount64()-800;
+                        SweepFrame(GetTickCount64());
+                        MSG msg{};
+                        REQUIRE(PeekMessageW(&msg,game,WM_KEYDOWN,WM_KEYDOWN,PM_REMOVE) && msg.wParam==VK_F8);
+                        REQUIRE(PeekMessageW(&msg,game,WM_KEYUP,WM_KEYUP,PM_REMOVE) && msg.wParam==VK_F8);
+                    }
+                    REQUIRE(b.phase==phase);
+                    sweepLog.clear();g_hud.msg[0]=0;ui.notice.clear();
+                    bool frame=false;
+                    const auto now=GetTickCount64();
+                    switch (stop) {
+                    case Shortcut:key=frame=true;break;
+                    case Escape:frame=true;break;
+                    case Focus:fixtureFocus=nullptr;break;
+                    case Map:g_mapOpen=frame=true;break;
+                    case Panel:mpown::g_open=frame=true;break;
+                    case Picker:g_machinePicker=true;break;
+                    case Typing:g_typing=true;break;
+                    case Pause:g_trackingPause.blocked=true;break;
+                    case Seat:seat=1;ValidateSeat(g_site,false);break;
+                    case Mount:mounted=1;frame=true;ui.nextMountCheck=0;break;
+                    case Moved:x=.21;break;
+                    case Lost:edge.width=0;break;
+                    case Width:edge.width+=.02f;break;
+                    case Ticks:g_haveSeatTick=false;break;
+                    case Timeout:b.since=now-30001;break;
+                    case Tracking:g_follow=frame=true;break;
+                    case Session:contour::active.store(std::make_shared<contour::Session>(g_pass.source,contour::Driver::Script,now));break;
+                    case Hold:hold=1;ValidateSeat(g_site,false);frame=true;break;
+                    case Road:g_stake=kNoStake;break;
+                    case Pass:g_pass.plan.Step(1);break;
+                    case Geometry:++g_geomRev;break;
+                    case Gui:frame=true;break;
+                    case Coop:online=frame=true;break;
+                    case Manual:REQUIRE(p->Input("boom",.061)==.061 && p->cancelled);break;
+                    case Refresh:p->refreshed=now-251;break;
+                    case Read:p->read=now-251;break;
+                    case NeutralExpiry:p->direction=0;p->read=now-251;break;
+                    }
+                    if (frame) {
+                        ImGui::NewFrame();
+                        vehicle_wizard::Frame(stop!=Gui,stop==Escape);
+                        ImGui::EndFrame();
+                    }
+                    else SweepFrame(now);
+                    const string reason=ui.open?ui.notice:g_hud.msg;
+                    REQUIRE(!b.Running() && !contour::probe.load() && p->cancelled && p->Input("boom",.02)==.02);
+                    REQUIRE(!reason.empty() && sweepLog.find(reason)!=string::npos);
+                    if (stop==Mount) REQUIRE(reason.find("mounted tool")!=string::npos);
+                    if (stop==NeutralExpiry) REQUIRE(reason=="Control stopped responding.");
+                    REQUIRE(!g_follow && !contour::active.load());
+                    string disk;
+                    REQUIRE(mpown::ReadText(path,&disk) && disk==original && calibration::Encode(m)==original);
+                    REQUIRE(ui.saved.axes[0].value==ready.saved.axes[0].value);
+                    reset();
+                    capture(low);
+                    REQUIRE(ui.samples.count==1 && !b.Running() && !contour::probe.load() && !g_follow);
+                    g_dump={};ui.open=true;
+                    REQUIRE(start() && p->Input("boom",0)==0);
+                    AbortSweep("Retry stopped.");
+                }
+            }
+            // Raw levers follow the declared end order. Grade callbacks instead
+            // need the physical lift/tilt sign for reversed blade labels.
+            ui=ready;
+            auto& axis=m.axes[0];
+            axis.first="raise";axis.second="lower";
+            REQUIRE(ReversedLever(axis) && start());
+            auto p=contour::probe.load();
+            AbortSweep("Raw lever checked.");
+            ui.mode=grade_profile::Mode::Full;
+            m.fixedBlade=true;m.fixedBucket=false;
+            m.joints.at("arm").child="blade";
+            m.controls[0].name=m.leverForJoint["arm"]="lift";
+            begin();ui.sweep.anchor=edge;ui.sweep.since=GetTickCount64();ui.sweep.stable=ui.sweep.since-800;
+            capture(rest);
+            p=contour::probe.load();
+            REQUIRE(p && p->blade==1 && p->key=="lift" && p->Input("lift",0)==0);
+            ui.sweep.since-=401;
+            SweepFrame(GetTickCount64());
+            REQUIRE(p->direction==1 && p->Input("lift",0)==0);
+            ui.sweep.position=2;
+            SweepFrame(GetTickCount64());
+            REQUIRE(p->direction==-1);
+            AbortSweep("Direction checked.");
+            // Closing on Esc drops an unsaved draft along with the sweep.
+            ui=ready;
+            m.axes[0].Set(1,-39,false);ui.source="Draft";
+            REQUIRE(start());
+            ImGui::NewFrame();vehicle_wizard::Frame(true,true);ImGui::EndFrame();
+            REQUIRE(!ui.open && !ui.sweep.Running() && ui.source=="Local" && calibration::Encode(m)==original);
+            // One blocked axis keeps tracking off and the saved file as it was.
+            // The other axis still reaches Review as a draft.
+            ui=ready;
+            REQUIRE(start());
+            ui.sweep.axes.push_back(1);
+            auto blocked=m.axes[0];blocked.key="blocked";blocked.Set(1,-20,false);
+            ui.sweep.draft.push_back(blocked);
+            m.axes.push_back(blocked);
+            ui.sweep.draft[0].Set(1,-40,false);ui.sweep.draft[0].Set(2,60,false);
+            CompleteSweep();
+            string kept;
+            REQUIRE(ui.source=="Draft" && ui.review && FullTravel(m.axes[0]) && m.axes[1].value==blocked.value);
+            REQUIRE(ui.results.at("blocked")!="Matched declared limits" && !g_follow && !contour::probe.load());
+            REQUIRE(mpown::ReadText(path,&kept) && kept==original);
+            REQUIRE(ui.notice.find("Tracking stayed off")!=string::npos && sweepLog.find(ui.notice)!=string::npos);
+            // The stock save path needs no workshop files. The substitute edge
+            // accessor can arm guidance, never a native hydraulic hook.
+            ui=ready;m.revision="stock";
+            const auto stockPath=File(m);
+            REQUIRE(start());
+            for (const auto& file:{low,high}) {
+                auto& b=ui.sweep;
+                auto probe=contour::probe.load();
+                REQUIRE(probe);
+                probe->Input("boom",0);
+                b.since=GetTickCount64()-401;
+                SweepFrame(GetTickCount64());
+                REQUIRE(probe->Input("boom",0)==(file==low?-.55:.55));
+                b.stable=GetTickCount64()-800;
+                SweepFrame(GetTickCount64());
+                REQUIRE(b.phase==Sweep::Settle && probe->cancelled);
+                b.stable=GetTickCount64()-800;
+                SweepFrame(GetTickCount64());
+                REQUIRE(b.phase==Sweep::Capture);
+                capture(file);
+            }
+            if (!g_follow) printf("Sweep did not arm: %s %s\n",ui.notice.c_str(),sweepLog.c_str());
+            REQUIRE(g_follow && contour::active.load() && !ui.open && !contour::probe.load());
+            string saved;
+            REQUIRE(mpown::ReadText(stockPath,&saved) && saved==calibration::Encode(m) && m.axes[0].value[0]==8);
+            StopContour();
+            fixtureFocus=nullptr;DestroyWindow(game);
+            ImGui::DestroyContext(context);ImGui::SetCurrentContext(previous);
+            ui=before;api=oldApi;g_site=oldSite;g_machine=oldMachine;
+            dtg::g_b=oldBuild;dtg::g_ib=oldImage;dtg::g_ml=oldMl;
+            g_design=oldDesign;g_bank=oldBank;g_pass=oldPass;g_stake=oldStake;
+            g_dump=oldDump;g_geomRev=oldRev;g_independent=independent;g_curves=curves;
+            g_contourEnabled=enabled;g_haveSeatTick=tick;g_mapOpen=map;
+            puts("PASS sweep interruptions, probe cancellation, retry, partial travel and save-and-track");
+            return 0;
+        };
+        REQUIRE(interruptions()==0);
         const string json=MachineReport().Json();
         REQUIRE(json.find("J / K")!=string::npos && json.find("sd.machine.v1")!=string::npos);
         PutFile(fixtureRoot+"\\machine.json",json,false);
@@ -3170,8 +3845,8 @@ key="I / K"
         REQUIRE(mpown::g_player == 7 && !mpown::g_host && !mpown::g_on);
         REQUIRE(mpown::LiveRules(owners::Serialise(live)) && Guest()); // native permission only
         mpown::LiveRules("");
-        mpown::g_err = "invalid colour";
-        REQUIRE(!mpown::GuestSnapshot() && !mpown::Legend(1));
+        mpown::g_err = "invalid colour"; // a damaged copy still limits this guest
+        REQUIRE(mpown::GuestSnapshot() && strstr(mpown::Legend(1),"snapshot"));
         sessionPlayer = owners::kMaxPlayer + 1;
         ownersFrame();
         REQUIRE(mpown::g_player == -1 && !mpown::g_host && !mpown::g_on);
@@ -3288,7 +3963,7 @@ key="I / K"
         REQUIRE(selected && !g_pass.source);
         auto tracking=std::make_shared<contour::Session>(std::make_shared<trial::Run>(ProjectRun(*selected)),
             contour::Driver::Dozer,100);
-        tracking->coverageDeadlineMs = GetTickCount64() + contour::kCoverageWaitMs;
+        tracking->coverageDeadlineMs = GetTickCount64() + contour::coverageWaitMs;
         g_trackingElement=TrackingElement();
         g_follow=true;
         contour::active.store(tracking);
@@ -3871,11 +4546,12 @@ key="I / K"
         bookmark = true;
         fixtureHeld = VK_MENU;
         g_mapOpen = true;
+        Say("Bake: refused, fixture"); // The capture must keep the result it was made for.
         notice.clear();
         DebugFrame();
         bookmark = false;
         REQUIRE(recorder::debug.history.size() == 1 && dump.window == game && !tap());
-        REQUIRE(notice.empty() && strstr(g_hud.msg,"bookmark queued"));
+        REQUIRE(notice.empty() && !strcmp(g_hud.msg,"Bake: refused, fixture") && strstr(g_hud.recorder,"bookmark queued"));
         PlaytestSettings();
         REQUIRE(recorder::debug.history.size() == 1);
         fixtureHeld = 0;
@@ -3896,7 +4572,7 @@ key="I / K"
         CapturePlaytest();
         g_dump.Line(run,"debug dump done in 1.2 s -> "+target+".zip",GetCurrentProcessId(),sent+1300);
         REQUIRE(!CapturePressed(false,sent+1300) && !dump.sent);
-        REQUIRE(notice.empty() && strstr(g_hud.msg,"finished the F8 dump"));
+        REQUIRE(notice.empty() && !strcmp(g_hud.msg,"Bake: refused, fixture") && strstr(g_hud.recorder,"finished the F8 dump"));
         g_mapOpen = false;
         g_dump = {};
         // Typing and leaving the game cannot forward the shortcut. A manual

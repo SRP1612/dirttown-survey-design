@@ -21,6 +21,18 @@ SlipCut = { source = "CUT", text = "需挖" }
 SlipFill = { source = "FILL", text = "需填" }
 SlipTrimmed = { source = "pad trimmed", text = "此处场坪面已裁剪" }
 SlipOutside = { source = "off design", text = "设计范围外" }
+
+FleetMachine = { source = "machine", text = "机械" }
+FleetGrader = { source = "grader", text = "平地机" }
+FleetCompactor = { source = "compactor", text = "压路机" }
+FleetBike = { source = "dirt bike", text = "越野摩托车" }
+FleetTrailer = { source = "trailer", text = "拖车" }
+FleetStation = { source = "forward station", text = "前方补给站" }
+FleetCrusher = { source = "crusher", text = "破碎机" }
+FleetScreener = { source = "screener", text = "筛分机" }
+FleetFeeder = { source = "feeder", text = "给料机" }
+FleetMore = { source = "{0} +{1}", text = "{0} +{1}" }
+
 PadNew = { source = "New pad", text = "新建场坪" }
 PadCorners = { source = "2 corners", text = "对角两点" }
 PadFreeform = { source = "Freeform", text = "自由轮廓" }
@@ -458,7 +470,7 @@ QtyTint = { source = "Cut/fill", text = "挖填方" }
 QtyTintTip = { source = "Tint the design by cut / fill: red = cut (ground above design), blue = fill. Layers > CUT/FILL has the shading, vs original and C/F lines.", text = "按挖填方给设计着色。红色表示需挖（地面高于设计标高），蓝色表示需填。在“图层 > 挖填方”中可选择着色方式、切换到原始地面或显示挖填等值线。" }
 QtyGroup = { source = "CUT/FILL", text = "挖填方" }
 QtyLayer = { source = "Cut / fill", text = "挖填方" }
-QtyLayerTip = { source = "Tint the design: red = cut (ground above design), blue = fill.", text = "给设计着色。红色表示需挖（地面高于设计标高），蓝色表示需填。" }
+QtyLayerTip = { source = "Tint the design by the work left. Red = cut, ground above the design. Blue = fill, ground below it. Green = on grade.", text = "按剩余工作量给设计着色。红色表示需挖，地面高于设计标高。蓝色表示需填，地面低于设计标高。绿色表示已达到设计标高。" }
 QtyVsOriginal = { source = "vs original", text = "对比原始地面" }
 QtyVsNow = { source = "vs now", text = "对比当前地面" }
 QtyCompareTip = { source = "Cut / fill against the ground as it is now, or against the original ground captured when the site first loaded.", text = "选择以当前地面或首次加载场地时记录的原始地面为基准计算挖填方。" }
@@ -581,7 +593,7 @@ SettingRadiusTip = { source = "Starting radius for new road bends (2..1000 m).",
 SettingSpacing = { source = "Curve stick spacing", text = "曲线桩间距" }
 SettingSpacingTip = { source = "Spacing between numbered curve rings (1..100 m).", text = "曲线上相邻编号圆环之间的距离（1 至 100 m）。" }
 SettingTracking = { source = "S&D tracking", text = "S&D 跟踪" }
-SettingTrackingTip = { source = "Allow independent S&D blade control. Select an S&D road and use Tracking to start. Game Hold Grade stays separate.", text = "允许 S&D 独立控制铲刀。选择一条 S&D 道路，再使用 Tracking 启动跟踪。游戏自带的 Hold Grade 功能与此相互独立。" }
+SettingTrackingTip = { source = "Allow independent S&D blade control. Select an S&D road and use Tracking to start. On the stock dozer, game Hold Grade can stay on.", text = "允许 S&D 独立控制铲刀。选择一条 S&D 道路，再使用 Tracking 启动跟踪。原版推土机可同时保持游戏 Hold Grade 开启。" }
 SettingLimiter = { source = "Bucket limiter", text = "铲斗限位" }
 SettingLimiterTip = { source = "Hard brakes earlier for bulk digging. Soft allows more travel for feathering. Off shows clearance without braking. Arm S&D tracking with the stock digging bucket or a supported fixed bucket.", text = "强制动较早介入，适合大量开挖。柔和制动允许铲斗多移动一段距离，便于精细修整。关闭时只显示余量，不制动。请使用原版挖掘铲斗或受支持的固定式铲斗启用 S&D 跟踪。" }
 SettingOffPlane = { source = "Off-plane tolerance", text = "偏离设计面警告阈值" }
@@ -1010,7 +1022,7 @@ UiMapCreateASeparateSDRoad = { source = "Create a separate S&D road with a point
 UiMapSwapNext = { source = "Swap next", text = "与下一点交换" }
 UiMapSwapTheSelectedPointWithThe = { source = "Swap the selected point with the next point on the loop.", text = "将选中点与环路上的下一点交换。" }
 UiMapBakeBank = { source = "Bake bank", text = "烘焙超高" }
-UiMapCreateASeparateReadOnlyS = { source = "Create a separate read-only S&D pad along this road.", text = "沿此道路新建独立的只读 S&D 场坪。" }
+UiMapPreviewThisRoadAsAGamePad = { source = "Preview this road as a game pad. Nothing is planted until you confirm.", text = "将此道路预览为游戏场坪。确认之前不会放置任何桩。" }
 UiMapCurveSticks = { source = "Curve sticks", text = "曲线标桩" }
 UiMapTidyUnloop = { source = "Tidy / unloop", text = "整理 / 断开环路" }
 UiMapManualPathIsOnUseConnect = { source = "Manual path is on. Use Connect to close a manual road.", text = "手动路径已开启。请用“连接”闭合手动道路。" }
@@ -1220,7 +1232,7 @@ UiKeysRedo = { source = "redo", text = "重做" }
 UiKeysBendRadiusBigger = { source = "bend radius bigger", text = "增大弯道半径" }
 UiKeysBendRadiusSmaller = { source = "bend radius smaller", text = "减小弯道半径" }
 UiKeysSticksOnEveryRing = { source = "sticks on every ring", text = "在每个圆环放置标桩" }
-UiKeysBakeBankToAPad = { source = "bake bank to a pad", text = "将超高烘焙为场坪" }
+UiKeysPreviewARoadBake = { source = "preview a road bake", text = "预览道路烘焙" }
 UiKeysLoopRoadOnTidy = { source = "loop road on / tidy", text = "闭合道路 / 整理" }
 UiKeysLoopSwapWithNext = { source = "loop: swap with next", text = "环路：与下一点交换" }
 UiKeysExportShareFile = { source = "export / share file", text = "导出 / 分享文件" }
@@ -1307,6 +1319,12 @@ UiOwnersNotInASessionThisTakes = { source = "Not in a session: this takes effect
 UiOwnersYouHostGuestsStickEditsAre = { source = "You host: guests' stick edits are checked against this.", text = "你是主机。将按此规则检查访客的标桩编辑。" }
 UiOwnersWaitingForYourPlayerNumber = { source = "Waiting for your player number.", text = "正在等待玩家编号。" }
 UiOwnersOffOnThisGameBuildSee = { source = "Off on this game build (see the log): nothing is checked.", text = "此游戏版本未启用检查（详见日志）。" }
+UiOwnersCannotReadSavedRules = { source = "Cannot read the saved rules. Changes are paused until the file can be read.", text = "无法读取已保存的规则。在能读取文件之前暂停更改。" }
+UiOwnersCouldNotSaveRules = { source = "Could not save. These rules last until you leave the site.", text = "无法保存。这些规则在你离开场地前有效。" }
+UiOwnersUnclearRules = { source = "Unclear rules allow only the host. A change here rewrites the file.", text = "不明确的规则仅允许主机编辑。在此更改会重写文件。" }
+UiOwnersCannotReadImportedRules = { source = "Cannot read the imported rules. Only the host can edit until the file can be read.", text = "无法读取导入的规则。在能读取文件之前仅主机可编辑。" }
+UiOwnersImportedRulesLastApply = { source = "Cannot read the imported rules. The last rules still apply.", text = "无法读取导入的规则。上次的规则仍然有效。" }
+UiOwnersUnclearImportedRules = { source = "Unclear rules allow only the host. Ask the host for a new copy.", text = "不明确的规则仅允许主机编辑。请向主机索取新副本。" }
 UiOwnersCheckingOn = { source = "Checking: on", text = "检查：开" }
 UiOwnersCheckingOff = { source = "Checking: off", text = "检查：关" }
 UiOwnersLiveHostRulesCheckingOn = { source = "Live host rules · checking on", text = "主机实时规则 · 检查已开启" }
@@ -1513,11 +1531,11 @@ UiHintMoveSelectedStickToWhereYou = { source = "Move selected stick to where you
 UiHintGradeTheRoadOrMarkedStretch = { source = "Grade the road or marked stretch to an even slope ({0}).", text = "将道路或标记路段调为均匀坡度（{0}）。" }
 UiHintGradeRoadOrMarkedRampStretch = { source = "Grade road (or marked ramp stretch) to an even slope ({0}).", text = "将道路或标记的坡道段调为均匀坡度（{0}）。" }
 UiHintShowOrHideTheDesignIn = { source = "Show or hide the design in the world ({0}).", text = "在世界中显示或隐藏设计（{0}）。" }
-UiHintToggleWorldOverlayBetweenDepthTested = { source = "Toggle world overlay between depth-tested and see-through ({0}).", text = "切换世界叠加层的深度测试和透视模式（{0}）。" }
-UiHintCycleWorldOverlayDetailNow0 = { source = "Cycle world overlay detail (now: {0}; {1}).", text = "切换世界叠加层细节（当前：{0}；{1}）。" }
+UiHintSeeThrough = { source = "See-through ({0}). On: design lines show through ground and machines. Off: anything in front hides them.", text = "透视模式（{0}）。开启时，设计线会透过地面和车辆显示。关闭时，前方物体会遮挡设计线。" }
+UiHintCycleWorldOverlayDetailNow0 = { source = "Choose what the world view draws (now: {0}; {1}).", text = "选择世界视图显示的内容（当前为 {0}；{1}）。" }
 UiHintShowOrHideTheSurveySlip = { source = "Show or hide the survey slip HUD ({0}).", text = "显示或隐藏测量单 HUD（{0}）。" }
 UiHintOpenMultiplayerGroupOwnersPanel0 = { source = "Open multiplayer group owners panel ({0}).", text = "打开多人组所有者面板（{0}）。" }
-UiHintStartOrStopSDTracking = { source = "Start or stop S&D tracking ({0}) on the selected project road. The blade can move immediately. Game Hold Grade takes priority.", text = "在所选项目道路上启动或停止 S&D 跟踪（{0}）。铲刀可能立即移动。游戏 Hold Grade 优先。" }
+UiHintStartOrStopSDTracking = { source = "Start or stop S&D tracking ({0}) on the selected project road. The blade can move immediately. On the stock dozer, game Hold Grade can stay on.", text = "在所选项目道路上启动或停止 S&D 跟踪（{0}）。铲刀可能立即移动。原版推土机可同时保持游戏 Hold Grade 开启。" }
 UiCoopSDTrackingIsSoloOnly = { source = "S&D tracking is solo only. Use Dirt Town's Hold Grade on game stakes. For banked roads, select the host's baked pad colour.", text = "S&D 跟踪仅限单人。请对游戏标桩使用 Hold Grade。对于超高道路，请选择主机烘焙的场坪颜色。" }
 UiCoopUseFileOpenSnapshotToSee = { source = "Use File > Open snapshot to see the host's bank in S&D. For Dirt Town's Hold Grade the host must bake both edges into a spare colour.", text = "通过“文件 > 打开快照”查看主机设置的超高。使用游戏 Hold Grade 时，主机须将两侧边缘烘焙到空闲颜色。" }
 UiCoopOnlyTheHostCanEditGame = { source = "Only the host can edit game stakes in S&D.", text = "在 S&D 中只有主机可编辑游戏标桩。" }
@@ -1752,7 +1770,7 @@ UiTrackLimiterOffTip = { source = "Dig manually. The limiter is Off, so nothing 
 UiTrackMomentum = { source = "LIMIT reduces input. Momentum can still carry the bucket below grade.", text = "限制器会减弱输入。惯性仍可能使铲斗低于设计标高。" }
 UiTrackFollow = { source = "{0} to follow the selected S&D road and any linked pad.", text = "{0} 跟踪所选 S&D 道路及相连场坪。" }
 UiTrackMidpoint = { source = "Keep the blade midpoint on the design. Tips can overhang road sides only.", text = "保持铲刀中点在设计范围内。两端仅可伸出道路两侧。" }
-UiTrackTolerance = { source = "Game Hold Grade takes priority. Off-plane tolerance: {0} {1}", text = "游戏 Hold Grade 优先。偏离设计面允许偏差：{0} {1}" }
+UiTrackTolerance = { source = "On the stock dozer, game Hold Grade can stay on. Off-plane tolerance: {0} {1}", text = "原版推土机可同时保持游戏 Hold Grade 开启。偏离设计面允许偏差：{0} {1}" }
 UiTrackBelowGap = { source = "{0} {1} below", text = "低于设计标高 {0} {1}" }
 UiTrackAboveGap = { source = "{0} {1} above", text = "高于设计标高 {0} {1}" }
 UiTrackLiftUp = { source = "Raise {0} {1}", text = "升高 {0} {1}" }
@@ -2084,6 +2102,7 @@ UiNoticeSnapToGroundNoGroundUnder = { source = "Snap to ground: no ground under 
 UiNoticeSnapToGroundNoGroundUnderMore = { source = "Snap to ground: no ground under this point", text = "无法吸附到地面。此点下方没有地面。" }
 UiNoticeSplitInterruptedCheckBothColoursAnd = { source = "Split interrupted: check both colours and use Undo to recover remaining sticks.", text = "拆分中断。请检查两种颜色，并用撤销恢复剩余桩点。" }
 UiNoticeSplitRefusedByGamePreviousSticks = { source = "Split refused by game. Previous sticks replanted.", text = "游戏拒绝拆分。已重新放置原有桩点。" }
+UiNoticeSplitRefusedGuest = { source = "Split refused: a guest split could lose stakes. Ask the host to split the road.", text = "已拒绝拆分：访客拆分可能丢失木桩。请让主机拆分道路。" }
 UiNoticeSplitRefusedCannotPreserveManualPath = { source = "Split refused: cannot preserve Manual path links when moving sticks to another colour.", text = "无法拆分。将桩点移到另一种颜色时，无法保留手动路径连接。" }
 UiNoticeStickEditingOnlyTheHostCan = { source = "Stick editing: only the host can edit sticks in multiplayer", text = "多人游戏中只有主机可以编辑桩点" }
 UiNoticeStickEditingWaitADesignIs = { source = "Stick editing: wait, a design is being imported", text = "正在导入设计，请稍后再编辑桩点" }
@@ -2352,6 +2371,7 @@ ResultWholeSetNarrow = { source = "Whole road width set to {0}. Below the recomm
 ResultSegmentLimited = { source = "Segment width limited to {0}.", text = "路段宽度已限制为 {0}。" }
 ResultSegmentLimitedNarrow = { source = "Segment width limited to {0}. Below the recommended minimum.", text = "路段宽度已限制为 {0}。低于建议的最小值。" }
 ResultSegmentSet = { source = "Segment width set to {0}.", text = "路段宽度已设为 {0}。" }
+ResultSegmentSides = { source = "Segment width set to {0} left and {1} right.", text = "路段宽度已设为左侧 {0}，右侧 {1}。" }
 ResultSegmentSetNarrow = { source = "Segment width set to {0}. Below the recommended minimum.", text = "路段宽度已设为 {0}。低于建议的最小值。" }
 FileAgainAdd = { source = "{0}. {1} again within 10 s to add {2} elements ({3} points).", text = "{0}。请在 10 秒内再次按 {1} 添加 {2} 个元素（{3} 个点）。" }
 FileAgainPlant = { source = "{0} again within 10 s to plant {1} sticks ({2})", text = "请在 10 秒内再次按 {0} 放置 {1} 个桩点（{2}）" }
@@ -2724,7 +2744,7 @@ PropSavedName = { source = "{0}: {1}{2}", text = "{0}：{1}{2}" }
 PropSavedGrade = { source = "{0}: {1} ({2}%){3}", text = "{0}：{1}（{2}%）{3}" }
 PropEdited = { source = " [edited]", text = "［已编辑］" }
 PropRampName = { source = "ramp", text = "坡道" }
-PropBakeHint = { source = "Bake this road's curves and banks into a pad of grade sticks in a free colour ({0}).", text = "使用空闲颜色，将此道路的曲线和超高烘焙为整平桩点场坪（{0}）。" }
+PropBakeHint = { source = "Preview this road's curves and banks as a game pad in a free colour ({0}). Nothing is planted until you confirm.", text = "使用空闲颜色，将此道路的曲线和超高预览为游戏场坪（{0}）。确认之前不会放置任何桩。" }
 PropOlder = { source = "{0} older file{1} hidden (ALL FILES lists them)", text = "已隐藏 {0} 个较早的文件（点击“全部文件”查看）{1}" }
 PropNewRoad = { source = "New {0} road", text = "新建 {0} 道路" }
 PropSelectedPoints = { source = "{0} selected points", text = "已选 {0} 个点" }
@@ -2755,10 +2775,72 @@ PropManualHelp1 = { source = "Manual transition length (0 to 30 m or 0 to 98.42 
 PropManualHelp2 = { source = "Applies to both ends of a bend (still limited by adjacent segment lengths). 0 keeps a sharp break.", text = "弯道两端均采用此长度，仍受相邻路段长度限制。输入 0 可直接变坡。" }
 GuestBakeSetting = { source = "Experimental guest bake", text = "实验性访客烘焙" }
 GuestBakeHelp = { source = "Allow one short game roadway bake as a guest, with host agreement.", text = "经主机同意后，允许访客烘焙一段较短的游戏道路。" }
-UiGuestEditRisk = { source = "Experimental guest edits. Interrupted moves can duplicate stakes. Interrupted splits can lose them. Check with the host before retrying.", text = "访客编辑为实验功能。移动中断可能导致木桩重复，拆分中断可能导致木桩丢失。重试前请与主机核对。" }
+UiGuestEditRisk = { source = "Experimental guest edits. An interrupted move can leave a duplicate stake. Check with the host, then reload before editing again.", text = "访客编辑为实验功能。移动中断可能留下重复木桩。请与主机核对，重新加载后再编辑。" }
 UiGuestBakeNotice = { source = "Experimental guest bake requires host agreement.", text = "实验性访客烘焙需要主机同意。" }
 UiGuestBakeConsent = { source = "Get host approval for this empty colour. Keep the map open until baking finishes.", text = "请先征得主机同意使用此空闲颜色。烘焙完成前请勿关闭地图。" }
 UiGuestBakeRunning = { source = "Guest bake in progress. Keep the map open.", text = "访客正在烘焙。请勿关闭地图。" }
 UiGuestBakeUnresolved = { source = "Bake outcome unknown. Check with the host and reload the site before another bake.", text = "烘焙结果未知。请先与主机核实并重新加载工地，再次烘焙。" }
 UiGuestBakeFollowing = { source = "Turn off Auto sync and close the shared design before baking.", text = "烘焙前请关闭自动同步并退出共享设计。" }
 UiGuestBakeUnavailable = { source = "Guest bake unavailable. Check the live Game stakes and your session.", text = "访客烘焙不可用。请检查实时游戏桩和当前会话。" }
+LayerLines = { source = "Lines", text = "连线" }
+LayerLinesTip = { source = "Straight design lines between points. Turn off to see curves and grades alone. Points and labels stay.", text = "点之间的设计直线。关闭后可单独查看曲线和坡度。点和标签仍会显示。" }
+HintDetailModes = { source = "Road only shows cut and fill on the road. Alignment only shows its centreline. Focus labels just your selection.", text = "“仅道路”显示路面挖填。“仅线形”显示道路中心线。“专注”只为所选内容显示标签。" }
+SettingCoverageWait = { source = "Coverage wait", text = "设计面丢失等待时间" }
+SettingCoverageWaitTip = { source = "Seconds S&D tracking waits for the blade to return to the road (5 to 60, default 5). Tracking then resumes by itself, so keep it short unless you need time to turn.", text = "铲刀离开道路后，S&D 跟踪等待其返回的秒数（5 至 60，默认 5）。返回后跟踪会自动恢复，因此除非需要时间掉头，否则请保持较短。" }
+UiNoticeCoverageDidNotReturn = { source = "S&D off. Coverage did not return in time.", text = "S&D 已关闭。铲刀未及时返回设计面。" }
+UiKeysAddPointHere = { source = "add to the last road or pad", text = "在上次编辑的道路或场坪上加点" }
+UiNoticeAddPointLeaveMachine = { source = "Leave the machine to add a point where you stand.", text = "请先离开车辆，再在站立处添加点。" }
+UiNoticeAddPointNoElement = { source = "Edit or select a road or pad first.", text = "请先编辑或选择道路或场坪。" }
+UiNoticeAddPointBaked = { source = "That colour is a baked pad. Select a road or pad to add to.", text = "该颜色是烘焙场坪。请选择要添加点的道路或场坪。" }
+UiRadialBakeRoad = { source = "Bake road", text = "烘焙道路" }
+UiRadialReleaseToPreviewBake = { source = "Road tools 2/2   Release to preview a bake", text = "道路工具 2/2   松开预览烘焙" }
+UiRadialAimAtRoadToBake = { source = "Aim at a road point to bake", text = "请对准要烘焙的道路点" }
+UiRadialGuestsBakeFromPads = { source = "Guests bake from Pads on the map", text = "访客请在地图的“场坪”中烘焙" }
+WheelBake = { source = "Preview a bake of {0}", text = "预览 {0} 的烘焙" }
+UiNoticeBakeSelectRoadPoint = { source = "Select a road point before baking.", text = "烘焙前请选择一个道路点。" }
+UiNoticeBakeThisIsAPad = { source = "This is a pad. Use Pads on the map to bake it.", text = "这是场坪。请在地图的“场坪”中烘焙。" }
+UiNoticeBakeWaitStakeChanges = { source = "Wait for the current stake changes to finish.", text = "请等待当前的桩点更改完成。" }
+UiNoticeBakeSoloOnly = { source = "Baking S&D points to game stakes is solo only.", text = "仅单人模式可将 S&D 点烘焙为游戏桩。" }
+UiNoticeBakeWaitProject = { source = "Wait for the S&D project to load before baking.", text = "请等待 S&D 项目加载完成后再烘焙。" }
+UiMapHowBakingWorks = { source = "How baking works", text = "烘焙说明" }
+UiMapBakeHelpPreview = { source = "1. Preview. Check the shaded area, colour and stake count. Nothing is planted yet.", text = "1. 预览。检查着色区域、颜色和桩数。此时尚未放置任何桩。" }
+UiMapBakeHelpConfirm = { source = "2. Confirm bake. S&D plants stakes along both road edges in that colour. Your road stays unchanged.", text = "2. 确认烘焙。S&D 会用该颜色沿道路两侧边缘放置桩。原道路保持不变。" }
+UiMapBakeHelpCheck = { source = "3. Check. Close the map, select the new colour in Dirt Town and compare its grade grid before using Hold Grade.", text = "3. 检查。关闭地图，在 Dirt Town 中选择新颜色，先核对坡度网格，再使用 Hold Grade。" }
+UiMapBakeHelpGuest = { source = "4. Compare. Ask the host to confirm the pad before anyone grades.", text = "4. 核对。整平前请主机确认该场坪。" }
+UiMapBakeHelpRedo = { source = "4. Redo. A bake does not follow later road changes. Undo it, adjust the road and bake again.", text = "4. 重做。烘焙后的场坪不会随道路更改。请撤销烘焙，调整道路后重新烘焙。" }
+UiMapBakeCardConfirm = { source = "Confirm bake plants these stakes in the empty colour. Your design stays unchanged. Then select that colour for Hold Grade.", text = "确认烘焙后，会用空闲颜色放置这些桩。设计保持不变。随后请选择该颜色使用 Hold Grade。" }
+UiNoticeGuestBakeNoColour = { source = "Guest bake: ask the host for an empty, unlocked colour.", text = "访客烘焙：请主机提供一个空闲且未锁定的颜色。" }
+UiNoticeGuestBakeNoStakes = { source = "Guest bake: live stakes unavailable. Check your session.", text = "访客烘焙：无法读取实时桩点。请检查当前会话。" }
+UiNoticeGuestBakeLimit = { source = "Guest bake needs an open road or section up to 40 m and 24 pad stakes", text = "访客烘焙需要不闭合的道路或路段，长度不超过 40 m，场坪桩不超过 24 个" }
+UiNoticeGuestBakeChangedStakes = { source = "Guest bake: stakes changed or unavailable. Preview again in Pads.", text = "访客烘焙：桩点已更改或不可用。请在“场坪”中重新预览。" }
+UiNoticeGuestBakeRange = { source = "Guest bake: a pad stake is outside the game's range.", text = "访客烘焙：有场坪桩超出游戏允许范围。" }
+UiNoticeGuestBakeChanged = { source = "Guest bake changed. Preview again in Pads", text = "访客烘焙内容已更改。请在“场坪”中重新预览" }
+UiNoticeGuestBakeOpenPads = { source = "Open Pads on the map to preview a guest bake and confirm the destination.", text = "请在地图中打开“场坪”，预览访客烘焙并确认目标颜色。" }
+GuestBakeProgress = { source = "Guest bake: {0}/{1} stakes observed", text = "访客烘焙：已确认 {0}/{1} 个桩" }
+GuestBakeWaiting = { source = "Guest bake: waiting to plant {0} stakes", text = "访客烘焙：等待放置 {0} 个桩" }
+GuestBakeStopped = { source = "Guest bake: {0} ({1}/{2} stakes observed)", text = "访客烘焙：{0}（已确认 {1}/{2} 个桩）" }
+UiBakeGuestInterrupted = { source = "Interrupted. Check for partial or late placements", text = "已中断。请检查是否有部分放置或延迟放置的桩" }
+UiBakeGuestChanged = { source = "Stakes changed or unavailable. Check for partial placements", text = "桩点已更改或不可用。请检查是否有部分放置的桩" }
+UiBakeGuestDone = { source = "Pad observed", text = "场坪已确认" }
+UiBakeGuestConflict = { source = "Conflict. Check for partial placements", text = "发生冲突。请检查是否有部分放置的桩" }
+UiBakeGuestTimeout = { source = "Timed out. Outcome unknown. Check for partial or late placements", text = "已超时，结果未知。请检查是否有部分放置或延迟放置的桩" }
+UiBakeGuestRefused = { source = "Locally refused. Check for partial placements", text = "本机拒绝了操作。请检查是否有部分放置的桩" }
+SettingHandover = { source = "Hold Grade handover", text = "Hold Grade 交接距离" }
+SettingHandoverTip = { source = "Stock dozer with S&D tracking and game Hold Grade both on. When the blade leaves the S&D road or you turn tracking off, Hold Grade takes over only if its surface is this close. S&D takes the blade back the same way. Otherwise, or with Off, Hold Grade is released. Separate from off-plane tolerance.", text = "适用于原版推土机同时开启 S&D 跟踪和游戏 Hold Grade。铲刀离开 S&D 道路或你关闭跟踪时，只有 Hold Grade 的设计面在此距离内，才由其接管铲刀。返回时 S&D 按同样距离接回。超出距离或选择关闭时，将解除 Hold Grade。此设置与偏离设计面警告阈值无关。" }
+UiNoticeHoldReleasedReach = { source = "Hold Grade released. Its surface is out of reach of the blade.", text = "已解除 Hold Grade。其设计面超出铲刀交接距离。" }
+UiNoticeHoldReleasedOff = { source = "Hold Grade released. Hold Grade handover is Off.", text = "已解除 Hold Grade。Hold Grade 交接已关闭。" }
+UiNoticeHoldHasControl = { source = "S&D off. Game Hold Grade has control.", text = "S&D 已关闭。由游戏 Hold Grade 控制。" }
+UiNoticeHoldArmed = { source = "S&D armed. Hold Grade takes over off the road, within reach.", text = "S&D 已就绪。离开道路后，在交接距离内由 Hold Grade 接管。" }
+UiTrackHoldGrade = { source = "HOLD GRADE", text = "HOLD GRADE" }
+UiTrackBladeControl = { source = "BLADE CONTROL", text = "铲刀控制" }
+UiTrackBladeHold = { source = "Hold Grade", text = "Hold Grade" }
+UiTrackBladeReleased = { source = "Released", text = "已松开" }
+UiTrackBladeSD = { source = "S&D tracking", text = "S&D 跟踪" }
+UiTrackGradeOffset = { source = "GRADE OFFSET", text = "坡度偏移" }
+UiTrackHoldKeeps = { source = "S&D road out of reach. Hold Grade keeps the blade.", text = "S&D 道路超出交接距离。Hold Grade 继续控制铲刀。" }
+UiTrackOffsetChanged = { source = "Grade offset changed. Turn tracking off and on to use it.", text = "坡度偏移已更改。请关闭并重新开启跟踪以应用。" }
+UiPropsSideLeft = { source = "LEFT", text = "左侧" }
+UiPropsSideRight = { source = "RIGHT", text = "右侧" }
+UiPropsSideWidthTip = { source = "Width from the survey line to this edge, looking ahead from the road's first point. The points and the other edge stay put. Press Enter to apply. Both sides together: maximum 25 m (82.02 ft).", text = "从测量线到此边缘的宽度，方向为从道路第一个点向前看。测量点和另一侧边缘保持不动。按 Enter 应用。两侧合计最大 25 m（82.02 ft）。" }
+UiSaySideWidthsUnchanged = { source = "Roadway width unchanged. Enter at least 0.01 m on each side and up to 25 m in total.", text = "道路宽度未更改。每侧至少输入 0.01 m，两侧合计不超过 25 m。" }
+UiRejectSideWidths = { source = "Enter at least 0.01 m on each side and up to 25 m in total", text = "每侧至少输入 0.01 m，两侧合计不超过 25 m" }

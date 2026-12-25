@@ -22,6 +22,17 @@ static void Presets() {
     assert(vehicle_presets::Resolve({"d"},"hoe",found,read)!=rev);
     script="-- function step(dt) ram:ask(machine.lever(\"hoist\"))";
     assert(!grade_profile::Resolve("hoe",{"d"},read).leverOnly);
+    for (const auto* revision:{"11-1034978788951196449","21-5994956421737838004"}) {
+        Model m;
+        m.id="jk_k11_giant";m.revision=revision;m.attachment="none";m.build="8bc760ee0dcf";
+        m.fixedBlade=true;m.fixedWidth=7.4f;
+        const auto* preset=vehicle_presets::Find(m,m.fixedWidth);
+        assert(preset && preset->kind==vehicle_presets::Kind::LiftTiltOnly);
+        assert(!vehicle_presets::ManualOnly(m,Role::Lift) && !vehicle_presets::ManualOnly(m,Role::Tilt));
+        assert(vehicle_presets::ManualOnly(m,Role::Angle) && vehicle_presets::ManualOnly(m,Role::Pitch));
+        m.fixedWidth=7.42f;
+        assert(!vehicle_presets::ManualOnly(m,Role::Angle) && !vehicle_presets::ManualOnly(m,Role::Pitch));
+    }
     for (const auto& p:vehicle_presets::catalog) {
         Model m;
         m.id=p.id;m.revision=p.revision;m.attachment=p.tool;m.build="8bc760ee0dcf";
@@ -34,7 +45,7 @@ static void Presets() {
             assert(!vehicle_presets::ManualOnly(m,Role::Lift));
             assert(!vehicle_presets::ManualOnly(m,Role::Tilt));
             for (auto role:{Role::Angle,Role::Pitch})
-                assert(vehicle_presets::ManualOnly(m,role)==(p.id=="jk_k11_giant"));
+                assert(vehicle_presets::ManualOnly(m,role));
         }
         assert(!vehicle_presets::Find(m,p.width+.02f));
         m.attachment+="other";
@@ -46,6 +57,27 @@ static void Presets() {
         m.revision=p.revision;m.build="other";
         assert(!vehicle_presets::Find(m,p.width));
     }
+}
+// Revisions read from the PC900LC-11 v114 and K8 v32 packs. The rock tool lost
+// its cutting edge in v114, so neither its old width nor preset carries over.
+static void Updated() {
+    auto find=[](string id,string revision,string tool,float width) {
+        Model m;
+        m.id=id;m.revision=revision;m.attachment=tool;m.build="8bc760ee0dcf";m.pinned=tool!="none";
+        return vehicle_presets::Find(m,width);
+    };
+    using vehicle_presets::Kind;
+    const string quick="114-7542211026249265004";
+    auto k8=find("jk_k8","32-14978955479029329050","none",5.5f);
+    assert(k8 && k8->kind==Kind::LiftTiltOnly);
+    auto dig=find("pc900lc11_test_quick",quick,"pc900lc11_test_dig@114-14236396730729258166",2.15f);
+    assert(dig && dig->kind==Kind::Coupler);
+    auto grade=find("pc900lc11_test_quick",quick,"pc900lc11_test_grade@114-14115259273887382844",3.2f);
+    assert(grade && grade->kind==Kind::Coupler);
+    assert(!find("pc900lc11_test_quick",quick,"pc900lc11_test_rock@114-13276289962353220339",1.96f));
+    // Chassis and tool must come from the same pack version.
+    assert(!find("pc900lc11_test_quick",quick,"pc900lc11_test_dig@81-16049708280087456588",2.15f));
+    assert(!find("pc900lc11_test_quick","81-3202158293012301224","pc900lc11_test_dig@114-14236396730729258166",2.15f));
 }
 static void Mapping() {
     Model m;
@@ -193,11 +225,16 @@ static void Fleet(const std::vector<string>& dirs) {
         std::ifstream f(path,std::ios::binary);
         std::ostringstream out;out<<f.rdbuf();return out.str();
     };
+    std::map<string,bool> matched;
     for (const auto& p:vehicle_presets::catalog) {
         Model m;
         string def;
         m.build=dtg::kPublic.id;m.id=p.id;
         m.revision=vehicle_presets::Resolve(dirs,m.id,def,read);
+        // Only one revision can be installed, and a newer pack may drop an item.
+        if (m.revision.empty()) {std::cout<<"SKIP "<<m.id<<" not installed\n";continue;}
+        matched[m.id]|=m.revision==p.revision;
+        if (m.revision!=p.revision) continue;
         Definition(m,def);
         m.attachment="none";
         float width=m.fixedWidth;
@@ -205,11 +242,14 @@ static void Fleet(const std::vector<string>& dirs) {
             const string id(p.tool.substr(0,p.tool.find('@')));
             m.attachment=id+"@"+vehicle_presets::Resolve(dirs,id,def,read);
             auto pos=def.find("half_width = ");
-            assert(pos!=def.npos);
+            if (pos==def.npos) {std::cout<<"SKIP "<<id<<" has no cutting edge\n";continue;}
             string_view tail=string_view(def).substr(pos+13);
             width=float(2*Number(Line(tail)).value());
         }
-        assert(vehicle_presets::Find(m,width)==&p);
+        const auto* installed=vehicle_presets::Find(m,width);
+        assert(installed && installed->id==p.id && installed->tool==p.tool);
+        // One installed revision is checked for each vehicle and tool combination.
+        if (installed!=&p) continue;
         if (m.pinned) {m.verifiedMount=true;m.fixedWidth=width;}
         unsigned count=0;
         for (auto& a:m.axes) if (UniqueRole(m,a)!=Role::None) ++count;
@@ -230,9 +270,13 @@ static void Fleet(const std::vector<string>& dirs) {
         }
         std::cout<<m.id<<" "<<m.attachment<<" "<<width<<" m "<<count<<" axes\n";
     }
+    for (const auto& [id,known]:matched) {
+        if (!known) std::cerr<<id<<" has no preset for the installed revision\n";
+        assert(known);
+    }
 }
 int main(int argc,char** argv) {
-    Presets();Mapping();Geometry();Timing();Dispatch();
+    Presets();Updated();Mapping();Geometry();Timing();Dispatch();
     if (argc>1) Fleet(std::vector<string>(argv+1,argv+argc));
     std::cout<<"PASS presets, mapping, geometry, response, height control, manual release and mount loss\n";
 }

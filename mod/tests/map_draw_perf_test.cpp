@@ -355,6 +355,27 @@ int main() {
         CHECKF(editMatches && editFinite > 0, "grid after the design edit matches the edited surface (%d finite samples)", editFinite);
     }
 
+    // ---- 3b. a full site of machines, close in and at the widest zoom ---------------------------------------------------
+    {
+        vehicle_markers::Snapshot fleet;
+        for (int i = 0; i < 400; i++) {
+            vehicle_markers::Machine m;
+            static constexpr const char* ids[] = {"dozer", "hauler", "delivered_volvo_l350h", ""};
+            vehicle_markers::Identify(ids[i % 4], m);
+            m.x = -200 + 21.3 * (i % 20); m.z = -200 + 23.7 * (i / 20); fleet.others.push_back(m);
+        }
+        for (double ppm : {2.0, 0.1}) {
+            Rig r; AllOn(r); r.View(ppm, 0, 40); r.Settle();
+            const auto bare = r.Steady(60);
+            r.in.liveVehicles = &fleet;
+            const auto busy = r.Steady(60);
+            Row(ppm > 1 ? "2 px/m, no machines" : "0.1 px/m, no machines", bare);
+            Row(ppm > 1 ? "2 px/m, 400 machines" : "0.1 px/m, 400 machines", busy);
+            const double extra = Col(busy, &Sample::total).med - Col(bare, &Sample::total).med;
+            CHECKF(extra < 5 * g_scale, "400 machines add %.2f ms a frame", extra);
+        }
+    }
+
     // ---- 4. a fill cut off in the middle of a row, then the surface changes under it ------------------------------------
     // The fill row is kept across frames (MapState::designRow). Zoomed in, the grid's first row is inside the design; one
     // sample a frame leaves the fill in the middle of it, and the surface then gains a road along that very row: a row not

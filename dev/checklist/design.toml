@@ -153,15 +153,26 @@ settings = []
 tests = ["mod/tests/mapview_test.cpp", "mod/tests/road_strip_test.cpp"]
 
 [[case]]
+id = "road.sides"
+title = "Add a passing bay on one side"
+example = "On a 6 m road with four S&D points, set the middle leg's right width to 8 m. Repeat on a road drawn the other way, then bake a copy."
+expect = "Only the right edge moves and it tapers at both ends. The points and left edge stay fixed. Cut and fill, tracking coverage and the bake follow the new edge. Undo restores 6 m. With Game stakes, cut and fill keeps the road half width setting."
+ui = "Show the bay on the map with the LEFT and RIGHT fields, then the same edges in the field."
+guide = "Pads and roads with Game stakes"
+events = ["SegmentSides"]
+settings = []
+tests = ["mod/tests/road_sides_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
 id = "road.lowboy"
 title = "Read a swept path from a scanned vehicle (prototype)"
-example = "In Layers > Vehicles, rescan and pick a tractor and matching trailer from the dropdowns. Expand Not available. On a narrow window in View, left-drag across open ground, then approach a 20 m radius bend on a road narrower than the turn needs. Pin, flip the route, rotate and realign. Pick a vehicle with no hitch, sit in one and choose Use current. Restart without the trailer mod and rescan. Hide the drawing with right-click."
-expect = "Layers closes to reveal the selector. Only matching trailers are offered. Losing a hitch or a mod drops that choice with a note. Vehicles without usable sizes give a reason. The free rig faces the drag direction. Within 6 m of a road it follows the route. The trailer cuts inside the bend, the band turns red past the road edge and the labels agree. The road, undo history and design vehicle setting never change."
+example = "In Layers > Vehicles, rescan and pick a tractor and matching trailer from the dropdowns. Expand Not available. On a narrow window in View, left-drag across open ground, then approach a 20 m radius bend on a road narrower than the turn needs. Pin, flip the route, rotate and realign. Pick a vehicle with no hitch, sit in one and choose Use current. Restart without the trailer mod and rescan. Hide the drawing with right-click. In multiplayer give both players one shared mod and each a different mod of their own, then compare both lists. Remove one mod on one PC, restart, rejoin and rescan."
+expect = "Layers closes to reveal the selector. Only matching trailers are offered. Losing a hitch or a mod drops that choice with a note. Vehicles without usable sizes give a reason. Each player sees stock, the shared mod and only their own other mod. The removed mod leaves that player's list and the other list is unchanged. Machines from any mod keep their map markers. The free rig faces the drag direction. Within 6 m of a road it follows the route. The trailer cuts inside the bend, the band turns red past the road edge and the labels agree. The road, undo history and design vehicle setting never change."
 ui = "Show both selectors with the trailer list open and an unavailable entry expanded below. Capture the pinned combination with its band, tyre tracks, hitch angle and clearance, then the same location after flipping."
 guide = "Design vehicle and grades"
 events = ["ScanVehicles"]
 settings = []
-tests = ["mod/tests/swept_path_test.cpp", "mod/tests/mapview_test.cpp"]
+tests = ["mod/tests/swept_path_test.cpp", "mod/tests/mapview_test.cpp", "mod/tests/grade_profile_test.cpp"]
 
 [[case]]
 id = "road.vehicle"
@@ -353,8 +364,8 @@ tests = ["mod/tests/bank_test.cpp", "mod/tests/mapview_test.cpp"]
 [[case]]
 id = "bank.bake"
 title = "Bake a banked road to game stakes"
-example = "On a disposable solo Game stakes site with curves enabled, select a three-stick banked bend in Edit. Choose Pads > Bake roadway to game pad. Check the preview, confirm into an empty unlocked colour and undo. Repeat the preview with no spare colour."
-expect = "Paired edge heights follow local width and bank. One undo clears the baked pad. With no spare colour the bake refuses without planting."
+example = "On a disposable solo Game stakes site with curves enabled, select a three-stick banked bend in Edit. Choose Pads > Bake roadway to game pad. Check the preview, confirm into an empty unlocked colour and undo. Repeat with Ctrl+Num6 and with Bake road on the second wheel page, in Game stakes and S&D points. Open How baking works in Pads. Repeat the preview with no spare colour."
+expect = "Every entry opens the same map preview in Edit and plants nothing until Confirm bake. Pressing the shortcut again never confirms. The help lists four steps and the original road stays unchanged. Paired edge heights follow local width and bank. One undo clears the baked pad. With no spare colour the bake refuses without planting."
 ui = "Show the new pad colour, reported count and edge pairs at the bend. Capture the refusal separately."
 guide = "Bake a Game stakes road"
 events = ["BakeBank","ConfirmGameBake"]
@@ -377,7 +388,7 @@ id = "road.coop"
 title = "Edit a hosted road after autosaves"
 example = "Use a disposable hosted save. After autosaves, change Blue width to 4 m, unlink an endpoint and Undo each. Allow Blue and reserve Red. On a guest compare a shared snapshot with a local view after turning off Auto sync. Try width, bank, branch, drawing, radial placement, typing a height, grading, moving, deleting, clearing and Undo. Import into an empty colour and try again once occupied. Interrupt a batch, switch player slots and rejoin."
 expect = "Host edits survive autosaves. Guest geometry stays local. With guest requests enabled, each permitted native change must be visible on both PCs before the next step. A move needs room for the replacement before the original is pulled. A protected colour, shared snapshot, occupied import or unassigned player blocks writes. Stop on conflict or lost permission. Compare any partial result before continuing. Reload after an unknown outcome. No guest data enters a host save file. Tracking stays off."
-ui = "Capture paired F8s before and after host Undo, guest Edit and radial placement. Show the experimental move and split warning, local width, shared read-only view, colour denial, an interrupted request, and the disabled build. Compare road order and selected IDs after a move. Exclude names and paths."
+ui = "Capture paired F8s before and after host Undo, guest Edit and radial placement. Show the experimental move warning, the guest split refusal, local width, shared read-only view, colour denial, an interrupted request, and the disabled build. Compare road order and selected IDs after a move. Exclude names and paths."
 guide = "The selected-stick card (top right)"
 events = ["WholeRoadWidth", "PathAutoSnap", "Undo"]
 settings = []

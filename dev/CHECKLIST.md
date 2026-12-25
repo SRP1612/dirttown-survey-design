@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-144 scenarios cover 84 map event names, 104 settings and 15 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+148 scenarios cover 85 map event names, 107 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -118,8 +118,8 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`bank.bake`](checklist/design.toml) · [Bake a Game stakes road](../docs/GUIDE.md#bake-a-game-stakes-road) · [bake_test](../mod/tests/bake_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** On a disposable solo Game stakes site with curves enabled, select a three-stick banked bend in Edit. Choose Pads > Bake roadway to game pad. Check the preview, confirm into an empty unlocked colour and undo. Repeat the preview with no spare colour.
-- **Expect** Paired edge heights follow local width and bank. One undo clears the baked pad. With no spare colour the bake refuses without planting.
+- **Try** On a disposable solo Game stakes site with curves enabled, select a three-stick banked bend in Edit. Choose Pads > Bake roadway to game pad. Check the preview, confirm into an empty unlocked colour and undo. Repeat with Ctrl+Num6 and with Bake road on the second wheel page, in Game stakes and S&D points. Open How baking works in Pads. Repeat the preview with no spare colour.
+- **Expect** Every entry opens the same map preview in Edit and plants nothing until Confirm bake. Pressing the shortcut again never confirms. The help lists four steps and the original road stays unchanged. Paired edge heights follow local width and bank. One undo clears the baked pad. With no spare colour the bake refuses without planting.
 - **UI and guide capture** Show the new pad colour, reported count and edge pairs at the bend. Capture the refusal separately.
 - **Actions and defaults** `BakeBank`, `ConfirmGameBake`, `bake bank to pad = Ctrl+Numpad6`, `road width m = 6`
 
@@ -279,7 +279,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 [`display.roads`](checklist/controls.toml) · [Detail modes (Ctrl+F2)](../docs/GUIDE.md#detail-modes-ctrlf2) · [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp)
 
 - **Try** Face a curved road beside a pad and a straight road. Starting at Lines only, use Ctrl+F2 for Alignment only and map Detail for Road only. Hide and restore the bent road with its swatch. Cycle back to Focus. Repeat in Game stakes and S&D points.
-- **Expect** The yellow centreline follows both roads. Road only adds the cut/fill ribbon. Neither view shows pads, stake connectors, labels, posts, rings or the cyan pass grid. A hidden road disappears. Focus restores the selected road's detail.
+- **Expect** The yellow centreline follows both roads. Road only adds the cut/fill ribbon. With depth on, red lies on ground above the design and the ribbon stays on while you turn the camera. Neither view shows pads, stake connectors, labels, posts, rings or the cyan pass grid. A hidden road disappears. Focus restores the selected road's detail.
 - **UI and guide capture** Match the camera through Lines only, Alignment only, Road only and Focus. Include a bend with visible cut and fill and check the overlay mode names.
 - **Actions and defaults** `CycleWorldDetail`, `World`, `Select`, `world detail = Ctrl+F2`, `show in world = Ctrl+F3`, `road curves = on`
 
@@ -288,7 +288,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 [`display.slip`](checklist/controls.toml) · [Survey slip](../docs/GUIDE.md#survey-slip) · [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp), [minimap_test](../mod/tests/minimap_test.cpp), [settings_spec_test](../mod/tests/settings_spec_test.cpp)
 
 - **Try** Select a point near a curved road and pad. Walk and turn, switch HUD corners, then cycle Full, Lite, Minimap only and Full with Ctrl+Shift+Home. With the map closed, zoom in with Ctrl+= and out with Ctrl+- through both limits. Check the key card with Ctrl+End. Hide and restore the slip with Ctrl+Home. Hide it again and press Ctrl+Shift+Home. Toggle Minimap lines off and on under Settings > Units & HUD. In Lite, start a height entry and cancel.
-- **Expect** North stays up as the marker turns. The slip starts 100 m wide. Zoom spans 25 to 400 m and survives cycling and hiding the slip. The scale bar matches one grid square. Zoom keys have no effect during text entry, with the slip hidden or with the main map open. The main map scale and survey radius stay unchanged. Moving or hiding the slip preserves coordinates and selection. The lines match the visible map design and toggle together without changing World. Lite keeps elevation, heading and HERE. Height entry temporarily restores Full. Cancel returns to Lite with the height unchanged. Each cycle press advances one view and shows the slip. Ctrl+Home only toggles visibility. Ctrl+End opens the key card without cycling.
+- **Expect** North stays up as the marker turns. The slip starts 100 m wide. Zoom spans 25 m to 2 km and survives cycling and hiding the slip. The scale bar matches one grid square. Other machines appear with names up to 400 m across and markers alone beyond that. Zoom keys have no effect during text entry, with the slip hidden or with the main map open. The main map scale and survey radius stay unchanged. Moving or hiding the slip preserves coordinates and selection. The lines match the visible map design and toggle together without changing World. Lite keeps elevation, heading and HERE. Height entry temporarily restores Full. Cancel returns to Lite with the height unchanged. Each cycle press advances one view and shows the slip. Ctrl+Home only toggles visibility. Ctrl+End opens the key card without cycling.
 - **UI and guide capture** Compare all three views from one position. Capture both zoom limits, the default width and scale labels in metres and feet. Keep the scale, heading, road and pad clear of the game HUD. Show Full coordinates, target and height difference, then the same position with lines off. Expand point info at a banked bend in zh-CN. Compare cross slope, bank, outside rise and the radius warning with en. Compare Lite elevation, heading and HERE in both languages.
 - **Actions and defaults** `ToggleHud`, `Setting`, `show hud = Ctrl+Home`, `hud corner = top left`, `cycle slip = Ctrl+Shift+Home`, `minimap zoom in = Ctrl+=`, `minimap zoom out = Ctrl+-`, `minimap lines = on`
 
@@ -366,6 +366,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **UI and guide capture** Frame the snap name, pointer and locks together. Check that the label clears on free placement. Compare Snap and Grid in en and zh-CN on a road and a pad, including the same spacing in feet. Capture the first-point warning, a 10 ft length entry and the bearing popup at narrow width. Reject 361°, accept 360° as north and check that en restores the same values. Capture the Ctrl insertion hint and a refused snap with the minimum gap in both languages.
 
 ## Edit
+
+### Add a point to the last edited road or pad
+
+[`edit.addhere`](checklist/editing.toml) · [On-foot radial menu](../docs/GUIDE.md#on-foot-radial-menu) · [playtest_integration](../mod/tests/playtest_integration.cpp)
+
+- **Try** On foot on a disposable solo site, raise a point on one road, then select a point on another. Stand beyond the first road's end and press Alt+Insert with Operations loaded at its defaults. Repeat in S&D points and Game stakes, from a machine, with the map open and with the target locked.
+- **Expect** The point joins the road edited last, at ground height under the player. Operations stays idle with no new route. One Undo removes it. A machine, an open map, a lock or a baked pad adds nothing.
+- **UI and guide capture** Show the new point under the player and its road name. Capture the message from a machine.
+- **Actions and defaults** `add point here = Alt+Insert`
 
 ### Clear one colour or all stakes
 
@@ -554,7 +563,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 [`evidence.bookmark`](checklist/field.toml) · [Debug recorder](../docs/GUIDE.md#debug-recorder) · [debug_recorder_test](../mod/tests/debug_recorder_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp), [test_evidence](../dev/test_evidence.py)
 
 - **Try** For a debug-enabled beta, check that a new INI selects debug and an existing off stays off. After 30 seconds on site in debug mode select a point, tap Alt+End, release both keys and continue five seconds. Repeat with a rebound shortcut. Restore Alt+End and try holding Alt for over two seconds. Restore original settings.
-- **Expect** Each quick tap leaves the seat unchanged and produces one bookmark, one matching F8 ZIP and one S&D snapshot. Holding Alt keeps the bookmark but cancels F8. Automatic alerts only mark the journal. Check for the ZIP before any manual F8.
+- **Expect** With a refused bake on screen, the bookmark status appears below the refusal and both show in the F8 screenshot. Each quick tap leaves the seat unchanged and produces one bookmark, one matching F8 ZIP and one S&D snapshot. Holding Alt keeps the bookmark but cancels F8. Automatic alerts only mark the journal. Check for the ZIP before any manual F8.
 - **UI and guide capture** Capture the selected point and bookmark toast, the matching shot_ui.jpg and a sanitized timeline. Check the skipped F8 message on timeout.
 - **Actions and defaults** `playtest mode = off`, `debug bookmark = Alt+End`, `debug sample hz = 5`, `debug limit mb = 64`
 
@@ -702,10 +711,10 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`machine.coverage`](checklist/field.toml) · [S&D Contour Tracking (`Ctrl+T`)](../docs/GUIDE.md#sd-contour-tracking-ctrlt) · [contour_control_test](../mod/tests/contour_control_test.cpp), [bladenear_test](../mod/tests/bladenear_test.cpp), [blade_midpoint_test](../mod/tests/blade_midpoint_test.cpp), [blade_warning_test](../mod/tests/blade_warning_test.cpp)
 
-- **Try** On a 7.32 m solo road, centre a K11 Giant with Game Hold off. Release tracking manually, raise and tilt the blade each way and rearm while stopped. Drive out of coverage without touching the blade. Return once before the countdown expires, then stay out for the full wait. Separately check a bank beyond the tilt range.
-- **Expect** With both tips in range, rearming follows the cutting edge even when a side plate is lowest. SETTLING lasts at most one second during initial descent. Automatic output stops during WAIT. Stable coverage under the centre and both tips on the same stretch resumes tracking within five seconds. After expiry it stays off until rearmed. Sustained mismatch reports OFF PLANE with BLADE HIGH or BLADE LOW at the worst point. LIFT LIMIT and TILT LIMIT require a measured stop in the correction direction.
+- **Try** On a 7.32 m solo road, centre a K11 Giant with Game Hold off. Release tracking manually, raise and tilt the blade each way and rearm while stopped. Drive out of coverage without touching the blade. Return once before the countdown expires, then stay out for the full wait. Repeat with Coverage wait set to 20 and turn around during the wait. Separately check a bank beyond the tilt range.
+- **Expect** With both tips in range, rearming follows the cutting edge even when a side plate is lowest. SETTLING lasts at most one second during initial descent. Automatic output stops during WAIT. Stable coverage under the centre and both tips on the same stretch resumes tracking within five seconds. After expiry it stays off until rearmed. With Coverage wait at 20, WAIT counts down from 20 and values outside 5 to 60 are limited. Sustained mismatch reports OFF PLANE with BLADE HIGH or BLADE LOW at the worst point. LIFT LIMIT and TILT LIMIT require a measured stop in the correction direction.
 - **UI and guide capture** Show the tilted blade, selected road and slip while rearming. Record WAIT and OFF with elapsed time. Compare an unreachable cut, an overcut and a steep bank at 0.15 m tolerance. Take F8 at each warning and compare blade_warning angles to the declared stops. On a machine without joint readings check that a high tip alone shows no limit.
-- **Actions and defaults** `off plane tolerance m = 0.15`
+- **Actions and defaults** `off plane tolerance m = 0.15`, `coverage wait s = 5`
 
 ### Check automatic vehicle profiles
 
@@ -715,6 +724,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Expect** Discovery leaves controls off and preserves saved measurements. The current revision and mounted tool match the seat. Declared widths and midpoint estimates stay separate from live readings. Swapping or detaching clears the old tool. Removed items disappear. A download appears only in candidates.json.
 - **UI and guide capture** Show From files, Declared width and Standard tracking, then the file midpoint before recording. Compare the attachment and edge after a swap and detach.
 - **Actions and defaults** `calibrate vehicle = Ctrl+F5`, `vehicle zip folder (empty)`
+
+### Hold Grade and S&D tracking together
+
+[`machine.holdshare`](checklist/field.toml) · [Hold Grade and S&D tracking together](../docs/GUIDE.md#hold-grade-and-sd-tracking-together) · [contour_control_test](../mod/tests/contour_control_test.cpp), [settings_spec_test](../mod/tests/settings_spec_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp), [standalone_smoke](../mod/tests/standalone_smoke.cpp)
+
+- **Try** Player only, in the stock dozer on a clear disposable solo site. Plant game stakes beside an S&D road with surfaces a few centimetres apart at one edge and over 50 cm apart at another. Try Hold Grade alone and Ctrl+T alone first. Then turn both on and drive off and back over each edge at the 15 cm default. Repeat the close edge with Handover Off. Try a hand on the lever, Ctrl+T off near and far from the game surface, Hold Grade off, a grade offset with and without a pass, and Esc. Stop on unexpected motion.
+- **Expect** Each control alone behaves as before. With both on, S&D has the blade on its road. Past the close edge Hold Grade takes over without a jump and S&D resumes on return. Past the far edge, or with Handover Off, Hold Grade is released with a warning and the blade stays put. Manual input releases S&D. Turning tracking off keeps Hold Grade within the limit. Beyond it or with Handover Off, Hold Grade is released with the same warning and the blade stays put. If Hold Grade already has the blade it carries on. Turning Hold Grade off leaves S&D on. The key, slip and map button agree. The World road matches the cut with the offset applied once, and a pass replaces it. Note whether the lift feels faster than with S&D alone.
+- **UI and guide capture** Keep the blade, GAME HOLD, BLADE CONTROL and the state on the slip visible through each handover. Take F8 after each one and compare the S&D and Hold Grade line.
+- **Actions and defaults** `ToggleFollowCurves`, `hold grade handover cm = 15`
 
 ### Inspect and sample a tool
 
@@ -729,7 +747,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`machine.interrupt`](checklist/field.toml) · [S&D Contour Tracking (`Ctrl+T`)](../docs/GUIDE.md#sd-contour-tracking-ctrlt) · [contour_control_test](../mod/tests/contour_control_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** Player only, on a clear disposable solo site. Review separate trials of Esc and resume while armed and during WAIT, a parked seat change, manual input and Game Hold Grade takeover. Start each freshly armed with Game Hold off. Stop on unexpected motion.
+- **Try** Player only, on a clear disposable solo site. Review separate trials of Esc and resume while armed and during WAIT, a parked seat change, manual input and Game Hold Grade takeover. Use a machine other than the stock dozer for the takeover. Start each freshly armed with Game Hold off. Stop on unexpected motion.
 - **Expect** Each interruption releases S&D control. Resuming, returning to the seat or regaining coverage cannot rearm it. Distinguish native Hold Grade movement from S&D output.
 - **UI and guide capture** Keep the blade, target, ON or WAIT, Game Hold state and subsequent OFF visible through each transition.
 - **Actions and defaults** `ToggleFollowCurves`, `follow curves = Ctrl+T`, `blades follow curves = on`
@@ -850,6 +868,14 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Expect** Hidden points cannot be picked or snapped to. Totals still include the hidden colour.
 - **UI and guide capture** Capture the legend state and visible neighbour. Distinguish map hiding from the world swatch. In zh-CN compare 在地图上隐藏 with 在场景中隐藏 and restore both. In zh-CN and en, compare the same view. Keep a named, locked row in view while opening Rename, Zoom and Delete. Compare the player name and code.
 
+### Hide straight design lines
+
+[`map.lines`](checklist/controls.toml) · [Read a busy map](../docs/GUIDE.md#read-a-busy-map) · [mapview_test](../mod/tests/mapview_test.cpp)
+
+- **Try** On a curved road and a pad, turn on Grades and Curves, then turn Layers > Lines off and on. Also try Lines off with Curves off. With the legend open and a notice showing, narrow the map window.
+- **Expect** Only the straight coloured links disappear. Points, labels, curves and grade bands stay. The site and selection do not change. Notices never cover the legend, side panel or lower toolbar.
+- **UI and guide capture** Pair the same bend with Lines on and off. Capture a long notice beside the legend at the default window size.
+
 ### Measure two locations and a road
 
 [`map.measure`](checklist/controls.toml) · [Measure a distance or a road](../docs/GUIDE.md#measure-a-distance-or-a-road) · [measure_test](../mod/tests/measure_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
@@ -862,9 +888,9 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`map.navigate`](checklist/controls.toml) · [Site map](../docs/GUIDE.md#site-map) · [mapview_test](../mod/tests/mapview_test.cpp), [map_window_test](../mod/tests/map_window_test.cpp), [live_vehicles_test](../mod/tests/live_vehicles_test.cpp)
 
-- **Try** Open the map on foot near parked machines, use Fit on a spread of points, then Me. Step back and forward through the views. Enter a machine, turn the camera, drive, then get out and reopen the map.
-- **Expect** The camera returns to each view without moving any point. A seated outline follows the machine heading independently of the camera. Other machines have small markers that separate at closer zoom. Leaving the seat restores the on-foot marker. Map picking still works through markers.
-- **UI and guide capture** Show the full toolbar and extents at Fit, then the player marker at Me on foot and seated. Check wrapping in a narrow window. Compare Me, Fit, View, Edit and the title controls in en and zh-CN.
+- **Try** Open the map on foot near parked machines, use Fit on a spread of points, then Me. Zoom out to the limit and back. Step back and forward through the views. Enter a machine, turn the camera, drive, then get out and reopen the map. Start with one stock vehicle, spawn a second beside you, and compare the map and minimap zoomed in and out without a restart or rescan. Sit in the second one with the map open. Move each vehicle, reopen the map, then have another player watch both move.
+- **Expect** The camera returns to each view without moving any point. A seated outline follows the machine heading independently of the camera. Other machines have clear markers with the right name. A mod machine shows its own ID and an unreadable one says machine. Close machines merge with a count and separate at closer zoom. Names never cover survey points, their labels or each other, and go before the markers when zoomed far out. Attached stock buckets and pipes have no marker. The spawned vehicle appears once on both maps, also right beside the player. Both markers follow their vehicles for every player. The whole site fits at the widest zoom with readable contours. Leaving the seat restores the on-foot marker. Map picking still works through markers.
+- **UI and guide capture** Show the full toolbar and extents at Fit, then the player marker at Me on foot and seated. Show named machines beside survey points, a merged group and the widest zoom at 1080p and 1440p. Check wrapping in a narrow window. Compare Me, Fit, View, Edit and the title controls in en and zh-CN.
 - **Actions and defaults** `show map = Ctrl+M`
 
 ## Owners
@@ -1008,7 +1034,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Try** Open the road tools page over a middle road point. Compare road and leg width hints, then centre and cancel without scrolling.
 - **Expect** The active wedge describes the intended scope. Cancelling leaves both widths unchanged.
 - **UI and guide capture** Show both width choices and the road snapping options legibly.
-- **Actions and defaults** `Road width`, `Road centre`, `Road edge`, `Leg width`, `To road`, `Curve ring`, `Level`
+- **Actions and defaults** `Road width`, `Road centre`, `Road edge`, `Leg width`, `To road`, `Curve ring`, `Level`, `Bake road`
 
 ### Aim, select and clear
 
@@ -1045,7 +1071,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Use a disposable hosted save. After autosaves, change Blue width to 4 m, unlink an endpoint and Undo each. Allow Blue and reserve Red. On a guest compare a shared snapshot with a local view after turning off Auto sync. Try width, bank, branch, drawing, radial placement, typing a height, grading, moving, deleting, clearing and Undo. Import into an empty colour and try again once occupied. Interrupt a batch, switch player slots and rejoin.
 - **Expect** Host edits survive autosaves. Guest geometry stays local. With guest requests enabled, each permitted native change must be visible on both PCs before the next step. A move needs room for the replacement before the original is pulled. A protected colour, shared snapshot, occupied import or unassigned player blocks writes. Stop on conflict or lost permission. Compare any partial result before continuing. Reload after an unknown outcome. No guest data enters a host save file. Tracking stays off.
-- **UI and guide capture** Capture paired F8s before and after host Undo, guest Edit and radial placement. Show the experimental move and split warning, local width, shared read-only view, colour denial, an interrupted request, and the disabled build. Compare road order and selected IDs after a move. Exclude names and paths.
+- **UI and guide capture** Capture paired F8s before and after host Undo, guest Edit and radial placement. Show the experimental move warning, the guest split refusal, local width, shared read-only view, colour denial, an interrupted request, and the disabled build. Compare road order and selected IDs after a move. Exclude names and paths.
 - **Actions and defaults** `WholeRoadWidth`, `PathAutoSnap`, `Undo`
 
 ### Apply a signed grade to several points
@@ -1068,10 +1094,10 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Read a swept path from a scanned vehicle (prototype)
 
-[`road.lowboy`](checklist/design.toml) · [Design vehicle and grades](../docs/GUIDE.md#design-vehicle-and-grades) · [swept_path_test](../mod/tests/swept_path_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
+[`road.lowboy`](checklist/design.toml) · [Design vehicle and grades](../docs/GUIDE.md#design-vehicle-and-grades) · [swept_path_test](../mod/tests/swept_path_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [grade_profile_test](../mod/tests/grade_profile_test.cpp)
 
-- **Try** In Layers > Vehicles, rescan and pick a tractor and matching trailer from the dropdowns. Expand Not available. On a narrow window in View, left-drag across open ground, then approach a 20 m radius bend on a road narrower than the turn needs. Pin, flip the route, rotate and realign. Pick a vehicle with no hitch, sit in one and choose Use current. Restart without the trailer mod and rescan. Hide the drawing with right-click.
-- **Expect** Layers closes to reveal the selector. Only matching trailers are offered. Losing a hitch or a mod drops that choice with a note. Vehicles without usable sizes give a reason. The free rig faces the drag direction. Within 6 m of a road it follows the route. The trailer cuts inside the bend, the band turns red past the road edge and the labels agree. The road, undo history and design vehicle setting never change.
+- **Try** In Layers > Vehicles, rescan and pick a tractor and matching trailer from the dropdowns. Expand Not available. On a narrow window in View, left-drag across open ground, then approach a 20 m radius bend on a road narrower than the turn needs. Pin, flip the route, rotate and realign. Pick a vehicle with no hitch, sit in one and choose Use current. Restart without the trailer mod and rescan. Hide the drawing with right-click. In multiplayer give both players one shared mod and each a different mod of their own, then compare both lists. Remove one mod on one PC, restart, rejoin and rescan.
+- **Expect** Layers closes to reveal the selector. Only matching trailers are offered. Losing a hitch or a mod drops that choice with a note. Vehicles without usable sizes give a reason. Each player sees stock, the shared mod and only their own other mod. The removed mod leaves that player's list and the other list is unchanged. Machines from any mod keep their map markers. The free rig faces the drag direction. Within 6 m of a road it follows the route. The trailer cuts inside the bend, the band turns red past the road edge and the labels agree. The road, undo history and design vehicle setting never change.
 - **UI and guide capture** Show both selectors with the trailer list open and an unavailable entry expanded below. Capture the pinned combination with its band, tyre tracks, hitch angle and clearance, then the same location after flipping.
 - **Actions and defaults** `ScanVehicles`
 
@@ -1092,6 +1118,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Expect** Only stick 3 moves onto the slope by distance. Undo restores its height. With only a start marked the shortcut requests the end.
 - **UI and guide capture** Compare the dashed FROM and TO preview with the solid stretch and its grade in Profile. In zh-CN and en, compare the same view. Capture both endpoints and the large-change preview before pressing Apply again.
 - **Actions and defaults** `RampApply`, `grade road = NumpadSlash`
+
+### Add a passing bay on one side
+
+[`road.sides`](checklist/design.toml) · [Pads and roads with Game stakes](../docs/GUIDE.md#pads-and-roads-with-game-stakes) · [road_sides_test](../mod/tests/road_sides_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
+
+- **Try** On a 6 m road with four S&D points, set the middle leg's right width to 8 m. Repeat on a road drawn the other way, then bake a copy.
+- **Expect** Only the right edge moves and it tapers at both ends. The points and left edge stay fixed. Cut and fill, tracking coverage and the bake follow the new edge. Undo restores 6 m. With Game stakes, cut and fill keeps the road half width setting.
+- **UI and guide capture** Show the bay on the map with the LEFT and RIGHT fields, then the same edges in the field.
+- **Actions and defaults** `SegmentSides`
 
 ### Split a road or start a branch
 

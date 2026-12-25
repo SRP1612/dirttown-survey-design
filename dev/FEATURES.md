@@ -1,5 +1,10 @@
 # Feature ledger (what is waiting for an in-game test)
 
+## Vehicle list and map markers
+
+- **DT-0330** Compare [Layers > Vehicles](CHECKLIST.md#read-a-swept-path-from-a-scanned-vehicle-prototype) as host and guest with one shared mod and a different enabled mod on each PC. Each list should match that player's setup. Remove one mod, restart and rescan. Only that player's list should change.
+- **DT-0331** Spawn a second stock vehicle beside the player and check [both maps](CHECKLIST.md#find-the-work-site) at near and far zoom. Verify the seated heading through a turn, move both vehicles and reopen the map. Check that host and guest each see the other's vehicles move.
+
 ## Released in 1.3.0.0 on 24 December 2026
 
 See the [release record](HANDOFF.md#1300-published-on-24-december-2026) for the public build and the separate staging4 beta.

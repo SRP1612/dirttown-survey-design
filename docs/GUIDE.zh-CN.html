@@ -71,8 +71,7 @@ figcaption {font-size:.9em; color:#554337}
 <figure class="cad-figure"><a href="images/selection_folded_zh.png" class="fig-link" data-fig="1" data-caption="点击“所选点”旁的三角形可收起列表。顶部显示 R03 上仍选中了两个点。"><img src="images/selection_folded_zh.png" alt="点击“所选点”旁的三角形可收起列表。顶部显示 R03 上仍选中了两个点。"></a><figcaption><span class="fig-tag">图 01</span> 点击“所选点”旁的三角形可收起列表。顶部显示 R03 上仍选中了两个点。</figcaption></figure>
 <h3 id="把道路烘焙为游戏场坪">把道路烘焙为游戏场坪</h3>
 <p>S&amp;D 设计点和道路曲线只是设计，只有 S&amp;D 能读取。烘焙会把道路形状复制为 Dirt Town 自带的木桩，让游戏可以按此整平。没有安装 S&amp;D 的玩家也能使用。</p>
-<ol><li><strong>预览。</strong> 开启道路曲线，选中未闭合道路上的一点，在地图中选择 <strong>场坪 &gt; 将路面烘焙为游戏场坪</strong>。S&amp;D 会显示着色区域、空闲颜色和桩数。此时尚未放置任何桩。</li><li><strong>确认烘焙。</strong> S&amp;D 用该颜色沿道路两侧边缘放置桩。原道路保持不变。</li><li><strong>检查后再整平。</strong> 关闭地图，在 Dirt Town 中选择新颜色，先核对坡度网格，再使用 <strong>Hold Grade</strong>。橙色区域表示游戏可能会额外整平的范围。</li><li><strong>更改后重做。</strong> 烘焙后的场坪不会随道路更改。请按 <strong>Ctrl+Z</strong> 撤销烘焙，调整道路后重新烘焙。</li></ol>
-<p><strong>请用菜单预览。</strong> 在 1.3.0.0 中，<strong>Ctrl+Num6</strong> 在 <strong>游戏标桩</strong> 模式下会直接放桩，在 <strong>S&amp;D 设计点</strong> 模式下会创建只读场坪。</p>
+<ol><li><strong>预览。</strong> 选中道路上的一点，按 <strong>Ctrl+Num6</strong>，或在地图中打开 <strong>场坪</strong>。S&amp;D 会显示着色区域、空闲颜色和桩数。此时尚未放置任何桩。</li><li><strong>确认烘焙。</strong> S&amp;D 用该颜色沿道路两侧边缘放置桩。原道路保持不变。</li><li><strong>检查后再整平。</strong> 关闭地图，在 Dirt Town 中选择新颜色，先核对坡度网格，再使用 <strong>Hold Grade</strong>。橙色区域表示游戏可能会额外整平的范围。</li><li><strong>更改后重做。</strong> 烘焙后的场坪不会随道路更改。请按 <strong>Ctrl+Z</strong> 撤销烘焙，调整道路后重新烘焙。</li></ol>
 <p>访客请从 <strong>场坪</strong> 菜单预览，并在整平前请主机确认该场坪。访客烘焙仍为实验功能。</p>
 <h2 id="测量与挖填" class="chapter-heading">测量与挖填</h2>
 <h3 id="从地图读出距离和坡度">从地图读出距离和坡度</h3>
@@ -101,7 +100,8 @@ figcaption {font-size:.9em; color:#554337}
 <p>步行时按数字小键盘减号 <strong>Num-</strong>。看到 <strong>未选择 S&amp;D 设计点</strong> 后，测量面板仍显示当前位置的读数。在工程量详情中按 <strong>Ctrl+Shift+B</strong> 返回摘要。</p>
 <figure class="cad-figure"><a href="images/slip_clear_zh.png" class="fig-link" data-fig="6" data-caption="清除选择后，面板上方显示“按 Shift+Ctrl+B 显示摘要”。"><img src="images/slip_clear_zh.png" alt="清除选择后，面板上方显示“按 Shift+Ctrl+B 显示摘要”。"></a><figcaption><span class="fig-tag">图 06</span> 清除选择后，面板上方显示“按 Shift+Ctrl+B 显示摘要”。</figcaption></figure>
 <h3 id="跟踪与铲斗限位">跟踪与铲斗限位</h3>
-<p>在 <strong>跟踪与铲斗限位</strong> 中，<strong>强制动</strong> 会更早介入，<strong>柔和制动</strong> 适合精细修整。<strong>偏离设计面警告阈值</strong> 只影响警告出现的时机。跟踪仅限单人使用，启用前请停车并关闭游戏自身的坡度保持功能。启用后铲刀可能立即移动。</p>
+<p>在 <strong>跟踪与铲斗限位</strong> 中，<strong>强制动</strong> 会更早介入，<strong>柔和制动</strong> 适合精细修整。<strong>偏离设计面警告阈值</strong> 只影响警告出现的时机。跟踪仅限单人使用，启用前请停车并关闭游戏自身的 <strong>Hold Grade</strong>，原版推土机除外。启用后铲刀可能立即移动。</p>
+<p><strong>原版推土机可同时开启两者（实验功能，仅限单人，目前只通过模拟测试）。</strong> S&amp;D 在所选道路上控制铲刀，Hold Grade 在其他位置控制。铲刀离开道路或你关闭 S&amp;D 跟踪时，只有铲刀中点和两端都在 <strong>Hold Grade 交接距离</strong> 内，才由 Hold Grade 接管。否则会解除 Hold Grade 并显示警告。此距离只在交接时检查。之后 Hold Grade 按游戏规则运行，选择最近（Nearest）时可能切换到另一颜色的高度。附近有其他设计时，请选定一种颜色。</p>
 <h2 id="道路区段" class="chapter-heading">道路区段</h2>
 <h3 id="为什么无法选择道路区段">为什么无法选择道路区段？</h3>
 <p>打开 <strong>工程量 &gt; 土方工程量报告</strong>。要计算两点之间的工程量，先在同一条未闭合且已连接的道路上选中一点，再按住 <strong>Ctrl</strong> 点击另一点，选择 <strong>道路区段</strong>。</p>

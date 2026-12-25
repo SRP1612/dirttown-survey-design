@@ -12,9 +12,9 @@ tests = ["mod/tests/complete_host.py","mod/tests/manual_install.py"]
 [[case]]
 id = "map.navigate"
 title = "Find the work site"
-example = "Open the map on foot near parked machines, use Fit on a spread of points, then Me. Step back and forward through the views. Enter a machine, turn the camera, drive, then get out and reopen the map."
-expect = "The camera returns to each view without moving any point. A seated outline follows the machine heading independently of the camera. Other machines have small markers that separate at closer zoom. Leaving the seat restores the on-foot marker. Map picking still works through markers."
-ui = "Show the full toolbar and extents at Fit, then the player marker at Me on foot and seated. Check wrapping in a narrow window. Compare Me, Fit, View, Edit and the title controls in en and zh-CN."
+example = "Open the map on foot near parked machines, use Fit on a spread of points, then Me. Zoom out to the limit and back. Step back and forward through the views. Enter a machine, turn the camera, drive, then get out and reopen the map. Start with one stock vehicle, spawn a second beside you, and compare the map and minimap zoomed in and out without a restart or rescan. Sit in the second one with the map open. Move each vehicle, reopen the map, then have another player watch both move."
+expect = "The camera returns to each view without moving any point. A seated outline follows the machine heading independently of the camera. Other machines have clear markers with the right name. A mod machine shows its own ID and an unreadable one says machine. Close machines merge with a count and separate at closer zoom. Names never cover survey points, their labels or each other, and go before the markers when zoomed far out. Attached stock buckets and pipes have no marker. The spawned vehicle appears once on both maps, also right beside the player. Both markers follow their vehicles for every player. The whole site fits at the widest zoom with readable contours. Leaving the seat restores the on-foot marker. Map picking still works through markers."
+ui = "Show the full toolbar and extents at Fit, then the player marker at Me on foot and seated. Show named machines beside survey points, a merged group and the widest zoom at 1080p and 1440p. Check wrapping in a narrow window. Compare Me, Fit, View, Edit and the title controls in en and zh-CN."
 guide = "Site map"
 events = []
 settings = ["show map"]
@@ -141,7 +141,7 @@ guide = "On-foot radial menu"
 events = []
 settings = []
 tests = ["mod/tests/fpselect_test.cpp"]
-radial = ["Road width","Road centre","Road edge","Leg width","To road","Curve ring","Level"]
+radial = ["Road width","Road centre","Road edge","Leg width","To road","Curve ring","Level","Bake road"]
 
 [[case]]
 id = "radial.edit"
@@ -158,7 +158,7 @@ tests = ["mod/tests/fpselect_test.cpp", "mod/tests/playtest_integration.cpp"]
 id = "display.slip"
 title = "Survey slip"
 example = "Select a point near a curved road and pad. Walk and turn, switch HUD corners, then cycle Full, Lite, Minimap only and Full with Ctrl+Shift+Home. With the map closed, zoom in with Ctrl+= and out with Ctrl+- through both limits. Check the key card with Ctrl+End. Hide and restore the slip with Ctrl+Home. Hide it again and press Ctrl+Shift+Home. Toggle Minimap lines off and on under Settings > Units & HUD. In Lite, start a height entry and cancel."
-expect = "North stays up as the marker turns. The slip starts 100 m wide. Zoom spans 25 to 400 m and survives cycling and hiding the slip. The scale bar matches one grid square. Zoom keys have no effect during text entry, with the slip hidden or with the main map open. The main map scale and survey radius stay unchanged. Moving or hiding the slip preserves coordinates and selection. The lines match the visible map design and toggle together without changing World. Lite keeps elevation, heading and HERE. Height entry temporarily restores Full. Cancel returns to Lite with the height unchanged. Each cycle press advances one view and shows the slip. Ctrl+Home only toggles visibility. Ctrl+End opens the key card without cycling."
+expect = "North stays up as the marker turns. The slip starts 100 m wide. Zoom spans 25 m to 2 km and survives cycling and hiding the slip. The scale bar matches one grid square. Other machines appear with names up to 400 m across and markers alone beyond that. Zoom keys have no effect during text entry, with the slip hidden or with the main map open. The main map scale and survey radius stay unchanged. Moving or hiding the slip preserves coordinates and selection. The lines match the visible map design and toggle together without changing World. Lite keeps elevation, heading and HERE. Height entry temporarily restores Full. Cancel returns to Lite with the height unchanged. Each cycle press advances one view and shows the slip. Ctrl+Home only toggles visibility. Ctrl+End opens the key card without cycling."
 ui = "Compare all three views from one position. Capture both zoom limits, the default width and scale labels in metres and feet. Keep the scale, heading, road and pad clear of the game HUD. Show Full coordinates, target and height difference, then the same position with lines off. Expand point info at a banked bend in zh-CN. Compare cross slope, bank, outside rise and the radius warning with en. Compare Lite elevation, heading and HERE in both languages."
 guide = "Survey slip"
 events = ["ToggleHud","Setting"]
@@ -180,12 +180,23 @@ tests = ["mod/tests/world_mesh_test.cpp","mod/tests/world_depth_test.cpp","mod/t
 id = "display.roads"
 title = "Follow a bend without stake lines"
 example = "Face a curved road beside a pad and a straight road. Starting at Lines only, use Ctrl+F2 for Alignment only and map Detail for Road only. Hide and restore the bent road with its swatch. Cycle back to Focus. Repeat in Game stakes and S&D points."
-expect = "The yellow centreline follows both roads. Road only adds the cut/fill ribbon. Neither view shows pads, stake connectors, labels, posts, rings or the cyan pass grid. A hidden road disappears. Focus restores the selected road's detail."
+expect = "The yellow centreline follows both roads. Road only adds the cut/fill ribbon. With depth on, red lies on ground above the design and the ribbon stays on while you turn the camera. Neither view shows pads, stake connectors, labels, posts, rings or the cyan pass grid. A hidden road disappears. Focus restores the selected road's detail."
 ui = "Match the camera through Lines only, Alignment only, Road only and Focus. Include a bend with visible cut and fill and check the overlay mode names."
 guide = "Detail modes (Ctrl+F2)"
 events = ["CycleWorldDetail","World","Select"]
 settings = ["world detail","show in world","road curves"]
 tests = ["mod/tests/slip_volumes_integration.cpp"]
+
+[[case]]
+id = "map.lines"
+title = "Hide straight design lines"
+example = "On a curved road and a pad, turn on Grades and Curves, then turn Layers > Lines off and on. Also try Lines off with Curves off. With the legend open and a notice showing, narrow the map window."
+expect = "Only the straight coloured links disappear. Points, labels, curves and grade bands stay. The site and selection do not change. Notices never cover the legend, side panel or lower toolbar."
+ui = "Pair the same bend with Lines on and off. Capture a long notice beside the legend at the default window size."
+guide = "Read a busy map"
+events = []
+settings = []
+tests = ["mod/tests/mapview_test.cpp"]
 
 [[case]]
 id = "display.units"

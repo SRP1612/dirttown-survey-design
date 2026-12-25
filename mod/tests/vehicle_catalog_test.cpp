@@ -60,7 +60,8 @@ edge={body="blade",width=7.4,across=[1,0,0]}
     // A coupler suggestion depends on both revisions, even on a cache hit.
     Index fixtures;
     auto quick=std::make_shared<Draft>(),dig=std::make_shared<Draft>(*tool);
-    const auto& p=vehicle_presets::catalog[6];
+    const auto& p=*std::find_if(std::begin(vehicle_presets::catalog),std::end(vehicle_presets::catalog),
+        [](const auto& x){return x.kind==vehicle_presets::Kind::Coupler;});
     quick->model.id=p.id;quick->model.build="8bc760ee0dcf";
     quick->model.revision=p.revision;quick->model.pinned=true;
     dig->model.id=p.tool.substr(0,p.tool.find('@'));

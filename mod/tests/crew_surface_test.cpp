@@ -57,11 +57,11 @@ Refitted Refit(const Site& site, const design_sync::Design& view) {
         },view.spacing);
         const double fallback = bank::RoadDefaultWidth(view.widths,feature,view.width);
         const auto& pts = alignment.pts;
-        std::vector<double> widths;
+        std::vector<bank::Width> widths;
         for (size_t i = 1; i < pts.size(); ++i)
-            widths.push_back(bank::LegWidth(view.widths,area,pts[i-1].id,pts[i].id,fallback));
+            widths.push_back(bank::LegSides(view.widths,area,pts[i-1].id,pts[i].id,fallback));
         if (alignment.closed && widths.size() > 1)
-            widths.front() = widths.back() = bank::LegWidth(view.widths,area,pts[1].id,pts[pts.size()-2].id,fallback);
+            widths.front() = widths.back() = bank::LegSides(view.widths,area,pts[pts.size()-2].id,pts[1].id,fallback);
         auto surface = bank::Make(alignment,[&](const align::Bend& bend) {
             return Value(view.banks,BendKey(area,bend.pi.id),view.bank);
         },view.runoff,view.tangent,nullptr,widths);

@@ -267,7 +267,7 @@ inline bool Target(const bank::Surface& s, double x, double z, double* y, double
     if (!bank::Locate(s,x,z,&w)) return false;
     // Only an accepted lateral tip may continue the bank. Clamping its
     // height at the shoulder flattens the commanded tilt on wide blades.
-    const double half=bank::WidthAt(s,w.s,2*s.halfWidth)*.5;
+    const double half=bank::HalfAt(s,w.s,2*s.halfWidth,w.off);
     const double margin=junction::Road::TipMargin(extra,halfBlade,half);
     if (!junction::Road::ContainsAt(s,2*s.halfWidth,w,x,z,margin)) return false;
     *y=w.base + bank::Cross(s,w.s)*w.off;
@@ -390,7 +390,7 @@ inline std::string Explain(const Run& run, const Edge& e) {
         const double x = e.x + arms[i] * e.dx, z = e.z + arms[i] * e.dz;
         bank::Where w;
         if (!bank::Locate(run.road, x, z, &w)) { add(" %s=(%.2f,%.2f) unlocated", names[i], x, z); continue; }
-        const double half = bank::WidthAt(run.road, w.s, 2 * run.road.halfWidth) * .5;
+        const double half = bank::HalfAt(run.road, w.s, 2 * run.road.halfWidth, w.off);
         const double margin = i ? junction::Road::TipMargin(run.tipAllowance, std::abs(arms[i]), half) : 0;
         const double along = (x - w.fx) * w.tx + (z - w.fz) * w.tz;
         double y = 0;

@@ -44,8 +44,19 @@ int main() {
     m.axes={{"boom","Boom"},{"stick","Stick"}};
     auto& a=m.axes.front();
     a.Set(0,0,false);a.Set(1,20,true);a.Set(2,-40,false);
+    const auto expected=a.value;
     const auto local=Record(m,4);
     const auto legacy=calibration::Encode(m);
+    Model roundtrip=m; roundtrip.axes[0].Clear();
+    assert(Restore(roundtrip,4,local));
+    assert(roundtrip.axes[0].value==expected && roundtrip.axes[0].seen==7 &&
+           roundtrip.axes[0].manual==2 && !roundtrip.axes[0].estimated && !roundtrip.axes[1].seen);
+    for (const auto& broken:{local.substr(0,5), local+"invalid row\n"}) {
+        const auto before=roundtrip.axes;
+        assert(!Restore(roundtrip,4,broken));
+        assert(roundtrip.axes[0].value==before[0].value && roundtrip.axes[0].seen==before[0].seen &&
+               roundtrip.axes[0].manual==before[0].manual && roundtrip.axes[0].estimated==before[0].estimated);
+    }
     assert(Restore(m,4,legacy) && m.axes[0].manual==2);
     m.axes[0].Set(1,30,false);
     const auto preset=Record(m,4);

@@ -49,7 +49,10 @@ inline std::vector<stake::P> Centreline(const bank::Surface& s, double step, boo
         if (!bank::At(s, st, &x, &z, &y, &tx, &tz)) return;
         if (!out.empty() && std::hypot(x - out.back().x, z - out.back().z) < 1e-3) return;
         stake::P q{x, z, y};
-        if (localWidth) q.projectedHalf = bank::WidthAt(s,st,0)*.5;
+        if (localWidth) {
+            const auto sides = bank::SidesAt(s,st,0);
+            q.projectedHalf = sides.total*.5; q.projectedShift = sides.shift;
+        }
         out.push_back(q);
     };
     // Match road_strip::ControlStation without changing the sampling grid.

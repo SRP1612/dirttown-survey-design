@@ -80,7 +80,7 @@ int main() {
     {
         stake::Feature f;
         f.pts = {{0,0,1}, {8,0,1}, {12,0,1}, {12,20,1}};
-        std::vector<double> widths = {4, 12, 8};
+        std::vector<bank::Width> widths = {4, 12, 8};
         for (int order = 0; order < 2; ++order) {
             const auto a = align::Build(f, 0, [](const stake::P&) { return 10.; }, 5);
             const auto road = bank::Make(a, nullptr, 0, 1, nullptr, widths);

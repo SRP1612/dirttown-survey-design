@@ -13,8 +13,10 @@ static string LeverName(const Model& m,const Axis& a) {
     return it==m.leverForJoint.end()?a.key:it->second;
 }
 static void AbortSweep(const char* reason) {
-    ml->Log(MOD,"Calibration stopped after %u samples: %s",ui.samples.count,reason);
+    const bool running=ui.sweep.Running();
     ui.StopSweep();
+    if (running && (g_follow || contour::active.load())) StopContour();
+    ml->Log(MOD,"Calibration stopped after %u samples: %s",ui.samples.count,reason);
     ui.notice=reason;
 }
 static uint32_t SweepTarget() {
@@ -121,6 +123,7 @@ static void CompleteSweep() {
         else ui.results[a.key]="Limits not reached";
     }
     const bool complete=accepted==b.axes.size() && accepted>0;
+    // Ranges that reached both stops go to Review. Only the player saves a partial run.
     if (accepted) ui.source="Draft";
     ui.review=true;
     ui.notice=std::to_string(accepted)+" of "+std::to_string(b.axes.size())+
@@ -132,6 +135,8 @@ static void CompleteSweep() {
         if (sameTarget && complete && (ui.automatic || brake)) ApplyTracking(brake);
         else ui.notice+=" Tracking stayed off. Review the ranges and selected road.";
     }
+    if (!complete || (requested && !sameTarget))
+        ml->Log(MOD,"Calibration stopped: %s",ui.notice.c_str());
 }
 static void SweepSample(Pose pose,string_view state,uint64_t now,const trial::Edge& edge) {
     auto& b=ui.sweep;
@@ -175,7 +180,7 @@ static void SweepFrame(uint64_t now) {
     if (!window || GetFocus()!=window) return AbortSweep("Stopped. The game lost focus.");
     if (g_trackingPause.blocked || g_typing || ImGuiWantsText() || CapturingBinding() || g_machinePicker)
         return AbortSweep("Stopped. Resume play and close other controls.");
-    if (!g_haveSeatTick || contour::active.load())
+    if (!g_haveSeatTick || g_follow || contour::active.load() || contour::Holding(g_machine))
         return AbortSweep("Stopped. Simulation ticks or tracking state changed.");
     if (ui.machine!=g_machine || contour::Vehicle(g_site)!=g_machine ||
         !dtg::Rd(g_site+dtg::g_b->seat,&seat) || seat!=b.seat)
@@ -250,7 +255,7 @@ static void SweepFrame(uint64_t now) {
         if (now<b.since+400) {b.stable=now;b.anchor=edge;return;}
         if (!p->read || now>p->read.load()+250) {
             // Some step scripts use the direct ram instead of machine.lever.
-            if (p->direction) return AbortSweep("Control stopped responding.");
+            if (p->direction || p->read) return AbortSweep("Control stopped responding.");
             contour::StopProbe();
             ++b.current;b.position=1;
             while (b.current<b.axes.size() && !b.draft[b.axes[b.current]].seen) ++b.current;

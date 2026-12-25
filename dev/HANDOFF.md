@@ -1,5 +1,79 @@
 # Survey and Design handoff · 24 December 2026
 
+## Vehicle scan and automatic calibration awaiting live checks
+
+Branch `feature/auto-calibrate`, from `f6fbeca`. Not merged, packaged or installed. Merge into the next owner beta after review.
+
+- **DT-0334** Every stop now gives a reason and a log line, releases the lever, keeps saved ranges and leaves tracking off. A partial run still offers the axes that reached both stops in Review. Closing drops an unsaved draft.
+- **DT-0041** `dev/vehicle_suite.py --manual-root` adds manually installed packs. The 15 installed Workshop packs matched the accepted baseline, 28 of 28 items. No manual packs were installed, so those are covered by test fixtures only.
+- **DT-0335** `machine_inspector_test.exe --compare` checks a saved profile against F8 dumps. See [Machine Inspector](TESTING.md#machine-inspector). For the K11, B027 dumps taken after the sweep confirm the upper lift stop and both tilt stops. The lower lift stop has no independent reading.
+
+Offline only: plugin and Standalone builds, Standalone smoke, 81 native tests, both integration suites and 236 Python tests passed. The interruption tests simulate the game and start after the control hook is installed. Real motion, stopping distance and F8 timing need a live run.
+
+**Owner route, about 5 minutes, K11 on a clear disposable solo site.** Remap one blade lever first.
+1. Start **Move to all extents + record**. Press Ctrl+F5 while the blade moves. It stops, says why, and the saved ranges are unchanged.
+2. Repeat with Esc, then by touching the lever.
+3. Let a sweep finish and save. Leave the seat and return. Lower the blade fully by hand and press F8. Stop on unexpected motion.
+
+## Vehicle list and map markers awaiting live checks
+
+Include DT-0330 and DT-0331 from `hotfix/1.3.0.1` in the next owner beta, planned as B033.11. Rebuild and run the combined checks from a consistent checkout before packaging. The installed B033.10 does not include these changes.
+
+- **DT-0330** reads the latest local set of enabled mods for Layers > Vehicles. It ignores the host's temporary set and refreshes a previously scanned list when mod folders change between sites. This filter applies to the selector only.
+- **DT-0331** keeps nearby stock markers visible and uses the seated machine's transform for heading, with a red vehicle symbol when heading is unknown. A nearby modded or unnamed machine can still be suppressed while seated because it may be an attachment. The original cause of the reported missing spawn remains unconfirmed.
+
+Offline tests used simulated mod logs, files, machines and positions. Before the unit wrap merge at `2285d89`, 81 native tests, integration, plugin and Standalone builds and Standalone smoke passed. The [live checks](FEATURES.md#vehicle-list-and-map-markers) remain open, including the new heading read in the game.
+
+## B033.10 Complete installed for local owner testing
+
+`B033.10-d1776307-3c83a03fbbb7` targets Steam public 27535554. The private archive includes the working shortcut changes on top of d177630. All 468 source inputs matched at installation. Use the archive for this number. Live verification and sharing approval are pending.
+
+DT-0326 moves Add point here to Alt+Insert so Operations can keep Alt+P. DT-0325 moves Cycle limiter to Alt+F7 to avoid the excavator coupler. Alt+T still toggles the limiter. On first launch, exact old defaults move once. If a replacement has an S&D binding, the affected action is cleared. Check Keys F1 > Change keys.
+
+Offline checks passed for all three packages, including 233 Python tests, 81 native tests, integration, migration, smoke and disposable install checks. The Standalone test host changed only the two expected keys in a copied profile with the retired guest bake option omitted. The installed settings remain untouched until launch.
+
+DT-0329 is the short owner retest. On a copied solo save verify Ctrl+End shows B033.10 and check both keys. With Operations loaded, add road and pad points and undo without starting a route. In a stock excavator, cycle three times with the bucket grounded and verify the coupler remains locked. Check Alt+T twice. See DT-0322 for remaining owner checks. The route map preference in DT-0324 is separate.
+
+## Hotfix and tweaks batch · B033.9
+
+`B033.9-1c210956-410f6aa648ed` on branch `hotfix/1.3.0.1` for Steam public 27535554. It replaces B033.8 and adds three finished pieces.
+
+- **DT-0318** Stock dozer, solo: Ctrl+T and game Hold Grade can both stay on, with a handover limit (15 cm by default). Merged from `feature/dozer-hold-handover` at `652c28d`.
+- **DT-0306** The cut and fill tint stays on high ground and while the camera turns. Merged from `fix/grade-overlay` at `6ca377d`.
+- **DT-0320** Guide, website and Nexus drafts lead with a first solo road. Update the 1.3.0.0 Hold Grade wording in them at release.
+
+Carried over from B033.8:
+
+- **DT-0235** Ctrl+Num6, the More menu and a new **Bake road** wheel wedge open the Pads preview. Only **Confirm bake** plants. The shared preview in one sidebar is still open.
+- **Bake help (DT-0312)** Four steps in Pads, English and Chinese. Guest bake notices are translated.
+- **DT-0275** Coverage wait, 5 to 60 seconds, default 5.
+- **DT-0307** Alt+P adds a point underfoot to the road or pad edited last.
+- **DT-0281** Layers > Lines hides the straight links. Points, labels, curves and grades stay.
+- **DT-0270, DT-0271** Notices clear the legend and toolbar. Alt+End no longer replaces a bake result.
+- **DT-0305** Clearer tips for detail modes, cut and fill, and see-through.
+- **DT-0276** Larger vehicle markers and minimap zoom to 2 km, merged from `feature/map-vehicle-markers`.
+- **From B033.7** DT-0286, DT-0287, DT-0295 and DT-0300 (`b81f7c3`).
+
+Offline only: all three editions built. 81 native tests, both integration suites, the Standalone and Complete smoke and install checks, and 233 Python tests passed. All 12 visual pictures match. Crew Lab last ran on B033.8. At the furthest map zoom contours look blocky.
+
+**Original B033.9 route.** Avoid the conflicting Alt+P and Alt+Y shortcuts on this build. Use the new shortcuts above for the retest. Use a copied solo save. Check that Ctrl+End shows B033.9 and record results against that beta.
+
+*Walk, about 10 minutes*
+1. Select a banked road point and press Ctrl+Num6. Nothing plants. Read Pads > How baking works, then confirm, check the grid and undo. Repeat from Bake road on the second wheel page.
+2. Try a bake that is refused and tap Alt+End. Both messages stay readable and clear of the legend, with Pads open and closed.
+3. Raise a point on one road, walk past its end and add points at three spots. Repeat on a pad. Undo.
+4. Choose Road only with depth on. Ground 5 to 10 cm high shows red. The colours stay while you turn the camera.
+5. Turn Layers > Lines off and on. Read the three detail and depth tips. Zoom the map and minimap out and check the vehicle markers.
+
+*Cab, about 15 minutes*
+
+6. Use Alt+V to a machine 20 to 40 m away, then one over 100 m away. Tap Alt+Home twice.
+7. Stock excavator with the delivered digging bucket: hold boom and arm along a steep road near grade in Hard, then Soft. Use the limiter settings on this build.
+8. Set Coverage wait to 20, drive the blade off the road and return.
+9. Stock dozer on a clear site: follow [machine.holdshare](CHECKLIST.md) for Ctrl+T with Hold Grade. Take F8 after each handover. Stop on unexpected motion.
+
+Guest changes need a second PC and stay open. The B033.9 baseline is pushed. B033.10 supersedes B033.9 on the owner machine. The owner ran the solo route. See DT-0322 for results and open checks. Sharing remains pending. The version number is still 1.3.0.0 until a release is authorized.
+
 ## 1.3.0.0 published on 24 December 2026
 
 [GitHub Latest](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.3.0.0) and the [website](https://srp1612.github.io/dirttown-survey-design/) shipped from `59d209f`. Express passed with zero failures or warnings, including offline smoke tests in all three editions on Steam public 27535554. All five GitHub assets match the [reviewed SHA-256 hashes](signoff/1.3.0.0.md). Complete includes Mod Loader 4.1.1. Verified all 124 website files including the English PDF.
@@ -52,10 +126,10 @@ B019 and later include [Ground change beyond tolerance](TESTING.md#private-beta-
 
 | Scope | Verified state |
 | --- | --- |
-| Public | [Verified Nexus baseline](nexus.toml) 1.2.0.0. Standalone 1854 and Complete 1855 are main files. Plugin 1856, Tools 1857 and Simplified Chinese Guide 1858 are optional. Staging3 remains separate. [Previous release](RELEASE_1.1.md). |
-| Source | Tag `v1.2.0.0` and `site` point to `3205b62`. The release and B022 base share the same gameplay sources and manifest. The vehicle scanner and swept paths are excluded from the release. B020 used `18e4805`. B019’s private source archive preserves its uncommitted changes. |
-| Steam | The verified 1.2.0.0 Complete package replaced B020. The local backup in `%LOCALAPPDATA%\SurveyDesign\Backups\before-1200-Complete-20261222-210958` preserves B020 Complete and data. See `install.json` there for rollback. |
-| Previous beta | `B020-18e48053-6b71b12299bd`. Its mod sources match `18e4805`. The source archive also holds guide edits and two screenshots that were uncommitted at build time. Python, integration, migration, smoke, disposable installs and 72 native programs passed. Owner playtest and sharing approval remain open. |
+| Public | 1.3.0.0. [Nexus](https://www.nexusmods.com/dirttown/mods/397?tab=files) Standalone 2099 and Complete 2101 are main files. Plugin 2102, Tools 2103 and the Simplified Chinese guide 2104 are optional. Staging4 B033.6 (2097, 2098, 2100) stays separate. |
+| Source | Tag `v1.3.0.0` points to `59d209f`. `site` is at `6a58f86` with the later guide update. The hotfix batch is on branch `hotfix/1.3.0.1`, pushed at `d177630`. The B033.10 shortcut changes are committed there locally. |
+| Steam | B033.10 Complete installed 24 December 2026 from the verified ZIP. Installed SHA-256 `e4f723a8e213bad9058aa972fe585c9db83b9f9c5325cd4967edad85c992fee5`. See DT-0327 for rollback to B033.9, settings and saves. |
+| Previous beta | `B033.9-1c210956-410f6aa648ed`. See DT-0322 for the owner review and DT-0321 for the public 1.3.0.0 backup. |
 
 **Earlier evidence.** B010 (`B010-93eef89c-ade8ddfeabff`) added host save handling and F8 diagnostics. B009 (`B009-d9f80732-b5666b52f952`) combined the B008 fixes in `914fd56` with the Chinese pilot through `9a6bf54`. Clone DLL and key card confirmed B009 on Dirt Town `8bc760ee0dcf`. B008 and B009 archives verified. B009 passed 185 Python tests, 68 native executables (16,544 map checks), integration, migration, smoke and disposable installs. The separate clean `d9f8073` test run passed with AddressSanitizer. The full public gate remains outstanding for any new candidate.
 

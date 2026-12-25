@@ -45,14 +45,20 @@ struct Preset {
 };
 inline constexpr Preset catalog[]{
     {"jk_k11_giant","11-1034978788951196449","none",7.4f,Kind::LiftTiltOnly},
-    {"jk_k8","19-15241371194625315579","none",5.5f},
+    {"jk_k8","19-15241371194625315579","none",5.5f,Kind::LiftTiltOnly},
+    {"jk_k8","32-14978955479029329050","none",5.5f,Kind::LiftTiltOnly},
     {"r9800_hd_standard","29-6538455964286571347","none",4.9f,Kind::LeverBucket},
+    // v114 dropped the fixed buckets below, and its rock tool became a screen
+    // without a cutting edge. Only the dig and grade buckets carry over.
+    {"pc900lc11_test_quick","114-7542211026249265004","pc900lc11_test_dig@114-14236396730729258166",2.15f,Kind::Coupler},
+    {"pc900lc11_test_quick","114-7542211026249265004","pc900lc11_test_grade@114-14115259273887382844",3.2f,Kind::Coupler},
     {"pc900lc11_default_dig","81-5277325140586993609","none",2.15f},
     {"pc900lc11_default_rock","81-3069928201840054984","none",1.96f},
     {"pc900lc11_default_grade","81-3855420559133920212","none",3.2f},
     {"pc900lc11_test_quick","81-3202158293012301224","pc900lc11_test_dig@81-16049708280087456588",2.15f,Kind::Coupler},
     {"pc900lc11_test_quick","81-3202158293012301224","pc900lc11_test_rock@81-7538482610299951673",1.96f,Kind::Coupler},
-    {"pc900lc11_test_quick","81-3202158293012301224","pc900lc11_test_grade@81-4066034719066942102",3.2f,Kind::Coupler}
+    {"pc900lc11_test_quick","81-3202158293012301224","pc900lc11_test_grade@81-4066034719066942102",3.2f,Kind::Coupler},
+    {"jk_k11_giant","21-5994956421737838004","none",7.4f,Kind::LiftTiltOnly}
 };
 inline const Preset* Find(const Model& m,float width) {
     if (m.build!="8bc760ee0dcf" || !vehicle_registration::Matches(m,width)) return nullptr;
@@ -61,7 +67,7 @@ inline const Preset* Find(const Model& m,float width) {
             m.pinned==(p.kind==Kind::Coupler) && std::abs(width-p.width)<=.01f) return &p;
     return nullptr;
 }
-// The K11 step script reads lift and tilt. Angle and pitch use direct ram
+// The K11 and K8 step scripts read lift and tilt. Angle and pitch use direct ram
 // inputs, so the lever probe cannot command or verify those two ranges.
 inline bool ManualOnly(const Model& m,Role role) {
     if (!m.fixedBlade || (role!=Role::Angle && role!=Role::Pitch)) return false;

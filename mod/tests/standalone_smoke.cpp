@@ -88,9 +88,10 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(api.Setting("survey_design", "show hud", setting, sizeof setting) && !strcmp(setting, "F8"));
     CHECK(api.Setting("survey_design", "show keys", setting, sizeof setting) && !strcmp(setting, "Ctrl+End"));
     CHECK(api.Setting("survey_design", "minimap lines", setting, sizeof setting) && !strcmp(setting, "on"));
+    CHECK(api.KeyName("survey_design", "add point here", setting, sizeof setting) && !strcmp(setting, "Alt+Ins"));
+    CHECK(api.KeyName("survey_design", "cycle limiter", setting, sizeof setting) && !strcmp(setting, "Alt+F7"));
     CHECK(api.KeyName("survey_design", "cycle slip", setting, sizeof setting) && !strcmp(setting, "Ctrl+Shift+Home"));
     CHECK(api.KeyName("survey_design", "show map", setting, sizeof setting) && !strcmp(setting, "Alt+M"));
-    CHECK(api.KeyName("survey_design", "cycle limiter", setting, sizeof setting) && !strcmp(setting, "Alt+F7"));
     CHECK(!api.KeyName("survey_design", "area survey", setting, sizeof setting) && !*setting);
     CHECK(api.Setting("survey_design", "language", setting, sizeof setting) && !strcmp(setting, "en"));
     CHECK(api.SetSetting("survey_design", "language", "zh-CN") == 1);
@@ -467,6 +468,13 @@ int wmain(int argc, wchar_t** argv) {
         pose = pose - nt->OptionalHeader.ImageBase + uintptr_t(g_game);
         auto expected = v == 0x1F40CD0 ? contour::Driver::Dozer : contour::Driver::Script;
         CHECK(contour::Install(&api, "survey_design", uintptr_t(&table), contour::Mode::Full) == expected);
+        if (expected==contour::Driver::Dozer) {
+            // Every address used to share the blade, against the installed executable.
+            CHECK(contour::HoldLayout());
+            CHECK(uintptr_t(grade_vehicle::VerifiedToggle())==uintptr_t(g_game+0xD2C1C0));
+            g_game[0xD2C262]^=1; CHECK(!grade_vehicle::VerifiedToggle()); g_game[0xD2C262]^=1;
+            puts("PASS stock dozer Hold Grade layout and release action");
+        }
         if (expected==contour::Driver::Script) {
             CHECK(!contour::lever);
             CHECK(contour::Install(&api, "survey_design", uintptr_t(&table), contour::Mode::Elevation, true) == expected);

@@ -52,8 +52,8 @@ inline Rgb Colour(double dy) {
 // Sample the middle of each strip independently. A ridge at the road edge
 // must not keep the graded lane red. Bound the work on wide roads.
 template<class Point, class Emit>
-void Strips(const Point& pl, const Point& pr, const Point& l, const Point& r, Emit emit) {
-    const int count = std::clamp(int(std::ceil(std::hypot(l.x-r.x,l.z-r.z)-1e-6)),2,12);
+void Strips(const Point& pl, const Point& pr, const Point& l, const Point& r, Emit emit, int split = 1) {
+    const int count = std::clamp(int(std::ceil(std::hypot(l.x-r.x,l.z-r.z)-1e-6)),2,12) * split;
     auto at = [](const Point& a, const Point& b, double t) {
         Point p;
         p.x = a.x + (b.x-a.x)*t;
@@ -68,6 +68,31 @@ void Strips(const Point& pl, const Point& pr, const Point& l, const Point& r, Em
         emit(a,b,c,d,at(at(a,b,.5),at(d,c,.5),.5));
         a=b; d=c;
     }
+}
+
+// With the depth test on, a tint at design height disappears under any ground left to cut. Lay it on the ground
+// there. Fill keeps the design height. The lift clears small bumps between samples.
+inline constexpr double kDrapeLift = 0.05;
+inline double Drape(double design, double ground) {
+    return std::isfinite(ground) ? std::max(design, ground + kDrapeLift) : design;
+}
+
+// Cut a convex polygon at the near plane. depth[i] is point i's distance ahead of the eye. Returns the number of
+// points written to out, which needs room for n + 1.
+template<class Point>
+int ClipNear(const Point* in, const double* depth, int n, double nearest, Point* out) {
+    int count = 0;
+    for (int i = 0; i < n; ++i) {
+        const int j = (i + 1) % n;
+        const bool a = depth[i] > nearest, b = depth[j] > nearest;
+        if (a) out[count++] = in[i];
+        if (a == b) continue;
+        const double t = (nearest - depth[i]) / (depth[j] - depth[i]);
+        Point p = in[i];
+        p.x += (in[j].x - p.x) * t; p.y += (in[j].y - p.y) * t; p.z += (in[j].z - p.z) * t;
+        out[count++] = p;
+    }
+    return count;
 }
 
 // Cache live ground per 0.1 m spot for at most one refresh interval.

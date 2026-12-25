@@ -8,8 +8,20 @@ static void EdgePreview() {
         return;
     }
     const auto line=vehicle_geometry::Points(e);
-    ImGui::TextWrapped("Edge height (m)    Tip %.3f    Centre %.3f    Tip %.3f",
-        line.minus.y,line.centre.y,line.plus.y);
+    const float right=ImGui::GetCursorScreenPos().x+ImGui::GetContentRegionAvail().x;
+    const float spacing=ImGui::GetStyle().ItemSpacing.x;
+    ImGui::TextUnformatted("Edge height (m)");
+    auto reading=[&](const char* format,double height) {
+        // A label and its reading move to the next row together.
+        char text[384];
+        std::snprintf(text,sizeof text,format,height);
+        if (ImGui::GetItemRectMax().x+spacing+ImGui::CalcTextSize(text).x<=right)
+            ImGui::SameLine();
+        ImGui::TextUnformatted(text);
+    };
+    reading("Tip %.3f",line.minus.y);
+    reading("Centre %.3f",line.centre.y);
+    reading("Tip %.3f",line.plus.y);
     const auto& m=ui.model;
     if (contour::Detect(g_machine)!=contour::Driver::Script) return;
     const int body=vehicle_presets::CuttingBody(m);
@@ -49,7 +61,12 @@ static void SweepOptions() {
         if (ImGui::Button("Automatic calibration...")) ui.configure=true;
         return;
     }
-    ImGui::TextWrapped("Park clear on a test site. The tool can dig or hit objects. It does not return to rest. Esc or %s stops the sweep.",ui.binding);
+    ImGui::TextWrapped("Park clear on a test site.\n"
+                       "The tool can move as soon as you start.\n"
+                       "Ground contact can lift or tip the vehicle.\n"
+                       "The tool can dig or hit objects.\n"
+                       "The tool will not return to rest.\n"
+                       "Esc or %s stops the sweep.",ui.binding);
     ImGui::TextWrapped("Up to %u local F8 dumps. Defaults and saved overrides may differ from active bindings.",1+2*count);
     for (const auto& a:m.axes) {
         const auto key=LeverName(m,a);
@@ -174,12 +191,28 @@ static void Review() {
     ImGui::EndDisabled();
 }
 static void Frame(bool gui,bool escape) {
-    if (!gui || !g_machine || !contour::Supported() || !SoloSession()) {
+    // Report before Close, Enter or a seat reset can discard the notice.
+    const bool available=gui && g_machine && contour::Supported() && SoloSession();
+    if (ui.sweep.Running()) {
+        const char* reason=nullptr;
+        if (!available || g_machine!=ui.machine) reason="Calibration stopped. Seat or solo session unavailable.";
+        else if (escape) reason="Calibration cancelled. Existing ranges unchanged.";
+        else if (g_mapOpen || mpown::PanelOpen()) reason="Calibration stopped. Another panel opened.";
+        else if (g_follow || contour::active.load()) reason="Calibration stopped. S&D tracking interrupted the sweep.";
+        else if (contour::Holding(g_machine)) reason="Calibration stopped. Game Hold Grade is on.";
+        if (reason) {
+            AbortSweep(reason);
+            Say("%s",reason);
+            ui.Close(); // an unsaved draft never stays active behind a closed panel
+            return;
+        }
+    }
+    if (!available) {
         contour::StopProbe();
         if (ui.machine) ui={};
         return;
     }
-    if (g_machine!=ui.machine || (ui.retryAt && GetTickCount64()>=ui.retryAt)) Enter();
+    if (g_machine!=ui.machine || (!ui.sweep.Running() && ui.retryAt && GetTickCount64()>=ui.retryAt)) Enter();
     bool key=ShortcutPressed("calibrate vehicle") && !ImGuiWantsText();
     if (escape || g_mapOpen || mpown::PanelOpen() || g_follow || contour::Holding(g_machine)) {
         if (key) Say("Close other panels and turn off both grade controls before calibration.");
@@ -204,7 +237,9 @@ static void Frame(bool gui,bool escape) {
     if (!prompt && !ui.open) return;
     if (ui.open) {
         const auto now=GetTickCount64();
-        if (key || now>=ui.nextMountCheck) {
+        // SweepFrame verifies the mount every frame. CheckMount would
+        // clear measurements and stop silently before it could report a swap.
+        if (!ui.sweep.Running() && (key || now>=ui.nextMountCheck)) {
             if (CheckMount()) RefreshBlade();
             ui.nextMountCheck=now+250;
         }
@@ -222,6 +257,7 @@ static void Frame(bool gui,bool escape) {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,6*k);
     ImGui::PushStyleColor(ImGuiCol_WindowBg,IM_COL32(33,38,36,248));
     ImGui::PushStyleColor(ImGuiCol_Text,IM_COL32(251,245,218,255));
+    ImGui::PushStyleColor(ImGuiCol_TextDisabled,IM_COL32(180,170,140,255));
     ImGui::PushStyleColor(ImGuiCol_Button,IM_COL32(55,86,79,255));
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered,IM_COL32(72,111,99,255));
     ImGui::PushStyleColor(ImGuiCol_ButtonActive,IM_COL32(42,66,59,255));
@@ -247,7 +283,9 @@ static void Frame(bool gui,bool escape) {
             if (!b.position) ImGui::TextWrapped(m.fixedBlade?"Recording start. Both limits set the rest unless you recorded one.":"Recording rest for all axes.");
             else ImGui::TextWrapped("%u / %u   %s   %s",unsigned(b.current+1),unsigned(b.axes.size()),
                 a.label.c_str(),(b.position==1?a.first:a.second).c_str());
-            ImGui::TextWrapped("%s   /   %u samples",b.phase==Sweep::Move?"Moving":b.phase==Sweep::Settle?"Settling":"Waiting for F8",ui.samples.count);
+            const char* phase=b.phase==Sweep::Move?"Moving":b.phase==Sweep::Settle?"Settling":"Waiting for F8";
+            const unsigned samples=ui.samples.count;
+            ImGui::TextWrapped(samples==1?"%s   /   %u sample":"%s   /   %u samples",phase,samples);
             ImGui::TextWrapped("Esc or %s to stop.",ui.binding);
         } else if (ui.slot>=0) {
             if (ui.slot==3) ImGui::TextWrapped("Press F8 to export a dump for joint readings.");
@@ -313,7 +351,7 @@ static void Frame(bool gui,bool escape) {
         }
     }
     ImGui::End();
-    ImGui::PopStyleColor(7);
+    ImGui::PopStyleColor(8);
     ImGui::PopStyleVar(2);
 }
 } // namespace vehicle_wizard

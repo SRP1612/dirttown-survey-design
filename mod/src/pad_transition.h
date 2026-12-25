@@ -88,7 +88,7 @@ struct PadTransition {
             // Only a lateral road shoulder can support an overhanging tip.
             bank::Where w;
             if (!overhang || !bank::Locate(road.surface,px,pz,&w)) return false;
-            const double half = road.Half(w.s);
+            const double half = road.Half(w.s,w.off);
             const double margin = Road::TipMargin(overhang,halfBlade,half);
             if (!road.Contains(w,px,pz,margin)) return false;
             const double off = std::copysign(half,w.off);
@@ -112,8 +112,8 @@ inline bool BuildPad(Road road,stake::Feature pad,Options options,PadTransition*
         !(road.surface.roadStart>=0 && road.End()>road.surface.roadStart &&
           road.End()<=road.surface.total && std::isfinite(road.surface.total))) return fail("Invalid open road");
     double prev=-1;
-    for (const auto& [at,w] : road.surface.widths) {
-        if (!(at>=0 && at>prev && at<=road.surface.total && w>0 && std::isfinite(w))) return fail("Invalid road width");
+    for (const auto& [at,w,shift] : road.surface.widths) {
+        if (!(at>=0 && at>prev && at<=road.surface.total && w>0 && std::isfinite(w) && bank::ValidSides({w,shift}))) return fail("Invalid road width");
         prev=at;
     }
     if (stake::Trimmed(pad))
@@ -263,9 +263,10 @@ inline bool BuildPad(Road road,stake::Feature pad,Options options,PadTransition*
     // the additional motion is bounded by taper and rotation of the edge.
     auto separate = [&](auto&& self,double a,double b,double curvature,int depth)->bool {
         double x,z,y,tx,tz;
-        const double m=(a+b)*.5, half=f.road.Half(m);
+        const double m=(a+b)*.5, half=std::max(f.road.Half(m,1),f.road.Half(m,-1)); // the wider side covers both
         if (!bank::At(surface,m,&x,&z,&y,&tx,&tz)) return false;
-        const double travel=(b-a)*.5*(1+half*curvature)+std::abs(f.road.Half(a)-f.road.Half(b))*.5;
+        const double travel=(b-a)*.5*(1+half*curvature)+std::max(std::abs(f.road.Half(a,1)-f.road.Half(b,1)),
+                                                               std::abs(f.road.Half(a,-1)-f.road.Half(b,-1)))*.5;
         double low=std::numeric_limits<double>::infinity(), high=-low;
         for (const auto& [key,p] : sides) {
             const auto &u=pts[p.i], &v=pts[p.j];

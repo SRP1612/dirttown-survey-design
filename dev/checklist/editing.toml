@@ -109,6 +109,17 @@ settings = ["move stake here"]
 tests = ["mod/tests/mapview_test.cpp"]
 
 [[case]]
+id = "edit.addhere"
+title = "Add a point to the last edited road or pad"
+example = "On foot on a disposable solo site, raise a point on one road, then select a point on another. Stand beyond the first road's end and press Alt+Insert with Operations loaded at its defaults. Repeat in S&D points and Game stakes, from a machine, with the map open and with the target locked."
+expect = "The point joins the road edited last, at ground height under the player. Operations stays idle with no new route. One Undo removes it. A machine, an open map, a lock or a baked pad adds nothing."
+ui = "Show the new point under the player and its road name. Capture the message from a machine."
+guide = "On-foot radial menu"
+events = []
+settings = ["add point here"]
+tests = ["mod/tests/playtest_integration.cpp"]
+
+[[case]]
 id = "edit.view"
 title = "Inspect a road without editing it"
 example = "Select a road point in View. Try Break link here on a segment, a height change in Properties, dragging a Profile marker, the raise shortcut and Undo. Repeat for Game stakes and S&D points."

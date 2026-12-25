@@ -275,7 +275,8 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
             ForLegs(f,[&](auto a, auto b){ allowed.insert(bank::RoadWidthKey(f.area,a,b)); });
         }
         for (const auto& [key,w] : project.widths)
-            if (!allowed.count(key) || !(w >= settings_spec::kMinRoadWidthM && w <= settings_spec::kMaxRoadWidthM))
+            if (!allowed.count(key) || !(w.total >= settings_spec::kMinRoadWidthM && w.total <= settings_spec::kMaxRoadWidthM) ||
+                !bank::ValidSides(w) || (w.shift != 0 && std::get<1>(key) == std::get<2>(key)))
                 return fail("Invalid S&D road width or missing leg");
     }
     // Each branch tip has one owner. An interior anchor may serve several branches.
@@ -308,6 +309,8 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
 // the same layout with extended slots. V5 adds pad transitions and V6 adds widths.
 // Keep writing the oldest compatible format after detaching or clearing.
 inline unsigned ProjectVersion(const Project& p) {
+    // V12: a road leg can be wider on one side (its width record gains the shift)
+    for (const auto& [key,w] : p.widths) if (w.shift != 0) return 12;
     for (const auto& f : p.features) if (f.displayColour != -1) return 11;
     for (const auto& link : p.forks) if (link.surfaceAnchor) return 11;
     // V10: a pad with points inside its drawn outline keeps its outline count in ring (#57)
@@ -365,7 +368,9 @@ inline std::string Encode(const Project& project) {
         out << "widths " << project.widths.size() << '\n';
         for (const auto& [key,w] : project.widths) {
             auto [slot,a,b] = key;
-            out << "width " << slot << ' ' << a << ' ' << b << ' ' << w << '\n';
+            out << "width " << slot << ' ' << a << ' ' << b << ' ' << w.total;
+            if (version >= 12) out << ' ' << w.shift;
+            out << '\n';
         }
     }
     if (version >= 8) {
@@ -423,7 +428,7 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
     std::string tag;
     size_t count = 0;
     unsigned version;
-    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || version < 1 || version > 11 ||
+    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || version < 1 || version > 12 ||
         (version >= 3 && !Number(in, project.nextElementId)) ||
         !Number(in, project.nextId) || !Number(in, count) || (version < 4 && count > 8) ||
         count >= project.nextId || (version >= 3 && count >= project.nextElementId))
@@ -495,9 +500,10 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
         for (size_t i = 0; i < n; ++i) {
             int area;
             uint32_t a,b;
-            double w;
+            double w, shift = 0;
             if (!(in >> tag) || tag != "width" || !Number(in,area) || !Number(in,a) || !Number(in,b) ||
-                !Number(in,w) || !project.widths.emplace(bank::RoadWidthKey(area,a,b),w).second)
+                !Number(in,w) || (version >= 12 && (!Number(in,shift) || a > b)) ||
+                !project.widths.emplace(bank::RoadWidthKey(area,a,b),bank::Width{w,shift}).second)
                 return fail("Invalid or duplicate width record");
         }
     }

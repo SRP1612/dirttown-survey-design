@@ -3,8 +3,39 @@
 #include <cstdio>
 #include <map>
 
+// Simulated logs in the game's own line order. Every name and folder is made up.
+static void TestOwnMods() {
+    using grade_profile::Loaded;
+    using Dirs = std::vector<std::string>;
+    const std::string root = "C:/Town/42";
+    auto line = [&](const char* id, const char* folder) { return "mod: loaded '" + std::string(id) + "' 1 from " + root + folder + "\n"; };
+    const std::string own = line("shared","/workshop-mods/1") + line("mine","/mods/mine");
+    const Dirs mine{root+"/workshop-mods/1",root+"/mods/mine"};
+    const std::string site = "audio: 2 beds\nsite 'hill' loaded in 1.0 s\n";
+    assert(Loaded(own+site,root) == mine);
+    // A guest plays with the host's set. The player's own list does not take it on.
+    const std::string sent = "net: received the host's mod 'theirs', 5 byte(s), into " + root + "/remote-mods\n";
+    const std::string joined = line("shared","/remote-mods/shared-1") + line("theirs","/remote-mods/theirs-2") +
+        "net: playing with the host's 2 mod(s), 2 of this game's own 2 off for the session\n";
+    assert(Loaded(own+sent+joined+site,root) == mine);
+    assert(Loaded(own+sent+line("theirs","/remote-mods/theirs-2"),root) == mine);          // read while it is still written
+    // The host's set served from the player's own copies, one of them normally switched off.
+    assert(Loaded(own+site+line("shared","/workshop-mods/1")+line("off","/workshop-mods/9")+
+        "net: playing with the host's 2 mod(s), 1 of this game's own 2 off for the session\n"+site,root) == mine);
+    assert(Loaded(own+site+"net: playing with the host's 0 mod(s), 2 of this game's own 2 off for the session\n",root) == mine);
+    // Back at the menu, or after a change there, the game reads the player's own again: the last read is the list.
+    assert(Loaded(own+joined+site+own+"mod: removed the session's mods in "+root+"/remote-mods\n",root) == mine);
+    const std::string again = "main menu: mods read again, a Workshop mod's snapshot changed\naudio: 1 bed\n";
+    assert(Loaded(own+again+line("shared","/workshop-mods/1")+"mod: 'mine' switched off\n"+site,root) == Dirs{mine[0]});
+    assert(Loaded(own+again+line("shared","/mods/shared")+site,root) == Dirs{root+"/mods/shared"});   // moved, not doubled
+    assert(Loaded(own+again+site,root).empty());                                           // the last one removed
+    // Other lines of the same read do not split it.
+    assert(Loaded(line("shared","/workshop-mods/1")+"mod: refused 'bad': no mod.toml\n"+line("mine","/mods/mine"),root) == mine);
+}
+
 int main() {
     using namespace grade_profile;
+    TestOwnMods();
     auto dirs = Loaded("mod: loaded 'pack' 3 from C:\\Town\\42/workshop-mods\\17\r\n"
                        "mod: loaded 'other' 2 from C:/Town/42/mods/../elsewhere\n"
                        "mod: loaded 'wrong' 2 from C:/Town/43/mods/other\n","C:\\Town\\42");

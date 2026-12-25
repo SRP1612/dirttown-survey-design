@@ -109,6 +109,7 @@ int main() {
     d.grades[key] = 0;
     d.verticals[key] = 12;
     d.widths[bank::RoadWidthKey(1,8,9)] = 4;
+    assert(RoadOverrides(d).find("1 8 9 4\n")!=string::npos); // even widths keep the earlier format
     d.loops.on[1] = true;
     d.loops.ids[1] = {7,8,9};
     d.paths.col[1].manual = true;
@@ -121,6 +122,13 @@ int main() {
     auto bytes = Encode(s);
     assert(Decode(bytes,guest) && Encode(guest)==bytes && guest.view.Matches(layout));
     assert(guest.ground==s.ground && guest.geometry==s.geometry && guest.view.tolerance==.11);
+    auto sided=s;
+    sided.view.widths[bank::RoadWidthKey(1,8,9)] = bank::Sides(3,8);
+    bytes=Encode(sided);
+    assert(Decode(bytes,guest) && Encode(guest)==bytes && guest.view.widths==sided.view.widths);
+    sided.view.widths[bank::RoadWidthKey(1,8,9)] = {4,3};
+    assert(!Decode(Encode(sided),guest)); // an edge on the wrong side of the line
+    bytes=Encode(s);
     auto invalid=s;
     invalid.view.cut=21;
     assert(!Decode(Encode(invalid),guest));

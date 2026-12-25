@@ -6,8 +6,28 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 
 ## Next update (Unreleased)
 
+- **Widen one side of a road.** Set **LEFT** and **RIGHT** widths for a leg in **Properties** to add a passing bay or cut farther into a hillside. The points and the other edge stay where they are. Cut and fill for S&D points, tracking, junctions and bakes follow the new edge. Projects that use it need this version or later. Not yet checked in the game.
+- **Hold Grade and S&D tracking together (experimental).** In the stock dozer, solo, S&D can move the blade on its road and Dirt Town's Hold Grade everywhere else. The slip shows which one has the blade. **Hold Grade handover** in **Settings > Tracking & Bucket Limiter** sets how close the surfaces must be, from 5 to 50 cm or Off. It also applies when you turn tracking off, so Hold Grade is released if its surface is out of reach. The default is 15. Tested in simulation only.
+- **Preview every bake.** **Ctrl+Num6** and **Bake bank** now open the Pads preview instead of planting straight away. Check the area, colour and stake count, then choose **Confirm bake**. **Bake road** is also on the wheel's second page.
+- **How baking works.** The Pads menu explains preview, planting and checking in four steps, in English and Simplified Chinese.
+- **Add a point where you stand.** Press **Alt+Insert** on foot to add to the road or pad you edited last.
+- **More time to turn.** Set how long tracking waits for the blade to return, from 5 to 60 seconds, with **Coverage wait** in **Settings > Tracking & Bucket Limiter**. The default is still 5.
+- **Hide the straight lines.** Turn off **Layers > Lines** to see curves and grades without the links between points.
+- **Clearer machine markers.** Large machines are drawn closer to their real size on the map and the minimap zooms out to 2 km.
+- **Tidier messages.** Map notices keep clear of the legend and lower toolbar. An **Alt+End** bookmark no longer replaces the last bake result.
+- **Steadier cut and fill colours.** Red no longer disappears under ground that still needs cutting, and nearby colours stay on when you turn the camera. Where ground is high, the colours lie on it. Not yet checked in the game.
+- **Your own vehicles in the list.** **Layers > Vehicles** shows stock vehicles and the mods in your own game. A host's session mods stay out of it, and a mod you removed or moved no longer lingers after the game reads its mods again. Not yet checked in multiplayer.
+- **Vehicles beside you stay on the map.** A stock machine parked next to you no longer disappears from the map and minimap when you zoom out. The machine you sit in now points the way it faces, or shows a red vehicle symbol if that is unknown. Not yet checked in the game.
+- **Calibrate the K11 Giant v21.** Automatic calibration checks lift and tilt. Record angle and pitch manually. Earlier vehicle revisions keep their own measurements.
+- **Read blade heights at a glance.** Calibration keeps each tip reading together and makes manual instructions and sweep results easier to read.
+- **Know why a calibration stopped.** If automatic calibration is interrupted, a message now says why. Your saved ranges stay as they were and tracking stays off. Ctrl+F5 was checked on the stock dozer. Other interruptions were tested in simulation.
+- **Group owners stay on.** If the rules file is busy, your last rules keep applying and S&D reads the file again by itself. If a save fails, the panel says so and keeps your changes until you leave the site. A mistake in a rules file edited by hand no longer opens a colour to everyone. Unclear rules allow only the host. The same now holds for a guest's imported copy, which used to be ignored if it had a mistake or could not be read. Tested in simulation only.
+- **Clearer tips** for detail modes, cut and fill colours and see-through.
+- **Safer guest edits (experimental).** Guests can no longer split a road, because an interrupted split could lose a stake. Ask the host to split it. If any guest edit stops partway, guest editing now stays off until you check with the host and reload. A stopped move names the stake that may be duplicated. A long freeze no longer stops an edit or bake whose stakes did arrive. Tested in simulation only.
+- **Chinese preview.** The Undo step for a road baked in sections is now translated.
 - **Smoother bucket limiter on slopes.** Moving the boom and arm together near grade could catch repeatedly and cut a staircase. Hard and Soft now ease arm and bucket movement back in instead of releasing it all at once. Tested in simulation only. Feedback from the cab is welcome.
 - **Turn the bucket limiter off.** Choose **Off** to keep the grade readings without any braking. **Alt+T** switches between Off and your last braking mode. **Alt+F7** cycles Off, Soft and Hard. Neither starts or stops tracking. Rebind them under **Map > Keys F1 > Change keys**. Hard is still the default.
+- **Updated K8 and PC900 packs.** S&D recognizes K8 v32 and the PC900 v114 quick coupler with its dig and grade buckets. Automatic calibration on the K8 now covers lift and tilt only. Record angle and pitch manually. Not yet checked in the game.
 
 ## 1.3.0.0 (2026-12-24)
 

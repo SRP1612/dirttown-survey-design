@@ -73,22 +73,22 @@ inline int Sector(double dx, double dy, int count = sectorCount, double radius =
     return int(a / ang) % count;
 }
 // #56: a second page of road tools in the same hold. Scrolling with the cursor in the hub turns the page; it never
-// edits. Page 1: Road width and Leg width (scroll); Road centre, Road edge, To road, Curve ring and Level (release);
-// the last wedge is empty.
+// edits. Page 1: Road width and Leg width (scroll); Road centre, Road edge, To road, Curve ring, Level and Bake
+// road (release). Bake road only opens the map preview.
 constexpr int pageCount = 2, roadPage = 1;
 constexpr int roadWidthSector = 0, roadCentreSector = 1, roadEdgeSector = 2, legWidthSector = 3,
-              roadSurfaceSector = 4, curveRingSector = 5, levelSector = 6, roadTools = 7;
+              roadSurfaceSector = 4, curveRingSector = 5, levelSector = 6, roadBakeSector = 7, roadTools = 8;
 inline bool Adjustable(int sector, int page = 0) {
     return page == roadPage ? sector == roadWidthSector || sector == legWidthSector : sector >= 0 && sector < 4;
 }
 // EditKeys action numbers: Height (1/2), Radius (3/9), Bank (4/10), Grade break (11/12),
 // Place point (13), Move here (5), To ground (27), Delete (8). Road tools: road width (30/31),
 // road centre (29), road edge (22), leg width (32/33), to road surface (28), curve ring (21),
-// level the element (6). 0: no action (an empty wedge).
+// level the element (6), preview a bake (24). 0: no action.
 inline int EditAction(int sector, bool decrease, int page = 0) {
     if (sector < 0 || sector >= selectSector) return 0;
     if (page == roadPage) {
-        constexpr int road[] = {30,29,22,32,28,21,6};
+        constexpr int road[] = {30,29,22,32,28,21,6,24};
         if (sector >= roadTools) return 0;
         if (decrease && sector == roadWidthSector) return 31;
         if (decrease && sector == legWidthSector) return 33;

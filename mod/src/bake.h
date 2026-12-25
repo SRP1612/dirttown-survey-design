@@ -54,7 +54,8 @@ inline double Snap(double y, double step) { return step > 0 ? std::round(y / ste
 
 // the edges at station st; a corner of two straights (a bend too tight or sharp for a curve) gets a mitre
 inline bool EdgePair(const bank::Surface& s, double st, double half, bank::Edge* L, bank::Edge* R) {
-    half = bank::WidthAt(s, st, half * 2) * 0.5;
+    const bank::Width sides = bank::SidesAt(s, st, half * 2);
+    half = sides.total * 0.5;
     if (!bank::Edges(s, st, half, L, R)) return false;
     for (size_t i = 0; i + 1 < s.el.size(); i++) {
         const bank::El &a = s.el[i], &b = s.el[i + 1];
@@ -64,10 +65,11 @@ inline bool EdgePair(const bank::Surface& s, double st, double half, bank::Edge*
         double tx = a.tx + b.tx, tz = a.tz + b.tz, l = std::hypot(tx, tz);
         if (l < 1e-6) break;
         tx /= l; tz /= l;
-        const double m = half / std::max(tx * a.tx + tz * a.tz, 1.0 / 3);   // mitre, at most 3 x
-        const double q = bank::Cross(s, st), x = b.ax, z = b.az, y = (L->y + R->y) * 0.5;
-        L->x = x - tz * m; L->z = z + tx * m; L->y = y + q * half;
-        R->x = x + tz * m; R->z = z - tx * m; R->y = y - q * half;
+        const double c = std::max(tx * a.tx + tz * a.tz, 1.0 / 3);          // mitre, at most 3 x
+        const double left = sides.Left(), right = sides.Right(), ml = left / c, mr = right / c;
+        const double q = bank::Cross(s, st), x = b.ax, z = b.az, y = (L->y + R->y) * 0.5 - q * sides.shift;
+        L->x = x - tz * ml; L->z = z + tx * ml; L->y = y + q * left;
+        R->x = x + tz * mr; R->z = z - tx * mr; R->y = y - q * right;
         break;
     }
     return true;
@@ -91,7 +93,7 @@ inline std::vector<double> Stations(const bank::Surface& s, double W, double lo,
     std::vector<C> c;
     auto add = [&](double st, bool crit) { if (st >= lo - 1e-9 && st <= hi + 1e-9) c.push_back({std::clamp(st, lo, hi), crit}); };
     add(lo, true); add(hi, true);
-    for (const auto& [station, width] : s.widths) add(station, true);
+    for (const auto& w : s.widths) add(w.first, true);
     for (auto& e : s.el) add(e.s0, true);
     for (auto& cv : s.cv) {
         add(cv.sPC, true); add(cv.sPT, true);
@@ -156,14 +158,17 @@ inline Result Bake(const bank::Surface& s, const Options& o) {
     const double lo = std::max(0.0, o.lo), hi = o.hi < 0 ? s.total : std::min(o.hi, s.total);
     if (!(hi > lo)) { r.why = "no road"; return r; }
     double minWidth = std::min(bank::WidthAt(s, lo, W), bank::WidthAt(s, hi, W));
-    for (const auto& [station, width] : s.widths)
-        if (station > lo && station < hi) minWidth = std::min(minWidth, width);
+    for (const auto& w : s.widths)
+        if (w.first > lo && w.first < hi) minWidth = std::min(minWidth, w.second);
     if (!(minWidth >= 2 * o.gap + 0.1) || !std::isfinite(minWidth)) { r.why = "road width too small for the game's 0.5 m stick gap"; return r; }
     for (auto& cv : s.cv) {
         if (cv.sPT <= lo || cv.sPC >= hi) continue;
-        const double width = std::max(bank::WidthAt(s, std::max(lo, cv.sPC), W), bank::WidthAt(s, std::min(hi, cv.sPT), W));
-        if (cv.R < width * 0.5 + 1) {
-            char w[128]; snprintf(w, sizeof w, "a curve of R %.1f is too tight for a %.4g %s road (R %.4g or more)", readout::Length(cv.R), readout::Length(width), readout::Unit(), readout::Length(width * 0.5 + 1));
+        const double from = std::max(lo, cv.sPC), to = std::min(hi, cv.sPT);
+        const double width = std::max(bank::WidthAt(s, from, W), bank::WidthAt(s, to, W));
+        // only the side toward the centre can fold (the left of travel on a left turn)
+        const double inside = std::max(bank::HalfAt(s, from, W, cv.turn), bank::HalfAt(s, to, W, cv.turn));
+        if (cv.R < inside + 1) {
+            char w[128]; snprintf(w, sizeof w, "a curve of R %.1f is too tight for a %.4g %s road (R %.4g or more)", readout::Length(cv.R), readout::Length(width), readout::Unit(), readout::Length(inside + 1));
             r.why = w; return r;
         }
     }
@@ -255,13 +260,13 @@ inline Check Verify(const bank::Surface& s, const std::vector<Pt>& p, const Tin&
         const double cx = (p[a[0]].x + p[a[1]].x + p[a[2]].x) / 3, cz = (p[a[0]].z + p[a[1]].z + p[a[2]].z) / 3;
         const double cy = (p[a[0]].y + p[a[1]].y + p[a[2]].y) / 3;   // a plane's height at the centroid
         bank::Where w;
-        if (!bank::Locate(s, cx, cz, &w) || w.d > bank::WidthAt(s, w.s, W) * 0.5 - 1e-3 || w.s < lo - 1e-6 || w.s > hi + 1e-6) { c.offRoad++; continue; }
+        if (!bank::Locate(s, cx, cz, &w) || w.d > bank::HalfAt(s, w.s, W, w.off) - 1e-3 || w.s < lo - 1e-6 || w.s > hi + 1e-6) { c.offRoad++; continue; }
         c.onRoad++;
         const int pmin = std::min({p[a[0]].pair, p[a[1]].pair, p[a[2]].pair}), pmax = std::max({p[a[0]].pair, p[a[1]].pair, p[a[2]].pair});
         if (pmax - pmin > 1) c.across++;
         for (int k = 0; k < 3; k++) {
             bank::Where v;
-            if (!bank::Locate(s, p[a[k]].x, p[a[k]].z, &v) || v.d > bank::WidthAt(s, v.s, W) * 0.5 + 0.01) { c.wide++; break; }
+            if (!bank::Locate(s, p[a[k]].x, p[a[k]].z, &v) || v.d > bank::HalfAt(s, v.s, W, v.off) + 0.01) { c.wide++; break; }
         }
         double h = 0;
         if (!bank::Height(s, cx, cz, &h)) { c.high++; continue; }

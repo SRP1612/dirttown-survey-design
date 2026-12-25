@@ -23,24 +23,25 @@ inline align::Alignment RoadAlignment(const stake::Feature& road, size_t fi, con
 
 inline bank::Surface RoadSurface(const align::Alignment& a, const RoadSettings& opt,
                                  const bank::RoadWidths& widths = {}) {
-    std::vector<double> legs;
+    std::vector<bank::Width> legs;
     const double base = bank::LegWidth(widths,a.area,0,0,opt.width);
     const auto& pts = a.pts;
     for (size_t i = 1; i < pts.size(); ++i)
-        legs.push_back(bank::LegWidth(widths,a.area,pts[i-1].id,pts[i].id,base));
+        legs.push_back(bank::LegSides(widths,a.area,pts[i-1].id,pts[i].id,base));
     if (a.closed && legs.size() > 1)
-        legs.front() = legs.back() = bank::LegWidth(widths,a.area,pts[1].id,pts[pts.size()-2].id,base);
+        // the closing leg runs from the last point back to the first
+        legs.front() = legs.back() = bank::LegSides(widths,a.area,pts[pts.size()-2].id,pts[1].id,base);
     else if (legs.size() > 1) {
         if (!pts.front().id) legs.front() = legs[1];
         if (!pts.back().id) legs.back() = legs[legs.size()-2];
     }
-    if (std::all_of(legs.begin(),legs.end(),[&](double w){ return w == opt.width; })) legs.clear();
+    if (std::all_of(legs.begin(),legs.end(),[&](const auto& w){ return w == opt.width; })) legs.clear();
     auto pct = [&](const align::Bend& b) {
         if (b.pi.b >= 0) return b.pi.b;
         return opt.speed > 0 ? bank::AutoPct(opt.speed,b.R,opt.maxBank) : opt.bankPct;
     };
     auto runoff = [&](const bank::Curve& c) {
-        const double width = c.bend+1 < legs.size() ? std::max(legs[c.bend],legs[c.bend+1]) : opt.width;
+        const double width = c.bend+1 < legs.size() ? std::max(legs[c.bend].Reach(),legs[c.bend+1].Reach()) : opt.width;
         return opt.autoTransition ? std::max(opt.runoff,bank::AutoRunoff(width,c.e,opt.speed)) : 0.;
     };
     auto s = bank::Make(a,pct,opt.autoTransition ? opt.runoff : 0.,opt.onTan,runoff,legs);
