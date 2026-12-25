@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Survey and Design 简体中文入门指南</title>
+<style>
+body {font: 16px/1.8 "Microsoft YaHei", "PingFang SC", sans-serif; color:#302820;
+      margin:0 auto; max-width:48rem; padding:1.5rem; overflow-wrap:anywhere}
+h1 {font-size:1.55em; background:#38291f; color:white; padding:.65em; border-bottom:4px solid #f6c432}
+h2 {font-size:1.35em; margin-top:2em; padding-left:.65em; border-left:4px solid #bd480d; background:#f9f5ee}
+h3 {font-size:1.1em; color:#963909}
+a {color:#923608; text-underline-offset:.22em}
+li {margin:.45em 0}
+ul, ol {padding-left:1.6em}
+table {border-collapse:collapse; width:100%; font-size:.95em}
+th, td {padding:.42em .75em; text-align:left; border:1px solid #e6ded1}
+th {background:#392d24; color:white}
+tr:nth-child(even), code, kbd {background:#faf6f0}
+figure {margin:1em auto; padding:.65em; text-align:center; background:#fcfaf6}
+img {max-width:100%; height:auto}
+figcaption {font-size:.9em; color:#554337}
+.fig-tag {font-weight:bold; margin-right:.5em}
+@media print {
+  @page {size:letter; margin:16mm;
+    @bottom-center {content:"Survey and Design    /    " counter(page); font:9pt Arial; color:#594736}}
+  body {padding:0; font-size:11pt; line-height:1.6; print-color-adjust:exact; -webkit-print-color-adjust:exact}
+  h1, h2 {margin:0 0 .6em}
+  h2:not(:first-of-type) {break-before:page}
+  h3 {margin:1em 0 .4em}
+  p {margin:.55em 0}
+  figure, table {break-inside:avoid}
+  .fig-link {display:contents}
+  img {max-height:5.8in}
+  img[src="images/selection_folded_zh.png"] {max-height:2.35in}
+  img[src="images/section_two_roads.png"] {max-height:1.36in}
+  figure:has(img[src*="section_"]) {margin:.45em 0; padding:.35em}
+}
+</style>
+<main><h1>Survey and Design 简体中文入门指南</h1>
+<p><strong>部分译本 · 简体中文试行版</strong>　适用于 Dirt Town 0.2.0。本文介绍 Survey and Design 1.3.0.0 的常用操作。按 <strong>Ctrl+End</strong> 查看版本号。完整说明请参阅英文手册。</p>
+<h2 id="安装与常用按键" class="chapter-heading">安装与常用按键</h2>
+<h3 id="安装一个版本">安装一个版本</h3>
+<p>只用 S&amp;D 可选 <strong>Standalone</strong>。其他模组需要 Dirt Town Mod Loader 时，选内置加载器的 <strong>Complete</strong>。每台电脑只装一个版本。</p>
+<ol><li>关闭游戏，解压下载的 ZIP。在 Steam 中右击 Dirt Town，选择 <strong>管理 &gt; 浏览本地文件</strong>。</li><li>如果目录里已有 <code>version.dll</code> 或装过 S&amp;D，请先停下。备份存档、模组、设置和测量数据，按下载包里的 README 更新。不要直接覆盖已有的 DLL。</li><li>全新安装时，只把 <code>version.dll</code> 复制到 <code>dirttown.exe</code> 旁边。进入场地后按 <strong>Ctrl+M</strong>。</li></ol>
+<h3 id="切换语言">切换语言</h3>
+<p>打开 <strong>Settings &gt; Units &amp; HUD &gt; Language (pilot)</strong>，选择 <strong>zh-CN</strong>。切回英语时，在 <strong>设置 &gt; 单位与 HUD &gt; 语言（试行）</strong> 中选择 <strong>en</strong>。语言切换会保留设计、单位和按键。部分警告、场景标签和游戏通知仍显示英语。缺少译文或字形时也会显示英语。</p>
+<div class="table-wrap"><table><thead><tr><th>想做什么</th><th>默认按键</th></tr></thead><tbody><tr><td>打开或关闭地图，看当前按键</td><td><strong>Ctrl+M</strong> 打开地图，再按 <strong>F1</strong></td></tr><tr><td>选择目标，打开轮盘</td><td>步行时瞄准并轻按 <strong>R</strong>，按住 <strong>R</strong> 打开轮盘</td></tr><tr><td>取消选择</td><td>数字小键盘减号 <strong>Num-</strong></td></tr><tr><td>显示或隐藏测量面板、场景线条</td><td><strong>Ctrl+Home</strong> 控制面板，<strong>Ctrl+F3</strong> 控制线条</td></tr><tr><td>撤销或重做一次完整编辑</td><td><strong>Ctrl+Z</strong> 撤销，<strong>Ctrl+Y</strong> 重做</td></tr><tr><td>测算工程量，切换摘要和详情</td><td><strong>Ctrl+B</strong> 测算，显示工程量时按 <strong>Ctrl+Shift+B</strong> 切换</td></tr></tbody></table></div>
+<h3 id="按任务查找">按任务查找</h3>
+<p><a href="#联机与文件">联机与文件</a>　·　<a href="#绘制与编辑">绘制与编辑</a>　·　<a href="#测量与挖填">测量与挖填</a>　·　<a href="#工程量与完成度">工程量与完成度</a>　·　<a href="#工程量详情与设置">工程量详情与设置</a>　·　<a href="#道路区段">道路区段</a></p>
+<p>解压后打开 <strong>zh-CN-review.html</strong>，按 <strong>Ctrl+F</strong> 离线查找中英界面用语。</p>
+<h2 id="联机与文件" class="chapter-heading">联机与文件</h2>
+<h3 id="访客放置木桩实验功能">访客放置木桩（实验功能）</h3>
+<p>即使主机没有安装 S&amp;D，访客也可以尝试放置木桩。目前只在模拟主机上验证过。先请主机备份存档并约定颜色。选择 <strong>游戏标桩</strong>，关闭自动同步和共享快照，再进入 <strong>编辑</strong>。先放一根木桩，请主机核对位置和高度。</p>
+<p><strong>移动中断可能导致木桩重复，拆分道路中断可能丢失木桩。</strong> 按 Esc 只会停止后续请求。结果不一致时请先核对两端的木桩和颜色，再重新加载。</p>
+<h3 id="与主机同步">与主机同步</h3>
+<p>所有人进入同一场地，按 <strong>Ctrl+M</strong> 选择 <strong>游戏标桩</strong>。Dirt Town 共享木桩。想看到主机设置的转弯、路宽和横坡，每位玩家都要自行安装 S&amp;D。不要互传 <code>version.dll</code>。</p>
+<div class="table-wrap"><table><thead><tr><th>操作</th><th>主机</th><th>访客（客户端）</th></tr></thead><tbody><tr><td>查看设计</td><td>查看和测量</td><td>查看和测量，同步视图只读</td></tr><tr><td>修改木桩</td><td>可修改所有颜色</td><td>可用游戏工具或 S&amp;D 申请修改获准颜色的木桩</td></tr><tr><td>通过 S&amp;D 编辑、导入或放样</td><td>可以</td><td>本地视图可申请操作，共享视图只读。导入需用获准的空颜色</td></tr><tr><td>查看颜色权限</td><td>按 <strong>Ctrl+G</strong>，开启检查并分配颜色</td><td>按 <strong>Ctrl+G</strong> 核对玩家编号，重新加入后再查一次</td></tr></tbody></table></div>
+<p><strong>手动同步（含公开版 1.1.0.0）</strong>　 主机选择 <strong>文件 &gt; 导出设计</strong>，打开 share 文件夹，将 <code>.sdsync</code> 文件发给其他玩家。访客选择 <strong>文件 &gt; 打开快照</strong>。即使 <strong>设计视图</strong> 显示 <strong>一致</strong>，也要与主机核对修订号。修改设计后重新发送并打开新快照。选择 <strong>关闭快照</strong> 可返回本地设计。</p>
+<p><strong>同一版本的 Steam 玩家</strong>　 在 <strong>文件</strong> 中确认 <strong>自动同步：开</strong>。访客检查 <strong>已同步</strong>、设计视图和修订号，再按 <strong>Ctrl+G</strong> 查看主机实时规则。手动打开或导出快照会暂停本机自动同步。需要时重新开启。</p>
+<p>多人模式下不能使用独立的 S&amp;D 设计点和轮廓跟踪。要让游戏的 <strong>Hold Grade</strong> 跟随横坡，需要先把道路烘焙为游戏场坪。建议由主机操作。双方选中新场坪的颜色，核对坡面网格后再施工。</p>
+<h3 id="导出导入与恢复">导出、导入与恢复</h3>
+<ul><li>打开 <strong>文件 &gt; 如何分享</strong> 查看当前设计来源的步骤。选择 <strong>导出</strong>，点击 <strong>打开文件夹</strong>，在 <code>share</code> 中查找文件。收到的设计放在 <code>import</code> 中。</li><li>在 <strong>文件 &gt; 导入</strong> 中，<strong>添加</strong> 会追加 S&amp;D 要素，<strong>放置标桩</strong> 会替换文件所含颜色的游戏标桩。先核对地形和数量，再在 10 秒内确认。查看快照无需放置标桩。</li><li>要恢复项目，选择 <strong>S&amp;D 设计点</strong>，打开 <strong>文件 &gt; 如何分享</strong>，向下滚动到 <strong>恢复项目</strong>。若草稿未关联存档，请先备份整个场地文件夹，同时保留草稿和已保存的项目。恢复备份前请关闭 Dirt Town。</li></ul>
+<h2 id="绘制与编辑" class="chapter-heading">绘制与编辑</h2>
+<h3 id="先选设计来源">先选设计来源</h3>
+<p>收起游戏自带的标桩工具。它始终修改木桩。<strong>游戏标桩</strong> 会改变存档里的木桩，<strong>设计文件</strong> 只供查看，<strong>S&amp;D 设计点</strong> 则单独保存，限单人使用。完成或取消当前操作后，单人模式下按 <strong>Ctrl+F6</strong> 可切换布局，已有的点不会自动复制过去。</p>
+<h3 id="画一段路或一个场坪">画一段路或一个场坪</h3>
+<ol><li>选择 <strong>查看</strong> 检查地图。要绘图，打开 <strong>编辑 &gt; 绘制</strong>，选择 <strong>新建道路</strong> 或 <strong>新建场坪</strong>。<strong>自动</strong> 会分配空闲颜色或要素位置。要延长已有道路，选择 <strong>续接</strong> 并核对编号。右击选择器可恢复自动分配。</li><li>放下第一个点。右击 <strong>锁定坡度</strong>，输入 <code>-2</code>，点击 <strong>锁定</strong>。水平距离 20 m 时，下一点降低 0.40 m。<strong>等高</strong> 保持上一点的标高，<strong>反向</strong> 调换绘制方向。<strong>向左偏移</strong> 和 <strong>向右偏移</strong> 可在选中道路旁生成平行副本。</li><li>场坪预览显示各角点的最大挖填深度。看到 <strong>无法放置</strong> 时，查看原因，再移动鼠标或调整锁定值。矩形场坪点击对角即完成，道路和自由形状场坪选择 <strong>完成绘制</strong>。</li><li><strong>撤回上一点</strong> 只移除最后一个草图点。<strong>取消绘制</strong> 第一次清空草图，第二次退出。右击地图可一次清空并退出。</li></ol>
+<h3 id="先检查弯道能否通过">先检查弯道能否通过</h3>
+<p>在 <strong>查看</strong> 模式下打开 <strong>图层 &gt; 车辆预览</strong>，选择车型。移到弯道，按 <strong>Shift+右击</strong> 固定或释放车辆。按住 <strong>Ctrl</strong> 滚动滚轮，每格旋转 15°。按 <strong>Ctrl+右击</strong> 恢复沿道路对齐。红圈表示转弯半径不足。先增大半径，再检查内侧车轮的余量。预览仅供估算。</p>
+<h3 id="同时调整多个点">同时调整多个点</h3>
+<p>按住 <strong>Ctrl</strong> 逐个点击要调整的点。<strong>全部设置</strong> 将各点设为同一标高，<strong>偏移</strong> 则整体升降并保留坡度。轮盘显示 <strong>松开取消</strong> 时，松开按键即可取消。滚轮已生效的调整可用 <strong>Ctrl+Z</strong> 撤销。</p>
+<figure class="cad-figure"><a href="images/selection_folded_zh.png" class="fig-link" data-fig="1" data-caption="点击“所选点”旁的三角形可收起列表。顶部显示 R03 上仍选中了两个点。"><img src="images/selection_folded_zh.png" alt="点击“所选点”旁的三角形可收起列表。顶部显示 R03 上仍选中了两个点。"></a><figcaption><span class="fig-tag">图 01</span> 点击“所选点”旁的三角形可收起列表。顶部显示 R03 上仍选中了两个点。</figcaption></figure>
+<h3 id="把道路烘焙为游戏场坪">把道路烘焙为游戏场坪</h3>
+<p>S&amp;D 设计点和道路曲线只是设计，只有 S&amp;D 能读取。烘焙会把道路形状复制为 Dirt Town 自带的木桩，让游戏可以按此整平。没有安装 S&amp;D 的玩家也能使用。</p>
+<ol><li><strong>预览。</strong> 开启道路曲线，选中未闭合道路上的一点，在地图中选择 <strong>场坪 &gt; 将路面烘焙为游戏场坪</strong>。S&amp;D 会显示着色区域、空闲颜色和桩数。此时尚未放置任何桩。</li><li><strong>确认烘焙。</strong> S&amp;D 用该颜色沿道路两侧边缘放置桩。原道路保持不变。</li><li><strong>检查后再整平。</strong> 关闭地图，在 Dirt Town 中选择新颜色，先核对坡度网格，再使用 <strong>Hold Grade</strong>。橙色区域表示游戏可能会额外整平的范围。</li><li><strong>更改后重做。</strong> 烘焙后的场坪不会随道路更改。请按 <strong>Ctrl+Z</strong> 撤销烘焙，调整道路后重新烘焙。</li></ol>
+<p><strong>请用菜单预览。</strong> 在 1.3.0.0 中，<strong>Ctrl+Num6</strong> 在 <strong>游戏标桩</strong> 模式下会直接放桩，在 <strong>S&amp;D 设计点</strong> 模式下会创建只读场坪。</p>
+<p>访客请从 <strong>场坪</strong> 菜单预览，并在整平前请主机确认该场坪。访客烘焙仍为实验功能。</p>
+<h2 id="测量与挖填" class="chapter-heading">测量与挖填</h2>
+<h3 id="从地图读出距离和坡度">从地图读出距离和坡度</h3>
+<p>打开 <strong>测量 &gt; 两点测量</strong>，依次点击起点和终点。<strong>高差</strong> 是终点标高减去起点标高，交换两点会改变正负号。选择 <strong>整条道路</strong> 可沿中心线量距。右击地图或按 <strong>Ctrl+D</strong> 结束测量。</p>
+<p>在 <strong>图层</strong> 中用 <strong>等高距</strong> 调整等高线间隔。在 <strong>不透明度</strong> 中点击两次 <strong>地面 100%</strong>，可把地面显示调到 50%。<strong>在地图上隐藏</strong> 隐藏地图上的组，<strong>在场景中隐藏</strong> 只隐藏场景中的线条。</p>
+<h3 id="脚下要挖还是要填">脚下要挖还是要填</h3>
+<p>按 <strong>Ctrl+Home</strong> 显示测量面板。<strong>地面标高</strong> 是脚下地面的高度，<strong>所选点设计标高</strong> 属于选中的点。沿坡面走几步，看 <strong>当前位置</strong> 判断脚下的挖填量。<strong>展开点位信息</strong> 可查看选中点或弯道的详情。</p>
+<figure class="cad-figure"><a href="images/here_cut_zh.png" class="fig-link" data-fig="2" data-caption="红色“需挖 3.28”表示地面比设计面高，需要挖掉 3.28 ft。"><img src="images/here_cut_zh.png" alt="红色“需挖 3.28”表示地面比设计面高，需要挖掉 3.28 ft。"></a><figcaption><span class="fig-tag">图 02</span> 红色“需挖 3.28”表示地面比设计面高，需要挖掉 3.28 ft。</figcaption></figure>
+<figure class="cad-figure"><a href="images/here_fill_zh.png" class="fig-link" data-fig="3" data-caption="蓝色“需填 3.28”表示地面比设计面低，需要填高 3.28 ft。"><img src="images/here_fill_zh.png" alt="蓝色“需填 3.28”表示地面比设计面低，需要填高 3.28 ft。"></a><figcaption><span class="fig-tag">图 03</span> 蓝色“需填 3.28”表示地面比设计面低，需要填高 3.28 ft。</figcaption></figure>
+<p>打开 <strong>图层 &gt; 挖填方</strong>。选择 <strong>对比当前地面</strong> 查看剩余工作，或选 <strong>对比原始地面</strong> 回看开工前的情况。<strong>挖填等值线</strong> 用红色表示挖方，蓝色表示填方。</p>
+<h3 id="检查道路">检查道路</h3>
+<p>选择道路上的点，打开 <strong>纵断面</strong>。<strong>标高</strong> 表示高度，<strong>里程</strong> 表示沿道路的距离。看到 <strong>已锁定</strong> 或 <strong>仅主机可修改</strong> 时，无法直接拖动该点。</p>
+<p>打开 <strong>检查设计</strong>，按 <strong>错误</strong>、<strong>警告</strong> 和 <strong>建议</strong> 查看结果。悬停可查看修改建议，点击可选中相关的未锁定点。若交接处标高不一致，先看端点比另一条道路高还是低，调整后再检查相邻路段的坡度。</p>
+<p>在 <strong>设置 &gt; 道路与曲线</strong> 中，<strong>默认平曲线半径</strong> 控制转弯半径，<strong>竖曲线半径</strong> 控制坡顶和坡底的平缓程度。输入数值时以输入框旁的单位为准。英制长度用 ft，速度用 mph。提示中的范围仍以 m 或 km/h 表示。</p>
+<h2 id="工程量与完成度" class="chapter-heading">工程量与完成度</h2>
+<p>按 <strong>Ctrl+Shift+Home</strong> 在完整、精简和仅显示小地图之间切换。按 <strong>Ctrl+B</strong> 测算工程量。完整面板在小屏幕上优先显示剩余工程量和警告。要看下方控件，可按 <strong>Ctrl+B</strong> 隐藏当前工程量。</p>
+<h3 id="为什么脚下已达标高完成度却只有-03">为什么脚下已达标高，完成度却只有 0.3%？</h3>
+<p><strong>当前位置</strong> 只判断脚下这一处。<strong>完成度</strong> 统计整个项目已测范围内达到允许偏差的面积比例。下图选中了 R03.2 和 R03.4。先检查缺测和边坡被截断的警告，再决定是否按这个数值备料。</p>
+<figure class="cad-figure"><a href="images/slip_summary_zh.png" class="fig-link" data-fig="4" data-caption="三个警告都在所选点上方。最下方显示脚下已达标高。"><img src="images/slip_summary_zh.png" alt="三个警告都在所选点上方。最下方显示脚下已达标高。"></a><figcaption><span class="fig-tag">图 04</span> 三个警告都在所选点上方。最下方显示脚下已达标高。</figcaption></figure>
+<p>施工一遍后，选择 <strong>工程量 &gt; 刷新工程量</strong>。<strong>未达标区域</strong> 会标出超出 <strong>允许偏差</strong> 的地方。显示工程量时按 <strong>Ctrl+Shift+B</strong> 查看详细计数。若已改键，请按住 Shift 再按自己的工程量快捷键。</p>
+<h2 id="工程量详情与设置" class="chapter-heading">工程量详情与设置</h2>
+<h3 id="需要运来多少土">需要运来多少土？</h3>
+<p><strong>剩余挖方</strong> 是还需挖走的量，<strong>剩余填方</strong> 是还需填入的量。若挖出的土都能利用，挖方 12 m³、填方 8 m³ 就 <strong>富余 4 m³</strong>。反过来则 <strong>不足 4 m³</strong>，需要从外面运入。</p>
+<figure class="cad-figure"><a href="images/slip_road_zh.png" class="fig-link" data-fig="5" data-caption="R03 整条道路原需填方 362.5 m³。下方的 29,129.0 m³ 是全场剩余填方。"><img src="images/slip_road_zh.png" alt="R03 整条道路原需填方 362.5 m³。下方的 29,129.0 m³ 是全场剩余填方。"></a><figcaption><span class="fig-tag">图 05</span> R03 整条道路原需填方 362.5 m³。下方的 29,129.0 m³ 是全场剩余填方。</figcaption></figure>
+<h3 id="清除选择后返回摘要">清除选择后返回摘要</h3>
+<p>步行时按数字小键盘减号 <strong>Num-</strong>。看到 <strong>未选择 S&amp;D 设计点</strong> 后，测量面板仍显示当前位置的读数。在工程量详情中按 <strong>Ctrl+Shift+B</strong> 返回摘要。</p>
+<figure class="cad-figure"><a href="images/slip_clear_zh.png" class="fig-link" data-fig="6" data-caption="清除选择后，面板上方显示“按 Shift+Ctrl+B 显示摘要”。"><img src="images/slip_clear_zh.png" alt="清除选择后，面板上方显示“按 Shift+Ctrl+B 显示摘要”。"></a><figcaption><span class="fig-tag">图 06</span> 清除选择后，面板上方显示“按 Shift+Ctrl+B 显示摘要”。</figcaption></figure>
+<h3 id="跟踪与铲斗限位">跟踪与铲斗限位</h3>
+<p>在 <strong>跟踪与铲斗限位</strong> 中，<strong>强制动</strong> 会更早介入，<strong>柔和制动</strong> 适合精细修整。<strong>偏离设计面警告阈值</strong> 只影响警告出现的时机。跟踪仅限单人使用，启用前请停车并关闭游戏自身的坡度保持功能。启用后铲刀可能立即移动。</p>
+<h2 id="道路区段" class="chapter-heading">道路区段</h2>
+<h3 id="为什么无法选择道路区段">为什么无法选择道路区段？</h3>
+<p>打开 <strong>工程量 &gt; 土方工程量报告</strong>。要计算两点之间的工程量，先在同一条未闭合且已连接的道路上选中一点，再按住 <strong>Ctrl</strong> 点击另一点，选择 <strong>道路区段</strong>。</p>
+<figure class="cad-figure"><a href="images/section_two_roads.png" class="fig-link" data-fig="7" data-caption="R03.2 和 R08.2 分属两条道路，不能作为同一区段的端点。"><img src="images/section_two_roads.png" alt="R03.2 和 R08.2 分属两条道路，不能作为同一区段的端点。"></a><figcaption><span class="fig-tag">图 07</span> R03.2 和 R08.2 分属两条道路，不能作为同一区段的端点。</figcaption></figure>
+<figure class="cad-figure"><a href="images/section_unavailable_zh.png" class="fig-link" data-fig="8" data-caption="“道路区段”呈灰色。当前显示“整个项目”，星号表示缺测或边坡被截断，总量可能偏低。"><img src="images/section_unavailable_zh.png" alt="“道路区段”呈灰色。当前显示“整个项目”，星号表示缺测或边坡被截断，总量可能偏低。"></a><figcaption><span class="fig-tag">图 08</span> “道路区段”呈灰色。当前显示“整个项目”，星号表示缺测或边坡被截断，总量可能偏低。</figcaption></figure>
+<p>选择 <strong>关闭</strong> 返回地图。右击空白处清除选择，再选同一条道路上的两个点。区段在端点处截止，整条道路的工程量还包括圆形端部。</p>
+<p><a href="#安装与常用按键">返回安装与常用按键</a>　·　<a href="https://srp1612.github.io/dirttown-survey-design/zh-CN-review.html">在线校对简体中文</a></p>
+</main></html>
