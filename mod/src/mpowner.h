@@ -147,7 +147,7 @@ struct Paths {
 inline Paths g_paths;
 inline owners::Table g_table;
 inline std::string g_file, g_from, g_err;     // the file used; where the table was read; its first bad line
-inline bool g_unread = false;                 // the host's file exists but cannot be read: retried, never replaced
+inline bool g_unread = false;                 // the file exists but cannot be read: retried, never replaced
 inline std::string g_unsavedFile;             // the last save to this file failed: g_table is newer than the disk
 inline uintptr_t g_unsavedSite = 0;           // ... in this visit only
 inline std::string g_unclaimed;               // unnamed path not yet written by this site load
@@ -225,11 +225,15 @@ inline void Load() {
         owners::Parse(text, &g_table, &g_err);
         g_from = path;
         if (!g_err.empty()) g_ml->Log(g_mod, "group owners: %s: %s (anything unclear is limited to the host)", path.c_str(), g_err.c_str());
-        if (!g_err.empty() && g_host && !g_open) g_ml->Toast("Group owners: the rules file has a mistake. Unclear rules allow only the host. Check the panel.");
-    } else if (own && !path.empty() && !Missing(path)) {
+        if (!g_err.empty() && !g_open) {
+            if (g_host) g_ml->Toast("Group owners: the rules file has a mistake. Unclear rules allow only the host. Check the panel.");
+            else if (g_online) g_ml->Toast("Group owners: the imported rules have a mistake. Unclear rules allow only the host. Ask the host for a new copy.");
+        }
+    } else if (!path.empty() && !Missing(path)) {
         // Another program can hold the file for a moment. That must not open every colour to guests.
         g_unread = true;
         if (from == path) { g_table = was; g_from = from; }
+        else if (!own) { g_table.on = true; for (uint32_t& m : g_table.mask) m = 0; }   // never read: host only until it is
     }
     if (g_host || !g_online) Publish();
 }
@@ -265,8 +269,16 @@ inline bool LiveRules(std::string_view text) {
     return true;
 }
 inline bool HasLiveRules() { return g_online && !g_host && g_player>0 && !g_remoteText.empty(); }
+// A copy with a mistake or one that cannot be read still counts: on a host without S&D nothing else checks a guest.
 inline bool GuestSnapshot() {
-    return g_online && !g_host && !g_from.empty() && g_err.empty();
+    return g_online && !g_host && (!g_from.empty() || g_unread);
+}
+// May this guest edit a colour, as far as the known rules say? Limits guessed from a damaged copy give way to the
+// host's live rules, which are exact.
+inline bool GuestMayEdit(int colour, int player) {
+    if (HasLiveRules() && !owners::Allowed(g_remote, colour, player)) return false;
+    if (!GuestSnapshot() || (HasLiveRules() && (g_unread || !g_err.empty()))) return true;
+    return owners::Allowed(g_table, colour, player);
 }
 // legend text for the map: a group's owners when the table is on and the group is not open to everyone
 inline const char* Legend(int i) {
@@ -323,6 +335,8 @@ inline void Panel() {
         } else if (GuestSnapshot()) {
             mapview::CaptionDim(g_table.on ? "Imported snapshot: checking on" : "Imported snapshot: checking off", kInk);
             mapview::CaptionDim("The host's current rules may differ.");
+            if (g_unread) mapview::CaptionDim(g_from.empty() ? "Cannot read the imported rules. Only the host can edit until the file can be read."
+                                                             : "Cannot read the imported rules. The last rules still apply.", kRed);
         } else mapview::CaptionDim("Host permissions unknown. No valid snapshot loaded.", kInk);
         const float bw = std::floor(30 * k), bh = std::floor(24 * k);
         if (edit || HasLiveRules() || GuestSnapshot()) for (int i = 0; i < 8; i++) {
@@ -362,6 +376,7 @@ inline void Panel() {
         if (!g_err.empty()) {
             snprintf(t, sizeof t, "File: %s", g_err.c_str()); mapview::CaptionDim(t, kRed);
             if (edit) mapview::CaptionDim("Unclear rules allow only the host. A change here rewrites the file.", kRed);
+            else if (!HasLiveRules()) mapview::CaptionDim("Unclear rules allow only the host. Ask the host for a new copy.", kRed);
         }
         if (changed && g_unread) g_table = before;             // saving would replace rules nobody has seen
         else if (changed) Save();
@@ -394,10 +409,14 @@ inline void Frame(const MLApi* ml, const char* mod, uintptr_t site, bool key) {
         else if (online && player >= 0) ml->Log(mod, "group owners: in a session as player %d, %s", player,
             GuestSnapshot() ? "imported snapshot" : "host permissions unknown");
     }
-    if (g_unread && (host || !online)) {
+    if (g_unread) {
         const ULONGLONG now = GetTickCount64();
         if (!retryAt) {
-            ml->Log(mod, "group owners: cannot read %s. Checking stays %s. Trying again.", g_file.c_str(), g_table.on ? "on" : "off");
+            if (online && !host) {
+                ml->Log(mod, "group owners: cannot read the imported rules. Trying again.");
+                ml->Toast(g_from.empty() ? "Group owners: cannot read the imported rules. Only the host can edit until the file can be read."
+                                         : "Group owners: cannot read the imported rules. The last rules still apply.");
+            } else ml->Log(mod, "group owners: cannot read %s. Checking stays %s. Trying again.", g_file.c_str(), g_table.on ? "on" : "off");
             if (host) ml->Toast(g_table.on ? "Group owners: cannot read the saved rules. The last rules still apply."
                                            : "Group owners: cannot read the saved rules. Guests' edits are not checked yet.");
             retryAt = now + 2000;

@@ -3800,8 +3800,8 @@ key="I / K"
         REQUIRE(mpown::g_player == 7 && !mpown::g_host && !mpown::g_on);
         REQUIRE(mpown::LiveRules(owners::Serialise(live)) && Guest()); // native permission only
         mpown::LiveRules("");
-        mpown::g_err = "invalid colour";
-        REQUIRE(!mpown::GuestSnapshot() && !mpown::Legend(1));
+        mpown::g_err = "invalid colour"; // a damaged copy still limits this guest
+        REQUIRE(mpown::GuestSnapshot() && strstr(mpown::Legend(1),"snapshot"));
         sessionPlayer = owners::kMaxPlayer + 1;
         ownersFrame();
         REQUIRE(mpown::g_player == -1 && !mpown::g_host && !mpown::g_on);
