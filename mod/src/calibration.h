@@ -31,7 +31,7 @@ struct Axis {
     bool AtStops() const {
         if ((seen&6)!=6 || !low || !high || *high<=*low) return false;
         auto [lo,hi]=std::minmax(value[1],value[2]);
-        const double tolerance=std::max(.25,(*high-*low)*.03);
+        const double tolerance=std::max(unit=="m"?.01:.25,(*high-*low)*.03);
         return std::abs(lo-*low)<=tolerance && std::abs(hi-*high)<=tolerance;
     }
     bool Valid() const { return Ordered() && !TooLittleTravel(); }
@@ -75,6 +75,7 @@ struct Model {
     std::set<string> ambiguous;
     std::vector<Axis> axes;
     std::map<string,int> bodies;
+    std::map<string,Point> origins;
     std::map<string,Joint> joints;
     std::vector<Control> controls;
     std::map<string,string> leverForJoint;
@@ -117,6 +118,21 @@ inline string Vector(string_view text) {
         text.remove_prefix(sep+1);
     }
     return sig;
+}
+// A body's place in the item. One without an origin sits at zero.
+inline std::optional<Point> Origin(string_view text) {
+    if (text.empty()) return Point{};
+    if (!text.starts_with("[") || !text.ends_with("]")) return {};
+    text=text.substr(1,text.size()-2);
+    Point out;
+    for (int i=0;i<3;i++) {
+        const auto sep=text.find(',');
+        const auto n=Number(Trim(text.substr(0,sep)));
+        if (!n || (sep==text.npos)!=(i==2)) return {};
+        out[i]=*n;
+        text.remove_prefix(sep==text.npos?text.size():sep+1);
+    }
+    return out;
 }
 // Literal format-2 declarations only. Never execute a vehicle script.
 using Fields=std::map<string,string>;
@@ -197,8 +213,10 @@ inline void Definition(Model& model,string_view text,FileData* file=nullptr) {
             for (auto k:{"key","pad","stick"}) if (f.contains(k)) c.bindings[k]=f[k];
             model.controls.push_back(std::move(c));
         }
-        if (section=="[[body]]" && !model.bodies.emplace(name,int(model.bodies.size())).second)
-            model.ambiguous.insert(name);
+        if (section=="[[body]]") {
+            if (!model.bodies.emplace(name,int(model.bodies.size())).second) model.ambiguous.insert(name);
+            if (auto at=Origin(f["origin"])) model.origins[name]=*at;
+        }
         if (section!="[[joint]]") return;
         if (model.joints.contains(name)) model.ambiguous.insert(name);
         auto& j=model.joints[name];
@@ -331,10 +349,34 @@ inline Role UniqueRole(const Model& m,const Axis& a) {
 inline bool FullTravel(const Axis& a) {
     return a.Valid() && a.AtStops();
 }
+// Travel of a sliding joint in metres, from where the game puts its two bodies. Scripted machines store no joint
+// readings of their own. Anything off the rail or turned on it gives no reading.
+inline std::optional<double> Slide(const Model& model,const Joint& j,const Pose& p) {
+    if (model.ambiguous.contains(j.parent) || model.ambiguous.contains(j.child) || j.axis.size()!=3 ||
+        std::count(j.axis.begin(),j.axis.end(),'0')!=2) return {};
+    const auto a=model.bodies.find(j.parent), b=model.bodies.find(j.child);
+    const auto from=model.origins.find(j.parent), to=model.origins.find(j.child);
+    if (a==model.bodies.end() || b==model.bodies.end() || from==model.origins.end() || to==model.origins.end() ||
+        !p.bodies.contains(a->second) || !p.bodies.contains(b->second) ||
+        !p.positions.contains(a->second) || !p.positions.contains(b->second)) return {};
+    const auto frame=p.bodies.at(a->second);
+    if (std::abs(Relative(frame,p.bodies.at(b->second)).w)<.9999) return {};
+    const auto& here=p.positions.at(a->second);
+    const auto& there=p.positions.at(b->second);
+    auto moved=Into(frame,{there[0]-here[0],there[1]-here[1],there[2]-here[2]});
+    for (int i=0;i<3;i++) moved[i]-=to->second[i]-from->second[i];
+    const auto along=j.axis.find_first_not_of('0');
+    for (size_t i=0;i<3;i++) if (i!=along && std::abs(moved[i])>.05) return {};
+    return j.axis[along]=='-'?-moved[along]:moved[along];
+}
 inline void Measure(const Model& model,Pose& p) {
     if (model.bodies.size()!=p.bodies.size()) return;
     constexpr double deg=180/std::numbers::pi;
     for (auto& [name,j]:model.joints) {
+        if (j.kind=="slider") {
+            if (auto v=Slide(model,j,p)) p.joints.emplace(name,*v);
+            continue;
+        }
         string parent=j.parent;
         if (!j.level.empty()) {
             auto link=model.joints.find(j.level);

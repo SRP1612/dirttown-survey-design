@@ -125,5 +125,43 @@ int main() {
     assert(resolve().mode==Mode::Guidance);
     files[root+"mod.toml"] = "[[item]]\nid=\"new_machine\"\nfile=\"../other.toml\"";
     assert(resolve().mode==Mode::Guidance);
+    // The Cat 24M reads its errors in a helper and names its float differently. It is named, never controlled.
+    files[root+"mod.toml"] = "[[item]]\nid=\"new_machine\"\nfile=\"machine.toml\"";
+    std::string grader = spec;
+    grader.replace(grader.find("\"float\""),7,"\"blade_float\"");
+    files[root+"machine.toml"] = grader;
+    const std::string helper = R"(
+        local hold = machine.grade("hold")
+        local function readEdge(g, bank)
+            local h = g:error()
+            local b = 0
+            if bank then b = g:cross_error() end
+            return h, b
+        end
+        local function update(manual)
+            if not hold:engaged() then return end
+            if math.abs(manual) > 0.12 then hold:let_go() end
+            local ok, h, b = pcall(readEdge, hold, hold:locked())
+            lift:ask(h) bank:ask(b)
+        end
+        function step(dt)
+            update(machine.lever("blade_height"))
+        end
+    )";
+    const std::string known = "recognized blade script, not tested in the game yet";
+    files[root+"tool.luau"] = helper;
+    assert(resolve().mode==Mode::Guidance && resolve().reason==known && resolve().width==7.4f);
+    files[root+"machine.toml"] = spec;                          // the same script with the usual float: still guidance
+    assert(resolve().mode==Mode::Guidance && resolve().reason==known);
+    auto without = [&](std::string_view old,std::string_view with) {
+        auto text=helper;
+        text.replace(text.find(old),old.size(),with);
+        files[root+"tool.luau"]=text;
+        return resolve().mode==Mode::Guidance && resolve().reason!=known;
+    };
+    assert(without("pcall(readEdge, hold,","pcall(readEdge, other,"));   // the helper reads something else
+    assert(without("g:error()","g:height()") && without("g:cross_error()","g:roll()"));
+    assert(without("hold:let_go()","hold:stay()") && without("hold:locked()","true"));
+    assert(without("local h = g:error()","-- g:error()"));
     puts("PASS loaded item resolution, grade modes, missing release, servo and attachment fallback");
 }

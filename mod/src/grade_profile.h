@@ -168,6 +168,26 @@ inline Spec Definition(std::string_view text) {
     }
     return spec;
 }
+// Some scripts hand the grade handle to a local function and read both errors there, through that function's own
+// name for it. Expects the compacted code that Classify builds.
+inline bool HelperReads(std::string_view code, const std::string& handle) {
+    constexpr std::string_view open = "localfunction";
+    for (auto at = code.find(open); at != code.npos; at = code.find(open,at+1)) {
+        auto rest = code.substr(at+open.size());
+        const auto bracket = rest.find('(');
+        const auto end = rest.find_first_of(",)",bracket);
+        if (bracket == rest.npos || end == rest.npos) return false;
+        const std::string name(rest.substr(0,bracket)), own(rest.substr(bracket+1,end-bracket-1));
+        if (!SimpleName(name) || !SimpleName(own)) continue;
+        const auto body = rest.substr(end,rest.find("function",end)-end);
+        auto passed = [&](const std::string& call) {
+            return code.find(call+",") != code.npos || code.find(call+")") != code.npos;
+        };
+        if (body.find(own+":error()") != body.npos && body.find(own+":cross_error()") != body.npos &&
+            (passed(name+"("+handle) || passed("pcall("+name+","+handle))) return true;
+    }
+    return false;
+}
 inline Profile Classify(const Spec& spec, std::string_view script) {
     if (spec.servo) return {Mode::Guidance,"built-in servo"};
     if (!spec.edge.starts_with("{") || !spec.edge.ends_with("}") || !SimpleName(spec.hold))
@@ -231,6 +251,12 @@ inline Profile Classify(const Spec& spec, std::string_view script) {
         code.find(":ask(")!=code.npos)
         return {Mode::Guidance,"lever-driven bucket",width,Boom::None,nullptr,nullptr,true};
     auto calls = [&](const char* method) { return code.find(handle + ":" + method + "()") != code.npos; };
+    // Name this script style, but give it no control until a machine using it has been checked in the game.
+    if (blade && spec.tilt && !spec.release.empty() && SimpleName(handle) && !calls("error") && calls("engaged") &&
+        calls("let_go") && calls("locked") && code.find("machine.grade(") == code.rfind("machine.grade(") &&
+        code.find("machine.lever(") != code.npos && code.find("functionstep(") != code.npos &&
+        code.find(":ask(") != code.npos && HelperReads(code,handle))
+        return {Mode::Guidance,"recognized blade script, not tested in the game yet",width};
     if (!SimpleName(handle) || !calls("engaged") || !calls("error") || !calls("let_go") ||
         code.find("machine.grade(") != code.rfind("machine.grade(") ||
         code.find("machine.lever") == code.npos || code.find("functionstep(") == code.npos ||
