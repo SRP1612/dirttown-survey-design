@@ -6,6 +6,7 @@
 #include <memory>
 #include <vector>
 #include "dt_game.h"
+#include "session_stats.h"
 
 namespace worlddepth {
 #ifndef WORLD_DEPTH_TEST
@@ -190,6 +191,7 @@ inline void PrepareHook(H renderer,H state,H view,const double* origin) {
     frame={};
     auto mesh=published.load();
     if (ready && mesh && (!mesh->state || mesh->state==uintptr_t(state))) {
+        session::DepthTimer timer{session::depthPrepare};
         H native{};
         if (dtg::Rd(uintptr_t(renderer)+nativePipelineOff,&native) && native==gpu.native) {
             frame.renderer=renderer;
@@ -205,6 +207,7 @@ inline void PrepareHook(H renderer,H state,H view,const double* origin) {
 inline void UploadHook(H renderer,H cmd,H state) {
     uploadNext(renderer,cmd,state);
     if (!ready || !frame.mesh || frame.renderer!=renderer || frame.state!=state) return;
+    session::DepthTimer timer{session::depthUpload};
     const Mesh& m=*frame.mesh;
     const bool newAtlas=gpu.uploaded!=m.atlas;
     const size_t bytes=m.vertices.size()*sizeof(Vertex), pixels=m.atlas->alpha.size();
@@ -224,6 +227,7 @@ inline void UploadHook(H renderer,H cmd,H state) {
 }
 inline void DrawHook(H renderer,H cmd,H pass,H view,bool alt,H extra) {
     if (ready && cmd && frame.cmd==cmd && frame.renderer==renderer && pass && view && !alt && !extra) {
+        session::DepthTimer timer{session::depthDraw};
         Sdl<void(*)(H,H)>(BindPipeline)(pass,gpu.pipeline);
         using Bind=void(*)(H,unsigned,H*,unsigned);
         Sdl<Bind>(BindStorage)(pass,0,&gpu.mesh.storage,1);

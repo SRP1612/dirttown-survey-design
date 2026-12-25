@@ -1508,6 +1508,10 @@ recorded per session. A `hitch_limit` event marks the first omitted spike.
 - [ ] HL-5. Opening a save / F8 capture during a hitch: `io_ms` / `capture_ms` show the file work in that frame.
 - [ ] HL-7. With a controller shortcut saved, Alt+Tab away and back 5 times: no hitch with a large `hooks.controllers_ms`. `hooks.startup_ms` covers vehicle discovery. Both are inside `update_ms`.
 - [ ] HL-6. A hitch during export or import scan shows the time under `hooks.io_ms`, and `spike_mod_ms` does not count it twice.
+- [ ] HL-8. In debug mode view a road with world depth on. Check `depth_prepare_ms`, `depth_upload_ms`
+      and `depth_draw_ms` in performance windows and any hitch's `hooks`. Switch to see-through and
+      then hide the overlay. Expect zero depth work in complete windows after pending draws finish.
+      Restore the original view. These CPU timings may overlap frame work and stay outside `mod_ms`.
 
 ## Wave 5: loop roads (branch `w5/closed-loop`; built + unit-tested)
 

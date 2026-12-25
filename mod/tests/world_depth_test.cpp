@@ -150,18 +150,28 @@ int main() {
     // Matching game state uploads mesh + atlas and draws
     run(&state);
     assert(copied == 2 && boundStorage == 1 && boundFragment == 1 && pushed == 2 && submitted == 1 && draws == 1);
+    auto untimed = session::DepthSample::Take();
+    assert(!untimed.prepare && !untimed.upload && !untimed.draw);
 
     // Second frame with unchanged atlas skips atlas re-upload
+    evidence::detail::enabled = true;
     run(&state);
     assert(copied == 3 && submitted == 2 && draws == 2);
+    // Repeat to cover callbacks shorter than one clock tick.
+    for (int i = 0; i < 100; ++i) run(&state);
+    auto timed = session::DepthSample::Take();
+    assert(timed.prepare > 0 && timed.upload > 0 && timed.draw > 0);
 
     // Unpublish (e.g. see-through toggle or overlay off) skips GPU draw
     Publish();
     run(&state);
-    assert(copied == 3 && submitted == 2);
+    assert(copied == 103 && submitted == 102);
+    auto skipped = session::DepthSample::Take();
+    assert(!skipped.prepare && !skipped.upload && !skipped.draw);
+    evidence::detail::enabled = false;
 
     ReleaseHook(&dev, &nativePipe);
-    assert(!ready && released == 5 && forwards == 13);
+    assert(!ready && released == 5 && forwards == 313);
 
     // Issue #25: Grade offset visual shift check (+0x608 on controlled machine, 0 on walker / NaN / out-of-range)
     alignas(16) unsigned char fakeMachine[0x640]{};

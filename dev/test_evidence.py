@@ -281,6 +281,27 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual((new["top"], new["top_ms"], new["parts"]["update_ms"]), ("controllers_ms", 125, 4))
         self.assertEqual((before["top"], before["top_ms"]), ("update_ms", 130))
 
+    def test_depth_times_are_separate_from_frame_thread_share(self):
+        depth = dict(depth_prepare_ms=.125, depth_upload_ms=115, depth_draw_ms=.25)
+        window = dict(depth, depth_prepare_max_ms=1, depth_upload_max_ms=120, depth_draw_max_ms=.5)
+        rows = [record(1, "perf", frames=250, **window),
+                record(2, "hitch", frame_ms=150, mod_ms=3, hooks=dict(update_ms=1, **depth)),
+                record(3, "hitch", frame_ms=150, mod_ms=3, hooks=dict(update_ms=1))]
+        new, old = ev.hitches(rows)
+        self.assertEqual(new["share"], old["share"])
+        self.assertEqual(new["top"], "depth_upload_ms")
+        self.assertEqual(old["top"], "update_ms")
+        self.assertNotIn("depth_upload_ms", old["parts"])
+        self.assertEqual(ev.summarize(rows[:1]), window)
+        self.journal.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+        self.run_cli()
+        page = (self.out / "index.html").read_text("utf-8")
+        self.assertIn("depth_upload_ms 115.0", page)
+        self.assertIn("depth_prepare_ms 0.125", page)
+        self.assertIn("depth_draw_ms 0.25", page)
+        self.assertIn("depth_upload_max_ms 120", page)
+        self.assertIn("2.0%", page)
+
     def test_hitch_limit_and_legacy_scene(self):
         rows = [record(1, "hitch", scene="", frame_ms=200, mod_ms=20),
                 record(2, "hitch", scene="world", frame_ms=200, mod_ms=100),

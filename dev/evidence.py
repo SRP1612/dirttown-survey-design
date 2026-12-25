@@ -312,13 +312,15 @@ def assess(rows):
     return findings
 
 
+DEPTH_TIMES = ("depth_prepare_ms", "depth_upload_ms", "depth_draw_ms")
 METRICS = ("fps", "low_1_fps", "frame_max_ms", "spikes_32ms", "update_ms", "draw_ms", "ground_ms",
-           "design_ms", "contours_ms", "tint_ms", "world_ms", "rebuilds", "io_ms", "capture_ms")
+           "design_ms", "contours_ms", "tint_ms", "world_ms", "rebuilds", "io_ms", "capture_ms", *DEPTH_TIMES,
+           "depth_prepare_max_ms", "depth_upload_max_ms", "depth_draw_max_ms")
 RATES = ("spikes_32ms", "rebuilds")
 
 
 HITCH_PARTS = ("update_ms", "world_ms", "first_person_ms", "multiplayer_ms", "io_ms", "capture_ms",
-               "controllers_ms", "startup_ms")
+               "controllers_ms", "startup_ms", *DEPTH_TIMES)
 
 
 def hitches(rows):
@@ -326,7 +328,8 @@ def hitches(rows):
 
     Parts: the layers, the map window's own work besides them (map_other_ms) and the hooks outside the map.
     update_ms excludes the separately timed controllers_ms and startup_ms, which older journals lack.
-    update_ms and io_ms can overlap (file work in the update half)."""
+    update_ms and io_ms can overlap (file work in the update half).
+    Depth hooks may overlap frame work. Rank them separately without adding to mod_ms."""
     out = []
     for r in rows:
         frame, mod = r.get("frame_ms"), r.get("mod_ms")
@@ -546,6 +549,13 @@ def render(out, session, dumps, groups, warnings, gallery, videos=None, video_sh
     (out / "proposals.md").write_text("\n".join(proposals) + "\n", "utf-8")
     page.append('<p><a href="proposals.md">Proposed checklist edits</a> · No checklist was changed.</p>')
     page.append('<h2 id="performance">Performance</h2>')
+    spikes = hitches(rows)
+    if (any("depth_prepare_ms" in r for r in rows if r["event"] == "perf")
+            or any("depth_prepare_ms" in h["parts"] for h in spikes)):
+        page.append("<p>Depth timings measure CPU time spent preparing, uploading and submitting the world overlay. "
+                    "They exclude the game's own callbacks and do not measure GPU execution. Each window shows "
+                    "per-frame means and peaks. Spikes show work completed since the last sample. This work can overlap update "
+                    "and drawing, so the S&amp;D share excludes these timings.</p>")
     diffs = comparisons(groups, session)
     if diffs:
         page.append("<p>Medians of windows with at least 100 frames. Compare the latest and earliest matching builds, "
@@ -564,7 +574,6 @@ def render(out, session, dumps, groups, warnings, gallery, videos=None, video_sh
                for r in rows if r["event"] == "perf"]
     if windows:
         page.append(html_table(("Window", "Scene", "Build", "Recording", "Timings"), windows))
-    spikes = hitches(rows)
     page.append('<h3 id="spikes">Spike frames (over 100 ms)</h3>')
     page.append(f"<p>{esc(spike_summary(rows, spikes))}</p>")
     if spikes:
@@ -573,7 +582,7 @@ def render(out, session, dumps, groups, warnings, gallery, videos=None, video_sh
         page.append(html_table(("Entry", "Time", "Scene", "Frame ms", "Mod ms", "S&D share", "Largest part", "Parts"), [
             (f'<a href="#event-{h["seq"]}">#{h["seq"]}</a>', esc(h["time"]), esc(h["scene"]), f"{h['frame_ms']:.1f}",
              f"{h['mod_ms']:.1f}", f"{h['share']:.1%}", esc(f"{h['top']} {h['top_ms']:.1f}" if h["top"] else "—"),
-             metrics({k: v for k, v in h["parts"].items() if v >= .05}))
+             metrics({k: v for k, v in h["parts"].items() if v >= .05 or k in DEPTH_TIMES}))
             for h in spikes]))
     else:
         page.append("<p>Spike logging requires benchmark, record, guided or debug mode.</p>")
