@@ -118,7 +118,7 @@ class VehicleSuiteTest(unittest.TestCase):
         for filename in ("mod.toml", "hoe.toml", "step.luau"):
             (other / filename).write_bytes((self.folder / filename).read_bytes())
         self.assertEqual(self.scan(accept=True), 1)
-        self.assertEqual(self.read("report")["errors"], ["hoe ambiguous"])
+        self.assertEqual(self.read("report")["errors"], ["hoe duplicate item"])
         self.assertEqual(self.read("baseline")["packs"]["123"]["version"], 7)
 
     def test_tool_change_and_replay_of_previous_acceptance(self):
@@ -135,6 +135,55 @@ class VehicleSuiteTest(unittest.TestCase):
         self.assertEqual(self.scan(replay=suite.digest(first)), 0)
         self.assertEqual(self.read("replay")["items"], first["items"])
         self.assertEqual(self.read("baseline")["items"]["hoe"]["edge"], "pinned")
+
+    def test_manual_roots_and_old_baseline(self):
+        self.assertEqual(self.scan(accept=True), 0)
+        old = self.read("baseline")
+        # Simulate a baseline written before source fields existed.
+        for pack in old["packs"].values():
+            pack.pop("source", None)
+        for row in old["items"].values():
+            row.pop("sources", None)
+        suite.write(self.store / "baseline.json", old)
+        self.assertEqual(self.scan(), 0)
+        self.assertFalse(self.read("report")["reader_changes"])
+        manual = self.root.parent / "manual"
+        pack = manual / "nexus-pack"
+        pack.mkdir(parents=True)
+        for filename in ("mod.toml", "hoe.toml", "step.luau"):
+            (pack / filename).write_bytes((self.folder / filename).read_bytes())
+        self.assertEqual(self.scan(manual_roots=[manual]), 1)
+        row = self.read("report")["items"]["hoe"]
+        self.assertEqual(row["revision"], "ambiguous")
+        self.assertEqual(set(row["sources"]), {"manual", "workshop"})
+        (pack / "mod.toml").write_text(MANIFEST.replace('id = "hoe"', 'id = "other"'))
+        self.assertEqual(self.scan(manual_roots=[manual]), 1)
+        self.assertEqual(self.read("report")["items"]["other"]["sources"], ["manual"])
+        # A manual-only collection can use an empty Workshop folder.
+        empty = self.root.parent / "empty"
+        empty.mkdir()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(suite.run(self.root.parent / "manual-store", empty, manual_roots=[manual]), 0)
+        (pack / "step.luau").unlink()
+        with self.assertRaisesRegex(ValueError, "Missing"):
+            self.scan(manual_roots=[manual])
+
+    def test_removed_pack_and_changed_revision(self):
+        self.scan(accept=True)
+        (self.folder / "mod.toml").write_text(MANIFEST.replace("version = 7", "version = 9"))
+        self.assertEqual(self.scan(), 0)
+        self.assertEqual(len(self.read("report")["updates"]), 1)
+        import shutil
+        other = self.root / "456"
+        shutil.copytree(self.folder, other)
+        (other / "mod.toml").write_text(MANIFEST.replace('id = "hoe"', 'id = "other"'))
+        shutil.rmtree(self.folder)
+        self.assertEqual(self.scan(), 1)
+        self.assertIn("hoe removed", self.read("report")["mod_changes"])
+        self.assertIn("other added", self.read("report")["mod_changes"])
+        shutil.rmtree(other)
+        with self.assertRaisesRegex(ValueError, "No item definitions"):
+            self.scan()
 
     def test_bounds_and_paths(self):
         for file in ("../outside.toml", r"C:/vehicle.toml", "tool.dll", "NUL.toml"):

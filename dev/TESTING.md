@@ -63,7 +63,7 @@ Run `.\mod\tests\one_test.bat vehicle_catalog` to check revision changes, estima
 
 For a local comparison, run `.\mod\tests\build\vehicle_catalog_test.exe "path\to\workshop-mods"` with optional extra pack roots. It scans **every** subdirectory, assumes game build `8bc760ee0dcf` and prints a private JSON report. In game the current run log selects loaded packs. Keep offline results separate from [live checks](CHECKLIST.md#check-automatic-vehicle-profiles).
 
-## Offline Workshop vehicle suite
+## Offline vehicle suite
 
 Run from the checkout root with Python 3.11+ and Visual Studio C++ installed.
 Each command builds the probe against the current shared S&D headers. No game
@@ -75,6 +75,8 @@ launch, mod installation, subscription or DLL rebuild is involved.
 | `python -I dev/vehicle_suite.py --accept` | After review, rescan and save the current files and expected results as the baseline. |
 | `python -I dev/vehicle_suite.py --replay` | Exercise the accepted files without reading the live Workshop. Append a full baseline ID for an older run. |
 | `python -I dev/test_vehicle_suite.py` | Run regression tests using disposable definitions, independent of Steam. |
+
+Use `--manual-root "path\to\mods"` for a directory containing manually installed pack folders; repeat it for additional roots. Each pack keeps its source, and duplicate item IDs across sources remain unresolved. For a manual-only scan, supply an empty directory with `--workshop`. Missing referenced definitions or scripts fail collection; missing reviewed attachments are reported unresolved. Replay uses only frozen files.
 
 With multiple accounts, select one using `--workshop "path\to\workshop-mods"`
 and keep a separate `--store` directory per collection. The default is
@@ -91,7 +93,7 @@ A version or file change alone is informational. Changed results, unresolved
 IDs and failed scans return nonzero. Check the exit status because a failed
 collection can leave the last successful report in place.
 
-The suite treats installed format-2 Workshop item packs as loaded together.
+The suite treats collected format-2 Workshop and manual item packs as loaded together. The report also compares each item with the startup catalog scanner.
 It cannot confirm the actual loaded set, working edge, tool mount or lever
 response. Guidance is also the fallback for non-grading items. Use the
 [field cases](CHECKLIST.md#add-a-modded-vehicle-to-contour-tracking) for

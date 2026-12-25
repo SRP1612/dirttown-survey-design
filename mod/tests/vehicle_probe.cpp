@@ -2,7 +2,7 @@
 // Never load a DLL, evaluate Luau or simulate a live seat.
 #define NOMINMAX
 #include "../src/dt_game.h"
-#include "../src/vehicle_presets.h"
+#include "../src/vehicle_catalog.h"
 #include <fcntl.h>
 #include <io.h>
 #include <iostream>
@@ -44,6 +44,7 @@ int main() {
         auto it=files.find(Lower(key));
         return it!=files.end() && it->second.size()<65536 ? it->second : string{};
     };
+    auto scanned=vehicle_catalog::Scan(dtg::kPublic.id,dirs,read);
     std::cout<<"build\t"<<dtg::kPublic.id<<"\n";
     for (const auto& id:ids) {
         Model m;
@@ -56,6 +57,9 @@ int main() {
             std::cout<<id<<'\t'<<key<<'\t'<<value<<'\n';
         };
         field("revision",m.revision.empty()?"unresolved":m.revision);
+        auto issue=scanned.unresolved.find(id);
+        field("catalog_status",issue!=scanned.unresolved.end()?issue->second:
+              scanned.items.contains(id)?"resolved":"not scanned");
         if (def.empty() || !vehicle_registration::Identified(m)) continue;
         Definition(m,def);
         auto p=grade_profile::Resolve("delivered_"+id,dirs,read);
@@ -102,6 +106,8 @@ int main() {
                 string attachment;
                 const auto rev=vehicle_presets::Resolve(dirs,tool,attachment,read);
                 m.attachment=tool+"@"+rev;
+                if (m.revision==preset.revision && (rev.empty() || rev=="missing" || rev=="ambiguous"))
+                    field("attachment_unresolved."+tool,rev.empty()?"missing":rev);
             } else m.attachment="none";
             const auto width=m.pinned?preset.width:m.fixedWidth;
             if (vehicle_presets::Find(m,width)!=&preset) continue;
