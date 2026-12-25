@@ -887,13 +887,16 @@ def build_html(md_text: str) -> str:
     #table-of-contents {{ page-break-before: auto; break-before: auto; }}
     #table-of-contents + .table-wrap td:first-child {{ padding-left: 38pt; width: 32%; }}
     #table-of-contents + .table-wrap td {{ font-size: 10pt; padding: 7px; line-height: 1.4; }}
-    #installation ~ :is(p, ol, ul):not(#first-steps ~ *) {{
+    #installation ~ :is(p, ol, ul):not(#first-steps ~ *),
+    #multiplayer ~ :is(p, ol, ul):not(#how-to-examples ~ *) {{
       margin-block: 6px; line-height: 1.36;
     }}
-    #installation ~ h3:not(#multiplayer ~ *) {{ margin-top: 14px; }}
-    #automatic-sync-on-steam, #guest-experience, #your-first-level-pad, #on-foot-radial-menu,
+    #installation ~ h3:not(#first-steps ~ *) {{ margin-top: 14px; }}
+    #common-keys, #host-and-client-permissions, #automatic-sync-on-steam, #guest-permissions,
+    #your-first-level-pad, #on-foot-radial-menu,
     #choose-metric-or-standard-units, #when-it-refuses-nothing-is-planted,
     #remaining-work-and-grade-completion, #solo-machine-controls {{ break-before: page; }}
+    #check-a-banked-road-with-a-guest + p {{ break-after: avoid; }}
     #check-a-banked-road-with-a-guest + p + ol {{ break-inside: avoid; }}
     #calibrate-a-vehicle-or-attachment + p,
     #calibrate-a-vehicle-or-attachment + p + ol,
@@ -991,17 +994,13 @@ def build_html(md_text: str) -> str:
         <div class="cover-eyebrow">Dirt Town &nbsp; / &nbsp; Player guide</div>
         <h1>Survey and Design — Guide</h1>
         <p class="cover-sub">
-          Plan a road, set a pad height and check the work after each pass.
+          Draw a road and walk the grade. Follow it with your dozer or plant stakes for the crew.
         </p>
         <nav class="guide-links" aria-label="Start here">
-          <a href="#install-steps">Install</a>
-          <a href="#multiplayer">Sync with players</a>
-          <a href="#host-and-client-permissions">Host vs client</a>
-          <a href="#common-keys">Common keys</a>
-          <a href="quick-start.html">Getting Started</a>
-          <a href="#your-first-road-on-the-map">Road on the map</a>
+          <a href="#what-you-need">Choose an edition</a>
+          <a href="quick-start.html">Your first road in seven clips</a>
           <a href="#your-first-level-pad">Your first pad</a>
-          <a href="#quick-start-with-the-radial-menu">Road on foot</a>
+          <a href="#guest-experience">Edit as a guest</a>
         </nav>
         <div class="spec-strip">
           <div class="spec-cell"><span>S&amp;D version</span><strong>{MOD_VERSION}</strong></div>

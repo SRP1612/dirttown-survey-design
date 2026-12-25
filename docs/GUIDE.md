@@ -1,26 +1,28 @@
 # Survey and Design — Guide
 
+**Start with a solo road.** [Install S&D](#what-you-need) and [draw a bend](#your-first-road-on-the-map). Walk it to see where to cut and fill. Then [track the road](#sd-contour-tracking-ctrlt) with your dozer or [plant stakes for Hold Grade](#how-do-i-turn-the-lines-into-wooden-stakes).
+
+**Playing with friends?** Everyone can use the wooden stakes, even if you’re the only one with S&D. On a shared site, use **Game stakes**. [Editing as a guest](#guest-experience) is experimental.
+
 ## Table of contents
 
 | Section | Go straight to |
 |---|---|
 | [Installation](#installation) | [Choose an edition](#what-you-need) · [Install](#install-steps) · [Update](#updating-or-switching-editions) |
-| [Multiplayer](#multiplayer) | [Share a snapshot](#send-or-open-a-multiplayer-snapshot) · [Steam auto sync](#automatic-sync-on-steam) · [Host vs client](#host-and-client-permissions) · [Colours](#multiplayer-group-owners-ctrlg) |
-| [First steps](#first-steps) | [Common keys](#common-keys) · [Point modes](#check-the-point-mode) · [First road](#your-first-road-on-the-map) · [Stake spacing](#why-stakes-need-half-a-metre) · [First pad](#your-first-level-pad) · [Find a stake](#find-a-stake-and-check-the-ground-between-stakes) |
-| [How-to examples](#how-to-examples) | [First road on foot](#quick-start-with-the-radial-menu) · [Grades](#draw-a-road-and-control-its-grade) · [Road and yard](#plan-a-solo-road-and-yard-in-sd-points) · [Junctions](#branches-and-junctions) · [Check a pass](#check-what-is-left-after-a-pass) |
-| [Menus](#menus) | [Site map](#site-map) · [Toolbar](#the-toolbar) · [Radial menu](#on-foot-radial-menu) · [Survey slip](#survey-slip) · [World overlay](#world-overlay) · [Units](#choose-metric-or-standard-units) |
-| [Design tools](#design-tools) | [Edit points](#editing-on-the-map) · [Draw](#drawing-roads-and-pads) · [Profile](#road-profile) · [Curves](#road-alignments-and-curves) · [Bank a bend](#banked-curves-superelevation) · [Bake](#bake-a-game-stakes-road) |
-| [Surveys and quantities](#surveys-and-quantities) | [Original ground](#ground-survey) · [Cut and fill](#volumes-ctrlb) · [Earthwork report](#earthwork-report) · [Completion](#remaining-work-and-grade-completion) |
-| [Machines and tracking](#machines-and-tracking) | [Inspector](#machine-inspector) · [Tracking](#sd-contour-tracking-ctrlt) · [Buckets](#excavator-buckets) · [Calibration](#calibrate-a-vehicle-or-attachment) |
-| [Project files and sharing](#project-files-and-sharing) | [Folders](#where-your-files-live) · [Per-save files](#per-save-files) · [Recovery](#recover-a-project) · [Export or import](#folders-export-and-import) |
-| [Keys](#keys) | [Key card](#key-card) · [Change keys](#change-keys) · [Controller buttons](#joysticks-and-controllers) · [All shortcuts](#default-shortcuts) |
-| [Setup and troubleshooting](#setup-and-troubleshooting) | [Upgrade from 0.9.3.3](#upgrade-from-0933) · [Settings](#settings-reference) · [FAQ](#troubleshooting-and-faq) · [Report a bug](#f8-debug-dumps-and-bug-reporting) |
-| [Civil 3D integration](#civil-3d-integration) | [Coordinates](#overview-and-coordinates) · [Export terrain](#exporting-terrain-and-designs) · [Feature lines](#drawing-and-naming-feature-lines-in-civil-3d) · [Bring a design back](#bringing-a-civil-3d-design-back-into-dirt-town) |
-
-**First session?** [Install S&D](#install-steps). If you're joining friends, [sync with the host](#multiplayer). Playing solo? [Draw a practice road](#your-first-road-on-the-map) or [plant a level pad](#your-first-level-pad).
+| [First steps](#first-steps) | [First road](#your-first-road-on-the-map) · [Plant stakes](#how-do-i-turn-the-lines-into-wooden-stakes) · [First pad](#your-first-level-pad) |
+| [Multiplayer](#multiplayer) | [Edit as a guest](#guest-experience) · [Permissions](#host-and-client-permissions) · [Steam sync](#automatic-sync-on-steam) |
+| [How-to examples](#how-to-examples) | [Road on foot](#quick-start-with-the-radial-menu) · [Grades](#draw-a-road-and-control-its-grade) · [Check a pass](#check-what-is-left-after-a-pass) |
+| [Menus](#menus) | [Site map](#site-map) · [Radial menu](#on-foot-radial-menu) · [Survey slip](#survey-slip) |
+| [Design tools](#design-tools) | [Draw](#drawing-roads-and-pads) · [Profile](#road-profile) · [Curves](#road-alignments-and-curves) · [Bake](#bake-a-game-stakes-road) |
+| [Surveys and quantities](#surveys-and-quantities) | [Original ground](#ground-survey) · [Cut and fill](#volumes-ctrlb) · [Completion](#remaining-work-and-grade-completion) |
+| [Machines and tracking](#machines-and-tracking) | [Inspector](#machine-inspector) · [Tracking](#sd-contour-tracking-ctrlt) · [Buckets](#excavator-buckets) |
+| [Project files and sharing](#project-files-and-sharing) | [Folders](#where-your-files-live) · [Recovery](#recover-a-project) · [Export or import](#folders-export-and-import) |
+| [Keys](#keys) | [Common keys](#common-keys) · [Change keys](#change-keys) · [All shortcuts](#default-shortcuts) |
+| [Setup and troubleshooting](#setup-and-troubleshooting) | [Settings](#settings-reference) · [FAQ](#troubleshooting-and-faq) · [Report a bug](#f8-debug-dumps-and-bug-reporting) |
+| [Civil 3D integration](#civil-3d-integration) | [Coordinates](#overview-and-coordinates) · [Export](#exporting-terrain-and-designs) · [Import](#bringing-a-civil-3d-design-back-into-dirt-town) |
 
 > [!WARNING]
-> **Back up an old site before editing.** Dirt Town can autosave wooden stakes. S&D saves projects separately. [Keep the save and project together](#updating-or-switching-editions).
+> **Back up an existing site before editing.** Dirt Town can autosave wooden stakes. [Keep the save and S&D project together](#updating-or-switching-editions).
 
 **Survey and Design** (version `1.3.0.0`) appears on Nexus as **Survey To Design (STD)**. Check **Ctrl+End** for your build.
 
@@ -28,23 +30,21 @@
 
 ### What you need
 
-Use Dirt Town **0.2.0**, build `8bc760ee0dcf` (Steam 27535554). Install **one edition per PC**. Standalone and Complete offer the same S&D tools and work with Steam Workshop mods.
+Dirt Town **0.2.0** · build `8bc760ee0dcf` (Steam 27535554). Pick **one edition**. Same tools in all three.
 
-- **Standalone** works for S&D alone or with mods that Dirt Town loads directly.
-- **Complete** includes Dirt Town Mod Loader for mods that need it.
-- **Already using a compatible loader?** Follow the [regular plugin instructions](#regular-plugin) to keep it.
+- **Standalone** — For S&D alone or with Steam Workshop mods.
+- **Complete** — Adds Dirt Town Mod Loader 4.1.1 for mods that need it. Also supports Workshop.
+- **[Plugin only](#regular-plugin)** — Keep your existing compatible loader. Skip the DLL steps below.
 
 ### Install steps
 
-For **Standalone** or **Complete**, download your own copy. Never exchange `version.dll` with other players.
+**Standalone or Complete** · Download your own copy. Never share or overwrite `version.dll`.
 
-1. Close Dirt Town. In Downloads, right-click the ZIP and choose **Extract All**.
+1. Close Dirt Town. Right-click the ZIP and choose **Extract All**.
 2. In Steam, right-click **Dirt Town > Manage > Browse local files**.
-3. **Already see `version.dll` or have S&D?** [Update first](#updating-or-switching-editions). Never overwrite the DLL.
-4. Copy **only `version.dll`** from the extracted folder next to `dirttown.exe`. Leave the ZIP and folder in Downloads. Nothing goes in `mods`.
-5. Load a site and press **Ctrl+M** to open the map.
+3. Already have S&D or see `version.dll`? [Stop and back up first](#updating-or-switching-editions). Otherwise copy **only `version.dll`** next to `dirttown.exe`. Nothing goes in `mods`.
 
-**Map open?** [Join a multiplayer crew](#multiplayer) or [try a pad on a new solo site](#first-steps). If nothing appears, [check your edition](#check-your-installation).
+Load a site and press **Ctrl+M** to [draw your first road](#your-first-road-on-the-map). No map? [Check your installation](#check-your-installation).
 
 ### Updating or switching editions
 
@@ -54,151 +54,21 @@ For **Standalone** or **Complete**, download your own copy. Never exchange `vers
 
 ### Regular plugin
 
-1. Close Dirt Town. Use a compatible native plugin loader such as Dirt Town Mod Loader 4.1.1.
-2. In Steam, right-click **Dirt Town > Manage > Browse local files**.
-3. Put one **unopened** `survey_design-<version>.zip` in `mods`.
-4. Load a site and look for **SURVEY** in the top left. Check the game ID and Steam build in `mods\modloader.log`.
+Already have a compatible loader? Close Dirt Town and put the **unopened** plugin ZIP (`survey_design-<version>.zip`) in the game’s `mods` folder. Load a site and look for **SURVEY** at the top left. Check the game ID and Steam build in `mods\modloader.log`.
 
 **Updating from 0.8.0 or earlier?** Extract over the existing folder so first launch can move your files. For later versions, replace the old ZIP. If you previously extracted the plugin, extract the update into the game folder.
 
-## Multiplayer
-
-Join the same site and select **Game stakes** on the map (**Ctrl+M**). Dirt Town shares wooden stakes. To see the host's curves and banking, [install S&D](#installation) and choose a sharing method below.
-
-- **Host without S&D** — [Place a stake as a guest](#guest-experience) and confirm it together.
-- **Manual sharing** — The host [sends a snapshot](#send-or-open-a-multiplayer-snapshot) after each design change.
-- **Steam players on the same build** — Try [automatic sync](#automatic-sync-on-steam).
-- **Playing without S&D** — For **Hold Grade** on a bank, [select the host’s baked pad colour](#check-a-banked-road-with-a-guest).
-
-### Host and client permissions
-
-The player who starts the session is the **host**. Everyone who joins is a **client**, called a **guest** in S&D. Sharing a design gives guests a read-only view. The host assigns colours separately.
-
-| Task | Host | Client (guest) |
-|---|---|---|
-| Inspect a road in S&D | Select stakes and measure | Select and measure in **View** |
-| Change wooden stakes | Edit any colour | Use the native tool or [experimental guest placement](#guest-experience) on permitted colours |
-| Edit in S&D, import or bake a pad | Use **Edit**, **File** or **Pads** | Use a local Game stakes view. Shared snapshots stay read-only. |
-| Set colour permissions | Assign players with **Ctrl+G** | Check your number and rules with **Ctrl+G** |
-| Use S&D points or contour tracking | Solo only | Solo only |
-
-### Send or open a multiplayer snapshot
-
-**Experimental.** Use **File** or **Pads > Share design**. Opening or exporting a snapshot pauses auto sync on that PC. A `.sdsync` file shows banks, curves, grades, widths, paths, loops, slopes and pad trim without changing stakes or saved settings.
-
-1. **Host** — Open **Ctrl+M > File > Export design**. When **Exported** appears, click **Open share folder**. Send guests only the listed `.sdsync` file.
-2. **Guest** — Save the file anywhere. On the same site, choose **Ctrl+M > File > Open snapshot**. Check **Design view MATCH** and compare revisions. **Close snapshot** restores your local view.
-3. **After a change** — Send and open a fresh copy. An old revision can still show **MATCH** if only the bank changed. If stakes differ, wait for the game to catch up and check the file. Never use **Plant** to refresh the view.
-
-### Automatic sync on Steam
-
-**Experimental.** Use the same build on the host and guests. Join a Steam game with **Game stakes** selected. **Ctrl+M > File > Auto sync** starts on for the session. The host shares the current design, colour permissions and available original-ground survey with connected S&D guests. No shared folder is needed.
-
-1. As a guest, check **File** for **Synced** and **Design view MATCH**. Compare the revision with the host. A change to the bank or road width should appear even if no stake moved. If stakes differ, the guest temporarily sees their own design until the game's stakes agree.
-2. Press **Ctrl+G** and look for **Live host rules**. [Check your colour](#multiplayer-group-owners-ctrlg) before placing stakes.
-3. To [compare cut and fill](#compare-quantities-with-the-host), wait for the original survey. Large surveys can take several minutes.
-
-**Did the host move a stake?** Moves, height changes, ramps and Undo should reach everyone through Dirt Town, including players without S&D. A change to banking alone needs a synced design or a fresh snapshot. For Hold Grade, check the baked pad separately.
-
-**After rejoining**, check your player number in **Ctrl+G**. If you paused **Auto sync** and your number changes while the site stays loaded, the old snapshot closes and sync stays paused. Reopen the file or turn **Auto sync** back on. A fresh site load starts with sync on.
-
-With automatic sync on, wait for **Live host rules**, then check **MATCH** and the host’s current revision in **File**. You may see your local view briefly while queued updates arrive. On a downloaded custom map, automatic sync can work even when folder names differ. A manual file can still say **Wrong site. Local view.**
-
-**To pause**, turn **Auto sync** off in **File**. Opening or exporting a manual snapshot pauses sync on that PC too. Turn it back on to resume. Leaving restores the guest’s local view. If the connection stays waiting, compare versions and take [F8 reports](#f8-debug-dumps-and-bug-reporting) on both PCs before trying a manual snapshot.
-
-### Multiplayer group owners (`Ctrl+G`)
-
-Give each crew a colour and select that colour in Dirt Town for grading. **Checking** controls guest stake edits. Editing also requires a local view.
-
-#### Host setup
-
-1. Press **Ctrl+G** to open the **GROUP OWNERS** panel (works in single player too, to set things up in advance).
-2. Turn **Checking: on**. Leave it off to allow guest edits on all colours.
-3. For each of the eight colours pick **All** (everyone), **Host** (host only), or toggle players **1–7**. The host
-   (player 0) can always edit.
-4. Every change is saved to `site_data\<site>\<save>_owners.txt` and copied to `share\<save>_owners.txt` for your guests.
-
-Only the host sees a refusal such as `Group owners: player 2's stick on Blue refused`.
-
-#### Guest experience
-
-**Experimental guest placement.** You can request wooden stakes from S&D when the host runs plain Dirt Town. The host controls the save. Placement passed in simulation. Live multiplayer confirmation is pending.
-
-> [!WARNING]
-> Ask the host to back up the site first. Interrupted moves can leave duplicate stakes. Interrupted road splits can leave a stake missing. Stop and check both PCs before retrying.
-
-1. Agree on a colour. Stow **Grade Sticks**. Open **Ctrl+M > Game stakes**. In **File**, turn **Auto sync** off and close any open snapshot. A shared design is read-only.
-2. Switch to **Edit** and place one point on the agreed colour. On foot, hold **R** and choose **Place**. Wait for **Guest edit observed** and ask the host to confirm the stake and height. A local match alone cannot confirm what other players see.
-3. Width, banking, paths and loops stay local. Imports need empty permitted colours. For a bake, agree on an empty pad colour, review the preview and keep the map open until it finishes.
-4. **Esc** stops remaining requests. Accepted changes can persist. If the copies disagree, inspect both locations and colours with the host, then reload before another edit. Avoid simultaneous edits on the same road.
-
-**When the host also runs S&D**, press **Ctrl+G** to check your player number. With automatic sync connected, look for **Live host rules**. For a manual copy, ask the host for the rules file. Put `<save>_owners.txt` in `import\` and click **Read again**. Check the copy with the host after any change.
-
-Guest locks and local road settings end with the session.
-
-#### Current limitations
-
-- If a guest's stake never appears, ask the host to check for a refusal. The guest may see a timeout without the reason.
-- **Host permissions unknown** means no live rules or valid copy. Ask before placing stakes.
-- Rules follow session numbers. Check your number again after rejoining.
-- Test permissions on a disposable site on Steam 27535554. Reconnect testing is still open.
-
-### Compare quantities with the host
-
-For snapshots, **Export with survey** includes the host's original ground when available. This can add up to 64 MB. **Export design** sends a smaller file. **Quantities LOCAL** uses each PC's own survey.
-
-With either sharing method, open **Quantities** or press **Ctrl+B**. Compare the short code beside **Original HOST**, then compare coverage and totals in the same units. The host’s tolerance applies while viewing. **REMAINING** and **COMPLETE** depend on live ground, so pause grading and refresh before comparing them.
-
-### Check a banked road with a guest
-
-A shared design shows the bank in S&D. Dirt Town’s **Hold Grade** needs a baked pad to follow the bank. Try this on a disposable site.
-
-1. As host, select a banked bend in **Game stakes** with **Road curves** on. Leave one unlocked colour empty. Choose **Pads > Bake roadway to game pad**, review the coverage and confirm. Wait for the new pad colour and count. Stop if the bake is incomplete or the pad cannot be verified.
-2. Both players select the **new pad colour** in Dirt Town. Compare the grade grid across the same bend, including which edge is higher. If the grids agree, try Dirt Town’s **Hold Grade** on that colour. **Ctrl+T** stays solo only.
-3. If the pad is missing or the grids differ, stop before grading. Take matching screenshots and press **F8** on both PCs before undoing or changing the road. Include both game builds, S&D editions and versions, the pad colour and the host’s reported count in your [private report](#f8-debug-dumps-and-bug-reporting).
-
-Once you agree on the design and colour, use the [common keys](#common-keys) to inspect the work or [check what is left after a pass](#check-what-is-left-after-a-pass).
-
 ## First steps
-
-### Common keys
-
-These are the defaults. On the map, press **F1** and choose [Change keys](#change-keys) to check your bindings. Turn on **Num Lock** for the numeric keypad.
-
-| What you want to do | Default shortcut |
-|---|---|
-| Open or close the [site map](#site-map) | **Ctrl+M** |
-| Check your [key card](#key-card) with the map closed | **Ctrl+End** |
-| Select a point or open the [on-foot menu](#on-foot-radial-menu) | Aim and tap **R** to select. Hold **R** for the wheel. |
-| Select the nearest point or clear the selection | **Num3** to select, **Num-** to clear. |
-| Show or hide lines on the ground | **Ctrl+F3** |
-| Show or hide the [survey slip](#survey-slip) | **Ctrl+Home** |
-| Measure [cut and fill](#volumes-ctrlb) | **Ctrl+B** |
-| Switch between summary and detail with quantities on | **Ctrl+Shift+B** |
-| Switch layouts in solo play | **Ctrl+F6** |
-| Undo or redo in **Edit** or with the map closed | **Ctrl+Z** to undo, **Ctrl+Y** to redo. |
-| Check multiplayer colour permissions | **Ctrl+G** |
-
-[Set up a controller](#joysticks-and-controllers) or [look up all default shortcuts](#default-shortcuts).
-
-### Check the point mode
-
-Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check the highlighted **Design source** on the map or survey slip (**Ctrl+Home**).
-
-- Choose **Game stakes** for Hold Grade or [multiplayer](#host-and-client-permissions). Edits change wooden stakes in the game save.
-- Choose **S&D points (experimental, solo only)** to plan in a separate project. It starts blank.
-
-In solo play, **Ctrl+F6** switches layouts without copying points. Switch back to see your stakes. To transfer a design, use [Copy between game stakes and S&D points](#copy-between-game-stakes-and-sd-points).
-
-On a new solo site, [plant a pad](#your-first-level-pad) and walk across it to read the grade. To practise without planting anything, [lay out a short road on foot](#quick-start-with-the-radial-menu) instead.
 
 ### Your first road on the map
 
-Start on a new solo site. Stow **Grade Sticks**, press **Ctrl+M** and choose **S&D points**. You can draw and walk the road before you plant any wooden stakes. In the HTML guide, select a picture in this walkthrough to play its GIF.
+**Why use S&D points?** Bank a bend, widen just one stretch or join a road to a yard. This experimental solo mode saves your layout separately. Plan more than eight roads and pads without touching the game’s stakes.
 
-1. Choose **Edit > Add to > New road**. **Draw > New road** opens the same tool. Check that **Element** says **Auto (new)**.
-2. Click the start, a bend and the far end. Press **Enter** to finish. Right-click during drawing to discard the draft and exit.
-3. Turn on **Cut/Fill**. Red means dig here. Blue means add soil. Close the map with **Ctrl+M** and walk the route. Press **Ctrl+F3** if the lines are hidden.
+1. **Open the map.** On a new solo site, stow **Grade Sticks**. Press **Ctrl+M** and choose **S&D points > Edit > Add to > New road**. Check that **Element** says **Auto (new)**.
+2. **Draw the route.** Click the start, a bend and the end. Press **Enter** to finish or right-click to discard the draft.
+3. **Walk it.** Turn on **Cut/Fill** and close the map with **Ctrl+M**. Dig where it’s red and add soil where it’s blue. If the lines are hidden, press **Ctrl+F3**.
+
+**Ready to grade?** [Follow your design with a dozer](#track-the-road-without-stakes) or [bake a copy for Hold Grade](#how-do-i-turn-the-lines-into-wooden-stakes).
 
 [![Six clicks set this road’s centreline. The bend needs cutting and the approach needs fill.](media/start-road.jpg)](media/start-road.gif)
 
@@ -218,13 +88,19 @@ Keep holding **R** and scroll in the **centre** to open **Road tools**. Hover ov
 
 [![The second wheel shows Road width at the top and Leg width at the lower right. Only the stretch to point 6 changes here.](media/start-width.jpg)](media/start-width.gif)
 
+#### Track the road without stakes
+
+With [S&D Contour Tracking](#sd-contour-tracking-ctrlt), you steer the stock dozer and S&D adjusts blade lift and tilt to follow the slope and bank. You can try a different line without replanting stakes.
+
+**Solo, experimental.** In 1.3.0.0, turn off Dirt Town’s **Hold Grade** before starting tracking. The blade can move immediately.
+
 #### How do I turn the lines into wooden stakes?
 
-**Ctrl+F6** switches layouts without copying anything. To use Dirt Town’s **Hold Grade**, bake the road into an empty game colour. Dirt Town can autosave these stakes. Use a test site or back up your save first.
+**Baking** plants a row of wooden stakes along each edge of your road. Dirt Town treats them as a pad for **Hold Grade**. Your original road stays editable. Dirt Town can autosave these stakes. Use a test site or back up your save first.
 
 1. Press **Ctrl+M** and choose **S&D points**. With **Road curves** on, open **Elements**, right-click the road and choose **Bake roadway to game pad**.
 2. Check the colour, count and shaded area. Orange inside a bend shows extra ground the game may grade. If that would cut across your yard, **Cancel** and [try a shorter section](#plant-a-project-pad-as-game-stakes).
-3. In **View**, choose **Switch to Edit** first. **Confirm bake** plants the stakes and switches to **Game stakes**. Check the count and walk the game grade grid before using **Hold Grade**. **Ctrl+Z** in Game stakes undoes the planting in one step.
+3. In **View**, choose **Switch to Edit** first. **Confirm bake** plants the stakes and switches to **Game stakes**. Select the new pad colour in Dirt Town, check the count and walk the grade grid before using **Hold Grade**. **Ctrl+Z** in Game stakes undoes the planting in one step.
 
 [![The six design points become 60 Red stakes along both edges. Look inside the bend for extra ground covered by the game pad.](media/start-bake.jpg)](media/start-bake.gif)
 
@@ -268,6 +144,136 @@ Use the [pad you planted](#your-first-level-pad) or a wooden stake road. Compare
 4. Press **Num-** to clear the ring and keep checking the surface. If **HERE** says **off design**, step inside the pad outline or towards the road centreline.
 
 Next, [try a short road on foot](#quick-start-with-the-radial-menu) or [adjust one edge of your pad](#level-just-one-edge-of-a-pad).
+
+### Common keys
+
+These are the defaults. On the map, press **F1** and choose [Change keys](#change-keys) to check your bindings. Turn on **Num Lock** for the numeric keypad.
+
+| What you want to do | Default shortcut |
+|---|---|
+| Open or close the [site map](#site-map) | **Ctrl+M** |
+| Check your [key card](#key-card) with the map closed | **Ctrl+End** |
+| Select a point or open the [on-foot menu](#on-foot-radial-menu) | Aim and tap **R** to select. Hold **R** for the wheel. |
+| Select the nearest point or clear the selection | **Num3** to select, **Num-** to clear. |
+| Show or hide lines on the ground | **Ctrl+F3** |
+| Show or hide the [survey slip](#survey-slip) | **Ctrl+Home** |
+| Measure [cut and fill](#volumes-ctrlb) | **Ctrl+B** |
+| Switch between summary and detail with quantities on | **Ctrl+Shift+B** |
+| Switch layouts in solo play | **Ctrl+F6** |
+| Undo or redo in **Edit** or with the map closed | **Ctrl+Z** to undo, **Ctrl+Y** to redo. |
+| Check multiplayer colour permissions | **Ctrl+G** |
+
+[Set up a controller](#joysticks-and-controllers) or [look up all default shortcuts](#default-shortcuts).
+
+### Check the point mode
+
+Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check the highlighted **Design source** on the map or survey slip (**Ctrl+Home**).
+
+- Choose **Game stakes** for Hold Grade or [multiplayer](#host-and-client-permissions). Edits change wooden stakes in the game save.
+- Choose **S&D points (experimental, solo only)** for [custom road and yard layouts](#plan-a-solo-road-and-yard-in-sd-points) and [contour tracking](#sd-contour-tracking-ctrlt). New projects start blank.
+
+In solo play, **Ctrl+F6** switches layouts without copying points. Switch back to see your stakes. To transfer a design, use [Copy between game stakes and S&D points](#copy-between-game-stakes-and-sd-points).
+
+## Multiplayer
+
+**To grade together**, use **Game stakes**. Dirt Town shares the wooden stakes with everyone. The [host](#check-a-banked-road-with-a-guest) can bake a road into a pad for **Hold Grade**. [Guest baking](#guest-experience) is experimental. If you edit the road later, the pad keeps its old shape.
+
+**To see the host’s curves and banking in S&D**, each viewer needs the mod. Use a [snapshot](#send-or-open-a-multiplayer-snapshot) or [Steam auto sync](#automatic-sync-on-steam). Both give guests a read-only view.
+
+### Guest experience
+
+**Only you need S&D to try this on a friend’s site.** The host can run plain Dirt Town. Guest editing is experimental. Placement passed in simulation and still needs a live multiplayer check.
+
+> [!WARNING]
+> Ask the host to back up the site first. Interrupted moves can duplicate stakes. In 1.3.0.0 an interrupted split can lose a stake. Leave splits to the host.
+
+1. **Set up your view.** Agree on a road colour and stow **Grade Sticks**. Open **Ctrl+M > Game stakes**. In **File**, turn off **Auto sync** and close any snapshot.
+2. **Test one stake.** Place one point on the agreed colour in **Edit** or use **R > Place** on foot. Wait for **Guest edit observed** and ask the host to check the position and height.
+3. **Preview a short road.** Once the host confirms the first stake, finish an open road with at least three stakes. Turn on **Road curves** and select a road point. Choose **Pads > Bake roadway to game pad**. Check the empty pad colour, count and coverage with the host. Orange shows extra ground the game may grade.
+4. **Plant and compare.** With the host’s agreement, choose **Confirm bake**. Keep the map open until it finishes. Both of you select the new pad colour in Dirt Town and compare the grade grid. Use **Hold Grade** only if the grids match.
+
+**Too long?** A single guest bake allows up to **40 m** and **24 pad stakes**. Try **Bake roadway section** or **Auto subdivide road**. Agree on every destination colour first.
+
+**If an edit stops**, check both PCs for partial changes and reload before retrying. **Esc** stops remaining requests. Accepted changes can stay. Avoid simultaneous edits on the same road.
+
+### Host and client permissions
+
+The player who starts the session is the **host**. Everyone who joins is a **client**, called a **guest** in S&D. Sharing a design gives guests a read-only view. The host assigns colours separately.
+
+| Task | Host | Client (guest) |
+|---|---|---|
+| Inspect a road in S&D | Select stakes and measure | Select and measure in **View** |
+| Change wooden stakes | Edit any colour | Use Grade Sticks or [experimental guest placement](#guest-experience) on permitted colours |
+| Edit in S&D, import or bake a pad | Use **Edit**, **File** or **Pads** | Use a local Game stakes view. Guests can bake a Game stakes road. |
+| Set colour permissions | Assign players with **Ctrl+G** | Check your number and rules with **Ctrl+G** |
+| Use S&D points or contour tracking | Solo only | Solo only |
+
+### Send or open a multiplayer snapshot
+
+**Experimental.** Use **File** or **Pads > Share design**. Opening or exporting a snapshot pauses auto sync on that PC. A `.sdsync` file shows banks, curves, grades, widths, paths, loops, slopes and pad trim without changing stakes or saved settings.
+
+1. **Host** — Open **Ctrl+M > File > Export design**. When **Exported** appears, click **Open share folder**. Send guests only the listed `.sdsync` file.
+2. **Guest** — Save the file anywhere. On the same site, choose **Ctrl+M > File > Open snapshot**. Check **Design view MATCH** and compare revisions. **Close snapshot** restores your local view.
+3. **After a change** — Send and open a fresh copy. An old revision can still show **MATCH** if only the bank changed. If stakes differ, wait for the game to catch up and check the file. Never use **Plant** to refresh the view.
+
+### Automatic sync on Steam
+
+**Experimental.** Use the same build on the host and guests. Join a Steam game with **Game stakes** selected. **Ctrl+M > File > Auto sync** starts on for the session. The host shares the current design, colour permissions and available original-ground survey with connected S&D guests. No shared folder is needed.
+
+1. As a guest, check **File** for **Synced** and **Design view MATCH**. Compare the revision with the host. A change to the bank or road width should appear even if no stake moved. If stakes differ, the guest temporarily sees their own design until the game's stakes agree.
+2. Press **Ctrl+G** and look for **Live host rules**. [Check your colour](#multiplayer-group-owners-ctrlg) before placing stakes.
+3. To [compare cut and fill](#compare-quantities-with-the-host), wait for the original survey. Large surveys can take several minutes.
+
+**Did the host move a stake?** Moves, height changes, ramps and Undo should reach everyone through Dirt Town, including players without S&D. A change to banking alone needs a synced design or a fresh snapshot. For Hold Grade, check the baked pad separately.
+
+**After rejoining**, check your player number in **Ctrl+G**. If you paused **Auto sync** and your number changes while the site stays loaded, the old snapshot closes and sync stays paused. Reopen the file or turn **Auto sync** back on. A fresh site load starts with sync on.
+
+You may see your local view briefly while queued updates arrive. On a downloaded custom map, automatic sync can work even when folder names differ. A manual file can still say **Wrong site. Local view.**
+
+**To pause**, turn **Auto sync** off in **File**. Opening or exporting a manual snapshot pauses sync on that PC too. Turn it back on to resume. Leaving restores the guest’s local view. If the connection stays waiting, compare versions and take [F8 reports](#f8-debug-dumps-and-bug-reporting) on both PCs before trying a manual snapshot.
+
+### Multiplayer group owners (`Ctrl+G`)
+
+Give each crew a colour and select that colour in Dirt Town for grading. **Checking** controls guest stake edits. Editing also requires a local view.
+
+#### Host setup
+
+1. Press **Ctrl+G** to open the **GROUP OWNERS** panel (works in single player too, to set things up in advance).
+2. Turn **Checking: on**. Leave it off to allow guest edits on all colours.
+3. For each of the eight colours pick **All** (everyone), **Host** (host only), or toggle players **1–7**. The host
+   (player 0) can always edit.
+4. Every change is saved to `site_data\<site>\<save>_owners.txt` and copied to `share\<save>_owners.txt` for your guests.
+
+Only the host sees a refusal such as `Group owners: player 2's stick on Blue refused`.
+
+#### Guest permissions
+
+When the host runs S&D, press **Ctrl+G** to check your player number. With automatic sync connected, look for **Live host rules**. For a manual copy, ask the host for the rules file. Put `<save>_owners.txt` in `import\` and click **Read again**. Check the copy with the host after any change.
+
+Guest locks and local road settings end with the session. Width, banking, paths and loops stay local. Imports need empty permitted colours.
+
+#### Current limitations
+
+- If a guest's stake never appears, ask the host to check for a refusal. The guest may see a timeout without the reason.
+- **Host permissions unknown** means no live rules or valid copy. Ask before placing stakes.
+- Rules follow session numbers. Check your number again after rejoining.
+- Test permissions on a disposable site on Steam 27535554. Reconnect testing is still open.
+
+### Compare quantities with the host
+
+For snapshots, **Export with survey** includes the host's original ground when available. This can add up to 64 MB. **Export design** sends a smaller file. **Quantities LOCAL** uses each PC's own survey.
+
+With either sharing method, open **Quantities** or press **Ctrl+B**. Compare the short code beside **Original HOST**, then compare coverage and totals in the same units. The host’s tolerance applies while viewing. **REMAINING** and **COMPLETE** depend on live ground, so pause grading and refresh before comparing them.
+
+### Check a banked road with a guest
+
+A shared design shows the bank in S&D. Dirt Town’s **Hold Grade** needs a baked pad to follow the bank. Try this on a disposable site.
+
+1. As host, select a banked bend in **Game stakes** with **Road curves** on. Leave one unlocked colour empty. Choose **Pads > Bake roadway to game pad**, review the coverage and confirm. Wait for the new pad colour and count. Stop if the bake is incomplete or the pad cannot be verified.
+2. Both players select the **new pad colour** in Dirt Town. Compare the grade grid across the same bend, including which edge is higher. If the grids agree, try Dirt Town’s **Hold Grade** on that colour. **Ctrl+T** stays solo only.
+3. If the pad is missing or the grids differ, stop before grading. Take matching screenshots and press **F8** on both PCs before undoing or changing the road. Include both game builds, S&D editions and versions, the pad colour and the host’s reported count in your [private report](#f8-debug-dumps-and-bug-reporting).
+
+Once you agree on the design and colour, use the [common keys](#common-keys) to inspect the work or [check what is left after a pass](#check-what-is-left-after-a-pass).
 
 ## How-to examples
 
@@ -811,6 +817,8 @@ Press **Ctrl+F2** or click **Detail** on the map to cycle through the views in o
 | **Lines only** | Lines without point posts or labels | Lines and posts with only the selected stick labelled |
 | **Alignment only** | Yellow road centreline | Yellow road centreline |
 | **Road only** | Centreline and cut/fill ribbon | Centreline and cut/fill ribbon |
+
+**Which view do I need?** Use **Road only** to see where to cut and fill, **Alignment only** to follow the centreline and **Focus** to work on one element. If a hill or machine hides the lines, switch to see-through with **See-thru** on the bottom toolbar. Colours show the work left. Red is cut, where the ground is above the design. Blue is fill, where it is below.
 
 Turn on **World** and cycle past **Lines only** to follow a bend in **Alignment only**. The yellow line follows the fitted curve. Press **Ctrl+F2** again for **Road only** to see where to cut or fill across the road. Both views hide the straight coloured lines between stakes, posts, rings, labels, pads and the cyan pass grid. The next press returns to **Focus**.
 
@@ -1377,6 +1385,15 @@ In solo play, switch to **Game stakes**, choose **Edit** and open **File > Impor
 
 ### Baking a banked road to pad sticks (`Ctrl+Num6`)
 
+**How baking works.** S&D points and road curves are a plan that only S&D can read. A bake copies that shape into Dirt Town's own wooden stakes so the game can grade it.
+
+1. **Preview.** Select a point on an open road with **Road curves** on. Choose **Pads > Bake roadway to game pad**. S&D shades the area and names the empty colour and stake count. Nothing is planted yet.
+2. **Confirm bake.** S&D plants stakes along both road edges in that colour. The road you drew stays unchanged.
+3. **Check, then grade.** Close the map, select the new colour in Dirt Town and compare its grade grid with the road before using **Hold Grade**.
+4. **Redo after changes.** A bake does not follow later edits. Undo it, adjust the road and bake again. Guests should ask the host to check the pad first.
+
+> **Use the Pads menu for a preview.** In 1.3.0.0, **Ctrl+Num6** plants stakes directly in **Game stakes**. In **S&D points**, it creates a read-only strip.
+
 #### Plant a project pad as game stakes
 
 Baking copies a road or pad into an empty game colour. Dirt Town can autosave the wooden stakes. Anyone on the site can use **Hold Grade** on the new pad, even without S&D.
@@ -1451,7 +1468,7 @@ For a road already drawn in **Game stakes**, use **Ctrl+Num6** to plant the edge
 
 #### Before you bake
 
-- Use **Game stakes** in solo play or as host. Enable **Road curves**.
+- In solo play or as host, use **Game stakes** and enable **Road curves**. Guests should follow the [guest bake steps](#guest-experience).
 - Finish the widths, radii and bank settings. Leave one unlocked colour empty.
 
 #### Bake selected points
