@@ -94,7 +94,7 @@ With [S&D Contour Tracking](#sd-contour-tracking-ctrlt), you steer the stock doz
 
 **Solo, experimental.** In 1.3.0.0, turn off Dirt Town’s **Hold Grade** before starting tracking. The blade can move immediately.
 
-**In testing for the stock dozer.** S&D controls the blade on your road. When you leave it, Hold Grade can take over if the blade is close enough to the game’s grade.
+**In testing for the stock dozer.** S&D controls the blade on your road. When you leave it, Hold Grade can take over if the blade is close enough to the game’s grade. [See how the two work together](#hold-grade-and-sd-tracking-together).
 
 #### How do I turn the lines into wooden stakes?
 
