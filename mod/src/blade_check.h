@@ -3,6 +3,7 @@
 // see that the lever, the joint and the live edge agree. Grants no control: a caller owns the probe and the start.
 #pragma once
 #include "calibration.h"
+#include <limits>
 
 namespace blade_check {
 using namespace calibration;
@@ -45,6 +46,20 @@ inline Axes Find(const Model& m) {
     return lifts==1 && slopes==1?out:Axes{};
 }
 
+// Lowest point of the edge above the live ground. Not finite if any sample is missing.
+template<class Ground> double Clearance(double x,double y,double z,double dx,double dy,double dz,double width,Ground ground) {
+    double low=std::numeric_limits<double>::infinity();
+    for (int i=-8;i<=8;++i) {
+        const double arm=width*i/16;
+        double g=0;
+        if (!ground(x+arm*dx,z+arm*dz,g) || !std::isfinite(g)) return std::numeric_limits<double>::quiet_NaN();
+        low=std::min(low,y+arm*dy-g);
+    }
+    return low;
+}
+// The outer limits below take a 7.3 m edge down 0.41 m at most.
+inline constexpr double startClear=.45, stopClear=.05;
+
 struct Sample { double y=0, slope=0; };   // the edge's centre in metres and its cross slope in degrees
 struct Test {
     // Slope will not move at the upper stop, so come down a little first. Finish level and back up.
@@ -56,6 +71,7 @@ struct Test {
     double firstLean=0, secondLean=0, lowered=0, raised=0;
     const char* reason="";
     bool Lift() const { return phase==Up || phase==Lower || phase==Raise; }
+    bool LiftLever() const { return phase==Neutral || Lift(); }
     // Which end of the lever to hold: -1 the first, 1 the second, 0 neither.
     int Direction() const {
         if (!moving) return 0;

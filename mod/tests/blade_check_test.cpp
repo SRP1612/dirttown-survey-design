@@ -124,6 +124,20 @@ int main() {
     b={}; b.drift=true; b.h=.40+.05; assert(fails(b,"Another part of the blade moved."));
     b={}; b.slope=4;  assert(fails(b,"Level the blade first."));
     b={};             assert(fails(b,"Edge reading lost.",3500));
+    {
+        // The outer limits cannot reach flat ground from the lowest allowed start.
+        assert(startClear-(Test::drop+.05)-3.6576*std::sin((Test::lean+1)*.017453293)>.03);
+        auto flat=[](double,double,double& y){y=30;return true;};
+        assert(std::abs(Clearance(0,30.489,0,1,0,0,7.3152,flat)-.489)<1e-9);
+        assert(std::abs(Clearance(0,30.489,0,.99863,.052336,0,7.3152,flat)-(.489-3.6576*.052336))<1e-6);   // 3 degrees
+        auto mound=[](double x,double,double& y){y=std::abs(x-1.8)<.3?30.3:30;return true;};
+        assert(Clearance(0,30.489,0,1,0,0,7.3152,mound)<startClear);      // between the centre and a tip
+        auto hole=[](double x,double,double& y){y=30;return x<3;};
+        assert(!(Clearance(0,30.489,0,1,0,0,7.3152,hole)>=stopClear));    // a missing reading never passes
+        Test t; assert(t.LiftLever());
+        t.phase=Test::First; assert(!t.LiftLever());
+        t.phase=Test::Raise; assert(t.LiftLever());
+    }
     assert(HeightAgrees(-.10,-.101) && !HeightAgrees(-.10,-.14) && !HeightAgrees(.10,-.10) && !HeightAgrees(0,0));
     assert(SlopeAgrees(3,-3.1) && !SlopeAgrees(3,-4) && !SlopeAgrees(0,0));
     std::cout<<"PASS blade check in the air, slope direction, limits and failures\n";

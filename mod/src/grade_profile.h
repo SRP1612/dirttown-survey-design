@@ -19,6 +19,7 @@ struct Profile {
     const char* curl=nullptr;
     bool leverOnly=false;
 };
+inline constexpr const char* bladeScript="recognized blade script, not tested in the game yet";
 inline const char* Label(Mode mode) {
     if (mode == Mode::Limit) return "bucket limiter";
     if (mode == Mode::Full) return "lift+tilt";
@@ -256,7 +257,7 @@ inline Profile Classify(const Spec& spec, std::string_view script) {
         calls("let_go") && calls("locked") && code.find("machine.grade(") == code.rfind("machine.grade(") &&
         code.find("machine.lever(") != code.npos && code.find("functionstep(") != code.npos &&
         code.find(":ask(") != code.npos && HelperReads(code,handle))
-        return {Mode::Guidance,"recognized blade script, not tested in the game yet",width};
+        return {Mode::Guidance,bladeScript,width};
     if (!SimpleName(handle) || !calls("engaged") || !calls("error") || !calls("let_go") ||
         code.find("machine.grade(") != code.rfind("machine.grade(") ||
         code.find("machine.lever") == code.npos || code.find("functionstep(") == code.npos ||

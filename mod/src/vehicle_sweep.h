@@ -38,6 +38,90 @@ static void ApplyTracking(bool limiter) {
     ui.limiter=limiter;
     ToggleFollow();
 }
+// The seat, edge and control driver a powered start needs, whichever test it runs.
+static bool ReadySweep() {
+    auto& b=ui.sweep;
+    const auto& m=ui.model;
+    return g_haveSeatTick && !g_trackingPause.blocked && CurrentSetup() &&
+        SoloSession() && g_machine && ui.machine==g_machine && !g_follow && !contour::active.load() &&
+        dtg::Rd(g_site+dtg::g_b->seat,&b.seat) && b.seat>=0 && dtg::MachineAt(g_site,b.seat)==g_machine &&
+        ml->PlayerPos && ml->PlayerPos(g_site,b.origin) && trial::Pose(g_machine,&b.anchor) &&
+        !(m.fixedWidth && std::abs(b.anchor.width-m.fixedWidth)>.01f) &&
+        contour::Install(ml,MOD,g_machine,contour::Mode::Full,true)==b.driver;
+}
+static blade_check::Axes BladeAxes() {
+    if (ui.guidance || ui.automatic || ui.reason!=grade_profile::bladeScript ||
+        contour::Detect(g_machine)!=contour::Driver::Script) return {};
+    return blade_check::Find(ui.model);
+}
+static double BladeClearance(const trial::Edge& e) {
+    return blade_check::Clearance(e.x,e.y,e.z,e.dx,e.dy,e.dz,e.width,[](double x,double z,double& y) {
+        float g=0;
+        if (!DtGround(g_site,float(x),float(z),&g)) return false;
+        y=g;
+        return true;
+    });
+}
+static blade_check::Sample BladeSample(const trial::Edge& e) {
+    return {e.y,std::asin(std::clamp(double(e.dy),-1.,1.))*57.295779513};
+}
+static void BladeProbe(uint64_t now) {
+    auto& b=ui.sweep;
+    const auto axes=BladeAxes();
+    const auto* a=b.check.LiftLever()?axes.lift:axes.slope;
+    if (!a) return contour::StopProbe();
+    auto p=std::make_shared<contour::Probe>(g_site,g_machine,b.driver,LeverName(ui.model,*a),now);
+    p->fixedTool=true;
+    b.probed=now;
+    contour::probe.store(std::move(p));
+}
+static void StartBladeCheck() {
+    auto& b=ui.sweep;
+    b={};
+    ui.blade={};
+    b.driver=contour::Detect(g_machine);
+    const auto axes=BladeAxes();
+    if (!axes.lift || !axes.slope || !ReadySweep())
+        return AbortSweep("Cannot verify the seat, edge or blade controls. Record by hand.");
+    if (!(BladeClearance(b.anchor)>=blade_check::startClear))
+        return AbortSweep("Raise the blade or park on flat ground before the check.");
+    b.phase=Sweep::Blade;b.since=GetTickCount64();
+    b.check.Begin(b.since,BladeSample(b.anchor));
+    BladeProbe(b.since);
+    ui.notice.clear();
+}
+static void BladeFrame(uint64_t now,const trial::Edge& edge) {
+    auto& b=ui.sweep;
+    auto p=contour::probe.load();
+    if (!p || p->cancelled || now>p->refreshed.load()+150)
+        return AbortSweep("Stopped. A control moved or was left on, such as float or alarm mute.");
+    const auto read=p->read.load();
+    if (read ? now>read+150 : now>b.probed+300)
+        return AbortSweep("Stopped. The blade script is not reading its controls. Check the engine is running.");
+    if (!(BladeClearance(edge)>=blade_check::stopClear))
+        return AbortSweep("Stopped. The blade is too close to the ground.");
+    if (std::hypot(edge.x-b.anchor.x,edge.z-b.anchor.z)>.30 || std::hypot(edge.dx-b.anchor.dx,edge.dz-b.anchor.dz)>.025)
+        return AbortSweep("Stopped. The blade moved sideways or turned.");
+    const bool lift=b.check.LiftLever();
+    b.check.Update(now,BladeSample(edge));
+    if (b.check.phase==blade_check::Test::Failed) {
+        const string why=string("Stopped. ")+b.check.reason;
+        return AbortSweep(why.c_str());
+    }
+    if (b.check.phase==blade_check::Test::Done) {
+        contour::StopProbe();
+        if (!CurrentSetup()) return AbortSweep("Setup changed during the check.");
+        ui.blade=b.check;
+        ui.StopSweep();
+        ui.notice="Blade check finished. Nothing was saved and tracking stays off.";
+        evidence::Event("vehicle_calibration",Snapshot());
+        return;
+    }
+    if (lift!=b.check.LiftLever()) {contour::StopProbe();return BladeProbe(now);}
+    p->refreshed=now;
+    // Command nothing until the script has read this lever at rest.
+    p->direction=read?b.check.Direction():0;
+}
 static void StartSweep(uint32_t target=0,bool response=false) {
     auto& b=ui.sweep;
     const auto& m=ui.model;
@@ -48,12 +132,7 @@ static void StartSweep(uint32_t target=0,bool response=false) {
     ui.height=false;
     for (size_t i=0;i<m.axes.size();++i)
         if (Offered(m,m.axes[i],b.driver)) b.axes.push_back(i);
-    if (b.axes.empty() || b.axes.size()>12 || !g_haveSeatTick || g_trackingPause.blocked || !CurrentSetup() ||
-        !SoloSession() || !g_machine || ui.machine!=g_machine || g_follow || contour::active.load() ||
-        !dtg::Rd(g_site+dtg::g_b->seat,&b.seat) || b.seat<0 || dtg::MachineAt(g_site,b.seat)!=g_machine ||
-        !ml->PlayerPos || !ml->PlayerPos(g_site,b.origin) || !trial::Pose(g_machine,&b.anchor) ||
-        (m.fixedWidth && std::abs(b.anchor.width-m.fixedWidth)>.01f) ||
-        contour::Install(ml,MOD,g_machine,contour::Mode::Full,true)!=b.driver)
+    if (b.axes.empty() || b.axes.size()>12 || !ReadySweep())
         return AbortSweep("Cannot verify the seat, edge or control driver. Use manual recording.");
     if (response) {
         auto axis=vehicle_presets::BoomAxis(m,ui.width);
@@ -213,8 +292,9 @@ static void SweepFrame(uint64_t now) {
     }
     if (std::abs(edge.width-b.anchor.width)>.01f)
         return AbortSweep("Stopped. The cutting width changed.");
-    if (now>b.since+(b.phase==Sweep::Move?30000:15000))
+    if (now>b.since+(b.phase==Sweep::Blade?60000:b.phase==Sweep::Move?30000:15000))
         return AbortSweep("Stopped. Timed out waiting for movement or a dump.");
+    if (b.phase==Sweep::Blade) return BladeFrame(now,edge);
     if (b.phase==Sweep::Response) {
         auto p=contour::probe.load();
         const auto* axis=vehicle_presets::BoomAxis(ui.model,ui.width);

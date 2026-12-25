@@ -48,11 +48,36 @@ static void EdgePreview() {
         ui.height=false;
     }
 }
+static void BladeOptions() {
+    if (ui.blade.phase==blade_check::Test::Done)
+        ImGui::TextWrapped("Last check    Down %.3f m    Up %.3f m    Slope %.1f / %.1f deg",
+            ui.blade.lowered,ui.blade.raised,ui.blade.firstLean,ui.blade.secondLean);
+    if (!ui.configure) {
+        if (ImGui::Button("Check blade response...")) ui.configure=true;
+        return;
+    }
+    ImGui::TextWrapped("Experimental. Park on flat, clear ground with the brake set, the ripper up and float off.\n"
+                       "The blade can move as soon as you start.\n"
+                       "It rises to its stop, drops 10 cm, tilts 3 degrees each way, then levels and rises.\n"
+                       "It does not measure full travel. Nothing is saved.\n"
+                       "Esc or %s stops the check.",ui.binding);
+    trial::Edge e{};
+    const double clear=trial::Pose(g_machine,&e)?BladeClearance(e):NAN;
+    const bool ready=clear>=blade_check::startClear;
+    if (std::isfinite(clear)) ImGui::TextWrapped("Lowest point    %.2f m above ground",clear);
+    if (!ready) ImGui::TextWrapped("Raise the blade at least %.2f m clear first.",blade_check::startClear);
+    ImGui::BeginDisabled(!ready);
+    if (ImGui::Button("Start blade check")) StartBladeCheck();
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Back")) ui.configure=false;
+}
 static void SweepOptions() {
     const auto& m=ui.model;
     const auto d=contour::Detect(g_machine);
     unsigned count=0;
     for (const auto& a:m.axes) if (Offered(m,a,d)) ++count;
+    if (!count && BladeAxes().lift) return BladeOptions();
     if (!count) {
         ImGui::TextWrapped("No automatic sweep for this tool. Use manual recording.");
         return;
@@ -276,6 +301,12 @@ static void Frame(bool gui,bool escape) {
         } else if (ui.sweep.phase==Sweep::Response) {
             const int sign=ui.sweep.test.Direction();
             ImGui::TextWrapped("Testing boom    %s",sign>0?"Raising":sign<0?"Lowering":"Checking stop");
+            ImGui::TextWrapped("Esc or %s to stop.",ui.binding);
+        } else if (ui.sweep.phase==Sweep::Blade) {
+            static const char* steps[]={"Checking it is still","Raising to the stop","Lowering 10 cm","First slope",
+                                        "Second slope","Levelling","Raising"};
+            const int step=std::clamp(int(ui.sweep.check.phase),0,6);
+            ImGui::TextWrapped("Blade check    %d / 7   %s",step+1,steps[step]);
             ImGui::TextWrapped("Esc or %s to stop.",ui.binding);
         } else if (ui.sweep.Running()) {
             const auto& b=ui.sweep;

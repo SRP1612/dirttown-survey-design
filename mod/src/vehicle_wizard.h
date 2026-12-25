@@ -2,11 +2,14 @@
 // Calibration pairs game snapshots with bounded, explicitly started tool sweeps.
 #pragma once
 #include "vehicle_catalog.h"
+#include "blade_check.h"
 namespace vehicle_wizard {
 using namespace calibration;
 struct Sweep {
-    enum Phase { Idle, Settle, Capture, Move, Response } phase=Idle;
+    enum Phase { Idle, Settle, Capture, Move, Response, Blade } phase=Idle;
     vehicle_response::Test test;
+    blade_check::Test check;
+    uint64_t probed=0;
     std::vector<size_t> axes;
     std::vector<Axis> draft;
     size_t current=0;
@@ -51,6 +54,7 @@ struct Wizard {
     std::map<string,string> results;
     Sweep sweep;
     vehicle_response::Response response;
+    blade_check::Test blade; // the last finished blade check for this seat
     bool height=false;
     bool configure=false,limiter=false;
     string restAxis;
@@ -288,12 +292,19 @@ static evidence::Object Snapshot() {
         };
         record.Add("boom_up",response(ui.response.up)).Add("boom_down",response(ui.response.down));
     }
+    if (ui.blade.phase==blade_check::Test::Done) {
+        evidence::Object r;
+        r.Add("lowered_m",ui.blade.lowered).Add("raised_m",ui.blade.raised)
+         .Add("first_lean_deg",ui.blade.firstLean).Add("second_lean_deg",ui.blade.secondLean)
+         .Add("slope_sign",ui.blade.SlopeSign());
+        record.Add("blade_check",r);
+    }
     return record;
 }
 // Match interchangeable tools to the actual carrier. A fixed mod profile
 // saved with no attachment cannot describe an additional mounted tool.
 static void ClearTool() {
-    ui.StopSweep();ui.samples={};ui.results.clear();ui.limiter=false;ui.response={};ui.height=false;
+    ui.StopSweep();ui.samples={};ui.results.clear();ui.limiter=false;ui.response={};ui.blade={};ui.height=false;
     auto& m=ui.model;
     ui.restJoints.clear(); ui.restAxis.clear();
     if (ui.discovered) {m.axes.clear();ui.discovered=false;}
