@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
         for binding in ("debug bookmark = Alt+End", f"playtest mode = {recorder}", "debug sample hz = 5", "debug limit mb = 64",
                         "show keys = Ctrl+End", "cycle slip = Ctrl+Shift+Home", "world detail = Ctrl+F2", "show in world = Ctrl+F3",
                         "area survey = Ctrl+F4", "machine inspector = Alt+I", "choose machine = Alt+V", "return to machine = Alt+Home",
-                        "cycle machine forward = Alt+PageDown", "cycle machine backward = Alt+PageUp", "import design = Ctrl+Insert"):
+                        "cycle machine forward = Alt+PageDown", "cycle machine backward = Alt+PageUp", "cycle limiter = Alt+F7", "import design = Ctrl+Insert"):
             assert binding in settings.splitlines(), binding
         return log
 

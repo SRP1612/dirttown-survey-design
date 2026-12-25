@@ -655,12 +655,12 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Bucket limiter
 
-[`machine.bucket`](checklist/field.toml) · [Excavator buckets](../docs/GUIDE.md#excavator-buckets) · [contour_control_test](../mod/tests/contour_control_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp)
+[`machine.bucket`](checklist/field.toml) · [Excavator buckets](../docs/GUIDE.md#excavator-buckets) · [contour_control_test](../mod/tests/contour_control_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** In solo play lock a delivered digging bucket on a stock excavator. With Game Hold off, check the mount, re-enter and arm on an S&D road. Lower safely, unlock and relock. Repeat with a planing bucket. Compare Hard and Soft with the digging bucket centre over design and one tip outside. Disarm between trials. Then hold boom and stick together along a steep road grade and a flat road in Hard and Soft. While armed near grade, press Alt+T twice and Alt+Y three times.
-- **Expect** The original and delivered stock digging buckets offer the same limiter. Detaching releases it. A new mount needs a fresh start. Unverified tools cannot arm braking. Hard can retain partial braking at the edge. Soft frees the controls outside. Neither mode blocks lifting or swinging away. Travel along the slope stays smooth without repeated stops. Off shows GUIDE and clearance with no braking. Each key changes the mode without arming or disarming, and the last braking mode survives a restart.
+- **Try** In solo play lock a delivered digging bucket on a stock excavator. With Game Hold off, check the mount, re-enter and arm on an S&D road. Lower safely, unlock and relock. Repeat with a planing bucket. Compare Hard and Soft with the digging bucket centre over design and one tip outside. Disarm between trials. Then hold boom and stick together along a steep road grade and a flat road in Hard and Soft. While armed near grade, press Alt+T twice and Alt+F7 three times.
+- **Expect** The original and delivered stock digging buckets offer the same limiter. Detaching releases it. A new mount needs a fresh start. Unverified tools cannot arm braking. Hard can retain partial braking at the edge. Soft frees the controls outside. Neither mode blocks lifting or swinging away. Travel along the slope stays smooth without repeated stops. Off shows GUIDE and clearance with no braking. The bucket stays attached and the coupler stays locked. Each key changes the mode without arming or disarming, and the last braking mode survives a restart.
 - **UI and guide capture** Compare Ctrl+F5 attachment and support with F8 before and after the swap. Capture READY, then EDGE or OUTSIDE at matched positions without cutting input. Show LIMITER as OFF, SOFT and HARD on the slip.
-- **Actions and defaults** `calibrate vehicle = Ctrl+F5`, `follow curves = Ctrl+T`, `excavator limiter = hard`, `excavator limiter resume = hard`, `toggle limiter = Alt+T`, `cycle limiter = Alt+Y`
+- **Actions and defaults** `calibrate vehicle = Ctrl+F5`, `follow curves = Ctrl+T`, `excavator limiter = hard`, `excavator limiter resume = hard`, `toggle limiter = Alt+T`, `cycle limiter = Alt+F7`
 
 ### Record, cancel and save tool ranges
 

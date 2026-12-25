@@ -2210,6 +2210,30 @@ int wmain(int argc, wchar_t** argv) {
         MapEdit(change);
         REQUIRE(!g_map.keyEditor.error.empty() && CurrentKey("show map") == "Alt+Shift+M");
         g_map.keyEditor = {};
+        {   // Alt+Y also opens the coupler. "add point here" is unknown here but a beta may have saved it.
+            const auto dir = U8(argv[1]) + "\\limiter", shared = dir + "\\point_limiter_keys_moved.txt";
+            values = {{"cycle limiter","alt + y"}, {"toggle limiter","Alt+T"}, {"add point here","Alt+P"}};
+            MoveLimiterKey(dir);
+            REQUIRE(values["cycle limiter"]=="Alt+F7" && CurrentKey("cycle limiter")=="Alt+F7");
+            REQUIRE(values["toggle limiter"]=="Alt+T" && values["add point here"]=="Alt+P");
+            REQUIRE(GetFileAttributesW(W(shared).c_str())==INVALID_FILE_ATTRIBUTES); // a later beta still moves Alt+P
+            values["cycle limiter"]="Alt+Y";
+            MoveLimiterKey(dir);
+            REQUIRE(values["cycle limiter"]=="Alt+Y"); // intentional rebind after migration
+            values = {{"cycle limiter","Alt+Y or F11"}};
+            MoveLimiterKey(dir+"_custom");
+            REQUIRE(values["cycle limiter"]=="Alt+Y or F11");
+            values = {{"cycle limiter","Alt+Y"}, {"show keys","Alt+Shift+F7"}};
+            MoveLimiterKey(dir+"_conflict");
+            REQUIRE(values["cycle limiter"]=="none" && values["show keys"]=="Alt+Shift+F7");
+            const auto beta = dir + "_beta"; // a beta already checked both keys
+            REQUIRE(MakeDir(beta));
+            FILE* mark = stake::Open(beta + "\\point_limiter_keys_moved.txt", "w");
+            REQUIRE(mark && !fclose(mark));
+            values = {{"cycle limiter","Alt+Y"}};
+            MoveLimiterKey(beta);
+            REQUIRE(values["cycle limiter"]=="Alt+Y");
+        }
         values = {{"show hud","Ctrl+U"}, {"show keys","Ctrl+K"}, {"show in world","Ctrl+O"},
                   {"world detail","Ctrl+I"}, {"area survey","Ctrl+L"}, {"import design","Ctrl+J"}};
         const auto root = U8(argv[1]);

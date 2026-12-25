@@ -372,7 +372,7 @@ help = "Switch the bucket limiter between Off and your last braking mode (Hard o
 
 [[setting]]
 name = "cycle limiter"
-default = "Alt+Y"
+default = "Alt+F7"
 help = "Cycle the bucket limiter through Off, Soft and Hard. Tracking stays as it is."
 
 [[setting]]
