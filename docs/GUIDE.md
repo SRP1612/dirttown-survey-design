@@ -382,7 +382,7 @@ The **−** and **+** buttons change a displayed width by 0.5 m. The minimum is 
 1. Turn on **Road curves** in **Settings > Roads & Curves**. Leave **EDIT** off. Open **LAYERS v**, turn on **Vehicle** and cycle the adjacent preset to the machine you plan to drive.
 2. Move the cursor along the approach. Shift+right-click to pin the footprint at the tightest spot. Use **Ctrl+wheel** to see where the corners swing, then **Ctrl+right-click** to restore road alignment.
 3. Select the bend stick. For a red **R min** warning, try a larger bend radius. For a **widen** message, check the inside edge for rear-wheel clearance. The dashed circle shows the space for turning round.
-4. **Shift+right-click** again to release the pin. Check the exit too. If the bend is too tight, switch to **Edit**, select the bend and choose **Bigger** under **Radius**. Return to **View** to check again.
+4. **Shift+right-click** again to release the pin. Check the exit too. If the bend is too tight, switch to **Edit**, select the bend and press the **+** button under **Radius**. It shows how much the radius will change. Return to **View** to check again.
 
 **Experimental trailer turns.** Open **Layers > Vehicles...** and choose a **Vehicle** and **Trailer** there. The lists hold the stock vehicles and the mods installed and switched on for your own game. In multiplayer each player sees their own list. After adding or removing a mod, restart and press **Rescan**. Move the pointer along the road. The blue band shows the space the bodies sweep through. Watch the orange tyre tracks on the inside of the bend. The red bend rings still use the separate design vehicle preset.
 

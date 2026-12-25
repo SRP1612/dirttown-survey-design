@@ -9,7 +9,9 @@
 #pragma once
 #include "readout.h"
 #include "stakeout.h"
+#include <algorithm>
 #include <functional>
+#include <iterator>
 
 namespace align {
 
@@ -53,6 +55,15 @@ constexpr double kMinEditR = 3, kMaxEditR = 200;
 inline bool Curved(const Bend& b) { return b.st == Ok || b.st == Reduced; }
 inline double CurrentRadius(const Bend& b) { return Curved(b) ? b.R : b.want; }
 enum class RadiusEdit { Change, Limit, NoFit };
+// One press up / down from `now`, before the legs' limit. S&D points move by a metre, the stick design by round
+// numbers. The map's buttons show this step, so both editors must take it from here.
+inline double StepRadius(double now, int dir, bool metre) {
+    if (metre) return std::clamp(now + dir, kMinEditR, kMaxEditR);
+    static constexpr double R[] = {3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200};
+    if (dir > 0) { for (double r : R) if (r > now + 1e-6) return r; }
+    else for (size_t i = std::size(R); i-- > 0;) if (R[i] < now - 1e-6) return R[i];
+    return now;
+}
 // `to`: the asked radius, clamped here to the limit. Limit: a step up at the limit (nothing to do); NoFit: the
 // bend cannot hold even the smallest edit radius (too sharp, or legs too short): move its sticks instead.
 inline RadiusEdit LimitRadius(const Bend& b, int dir, double& to) {

@@ -1048,7 +1048,7 @@ inline constexpr Message UiMapRadiusFt{{"RADIUS ft", "\345\215\212\345\276\204 f
 inline constexpr Message UiMapRadiusFtAuto{{"RADIUS ft (auto)", "\345\215\212\345\276\204 ft\357\274\210\350\207\252\345\212\250\357\274\211"}};
 inline constexpr Message UiMapRadiusM{{"RADIUS m", "\345\215\212\345\276\204 m"}};
 inline constexpr Message UiMapRadiusMAuto{{"RADIUS m (auto)", "\345\215\212\345\276\204 m\357\274\210\350\207\252\345\212\250\357\274\211"}};
-inline constexpr Message UiMapTheMostRadiusThisBendS{{"The most radius this bend's legs allow with the curves beside it as they are. Bigger and typed values stop there.", "\347\233\270\351\202\273\346\233\262\347\272\277\344\270\215\345\217\230\346\227\266\357\274\214\346\255\244\345\274\257\351\201\223\344\270\244\344\276\247\350\267\257\346\256\265\345\205\201\350\256\270\347\232\204\346\234\200\345\244\247\345\215\212\345\276\204\343\200\202\345\242\236\345\244\247\346\210\226\350\276\223\345\205\245\345\215\212\345\276\204\345\235\207\345\217\227\346\255\244\351\231\220\345\210\266\343\200\202"}};
+inline constexpr Message UiMapTheMostRadiusThisBendS{{"The most radius this bend's legs allow with the curves beside it as they are. Steps and typed values stop there.", "\347\233\270\351\202\273\346\233\262\347\272\277\344\270\215\345\217\230\346\227\266\357\274\214\346\255\244\345\274\257\351\201\223\344\270\244\344\276\247\350\267\257\346\256\265\345\205\201\350\256\270\347\232\204\346\234\200\345\244\247\345\215\212\345\276\204\343\200\202\346\214\211\351\222\256\350\260\203\346\225\264\346\210\226\350\276\223\345\205\245\345\215\212\345\276\204\345\235\207\345\217\227\346\255\244\351\231\220\345\210\266\343\200\202"}};
 inline constexpr Message UiMapAtTheMostThisBendS{{"At the most this bend's legs allow. Move a neighbouring stick further away for a bigger curve.", "\345\267\262\350\276\276\344\270\244\344\276\247\350\267\257\346\256\265\345\205\201\350\256\270\347\232\204\346\234\200\345\244\247\345\215\212\345\276\204\343\200\202\350\257\267\345\260\206\347\233\270\351\202\273\346\240\207\346\241\251\347\247\273\350\277\234\344\273\245\345\242\236\345\244\247\345\215\212\345\276\204\343\200\202"}};
 inline constexpr Message UiMapEnterABankAngleFrom0{{"Enter a bank angle from 0 to 45 degrees and press Enter. At 0, step down again to restore auto or default.", "\350\276\223\345\205\245 0 \350\207\263 45 \345\272\246\347\232\204\350\266\205\351\253\230\350\247\222\345\271\266\346\214\211 Enter\343\200\202\345\210\260 0 \345\220\216\345\206\215\345\207\217\344\270\200\346\255\245\345\215\263\345\217\257\346\201\242\345\244\215\350\207\252\345\212\250\346\210\226\351\273\230\350\256\244\345\200\274\343\200\202"}};
 inline constexpr Message UiMapAdjustTheBankByHalfA{{"Adjust the bank by half a degree, up to 45 degrees.", "\346\257\217\346\254\241\350\260\203\346\225\264\345\215\212\345\272\246\357\274\214\346\234\200\345\244\247 45 \345\272\246\343\200\202"}};
@@ -1418,7 +1418,7 @@ inline constexpr Message UiPropsWholeRoadWidthFt{{"WHOLE ROAD WIDTH (ft)", "\346
 inline constexpr Message UiPropsWholeRoadWidthM{{"WHOLE ROAD WIDTH (m)", "\346\225\264\346\235\241\351\201\223\350\267\257\345\256\275\345\272\246 (m)"}};
 inline constexpr Message UiPropsSmaller{{"Smaller", "\345\207\217\345\260\217"}};
 inline constexpr Message UiPropsBigger{{"Bigger", "\345\242\236\345\244\247"}};
-inline constexpr Message UiPropsTheBendSRadiusToThe{{"The bend's radius, to the next step down / up (as the curve radius keys), up to its limit.", "\346\214\211\346\233\262\347\272\277\345\215\212\345\276\204\345\277\253\346\215\267\351\224\256\347\232\204\346\255\245\351\225\277\345\207\217\345\260\217\346\210\226\345\242\236\345\244\247\345\274\257\351\201\223\345\215\212\345\276\204\357\274\214\347\233\264\350\207\263\344\270\212\351\231\220\343\200\202"}};
+inline constexpr Message UiPropsTheBendSRadiusToThe{{"Change the radius by the amount shown, up to the bend's limit. Steps can vary with the radius.", "\346\214\211\346\214\211\351\222\256\346\211\200\347\244\272\346\225\260\345\200\274\350\260\203\346\225\264\345\274\257\351\201\223\345\215\212\345\276\204\357\274\214\344\270\215\350\266\205\350\277\207\344\270\212\351\231\220\343\200\202\346\255\245\351\225\277\345\217\257\350\203\275\351\232\217\345\215\212\345\276\204\345\217\230\345\214\226\343\200\202"}};
 inline constexpr Message UiPropsOnABendInEntryPc{{"On a bend, In = entry (PC) and Out = exit (PT) each use their own slope change.", "\345\274\257\351\201\223\345\205\245\345\217\243 (PC) \345\222\214\345\207\272\345\217\243 (PT) \345\210\206\345\210\253\344\275\277\347\224\250\345\220\204\350\207\252\347\232\204\345\235\241\345\272\246\345\217\230\345\214\226\343\200\202"}};
 inline constexpr Message UiPropsEnteringAVerticalRReplacesAny{{"Entering a Vertical R replaces any manual Length override; 0 makes a sharp grade break.", "\350\276\223\345\205\245\347\253\226\346\233\262\347\272\277\345\215\212\345\276\204\345\260\206\346\233\277\346\215\242\346\211\213\345\212\250\351\225\277\345\272\246\343\200\2020 \350\241\250\347\244\272\347\233\264\346\216\245\345\217\230\345\235\241\343\200\202"}};
 inline constexpr Message UiPropsAppliesToBothEndsOfA{{"Applies to both ends of a bend (still limited by adjacent segment lengths). 0 keeps a sharp break.", "\345\272\224\347\224\250\344\272\216\345\274\257\351\201\223\344\270\244\347\253\257\357\274\214\344\273\215\345\217\227\347\233\270\351\202\273\350\267\257\346\256\265\351\225\277\345\272\246\351\231\220\345\210\266\343\200\2020 \344\277\235\347\225\231\347\233\264\346\216\245\345\217\230\345\235\241\343\200\202"}};
@@ -2947,6 +2947,7 @@ inline constexpr Message captions[] = {
     UiRejectChainHasNoLegsToBreak,
     UiRejectChainIsAlreadyAClosedLoop,
     UiMapChangeKeys,
+    UiPropsTheBendSRadiusToThe,
     UiMapChangeThisShortcut,
     UiTrackCheckPassesOnTheMap,
     UiNoticeCheckPassesSelectThePlannedRoad,
@@ -3774,7 +3775,6 @@ inline constexpr Message captions[] = {
     UiTrackTestedHeight,
     UiNoticeAddPointBaked,
     UiBakeTheSDSelectionChangedChoose,
-    UiPropsTheBendSRadiusToThe,
     UiNoticeTheBladeNeedsOneContinuousRoad,
     UiMapTheColourPlaceStickAddsTo,
     UiRigPresetTip,

@@ -1298,7 +1298,7 @@ Open the map (Ctrl+M) on a site with a few roads and pads, `stakeout from = stic
       map does nothing; Esc or a right-click during the drag cancels; Esc with the map focused drops a multiple selection.
 - [ ] MS3. **Selection panel** appears below the stick card only when a stick is selected, **Hide** folds it.
       One stick: HEIGHT buttons -1, -step, +step, +1 change the height (one Num0 each; the step is `edit step`).
-      The ground shows beside the height. On a bend: RADIUS smaller / bigger and BANK -0.5 / +0.5 act as the curve keys.
+      The ground shows beside the height. On a bend: RADIUS - / + show the change each press makes. BANK -0.5 / +0.5 act as the curve keys.
 - [x] MS4. **Batch raise / lower / level:** select 5 sticks of two colours, +1: all five go up 1 m, **one** Undo puts
       them all back (the button reads `Undo: Raise 5 sticks (Red, Blue)`). Level to first / to mean: every selected
       stick on that height, one Undo.

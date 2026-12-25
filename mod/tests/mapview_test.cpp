@@ -2950,6 +2950,15 @@ static void TestSelectionPanel() {
     r.Press(ImGuiKey_Enter);
     CHECK(r.Count(MapEvent::Radius) == 1 && r.log.back().value == "19");
     readout::standard = false;
+    // The radius buttons say what a press changes: round numbers in the stick design, a metre for S&D points
+    CHECK(mapview::RadiusChange(12, 0, 1, false) == "+3 m" && mapview::RadiusChange(12, 0, -1, false) == "-2 m");
+    CHECK(mapview::RadiusChange(100, 0, 1, false) == "+50 m" && mapview::RadiusChange(13.37, 0, 1, false) == "+1.63 m");
+    CHECK(mapview::RadiusChange(12, 0, 1, true) == "+1 m" && mapview::RadiusChange(3.4, 0, -1, true) == "-0.4 m");
+    CHECK(mapview::RadiusChange(12, 13.5, 1, false) == "+1.5 m");         // cut short by the legs' limit
+    CHECK(mapview::RadiusChange(200, 0, 1, false).empty() && mapview::RadiusChange(3, 0, -1, true).empty());
+    readout::standard = true;
+    CHECK(mapview::RadiusChange(12, 0, 1, true) == "+3.28 ft");
+    readout::standard = false;
     // #54: a saved request past the legs' limit shows the drawn radius, and Bigger stops there
     r.in.bend = [](size_t, size_t, mapview::MapInput::Bend* b) {
         b->bend = true; b->R = 6.37; b->requestedR = 7; b->capR = 6.37; b->radiusSet = true; return true;
