@@ -69,9 +69,21 @@ inline Quat Relative(Quat a,Quat b) {
     return {a.w*b.x-a.x*b.w-a.y*b.z+a.z*b.y, a.w*b.y+a.x*b.z-a.y*b.w-a.z*b.x,
             a.w*b.z-a.x*b.y+a.y*b.x-a.z*b.w, a.w*b.w+a.x*b.x+a.y*b.y+a.z*b.z};
 }
+using Point = std::array<double,3>;
+// World offset seen from inside a body.
+inline Point Into(Quat q,Point v) {
+    const Point u{-q.x,-q.y,-q.z};
+    auto cross=[](const Point& a,const Point& b) {
+        return Point{a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};
+    };
+    const auto t=cross(u,v), s=cross(u,t);
+    for (int i=0;i<3;i++) v[i]+=2*(q.w*t[i]+s[i]);
+    return v;
+}
 struct Pose {
     string attachment;
     std::map<int,Quat> bodies;
+    std::map<int,Point> positions;
     std::map<string,double> joints, inputs;
     int seat=-1, toolSeat=-1;
     std::optional<double> speed, yaw;
@@ -146,6 +158,11 @@ inline bool ParseSeat(string_view text,const string& machine,Pose& out) {
                 double n=std::sqrt(q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w);
                 if (!(n>.99 && n<1.01)) return false;
                 cur.bodies[index]={q.x/n,q.y/n,q.z/n,q.w/n};
+                if (auto at=l.find(" position ");at<r) {
+                    std::istringstream place(string{l.substr(at+10,r-at-10)});
+                    Point v;
+                    if (place>>v[0]>>v[1]>>v[2]) cur.positions[index]=v;
+                }
             }
         }
     }

@@ -139,6 +139,85 @@ ends=["dump","curl"]
     assert(test.axes.size()==1 && test.axes[0].second=="curl" && test.axes[0].low==-40);
     p.bodies={{0,{0,0,0,1}},{1,{.5,0,0,std::sqrt(.75)}}};
     Measure(test,p);assert(std::abs(p.joints.at("curl")-60)<.0001);
+    // Cat 24M v38 as delivered, from a live F8. Blade height and side shift slide in metres, so they come from
+    // body positions: the game stores no joint reading for a scripted machine.
+    {
+        Model grader;
+        Definition(grader,R"(
+[[body]]
+name="front"
+[[body]]
+name="bank_frame"
+origin=[0, 1.444, 6.33449]
+[[body]]
+name="blade_lift"
+origin=[0, 1.444, 6.33449]
+[[body]]
+name="moldboard"
+origin=[0, 0.10656, 6.20264]
+[[joint]]
+name="height"
+kind="slider"
+parent="bank_frame"
+child="blade_lift"
+axis=[0, 1, 0]
+min=-0.657
+max=0.634
+[[joint]]
+name="offset"
+kind="slider"
+parent="front"
+child="moldboard"
+axis=[-1, 0, 0]
+min=-1.2
+max=1.2
+[[ram]]
+joint="height"
+ask="blade_height.value"
+[[control]]
+name="blade_height"
+label="Moldboard height"
+kind="axis"
+ends=["Lower", "Raise"]
+)");
+        auto dump=[](string blade,string board) {
+            return "[machine 12 delivered_cat24m]\nseated 1\ncarries -\n"
+                "body 0 id 8 position 47.482 29.853 14.195 rotation 0.0003 1.0000 0.0014 0.0000 velocity 0 0 0\n"
+                "body 1 id 9 position 47.483 31.315 7.865 rotation 0.0003 1.0000 0.0014 0.0000 velocity 0 0 0\n"
+                "body 2 id 10 position "+blade+" rotation 0.0003 1.0000 0.0014 0.0000 velocity 0 0 0\n"
+                "body 3 id 11 position "+board+" rotation 0.0003 1.0000 0.0014 0.0000 velocity 0 0 0\n";
+        };
+        Pose at;
+        // The board sits half a metre to one side, seen from a machine turned half way round.
+        assert(ParseSeat(dump("47.483 31.864 7.867","46.982 29.977 7.993"),"cat24m",at));
+        Measure(grader,at);
+        assert(at.joints.contains("height") && std::abs(at.joints.at("height")-.549)<.002);   // starts at 0.55
+        assert(at.joints.contains("offset") && std::abs(at.joints.at("offset")+.5)<.01);
+        // Knocked sideways off its rail, or turned on it: no reading rather than a wrong one.
+        for (string bad:{"47.983 31.864 7.867","47.483 31.864 7.367"}) {
+            Pose off;
+            assert(ParseSeat(dump(bad,"46.982 29.977 7.993"),"cat24m",off));
+            Measure(grader,off);
+            assert(!off.joints.contains("height"));
+        }
+        Pose lost=at;
+        lost.joints.clear();lost.positions.erase(2);
+        Measure(grader,lost);
+        assert(!lost.joints.contains("height") && lost.joints.contains("offset"));
+        Pose turned=at;
+        turned.joints.clear();turned.bodies[2]={0,0,0,1};
+        Measure(grader,turned);
+        assert(!turned.joints.contains("height"));
+        // Metres need metre tolerances. A quarter of a metre short is not the stop.
+        auto& lift=*grader.Find("height");
+        assert(lift.unit=="m");
+        lift.Set(1,-.657,false);lift.Set(2,.45,false);
+        assert(!lift.AtStops());
+        lift.Set(2,.63,false);
+        assert(lift.AtStops() && lift.EstimateRest() && lift.Valid());
+        // Reading a slider gives no controller or sweep a role.
+        assert(Implement(grader,lift)==Role::None);
+    }
     std::cout<<"PASS axis discovery, reversed limits, seat, attachment and version checks\n";
     // Optional local replay. Never depends on a particular Steam account.
     // [--fixed] machine definition.toml dump.zip [dump.zip ...]
