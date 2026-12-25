@@ -167,6 +167,9 @@ build. Owner decision, 24 December 2026.
   while it supports staging alone. Cut each owner beta from the branch for the game build under
   test. Port a new staging build when it looks settled or adds something S&D needs. Skipping one
   is fine.
+- **Fixes made on `staging` by mistake.** If a shared fix lands on `staging` first, copy only that
+  fix to `main` with `git cherry-pick -x`, or by hand if it is mixed with port work. Test it
+  on `main`, then merge `main` back into `staging`.
 - **Releases and hotfixes.** Nexus files target public. Run the full gate with Steam on the
   public build before tagging. A staging pass never stands in for it. Back up saves before
   switching branches.

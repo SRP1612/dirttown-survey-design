@@ -1,7 +1,7 @@
 # Nexus Mods settings, read by dev/nexus.py (see dev/RELEASING.md). No secrets here: the API key lives outside
 # the repo (NEXUSMODS_API_KEY or ~/.nexusmods_api_key).
-# Verified on 2026-12-22. Both main files and all three optional files cleared Nexus scans.
-last_release = "1.2.0.0"
+# Verified on 2026-12-24. All five public downloads and three staging4 beta files cleared Nexus scans.
+last_release = "1.3.0.0"
 game = "dirttown"
 mod  = 397                                # nexusmods.com/dirttown/mods/397
 

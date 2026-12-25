@@ -48,9 +48,20 @@ inline const char* BucketLabel(Bucket state) {
 }
 inline constexpr double kCaptureM=.15, kBreakawayM=.30;
 inline constexpr unsigned kSettleSteps=8, kBlendSteps=12;
-enum class Limiter { Hard, Soft };
+// Off keeps the session armed for clearance readings but never reduces an input.
+enum class Limiter { Hard, Soft, Off };
 inline std::atomic<Limiter> limiter{Limiter::Hard};
-inline const char* LimiterName() { return limiter==Limiter::Soft ? "soft" : "hard"; }
+inline const char* LimiterName(Limiter mode) {
+    return mode==Limiter::Off ? "off" : mode==Limiter::Soft ? "soft" : "hard";
+}
+inline const char* LimiterName() { return LimiterName(limiter); }
+// Unknown text keeps the strongest brake.
+inline Limiter ParseLimiter(std::string_view name) {
+    return name=="off" ? Limiter::Off : name=="soft" ? Limiter::Soft : Limiter::Hard;
+}
+inline Limiter NextLimiter(Limiter mode) {
+    return mode==Limiter::Off ? Limiter::Soft : mode==Limiter::Soft ? Limiter::Hard : Limiter::Off;
+}
 enum class Coverage { None, Partial, Full };
 struct ReturnWindow {
     uint64_t lastVote=0;
@@ -71,22 +82,29 @@ struct ReturnWindow {
         return stable>=kReturnTicks;
     }
 };
+// Boom and stick together hold a steady gap along a slope. Releasing the
+// stick outright on each tiny rise made it lurch from the cap to full
+// speed and back, cutting a staircase. Give travel back in proportion to the
+// height regained, and take it away at the same rate. Net descent therefore
+// never earns travel, and the stop at grade is as firm as before.
+inline constexpr double kReleasePerM=40, kReleaseStep=.05;
 struct Motion {
     uint64_t tick=0;
     int direction=0;
     bool braking=false;
-    double output=0;
+    double output=0, reach=1;
     // The same lever may be read repeatedly in a single vehicle step.
     // Infer closing motion from actual edge travel, never from a fixed
     // stick/curl sign: the same lever can raise the teeth at another angle.
     double Limit(uint64_t now,double value,double closing,double cap,bool hard) {
         if (tick==now) return output;
         const int sign=value>.065 ? 1 : value<-.065 ? -1 : 0;
-        if (!sign || !tick || tick+1!=now || sign!=direction || closing<-.0005 || cap>=1) braking=false;
-        else if (closing>.0005) braking=true;
-        tick=now;direction=sign;
         const double travel=hard ? cap : .12+.88*cap;
-        output=braking ? std::clamp(value,-travel,travel) : value;
+        if (!sign || !tick || tick+1!=now || sign!=direction || cap>=1) braking=false;
+        else if (braking) reach=std::clamp(reach-std::max(kReleasePerM*closing,-kReleaseStep),travel,1.);
+        else if (closing>.0005) { braking=true; reach=travel; }
+        tick=now;direction=sign;
+        output=braking ? std::clamp(value,-reach,reach) : value;
         return output;
     }
 };
@@ -162,11 +180,12 @@ struct Session {
               (d==Driver::Excavator && axes==Mode::Limit && mount))), mountedTool(mount),
           stickKey(arm),curlKey(tool),bucket(excavator ? Bucket::Ready : Bucket::Disabled), start(now) {}
     const char* Status() const {
-        if (coverage!=Coverage::None && limitedTick && limitedTick+1>=tick) return "LIMIT";
+        if (limiter!=Limiter::Off && coverage!=Coverage::None && limitedTick && limitedTick+1>=tick) return "LIMIT";
         if (coverage==Coverage::Partial) return "EDGE";
         const auto state = bucket.load();
         if (mode==Mode::Limit && state==Bucket::Ready && coverage==Coverage::Full && gapM<-.005f)
             return "BELOW GRADE";
+        if (mode==Mode::Limit && state==Bucket::Ready && limiter==Limiter::Off) return "GUIDE";
         return BucketLabel(state);
     }
     void Wait(Bucket phase) {
@@ -362,11 +381,12 @@ inline Coverage ReadBucket(Session& s) {
     const auto gap=Clearance(err);
     const bool consecutive=s.checkedTick && s.checkedTick+1==tick && s.coverage==coverage;
     s.closing=consecutive ? s.clearance-gap : 0;
-    const bool hard=limiter==Limiter::Hard;
+    const auto setting=limiter.load();
+    const bool hard=setting==Limiter::Hard;
     const double stop=hard ? .04 : .01;
     const double start=hard ? .50 : .25;
     const double lead=std::clamp((hard ? 8 : 4)*s.closing,0.,hard ? .45 : .20);
-    s.downCap=std::clamp((gap-lead-stop)/(start-stop),0.,1.);
+    s.downCap=setting==Limiter::Off ? 1 : std::clamp((gap-lead-stop)/(start-stop),0.,1.);
     s.downScale=float(s.downCap);
     s.checkedTick=tick; s.clearance=gap;
     s.gapM=float(gap); s.lowCentre=err.centre<std::min(err.plus,err.minus);

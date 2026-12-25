@@ -116,6 +116,63 @@ static void StockBucketReplay() {
             }
         }
     }
+    // Cofibot's steep-grade report: hold stick and boom together so the bucket
+    // travels along the slope. Hydraulics lag the demand. The gap must settle
+    // without the stick lurching between the brake and full speed.
+    for (auto setting:{Limiter::Hard,Limiter::Soft}) for (float lift:{.3f,.5f,.7f}) for (double lag:{.05,.15,.4}) {
+        limiter=setting;
+        double gap=setting==Limiter::Hard ? .3 : .15, boom=0, stick=0, low=1, travelled=0;
+        float last=1; int lurches=0;
+        s=arm();
+        for (int i=0;i<400;++i) {
+            s->Tick(); edge.y=11.5+gap; drive(lift,1);
+            assert(seen.boom==lift && seen.stick>=0 && seen.stick<=1);
+            lurches+=std::abs(seen.stick-last)>.25f; last=seen.stick; travelled+=seen.stick;
+            boom+=(seen.boom-boom)*lag; stick+=(seen.stick-stick)*lag;
+            gap+=.012*(boom-stick); low=std::min(low,gap);
+        }
+        assert(lurches<=1);                                  // one brake on approach, no staircase
+        assert(low>0 && travelled/400>.8*lift);             // above grade and still making progress
+    }
+    // Without lift the same stick input still stops firmly in Hard, and noise
+    // that sinks on balance never earns travel back.
+    limiter=Limiter::Hard;
+    {
+        double gap=.3; s=arm();
+        for (int i=0;i<400;++i) { s->Tick(); edge.y=11.5+gap; drive(0,1); gap-=.012*seen.stick; }
+        assert(gap>.035 && seen.stick<.001f);
+        Motion m; uint64_t t=1; double height=0;
+        m.Limit(t,1,0,0,true); assert(m.Limit(++t,1,.002,0,true)==0);
+        for (int i=0;i<500;++i) {
+            const double closing=i%2 ? -.001 : .0011;
+            height-=closing; m.Limit(++t,1,closing,0,true);
+            assert(m.output<=.0401);
+        }
+        assert(height<0 && m.output<=.0401);
+        for (int i=0;i<30;++i) m.Limit(++t,1,-.002,0,true);
+        assert(m.output==1);                                // a sustained lift frees the stick
+        assert(m.Limit(++t,-1,0,0,true)==-1);               // so does reversing it
+    }
+    // Off reads clearance and coverage but passes every input through.
+    limiter=Limiter::Off;
+    assert(!strcmp(LimiterName(),"off") && ParseLimiter("off")==Limiter::Off && ParseLimiter("junk")==Limiter::Hard);
+    assert(NextLimiter(Limiter::Off)==Limiter::Soft && NextLimiter(Limiter::Soft)==Limiter::Hard && NextLimiter(Limiter::Hard)==Limiter::Off);
+    s=arm();
+    for (double gap:{.3,.1,.01,-.004}) {
+        s->Tick(); edge.y=11.5+gap; drive(-1,.9f,-.7f);
+        assert(seen.boom==-1 && seen.stick==.9f && seen.curl==-.7f && std::abs(s->gapM.load()-gap)<.001);
+        assert(!strcmp(s->Status(),"GUIDE"));
+    }
+    assert(!s->limitReads && s->stopped==Stop::None);
+    // Switch modes while armed and cutting. Braking starts and ends on the next step.
+    limiter=Limiter::Hard;
+    s->Tick(); drive(-1); assert(!seen.boom && !strcmp(s->Status(),"LIMIT"));
+    limiter=Limiter::Off;
+    s->Tick(); drive(-1); assert(seen.boom==-1 && !strcmp(s->Status(),"GUIDE"));
+    edge.y=11.2; s->Tick(); drive(-1); assert(seen.boom==-1 && !strcmp(s->Status(),"BELOW GRADE"));
+    for (unsigned i=0;i<kTimeoutTicks+5;++i) { s->Tick(); drive(0); }
+    assert(s->stopped==Stop::None);
+    limiter=Limiter::Hard;
     edge.y=11.51;
     edge.width=1.5f; s->Tick(); drive(-1); assert(s->stopped==Stop::Pose && seen.boom==-1);
     edge.width=1.397f;
@@ -680,6 +737,12 @@ int main() {
         }
     }
     assert(bucket->stickLimited==2 && bucket->curlLimited==2);
+    limiter=Limiter::Off;
+    for (auto key:{"reach","tilt","lift"}) {
+        axis=key;edge.y=10.02;bucket->Tick();Lever(lua,-.9);assert(result==-.9);
+        edge.y=10;bucket->Tick();Lever(lua,-.9);assert(result==-.9);
+    }
+    assert(bucket->bucket==Bucket::Manual && bucket->stickLimited==2); // a hand on the boom still releases tracking
     limiter=Limiter::Hard;
     axis="lift"; edge.z+=2.25;edge.y=10;
     {
@@ -713,7 +776,7 @@ int main() {
     Demand demand;
     assert(Measure(*guide,demand) && guide->HasSample() && !Following(GetTickCount64()));
     // Flower Hill #26: GUIDE has a readable edge but no automatic bucket control.
-    for (auto setting : {Limiter::Hard,Limiter::Soft}) {
+    for (auto setting : {Limiter::Hard,Limiter::Soft,Limiter::Off}) {
         limiter=setting;
         Lever(lua,-1);
         assert(result==-1 && !guide->excavator && guide->bucket==Bucket::Disabled && !guide->limitReads);

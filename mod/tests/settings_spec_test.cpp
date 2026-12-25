@@ -18,8 +18,9 @@ int main() {
     assert(!ChoicesFor("experimental guest bake").isBool);
     assert(ValidateSetting("minimap lines","False").normalizedValue=="off");
     assert(!ValidateSetting("minimap lines","roads").ok);
-    assert(v.excavatorLimiter=="hard" && ChoicesFor("excavator limiter").count==2);
+    assert(v.excavatorLimiter=="hard" && ChoicesFor("excavator limiter").count==3);
     assert(ValidateSetting("excavator limiter","Soft").normalizedValue=="soft");
+    assert(ValidateSetting("excavator limiter","OFF").normalizedValue=="off");
     assert(!ValidateSetting("excavator limiter","0.5").ok);
     assert(SlipFooter("", "") == "Map: unbound   Keys: unbound");
     bool trackingHint = false;

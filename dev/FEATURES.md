@@ -1,6 +1,8 @@
 # Feature ledger (what is waiting for an in-game test)
 
-## 1.3.0.0 local candidate
+## Released in 1.3.0.0 on 24 December 2026
+
+See the [release record](HANDOFF.md#1300-published-on-24-december-2026) for the public build and the separate staging4 beta.
 
 Guest placement, other guest edits, vehicle discovery and the trailer preview are included for the public game build. Keep guest editing and trailer turns experimental. Simulation covers requests and partial failures. The [live checks](TESTING.md#13-experimental-checks) remain open.
 

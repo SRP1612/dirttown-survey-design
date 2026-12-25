@@ -366,6 +366,16 @@ default = "Ctrl+T"
 help = "Start or stop S&D tracking on the selected road. ON controls lift and tilt, LIFT controls elevation, and GUIDE shows manual corrections. Game Hold Grade takes priority."
 
 [[setting]]
+name = "toggle limiter"
+default = "Alt+T"
+help = "Switch the bucket limiter between Off and your last braking mode (Hard or Soft). Tracking stays as it is."
+
+[[setting]]
+name = "cycle limiter"
+default = "Alt+Y"
+help = "Cycle the bucket limiter through Off, Soft and Hard. Tracking stays as it is."
+
+[[setting]]
 name = "blades follow curves"
 default = "on"
 help = "Allow S&D grading on compatible machines. Tracking starts off on vehicle entry. Use the follow curves shortcut to start on a selected S&D road."
@@ -373,7 +383,12 @@ help = "Allow S&D grading on compatible machines. Tracking starts off on vehicle
 [[setting]]
 name = "excavator limiter"
 default = "hard"
-help = "Bucket limiter for the stock digging bucket and supported fixed buckets. Hard brakes early for bulk digging. Soft allows feathering. Lift and swing stay free."
+help = "Bucket limiter for the stock digging bucket and supported fixed buckets. Hard brakes early for bulk digging. Soft allows feathering. Off shows clearance without braking. Lift and swing stay free."
+
+[[setting]]
+name = "excavator limiter resume"
+default = "hard"
+help = "Braking mode (hard or soft) that toggle limiter restores from Off. Saved automatically."
 
 [[setting]]
 name = "off plane tolerance m"

@@ -1677,6 +1677,8 @@ static void ToggleFollow() {
     Say(loaderFollow ? "Loader follow test. Wait for FOLLOW, then drive slowly. Lift or curl releases control." :
         loaderTest ? "Loader height test armed. Stay parked. Lift or curl releases control." :
         direct ? "Tested boom control armed. Hold still near grade. Manual input releases control." :
+        profile.mode==contour::Mode::Limit && contour::limiter==contour::Limiter::Off ?
+            "Bucket guidance on. The limiter is Off, so nothing brakes near grade." :
         profile.mode==contour::Mode::Limit ? "Bucket limiter armed. Dig manually. Lift and swing remain free." :
         swing ? "Excavator armed. Lower over the design and release the boom near grade." :
         profile.mode == contour::Mode::Guidance && calibration::ClassId(name)=="excavator" ?
@@ -6204,6 +6206,17 @@ static void HandleClearSelectionKey(bool shift, bool editingBlocked) {
     if (ShortcutPressed("clear selection", false, shift) && !editingBlocked) ClearPointSelection();
 }
 
+// Remember the last braking mode so the toggle can restore it, even after a restart.
+static bool SaveLimiter(contour::Limiter mode) {
+    if (!ml->SetSetting || ml->SetSetting(MOD, "excavator limiter", contour::LimiterName(mode)) != 1) return false;
+    const auto braking = mode == contour::Limiter::Off ? contour::limiter.load() : mode;
+    if (braking != contour::Limiter::Off &&
+        settings_spec::TrimLower(SettingStr("excavator limiter resume")) != contour::LimiterName(braking))
+        ml->SetSetting(MOD, "excavator limiter resume", contour::LimiterName(braking));
+    contour::limiter = mode;
+    return true;
+}
+
 // Hosts can report both the plain and shifted action. Drain both before dispatch.
 static void HandleSlipKeys(bool shift, bool textInput, bool& on, SlipMode& mode) {
     const bool toggle = ShortcutPressed("show hud", false, shift);
@@ -6240,6 +6253,23 @@ static void HandleVolumesKey(bool shift, bool typingNow, bool hasDesign) {
         g_volOrigWait = false;
         Say("Volumes off");
     } else Say("Volumes: no design or sticks to measure");
+}
+
+// Changes the mode only. Arming, the target and the mount checks stay with tracking.
+static void HandleLimiterKeys(bool shift, bool blocked) {
+    // Drain both, even while blocked, so neither press replays later.
+    const bool toggle = ShortcutPressed("toggle limiter", false, shift);
+    const bool cycle = ShortcutPressed("cycle limiter", false, shift);
+    if (blocked || (!toggle && !cycle)) return;
+    using contour::Limiter;
+    const auto now = contour::limiter.load();
+    Limiter next = contour::NextLimiter(now);
+    if (!cycle) next = now != Limiter::Off ? Limiter::Off :
+        settings_spec::TrimLower(SettingStr("excavator limiter resume")) == "soft" ? Limiter::Soft : Limiter::Hard;
+    if (!SaveLimiter(next)) { Say("Could not save. Check that survey_design.ini is writable."); return; }
+    Say(next == Limiter::Off ? "Bucket limiter Off. No braking near grade." :
+        next == Limiter::Soft ? "Bucket limiter Soft. Progressive braking near grade." :
+        "Bucket limiter Hard. Firm braking near grade.");
 }
 
 static void SetHistoryLimit(double value) {
@@ -6450,7 +6480,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
                 g_followSetting = bf; g_contourEnabled = bf.empty() ? settings_spec::Values{}.bladesFollowCurves : (bf == "on" || bf == "yes" || bf == "true" || bf == "1");
                 if (!g_contourEnabled && g_follow) StopContour();
             }
-            contour::limiter=settings_spec::TrimLower(SettingStr("excavator limiter"))=="soft" ? contour::Limiter::Soft : contour::Limiter::Hard;
+            contour::limiter=contour::ParseLimiter(settings_spec::TrimLower(SettingStr("excavator limiter")));
             g_offPlaneTol = std::clamp(SettingNum("off plane tolerance m", settings_spec::Values{}.offPlaneToleranceM), 0.02, 2.0);
             contour::tolerance.store(float(g_offPlaneTol), std::memory_order_relaxed);
             g_bankPct = BankSettingPct("bank angle deg", "bank percent", 0);
@@ -6773,6 +6803,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
     else { StepImport(); StepClearAll(); }
     if (ShortcutPressed("show map", false, shift) && !textInput) { g_mapOpen = !g_mapOpen; if (g_mapOpen) g_map.follow = true; }
     if (ShortcutPressed("follow curves", false, shift) && !editingBlocked) ToggleFollow();
+    HandleLimiterKeys(shift, editingBlocked);
     HandleVolumesKey(shift, textInput, ns != 0);
     StepVolumes(site);
 
@@ -7070,6 +7101,7 @@ static void FollowBox(ImDrawList* dl) {
         } else if (s && s->excavator) {
             snprintf(head, sizeof head, "BUCKET %s",s->Status());
             snprintf(sub, sizeof sub, "%s",s->bucket==contour::Bucket::Outside ? "Return both tips to the design" :
+                s->mode==contour::Mode::Limit && contour::limiter==contour::Limiter::Off ? "Move the tool manually" :
                 s->mode==contour::Mode::Limit ? "Automatic braking near grade" :
                 s->bucket==contour::Bucket::Tracking ? "Lowest cutting point follows grade" :
                 "Release boom near grade to follow");
@@ -7797,6 +7829,7 @@ static void KeysCard(float x, float y) {
         {"", "world detail", "world detail"}, {"", "volumes", "cut / fill"}, {"", "volumes", "cut / fill detail", true},
         {"", "area survey", "capture original ground"},
         {"S&D (SOLO)", "independent design", "switch design source"}, {"", "follow curves", "S&D contour tracking"},
+        {"", "toggle limiter", "bucket limiter on / off"}, {"", "cycle limiter", "cycle bucket limiter mode"},
         {"", "calibrate vehicle", "Calibrate vehicle tool"},
         {"SHARE & MP", "export design", "export / share file"}, {"", "import design", "import a shared design"},
         {"", "group owners", "group owners (multiplayer)"},
@@ -7841,7 +7874,7 @@ static void KeysCard(float x, float y) {
             if ((r.mousePreset != RadialMouse::Any && r.mousePreset != keyInput.keyMouse) ||
                 (spec && !mapview::ShowKeySpec(*spec, keyInput))) continue;
             if (group) {
-                if (!strcmp(group,"STAKEOUT & PICKING") || !strcmp(group,"RADIAL ON FOOT")) ImGui::NextColumn();
+                if (!strcmp(group,"SHARE & MP") || !strcmp(group,"RADIAL ON FOOT")) ImGui::NextColumn();
                 Rule(); Font f(fBlack, kCaps); ImGui::TextUnformatted(l10n::Display(mapview::KeySpecGroup(group,keyInput)).get());
                 group = nullptr;
             }
@@ -8756,7 +8789,8 @@ static void ApplySetting(const std::string& name, const std::string& value) {
         Say("Close snapshot to change your local road, slope or pad settings.");
         return;
     }
-    const bool saved = ml->SetSetting && ml->SetSetting(MOD, spec->name, result.normalizedValue.c_str()) == 1;
+    const bool saved = !strcmp(spec->name, "excavator limiter") ? SaveLimiter(contour::ParseLimiter(result.normalizedValue)) :
+        ml->SetSetting && ml->SetSetting(MOD, spec->name, result.normalizedValue.c_str()) == 1;
     if (!saved) { Say("Setting refused by game: %s", spec->name); return; }
     g_nextSettings = 0;
     if (name == "undo steps") SetHistoryLimit(std::stod(result.normalizedValue));
@@ -9778,7 +9812,7 @@ static void CapturePlaytest() {
          "raise stake", "lower stake", "level colour", "grade road", "move stake here", "snap to curve",
          "snap to edge", "curve radius up", "curve radius down", "curve bank up", "curve bank down",
          "place curve sticks", "bake bank to pad", "loop road", "loop stick later", "export design", "import design", "world detail", "volumes",
-         "delete stake", "undo edit", "redo edit", "type height", "follow curves", "calibrate vehicle", "independent design", "group owners"}) {
+         "delete stake", "undo edit", "redo edit", "type height", "follow curves", "toggle limiter", "cycle limiter", "calibrate vehicle", "independent design", "group owners"}) {
         char keyName[96]{};
         if (ml->KeyName(MOD, key, keyName, sizeof keyName)) bindings.Add(key, keyName);
     }
@@ -11316,7 +11350,7 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                     const auto action = fk.empty() ? tr(UiTrackClick) : tr(UiTrackShortcut, {fk});
                     if (!solo) return tr(UiCoopSDTrackingIsSoloOnly);
                     if (tracking && tracking->mode == contour::Mode::Limit)
-                        return tr(UiTrackLimitTip) + "\n" + tr(UiTrackDisarm, {action});
+                        return tr(contour::limiter==contour::Limiter::Off ? UiTrackLimiterOffTip : UiTrackLimitTip) + "\n" + tr(UiTrackDisarm, {action});
                     if (tracking && !tracking->directKey.empty())
                         return tr(UiTrackBoomTip) + "\n" + tr(UiTrackRelease, {action});
                     if (tracking && tracking->excavator)
@@ -11364,7 +11398,8 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                 const auto state=tracking->bucket.load();
                 const double gap=tracking->gapM.load();
                 if (!tracking->directKey.empty()) statusRow("BOOM","Tested height");
-                else statusRow("LIMITER",contour::limiter==contour::Limiter::Hard ? "HARD" : "SOFT");
+                else statusRow("LIMITER",contour::limiter==contour::Limiter::Off ? "OFF" :
+                    contour::limiter==contour::Limiter::Soft ? "SOFT" : "HARD");
                 if (coverage!=contour::Coverage::None) {
                     auto distance = std::abs(gap) < .005 ? l10n::Format(l10n::UiTrackOnGrade, fMonoBold)
                         : l10n::Format(gap < 0 ? l10n::UiTrackBelowGap : l10n::UiTrackAboveGap, fMonoBold,
@@ -11374,7 +11409,8 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                 if (coverage==contour::Coverage::Partial) SlipNote("Tip out. Centre the bucket.");
                 else if (coverage==contour::Coverage::None) SlipNote("Move both tips over the road.");
                 else if (tracking->mode==contour::Mode::Limit)
-                    SlipNote(gap<-.005 ? "Below grade. Raise boom." : "Dig manually. Braking armed.");
+                    SlipNote(gap<-.005 ? "Below grade. Raise boom." :
+                        contour::limiter==contour::Limiter::Off ? "Dig manually. Braking is off." : "Dig manually. Braking armed.");
                 else if (state!=contour::Bucket::Tracking) {
                     if (gap < -contour::kBreakawayM) SlipNote("Below range. Raise boom.");
                     else if (gap > contour::kCaptureM) SlipNote("Lower slowly toward grade.");

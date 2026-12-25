@@ -36,13 +36,15 @@ int main() {
     static int pressed = 0;
     static int volumeKeyReads = 0;
     static std::vector<std::string> reads;
-    static std::string preset = "3 button", units, volume, languageCode, limiterSetting="hard", volumeBinding="Alt+V";
+    static std::string preset = "3 button", units, volume, languageCode, limiterSetting="hard", limiterResume="hard", limiterKey, volumeBinding="Alt+V";
     MLApi api{};
     api.Setting = [](const char*, const char* name, char* out, int n) {
         if (!strcmp(name, "readout units")) snprintf(out, n, "%s", units.c_str());
         else if (!strcmp(name, "language")) snprintf(out, n, "%s", languageCode.c_str());
         else if (!strcmp(name, "volume units")) snprintf(out, n, "%s", volume.c_str());
         else if (!strcmp(name, "radial mouse")) snprintf(out, n, "%s", preset.c_str());
+        else if (!strcmp(name, "excavator limiter")) snprintf(out, n, "%s", limiterSetting.c_str());
+        else if (!strcmp(name, "excavator limiter resume")) snprintf(out, n, "%s", limiterResume.c_str());
         else return 0;
         return 1;
     };
@@ -51,10 +53,12 @@ int main() {
         else if (!strcmp(name, "language")) languageCode = value;
         else if (!strcmp(name, "volume units")) volume = value;
         else if (!strcmp(name, "excavator limiter")) limiterSetting = value;
+        else if (!strcmp(name, "excavator limiter resume")) limiterResume = value;
         else return 0;
         return 1;
     };
     api.KeyPressed = [](const char*, const char* name) {
+        if (limiterKey == name) { limiterKey.clear(); return 1; }
         return std::strcmp(name, "volumes") == 0 ? std::exchange(pressed, 0) : 0;
     };
     api.KeyName = [](const char*, const char* name, char* out, int size) {
@@ -397,6 +401,22 @@ int main() {
     REQUIRE(limiterSetting=="soft");
     change.value = "hard"; MapEdit(change);
     REQUIRE(limiterSetting=="hard" && DesignSig()==beforeUnits);
+    {
+        auto press = [&](const char* name, bool blocked = false) { limiterKey = name; HandleLimiterKeys(false, blocked); };
+        press("toggle limiter"); REQUIRE(limiterSetting=="off" && contour::limiter==contour::Limiter::Off);
+        press("toggle limiter"); REQUIRE(limiterSetting=="hard");
+        for (const char* want : {"off", "soft", "hard", "off", "soft"}) { press("cycle limiter"); REQUIRE(limiterSetting==want); }
+        press("toggle limiter"); REQUIRE(limiterSetting=="off" && limiterResume=="soft");
+        contour::limiter = contour::ParseLimiter(limiterSetting);      // a restart reads the saved mode
+        press("toggle limiter"); REQUIRE(limiterSetting=="soft" && contour::limiter==contour::Limiter::Soft);
+        press("cycle limiter", true);                                  // typing drains the press
+        REQUIRE(limiterSetting=="soft" && limiterKey.empty());
+        HandleLimiterKeys(false, false); REQUIRE(limiterSetting=="soft");
+        change.value = "off"; MapEdit(change); REQUIRE(limiterSetting=="off" && limiterResume=="soft" && !g_follow);
+        change.value = "hard"; MapEdit(change); REQUIRE(limiterSetting=="hard" && limiterResume=="hard");
+        REQUIRE(!mapview::BindingSpec("excavator limiter resume") && mapview::BindingSpec("toggle limiter") && mapview::BindingSpec("cycle limiter"));
+        puts("PASS bucket limiter toggle, cycle, blocked presses and restored braking mode");
+    }
     change.name = "language"; change.value = "zh-cn";
     MapEdit(change); ReadLanguage();
     REQUIRE(languageCode == "zh-CN" && SettingsSnapshot().language == "zh-CN");

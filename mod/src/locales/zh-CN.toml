@@ -583,7 +583,7 @@ SettingSpacingTip = { source = "Spacing between numbered curve rings (1..100 m).
 SettingTracking = { source = "S&D tracking", text = "S&D 跟踪" }
 SettingTrackingTip = { source = "Allow independent S&D blade control. Select an S&D road and use Tracking to start. Game Hold Grade stays separate.", text = "允许 S&D 独立控制铲刀。选择一条 S&D 道路，再使用 Tracking 启动跟踪。游戏自带的 Hold Grade 功能与此相互独立。" }
 SettingLimiter = { source = "Bucket limiter", text = "铲斗限位" }
-SettingLimiterTip = { source = "Hard brakes earlier for bulk digging. Soft allows more travel for feathering. Arm S&D tracking with the stock digging bucket or a supported fixed bucket.", text = "强制动较早介入，适合大量开挖。柔和制动允许铲斗多移动一段距离，便于精细修整。请使用原版挖掘铲斗或受支持的固定式铲斗启用 S&D 跟踪。" }
+SettingLimiterTip = { source = "Hard brakes earlier for bulk digging. Soft allows more travel for feathering. Off shows clearance without braking. Arm S&D tracking with the stock digging bucket or a supported fixed bucket.", text = "强制动较早介入，适合大量开挖。柔和制动允许铲斗多移动一段距离，便于精细修整。关闭时只显示余量，不制动。请使用原版挖掘铲斗或受支持的固定式铲斗启用 S&D 跟踪。" }
 SettingOffPlane = { source = "Off-plane tolerance", text = "偏离设计面警告阈值" }
 SettingOffPlaneTip = { source = "Warning threshold for OFF PLANE (0.02..2.0 m, default 0.15). This does not change bucket braking.", text = "设置触发 OFF PLANE 警告的偏差值（0.02 至 2.0 m，默认 0.15 m）。此设置不会改变铲斗制动行为。" }
 SettingBank = { source = "Default bank (deg)", text = "默认超高角（度）" }
@@ -624,7 +624,8 @@ SettingGradeGroup = { source = "Grades & Vehicle", text = "坡度与车辆" }
 SettingExperimental = { source = "[Experimental]", text = "[试验性功能]" }
 SettingHard = { source = "hard", text = "强制动" }
 SettingSoft = { source = "soft", text = "柔和制动" }
-SettingLimiterHint = { source = "Hard and Soft brake the stock digging bucket and supported fixed buckets near grade. Only fixed buckets can follow grade automatically.", text = "强制动和柔和制动都会在接近设计标高时对原版挖掘铲斗和受支持的固定式铲斗施加制动。只有固定式铲斗能自动跟随设计面。" }
+SettingOff = { source = "off", text = "关闭" }
+SettingLimiterHint = { source = "Hard and Soft brake the stock digging bucket and supported fixed buckets near grade. Off never brakes. Only fixed buckets can follow grade automatically.", text = "强制动和柔和制动都会在接近设计标高时对原版挖掘铲斗和受支持的固定式铲斗施加制动。关闭时不会制动。只有固定式铲斗能自动跟随设计面。" }
 SettingAutoHost = { source = "Following the host. Turn off File > Auto sync to edit your own settings.", text = "当前正在跟随主机。请在“文件”菜单中关闭“自动同步”，再修改自己的设置。" }
 SettingHost = { source = "Host snapshot. Choose File > Close snapshot to edit your own.", text = "当前正在查看主机快照。请选择“文件 > 关闭快照”，再修改自己的设置。" }
 SettingShortcut = { source = "{0} Shortcut: {1}", text = "{0}快捷键：{1}" }
@@ -1178,6 +1179,8 @@ UiKeysMinimapZoomIn = { source = "zoom in on minimap", text = "放大小地图" 
 UiKeysMinimapZoomOut = { source = "zoom out on minimap", text = "缩小小地图" }
 UiKeysSwitchDesignSourceSolo = { source = "switch design source (solo)", text = "切换设计来源（单人）" }
 UiKeysSDContourTracking = { source = "S&D contour tracking", text = "S&D 等高线跟踪" }
+UiKeysToggleLimiter = { source = "bucket limiter on / off", text = "开关铲斗限位" }
+UiKeysCycleLimiter = { source = "cycle bucket limiter mode", text = "切换铲斗限位模式" }
 UiKeysChooseAMachineSolo = { source = "choose a machine (solo)", text = "选择机器（单人）" }
 UiKeysNextMachineSolo = { source = "next machine (solo)", text = "下一台机器（单人）" }
 UiKeysPreviousMachineSolo = { source = "previous machine (solo)", text = "上一台机器（单人）" }
@@ -1280,6 +1283,7 @@ UiTrackTipOutCentreTheBucket = { source = "Tip out. Centre the bucket.", text = 
 UiTrackMoveBothTipsOverTheRoad = { source = "Move both tips over the road.", text = "将两端都移到道路上方。" }
 UiTrackBelowGradeRaiseBoom = { source = "Below grade. Raise boom.", text = "低于设计标高。请抬起动臂。" }
 UiTrackDigManuallyBrakingArmed = { source = "Dig manually. Braking armed.", text = "手动开挖。制动已就绪。" }
+UiTrackDigManuallyBrakingOff = { source = "Dig manually. Braking is off.", text = "手动开挖。制动已关闭。" }
 UiTrackBelowRangeRaiseBoom = { source = "Below range. Raise boom.", text = "低于范围。请抬起动臂。" }
 UiTrackLowerSlowlyTowardGrade = { source = "Lower slowly toward grade.", text = "缓慢降低至设计标高。" }
 UiTrackReleaseBoomToTrack = { source = "Release boom to track.", text = "松开动臂控制以跟踪。" }
@@ -1743,7 +1747,8 @@ UiTrackDisarm = { source = "Lift and swing stay free. {0} to disarm.", text = "�
 UiTrackBoomTip = { source = "Tested boom height control needs both tips over the design. Manual lever input releases control.", text = "已测试的动臂高度控制要求两端均在设计范围内。手动操作控制杆将解除控制。" }
 UiTrackRelease = { source = "{0} to disarm.", text = "{0} 解除。" }
 UiTrackSteady = { source = "Steady the bucket and release the boom from {0} {1} below to {2} {3} above grade.", text = "稳住铲斗，在低于设计标高 {0} {1} 至高于设计标高 {2} {3} 之间松开动臂控制。" }
-UiTrackHardSoft = { source = "Hard for bulk digging, Soft for feathering. Choose in Tracking & Bucket Limiter.", text = "大量开挖用强制动，精细修整用柔和制动。请在跟踪与铲斗限位中选择。" }
+UiTrackHardSoft = { source = "Hard for bulk digging, Soft for feathering, Off for no braking. Choose in Tracking & Bucket Limiter.", text = "大量开挖用强制动，精细修整用柔和制动，不需要制动时选关闭。请在跟踪与铲斗限位中选择。" }
+UiTrackLimiterOffTip = { source = "Dig manually. The limiter is Off, so nothing slows the bucket near grade.", text = "请手动开挖。铲斗限位已关闭，接近设计标高时不会减速。" }
 UiTrackMomentum = { source = "LIMIT reduces input. Momentum can still carry the bucket below grade.", text = "限制器会减弱输入。惯性仍可能使铲斗低于设计标高。" }
 UiTrackFollow = { source = "{0} to follow the selected S&D road and any linked pad.", text = "{0} 跟踪所选 S&D 道路及相连场坪。" }
 UiTrackMidpoint = { source = "Keep the blade midpoint on the design. Tips can overhang road sides only.", text = "保持铲刀中点在设计范围内。两端仅可伸出道路两侧。" }
@@ -2020,6 +2025,10 @@ UiNoticeDeleteStickTheGameRefusedIt = { source = "Delete stick: the game refused
 UiNoticeDetachTheJunctionBeforeBakingThis = { source = "Detach the junction before baking this road", text = "烘焙这条道路前请先断开交叉口" }
 UiNoticeEnableRoadCurvesInRoadsCurves = { source = "Enable Road curves in Roads & Curves to use S&D tracking", text = "要使用 S&D 跟踪，请在道路与曲线中启用道路曲线" }
 UiNoticeEnableSDTrackingInTracking = { source = "Enable S&D tracking in Tracking & Bucket Limiter first", text = "请先在跟踪与铲斗限位器中启用 S&D 跟踪" }
+UiNoticeLimiterOff = { source = "Bucket limiter Off. No braking near grade.", text = "铲斗限位已关闭。接近设计标高时不制动。" }
+UiNoticeLimiterSoft = { source = "Bucket limiter Soft. Progressive braking near grade.", text = "铲斗限位：柔和制动。接近设计标高时逐渐制动。" }
+UiNoticeLimiterHard = { source = "Bucket limiter Hard. Firm braking near grade.", text = "铲斗限位：强制动。接近设计标高时强力制动。" }
+UiNoticeLimiterArmedOff = { source = "Bucket guidance on. The limiter is Off, so nothing brakes near grade.", text = "铲斗引导已开启。限位已关闭，接近设计标高时不会制动。" }
 UiNoticeEnableRoadCurvesBeforeJoiningRoads = { source = "Enable road curves before joining roads", text = "连接道路前请先启用道路曲线" }
 UiNoticeEnableRoadCurvesToFitA = { source = "Enable road curves to fit a pad transition", text = "拟合场坪过渡前请先启用道路曲线" }
 UiNoticeEnterAMachineWithAGrading = { source = "Enter a machine with a grading edge to use contour tracking", text = "要使用等高线跟踪，请进入配有整平刃的机械" }

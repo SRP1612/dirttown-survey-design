@@ -1,10 +1,18 @@
 # Survey and Design handoff · 24 December 2026
 
-## 1.3.0.0 Express candidate
+## 1.3.0.0 published on 24 December 2026
 
-Local public-branch build only. The [release notes](../CHANGELOG.md) lead with experimental guest Game stakes on a plain Dirt Town host. Keep all guest edits enabled with warnings. Interrupted moves can duplicate a stake and interrupted splits can lose one. The [turn preview](research/lowboy.md) is experimental. [Getting Started](../docs/quick-start.html) includes seven playtest clips. The English guide is a separate [website PDF](../docs/Survey-and-Design-1.3.0.0.pdf). The five ZIPs include the optional Simplified Chinese supplement.
+[GitHub Latest](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.3.0.0) and the [website](https://srp1612.github.io/dirttown-survey-design/) shipped from `59d209f`. Express passed with zero failures or warnings, including offline smoke tests in all three editions on Steam public 27535554. All five GitHub assets match the [reviewed SHA-256 hashes](signoff/1.3.0.0.md). Complete includes Mod Loader 4.1.1. Verified all 124 website files including the English PDF.
 
-The three editions passed offline smoke checks on public Steam 27535554 during the build. The subsequent Express check encountered staging4, which this candidate does not support. Rerun on public after staging work. Reconcile concurrent edits and complete [release review](signoff/1.3.0.0.md) before any tag. No install, publication or waiver. [Multiplayer and driving checks](TESTING.md#13-experimental-checks) remain open.
+[Nexus](https://www.nexusmods.com/dirttown/mods/397?tab=files) cleared Standalone 2099 and Complete 2101 as main files, plus Plugin 2102, Tools 2103 and the Simplified Chinese guide 2104 as optional downloads. Verified the listing, changelog, 20 gallery images, eight inline images and unchanged primary image and header. The turn and coverage examples appear at positions 16 and 20. Discord has the [announcement](https://discord.com/channels/1583524194971426859/1583525717998706821/1585635695005929565), [download guide](https://discord.com/channels/1583524194971426859/1583525728383664169/1585635006196490412) and [changelog](https://discord.com/channels/1583524194971426859/1583525723103166474/1585635089134657670).
+
+Guest Game stakes on an unmodded host and the [turn preview](research/lowboy.md) remain experimental. Interrupted moves can duplicate a stake and interrupted splits can lose one. [Live multiplayer, recovery and driving checks](TESTING.md#13-experimental-checks) remain open.
+
+### B033.6 for staging4
+
+The [GitHub prerelease](https://github.com/SRP1612/dirttown-survey-design/releases/tag/B033.6-staging4) at `eb9f827` targets staging4 build 27634278. Complete uses Mod Loader 4.1.4. Nexus cleared optional downloads 2097, 2098 and 2100. [Discord](https://discord.com/channels/1583524194971426859/1585327829040631870/1585635621001494639) carries the same three archives and two text files as GitHub. The approved public copies change only support instructions. All DLLs match the tested packages byte for byte. The public copies passed repeat scans and all five GitHub digests matched.
+
+Solo checks covered three-point road creation and whole-road Undo with Complete and Standalone. Plugin checks were offline. Keep the game branches and their loaders separate.
 
 ## Earlier builds
 
