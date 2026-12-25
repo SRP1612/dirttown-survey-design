@@ -25,6 +25,108 @@ static void IgnoreLog(const char*, const char*, ...) {}
 // Fake colours need room for it, or that read returns whatever sits next on the stack.
 constexpr size_t kGameAreas = (0x448 + sizeof(float) + sizeof(Area) - 1) / sizeof(Area);
 
+// The cut / fill ribbon must stay on every visible part of the road as the view turns and, with the depth test on,
+// above ground still left to cut (DT-0306). Runs the real DrawBank against a stand-in ground. No renderer.
+static double g_ribbonGround = 10;
+static float RibbonGround(uintptr_t, float, float) { return float(g_ribbonGround); }
+static int TestRibbon() {
+    const auto oldGround = dtg::g_ground;
+    const auto oldWidth = g_roadWidth;
+    auto* oldContext = ImGui::GetCurrentContext();
+    auto* context = ImGui::CreateContext();
+    ImGui::SetCurrentContext(context);
+    auto& io = ImGui::GetIO();
+    io.IniFilename = nullptr; io.DisplaySize = {1920,1080};
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures | ImGuiBackendFlags_RendererHasVtxOffset;
+    ImGui::NewFrame();
+    dtg::g_ground = reinterpret_cast<decltype(dtg::g_ground)>(&RibbonGround);
+    g_roadWidth = 6;
+    stake::Feature road{"Road",false,{{0,0,10,1,1},{0,-40,10,2,2},{0,-80,10,3,3}},0};
+    const auto al = align::Build(road, 0, [](const stake::P&) { return 10.; }, 6);
+    const auto bs = bank::Make(al, 0, 20);
+    static uintptr_t site = 0x1000;
+    struct Tri { ImVec2 p[3]; };
+    auto draw = [&](const View& v, bool depth, std::vector<Tri>* tris, double* low, double* high, bool* red) {
+        ++site;                                                 // a new site starts with an empty ground cache
+        worlddepth::Builder b(v.e, 0, io.DisplaySize);
+        g_worldDepthBuild = depth ? &b : nullptr;
+        DrawBank(&b.list, v, site, bs, al, false, 0);
+        g_worldDepthBuild = nullptr;
+        *low = 1e9; *high = -1e9; *red = false;
+        for (int i = 0; i + 2 < b.list.IdxBuffer.Size; i += 3) {
+            const auto& first = b.list.VtxBuffer[b.list.IdxBuffer[i]];
+            if (first.col >> 24 != 55) continue;                // the fill, not its lines
+            Tri t;
+            for (int j = 0; j < 3; j++) {
+                const int at = b.list.IdxBuffer[i + j];
+                t.p[j] = b.list.VtxBuffer[at].pos;
+                if (depth) { const double y = b.tagged[at].xyz[1] + v.e[1]; *low = std::min(*low, y); *high = std::max(*high, y); }
+            }
+            *red |= (first.col & 255) > ((first.col >> 16) & 255);
+            tris->push_back(t);
+        }
+        return !depth || int(b.tagged.size()) == b.list.VtxBuffer.Size;
+    };
+    auto camera = [&](double x, double yaw, double fov) {
+        yaw *= 3.14159265358979 / 180;
+        const double pitch = -15 * 3.14159265358979 / 180;
+        View v{};
+        v.e[0] = x; v.e[1] = 13.5; v.e[2] = -20;
+        v.f[0] = std::sin(yaw) * std::cos(pitch); v.f[1] = std::sin(pitch); v.f[2] = -std::cos(yaw) * std::cos(pitch);
+        v.r[0] = std::cos(yaw); v.r[2] = std::sin(yaw);
+        v.u[0] = -v.f[1] * v.r[2]; v.u[1] = v.r[2] * v.f[0] - v.r[0] * v.f[2]; v.u[2] = v.f[1] * v.r[0];
+        v.t = std::tan(fov * 0.5 * 3.14159265358979 / 180); v.w = 1920; v.h = 1080; v.aspect = v.w / v.h;
+        return v;
+    };
+    double low, high; bool red;
+    g_ribbonGround = 9.9;                                       // fill, so both views draw at design height
+    int samples = 0;
+    for (bool depth : {false, true}) for (double fov : {50., 60.}) for (double x : {0., 2., 4.})
+        for (double yaw = -60; yaw <= 60; yaw += 20) {
+            const View v = camera(x, yaw, fov);
+            std::vector<Tri> tris;
+            REQUIRE(draw(v, depth, &tris, &low, &high, &red));
+            for (int py = 8; py < 1080; py += 24) for (int px = 8; px < 1920; px += 24) {
+                const double cx = (px / v.w * 2 - 1) * v.t * v.aspect, cy = (1 - py / v.h * 2) * v.t;
+                double d[3];
+                for (int i = 0; i < 3; i++) d[i] = v.f[i] + cx * v.r[i] + cy * v.u[i];
+                const double at = d[1] < 0 ? (10 - v.e[1]) / d[1] : -1;
+                const double wx = v.e[0] + at * d[0], wz = v.e[2] + at * d[2];
+                if (at < 0.4 || at > 60 || std::abs(wx) > 2.9 || wz > -0.1 || wz < -79.9) continue;
+                samples++;
+                bool hit = false;
+                for (const auto& t : tris) {
+                    auto side = [&](int a, int b) {
+                        return (double(t.p[b].x) - t.p[a].x) * (py - t.p[a].y) - (double(t.p[b].y) - t.p[a].y) * (px - t.p[a].x);
+                    };
+                    const double a = side(0, 1), b = side(1, 2), c = side(2, 0);
+                    if ((a >= 0 && b >= 0 && c >= 0) || (a <= 0 && b <= 0 && c <= 0)) { hit = true; break; }
+                }
+                REQUIRE(hit);
+            }
+        }
+    REQUIRE(samples > 10000);
+    const View ahead = camera(0, 0, 50);
+    for (double cut : {0.0, 0.03, 0.1, 0.3, 2.0}) {             // tint lies on the ground, never under it
+        g_ribbonGround = 10 + cut;
+        std::vector<Tri> tris;
+        REQUIRE(draw(ahead, true, &tris, &low, &high, &red) && !tris.empty());
+        REQUIRE(std::fabs(low - (10 + cut + cutfill::kDrapeLift)) < 1e-4 && std::fabs(high - low) < 1e-4);
+        REQUIRE(red == (cut >= 0.1));
+    }
+    g_ribbonGround = 9.5;                                       // fill stays at design height
+    std::vector<Tri> tris;
+    REQUIRE(draw(ahead, true, &tris, &low, &high, &red) && !tris.empty() && !red);
+    REQUIRE(std::fabs(low - 10) < 1e-4 && std::fabs(high - 10) < 1e-4);
+    ImGui::EndFrame();
+    ImGui::DestroyContext(context);
+    ImGui::SetCurrentContext(oldContext);
+    dtg::g_ground = oldGround;
+    g_roadWidth = oldWidth;
+    puts("ribbon coverage and depth: ok");
+    return 0;
+}
+
 // Exercise the real frame, including access checks before the first preview and
 // the later frame that consumes Confirm. No game, renderer or native edit call.
 #include "imgui_internal.h"
@@ -343,6 +445,7 @@ static int TestGuestBakeNative(MLApi& api) {
     }
     g_guestBakeUnresolved = false;
     calls.clear();
+    REQUIRE(TestRibbon() == 0);
     REQUIRE(TestGuestBakeMap(api, areas, calls, setting)==0);
     g_guestBakeUnresolved = false;
     api = old;

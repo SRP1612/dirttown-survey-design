@@ -83,6 +83,22 @@ int main() {
         True("worked lane turns green without changing design",row(250,10,2,6,0));
         True("overcut turns blue with shoulders still red",row(500,9.8f,2,0,6));
     }
+    {   // the depth view's ribbon: on top of a cut, at design height over a fill
+        True("cut: on the ground", Drape(10, 10.5) == 10.5 + kDrapeLift);
+        True("fill: at design height", Drape(10, 9.5) == 10);
+        True("on grade: just clear of the ground", Drape(10, 10) == 10 + kDrapeLift);
+        True("no ground: at design height", Drape(10, NAN) == 10);
+        struct P {double x,y,z;};
+        const P q[4]={{0,0,-1},{2,0,-1},{2,0,1},{0,0,1}}; P out[5];
+        const double ahead[4]={1,1,1,1}, behind[4]={-1,-1,-1,-1}, half[4]={-1,-1,1,1}, corner[4]={-1,1,1,1};
+        True("all ahead: unchanged", ClipNear(q,ahead,4,0.0,out)==4 && out[2].x==2 && out[2].z==1);
+        True("all behind: nothing", ClipNear(q,behind,4,0.0,out)==0);
+        True("half behind: cut across", ClipNear(q,half,4,0.0,out)==4 && out[0].x==2 && out[0].z==0);
+        True("one corner behind: five points", ClipNear(q,corner,4,0.0,out)==5);
+        int cells=0; auto count=[&](P,P,P,P,P) { cells++; };
+        Strips(P{-3,0,0},P{3,0,0},P{-3,0,1},P{3,0,1},count); True("6 m road: six strips",cells==6);
+        cells=0; Strips(P{-3,0,0},P{3,0,0},P{-3,0,1},P{3,0,1},count,2); True("split near you: twelve",cells==12);
+    }
     printf(g_fail ? "%d FAILED\n" : "all passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

@@ -7471,53 +7471,89 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
         if (padJoin) padJoin->Height(e.x,e.z,&e.y);
     };
     using Edge = bank::Edge;
+    // where a point of the ribbon is drawn: at design height, or on the ground when that would bury it (depth view only)
+    auto raise = [&](Edge e) {
+        e.y += yOff;
+        if (g_worldDepthBuild)
+            e.y = cutfill::Drape(e.y, ground.At(e.x, e.z, now, [site](float x, float z, float* y) { return DtGround(site, x, z, y); }));
+        return e;
+    };
+    auto line = [&](const Edge& a, const Edge& b, ImU32 col, float w) {   // a, b already raised
+        Line3(dl, v, {a.x, a.z, a.y}, a.y, {b.x, b.z, b.y}, b.y, col, w);
+    };
+    // Any part of the strip in front of the eye and between the sides of the view. The 2 m margin allows for raised ground.
+    auto inView = [&](std::initializer_list<const Edge*> corners) {
+        bool ahead = false, left = true, right = true;
+        for (const Edge* e : corners) {
+            double c[3];
+            ahead |= v.Cam(e->x, e->y + yOff, e->z, c);
+            const double side = c[2] * v.t * v.aspect;
+            left &= c[0] < -side - 2; right &= c[0] > side + 2;
+        }
+        return ahead && !left && !right;
+    };
+    auto quad = [&](const Edge& a, const Edge& b, const Edge& c, const Edge& d, ImU32 color) {   // cut at the near plane
+        const Edge in[4] = {a, b, c, d};
+        Edge p[5]; double depth[4]; ImVec2 q[5];
+        for (int i = 0; i < 4; i++) { double cam[3]; v.Cam(in[i].x, in[i].y, in[i].z, cam); depth[i] = cam[2]; }
+        const int n = cutfill::ClipNear(in, depth, 4, 0.3, p);
+        for (int i = 0; i < n; i++) { double cam[3]; v.Cam(p[i].x, p[i].y, p[i].z, cam); q[i] = v.Scr(cam); }
+        for (int i = 1; i + 1 < n; i += 2) {
+            const int j = i + 1, m = std::min(i + 2, n - 1);
+            if (g_worldDepthBuild) g_worldDepthBuild->Quad(p[0], p[i], p[j], p[m], q[0], q[i], q[j], q[m], color);
+            else dl->AddQuadFilled(q[0], q[i], q[j], q[m], color);
+        }
+    };
     auto across = [&](const Edge& L, const Edge& R, float hw, float w) {
-        Line3(dl,v,{L.x,L.z,L.y+yOff},L.y+yOff,{R.x,R.z,R.y+yOff},R.y+yOff,halo,hw);
-        cutfill::Strips(L,R,L,R,[&](Edge a, Edge b, Edge, Edge, Edge sample) {
-            fit(a); fit(b); fit(sample);
-            Line3(dl,v,{a.x,a.z,a.y+yOff},a.y+yOff,{b.x,b.z,b.y+yOff},b.y+yOff,
-                  mapview::CutFillCol(dy(sample),235),w);
-        });
+        const int split = g_worldDepthBuild ? 2 : 1;
+        for (const bool shadow : {true, false})
+            cutfill::Strips(L,R,L,R,[&](Edge a, Edge b, Edge, Edge, Edge sample) {
+                fit(a); fit(b); fit(sample);
+                line(raise(a), raise(b), shadow ? halo : mapview::CutFillCol(dy(sample),235), shadow ? hw : w);
+            }, split);
     };
     {   // the edges along the whole road, straights and curves alike, each in its cut / fill
         const double lo = bs.roadStart, hi = bs.roadEnd;
         const int n = hi > lo ? std::clamp(int(std::ceil((hi - lo) / 1.0)), 2, 4000) : -1;   // about every metre
-        bank::Edge pl, pr; double pL = NAN, pR = NAN; bool havePrev = false, pRead = false; double sinceBar = 1e9;
+        bank::Edge pl, pr; bool havePrev = false; double sinceBar = 1e9;
+        auto between = [](const Edge& a, const Edge& b, double t) {
+            return Edge{a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, a.y + (b.y - a.y) * t};
+        };
         for (int i = 0; i <= n; i++) {
             const double st = lo + (hi - lo) * i / n;
             bank::Edge L, R; double q;
             if (!bank::Edges(bs, st, bank::WidthAt(bs, st, half * 2) * 0.5, &L, &R, &q)) { havePrev = false; continue; }
             if (padJoin && padJoin->Distance(st) <= padJoin->finish) { fit(L); fit(R); }
-            ImVec2 sl, sr; double dl0, dr0;
-            const bool vis = v.Point(L.x, L.y + yOff, L.z, &sl, &dl0) && v.Point(R.x, R.y + yOff, R.z, &sr, &dr0) && std::min(dl0, dr0) < farLines;
-            if (!vis) { pl = L; pr = R; pRead = false; havePrev = true; sinceBar += (hi - lo) / n; continue; }   // the ground is read only where the ribbon shows
-            const double dL = dy(L), dR = dy(R);
-            if (havePrev && !pRead) { pL = dy(pl); pR = dy(pr); }
-            if (havePrev) {
+            double cl[3], cr[3];
+            v.Cam(L.x, L.y + yOff, L.z, cl); v.Cam(R.x, R.y + yOff, R.z, cr);
+            const double depth = std::min(cl[2], cr[2]);
+            // the ground is read only where the ribbon shows
+            if (havePrev && depth < farLines && inView({&pl, &pr, &L, &R})) {
                 const auto flags=dl->Flags;
                 dl->Flags &= ~ImDrawListFlags_AntiAliasedFill; // shared strip edges must meet without fringes
-                cutfill::Strips(pl,pr,L,R,[&](Edge a, Edge b, Edge c, Edge d, Edge sample) {
-                    fit(a); fit(b); fit(c); fit(d); fit(sample);
-                    ImVec2 qa,qb,qc,qd;
-                    if (!v.Point(a.x,a.y+yOff,a.z,&qa) || !v.Point(b.x,b.y+yOff,b.z,&qb) ||
-                        !v.Point(c.x,c.y+yOff,c.z,&qc) || !v.Point(d.x,d.y+yOff,d.z,&qd)) return;
-                    const ImU32 color=mapview::CutFillCol(dy(sample),55);
-                    if (g_worldDepthBuild) {
-                        a.y+=yOff; b.y+=yOff; c.y+=yOff; d.y+=yOff;
-                        g_worldDepthBuild->Quad(a,b,c,d,qa,qb,qc,qd,color);
-                    } else dl->AddQuadFilled(qa,qb,qc,qd,color);
-                });
+                const int split = g_worldDepthBuild && depth < 30 ? 2 : 1;   // follow uneven ground closely near you
+                for (int s = 0; s < split; s++) {
+                    const Edge l0 = between(pl, L, double(s) / split), l1 = between(pl, L, double(s + 1) / split);
+                    const Edge r0 = between(pr, R, double(s) / split), r1 = between(pr, R, double(s + 1) / split);
+                    cutfill::Strips(l0,r0,l1,r1,[&](Edge a, Edge b, Edge c, Edge d, Edge sample) {
+                        fit(a); fit(b); fit(c); fit(d); fit(sample);
+                        quad(raise(a), raise(b), raise(c), raise(d), mapview::CutFillCol(dy(sample),55));
+                    }, split);
+                }
                 dl->Flags=flags;
-                const stake::P a0{pl.x, pl.z, pl.y + yOff}, a1{L.x, L.z, L.y + yOff}, b0{pr.x, pr.z, pr.y + yOff}, b1{R.x, R.z, R.y + yOff};
-                Line3(dl, v, a0, a0.y, a1, a1.y, halo, 4 * k); Line3(dl, v, a0, a0.y, a1, a1.y, mapview::CutFillCol((pL + dL) * 0.5, 235), 2 * k);
-                Line3(dl, v, b0, b0.y, b1, b1.y, halo, 4 * k); Line3(dl, v, b0, b0.y, b1, b1.y, mapview::CutFillCol((pR + dR) * 0.5, 235), 2 * k);
+                for (int s = 0; s < split; s++) for (const auto& [from, to] : {std::pair{pl, L}, std::pair{pr, R}}) {
+                    const Edge e0 = between(from, to, double(s) / split), e1 = between(from, to, double(s + 1) / split);
+                    const Edge a = raise(e0), b = raise(e1);
+                    line(a, b, halo, 4 * k);
+                    line(a, b, mapview::CutFillCol((dy(e0) + dy(e1)) * 0.5, 235), 2 * k);
+                }
             }
             sinceBar += (hi - lo) / n;
-            if (sinceBar >= 3 - 1e-6 || i == 0 || i == n) {                                // a bar across every 3 m
-                sinceBar = 0;
+            if ((sinceBar >= 3 - 1e-6 || i == 0 || i == n) && depth < farLines && inView({&L, &R})) {   // a bar across every 3 m
                 across(L, R, 3 * k, 1.5f * k);
             }
-            pl = L; pr = R; pL = dL; pR = dR; pRead = true; havePrev = true;
+            if (sinceBar >= 3 - 1e-6) sinceBar = 0;             // counted off screen too, so bars stay put as the view turns
+            pl = L; pr = R; havePrev = true;
         }
     }
     for (auto& c : bs.cv) {

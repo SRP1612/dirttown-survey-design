@@ -279,7 +279,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 [`display.roads`](checklist/controls.toml) · [Detail modes (Ctrl+F2)](../docs/GUIDE.md#detail-modes-ctrlf2) · [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp)
 
 - **Try** Face a curved road beside a pad and a straight road. Starting at Lines only, use Ctrl+F2 for Alignment only and map Detail for Road only. Hide and restore the bent road with its swatch. Cycle back to Focus. Repeat in Game stakes and S&D points.
-- **Expect** The yellow centreline follows both roads. Road only adds the cut/fill ribbon. Neither view shows pads, stake connectors, labels, posts, rings or the cyan pass grid. A hidden road disappears. Focus restores the selected road's detail.
+- **Expect** The yellow centreline follows both roads. Road only adds the cut/fill ribbon. With depth on, red lies on ground above the design and the ribbon stays on while you turn the camera. Neither view shows pads, stake connectors, labels, posts, rings or the cyan pass grid. A hidden road disappears. Focus restores the selected road's detail.
 - **UI and guide capture** Match the camera through Lines only, Alignment only, Road only and Focus. Include a bend with visible cut and fill and check the overlay mode names.
 - **Actions and defaults** `CycleWorldDetail`, `World`, `Select`, `world detail = Ctrl+F2`, `show in world = Ctrl+F3`, `road curves = on`
 
