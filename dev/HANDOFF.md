@@ -1,8 +1,14 @@
 # Survey and Design handoff · 24 December 2026
 
-## Hotfix and tweaks batch · B033.8
+## Hotfix and tweaks batch · B033.9
 
-`B033.8-778f3ff3-c9e443d7fe63` on local branch `hotfix/1.3.0.1` for Steam public 27535554. It holds everything from B033.7 plus the tweaks the owner approved on 24 December.
+`B033.9-1c210956-410f6aa648ed` on branch `hotfix/1.3.0.1` for Steam public 27535554. It replaces B033.8 and adds three finished pieces.
+
+- **DT-0318** Stock dozer, solo: Ctrl+T and game Hold Grade can both stay on, with a handover limit (15 cm by default). Merged from `feature/dozer-hold-handover` at `652c28d`.
+- **DT-0306** The cut and fill tint stays on high ground and while the camera turns. Merged from `fix/grade-overlay` at `6ca377d`.
+- **DT-0320** Guide, website and Nexus drafts lead with a first solo road. Update the 1.3.0.0 Hold Grade wording in them at release.
+
+Carried over from B033.8:
 
 - **DT-0235** Ctrl+Num6, the More menu and a new **Bake road** wheel wedge open the Pads preview. Only **Confirm bake** plants. The shared preview in one sidebar is still open.
 - **Bake help (DT-0312)** Four steps in Pads, English and Chinese. Guest bake notices are translated.
@@ -14,18 +20,25 @@
 - **DT-0276** Larger vehicle markers and minimap zoom to 2 km, merged from `feature/map-vehicle-markers`.
 - **From B033.7** DT-0286, DT-0287, DT-0295 and DT-0300 (`b81f7c3`).
 
-Offline only: 81 native tests, both integration suites, standalone smoke and Crew Lab passed. The visual check changed in all 12 pictures because of the marker merge. The new pictures were reviewed and accepted. At the furthest map zoom contours look blocky.
+Offline only: all three editions built. 81 native tests, both integration suites, the Standalone and Complete smoke and install checks, and 233 Python tests passed. All 12 visual pictures match. Crew Lab last ran on B033.8. At the furthest map zoom contours look blocky.
 
-**Owner route.** Use a copied solo save.
+**Owner route.** Use a copied solo save. Record results against B033.9.
 
+*Walk, about 10 minutes*
 1. Select a banked road point and press Ctrl+Num6. Nothing plants. Read Pads > How baking works, then confirm, check the grid and undo. Repeat from Bake road on the second wheel page.
-2. Try a bake that is refused and tap Alt+End. Both messages stay readable and clear of the legend.
-3. Raise a point on one road, walk past its end and press Alt+P. Undo it.
-4. Turn Layers > Lines off and on. Zoom the minimap out and check the vehicle markers.
-5. Hold boom and arm along a steep road near grade in Hard, then Soft. Try Alt+T and Alt+Y.
-6. Set Coverage wait to 20, drive the blade off the road and return.
+2. Try a bake that is refused and tap Alt+End. Both messages stay readable and clear of the legend, with Pads open and closed.
+3. Raise a point on one road, walk past its end and press Alt+P three times at three spots. Repeat on a pad. Undo.
+4. Choose Road only with depth on. Ground 5 to 10 cm high shows red. The colours stay while you turn the camera.
+5. Turn Layers > Lines off and on. Read the three detail and depth tips. Zoom the map and minimap out and check the vehicle markers.
 
-Guest changes need a second PC and stay open. Nothing is installed, pushed or shared. The version number is still 1.3.0.0 until a release is authorized. DT-0306 waits for the owner.
+*Cab, about 15 minutes*
+
+6. Use Alt+V to a machine 20 to 40 m away, then one over 100 m away. Tap Alt+Home twice.
+7. Stock excavator with the delivered digging bucket: hold boom and arm along a steep road near grade in Hard, then Soft. Try Alt+T and Alt+Y.
+8. Set Coverage wait to 20, drive the blade off the road and return.
+9. Stock dozer on a clear site: follow [machine.holdshare](CHECKLIST.md) for Ctrl+T with Hold Grade. Take F8 after each handover. Stop on unexpected motion.
+
+Guest changes need a second PC and stay open. The branch is pushed. Nothing is installed or shared. The version number is still 1.3.0.0 until a release is authorized.
 
 ## 1.3.0.0 published on 24 December 2026
 
@@ -80,9 +93,9 @@ B019 and later include [Ground change beyond tolerance](TESTING.md#private-beta-
 | Scope | Verified state |
 | --- | --- |
 | Public | 1.3.0.0. [Nexus](https://www.nexusmods.com/dirttown/mods/397?tab=files) Standalone 2099 and Complete 2101 are main files. Plugin 2102, Tools 2103 and the Simplified Chinese guide 2104 are optional. Staging4 B033.6 (2097, 2098, 2100) stays separate. |
-| Source | Tag `v1.3.0.0` and `site` point to `59d209f`. The hotfix batch is on local branch `hotfix/1.3.0.1`, unpushed. |
+| Source | Tag `v1.3.0.0` and `site` point to `59d209f`. The hotfix batch is on branch `hotfix/1.3.0.1`, pushed at `1c21095`. |
 | Steam | The public 1.3.0.0 Complete package is installed. Its `version.dll` matches the released archive (SHA-256 `fda55880…`), checked 24 December 2026. |
-| Previous beta | `B033.7-ac7fdf84-2ddd290489fe`. Superseded by B033.8 without being installed. |
+| Previous beta | `B033.8-778f3ff3-c9e443d7fe63`. Superseded by B033.9 without being installed. |
 
 **Earlier evidence.** B010 (`B010-93eef89c-ade8ddfeabff`) added host save handling and F8 diagnostics. B009 (`B009-d9f80732-b5666b52f952`) combined the B008 fixes in `914fd56` with the Chinese pilot through `9a6bf54`. Clone DLL and key card confirmed B009 on Dirt Town `8bc760ee0dcf`. B008 and B009 archives verified. B009 passed 185 Python tests, 68 native executables (16,544 map checks), integration, migration, smoke and disposable installs. The separate clean `d9f8073` test run passed with AddressSanitizer. The full public gate remains outstanding for any new candidate.
 
