@@ -1397,12 +1397,22 @@ static bank::GradeOverride GradeOverrides(const align::Alignment& al) {
         return bank::GradeChoice{GradeSetting(key), GradeRadiusSetting(key)};
     };
 }
-static void StopContour() {
+// Tracking ends while game Hold Grade may also be on, by itself or by the player. The hold
+// gets the blade only within the handover distance. It is blocked before tracking clears, so
+// its command cannot move the blade first. True when the hold keeps the blade.
+static bool StopContour() {
+    bool kept = false;
+    if (auto s = contour::active.load(); s && s->sharesHold && s->stopped != contour::Stop::Seat &&
+        s->run->site == g_site && contour::Vehicle(g_site) == s->run->machine) {
+        contour::GateHold(*s);
+        kept = contour::Holding(s->run->machine) && contour::blockedHold != s->run->machine;
+    }
     contour::Clear();
     g_follow = false;
     g_followState = kFollowOff;
     g_followN = 0;
     if (g_independent) g_trial.reset();
+    return kept;
 }
 static uint32_t TrackingElement() {
     size_t fi=0, pi=0;
@@ -1415,7 +1425,10 @@ static void CheckTrackingTarget() {
 }
 static bool g_haveSeatTick = false;
 static contour::PauseGuard g_trackingPause;
+static bool g_holdReleased = false;
 static void ValidateSeat(uintptr_t site, bool tick) {
+    static const auto toggle = grade_vehicle::VerifiedToggle();
+    if (contour::ReleaseBlockedHold(site,toggle)) g_holdReleased = true;
     CheckTrackingTarget();
     if (auto p=contour::probe.load()) {
         int player=-1;
@@ -1427,7 +1440,7 @@ static void ValidateSeat(uintptr_t site, bool tick) {
         int player = -1;
         if (s->run->site != site || s->run->machine != machine || !ml->Session || ml->Session(&player))
             s->Cancel(contour::Stop::Seat);
-        else if (contour::Holding(machine)) s->Cancel(contour::Stop::Native);
+        else if (!s->sharesHold && contour::Holding(machine)) s->Cancel(contour::Stop::Native);
         else if (s->driver==contour::Driver::Loader && !recorder::debug.Enabled())
             s->Cancel(loader_height::Reject(*s,loader_height::Fault::Debug));
         else if (tick) {
@@ -1448,6 +1461,24 @@ static void CheckSeatTick(uintptr_t site) {
 static void CheckSeat(uintptr_t site) {
     g_machine = contour::Vehicle(site);
     ValidateSeat(site,false);
+}
+static const char* HoldReleasedText() {
+    return contour::holdHandover > 0 ? "Hold Grade released. Its surface is out of reach of the blade."
+                                     : "Hold Grade released. Hold Grade handover is Off.";
+}
+// The warning follows any S&D stop message from the same frame.
+static void ReportHeldBlade() {
+    if (std::exchange(g_holdReleased,false)) Say("%s",HoldReleasedText());
+    static std::weak_ptr<contour::Session> seen;
+    static unsigned handovers, returns, refusals;
+    const auto s = contour::active.load();
+    if (!s || !s->sharesHold) return;
+    if (seen.lock() != s) { seen = s; handovers = returns = refusals = 0; }
+    const unsigned now[] = {s->handovers.load(),s->returns.load(),s->refusals.load()};
+    if (now[0] == handovers && now[1] == returns && now[2] == refusals) return;
+    handovers = now[0]; returns = now[1]; refusals = now[2];
+    ml->Log(MOD,"S&D and Hold Grade: handovers=%u returns=%u refused=%u game surface gap=%+.3f m limit=%.2f m",
+            now[0],now[1],now[2],s->holdGap.load(),contour::holdHandover.load());
 }
 static std::vector<float> g_postGround; static ULONGLONG g_postAt = 0;
 static const bank::Surface* ProjectRoad();
@@ -1541,7 +1572,12 @@ static trial::Run ProjectRun(const bank::Surface& road) {
     return run;
 }
 static void ToggleFollow() {
-    if (g_follow) { StopContour(); Say("S&D contour tracking off"); return; }
+    if (g_follow) {
+        // A hold out of reach is released on the next frame, which shows its own warning.
+        if (StopContour()) Say("S&D off. Game Hold Grade has control.");
+        else Say("S&D contour tracking off");
+        return;
+    }
     if (vehicle_wizard::ui.open) { Say("Close tool calibration before starting tracking.");return; }
     if (g_trackingPause.blocked) { Say("Resume play before starting S&D tracking"); return; }
     // Without simulation ticks the pause guard cannot tell whether play has resumed.
@@ -1557,7 +1593,12 @@ static void ToggleFollow() {
     }
     if (!contour::Supported()) { Say("S&D contour tracking is unavailable on this game build"); return; }
     if (!g_machine) { Say("Enter a machine with a grading edge to use contour tracking"); return; }
-    if (contour::Holding(g_machine)) { Say("Release game Hold Grade before starting S&D tracking"); return; }
+    // Only the stock dozer can share the blade with the game's hold.
+    const bool withHold = contour::Holding(g_machine);
+    auto refuseHold = [] { Say("Release game Hold Grade before starting S&D tracking"); };
+    if (withHold && (!g_independent || contour::blockedHold || contour::Detect(g_machine) != contour::Driver::Dozer ||
+        !contour::HoldLayout())) { refuseHold(); return; }
+    double gameOffset = 0;
     auto target = g_trial;
     std::shared_ptr<trial::Run> project;
     if (g_independent) {
@@ -1582,7 +1623,9 @@ static void ToggleFollow() {
             return;
         }
         project = std::make_shared<trial::Run>(ProjectRun(*road));
+        // A pass already sets the target. Never add the game's grade offset to it.
         if (g_pass.Ready()) project->workingOffset = g_pass.plan.Offset();
+        else if (withHold) project->workingOffset = gameOffset = worlddepth::MachineGradeOffset(g_machine,dtg::g_b);
         target = project;
     }
     if (!target || target->site!=g_site || target->machine!=g_machine) return;
@@ -1641,6 +1684,7 @@ static void ToggleFollow() {
         contour::Clearance(errors)>contour::kCaptureM || contour::Clearance(errors)<-contour::kBreakawayM)) {
         Say("Position the whole bucket near grade on the selected road before starting boom control.");return;
     }
+    if (withHold && profile.mode != contour::Mode::Full) { refuseHold(); return; }
     ml->Log(MOD,"S&D capability: machine=%s family=%s width=%.3f mode=%s reason=%s",
             name.c_str(),contour::DriverName(family),edge.width,grade_profile::Label(profile.mode),profile.reason);
     const auto boom = project ? profile.excavator : grade_profile::Boom::None;
@@ -1665,6 +1709,9 @@ static void ToggleFollow() {
     g_trial = target;
     auto session=std::make_shared<contour::Session>(target,driver,GetTickCount64(),profile.mode,edge.width,boom,profile.stick,profile.curl,mounted);
     session->edgeBody=edgeBody;
+    session->sharesHold=project && driver==contour::Driver::Dozer && contour::HoldLayout();
+    session->gameOffset=gameOffset;
+    session->onPass=project && g_pass.Ready();
     if (loaderTest) session->loader.anchor=edge;
     session->loader.follow.enabled=loaderFollow;
     if (driver==contour::Driver::Script && !swing && profile.mode==contour::Mode::Full &&
@@ -1685,7 +1732,8 @@ static void ToggleFollow() {
     g_follow = true;
     g_followState = kFollowOn;
     g_followN = 1;
-    Say(loaderFollow ? "Loader follow test. Wait for FOLLOW, then drive slowly. Lift or curl releases control." :
+    Say(withHold ? "S&D armed. Hold Grade takes over off the road, within reach." :
+        loaderFollow ? "Loader follow test. Wait for FOLLOW, then drive slowly. Lift or curl releases control." :
         loaderTest ? "Loader height test armed. Stay parked. Lift or curl releases control." :
         direct ? "Tested boom control armed. Hold still near grade. Manual input releases control." :
         profile.mode==contour::Mode::Limit && contour::limiter==contour::Limiter::Off ?
@@ -6514,13 +6562,14 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             std::string bf = SettingStr("blades follow curves"); for (auto& ch : bf) ch = (char)tolower((unsigned char)ch);
             if (bf != g_followSetting) {
                 g_followSetting = bf; g_contourEnabled = bf.empty() ? settings_spec::Values{}.bladesFollowCurves : (bf == "on" || bf == "yes" || bf == "true" || bf == "1");
-                if (!g_contourEnabled && g_follow) StopContour();
+                if (!g_contourEnabled && g_follow && StopContour()) Say("S&D off. Game Hold Grade has control.");
             }
             contour::limiter=contour::ParseLimiter(settings_spec::TrimLower(SettingStr("excavator limiter")));
             contour::coverageWaitMs = uint64_t(1000 * std::clamp(SettingNum("coverage wait s", settings_spec::Values{}.coverageWaitS),
                 contour::kMinCoverageWaitS, contour::kMaxCoverageWaitS));
             g_offPlaneTol = std::clamp(SettingNum("off plane tolerance m", settings_spec::Values{}.offPlaneToleranceM), 0.02, 2.0);
             contour::tolerance.store(float(g_offPlaneTol), std::memory_order_relaxed);
+            contour::holdHandover = float(settings_spec::HandoverCm(SettingStr("hold grade handover cm")) / 100);
             g_bankPct = BankSettingPct("bank angle deg", "bank percent", 0);
             g_speed = std::clamp(SettingNum("design speed kmh", 0), 0.0, 200.0);
             g_eMax = BankSettingPct("bank max deg", "bank max percent", 8);
@@ -6769,12 +6818,13 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             if (trial::Pose(g_machine,&edge))
                 ml->Log(MOD,"S&D stopped at: %s",trial::Explain(*s->run,edge).c_str());
         }
-        StopContour();
+        const bool kept = StopContour();
         if (reason==contour::Stop::Guard) {
             const auto fault=s->loader.follow.fault.load();
             if (fault==loader_follow::Fault::Travel) Say("Loader follow off. Edge speed exceeded 2 m/s.");
             else Say("Loader test off. Check %s.",loader_follow::Reason(fault));
-        } else Say(reason == contour::Stop::Settled ? "Loader test off. Bucket reached the height band." :
+        } else Say(kept ? "S&D off. Game Hold Grade has control." :
+            reason == contour::Stop::Settled ? "Loader test off. Bucket reached the height band." :
             reason == contour::Stop::Coverage && s->driver==contour::Driver::Loader ?
                 "Loader test off. Keep the whole bucket on the same road." :
             reason == contour::Stop::Manual && s->driver==contour::Driver::Loader ? "Loader test off. Manual control." :
@@ -6788,6 +6838,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             reason == contour::Stop::Centre ? "S&D off. Blade centre outside the design." :
             reason == contour::Stop::Pose ? "S&D off. Check tool position and attachment." : "S&D off. Seat or session changed.");
     }
+    ReportHeldBlade();
     g_nativeSticks = gfn::GradeSticks(g_live && g_areas ? g_areas - dtg::g_areasOff : site, g_logSticks);
     const bool nativeInput = g_nativeSticks && !g_mapOpen;
     const bool typingBefore = g_typing;
@@ -7841,6 +7892,11 @@ static void DrawSelectionTarget(const View& v, size_t selected, double yOff) {
     DrawLabelBox(dl,ImGui::GetFont(),ImGui::GetFontSize(),{x,p.y-ts.y*.5f},bright,label.c_str(),ts);
 }
 
+// With Hold Grade on, tracking starts at the game's grade offset. Draw the road where the blade cuts.
+static double TrackingOffset() {
+    const auto s = contour::active.load();
+    return g_follow && s && s->stopped == contour::Stop::None ? s->gameOffset : 0;
+}
 static void DrawWorld(uintptr_t site, size_t selected) {
     const size_t ns = g_design.Stakes();
     if (!ns) { worlddepth::Publish(); return; }
@@ -7853,7 +7909,7 @@ static void DrawWorld(uintptr_t site, size_t selected) {
         size_t i = 0;
         for (auto& ft : g_design.f) for (auto& q : ft.pts) { float y; if (DtGround(site, float(q.x), float(q.z), &y)) g_postGround[i] = y; i++; }
     }
-    const double yOff = (g_independent || g_trial) ? 0 : worlddepth::ActiveGradeOffset(ml, site);
+    const double yOff = g_independent ? TrackingOffset() : g_trial ? 0 : worlddepth::ActiveGradeOffset(ml, site);
     if (g_worldDepth && worlddepth::ready.load()) {
         const uintptr_t state = g_live && g_areas ? g_areas - dtg::g_areasOff : site;
         worlddepth::Builder builder(v.e, state, io.DisplaySize);
@@ -8754,7 +8810,7 @@ static settings_spec::Values SettingsSnapshot() {
     v.undoSteps = int(g_undo.Cap()); v.roadHalfWidth = g_roadHalf; v.roadWidthM = g_roadWidth;
     v.roadCurves = g_curves; v.curveRadius = g_curveR; v.curveStickSpacing = g_curveSpacing;
     v.excavatorLimiter=contour::LimiterName();
-    v.bladesFollowCurves = g_contourEnabled; v.coverageWaitS = contour::coverageWaitMs / 1000.; v.offPlaneToleranceM = g_offPlaneTol; v.bankAngleDeg = bank::PctToDeg(g_bankPct); v.bankMaxDeg = bank::PctToDeg(g_eMax);
+    v.bladesFollowCurves = g_contourEnabled; v.coverageWaitS = contour::coverageWaitMs / 1000.; v.offPlaneToleranceM = g_offPlaneTol; v.holdHandoverCm = std::round(contour::holdHandover * 100); v.bankAngleDeg = bank::PctToDeg(g_bankPct); v.bankMaxDeg = bank::PctToDeg(g_eMax);
     v.gradeRadius = g_gradeRadius; v.gradeLength = g_gradeLength;
     v.designSpeedKmh = g_speed; v.bankRunoffM = g_bankRunoff; v.bankRunoffOnTangent = g_bankTan; v.bankAutoTransition = g_bankAutoTrans;
     v.cutSlope = g_cutSlope; v.fillSlope = g_fillSlope; v.slopeReachM = g_slopeReach; v.padMaxEdgeM = g_padMaxEdge;
@@ -9536,7 +9592,8 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             sv.followHolding = g_followState == kFollowOn && contour::Following(GetTickCount64());
             if (auto s = contour::active.load()) {
                 sv.followWait=s->GraceSeconds();
-                if (s->excavator) sv.followMode = s->Status();
+                if (s->blade == contour::Blade::Game) { sv.followMode = "HOLD GRADE"; sv.followHolding = true; }
+                else if (s->excavator) sv.followMode = s->Status();
                 else if (s->mode == contour::Mode::Guidance) sv.followMode = "GUIDANCE ONLY";
                 else if (s->mode == contour::Mode::Elevation) sv.followMode = "LIFT ONLY";
             }
@@ -9871,12 +9928,22 @@ static void CaptureBladeWarning(evidence::Object& out,const contour::Session& s,
     out.Add("blade_warning",blade);
 }
 
+static void AddBladeOwner(evidence::Object& out, const contour::Session& s) {
+    if (!s.sharesHold) return;
+    const auto blade = s.blade.load();
+    out.Add("blade_owner",blade == contour::Blade::Game ? "hold grade" : blade == contour::Blade::Idle ? "released" : "s&d")
+        .Add("hold_handovers",s.handovers.load()).Add("hold_returns",s.returns.load()).Add("hold_refusals",s.refusals.load())
+        .Add("hold_offset_m",s.gameOffset);
+    if (const float gap = s.holdGap; std::isfinite(gap)) out.Add("hold_surface_gap_m",gap);
+    if (const float gap = s.roadGap; std::isfinite(gap)) out.Add("road_gap_m",gap);
+}
 static void CapturePlaytest() {
     session::Timer timer{session::costs.capture};
     using evidence::Object;
     Object settings, bindings, snapshot;
     settings.Add("pad max edge m", g_padMaxEdge).Add("blades follow curves", g_contourEnabled)
         .Add("excavator limiter",contour::LimiterName()).Add("coverage wait s", contour::coverageWaitMs / 1000.).Add("off plane tolerance m", g_offPlaneTol)
+        .Add("hold grade handover cm", std::round(contour::holdHandover * 100))
         .Add("bank percent", g_bankPct).Add("bank max percent", g_eMax).Add("design speed kmh", g_speed)
         .Add("grade radius m", g_gradeRadius).Add("grade length m", g_gradeLength)
         .Add("bank runoff m", g_bankRunoff).Add("bank runoff on tangent", g_bankTan)
@@ -9927,6 +9994,7 @@ static void CapturePlaytest() {
             .Add("edge_width_m",s->edgeWidth).Add("lift_reads",s->liftReads.load()).Add("cross_reads",s->crossReads.load())
             .Add("updates", s->updates.load()).Add("tip_misses", s->tipMisses.load())
             .Add("recovered", s->recovered.load());
+        AddBladeOwner(tracking,*s);
         if (s->driver==contour::Driver::Loader) loader_height::Record(tracking,*s);
         if (s->excavator) {
             tracking.Add("bucket_state",s->Status()).Add("limited_steps",s->limitReads.load())
@@ -10708,6 +10776,7 @@ static void DebugFrame() {
                 .Add("working_offset_m",t->run->workingOffset).Add("target_element",g_trackingElement);
             if (t->driver == contour::Driver::Dozer)
                 sample.Add("lift_input",t->inputLift.load()).Add("tilt_input",t->inputTilt.load());
+            AddBladeOwner(sample,*t);
             if (t->driver == contour::Driver::Excavator)
                 sample.Add("boom_input",t->inputLift.load()).Add("boom_output",t->boomOutput.load());
             if (t->HasSample()) {
@@ -11106,6 +11175,11 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                             (unsigned long long)s->updates.load(), s->lift.load(), s->tilt.load(), g_editor.project.pads.size(),
                             s->run->tipAllowance,s->tipMisses.load(),s->recovered.load(),TrackingMachine().c_str(),
                             grade_profile::Label(s->mode),(unsigned long long)s->liftReads.load(),(unsigned long long)s->crossReads.load());
+                if (auto s = contour::active.load(); s && s->sharesHold)
+                    SupportLog(g_f8Log,"S&D and Hold Grade F8: blade=%s handovers=%u returns=%u refused=%u limit=%.2f game gap=%+.3f road gap=%+.3f locked offset=%+.3f game offset=%+.3f",
+                            s->blade == contour::Blade::Game ? "hold" : s->blade == contour::Blade::Idle ? "released" : "s&d",
+                            s->handovers.load(),s->returns.load(),s->refusals.load(),contour::holdHandover.load(),s->holdGap.load(),
+                            s->roadGap.load(),s->gameOffset,worlddepth::MachineGradeOffset(s->run->machine,dtg::g_b));
                 trial::Edge edge{};
                 trial::Errors errors{};
                 const auto m = contour::Vehicle(site);
@@ -11434,16 +11508,20 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
             const uint64_t nowMs = GetTickCount64();
             const bool followOn = g_followState == kFollowOn && contour::Following(nowMs);
             const auto tracking = contour::active.load();
+            const bool gameHold = g_machine && contour::Holding(g_machine);
+            const bool sharing = tracking && tracking->sharesHold && gameHold;
+            const bool gameBlade = sharing && tracking->blade == contour::Blade::Game;
             const auto blade=tracking ? tracking->bladeWarning.latest.load() : blade_warning::Reading{};
             const bool offPlane = followOn && tracking && tracking->OffPlane(nowMs,blade);
             const bool settling = followOn && blade.Settling(nowMs);
-            const ImU32 dotCol = !followOn || settling ? IM_COL32(215, 125, 25, 255)
+            const ImU32 dotCol = gameBlade ? IM_COL32(40, 145, 55, 255) : !followOn || settling ? IM_COL32(215, 125, 25, 255)
                                : offPlane  ? kRed
                                            : IM_COL32(40, 145, 55, 255);
             char waitText[40];
             const double remaining=tracking ? tracking->GraceSeconds() : 0;
             snprintf(waitText,sizeof waitText,"WAIT %.1f s",std::ceil(remaining*10)/10);
             const char* stateTxt = !solo && !g_follow ? "SOLO ONLY" : !g_follow || g_followState != kFollowOn ? "OFF" :
+                                   gameBlade ? "HOLD GRADE" :
                                    tracking && tracking->excavator ? tracking->Status() :
                                    tracking && tracking->loader.follow.enabled ?
                                        (followOn && tracking->loader.follow.ready ? "FOLLOW" : "WAIT") :
@@ -11501,7 +11579,20 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                 auto caption = l10n::Caption(value, fMonoBold);
                 Row(dl, label, caption.text, kInk, fBold, caption.font);
             };
-            if (g_machine) statusRow("GAME HOLD", contour::Holding(g_machine) ? "ON" : "OFF");
+            if (g_machine) statusRow("GAME HOLD", gameHold ? "ON" : "OFF");
+            if (sharing) {
+                statusRow("BLADE CONTROL", gameBlade ? "Hold Grade" : tracking->blade == contour::Blade::Idle ? "Released" : "S&D tracking");
+                if (gameBlade && std::isfinite(tracking->roadGap.load()) &&
+                    std::abs(tracking->roadGap.load()) > contour::holdHandover.load())
+                    SlipNote("S&D road out of reach. Hold Grade keeps the blade.");
+            } else if (tracking && tracking->refusals && remaining > 0) SlipNote(HoldReleasedText());
+            if (tracking && tracking->sharesHold && tracking->gameOffset != 0) {
+                char offset[48];
+                snprintf(offset,sizeof offset,"%+.2f %s",readout::Length(tracking->gameOffset),readout::Unit());
+                statusRow("GRADE OFFSET",offset);
+            }
+            if (sharing && !tracking->onPass && std::abs(worlddepth::MachineGradeOffset(g_machine,dtg::g_b) - tracking->gameOffset) > .0005)
+                SlipNote("Grade offset changed. Turn tracking off and on to use it.");
             if (tracking && tracking->mode == contour::Mode::Guidance &&
                 vehicle_wizard::ui.machine == g_machine && vehicle_wizard::ui.model.id == "excavator" &&
                 vehicle_wizard::ui.model.revision == "stock")

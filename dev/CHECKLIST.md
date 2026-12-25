@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-146 scenarios cover 84 map event names, 106 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+147 scenarios cover 84 map event names, 107 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -725,6 +725,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **UI and guide capture** Show From files, Declared width and Standard tracking, then the file midpoint before recording. Compare the attachment and edge after a swap and detach.
 - **Actions and defaults** `calibrate vehicle = Ctrl+F5`, `vehicle zip folder (empty)`
 
+### Hold Grade and S&D tracking together
+
+[`machine.holdshare`](checklist/field.toml) · [Hold Grade and S&D tracking together](../docs/GUIDE.md#hold-grade-and-sd-tracking-together) · [contour_control_test](../mod/tests/contour_control_test.cpp), [settings_spec_test](../mod/tests/settings_spec_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp), [standalone_smoke](../mod/tests/standalone_smoke.cpp)
+
+- **Try** Player only, in the stock dozer on a clear disposable solo site. Plant game stakes beside an S&D road with surfaces a few centimetres apart at one edge and over 50 cm apart at another. Try Hold Grade alone and Ctrl+T alone first. Then turn both on and drive off and back over each edge at the 15 cm default. Repeat the close edge with Handover Off. Try a hand on the lever, Ctrl+T off near and far from the game surface, Hold Grade off, a grade offset with and without a pass, and Esc. Stop on unexpected motion.
+- **Expect** Each control alone behaves as before. With both on, S&D has the blade on its road. Past the close edge Hold Grade takes over without a jump and S&D resumes on return. Past the far edge, or with Handover Off, Hold Grade is released with a warning and the blade stays put. Manual input releases S&D. Turning tracking off keeps Hold Grade within the limit. Beyond it or with Handover Off, Hold Grade is released with the same warning and the blade stays put. If Hold Grade already has the blade it carries on. Turning Hold Grade off leaves S&D on. The key, slip and map button agree. The World road matches the cut with the offset applied once, and a pass replaces it. Note whether the lift feels faster than with S&D alone.
+- **UI and guide capture** Keep the blade, GAME HOLD, BLADE CONTROL and the state on the slip visible through each handover. Take F8 after each one and compare the S&D and Hold Grade line.
+- **Actions and defaults** `ToggleFollowCurves`, `hold grade handover cm = 15`
+
 ### Inspect and sample a tool
 
 [`machine.inspect`](checklist/field.toml) · [Machine Inspector](../docs/GUIDE.md#machine-inspector) · [machine_inspector_test](../mod/tests/machine_inspector_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
@@ -738,7 +747,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`machine.interrupt`](checklist/field.toml) · [S&D Contour Tracking (`Ctrl+T`)](../docs/GUIDE.md#sd-contour-tracking-ctrlt) · [contour_control_test](../mod/tests/contour_control_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** Player only, on a clear disposable solo site. Review separate trials of Esc and resume while armed and during WAIT, a parked seat change, manual input and Game Hold Grade takeover. Start each freshly armed with Game Hold off. Stop on unexpected motion.
+- **Try** Player only, on a clear disposable solo site. Review separate trials of Esc and resume while armed and during WAIT, a parked seat change, manual input and Game Hold Grade takeover. Use a machine other than the stock dozer for the takeover. Start each freshly armed with Game Hold off. Stop on unexpected motion.
 - **Expect** Each interruption releases S&D control. Resuming, returning to the seat or regaining coverage cannot rearm it. Distinguish native Hold Grade movement from S&D output.
 - **UI and guide capture** Keep the blade, target, ON or WAIT, Game Hold state and subsequent OFF visible through each transition.
 - **Actions and defaults** `ToggleFollowCurves`, `follow curves = Ctrl+T`, `blades follow curves = on`

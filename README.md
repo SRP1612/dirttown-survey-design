@@ -72,7 +72,7 @@ Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check 
 
 Open **Map > Keys F1 > Change keys**. [First-run migration](docs/GUIDE.md#upgrade-from-0933) moves six old shortcuts off excavator controls when the new bindings are free. Older settings may keep **Numpad .** for the key card and **Numpad +** for tracking. The defaults are **Ctrl+End** and **Ctrl+T**.
 
-- Use Dirt Town’s **Hold Grade** for wooden stakes. For [experimental solo tracking](docs/GUIDE.md#sd-contour-tracking-ctrlt), select an S&D road and release Hold Grade. The blade can move immediately. A [pass plan](docs/GUIDE.md#deep-cuts-in-steps) sets a temporary target across the road and its joined surfaces.
+- Use Dirt Town’s **Hold Grade** for wooden stakes. For [experimental solo tracking](docs/GUIDE.md#sd-contour-tracking-ctrlt), select an S&D road and release Hold Grade. The stock dozer can [keep both on](docs/GUIDE.md#hold-grade-and-sd-tracking-together). The blade can move immediately. A [pass plan](docs/GUIDE.md#deep-cuts-in-steps) sets a temporary target across the road and its joined surfaces.
 - The [stock digging bucket](docs/GUIDE.md#excavator-buckets) brakes cutting inputs near the target. If you swing back **BELOW GRADE**, raise the boom manually. Supported fixed buckets can also follow grade. [Tool calibration](docs/GUIDE.md#calibrate-a-vehicle-or-attachment) is optional.
 
 ## Report a bug

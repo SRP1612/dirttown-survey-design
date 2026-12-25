@@ -2383,7 +2383,7 @@ inline SettingText SettingCaption(const settings_spec::SettingMeta& spec) {
         {SettingHalfWidth, SettingHalfWidthTip}, {SettingRoadCurves, SettingRoadCurvesTip},
         {SettingRadius, SettingRadiusTip}, {SettingSpacing, SettingSpacingTip},
         {SettingTracking, SettingTrackingTip}, {SettingLimiter, SettingLimiterTip},
-        {SettingCoverageWait, SettingCoverageWaitTip}, {SettingOffPlane, SettingOffPlaneTip}, {SettingBank, SettingBankTip},
+        {SettingCoverageWait, SettingCoverageWaitTip}, {SettingOffPlane, SettingOffPlaneTip}, {SettingHandover, SettingHandoverTip}, {SettingBank, SettingBankTip},
         {SettingMaxBank, SettingMaxBankTip}, {SettingSpeed, SettingSpeedTip},
         {SettingGradeRadius, SettingGradeRadiusTip}, {SettingGradeLength, SettingGradeLengthTip},
         {SettingSmoothBank, SettingSmoothBankTip}, {SettingRunoff, SettingRunoffTip},
@@ -2423,6 +2423,8 @@ inline l10n::Line SettingChoice(const char* key, const char* value, bool preview
     auto* face = ImGui::GetFont();
     if (!std::strcmp(key, "volume units") && !std::strcmp(value, "auto"))
         return preview ? Format(MapAuto, face, {readout::standard ? "yd3" : "m3"}) : Format(MapAutomatic, face);
+    if (!std::strcmp(key, "hold grade handover cm"))
+        return !std::strcmp(value, "off") ? Format(MapOff, face) : Line{std::string(value) + " cm", face};
     if (!std::strcmp(key, "design vehicle"))
         for (const auto& msg : {LayerHaul, LayerDump, LayerLoader, LayerExcavator, LayerPickup, LayerDozer})
             if (!std::strcmp(value, msg.text[0])) return Format(msg, face);

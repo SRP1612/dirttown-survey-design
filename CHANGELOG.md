@@ -6,6 +6,7 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 
 ## Next update (Unreleased)
 
+- **Hold Grade and S&D tracking together (experimental).** In the stock dozer, solo, S&D can move the blade on its road and Dirt Town's Hold Grade everywhere else. The slip shows which one has the blade. **Hold Grade handover** in **Settings > Tracking & Bucket Limiter** sets how close the surfaces must be, from 5 to 50 cm or Off. It also applies when you turn tracking off, so Hold Grade is released if its surface is out of reach. The default is 15. Tested in simulation only.
 - **Preview every bake.** **Ctrl+Num6** and **Bake bank** now open the Pads preview instead of planting straight away. Check the area, colour and stake count, then choose **Confirm bake**. **Bake road** is also on the wheel's second page.
 - **How baking works.** The Pads menu explains preview, planting and checking in four steps, in English and Simplified Chinese.
 - **Add a point where you stand.** Press **Alt+P** on foot to add to the road or pad you edited last.

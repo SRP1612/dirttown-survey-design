@@ -159,7 +159,7 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 
 ## In the cab
 
-For [experimental solo tracking](GUIDE.md#sd-contour-tracking-ctrlt), enable **Road curves** in **Roads & Curves** and **S&D tracking** in **Tracking & Bucket Limiter**. Select an S&D road. From a [linked pad](GUIDE.md#join-a-road-to-a-pad), choose the approach in Properties, for example **Select R01 (joined)**. Release game Hold Grade before pressing **Ctrl+T**. Press again to disarm and check **OFF** before pausing or leaving the seat.
+For [experimental solo tracking](GUIDE.md#sd-contour-tracking-ctrlt), enable **Road curves** in **Roads & Curves** and **S&D tracking** in **Tracking & Bucket Limiter**. Select an S&D road. From a [linked pad](GUIDE.md#join-a-road-to-a-pad), choose the approach in Properties, for example **Select R01 (joined)**. Release game Hold Grade before pressing **Ctrl+T**, except in the stock dozer, where [both can stay on](GUIDE.md#hold-grade-and-sd-tracking-together). Press again to disarm and check **OFF** before pausing or leaving the seat.
 
 - **Blade.** Stop with the midpoint on the surface before arming. The blade can move immediately. **ON** controls lift and tilt. **LIFT** controls elevation only. **GUIDE** leaves you in manual control.
 - **Passes.** The cyan grid shows the active target for tracking and bucket braking. The map and quantities use finished grade. Disarm before changing passes.
