@@ -8731,7 +8731,7 @@ static std::string SaveBinding(const std::string& name, const std::string& value
 }
 
 // Hosts retain old defaults in the INI. Check each upgrade once so players can rebind afterwards.
-struct OldShortcut { const char *name, *oldKey; };
+struct OldShortcut { const char *name, *oldKey; bool clearOnConflict = false; };
 static void MoveDefaultKeys(const std::string& root, const char* marker, std::initializer_list<OldShortcut> changes) {
     if (root.empty() || !ml->SetSetting) return;
     const auto mark = root + "\\" + marker;
@@ -8741,10 +8741,14 @@ static void MoveDefaultKeys(const std::string& root, const char* marker, std::in
         if (keybind::Compact(SettingStr(name)) != keybind::Compact(change.oldKey)) continue;
         const auto spec = mapview::BindingSpec(name);
         if (!spec) continue;
-        const auto next = keybind::Parse(spec->defaultKey).Text(true);
+        auto next = keybind::Parse(spec->defaultKey).Text(true);
         if (auto problem = BindingError(name, next); !problem.empty()) {
-            ml->Log(MOD, "%s: kept %s. %s", name, change.oldKey, problem.c_str());
-            continue;
+            if (!change.clearOnConflict) {
+                ml->Log(MOD, "%s: kept %s. %s", name, change.oldKey, problem.c_str());
+                continue;
+            }
+            ml->Log(MOD, "%s: cannot use %s. %s", name, next.c_str(), problem.c_str());
+            next = "none";
         }
         if (ml->SetSetting(MOD, name, next.c_str()) != 1) {
             ml->Log(MOD, "%s: could not save %s. Retrying next launch.", name, next.c_str());
@@ -8756,6 +8760,14 @@ static void MoveDefaultKeys(const std::string& root, const char* marker, std::in
         fputs("Checked old shortcuts. Use Map > Keys F1 > Change keys to rebind.\n", f);
         fclose(f);
     }
+}
+
+// Dirt Town opens the coupler on Alt+Y. Leave the limiter unbound if Alt+F7 is taken.
+// Builds with "add point here" check both keys once under point_limiter_keys_moved.txt. Honour that
+// marker but never write it, or a later beta would leave "add point here" on its old Alt+P.
+static void MoveLimiterKey(const std::string& root) {
+    if (GetFileAttributesW(W(root + "\\point_limiter_keys_moved.txt").c_str()) != INVALID_FILE_ATTRIBUTES) return;
+    MoveDefaultKeys(root, "limiter_key_moved.txt", {{"cycle limiter","Alt+Y",true}});
 }
 
 // Dirt Town still reads excavator hydraulics when Ctrl is held.
@@ -10623,6 +10635,7 @@ static void OnFrame(uintptr_t site) {
     static bool keysChecked = false;
     if (!keysChecked) {
         keysChecked = true;
+        MoveLimiterKey(DataRoot());
         MoveExcavatorKeys(DataRoot());
         MoveSlipKey(DataRoot());
         std::string buttons;

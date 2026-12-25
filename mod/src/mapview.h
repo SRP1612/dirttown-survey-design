@@ -3379,7 +3379,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "independent design", "Ctrl+F6", "switch design source (solo)"},
     {"", "follow curves", "Ctrl+T", "S&D contour tracking"},
     {"", "toggle limiter", "Alt+T", "bucket limiter on / off"},
-    {"", "cycle limiter", "Alt+Y", "cycle bucket limiter mode"},
+    {"", "cycle limiter", "Alt+F7", "cycle bucket limiter mode"},
     {"", "choose machine", "Alt+V", "choose a machine (solo)"},
     {"", "cycle machine forward", "Alt+PgDn", "next machine (solo)"},
     {"", "cycle machine backward", "Alt+PgUp", "previous machine (solo)"},

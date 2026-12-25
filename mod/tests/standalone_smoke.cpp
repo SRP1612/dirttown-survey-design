@@ -90,6 +90,7 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(api.Setting("survey_design", "minimap lines", setting, sizeof setting) && !strcmp(setting, "on"));
     CHECK(api.KeyName("survey_design", "cycle slip", setting, sizeof setting) && !strcmp(setting, "Ctrl+Shift+Home"));
     CHECK(api.KeyName("survey_design", "show map", setting, sizeof setting) && !strcmp(setting, "Alt+M"));
+    CHECK(api.KeyName("survey_design", "cycle limiter", setting, sizeof setting) && !strcmp(setting, "Alt+F7"));
     CHECK(!api.KeyName("survey_design", "area survey", setting, sizeof setting) && !*setting);
     CHECK(api.Setting("survey_design", "language", setting, sizeof setting) && !strcmp(setting, "en"));
     CHECK(api.SetSetting("survey_design", "language", "zh-CN") == 1);
