@@ -16,8 +16,9 @@ static ULONGLONG FixtureTick() { return frozenTick ? frozenTick : GetTickCount64
 #undef Encode
 namespace independent {
 static thread_local unsigned fixtureProjectEncodeCalls = 0;
+static thread_local unsigned failEncodeCall = 0;
 inline std::string Encode(const Project& project) {
-    ++fixtureProjectEncodeCalls;
+    if (++fixtureProjectEncodeCalls == failEncodeCall) return {};
     return EncodeProjectFixtureBytes(project);
 }
 }
@@ -778,6 +779,12 @@ static void PreviewUpgrade() {
     Select(Choice::Points);
     Check(g_independent && g_projectVersion == 3 && Read(path) == v3 && !HasBackup(path, 4, v3),
           "selecting a v3 project leaves its bytes alone");
+    Event unchanged{Event::NameColour};
+    unchanged.area = 0; unchanged.elementId = 1; unchanged.name = "North haul";
+    Check(!ProjectEdit(unchanged) && strstr(g_hud.msg, "No change.") &&
+          g_projectVersion == 3 && Read(path) == v3 && g_projectBytes == v3 &&
+          !HasBackup(path, 4, v3) && g_editor.undo.empty(),
+          "no-op on v3 leaves version, bytes and history intact");
     const auto ninth = Add(8, 55, 88);
     auto lock = CreateFileW(W(path).c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     Check(lock != INVALID_HANDLE_VALUE, "fixture acquired an exclusive handle");
@@ -965,6 +972,13 @@ static void ProjectEditWrites() {
     Check(edit(rename, 2, false) && strstr(g_hud.msg, "No change.") && Read(path) == raw &&
           g_projectBytes == raw && g_editor.undo.empty(), "no-op preserves noncanonical loaded bytes and history");
     rename.name = "After";
+    independent::failEncodeCall = 2;
+    const bool failedEncode = edit(rename, 2, false);
+    independent::failEncodeCall = 0;
+    Check(failedEncode && strstr(g_hud.msg, "Could not encode") && Read(path) == raw &&
+          g_projectBytes == raw && g_editor.undo.empty() && g_editor.redo.empty() &&
+          independent::Encode(g_editor.project) == before && !Exists(path + ".tmp"),
+          "failed candidate encoding keeps loaded bytes and history and does not retry encoding");
     Check(edit(rename, 2, true) && Read(path) == after && g_projectBytes == after && g_editor.undo.size() == 1,
           "ordinary edit encodes twice and persists the canonical bytes");
     Check(edit(Event{Event::Undo}, 1, true) && Read(path) == before && g_projectBytes == before &&
