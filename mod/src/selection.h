@@ -1,6 +1,6 @@
 // selection.h - the map's multiple selection and batch edits (pure logic, no game, no ImGui).
 //
-// A stick is named by (area, id): its colour 0-7 and the game's stick id, unique within one save (INTERFACES.md
+// A stick is named by (area, id): its native colour or project slot and its stick id (INTERFACES.md
 // section 1). Indices (Design order, P::idx) shift after a rebuild or a road re-sort and are only hints.
 //
 //     selection::Toggle(multi, ref);                    // Ctrl+click
@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <cstdint>
 #include <string>
+#include <unordered_set>
 #include <vector>
 #include "gap.h"
 #include "stakeout.h"
@@ -30,6 +31,24 @@ struct StickRef {
     bool operator==(const StickRef& o) const { return area == o.area && id == o.id; }
     bool operator!=(const StickRef& o) const { return !(*this == o); }
 };
+
+struct StickRefHash {
+    size_t operator()(const StickRef& r) const {
+        const uint64_t key = (uint64_t(uint32_t(r.area)) << 32) | r.id;
+        return std::hash<uint64_t>{}(key);
+    }
+};
+using RefSet = std::unordered_set<StickRef, StickRefHash>;
+
+// Membership only. The vector still owns the pick order.
+inline RefSet Index(const std::vector<StickRef>& refs) {
+    RefSet index;
+    if (!refs.empty()) {
+        index.reserve(refs.size());
+        index.insert(refs.begin(), refs.end());
+    }
+    return index;
+}
 
 inline bool Has(const std::vector<StickRef>& v, const StickRef& r) { return std::find(v.begin(), v.end(), r) != v.end(); }
 // Ctrl+click: add the stick, or take it out when it is in. True when it was added.
@@ -56,17 +75,17 @@ inline bool RefAt(const stake::Design& d, size_t i, StickRef* out) {
 inline size_t Pick(const stake::Design& d, double x0, double z0, double x1, double z1, std::vector<StickRef>* out, const slots::Mask& locked = {}) {
     if (x0 > x1) std::swap(x0, x1);
     if (z0 > z1) std::swap(z0, z1);
-    size_t n = 0;
+    auto picked = Index(*out);
+    const size_t before = out->size();
     for (const auto& ft : d.f) {
         if (!Selectable(ft) || locked.Has(ft.area)) continue;
         for (const auto& q : ft.pts) {
             if (!q.id || q.x < x0 || q.x > x1 || q.z < z0 || q.z > z1) continue;
-            const size_t before = out->size();
-            Add(*out, {ft.area, q.id});
-            n += out->size() - before;
+            const StickRef ref{ft.area, q.id};
+            if (picked.insert(ref).second) out->push_back(ref);
         }
     }
-    return n;
+    return out->size() - before;
 }
 
 // a ref found in the design
@@ -77,29 +96,37 @@ struct Found {
 };
 // the refs that are in the design, in Design order (a ref whose stick is gone is left out)
 inline std::vector<Found> Resolve(const stake::Design& d, const std::vector<StickRef>& refs) {
-    std::vector<Found> out; size_t stake = 0;
+    std::vector<Found> out;
+    if (refs.empty()) return out;
+    const bool indexed = refs.size() > 4;
+    const RefSet index = indexed ? Index(refs) : RefSet{};
+    size_t stake = 0;
     for (size_t fi = 0; fi < d.f.size(); fi++) {
-        for (size_t pi = 0; pi < d.f[fi].pts.size(); pi++, stake++) {
-            const stake::P& q = d.f[fi].pts[pi];
-            if (!Selectable(d.f[fi]) || !q.id || !Has(refs, {d.f[fi].area, q.id})) continue;
-            out.push_back({{d.f[fi].area, q.id}, fi, pi, stake, q.idx, q.x, q.z, q.y});
+        const auto& ft = d.f[fi];
+        if (!Selectable(ft)) { stake += ft.pts.size(); continue; }
+        for (size_t pi = 0; pi < ft.pts.size(); pi++, stake++) {
+            const auto& q = ft.pts[pi];
+            const StickRef ref{ft.area, q.id};
+            if (!q.id || !(indexed ? index.contains(ref) : Has(refs, ref))) continue;
+            out.push_back({ref, fi, pi, stake, q.idx, q.x, q.z, q.y});
         }
     }
     return out;
 }
 // drop refs whose stick is gone. Returns how many.
 inline size_t Prune(std::vector<StickRef>& v, const stake::Design& d) {
-    size_t gone = 0;
-    for (size_t i = v.size(); i-- > 0;) {
-        bool there = false;
-        for (const auto& ft : d.f) {
-            if (!Selectable(ft) || ft.area != v[i].area) continue;
-            for (const auto& q : ft.pts) if (q.id == v[i].id) { there = true; break; }
-            if (there) break;
+    if (v.empty()) return 0;
+    auto missing = Index(v);
+    slots::Mask areas;
+    for (const auto& ref : v) areas.Set(ref.area);
+    for (const auto& ft : d.f) {
+        if (!Selectable(ft) || !areas.Has(ft.area)) continue;
+        for (const auto& q : ft.pts) {
+            missing.erase({ft.area, q.id});
+            if (missing.empty()) return 0;
         }
-        if (!there) { v.erase(v.begin() + std::ptrdiff_t(i)); gone++; }
     }
-    return gone;
+    return std::erase_if(v, [&](const StickRef& ref) { return missing.contains(ref); });
 }
 inline slots::Mask Colours(const std::vector<Found>& f) {
     slots::Mask selected;

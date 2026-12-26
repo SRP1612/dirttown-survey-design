@@ -604,7 +604,7 @@ inline bool AllowedInView(MapEvent::Kind kind) {
 // a stick held in edit mode; found again each frame by feature name, id and place, as the design may be rebuilt
 struct StickDrag {
     bool on = false, moved = false, dead = false;        // held; past the threshold; cancelled, waiting for release
-    std::string name; uint32_t id = 0;                   // its feature and the game's id
+    std::string name; StickRef ref;                     // feature name also distinguishes imported lines
     double x = 0, z = 0;                                 // where it was
     double offX = 0, offZ = 0;                           // stick minus cursor at the press, so it does not jump
     bool many = false;                                   // part of a multiple selection: the whole selection moves by the same offset
@@ -1244,9 +1244,9 @@ inline int FindStick(const stake::Design* d, const StickDrag& h) {
     if (!d) return -1;
     int idx = 0;
     for (auto& ft : d->f) {
-        const bool named = ft.name == h.name;
+        if (ft.area != h.ref.area || ft.name != h.name) { idx += int(ft.pts.size()); continue; }
         for (auto& q : ft.pts) {
-            if (named && q.id == h.id && std::fabs(q.x - h.x) < 0.01 && std::fabs(q.z - h.z) < 0.01) return idx;
+            if (q.id == h.ref.id && std::fabs(q.x - h.x) < 0.01 && std::fabs(q.z - h.z) < 0.01) return idx;
             idx++;
         }
     }
@@ -1366,12 +1366,30 @@ inline void UpdateGround(MapState& st, const MapInput& in, const Box& view, doub
 inline bool Slopes(const MapInput& in) { return (in.cutSlope > 0 || in.fillSlope > 0) && in.slopeReach > 0; }
 inline const stake::Design* Proposed(const MapInput& in) { return in.surface ? in.surface : in.design; }
 
+// The grid and the readout use the same inputs during one Draw. Hash a
+// distinct proposed surface only if one of them needs it.
+struct FrameSurfaceHashes {
+    const MapInput& in;
+    const uint64_t design;
+    std::optional<uint64_t> distinctSurface;
+
+    explicit FrameSurfaceHashes(const MapInput& input)
+        : in(input), design(in.design ? Hash(*in.design, in.roadHalf) : 0) {}
+
+    uint64_t ProposedHash() {
+        if (!in.surface || in.surface == in.design) return design;
+        if (!distinctSurface) distinctSurface = Hash(*in.surface, in.roadHalf);
+        return *distinctSurface;
+    }
+};
+
 // the proposed surface (st.surf) up to date with the input; returns its hash (0: no design)
-inline uint64_t SyncSurf(MapState& st, const MapInput& in) {
+inline uint64_t SyncSurf(MapState& st, FrameSurfaceHashes& hashes) {
+    const auto& in = hashes.in;
     const stake::Design* sd = Proposed(in);
     if (!sd) { st.surfHash = 0; return 0; }
     const bool slopes = Slopes(in);
-    uint64_t sh = Hash(*sd, in.roadHalf) ^ (in.surfaceSig * 0x9E3779B97F4A7C15ull);
+    uint64_t sh = hashes.ProposedHash() ^ (in.surfaceSig * 0x9E3779B97F4A7C15ull);
     {
         auto mix = [&](double v) { const unsigned char* p = (const unsigned char*)&v; for (size_t i = 0; i < sizeof v; i++) { sh ^= p[i]; sh *= 1099511628211ull; } };
         mix(slopes ? in.cutSlope : 0); mix(slopes ? in.fillSlope : 0); mix(slopes ? in.slopeReach : 0); mix(in.exact ? 1 : 0);
@@ -1388,7 +1406,8 @@ inline uint64_t SyncSurf(MapState& st, const MapInput& in) {
     return sh;
 }
 
-inline void UpdateDesign(MapState& st, const MapInput& in, const Box& view, double span, bool fine = false) {
+inline void UpdateDesign(MapState& st, FrameSurfaceHashes& hashes, const Box& view, double span, bool fine = false) {
+    const auto& in = hashes.in;
     const stake::Design* sd = Proposed(in);
     const bool slopes = Slopes(in);
     const double reach = slopes ? in.slopeReach : 0;
@@ -1400,7 +1419,7 @@ inline void UpdateDesign(MapState& st, const MapInput& in, const Box& view, doub
         st.design = st.designNext = Grid(); st.fgSegs.clear(); st.cfSegs.clear(); st.designHash = st.designNextHash = 0;
         return;
     }
-    const uint64_t sh = SyncSurf(st, in);
+    const uint64_t sh = SyncSurf(st, hashes);
     const uint64_t h = slopes ? sh ^ (st.groundGen * 0xC2B2AE3D27D4EB4Full + 1) : sh;   // slopes daylight on the ground: redo when it changes
     const double cell = fine ? NiceCell(span / 400 * map_perf::CellScale(st.detail), 0.125) : NiceCell(span / 200 * map_perf::CellScale(st.detail), 0.25);
     const bool filling = st.designNext.w != 0;
@@ -1608,6 +1627,58 @@ inline bool SampleGround(const MapState& st, const MapInput& in, bool orig, doub
         return true;
     }
     return st.ground.At(x, z, g);
+}
+
+template<class Ground, class Emit>
+inline void ForVisibleBankEdges(const bank::Surface& road, double width, const Proj& p,
+                                const ImVec2& a, const ImVec2& b, double ppm, float scale, Ground sample, Emit emit) {
+    const double lo = road.roadStart, hi = road.roadEnd;
+    if (!(hi > lo)) return;
+    const int n = std::clamp(int((hi - lo) * ppm / (4 * scale)), 2, 4000);
+    struct End {
+        bank::Edge edge;
+        ImVec2 screen;
+        double dy = NAN;
+        bool sampled = false;
+    };
+    auto delta = [&](End& end) {
+        if (!end.sampled) {
+            double ground = NAN;
+            if (sample(end.edge.x, end.edge.z, &ground)) end.dy = ground - end.edge.y;
+            end.sampled = true;
+        }
+        return end.dy;
+    };
+    auto line = [&](End& prev, End& next, float bankFraction) {
+        // Keep the original endpoint samples even when the segment crosses
+        // the viewport with neither endpoint inside. Reuse a shared endpoint.
+        const double from = delta(prev), to = delta(next);
+        emit(prev.screen, next.screen, (from + to) * 0.5, bankFraction);
+    };
+    End pl{}, pr{};
+    bool have = false;
+    for (int i = 0; i <= n; ++i) {
+        const double station = lo + (hi - lo) * i / n;
+        bank::Edge l, r;
+        double cross;
+        if (!bank::Edges(road, station, bank::WidthAt(road, station, width) * 0.5, &l, &r, &cross)) {
+            have = false;
+            continue;
+        }
+        End left{l, p(l.x, l.z)}, right{r, p(r.x, r.z)};
+        if (have) {
+            const bool seesLeft = !Outside(pl.screen, left.screen, a, b);
+            const bool seesRight = !Outside(pr.screen, right.screen, a, b);
+            if (seesLeft || seesRight) {
+                double full = 0;
+                bank::Cross(road, station, &full);
+                const float fraction = float(full > 0 ? std::min(1.0, std::fabs(cross) / full) : 0);
+                if (seesLeft) line(pl, left, fraction);
+                if (seesRight) line(pr, right, fraction);
+            }
+        }
+        pl = left; pr = right; have = true;
+    }
 }
 
 inline void DrawTintSmooth(ImDrawList* dl, const MapState& st, const MapInput& in, bool orig, const Proj& P, const ImVec2& a, const ImVec2& b, int quadCap) {
@@ -7919,7 +7990,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         const double span = std::max(view.x1 - view.x0, view.z1 - view.z0);
 
         // ---- caches
-        const map_perf::Key key{in.surfaceSig, in.design ? Hash(*in.design, in.roadHalf) : 0, st.groundGen,
+        FrameSurfaceHashes hashes(in);
+        const map_perf::Key key{in.surfaceSig, hashes.design, st.groundGen,
             uint64_t(st.contours) | (uint64_t(st.proposed) << 1) | (uint64_t(st.tint) << 2) | (uint64_t(st.cfContours) << 3),
             st.cx, st.cz, st.ppm, double(size.x), double(size.y), st.detail};
         if (st.cacheKeyValid && st.cacheKey != key) {
@@ -7939,7 +8011,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         st.timer.End(started, st.timer.ground);
         started = st.timer.Start();
         const bool fineDesign = bigLists && ((st.tint && st.shade != ShadeClassic) || st.cfContours);
-        if (!interacting && map_perf::NeedsDesign(st.proposed, st.tint || st.unfinished, st.cfContours)) UpdateDesign(st, in, view, span, fineDesign);
+        if (!interacting && map_perf::NeedsDesign(st.proposed, st.tint || st.unfinished, st.cfContours)) UpdateDesign(st, hashes, view, span, fineDesign);
         st.timer.End(started, st.timer.design);
         started = st.timer.Start();
         const double stepOf[5] = {AutoInterval(span), 0.5, 1, 2, 5};
@@ -7984,8 +8056,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         // zoom to a set of sticks (the panel's and the menu's ZOOM): applies from the next frame
         auto zoomTo = [&](const std::vector<StickRef>& refs) {
             double x0 = 1e300, x1 = -1e300, z0 = 1e300, z1 = -1e300; bool any = false;
+            const auto index = selection::Index(refs);
             if (in.design) for (auto& ft : in.design->f) for (auto& q : ft.pts)
-                if (selection::Has(refs, {ft.area, q.id})) { any = true; x0 = std::min(x0, q.x); x1 = std::max(x1, q.x); z0 = std::min(z0, q.z); z1 = std::max(z1, q.z); }
+                if (index.contains({ft.area, q.id})) { any = true; x0 = std::min(x0, q.x); x1 = std::max(x1, q.x); z0 = std::min(z0, q.z); z1 = std::max(z1, q.z); }
             if (!any) return;
             st.RememberView();
             st.cx = (x0 + x1) * 0.5; st.cz = (z0 + z1) * 0.5; st.follow = false;
@@ -8246,9 +8319,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (let) {
                     const bool add = st.box.Adds(boxTo);
                     if (st.box.moved && (!add || !pickedInBox.empty())) {
-                        st.multi.clear();
-                        if (add) st.multi = chosen;
-                        for (const auto& r : pickedInBox) selection::Add(st.multi, r);
+                        if (add) {
+                            st.multi = chosen;
+                            auto index = selection::Index(chosen);
+                            for (const auto& r : pickedInBox)
+                                if (index.insert(r).second) st.multi.push_back(r);
+                        } else st.multi = pickedInBox;
                         if (st.multi.size() < 2) st.multi.clear();
                         if (pickedInBox.empty()) st.events.push_back(MapEvent{MapEvent::Select});
                         else stickEvent(MapEvent::Select, stakeOf(pickedInBox.front()));
@@ -8278,7 +8354,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (in.design->At(size_t(hover), &fi, &pi)) {
                 const auto& ft = in.design->f[fi]; const stake::P& q = ft.pts[pi];
                 st.drag = StickDrag();
-                st.drag.on = true; st.drag.name = ft.name; st.drag.id = q.id; st.drag.x = q.x; st.drag.z = q.z;
+                st.drag.on = true; st.drag.name = ft.name; st.drag.ref = {ft.area, q.id}; st.drag.x = q.x; st.drag.z = q.z;
                 st.drag.offX = q.x - P.X(mouse.x); st.drag.offZ = q.z - P.Z(mouse.y);
                 st.drag.many = many && selection::Has(st.multi, {ft.area, q.id});      // a stick of the selection: all of it moves
                 if (ft.area >= 0 && (in.Locked(ft.area))) st.drag = StickDrag();   // a locked colour does not move
@@ -8626,29 +8702,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 for (size_t ai = 0; ai < in.banks->size() && ai < in.aligns->size(); ai++) {
                     if (mapOff((*in.aligns)[ai].area)) continue;   // hidden on the map (design manager)
                     const bank::Surface& bs = (*in.banks)[ai];
-                    {   // the road's edges along its whole length, straights and curves alike, each in its cut / fill
-                        const double lo = bs.roadStart, hi = bs.roadEnd;
-                        if (hi > lo) {
-                        const int n = std::clamp(int((hi - lo) * st.ppm / (4 * k)), 2, 4000);   // a point every few pixels
-                        ImVec2 pl, pr; double pdl = NAN, pdr = NAN; bool have = false;
-                        for (int i = 0; i <= n; i++) {
-                            const double s0 = lo + (hi - lo) * i / n;
-                            bank::Edge L, R; double q;
-                            if (!bank::Edges(bs, s0, bank::WidthAt(bs, s0, in.roadWidth) * 0.5, &L, &R, &q)) { have = false; continue; }
-                            double full = 0; bank::Cross(bs, s0, &full);
-                            const float f = float(full > 0 ? std::min(1.0, std::fabs(q) / full) : 0);   // thicker towards full bank
-                            double gl = NAN, gr = NAN;             // each edge in cut / fill (ground - design), as the game's grid
-                            const double dl0 = SampleGround(st, in, orig, L.x, L.z, &gl) ? gl - L.y : NAN;
-                            const double dr0 = SampleGround(st, in, orig, R.x, R.z, &gr) ? gr - R.y : NAN;
-                            const ImVec2 sl = P(L.x, L.z), sr = P(R.x, R.z);
-                            if (have) {                            // a step takes the mean of its two ends (grey if either has no ground)
-                                if (!Outside(pl, sl, a, b)) { dl->AddLine(pl, sl, rim, Px(3.0f + 0.8f * f)); dl->AddLine(pl, sl, CutFillCol((pdl + dl0) * 0.5), Px(1.6f + 0.8f * f)); }
-                                if (!Outside(pr, sr, a, b)) { dl->AddLine(pr, sr, rim, Px(3.0f + 0.8f * f)); dl->AddLine(pr, sr, CutFillCol((pdr + dr0) * 0.5), Px(1.6f + 0.8f * f)); }
-                            }
-                            pl = sl; pr = sr; pdl = dl0; pdr = dr0; have = true;
-                        }
-                        }
-                    }
+                    ForVisibleBankEdges(bs, in.roadWidth, P, a, b, st.ppm, k,
+                        [&](double x, double z, double* g) { return SampleGround(st, in, orig, x, z, g); },
+                        [&](const ImVec2& from, const ImVec2& to, double dy, float bankFraction) {
+                            dl->AddLine(from, to, rim, Px(3.0f + 0.8f * bankFraction));
+                            dl->AddLine(from, to, CutFillCol(dy), Px(1.6f + 0.8f * bankFraction));
+                        });
                     for (auto& c : bs.cv) {
                         double lo, hi;
                         if (!bank::Span(bs, c, &lo, &hi)) continue;
@@ -8812,6 +8871,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 dl->AddLine(last,p,kRed,Px(4)); dl->AddCircle(p,10*k,kRed,20,Px(2)); last=p;
             }
         }
+        // Input above can change multi in this frame. Share its current membership
+        // between the two label passes and the drag ghosts.
+        const auto drawnSelection = many || (held >= 0 && st.drag.many) ? selection::Index(st.multi) : selection::RefSet{};
         if (in.design) {                                   // the sticks, numbered as the game numbers them
             Fade fd(dl, designA);
             Font f(fMonoBold, kSmall);
@@ -8821,11 +8883,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     if (mapOff(ft.area)) { idx += ft.pts.size(); continue; }   // hidden on the map: idx still counts its sticks
                     char tag; const ImU32 col = FeatureCol(ft, &tag);
                     for (size_t i = 0; i < ft.pts.size(); i++, idx++) {
-                        const bool sel = idx == in.selected, hot = int(idx) == hover;
-                        const bool inMany = many && selection::Has(st.multi, {ft.area, ft.pts[i].id});   // part of a multiple selection
-                        const bool locked = ft.area >= 0 && (in.Locked(ft.area));
                         const ImVec2 s = P(ft.pts[i].x, ft.pts[i].z);
                         if (!Inside(s, a, b)) continue;
+                        const bool sel = idx == in.selected, hot = int(idx) == hover;
+                        const bool inMany = many && drawnSelection.contains({ft.area, ft.pts[i].id});
+                        const bool locked = ft.area >= 0 && (in.Locked(ft.area));
                         if (pass == 0) {
                             const float r = (sel || hot || inMany ? 6 : 4.2f) * k;
                             if (stake::InteriorPoint(ft, i)) {
@@ -8997,8 +9059,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (st.drag.many) {                            // the rest of the selection on its way by the same offset
                 const double ox = toX - st.drag.x, oz = toZ - st.drag.z;
                 for (auto& fo : in.design->f) for (auto& q : fo.pts) {
-                    if (q.id == st.drag.id && fo.name == st.drag.name) continue;
-                    if (!selection::Has(st.multi, {fo.area, q.id})) continue;
+                    if (&q == &ft.pts[i] || !drawnSelection.contains({fo.area, q.id})) continue;
                     const ImVec2 g0 = P(q.x, q.z), g1 = P(q.x + ox, q.z + oz);
                     dl->AddLine(g0, g1, Col(kRed, 0.7f), Px(1.3f));
                     dl->AddCircleFilled(g1, 5 * k, Col(FeatureCol(fo, &tag), 0.7f));
@@ -10187,7 +10248,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const double x = moving ? toX : hov ? P.X(mouse.x) : in.px, z = moving ? toZ : hov ? P.Z(mouse.y) : in.pz;
             float gy = 0; const bool g = at && in.ground && in.ground(float(x), float(z), &gy);
             double dy = 0; bool dSlope = false; bool d = false;   // the proposed surface, as the tint and the contours
-            if (at && in.design && SyncSurf(st, in)) {
+            if (at && in.design && SyncSurf(st, hashes)) {
                 const vol::Ground gr = [&in](float gx, float gz, float* gyy) { return in.ground && in.ground(gx, gz, gyy); };
                 vol::Hit hit; d = st.surf.At(x, z, gr, &hit); dy = hit.y; dSlope = hit.slope;
             }

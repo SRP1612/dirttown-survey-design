@@ -1506,6 +1506,33 @@ static void TestMultiLocked() {
     CHECK(q.st.multi.empty() || !selection::Has(q.st.multi, StickRef{1, 1}));
 }
 
+static void TestSelectionDrawAfterToggle() {
+    Rig r; r.Left();
+    r.st.multi = {{0, 1}, {0, 2}};
+    const auto blue = r.Px(0, 20);                        // same stick ID as red 1, a different slot
+    auto ring = [&] {
+        const auto* map = ImGui::FindWindowByName("##survey_design_map");
+        if (!map) return false;
+        for (const auto& v : map->DrawList->VtxBuffer)
+            if (v.col == mapview::kRampMark && std::hypot(v.pos.x - blue.x, v.pos.y - blue.y) < 20) return true;
+        return false;
+    };
+
+    r.Ctrl(true); r.Move(blue); r.Button(0, true);
+    CHECK(!ring());
+    r.Button(0, false);                                   // check the release frame, before another Draw
+    const std::vector<StickRef> added{{0, 1}, {0, 2}, {1, 1}};
+    CHECK(r.st.multi == added && ring());
+
+    r.in.selected = 0;
+    r.Button(0, true);
+    CHECK(ring());
+    r.Button(0, false);
+    const std::vector<StickRef> removed{{0, 1}, {0, 2}};
+    CHECK(r.st.multi == removed && !ring());
+    r.Ctrl(false);
+}
+
 static void TestBoxSelect() {
     Rig r; r.Left();
     r.in.selected = 3; r.Frame();                        // blue 1
@@ -1569,6 +1596,17 @@ static void TestMultiDrag() {
     r.Clear();
     r.Drag(0, r.Px(40, 0), r.Px(40, 5));
     CHECK(r.Count(MapEvent::Move) == 1 && r.Count(MapEvent::MoveMany) == 0);
+
+    // Matching names, IDs and coordinates must not retarget a drag to another slot.
+    auto design = r.d;
+    design.f[1].area = 64; design.f[1].elementId = 9;
+    design.f[1].name = design.f[0].name;
+    design.f[1].pts.front() = design.f[0].pts.front();
+    mapview::StickDrag held;
+    held.name = design.f[1].name; held.ref = {64, 1};
+    CHECK(mapview::FindStick(&design, held) == 3);
+    design.f[1].pts.erase(design.f[1].pts.begin());
+    CHECK(mapview::FindStick(&design, held) == -1);
 }
 
 static void TestRoadTools() {
@@ -4923,6 +4961,121 @@ static void TestGroundLines() {
     ImGui::EndFrame();
 }
 
+static void TestBankEdgeSampling() {
+    stake::Feature ft;
+    ft.pts = {{0, 0, 10}, {80, 0, 10}};
+    const auto al = align::Build(ft, 0, [](const stake::P&) { return 15.; }, 5);
+    const auto road = bank::Make(al, 0, 20);
+    const mapview::Proj p{0, 0, 0.1, {0, 0}};
+    mapview::MapState st;
+    st.ground.Make(0, -4, 80, 4, 2);
+    st.ground.Fill(int(st.ground.Size()), [](double, double) { return 7.f; });
+    mapview::MapInput in;
+    bool hole = false;
+    in.original = [&](float x, float, float* y) {
+        *y = 9 + x * 0.1f;
+        return !hole || x != 40;
+    };
+    std::vector<double> reads, depths;
+    std::vector<std::pair<float, float>> spans;
+    auto draw = [&](float x0, float x1, bool original) {
+        reads.clear(); depths.clear(); spans.clear();
+        // Two 4 px legs on each side. The negative-Z edge is outside this window.
+        mapview::ForVisibleBankEdges(road, 4, p, {x0, 0.1f}, {x1, 0.3f}, p.ppm, 1,
+            [&](double x, double z, double* y) {
+                reads.push_back(x);
+                CHECK(Near(z, 2));
+                return mapview::SampleGround(st, in, original, x, z, y);
+            },
+            [&](const ImVec2& a, const ImVec2& b, double dy, float fraction) {
+                depths.push_back(dy);
+                spans.emplace_back(a.x, b.x);
+                CHECK(fraction == 0);
+            });
+    };
+    draw(1, 2, true);
+    CHECK((reads == std::vector<double>{0, 40}));
+    CHECK((spans == std::vector<std::pair<float, float>>{{0, 4}}));  // both true endpoints are offscreen
+    CHECK(depths.size() == 1 && Near(depths[0], 1));
+    draw(1, 2, false);
+    CHECK(depths.size() == 1 && Near(depths[0], -3));     // live grid, same endpoint geometry
+    hole = true;
+    draw(1, 7, true);
+    CHECK((reads == std::vector<double>{0, 40, 80}));     // shared missing endpoint sampled once
+    CHECK(depths.size() == 2 && std::isnan(depths[0]) && std::isnan(depths[1]));
+    draw(20, 21, true);
+    CHECK(reads.empty() && spans.empty());
+}
+
+static void TestBankEdgeReentry() {
+    // Two visible legs of a banked hairpin with the middle outside the view.
+    stake::Feature ft;
+    ft.pts = {{0, 0, 10}, {80, 0, 10}, {80, 60, 10}, {0, 60, 10}};
+    auto road = bank::Make(align::Build(ft, 0, [](const stake::P&) { return 15.; }, 5), 6, 20);
+    CHECK(road.cv.size() == 2);
+    const mapview::Proj p{0, 0, 2, {0, 0}};
+    const ImVec2 a{-10, -10}, b{145, 130};
+    int first = 0, last = 0, banked = 0, missing = 0;
+    auto draw = [&] {
+        mapview::ForVisibleBankEdges(road, 4, p, a, b, p.ppm, 1,
+            [](double x, double, double* y) {
+                *y = 12;
+                return x < 28 || x > 32; // missing ground across a station
+            },
+            [&](ImVec2 from, ImVec2 to, double dy, float fraction) {
+                CHECK(!mapview::Outside(from, to, a, b));
+                CHECK(std::abs(to.y - from.y) < 10); // no chord across the hidden bend
+                if (from.y < 60) ++first; else ++last;
+                if (fraction > 0) ++banked;
+                if (std::isnan(dy)) ++missing;
+            });
+    };
+    draw();
+    CHECK(first && last && banked && missing);
+    const int emitted = first + last;
+    road.el.clear(); // station lookup fails, no edge may be emitted
+    draw();
+    CHECK(first + last == emitted);
+}
+
+static void TestFrameSurfaceHashes() {
+    stake::Design design;
+    design.f.emplace_back().pts = {{0, 0, 10}, {40, 0, 10}};
+    auto proposed = design;
+    for (auto& pt : proposed.f.front().pts) pt.y = 20;
+    mapview::MapInput in;
+    mapview::MapState st;
+    in.design = &design;
+    mapview::FrameSurfaceHashes fallback(in);
+    CHECK(fallback.ProposedHash() == fallback.design && !fallback.distinctSurface);
+    in.surface = &design;
+    mapview::FrameSurfaceHashes alias(in);
+    CHECK(alias.ProposedHash() == alias.design && !alias.distinctSurface);
+    in.surface = &proposed;
+
+    mapview::FrameSurfaceHashes first(in);
+    mapview::UpdateDesign(st, first, {50, 50, 60, 60}, 10); // grid has no design in sight
+    CHECK(!first.distinctSurface);
+    const mapview::Box visible{5, -2, 15, 2};
+    mapview::UpdateDesign(st, first, visible, 10);
+    CHECK(first.distinctSurface && *first.distinctSurface != first.design);
+    const uint64_t before = st.surfHash;
+    CHECK(before && mapview::SyncSurf(st, first) == before); // footer shares the raw proposed hash
+
+    for (auto& pt : proposed.f.front().pts) pt.y = 25;   // same pointer and surfaceSig, new contents
+    mapview::FrameSurfaceHashes edited(in);
+    mapview::UpdateDesign(st, edited, visible, 10);
+    CHECK(st.surfHash != before && edited.design == first.design);
+    CHECK(edited.distinctSurface != first.distinctSurface);
+    vol::Hit hit;
+    CHECK(st.surf.At(10, 0, {}, &hit) && Near(hit.y, 25));
+
+    const uint64_t editedHash = st.surfHash;
+    ++in.surfaceSig;                                    // bank/exact changes may keep the same geometry
+    mapview::FrameSurfaceHashes changedBank(in);
+    CHECK(mapview::SyncSurf(st, changedBank) != editedHash && changedBank.distinctSurface == edited.distinctSurface);
+}
+
 static void TestBranchEdges() {
     Rig r;
     r.st.curves = true;
@@ -6569,6 +6722,18 @@ static void TestProjectLocksAndHistory() {
     CHECK(apply(E{E::Undo}) && p.locks.contains(1));
     lock.elementId=2;
     CHECK(!apply(lock) && p.locks.contains(1));
+
+    lock.elementId=1;
+    CHECK(apply(lock) && p.locks.empty());
+    const auto beforeBatch = saved;
+    E batchMove{E::MoveMany}; batchMove.z = 3; batchMove.refs = {{1, 3}, {65, 1}};
+    CHECK(apply(batchMove));
+    const auto moved = selection::Resolve(independent::Design(p), batchMove.refs);
+    CHECK(moved.size() == 2 && moved[0].ref.area == 65 && moved[0].z == 3 && moved[1].z == 13);
+    CHECK(apply(E{E::Undo}) && saved == beforeBatch);
+    const auto restored = selection::Resolve(independent::Design(p), batchMove.refs);
+    const auto* first = selection::FirstPicked(restored, batchMove.refs);
+    CHECK(first && first->ref.area == 1 && first->z == 10);
 }
 
 static void TestIndependentEditor() {
@@ -6890,6 +7055,9 @@ static const Case kCases[] = {
     CASE(TestIndependentEditor),
     CASE(TestBranchEdges),
     CASE(TestGroundLines),
+    CASE(TestBankEdgeSampling),
+    CASE(TestBankEdgeReentry),
+    CASE(TestFrameSurfaceHashes),
     CASE(TestValueParsing),
     CASE(TestProfilePanel),
     CASE(TestReadoutUnits),
@@ -6930,6 +7098,7 @@ static const Case kCases[] = {
     CASE(TestSelectedPointRows),
     CASE(TestMultiSelect),
     CASE(TestMultiLocked),
+    CASE(TestSelectionDrawAfterToggle),
     CASE(TestBoxSelect),
     CASE(TestMultiDrag),
     CASE(TestRoadTools),
