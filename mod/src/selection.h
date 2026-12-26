@@ -16,6 +16,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -51,6 +52,21 @@ inline RefSet Index(const std::vector<StickRef>& refs) {
 }
 
 inline bool Has(const std::vector<StickRef>& v, const StickRef& r) { return std::find(v.begin(), v.end(), r) != v.end(); }
+// Borrow a stable selection for one pass or draw. A handful of picks
+// costs less to scan directly than to hash and allocate each frame.
+inline constexpr size_t linearLimit = 4;
+class Membership {
+    const std::vector<StickRef>& refs;
+    std::optional<RefSet> index;
+public:
+    explicit Membership(const std::vector<StickRef>& current) : refs(current) {
+        if (refs.size() > linearLimit) index.emplace(Index(refs));
+    }
+    Membership(std::vector<StickRef>&&) = delete;
+    bool contains(StickRef ref) const {
+        return index ? index->contains(ref) : Has(refs, ref);
+    }
+};
 // Ctrl+click: add the stick, or take it out when it is in. True when it was added.
 inline bool Toggle(std::vector<StickRef>& v, const StickRef& r) {
     if (!r.Ok()) return false;
@@ -98,8 +114,7 @@ struct Found {
 inline std::vector<Found> Resolve(const stake::Design& d, const std::vector<StickRef>& refs) {
     std::vector<Found> out;
     if (refs.empty()) return out;
-    const bool indexed = refs.size() > 4;
-    const RefSet index = indexed ? Index(refs) : RefSet{};
+    const Membership index(refs);
     size_t stake = 0;
     for (size_t fi = 0; fi < d.f.size(); fi++) {
         const auto& ft = d.f[fi];
@@ -107,7 +122,7 @@ inline std::vector<Found> Resolve(const stake::Design& d, const std::vector<Stic
         for (size_t pi = 0; pi < ft.pts.size(); pi++, stake++) {
             const auto& q = ft.pts[pi];
             const StickRef ref{ft.area, q.id};
-            if (!q.id || !(indexed ? index.contains(ref) : Has(refs, ref))) continue;
+            if (!q.id || !index.contains(ref)) continue;
             out.push_back({ref, fi, pi, stake, q.idx, q.x, q.z, q.y});
         }
     }
@@ -116,6 +131,15 @@ inline std::vector<Found> Resolve(const stake::Design& d, const std::vector<Stic
 // drop refs whose stick is gone. Returns how many.
 inline size_t Prune(std::vector<StickRef>& v, const stake::Design& d) {
     if (v.empty()) return 0;
+    if (v.size() <= linearLimit) {
+        return std::erase_if(v, [&](StickRef ref) {
+            for (const auto& ft : d.f) {
+                if (!Selectable(ft) || ft.area != ref.area) continue;
+                for (const auto& q : ft.pts) if (q.id == ref.id) return false;
+            }
+            return true;
+        });
+    }
     auto missing = Index(v);
     slots::Mask areas;
     for (const auto& ref : v) areas.Set(ref.area);

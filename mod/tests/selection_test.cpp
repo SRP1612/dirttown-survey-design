@@ -32,7 +32,7 @@ static void CheckLargeSelection(size_t count) {
         }
     }
     std::vector<StickRef> picked(designOrder.rbegin(), designOrder.rend());
-    const auto index = Index(picked);
+    const Membership index(picked);
     size_t comparisons = 0, lookups = 0;
     // Two label passes with the entire selection visible. Count API lookups
     // separately from linear identity comparisons (hash bucket costs vary).
@@ -70,6 +70,19 @@ static void CheckLargeSelection(size_t count) {
 
 int main() {
     const stake::Design d = Make();
+    const std::vector<StickRef> empty;
+    CHECK(!Membership(empty).contains({0,0}));
+    for (size_t n : {2u, 4u, 5u}) {
+        std::vector<StickRef> refs{{0,11}, {1,11}, {1,12}, {0,13}, {0,14}};
+        refs.resize(n);
+        {
+            const Membership membership(refs);
+            for (int area : {0,1,42}) for (uint32_t id = 11; id <= 15; ++id)
+                CHECK(membership.contains({area,id}) == Has(refs, {area,id}));
+        }
+        refs.front() = {4,11};
+        CHECK(Prune(refs,d) == 1 && refs.size() == n - 1 && refs.front() == StickRef{1,11});
+    }
     {   // refs: (area, id) is the identity, the same id in another colour is another stick
         StickRef a{0, 11}, b{1, 11}, none;
         CHECK(a.Ok() && b.Ok() && !none.Ok() && !(a == b) && a == StickRef{0, 11} && a != b);

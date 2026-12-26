@@ -8874,7 +8874,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         }
         // Input above can change multi in this frame. Share its current membership
         // between the two label passes and the drag ghosts.
-        const auto drawnSelection = many || (held >= 0 && st.drag.many) ? selection::Index(st.multi) : selection::RefSet{};
+        const selection::Membership drawnSelection(st.multi);
         if (in.design) {                                   // the sticks, numbered as the game numbers them
             Fade fd(dl, designA);
             Font f(fMonoBold, kSmall);
