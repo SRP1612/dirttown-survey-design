@@ -1,30 +1,119 @@
 #include "../src/fpselect.h"
 #include "../src/tool_access.h"
 #include <cstdio>
+#include <tuple>
 using namespace fpselect;
+
+static Ref Scan(const std::vector<Point>& points, Vec eye, Vec aim, double cone, Ref current, bool moved, bool open = false) {
+    TargetScan scan(eye, aim, cone, current, moved);
+    if (!open) for (const auto& p : points) scan.Add(p);
+    return scan.Pick(open);
+}
+
+// Reference for the former full sort and current-target lookup.
+static Ref Sorted(const std::vector<Point>& points, Vec eye, Vec aim, double cone, Ref current,
+                  bool moved, size_t& comparisons) {
+    const double length = std::sqrt(aim.x*aim.x + aim.y*aim.y + aim.z*aim.z);
+    if (!std::isfinite(length) || length < 1e-9 || !std::isfinite(cone) || cone < 0) return {-1, 0};
+    std::vector<Candidate> candidates;
+    for (const auto& p : points) {
+        const double x = p.pos.x-eye.x, y = p.pos.y-eye.y, z = p.pos.z-eye.z;
+        const double distance = std::sqrt(x*x + y*y + z*z);
+        if (!std::isfinite(distance) || distance < 1e-9) continue;
+        const double dot = (x*aim.x + y*aim.y + z*aim.z) / (distance * length);
+        const double angle = std::acos(std::clamp(dot, -1., 1.));
+        if (dot > 0 && angle <= cone) candidates.push_back({p.ref, angle, distance});
+    }
+    std::sort(candidates.begin(), candidates.end(), [&](const auto& a, const auto& b) {
+        ++comparisons;
+        return std::tie(a.angle, a.distance, a.ref.area, a.ref.id) < std::tie(b.angle, b.distance, b.ref.area, b.ref.id);
+    });
+    if (!moved) for (const auto& candidate : candidates) if (candidate.ref == current) return current;
+    return candidates.empty() ? Ref{-1, 0} : candidates.front().ref;
+}
+
 int main() {
     int failures = 0, count = 0;
     auto check = [&](bool ok, const char* name) { ++count; if (!ok) ++failures; std::printf("%s %s\n", ok ? "ok" : "FAIL", name); };
     std::vector<Point> p = {{{1,2},{0,0,10}}, {{2,2},{0,0,5}}, {{3,3},{1,0,10}}, {{4,4},{0,0,-1}}};
-    auto c = Targets(p,{0,0,0},{0,0,1},0.2);
-    check(c.size()==3 && c[0].ref == Ref{2,2} && c[1].ref == Ref{1,2}, "cone and distance tie");
-    check(Targets(p,{0,0,0},{0,0,0},0.2).empty(), "zero direction");
+    const Vec eye{0,0,0}, ahead{0,0,1};
+    const Ref none{-1,0};
+    check(Scan(p, eye, ahead, .2, none, true) == Ref{2,2}, "cone and distance tie");
+    check(Scan(p, eye, {}, .2, none, true) == none, "zero direction");
+    {
+        const std::vector<Point> equal = {{{2,1},{0,0,10}}, {{1,3},{0,0,10}}, {{1,2},{0,0,10}},
+            {{0,1},{1,0,10}}, {{0,2},{0,0,-1}}, {{0,3},{NAN,0,1}}, {{0,4},{0,0,0}}};
+        check(Scan(equal, eye, ahead, .2, none, true) == Ref{1,2}, "angle, area and id break distance ties");
+        bool parity = true;
+        size_t comparisons = 0;
+        for (const Vec aim : {ahead, Vec{.006,-.003,1}, Vec{.1,0,2}, Vec{0,0,-1}, Vec{}, Vec{NAN,0,1}})
+            for (double cone : {0., .12, .2, 2., double(NAN), -.2})
+                for (bool moved : {false, true})
+                    for (Ref current : {none, Ref{1,3}, Ref{2,1}, Ref{0,1}})
+                        parity &= Scan(equal, eye, aim, cone, current, moved) == Sorted(equal, eye, aim, cone, current, moved, comparisons);
+        check(parity, "linear choice matches the sorted reference with moved, retained and invalid aim");
+
+        std::vector<Point> dense;
+        for (uint32_t i = 0; i < 1024; ++i) dense.push_back({{1,i+1}, {0,0,1.+(i*37)%1024}});
+        comparisons = 0;
+        const Ref want = Sorted(dense, eye, ahead, .12, none, true, comparisons);
+        const size_t linearBound = dense.size() - 1;
+        std::printf("dense cone ranking: %zu sort comparisons, at most %zu linear comparisons\n", comparisons, linearBound);
+        check(Scan(dense, eye, ahead, .12, none, true) == want && comparisons > linearBound, "dense cone keeps best id with less ranking work");
+    }
     {   // R2 #14: sway keeps the current target; a real turn or a lost target resets it.
-        Vec anchor{0,0,1};
+        Vec anchor = ahead;
         Ref t{1,2};
         bool held = true;
         for (int i = 0; i < 20; ++i) {
             Vec sway{0.003*((i%3)-1), 0.002*((i%2)?1:-1), 1};
-            t = Keep(c, t, AimMoved(anchor, sway));
+            t = Scan(p, eye, sway, .2, t, AimMoved(anchor, sway));
             held = held && t == Ref{1,2};
         }
         check(held, "sway keeps the current target");
-        check(Keep(c, t, AimMoved(anchor, {0.05,0,1})) == Ref{2,2}, "a real turn resets to the nearest");
-        check(Keep(c, Ref{9,9}, false) == Ref{2,2} && Keep({}, Ref{1,2}, false) == Ref{-1,0}, "lost target resets");
+        const Vec turn{-.05,0,1};
+        check(Scan(p, eye, turn, .2, t, AimMoved(anchor, turn)) == Ref{2,2}, "a real turn resets to the nearest");
+        check(Scan(p, eye, ahead, .2, {9,9}, false) == Ref{2,2} && Scan({}, eye, ahead, .2, {1,2}, false) == none, "lost target resets");
     }
     check(Enabled(false, false, true, false, true), "mouse capture does not cancel open radial");
     check(!Enabled(false, false, true, false, false), "mouse capture blocks opening");
-    check(Target(c, Ref{1,2}, true, true) == Ref{1,2}, "open radial freezes target");
+    check(Scan({}, eye, {}, .2, {1,2}, true, true) == Ref{1,2}, "open radial freezes target");
+    {
+        for (const bool overlay : {false, true}) {
+            PostGround ground;
+            int reads = 0;
+            float terrain = 0;
+            auto read = [&](uintptr_t site, float x, float, float* y) {
+                ++reads;
+                if (x < 0) return false;
+                *y = x == 0 ? terrain + float(site - 1) : 0;
+                return true;
+            };
+            auto frame = [&](uint64_t now, Ref current) {
+                TargetScan scan({0,.35,0}, ahead, .12, current, false);
+                for (size_t i = 0; i < 2; ++i) {
+                    const float x = float(i);
+                    const float y = ground.At(1, now, i, x, 10, read);
+                    scan.Add({{1,uint32_t(i+1)}, {x, VisibleHeight(0,y), 10}});
+                }
+                if (overlay) for (size_t i = 0; i < 2; ++i) ground.At(1, now, i, float(i), 10, read);
+                return scan.Pick();
+            };
+            check(frame(0, none) == Ref{1,1} && reads == 2, "fresh post heights shared by targeting and rendering");
+            terrain = 3;
+            check(frame(249, {1,1}) == Ref{1,1} && reads == 2, "target holds on fresh terrain samples");
+            check(frame(250, {1,1}) == Ref{1,2} && reads == 4, "raised terrain changes the target at refresh");
+            std::printf("terrain reads over three frames with overlay %s: %d\n", overlay ? "on" : "off", reads);
+            check(ground.At(1, 251, 0, 1, 10, read) == 0 && reads == 5, "moved or reordered point refreshes immediately");
+            check(ground.At(2, 252, 0, 0, 10, read) == 4 && reads == 6, "different site refreshes immediately");
+            ground.Clear();
+            terrain = 4;
+            check(ground.At(2, 252, 0, 0, 10, read) == 5 && reads == 7, "reset at same site address clears terrain");
+            check(std::isnan(ground.At(2, 253, 0, -1, 10, read)) &&
+                VisibleHeight(7, ground.At(2, 254, 0, -1, 10, read)) == 7 && reads == 8, "missing ground uses design height and retries at expiry");
+            check(std::isnan(ground.At(2, 503, 0, -1, 10, read)) && reads == 9, "missing ground is retried after one interval");
+        }
+    }
     check(Sector(0,0) == -1 && Sector(28,0) == -1, "centre cancels");
     for (int i=0; i<sectorCount; ++i) {
         double a = i*sectorAngle-quarterTurn;
