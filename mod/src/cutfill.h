@@ -10,6 +10,7 @@
 // Header only, no game and no ImGui: callers pack Rgb into their own colour type (mapview.h CutFillCol).
 #pragma once
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <unordered_map>
@@ -125,20 +126,33 @@ public:
     template <class Read>
     double At(double x, double z, uint64_t now, Read&& read) {
         if (!std::isfinite(x) || !std::isfinite(z)) return NAN;
-        const uint64_t key = (uint64_t(uint32_t(int32_t(std::lround(x * 10)))) << 32) | uint32_t(int32_t(std::lround(z * 10)));
+        const uint32_t ix = uint32_t(int32_t(std::lround(x * 10))), iz = uint32_t(int32_t(std::lround(z * 10)));
+        const uint64_t key = (uint64_t(ix) << 32) | iz;
+        // Neighbouring ribbon strips sample the same corners. Check a small
+        // fixed table first, using exactly the same keys and expiry as the map.
+        auto& recent = recent_[(ix * 37u + iz * 97u) % recent_.size()];
+        if (recent.valid && recent.key == key && Fresh(recent.entry, now)) return recent.entry.y;
         auto it = m_.find(key);
-        if (it != m_.end() && now >= it->second.at && now - it->second.at < every) return it->second.y;
-        if (it == m_.end() && m_.size() >= cap) { m_.clear(); }
+        if (it != m_.end() && Fresh(it->second, now)) {
+            recent = {key, it->second, true};
+            return it->second.y;
+        }
+        if (it == m_.end() && m_.size() >= cap) Clear();
         float y = 0;
         const double v = read(float(x), float(z), &y) && std::isfinite(y) ? double(y) : NAN;
-        m_[key] = E{v, now};
+        const E entry{v, now};
+        m_[key] = entry;
+        recent = {key, entry, true};
         return v;
     }
     size_t Size() const { return m_.size(); }
-    void Clear() { m_.clear(); }
+    void Clear() { m_.clear(); recent_.fill({}); }
 private:
     struct E { double y; uint64_t at; };
+    bool Fresh(const E& e, uint64_t now) const { return now >= e.at && now - e.at < every; }
+    struct Recent { uint64_t key; E entry; bool valid; };
     std::unordered_map<uint64_t, E> m_;
+    std::array<Recent, 64> recent_{};
 };
 
 }  // namespace cutfill

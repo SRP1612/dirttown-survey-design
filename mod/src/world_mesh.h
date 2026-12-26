@@ -27,21 +27,32 @@ inline std::shared_ptr<const Atlas> FontPixels(ImTextureData* tex) {
 }
 
 struct Builder {
+    static constexpr size_t kRetainedTags = 131072; // Keep at most 4 MiB of frame-local tag storage.
+
     ImDrawList list;
     ImTextureData* texture;
     Mesh mesh;
     std::vector<Vertex> tagged;
     float sx,sy;
-    Builder(const double* eye,uintptr_t state,ImVec2 size)
+    Builder(const double* eye,uintptr_t state,ImVec2 size,std::vector<Vertex>* tagScratch=nullptr)
         : list(ImGui::GetDrawListSharedData()),texture(ImGui::GetIO().Fonts->TexData),
-          sx(2.f/size.x),sy(-2.f/size.y) {
+          sx(2.f/size.x),sy(-2.f/size.y),tagScratch_(tagScratch) {
         mesh.state=state;
         memcpy(mesh.eye,eye,sizeof mesh.eye);
         list._ResetForNewFrame();
         list.Flags |= ImDrawListFlags_AllowVtxOffset | ImDrawListFlags_AntiAliasedLines;
         list.PushClipRect(ImVec2(0,0),size);
         list.PushTexture(ImGui::GetIO().Fonts->TexRef);
+        if (tagScratch_) tagged.swap(*tagScratch_);
     }
+    ~Builder() {
+        if (!tagScratch_ || tagged.capacity()>kRetainedTags) return;
+        tagged.clear();
+        tagged.swap(*tagScratch_);
+    }
+    Builder(const Builder&)=delete;
+    Builder& operator=(const Builder&)=delete;
+
     void Tag(Anchor a, int end=-1) {
         if (end<0) end=list.VtxBuffer.Size;
         const float x=float(a.x-mesh.eye[0]), y=float(a.y-mesh.eye[1]), z=float(a.z-mesh.eye[2]);
@@ -83,5 +94,8 @@ struct Builder {
         Publish(std::make_shared<Mesh>(std::move(mesh)));
         return true;
     }
+
+private:
+    std::vector<Vertex>* tagScratch_;
 };
 } // namespace worlddepth

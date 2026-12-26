@@ -7930,7 +7930,8 @@ static void DrawWorld(uintptr_t site, size_t selected) {
     const double yOff = g_independent ? TrackingOffset() : g_trial ? 0 : worlddepth::ActiveGradeOffset(ml, site);
     if (g_worldDepth && worlddepth::ready.load()) {
         const uintptr_t state = g_live && g_areas ? g_areas - dtg::g_areasOff : site;
-        worlddepth::Builder builder(v.e, state, io.DisplaySize);
+        static thread_local std::vector<worlddepth::Vertex> tagScratch;
+        worlddepth::Builder builder(v.e, state, io.DisplaySize, &tagScratch);
         g_worldDepthBuild = &builder;
         DrawWorldScene(&builder.list, v, site, selected, yOff);
         g_worldDepthBuild = nullptr;
