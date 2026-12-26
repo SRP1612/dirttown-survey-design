@@ -4,7 +4,7 @@
 
 [Getting Started](https://srp1612.github.io/dirttown-survey-design/quick-start.html) · [Illustrated guide](docs/GUIDE.md) · [简体中文入门指南（部分译本）](https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.zh-CN.md) · [Website](https://srp1612.github.io/dirttown-survey-design/) · [Keys](docs/KEYS.md) · [Changes](CHANGELOG.md) · [Discord](https://discord.gg/euJyEn5FG)
 
-**Release build 1.3.0.0** · [GitHub downloads](https://github.com/SRP1612/dirttown-survey-design/releases) · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · [Illustrated guide online](https://srp1612.github.io/dirttown-survey-design/GUIDE.html).
+**Release candidate 1.3.1.0** · [GitHub downloads](https://github.com/SRP1612/dirttown-survey-design/releases) · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · [Illustrated guide online](https://srp1612.github.io/dirttown-survey-design/GUIDE.html).
 
 [![Seven road points form a loop around a yard on the contour map. Watch three playtest examples.](docs/images/road_loop.jpg)](docs/media/worksite.mp4)
 
@@ -21,7 +21,9 @@
 
 **Survey slip.** **Ctrl+Shift+Home** cycles [Full, Lite and Minimap only](docs/GUIDE.md#survey-slip). **Ctrl+Home** hides or restores the slip. Steam crews on the same build can try experimental [File > Auto sync](docs/GUIDE.md#automatic-sync-on-steam) in Game stakes. If the designs differ after reconnecting, please tell me what the host and guest each see for MATCH, revision and Original HOST.
 
-**New in 1.3.0.0 · Experimental guest placement.** Join a host running plain Dirt Town and [try placing one Game stake](docs/GUIDE.md#guest-experience). Agree on a colour, work on a copy and ask the host to check the result. Live replication is unverified. Interrupted moves can leave a duplicate stake. Check both PCs and reload before editing again. Ask the host to split roads.
+**New in 1.3.1.0.** Widen either side of a road in **Properties**, review stakes before baking and hide straight lines under **Layers**. Keep a backup before changing widths. Older versions cannot open projects saved with uneven sides.
+
+**Experimental guest placement.** Join a host running plain Dirt Town and [try placing one Game stake](docs/GUIDE.md#guest-experience). Agree on a colour, work on a copy and ask the host to check the result. Live replication is unverified. Interrupted moves can leave a duplicate stake. Check both PCs and reload before editing again. Ask the host to split roads.
 
 **Turn checks.** Preview a vehicle and trailer in **Layers > Vehicles**. Compare both directions with **Flip route** and allow extra room. [Watch a turn](https://srp1612.github.io/dirttown-survey-design/quick-start.html#turn).
 

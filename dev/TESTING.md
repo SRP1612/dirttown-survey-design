@@ -1,5 +1,25 @@
 # In-game test checklist
 
+## Release 1.3.1.0 check
+
+Compare with 1.3.0.0 on public Dirt Town 0.2.0 (Steam 27535554). Use disposable copies. Record edition, build, settings and evidence privately. Check host-specific changes on Mod Loader, Standalone and Complete. See the [freeze scope](RELEASE_1.3.1.md).
+
+- [ ] MAN-ROAD-VIEW. Orbit a banked road on uneven ground from the dozer and on foot with cut and fill visible. Check both depth modes for a crash, lost edges or stray colour.
+- [ ] MAP-EDIT. Pan and zoom a large selection. Edit ground, pick the same point, undo an edit and verify the geometry and selection.
+- [ ] MAN-SAVE. Save and reopen a copy. Compare older symmetric widths and a new uneven leg. Check the originals are intact.
+- [ ] MAN-FOCUS. Return from Alt+Tab five times while parked. Check the bound controller after each return for freezes or lost input.
+- [ ] MAN-PACING. Compare the same route for two minutes with the overlay shown and two hidden. Record hitches separately from focus changes and F8 captures.
+- [ ] ROAD-SIDES. Widen one side only. Check the centre, opposite edge, bank, radius step labels, quantities and bake preview. Undo and compare.
+- [ ] BAKE-PREVIEW. Add a point on foot with Alt+Insert. Open the road and bank previews including Ctrl+Num6. Cancel without planting and check the help and result.
+- [ ] MAP-LAYERS. Toggle Lines and check curves and grades remain. Compare adjacent vehicle markers and local vehicle entries at normal and maximum minimap zoom.
+- [ ] MAN-KEYS. Compare fresh and upgraded bindings with custom conflicts. Verify Ctrl+F1 and Alt+F5 on the key card and preserve unrelated shortcuts.
+- [ ] MAN-DOZER. Check stock dozer handover on and off the road, coverage timeout and manual override. Stop on unexpected motion.
+- [ ] MAN-BUCKET. With a grounded stock bucket, check Alt+F5, Alt+T, Hard, Soft and Off on the same slope. Stop on release or unintended movement.
+- [ ] MAN-MACHINE. Check camera return, K11 lift and tilt, K8 and PC900 attachment recognition and grader readouts. Interrupt calibration and confirm the previous ranges survive.
+- [ ] MAN-GUEST. With a consenting host and guest on a disposable site, verify placement, refused split, interrupted move warning and edit lock. Compare both PCs before reloading.
+- [ ] MAN-SYNC. Compare guest bake counts, heights and persistence after reconnect. Check sync pause, revision and group permissions on matching builds.
+- [ ] MAN-UPGRADE. Check English and Simplified Chinese bake help, Undo, tooltips and units at small window sizes. Verify F8 output with and without Operations.
+
 ## 1.3 experimental checks
 
 These live checks are open. Express omits gameplay. Keep the public and staging builds separate.

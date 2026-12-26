@@ -4,18 +4,21 @@ Public releases from 0.6.0 through 0.9.3.3 need Dirt Town Mod Loader 4.0.1 or la
 The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets only staging3 `6b14b4017d86` (2026-12-17, Steam `27489676`) with Dirt Town Mod Loader 4.0.6.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
-## Next update (Unreleased)
+## 1.3.1.0 (2026-12-25)
 
-- **Widen one side of a road.** Set **LEFT** and **RIGHT** widths for a leg in **Properties** to add a passing bay or cut farther into a hillside. The points and the other edge stay where they are. Cut and fill for S&D points, tracking, junctions and bakes follow the new edge. Projects that use it need this version or later. Not yet checked in the game.
-- **Hold Grade and S&D tracking together (experimental).** In the stock dozer, solo, S&D can move the blade on its road and Dirt Town's Hold Grade everywhere else. The slip shows which one has the blade. **Hold Grade handover** in **Settings > Tracking & Bucket Limiter** sets how close the surfaces must be, from 5 to 50 cm or Off. It also applies when you turn tracking off, so Hold Grade is released if its surface is out of reach. The default is 15. Tested in simulation only.
+- **Back up your projects before upgrading.** Keep an untouched copy if you plan to return to 1.3.0.0. Older versions cannot open projects saved with different left and right widths.
+- **Large projects.** The map does less work when drawing road edges and selecting many points. S&D also reuses terrain readings and project data while drawing and saving edits. The effect on frame rate in game still needs checking.
+
+- **Widen one side of a road.** Set **LEFT** and **RIGHT** widths for a leg in **Properties** to add a passing bay or cut farther into a hillside. The points and the other edge stay where they are. Cut and fill for S&D points, tracking, junctions and bakes follow the new edge. Undo restores the previous widths.
+- **Hold Grade and S&D tracking together (experimental).** In the stock dozer, solo, S&D can move the blade on its road and Dirt Town's Hold Grade everywhere else. The slip shows which one has the blade. **Hold Grade handover** in **Settings > Tracking & Bucket Limiter** sets how close the surfaces must be, from 5 to 50 cm or Off. It also applies when you turn tracking off, so Hold Grade is released if its surface is out of reach. The default is 15. Try it on a copy first.
 - **Preview every bake.** **Ctrl+Num6** and **Bake bank** now open the Pads preview instead of planting straight away. Check the area, colour and stake count, then choose **Confirm bake**. **Bake road** is also on the wheel's second page.
 - **How baking works.** The Pads menu explains preview, planting and checking in four steps, in English and Simplified Chinese.
 - **Add a point where you stand.** Press **Alt+Insert** on foot to add to the road or pad you edited last.
 - **More time to turn.** Set how long tracking waits for the blade to return, from 5 to 60 seconds, with **Coverage wait** in **Settings > Tracking & Bucket Limiter**. The default is still 5.
 - **Hide the straight lines.** Turn off **Layers > Lines** to see curves and grades without the links between points.
 - **Clearer machine markers.** Large machines are drawn closer to their real size on the map and the minimap zooms out to 2 km.
-- **No crash beside an uneven road.** Turning the camera close to an S&D road on rough ground could close the game while the cut and fill colours were on. Not yet checked in the game.
-- **No freeze when you return to the game.** With a controller shortcut saved, S&D searched for controllers each time you switched back to the game, which could freeze it for a moment. Controllers now stay connected and S&D searches in the background. Not yet checked in the game.
+- **Road overlay fix.** Turning the camera close to an S&D road on rough ground could close the game while the cut and fill colours were on. Not yet checked in the game.
+- **Returning to the game.** With a controller shortcut saved, S&D searched for controllers each time you switched back to the game, which could freeze it for a moment. Controllers now stay connected and S&D searches in the background. Not yet checked in the game.
 - **Tidier messages.** Map notices keep clear of the legend and lower toolbar. An **Alt+End** bookmark no longer replaces the last bake result.
 - **Steadier cut and fill colours.** Red no longer disappears under ground that still needs cutting, and nearby colours stay on when you turn the camera. Where ground is high, the colours lie on it. Not yet checked in the game.
 - **Your own vehicles in the list.** **Layers > Vehicles** shows stock vehicles and the mods in your own game. A host's session mods stay out of it, and a mod you removed or moved no longer lingers after the game reads its mods again. Not yet checked in multiplayer.

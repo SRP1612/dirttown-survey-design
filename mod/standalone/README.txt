@@ -16,7 +16,7 @@ For a manual snapshot, the host uses Ctrl+M > File > Export design.
 Send only the .sdsync file. Guests use File > Open snapshot on the same
 site. Compare Design view MATCH and the revision. Resend after edits.
 
-Survey and Design 1.3.0.0
+Survey and Design 1.3.1.0
 Press Ctrl+End to check your version and shortcuts.
 Ctrl+Shift+Home cycles Full, Lite and Minimap only. Ctrl+Home hides or
 restores the slip. For experimental Steam auto sync, use the same build

@@ -24,7 +24,7 @@
 > [!WARNING]
 > **Back up an existing site before editing.** Dirt Town can autosave wooden stakes. [Keep the save and S&D project together](#updating-or-switching-editions).
 
-**Survey and Design** (version `1.3.0.0`) appears on Nexus as **Survey To Design (STD)**. Check **Ctrl+End** for your build.
+**Survey and Design** (version `1.3.1.0`) appears on Nexus as **Survey To Design (STD)**. Check **Ctrl+End** for your build.
 
 ## Installation
 
@@ -92,7 +92,7 @@ Keep holding **R** and scroll in the **centre** to open **Road tools**. Hover ov
 
 With [S&D Contour Tracking](#sd-contour-tracking-ctrlt), you steer the stock dozer and S&D adjusts blade lift and tilt to follow the slope and bank. You can try a different line without replanting stakes.
 
-**Solo, experimental.** In 1.3.0.0, turn off Dirt Town’s **Hold Grade** before starting tracking. The blade can move immediately.
+**Solo, experimental.** Except on the stock dozer, turn off Dirt Town’s **Hold Grade** before starting tracking. The blade can move immediately.
 
 **In testing for the stock dozer.** S&D controls the blade on your road. When you leave it, Hold Grade can take over if the blade is close enough to the game’s grade. [See how the two work together](#hold-grade-and-sd-tracking-together).
 
@@ -1715,7 +1715,7 @@ To select a nearby point and toggle tracking from the cab, [bind two joystick or
 
 #### Hold Grade and S&D tracking together
 
-**Experimental, stock dozer only, solo.** Tested in simulation only. Try it on a disposable site first.
+**Experimental, stock dozer only, solo.** Try it on a disposable site first.
 
 Turn on Dirt Town's Hold Grade and S&D tracking in either order. S&D moves the blade on its selected road. Hold Grade moves it elsewhere, following game stakes. Only one of them moves the blade at a time, and **BLADE CONTROL** on the slip names it. With just one turned on, each works as before.
 
