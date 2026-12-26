@@ -100,6 +100,10 @@ int main() {
         return b.tagged.capacity();
     };
     const auto firstFrameVertices = mesh->vertices;
+    // AddText above can dirty the atlas by requesting new glyphs. Without a
+    // renderer, explicitly acknowledge that upload before checking cache reuse.
+    assert(tex == io.Fonts->TexData);
+    tex->Status = ImTextureStatus_OK;
     assert(lineFrame(nullptr, false) > 0);
     const auto fresh = worlddepth::published.load();
     assert(lineFrame(&tagScratch, false) == warmCapacity);
@@ -107,7 +111,9 @@ int main() {
     auto same = [](const auto& a, const auto& b) {
         return a.size() == b.size() && memcmp(a.data(), b.data(), a.size() * sizeof(worlddepth::Vertex)) == 0;
     };
-    assert(fresh != reused && fresh->atlas == reused->atlas && same(fresh->vertices, reused->vertices));
+    assert(fresh != reused);
+    assert(fresh->atlas == reused->atlas);
+    assert(same(fresh->vertices, reused->vertices));
     assert(same(mesh->vertices, firstFrameVertices));
     assert(lineFrame(&tagScratch, true) == warmCapacity);
     assert(worlddepth::published.load() == reused && tagScratch.empty());

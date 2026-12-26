@@ -133,6 +133,17 @@ static void StationCursorRegression() {
         True(closed ? "curved loop: exact edges at boundaries and seam" : "open curve: exact edges at boundaries and beyond ends", same);
     }
 
+    align::Alignment tie;
+    tie.pts = {{-10,0,0}, {0,0,0}, {0,20,0}};
+    tie.bends.resize(1);
+    tie.tieStart = true;
+    const auto kink = bank::Make(tie, 0., 0.);
+    bank::StationCursor tied(kink);
+    True("kinked tie starts on its incoming tangent", kink.roadStart == 10 &&
+        sameEdges(kink, tied, kink.roadStart) && tied.ElementIndex() == 0);
+    True("kinked tie turns immediately after the joint",
+        sameEdges(kink, tied, std::nextafter(kink.roadStart, INFINITY)) && tied.ElementIndex() == 1);
+
     const bank::Surface empty;
     bank::StationCursor noStations(empty);
     bank::Edge l, r;
