@@ -1655,13 +1655,14 @@ inline void ForVisibleBankEdges(const bank::Surface& road, double width, const P
         const double from = delta(prev), to = delta(next);
         emit(prev.screen, next.screen, (from + to) * 0.5, bankFraction);
     };
+    bank::StationCursor cursor(road);
     End pl{}, pr{};
     bool have = false;
     for (int i = 0; i <= n; ++i) {
         const double station = lo + (hi - lo) * i / n;
         bank::Edge l, r;
         double cross;
-        if (!bank::Edges(road, station, bank::WidthAt(road, station, width) * 0.5, &l, &r, &cross)) {
+        if (!cursor.Edges(station, bank::WidthAt(road, station, width) * 0.5, &l, &r, &cross)) {
             have = false;
             continue;
         }
