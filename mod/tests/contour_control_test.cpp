@@ -24,6 +24,60 @@ static void ExcavatorOriginal(uintptr_t,const contour::ExcavatorDemand* d,float 
     seen=*d;
     ++forwarded;
 }
+static void DirectPadReplay() {
+    using namespace contour;
+    stake::Feature pad;
+    pad.pad=true; pad.area=7; pad.elementId=8;
+    pad.pts={{0,0,10},{10,0,11},{10,10,11.5},{0,10,10.5}};
+    stake::ShapePad(pad);
+    trial::Run run{1,1,{}};
+    run.project=true;
+    run.directPad=std::make_shared<trial::PadSurface>(3,pad);
+    assert(run.Area()==7 && run.Feature()==3 && !run.pad && !run.fork);
+    pad.pts.clear(); // editor changes cannot alter the armed surface
+    trial::Edge e{5,11,5,0,1,0,0,0,4};
+    trial::Errors err{};
+    Demand d{};
+    double y,gx,gz;
+    assert(trial::Gradient(run,5,5,&y,&gx,&gz));
+    assert(std::abs(y-10.75)<1e-6 && std::abs(gx-.1)<1e-6 && std::abs(gz-.05)<1e-6);
+    assert(!trial::CentreLocation(run,e).road && Calculate(run,e,d,err));
+    assert(std::abs(d.lift+.25)<1e-5 && std::abs(d.tilt+.4)<1e-5);
+    run.workingOffset=.25;
+    assert(Calculate(run,e,d,err) && std::abs(d.lift)<1e-5 && std::abs(d.tilt+.4)<1e-5);
+    assert(trial::Target(run,5,5,&y) && std::abs(y-11)<1e-6);
+    run.tipAllowance=2;
+    e.x=2;
+    assert(Calculate(run,e,d,err));
+    e.x=1.99;
+    const auto previous=err;
+    assert(!Calculate(run,e,d,err) && err.minus==previous.minus && err.plus==previous.plus);
+    assert(!trial::Target(run,-.01,5,&y) && !trial::Gradient(run,-.01,5,&y,&gx,&gz));
+    assert(!trial::Target(run,NAN,5,&y));
+
+    // The middle and both tips are inside, but a notch cuts the right half.
+    pad={}; pad.pad=true; pad.drawnOutline=true;
+    pad.pts={{0,0,10},{10,0,10},{10,10,10},{8,10,10},{8,4,10},{7,4,10},{7,10,10},{0,10,10}};
+    stake::ShapePad(pad);
+    assert(stake::FollowsOutline(pad) && !stake::PadTop(pad,7.5,5,&y));
+    run.directPad=std::make_shared<trial::PadSurface>(3,pad);
+    e.x=5; e.width=8;
+    for (double x : {1.,5.,9.}) assert(trial::Target(run,x,5,&y));
+    assert(!Calculate(run,e,d,err));
+    const auto left=trial::CentreLocation(run,e);
+    e.x=9;
+    assert(!left.SameStretch(trial::CentreLocation(run,e)));
+    e.x=5; e.z=3;
+    assert(Calculate(run,e,d,err));
+
+    pad.drawnOutline=false;
+    pad.pts={{0,0,10},{4,0,10},{0,4,10},{20,20,20}};
+    stake::ShapePad(pad);
+    stake::TrimPad(pad,6);
+    assert(stake::Trimmed(pad));
+    run.directPad=std::make_shared<trial::PadSurface>(3,pad);
+    assert(trial::Target(run,1,1,&y) && !trial::Target(run,8,8,&y));
+}
 static void StockBucketReplay() {
     using namespace contour;
     std::array<uint8_t,0x1080> carrier{}, bucket{};
@@ -56,6 +110,25 @@ static void StockBucketReplay() {
     };
     // Flower Hill edge and approach clearance, followed by synthetic passes.
     limiter=Limiter::Hard;
+    {
+        stake::Feature pad;
+        pad.pad=true;
+        pad.pts={{95,195,10},{105,195,10},{105,205,10},{95,205,10}};
+        stake::ShapePad(pad);
+        auto saved=run;
+        run=std::make_shared<trial::Run>(trial::Run{1,m,{}});
+        run->project=true;
+        run->directPad=std::make_shared<trial::PadSurface>(0,pad);
+        const auto initial=edge;
+        edge.y=10.01;
+        auto session=arm();
+        drive(-1); assert(session->coverage==Coverage::Full && !seen.boom);
+        edge.z=204.8;
+        session->Tick(); drive(-1); assert(session->coverage==Coverage::Partial && !seen.boom);
+        edge.z=207;
+        session->Tick(); drive(-1); assert(session->coverage==Coverage::None && seen.boom==-1);
+        Clear(); run=saved; edge=initial;
+    }
     auto s=arm();
     drive(-1);
     assert(s->excavator && seen.boom==-1 && s->coverage==Coverage::Full && !s->limitReads);
@@ -424,6 +497,7 @@ static void SharedHoldReplay() {
 }
 
 int main() {
+    DirectPadReplay();
     SharedHoldReplay();
     TimberRoadReplay();
     StockBucketReplay();
@@ -473,6 +547,28 @@ int main() {
         assert(forwarded==n+1);
     };
     hydraulics=Original;
+    {
+        stake::Feature pad;
+        pad.pad=true;
+        pad.pts={{95,195,10},{105,195,10},{105,205,10},{95,205,10}};
+        stake::ShapePad(pad);
+        auto saved=target;
+        target=std::make_shared<trial::Run>(trial::Run{1,m,{}});
+        target->project=true;
+        target->directPad=std::make_shared<trial::PadSurface>(0,pad);
+        arm(); drive(m);
+        auto s=active.load();
+        assert(s->HasSample() && liftOut<0 && tiltOut==0);
+        edge.z=204;
+        s->Tick(); drive(m);
+        assert(s->GraceSeconds()>0 && !liftOut && !tiltOut);
+        edge.z=200;
+        for (unsigned i=0;i<kReturnTicks;++i) { s->Tick(); drive(m); }
+        assert(s->recovered==1 && s->HasSample() && liftOut<0);
+        drive(m,.25f);
+        assert(s->stopped==Stop::Manual && liftOut==.25f);
+        Clear(); target=saved;
+    }
     drive(m,.2f,.4f);
     assert(liftOut==.2f && tiltOut==.4f);
     arm();

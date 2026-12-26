@@ -103,15 +103,24 @@ inline bool OnTrimmedFace(const Feature& f, double x, double z) {
     return false;
 }
 // a pad's top at (x, z): its triangles, or a fan over its ring
-inline bool PadTop(const Feature& ft, double x, double z, double* y) {
-    if (!ft.trimmedTop.Empty()) return padtrim::InsideHeight(ft.trimmedTop, x, z, y, nullptr, nullptr);
+inline bool PadTop(const Feature& ft, double x, double z, double* y, double* gx=nullptr, double* gz=nullptr) {
+    if (!ft.trimmedTop.Empty()) return padtrim::InsideHeight(ft.trimmedTop, x, z, y, gx, gz);
+    auto face = [&](const P& a, const P& b, const P& c) {
+        if (!InTri(a,b,c,x,z,y)) return false;
+        if (gx || gz) {
+            const double det = (b.x-a.x)*(c.z-a.z)-(c.x-a.x)*(b.z-a.z);
+            if (gx) *gx = ((b.y-a.y)*(c.z-a.z)-(c.y-a.y)*(b.z-a.z))/det;
+            if (gz) *gz = ((c.y-a.y)*(b.x-a.x)-(b.y-a.y)*(c.x-a.x))/det;
+        }
+        return true;
+    };
     if (!ft.tri.empty()) {
-        for (auto& t : ft.tri) if (InTri(ft.pts[t[0]], ft.pts[t[1]], ft.pts[t[2]], x, z, y)) return true;
+        for (auto& t : ft.tri) if (face(ft.pts[t[0]], ft.pts[t[1]], ft.pts[t[2]])) return true;
         return false;
     }
     if (ft.shapedPad) return false;
     const size_t n = Ring(ft);
-    for (size_t i = 1; i + 1 < n; i++) if (InTri(ft.pts[0], ft.pts[i], ft.pts[i + 1], x, z, y)) return true;
+    for (size_t i = 1; i + 1 < n; i++) if (face(ft.pts[0], ft.pts[i], ft.pts[i + 1])) return true;
     return false;
 }
 

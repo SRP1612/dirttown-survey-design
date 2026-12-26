@@ -1580,6 +1580,38 @@ static trial::Run ProjectRun(const bank::Surface& road) {
     if (road.feature < g_proj.pads.size()) run.pad = g_proj.pads[road.feature];
     return run;
 }
+// Resolve the current point without copying a mesh on every calibration frame.
+// Pass plans and fitted approaches belong to roads, never to a selected pad.
+struct TrackingTarget {
+    size_t feature = SIZE_MAX;
+    const bank::Surface* road = nullptr;
+    std::string error;
+    trial::Run Snapshot() const {
+        if (road) return ProjectRun(*road);
+        trial::Run run{g_site,g_machine,{}};
+        run.project=true;
+        run.directPad=std::make_shared<trial::PadSurface>(feature,g_design.f[feature]);
+        return run;
+    }
+};
+static TrackingTarget SelectedTrackingTarget() {
+    TrackingTarget t;
+    size_t point;
+    if (!g_design.At(g_stake,&t.feature,&point))
+        t.error="Select a point on an S&D road or pad.";
+    else if (const auto& f=g_design.f[t.feature]; f.pad) {
+        if (!f.shapedPad || f.tri.empty())
+            t.error="This pad has no surface. Place at least three points in a triangle.";
+    } else if (!g_curves)
+        t.error="Enable Road curves in Roads & Curves to track a road";
+    else if (!(t.road=ProjectRoad()))
+        t.error="Select a point on an S&D road with at least two points.";
+    else if (auto err=g_joinErrors.find(t.feature); err!=g_joinErrors.end())
+        t.error="Junction unavailable - "+err->second;
+    if (t.error.empty() && g_pass.source && (!t.road || !g_pass.Ready() || !g_pass.Matches(*t.road)))
+        t.error="Check Passes. Select the planned road and wait for the scan, or clear the plan.";
+    return t;
+}
 static void ToggleFollow() {
     if (g_follow) {
         // A hold out of reach is released on the next frame, which shows its own warning.
@@ -1596,8 +1628,8 @@ static void ToggleFollow() {
     if (!g_contourEnabled) { Say("Enable S&D tracking in Tracking & Bucket Limiter first"); return; }
     if (!g_independent && !g_trial) {
         const auto key = CurrentKey("independent design");
-        if (!key.empty()) Say("Press %s for S&D points. Then select an S&D road.", key.c_str());
-        else Say("Choose S&D points on the map or slip. Then select an S&D road.");
+        if (!key.empty()) Say("Press %s for S&D points. Then select an S&D road or pad.", key.c_str());
+        else Say("Choose S&D points on the map or slip. Then select an S&D road or pad.");
         return;
     }
     if (!contour::Supported()) { Say("S&D contour tracking is unavailable on this game build"); return; }
@@ -1611,27 +1643,9 @@ static void ToggleFollow() {
     auto target = g_trial;
     std::shared_ptr<trial::Run> project;
     if (g_independent) {
-        const auto* road = ProjectRoad();
-        if (!g_curves) { Say("Enable Road curves in Roads & Curves to use S&D tracking"); return; }
-        if (!road) {
-            size_t fi=0, pi=0;
-            if (g_design.At(g_stake,&fi,&pi) && g_design.f[fi].pad) {
-                const auto& pad=g_design.f[fi];
-                const bool linked=std::any_of(g_editor.project.pads.begin(),g_editor.project.pads.end(),
-                    [&](const auto& link){ return link.pad==pad.elementId; });
-                Say("%s is %s. Select %s to track.",pad.name.c_str(),linked ? "a linked pad" : "an unlinked pad",
-                    linked ? "its linked road" : "an S&D road");
-            } else Say("Select a point on an S&D road with at least two points.");
-            return;
-        }
-        if (auto err = g_joinErrors.find(road->feature); err != g_joinErrors.end()) {
-            Say("Junction unavailable - %s",err->second.c_str()); return;
-        }
-        if (g_pass.source && (!g_pass.Ready() || !g_pass.Matches(*road))) {
-            Say("Check Passes. Select the planned road and wait for the scan, or clear the plan.");
-            return;
-        }
-        project = std::make_shared<trial::Run>(ProjectRun(*road));
+        const auto selected=SelectedTrackingTarget();
+        if (!selected.error.empty()) { Say("%s",selected.error.c_str()); return; }
+        project = std::make_shared<trial::Run>(selected.Snapshot());
         // A pass already sets the target. Never add the game's grade offset to it.
         if (g_pass.Ready()) project->workingOffset = g_pass.plan.Offset();
         else if (withHold) project->workingOffset = gameOffset = worlddepth::MachineGradeOffset(g_machine,dtg::g_b);
@@ -1684,27 +1698,29 @@ static void ToggleFollow() {
     const int edgeBody=family==contour::Driver::Script && wizard.machine==g_machine && wizard.name==name &&
         profile.mode!=contour::Mode::Guidance?vehicle_presets::CuttingBody(wizard.model):-1;
     if (testedHeight && (!direct || edgeBody<0)) {
-        Say("Boom test no longer matches this setup. Check the vehicle and selected road.");return;
+        Say("Boom test no longer matches this setup. Check the vehicle and selected surface.");return;
     }
     if (edgeBody>=0 && !vehicle_geometry::Check(g_machine,edgeBody,edge)) {
         Say("Cannot verify the cutting edge centre. Level the tool and try again.");return;
     }
     if (direct && (!trial::Sample(*target,edge,0,&errors) ||
         contour::Clearance(errors)>contour::kCaptureM || contour::Clearance(errors)<-contour::kBreakawayM)) {
-        Say("Position the whole bucket near grade on the selected road before starting boom control.");return;
+        Say("Position the whole bucket near grade on the selected surface before starting boom control.");return;
     }
     if (withHold && profile.mode != contour::Mode::Full) { refuseHold(); return; }
     ml->Log(MOD,"S&D capability: machine=%s family=%s width=%.3f mode=%s reason=%s",
             name.c_str(),contour::DriverName(family),edge.width,grade_profile::Label(profile.mode),profile.reason);
     const auto boom = project ? profile.excavator : grade_profile::Boom::None;
     const bool swing = boom != grade_profile::Boom::None;
-    if (project && !swing && !loaderTest) project->tipAllowance = contour::BladeTipAllowance(edge.width);
+    if (project && !project->directPad && !swing && !loaderTest) project->tipAllowance = contour::BladeTipAllowance(edge.width);
     if (!swing && !trial::Sample(*target,edge,0,&errors)) {
         double centre;
         const bool centreIn = trial::Target(*target,edge.x,edge.z,&centre);
         ml->Log(MOD,"S&D refused: machine=%s reason=%s %s",name.c_str(),centreIn ? "tip out" : "centre out",
                 trial::Explain(*target,edge).c_str());
-        if (!centreIn)
+        if (target->directPad)
+            Say("Keep the whole blade inside the selected pad. Avoid gaps and trimmed edges.");
+        else if (!centreIn)
             Say("Move the blade midpoint onto the selected road or its linked surface.");
         else
             Say("The blade needs one continuous road surface. Move both tips onto the same local stretch.");
@@ -1741,7 +1757,7 @@ static void ToggleFollow() {
     g_follow = true;
     g_followState = kFollowOn;
     g_followN = 1;
-    Say(withHold ? "S&D armed. Hold Grade takes over off the road, within reach." :
+    Say(withHold ? "S&D armed. Hold Grade takes over off the design, within reach." :
         loaderFollow ? "Loader follow test. Wait for FOLLOW, then drive slowly. Lift or curl releases control." :
         loaderTest ? "Loader height test armed. Stay parked. Lift or curl releases control." :
         direct ? "Tested boom control armed. Hold still near grade. Manual input releases control." :
@@ -6841,7 +6857,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
         } else Say(kept ? "S&D off. Game Hold Grade has control." :
             reason == contour::Stop::Settled ? "Loader test off. Bucket reached the height band." :
             reason == contour::Stop::Coverage && s->driver==contour::Driver::Loader ?
-                "Loader test off. Keep the whole bucket on the same road." :
+                "Loader test off. Keep the whole bucket on the same surface." :
             reason == contour::Stop::Manual && s->driver==contour::Driver::Loader ? "Loader test off. Manual control." :
             reason == contour::Stop::Native ? "S&D off. Game Hold Grade has control." :
             reason == contour::Stop::Pause ? "S&D off. Tracking released on pause." :
@@ -6849,7 +6865,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             reason == contour::Stop::Manual ? "S&D off. Manual blade control." :
             reason == contour::Stop::Timeout ? "S&D off. No machine updates." :
             reason == contour::Stop::GraceExpired ? "S&D off. Coverage did not return in time." :
-            reason == contour::Stop::Coverage ? "S&D off. Blade needs one continuous road surface." :
+            reason == contour::Stop::Coverage ? "S&D off. Blade needs one continuous surface." :
             reason == contour::Stop::Centre ? "S&D off. Blade centre outside the design." :
             reason == contour::Stop::Pose ? "S&D off. Check tool position and attachment." : "S&D off. Seat or session changed.");
     }
@@ -7203,7 +7219,7 @@ static void FollowBox(ImDrawList* dl) {
             snprintf(head,sizeof head,"COVERAGE WAIT  %.1f s",std::ceil(remaining*10)/10);
             const auto& run=*s->run;
             snprintf(sub,sizeof sub,"Return the blade to the same stretch of %s. Blade control is idle.",
-                g_independent && run.road.feature<g_design.f.size() ? g_design.f[run.road.feature].Code().c_str() : "the test road");
+                g_independent && run.Feature()<g_design.f.size() ? g_design.f[run.Feature()].Code().c_str() : "the test road");
         } else if (s && s->excavator) {
             snprintf(head, sizeof head, "BUCKET %s",s->Status());
             snprintf(sub, sizeof sub, "%s",s->bucket==contour::Bucket::Outside ? "Return both tips to the design" :
@@ -7215,7 +7231,8 @@ static void FollowBox(ImDrawList* dl) {
             snprintf(head, sizeof head, "GUIDANCE ONLY");
             snprintf(sub, sizeof sub, "Move the tool manually");
         } else snprintf(sub, sizeof sub, "%s", !holding ? "Waiting for machine updates" :
-            s && s->mode == contour::Mode::Elevation ? "Tracking elevation only" : "Tracking selected S&D road");
+            s && s->mode == contour::Mode::Elevation ? "Tracking elevation only" :
+            s && s->run->directPad ? "Tracking selected S&D pad" : "Tracking selected S&D road");
         break;
     }
     case kFollowNoLive: snprintf(sub, sizeof sub, "needs stakeout from = sticks"); break;
@@ -9957,12 +9974,12 @@ static void CaptureEdge(evidence::Object& tracking, bool activeOnly = false) {
         }
     };
     if (g_trial && g_trial->machine==g_machine) compare(*g_trial);
-    else if (!activeOnly && g_independent && g_curves) {
-        const auto* road=ProjectRoad();
-        if (road && !g_joinErrors.contains(road->feature)) {
-            auto run = ProjectRun(*road);
-            run.tipAllowance = contour::BladeTipAllowance(e.width);
-            if (g_pass.Ready() && g_pass.Matches(*road)) run.workingOffset = g_pass.plan.Offset();
+    else if (!activeOnly && g_independent) {
+        const auto selected=SelectedTrackingTarget();
+        if (selected.error.empty()) {
+            auto run = selected.Snapshot();
+            if (selected.road) run.tipAllowance = contour::BladeTipAllowance(e.width);
+            if (g_pass.Ready()) run.workingOffset = g_pass.plan.Offset();
             compare(run);
         }
     }
@@ -10067,7 +10084,7 @@ static void CapturePlaytest() {
             tracking.Add("lift_error_m", s->lift.load()).Add("tilt_error_m", s->tilt.load());
             CaptureBladeWarning(tracking,*s,s->bladeWarning.latest.load(),GetTickCount64());
         }
-        if (g_independent) tracking.Add("road", mapview::SlotName(&g_design, s->run->road.area));
+        if (g_independent) tracking.Add(s->run->directPad ? "pad" : "road", mapview::SlotName(&g_design, s->run->Area()));
     }
     if (g_independent) snapshot.Add("project_status", ProjectStatus());
     snapshot.Add("solo", SoloSession()).Add("save_solo", g_saveSolo).Add("machine_detected", g_machine != 0).Add("restore_pending", g_restorePoints)
@@ -11213,10 +11230,10 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
             if (g_independent) {
                 const auto ref = independent::At(g_design, g_stake);
                 const auto selectedCode = ref.Ok() ? mapview::SlotName(&g_design, ref.area) : "-";
-                const auto targetCode = g_trial ? mapview::SlotName(&g_design, g_trial->road.area) : "-";
+                const auto targetCode = g_trial ? mapview::SlotName(&g_design, g_trial->Area()) : "-";
                 SupportLog(g_f8Log, "S&D F8: features=%zu points=%zu saved=%d selected=%d/%u tracking=%d target=%d width=%.3f gameEmpty=%d element=%s trackingElement=%s",
                     g_design.f.size(), g_design.Stakes(), int(!g_projectPath.empty()), ref.area, ref.id,
-                    int(g_follow), g_trial ? g_trial->road.area : -1, g_roadWidth, int(contour::Supported() && trial::Empty(site)), selectedCode.c_str(), targetCode.c_str());
+                    int(g_follow), g_trial ? g_trial->Area() : -1, g_roadWidth, int(contour::Supported() && trial::Empty(site)), selectedCode.c_str(), targetCode.c_str());
             }
             if (g_machine && !contour::active.load() && contour::Supported() && SoloSession()) {
                 vehicle_wizard::RefreshBlade();
@@ -11645,7 +11662,7 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                 statusRow("BLADE CONTROL", gameBlade ? "Hold Grade" : tracking->blade == contour::Blade::Idle ? "Released" : "S&D tracking");
                 if (gameBlade && std::isfinite(tracking->roadGap.load()) &&
                     std::abs(tracking->roadGap.load()) > contour::holdHandover.load())
-                    SlipNote("S&D road out of reach. Hold Grade keeps the blade.");
+                    SlipNote("S&D surface out of reach. Hold Grade keeps the blade.");
             } else if (tracking && tracking->refusals && remaining > 0) SlipNote(HoldReleasedText());
             if (tracking && tracking->sharesHold && tracking->gameOffset != 0) {
                 char offset[48];
@@ -11672,7 +11689,7 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                     Row(dl, tracking->lowCentre ? "CENTRE" : "LOW TIP", distance.text.c_str(), kInk, fBold, distance.font);
                 }
                 if (coverage==contour::Coverage::Partial) SlipNote("Tip out. Centre the bucket.");
-                else if (coverage==contour::Coverage::None) SlipNote("Move both tips over the road.");
+                else if (coverage==contour::Coverage::None) SlipNote("Move both tips over the design.");
                 else if (tracking->mode==contour::Mode::Limit)
                     SlipNote(gap<-.005 ? "Below grade. Raise boom." :
                         contour::limiter==contour::Limiter::Off ? "Dig manually. Braking is off." : "Dig manually. Braking armed.");
@@ -11703,8 +11720,8 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                     }
                 } else if (g_pass.source) {
                     SlipNote(g_pass.Current() && !g_pass.scan.failed ? "Scanning for passes..." : "Check Passes on the map.");
-                } else if (g_trial && g_follow && g_trial->road.feature < g_design.f.size())
-                    Row(dl, "TARGET", g_design.f[g_trial->road.feature].name.c_str());
+                } else if (g_trial && g_follow && g_trial->Feature() < g_design.f.size())
+                    Row(dl, "TARGET", g_design.f[g_trial->Feature()].name.c_str());
             } else if (g_trial) {
                 Row(dl, "TEST ROAD", "0 stakes / 6% bank");
                 SlipNote(("Remove temporary road: " + KeyOr("zero stake road", "unbound")).c_str());

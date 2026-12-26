@@ -593,7 +593,7 @@ SettingRadiusTip = { source = "Starting radius for new road bends (2..1000 m).",
 SettingSpacing = { source = "Curve stick spacing", text = "曲线桩间距" }
 SettingSpacingTip = { source = "Spacing between numbered curve rings (1..100 m).", text = "曲线上相邻编号圆环之间的距离（1 至 100 m）。" }
 SettingTracking = { source = "S&D tracking", text = "S&D 跟踪" }
-SettingTrackingTip = { source = "Allow independent S&D blade control. Select an S&D road and use Tracking to start. On the stock dozer, game Hold Grade can stay on.", text = "允许 S&D 独立控制铲刀。选择一条 S&D 道路，再使用 Tracking 启动跟踪。原版推土机可同时保持游戏 Hold Grade 开启。" }
+SettingTrackingTip = { source = "Allow independent S&D blade control. Select an S&D road or pad and use Tracking to start. On the stock dozer, game Hold Grade can stay on.", text = "允许 S&D 独立控制铲刀。选择 S&D 道路或场坪，再使用 Tracking 启动跟踪。原版推土机可同时保持游戏 Hold Grade 开启。" }
 SettingLimiter = { source = "Bucket limiter", text = "铲斗限位" }
 SettingLimiterTip = { source = "Hard brakes earlier for bulk digging. Soft allows more travel for feathering. Off shows clearance without braking. Arm S&D tracking with the stock digging bucket or a supported fixed bucket.", text = "强制动较早介入，适合大量开挖。柔和制动允许铲斗多移动一段距离，便于精细修整。关闭时只显示余量，不制动。请使用原版挖掘铲斗或受支持的固定式铲斗启用 S&D 跟踪。" }
 SettingOffPlane = { source = "Off-plane tolerance", text = "偏离设计面警告阈值" }
@@ -1292,7 +1292,7 @@ UiTrackCentre = { source = "CENTRE", text = "中心" }
 UiTrackLowTip = { source = "LOW TIP", text = "较低端" }
 UiTrackOnGrade = { source = "On grade", text = "已达标高" }
 UiTrackTipOutCentreTheBucket = { source = "Tip out. Centre the bucket.", text = "一端超出范围。请将铲斗居中。" }
-UiTrackMoveBothTipsOverTheRoad = { source = "Move both tips over the road.", text = "将两端都移到道路上方。" }
+UiTrackMoveBothTipsOverTheRoad = { source = "Move both tips over the design.", text = "将两端都移到设计面上方。" }
 UiTrackBelowGradeRaiseBoom = { source = "Below grade. Raise boom.", text = "低于设计标高。请抬起动臂。" }
 UiTrackDigManuallyBrakingArmed = { source = "Dig manually. Braking armed.", text = "手动开挖。制动已就绪。" }
 UiTrackDigManuallyBrakingOff = { source = "Dig manually. Braking is off.", text = "手动开挖。制动已关闭。" }
@@ -1535,7 +1535,7 @@ UiHintSeeThrough = { source = "See-through ({0}). On: design lines show through 
 UiHintCycleWorldOverlayDetailNow0 = { source = "Choose what the world view draws (now: {0}; {1}).", text = "选择世界视图显示的内容（当前为 {0}；{1}）。" }
 UiHintShowOrHideTheSurveySlip = { source = "Show or hide the survey slip HUD ({0}).", text = "显示或隐藏测量单 HUD（{0}）。" }
 UiHintOpenMultiplayerGroupOwnersPanel0 = { source = "Open multiplayer group owners panel ({0}).", text = "打开多人组所有者面板（{0}）。" }
-UiHintStartOrStopSDTracking = { source = "Start or stop S&D tracking ({0}) on the selected project road. The blade can move immediately. On the stock dozer, game Hold Grade can stay on.", text = "在所选项目道路上启动或停止 S&D 跟踪（{0}）。铲刀可能立即移动。原版推土机可同时保持游戏 Hold Grade 开启。" }
+UiHintStartOrStopSDTracking = { source = "Start or stop S&D tracking ({0}) on the selected project road or pad. The blade can move immediately. On the stock dozer, game Hold Grade can stay on.", text = "在所选项目道路或场坪上启动或停止 S&D 跟踪（{0}）。铲刀可能立即移动。原版推土机可同时保持游戏 Hold Grade 开启。" }
 UiCoopSDTrackingIsSoloOnly = { source = "S&D tracking is solo only. Use Dirt Town's Hold Grade on game stakes. For banked roads, select the host's baked pad colour.", text = "S&D 跟踪仅限单人。请对游戏标桩使用 Hold Grade。对于超高道路，请选择主机烘焙的场坪颜色。" }
 UiCoopUseFileOpenSnapshotToSee = { source = "Use File > Open snapshot to see the host's bank in S&D. For Dirt Town's Hold Grade the host must bake both edges into a spare colour.", text = "通过“文件 > 打开快照”查看主机设置的超高。使用游戏 Hold Grade 时，主机须将两侧边缘烘焙到空闲颜色。" }
 UiCoopOnlyTheHostCanEditGame = { source = "Only the host can edit game stakes in S&D.", text = "在 S&D 中只有主机可编辑游戏标桩。" }
@@ -1768,7 +1768,7 @@ UiTrackSteady = { source = "Steady the bucket and release the boom from {0} {1} 
 UiTrackHardSoft = { source = "Hard for bulk digging, Soft for feathering, Off for no braking. Choose in Tracking & Bucket Limiter.", text = "大量开挖用强制动，精细修整用柔和制动，不需要制动时选关闭。请在跟踪与铲斗限位中选择。" }
 UiTrackLimiterOffTip = { source = "Dig manually. The limiter is Off, so nothing slows the bucket near grade.", text = "请手动开挖。铲斗限位已关闭，接近设计标高时不会减速。" }
 UiTrackMomentum = { source = "LIMIT reduces input. Momentum can still carry the bucket below grade.", text = "限制器会减弱输入。惯性仍可能使铲斗低于设计标高。" }
-UiTrackFollow = { source = "{0} to follow the selected S&D road and any linked pad.", text = "{0} 跟踪所选 S&D 道路及相连场坪。" }
+UiTrackFollow = { source = "{0} to follow the selected pad or road. Select a joined road to include its approach.", text = "{0} 跟踪所选场坪或道路。要同时跟踪引道和场坪，请选择已连接的道路。" }
 UiTrackMidpoint = { source = "Keep the blade midpoint on the design. Tips can overhang road sides only.", text = "保持铲刀中点在设计范围内。两端仅可伸出道路两侧。" }
 UiTrackTolerance = { source = "On the stock dozer, game Hold Grade can stay on. Off-plane tolerance: {0} {1}", text = "原版推土机可同时保持游戏 Hold Grade 开启。偏离设计面允许偏差：{0} {1}" }
 UiTrackBelowGap = { source = "{0} {1} below", text = "低于设计标高 {0} {1}" }
@@ -2024,11 +2024,11 @@ UiNoticeBakeStoppedNoSticksPlanted = { source = "Bake stopped. No sticks planted
 UiNoticeBakeSelectAStickOfA = { source = "Bake: select a stick of a road (this is a pad)", text = "请选择道路桩点进行烘焙。当前选中的是场坪。" }
 UiNoticeBakedAnSDPadTo = { source = "Baked an S&D pad. To copy it, switch to Game stakes and open File > Import.", text = "已烘焙 S&D 场坪。要复制它，请切换到游戏桩点，然后打开文件 > 导入。" }
 UiNoticeBankSelectARoadStickWith = { source = "Bank: select a road stick with a stick either side (a bend)", text = "设置横坡时，请选择前后都有桩点的道路弯点" }
-UiNoticeBoomTestNoLongerMatchesThis = { source = "Boom test no longer matches this setup. Check the vehicle and selected road.", text = "动臂测试与当前设置不符。请检查车辆和所选道路。" }
+UiNoticeBoomTestNoLongerMatchesThis = { source = "Boom test no longer matches this setup. Check the vehicle and selected surface.", text = "动臂测试与当前设置不符。请检查车辆和所选设计面。" }
 UiNoticeCannotVerifyTheCuttingEdgeCentre = { source = "Cannot verify the cutting edge centre. Level the tool and try again.", text = "无法确认切削刃中心。请将机具调平后重试。" }
 UiNoticeCapEndpointSelectAnOpenRoad = { source = "Cap endpoint: select an open road endpoint", text = "封端时请选择非闭合道路的端点" }
 UiNoticeCheckPassesSelectThePlannedRoad = { source = "Check Passes. Select the planned road and wait for the scan, or clear the plan.", text = "请检查作业趟次。选择计划中的道路并等待扫描完成，或清除计划。" }
-UiNoticeChooseSDPointsOnThe = { source = "Choose S&D points on the map or slip. Then select an S&D road.", text = "在地图或信息卡上选择 S&D 点，然后选择一条 S&D 道路。" }
+UiNoticeChooseSDPointsOnThe = { source = "Choose S&D points on the map or slip. Then select an S&D road or pad.", text = "在地图或信息卡上选择 S&D 点，然后选择 S&D 道路或场坪。" }
 UiNoticeClearAllNeedsLiveSticksAnd = { source = "Clear all: needs live sticks and the game's stick edit", text = "全部清除需要读取当前桩点，并使用游戏的桩点编辑功能" }
 UiNoticeClearAllNoSticks = { source = "Clear all: no sticks", text = "没有可清除的桩点" }
 UiNoticeClearAllTheSticksAreNot = { source = "Clear all: the sticks are not readable just now", text = "暂时无法读取桩点，无法全部清除" }
@@ -2041,7 +2041,7 @@ UiNoticeCurveSticksSelectARoadStick = { source = "Curve sticks: select a road st
 UiNoticeDeleteStickItIsGone = { source = "Delete stick: it is gone", text = "要删除的桩点已不存在" }
 UiNoticeDeleteStickTheGameRefusedIt = { source = "Delete stick: the game refused it", text = "游戏拒绝删除桩点" }
 UiNoticeDetachTheJunctionBeforeBakingThis = { source = "Detach the junction before baking this road", text = "烘焙这条道路前请先断开交叉口" }
-UiNoticeEnableRoadCurvesInRoadsCurves = { source = "Enable Road curves in Roads & Curves to use S&D tracking", text = "要使用 S&D 跟踪，请在道路与曲线中启用道路曲线" }
+UiNoticeEnableRoadCurvesInRoadsCurves = { source = "Enable Road curves in Roads & Curves to track a road", text = "要跟踪道路，请在道路与曲线中启用道路曲线。" }
 UiNoticeEnableSDTrackingInTracking = { source = "Enable S&D tracking in Tracking & Bucket Limiter first", text = "请先在跟踪与铲斗限位器中启用 S&D 跟踪" }
 UiNoticeLimiterOff = { source = "Bucket limiter Off. No braking near grade.", text = "铲斗限位已关闭。接近设计标高时不制动。" }
 UiNoticeLimiterSoft = { source = "Bucket limiter Soft. Progressive braking near grade.", text = "铲斗限位：柔和制动。接近设计标高时逐渐制动。" }
@@ -2076,7 +2076,7 @@ UiNoticeOriginalGroundStillReadingTheSaved = { source = "Original ground: still 
 UiNoticeOriginalGroundTheAreaIsOff = { source = "Original ground: the area is off the map", text = "原始地面区域超出地图范围" }
 UiNoticePadDetachedOriginalRoadElevationsRestored = { source = "Pad detached. Original road elevations restored.", text = "已断开场坪。道路已恢复原标高。" }
 UiNoticePassesCouldNotMeasureTheWhole = { source = "Passes: could not measure the whole target. Check the design and rescan.", text = "无法测完整个作业目标。请检查设计后重新扫描。" }
-UiNoticePositionTheWholeBucketNearGrade = { source = "Position the whole bucket near grade on the selected road before starting boom control.", text = "启动动臂控制前，请将整个铲斗移到所选道路的设计标高附近。" }
+UiNoticePositionTheWholeBucketNearGrade = { source = "Position the whole bucket near grade on the selected surface before starting boom control.", text = "启动动臂控制前，请将整个铲斗移到所选设计面的设计标高附近。" }
 UiNoticeRampNeedsARoadWithAt = { source = "Ramp needs a road with at least three points", text = "坡道需要至少有三个点的道路" }
 UiNoticeRampNeedsPointsBetweenTheTwo = { source = "Ramp needs points between the two ends", text = "坡道两端之间需要有中间点" }
 UiNoticeRampSavedMarkTheNextEnd = { source = "Ramp saved. Mark the next end to continue.", text = "坡道已保存。标记下一端即可继续。" }
@@ -2093,6 +2093,9 @@ UiNoticeSDSurfaceSettingsChangedRe = { source = "S&D surface settings changed. R
 UiNoticeSDTrackingRequiresSimulationTicks = { source = "S&D tracking requires simulation ticks. Check the mod loader.", text = "S&D 跟踪需要模拟更新。请检查模组加载器。" }
 UiNoticeSelectAPadPointOrOpen = { source = "Select a pad point or open road end", text = "请选择场坪点或非闭合道路的端点" }
 UiNoticeSelectAPointOnAnS = { source = "Select a point on an S&D road with at least two points.", text = "请选择至少有两个点的 S&D 道路上的一个点。" }
+UiNoticeTrackingPadCoverage = { source = "Keep the whole blade inside the selected pad. Avoid gaps and trimmed edges.", text = "请将整个铲刀保持在所选场坪内，避开缺口和已裁剪的边缘。" }
+UiNoticeTrackingPadEmpty = { source = "This pad has no surface. Place at least three points in a triangle.", text = "此场坪没有可跟踪的表面。请至少放置三个不在同一直线上的点。" }
+UiNoticeTrackingSelection = { source = "Select a point on an S&D road or pad.", text = "请选择 S&D 道路或场坪上的一个点。" }
 UiNoticeSelectAStakeFirstNextNearest = { source = "Select a stake first (next / nearest stake, or click one on the map)", text = "请先选择桩点（下一个桩点、最近桩点，或在地图上单击）" }
 UiNoticeSelectAnSDPointFirst = { source = "Select an S&D point first", text = "请先选择一个 S&D 点" }
 UiNoticeSelectTwoEndsOnTheSame = { source = "Select two ends on the same open road.", text = "请选择同一条非闭合道路的两个端点。" }
@@ -2190,7 +2193,7 @@ UiReaderInvalidOrDuplicateElementLock = { source = "Invalid or duplicate element
 UiReaderInvalidSavedRamps = { source = "Invalid saved ramps", text = "保存的坡道无效" }
 UiReaderMissingProjectEndOrUnexpectedAdditional = { source = "Missing project end or unexpected additional data", text = "缺少项目结束标记或存在多余数据" }
 UiReaderMultipleJunctionsRequireProjectVersion7 = { source = "Multiple junctions require project version 7", text = "多个交叉口需要项目版本 7" }
-ResultPoints = { source = "Press {0} for S&D points. Then select an S&D road.", text = "按 {0} 使用 S&D 点，然后选择一条 S&D 道路。" }
+ResultPoints = { source = "Press {0} for S&D points. Then select an S&D road or pad.", text = "按 {0} 使用 S&D 点，然后选择 S&D 道路或场坪。" }
 ResultCollision = { source = "Move refused: within {0} of a {1} stick. The game keeps sticks {2} apart (it could not plant this one back)", text = "无法移动。距 {1} 桩点不足 {0}。游戏要求桩点至少相距 {2}，无法将此桩点放回。" }
 ResultMinimum = { source = "Move refused: no room {0} from every other stick there (the game's minimum gap)", text = "无法移动。此处无法与所有其他桩点保持游戏要求的最小间距 {0}。" }
 ResultAdded = { source = "{0} stick added at E {1} N {2}, {3}", text = "已添加 {0} 桩点，东坐标 {1}，北坐标 {2}，标高 {3}" }
@@ -2633,8 +2636,6 @@ HistoryRadiusError = { source = "{0} curve radius: {1}", text = "{0} 曲线半�
 HistoryBankError = { source = "Bank: {0} has no curve to bank ({1})", text = "超高：{0} 没有可设置超高的曲线（{1}）" }
 HistoryRampApplied = { source = "{0} to {1} ramped {2} to {3} ({4}%): {5} stick(s) changed", text = "{0} 到 {1} 的坡道标高从 {2} 变为 {3}（{4}%），更改了 {5} 个桩点" }
 HistoryEditMove = { source = "{0}: {1} of {2} moved (the game's sticks changed under it)", text = "{0}：已移动 {1}/{2} 个，游戏桩点在此期间发生变化" }
-ResultLinkedPad = { source = "{0} is a linked pad. Select its linked road to track.", text = "{0} 是已连接的场坪。请选择与其连接的道路进行跟踪。" }
-ResultUnlinkedPad = { source = "{0} is an unlinked pad. Select an S&D road to track.", text = "{0} 是未连接的场坪。请选择 S&D 道路进行跟踪。" }
 ResultRolledNone = { source = "New {0} refused at point {1}; {2} point(s) could not be taken back: {3}. Pull them by hand", text = "新建 {0} 时游戏拒绝点 {1}。有 {2} 个点无法撤回：{3}。请手动拔除。" }
 ResultRolledMore = { source = "New {0} refused at point {1}; {2} point(s) could not be taken back: {3} and more. Pull them by hand", text = "新建 {0} 时游戏拒绝点 {1}。有 {2} 个点无法撤回，包括 {3} 等。请手动拔除。" }
 UiRejectExpectedANumber = { source = "expected a number", text = "请输入数字" }
@@ -2786,7 +2787,7 @@ LayerLines = { source = "Lines", text = "连线" }
 LayerLinesTip = { source = "Straight design lines between points. Turn off to see curves and grades alone. Points and labels stay.", text = "点之间的设计直线。关闭后可单独查看曲线和坡度。点和标签仍会显示。" }
 HintDetailModes = { source = "Road only shows cut and fill on the road. Alignment only shows its centreline. Focus labels just your selection.", text = "“仅道路”显示路面挖填。“仅线形”显示道路中心线。“专注”只为所选内容显示标签。" }
 SettingCoverageWait = { source = "Coverage wait", text = "设计面丢失等待时间" }
-SettingCoverageWaitTip = { source = "Seconds S&D tracking waits for the blade to return to the road (5 to 60, default 5). Tracking then resumes by itself, so keep it short unless you need time to turn.", text = "铲刀离开道路后，S&D 跟踪等待其返回的秒数（5 至 60，默认 5）。返回后跟踪会自动恢复，因此除非需要时间掉头，否则请保持较短。" }
+SettingCoverageWaitTip = { source = "Seconds S&D tracking waits for the blade to return to the design (5 to 60, default 5). Tracking then resumes by itself, so keep it short unless you need time to turn.", text = "铲刀离开设计面后，S&D 跟踪等待其返回的秒数（5 至 60，默认 5）。返回后跟踪会自动恢复，因此除非需要时间掉头，否则请保持较短。" }
 UiNoticeCoverageDidNotReturn = { source = "S&D off. Coverage did not return in time.", text = "S&D 已关闭。铲刀未及时返回设计面。" }
 UiKeysAddPointHere = { source = "add to the last road or pad", text = "在上次编辑的道路或场坪上加点" }
 UiNoticeAddPointLeaveMachine = { source = "Leave the machine to add a point where you stand.", text = "请先离开车辆，再在站立处添加点。" }
@@ -2826,18 +2827,18 @@ UiBakeGuestConflict = { source = "Conflict. Check for partial placements", text 
 UiBakeGuestTimeout = { source = "Timed out. Outcome unknown. Check for partial or late placements", text = "已超时，结果未知。请检查是否有部分放置或延迟放置的桩" }
 UiBakeGuestRefused = { source = "Locally refused. Check for partial placements", text = "本机拒绝了操作。请检查是否有部分放置的桩" }
 SettingHandover = { source = "Hold Grade handover", text = "Hold Grade 交接距离" }
-SettingHandoverTip = { source = "Stock dozer with S&D tracking and game Hold Grade both on. When the blade leaves the S&D road or you turn tracking off, Hold Grade takes over only if its surface is this close. S&D takes the blade back the same way. Otherwise, or with Off, Hold Grade is released. Separate from off-plane tolerance.", text = "适用于原版推土机同时开启 S&D 跟踪和游戏 Hold Grade。铲刀离开 S&D 道路或你关闭跟踪时，只有 Hold Grade 的设计面在此距离内，才由其接管铲刀。返回时 S&D 按同样距离接回。超出距离或选择关闭时，将解除 Hold Grade。此设置与偏离设计面警告阈值无关。" }
+SettingHandoverTip = { source = "Stock dozer with S&D tracking and game Hold Grade both on. When the blade leaves the S&D surface or you turn tracking off, Hold Grade takes over only if its surface is this close. S&D takes the blade back the same way. Otherwise, or with Off, Hold Grade is released. Separate from off-plane tolerance.", text = "适用于原版推土机同时开启 S&D 跟踪和游戏 Hold Grade。铲刀离开 S&D 设计面或你关闭跟踪时，只有 Hold Grade 的设计面在此距离内，才由其接管铲刀。返回时 S&D 按同样距离接回。超出距离或选择关闭时，将解除 Hold Grade。此设置与偏离设计面警告阈值无关。" }
 UiNoticeHoldReleasedReach = { source = "Hold Grade released. Its surface is out of reach of the blade.", text = "已解除 Hold Grade。其设计面超出铲刀交接距离。" }
 UiNoticeHoldReleasedOff = { source = "Hold Grade released. Hold Grade handover is Off.", text = "已解除 Hold Grade。Hold Grade 交接已关闭。" }
 UiNoticeHoldHasControl = { source = "S&D off. Game Hold Grade has control.", text = "S&D 已关闭。由游戏 Hold Grade 控制。" }
-UiNoticeHoldArmed = { source = "S&D armed. Hold Grade takes over off the road, within reach.", text = "S&D 已就绪。离开道路后，在交接距离内由 Hold Grade 接管。" }
+UiNoticeHoldArmed = { source = "S&D armed. Hold Grade takes over off the design, within reach.", text = "S&D 已就绪。离开设计面后，在交接距离内由 Hold Grade 接管。" }
 UiTrackHoldGrade = { source = "HOLD GRADE", text = "HOLD GRADE" }
 UiTrackBladeControl = { source = "BLADE CONTROL", text = "铲刀控制" }
 UiTrackBladeHold = { source = "Hold Grade", text = "Hold Grade" }
 UiTrackBladeReleased = { source = "Released", text = "已松开" }
 UiTrackBladeSD = { source = "S&D tracking", text = "S&D 跟踪" }
 UiTrackGradeOffset = { source = "GRADE OFFSET", text = "坡度偏移" }
-UiTrackHoldKeeps = { source = "S&D road out of reach. Hold Grade keeps the blade.", text = "S&D 道路超出交接距离。Hold Grade 继续控制铲刀。" }
+UiTrackHoldKeeps = { source = "S&D surface out of reach. Hold Grade keeps the blade.", text = "S&D 设计面超出交接距离。Hold Grade 继续控制铲刀。" }
 UiTrackOffsetChanged = { source = "Grade offset changed. Turn tracking off and on to use it.", text = "坡度偏移已更改。请关闭并重新开启跟踪以应用。" }
 UiPropsSideLeft = { source = "LEFT", text = "左侧" }
 UiPropsSideRight = { source = "RIGHT", text = "右侧" }

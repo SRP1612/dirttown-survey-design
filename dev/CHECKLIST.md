@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-148 scenarios cover 85 map event names, 107 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+149 scenarios cover 85 map event names, 107 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -787,6 +787,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Expect** With neutral input, only the arm receives a correction toward the road. No control persists after reaching the height band, manual input, native Hold, seat or tool change, pause or coverage loss. Curl stays manual. A missing command, unexpected motion or an unverified release leaves the check open.
 - **UI and guide capture** Capture the selected road, parked loader, visible ground clearance, LIFT to OFF transition, final slip and manual release. Pair video with the input, arm command, joint and edge timeline.
 - **Actions and defaults** `playtest mode = off`, `debug bookmark = Alt+End`, `follow curves = Ctrl+T`
+
+### Track a selected pad without a road
+
+[`machine.pad_tracking`](checklist/field.toml) · [S&D Contour Tracking (`Ctrl+T`)](../docs/GUIDE.md#sd-contour-tracking-ctrlt) · [contour_control_test](../mod/tests/contour_control_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
+
+- **Try** On a disposable solo site with Game Hold off and Road curves off, select a sloped S&D pad. Arm the parked dozer with Ctrl+T. Move one tip outside, return, then select another element. Repeat with Tracking on the map. Try a collinear pad, a trimmed gap, the stock bucket and a joined road with curves back on.
+- **Expect** The blade follows the selected pad slope. Missing faces refuse arming. A tip or gap outside coverage pauses blade control until stable return. Changing elements disarms. The bucket limiter respects coverage. Only selecting the joined road includes its approach. Clear any road pass before tracking a pad alone.
+- **UI and guide capture** Show the P code, ON, GAME HOLD OFF, WAIT at the boundary, resumed ON and OFF after changing selection. Compare the R code on the approach and the bucket clearance.
+- **Actions and defaults** `ToggleFollowCurves`, `follow curves = Ctrl+T`, `blades follow curves = on`, `road curves = on`
 
 ### Add a modded vehicle to contour tracking
 

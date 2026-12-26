@@ -124,7 +124,7 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 | Ctrl+Numpad 6 | `bake bank to pad` | Open the map and preview the selected road as a game pad in both point sources. Nothing is planted until you choose **Confirm bake**. See [how baking works](GUIDE.md#baking-a-banked-road-to-pad-sticks-ctrlnum6). |
 | Ctrl+Numpad 7 | `loop road` | Close a road with at least three points. On an S&D loop, press once to reopen. On a Game stakes loop, press once to tidy or twice within 4 seconds to reopen. |
 | Ctrl+Numpad 1 | `loop stick later` | Swap the selected point or stick with the next one on its loop. |
-| Ctrl+T | `follow curves` | Toggle experimental tracking or bucket limiting on an S&D road in solo play. Check the slip and [cab controls](#in-the-cab). |
+| Ctrl+T | `follow curves` | Toggle experimental tracking or bucket limiting on an S&D road or pad in solo play. Check the slip and [cab controls](#in-the-cab). |
 | Alt+T | `toggle limiter` | Switch the [bucket limiter](GUIDE.md#excavator-buckets) between Off and your last braking mode. Tracking stays armed. |
 | Alt+F5 | `cycle limiter` | Cycle the bucket limiter through Off, Soft and Hard. |
 | **Alt+I** | `machine inspector` | Inspect a solo machine. Use **Observe** and **F8** to sample a pose, then **Alt+I** to review. |
@@ -161,7 +161,7 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 
 ## In the cab
 
-For [experimental solo tracking](GUIDE.md#sd-contour-tracking-ctrlt), enable **Road curves** in **Roads & Curves** and **S&D tracking** in **Tracking & Bucket Limiter**. Select an S&D road. From a [linked pad](GUIDE.md#join-a-road-to-a-pad), choose the approach in Properties, for example **Select R01 (joined)**. Release game Hold Grade before pressing **Ctrl+T**, except in the stock dozer, where [both can stay on](GUIDE.md#hold-grade-and-sd-tracking-together). Press again to disarm and check **OFF** before pausing or leaving the seat.
+For [experimental solo tracking](GUIDE.md#sd-contour-tracking-ctrlt), enable **S&D tracking** in **Tracking & Bucket Limiter**. In **S&D points**, select a pad point and keep the whole blade inside the pad. Roads also need **Road curves** enabled. To track a [joined approach and pad](GUIDE.md#join-a-road-to-a-pad) together, select the road in Properties with **Select R01 (joined)**. Release game Hold Grade before pressing **Ctrl+T**, except in the stock dozer, where [both can stay on](GUIDE.md#hold-grade-and-sd-tracking-together). Press again to disarm and check **OFF** before pausing or leaving the seat.
 
 - **Blade.** Stop with the midpoint on the surface before arming. The blade can move immediately. **ON** controls lift and tilt. **LIFT** controls elevation only. **GUIDE** leaves you in manual control.
 - **Passes.** The cyan grid shows the active target for tracking and bucket braking. The map and quantities use finished grade. Disarm before changing passes.

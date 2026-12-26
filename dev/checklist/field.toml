@@ -186,6 +186,17 @@ settings = ["calibrate vehicle", "follow curves"]
 tests = ["mod/tests/calibration_test.cpp","mod/tests/contour_control_test.cpp","mod/tests/blade_midpoint_test.cpp","mod/tests/vehicle_hydraulics_test.cpp","mod/tests/standalone_smoke.cpp","mod/tests/playtest_integration.cpp"]
 
 [[case]]
+id = "machine.pad_tracking"
+title = "Track a selected pad without a road"
+example = "On a disposable solo site with Game Hold off and Road curves off, select a sloped S&D pad. Arm the parked dozer with Ctrl+T. Move one tip outside, return, then select another element. Repeat with Tracking on the map. Try a collinear pad, a trimmed gap, the stock bucket and a joined road with curves back on."
+expect = "The blade follows the selected pad slope. Missing faces refuse arming. A tip or gap outside coverage pauses blade control until stable return. Changing elements disarms. The bucket limiter respects coverage. Only selecting the joined road includes its approach. Clear any road pass before tracking a pad alone."
+ui = "Show the P code, ON, GAME HOLD OFF, WAIT at the boundary, resumed ON and OFF after changing selection. Compare the R code on the approach and the bucket clearance."
+guide = "S&D Contour Tracking (`Ctrl+T`)"
+events = ["ToggleFollowCurves"]
+settings = ["follow curves","blades follow curves","road curves"]
+tests = ["mod/tests/contour_control_test.cpp","mod/tests/playtest_integration.cpp"]
+
+[[case]]
 id = "machine.tracking"
 title = "Arm and release tracking"
 example = "In a solo dozer on a selected S&D road with curves and tracking enabled, verify Game Hold off. Arm while stopped, then override manually."

@@ -20,11 +20,9 @@ static void AbortSweep(const char* reason) {
     ui.notice=reason;
 }
 static uint32_t SweepTarget() {
-    if (!g_independent || !g_curves || !g_contourEnabled || ui.guidance || !ui.width ||
+    if (!g_independent || !g_contourEnabled || ui.guidance || !ui.width ||
         ui.source=="Draft" || (!ui.automatic && !ui.model.fixedBucket)) return 0;
-    const auto* road=ProjectRoad();
-    if (!road || g_joinErrors.contains(road->feature) ||
-        (g_pass.source && (!g_pass.Ready() || !g_pass.Matches(*road)))) return 0;
+    if (!SelectedTrackingTarget().error.empty()) return 0;
     if (!ui.automatic && std::none_of(ui.model.axes.begin(),ui.model.axes.end(),
         [](const auto& a){
             if (UniqueRole(ui.model,a)!=Role::Boom || ReversedLever(a)) return false;
@@ -133,7 +131,7 @@ static void CompleteSweep() {
     if (requested) {
         const bool brake=!ui.automatic && Limiter(ui.model).mode==grade_profile::Mode::Limit;
         if (sameTarget && complete && (ui.automatic || brake)) ApplyTracking(brake);
-        else ui.notice+=" Tracking stayed off. Review the ranges and selected road.";
+        else ui.notice+=" Tracking stayed off. Review the ranges and selected surface.";
     }
     if (!complete || (requested && !sameTarget))
         ml->Log(MOD,"Calibration stopped: %s",ui.notice.c_str());
@@ -171,7 +169,7 @@ static void SweepFrame(uint64_t now) {
     if (!b.Running()) return;
     if (b.target && (SweepTarget()!=b.target || b.revision!=g_geomRev ||
         b.offset!=(g_pass.Ready()?g_pass.plan.Offset():0)))
-        return AbortSweep("Road or pass changed. Start calibration again.");
+        return AbortSweep("Target or pass changed. Start calibration again.");
     HWND window=RadialWindow();
     int seat=-1;
     double pos[3]{};

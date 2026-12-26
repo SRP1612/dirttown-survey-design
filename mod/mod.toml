@@ -368,7 +368,7 @@ help = "Open solo tool calibration while seated. Attachment checks are automatic
 [[setting]]
 name = "follow curves"
 default = "Ctrl+T"
-help = "Start or stop S&D tracking on the selected road. ON controls lift and tilt, LIFT controls elevation, and GUIDE shows manual corrections. On the stock dozer, game Hold Grade can stay on."
+help = "Start or stop S&D tracking on the selected road or pad. ON controls lift and tilt, LIFT controls elevation, and GUIDE shows manual corrections. On the stock dozer, game Hold Grade can stay on."
 
 [[setting]]
 name = "toggle limiter"
@@ -383,7 +383,7 @@ help = "Cycle the bucket limiter through Off, Soft and Hard. Tracking stays as i
 [[setting]]
 name = "blades follow curves"
 default = "on"
-help = "Allow S&D grading on compatible machines. Tracking starts off on vehicle entry. Use the follow curves shortcut to start on a selected S&D road."
+help = "Allow S&D grading on compatible machines. Tracking starts off on vehicle entry. Use the follow curves shortcut to start on a selected S&D road or pad."
 
 [[setting]]
 name = "excavator limiter"
@@ -398,7 +398,7 @@ help = "Braking mode (hard or soft) that toggle limiter restores from Off. Saved
 [[setting]]
 name = "coverage wait s"
 default = "5"
-help = "Seconds S&D tracking waits when the blade leaves the road or loses coverage (5 to 60, default 5). Automatic blade control stays idle while waiting and resumes by itself once coverage is stable."
+help = "Seconds S&D tracking waits when the blade leaves the design or loses coverage (5 to 60, default 5). Automatic blade control stays idle while waiting and resumes by itself once coverage is stable."
 
 [[setting]]
 name = "off plane tolerance m"
@@ -408,7 +408,7 @@ help = "S&D Contour Tracking shows OFF PLANE on the slip when a blade edge stays
 [[setting]]
 name = "hold grade handover cm"
 default = "15"
-help = "Stock dozer with S&D tracking and game Hold Grade both on. When the blade leaves the S&D road or you turn tracking off, Hold Grade takes over only if its surface is within this many centimetres of the centre and both tips (5 to 50, default 15). S&D takes it back within the same distance. Otherwise, or with off, Hold Grade is released."
+help = "Stock dozer with S&D tracking and game Hold Grade both on. When the blade leaves the S&D surface or you turn tracking off, Hold Grade takes over only if its surface is within this many centimetres of the centre and both tips (5 to 50, default 15). S&D takes it back within the same distance. Otherwise, or with off, Hold Grade is released."
 
 [[setting]]
 name = "bank angle deg"

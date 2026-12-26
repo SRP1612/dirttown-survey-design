@@ -37,10 +37,10 @@ static void EdgePreview() {
         ImGui::TextWrapped("%s    %.2f m/s    Delay %.0f ms    Coast %.0f mm",label,leg.speed,leg.delay*1000,leg.coast*1000);
     };
     show("Raise",ui.response.up);show("Lower",ui.response.down);
-    if (!g_independent || !g_curves || !g_contourEnabled || !ProjectRoad() || ui.source=="Draft") {
-        ImGui::TextWrapped("Finish any edits and select an S&D road before starting.");
+    if (!g_independent || !g_contourEnabled || !SelectedTrackingTarget().error.empty() || ui.source=="Draft") {
+        ImGui::TextWrapped("Finish any edits and select an S&D road or pad before starting.");
     } else {
-        ImGui::TextWrapped("Position both tips over the road near grade. This start controls only the boom. Manual input releases it.");
+        ImGui::TextWrapped("Position both tips over the design near grade. This start controls only the boom. Manual input releases it.");
         if (!ImGui::Button("Start tested boom height control")) return;
         if (!CurrentSetup()) {ui.notice="Check the vehicle and attachment again.";return;}
         ui.Close();ui.limiter=false;ui.height=true;
@@ -84,7 +84,7 @@ static void SweepOptions() {
     if (ImGui::Button("Back")) ui.configure=false;
     if (const auto target=SweepTarget(); target && ui.configure && !ui.sweep.Running()) {
         ImGui::TextWrapped("After a full sweep, save the profile and start %s on %s immediately. This updates any saved ranges.",
-            ui.automatic?grade_profile::Label(ui.mode):"bucket braking",g_design.f[ProjectRoad()->feature].Code().c_str());
+            ui.automatic?grade_profile::Label(ui.mode):"bucket braking",g_design.f[SelectedTrackingTarget().feature].Code().c_str());
         if (ImGui::Button("Sweep, save and track")) StartSweep(target);
     }
 }
@@ -324,7 +324,7 @@ static void Frame(bool gui,bool escape) {
             if (verified && m.revision!="stock" && ui.width && !ui.configure) {
                 ImGui::TextWrapped("Edge %.2f m    Revision %s",ui.width,m.revision.c_str());
                 const auto keyName=CurrentKey("follow curves");
-                if (!keyName.empty()) ImGui::TextWrapped("Select an S&D road and press %s with this panel closed.",keyName.c_str());
+                if (!keyName.empty()) ImGui::TextWrapped("Select an S&D road or pad and press %s with this panel closed.",keyName.c_str());
                 if (ui.source.empty() && vehicle_registration::Matches(m,ui.width)) {
                     ImGui::TextWrapped("Save this setup locally without moving the tool. Tracking stays off.");
                     if (ImGui::Button("Add vehicle")) Save();

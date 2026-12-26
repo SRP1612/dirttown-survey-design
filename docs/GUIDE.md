@@ -414,7 +414,7 @@ Stow Grade Sticks. Press **Ctrl+M** and choose **S&D points**. This experimental
 
 ![The blue profile shows the approach to P02. On the map below, R01 ends inside the pad at 8.30 m. The separate South entrance comes in from the bottom.](images/sd_join_pad.jpg)
 
-A road with a pad connection must be detached from the pad before joining other roads. A baked strip cannot receive a join. For blade tracking, select the joined road and follow the [tracking steps](#sd-contour-tracking-ctrlt). Joining leaves game stakes untouched.
+A road with a pad connection must be detached from the pad before joining other roads. A baked strip cannot receive a join. To track the approach and pad together, select the joined road and follow the [tracking steps](#sd-contour-tracking-ctrlt). Joining leaves game stakes untouched.
 
 ### Connect four pads
 
@@ -888,7 +888,7 @@ Before editing, check **Design source** on the map or slip (**Ctrl+Home**). In s
 | Join roads | [Manual path and Connect](#connect-a-branch-in-the-same-colour) change the mod's links | [T fork or Via](#start-a-branch-at-a-trunk-point) fits a branch. **Connect** joins ends and **Unlink** separates a point. [Join pad](#join-a-road-to-a-pad) fits a yard entrance. |
 | Set a width | [Whole road or one leg](#set-road-and-leg-widths) | [Whole road or one leg](#set-road-and-leg-widths) in Properties |
 | Bake a road | Create a pad of wooden stakes in a spare colour | In **Pads**, choose a game pad or a read-only project strip |
-| Grade from the cab | Dirt Town's Hold Grade uses the game layout | [Experimental tracking](#sd-contour-tracking-ctrlt) follows a selected project road. Available controls depend on the machine. |
+| Grade from the cab | Dirt Town's Hold Grade uses the game layout | [Experimental tracking](#sd-contour-tracking-ctrlt) follows a selected project road or pad. Available controls depend on the machine. |
 | Keep or share the work | Sticks live in the game save. Export a [share file](#folders-export-and-import). | S&D saves edits to a [project file](#per-save-files). Use **Ctrl+E** to share a copy. [Bake one road or pad](#plant-a-project-pad-as-game-stakes) from **Pads**. |
 
 **Switching does not copy a layout.** A blank first project is expected. Switch back to see your existing sticks. If you set `stakeout from = design`, the other source is **Design file**, a read-only view. To edit wooden stakes, close the game and set `stakeout from = sticks`.
@@ -1664,7 +1664,7 @@ Follow the [after-pass checklist](#check-what-is-left-after-a-pass) to find patc
 
 ## Machines and tracking
 
-In multiplayer, use Dirt Town's **Hold Grade** on [Game stakes](#check-a-banked-road-with-a-guest). The tools below are for solo play. You can [inspect the controls](#machine-inspector), [change machines](#switch-machines-in-solo-play) or [follow a project road](#sd-contour-tracking-ctrlt).
+In multiplayer, use Dirt Town's **Hold Grade** on [Game stakes](#check-a-banked-road-with-a-guest). The tools below are for solo play. You can [inspect the controls](#machine-inspector), [change machines](#switch-machines-in-solo-play) or [follow a project road or pad](#sd-contour-tracking-ctrlt).
 
 ### Machine Inspector
 
@@ -1689,11 +1689,15 @@ After a switch, the chase camera reaches a nearby machine in about 0.3 seconds a
 
 **Experimental, solo only on public build `8bc760ee0dcf`.** Try a disposable site first. The blade can move as soon as tracking starts.
 
-1. In **Settings**, enable **Road curves** under **Roads & Curves** and **S&D tracking** under **Tracking & Bucket Limiter**. Choose **S&D points** and select a point on a road with at least two points. For a [joined pad](#join-a-road-to-a-pad), choose **Select R01 (joined)** in Properties or select a point on that approach. Tracking can follow a fitted road network or a road and its joined pad. Simply crossing another road or ending inside a pad leaves the surfaces separate.
-2. Stop and check **GAME HOLD** on the slip. It must be **OFF** unless you are in the stock dozer and want [both controls on](#hold-grade-and-sd-tracking-together). For a dozer, put the blade midpoint over the chosen surface. For an excavator, [check the bucket type](#excavator-buckets). Press **Ctrl+T** or click **Tracking** once. Check the slip for the mode your machine supports.
+1. Enable **S&D tracking** in **Settings > Tracking & Bucket Limiter**. Choose **S&D points** and select a point on the road or pad you want to grade. Roads need at least two points and **Road curves** enabled under **Roads & Curves**.
+2. Stop and check **GAME HOLD** on the slip. It must be **OFF** unless you are in the stock dozer and want [both controls on](#hold-grade-and-sd-tracking-together). For a dozer, put the whole blade over the pad or the blade midpoint over the road. For an excavator, [check the bucket type](#excavator-buckets). Press **Ctrl+T** or click **Tracking** once. Check the slip for the mode your machine supports.
 3. While armed, press **Ctrl+T** again to disarm. Confirm **OFF** before repositioning, pausing or leaving the seat. Manual blade input, float, Game Hold Grade on any machine except the stock dozer, invalid tool position, a seat or target change, a surface change, a pause or an expired countdown releases tracking. Use **Ctrl+T** to rearm.
 
-To select a nearby point and toggle tracking from the cab, [bind two joystick or controller buttons](#joysticks-and-controllers). Check which road you selected on the slip before arming.
+**Grade a pad.** Select a point on a pad with at least three points that form a triangle. Check for its **P** code on the slip. Keep the whole blade inside the pad, clear of notches and trimmed areas. You can work with **Road curves** off. If a road pass is active, choose **Passes > Clear plan** first.
+
+**Grade the approach too.** Select the [joined road](#join-a-road-to-a-pad) in Properties with **Select R01 (joined)** or pick one of its points. Tracking follows that approach and the pad. Selecting the pad alone keeps tracking inside its boundary, even when several roads join it. Crossing another road or pad creates no connection.
+
+To select a nearby point and toggle tracking from the cab, [bind two joystick or controller buttons](#joysticks-and-controllers). Check the selected road or pad on the slip before arming.
 
 ![In S&D points the green ON indicator shows lift and tilt are armed for R01 Road. GAME HOLD is OFF. Check the target before moving.](images/tracking_target.jpg)
 
@@ -1717,15 +1721,15 @@ To select a nearby point and toggle tracking from the cab, [bind two joystick or
 
 **Experimental, stock dozer only, solo.** Try it on a disposable site first.
 
-Turn on Dirt Town's Hold Grade and S&D tracking in either order. S&D moves the blade on its selected road. Hold Grade moves it elsewhere, following game stakes. Only one of them moves the blade at a time, and **BLADE CONTROL** on the slip names it. With just one turned on, each works as before.
+Turn on Dirt Town's Hold Grade and S&D tracking in either order. S&D moves the blade on its selected road or pad. Hold Grade moves it elsewhere, following game stakes. Only one of them moves the blade at a time, and **BLADE CONTROL** on the slip names it. With just one turned on, each works as before.
 
-- **Leaving the road or turning tracking off.** Hold Grade takes over when its surface is within the **Hold Grade handover** distance of the blade centre and both tips. Otherwise S&D releases Hold Grade, shows a warning and leaves the blade to you.
-- **Coming back.** S&D takes over again once the blade is steady over the road and within the same distance of it. If the road is farther away, Hold Grade keeps the blade. Move the blade closer by hand, then press **Ctrl+T** to rearm.
+- **Leaving the design or turning tracking off.** Hold Grade takes over when its surface is within the **Hold Grade handover** distance of the blade centre and both tips. Otherwise S&D releases Hold Grade, shows a warning and leaves the blade to you.
+- **Coming back.** S&D takes over again once the blade is steady over the selected surface and within the same distance of it. If the surface is farther away, Hold Grade keeps the blade. Move the blade closer by hand, then press **Ctrl+T** to rearm.
 - **Set the distance.** Choose **Off** or 5 to 50 cm under **Settings > Tracking & Bucket Limiter**. The default is 15 cm. **Off** always releases Hold Grade when S&D gives up the blade.
-- **Starting tracking.** The distance applies to handovers. Pressing **Ctrl+T** on the road moves the blade to the S&D surface straight away, as it does with Hold Grade off.
+- **Starting tracking.** The distance applies to handovers. Pressing **Ctrl+T** on the road or pad moves the blade to the S&D surface straight away, as it does with Hold Grade off.
 - **Turning Hold Grade off.** S&D tracking carries on alone.
 - **After the handover.** The limit applies when control changes hands. After that Hold Grade follows the game's rules. On **Nearest** it can switch to another colour's height, so pick a fixed colour near other designs.
-- **Grade offset.** With both on, S&D uses the game's grade offset from the moment you press **Ctrl+T**. The road in **World** moves by the same amount. If you change the offset, turn tracking off and on to use it. An active [pass](#deep-cuts-in-steps) replaces the offset.
+- **Grade offset.** With both on, S&D uses the game's grade offset from the moment you press **Ctrl+T**. The design in **World** moves by the same amount. If you change the offset, turn tracking off and on to use it. An active [pass](#deep-cuts-in-steps) replaces the offset.
 
 Moving the blade by hand turns S&D tracking off. The lift may respond faster than with S&D alone.
 
@@ -1750,11 +1754,11 @@ Keep the planned road selected to arm tracking, even on a joined pad. To work on
 
 #### Excavator buckets
 
-Choose **Hard**, **Soft** or **Off** in **Settings > Tracking & Bucket Limiter**. In the cab, **Alt+T** switches between Off and your last braking mode and **Alt+F5** cycles all three. Neither key arms or disarms tracking. With game Hold Grade off, select an S&D road and press **Ctrl+T** once. Check the slip. **GUIDE** means you control the tool manually with no braking. **READY** means the bucket control is armed. Press **Ctrl+T** again to disarm.
+Choose **Hard**, **Soft** or **Off** in **Settings > Tracking & Bucket Limiter**. In the cab, **Alt+T** switches between Off and your last braking mode and **Alt+F5** cycles all three. Neither key arms or disarms tracking. With game Hold Grade off, select an S&D road or pad and press **Ctrl+T** once. Check the slip. **GUIDE** means you control the tool manually with no braking. **READY** means the bucket control is armed. Press **Ctrl+T** again to disarm.
 
 **Stock excavator with the standard digging bucket.** Dig manually. The limiter can reduce a cut near the active pass or finished grade. It never raises the boom or blocks a swing. Changing the attachment disarms it.
 
-**Swinging back below grade with the stock bucket.** To dig out a rock, swing the bucket centre outside the road or linked pad. At **OUTSIDE**, you can dig freely while the limiter stays armed. You can swing back below the target. Braking resumes on cutting inputs as coverage returns. With the centre and both tips covered, **BELOW GRADE** appears when the lowest reading is more than 5 mm below the target and braking is inactive. **Raise the boom yourself** to recover. The distance measures bucket position relative to the target. Use **Quantities** to check the remaining earthwork.
+**Swinging back below grade with the stock bucket.** To dig out a rock, swing the bucket centre outside the selected surface. At **OUTSIDE**, you can dig freely while the limiter stays armed. You can swing back below the target. Braking resumes on cutting inputs as coverage returns. With the centre and both tips covered, **BELOW GRADE** appears when the lowest reading is more than 5 mm below the target and braking is inactive. **Raise the boom yourself** to recover. The distance measures bucket position relative to the target. Use **Quantities** to check the remaining earthwork.
 
 **Supported fixed-bucket excavators**, such as the fixed PC900 versions in pack v81, can also follow grade automatically. Lift, swing out to dump and return high. Leave the control armed through the swing. Bring the centre and both tips over the target, lower slowly, release the boom and steady the bucket. Watch **LOW TIP** or **CENTRE** for the smallest clearance. The edge can enter **TRACKING** from 15 cm (6 in) above grade to 30 cm (12 in) below. If deeper, lift manually first. At **MANUAL**, release the boom to let tracking take over. On a bank the opposite tip may still be high.
 
@@ -1785,7 +1789,7 @@ For troubleshooting, open `vehicle_profiles\detected.json` under the S&D output 
 
 In solo play, **Ctrl+F5** opens tool calibration while seated. Dirt Town uses **F9** for Record take. If an older configuration shares that key, change `calibrate vehicle` to `Ctrl+F5`. Calibration is optional. You can keep driving or choose **Guidance only this seat** to leave the tool under manual control.
 
-**Add a modded vehicle.** Park, close the map and turn off both grade controls. Press **Ctrl+F5** and check the tool, edge width and tracking mode. Choose **Add vehicle** to save this setup without moving the tool or measuring any joints. Tracking stays off. Select an S&D road and press **Ctrl+T** to start. With **Guidance only**, move the tool yourself. Adding a vehicle cannot give it automatic lift or tilt.
+**Add a modded vehicle.** Park, close the map and turn off both grade controls. Press **Ctrl+F5** and check the tool, edge width and tracking mode. Choose **Add vehicle** to save this setup without moving the tool or measuring any joints. Tracking stays off. Select an S&D road or pad and press **Ctrl+T** to start. With **Guidance only**, move the tool yourself. Adding a vehicle cannot give it automatic lift or tilt.
 
 Reopen the panel to check for **Local**. S&D checks the game build, vehicle revision, attachment and edge width before reusing the registration. **Close** or **Esc** discards unsaved ranges. If the edge is unavailable, check the mounted tool before trying again.
 
@@ -1795,15 +1799,15 @@ Reopen the panel to check for **Local**. S&D checks the game build, vehicle revi
 
 **Test boom response (experimental).** Some fixed buckets, including the reviewed R9800, use a boom lever without a grade controller. On a disposable solo site, park with the bucket in mid-air and clear space above and below. With both grade controls off, choose **Ctrl+F5 > Test boom response**. The boom moves briefly in each direction. **Esc** stops the test. Check the speed, delay and distance travelled after release for both directions. If the test stops early, check clearance and the control directions before retrying.
 
-Select an S&D road. Position the whole cutting edge over it with the lowest point between 15 cm above and 30 cm below the target. Choose **Start tested boom height control** and hold still. Look for **BOOM** and **Tested height** on the slip. Only the boom follows grade. Losing road coverage suspends movement. Manual lever input or **Ctrl+T** disarms it. Use the panel to start it again. Leaving the seat clears the test. A local profile or **Ctrl+T** alone cannot start tested boom control.
+Select an S&D road or pad. Position the whole cutting edge over it with the lowest point between 15 cm above and 30 cm below the target. Choose **Start tested boom height control** and hold still. Look for **BOOM** and **Tested height** on the slip. Only the boom follows grade. Losing coverage suspends movement. Manual lever input or **Ctrl+T** disarms it. Use the panel to start it again. Leaving the seat clears the test. A local profile or **Ctrl+T** alone cannot start tested boom control.
 
 **Automatic calibration (experimental).** Use a disposable solo site. The tool can dig, hit objects or lift the vehicle. Allow clearance in both directions. The tool stays where it stops.
 
 1. With tracking and game Hold Grade off, park and open **Ctrl+F5 > Automatic calibration**. Compare the implement list with Dirt Town's bindings. S&D shows the mod defaults and saved overrides. It uses the machine's controls directly, so a keyboard remap does not require changing your keys.
-2. Choose **Move to all extents + record** to review before saving. For a single run, select an S&D road first and choose **Sweep, save and track** when offered. Check the road shown. A complete sweep updates the profile and tries to arm tracking immediately. A partial sweep stops at Review. Changing the road or pass cancels the single run.
+2. Choose **Move to all extents + record** to review before saving. For a single run, select an S&D road or pad first and choose **Sweep, save and track** when offered. Check the target shown. A complete sweep updates the profile and tries to arm tracking immediately. A partial sweep stops at Review. Changing the target or pass cancels the single run.
    Leave the controls alone. S&D requests an F8 dump at the starting position, then tries each listed axis in both directions, one at a time. It waits for the cutting edge to settle before each capture. **Ctrl+F5** stops the sweep. **Esc** stops and closes the panel.
 3. Check the ranges in Review. Automatic movement covers supported fixed blades and buckets, matched PC900 quick-coupler buckets and stock dozer lift and tilt. Check the listed direction for each lever, especially if its ends are reversed. Steering, driving, swing and other controls marked manual stay with you. Some scripts read a lever without moving a joint. Missing readings and short travel on a declared axis leave its previous range unchanged. Use manual recording below if needed.
-4. Choose **Save local profile** to leave tracking off. To start now, check clearance and the [selected S&D road](#sd-contour-tracking-ctrlt), then choose **Apply and start tracking** when available. The tool can move immediately. Check the slip before driving. **Bucket braking only** on a compatible fixed bucket reduces downward input near grade for this seat. Dig and raise the boom yourself. Press **Ctrl+T** to disarm.
+4. Choose **Save local profile** to leave tracking off. To start now, check clearance and the [selected S&D road or pad](#sd-contour-tracking-ctrlt), then choose **Apply and start tracking** when available. The tool can move immediately. Check the slip before driving. **Bucket braking only** on a compatible fixed bucket reduces downward input near grade for this seat. Dig and raise the boom yourself. Press **Ctrl+T** to disarm.
 
 **Fixed modded blades (development build).** If you cannot reset the blade, choose **Record both ends** and follow the two F8 prompts. When both readings reach the declared limits, S&D labels their midpoint as estimated rest. A complete automatic sweep uses the same estimate unless you recorded or entered a rest. Use **Edit > Use midpoint for rest** to update an existing range, then review and save. This changes the reference only. The blade stays where you left it.
 
@@ -1976,7 +1980,7 @@ The editor checks for conflicts within S&D. Check Dirt Town and other mods separ
 
 1. Open **Ctrl+M > Keys F1 > Change keys**. Pick **follow curves** for S&D contour tracking.
 2. Choose **Joystick / controller**. Wait for **Press a button or a D-pad direction**, then press and release the button. Check the device and button under **New** and choose **Save**. To remove it later, choose **Clear** and **Save** in the controller view.
-3. Repeat for **nearest stake** to select a nearby point from the cab. Before using the tracking button, [check the selected road and turn off Game Hold](#sd-contour-tracking-ctrlt). The blade can move as soon as you arm tracking.
+3. Repeat for **nearest stake** to select a nearby point from the cab. Before using the tracking button, [check the selected road or pad and turn off Game Hold](#sd-contour-tracking-ctrlt). The blade can move as soon as you arm tracking.
 
 [![The D-pad appears as Hat 1 Down under New. Check the device and direction, then choose Save.](images/controller_binding.jpg)](media/controller.mp4)
 
@@ -2081,7 +2085,7 @@ Press **Num5** and look for **SET HEIGHT** on the slip. Dirt Town rounds wooden 
 
 | Key | Setting | What it does |
 |---|---|---|
-| **Ctrl+T** | `follow curves` | Toggle experimental tracking or the bucket limiter on the selected S&D road in solo play. |
+| **Ctrl+T** | `follow curves` | Toggle experimental tracking or the bucket limiter on the selected S&D road or pad in solo play. |
 | **Alt+T** | `toggle limiter` | Switch the [bucket limiter](#excavator-buckets) between Off and your last braking mode. Tracking stays armed. |
 | **Alt+F5** | `cycle limiter` | Cycle the bucket limiter through Off, Soft and Hard. |
 | **Alt+I** | `machine inspector` | Inspect a solo machine. Use **Observe** and **F8** to sample a pose, then **Alt+I** to review. |
@@ -2134,7 +2138,7 @@ If **Ctrl+M** does nothing, check your edition below, then see [Troubleshooting 
 2. [Install one edition](#install-steps). Open a copy of a familiar site. Choose **Game stakes** and check the old heights before you edit, clear a colour or confirm a replacement import. These actions change real stakes.
 3. Before driving, open the map (**Ctrl+M** by default), press **F1** and select **Change keys**. Check **HUD key card** and **S&D contour tracking** first. You can use **Pick from list** to change a shortcut without pressing it.
 
-**Two older keys can stay active.** A 0.9.3.3 INI can keep **Numpad .** for the key card (new default **Ctrl+End**) and **Numpad +** for `follow curves` (now **Ctrl+T**). That action now arms [experimental S&D tracking](#sd-contour-tracking-ctrlt) on a selected project road. The blade can move immediately. Use Dirt Town’s Hold Grade for wooden stakes.
+**Two older keys can stay active.** A 0.9.3.3 INI can keep **Numpad .** for the key card (new default **Ctrl+End**) and **Numpad +** for `follow curves` (now **Ctrl+T**). That action now arms [experimental S&D tracking](#sd-contour-tracking-ctrlt) on a selected project road or pad. The blade can move immediately. Use Dirt Town’s Hold Grade for wooden stakes.
 
 **Excavator shortcuts.** Dirt Town still reads the boom, bucket and thumb keys while you hold Ctrl. On the first run, S&D checks these six bindings. It moves an exact match only when the new shortcut is free in S&D. If it’s taken, the old key stays active. Other custom bindings and lists of alternatives stay as saved.
 
@@ -2180,10 +2184,10 @@ usually apply without a restart. Restart after changing the vehicle ZIP folder. 
 | `stakeout from` | `sticks` | `sticks`, `design` | `sticks` reads the game's live sticks (needed for game stick editing, import and bake); `design` stakes out from `design file`, view only |
 | `design file` | *(empty)* | Path | LandXML, PNEZD, `.dtdesign` or `.sticks.csv` used when `stakeout from = design` (a `.dtdesign` or `.sticks.csv` keeps its bend radii and banks) |
 | `road half width` | `4` | 0.5–50 m | Half-width either side of a road centreline for cut/fill, volumes, map tint and the slip's CROSS row |
-| `road curves` | `on` | `on` / `off` | Enables curves and rings at bends. Banking, baking, S&D tracking, forks and pad joins require it. A straight S&D road can track with two points. |
+| `road curves` | `on` | `on` / `off` | Enables curves and rings at bends. Banking, baking, road tracking, forks and pad joins require it. Pad tracking works with it off. A straight S&D road can track with two points. |
 | `curve radius` | `15` | 2–1000 m | Starting radius for new bends |
 | `curve stick spacing` | `5` | 1–100 m | Distance between numbered rings along a curve |
-| `coverage wait s` | `5` | 5 to 60 s | How long S&D tracking waits for the blade to return to the road before turning off |
+| `coverage wait s` | `5` | 5 to 60 s | How long S&D tracking waits for the blade to return to the selected surface before turning off |
 | `hold grade handover cm` | `15` | `off` or 5–50 cm | Stock dozer with both controls on. How far the Hold Grade and S&D surfaces may be from the blade when one hands over to the other |
 | `off plane tolerance m` | `0.15` | 0.02–2.0 m | Maximum edge deviation before S&D tracking can show OFF PLANE |
 | `excavator limiter` | `hard` | `off` / `soft` / `hard` | Choose the mode in **Tracking & Bucket Limiter** for the stock digging bucket or supported fixed buckets. Off never brakes. |
@@ -2260,7 +2264,7 @@ zip: delete or rename it once your files have moved. Look for `survey_design` li
 
 **My character respawned while I typed a height.** **Backspace** is the game's respawn key. Use **Num-** to delete.
 
-**Editing, import or bake say they need the game's sticks.** Set `stakeout from = sticks` (the default). For **Ctrl+T**, switch to S&D points with **Ctrl+F6** and select an S&D road.
+**Editing, import or bake say they need the game's sticks.** Set `stakeout from = sticks` (the default). For **Ctrl+T**, switch to S&D points with **Ctrl+F6** and select an S&D road or pad.
 
 **ELEV shows `--`, or live sticks / the world overlay stopped after a game update.** The mod does not recognise this
 game build (or you are off the map). On an unknown build it turns its live features off. Check your edition’s log, report the build and wait for a mod update.

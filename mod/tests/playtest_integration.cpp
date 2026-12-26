@@ -2841,7 +2841,7 @@ key="I / K"
         sample.seat=2;
         begin();ui.sweep.target=42;
         SweepFrame(1100);
-        REQUIRE(!ui.sweep.Running() && ui.notice.find("Road or pass changed")!=string::npos);
+        REQUIRE(!ui.sweep.Running() && ui.notice.find("Target or pass changed")!=string::npos);
         begin();ui.sweep.target=42;take(5);take(-20);take(60);
         REQUIRE(ui.open && !ui.limiter && !g_follow && ui.notice.find("Tracking stayed off")!=string::npos);
         REQUIRE(!m.axes[0].seen && Limiter(m).mode==grade_profile::Mode::Guidance);
@@ -3974,6 +3974,41 @@ key="I / K"
         // Planning is temporary and pinned to a specific project surface.
         const auto* selected = ProjectRoad();
         REQUIRE(selected && !g_pass.source);
+        {
+            // Select a pad by its point with no fitted road or curves required.
+            const size_t first=g_design.Stakes(), index=g_design.f.size();
+            auto& pad=g_design.f.emplace_back();
+            pad.area=37; pad.elementId=91; pad.pad=true;
+            pad.pts={{0,0,3},{5,0,3},{10,0,3}};
+            stake::ShapePad(pad);
+            g_curves=false; g_stake=first;
+            REQUIRE(!SelectedTrackingTarget().error.empty());
+            pad.pts[2].z=5;
+            stake::ShapePad(pad);
+            const auto chosen=SelectedTrackingTarget();
+            REQUIRE(chosen.error.empty() && !chosen.road && chosen.feature==index);
+            auto run=std::make_shared<trial::Run>(chosen.Snapshot());
+            REQUIRE(run->project && run->directPad && run->Area()==37 && run->Feature()==index);
+            REQUIRE(!run->pad && !run->fork && !run->tipAllowance && !run->workingOffset);
+            g_pass.source=std::make_shared<trial::Run>(ProjectRun(*selected));
+            REQUIRE(SelectedTrackingTarget().error.find("Passes")!=std::string::npos);
+            g_pass.source.reset();
+            auto session=std::make_shared<contour::Session>(run,contour::Driver::Dozer,100);
+            g_trackingElement=TrackingElement();
+            g_follow=true;
+            contour::active.store(session);
+            ++g_stake;
+            CheckTrackingTarget();
+            REQUIRE(g_trackingElement==91 && session->stopped==contour::Stop::None);
+            g_stake=0;
+            CheckTrackingTarget();
+            REQUIRE(session->stopped==contour::Stop::Target);
+            StopContour();
+            g_design.f.pop_back();
+            REQUIRE(!SelectedTrackingTarget().error.empty());
+            g_curves=true;
+            REQUIRE(SelectedTrackingTarget().road==selected && SelectedTrackingTarget().error.empty());
+        }
         auto tracking=std::make_shared<contour::Session>(std::make_shared<trial::Run>(ProjectRun(*selected)),
             contour::Driver::Dozer,100);
         tracking->coverageDeadlineMs = GetTickCount64() + contour::coverageWaitMs;

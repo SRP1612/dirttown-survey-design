@@ -291,6 +291,44 @@ inline bool Sample(const bank::Surface& s, const Edge& e, float offset, Errors* 
     return true;
 }
 
+// A directly selected pad owns only the displayed faces, even if one or
+// more roads join it. Keep the snapshot independent of editor rebuilds.
+struct PadSurface {
+    size_t feature;
+    stake::Feature top;
+    std::vector<padtrim::Edge> boundary;
+    PadSurface(size_t index, const stake::Feature& f) : feature(index), top(f) {
+        padtrim::Edges(top.tri,&boundary,nullptr);
+    }
+    bool Height(double x,double z,double* y,double* gx=nullptr,double* gz=nullptr) const {
+        return std::isfinite(x) && std::isfinite(z) && stake::PadTop(top,x,z,y,gx,gz) &&
+            std::isfinite(*y) && (!gx || std::isfinite(*gx)) && (!gz || std::isfinite(*gz));
+    }
+    // Three good heights can still bridge a notch or a trimmed gap. Test
+    // each interval between outline crossings without allocating on a tick.
+    bool Continuous(double x,double z,double dx,double dz) const {
+        double start=0;
+        while (start<1) {
+            double end=1;
+            for (auto [i,j] : boundary) {
+                const auto& a=top.pts[i];
+                const auto& b=top.pts[j];
+                const double ex=b.x-a.x, ez=b.z-a.z, det=dx*ez-dz*ex;
+                if (det==0) continue;
+                const double t=((a.x-x)*ez-(a.z-z)*ex)/det;
+                if (t<=start+1e-9 || t>=end) continue;
+                const double u=((a.x-x)*dz-(a.z-z)*dx)/det;
+                if (u>=-1e-9 && u<=1+1e-9) end=t;
+            }
+            const double mid=(start+end)*.5;
+            double y;
+            if (!Height(x+mid*dx,z+mid*dz,&y)) return false;
+            start=end;
+        }
+        return true;
+    }
+};
+
 struct Run {
     uintptr_t site, machine;
     bank::Surface road;
@@ -299,6 +337,9 @@ struct Run {
     bool project = false; // Ctrl+F1 still requires a completely empty site.
     std::shared_ptr<const junction::PadTransition> pad;
     double workingOffset = 0; // immutable vertical translation for this armed pass
+    std::shared_ptr<const PadSurface> directPad;
+    size_t Feature() const { return directPad ? directPad->feature : road.feature; }
+    int Area() const { return directPad ? directPad->top.area : road.area; }
     bool Ready() const { return SiteReady(site,project); }
 };
 
@@ -307,13 +348,16 @@ struct Run {
 struct Location {
     const bank::Surface* road = nullptr;
     double station = 0, x = 0, z = 0;
+    const PadSurface* pad = nullptr;
     bool SameStretch(const Location& next, double padding=0) const {
+        if (pad || next.pad) return pad==next.pad && pad->Continuous(x,z,next.x-x,next.z-z);
         return road==next.road && (!road || bank::StationGap(*road,station,next.station) <=
             junction::Road::LocalReach(std::hypot(x-next.x,z-next.z))+padding);
     }
 };
 inline Location CentreLocation(const Run& run, const Edge& edge) {
     Location here{nullptr,0,edge.x,edge.z};
+    if (run.directPad) { here.pad=run.directPad.get(); return here; }
     const bank::Surface* road=&run.road;
     bank::Where w;
     if (run.pad) {
@@ -334,14 +378,16 @@ inline Location CentreLocation(const Run& run, const Edge& edge) {
 }
 inline bool Target(const Run& run, double x, double z, double* y) {
     if (!y) return false;
-    const bool ok = run.pad ? run.pad->Height(x,z,y) :
+    const bool ok = run.directPad ? run.directPad->Height(x,z,y) :
+        run.pad ? run.pad->Height(x,z,y) :
         run.fork ? run.fork->Height(x,z,y) : Target(run.road,x,z,y);
     if (ok) *y += run.workingOffset;
     return ok && std::isfinite(*y);
 }
 inline bool Gradient(const Run& run, double x, double z, double* y, double* dx, double* dz) {
     if (!y) return false;
-    const bool ok = run.pad ? run.pad->HeightGrad(x,z,y,dx,dz) :
+    const bool ok = run.directPad ? run.directPad->Height(x,z,y,dx,dz) :
+        run.pad ? run.pad->HeightGrad(x,z,y,dx,dz) :
         run.fork ? run.fork->HeightGrad(x,z,y,dx,dz) :
         Target(run.road,x,z,y) && bank::HeightGrad(run.road,x,z,y,dx,dz);
     if (ok) *y += run.workingOffset;
@@ -350,11 +396,16 @@ inline bool Gradient(const Run& run, double x, double z, double* y, double* dx, 
 inline bool Sample(const Run& run, const Edge& e, float offset, Errors* out) {
     if (!out) return false;
     offset += float(run.workingOffset);
-    if (!run.fork && !run.pad) return Sample(run.road,e,offset,out,run.tipAllowance);
+    if (!run.fork && !run.pad && !run.directPad) return Sample(run.road,e,offset,out,run.tipAllowance);
     if (!Valid(e) || !std::isfinite(offset)) return false;
     junction::Fork::Blade blade;
     const float arm = e.width/2;
-    if (run.pad) {
+    if (run.directPad) {
+        const auto& pad=*run.directPad;
+        const double dx=arm*e.dx, dz=arm*e.dz;
+        if (!pad.Height(e.x,e.z,&blade.centre) || !pad.Height(e.x+dx,e.z+dz,&blade.plus) ||
+            !pad.Height(e.x-dx,e.z-dz,&blade.minus) || !pad.Continuous(e.x-dx,e.z-dz,2*dx,2*dz)) return false;
+    } else if (run.pad) {
         if (!run.pad->SampleBlade(e.x,e.z,arm*e.dx,arm*e.dz,&blade,run.tipAllowance,arm)) return false;
     } else if (!run.fork->SampleBlade(e.x,e.z,arm*e.dx,arm*e.dz,&blade,run.tipAllowance,arm)) return false;
     Errors r{float(e.y+arm*e.dy)-float(blade.plus)-offset,
@@ -378,14 +429,19 @@ inline std::string Explain(const Run& run, const Edge& e) {
     };
     add("edge=(%.3f,%.3f,%.3f) dir=(%.3f,%.3f,%.3f) width=%.3f allowance=%.2f surface=%s",
         e.x, e.y, e.z, e.dx, e.dy, e.dz, e.width, run.tipAllowance,
-        run.pad ? "pad" : run.fork ? "fork" : "road");
+        run.directPad ? "pad only" : run.pad ? "pad" : run.fork ? "fork" : "road");
     const bool simple = !run.fork && !run.pad;
     const double end = run.road.roadEnd > 0 ? run.road.roadEnd : run.road.total;
-    add(" road=%.2f..%.2f closed=%d", run.road.roadStart, end, int(run.road.closed));
+    if (!run.directPad) add(" road=%.2f..%.2f closed=%d", run.road.roadStart, end, int(run.road.closed));
     const char* names[] = {"centre", "plus", "minus"};
     const double arms[] = {0, e.width / 2., -e.width / 2.};
     for (int i = 0; i < 3; ++i) {
         const double x = e.x + arms[i] * e.dx, z = e.z + arms[i] * e.dz;
+        if (run.directPad) {
+            double y;
+            add(" %s=(%.2f,%.2f) %s",names[i],x,z,Target(run,x,z,&y) ? "in" : "OUT");
+            continue;
+        }
         bank::Where w;
         if (!bank::Locate(run.road, x, z, &w)) { add(" %s=(%.2f,%.2f) unlocated", names[i], x, z); continue; }
         const double half = bank::HalfAt(run.road, w.s, 2 * run.road.halfWidth, w.off);

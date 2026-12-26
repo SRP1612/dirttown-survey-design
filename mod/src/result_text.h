@@ -186,7 +186,6 @@ inline bool Translate(View raw, ImFont* face, Line& out) {
         {ResultSegmentSides,"uu"},
         {ResultGuestName,"ss"}, {ResultLaterName,"ss"}, {ResultRenamed,"ss"},
         {ResultMoveGap,"puffus"},
-        {ResultLinkedPad,"s"}, {ResultUnlinkedPad,"s"},
         {ResultRolledMore,"sdds"}, {ResultRolledNone,"sdds"},
         {ResultWidthLimit,"u"}, {ResultWidthBelow,"u"},
         {ResultOne,"a"}, {ResultMany,"ad"},

@@ -21,7 +21,7 @@ Start with **map**. Each row groups cases for one recording by screen or setup. 
 | `record` | Debug | Bookmark, dumps and timeline | `keys.card evidence.bookmark evidence.dump evidence.attachment evidence.timeline` |
 | `cab` | Player | Machine list, camera and attachments | `machine.choose machine.camera machine.inspect machine.calibrate machine.sweep machine.response machine.coupler machine.limiter machine.bucket` |
 | `profiles` | Player | Vehicle profiles and loader trials | `machine.discovery machine.register machine.loader machine.loader_height machine.loader_follow` |
-| `tracking` | Player | Tracking, Hold Grade and recovery | `road.tracking machine.tracking machine.holdshare machine.coverage machine.interrupt machine.switchback machine.temporary` |
+| `tracking` | Player | Tracking, Hold Grade and recovery | `road.tracking machine.tracking machine.pad_tracking machine.holdshare machine.coverage machine.interrupt machine.switchback machine.temporary` |
 | `coop` | Two PCs | Permissions, road edits, baking and snapshots | `owners.permissions road.coop bake.toolbox bank.coop bake.guest bank.rebake design.auto design.sync design.sync.quantities evidence.coop` |
 | `loader` | Loader | Complete menu and live survey | `complete.spawner data.coordinates data.terrain` |
 | `offline` | Offline | CAD files and native fixtures | `share.preflight data.return pad.legacy` |

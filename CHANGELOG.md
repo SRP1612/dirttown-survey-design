@@ -6,11 +6,12 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 
 ## 1.3.1.0 (2026-12-25)
 
+- **Track a pad directly.** In solo S&D points, select a pad point and press **Ctrl+T**. Keep the whole blade inside the pad. Select a joined road to track its approach and the pad together.
 - **Back up your projects before upgrading.** Keep an untouched copy if you plan to return to 1.3.0.0. Older versions cannot open projects saved with different left and right widths.
 - **Large projects.** The map does less work when drawing road edges and selecting many points. S&D also reuses terrain readings and project data while drawing and saving edits. The effect on frame rate in game still needs checking.
 
 - **Widen one side of a road.** Set **LEFT** and **RIGHT** widths for a leg in **Properties** to add a passing bay or cut farther into a hillside. The points and the other edge stay where they are. Cut and fill for S&D points, tracking, junctions and bakes follow the new edge. Undo restores the previous widths.
-- **Hold Grade and S&D tracking together (experimental).** In the stock dozer, solo, S&D can move the blade on its road and Dirt Town's Hold Grade everywhere else. The slip shows which one has the blade. **Hold Grade handover** in **Settings > Tracking & Bucket Limiter** sets how close the surfaces must be, from 5 to 50 cm or Off. It also applies when you turn tracking off, so Hold Grade is released if its surface is out of reach. The default is 15. Try it on a copy first.
+- **Hold Grade and S&D tracking together (experimental).** In the stock dozer, solo, S&D can move the blade on its road or pad and Dirt Town's Hold Grade everywhere else. The slip shows which one has the blade. **Hold Grade handover** in **Settings > Tracking & Bucket Limiter** sets how close the surfaces must be, from 5 to 50 cm or Off. It also applies when you turn tracking off, so Hold Grade is released if its surface is out of reach. The default is 15. Try it on a copy first.
 - **Preview every bake.** **Ctrl+Num6** and **Bake bank** now open the Pads preview instead of planting straight away. Check the area, colour and stake count, then choose **Confirm bake**. **Bake road** is also on the wheel's second page.
 - **How baking works.** The Pads menu explains preview, planting and checking in four steps, in English and Simplified Chinese.
 - **Add a point where you stand.** Press **Alt+Insert** on foot to add to the road or pad you edited last.
