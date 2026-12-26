@@ -7,6 +7,7 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 ## 1.3.1.0 (2026-12-25)
 
 - **Track a pad directly.** In solo S&D points, select a pad point and press **Ctrl+T**. Keep the whole blade inside the pad. Select a joined road to track its approach and the pad together.
+- **Bind any S&D action.** Open **Map > Settings > Controls & bindings** to search every map, panel and radial action and assign a key, mouse button or joystick button. Changing one device keeps the others. **Ctrl+End** lists your active shortcuts. Page through it with **Ctrl+Alt+PageDown** and **Ctrl+Alt+PageUp**. Physical joystick buttons still need checking in the game.
 - **Back up your projects before upgrading.** Keep an untouched copy if you plan to return to 1.3.0.0. Older versions cannot open projects saved with different left and right widths.
 - **Large projects.** The map does less work when drawing road edges and selecting many points. S&D also reuses terrain readings and project data while drawing and saving edits. The effect on frame rate in game still needs checking.
 

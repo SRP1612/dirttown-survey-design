@@ -5515,6 +5515,168 @@ static LRESULT CALLBACK TestGameInput(HWND hwnd, UINT msg, WPARAM w, LPARAM l, U
     return DefSubclassProc(hwnd, msg, w, l);
 }
 
+// A shortcut may open a toolbar menu to reach its command. That menu must never swallow the next shortcut.
+static void TestCommandMenus() {
+    auto press = [](Rig& r, const char* name) {
+        const auto* spec = mapview::BindingSpec(name);
+        CHECK(spec && spec->menu);
+        if (!spec || !spec->menu) return;
+        commands::Begin(spec->setting,spec->menu);
+        r.Frame();
+        commands::Begin();
+    };
+    auto open = [] { return GImGui->OpenPopupStack.Size; };
+    auto zooms = [&](Rig& r) { const double was = r.st.ppm; press(r,"map zoom in"); return r.st.ppm > was; };
+    {
+        // Every command behind a toolbar menu, available or not, leaves the next shortcut working.
+        size_t count = 0;
+        for (const auto& spec : mapview::kKeySpecs) {
+            if (!spec.menu || !*spec.menu || std::string_view(spec.setting).starts_with("menu ")) continue;
+            Rig r; r.st.edit = true; r.Frame();
+            press(r,spec.setting); r.Frame(3);
+            const std::string_view name = spec.setting;
+            const bool stays = strstr(spec.what,"at pointer") || name == "layer previous opacity" || name == "bake help" ||
+                name.starts_with("more clear") || name.ends_with("tolerance") || name == "ramp apply";
+            if (!stays && open()) printf("%s left a menu open\n",spec.setting);
+            CHECK(stays || !open());
+            const bool zoomed = zooms(r);
+            if (!zoomed) printf("%s blocked the next shortcut\n",spec.setting);
+            CHECK(zoomed && !open());
+            ++count;
+        }
+        CHECK(count > 50);
+    }
+    {
+        Rig r;
+        const bool lines = r.st.lines;
+        press(r,"layer lines"); press(r,"layer lines"); press(r,"layer lines");
+        CHECK(r.st.lines != lines && !open());
+        // A menu the player opened stays theirs. Its own shortcut or Cancel closes it.
+        press(r,"menu layers"); CHECK(open() == 1);
+        press(r,"layer lines"); CHECK(r.st.lines == lines && open() == 1);
+        CHECK(!zooms(r) && open() == 1);
+        press(r,"menu layers"); r.Frame(); CHECK(!open());
+        press(r,"menu layers"); CHECK(open() == 1);
+        press(r,"map cancel"); r.Frame(); CHECK(!open());
+        CHECK(zooms(r));
+        // A click takes over a menu that a shortcut left open earlier.
+        press(r,"quantities tolerance"); CHECK(open() == 1);
+        press(r,"menu quantities"); r.Frame(); CHECK(!open());
+        CHECK(r.Hover("Quantities  v###mqty"));
+        r.Click(0,ImGui::GetIO().MousePos); CHECK(open() == 1);
+        CHECK(!zooms(r) && open() == 1);
+        r.in.typing = true; press(r,"map cancel"); r.in.typing = false; CHECK(open() == 1);
+        press(r,"map cancel"); r.Frame(); CHECK(!open());
+    }
+    {
+        // The value is only visible in the menu, so it stays up until the next command.
+        Rig r;
+        const double tolerance = r.st.tolerance;
+        press(r,"quantities tolerance"); CHECK(r.st.tolerance != tolerance && open() == 1);
+        press(r,"quantities previous tolerance"); CHECK(Near(r.st.tolerance,tolerance) && open() == 1);
+        const bool contours = r.st.contours;
+        press(r,"layer contours"); CHECK(r.st.contours != contours && !open()); // straight from one menu to another
+    }
+    {
+        // Two presses clear the design. Anything in between disarms it.
+        Rig r; r.st.edit = true; r.Frame(); r.Clear();
+        press(r,"more clear all"); CHECK(r.st.clearAllArm && open() == 1 && !r.Count(MapEvent::ClearAll));
+        CHECK(zooms(r) && !r.st.clearAllArm);
+        press(r,"more clear all"); CHECK(!r.Count(MapEvent::ClearAll));
+        press(r,"map cancel"); r.Frame(); CHECK(!open() && !r.st.clearAllArm && r.st.edit);
+        press(r,"more clear all"); press(r,"more clear all");
+        CHECK(r.Count(MapEvent::ClearAll) == 1 && !open());
+    }
+    {
+        Rig r;
+        press(r,"bake help"); CHECK(r.st.bakeHelp && open() == 1);
+        press(r,"bake help"); CHECK(!r.st.bakeHelp && !open());
+    }
+    {
+        // The editor previews the whole result, including INI alternatives it keeps.
+        Rig r;
+        r.in.bindingValue = [](const char* name) { return std::string(strcmp(name,"map fit") ? "none" : "Ctrl+K or Ctrl+J or Mouse4"); };
+        r.st.keysOpen = r.st.controlsOpen = true;
+        mapview::EditBinding(r.st.keyEditor,r.in,"map fit",false);
+        r.st.keyEditor.slot = 1;
+        r.st.keyEditor.Select(keybind::Parse("Ctrl+L"));
+        std::string text;
+        r.Frame(2,&text);
+        CHECK(text.find("Ctrl+L or Ctrl+J or Mouse4") != std::string::npos);
+    }
+}
+
+static void TestActionBindings() {
+    Rig r;
+    auto press = [&](const char* name) {
+        const auto* spec = mapview::BindingSpec(name);
+        CHECK(spec && spec->menu);
+        if (!spec || !spec->menu) return;
+        commands::Begin(spec->setting,spec->menu);
+        r.Frame();
+        commands::Begin(); // same end-of-frame discard as the host
+    };
+    size_t count=0;
+    for (const auto& entry : mapview::kKeySpecs) {
+        if (!mapview::EditableKey(entry)) continue;
+        ++count;
+        CHECK(mapview::BindingSpec(entry.setting)==&entry);
+        controller::Bindings assigned, loaded;
+        controller::Button button{"00112233445566778899AABBCCDDEEFF",128};
+        CHECK(assigned.Assign(entry.setting,button.Encode()).empty());
+        loaded.Load(assigned.Encode(),mapview::BindingSpec);
+        CHECK(loaded.Get(entry.setting)==button);
+    }
+    CHECK(count>=489);
+    const double ppm = r.st.ppm;
+    press("map zoom in"); CHECK(r.st.ppm > ppm);
+    press("map zoom out"); CHECK(Near(r.st.ppm,ppm));
+    press("cycle minimap lines");
+    CHECK(r.Count(MapEvent::Setting)==1 && r.log.back().name=="minimap lines");
+    r.Clear();
+    press("map edit"); CHECK(r.st.edit);
+    r.Left();
+    r.Move(r.Px(0,0));
+    press("map drag point"); CHECK(r.st.drag.on);
+    r.Move(r.Px(5,3)); press("map cancel");
+    CHECK(!r.st.drag.on && !r.Count(MapEvent::Move));
+    r.Move(r.Px(0,0)); press("map drag point"); r.Move(r.Px(5,3)); press("map drag point");
+    CHECK(r.Count(MapEvent::Move)==1);
+    r.Clear();
+    press("map view"); CHECK(!r.st.edit);
+    press("map delete"); press("map edit");
+    CHECK(!r.Count(MapEvent::DeleteMany));
+    r.in.typing = true;
+    press("map zoom in"); r.in.typing = false;
+    r.Frame(); CHECK(Near(r.st.ppm,6));
+    const bool old = r.st.contours;
+    press("layer contours"); CHECK(old != r.st.contours);
+    r.Frame(); CHECK(old != r.st.contours);
+    r.Cancel();
+    r.st.keysOpen = r.st.controlsOpen = true;
+    strcpy_s(r.st.controlSearch,"minimap");
+    r.Frame(2);
+    CHECK(r.st.keyEditor.setting.empty());
+    const controller::Button a{"00112233445566778899AABBCCDDEEFF",0}, b{"00112233445566778899AABBCCDDEE00",0};
+    CHECK(mapview::DeviceButton(r.in,a)!=mapview::DeviceButton(r.in,b));
+    controller::Bindings sticks;
+    r.in.controllers = &sticks;
+    CHECK(sticks.Assign("minimap zoom in",a.Encode()).empty());
+    CHECK(sticks.Assign("minimap zoom out",b.Encode()).empty());
+    CHECK(!sticks.Assign("map fit",a.Encode()).empty());
+    std::string text;
+    r.Frame(1,&text);
+    CHECK(text.find("zoom in on minimap")!=std::string::npos);
+    CHECK(text.find("zoom out on minimap")!=std::string::npos);
+    CHECK(text.find("Fit design to map")==std::string::npos);
+    CHECK(text.find("00112233-EEFF")!=std::string::npos && text.find("00112233-EE00")!=std::string::npos);
+    strcpy_s(r.st.controlSearch,"Fit design to map");
+    r.Frame(2,&text);
+    CHECK(text.find("Fit design to map")!=std::string::npos);
+    CHECK(text.find("zoom in on minimap")==std::string::npos);
+    r.in.controllers = nullptr;
+}
+
 static void TestKeybindsPanel() {
     mapview::MapInput in;
     const mapview::KeySpec* typeSpec = nullptr;
@@ -7159,6 +7321,8 @@ static const Case kCases[] = {
     CASE(TestLocalizedLayers),
     CASE(TestLocalizedMapControls),
     CASE(TestSourceSelector),
+    CASE(TestActionBindings),
+    CASE(TestCommandMenus),
     CASE(TestKeybindsPanel),
     CASE(TestMapUpdateTrack),
 };

@@ -10,6 +10,8 @@ The freeze commit is the baseline. It includes one-sided road widths, radius lab
 
 Hold 1.3.1.0 until both features are integrated. The baseline lacks both, so its test results cover neither addition. This scope applies to every release workflow, including Express.
 
+Both are now on `release/1.3.1.0` (DT-0419). Focused offline tests passed with simulated input. The boxes stay open until the full suites, both edition builds, smoke tests and a numbered beta with physical joysticks are checked.
+
 - [ ] **Pad contour tracking.** Allow tracking directly on a selected S&D pad without creating a road. Follow the pad surface inside its boundary, handle coverage loss safely and preserve road and joined-surface tracking.
 - [ ] **Bindings for every S&D action.** Include map, panel and radial actions in the searchable controls list. Support joystick buttons alongside keyboard and mouse input. Keep map help and Ctrl+End consistent with saved bindings, including minimap zoom.
 - [ ] Verify the two changes together. Bind tracking to a joystick button, use it with a standalone pad and confirm that context restrictions, manual override and road tracking still work. Update the changelog, controls reference and guides against the integrated code.

@@ -129,7 +129,30 @@ struct Stroke {
     bool pressed = false, cancel = false, held = false;
 };
 
+// The host stores keyboard and mouse alternatives together. A column edit
+// changes the shortcut the editor shows, the first for that device, and
+// preserves every other alternative in host order.
+inline std::string ReplaceSlot(const std::string& original, int slot, const Choice& choice) {
+    if (!slot) return choice.Text(true);
+    std::vector<std::string> keys;
+    auto append = [&](const Choice& key) {
+        const auto text = key.Text(true);
+        if (!key.key.empty() && std::find(keys.begin(),keys.end(),text) == keys.end()) keys.push_back(text);
+    };
+    bool replaced = false;
+    for (const auto& old : Alternatives(original)) {
+        const bool shown = !replaced && !old.key.empty() && old.key.starts_with("Mouse") == (slot == 2);
+        append(shown ? choice : old);
+        replaced |= shown;
+    }
+    if (!replaced) append(choice);
+    std::string out;
+    for (const auto& key : keys) out += (out.empty() ? "" : " or ") + key;
+    return out.empty() ? "none" : out;
+}
+
 struct Editor {
+    int slot = 0; // 0 replaces the full shortcut, 1 keyboard, 2 mouse
     enum Input { Ready, Listening, Releasing, Picker };
     Input input = Ready;
     bool Capturing() const { return input == Listening || input == Releasing; }

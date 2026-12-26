@@ -1484,7 +1484,7 @@ inline constexpr Message UiSayHoverMoveToPreviewTheDestination{{"Hover Move to p
 inline constexpr Message UiHelpCtrlClickTogglesPointsShiftDrag{{"Ctrl+click toggles points. Shift+drag a box left to add or right to replace. Ctrl always adds a box. In Properties, +/- shifts points together. Set all gives them one height.", "Ctrl+\347\202\271\345\207\273\345\210\207\346\215\242\347\202\271\347\232\204\351\200\211\346\213\251\347\212\266\346\200\201\343\200\202\346\214\211\344\275\217 Shift \345\220\221\345\267\246\346\241\206\351\200\211\350\277\275\345\212\240\357\274\214\345\220\221\345\217\263\346\233\277\346\215\242\343\200\202\346\214\211\344\275\217 Ctrl \346\241\206\351\200\211\345\247\213\347\273\210\350\277\275\345\212\240\343\200\202\345\234\250\345\261\236\346\200\247\344\270\255\344\275\277\347\224\250 +/- \346\225\264\344\275\223\345\215\207\351\231\215\357\274\214\344\275\277\347\224\250\342\200\234\345\205\250\351\203\250\350\256\276\347\275\256\342\200\235\347\273\237\344\270\200\346\240\207\351\253\230\343\200\202"}};
 inline constexpr Message UiHelpSnapAnEndToARoad{{"Snap an end to a road segment or interior point. Finish and choose T fork or Via in Properties.", "\345\260\206\347\253\257\347\202\271\346\215\225\346\215\211\345\210\260\350\267\257\346\256\265\346\210\226\344\270\255\351\227\264\347\202\271\343\200\202\345\256\214\346\210\220\345\220\216\345\234\250\345\261\236\346\200\247\344\270\255\351\200\211\346\213\251\344\270\201\345\255\227\350\267\257\345\217\243\346\210\226\351\200\224\347\273\217\347\202\271\343\200\202"}};
 inline constexpr Message UiHelpPlaceARoadEndOnA{{"Place a road end on a pad. Select any point on either, then choose Join in Properties.", "\345\260\206\351\201\223\350\267\257\347\253\257\347\202\271\346\224\276\345\234\250\345\234\272\345\235\252\344\270\212\343\200\202\351\200\211\346\213\251\351\201\223\350\267\257\346\210\226\345\234\272\345\235\252\344\270\212\347\232\204\344\273\273\344\270\200\347\202\271\357\274\214\347\204\266\345\220\216\345\234\250\345\261\236\346\200\247\344\270\255\351\200\211\346\213\251\342\200\234\350\277\236\346\216\245\342\200\235\343\200\202"}};
-inline constexpr Message UiHelpNumpadKeysNeedNumLockOn{{"Numpad keys need Num Lock on. Fixed map gestures and height entry controls cannot be reassigned.", "\344\275\277\347\224\250\345\260\217\351\224\256\347\233\230\351\234\200\345\274\200\345\220\257 Num Lock\343\200\202\345\233\272\345\256\232\345\234\260\345\233\276\346\211\213\345\212\277\345\222\214\346\240\207\351\253\230\350\276\223\345\205\245\351\224\256\346\227\240\346\263\225\351\207\215\346\226\260\347\273\221\345\256\232\343\200\202"}};
+inline constexpr Message UiHelpNumpadKeysNeedNumLockOn{{"Numpad keys need Num Lock on. Use Controls & bindings for additional map and height controls.", "\344\275\277\347\224\250\345\260\217\351\224\256\347\233\230\351\234\200\345\274\200\345\220\257 Num Lock\343\200\202\350\246\201\344\270\272\345\234\260\345\233\276\345\222\214\346\240\207\351\253\230\350\276\223\345\205\245\346\267\273\345\212\240\345\277\253\346\215\267\351\224\256\357\274\214\350\257\267\346\211\223\345\274\200\342\200\234\346\216\247\345\210\266\344\270\216\346\214\211\351\224\256\347\273\221\345\256\232\342\200\235\343\200\202"}};
 inline constexpr Message UiHintPreviousPointOfTheSelectedElement{{"Previous point of the selected element ({0}).", "\346\211\200\351\200\211\350\246\201\347\264\240\347\232\204\344\270\212\344\270\200\344\270\252\347\202\271\357\274\210{0}\357\274\211\343\200\202"}};
 inline constexpr Message UiHintPreviousStakeOfTheSelectedColour{{"Previous stake of the selected colour ({0}).", "\346\211\200\351\200\211\351\242\234\350\211\262\347\232\204\344\270\212\344\270\200\344\270\252\346\240\207\346\241\251\357\274\210{0}\357\274\211\343\200\202"}};
 inline constexpr Message UiHintNextPointOfTheSelectedElement{{"Next point of the selected element ({0}).", "\346\211\200\351\200\211\350\246\201\347\264\240\347\232\204\344\270\213\344\270\200\344\270\252\347\202\271\357\274\210{0}\357\274\211\343\200\202"}};
@@ -2816,6 +2816,17 @@ inline constexpr Message UiPropsSideRight{{"RIGHT", "\345\217\263\344\276\247"}}
 inline constexpr Message UiPropsSideWidthTip{{"Width from the survey line to this edge, looking ahead from the road's first point. The points and the other edge stay put. Press Enter to apply. Both sides together: maximum 25 m (82.02 ft).", "\344\273\216\346\265\213\351\207\217\347\272\277\345\210\260\346\255\244\350\276\271\347\274\230\347\232\204\345\256\275\345\272\246\357\274\214\346\226\271\345\220\221\344\270\272\344\273\216\351\201\223\350\267\257\347\254\254\344\270\200\344\270\252\347\202\271\345\220\221\345\211\215\347\234\213\343\200\202\346\265\213\351\207\217\347\202\271\345\222\214\345\217\246\344\270\200\344\276\247\350\276\271\347\274\230\344\277\235\346\214\201\344\270\215\345\212\250\343\200\202\346\214\211 Enter \345\272\224\347\224\250\343\200\202\344\270\244\344\276\247\345\220\210\350\256\241\346\234\200\345\244\247 25 m\357\274\21082.02 ft\357\274\211\343\200\202"}};
 inline constexpr Message UiSaySideWidthsUnchanged{{"Roadway width unchanged. Enter at least 0.01 m on each side and up to 25 m in total.", "\351\201\223\350\267\257\345\256\275\345\272\246\346\234\252\346\233\264\346\224\271\343\200\202\346\257\217\344\276\247\350\207\263\345\260\221\350\276\223\345\205\245 0.01 m\357\274\214\344\270\244\344\276\247\345\220\210\350\256\241\344\270\215\350\266\205\350\277\207 25 m\343\200\202"}};
 inline constexpr Message UiRejectSideWidths{{"Enter at least 0.01 m on each side and up to 25 m in total", "\346\257\217\344\276\247\350\207\263\345\260\221\350\276\223\345\205\245 0.01 m\357\274\214\344\270\244\344\276\247\345\220\210\350\256\241\344\270\215\350\266\205\350\277\207 25 m"}};
+inline constexpr Message UiBindingsTitle{{"Controls & bindings", "\346\216\247\345\210\266\344\270\216\346\214\211\351\224\256\347\273\221\345\256\232"}};
+inline constexpr Message UiBindingsReference{{"Key reference", "\345\277\253\346\215\267\351\224\256\345\210\227\350\241\250"}};
+inline constexpr Message UiBindingsHelp{{"Choose a column to assign. For pointer actions, aim at the desired row before pressing.", "\351\200\211\346\213\251\345\257\271\345\272\224\347\232\204\345\210\227\346\235\245\347\273\221\345\256\232\346\214\211\351\224\256\343\200\202\346\223\215\344\275\234\346\214\207\345\256\232\350\241\214\346\227\266\357\274\214\350\257\267\345\205\210\345\260\206\345\205\211\346\240\207\347\247\273\345\210\260\350\257\245\350\241\214\343\200\202"}};
+inline constexpr Message UiBindingsSearch{{"Search actions or bindings", "\346\220\234\347\264\242\346\223\215\344\275\234\346\210\226\346\214\211\351\224\256"}};
+inline constexpr Message UiBindingsGroup{{"All categories", "\346\211\200\346\234\211\347\261\273\345\210\253"}};
+inline constexpr Message UiBindingsNone{{"No matching actions", "\346\262\241\346\234\211\345\214\271\351\205\215\347\232\204\346\223\215\344\275\234"}};
+inline constexpr Message UiBindingsAction{{"Action", "\346\223\215\344\275\234"}};
+inline constexpr Message UiBindingsAssign{{"Assign", "\347\273\221\345\256\232"}};
+inline constexpr Message UiBindingsKeyboard{{"Choose a keyboard shortcut.", "\350\257\267\351\200\211\346\213\251\351\224\256\347\233\230\345\277\253\346\215\267\351\224\256\343\200\202"}};
+inline constexpr Message UiBindingsMouse{{"Choose Mouse3, Mouse4 or Mouse5.", "\350\257\267\351\200\211\346\213\251\351\274\240\346\240\207\344\270\255\351\224\256\343\200\201\344\276\247\351\224\256 4 \346\210\226\344\276\247\351\224\256 5\343\200\202"}};
+inline constexpr Message UiBindingsMax{{"This action already has four shortcuts.", "\350\257\245\346\223\215\344\275\234\345\267\262\346\234\211\345\233\233\344\270\252\345\277\253\346\215\267\351\224\256\343\200\202"}};
 inline constexpr Message captions[] = {
     UiHelpAuto,
     UiHelpFixedLength,
@@ -2846,6 +2857,7 @@ inline constexpr Message captions[] = {
     UiBakeASelectedPointIsOutsideThe,
     UiMapATrimThatWouldLeaveNo,
     UiTrackAboveGrade,
+    UiBindingsAction,
     UiImportAdd,
     UiOtherAddASignedOffsetToEvery,
     UiMapAddASignedOffsetToEvery,
@@ -2865,6 +2877,7 @@ inline constexpr Message captions[] = {
     UiRadialAimAtAnSDPoint,
     UiOwnersAll,
     UiOwnersAllAllowsEveryoneHostReservesA,
+    UiBindingsGroup,
     UiNoticeAlreadyThereNoChange,
     UiActionsAltDragAPointForThe,
     UiBakeAnElementWasChosenTwice,
@@ -2873,6 +2886,7 @@ inline constexpr Message captions[] = {
     UiMapApplyGrade,
     UiMapApplyRamp,
     UiImportApplyToAllPads,
+    UiBindingsAssign,
     UiMapAtTheMostThisBendS,
     UiRejectAttachedTJunctionToTrunkStick,
     UiNoticeAttachmentChangedOrUnavailableCheckThe,
@@ -2961,11 +2975,14 @@ inline constexpr Message captions[] = {
     UiMapChooseGameStakesAsYourConfigured,
     UiMapChooseGameStakesAsYourConfiguredMore,
     UiBakeChooseGameStakesInSoloPlay,
+    UiBindingsMouse,
     UiOtherChooseOpenLoopBeforeBakingThis,
     UiNoticeChooseSDPointsOnThe,
     UiRejectChooseABranchEndAndA,
+    UiBindingsHelp,
     UiRejectChooseADisplayColourForThis,
     UiRejectChooseAFeatureFirst,
+    UiBindingsKeyboard,
     UiMapChooseAPoint,
     UiRadialChooseARoadBendToChange,
     UiRejectChooseARoadLegToSplit,
@@ -3044,6 +3061,7 @@ inline constexpr Message captions[] = {
     UiOtherControlPointIsOffTheRoad,
     UiOtherControlPointOffTheRoadPreview,
     UiInspectorControls,
+    UiBindingsTitle,
     UiMapCopiesOnlyTheSelectedPointsRoad,
     UiMapCopySelectedPointsToGameStakes,
     UiMapCopyToSD,
@@ -3286,6 +3304,7 @@ inline constexpr Message captions[] = {
     UiTrackMidpoint,
     UiMapKeepTheLowestNumberedPointFixed,
     UiNoticeTrackingPadCoverage,
+    UiBindingsReference,
     UiInspectorKeyboard,
     UiMapKeyboardMouse,
     UiPropsSideLeft,
@@ -3395,6 +3414,7 @@ inline constexpr Message captions[] = {
     UiRigHitch,
     UiInspectorNoJointReadingsYet,
     UiInspectorNoLiveCuttingEdge,
+    UiBindingsNone,
     UiInspectorNoMatchingControlDeclarationsOrOverrides,
     UiMapNoMatchingElements,
     UiRejectNoMoreHistory,
@@ -3644,6 +3664,7 @@ inline constexpr Message captions[] = {
     UiRejectSavedRoadWidthIsInvalidSplit,
     UiExtraSavingReplacesAllShortcutsForThis,
     UiTrackScanningForPasses,
+    UiBindingsSearch,
     UiOtherSearchByIdNameRoadOr,
     UiMapSeeThru,
     UiWheelSelectHub,
@@ -3798,6 +3819,7 @@ inline constexpr Message captions[] = {
     UiBakeTheSelectionChangedChooseThePoints,
     UiBakeTheSelectionHasAGapBake,
     UiBakeTheStripNeedsTwoCompleteEdge,
+    UiBindingsMax,
     UiMapThisColourHasNoSticksThe,
     UiImportThisFileWasMadeOnOther,
     UiNoticeBakeThisIsAPad,

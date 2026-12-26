@@ -1,5 +1,15 @@
 # Survey and Design handoff · 24 December 2026
 
+## Pad tracking and action bindings (1.3.1.0, unreleased)
+
+DT-0419 combines DT-0417 and DT-0418 on `release/1.3.1.0`. B033.20 predates both.
+
+- **Pad tracking.** Select a pad point in solo S&D points to track just its displayed surface. A joined road still includes its approach. See [machine.pad_tracking](CHECKLIST.md#track-a-selected-pad-without-a-road).
+- **Bindings.** **Map > Settings > Controls & bindings** lists 489 editable actions. A shortcut closes the menu it opened unless you still need to aim, confirm or read a value there. Editing a cell keeps the other INI alternatives. INI edits apply during play. When adding a command, update `kKeySpecs` and the handler together, then run `python -I dev/action_bindings.py --write`. See [keys.commands](CHECKLIST.md#search-bind-and-use-contextual-commands).
+- **Left on the development branch.** Precision folding (and its `draw precision` binding), Banking and Grade transition sections, road width notes, changed-destination checks, guest edit wording and drainage.
+
+Before the next numbered beta run the native and integration suites, both edition builds and paired smoke. Then check tracking from a physical joystick on a pad and a joined road.
+
 ## AutoDump shortcuts (unreleased)
 
 DT-0385 moves the temporary road to Ctrl+F1 and the limiter cycle to Alt+F5. Use the matching playtest helper for this checkout. B033.16 and B033.17 still use the previous defaults. Verify the upgrade in both editions and check that AutoDump recording stays idle before claiming live compatibility.

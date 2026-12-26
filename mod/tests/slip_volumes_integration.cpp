@@ -834,9 +834,14 @@ int main() {
     // actual HUD requests from the loader, including each on-foot preset.
     for (bool project : {false,true}) for (const char* mouse : {"3 button", "5 button", "right mouse"}) {
         preset = mouse; g_independent = project; io.DisplaySize = ImVec2(2560,1440);
-        reads.clear(); ImGui::NewFrame(); ImGui::LogToBuffer(); KeysCard(310,55);
-        const std::string labels = ImGui::GetCurrentContext()->LogBuffer.c_str();
-        ImGui::LogFinish(); ImGui::Render();
+        reads.clear();
+        std::string labels;
+        for (int page=0; page<3; ++page) {
+            g_keyPage = page;
+            ImGui::NewFrame(); ImGui::LogToBuffer(); KeysCard(310,55);
+            labels += ImGui::GetCurrentContext()->LogBuffer.c_str();
+            ImGui::LogFinish(); ImGui::Render();
+        }
         auto has = [&](const char* name) { return std::find(reads.begin(),reads.end(),name) != reads.end(); };
         for (const char* name : {"grade road","snap to curve","snap to edge","loop road"})
             REQUIRE(has(name));
@@ -852,7 +857,11 @@ int main() {
         REQUIRE(labels.find(project ? "POINTS & PICKING" : "STAKEOUT & PICKING") != std::string::npos);
         REQUIRE(labels.find("RADIAL ON FOOT") != std::string::npos);
         REQUIRE(labels.find("S&D (SOLO)") < labels.find("ROAD CURVES"));
-        REQUIRE(labels.find("ROAD CURVES") < labels.find("RADIAL ON FOOT"));
+        REQUIRE(labels.find("RADIAL ON FOOT") < labels.find("ROAD CURVES"));
+        for (const auto name : {"choose machine","return to machine","cycle machine forward","cycle machine backward",
+                                "machine inspector","radius up","radius down","debug bookmark","minimap zoom in","minimap zoom out"})
+            REQUIRE(has(name));
+        REQUIRE(has("zero stake road") == !project);
         REQUIRE((labels.find("SHARE & MP") != std::string::npos) == !project);
     }
     g_independent = false;

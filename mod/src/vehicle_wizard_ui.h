@@ -31,7 +31,7 @@ static void EdgePreview() {
     }
     if (!ui.leverOnly || ui.guidance || !vehicle_presets::BoomAxis(m,ui.width)) return;
     ImGui::TextWrapped("Experimental boom test moves up and down. Park clear with the bucket in mid-air. Esc stops motion.");
-    if (ImGui::Button("Test boom response")) StartSweep(0,true);
+    if (commands::Hit("calibration test boom", ImGui::Button("Test boom response"))) StartSweep(0,true);
     if (!ui.response.Valid()) return;
     auto show=[](const char* label,const vehicle_response::Leg& leg) {
         ImGui::TextWrapped("%s    %.2f m/s    Delay %.0f ms    Coast %.0f mm",label,leg.speed,leg.delay*1000,leg.coast*1000);
@@ -41,7 +41,7 @@ static void EdgePreview() {
         ImGui::TextWrapped("Finish any edits and select an S&D road or pad before starting.");
     } else {
         ImGui::TextWrapped("Position both tips over the design near grade. This start controls only the boom. Manual input releases it.");
-        if (!ImGui::Button("Start tested boom height control")) return;
+        if (!commands::Hit("calibration start boom", ImGui::Button("Start tested boom height control"))) return;
         if (!CurrentSetup()) {ui.notice="Check the vehicle and attachment again.";return;}
         ui.Close();ui.limiter=false;ui.height=true;
         ToggleFollow();
@@ -58,7 +58,7 @@ static void SweepOptions() {
         return;
     }
     if (!ui.configure) {
-        if (ImGui::Button("Automatic calibration...")) ui.configure=true;
+        if (commands::Hit("calibration automatic", ImGui::Button("Automatic calibration..."))) ui.configure=true;
         return;
     }
     ImGui::TextWrapped("Park clear on a test site.\n"
@@ -79,13 +79,13 @@ static void SweepOptions() {
         for (const auto& c:m.controls) if (c.name==key) show(c,"Default");
         if (ui.bindings.contains(key)) show(ui.bindings.at(key),"Override");
     }
-    if (ImGui::Button("Move to all extents + record")) StartSweep();
+    if (commands::Hit("calibration record extents", ImGui::Button("Move to all extents + record"))) StartSweep();
     ImGui::SameLine();
-    if (ImGui::Button("Back")) ui.configure=false;
+    if (commands::Hit("calibration back", ImGui::Button("Back"))) ui.configure=false;
     if (const auto target=SweepTarget(); target && ui.configure && !ui.sweep.Running()) {
         ImGui::TextWrapped("After a full sweep, save the profile and start %s on %s immediately. This updates any saved ranges.",
             ui.automatic?grade_profile::Label(ui.mode):"bucket braking",g_design.f[SelectedTrackingTarget().feature].Code().c_str());
-        if (ImGui::Button("Sweep, save and track")) StartSweep(target);
+        if (commands::Hit("calibration sweep and track", ImGui::Button("Sweep, save and track"))) StartSweep(target);
     }
 }
 static void AxisHint(const Axis& a) {
@@ -104,13 +104,13 @@ static void EditAxis() {
         ImGui::TextDisabled("Estimated midpoint from files    %.3f %s",*a.low*.5+*a.high*.5,a.unit.c_str());
     if (m.fixedBlade && a.low && a.high) {
         ImGui::TextWrapped("Park clear. Estimate rest from both limits, or record a known rest first.");
-        if (ImGui::Button("Record both ends")) {
+        if (commands::Hit("calibration record ends", ImGui::Button("Record both ends"))) {
             a.Clear();ui.source="Draft";ui.restAxis.clear();ui.restJoints.clear();
             Start(1,true);
         }
     } else ImGui::TextWrapped("Park clear. Record rest before moving the tool.");
     AxisHint(a);
-    if (ImGui::Button("Record three positions")) Start(0,true);
+    if (commands::Hit("calibration record positions", ImGui::Button("Record three positions"))) Start(0,true);
     ImGui::Spacing();
     const char* labels[]={"Rest",a.first.c_str(),a.second.c_str()};
     for (int i=0;i<3;i++) {
@@ -123,13 +123,13 @@ static void EditAxis() {
         }
         ImGui::SameLine();
         ImGui::BeginDisabled(i>0 && !(a.seen&1) && !m.fixedBlade);
-        if (ImGui::Button(seen?"Retake":"Record")) Start(i);
+        if (commands::Target("calibration record row", ImGui::Button(seen?"Retake":"Record"))) Start(i);
         ImGui::EndDisabled();
         ImGui::SameLine();
-        if (ImGui::Button("Zero")) {a.Set(i,0,true);ui.source="Draft";}
+        if (commands::Target("calibration zero row", ImGui::Button("Zero"))) {a.Set(i,0,true);ui.source="Draft";}
         ImGui::PopID();
     }
-    if (m.fixedBlade && !a.estimated && (a.seen&6)==6 && ImGui::Button("Use midpoint for rest")) {
+    if (m.fixedBlade && !a.estimated && (a.seen&6)==6 && commands::Hit("calibration midpoint", ImGui::Button("Use midpoint for rest"))) {
         if (a.EstimateRest()) {ui.source="Draft";ui.restAxis.clear();ui.notice.clear();}
         else ui.notice="Check both limits or record a known rest.";
     }
@@ -144,16 +144,16 @@ static void EditAxis() {
     const bool last=ui.index+1==m.axes.size();
     const bool valid=a.Valid();
     if (ui.index) {
-        if (ImGui::Button("Previous")) {--ui.index;ui.notice.clear();}
+        if (commands::Hit("calibration previous", ImGui::Button("Previous"))) {--ui.index;ui.notice.clear();}
         ImGui::SameLine();
     }
-    if (ImGui::Button(valid?(last?"Review ranges":"Next axis"):"Skip axis")) {
+    if (commands::Hit("calibration next", ImGui::Button(valid?(last?"Review ranges":"Next axis"):"Skip axis"))) {
         if (ui.index+1<m.axes.size()) ++ui.index;else ui.review=true;
         ui.notice.clear();
     }
     if (!valid || !last) {
         ImGui::SameLine();
-        if (ImGui::Button("Review")) {ui.review=true;ui.notice.clear();}
+        if (commands::Hit("calibration review", ImGui::Button("Review"))) {ui.review=true;ui.notice.clear();}
     }
     ImGui::PopID();
 }
@@ -164,7 +164,7 @@ static void Review() {
     for (size_t i=0;i<m.axes.size();++i) {
         auto& a=m.axes[i];
         ImGui::PushID(int(i));
-        if (ImGui::SmallButton("Edit")) {ui.index=i;ui.review=false;ui.notice.clear();}
+        if (commands::Target("calibration edit axis", ImGui::SmallButton("Edit"))) {ui.index=i;ui.review=false;ui.notice.clear();}
         ImGui::SameLine();
         if (a.Valid()) {
             ++valid;
@@ -183,10 +183,10 @@ static void Review() {
     const bool option=ui.width && !ui.automatic && !ui.guidance && Limiter(m).mode==grade_profile::Mode::Limit;
     if (option) ImGui::TextWrapped("Apply for this seat: bucket braking only. Dig manually.");
     ImGui::BeginDisabled(!valid);
-    if (ImGui::Button("Save local profile")) Save();
+    if (commands::Hit("calibration save", ImGui::Button("Save local profile"))) Save();
     if (ui.open && (ui.automatic || option) && !ui.guidance) {
         ImGui::SameLine();
-        if (ImGui::Button("Apply and start tracking")) ApplyTracking(option);
+        if (commands::Hit("calibration apply and track", ImGui::Button("Apply and start tracking"))) ApplyTracking(option);
     }
     ImGui::EndDisabled();
 }
@@ -318,7 +318,7 @@ static void Frame(bool gui,bool escape) {
             if (m.fixedBucket) ImGui::TextWrapped("Fixed bucket    No attachment check needed.");
             if (m.pinned) {
                 ImGui::TextWrapped("Attachment    %s",m.attachment.empty()?"Unconfirmed":m.attachment.c_str());
-                if (ImGui::Button("Check mount")) CheckMount();
+                if (commands::Hit("calibration check mount", ImGui::Button("Check mount"))) CheckMount();
             }
             const bool verified=!m.attachment.empty() && (!m.pinned || ui.tool);
             if (verified && m.revision!="stock" && ui.width && !ui.configure) {
@@ -327,12 +327,12 @@ static void Frame(bool gui,bool escape) {
                 if (!keyName.empty()) ImGui::TextWrapped("Select an S&D road or pad and press %s with this panel closed.",keyName.c_str());
                 if (ui.source.empty() && vehicle_registration::Matches(m,ui.width)) {
                     ImGui::TextWrapped("Save this setup locally without moving the tool. Tracking stays off.");
-                    if (ImGui::Button("Add vehicle")) Save();
+                    if (commands::Hit("calibration add vehicle", ImGui::Button("Add vehicle"))) Save();
                 }
             }
             if (ui.open && verified && ui.width && !ui.configure) EdgePreview();
             if (ui.open && verified && m.axes.empty()) {
-                if (ImGui::Button("Read joint list from F8 dump")) Start(3);
+                if (commands::Hit("calibration read joints", ImGui::Button("Read joint list from F8 dump"))) Start(3);
             }
             if (ui.open && verified && !m.axes.empty() && !ui.sweep.Running()) {
                 SweepOptions();
@@ -342,12 +342,12 @@ static void Frame(bool gui,bool escape) {
                 }
             }
             ImGui::Separator();
-            if (ImGui::Button(ui.guidance?"Restore standard controls":"Guidance only this seat")) {
+            if (commands::Hit("calibration guidance", ImGui::Button(ui.guidance?"Restore standard controls":"Guidance only this seat"))) {
                 ui.guidance=!ui.guidance; ui.Close();
                 Say(ui.guidance?"S&D guidance only until you leave this seat.":"Standard tracking options restored.");
             }
             ImGui::SameLine();
-            if (ImGui::Button("Close")) ui.Close();
+            if (commands::Hit("calibration close", ImGui::Button("Close"))) ui.Close();
         }
     }
     ImGui::End();

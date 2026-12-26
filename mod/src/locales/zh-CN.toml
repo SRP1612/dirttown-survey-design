@@ -1513,7 +1513,7 @@ UiSayHoverMoveToPreviewTheDestination = { source = "Hover Move to preview the de
 UiHelpCtrlClickTogglesPointsShiftDrag = { source = "Ctrl+click toggles points. Shift+drag a box left to add or right to replace. Ctrl always adds a box. In Properties, +/- shifts points together. Set all gives them one height.", text = "Ctrl+点击切换点的选择状态。按住 Shift 向左框选追加，向右替换。按住 Ctrl 框选始终追加。在属性中使用 +/- 整体升降，使用“全部设置”统一标高。" }
 UiHelpSnapAnEndToARoad = { source = "Snap an end to a road segment or interior point. Finish and choose T fork or Via in Properties.", text = "将端点捕捉到路段或中间点。完成后在属性中选择丁字路口或途经点。" }
 UiHelpPlaceARoadEndOnA = { source = "Place a road end on a pad. Select any point on either, then choose Join in Properties.", text = "将道路端点放在场坪上。选择道路或场坪上的任一点，然后在属性中选择“连接”。" }
-UiHelpNumpadKeysNeedNumLockOn = { source = "Numpad keys need Num Lock on. Fixed map gestures and height entry controls cannot be reassigned.", text = "使用小键盘需开启 Num Lock。固定地图手势和标高输入键无法重新绑定。" }
+UiHelpNumpadKeysNeedNumLockOn = { source = "Numpad keys need Num Lock on. Use Controls & bindings for additional map and height controls.", text = "使用小键盘需开启 Num Lock。要为地图和标高输入添加快捷键，请打开“控制与按键绑定”。" }
 UiHintPreviousPointOfTheSelectedElement = { source = "Previous point of the selected element ({0}).", text = "所选要素的上一个点（{0}）。" }
 UiHintPreviousStakeOfTheSelectedColour = { source = "Previous stake of the selected colour ({0}).", text = "所选颜色的上一个标桩（{0}）。" }
 UiHintNextPointOfTheSelectedElement = { source = "Next point of the selected element ({0}).", text = "所选要素的下一个点（{0}）。" }
@@ -2845,3 +2845,14 @@ UiPropsSideRight = { source = "RIGHT", text = "右侧" }
 UiPropsSideWidthTip = { source = "Width from the survey line to this edge, looking ahead from the road's first point. The points and the other edge stay put. Press Enter to apply. Both sides together: maximum 25 m (82.02 ft).", text = "从测量线到此边缘的宽度，方向为从道路第一个点向前看。测量点和另一侧边缘保持不动。按 Enter 应用。两侧合计最大 25 m（82.02 ft）。" }
 UiSaySideWidthsUnchanged = { source = "Roadway width unchanged. Enter at least 0.01 m on each side and up to 25 m in total.", text = "道路宽度未更改。每侧至少输入 0.01 m，两侧合计不超过 25 m。" }
 UiRejectSideWidths = { source = "Enter at least 0.01 m on each side and up to 25 m in total", text = "每侧至少输入 0.01 m，两侧合计不超过 25 m" }
+UiBindingsTitle = { source = "Controls & bindings", text = "控制与按键绑定" }
+UiBindingsReference = { source = "Key reference", text = "快捷键列表" }
+UiBindingsHelp = { source = "Choose a column to assign. For pointer actions, aim at the desired row before pressing.", text = "选择对应的列来绑定按键。操作指定行时，请先将光标移到该行。" }
+UiBindingsSearch = { source = "Search actions or bindings", text = "搜索操作或按键" }
+UiBindingsGroup = { source = "All categories", text = "所有类别" }
+UiBindingsNone = { source = "No matching actions", text = "没有匹配的操作" }
+UiBindingsAction = { source = "Action", text = "操作" }
+UiBindingsAssign = { source = "Assign", text = "绑定" }
+UiBindingsKeyboard = { source = "Choose a keyboard shortcut.", text = "请选择键盘快捷键。" }
+UiBindingsMouse = { source = "Choose Mouse3, Mouse4 or Mouse5.", text = "请选择鼠标中键、侧键 4 或侧键 5。" }
+UiBindingsMax = { source = "This action already has four shortcuts.", text = "该操作已有四个快捷键。" }

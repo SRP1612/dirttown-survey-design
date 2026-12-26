@@ -5141,6 +5141,8 @@ static slots::Mask g_projectHide;
 static slots::Mask g_worldHide;                          // colours hidden in the world overlay (the map's legend)
 static bool g_worldDepth = true;                           // setting "world depth": depth-tested vs see-through
 static std::string g_worldDepthSetting;
+static std::vector<const mapview::KeySpec*> g_commandKeys;
+static int g_keyPage = 0;
 static bool g_keysCard = false;                            // the card of every key ("show keys")
 static bool g_typing = false; static std::string g_typed; static ULONGLONG g_typedAt = 0;
 // A height typed on the numpad (Num5 opens it): read straight from the keys, so the game's own number keys (its
@@ -5330,11 +5332,11 @@ static void TypeKeys(bool blocked = false) {
         return;
     }
     bool any = false;
-    for (int k = 0; k <= 9; k++) if (edge(VK_NUMPAD0 + k)) { if (g_typed.size() < 10) g_typed += char('0' + k); any = true; }
-    if (edge(VK_DECIMAL)) { if (g_typed.find('.') == std::string::npos && g_typed.size() < 10) g_typed += '.'; any = true; }
-    if (edge(VK_ADD)) { if (!g_typed.empty() && g_typed[0] == '-') g_typed.erase(0, 1); else g_typed.insert(0, "-"); any = true; }   // Num+ : below zero
-    const bool back = edge(VK_SUBTRACT);                     // Num- deletes (Backspace is the game's respawn)
-    const bool star = edge(VK_MULTIPLY) || (ctrlDown && edge('D')), enter = edge(VK_RETURN);
+    for (int k = 0; k <= 9; k++) if (edge(VK_NUMPAD0 + k) || (commands::pending.starts_with("height digit ") && commands::Take("height digit " + std::to_string(k)))) { if (g_typed.size() < 10) g_typed += char('0' + k); any = true; }
+    if ((edge(VK_DECIMAL) || commands::Take("height decimal"))) { if (g_typed.find('.') == std::string::npos && g_typed.size() < 10) g_typed += '.'; any = true; }
+    if ((edge(VK_ADD) || commands::Take("height sign"))) { if (!g_typed.empty() && g_typed[0] == '-') g_typed.erase(0, 1); else g_typed.insert(0, "-"); any = true; }   // Num+ : below zero
+    const bool back = (edge(VK_SUBTRACT) || commands::Take("height delete"));                     // Num- deletes (Backspace is the game's respawn)
+    const bool star = (edge(VK_MULTIPLY) || commands::Take("height cancel")) || (ctrlDown && edge('D')), enter = (edge(VK_RETURN) || commands::Take("height accept"));
     if (any || back) g_typedAt = GetTickCount64();
     if (back) { if (g_typed.empty()) { g_typing = false; Say("Height: cancelled"); return; } else g_typed.pop_back(); }
     if (star || GetTickCount64() - g_typedAt > 30000) { g_typing = false; Say("Height: cancelled"); return; }
@@ -5704,6 +5706,8 @@ static void PreviewRoadBake() {
     if (ImGui::GetCurrentContext()) g_map.bakeArmAt = ImGui::GetTime() + .6;
     if (g_independent) PreviewGameBake(e); else BakeRoad(fi, &e);
 }
+static void RoadWidthStep(size_t fi, size_t pi, int steps);
+static void LegWidthStep(size_t fi, size_t pi, int steps);
 static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtPoll = false, bool blocked = false) {
     const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;   // Ctrl+Num8 / 2 are the radius keys
     const bool up = action == 1 || (!action && ShortcutPressed("raise stake", ctrlDown, false));
@@ -5719,15 +5723,29 @@ static void EditKeys(bool have, const double* pos, int action = 0, bool shiftAtP
     const bool shiftDown = shiftAtPoll || (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
     const bool bup = action == 4 || (!action && ShortcutPressed("curve bank up", false, shiftDown));
     const bool bdn = action == 10 || (!action && ShortcutPressed("curve bank down", false, shiftDown));
-    const bool gup = action == 11, gdn = action == 12;        // radial: grade break transition raise / lower
+    const bool gup = action == 11 || (!action && commands::Take("grade transition up"));
+    const bool gdn = action == 12 || (!action && commands::Take("grade transition down"));        // radial: grade break transition raise / lower
     const bool place = action == 23 || (!action && ShortcutPressed("place curve sticks"));
     const bool bakeK = action == 24 || (!action && ShortcutPressed("bake bank to pad", false, shiftDown));
     const bool del = (action == 8) || (!action && (ShortcutPressed("delete stake")));
     const bool edgeK = action == 22 || (!action && ShortcutPressed("snap to edge", false, shiftDown));   // Ctrl+Num4 (plain Num4 is move here)
     const bool loopK = action == 25 || (!action && ShortcutPressed("loop road"));
     const bool laterK = action == 26 || (!action && ShortcutPressed("loop stick later"));   // Ctrl+Num7 / Ctrl+Num1
-    const bool groundK = action == 27;                        // radial: the target to the current ground beneath it
-    const bool roadK = action == 28, centreK = action == 29;  // #55 / #56: to the road surface under it, onto a road centre
+    const bool groundK = action == 27 || (!action && commands::Take("to ground"));                        // radial: the target to the current ground beneath it
+    if (!action && !blocked && !g_typing && !MapInView()) {
+        const int road = commands::Take("road width increase") ? 1 : commands::Take("road width decrease") ? -1 : 0;
+        const int leg = commands::Take("leg width increase") ? 1 : commands::Take("leg width decrease") ? -1 : 0;
+        if (road || leg) {
+            size_t fi, pi;
+            if (g_design.At(g_stake,&fi,&pi)) {
+                if (road) RoadWidthStep(fi,pi,road);
+                else LegWidthStep(fi,pi,leg);
+            }
+            return;
+        }
+    }
+    const bool roadK = action == 28 || (!action && commands::Take("to road surface"));
+    const bool centreK = action == 29 || (!action && commands::Take("to road centre"));  // #55 / #56: to the road surface under it, onto a road centre
     const bool undoK = undo && !del;                          // a key bound to both: delete wins (the loader matches Ctrl / Shift / Alt exactly)
     if (!(up || down || level || grade || undoK || redoK || here || snap || edgeK || rup || rdn || bup || bdn || gup || gdn || place || bakeK || del || loopK || laterK || groundK || roadK || centreK) || g_typing || blocked || MapInView()) return;
     if (g_independent && bakeK) { PreviewRoadBake(); return; }
@@ -6342,7 +6360,7 @@ static void HandleSlipKeys(bool shift, bool textInput, bool& on, SlipMode& mode)
                mode == SlipMode::Lite ? SlipMode::Minimap : SlipMode::Full;
         on = true;
     } else if (toggle) on = !on;
-    else if (card) g_keysCard = !g_keysCard;
+    else if (card) { g_keysCard = !g_keysCard; g_keyPage = 0; }
 }
 
 static void HandleMinimapKeys(bool shift, bool textInput, bool on, minimap::Zoom& zoom) {
@@ -6354,8 +6372,9 @@ static void HandleMinimapKeys(bool shift, bool textInput, bool on, minimap::Zoom
 
 static void HandleVolumesKey(bool shift, bool typingNow, bool hasDesign) {
     // KeyPressed consumes the rising edge, including when Shift is down.
-    if (!ShortcutPressed("volumes") || typingNow) return;
-    if (shift) {
+    const bool detail = commands::Take("volume detail");
+    if ((!ShortcutPressed("volumes") && !detail) || typingNow) return;
+    if (detail || shift) {
         if (!g_volOn) return;
         g_volDetail = !g_volDetail;
         Say(g_volDetail ? "Volumes: detailed survey slip" : "Volumes: summary on the survey slip");
@@ -7982,92 +8001,71 @@ static void KeysCard(float x, float y) {
     const float displayWidth = ImGui::GetIO().DisplaySize.x;
     const float width = std::min(kKeysCardW * k, std::max(1.f, displayWidth - 16 * k));
     x = std::clamp(x, 0.f, std::max(0.f, displayWidth - width));
-    static const struct {
-        const char* group; const char* name; const char* what;
-        bool shift = false; const char* fixed = nullptr;
-        RadialMouse mousePreset = RadialMouse::Any;
-    } rows[] = {
-        {"PANELS & VIEW", "show hud", "survey slip"}, {"", "show map", "map window"}, {"", "show keys", "this card"},
-        {"", "cycle slip", "cycle slip view"},
-        {"", "minimap zoom in", "zoom in on minimap"}, {"", "minimap zoom out", "zoom out on minimap"},
-        {"", "show in world", "world overlay"}, {"", "show in world", "overlay depth", true},
-        {"", "world detail", "world detail"}, {"", "volumes", "cut / fill"}, {"", "volumes", "cut / fill detail", true},
-        {"", "area survey", "capture original ground"},
-        {"S&D (SOLO)", "independent design", "switch design source"}, {"", "follow curves", "S&D contour tracking"},
-        {"", "toggle limiter", "bucket limiter on / off"}, {"", "cycle limiter", "cycle bucket limiter mode"},
-        {"", "calibrate vehicle", "Calibrate vehicle tool"},
-        {"SHARE & MP", "export design", "export / share file"}, {"", "import design", "import a shared design"},
-        {"", "group owners", "group owners (multiplayer)"},
-        {"STAKEOUT & PICKING", "previous stake", "previous stake"}, {"", "next stake", "next stake"},
-        {"", "next colour", "next colour"}, {"", "nearest stake", "nearest stake"}, {"", "clear selection", "select no stake"},
-        {"ROAD CURVES", "curve radius up", "bend radius bigger"}, {"", "curve radius down", "bend radius smaller"},
-        {"", "curve bank up", "bend bank +0.5\xC2\xB0 (0-45)"}, {"", "curve bank down", "bend bank -0.5\xC2\xB0 (0-45)"}, {"", "place curve sticks", "sticks on every ring"},
-        {"", "bake bank to pad", "preview a road bake"},
-        {"", "loop road", "loop / tidy (twice off)"}, {"", "loop stick later", "swap loop sticks"},
-        {"RADIAL ON FOOT", "radial key", "select / hold for radial"},
-        {"", "select target", "5-button select", false, nullptr, RadialMouse::Five},
-        {"", "clear target", "5-button deselect", false, nullptr, RadialMouse::Five},
-        {"", "select target alternate", "3-button select", false, nullptr, RadialMouse::Three},
-        {"", "clear target alternate", "3-button deselect", false, nullptr, RadialMouse::Three},
-        {"", nullptr, "hold for radial", false, "Right mouse", RadialMouse::Right},
-        {"", "select target alternate", "clear selection", false, nullptr, RadialMouse::Right},
-        {"EDIT STICKS", "raise stake", "raise"}, {"", "lower stake", "lower"}, {"", "type height", "type a height"},
-        {"", "level colour", "level the colour"}, {"", "grade road", "ramp the road"},
-        {"", "move stake here", "move to where I stand"}, {"", "add point here", "add to the last road or pad"}, {"", "snap to curve", "snap to a ring"},
-        {"", "snap to edge", "snap to road edge"},
-        {"", "delete stake", "delete the stick"}, {"", "undo edit", "undo"}, {"", "redo edit", "redo"}};
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14 * k, 10 * k));
-    // On short screens or where bindings wrap, trim row gaps to keep fonts and
-    // all shortcuts visible on this non-scrolling card.
-    const auto spacing = ImGui::GetStyle().ItemSpacing;
-    const bool tight = width < kKeysCardW * k || ImGui::GetIO().DisplaySize.y - y < 660 * k;
-    if (tight) ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(spacing.x, width < kKeysCardW * k ? 0.f : std::min(spacing.y, k)));
-    if (mapview::BeginKeysCard(ImVec2(x, y), width)) {
-        ImDrawList* dl = ImGui::GetWindowDrawList();
-        ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
-        dl->PushClipRectFullScreen(); Paper(dl, wp, ImVec2(wp.x + ws.x, wp.y + ws.y)); dl->PopClipRect();
-        { Font f(fBlack, kSection); l10n::ShowLine(g_independent ? l10n::UiCardPoints : l10n::UiCardKeys, {SD_BETA_LABEL}); }
-        mapview::MapInput keyInput; keyInput.independent = g_independent;
-        keyInput.keyMouse = RadialPreset();
-        ImGui::Columns(3, "##keys_cols", false);                  // short enough to fit without capturing input
-        const char* group = nullptr;
-        for (const auto& r : rows) {
-            if (r.group[0]) group = r.group;
-            const mapview::KeySpec* spec = nullptr;
-            if (r.name) for (const auto& candidate : mapview::kKeySpecs)
-                if (candidate.setting && !strcmp(candidate.setting,r.name) && candidate.mousePreset == r.mousePreset) { spec = &candidate; break; }
-            if ((r.mousePreset != RadialMouse::Any && r.mousePreset != keyInput.keyMouse) ||
-                (spec && !mapview::ShowKeySpec(*spec, keyInput))) continue;
-            if (group) {
-                if (!strcmp(group,"SHARE & MP") || !strcmp(group,"RADIAL ON FOOT")) ImGui::NextColumn();
-                Rule(); Font f(fBlack, kCaps); ImGui::TextUnformatted(l10n::Display(mapview::KeySpecGroup(group,keyInput)).get());
-                group = nullptr;
-            }
-            std::string binding = KeyCardBinding(r.name,r.fixed,r.shift);
-            const bool bound = binding != "none";
-            {
-                Font f(fMonoBold, kMono * 1.1f);
-                if (ImGui::CalcTextSize(binding.c_str()).x > ImGui::GetContentRegionAvail().x)
-                    for (size_t pos = 0; (pos = binding.find('+', pos)) != std::string::npos; pos += 2)
-                        binding.insert(pos + 1, " ");
-            }
-            const char* action = r.what;
-            if (spec) {
-                const char* sourceAction = mapview::KeySpecAction(*spec,keyInput);
-                if (strcmp(sourceAction,spec->what)) action = sourceAction;
-            }
-            Row(dl, action, binding.c_str(), bound ? kInk : kMuted, fBold, fMonoBold, width < kKeysCardW * k ? 19.f : tight ? 20.f : 22.f);
+    mapview::MapInput in;
+    in.independent = g_independent;
+    in.keyMouse = RadialPreset();
+    struct Entry { const char* group; const char* action; std::string binding; };
+    std::vector<Entry> entries;
+    const char* group = "";
+    for (const auto& spec : mapview::kKeySpecs) {
+        if (*spec.group) group = mapview::KeySpecGroup(spec.group,in);
+        if (spec.menu && std::find(g_commandKeys.begin(),g_commandKeys.end(),&spec)==g_commandKeys.end()) continue;
+        if (!mapview::ShowKeySpec(spec,in)) continue;
+        if (!spec.setting && spec.mousePreset != RadialMouse::Right) continue;
+        auto key = KeyCardBinding(spec.setting,spec.setting ? nullptr : spec.defaultKey,spec.shift);
+        if (spec.menu && key == "none") continue;
+        entries.push_back({group,mapview::KeySpecAction(spec,in),std::move(key)});
+    }
+    // The card is click-through. Size each page in whole rows, with a separate
+    // line for the binding and a repeated category at the start of each column.
+    const int columns = width >= 850*k ? 3 : width >= 560*k ? 2 : 1;
+    const int rows = std::max(1,int((ImGui::GetIO().DisplaySize.y-y-116*k)/(53*k)));
+    const int capacity = rows*columns;
+    const int pages = std::max(1,(int(entries.size())+capacity-1)/capacity);
+    g_keyPage = (g_keyPage%pages + pages)%pages;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14*k,10*k));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8*k,0));
+    if (mapview::BeginKeysCard(ImVec2(x,y),width)) {
+        auto* dl = ImGui::GetWindowDrawList();
+        const auto wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
+        dl->PushClipRectFullScreen(); Paper(dl,wp,ImVec2(wp.x+ws.x,wp.y+ws.y)); dl->PopClipRect();
+        { Font f(fBlack,kSection); l10n::ShowLine(g_independent ? l10n::UiCardPoints : l10n::UiCardKeys,{SD_BETA_LABEL}); }
+        {
+            Font f(fBold,kCaps);
+            ImGui::Text("%d / %d    < %s    %s >    |    Map > Settings > Controls & bindings",
+                        g_keyPage+1,pages,CurrentKey("key card previous").c_str(),CurrentKey("key card next").c_str());
         }
-        ImGui::Columns(1);
         Rule();
-        if (g_independent) SlipNote("S&D points selected. Game stake tools are hidden.");
-        if (width < kKeysCardW * k)
-            SlipNote("Click to select or place. Right-click for menus or cancel. Middle-drag to pan. Middle-click to finish. Hold select for radial. Enable Num Lock. Map > Keys F1 > Change keys.");
-        else
-            SlipNote("Map clicks select or place. Right-click cancels a tool, opens a menu or clears selection on empty ground. Middle-drag pans, and middle-click finishes drawing. Switch sources on the map or slip. Hold a select key for the radial menu. Numpad shortcuts need Num Lock. Change shortcuts in Map > Keys F1 > Change keys.");
+        const ImVec2 origin = ImGui::GetCursorScreenPos();
+        const float cell = ImGui::GetContentRegionAvail().x/columns;
+        const int start = g_keyPage*capacity;
+        const int count = std::min(capacity,int(entries.size())-start);
+        auto line = [&](const char* text, ImFont* face, float px, ImU32 ink) {
+            Font font(face,px);
+            const auto pos = ImGui::GetCursorScreenPos();
+            const float w = ImGui::CalcTextSize(text).x;
+            if (w > cell-10*k) {
+                const float size = ImGui::GetFontSize()*(cell-10*k)/w;
+                dl->AddText(ImGui::GetFont(),size,pos,ink,text);
+            } else ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ink),"%s",text);
+        };
+        for (int i=0; i<count; ++i) {
+            const auto& entry = entries[start+i];
+            const float left = origin.x+(i/rows)*cell, top = origin.y+(i%rows)*53*k;
+            ImGui::SetCursorScreenPos({left,top});
+            auto title = l10n::Caption(entry.group,fBlack);
+            line(title.text,title.font,kCaps,kMuted);
+            ImGui::SetCursorScreenPos({left,top+16*k});
+            auto label = l10n::Caption(entry.action,fBold);
+            line(label.text,label.font,kSmall,kInk);
+            ImGui::SetCursorScreenPos({left,top+33*k});
+            line(entry.binding.c_str(),fMonoBold,kMono,entry.binding=="none" ? kMuted : kInk);
+        }
+        ImGui::SetCursorScreenPos(origin);
+        ImGui::Dummy(ImVec2(cell*columns,std::min(count,rows)*53*k));
     }
     ImGui::End();
-    ImGui::PopStyleVar(tight ? 2 : 1);
+    ImGui::PopStyleVar(2);
 }
 
 // ------------------------------------------------------------------ the map window (mapview.h): plan view, contours,
@@ -8882,6 +8880,42 @@ static std::string BindingError(const std::string& name, const std::string& valu
     return {};
 }
 
+// Cache the small set actually assigned. Never poll hundreds of empty host keys per frame.
+static bool CommandAssigned(const mapview::KeySpec& spec) {
+    const auto value = SettingStr(spec.setting);
+    return (!value.empty() && !mapview::SameKey(value.c_str(),"none")) ||
+           g_controllers.bindings.byAction.contains(spec.setting);
+}
+static void RefreshCommands() {
+    g_commandKeys.clear();
+    for (const auto& spec : mapview::kKeySpecs)
+        if (spec.menu && CommandAssigned(spec)) g_commandKeys.push_back(&spec);
+}
+// The host rereads an INI saved during play. Check a few entries each frame, about
+// a second for the whole list at 60 fps, rather than all of them in one frame.
+static void WatchCommands() {
+    static size_t next = 0;
+    for (int i = 0; i < 8; ++i) {
+        const auto& spec = mapview::kKeySpecs[next];
+        next = (next + 1) % std::size(mapview::kKeySpecs);
+        if (!spec.menu) continue;
+        const auto it = std::find(g_commandKeys.begin(),g_commandKeys.end(),&spec);
+        const bool listed = it != g_commandKeys.end();
+        if (CommandAssigned(spec) == listed) continue;
+        if (listed) g_commandKeys.erase(it);
+        else g_commandKeys.push_back(&spec);
+    }
+}
+static void PollCommands(bool enabled) {
+    commands::Begin();
+    WatchCommands();
+    for (const auto* spec : g_commandKeys) {
+        if (ShortcutPressed(spec->setting) && enabled && commands::pending.empty() &&
+            g_typing == std::string_view(spec->setting).starts_with("height ") &&
+            (!g_fpOpen || std::string_view(spec->setting).starts_with("radial ")))
+            commands::Begin(spec->setting,spec->menu);
+    }
+}
 static std::string SaveController(const std::string& name, const std::string& token) {
     if (!mapview::BindingSpec(name)) return "This control is fixed.";
     auto next = g_controllers.bindings;
@@ -8893,13 +8927,23 @@ static std::string SaveController(const std::string& name, const std::string& to
     std::string error;
     if (!ExecIo(job,&error)) return "Could not save controller buttons. " + error;
     g_controllers.bindings = std::move(next);
+    RefreshCommands();
     return {};
 }
 
 static std::string SaveBinding(const std::string& name, const std::string& value) {
-    if (auto problem = BindingError(name, value); !problem.empty()) return problem;
+    const auto options = keybind::Alternatives(value);
+    if (options.size() > 4) return "This action already has four shortcuts.";
+    std::string canonical;
+    for (const auto& option : options) {
+        if (!canonical.empty()) canonical += " or ";
+        canonical += option.Text(true);
+        if (auto problem = BindingError(name,option.Text(true)); !problem.empty()) return problem;
+    }
+    if (canonical != value) return "Choose a key from the list.";
     if (!ml->SetSetting || ml->SetSetting(MOD, name.c_str(), value.c_str()) != 1)
         return "Could not save. Check that survey_design.ini is writable.";
+    RefreshCommands();
     return {};
 }
 
@@ -9033,7 +9077,7 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
         edit.error = SaveBinding(e.name, e.value);
         if (edit.error.empty()) {
             edit = {};
-            Say("Saved shortcut: %s = %s", e.name.c_str(), keybind::Parse(e.value).Text().c_str());
+            Say("Saved shortcut: %s = %s", e.name.c_str(), e.value.c_str());
         }
         return;
     }
@@ -9523,11 +9567,11 @@ static const char* DraftStatus(uintptr_t site, char (&text)[64], bool map) {
 static void PassButtons() {
     auto& plan = g_pass.plan;
     ImGui::BeginDisabled(g_follow || !plan.index);
-    if (ImGui::Button(l10n::Display("Previous##pass", true).get())) plan.Step(-1);
+    if (commands::Hit("pass previous", ImGui::Button(l10n::Display("Previous##pass", true).get()))) plan.Step(-1);
     ImGui::EndDisabled();
     ImGui::SameLine();
     ImGui::BeginDisabled(g_follow || plan.index == plan.Last());
-    if (ImGui::Button(l10n::Display("Next pass", true).get())) plan.Step(1);
+    if (commands::Hit("pass next", ImGui::Button(l10n::Display("Next pass", true).get()))) plan.Step(1);
     ImGui::EndDisabled();
 }
 
@@ -9566,7 +9610,7 @@ static void DrawPassControls() {
         mapview::MetricLengthInput(g_passDepth,plan.depth).c_str(),depth,.01,10000);
     if (!valid) l10n::ShowLine(l10n::UiReadoutMinimum, {mapview::PreviewNumber(readout::Length(.01), "%.3g"), readout::Unit()});
     ImGui::BeginDisabled(!canScan || !valid);
-    if (ImGui::Button(l10n::Display(g_pass.source ? "Rescan selected road" : "Plan passes", true).get())) {
+    if (commands::Hit("pass scan", ImGui::Button(l10n::Display(g_pass.source ? "Rescan selected road" : "Plan passes", true).get()))) {
         g_pass = {};
         g_pass.source = std::make_shared<trial::Run>(ProjectRun(*road));
         g_pass.revision = g_geomRev;
@@ -9579,7 +9623,7 @@ static void DrawPassControls() {
     ImGui::EndDisabled();
     if (g_pass.source) {
         ImGui::SameLine();
-        if (ImGui::Button(l10n::Display("Clear plan", true).get())) {
+        if (commands::Hit("pass clear", ImGui::Button(l10n::Display("Clear plan", true).get()))) {
             g_pass = {};
             g_passDepth[0] = g_startOffset[0] = 0;
         }
@@ -9594,7 +9638,7 @@ static void DrawPassControls() {
         PassButtons();
         ImGui::SameLine();
         ImGui::BeginDisabled(g_follow || plan.index == plan.Last());
-        if (ImGui::Button(l10n::Display("Finished grade", true).get())) g_pass.plan.Finish();
+        if (commands::Hit("pass finished grade", ImGui::Button(l10n::Display("Finished grade", true).get()))) g_pass.plan.Finish();
         ImGui::EndDisabled();
         ImGui::BeginDisabled(g_follow);
         ImGui::SetNextItemWidth(100*k);
@@ -9603,14 +9647,16 @@ static void DrawPassControls() {
         ImGui::SameLine();
         double start = 0;
         ImGui::BeginDisabled(!valid || !mapview::ParseRange(mapview::MetricInput(g_startOffset).c_str(),start,0,10000));
-        if (ImGui::Button(l10n::Display("Set starting offset", true).get())) {
+        if (commands::Hit("pass starting offset", ImGui::Button(l10n::Display("Set starting offset", true).get()))) {
             g_pass.plan.FromOffset(depth,start);
             g_startOffset[0] = g_passDepth[0] = 0;
         }
         ImGui::EndDisabled();
         ImGui::EndDisabled();
         ImGui::Checkbox(l10n::Display("Current pass in World (cyan)", true).get(),&g_pass.working);
+        if (commands::Hit("pass show working",false)) g_pass.working = !g_pass.working;
         ImGui::Checkbox(l10n::Display("Finished design in World", true).get(),&g_pass.finished);
+        if (commands::Hit("pass show finished",false)) g_pass.finished = !g_pass.finished;
         if (!g_world) note("Turn on World to see the surfaces.");
         else if (g_pass.working) note("Close the map to see this pass. The map shows finished grade.");
         if (plan.index && plan.index == plan.Last()) note("Use Previous to return to a higher cut.");
@@ -9740,11 +9786,11 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.keyName = CurrentKey;
         in.bindingValue = SettingStr;
         in.controllers = &g_controllers.bindings;
+        in.deviceName = [](const controller::Button& b) { return U8(g_controllers.Name(b).c_str()); };
         if (g_map.keyEditor.gamepad) {
             in.deviceCount = g_controllers.Count();
             in.buttonPress = g_controllers.Capture();
             in.buttonHeld = g_controllers.Down(g_map.keyEditor.button);
-            in.deviceName = [](const controller::Button& b) { return U8(g_controllers.Name(b).c_str()); };
         }
         if (g_bindingCapture.Active()) in.bindingStroke = g_bindingCapture.Read();
         if (g_map.helpOpen) {
@@ -10424,7 +10470,16 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
         fpselect::Enabled(g_mapOpen, mpown::PanelOpen(), io.WantCaptureMouse, g_typing || io.WantTextInput, g_fpOpen);
     const char* clearKey = g_fpMouse == RadialMouse::Five ? "clear target" :
         g_fpMouse == RadialMouse::Right ? "select target alternate" : "clear target alternate";
-    const bool clear = g_fpMouse != RadialMouse::Off && ShortcutPressed(clearKey) != 0;
+    const bool clear = (g_fpMouse != RadialMouse::Off && ShortcutPressed(clearKey) != 0) ||
+                       commands::Take("radial clear");
+    if (g_fpOpen && commands::Take("radial cancel")) {
+        ResetRadial();
+        g_fpHold.dismissed = held;
+        MapMouse();
+        return;
+    }
+    const float wheelDelta = commands::Take("radial wheel up") ? 1.f :
+        commands::Take("radial wheel down") ? -1.f : io.MouseWheel;
     View v{};
     const bool visible = enabled && MakeView(site, io.DisplaySize.x, io.DisplaySize.y, &v);
     const uint64_t now = GetTickCount64();
@@ -10447,6 +10502,7 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
         return false;
     };
     if (enabled && clear) ClearPointSelection();
+    if (enabled && !g_fpOpen && commands::Take("radial choose")) choose();
     const ImVec2 centre(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f);
     const radial::Wheel wheel{ImGui::GetForegroundDrawList(), centre, radial::Wheel::Scale(io.DisplaySize, ImGui::GetFontSize())};
     const float dx = io.MousePos.x - centre.x, dy = io.MousePos.y - centre.y;
@@ -10469,8 +10525,8 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
         newSlot = independent::FirstFreeSlot(g_design);
         if (newSlot >= 0) choices.push_back(newSlot);
         pickPages = std::max(1, (int(choices.size()) + 7) / 8);
-        if (g_fpPickColour && !g_fpWaitingForCentre && io.MouseWheel != 0)
-            pickPage += io.MouseWheel < 0 ? 1 : pickPages - 1;
+        if (g_fpPickColour && !g_fpWaitingForCentre && wheelDelta != 0)
+            pickPage += wheelDelta < 0 ? 1 : pickPages - 1;
         pickPage %= pickPages;
     }
     auto slotFor = [&](int wedge) {
@@ -10489,9 +10545,15 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     const bool wasPreviewed = g_fpPreviewed;
     g_fpPreviewed = false;
     const bool canEdit = !(held || g_fpOpen || g_fpHold.down) || CurrentToolAccess().EditPoints(g_independent);
+    if (enabled && !held && !g_fpOpen && canEdit && CurrentToolAccess().EditPoints(g_independent) &&
+        commands::Take("radial place")) {
+        if (!g_independent && selected.area >= 0) PlacePointHere(site,selected.area,true);
+        else { g_fpPickColour = true; openMenu(); }
+        return;
+    }
     if (g_fpPickColour && !canEdit) { ResetRadial(); return; }
     if (g_fpPickColour) {
-        const bool pick = !g_fpWaitingForCentre && ImGui::IsMouseClicked(0);
+        const bool pick = !g_fpWaitingForCentre && (ImGui::IsMouseClicked(0) || commands::Take("radial confirm colour"));
         const bool cancel = !enabled || g_fpClearLatch || ImGui::IsMouseClicked(1);
         if (cancel || pick) {
             const int area = slotFor(sector);
@@ -10505,7 +10567,7 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
         }
     } else {
         const auto gesture = g_fpHold.Update(held, GetTickCount64()/1000.0, 0.30, enabled && !g_fpClearLatch,
-            sector, g_fpOpen ? io.MouseWheel : 0.0, canEdit);
+            sector, g_fpOpen ? wheelDelta : 0.0, canEdit);
         if (gesture == fpselect::Gesture::Tap && tapSelect) choose();
         if (gesture == fpselect::Gesture::Open) {
             if (g_fpTarget.area < 0 && selected.Ok()) g_fpTarget = {selected.area, selected.id};
@@ -10887,6 +10949,7 @@ static void OnFrame(uintptr_t site) {
             g_controllers.bindings.Load(buttons,mapview::BindingSpec);
             ml->Log(MOD,"Loaded %zu controller shortcuts",g_controllers.bindings.byAction.size());
         }
+        RefreshCommands();
     }
     const double t0 = perf::Now(); double t1 = 0;
     { session::Timer timer{session::costs.startup}; vehicle_startup::Frame(site); }
@@ -10907,6 +10970,7 @@ static void OnFrame(uintptr_t site) {
     session::ramped = session::undone = false;
     if (recorder::debug.Enabled()) g_debugTools = {};
     OnFrameBody(site, &t1);
+    commands::Begin(); // Discard unavailable commands even on an early return.
     if (recorder::debug.Enabled()) DebugFrame();
     // Arm on the click frame, before the next game input pump. Keep routing
     // through key-up so repeats and the release cannot trigger game actions.
@@ -10957,7 +11021,7 @@ static vehicle_switch::Seat MachinePicker(const vehicle_switch::Fleet& fleet) {
             ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize)) {
         ImGui::TextColored(ImVec4(1,.81f,.38f,1),"%s",l10n::Display("S&D   /   CHOOSE MACHINE").get());
         ImGui::SameLine();
-        if (ImGui::SmallButton(l10n::Display("Close", true).get())) g_machinePicker = false;
+        if (commands::Hit("picker close", ImGui::SmallButton(l10n::Display("Close", true).get()))) g_machinePicker = false;
         if (g_follow) ImGui::TextWrapped("%s", l10n::Display("Switching ends S&D tracking.").get());
         ImGui::Separator();
         int rows = 0;
@@ -10968,7 +11032,7 @@ static vehicle_switch::Seat MachinePicker(const vehicle_switch::Fleet& fleet) {
             if (ml->MachineName) ml->MachineName(seat.machine,name,sizeof name);
             snprintf(label,sizeof label,"%03d   %s",i,*name ? name : "Machine");
             if (seat == g_lastMachine) ImGui::PushStyleColor(ImGuiCol_Text,IM_COL32(246,196,91,255));
-            if (ImGui::Selectable(label)) chosen = seat;
+            if (commands::Target("picker enter machine", ImGui::Selectable(label))) chosen = seat;
             if (seat == g_lastMachine) ImGui::PopStyleColor();
             ++rows;
         }
@@ -11197,6 +11261,17 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         // A disconnected stick must never confirm a radial edit on release.
         if (g_controllers.LostHold() && g_fpHold.down) ResetRadial();
     }
+    PollCommands(gui && site && site == g_site && !editing && !escape &&
+                 !ImGuiWantsText() && RadialWindow() && !ImGui::GetIO().AppFocusLost);
+    if (g_keysCard) {
+        if (commands::Take("key card next")) ++g_keyPage;
+        if (commands::Take("key card previous")) --g_keyPage;
+    }
+    if (commands::Take("open controls") && !g_machinePicker && !vehicle_wizard::ui.open) {
+        g_mapOpen = true;
+        g_map.focus = g_map.settingsOpen = false;
+        g_map.keysOpen = g_map.controlsOpen = true;
+    }
     coop::Frame sync;
     Update(site, &sync);
     *drawStart = perf::Now();
@@ -11295,8 +11370,9 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         }
     }
     FinishDump();
-    if (ShortcutPressed("show in world")) {
-        if ((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0) {
+    const bool depth = commands::Take("world depth toggle");
+    if (ShortcutPressed("show in world") || depth) {
+        if (depth || (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0) {
             g_worldDepth = !g_worldDepth;
             if (!g_world) g_world = true;
             if (ml->SetSetting) {
@@ -11328,7 +11404,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     if (preset != g_fpMouse) { g_fpMouse = preset; ResetRadial(); }
     const bool keyboard = !CapturingBinding() && ShortcutHeld("radial key");
     const bool fpHeld = keyboard || (!CapturingBinding() && RadialHeld());
-    const bool fpWant = g_fpOpen || g_fpHold.down || g_fpHold.dismissed || fpHeld;
+    const bool fpWant = g_fpOpen || g_fpHold.down || g_fpHold.dismissed || fpHeld || commands::pending.starts_with("radial ");
     if (!h.on && !h.design && !g_keysCard && !g_mapOpen && !session::guided && !fpWant) return;
     if (!gui) { if (g_fpOpen || g_fpHold.down) ResetRadial(); return; }
     paper::Begin(g);                                             // again: mpown::Frame may have bound it meanwhile
@@ -11422,8 +11498,8 @@ static void DrawSlipPoint(ImDrawList* dl, const Hud& h) {
         if (hasExtra) {
             ImGui::Dummy(ImVec2(1, 2 * k));
             const char* exLab = s_slipExtra ? "[-] LESS POINT INFO##slipex" : "[+] MORE POINT INFO##slipex";
-            if (mapview::SlipButton(exLab, s_slipExtra ? l10n::SlipLess : l10n::SlipMore,
-                                    ImGui::GetContentRegionAvail().x, s_slipExtra, std::floor(20 * k)))
+            if (commands::Hit("slip more", mapview::SlipButton(exLab, s_slipExtra ? l10n::SlipLess : l10n::SlipMore,
+                                    ImGui::GetContentRegionAvail().x, s_slipExtra, std::floor(20 * k))))
                 s_slipExtra = !s_slipExtra;
             if (s_slipExtra) {
                 if (h.stakeSel) {

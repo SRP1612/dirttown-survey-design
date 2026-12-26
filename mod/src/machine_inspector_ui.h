@@ -157,19 +157,22 @@ static void Draw(const Model& model) {
         if (compact) l10n::ShowLine(l10n::UiReadoutReview, {p.binding.c_str()}, true);
         else {
             if (p.data.speed && p.data.yaw) l10n::ShowLine(l10n::UiReadoutSpeed, {mapview::PreviewNumber(*p.data.speed, "%.2f"), mapview::PreviewNumber(*p.data.yaw, "%.1f")});
-            if (ImGui::Button(l10n::Display("Observe", true).get())) p.compact=true;
+            if (commands::Hit("inspector observe", ImGui::Button(l10n::Display("Observe", true).get()))) p.compact=true;
             ImGui::SameLine();
-            if (ImGui::Button(l10n::Display("Reset samples", true).get())) {p.data={};p.lastZip=vehicle_wizard::Latest(true);p.notice.clear();}
+            if (commands::Hit("inspector reset", ImGui::Button(l10n::Display("Reset samples", true).get()))) {p.data={};p.lastZip=vehicle_wizard::Latest(true);p.notice.clear();}
             ImGui::SameLine();
-            if (ImGui::Button(l10n::Display("Export JSON", true).get())) Save(model);
+            if (commands::Hit("inspector export", ImGui::Button(l10n::Display("Export JSON", true).get()))) Save(model);
             ImGui::SameLine();
-            close=ImGui::Button(l10n::Display("Close", true).get());
+            close=commands::Hit("inspector close", ImGui::Button(l10n::Display("Close", true).get()));
         }
         ImGui::TextWrapped("%s", l10n::Display(p.notice.empty() ? "F8 creates a game dump and adds one sample." : p.notice.c_str()).get());
         if (!compact && ImGui::BeginTabBar("inspection")) {
-            if (ImGui::BeginTabItem(l10n::Display("Joints", true).get())) { AxisTable(model); ImGui::EndTabItem(); }
-            if (ImGui::BeginTabItem(l10n::Display("Controls", true).get())) { ControlsTable(model); ImGui::EndTabItem(); }
-            if (ImGui::BeginTabItem(l10n::Display("Inputs", true).get())) { InputTable(); ImGui::EndTabItem(); }
+            if (ImGui::BeginTabItem(l10n::Display("Joints", true).get(), nullptr,
+                    commands::Available() && commands::Take("inspector joints") ? ImGuiTabItemFlags_SetSelected : 0)) { AxisTable(model); ImGui::EndTabItem(); }
+            if (ImGui::BeginTabItem(l10n::Display("Controls", true).get(), nullptr,
+                    commands::Available() && commands::Take("inspector controls") ? ImGuiTabItemFlags_SetSelected : 0)) { ControlsTable(model); ImGui::EndTabItem(); }
+            if (ImGui::BeginTabItem(l10n::Display("Inputs", true).get(), nullptr,
+                    commands::Available() && commands::Take("inspector inputs") ? ImGuiTabItemFlags_SetSelected : 0)) { InputTable(); ImGui::EndTabItem(); }
             ImGui::EndTabBar();
         }
     }

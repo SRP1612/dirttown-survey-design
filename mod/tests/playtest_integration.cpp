@@ -2336,6 +2336,45 @@ static int TestTrackingNoTickGuard() {
 
 #include "crew_save_isolation.h"
 
+// Commands assigned in the INI during play start working without a restart or another save in game.
+static int TestLiveCommandBindings() {
+    static std::map<std::string,std::string> ini;
+    static std::string down;
+    ini.clear(); down.clear();
+    const auto* host = ml;
+    const auto keys = g_commandKeys;
+    const auto buttons = g_controllers.bindings;
+    MLApi api = *host;
+    api.Setting = [](const char*, const char* name, char* out, int n) {
+        const auto it = ini.find(name);
+        return snprintf(out,n,"%s",it == ini.end() ? "none" : it->second.c_str());
+    };
+    api.KeyPressed = [](const char*, const char* name) { return int(down == name); };
+    ml = &api;
+    g_controllers.bindings = {};
+    auto pass = [] { for (size_t i = 0; i <= std::size(mapview::kKeySpecs)/8; ++i) PollCommands(true); };
+    RefreshCommands();
+    REQUIRE(g_commandKeys.empty());
+    ini["to ground"] = "Alt+G"; ini["map fit"] = "Alt+J"; down = "to ground";
+    pass();
+    REQUIRE(commands::pending == "to ground" && g_commandKeys.size() == 2);
+    pass(); pass();
+    REQUIRE(g_commandKeys.size() == 2);
+    ini["to ground"] = "none";
+    pass();
+    REQUIRE(commands::pending.empty() && g_commandKeys.size() == 1);
+    // A joystick button keeps its action when the keyboard key goes.
+    REQUIRE(g_controllers.bindings.Assign("map fit",controller::Button{"00112233445566778899AABBCCDDEEFF",3}.Encode()).empty());
+    ini.clear();
+    pass();
+    REQUIRE(g_commandKeys.size() == 1 && !strcmp(g_commandKeys.front()->setting,"map fit"));
+    commands::Begin();
+    g_controllers.bindings = buttons;
+    g_commandKeys = keys;
+    ml = host;
+    return 0;
+}
+
 int wmain(int argc, wchar_t** argv) {
     REQUIRE(argc == 2);
 #ifdef SURVEY_CREW_LAB
@@ -2503,6 +2542,7 @@ int wmain(int argc, wchar_t** argv) {
         REQUIRE(values["show map"]=="Ctrl+Shift+F1" && values["show keys"]=="F11 or Alt+F5");
         api = previous;
     }
+    REQUIRE(TestLiveCommandBindings() == 0);
     REQUIRE(TestTrackingNoTickGuard() == 0);
     {
         // Steam 27535554 uses counts for both native arrays. Two identical

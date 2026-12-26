@@ -1,4 +1,5 @@
 #include "../src/controller.h"
+#include "../src/keybind.h"
 #include <cassert>
 #include <cstdio>
 
@@ -6,6 +7,22 @@ int main() {
     using namespace controller;
     const Button left{"00112233445566778899AABBCCDDEEFF",0};
     const Button right{"00112233445566778899AABBCCDDEE00",0};
+    using keybind::ReplaceSlot;
+    using keybind::Parse;
+    assert(ReplaceSlot("Ctrl+M",2,Parse("Mouse5"))=="Ctrl+M or Mouse5");
+    assert(ReplaceSlot("Ctrl+M or Mouse5",1,Parse("Alt+P"))=="Alt+P or Mouse5");
+    assert(ReplaceSlot("Ctrl+M or Mouse5",2,{})=="Ctrl+M");
+    assert(ReplaceSlot("Mouse5",2,{})=="none");
+    assert(ReplaceSlot("Ctrl+M or Alt+M",2,Parse("Ctrl+Mouse4"))=="Ctrl+M or Alt+M or Ctrl+Mouse4");
+    assert(ReplaceSlot("Ctrl+M or Mouse5",0,Parse("Alt+M"))=="Alt+M");
+    // Only the shortcut on screen changes. Extra ones from the INI stay, in order.
+    const char* several = "Ctrl+K or Mouse4 or Ctrl+J or Ctrl+Mouse5";
+    assert(ReplaceSlot(several,1,Parse("Ctrl+L"))=="Ctrl+L or Mouse4 or Ctrl+J or Ctrl+Mouse5");
+    assert(ReplaceSlot(several,2,Parse("Mouse3"))=="Ctrl+K or Mouse3 or Ctrl+J or Ctrl+Mouse5");
+    assert(ReplaceSlot(several,1,{})=="Mouse4 or Ctrl+J or Ctrl+Mouse5");
+    assert(ReplaceSlot(several,1,Parse("Ctrl+J"))=="Ctrl+J or Mouse4 or Ctrl+Mouse5"); // no duplicate
+    assert(ReplaceSlot("none",1,Parse("Ctrl+L"))=="Ctrl+L");
+    assert(ReplaceSlot("none",1,{})=="none");
     Bindings keys;
     assert(keys.Assign("follow curves",left.Encode()).empty());
     assert(keys.Assign("nearest stake",right.Encode()).empty());
