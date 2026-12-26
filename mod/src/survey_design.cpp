@@ -7583,14 +7583,15 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
     {   // the edges along the whole road, straights and curves alike, each in its cut / fill
         const double lo = bs.roadStart, hi = bs.roadEnd;
         const int n = hi > lo ? std::clamp(int(std::ceil((hi - lo) / 1.0)), 2, 4000) : -1;   // about every metre
+        bank::StationCursor stations(bs);
         bank::Edge pl, pr; bool havePrev = false; double sinceBar = 1e9;
         auto between = [](const Edge& a, const Edge& b, double t) {
             return Edge{a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, a.y + (b.y - a.y) * t};
         };
         for (int i = 0; i <= n; i++) {
             const double st = lo + (hi - lo) * i / n;
-            bank::Edge L, R; double q;
-            if (!bank::Edges(bs, st, bank::WidthAt(bs, st, half * 2) * 0.5, &L, &R, &q)) { havePrev = false; continue; }
+            bank::Edge L, R;
+            if (!stations.Edges(st, bank::WidthAt(bs, st, half * 2) * 0.5, &L, &R)) { havePrev = false; continue; }
             if (padJoin && padJoin->Distance(st) <= padJoin->finish) { fit(L); fit(R); }
             double cl[3], cr[3];
             v.Cam(L.x, L.y + yOff, L.z, cl); v.Cam(R.x, R.y + yOff, R.z, cr);

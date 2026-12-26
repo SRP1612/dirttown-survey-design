@@ -81,8 +81,67 @@ static void TouchingBankRegression() {
     True("disabled runoff stays abrupt across seam",std::fabs(bank::Cross(abrupt,.0001)-bank::Cross(abrupt,abrupt.total-.0001))>.01);
 }
 
+static void StationCursorRegression() {
+    auto sameEdges = [](const bank::Surface& road, bank::StationCursor& stations, double st) {
+        const double half = bank::WidthAt(road, st, 6) * .5;
+        bank::Edge a, b, l, r;
+        double want = 0, got = 0;
+        return bank::Edges(road, st, half, &a, &b, &want) && stations.Edges(st, half, &l, &r, &got) &&
+            a.x == l.x && a.z == l.z && a.y == l.y && b.x == r.x && b.z == r.z && b.y == r.y && want == got;
+    };
+    align::Alignment straight;
+    for (int i = 0; i <= 200; ++i) straight.pts.push_back({20. * i, 0, double(i % 5)});
+    straight.bends.resize(199);
+    const auto road = bank::Make(straight, 0, 0);
+    True("4 km sweep has 200 elements", road.total == 4000 && road.el.size() == 200);
+    bank::StationCursor stations(road);
+    size_t coldAdvances = 0, cursorAdvances = 0;
+    bool sweepMatches = true;
+    for (int i = 0; i <= 4000; ++i) {
+        const size_t before = stations.ElementIndex();
+        const double st = road.roadStart + (road.roadEnd - road.roadStart) * i / 4000;
+        const bool same = sameEdges(road, stations, st);
+        const size_t after = stations.ElementIndex();
+        const size_t coldIndex = i == 0 ? 0 : size_t(i - 1) / 20;
+        sweepMatches &= same && after == coldIndex;
+        coldAdvances += coldIndex;
+        cursorAdvances += after - before;
+    }
+    True("4 km sweep retains edge samples and exact boundary ownership", sweepMatches);
+    printf("station element advances: %zu cold, %zu cursor\n", coldAdvances, cursorAdvances);
+    True("4 km sweep advances at most once per element", coldAdvances == 398000 && cursorAdvances == 199);
+
+    auto shape = F({{0,0,10},{40,0,13},{40,40,9},{0,40,12}});
+    for (bool closed : {false, true}) {
+        shape.closed = closed;
+        const auto alignment = A(shape, 8);
+        std::vector<bank::Width> widths;
+        for (size_t i = 1; i < alignment.pts.size(); ++i) widths.push_back({6. + i % 3, double(i % 3) - 1});
+        auto curved = bank::Make(alignment, [](const auto&) { return 6.; }, 20, .67, nullptr, widths);
+        bank::SmoothGrades(curved, 50, 10);
+        True("direction and width fixture has arcs and variable widths", !curved.cv.empty() && !curved.widths.empty());
+        bank::StationCursor curveStations(curved);
+        bool same = sameEdges(curved, curveStations, closed ? 0. : -1.);
+        for (size_t i = 0; i + 1 < curved.el.size(); ++i) {
+            const double boundary = curved.el[i].s0 + curved.el[i].len;
+            same &= sameEdges(curved, curveStations, std::nextafter(boundary, 0.)) && curveStations.ElementIndex() == i;
+            same &= sameEdges(curved, curveStations, std::nextafter(boundary, INFINITY)) && curveStations.ElementIndex() == i + 1;
+            same &= sameEdges(curved, curveStations, boundary) && curveStations.ElementIndex() == i;
+        }
+        same &= sameEdges(curved, curveStations, closed ? curved.total : curved.total + 1);
+        same &= sameEdges(curved, curveStations, 0) && curveStations.ElementIndex() == 0;
+        True(closed ? "curved loop: exact edges at boundaries and seam" : "open curve: exact edges at boundaries and beyond ends", same);
+    }
+
+    const bank::Surface empty;
+    bank::StationCursor noStations(empty);
+    bank::Edge l, r;
+    True("empty surface has no edges", !noStations.Edges(0, 3, &l, &r));
+}
+
 int main() {
     TouchingBankRegression();
+    StationCursorRegression();
     {
         const auto extended = F({{0,0,0},{20,0,0},{40,0,0},{60,0,0}});
         bank::RoadWidths widths;
