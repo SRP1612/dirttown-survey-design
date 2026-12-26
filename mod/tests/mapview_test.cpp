@@ -4961,6 +4961,90 @@ static void TestGroundLines() {
     ImGui::EndFrame();
 }
 
+static void TestBankEdgeSampling() {
+    stake::Feature ft;
+    ft.pts = {{0, 0, 10}, {80, 0, 10}};
+    const auto al = align::Build(ft, 0, [](const stake::P&) { return 15.; }, 5);
+    const auto road = bank::Make(al, 0, 20);
+    const mapview::Proj p{0, 0, 0.1, {0, 0}};
+    mapview::MapState st;
+    st.ground.Make(0, -4, 80, 4, 2);
+    st.ground.Fill(int(st.ground.Size()), [](double, double) { return 7.f; });
+    mapview::MapInput in;
+    bool hole = false;
+    in.original = [&](float x, float, float* y) {
+        *y = 9 + x * 0.1f;
+        return !hole || x != 40;
+    };
+    std::vector<double> reads, depths;
+    std::vector<std::pair<float, float>> spans;
+    auto draw = [&](float x0, float x1, bool original) {
+        reads.clear(); depths.clear(); spans.clear();
+        // Two 4 px legs on each side. The negative-Z edge is outside this window.
+        mapview::ForVisibleBankEdges(road, 4, p, {x0, 0.1f}, {x1, 0.3f}, p.ppm, 1,
+            [&](double x, double z, double* y) {
+                reads.push_back(x);
+                CHECK(Near(z, 2));
+                return mapview::SampleGround(st, in, original, x, z, y);
+            },
+            [&](const ImVec2& a, const ImVec2& b, double dy, float fraction) {
+                depths.push_back(dy);
+                spans.emplace_back(a.x, b.x);
+                CHECK(fraction == 0);
+            });
+    };
+    draw(1, 2, true);
+    CHECK((reads == std::vector<double>{0, 40}));
+    CHECK((spans == std::vector<std::pair<float, float>>{{0, 4}}));  // both true endpoints are offscreen
+    CHECK(depths.size() == 1 && Near(depths[0], 1));
+    draw(1, 2, false);
+    CHECK(depths.size() == 1 && Near(depths[0], -3));     // live grid, same endpoint geometry
+    hole = true;
+    draw(1, 7, true);
+    CHECK((reads == std::vector<double>{0, 40, 80}));     // shared missing endpoint sampled once
+    CHECK(depths.size() == 2 && std::isnan(depths[0]) && std::isnan(depths[1]));
+    draw(20, 21, true);
+    CHECK(reads.empty() && spans.empty());
+}
+
+static void TestFrameSurfaceHashes() {
+    stake::Design design;
+    design.f.emplace_back().pts = {{0, 0, 10}, {40, 0, 10}};
+    auto proposed = design;
+    for (auto& pt : proposed.f.front().pts) pt.y = 20;
+    mapview::MapInput in;
+    mapview::MapState st;
+    in.design = &design;
+    mapview::FrameSurfaceHashes fallback(in);
+    CHECK(fallback.ProposedHash() == fallback.design && !fallback.distinctSurface);
+    in.surface = &design;
+    mapview::FrameSurfaceHashes alias(in);
+    CHECK(alias.ProposedHash() == alias.design && !alias.distinctSurface);
+    in.surface = &proposed;
+
+    mapview::FrameSurfaceHashes first(in);
+    mapview::UpdateDesign(st, first, {50, 50, 60, 60}, 10); // grid has no design in sight
+    CHECK(!first.distinctSurface);
+    const mapview::Box visible{5, -2, 15, 2};
+    mapview::UpdateDesign(st, first, visible, 10);
+    CHECK(first.distinctSurface && *first.distinctSurface != first.design);
+    const uint64_t before = st.surfHash;
+    CHECK(before && mapview::SyncSurf(st, first) == before); // footer shares the raw proposed hash
+
+    for (auto& pt : proposed.f.front().pts) pt.y = 25;   // same pointer and surfaceSig, new contents
+    mapview::FrameSurfaceHashes edited(in);
+    mapview::UpdateDesign(st, edited, visible, 10);
+    CHECK(st.surfHash != before && edited.design == first.design);
+    CHECK(edited.distinctSurface != first.distinctSurface);
+    vol::Hit hit;
+    CHECK(st.surf.At(10, 0, {}, &hit) && Near(hit.y, 25));
+
+    const uint64_t editedHash = st.surfHash;
+    ++in.surfaceSig;                                    // bank/exact changes may keep the same geometry
+    mapview::FrameSurfaceHashes changedBank(in);
+    CHECK(mapview::SyncSurf(st, changedBank) != editedHash && changedBank.distinctSurface == edited.distinctSurface);
+}
+
 static void TestBranchEdges() {
     Rig r;
     r.st.curves = true;
@@ -6940,6 +7024,8 @@ static const Case kCases[] = {
     CASE(TestIndependentEditor),
     CASE(TestBranchEdges),
     CASE(TestGroundLines),
+    CASE(TestBankEdgeSampling),
+    CASE(TestFrameSurfaceHashes),
     CASE(TestValueParsing),
     CASE(TestProfilePanel),
     CASE(TestReadoutUnits),

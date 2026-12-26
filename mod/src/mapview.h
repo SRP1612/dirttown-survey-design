@@ -1366,12 +1366,30 @@ inline void UpdateGround(MapState& st, const MapInput& in, const Box& view, doub
 inline bool Slopes(const MapInput& in) { return (in.cutSlope > 0 || in.fillSlope > 0) && in.slopeReach > 0; }
 inline const stake::Design* Proposed(const MapInput& in) { return in.surface ? in.surface : in.design; }
 
+// The grid and the readout use the same inputs during one Draw. Hash a
+// distinct proposed surface only if one of them needs it.
+struct FrameSurfaceHashes {
+    const MapInput& in;
+    const uint64_t design;
+    std::optional<uint64_t> distinctSurface;
+
+    explicit FrameSurfaceHashes(const MapInput& input)
+        : in(input), design(in.design ? Hash(*in.design, in.roadHalf) : 0) {}
+
+    uint64_t ProposedHash() {
+        if (!in.surface || in.surface == in.design) return design;
+        if (!distinctSurface) distinctSurface = Hash(*in.surface, in.roadHalf);
+        return *distinctSurface;
+    }
+};
+
 // the proposed surface (st.surf) up to date with the input; returns its hash (0: no design)
-inline uint64_t SyncSurf(MapState& st, const MapInput& in) {
+inline uint64_t SyncSurf(MapState& st, FrameSurfaceHashes& hashes) {
+    const auto& in = hashes.in;
     const stake::Design* sd = Proposed(in);
     if (!sd) { st.surfHash = 0; return 0; }
     const bool slopes = Slopes(in);
-    uint64_t sh = Hash(*sd, in.roadHalf) ^ (in.surfaceSig * 0x9E3779B97F4A7C15ull);
+    uint64_t sh = hashes.ProposedHash() ^ (in.surfaceSig * 0x9E3779B97F4A7C15ull);
     {
         auto mix = [&](double v) { const unsigned char* p = (const unsigned char*)&v; for (size_t i = 0; i < sizeof v; i++) { sh ^= p[i]; sh *= 1099511628211ull; } };
         mix(slopes ? in.cutSlope : 0); mix(slopes ? in.fillSlope : 0); mix(slopes ? in.slopeReach : 0); mix(in.exact ? 1 : 0);
@@ -1388,7 +1406,8 @@ inline uint64_t SyncSurf(MapState& st, const MapInput& in) {
     return sh;
 }
 
-inline void UpdateDesign(MapState& st, const MapInput& in, const Box& view, double span, bool fine = false) {
+inline void UpdateDesign(MapState& st, FrameSurfaceHashes& hashes, const Box& view, double span, bool fine = false) {
+    const auto& in = hashes.in;
     const stake::Design* sd = Proposed(in);
     const bool slopes = Slopes(in);
     const double reach = slopes ? in.slopeReach : 0;
@@ -1400,7 +1419,7 @@ inline void UpdateDesign(MapState& st, const MapInput& in, const Box& view, doub
         st.design = st.designNext = Grid(); st.fgSegs.clear(); st.cfSegs.clear(); st.designHash = st.designNextHash = 0;
         return;
     }
-    const uint64_t sh = SyncSurf(st, in);
+    const uint64_t sh = SyncSurf(st, hashes);
     const uint64_t h = slopes ? sh ^ (st.groundGen * 0xC2B2AE3D27D4EB4Full + 1) : sh;   // slopes daylight on the ground: redo when it changes
     const double cell = fine ? NiceCell(span / 400 * map_perf::CellScale(st.detail), 0.125) : NiceCell(span / 200 * map_perf::CellScale(st.detail), 0.25);
     const bool filling = st.designNext.w != 0;
@@ -1608,6 +1627,58 @@ inline bool SampleGround(const MapState& st, const MapInput& in, bool orig, doub
         return true;
     }
     return st.ground.At(x, z, g);
+}
+
+template<class Ground, class Emit>
+inline void ForVisibleBankEdges(const bank::Surface& road, double width, const Proj& p,
+                                const ImVec2& a, const ImVec2& b, double ppm, float scale, Ground sample, Emit emit) {
+    const double lo = road.roadStart, hi = road.roadEnd;
+    if (!(hi > lo)) return;
+    const int n = std::clamp(int((hi - lo) * ppm / (4 * scale)), 2, 4000);
+    struct End {
+        bank::Edge edge;
+        ImVec2 screen;
+        double dy = NAN;
+        bool sampled = false;
+    };
+    auto delta = [&](End& end) {
+        if (!end.sampled) {
+            double ground = NAN;
+            if (sample(end.edge.x, end.edge.z, &ground)) end.dy = ground - end.edge.y;
+            end.sampled = true;
+        }
+        return end.dy;
+    };
+    auto line = [&](End& prev, End& next, float bankFraction) {
+        // Keep the original endpoint samples even when the segment crosses
+        // the viewport with neither endpoint inside. Reuse a shared endpoint.
+        const double from = delta(prev), to = delta(next);
+        emit(prev.screen, next.screen, (from + to) * 0.5, bankFraction);
+    };
+    End pl{}, pr{};
+    bool have = false;
+    for (int i = 0; i <= n; ++i) {
+        const double station = lo + (hi - lo) * i / n;
+        bank::Edge l, r;
+        double cross;
+        if (!bank::Edges(road, station, bank::WidthAt(road, station, width) * 0.5, &l, &r, &cross)) {
+            have = false;
+            continue;
+        }
+        End left{l, p(l.x, l.z)}, right{r, p(r.x, r.z)};
+        if (have) {
+            const bool seesLeft = !Outside(pl.screen, left.screen, a, b);
+            const bool seesRight = !Outside(pr.screen, right.screen, a, b);
+            if (seesLeft || seesRight) {
+                double full = 0;
+                bank::Cross(road, station, &full);
+                const float fraction = float(full > 0 ? std::min(1.0, std::fabs(cross) / full) : 0);
+                if (seesLeft) line(pl, left, fraction);
+                if (seesRight) line(pr, right, fraction);
+            }
+        }
+        pl = left; pr = right; have = true;
+    }
 }
 
 inline void DrawTintSmooth(ImDrawList* dl, const MapState& st, const MapInput& in, bool orig, const Proj& P, const ImVec2& a, const ImVec2& b, int quadCap) {
@@ -7919,7 +7990,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         const double span = std::max(view.x1 - view.x0, view.z1 - view.z0);
 
         // ---- caches
-        const map_perf::Key key{in.surfaceSig, in.design ? Hash(*in.design, in.roadHalf) : 0, st.groundGen,
+        FrameSurfaceHashes hashes(in);
+        const map_perf::Key key{in.surfaceSig, hashes.design, st.groundGen,
             uint64_t(st.contours) | (uint64_t(st.proposed) << 1) | (uint64_t(st.tint) << 2) | (uint64_t(st.cfContours) << 3),
             st.cx, st.cz, st.ppm, double(size.x), double(size.y), st.detail};
         if (st.cacheKeyValid && st.cacheKey != key) {
@@ -7939,7 +8011,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         st.timer.End(started, st.timer.ground);
         started = st.timer.Start();
         const bool fineDesign = bigLists && ((st.tint && st.shade != ShadeClassic) || st.cfContours);
-        if (!interacting && map_perf::NeedsDesign(st.proposed, st.tint || st.unfinished, st.cfContours)) UpdateDesign(st, in, view, span, fineDesign);
+        if (!interacting && map_perf::NeedsDesign(st.proposed, st.tint || st.unfinished, st.cfContours)) UpdateDesign(st, hashes, view, span, fineDesign);
         st.timer.End(started, st.timer.design);
         started = st.timer.Start();
         const double stepOf[5] = {AutoInterval(span), 0.5, 1, 2, 5};
@@ -8630,29 +8702,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 for (size_t ai = 0; ai < in.banks->size() && ai < in.aligns->size(); ai++) {
                     if (mapOff((*in.aligns)[ai].area)) continue;   // hidden on the map (design manager)
                     const bank::Surface& bs = (*in.banks)[ai];
-                    {   // the road's edges along its whole length, straights and curves alike, each in its cut / fill
-                        const double lo = bs.roadStart, hi = bs.roadEnd;
-                        if (hi > lo) {
-                        const int n = std::clamp(int((hi - lo) * st.ppm / (4 * k)), 2, 4000);   // a point every few pixels
-                        ImVec2 pl, pr; double pdl = NAN, pdr = NAN; bool have = false;
-                        for (int i = 0; i <= n; i++) {
-                            const double s0 = lo + (hi - lo) * i / n;
-                            bank::Edge L, R; double q;
-                            if (!bank::Edges(bs, s0, bank::WidthAt(bs, s0, in.roadWidth) * 0.5, &L, &R, &q)) { have = false; continue; }
-                            double full = 0; bank::Cross(bs, s0, &full);
-                            const float f = float(full > 0 ? std::min(1.0, std::fabs(q) / full) : 0);   // thicker towards full bank
-                            double gl = NAN, gr = NAN;             // each edge in cut / fill (ground - design), as the game's grid
-                            const double dl0 = SampleGround(st, in, orig, L.x, L.z, &gl) ? gl - L.y : NAN;
-                            const double dr0 = SampleGround(st, in, orig, R.x, R.z, &gr) ? gr - R.y : NAN;
-                            const ImVec2 sl = P(L.x, L.z), sr = P(R.x, R.z);
-                            if (have) {                            // a step takes the mean of its two ends (grey if either has no ground)
-                                if (!Outside(pl, sl, a, b)) { dl->AddLine(pl, sl, rim, Px(3.0f + 0.8f * f)); dl->AddLine(pl, sl, CutFillCol((pdl + dl0) * 0.5), Px(1.6f + 0.8f * f)); }
-                                if (!Outside(pr, sr, a, b)) { dl->AddLine(pr, sr, rim, Px(3.0f + 0.8f * f)); dl->AddLine(pr, sr, CutFillCol((pdr + dr0) * 0.5), Px(1.6f + 0.8f * f)); }
-                            }
-                            pl = sl; pr = sr; pdl = dl0; pdr = dr0; have = true;
-                        }
-                        }
-                    }
+                    ForVisibleBankEdges(bs, in.roadWidth, P, a, b, st.ppm, k,
+                        [&](double x, double z, double* g) { return SampleGround(st, in, orig, x, z, g); },
+                        [&](const ImVec2& from, const ImVec2& to, double dy, float bankFraction) {
+                            dl->AddLine(from, to, rim, Px(3.0f + 0.8f * bankFraction));
+                            dl->AddLine(from, to, CutFillCol(dy), Px(1.6f + 0.8f * bankFraction));
+                        });
                     for (auto& c : bs.cv) {
                         double lo, hi;
                         if (!bank::Span(bs, c, &lo, &hi)) continue;
@@ -10193,7 +10248,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const double x = moving ? toX : hov ? P.X(mouse.x) : in.px, z = moving ? toZ : hov ? P.Z(mouse.y) : in.pz;
             float gy = 0; const bool g = at && in.ground && in.ground(float(x), float(z), &gy);
             double dy = 0; bool dSlope = false; bool d = false;   // the proposed surface, as the tint and the contours
-            if (at && in.design && SyncSurf(st, in)) {
+            if (at && in.design && SyncSurf(st, hashes)) {
                 const vol::Ground gr = [&in](float gx, float gz, float* gyy) { return in.ground && in.ground(gx, gz, gyy); };
                 vol::Hit hit; d = st.surf.At(x, z, gr, &hit); dy = hit.y; dSlope = hit.slope;
             }

@@ -195,6 +195,40 @@ static bool GridMatchesSurface(Rig& r, int* finite) {
 // every layer on: what a player editing a road with the cut / fill tint sees
 static void AllOn(Rig& r) { r.Layers(true, true, true, 1, true); r.st.curves = true; r.st.unfinished = false; }
 
+static void CheckRoadEdgeWork() {
+    Rig r;
+    r.Layers(false, false, false, 0, false);
+    r.in.ground = {};                                     // isolate edge reads from the grids and footer
+    r.in.have = false;
+    r.in.selected = size_t(-1);
+    r.st.curves = r.st.tintOrig = true;
+    ImGui::GetIO().AddMousePosEvent(-1000, -1000);
+    int originalReads = 0;
+    r.in.original = [&](float x, float z, float* y) {
+        ++originalReads;
+        return Ground(x, z, y);
+    };
+    auto reads = [&] { originalReads = 0; r.Frame(); return originalReads; };
+    r.View(20, 5000, 5000);
+    CHECK(reads() == 0);                                  // bank geometry is present but wholly outside the view
+    r.View(20, 0, -150);
+    const int visible = reads();
+    int eager = 0;
+    for (const auto& road : r.sc.banks) if (road.roadEnd > road.roadStart) {
+        const int n = std::clamp(int((road.roadEnd - road.roadStart) * r.st.ppm / (4 * paper::S())), 2, 4000);
+        eager += 2 * (n + 1);                             // one ground read per edge per station before culling
+    }
+    CHECKF(visible > 0 && visible < eager / 4, "close view: %d original reads, eager baseline %d", visible, eager);
+    CHECK(reads() == visible);                            // steady view, fresh ground samples each frame
+    r.st.curves = false;
+    CHECK(reads() == 0);
+    r.st.curves = true; r.st.tintOrig = false;
+    CHECK(reads() == 0);                                  // live ground mode does not read the original snapshot
+    r.st.tintOrig = true;
+    CHECK(reads() == visible);
+    if (!g_quiet) printf("  bank edges: %d original reads in steady close view (eager %d), 0 offscreen\n", visible, eager);
+}
+
 int main() {
     if (const char* s = std::getenv("MAP_PERF_SCALE")) { const double v = std::atof(s); if (v > 0) g_scale = v; }
     if (const char* q = std::getenv("MAP_PERF_QUIET")) g_quiet = q[0] == '1';
@@ -204,6 +238,7 @@ int main() {
     io.IniFilename = nullptr; io.DisplaySize = ImVec2(1920, 1080); io.DeltaTime = 1.0f / 60;
     io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures | ImGuiBackendFlags_RendererHasVtxOffset;
     { Rig warm; for (int i = 0; i < 3; i++) warm.Frame(); }                        // the font atlas, the window: not what we time
+    CheckRoadEdgeWork();
 
     // Compare the extra geometry drawn for interior pad faces, excluding
     // differences in toolbar text and point labels between design sources.
