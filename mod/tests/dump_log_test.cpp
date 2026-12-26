@@ -3,9 +3,17 @@
 #include <cassert>
 #include <cstdio>
 #include <fstream>
+#include <thread>
 
 int wmain(int argc, wchar_t** argv) {
     using namespace dump_log;
+    {
+        DumpWriteLock writer(0);
+        assert(writer.held);
+        std::thread contender([] { assert(!DumpWriteLock(0).held); });
+        contender.join();
+    }
+    assert(DumpWriteLock(0).held);
     const string root="C:\\game\\123";
     const string run=root+"\\log\\run.20261221-170100.42.log";
     const string mark=root+"/dumps/mark_123-20261221-170110_t987";
