@@ -3123,7 +3123,7 @@ static bool ProjectStillMatches(const std::string& path, const std::string& expe
 }
 // Independent projects never share a file or writer queue with native edit state.
 // A new, unnamed game has no stable identity until the first Save.
-static bool WriteProjectFile(const independent::Project& p, std::string& error) {
+static bool WriteProjectFile(const independent::Project& p, std::string& error, std::optional<std::string> encoded) {
     saveio::Job job;
     job.path = g_projectPath;
     const bool pending = job.path.empty();
@@ -3136,7 +3136,7 @@ static bool WriteProjectFile(const independent::Project& p, std::string& error) 
         if (draft.empty()) { error = "Waiting for the game to identify this session"; return false; }
         job.path = U8(draft.c_str());
     }
-    job.data = independent::Encode(p);
+    job.data = encoded ? std::move(*encoded) : independent::Encode(p);
     if (job.data.empty()) { error = "Could not encode S&D points"; return false; }
     job.createOnly = pending ? g_projectDraft.empty() : !g_projectVersion;
     if (!pending && g_projectVersion && !ProjectStillMatches(job.path, g_projectBytes)) {
@@ -3166,8 +3166,9 @@ static bool WriteProjectFile(const independent::Project& p, std::string& error) 
     g_projectVersion = version;
     return true;
 }
-static bool StoreProject(const independent::Project& p, std::string& error) {
-    const bool saved = WriteProjectFile(p, error);
+static bool StoreProject(const independent::Project& p, std::string& error,
+                         std::optional<std::string> encoded = std::nullopt) {
+    const bool saved = WriteProjectFile(p, error, std::move(encoded));
     if (recorder::debug.Enabled()) {
         recorder::debug.Write("debug_save", evidence::Object{}.Add("success",saved).Add("draft",g_projectPath.empty()));
         if (!saved) recorder::debug.Mark(GetTickCount64(), "debug_alert", "project save failed");
@@ -5233,7 +5234,7 @@ static bool ProjectEdit(const mapview::MapEvent& e) {
     }
     auto selected = independent::At(g_design, g_stake);
     std::string error;
-    if (!g_editor.Apply(g_design, e, selected, opt, g_undo.Cap(), StoreProject, error)) {
+    if (!g_editor.ApplyWithBytes(g_design, e, selected, opt, g_undo.Cap(), StoreProject, error)) {
         Say("S&D points - %s", error.c_str());
         return false;
     }
@@ -8591,7 +8592,9 @@ static void CopyStakesToProject(const std::vector<selection::StickRef>& colours)
     const auto view = independent::Design(g_editor.project);
     independent::Ref selected{};
     const size_t before = g_editor.project.features.size();
-    if (!g_editor.Apply(view, e, selected, opt, g_undo.Cap(), StoreProject, error)) { Say("Copy to S&D: %s", error.c_str()); return; }
+    if (!g_editor.ApplyWithBytes(view, e, selected, opt, g_undo.Cap(), StoreProject, error)) {
+        Say("Copy to S&D: %s", error.c_str()); return;
+    }
     DebugAction("debug_project_commit",e);
     // A reused display slot starts visible in S&D points.
     for (size_t i = before; i < g_editor.project.features.size(); ++i) g_projectHide.Set(g_editor.project.features[i].area, false);

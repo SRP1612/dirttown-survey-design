@@ -9,6 +9,19 @@ static ULONGLONG frozenTick = 0;
 static ULONGLONG FixtureTick() { return frozenTick ? frozenTick : GetTickCount64(); }
 #define GetAsyncKeyState FixtureKeyState
 #define GetTickCount64 FixtureTick
+#ifndef SD_BASELINE
+// Count calls across the real editor and writer using the production encoder.
+#define Encode EncodeProjectFixtureBytes
+#include <independent.h>
+#undef Encode
+namespace independent {
+static thread_local unsigned fixtureProjectEncodeCalls = 0;
+inline std::string Encode(const Project& project) {
+    ++fixtureProjectEncodeCalls;
+    return EncodeProjectFixtureBytes(project);
+}
+}
+#endif
 #include <survey_design.cpp>
 #undef GetTickCount64
 #undef GetAsyncKeyState
@@ -928,6 +941,62 @@ static void SameSiteNameReload() {
     Check(g_names[0] == "Restored" && Read(File("reloadedcopy", "_names.txt")) == "names-v1\n0 Restored\n",
           "same-key reload picks up the current labels before another Save As");
 }
+static void ProjectEditWrites() {
+    independent::Project source;
+    auto& road = source.Create(0, false);
+    road.name = "Before";
+    road.pts = {{0,0,7,0,1}, {10,0,7,0,2}};
+    source.nextId = 3;
+    const auto before = independent::Encode(source);
+    const auto raw = before + "\r\n";
+    road.name = "After";
+    const auto after = independent::Encode(source);
+    const auto path = File("editbytes", "_points.sdpoints");
+    PutFile(path, raw, false);
+    Load("editbytes");
+    Select(Choice::Points);
+
+    auto edit = [](const Event& event, unsigned encodes, bool success) {
+        independent::fixtureProjectEncodeCalls = 0;
+        const bool changed = ProjectEdit(event);
+        return changed == success && independent::fixtureProjectEncodeCalls == encodes;
+    };
+    Event rename{Event::NameColour}; rename.area = 0; rename.elementId = 1; rename.name = "Before";
+    Check(edit(rename, 2, false) && strstr(g_hud.msg, "No change.") && Read(path) == raw &&
+          g_projectBytes == raw && g_editor.undo.empty(), "no-op preserves noncanonical loaded bytes and history");
+    rename.name = "After";
+    Check(edit(rename, 2, true) && Read(path) == after && g_projectBytes == after && g_editor.undo.size() == 1,
+          "ordinary edit encodes twice and persists the canonical bytes");
+    Check(edit(Event{Event::Undo}, 1, true) && Read(path) == before && g_projectBytes == before &&
+          g_editor.undo.empty() && g_editor.redo.size() == 1, "Undo encodes once and restores the canonical snapshot");
+    rename.name = "Before";
+    Check(edit(rename, 2, false) && Read(path) == before && g_editor.redo.size() == 1,
+          "no-op between Undo and Redo preserves the redo step");
+
+    const auto lock = CreateFileW(W(path).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                                  OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    Check(lock != INVALID_HANDLE_VALUE, "hold project open to deny replacement");
+    if (lock != INVALID_HANDLE_VALUE) {
+        const bool failed = edit(Event{Event::Redo}, 1, false);
+        CloseHandle(lock);
+        Check(failed && strstr(g_hud.msg, "cannot move the temporary file") && Read(path) == before &&
+              g_projectBytes == before && independent::Encode(g_editor.project) == before &&
+              g_editor.undo.empty() && g_editor.redo.size() == 1 && !Exists(path + ".tmp"),
+              "failed Redo leaves the project, disk bytes and history intact");
+    }
+    Check(edit(Event{Event::Redo}, 1, true) && Read(path) == after && g_projectBytes == after &&
+          g_editor.undo.size() == 1 && g_editor.redo.empty(), "Redo retry encodes once and restores exact committed bytes");
+
+    Load("");
+    Select(Choice::Points);
+    Check(edit(Add(0, 5, 0), 2, true) && !g_projectDraft.empty(), "draft edit also encodes twice");
+    const auto draft = g_projectDraft;
+    const auto draftBytes = independent::Encode(g_editor.project);
+    Check(Read(U8(draft.c_str())) == draftBytes && g_projectBytes == draftBytes, "draft stores the canonical bytes");
+    SaveAs("editbytesdraft");
+    Check(g_projectDraft.empty() && !fs::exists(draft) && Read(SaveFile("_points.sdpoints")) == draftBytes,
+          "first Save As moves the exact draft bytes into the named project");
+}
 static void ExternalProjectChange() {
     const auto original = Read(File("previewcopy", "_points.sdpoints"));
     const auto blank = File("lateblank", "_points.sdpoints");
@@ -947,11 +1016,16 @@ static void ExternalProjectChange() {
     rename.name = "Renamed";
     auto other = original;
     other.replace(other.find("Shop yard"), 9, "West yard");
+    const fs::path projectFile = W(path);
+    const auto modified = fs::last_write_time(projectFile);
     PutFile(path, other, false);
+    fs::last_write_time(projectFile, modified);
+    Check(other.size() == original.size() && fs::last_write_time(projectFile) == modified,
+          "external replacement fixture preserves size and modification time");
     Check(!ProjectEdit(rename) && strstr(g_hud.msg,"changed or unreadable") &&
           Read(path) == other && g_editor.undo.empty() &&
           independent::Encode(g_editor.project) == original,
-          "a different project of equal length cannot be overwritten through a stale editor");
+          "matching metadata cannot bypass byte comparison through a stale editor");
     SaveAs("rescuelate");
     Check(Read(path) == other && Read(SaveFile("_points.sdpoints")) == original && ProjectEdit(rename),
           "Save As rescues the open copy and permits further edits");
@@ -1108,6 +1182,7 @@ int wmain(int argc, wchar_t** argv) {
     RepeatUpgrade();
     DormantConflict();
     SameSiteNameReload();
+    ProjectEditWrites();
     ExternalProjectChange();
     LegacyLayouts();
     ProjectSharing();
