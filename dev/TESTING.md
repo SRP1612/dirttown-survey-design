@@ -13,6 +13,10 @@ Compare with 1.3.0.0 on public Dirt Town 0.2.0 (Steam 27535554). Use disposable 
 - [ ] BAKE-PREVIEW. Add a point on foot with Alt+Insert. Open the road and bank previews including Ctrl+Num6. Cancel without planting and check the help and result.
 - [ ] MAP-LAYERS. Toggle Lines and check curves and grades remain. Compare adjacent vehicle markers and local vehicle entries at normal and maximum minimap zoom.
 - [ ] MAN-KEYS. Compare fresh and upgraded bindings with custom conflicts. Verify Ctrl+F1 and Alt+F5 on the key card and preserve unrelated shortcuts.
+- [ ] MAN-PAD-TRACK. On a copied solo site select a sloped standalone S&D pad with no road. Start tracking with Ctrl+T and compare guidance at two different heights. Check boundary loss, invalid geometry and a target change. Confirm no stale target drives the blade. Stop on unexpected motion.
+- [ ] BIND-LIST. Compare the full action inventory, including map, panel and radial commands, against Change keys. Search for minimap zoom in both directions. Compare the assigned controls with map help and on-foot Ctrl+End at a small window size.
+- [ ] MAN-BIND-INPUT. Assign a previously menu-only command to a key, a mouse button and a button on each joystick in turn. Check conflicts, persistence after reload, reset and suppression in text fields or unavailable contexts.
+- [ ] MAN-PAD-BIND. Bind contour tracking to a joystick button. On a disposable solo site check one toggle per press on a selected pad, manual override and safe release. Repeat on a road and a joined surface. Stop on unexpected motion.
 - [ ] MAN-DOZER. Check stock dozer handover on and off the road, coverage timeout and manual override. Stop on unexpected motion.
 - [ ] MAN-BUCKET. With a grounded stock bucket, check Alt+F5, Alt+T, Hard, Soft and Off on the same slope. Stop on release or unintended movement.
 - [ ] MAN-MACHINE. Check camera return, K11 lift and tilt, K8 and PC900 attachment recognition and grader readouts. Interrupt calibration and confirm the previous ranges survive.
