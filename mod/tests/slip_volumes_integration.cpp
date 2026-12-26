@@ -927,13 +927,15 @@ int main() {
     g_design.f = {{"Pad", true, {{0,20,0}}, 0}, {"Road", false, {{0,20,0}}, 1}};
     g_design.f[0].elementId = 2;
     g_design.f[1].elementId = 1;
-    g_postGround.assign(2, 0);
+    const auto oldGround = dtg::g_ground;
+    dtg::g_ground = [](uintptr_t, float, float) { return 0.f; };
+    g_postGround.Clear();
     g_lblPlacer.Reset();
     auto labelTop = [&](bool hidePad, size_t selected) {
         g_worldHide.Set(0, hidePad);
         ImGui::NewFrame();
         auto* dl = ImGui::GetBackgroundDrawList();
-        DrawWorldScene(dl,view,g_site,selected,0);
+        DrawWorldScene(dl,view,1,selected,0);
         // The name is above its point. Read the top of each colour's ink.
         std::array<float,2> top{300,300};
         for (const auto& v : dl->VtxBuffer)
@@ -949,6 +951,8 @@ int main() {
     REQUIRE(labelTop(false, SIZE_MAX) == both);
     const auto pad = labelTop(false, 0);
     REQUIRE(pad[0] == road[1] && pad[1] < pad[0]);
+    dtg::g_ground = oldGround;
+    g_postGround.Clear();
     puts("PASS snapped world labels keep their slots on reveal and yield to selection");
 
     // The straight red stake legs should disappear on the bend. The road

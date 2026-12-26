@@ -2,8 +2,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <vector>
+#include <optional>
 #include <string_view>
+#include <vector>
 
 // Pure first-person targeting and gesture logic. Identity is always (area, id).
 namespace fpselect {
@@ -12,44 +13,82 @@ inline bool operator==(Ref a, Ref b) { return a.area == b.area && a.id == b.id; 
 struct Vec { double x, y, z; };
 struct Point { Ref ref; Vec pos; };
 struct Candidate { Ref ref; double angle, distance; };
-inline std::vector<Candidate> Targets(const std::vector<Point>& points, Vec eye, Vec forward, double coneRadians) {
-    std::vector<Candidate> result;
-    const double fl = std::sqrt(forward.x*forward.x + forward.y*forward.y + forward.z*forward.z);
-    if (!std::isfinite(fl) || fl < 1e-9 || !std::isfinite(coneRadians) || coneRadians < 0) return result;
-    for (const auto& p : points) {
-        const double x=p.pos.x-eye.x, y=p.pos.y-eye.y, z=p.pos.z-eye.z;
+class TargetScan {
+public:
+    TargetScan(Vec eye, Vec forward, double cone, Ref current, bool aimMoved)
+        : eye_(eye), forward_(forward), cone_(cone), current_(current), aimMoved_(aimMoved),
+          length_(std::sqrt(forward.x*forward.x + forward.y*forward.y + forward.z*forward.z)),
+          valid_(std::isfinite(length_) && length_ >= 1e-9 && std::isfinite(cone) && cone >= 0) {}
+
+    void Add(const Point& p) {
+        if (!valid_ || keep_) return;
+        const double x=p.pos.x-eye_.x, y=p.pos.y-eye_.y, z=p.pos.z-eye_.z;
         const double d=std::sqrt(x*x+y*y+z*z);
-        if (!std::isfinite(d) || d < 1e-9) continue;
-        const double dot=(x*forward.x+y*forward.y+z*forward.z)/(d*fl);
+        if (!std::isfinite(d) || d < 1e-9) return;
+        const double dot=(x*forward_.x+y*forward_.y+z*forward_.z)/(d*length_);
         const double a=std::acos(std::clamp(dot, -1.0, 1.0));
-        if (dot > 0 && a <= coneRadians) result.push_back({p.ref,a,d});
+        if (!(dot > 0 && a <= cone_)) return;
+        if (!aimMoved_ && p.ref == current_) { keep_ = true; return; }
+        const Candidate candidate{p.ref, a, d};
+        if (!best_ || Before(candidate, *best_)) best_ = candidate;
     }
-    std::sort(result.begin(), result.end(), [](const Candidate& a, const Candidate& b) {
+
+    Ref Pick(bool open = false) const {
+        if (open || keep_) return current_;
+        return best_ ? best_->ref : Ref{-1, 0};
+    }
+
+private:
+    static bool Before(const Candidate& a, const Candidate& b) {
         if (a.angle != b.angle) return a.angle < b.angle;
         if (a.distance != b.distance) return a.distance < b.distance;
         if (a.ref.area != b.ref.area) return a.ref.area < b.ref.area;
         return a.ref.id < b.ref.id;
-    });
-    return result;
-}
+    }
+    Vec eye_, forward_;
+    double cone_;
+    Ref current_;
+    bool aimMoved_;
+    double length_;
+    bool valid_, keep_ = false;
+    std::optional<Candidate> best_;
+};
 // Camera sway moves the aim a few thousandths each frame. Measure against the aim
 // when the target was last chosen (the anchor), so sway never undoes the current pick
 // but a real turn (about 2 degrees) does.
 inline bool AimMoved(Vec anchor, Vec now, double threshold = 0.04) {
     return std::fabs(now.x-anchor.x) + std::fabs(now.y-anchor.y) + std::fabs(now.z-anchor.z) > threshold;
 }
-// The target to show this frame.
-inline Ref Keep(const std::vector<Candidate>& candidates, Ref current, bool aimMoved) {
-    if (candidates.empty()) return {-1, 0};
-    if (!aimMoved)
-        for (const auto& c : candidates) if (c.ref == current) return current;
-    return candidates.front().ref;
-}
 inline bool Enabled(bool map, bool panel, bool mouse, bool typing, bool open) {
     return !map && !panel && (!mouse || open) && !typing;
 }
-inline Ref Target(const std::vector<Candidate>& c, Ref current, bool moved, bool open) {
-    return open ? current : Keep(c, current, moved);
+
+// Posts and the first-person ring sample the same position, regardless of
+// overlay visibility. A flat slot can change position on an edit or reorder.
+class PostGround {
+public:
+    template<class Read>
+    float At(uintptr_t site, uint64_t now, size_t index, float x, float z, Read read) {
+        if (site_ != site) { Clear(); site_ = site; }
+        if (!std::isfinite(x) || !std::isfinite(z)) return NAN;
+        if (index >= entries_.size()) entries_.resize(index + 1);
+        auto& entry = entries_[index];
+        if (entry.valid && entry.x == x && entry.z == z && now >= entry.at && now - entry.at < 250) return entry.y;
+        float y = NAN;
+        if (!read(site, x, z, &y) || !std::isfinite(y)) y = NAN;
+        entry = {x, z, y, now, true};
+        return y;
+    }
+    void Clear() { entries_.clear(); }
+
+private:
+    struct Entry { float x, z, y; uint64_t at; bool valid; };
+    uintptr_t site_ = 0;
+    std::vector<Entry> entries_;
+};
+
+inline double VisibleHeight(double design, float ground) {
+    return std::isfinite(ground) ? std::max(design, double(ground) + 0.35) : design;
 }
 constexpr int placeSector = 4;
 constexpr int selectSector = 8;

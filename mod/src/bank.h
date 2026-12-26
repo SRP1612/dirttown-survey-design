@@ -541,11 +541,29 @@ inline bool HeightGrad(const Surface& s, double x, double z, double* h, double* 
     return true;
 }
 
-// the centreline at station st (past the ends along the end tangents): place, height, direction of travel
-inline bool At(const Surface& s, double st, double* x, double* z, double* y, double* tx, double* tz) {
-    if (s.el.empty()) return false;
+struct Edge { double x = 0, z = 0, y = 0; };
+
+// A cursor stays with one surface during a station sweep. Exact boundaries
+// belong to the preceding element, including when a caller seeks back to one.
+class StationCursor {
+public:
+    explicit StationCursor(const Surface& surface) : s(surface) {}
+    size_t ElementIndex() const { return i; }
+
+    bool At(double st, double* x, double* z, double* y, double* tx, double* tz);
+    bool Edges(double st, double half, Edge* L, Edge* R, double* q = nullptr);
+
+private:
+    const Surface& s;
     size_t i = 0;
-    while (i + 1 < s.el.size() && st > s.el[i].s0 + s.el[i].len) i++;
+};
+
+// The centreline at station st (past the ends along the end tangents): place, height, direction of travel.
+inline bool StationCursor::At(double st, double* x, double* z, double* y, double* tx, double* tz) {
+    if (s.el.empty()) return false;
+    auto end = [&](size_t index) { return s.el[index].s0 + s.el[index].len; };
+    if (i && !(st > end(i - 1))) i = 0;
+    while (i + 1 < s.el.size() && st > end(i)) ++i;
     const El& e = s.el[i];
     double u = st - e.s0;
     if (!e.arc) {
@@ -556,6 +574,10 @@ inline bool At(const Surface& s, double st, double* x, double* z, double* y, dou
     }
     *y += GradeOffset(s, st);
     return true;
+}
+
+inline bool At(const Surface& s, double st, double* x, double* z, double* y, double* tx, double* tz) {
+    return StationCursor(s).At(st, x, z, y, tx, tz);
 }
 
 // for drawings: ticks on the high side along a curve and its run-in / run-out, every `every` m. Each tick is the
@@ -584,16 +606,19 @@ inline std::vector<Tick> Ticks(const Surface& s, double every) {
 // the road's two edges at station st, `half` m either side of the centreline at the design height: left (of
 // travel) and right. A one-sided width there moves both edges sideways, so pass half the full width.
 // q gets the cross-slope there (may be null)
-struct Edge { double x = 0, z = 0, y = 0; };
-inline bool Edges(const Surface& s, double st, double half, Edge* L, Edge* R, double* q = nullptr) {
+inline bool StationCursor::Edges(double st, double half, Edge* L, Edge* R, double* q) {
     double x, z, y, tx, tz;
-    if (!At(s, st, &x, &z, &y, &tx, &tz)) return false;
+    if (!At(st, &x, &z, &y, &tx, &tz)) return false;
     const double c = Cross(s, st), nx = -tz, nz = tx, shift = SidesAt(s, st, 0).shift;
     const double left = half + shift, right = half - shift;
     L->x = x + nx * left; L->z = z + nz * left; L->y = y + c * left;
     R->x = x - nx * right; R->z = z - nz * right; R->y = y - c * right;
     if (q) *q = c;
     return true;
+}
+
+inline bool Edges(const Surface& s, double st, double half, Edge* L, Edge* R, double* q = nullptr) {
+    return StationCursor(s).Edges(st, half, L, R, q);
 }
 
 // the stretch of road a curve's bank covers (runoff in, curve, runoff out), within the road's ends

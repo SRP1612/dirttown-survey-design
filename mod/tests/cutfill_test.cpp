@@ -65,6 +65,41 @@ int main() {
         True("cap: starts over, never past it", gc.Size() <= 8);
         True("NaN position: no read", std::isnan(gc.At(NAN, 0, 0, rd)));
     }
+    {   // Near-depth strips share two corners between neighbours. The sample
+        // stream must keep the same heights through slot collisions and expiry.
+        struct P { double x, z, y; };
+        GroundCache cache;
+        int reads = 0;
+        float level = 10;
+        auto read = [&](float x, float, float* y) { ++reads; *y = level + x; return true; };
+        auto strip = [&](uint64_t now) {
+            bool same = true;
+            Strips(P{0,0,10}, P{8,0,10}, P{0,1,10}, P{8,1,10}, [&](P a, P b, P c, P d, P sample) {
+                for (const P& p : {a, b, c, d, sample}) {
+                    const double ground = cache.At(p.x, p.z, now, read);
+                    same &= ground == level + p.x && Drape(p.y, ground) == level + p.x + kDrapeLift;
+                }
+            }, 2);
+            return same;
+        };
+        True("16 strips: 80 corner and centre queries need 50 terrain reads", strip(0) && reads == 50 && cache.Size() == 50);
+        True("repeat ribbon within refresh interval needs no terrain reads", strip(249) && reads == 50);
+        level = 11;
+        True("ribbon reflects a terrain edit at expiry", strip(250) && reads == 100);
+
+        cache.Clear();
+        cache.cap = 2;
+        const uint64_t now = 500;
+        const double saved = cache.At(0, 0, now, read);
+        cache.At(6.4, 0, now, read); // Quantized x = 64 shares the recent slot for x = 0.
+        level = 12;
+        True("recent slot collision still finds the original quantized sample", cache.At(.04, 0, now, read) == saved);
+        cache.At(1, 0, now, read); // The full map resets both tiers.
+        True("capacity eviction invalidates the recent entry", cache.At(0, 0, now, read) == level);
+        level = 13;
+        cache.Clear();
+        True("explicit clear invalidates the recent entry", cache.At(0, 0, now, read) == level);
+    }
     {   // 8 m road with untouched shoulders. Only the middle 6 m are graded.
         struct P {double x,z,y;};
         GroundCache gc;

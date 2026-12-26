@@ -1487,7 +1487,7 @@ static void ReportHeldBlade() {
     ml->Log(MOD,"S&D and Hold Grade: handovers=%u returns=%u refused=%u game surface gap=%+.3f m limit=%.2f m",
             now[0],now[1],now[2],s->holdGap.load(),contour::holdHandover.load());
 }
-static std::vector<float> g_postGround; static ULONGLONG g_postAt = 0;
+static fpselect::PostGround g_postGround;
 static const bank::Surface* ProjectRoad();
 static bool SoloSession() {
     int player = -1;
@@ -5265,7 +5265,7 @@ static bool ProjectEdit(const mapview::MapEvent& e) {
     if (g_design.At(g_stake, &feature, &point))
         g_map.legendPage = int(feature / mapview::MapState::legendPageSize);
     std::erase_if(g_map.multi, [](auto r) { return independent::Index(g_design, r) == kNoStake; });
-    g_postAt = 0;
+    g_postGround.Clear();
     g_vol.Cancel(); g_volCurrent.Cancel(); g_volOn = false; g_volOrigWait = false;
     // Another command (including capture) can arrive in this same frame.
     RefreshGeometry();
@@ -6242,7 +6242,7 @@ static void ResetDesign() {
         .Add("save", g_atSave).Add("undo_before", g_undo.Size()).Add("marked_before", ramp::Any(g_map.ramp)));
     g_design = {}; g_designPath.clear(); g_designTime = {};
     g_live = false; g_liveSig = 0; g_areas = 0;
-    g_postGround.clear(); g_postAt = 0;
+    g_postGround.Clear();
     g_align.clear(); g_bank.clear(); g_proj = {}; g_projSig = 0;
     g_nextSettings = 0; g_stake = kNoStake; g_pickArea = -1;
     g_undo.Clear(); g_redo.Clear(); g_rampGate = ramp::Gate(); g_importBusy = false; g_impOps.clear(); g_impArm = 0; g_impArmedIdx = -1; g_impAt = 0;
@@ -6433,7 +6433,7 @@ static void ProjectKey(uintptr_t site, bool confirmingBake = false) {
     g_live = false; g_liveSig = 0;
     g_stickSearchNext = 0;
     g_stake = kNoStake; g_pickArea = -1; g_nextSettings = 0;
-    g_designPath.clear(); g_designTime = {}; g_postGround.clear();
+    g_designPath.clear(); g_designTime = {}; g_postGround.Clear();
     const bool placed = g_map.placed, follow = g_map.follow;
     g_projSig = 0; g_map.Reset(); g_typing = false;
     g_rampGate = {};
@@ -7464,7 +7464,8 @@ static void CycleWorldDetail() {
     Say("World: %s", WorldDetailName());
 }
 // the posts of one feature: ground to mark, with the stick's number, its mark and cut / fill there
-static void DrawPosts(ImDrawList* dl, const View& v, const stake::Feature& ft, size_t base, size_t n, size_t selected,
+static void DrawPosts(ImDrawList* dl, const View& v, uintptr_t site, uint64_t now,
+                      const stake::Feature& ft, size_t base, size_t n, size_t selected,
                       bool stickText, bool stickFull, double farLabel, double yOff) {
     using namespace paper;
     const float k = S();
@@ -7473,7 +7474,8 @@ static void DrawPosts(ImDrawList* dl, const View& v, const stake::Feature& ft, s
     const ImU32 edge = dark ? IM_COL32(235, 235, 235, 200) : IM_COL32(0, 0, 0, 170);
     for (size_t pass = 0; pass < 2; pass++) for (size_t i = 0; i < n; i++) {
             if ((base + i == selected) != (pass == 0)) continue;   // the selected stick's label first: it always shows
-            const auto& q = ft.pts[i]; const float g = g_postGround[base + i]; const bool sel = base + i == selected;
+            const auto& q = ft.pts[i]; const bool sel = base + i == selected;
+            const float g = g_postGround.At(site, now, base + i, float(q.x), float(q.z), DtGround);
             const double qy = q.y + yOff;
             const double gy = std::isfinite(g) ? double(g) : qy;
             if (!g_independent) {
@@ -7583,14 +7585,15 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
     {   // the edges along the whole road, straights and curves alike, each in its cut / fill
         const double lo = bs.roadStart, hi = bs.roadEnd;
         const int n = hi > lo ? std::clamp(int(std::ceil((hi - lo) / 1.0)), 2, 4000) : -1;   // about every metre
+        bank::StationCursor stations(bs);
         bank::Edge pl, pr; bool havePrev = false; double sinceBar = 1e9;
         auto between = [](const Edge& a, const Edge& b, double t) {
             return Edge{a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, a.y + (b.y - a.y) * t};
         };
         for (int i = 0; i <= n; i++) {
             const double st = lo + (hi - lo) * i / n;
-            bank::Edge L, R; double q;
-            if (!bank::Edges(bs, st, bank::WidthAt(bs, st, half * 2) * 0.5, &L, &R, &q)) { havePrev = false; continue; }
+            bank::Edge L, R;
+            if (!stations.Edges(st, bank::WidthAt(bs, st, half * 2) * 0.5, &L, &R)) { havePrev = false; continue; }
             if (padJoin && padJoin->Distance(st) <= padJoin->finish) { fit(L); fit(R); }
             double cl[3], cr[3];
             v.Cam(L.x, L.y + yOff, L.z, cl); v.Cam(R.x, R.y + yOff, R.z, cr);
@@ -7693,6 +7696,7 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
     using namespace paper;
     const float k = S();
     const ImU32 halo = IM_COL32(0, 0, 0, 170);
+    const uint64_t now = GetTickCount64();
     size_t selF = SIZE_MAX;                                     // the selected stake's feature
     { size_t fi, pi; if (g_design.At(selected, &fi, &pi)) selF = fi; }
     std::vector<size_t> start(g_design.f.size(), 0), order;     // each feature's first stake; the selected one first
@@ -7768,7 +7772,7 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
                 Line3(dl, v, ft.pts[i], ft.pts[i].y + yOff, ft.pts[j], ft.pts[j].y + yOff, Col(col, 0.45f), 1.5f * k);
             }
         if (!other && (!g_independent || g_detail != kLines))
-            DrawPosts(dl, v, ft, base, n, selected, stickText, stickFull, g_detail == kFull ? 60 : 40, yOff);
+            DrawPosts(dl, v, site, now, ft, base, n, selected, stickText, stickFull, g_detail == kFull ? 60 : 40, yOff);
         for (size_t i = 0; i < legs && legText; i++) {
             const auto& a = ft.pts[legE[i].first]; const auto& b = ft.pts[legE[i].second];
             const double mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5 + yOff, mz = (a.z + b.z) * 0.5;
@@ -7920,16 +7924,11 @@ static void DrawWorld(uintptr_t site, size_t selected) {
     ImGuiIO& io = ImGui::GetIO();
     View v; if (!MakeView(site, io.DisplaySize.x, io.DisplaySize.y, &v)) { g_worldNoCam = true; worlddepth::Publish(); return; }
     g_worldNoCam = false;
-    ULONGLONG now = GetTickCount64();
-    if (g_postGround.size() != ns || now - g_postAt > 250) {            // the ground under each stick, 4 times a second
-        g_postGround.assign(ns, NAN); g_postAt = now;
-        size_t i = 0;
-        for (auto& ft : g_design.f) for (auto& q : ft.pts) { float y; if (DtGround(site, float(q.x), float(q.z), &y)) g_postGround[i] = y; i++; }
-    }
     const double yOff = g_independent ? TrackingOffset() : g_trial ? 0 : worlddepth::ActiveGradeOffset(ml, site);
     if (g_worldDepth && worlddepth::ready.load()) {
         const uintptr_t state = g_live && g_areas ? g_areas - dtg::g_areasOff : site;
-        worlddepth::Builder builder(v.e, state, io.DisplaySize);
+        static thread_local std::vector<worlddepth::Vertex> tagScratch;
+        worlddepth::Builder builder(v.e, state, io.DisplaySize, &tagScratch);
         g_worldDepthBuild = &builder;
         DrawWorldScene(&builder.list, v, site, selected, yOff);
         g_worldDepthBuild = nullptr;
@@ -10383,32 +10382,28 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
         g_fpMouse == RadialMouse::Right ? "select target alternate" : "clear target alternate";
     const bool clear = g_fpMouse != RadialMouse::Off && ShortcutPressed(clearKey) != 0;
     View v{};
-    std::vector<fpselect::Candidate> candidates;
-    auto stakeVisY = [&](size_t idx, const stake::P& q) -> double {
-        double y = q.y;
-        float g = (idx < g_postGround.size()) ? g_postGround[idx] : NAN;
-        if (!std::isfinite(g)) DtGround(site, float(q.x), float(q.z), &g);
-        if (std::isfinite(g)) y = std::max(y, double(g) + 0.35);
-        return y;
-    };
     const bool visible = enabled && MakeView(site, io.DisplaySize.x, io.DisplaySize.y, &v);
+    const uint64_t now = GetTickCount64();
+    auto stakeVisY = [&](size_t idx, const stake::P& q) -> double {
+        return fpselect::VisibleHeight(q.y, g_postGround.At(site, now, idx, float(q.x), float(q.z), DtGround));
+    };
+    // g_fpLastForward is the aim when the target was last chosen, not last frame's aim (R2 #14).
+    const fpselect::Vec aim{v.f[0],v.f[1],v.f[2]};
+    const bool movedAim = fpselect::AimMoved(g_fpLastForward, aim);
+    const fpselect::Ref was = g_fpTarget;
+    fpselect::TargetScan targets({v.e[0],v.e[1],v.e[2]}, aim, .12, was, movedAim);
     if (visible && !g_fpOpen) {
-        std::vector<fpselect::Point> points;
         size_t idx = 0;
         for (const auto& ft : g_design.f) {
+            const bool eligible = ft.area >= 0 && (!g_independent || !g_worldHide.Has(ft.area));
             for (const auto& q : ft.pts) {
-                if (ft.area >= 0 && (!g_independent || !g_worldHide.Has(ft.area))) points.push_back({{ft.area, q.id}, {q.x, stakeVisY(idx, q), q.z}});
+                if (eligible) targets.Add({{ft.area, q.id}, {q.x, stakeVisY(idx, q), q.z}});
                 ++idx;
             }
         }
-        candidates = fpselect::Targets(points, {v.e[0],v.e[1],v.e[2]}, {v.f[0],v.f[1],v.f[2]}, 0.12);
     }
-    // g_fpLastForward is the aim when the target was last chosen, not last frame's aim (R2 #14).
-    const fpselect::Vec aim{v.f[0],v.f[1],v.f[2]};
-    const bool movedAim = candidates.empty() || fpselect::AimMoved(g_fpLastForward, aim);
-    const fpselect::Ref was = g_fpTarget;
-    g_fpTarget = fpselect::Target(candidates, g_fpTarget, movedAim, g_fpOpen);
-    if (!g_fpOpen && !candidates.empty() && (movedAim || !(g_fpTarget == was))) g_fpLastForward = aim;
+    g_fpTarget = targets.Pick(g_fpOpen);
+    if (!g_fpOpen && g_fpTarget.area >= 0 && (movedAim || !(g_fpTarget == was))) g_fpLastForward = aim;
     if (clear) g_fpClearLatch = true;
     // Releasing Ctrl before Mouse3 must not start a fresh select gesture.
     if (g_fpClearLatch && !held && !clear && !ShortcutHeld(clearKey)) g_fpClearLatch = false;
