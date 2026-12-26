@@ -951,6 +951,27 @@ int main() {
     REQUIRE(labelTop(false, SIZE_MAX) == both);
     const auto pad = labelTop(false, 0);
     REQUIRE(pad[0] == road[1] && pad[1] < pad[0]);
+    // With the overlay off, deleting the elevated point moves the other
+    // point into its cache slot before the 250 ms refresh.
+    const bool worldWasOn = g_world;
+    g_world = false;
+    g_postGround.Clear();
+    g_design.f = {{"Road", false, {{1,20,0,0,1},{0,20,0,0,2}}, 0}};
+    dtg::g_ground = [](uintptr_t, float x, float) { return x > .5f ? 10.f : 0.f; };
+    UpdateFirstPersonTarget(1, 10, view, true);
+    REQUIRE(g_fpTarget.id == 2);
+    g_design.f.front().pts.erase(g_design.f.front().pts.begin());
+    UpdateFirstPersonTarget(1, 11, view, true);
+    REQUIRE(g_fpTarget.id == 2);
+    g_fpOpen = true;
+    g_design.f.front().pts.front().x = 1;
+    UpdateFirstPersonTarget(1, 12, view, true);
+    REQUIRE(g_fpTarget.id == 2);
+    g_fpOpen = false;
+    UpdateFirstPersonTarget(1, 13, view, true);
+    REQUIRE(g_fpTarget.area < 0);
+    g_fpLastForward = {};
+    g_world = worldWasOn;
     dtg::g_ground = oldGround;
     g_postGround.Clear();
     puts("PASS snapped world labels keep their slots on reveal and yield to selection");

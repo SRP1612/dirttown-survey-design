@@ -10375,6 +10375,30 @@ static bool RadialRoadValue(int sector, size_t fi, size_t pi, l10n::Line& value,
         {g_design.f[hit.feature].name, length(hit.d), unit, length(hit.y), unit});
     return true;
 }
+static double PostVisibleY(uintptr_t site, uint64_t now, size_t idx, const stake::P& q) {
+    return fpselect::VisibleHeight(q.y, g_postGround.At(site, now, idx, float(q.x), float(q.z), DtGround));
+}
+
+static void UpdateFirstPersonTarget(uintptr_t site, uint64_t now, const View& v, bool visible) {
+    // g_fpLastForward is the aim when the target was last chosen, not last frame's aim (R2 #14).
+    const fpselect::Vec aim{v.f[0],v.f[1],v.f[2]};
+    const bool movedAim = fpselect::AimMoved(g_fpLastForward, aim);
+    const fpselect::Ref was = g_fpTarget;
+    fpselect::TargetScan targets({v.e[0],v.e[1],v.e[2]}, aim, .12, was, movedAim);
+    if (visible && !g_fpOpen) {
+        size_t idx = 0;
+        for (const auto& ft : g_design.f) {
+            const bool eligible = ft.area >= 0 && (!g_independent || !g_worldHide.Has(ft.area));
+            for (const auto& q : ft.pts) {
+                if (eligible) targets.Add({{ft.area, q.id}, {q.x, PostVisibleY(site, now, idx, q), q.z}});
+                ++idx;
+            }
+        }
+    }
+    g_fpTarget = targets.Pick(g_fpOpen);
+    if (!g_fpOpen && g_fpTarget.area >= 0 && (movedAim || !(g_fpTarget == was))) g_fpLastForward = aim;
+}
+
 static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     static bool tapSelect = false;
     if (held && !g_fpHold.down) tapSelect = keyboard || g_fpMouse != RadialMouse::Right;
@@ -10387,26 +10411,7 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     View v{};
     const bool visible = enabled && MakeView(site, io.DisplaySize.x, io.DisplaySize.y, &v);
     const uint64_t now = GetTickCount64();
-    auto stakeVisY = [&](size_t idx, const stake::P& q) -> double {
-        return fpselect::VisibleHeight(q.y, g_postGround.At(site, now, idx, float(q.x), float(q.z), DtGround));
-    };
-    // g_fpLastForward is the aim when the target was last chosen, not last frame's aim (R2 #14).
-    const fpselect::Vec aim{v.f[0],v.f[1],v.f[2]};
-    const bool movedAim = fpselect::AimMoved(g_fpLastForward, aim);
-    const fpselect::Ref was = g_fpTarget;
-    fpselect::TargetScan targets({v.e[0],v.e[1],v.e[2]}, aim, .12, was, movedAim);
-    if (visible && !g_fpOpen) {
-        size_t idx = 0;
-        for (const auto& ft : g_design.f) {
-            const bool eligible = ft.area >= 0 && (!g_independent || !g_worldHide.Has(ft.area));
-            for (const auto& q : ft.pts) {
-                if (eligible) targets.Add({{ft.area, q.id}, {q.x, stakeVisY(idx, q), q.z}});
-                ++idx;
-            }
-        }
-    }
-    g_fpTarget = targets.Pick(g_fpOpen);
-    if (!g_fpOpen && g_fpTarget.area >= 0 && (movedAim || !(g_fpTarget == was))) g_fpLastForward = aim;
+    UpdateFirstPersonTarget(site, now, v, visible);
     if (clear) g_fpClearLatch = true;
     // Releasing Ctrl before Mouse3 must not start a fresh select gesture.
     if (g_fpClearLatch && !held && !clear && !ShortcutHeld(clearKey)) g_fpClearLatch = false;
@@ -10544,7 +10549,7 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
             const bool aimed = ft.area == g_fpTarget.area && q.id == g_fpTarget.id;
             const bool picked = idx == g_stake && (!g_independent || !g_worldHide.Has(ft.area));
             ImVec2 pt;
-            if ((aimed || picked) && v.Point(q.x, stakeVisY(idx, q), q.z, &pt)) wheel.Target(pt, aimed, picked);
+            if ((aimed || picked) && v.Point(q.x, PostVisibleY(site, now, idx, q), q.z, &pt)) wheel.Target(pt, aimed, picked);
             ++idx;
         }
     }
