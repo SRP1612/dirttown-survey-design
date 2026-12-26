@@ -3,6 +3,7 @@
 #include "independent_fork.h"
 #include "independent_share.h"
 #include "mapview.h"
+#include <optional>
 
 namespace independent {
 using Event = mapview::MapEvent;
@@ -741,11 +742,21 @@ struct Editor {
     template<class Save>
     bool Apply(const stake::Design& view, const Event& e, Ref& selected, const Options& opt,
                size_t cap, Save save, std::string& error) {
+        return ApplyWithBytes(view, e, selected, opt, cap,
+            [&](const Project& after, std::string& why, const std::optional<std::string>&) { return save(after, why); }, error);
+    }
+
+    // Supply the validated candidate bytes when the no-op comparison encoded
+    // them. A disengaged optional asks the writer to encode the candidate.
+    template<class Save>
+    bool ApplyWithBytes(const stake::Design& view, const Event& e, Ref& selected, const Options& opt,
+                        size_t cap, Save save, std::string& error) {
         const bool back = e.kind==Event::Undo, forward = e.kind==Event::Redo;
         auto& src = back ? undo : redo;
         auto& dst = back ? redo : undo;
         Ref next = selected;
         Project after;
+        std::optional<std::string> afterText;
         if (back || forward) {
             if (src.empty()) { error = "No more history"; return false; }
             after = src.back();
@@ -761,9 +772,12 @@ struct Editor {
             // Compare the complete persisted project, including stable IDs and
             // counters. An unchanged edit must not consume history or redo.
             const auto beforeText = Encode(project);
-            if (!beforeText.empty() && beforeText == Encode(after)) {
-                error = "No change.";
-                return false;
+            if (!beforeText.empty()) {
+                afterText = Encode(after);
+                if (beforeText == *afterText) {
+                    error = "No change.";
+                    return false;
+                }
             }
         }
         if (!CheckForks(after,opt,error)) {
@@ -788,7 +802,7 @@ struct Editor {
                 return false;
             }
         }
-        if (!save(after,error)) return false;
+        if (!save(after,error,std::move(afterText))) return false;
         const char* label = back || forward ? src.back().label : EditLabel(e,project);
         if (back || forward) src.pop_back(); else redo.clear();
         dst.emplace_back(std::move(project),label);
