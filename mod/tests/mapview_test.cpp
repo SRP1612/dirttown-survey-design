@@ -1506,6 +1506,33 @@ static void TestMultiLocked() {
     CHECK(q.st.multi.empty() || !selection::Has(q.st.multi, StickRef{1, 1}));
 }
 
+static void TestSelectionDrawAfterToggle() {
+    Rig r; r.Left();
+    r.st.multi = {{0, 1}, {0, 2}};
+    const auto blue = r.Px(0, 20);                        // same stick ID as red 1, a different slot
+    auto ring = [&] {
+        const auto* map = ImGui::FindWindowByName("##survey_design_map");
+        if (!map) return false;
+        for (const auto& v : map->DrawList->VtxBuffer)
+            if (v.col == mapview::kRampMark && std::hypot(v.pos.x - blue.x, v.pos.y - blue.y) < 20) return true;
+        return false;
+    };
+
+    r.Ctrl(true); r.Move(blue); r.Button(0, true);
+    CHECK(!ring());
+    r.Button(0, false);                                   // check the release frame, before another Draw
+    const std::vector<StickRef> added{{0, 1}, {0, 2}, {1, 1}};
+    CHECK(r.st.multi == added && ring());
+
+    r.in.selected = 0;
+    r.Button(0, true);
+    CHECK(ring());
+    r.Button(0, false);
+    const std::vector<StickRef> removed{{0, 1}, {0, 2}};
+    CHECK(r.st.multi == removed && !ring());
+    r.Ctrl(false);
+}
+
 static void TestBoxSelect() {
     Rig r; r.Left();
     r.in.selected = 3; r.Frame();                        // blue 1
@@ -1569,6 +1596,17 @@ static void TestMultiDrag() {
     r.Clear();
     r.Drag(0, r.Px(40, 0), r.Px(40, 5));
     CHECK(r.Count(MapEvent::Move) == 1 && r.Count(MapEvent::MoveMany) == 0);
+
+    // Matching names, IDs and coordinates must not retarget a drag to another slot.
+    auto design = r.d;
+    design.f[1].area = 64; design.f[1].elementId = 9;
+    design.f[1].name = design.f[0].name;
+    design.f[1].pts.front() = design.f[0].pts.front();
+    mapview::StickDrag held;
+    held.name = design.f[1].name; held.ref = {64, 1};
+    CHECK(mapview::FindStick(&design, held) == 3);
+    design.f[1].pts.erase(design.f[1].pts.begin());
+    CHECK(mapview::FindStick(&design, held) == -1);
 }
 
 static void TestRoadTools() {
@@ -6569,6 +6607,18 @@ static void TestProjectLocksAndHistory() {
     CHECK(apply(E{E::Undo}) && p.locks.contains(1));
     lock.elementId=2;
     CHECK(!apply(lock) && p.locks.contains(1));
+
+    lock.elementId=1;
+    CHECK(apply(lock) && p.locks.empty());
+    const auto beforeBatch = saved;
+    E batchMove{E::MoveMany}; batchMove.z = 3; batchMove.refs = {{1, 3}, {65, 1}};
+    CHECK(apply(batchMove));
+    const auto moved = selection::Resolve(independent::Design(p), batchMove.refs);
+    CHECK(moved.size() == 2 && moved[0].ref.area == 65 && moved[0].z == 3 && moved[1].z == 13);
+    CHECK(apply(E{E::Undo}) && saved == beforeBatch);
+    const auto restored = selection::Resolve(independent::Design(p), batchMove.refs);
+    const auto* first = selection::FirstPicked(restored, batchMove.refs);
+    CHECK(first && first->ref.area == 1 && first->z == 10);
 }
 
 static void TestIndependentEditor() {
@@ -6930,6 +6980,7 @@ static const Case kCases[] = {
     CASE(TestSelectedPointRows),
     CASE(TestMultiSelect),
     CASE(TestMultiLocked),
+    CASE(TestSelectionDrawAfterToggle),
     CASE(TestBoxSelect),
     CASE(TestMultiDrag),
     CASE(TestRoadTools),

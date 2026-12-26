@@ -604,7 +604,7 @@ inline bool AllowedInView(MapEvent::Kind kind) {
 // a stick held in edit mode; found again each frame by feature name, id and place, as the design may be rebuilt
 struct StickDrag {
     bool on = false, moved = false, dead = false;        // held; past the threshold; cancelled, waiting for release
-    std::string name; uint32_t id = 0;                   // its feature and the game's id
+    std::string name; StickRef ref;                     // feature name also distinguishes imported lines
     double x = 0, z = 0;                                 // where it was
     double offX = 0, offZ = 0;                           // stick minus cursor at the press, so it does not jump
     bool many = false;                                   // part of a multiple selection: the whole selection moves by the same offset
@@ -1244,9 +1244,9 @@ inline int FindStick(const stake::Design* d, const StickDrag& h) {
     if (!d) return -1;
     int idx = 0;
     for (auto& ft : d->f) {
-        const bool named = ft.name == h.name;
+        if (ft.area != h.ref.area || ft.name != h.name) { idx += int(ft.pts.size()); continue; }
         for (auto& q : ft.pts) {
-            if (named && q.id == h.id && std::fabs(q.x - h.x) < 0.01 && std::fabs(q.z - h.z) < 0.01) return idx;
+            if (q.id == h.ref.id && std::fabs(q.x - h.x) < 0.01 && std::fabs(q.z - h.z) < 0.01) return idx;
             idx++;
         }
     }
@@ -7984,8 +7984,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         // zoom to a set of sticks (the panel's and the menu's ZOOM): applies from the next frame
         auto zoomTo = [&](const std::vector<StickRef>& refs) {
             double x0 = 1e300, x1 = -1e300, z0 = 1e300, z1 = -1e300; bool any = false;
+            const auto index = selection::Index(refs);
             if (in.design) for (auto& ft : in.design->f) for (auto& q : ft.pts)
-                if (selection::Has(refs, {ft.area, q.id})) { any = true; x0 = std::min(x0, q.x); x1 = std::max(x1, q.x); z0 = std::min(z0, q.z); z1 = std::max(z1, q.z); }
+                if (index.contains({ft.area, q.id})) { any = true; x0 = std::min(x0, q.x); x1 = std::max(x1, q.x); z0 = std::min(z0, q.z); z1 = std::max(z1, q.z); }
             if (!any) return;
             st.RememberView();
             st.cx = (x0 + x1) * 0.5; st.cz = (z0 + z1) * 0.5; st.follow = false;
@@ -8246,9 +8247,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 if (let) {
                     const bool add = st.box.Adds(boxTo);
                     if (st.box.moved && (!add || !pickedInBox.empty())) {
-                        st.multi.clear();
-                        if (add) st.multi = chosen;
-                        for (const auto& r : pickedInBox) selection::Add(st.multi, r);
+                        if (add) {
+                            st.multi = chosen;
+                            auto index = selection::Index(chosen);
+                            for (const auto& r : pickedInBox)
+                                if (index.insert(r).second) st.multi.push_back(r);
+                        } else st.multi = pickedInBox;
                         if (st.multi.size() < 2) st.multi.clear();
                         if (pickedInBox.empty()) st.events.push_back(MapEvent{MapEvent::Select});
                         else stickEvent(MapEvent::Select, stakeOf(pickedInBox.front()));
@@ -8278,7 +8282,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (in.design->At(size_t(hover), &fi, &pi)) {
                 const auto& ft = in.design->f[fi]; const stake::P& q = ft.pts[pi];
                 st.drag = StickDrag();
-                st.drag.on = true; st.drag.name = ft.name; st.drag.id = q.id; st.drag.x = q.x; st.drag.z = q.z;
+                st.drag.on = true; st.drag.name = ft.name; st.drag.ref = {ft.area, q.id}; st.drag.x = q.x; st.drag.z = q.z;
                 st.drag.offX = q.x - P.X(mouse.x); st.drag.offZ = q.z - P.Z(mouse.y);
                 st.drag.many = many && selection::Has(st.multi, {ft.area, q.id});      // a stick of the selection: all of it moves
                 if (ft.area >= 0 && (in.Locked(ft.area))) st.drag = StickDrag();   // a locked colour does not move
@@ -8812,6 +8816,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 dl->AddLine(last,p,kRed,Px(4)); dl->AddCircle(p,10*k,kRed,20,Px(2)); last=p;
             }
         }
+        // Input above can change multi in this frame. Share its current membership
+        // between the two label passes and the drag ghosts.
+        const auto drawnSelection = many || (held >= 0 && st.drag.many) ? selection::Index(st.multi) : selection::RefSet{};
         if (in.design) {                                   // the sticks, numbered as the game numbers them
             Fade fd(dl, designA);
             Font f(fMonoBold, kSmall);
@@ -8821,11 +8828,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     if (mapOff(ft.area)) { idx += ft.pts.size(); continue; }   // hidden on the map: idx still counts its sticks
                     char tag; const ImU32 col = FeatureCol(ft, &tag);
                     for (size_t i = 0; i < ft.pts.size(); i++, idx++) {
-                        const bool sel = idx == in.selected, hot = int(idx) == hover;
-                        const bool inMany = many && selection::Has(st.multi, {ft.area, ft.pts[i].id});   // part of a multiple selection
-                        const bool locked = ft.area >= 0 && (in.Locked(ft.area));
                         const ImVec2 s = P(ft.pts[i].x, ft.pts[i].z);
                         if (!Inside(s, a, b)) continue;
+                        const bool sel = idx == in.selected, hot = int(idx) == hover;
+                        const bool inMany = many && drawnSelection.contains({ft.area, ft.pts[i].id});
+                        const bool locked = ft.area >= 0 && (in.Locked(ft.area));
                         if (pass == 0) {
                             const float r = (sel || hot || inMany ? 6 : 4.2f) * k;
                             if (stake::InteriorPoint(ft, i)) {
@@ -8997,8 +9004,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (st.drag.many) {                            // the rest of the selection on its way by the same offset
                 const double ox = toX - st.drag.x, oz = toZ - st.drag.z;
                 for (auto& fo : in.design->f) for (auto& q : fo.pts) {
-                    if (q.id == st.drag.id && fo.name == st.drag.name) continue;
-                    if (!selection::Has(st.multi, {fo.area, q.id})) continue;
+                    if (&q == &ft.pts[i] || !drawnSelection.contains({fo.area, q.id})) continue;
                     const ImVec2 g0 = P(q.x, q.z), g1 = P(q.x + ox, q.z + oz);
                     dl->AddLine(g0, g1, Col(kRed, 0.7f), Px(1.3f));
                     dl->AddCircleFilled(g1, 5 * k, Col(FeatureCol(fo, &tag), 0.7f));
