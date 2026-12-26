@@ -5007,6 +5007,37 @@ static void TestBankEdgeSampling() {
     CHECK(reads.empty() && spans.empty());
 }
 
+static void TestBankEdgeReentry() {
+    // Two visible legs of a banked hairpin with the middle outside the view.
+    stake::Feature ft;
+    ft.pts = {{0, 0, 10}, {80, 0, 10}, {80, 60, 10}, {0, 60, 10}};
+    auto road = bank::Make(align::Build(ft, 0, [](const stake::P&) { return 15.; }, 5), 6, 20);
+    CHECK(road.cv.size() == 2);
+    const mapview::Proj p{0, 0, 2, {0, 0}};
+    const ImVec2 a{-10, -10}, b{145, 130};
+    int first = 0, last = 0, banked = 0, missing = 0;
+    auto draw = [&] {
+        mapview::ForVisibleBankEdges(road, 4, p, a, b, p.ppm, 1,
+            [](double x, double, double* y) {
+                *y = 12;
+                return x < 28 || x > 32; // missing ground across a station
+            },
+            [&](ImVec2 from, ImVec2 to, double dy, float fraction) {
+                CHECK(!mapview::Outside(from, to, a, b));
+                CHECK(std::abs(to.y - from.y) < 10); // no chord across the hidden bend
+                if (from.y < 60) ++first; else ++last;
+                if (fraction > 0) ++banked;
+                if (std::isnan(dy)) ++missing;
+            });
+    };
+    draw();
+    CHECK(first && last && banked && missing);
+    const int emitted = first + last;
+    road.el.clear(); // station lookup fails, no edge may be emitted
+    draw();
+    CHECK(first + last == emitted);
+}
+
 static void TestFrameSurfaceHashes() {
     stake::Design design;
     design.f.emplace_back().pts = {{0, 0, 10}, {40, 0, 10}};
@@ -7025,6 +7056,7 @@ static const Case kCases[] = {
     CASE(TestBranchEdges),
     CASE(TestGroundLines),
     CASE(TestBankEdgeSampling),
+    CASE(TestBankEdgeReentry),
     CASE(TestFrameSurfaceHashes),
     CASE(TestValueParsing),
     CASE(TestProfilePanel),
