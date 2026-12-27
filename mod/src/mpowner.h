@@ -367,9 +367,9 @@ inline void Panel() {
         }
         Rule();
         if (edit) ownerNote("All allows everyone. Host reserves a colour for you. Pick guest numbers to allow those players too. Compatible guests see changes automatically with Auto sync on. A manual copy is in the share folder.");
-        else if (HasLiveRules()) ownerNote("Rules update automatically for the game's stick tool. Only the host can edit game stakes in S&D.");
+        else if (HasLiveRules()) ownerNote("Rules update automatically for the game's stick tool and S&D stake requests. If following the host design, turn off Auto sync in File to edit. Bend radius and bank changes stay on your PC for this session.");
         else {
-            ownerNote("Put the host's <save>_owners.txt from the share folder in your import folder. Read again loads the newest copy. These rules apply to the game's stick tool. Only the host can edit game sticks in S&D.");
+            ownerNote("Put the host's <save>_owners.txt from the share folder in your import folder. Read again loads the newest copy. S&D checks it before requesting stake changes. Bend radius and bank changes stay on your PC for this session.");
             ImGui::PushID("reload");
             if (commands::Hit("owners reload", mapview::CaptionButton("Read again", ImVec2(0, 0), false))) Load();
             ImGui::PopID();

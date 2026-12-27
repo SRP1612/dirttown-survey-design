@@ -202,6 +202,11 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(std::filesystem::exists(root/"detected.json") && std::filesystem::exists(root/"candidates.json"));
         puts("PASS startup vehicle discovery before entering a seat");
     }
+    // Verify the D6XE native value reader signature against the actual game image.
+    CHECK(contour::D6XEControlLayout());
+    g_game[0x1D56D7]^=1;
+    CHECK(!contour::D6XEControlLayout());
+    g_game[0x1D56D7]^=1;
     // Exercise lazy game bindings on the same non-executable image.
     CHECK(dtg::g_b == &dtg::kPublic && dtg::g_gameCam && dtg::g_autosaveHz);
     // The public image above is data only. All transitions below use test doubles.

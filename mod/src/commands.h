@@ -26,7 +26,13 @@ inline bool Available() {
     const auto& g = *ImGui::GetCurrentContext();
     return g.OpenPopupStack.Size == g.BeginPopupStack.Size && !g.IO.WantTextInput && !g.IO.AppFocusLost;
 }
+#ifdef SD_PANEL_FIXTURE
+inline void (*observeItem)(std::string_view,const ImRect&)=nullptr;
+#endif
 inline bool Hit(std::string_view action, bool clicked) {
+#ifdef SD_PANEL_FIXTURE
+    if (observeItem) observeItem(action,GImGui->LastItemData.Rect);
+#endif
     if (pending != action) return clicked;
     if (clicked) { Begin(); return true; }
     if (!Available() || (ImGui::GetItemFlags() & ImGuiItemFlags_Disabled)) return false;

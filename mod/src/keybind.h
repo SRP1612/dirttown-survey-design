@@ -157,7 +157,7 @@ struct Editor {
     Input input = Ready;
     bool Capturing() const { return input == Listening || input == Releasing; }
     std::string setting, original, error;
-    bool gamepad = false;
+    bool gamepad = false, clearButton = false;
     controller::Button button;
     Choice draft;
     const Group* group = groups;

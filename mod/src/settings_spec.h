@@ -30,6 +30,7 @@ inline const char* RoadWidthWarning(double width) {
 // Current values of all settings editable from the map UI (read-only snapshot passed via MapInput).
 struct Values {
     // Units & HUD
+    std::string bankUnits = "degrees";
     std::string readoutUnits = "metric";
     std::string volumeUnits = "auto";
     std::string language = "en";
@@ -88,6 +89,7 @@ struct SettingMeta {
 };
 
 inline constexpr const char* kHudCorners[4] = {"top left", "top right", "bottom left", "bottom right"};
+inline constexpr const char* kBankUnits[] = {"degrees", "percent"};
 inline constexpr const char* kReadoutUnits[] = {"metric", "standard"};
 inline constexpr const char* kVolumeUnits[] = {"auto", "m3", "yd3"};
 inline constexpr const char* kDesignVehicles[6] = {"haul truck", "dump truck", "loader", "excavator", "pickup", "dozer"};
@@ -98,6 +100,7 @@ inline constexpr const char* kGroups[] = {
 };
 
 inline constexpr SettingMeta kSettings[] = {
+    {"bank units", "Crown & bank units", "Units & HUD", "", "Choose degrees or percent rise for crown and banking. Switching units leaves the road unchanged.", false},
     {"readout units", "Readout units", "Units & HUD", "", "Metric (m, cm, m2, km/h) or standard (ft, in, ft2, mph) across all saves. Files stay metric.", false},
     {"volume units", "Volume units", "Units & HUD", "", "Auto follows readout units (metric m3, standard yd3). Choose m3 or yd3 to override.", false},
     {"language", "Language (pilot)", "Units & HUD", "", "en = English. zh-CN = Simplified Chinese preview for map tools, layers, earthwork and survey readings. Missing text or glyphs use English.", false},
@@ -132,7 +135,7 @@ inline constexpr SettingMeta kSettings[] = {
 
     {"grade ok percent", "Grade OK limit", "Grades & Vehicle", "%", "Grades up to this % show green (0.5..100 %).", false},
     {"grade max percent", "Grade max limit", "Grades & Vehicle", "%", "Grades up to this % show amber; steeper show red (0.5..100 %, >= Grade OK).", false},
-    {"design vehicle", "Design vehicle", "Grades & Vehicle", "", "Preset machine for footprint and minimum turning radius checks.", false},
+    {"design vehicle", "Design vehicle", "Grades & Vehicle", "", "Machine for the footprint, turning circle and bend checks. Lists stock machines and your loaded vehicle mods.", false},
 };
 
 // Fixed choices for a setting the UI shows as a toggle / dropdown instead of a text field.
@@ -149,6 +152,7 @@ inline constexpr const char* kOnOff[2] = {"on", "off"};
 inline Choices ChoicesFor(const char* name) {
     if (!strcmp(name, "excavator limiter")) return {kExcavatorLimiters,3,false};
     if (!strcmp(name, "hold grade handover cm")) return {kHandovers,11,false};
+    if (!strcmp(name, "bank units")) return {kBankUnits, 2, false};
     if (!strcmp(name, "readout units")) return {kReadoutUnits, 2, false};
     if (!strcmp(name, "language")) return {l10n::codes, l10n::count, false};
     if (!strcmp(name, "volume units")) return {kVolumeUnits, 3, false};
@@ -223,6 +227,7 @@ inline std::string ExperimentalBadge(const std::string& featureName) {
 
 inline std::string CurrentValueString(const std::string& name, const Values& cur) {
     const std::string key = TrimLower(name);
+    if (key == "bank units") return cur.bankUnits;
     if (key == "readout units") return cur.readoutUnits;
     if (key == "volume units") return cur.volumeUnits;
     if (key == "language") return cur.language;
@@ -307,6 +312,10 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
     };
 
     // Units & HUD
+    if (key == "bank units") {
+        if (val != "degrees" && val != "percent") return reject("expected degrees or percent");
+        res.ok = true; res.normalizedValue = val; return res;
+    }
     if (key == "readout units") {
         if (val == "metric" || val == "standard") {
             res.ok = true; res.normalizedValue = val; return res;
@@ -404,7 +413,13 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
         if (val.size() == 1 && val[0] >= '1' && val[0] <= '6') { res.ok = true; res.normalizedValue = kDesignVehicles[val[0] - '1']; return res; }
         for (const char* v : kDesignVehicles)
             if (val == v) { res.ok = true; res.normalizedValue = v; return res; }
-        return reject("expected haul truck, dump truck, loader, excavator, pickup or dozer");
+        // A scanned mod vehicle. Keep its ID as the mod spells it. The map says when that mod is not loaded.
+        if (val.starts_with("mod:") && val.size() > 4 && val.size() < 164 &&
+            val.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-.", 4) == val.npos) {
+            res.ok = true; res.normalizedValue = "mod:" + value.substr(value.find(':') + 1, val.size() - 4);
+            return res;
+        }
+        return reject("expected haul truck, dump truck, loader, excavator, pickup, dozer or mod: and a loaded vehicle's ID");
     }
 
     return reject("unsupported setting");

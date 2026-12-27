@@ -1,4 +1,5 @@
 // road_strip.h - an open road as a pad with an explicit, possibly concave perimeter.
+// A crowned road also has a row of points along the crown, after the perimeter: ring counts the perimeter.
 // Only adjacent cross-sections share triangles. Do not pass this pad through ShapePad.
 #pragma once
 #include "bake.h"
@@ -44,34 +45,46 @@ inline bool SelfIntersects(const std::vector<stake::P>& p) {
     return false;
 }
 
-// Right edge in increasing station order, then left edge in reverse. This
-// ordering alone is enough to reconstruct the triangles after project reload.
+// A crown point for every pair, in increasing station order after the perimeter.
+inline bool Crowned(const stake::Feature& pad) {
+    return pad.ring && pad.ring < pad.pts.size() && pad.ring%2 == 0 && pad.pts.size() == pad.ring/2*3;
+}
+
+// Right edge in increasing station order, then left edge in reverse, then any
+// crown row. This ordering and ring reconstruct the triangles after project reload.
 inline bool Mesh(stake::Feature* pad, std::string* error, std::vector<stake::P>* fault = nullptr) {
     auto fail = [&](const char* why) { if (error) *error = why; return false; };
-    if (!pad || pad->pts.size() < 4 || pad->pts.size()%2 ||
+    const bool crowned = pad && Crowned(*pad);
+    if (!pad || pad->pts.size() < 4 || (!crowned && pad->pts.size()%2) || (crowned && pad->ring < 4) ||
         pad->pts.size() > size_t((std::numeric_limits<int>::max)()))
         return fail("A road strip needs at least two complete pairs of points");
     const auto& p = pad->pts;
     for (const auto& q : p)
         if (!std::isfinite(q.x) || !std::isfinite(q.z) || !std::isfinite(q.y))
             return fail("Invalid road edge coordinate");
-    const int n = int(p.size());
+    const int n = int(crowned ? pad->ring : p.size());
     std::vector<std::array<int,3>> triangles;
-    triangles.reserve(n-2);
-    for (int i = 0; i+1 < n/2; ++i) {
-        const int a = i, b = i+1, c = n-2-i, d = n-1-i;
+    triangles.reserve(crowned ? 2*(n-2) : n-2);
+    auto quad = [&](int a, int b, int c, int d) {
         // Each quad must face forward on both sides, including at mitres.
         if (!(Turn(p[a],p[b],p[c]) > 1e-9 && Turn(p[b],p[c],p[d]) > 1e-9 &&
               Turn(p[c],p[d],p[a]) > 1e-9 && Turn(p[d],p[a],p[b]) > 1e-9)) {
             if (fault) *fault = {p[a],p[b],p[c],p[d]};
-            return fail("Road edges fold or collapse. Narrow the road, ease the bend or bake a shorter section.");
+            return false;
         }
         triangles.push_back({a,b,c});
         triangles.push_back({a,c,d});
+        return true;
+    };
+    for (int i = 0; i+1 < n/2; ++i) {
+        const int a = i, b = i+1, c = n-2-i, d = n-1-i;
+        // One quad across the road, or one per lane with the crown between them.
+        if (!(crowned ? quad(a,b,n+i+1,n+i) && quad(n+i,n+i+1,c,d) : quad(a,b,c,d)))
+            return fail("Road edges fold or collapse. Narrow the road, ease the bend or bake a shorter section.");
     }
-    if (SelfIntersects(p)) return fail("Road strip intersects itself");
+    if (crowned ? SelfIntersects(std::vector<stake::P>(p.begin(),p.begin()+n)) : SelfIntersects(p)) return fail("Road strip intersects itself");
     pad->pad = pad->shapedPad = true;
-    pad->ring = p.size();
+    pad->ring = size_t(n);
     pad->tri = std::move(triangles);
     pad->cut.clear();
     pad->trimmedTop = {};
@@ -90,17 +103,23 @@ inline double ControlStation(const align::Alignment& a, const bank::Surface& s, 
     return -1;
 }
 
-// Clip the original fit, including its bank runoff, width and vertical curves.
-inline bool Section(const align::Alignment& a, bank::Surface& s, uint32_t from, uint32_t to) {
+inline bool SectionRange(const align::Alignment& a, const bank::Surface& s, uint32_t from, uint32_t to,
+                         double& lo, double& hi) {
     if (!from || !to || from == to || a.closed || s.closed || a.pts.size()<2) return false;
     auto station = [&](uint32_t id) -> double {
         size_t i = 0;
         while (i<a.pts.size() && a.pts[i].id!=id) ++i;
         return ControlStation(a,s,i);
     };
-    double lo=station(from), hi=station(to);
+    lo=station(from); hi=station(to);
     if (lo>hi) std::swap(lo,hi);
-    if (!(lo>=s.roadStart && hi>lo && hi<=(s.roadEnd>0 ? s.roadEnd : s.total))) return false;
+    return lo>=s.roadStart && hi>lo && hi<=(s.roadEnd>0 ? s.roadEnd : s.total);
+}
+
+// Clip the original fit, including its bank runoff, width and vertical curves.
+inline bool Section(const align::Alignment& a, bank::Surface& s, uint32_t from, uint32_t to) {
+    double lo, hi;
+    if (!SectionRange(a,s,from,to,lo,hi)) return false;
     s.roadStart=lo; s.roadEnd=hi;
     return true;
 }
@@ -134,6 +153,8 @@ inline bool Build(const bank::Surface& s, double width, stake::Feature* out, std
         add(c.sPC); add(c.sPT);
         if (c.e > 0) { add(c.sLevelIn); add(c.sFullIn); add(c.sFullOut); add(c.sLevelOut); }
     }
+    bake::CrownStations(s, add);
+    bake::FallStations(s,width,add);
     if (!bake::GradeStations(s, [&](double st, bool) { add(st); })) return fail("Invalid vertical curve");
     std::sort(stations.begin(), stations.end());
     size_t kept = 0;
@@ -143,12 +164,18 @@ inline bool Build(const bank::Surface& s, double width, stake::Feature* out, std
     stations.back() = hi;
 
     stake::Feature pad;
-    pad.pts.resize(2 * stations.size());
+    const size_t ring = pad.ring = 2 * stations.size();
+    pad.pts.resize(s.Ridge() ? ring + stations.size() : ring);
     for (size_t i = 0; i < stations.size(); ++i) {
         bank::Edge l, r;
         if (!bake::EdgePair(s, stations[i], width/2, &l, &r)) return fail("Cannot sample road edges");
         pad.pts[i] = {r.x, r.z, r.y};
-        pad.pts[pad.pts.size()-1-i] = {l.x, l.z, l.y};
+        pad.pts[ring-1-i] = {l.x, l.z, l.y};
+        if (s.Ridge()) {
+            double x, z, y, tx, tz;
+            if (!bank::At(s, stations[i], &x, &z, &y, &tx, &tz)) return fail("Cannot sample road edges");
+            pad.pts[ring+i] = {x, z, y};                      // the lanes meet on the survey line, at its height
+        }
     }
     if (!Mesh(&pad, error, fault)) return false;
     *out = std::move(pad);
@@ -173,37 +200,46 @@ constexpr double kMaxTwist = .18;   // 2 cm: bake::Verify's tolerance
 // still turn past kTwist within the game's minimum gap. Only then allow more
 // twist, in small steps and in as few quads as possible. Only the game copy
 // changes. Every original control still has to pass both edge error tests.
+// A crowned strip gets a third stake on the crown at every pair and the same
+// tests along that row, so a colour holds 85 stations instead of 128.
 inline bool NativePairs(const stake::Feature& strip, double gap, std::vector<bake::Pt>& out,
-                        FitFailure* failure = nullptr, size_t maxPairs = 128) {
+                        FitFailure* failure = nullptr, size_t maxPairs = 128, bool dense = false) {
     if (failure) *failure = {};
     out.clear();
     const auto& p = strip.pts;
-    const size_t n = p.size()/2;
-    if (n < 2 || p.size()%2) return false;
-    auto edge = [&](size_t i, bool left) -> const stake::P& { return p[left ? p.size()-1-i : i]; };
+    const bool crowned = Crowned(strip);
+    const size_t ring = crowned ? strip.ring : p.size(), n = ring/2, rows = crowned ? 3 : 2;
+    if (n < 2 || ring%2) return false;
+    maxPairs = maxPairs*2/rows;
+    // 0 the right edge, 1 the left, 2 the crown
+    auto edge = [&](size_t i, size_t row) -> const stake::P& { return p[row == 2 ? ring+i : row ? ring-1-i : i]; };
     struct Pair {
         size_t index;  // original station at or immediately before the pair
         bool inserted;
-        bake::Pt side[2];
+        bake::Pt side[3];
     };
     std::vector<Pair> pairs;
     auto distance = [](const auto& a, const auto& b) {
         return std::hypot(double(float(a.x))-float(b.x), double(float(a.z))-float(b.z));
     };
-    auto twist = [](const Pair& a, const Pair& b) {
+    auto twist = [&](const Pair& a, const Pair& b) {
+        if (crowned) {                                        // each lane is its own quad
+            auto rise = [](const Pair& q, int from, int to) { return q.side[to].y-q.side[from].y; };
+            return std::max(std::abs(rise(b,0,2)-rise(a,0,2)),std::abs(rise(b,2,1)-rise(a,2,1)));
+        }
         return std::abs((b.side[1].y-b.side[0].y)-(a.side[1].y-a.side[0].y));
     };
     auto fits = [&](const Pair& a, const Pair& b, double limit) {
         const size_t end = b.index + b.inserted;
         // Preserve bank runoff for the game's diagonal triangles.
         if (end>a.index+1 && twist(a,b) > limit) return false;
-        for (bool left : {false,true}) {
-            const auto &u=a.side[left], &v=b.side[left];
+        for (size_t row=0; row<rows; ++row) {
+            const auto &u=a.side[row], &v=b.side[row];
             if (distance(u,v) < gap) return false;
             const double dx=v.x-u.x, dz=v.z-u.z, len2=dx*dx+dz*dz;
             if (!len2) return false;
             for (size_t i=a.index+1; i<end; ++i) {
-                const auto& q=edge(i,left);
+                const auto& q=edge(i,row);
                 const double t=std::clamp(((q.x-u.x)*dx+(q.z-u.z)*dz)/len2,0.,1.);
                 if (std::hypot(q.x-u.x-t*dx,q.z-u.z-t*dz) > .05 ||
                     std::abs(q.y-u.y-t*(v.y-u.y)) > .01) return false;
@@ -219,15 +255,19 @@ inline bool NativePairs(const stake::Feature& strip, double gap, std::vector<bak
         for (size_t i=0; i<n; ++i) {
             const auto &r=edge(i,false), &l=edge(i,true);
             pairs.push_back({i,false,{{r.x,r.z,r.y},{l.x,l.z,l.y}}});
+            if (crowned) { const auto& m=edge(i,2); pairs.back().side[2]={m.x,m.z,m.y}; }
             if (!retry || i+1==n) continue;
-            auto between = [&](bool left, double t) {
-                const auto &u=edge(i,left), &v=edge(i+1,left);
+            auto between = [&](size_t row, double t) {
+                const auto &u=edge(i,row), &v=edge(i+1,row);
                 return bake::Pt{u.x+t*(v.x-u.x),u.z+t*(v.z-u.z),u.y+t*(v.y-u.y)};
             };
             // Keep alternatives local even on a very long tangent.
             const double len=std::min(distance(edge(i,0),edge(i+1,0)),distance(edge(i,1),edge(i+1,1)));
             const double step=len>2*gap ? gap/len : .5;
-            auto add = [&](double t) { pairs.push_back({i,true,{between(false,t),between(true,t)}}); };
+            auto add = [&](double t) {
+                pairs.push_back({i,true,{between(0,t),between(1,t)}});
+                if (crowned) pairs.back().side[2]=between(2,t);
+            };
             add(step*.5);
             add(step);
             if (step<.5) add(1-step);
@@ -248,6 +288,9 @@ inline bool NativePairs(const stake::Feature& strip, double gap, std::vector<bak
                 if (next>=cost[b]) continue;
                 cost[b]=next;
                 prev[b]=a;
+                // Dense split retry: take the nearest reachable original
+                // station that clears spacing and the same per-lane tests.
+                if (dense && !retry) break;
             }
             if (cost[b]<none) {
                 reachable=pairs[b].index;
@@ -272,15 +315,15 @@ inline bool NativePairs(const stake::Feature& strip, double gap, std::vector<bak
         if (failure) *failure={};
         const size_t steps=cost.back()%extra;
         if (steps >= maxPairs) {
-            if (failure) failure->required=2*(steps+1);
+            if (failure) failure->required=rows*(steps+1);
             return false;
         }
-        out.resize(2*(steps+1));
+        out.resize(rows*(steps+1));
         for (size_t b=m-1; ; b=prev[b]) {
             const size_t pair=cost[b]%extra;
-            for (bool left : {false,true}) {
-                const auto& q=pairs[b].side[left];
-                out[2*pair+int(left)]={float(q.x),float(q.z),q.y,int(pair),left};
+            for (size_t row=0; row<rows; ++row) {
+                const auto& q=pairs[b].side[row];
+                out[rows*pair+row]={float(q.x),float(q.z),q.y,int(pair),row==1,row==2};
             }
             if (!b) break;
         }
@@ -292,18 +335,22 @@ inline bool NativePairs(const stake::Feature& strip, double gap, std::vector<bak
 inline bool NativeStripFits(const stake::Feature& strip, const std::vector<bake::Pt>& points, const bake::Tin& tin, bool* extraCoverage = nullptr) {
     if (!tin.oneLoop || points.size() < 4) return false;
     if (extraCoverage) *extraCoverage = false;
-    std::vector<bool> covered(points.size()/2-1);
+    bake::SpanCoverage covered(points);
     for (auto t : tin.tri) {
         const auto &a = points[t[0]], &b = points[t[1]], &c = points[t[2]];
         const auto [lo,hi] = std::minmax({a.pair,b.pair,c.pair});
-        if (hi == lo+1) { covered[lo] = true; continue; }
+        if (hi == lo) continue;   // three stakes across a single station
+        if (hi == lo+1) {
+            if (!covered.Add(lo,a,b,c)) return false;
+            continue;
+        }
         // The game fills concave outside edges. Refuse a triangle that
         // cuts back across the designed roadway, as in bake::Verify.
         double y;
         if (stake::PadTop(strip,(a.x+b.x+c.x)/3,(a.z+b.z+c.z)/3,&y)) return false;
         if (extraCoverage) *extraCoverage = true;
     }
-    return std::all_of(covered.begin(),covered.end(),[](bool x){return x;});
+    return covered.Complete();
 }
 
 } // namespace road_strip

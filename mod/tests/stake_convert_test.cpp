@@ -143,6 +143,24 @@ static void SharedPointsAndOrder() {
     assert(plan.share.loop[2] && !plan.share.manualPath[2]);
     assert(independent::FromStakeShare(plan.share, back, error) && back.features[0].closed);
 
+    // Stopping early gives the same answer as comparing the whole order.
+    unsigned seed = 7;
+    auto next = [&](int range) { seed = seed*1103515245u + 12345u; return double((seed >> 16) % unsigned(range)); };
+    int kept = 0;
+    for (int round = 0; round < 4000; ++round) {
+        std::vector<stake::P> r;
+        for (int i = 0, count = 3 + round%6; i < count; ++i) r.push_back({i*12 + next(30), next(40), 0});
+        const auto order = stake::GameRoadOrder(r);
+        bool forward = true, backward = true;
+        for (size_t i = 0; i < order.size(); ++i) {
+            forward = forward && order[i] == i;
+            backward = backward && order[i] == order.size()-1-i;
+        }
+        assert(stake_convert::GameKeepsOrder(r) == (forward || backward));
+        kept += forward || backward;
+    }
+    assert(kept > 400 && kept < 3600);
+
     // A reversed road is still in the game's order.
     std::vector<stake::P> rev = {{40, 0, 0}, {20, 0, 0}, {0, 0, 0}};
     assert(stake_convert::GameKeepsOrder(rev));
@@ -208,6 +226,37 @@ static void BakeLimits() {
     assert(hint({}).find("#1 to #2")!=std::string::npos);
     assert(hint({{0,-3}}).find("#2 to #3")!=std::string::npos);
     assert(hint({{20,-3}}).empty());
+
+    // DT-0442. A Rough hint has to pass the check the preview runs next.
+    road.pts={{0,0,10,1,1},{40,0,10,2,2},{80,0,10,3,3},{80,80,12,4,4}};
+    road.crown=2;
+    for (const bool rough:{false,true}) for (const double runoff:{10.,0.}) {
+        road.rough=rough;
+        const auto line=align::Build(road,0,[](const auto&){return 20.;},5);
+        const auto whole=bank::Make(line,6,runoff);
+        const auto text=stake_convert::SectionHint(road,line,whole,6,.5,0,3,{});
+        // A bank that jumps in at the curve cannot be certified, so no Rough section may be offered.
+        assert(text.empty()==(rough && runoff==0));
+        if (text.empty()) continue;
+        const size_t from=std::stoul(text.substr(text.find('#')+1)),to=std::stoul(text.substr(text.rfind('#')+1));
+        assert(from<to && to<=4);
+        auto part=whole;
+        bake::Tin tin;
+        assert(road_strip::Section(line,part,road.pts[from-1].id,road.pts[to-1].id) && road_strip::Build(part,6,&strip,&why));
+        assert(stake_convert::RoadPadPoints(strip,part,6,.5,pts,tin,why));
+        assert(text.find("("+std::to_string(pts.size())+" stakes)")!=std::string::npos);
+    }
+    // The refusal names the cause, not a limit of the closer stakes it also tried.
+    road.rough=true;
+    const auto jump=bank::Make(align::Build(road,0,[](const auto&){return 20.;},5),6,0);
+    auto straight=jump;
+    const auto line=align::Build(road,0,[](const auto&){return 20.;},5);
+    std::string warning="old";
+    bool bank=true;
+    bake::Tin tin;
+    assert(road_strip::Section(line,straight,1,2) && road_strip::Build(straight,6,&strip,&why));
+    assert(!stake_convert::RoadPadPoints(strip,straight,6,.5,pts,tin,why,&warning,&fault,&bank));
+    assert(why==rough_bake::kRefusal && pts.empty() && warning.empty() && fault.empty() && !bank);
 }
 
 // B007 owner road R02 (BAKE-FIT-11). Point 7's bank rolls in over about 5 m, so the normal twist
@@ -333,6 +382,19 @@ static void SelectedBake() {
     assert(!selectedRoad({{0,road.pts[2].id},{0,road.pts[1].id}}) &&
            why.find("#2 and #3")!=std::string::npos);
     road.pts[2].x=20;
+    // A switchback is refused unless the caller can split it. The points stay in order.
+    {
+        const auto straight=road.pts;
+        road.pts={point(p,0,0),point(p,60,0),point(p,60,8),point(p,0,8)};
+        std::vector<selection::StickRef> all;
+        for (const auto& q : road.pts) all.push_back({0,q.id});
+        assert(!selectedRoad(all) && why.find("would reorder")!=std::string::npos);
+        bool reordered=false;
+        assert(stake_convert::SelectedPoints(p,road.elementId,all,.5,output,why,nullptr,&reordered) && reordered);
+        assert(output.pts.size()==4 && output.pts[2].id==road.pts[2].id);
+        road.pts=straight;
+        assert(stake_convert::SelectedPoints(p,road.elementId,{{0,road.pts[0].id},{0,road.pts[1].id}},.5,output,why,nullptr,&reordered) && !reordered);
+    }
     p.locks.insert(road.elementId);
     assert(!selectedRoad({{0,road.pts[0].id},{0,road.pts[1].id}}));
     std::vector<selection::StickRef> boundary;
@@ -347,7 +409,46 @@ static void SelectedBake() {
     assert(road.pts.size()==4 && pad.pts.size()==5 && p.locks.contains(road.elementId));
 }
 
+// Copied points have no crown or crossfall. The preview must lead with that, for a whole road or a span.
+static void CrossfallLoss() {
+    using Mode=stake::FallMode;
+    independent::Project p;
+    p.Create(0,false); p.Create(1,true);
+    auto &road=p.features[0], &pad=p.features[1];
+    auto add=[&](auto& f,double x,double z) { stake::P q{x,z,10}; q.id=p.nextId++; f.pts.push_back(q); };
+    for (double x : {0.,20.,40.,60.}) add(road,x,0);
+    add(pad,0,20); add(pad,20,20); add(pad,20,40);
+    stake_convert::Plan plan;
+    std::string error,why;
+    stake::Feature output;
+    const std::string lost="crown or leg crossfall will be lost";
+    auto warns=[&] {
+        assert(stake_convert::ToNative(p,{{pad.elementId,0},{road.elementId,1}},0,{},.5,plan,error) && plan.points==7);
+        return !plan.notes.empty() && plan.notes.front().starts_with(stake_convert::Label(road)) &&
+            plan.notes.front().find(lost)!=std::string::npos && plan.notes.front().find("Bake roadway")!=std::string::npos;
+    };
+    auto span=[&](size_t a,size_t b) {
+        std::vector<selection::StickRef> refs;
+        for (size_t i=a;i<=b;++i) refs.push_back({0,road.pts[i].id});
+        assert(stake_convert::SelectedPoints(p,road.elementId,refs,.5,output,why));
+        return why.find(lost)!=std::string::npos;
+    };
+    assert(!warns() && plan.notes.empty() && !span(0,3));
+    road.crown=2;
+    assert(warns() && span(1,2));
+    road.crown=0;
+    stake::SetFall(road.falls,road.pts[0].id,road.pts[1].id,{Mode::Right,2});
+    assert(warns() && span(0,1) && span(0,3) && !span(1,3));
+    stake::SetFall(road.falls,road.pts[0].id,road.pts[1].id,{Mode::Level,0});
+    assert(!warns() && !span(0,3)); // level stakes match a level leg
+    road.rough=true;
+    assert(stake_convert::ToNative(p,{{road.elementId,1}},0,{},.5,plan,error));
+    assert(!plan.notes.empty() && plan.notes.front().find("Rough grade")!=std::string::npos);
+    assert(!span(0,3) && why.find("Rough grade")!=std::string::npos);
+}
+
 int main() {
+    CrossfallLoss();
     RoadAndPad();
     Refusals();
     SharedPointsAndOrder();

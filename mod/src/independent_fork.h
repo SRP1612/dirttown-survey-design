@@ -45,6 +45,7 @@ inline bank::Surface RoadSurface(const align::Alignment& a, const RoadSettings& 
         return opt.autoTransition ? std::max(opt.runoff,bank::AutoRunoff(width,c.e,opt.speed)) : 0.;
     };
     auto s = bank::Make(a,pct,opt.autoTransition ? opt.runoff : 0.,opt.onTan,runoff,legs);
+    s.designWidth=opt.width;
     bank::SmoothGrades(s,opt.gradeRadius,opt.gradeLength,[&](size_t i){
         const auto& p = a.bends[i].pi;
         return bank::GradeChoice{p.grade,p.gradeRadius};
@@ -108,7 +109,7 @@ inline Continuation ContinueAt(const Project& p, uint32_t element, uint32_t firs
     if (!bank::Locate(s,x,z,&fit) || !junction::Road::ContainsAt(s,opt.width,fit,x,z,0) ||
         bank::StationGap(s,fit.s,local.s)>junction::Road::LocalReach(0))
         return refuse("This spot is ambiguous. Choose a clear stretch of the fitted road");
-    return {{x,z,fit.base+bank::Cross(s,fit.s)*fit.off},{},true,!samePoint && !next};
+    return {{x,z,fit.base+bank::Rise(s,fit.s,fit.off)},{},true,!samePoint && !next};
 }
 
 // The caller supplies a validated project. Never infer an approach from

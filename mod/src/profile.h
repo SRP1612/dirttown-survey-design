@@ -8,7 +8,7 @@ namespace profile {
 using Ground = std::function<bool(float, float, float*)>;
 struct Sample { double chain = 0, x = 0, z = 0, proposed = 0, original = 0, current = 0; bool hasOriginal = false, hasCurrent = false; double CutFill() const { return current - proposed; } };
 struct Stick { uint32_t id = 0; double chain = 0, height = 0; };
-struct Road { std::vector<Sample> samples; std::vector<Stick> sticks; std::vector<double> grades; };
+struct Road { std::vector<Sample> samples; std::vector<Stick> sticks; std::vector<double> grades; double start = 0; };   // start: the surface's station at chainage 0 (a loop: stick 1's)
 // the station of (x, z) on one piece of the centreline (clamped to the piece) and its distance from it
 inline void OnEl(const bank::El& e, double x, double z, double* st, double* d) {
     double fx, fz;
@@ -58,7 +58,7 @@ inline Road BuildOn(const stake::Feature& feature, const bank::Surface& surf, co
         chain[k] = c;
     }
     const double length = total;
-    const double base = loop ? s1 : 0;
+    const double base = out.start = loop ? s1 : 0;
     auto add = [&](double c) {
         double x, z, y, tx, tz, sAt = base + c;
         if (loop) sAt = std::fmod(sAt, total);

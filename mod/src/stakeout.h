@@ -23,6 +23,7 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#include <map>
 #include "delaunay.h"
 #include "outline.h"
 #include "padtrim.h"
@@ -56,6 +57,27 @@ inline FILE* Open(const std::string& u8, const char* mode) {
 struct P { double x, z, y; int n = 0; uint32_t id = 0; double r = 0; double b = -1; int idx = -1; double grade = -1, gradeRadius = -1, projectedHalf = 0, projectedShift = 0; }; // n: the stick's number as shown (a road: 1..m along the road in link order; a pad: placing order), 0 = none; idx: its index in the game's (or the save's / share file's) area list, -1 = none: the one to edit the game's stick by, never n; r: a share file's bend radius, 0 = the default; b: its bend bank in %, -1 = not set (auto / the default)
 // area: the game's colour 0-7 (live / save sticks). A shaped pad (ShapePad): pts = the hull ring (ring of them) then the
 // sticks inside it, and tri = the triangles over all of them (indices into pts).
+// A direction is always relative to increasing station. Store the physical
+// plane against a stable point pair so reconnecting a reversed road is safe.
+enum class FallMode { Automatic, Crown, Level, Left, Right };
+struct Fall {
+    FallMode mode = FallMode::Automatic;
+    double pct = 0;
+    bool operator==(const Fall&) const = default;
+    Fall Reversed() const {
+        return {mode==FallMode::Left ? FallMode::Right : mode==FallMode::Right ? FallMode::Left : mode,pct};
+    }
+};
+using LegFalls = std::map<std::pair<uint32_t,uint32_t>,Fall>;
+inline Fall LegFall(const LegFalls& falls,uint32_t from,uint32_t to) {
+    auto it=falls.find(std::minmax(from,to));
+    return it==falls.end() ? Fall{} : from<to ? it->second : it->second.Reversed();
+}
+inline void SetFall(LegFalls& falls,uint32_t from,uint32_t to,Fall fall) {
+    if (fall.mode==FallMode::Automatic) falls.erase(std::minmax(from,to));
+    else falls[std::minmax(from,to)]=from<to ? fall : fall.Reversed();
+}
+
 struct Feature {
     std::string name; bool pad = false; std::vector<P> pts; int area = -1;
     bool closed = false;                                  // a road the mod links as a loop (loop.h): last stick back to the first
@@ -75,6 +97,9 @@ struct Feature {
     padtrim::Surface trimmedTop;
     uint32_t elementId = 0; // Project identity. Zero on native stakes and legacy file designs.
     int displayColour = -1; // S&D palette index, or the original slot-based default.
+    double crown = 0; // an S&D road's fall from the survey line to each edge, percent (bank.h LanesAt)
+    LegFalls falls;
+    bool rough=false; // working stage, never a change to point heights
     std::string Code() const {
         if (!elementId) return {};
         char text[16];
@@ -343,7 +368,9 @@ inline bool StickOk(const Stick& s, uint32_t next) {
 // order they were placed. Sorted by (x, z); start with the two sticks farthest apart; then again and again take the
 // stick farthest from the path (by its nearest path stick) and insert it where it adds the least length (ties: the
 // earliest place, the front first); finally run from smaller x to larger x.
-inline std::vector<size_t> GameRoadOrder(const std::vector<P>& pts) {
+// keep: stop and return nothing once the links leave the order given (either way round). Insertion never swaps
+// sticks already on the path, so the first one out of order settles it.
+inline std::vector<size_t> GameRoadOrder(const std::vector<P>& pts, bool keep = false) {
     const size_t n = pts.size();
     std::vector<size_t> perm(n);
     for (size_t i = 0; i < n; i++) perm[i] = i;
@@ -372,11 +399,20 @@ inline std::vector<size_t> GameRoadOrder(const std::vector<P>& pts) {
             if (c < cost) { cost = c; at = k; }
         }
         if (d(p, path.back()) < cost) at = path.size();                  // at the end
+        if (keep) {
+            const bool up = perm[path.front()] < perm[path.back()];
+            if ((at > 0 && (perm[path[at - 1]] < perm[p]) != up) || (at < path.size() && (perm[p] < perm[path[at]]) != up)) return {};
+        }
         path.insert(path.begin() + at, p); in[p] = true; newest = p;
     }
     if (pts[perm[path.front()]].x > pts[perm[path.back()]].x) std::reverse(path.begin(), path.end());
     for (auto& k : path) k = perm[k];
     return path;
+}
+
+// True when the game's road links visit the points in the order given, either way round.
+inline bool GameKeepsOrder(const std::vector<P>& pts) {
+    return pts.size() < 3 || !GameRoadOrder(pts, true).empty();
 }
 
 // a road's points into the game's link order, numbered 1..m along it (R1 = the start): the number, "N of M", start /

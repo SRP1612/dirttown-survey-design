@@ -12,8 +12,8 @@ tests = ["mod/tests/mapview_test.cpp"]
 [[case]]
 id = "draw.road"
 title = "Draw a road at a set grade"
-example = "In Game stakes choose Edit > Draw > New road. Use an empty colour, lock grade at -2% for a 20 m leg and add a level leg."
-expect = "The first leg drops 0.40 m and the second stays level. Undo removes both. Right-click cancels a new draft without planting."
+example = "In Game stakes choose Edit > Draw > New road. Preview a three-point road without opening precision settings, then cancel. Start again in an empty colour, lock grade at -2% for a 20 m leg, fold the controls and add a level leg after releasing the lock."
+expect = "The first preview needs no precision settings. The active grade stays visible and still applies while folded. The first leg drops 0.40 m and the second stays level. Undo removes both. Right-click cancels a new draft without planting."
 ui = "Compare the dashed leg and signed grade with both finished legs in Profile. In zh-CN capture the New road tooltip, grade entry, Level and Finish. Compare Reverse before and after two points. Check the Undo hint against the current binding. Compare Auto and continuing a road in en and zh-CN. Confirm the banner, locked rows, colour names and S&D codes agree with the legend."
 guide = "Pads and roads with Game stakes"
 events = ["PlantMany"]
@@ -23,8 +23,8 @@ tests = ["mod/tests/mapview_test.cpp"]
 [[case]]
 id = "draw.snap"
 title = "Choose a snap and lock dimensions"
-example = "Near a leg midpoint, cycle competing drawing snaps with Tab. Try a 2 m grid, lock length and bearing, then release the locks and hold Alt for a free point."
-expect = "Each preview follows the active constraint. Alt bypasses snapping for that click. Backspace removes only the last draft point."
+example = "Near a leg midpoint, cycle competing drawing snaps with Tab. Try a 2 m grid, lock length and bearing, fold and reopen the controls, then release the locks and hold Alt for a free point."
+expect = "Each preview follows the active constraint. The locked dimensions stay visible when folded and retain their values when reopened. Alt bypasses snapping for that click. Backspace removes only the last draft point."
 ui = "Frame the snap name, pointer and locks together. Check that the label clears on free placement. Compare Snap and Grid in en and zh-CN on a road and a pad, including the same spacing in feet. Capture the first-point warning, a 10 ft length entry and the bearing popup at narrow width. Reject 361°, accept 360° as north and check that en restores the same values. Capture the Ctrl insertion hint and a refused snap with the minimum gap in both languages."
 guide = "Drawing roads and pads"
 events = []
@@ -34,7 +34,7 @@ tests = ["mod/tests/mapview_test.cpp"]
 [[case]]
 id = "draw.offset"
 title = "Offset a road"
-example = "Select a straight Game stakes road with a spare colour. Use Draw > Offset left at 6 m. Undo and try Offset right."
+example = "Select a straight Game stakes road with a spare colour. Open Draw > New road > Precision and choose Offset left at 6 m. Undo and try Offset right."
 expect = "Each copy is parallel, 6 m from the original on the chosen side. Clearing selection disables the offset tools."
 ui = "Compare Offset left and Offset right in en and zh-CN. Show the selected road, offset distance, both colour labels and the disabled controls after deselection."
 guide = "Drawing roads and pads"
@@ -120,6 +120,17 @@ settings = []
 tests = ["mod/tests/profile_test.cpp", "mod/tests/mapview_test.cpp"]
 
 [[case]]
+id = "road.section"
+title = "Read a road's cross-section at a station"
+example = "On a 6 m S&D road with a 1.15 degree crown, a banked bend, a bend set to 0 degrees and one leg widened on the left only, open Profile and choose Cross-section. Drag along the chart from end to end, type a distance and step with - and +. Select another point, click a marker, then lock the road and click the chart again. Repeat on a road with Game stakes, on a loop and where the road joins a pad."
+expect = "The straight shows both edges 3 m out and about 6 cm lower. The widened leg shows only its left width growing and its right edge unchanged. The section rolls to the full bank and back without a jump, and the 0 degree bend keeps the crown. The dashed line on the chart and the blue line on the map stay together, and the blue line ends on the drawn edges. Selecting a point takes the section there. Nothing is edited, no history step appears and the lock does not get in the way. A road without a crown or bank is level."
+ui = "Show the crowned straight with its two falls, then the widened leg inside the banked bend with the blue line across the map. Compare m with ft and in, and en with zh-CN. Check that Left and Right match the LEFT and RIGHT widths in Properties. At narrow width check that the labels do not touch and the text wraps."
+guide = "Road profile"
+events = []
+settings = []
+tests = ["mod/tests/road_section_test.cpp", "mod/tests/profile_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
 id = "road.check"
 title = "Locate a steep leg"
 example = "Set grade thresholds to 15% and 25%. On a test road with 10%, 20% and 30% legs, open Check design and click the steep finding. Ease the leg and recheck."
@@ -164,10 +175,54 @@ settings = []
 tests = ["mod/tests/road_sides_test.cpp", "mod/tests/mapview_test.cpp"]
 
 [[case]]
+id = "road.shelf"
+title = "Save, find and restore one finished road"
+example = "Save a Rough road with crown, asymmetric widths and a one-way crossfall. Find it, clear it, then restore to a new slot and Undo. Compare the last clear with the Recently cleared total after clearing matching roads across saves. Try Update with different saves sharing element 1, a reused save name and two versions. Confirm the named target twice, then change it between clicks. Repeat with a connected Game stakes road and an empty unlocked colour. Change the shelf, destination or permissions after preview."
+expect = "The finished road returns with its shape and grades. The last clear counts only retained entries. A failed write points to Undo. Exact matches use Find. A changed road needs Restore copy. The old work stays intact. Stale confirmations, guests, occupied or locked colours and native crown or crossfall restores are refused."
+ui = "Check File > Saved roads, Recently cleared, the source save, the Finished preview notes and the second click to remove a shelf entry."
+guide = "Pads and roads with Game stakes"
+events = ["SaveRoad", "FindSavedRoad", "PreviewSavedRoad", "RestoreSavedRoad", "DeleteSavedRoad"]
+settings = []
+tests = ["mod/tests/saved_roads_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "road.stage"
+title = "Switch between Rough and Finished on one road"
+example = "Choose a centred 8 m S&D road with 3% crown. Compare Finished and Rough through a bank and an asymmetric taper. Check Passes, a cross-section and the tracking label. Bake a straight, a bend onto a 10% climb, a sag, a 6% banked bend with a 2% crown and a level switchback to empty game pads. Try a switchback that climbs 0.5 m a leg. Compare an S-bend whose banks nearly meet. Join a Rough branch to a Finished road and drive across. Then restore Finished and reload."
+expect = "Rough starts at centre height and clears both straight edges by 12 cm. The two-edge preview clears the finished design after rounding or refuses. The bends, sag and level switchback bake with no stake more than 3 cm above rough grade. The climbing switchback refuses, or its pads leave the next leg uncut. A suggested section passes its own preview. The S-bend has no hump between the banks. ROAD STAGE follows the road under the blade. Switching stage cancels stale previews and plans. The finished crown returns without changing any authored heights or existing game stakes."
+ui = "Show the active road stage in Properties, Passes and both bake previews."
+guide = "Pads and roads with Game stakes"
+events = ["RoadStage"]
+settings = ["road curves"]
+tests = ["mod/tests/road_crown_test.cpp", "mod/tests/bake_sections_test.cpp", "mod/tests/playtest_integration.cpp"]
+
+[[case]]
+id = "road.crossfall"
+title = "Set crossfall on a straight leg"
+example = "In S&D Edit right-click a 6 m straight and choose Set crossfall. Set Fall right to 2%. Check both edges in section, switch to degrees, save and reload, then Undo and Redo an edit. Try Fall left, Level, Normal crown, unequal widths, a short middle leg and a banked bend. Set a crossfall on a leg that two banked bends fill and open Check design. Preview the stakes and reset to Automatic."
+expect = "Left rises 6 cm and right falls 6 cm in road order. The survey line stays put. Cross-sections, tracking, quantities and the baked points agree within the bake tolerance. A tight fit is refused. Existing bank runoff keeps priority. A leg with no room says so in Properties and Check design. Automatic restores the original road."
+ui = "Show the Segment tab with both leg buttons, the point numbers it changes, current units and its live cross-section. Compare it with Profile at the middle of the straight."
+guide = "Pads and roads with Game stakes"
+events = ["LegCrossfall"]
+settings = ["bank units"]
+tests = ["mod/tests/road_crown_test.cpp", "mod/tests/mapview_test.cpp", "mod/tests/playtest_integration.cpp"]
+
+[[case]]
+id = "road.crown"
+title = "Drain a road to both edges with a crown"
+example = "On a 6 m S&D road with a banked bend and a bend set to 0 degrees, set CROWN to 1.15 degrees. Switch Units & HUD > Crown & bank units to Percent, type 2 and check the edges again. Switch back without touching the field. Compare both lanes on the straight, through each bend and in the Bank Diagram. Then preview a bake and plant it in an empty colour. Turn Road curves off and on. Connect the end of a level road to it, make the crowns equal and try again. Use Curve points. Track with a wide blade centred about a quarter of its width off the crown, then cross slowly to the other lane. Repeat on a 5% crown, stop astride it and return there from Hold Grade. Connect a single point to a Rough road."
+expect = "Both edges sit 6 cm below the survey line on the straight. The outside lane rolls up to the full bank without a step and back again. The 0 degree bend keeps the crown and Check design flags it if it is tight. Cut and fill, tracking and the slip's CROSS reading follow the lane you are in. The bake has three stakes at each station and the game's pad rises to the crown with no flat face across it. Undo restores a level road. The crown stays visible with Road curves off. Connect refuses different crowns and changes nothing. The Curve points copy has the same crown. The blade never cuts the crown, sits slightly high while astride it and settles without hunting. No BLADE HIGH shows once it has settled there, and S&D takes the blade back from Hold Grade. A tilted or low blade still warns. The single point takes the crown and stage."
+ui = "Show the CROWN field, the Bank Diagram with both lines below zero on the straight, and the world ribbon across the crown."
+guide = "Pads and roads with Game stakes"
+events = ["RoadCrown"]
+settings = ["bank units"]
+tests = ["mod/tests/road_crown_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
 id = "road.lowboy"
 title = "Read a swept path from a scanned vehicle (prototype)"
 example = "In Layers > Vehicles, rescan and pick a tractor and matching trailer from the dropdowns. Expand Not available. On a narrow window in View, left-drag across open ground, then approach a 20 m radius bend on a road narrower than the turn needs. Pin, flip the route, rotate and realign. Pick a vehicle with no hitch, sit in one and choose Use current. Restart without the trailer mod and rescan. Hide the drawing with right-click. In multiplayer give both players one shared mod and each a different mod of their own, then compare both lists. Remove one mod on one PC, restart, rejoin and rescan."
-expect = "Layers closes to reveal the selector. Only matching trailers are offered. Losing a hitch or a mod drops that choice with a note. Vehicles without usable sizes give a reason. Each player sees stock, the shared mod and only their own other mod. The removed mod leaves that player's list and the other list is unchanged. Machines from any mod keep their map markers. The free rig faces the drag direction. Within 6 m of a road it follows the route. The trailer cuts inside the bend, the band turns red past the road edge and the labels agree. The road, undo history and design vehicle setting never change."
+expect = "Layers closes to reveal the selector. Only matching trailers are offered. Losing a hitch or a mod drops that choice with a note. Vehicles without usable sizes give a reason. Each player sees stock, the shared mod and only their own other mod. The removed mod leaves that player's list and the other list is unchanged. Machines from any mod keep their map markers. The free rig faces the drag direction. Within 6 m of a road it follows the route. The trailer cuts inside the bend, the band turns red past the road edge and the labels agree. The road and undo history never change. The vehicle picked here is the design vehicle for the footprint and bend warnings too."
 ui = "Show both selectors with the trailer list open and an unavailable entry expanded below. Capture the pinned combination with its band, tyre tracks, hitch angle and clearance, then the same location after flipping."
 guide = "Design vehicle and grades"
 events = ["ScanVehicles"]
@@ -177,9 +232,9 @@ tests = ["mod/tests/swept_path_test.cpp", "mod/tests/mapview_test.cpp", "mod/tes
 [[case]]
 id = "road.vehicle"
 title = "Check clearance for a design vehicle"
-example = "Outside Edit, enable Layers > Vehicle. Away from roads, left-drag in four cardinal and four diagonal directions. Stop, hover and pan with right and middle drag. Cycle presets, pin on a tight bend, rotate one notch, realign and unpin. Compare with custom dimensions and steering, then restore settings."
-expect = "The arrow follows each drag and remains steady through hover, small pointer jitter and panning. The footprint stays pinned through the 15 degree turn and realigns to the road. A bend below the vehicle minimum shows a warning. Unpinning returns control to the pointer. Edit gestures still move points."
-ui = "Show the front arrow after two opposite drags, then the pinned footprint, turning circle and R min warning with the preset."
+example = "Outside Edit, enable Layers > Vehicle. Away from roads, left-drag in four cardinal and four diagonal directions. Stop, hover and pan with right and middle drag. Click the button beside Vehicle and pick a stock machine, then a mod vehicle such as a grader. Right-click the button for the one before. Pin on a tight bend, rotate one notch, realign and unpin. Restart with the mod vehicle saved, then once more with its mod switched off. Compare a stock machine with custom dimensions and steering, then restore settings."
+expect = "The arrow follows each drag and remains steady through hover, small pointer jitter and panning. The footprint stays pinned through the 15 degree turn and realigns to the road. A bend below the vehicle minimum shows a warning on the map, in the world and in Check design with the same vehicle and R min. The list holds stock machines and loaded mods only. A mod vehicle shows its own outline and ignores custom dimensions. It is still chosen after a restart. Tracked machines can pivot. A wheeled machine without a usable turning limit appears under Not available with a reason. Without its mod a note names it and the haul truck is used. Unpinning returns control to the pointer. Edit gestures still move points."
+ui = "Show the front arrow after two opposite drags, then the pinned footprint, turning circle and R min warning with a stock machine and a mod grader. Show the saved choice after restart and the unavailable entry separately."
 guide = "Design vehicle and grades"
 events = ["Vehicle"]
 settings = ["design vehicle", "vehicle wheelbase m", "vehicle width m", "vehicle length m", "vehicle steer deg"]
@@ -342,18 +397,18 @@ tests = ["mod/tests/road_target_test.cpp", "mod/tests/mapview_test.cpp"]
 [[case]]
 id = "bank.angle"
 title = "Set a bend bank"
-example = "On a fitted bend enter a manual bank, step it up and down and lower it to zero. Step down once more to return to Auto."
-expect = "Each step changes bank by half a degree. Manual zero is flat. Auto restores the configured bank at zero design speed."
+example = "At 1280 x 800 select a fitted bend, open Properties > Transitions > Banking and set a manual bank. Choose Percent in Units & HUD and type 6. Check default and maximum automatic bank. Switch back to Degrees, reopen and reload. Reject negative values, a crown above 10 degrees and banking above 100%. Fold the controls, undo and reopen. Set a bank again, step it up and down and lower it to zero. Step down once more to return to Auto."
+expect = "Each step changes bank by half a degree. Manual zero keeps any crown. Unit changes leave geometry and Undo history unchanged. Six percent is about 3.43 degrees. Auto restores the configured bank at zero design speed."
 ui = "Show the manual value, outer-edge rise and the return to Auto on the same bend. In zh-CN and en, compare the same view. Show radius, bank angle and the smooth entry toggle on a fitted bend. Compare the graph legend and the entry and exit lengths with the vertical curve tooltip."
 guide = "Banked curves (superelevation)"
 events = ["Bank", "SetBank"]
-settings = ["curve bank up", "curve bank down", "bank angle deg"]
-tests = ["mod/tests/bank_test.cpp", "mod/tests/mapview_test.cpp"]
+settings = ["curve bank up", "curve bank down", "bank angle deg", "bank units"]
+tests = ["mod/tests/bank_test.cpp", "mod/tests/mapview_test.cpp", "mod/tests/settings_spec_test.cpp", "mod/tests/slip_volumes_integration.cpp", "mod/tests/playtest_integration.cpp"]
 
 [[case]]
 id = "bank.runoff"
 title = "Compare automatic bank and runoff"
-example = "On two long bends set a positive design speed and a maximum auto bank. Enable Smooth bank entry, set 20 m runoff and compare tangent shares of 1 and 0.67."
+example = "On two long bends set a positive design speed and a maximum auto bank. Open Properties > Transitions > Banking, enable Smooth bank entry, set 20 m runoff and compare tangent shares of 1 and 0.67."
 expect = "The tighter bend gets at least as much bank within the cap. On an unconstrained approach the tilt starts about 20 m then 13 m before the curve. Restore settings."
 ui = "Capture the Bank Diagram with curve start and both transition lengths readable."
 guide = "Banked curves (superelevation)"
@@ -364,9 +419,9 @@ tests = ["mod/tests/bank_test.cpp", "mod/tests/mapview_test.cpp"]
 [[case]]
 id = "bank.bake"
 title = "Bake a banked road to game stakes"
-example = "On a disposable solo Game stakes site with curves enabled, select a three-stick banked bend in Edit. Choose Pads > Bake roadway to game pad. Check the preview, confirm into an empty unlocked colour and undo. Repeat with Ctrl+Num6 and with Bake road on the second wheel page, in Game stakes and S&D points. Open How baking works in Pads. Repeat the preview with no spare colour."
+example = "On a disposable solo Game stakes site with curves enabled, select a three-stick banked bend in Edit. Choose Pads > Bake roadway to game pad. Check the preview, confirm into an empty unlocked colour and undo. Repeat with Ctrl+Num6 and with Bake road on the second wheel page, in Game stakes and S&D points. Open How baking works in Pads. Repeat the preview with no spare colour. Compare a 6 m Game stakes road with a 4 m grading half-width."
 expect = "Every entry opens the same map preview in Edit and plants nothing until Confirm bake. Pressing the shortcut again never confirms. The help lists four steps and the original road stays unchanged. Paired edge heights follow local width and bank. One undo clears the baked pad. With no spare colour the bake refuses without planting."
-ui = "Show the new pad colour, reported count and edge pairs at the bend. Capture the refusal separately."
+ui = "Show the new pad colour, reported count and edge pairs at the bend. Capture the refusal separately. Show 8 m measured and 6 m drawn with the preview and confirmation controls."
 guide = "Bake a Game stakes road"
 events = ["BakeBank","ConfirmGameBake"]
 settings = ["bake bank to pad", "road width m"]

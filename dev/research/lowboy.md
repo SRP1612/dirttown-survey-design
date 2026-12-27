@@ -7,7 +7,7 @@ and `DrawVehiclePanel` in `mapview.h`, `ScanVehicles` in `survey_design.cpp`.
 
 ## Where sizes come from
 
-- **Map preset.** `turn.h`, with the player's own size settings.
+- **Design vehicle.** One saved choice drives the footprint, R min, bend checks and swept path: a preset name, or `mod:` and the vehicle ID. `Footprint` turns a measured vehicle into a `turn::Vehicle`. The player's own sizes apply to stock presets only.
 - **Stock machines and trailers.** `turn.h` plus hitch positions, trailer axles
   and outlines read from data.pack on 2026-12-22. Recheck them after a game update.
 - **Mods.** Literal format 2 definitions of the mods named in this process's log.

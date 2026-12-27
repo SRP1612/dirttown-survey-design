@@ -8,15 +8,15 @@ Survey and Design 1.3.1.0 requires Dirt Town 0.2.0 public build 8bc760ee0dcf (St
 
 By default, **Ctrl+End** shows your current bindings and **Ctrl+M** opens the map. With the map focused, **F1**, **?** or **KEYS** opens the map controls. Turn **Num Lock** on for keypad edits.
 
-To rebind a shortcut, open **Map > Keys F1 > Change keys**. Select an action, press and release the shortcut, then choose **Save**. **Esc** stops listening. The editor captures normal game input until you release the shortcut. Use **Pick from list** to avoid pressing a key. Use **Default** or **Clear** and save to reset or disable that action. The map always needs a shortcut. [Changing keys and using multiple shortcuts](GUIDE.md#change-keys)
+To rebind a shortcut, open **Map > Keys F1 > Controls & bindings**. Choose the keyboard, mouse or joystick cell for an action, press and release the shortcut, then choose **Save**. **Esc** stops listening. The editor captures normal game input until you release the shortcut. Use **Pick from list** to avoid pressing a key. Use **Default** or **Clear** and save to reset or disable that action. The map always needs a shortcut. [Changing keys and using multiple shortcuts](GUIDE.md#change-keys)
 
-**Joystick or controller (experimental).** In **Change keys**, select **follow curves** for contour tracking, choose **Joystick / controller**, press and release a spare button, then **Save**. Repeat for **nearest stake** to select a nearby point from the cab. Your keyboard shortcuts still work. Dirt Town can also react to the button, so use one that is free in the game. [Supported inputs and setup](GUIDE.md#joysticks-and-controllers)
+**Joystick or controller (experimental).** In **Controls & bindings**, select **follow curves** for contour tracking, choose **Joystick / controller**, press and release a spare button, then **Save**. Repeat for **nearest stake** to select a nearby point from the cab. Your keyboard shortcuts still work. Dirt Town can also react to the button, so use one that is free in the game. [Supported inputs and setup](GUIDE.md#joysticks-and-controllers)
 
 **[Machine Inspector](GUIDE.md#machine-inspector) (experimental, solo only).** Press **Alt+I** while seated. Choose **Observe**, sample with **F8**, then press **Alt+I** to review and export before closing.
 
 **[Switch machines in solo play](GUIDE.md#switch-machines-in-solo-play) (experimental).** Park, stow Grade Sticks and close panels. **Alt+V** opens the list. Switching ends S&D tracking. Distant switches can snap the chase camera to the new machine.
 
-Use **Map > Settings > Controls & bindings** to search all commands by action or device. Select the keyboard, mouse or joystick cell, press and release the input, then save. Other columns stay assigned. **Ctrl+Alt+PageDown** and **Ctrl+Alt+PageUp** page through Ctrl+End. With the main map closed, **Ctrl+=** and **Ctrl+-** zoom the visible minimap.
+Open **Map > Settings > Controls & bindings** for **Common & assigned**. Search all commands by action, shortcut or device, or choose **All actions**. Select the keyboard, mouse or joystick cell, press and release the input, then save. Other columns stay assigned. **Ctrl+Alt+PageDown** and **Ctrl+Alt+PageUp** page through Ctrl+End. With the main map closed, **Ctrl+=** and **Ctrl+-** zoom the visible minimap.
 
 ## Radial quick start
 
@@ -36,13 +36,13 @@ Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes r
 
 ## Older bindings
 
-Before driving, open **Map > Keys F1 > Change keys**. A 0.9.3.3 INI may keep **Numpad .** for the key card and **Numpad +** for `follow curves`. The latter now arms experimental tracking and can move a blade immediately. Use Dirt Town’s Hold Grade for wooden stakes.
+Before driving, open **Map > Keys F1 > Controls & bindings**. A 0.9.3.3 INI may keep **Numpad .** for the key card and **Numpad +** for `follow curves`. The latter now arms experimental tracking and can move a blade immediately. Use Dirt Town’s Hold Grade for wooden stakes.
 
-**Upgrading from a beta?** S&D moves the temporary test road from **Ctrl+F7** to **Ctrl+F1** and the limiter cycle from **Alt+F7** or **Alt+Y** to **Alt+F5**. This leaves both F7 shortcuts for AutoDump recording and avoids the excavator coupler. Add point here moves from **Alt+P** to **Alt+Insert** to avoid recording a route in Operations. Each upgrade checks exact old defaults once. Other custom bindings stay in place. If another S&D action uses the new shortcut, the moved action stays unbound. Choose a free key under **Map > Keys F1 > Change keys**.
+**Upgrading from a beta?** S&D moves the temporary test road from **Ctrl+F7** to **Ctrl+F1** and the limiter cycle from **Alt+F7** or **Alt+Y** to **Alt+F5**. This leaves both F7 shortcuts for AutoDump recording and avoids the excavator coupler. Add point here moves from **Alt+P** to **Alt+Insert** to avoid recording a route in Operations. Each upgrade checks exact old defaults once. Other custom bindings stay in place. If another S&D action uses the new shortcut, the moved action stays unbound. Choose a free key under **Map > Keys F1 > Controls & bindings**.
 
 On first run, S&D moves six old Ctrl shortcuts off excavator controls when the old binding matches exactly and the new shortcut is free in S&D. Other custom bindings stay in place. Check the [old and new keys](GUIDE.md#upgrade-from-0933) if a shortcut still moves the machine. Add **Shift** to the world overlay shortcut to change depth.
 
-Upgrading from 0.9.0 also moves the original **Numpad 0** undo shortcut to **Ctrl+Z** once. Use **Change keys** to reassign it.
+Upgrading from 0.9.0 also moves the original **Numpad 0** undo shortcut to **Ctrl+Z** once. Use **Controls & bindings** to reassign it.
 
 ## Before you edit
 
@@ -69,7 +69,7 @@ Upgrading from 0.9.0 also moves the original **Numpad 0** undo shortcut to **Ctr
 | Ctrl+PageUp | `radius up` | With no design loaded, a bigger original-ground capture round you (10, 25, 50, 100, 200 m half-width) |
 | Ctrl+PageDown | `radius down` | With no design, a smaller capture round you |
 | Ctrl+F3 | `show in world` | Show or hide the design drawn in the world |
-| Ctrl+Shift+F3 | Shift with `show in world` | Toggle between depth-tested (default, hidden behind terrain and machines) and see-through. The selected target stays visible in both modes. |
+| Ctrl+Shift+F3 | Shift with `show in world` | Find **Overlay type** under **Survey & world**. Hold Shift with the current world shortcut to switch between depth-tested and see-through. Assign an extra button on this row if desired. The selected target stays visible in both modes. |
 | Ctrl+F2 | `world detail` | Cycle [Focus, Everything, Points or Stakes only and Lines only](GUIDE.md#detail-modes-ctrlf2). Continue to Alignment only (yellow centreline) and Road only (centreline and cut/fill ribbon). |
 | Ctrl+F6 | `independent design` | In solo play with the map open or closed, switch between S&D points and the configured source (usually Game stakes). Switching clears selection and stops S&D tracking. The slip highlights the saved choice. |
 | Ctrl+F1 | `zero stake road` | Experimental temporary road at the blade. Use a solo test site with all game groups empty on public build `8bc760ee0dcf`. Sit in a dozer, close the map and turn off S&D points and game Hold Grade. |
@@ -142,7 +142,7 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 - Stow **Grade Sticks**. Tap **R** to select the gold target. Hold **R** or, by default, right-click and hold for the radial menu. A gold target takes priority over the turquoise selection. Check the point ID.
 - Scroll over **Height**, **Radius**, **Bank** or **Grade break** to adjust immediately, one step per notch. Release to close. Scroll in the centre to switch pages. **To ground** changes one point. **Level** on Road tools sets the whole element to the target height. Release over **Cancel** before scrolling a value to leave it unchanged.
 - **Move** relocates the point. **Place** creates one at your feet. In **S&D points**, click the road, pad or **New** each time. Scroll for more entries. Right-click cancels the picker. **Num−** clears selection and the S&D placement destination.
-- **Map > Keys F1 > Change keys > Radial mouse preset** saves immediately. Choose **Right mouse**, **3 button** (Mouse3), **5 button** (Mouse4) or **Off** to disable the preset shortcuts. The radial key still works. If an older **V** binding triggers Look behind, rebind **radial key** to **R**.
+- **Map > Keys F1 > Controls & bindings > shortcut cell > Radial mouse preset** saves immediately. Choose **Right mouse**, **3 button** (Mouse3), **5 button** (Mouse4) or **Off** to disable the preset shortcuts. The radial key still works. If an older **V** binding triggers Look behind, rebind **radial key** to **R**.
 
 ## On the map
 
@@ -285,6 +285,9 @@ Assign these under **Map > Settings > Controls & bindings**. Use panel commands 
 | none | `bank dock` | Bank dock |
 | none | `bank reset size` | Bank reset size |
 | none | `properties dock` | Properties dock |
+| none | `profile cross-section` | Toggle road cross-section |
+| none | `profile previous station` | Previous cross-section station |
+| none | `profile next station` | Next cross-section station |
 | none | `profile pick` | Profile pick |
 | none | `legend zoom` | Legend zoom |
 | none | `legend select` | Legend select |
@@ -381,6 +384,7 @@ Assign these under **Map > Settings > Controls & bindings**. Use panel commands 
 | none | `draw undo` | Draw undo |
 | none | `draw finish` | Draw finish |
 | none | `draw cancel` | Draw cancel |
+| none | `draw precision` | Draw precision |
 | none | `lock length` | Lock length |
 | none | `lock grade` | Lock grade |
 | none | `lock elevation` | Lock elevation |
@@ -694,6 +698,7 @@ Assign these under **Map > Settings > Controls & bindings**. Use panel commands 
 |---|---|---|
 | none | `cycle excavator limiter` | Cycle excavator limiter |
 | none | `cycle hold grade handover cm` | Cycle hold grade handover cm |
+| none | `cycle bank units` | Cycle crown and bank units |
 | none | `cycle readout units` | Cycle readout units |
 | none | `cycle language` | Cycle language |
 | none | `cycle volume units` | Cycle volume units |
@@ -710,8 +715,8 @@ Assign these under **Map > Settings > Controls & bindings**. Use panel commands 
 | none | `edit setting curve stick spacing` | Edit curve stick spacing |
 | none | `edit setting coverage wait s` | Edit coverage wait |
 | none | `edit setting off plane tolerance m` | Edit off-plane tolerance |
-| none | `edit setting bank angle deg` | Edit default bank (deg) |
-| none | `edit setting bank max deg` | Edit max auto bank (deg) |
+| none | `edit setting bank angle deg` | Edit default bank |
+| none | `edit setting bank max deg` | Edit max auto bank |
 | none | `edit setting design speed kmh` | Edit design speed |
 | none | `edit setting grade radius m` | Edit grade radius |
 | none | `edit setting grade length m` | Edit max grade length |

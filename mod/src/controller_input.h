@@ -112,8 +112,9 @@ class Input {
     ULONGLONG nextScan = 0;
     bool editing = false, lostHold = false;
     bool Missing() const {
-        for (const auto& [name,b] : bindings.byAction)
-            if (!devices.contains(b.device)) return true;
+        for (const auto& [name,buttons] : bindings.byAction)
+            for (const auto& [id,button] : buttons)
+                if (!devices.contains(id)) return true;
         return false;
     }
     static void CALLBACK Work(PTP_CALLBACK_INSTANCE instance, void* context) {
@@ -217,13 +218,13 @@ public:
     }
     bool Active(const char* action, bool held = false) const {
         if (editing || devices.empty()) return false;
-        auto binding = bindings.byAction.find(action);
-        if (binding == bindings.byAction.end()) return false;
-        const auto& b = binding->second;
-        auto it = devices.find(b.device);
-        if (it == devices.end()) return false;
-        const auto& state = it->second.state;
-        return (held ? state.held : state.pressed)[b.index];
+        for (const auto& [id,button] : bindings.For(action)) {
+            const auto it = devices.find(id);
+            if (it == devices.end()) continue;
+            const auto& state = it->second.state;
+            if ((held ? state.held : state.pressed)[button.index]) return true;
+        }
+        return false;
     }
 };
 } // namespace controller

@@ -14,6 +14,16 @@ Before the next numbered beta run the native and integration suites, both editio
 
 DT-0385 moves the temporary road to Ctrl+F1 and the limiter cycle to Alt+F5. Use the matching playtest helper for this checkout. B033.16 and B033.17 still use the previous defaults. Verify the upgrade in both editions and check that AutoDump recording stays idle before claiming live compatibility.
 
+## Design vehicle from the scanned list (DT-0475, unreleased)
+
+The owner approved `9eeafca` from `8c02632` for the next local beta on 27 December 2026. Owner testing and sharing approval remain open. The six-preset button is now the scanned list. The choice sets the footprint, R min, bend warnings, Check design and swept path. It is saved in `design vehicle` as a preset name or `mod:<id>`. A saved mod vehicle triggers one scan at site load. A missing one falls back to the haul truck with a note and keeps the setting.
+
+A hinge over the front axle (scraper_627f) now gives an R min. A wheeled power unit with no usable turning limit goes under Not available. Offline only. Limits are unchecked against driving (DT-0045).
+
+## Workshop grader and scraper tracking (DT-0476, unreleased)
+
+Public build `8bc760ee0dcf` only. Preserve revision, linkage and edge checks. Staging4 and staging5 need independent hook and edge review. See [pending cases](TESTING.md#release-1310-check). Check MG140 reverse and skipped updates, the 24M shared input, lip clearance on slopes and blocked release. The 120-tick stall and five-tick MG140 gap are provisional. A tilt-only stall or steady scraper error within 5 cm does not trigger blocked release. Loss of the 627F name disables lip correction. Cancellation depends on failed geometry confirmation. Probe rows can miss intervening soil. Check side cutters and shoe pitch, and check sweep drift over 1 cm. No live results.
+
 ## Vehicle scan and automatic calibration awaiting live checks
 
 Branch `feature/auto-calibrate`, from `f6fbeca`. Not merged, packaged or installed. Merge into the next owner beta after review.
@@ -42,7 +52,7 @@ Offline tests used simulated mod logs, files, machines and positions. Before the
 
 `B033.10-d1776307-3c83a03fbbb7` targets Steam public 27535554. The private archive includes the working shortcut changes on top of d177630. All 468 source inputs matched at installation. Use the archive for this number. Live verification and sharing approval are pending.
 
-DT-0326 moves Add point here to Alt+Insert so Operations can keep Alt+P. DT-0325 moves Cycle limiter to Alt+F7 to avoid the excavator coupler. Alt+T still toggles the limiter. On first launch, exact old defaults move once. If a replacement has an S&D binding, the affected action is cleared. Check Keys F1 > Change keys.
+DT-0326 moves Add point here to Alt+Insert so Operations can keep Alt+P. DT-0325 moves Cycle limiter to Alt+F7 to avoid the excavator coupler. Alt+T still toggles the limiter. On first launch, exact old defaults move once. If a replacement has an S&D binding, the affected action is cleared. Check Keys F1 > Controls & bindings.
 
 Offline checks passed for all three packages, including 233 Python tests, 81 native tests, integration, migration, smoke and disposable install checks. The Standalone test host changed only the two expected keys in a copied profile with the retired guest bake option omitted. The installed settings remain untouched until launch.
 

@@ -54,18 +54,19 @@ figcaption {font-size:.9em; color:#554337}
 <h3 id="与主机同步">与主机同步</h3>
 <p>所有人进入同一场地，按 <strong>Ctrl+M</strong> 选择 <strong>游戏标桩</strong>。Dirt Town 共享木桩。想看到主机设置的转弯、路宽和横坡，每位玩家都要自行安装 S&amp;D。不要互传 <code>version.dll</code>。</p>
 <div class="table-wrap"><table><thead><tr><th>操作</th><th>主机</th><th>访客（客户端）</th></tr></thead><tbody><tr><td>查看设计</td><td>查看和测量</td><td>查看和测量，同步视图只读</td></tr><tr><td>修改木桩</td><td>可修改所有颜色</td><td>可用游戏工具或 S&amp;D 申请修改获准颜色的木桩</td></tr><tr><td>通过 S&amp;D 编辑、导入或放样</td><td>可以</td><td>本地视图可申请操作，共享视图只读。导入需用获准的空颜色</td></tr><tr><td>查看颜色权限</td><td>按 <strong>Ctrl+G</strong>，开启检查并分配颜色</td><td>按 <strong>Ctrl+G</strong> 核对玩家编号，重新加入后再查一次</td></tr></tbody></table></div>
+<p>访客取得玩家编号后，可以在本地视图调整弯道半径、超高和路宽。这些调整只在本机本次会话中有效。如果正在跟随主机设计，请关闭 <strong>文件 &gt; 自动同步</strong> 或关闭手动打开的快照。仅收到颜色权限时，无需关闭自动同步。</p>
 <p><strong>手动同步（含公开版 1.1.0.0）</strong>　 主机选择 <strong>文件 &gt; 导出设计</strong>，打开 share 文件夹，将 <code>.sdsync</code> 文件发给其他玩家。访客选择 <strong>文件 &gt; 打开快照</strong>。即使 <strong>设计视图</strong> 显示 <strong>一致</strong>，也要与主机核对修订号。修改设计后重新发送并打开新快照。选择 <strong>关闭快照</strong> 可返回本地设计。</p>
 <p><strong>同一版本的 Steam 玩家</strong>　 在 <strong>文件</strong> 中确认 <strong>自动同步：开</strong>。访客检查 <strong>已同步</strong>、设计视图和修订号，再按 <strong>Ctrl+G</strong> 查看主机实时规则。手动打开或导出快照会暂停本机自动同步。需要时重新开启。</p>
 <p>多人模式下不能使用独立的 S&amp;D 设计点和轮廓跟踪。要让游戏的 <strong>Hold Grade</strong> 跟随横坡，需要先把道路烘焙为游戏场坪。建议由主机操作。双方选中新场坪的颜色，核对坡面网格后再施工。</p>
 <h3 id="导出导入与恢复">导出、导入与恢复</h3>
-<ul><li>打开 <strong>文件 &gt; 如何分享</strong> 查看当前设计来源的步骤。选择 <strong>导出</strong>，点击 <strong>打开文件夹</strong>，在 <code>share</code> 中查找文件。收到的设计放在 <code>import</code> 中。</li><li>在 <strong>文件 &gt; 导入</strong> 中，<strong>添加</strong> 会追加 S&amp;D 要素，<strong>放置标桩</strong> 会替换文件所含颜色的游戏标桩。先核对地形和数量，再在 10 秒内确认。查看快照无需放置标桩。</li><li>要恢复项目，选择 <strong>S&amp;D 设计点</strong>，打开 <strong>文件 &gt; 如何分享</strong>，向下滚动到 <strong>恢复项目</strong>。若草稿未关联存档，请先备份整个场地文件夹，同时保留草稿和已保存的项目。恢复备份前请关闭 Dirt Town。</li></ul>
+<ul><li>打开 <strong>文件 &gt; 如何分享</strong> 查看当前设计来源的步骤。选择 <strong>导出</strong>，点击 <strong>打开文件夹</strong>，在 <code>share</code> 中查找文件。收到的设计放在 <code>import</code> 中。</li><li>在 <strong>文件 &gt; 导入</strong> 中，<strong>添加</strong> 会追加 S&amp;D 要素，<strong>放置标桩</strong> 会替换文件所含颜色的游戏标桩。先核对地形和数量，再在 10 秒内确认。查看快照无需放置标桩。</li><li>在开发版中，导入文件或把 S&amp;D 要素转换为游戏标桩时，如果预览后目标标桩有变化，即使数量相同，也要重新预览。使用快捷键导入时同样如此。</li><li>要恢复项目，选择 <strong>S&amp;D 设计点</strong>，打开 <strong>文件 &gt; 如何分享</strong>，向下滚动到 <strong>恢复项目</strong>。若草稿未关联存档，请先备份整个场地文件夹，同时保留草稿和已保存的项目。恢复备份前请关闭 Dirt Town。</li></ul>
 <h2 id="绘制与编辑" class="chapter-heading">绘制与编辑</h2>
 <h3 id="先选设计来源">先选设计来源</h3>
 <p>收起游戏自带的标桩工具。它始终修改木桩。<strong>游戏标桩</strong> 会改变存档里的木桩，<strong>设计文件</strong> 只供查看，<strong>S&amp;D 设计点</strong> 则单独保存，限单人使用。完成或取消当前操作后，单人模式下按 <strong>Ctrl+F6</strong> 可切换布局，已有的点不会自动复制过去。</p>
 <h3 id="画一段路或一个场坪">画一段路或一个场坪</h3>
-<ol><li>选择 <strong>查看</strong> 检查地图。要绘图，打开 <strong>编辑 &gt; 绘制</strong>，选择 <strong>新建道路</strong> 或 <strong>新建场坪</strong>。<strong>自动</strong> 会分配空闲颜色或要素位置。要延长已有道路，选择 <strong>续接</strong> 并核对编号。右击选择器可恢复自动分配。</li><li>放下第一个点。右击 <strong>锁定坡度</strong>，输入 <code>-2</code>，点击 <strong>锁定</strong>。水平距离 20 m 时，下一点降低 0.40 m。<strong>等高</strong> 保持上一点的标高，<strong>反向</strong> 调换绘制方向。<strong>向左偏移</strong> 和 <strong>向右偏移</strong> 可在选中道路旁生成平行副本。</li><li>场坪预览显示各角点的最大挖填深度。看到 <strong>无法放置</strong> 时，查看原因，再移动鼠标或调整锁定值。矩形场坪点击对角即完成，道路和自由形状场坪选择 <strong>完成绘制</strong>。</li><li><strong>撤回上一点</strong> 只移除最后一个草图点。<strong>取消绘制</strong> 第一次清空草图，第二次退出。右击地图可一次清空并退出。</li></ol>
+<ol><li>选择 <strong>查看</strong> 检查地图。要绘图，打开 <strong>编辑 &gt; 绘制</strong>，选择 <strong>新建道路</strong> 或 <strong>新建场坪</strong>。<strong>自动</strong> 会分配空闲颜色或要素位置。要延长已有道路，选择 <strong>续接</strong> 并核对编号。右击选择器可恢复自动分配。</li><li>放下第一个点。在开发版中，可以直接预览并完成道路。要指定坡度，展开 <strong>精确控制</strong>，右击 <strong>锁定坡度</strong>，输入 <code>-2</code>，点击 <strong>锁定</strong>。水平距离 20 m 时，下一点降低 0.40 m。收起后，锁定值仍会显示并生效。点击数值解除锁定，右击可修改。<strong>等高</strong> 保持上一点的标高，<strong>反向</strong> 调换绘制方向。<strong>向左偏移</strong> 和 <strong>向右偏移</strong> 可在选中道路旁生成平行副本。</li><li>场坪预览显示各角点的最大挖填深度。看到 <strong>无法放置</strong> 时，查看原因，再移动鼠标或调整锁定值。矩形场坪点击对角即完成，道路和自由形状场坪选择 <strong>完成绘制</strong>。</li><li><strong>撤回上一点</strong> 只移除最后一个草图点。<strong>取消绘制</strong> 第一次清空草图，第二次退出。右击地图可一次清空并退出。</li></ol>
 <h3 id="先检查弯道能否通过">先检查弯道能否通过</h3>
-<p>在 <strong>查看</strong> 模式下打开 <strong>图层 &gt; 车辆预览</strong>，选择车型。移到弯道，按 <strong>Shift+右击</strong> 固定或释放车辆。按住 <strong>Ctrl</strong> 滚动滚轮，每格旋转 15°。按 <strong>Ctrl+右击</strong> 恢复沿道路对齐。红圈表示转弯半径不足。先增大半径，再检查内侧车轮的余量。预览仅供估算。</p>
+<p>在 <strong>查看</strong> 模式下打开 <strong>图层 &gt; 车辆预览</strong>，点击旁边的按钮，从列表中选择车辆。列表包含游戏自带车辆和已加载的车辆模组。移到弯道，按 <strong>Shift+右击</strong> 固定或释放车辆。按住 <strong>Ctrl</strong> 滚动滚轮，每格旋转 15°。按 <strong>Ctrl+右击</strong> 恢复沿道路对齐。红圈表示转弯半径不足。先增大半径，再检查内侧车轮的余量。预览仅供估算。</p>
 <h3 id="同时调整多个点">同时调整多个点</h3>
 <p>按住 <strong>Ctrl</strong> 逐个点击要调整的点。<strong>全部设置</strong> 将各点设为同一标高，<strong>偏移</strong> 则整体升降并保留坡度。轮盘显示 <strong>松开取消</strong> 时，松开按键即可取消。滚轮已生效的调整可用 <strong>Ctrl+Z</strong> 撤销。</p>
 <figure class="cad-figure"><a href="images/selection_folded_zh.png" class="fig-link" data-fig="1" data-caption="点击“所选点”旁的三角形可收起列表。顶部显示 R03 上仍选中了两个点。"><img src="images/selection_folded_zh.png" alt="点击“所选点”旁的三角形可收起列表。顶部显示 R03 上仍选中了两个点。"></a><figcaption><span class="fig-tag">图 01</span> 点击“所选点”旁的三角形可收起列表。顶部显示 R03 上仍选中了两个点。</figcaption></figure>
@@ -83,7 +84,20 @@ figcaption {font-size:.9em; color:#554337}
 <figure class="cad-figure"><a href="images/here_fill_zh.png" class="fig-link" data-fig="3" data-caption="蓝色“需填 3.28”表示地面比设计面低，需要填高 3.28 ft。"><img src="images/here_fill_zh.png" alt="蓝色“需填 3.28”表示地面比设计面低，需要填高 3.28 ft。"></a><figcaption><span class="fig-tag">图 03</span> 蓝色“需填 3.28”表示地面比设计面低，需要填高 3.28 ft。</figcaption></figure>
 <p>打开 <strong>图层 &gt; 挖填方</strong>。选择 <strong>对比当前地面</strong> 查看剩余工作，或选 <strong>对比原始地面</strong> 回看开工前的情况。<strong>挖填等值线</strong> 用红色表示挖方，蓝色表示填方。</p>
 <h3 id="检查道路">检查道路</h3>
-<p>选择道路上的点，打开 <strong>纵断面</strong>。<strong>标高</strong> 表示高度，<strong>里程</strong> 表示沿道路的距离。看到 <strong>已锁定</strong> 或 <strong>仅主机可修改</strong> 时，无法直接拖动该点。</p>
+<p>在 <strong>设置 &gt; 单位与 HUD &gt; 路拱和超高单位</strong> 中选择 <strong>角度</strong>（默认）或 <strong>百分比</strong>。该设置会保留，也适用于默认超高和最大自动超高。切换单位不会修改设计或增加撤销记录，纵坡和过渡距离的单位不变。</p>
+<p><strong>已保存的道路</strong>　在编辑模式下选中一条道路，打开“文件”中的道路列表并命名保存。同一场地的不同存档共用最多 64 条精平设计，保留宽度、超高、路拱和横坡。保存不会改变当前粗平状态。与其他元素的连接会断开。游戏桩每种颜色只支持一条连通道路。</p>
+<p>已有的道路可直接定位。若设计已更改，可恢复为副本。仅在原存档和原点来源中，且路线匹配时才能更新。核对要替换的名称，在 4 秒内再次确认。除非主动修改，否则沿用已保存的名称。优先匹配完全相同的设计。多个版本同样匹配时，请另存为新名称。检查地形提示和目标，在 15 秒内确认。恢复需要空闲的 S&amp;D 位置，或未锁定的空游戏桩颜色。有路拱或横坡时，先恢复为 S&amp;D 点，再烘焙为游戏平台。游戏桩标高按 2 厘米取整，保留原颜色名称。访客无法恢复。撤销可移除副本。删除记录不会移除现场道路。最近清除列表最多保留 12 条通过 S&amp;D 清除的道路。使用游戏自带工具清除时不会记录，请先保存重要设计。</p>
+<p><strong>粗平与精平</strong>　编辑 S&amp;D 道路点，在属性中切换施工阶段。默认精平。粗平保留纵坡、超高和单向横坡，在每个断面将平面抬高到刚好不低于两侧边缘和中线。两个弯道相距很近时，粗平面与精平面一样，从一个超高直接过渡到下一个。宽 8 米、居中、路拱为 3% 时，粗平面位于中线标高，比两侧高 12 厘米。切回精平或撤销即可恢复原设计。保存粗平道路时使用格式 15。</p>
+<p>请核对横断面和跟踪阶段，切换后重新扫描分层施工。在岔路口，信息卡上的 <strong>施工阶段</strong> 显示铲刀所在的道路。负偏移可能低于精平面。使用游戏保持标高时，请直接将道路烘焙到游戏平台。每个断面有两个边桩，预览检查取整后的标高和三角面。如果会切入精平面，S&amp;D 将相关的桩抬高一档（2 厘米），仍不够时加密桩位。抬高的桩最多比粗平标高高 3 厘米。仍会切入时，预览会拒绝。爬坡回头弯的相邻路段之间，游戏填充的区域也可能切入另一段道路，因此同样会检查。可缩短路段或直接跟踪道路。已种植的平台不会随阶段更新，精平时请重新预览和烘焙。实际效果仍受地形、刀板位置及车辆运动影响。</p>
+<p><strong>直线路段横坡</strong>　在 S&amp;D 点的编辑模式下选择道路点，按另一端的点号找到相应路段。属性中的“路段横坡”可选自动、双向路拱、水平、向左下降或向右下降。左右以道路点顺序为准。新坡度沿用整条路的路拱，若没有则为 2%。输入正值并按回车，上限 10 度（约 17.6327%）。居中且宽 6 米的直路向右下降 2% 时，左边升高 6 厘米，右边降低 6 厘米，中线不动。</p>
+<p>两个点就可以设置横坡。每个已编辑路段内最多用 5 米平顺过渡，短路段自动缩短。拟合弯道及其超高过渡优先。如果占满直线，该路段保持原有超高，属性和设计检查会给出提示。请查看横断面，烘焙前开启道路曲线。选择自动取消覆盖。含横坡覆盖的工程使用格式 14，旧版用户请保留备份。</p>
+<p>路拱默认关闭。在 <strong>S&amp;D 点</strong> 中开启道路曲线，选中道路上的点。在 <strong>路拱 %</strong> 输入 2 并按回车，表示两侧各下降 2%。道路宽 6 米时，两边各低 6 厘米。输入 0 可取消路拱。上限为 10 度（约 17.6327%）。烘焙时，每个断面包括两侧和中间的三个标桩。回头弯可能需要多个空闲颜色。如果颜色不足，预览会拒绝放置。</p>
+<p><strong>在游戏中放置</strong> 只复制点，路拱和路段横坡会丢失，预览会先列出警告。要保留路面形状，请使用 <strong>场坪 &gt; 将路面烘焙为游戏场坪</strong>。首尾连接两条道路前，请将路拱和施工阶段设为相同。单个点会沿用所连接道路的路拱和施工阶段。跟踪时如果铲刀跨过路拱，S&amp;D 会略微抬高铲刀以免切掉路拱，铲刀警告和从 Hold Grade 接回控制时都会计入这一高度。请分车道完成两侧。</p>
+<p>在 <strong>超高 %</strong> 输入 6 表示 6%（约 3.43 度）。上限为 100%（45 度）。快捷键仍以半度为步长。手动设为 0 时保留路拱，再减一次恢复自动或默认超高。</p>
+<p>选中弯道上的控制点，在 <strong>属性</strong> 中展开 <strong>弯道超高</strong> 调整横坡。选中变坡点，展开 <strong>变坡过渡</strong> 设置竖曲线半径或过渡长度。收起后仍能看到手动设置的数值。</p>
+<p>选择道路上的点，打开 <strong>纵断面</strong>。<strong>标高</strong> 表示高度，<strong>里程</strong> 表示沿道路的距离。看到 <strong>已锁定</strong> 或 <strong>仅可查看</strong> 时，无法直接拖动该点。</p>
+<p>如果游戏标桩的工程量计算路宽和绘制路宽不同，工程量菜单、土方工程量报告和烘焙预览会同时显示两者。默认计算宽度为 8 米，绘制宽度为 6 米。宽度范围包含渐变路段。</p>
+<p>选择 <strong>横断面</strong>，或在图上标记以外的位置点击，即可查看该里程处左边缘、测量线和右边缘的宽度与标高。沿图拖动可移动位置。左右以从第一个点向前看为准。这里只供查看，不会修改道路。</p>
 <p>打开 <strong>检查设计</strong>，按 <strong>错误</strong>、<strong>警告</strong> 和 <strong>建议</strong> 查看结果。悬停可查看修改建议，点击可选中相关的未锁定点。若交接处标高不一致，先看端点比另一条道路高还是低，调整后再检查相邻路段的坡度。</p>
 <p>在 <strong>设置 &gt; 道路与曲线</strong> 中，<strong>默认平曲线半径</strong> 控制转弯半径，<strong>竖曲线半径</strong> 控制坡顶和坡底的平缓程度。输入数值时以输入框旁的单位为准。英制长度用 ft，速度用 mph。提示中的范围仍以 m 或 km/h 表示。</p>
 <h2 id="工程量与完成度" class="chapter-heading">工程量与完成度</h2>
@@ -101,8 +115,14 @@ figcaption {font-size:.9em; color:#554337}
 <figure class="cad-figure"><a href="images/slip_clear_zh.png" class="fig-link" data-fig="6" data-caption="清除选择后，面板上方显示“按 Shift+Ctrl+B 显示摘要”。"><img src="images/slip_clear_zh.png" alt="清除选择后，面板上方显示“按 Shift+Ctrl+B 显示摘要”。"></a><figcaption><span class="fig-tag">图 06</span> 清除选择后，面板上方显示“按 Shift+Ctrl+B 显示摘要”。</figcaption></figure>
 <h3 id="跟踪与铲斗限位">跟踪与铲斗限位</h3>
 <p>在 <strong>跟踪与铲斗限位</strong> 中，<strong>强制动</strong> 会更早介入，<strong>柔和制动</strong> 适合精细修整。<strong>偏离设计面警告阈值</strong> 只影响警告出现的时机。跟踪仅限单人使用，启用前请停车并关闭游戏自身的 <strong>Hold Grade</strong>，原版推土机除外。启用后铲刀可能立即移动。</p>
+<p><strong>模组平地机和铲运机（实验功能）。</strong> 仅限公开版 <code>8bc760ee0dcf</code> 的单人模式。选择 S&amp;D 点和道路或场坪，关闭游戏的保持坡度功能，停车后按 <strong>Ctrl+T</strong>。Cat 24M 和百年纪念版 v39、无前铲的 GH MG140 v88 可跟踪高度和横坡。627F 型 v63 和 Caterpillar 657 v17 只跟踪高度。文件版本或刀刃结构不符时，以及带前铲的 MG140 上，仅提供引导。请核对面板上的模式。</p>
+<p>启动或返回时，高度误差须在 15 厘米内，平地机两端误差须在 30 厘米内。手动操作会解除跟踪。若 24M 提示行驶和铲刀共用按键，请检查游戏绑定。铲刀受阻时可能解除跟踪，请停车检查。仅倾斜受阻或铲运机持续偏差不超过 5 厘米时不会触发此停止条件。铲运机按整条刃口相对当地设计面的最小净距调整高度。注意 627F 前倾时侧刀可能低于刃口，657 倾斜时参考点可能略高于底板。实际行驶效果尚待验证。</p>
+<p><strong>校准。</strong> 土壤阻挡不能作为行程极限。探测点之间或各排之间的凸起可能漏检。未声明极限时，两端均须离地停止，否则不保存该行程，也不自动启动跟踪。</p>
 <p><strong>跟踪场坪。</strong> 在单人模式下选择 <strong>S&amp;D 点</strong>，选中场坪上的一个点。至少需要三个不在同一直线上的点。若有道路分层计划，请先清除计划。将整个铲刀置于场坪内，避开缺口和裁剪区域，按 <strong>Ctrl+T</strong> 开启跟踪，核对信息卡上的 <strong>P</strong> 编号。再次按下可关闭。仅跟踪场坪时可以关闭道路曲线。要从相连的道路一路跟踪到场坪，请开启道路曲线并选中该道路。</p>
 <p><strong>原版推土机可同时开启两者（实验功能，仅限单人，请先在存档副本中试用）。</strong> S&amp;D 在所选道路或场坪上控制铲刀，Hold Grade 在其他位置控制。铲刀离开设计面或你关闭 S&amp;D 跟踪时，只有铲刀中点和两端都在 <strong>Hold Grade 交接距离</strong> 内，才由 Hold Grade 接管。否则会解除 Hold Grade 并显示警告。此距离只在交接时检查。之后 Hold Grade 按游戏规则运行，选择最近（Nearest）时可能切换到另一颜色的高度。附近有其他设计时，请选定一种颜色。</p>
+<h3 id="cat-d6xe-工具校准">Cat D6XE 工具校准</h3>
+<p>Workshop 3855290306 的 12-7268123333846727397 版本在连杆通过核验后，可自动校准铲刀升降和倾斜。铲刀转角、俯仰和松土器升降需手动校准。编辑行程范围时，<strong>Skip axis</strong> 和 <strong>Review</strong> 固定在滚动区下方。</p>
+<p>请在可丢弃的单人场地操作。关闭跟踪、Hold Grade 和浮动，保持挡位选择器稳定，使铲刀和松土器的全部行程远离地面和物体，尤其要留足铲刃下方的空间。首次动作是降低铲刀。随时准备按 <strong>Esc</strong> 停止。动力行程和停止效果仍待实机验证。</p>
 <h2 id="道路区段" class="chapter-heading">道路区段</h2>
 <h3 id="为什么无法选择道路区段">为什么无法选择道路区段？</h3>
 <p>打开 <strong>工程量 &gt; 土方工程量报告</strong>。要计算两点之间的工程量，先在同一条未闭合且已连接的道路上选中一点，再按住 <strong>Ctrl</strong> 点击另一点，选择 <strong>道路区段</strong>。</p>

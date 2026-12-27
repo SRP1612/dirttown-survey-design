@@ -1,10 +1,57 @@
 #define NOMINMAX
 #include "../src/vehicle_catalog.h"
+#include "d6xe_fixture.h"
 #include <cassert>
 #include <iostream>
 
+static void D6XEAxes(const calibration::Model& model) {
+    using namespace vehicle_presets;
+    std::map<string,Role> offered;
+    for (const auto& a:model.axes)
+        if (const auto role=D6XESweepRole(model,a); role!=Role::None) offered[a.key]=role;
+    assert((offered==std::map<string,Role>{{"lift",Role::Lift},{"blade_mount.tilt",Role::Tilt}}));
+    assert(Implement(model,*std::find_if(model.axes.begin(),model.axes.end(),
+        [](const Axis& axis){return axis.key=="lift";}))==Role::Lift);
+    const auto nothing=[](const Model& m) {
+        return std::none_of(m.axes.begin(),m.axes.end(),[&](const Axis& a){
+            return D6XESweepRole(m,a)!=Role::None;
+        });
+    };
+    auto bad=model;bad.joints["blade_mount"].parent="hull";
+    assert(nothing(bad));
+    bad=model;bad.joints["backup"]=bad.joints.at("blade_mount");
+    assert(nothing(bad));
+    bad=model;bad.ambiguous.insert("push_frame");
+    assert(nothing(bad));
+    bad=model;bad.revision+="changed";
+    assert(nothing(bad));
+    bad=model;bad.id="cat_d6xe_lgp";
+    assert(nothing(bad));
+    bad=model;bad.leverForJoint["lift"]="ripper";
+    assert(nothing(bad));
+    bad=model;bad.leverForJoint["blade_mount.tilt"]="blade_pitch";
+    assert(nothing(bad));
+}
+
+
 int main(int argc,char** argv) {
     using namespace vehicle_catalog;
+    D6XEAxes(D6XEFixtureModel());
+    std::cout<<"PASS D6XE exact-revision lift and tilt, manual angle/pitch and ambiguous linkage refusal\n";
+    if (argc==3 && std::string_view(argv[1])=="--d6xe") {
+        const auto collection=Scan("8bc760ee0dcf",{argv[2]},[](const string& path) {
+            std::ifstream input(path,std::ios::binary);
+            return string(std::istreambuf_iterator<char>(input),{});
+        });
+        const auto exact=collection.Match("cat_d6xe","12-7268123333846727397");
+        assert(exact && exact->source=="workshop" && exact->capability.mode==grade_profile::Mode::Full);
+        auto model=exact->model;
+        model.attachment="none";
+        D6XEAxes(model);
+        assert(model.Find("ripper_lift") && vehicle_presets::D6XESweepRole(model,*model.Find("ripper_lift"))==Role::None);
+        std::cout<<"PASS installed Workshop 3855290306 definition and step-byte identity, no files written\n";
+        return 0;
+    }
     const string workshop="account/workshop-mods/25",manual="account/mods/test";
     const string manifest="format = 2\nversion=1\n[[item]]\nid=\"dozer\"\nfile=\"machine.toml\"\n";
     std::map<string,string> files{

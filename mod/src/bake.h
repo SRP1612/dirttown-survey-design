@@ -33,7 +33,35 @@
 
 namespace bake {
 
-struct Pt { double x = 0, z = 0, y = 0; int pair = 0; bool left = true; };
+struct Pt { double x = 0, z = 0, y = 0; int pair = 0; bool left = true; bool mid = false; };   // mid: on the crown
+// stakes per station: both edges, and the crown between them on a crowned road (road_strip.h)
+inline size_t Rows(const std::vector<Pt>& p) { return p.size() > 2 && p[2].mid ? 3 : 2; }
+// a triangle from one edge to the other of a crowned road: it would cut the crown off
+inline bool OverCrown(const Pt& a, const Pt& b, const Pt& c) {
+    bool left = false, right = false;
+    for (const Pt* p : {&a, &b, &c}) if (!p->mid) (p->left ? left : right) = true;
+    return left && right;
+}
+// A complete span has two triangles in EACH lane. Four on the same
+// side of a crown cannot stand in for missing coverage on the other.
+struct SpanCoverage {
+    size_t lanes;
+    std::vector<unsigned> halves;
+    explicit SpanCoverage(const std::vector<Pt>& points) : lanes(Rows(points)-1) {
+        const size_t rows=lanes+1;
+        if (points.size()>=2*rows && points.size()%rows==0)
+            halves.resize((points.size()/rows-1)*lanes);
+    }
+    bool Add(int span, const Pt& a, const Pt& b, const Pt& c) {
+        if (span<0 || size_t(span)>=halves.size()/lanes) return false;
+        if (lanes==2 && OverCrown(a,b,c)) return false;
+        const size_t lane=lanes==2 && (!a.mid ? a.left : !b.mid ? b.left : c.left);
+        return ++halves[span*lanes+lane]<=2;
+    }
+    bool Complete() const {
+        return !halves.empty() && std::all_of(halves.begin(),halves.end(),[](unsigned n){return n==2;});
+    }
+};
 struct Options {
     double width = 6;             // road width W, m
     double gap = 0.5;             // the game's least distance between any two sticks
@@ -67,12 +95,47 @@ inline bool EdgePair(const bank::Surface& s, double st, double half, bank::Edge*
         tx /= l; tz /= l;
         const double c = std::max(tx * a.tx + tz * a.tz, 1.0 / 3);          // mitre, at most 3 x
         const double left = sides.Left(), right = sides.Right(), ml = left / c, mr = right / c;
-        const double q = bank::Cross(s, st), x = b.ax, z = b.az, y = (L->y + R->y) * 0.5 - q * sides.shift;
-        L->x = x - tz * ml; L->z = z + tx * ml; L->y = y + q * left;
-        R->x = x + tz * mr; R->z = z - tx * mr; R->y = y - q * right;
+        const double q = bank::Cross(s, st), x = b.ax, z = b.az;
+        const bank::Lanes lanes = s.Ridge() ? bank::LanesAt(s, st) : bank::Lanes{q, q};
+        const double y = s.Ridge() ? L->y - lanes.left * left : (L->y + R->y) * 0.5 - q * sides.shift;
+        L->x = x - tz * ml; L->z = z + tx * ml; L->y = y + lanes.left * left;
+        R->x = x + tz * mr; R->z = z - tx * mr; R->y = y - lanes.right * right;
         break;
     }
     return true;
+}
+
+// where a crowned road's lanes start and stop rolling, apart from the bank's own stations
+template<class Add>
+void CrownStations(const bank::Surface& s, Add add) {
+    if (!(s.crown > 0)) return;
+    for (const auto& c : s.cv) {
+        const double runout = bank::CrownRunout(c, s.crown);
+        if (!(runout > 0)) continue;
+        add(c.sLevelIn - runout); add(c.sLevelOut + runout);
+        if (c.e > s.crown) {                                 // the outside lane reaches the crown's slope: one plane from here
+            const double one = c.len * s.crown / c.e;
+            add(c.sLevelIn + one); add(c.sLevelOut - one);
+        }
+    }
+}
+
+// Sample both easing ramps independently, including the exact ends.
+// Limit the change in edge separation per quad, including tapered widths.
+template<class Add>
+void FallStations(const bank::Surface& s,double width,Add add) {
+    for (const auto& f:s.falls) {
+        add(f.start); add(f.end);
+        auto ramp=[&](double a,double b) {
+            if (b<=a) return;
+            const auto u=bank::LanesAt(s,a),v=bank::LanesAt(s,b);
+            const double w=std::max({width,bank::WidthAt(s,a,width),bank::WidthAt(s,b,width)});
+            const double change=std::max(std::abs(v.left-u.left),std::abs(v.right-u.right));
+            const int n=std::clamp(int(std::ceil(1.5*w*change/.035)),4,512);
+            for (int i=0;i<=n;++i) add(std::lerp(a,b,double(i)/n));
+        };
+        ramp(f.start,f.start+f.easeIn); ramp(f.end-f.easeOut,f.end);
+    }
 }
 
 // Chord error along each half of a parabolic grade transition <= 4 mm.
@@ -99,13 +162,16 @@ inline std::vector<double> Stations(const bank::Surface& s, double W, double lo,
         add(cv.sPC, true); add(cv.sPT, true);
         if (cv.e > 0) { add(cv.sLevelIn, true); add(cv.sFullIn, true); add(cv.sFullOut, true); add(cv.sLevelOut, true); }
     }
+    FallStations(s,W,[&](double st){add(st,true);});
+    CrownStations(s, [&](double st) { add(st, true); });
     if (!GradeStations(s, add)) return {};
     std::vector<double> crit;
     for (auto& x : c) crit.push_back(x.st);
     std::sort(crit.begin(), crit.end());
     for (auto& cv : s.cv) {                                   // each curve and its run-offs: evenly between critical stations
         const bool banked = cv.e > 0;
-        const double a = std::max(lo, banked ? std::min(cv.sLevelIn, cv.sPC) : cv.sPC), b = std::min(hi, banked ? std::max(cv.sLevelOut, cv.sPT) : cv.sPT);
+        const double runout = s.crown > 0 ? bank::CrownRunout(cv, s.crown) : 0;
+        const double a = std::max(lo, banked ? std::min(cv.sLevelIn - runout, cv.sPC) : cv.sPC), b = std::min(hi, banked ? std::max(cv.sLevelOut + runout, cv.sPT) : cv.sPT);
         if (!(b > a)) continue;
         const double width = std::max(bank::WidthAt(s, cv.sPC, W), bank::WidthAt(s, cv.sPT, W));
         const double base = std::min({width, std::sqrt(0.4 * std::max(cv.R, 0.1)), 5.0});
@@ -118,7 +184,10 @@ inline std::vector<double> Stations(const bank::Surface& s, double W, double lo,
                 double rate = 0;                              // how fast the bank twists over the next stretch
                 for (int k = 0; k <= 4; k++) {
                     const double u = std::min(v, st + base * k / 4.0);
-                    rate = std::max(rate, std::fabs(bank::Cross(s, u + 0.05) - bank::Cross(s, u - 0.05)) / 0.1);
+                    if (s.Ridge()) {
+                        const auto p = bank::LanesAt(s, u - 0.05), q = bank::LanesAt(s, u + 0.05);
+                        rate = std::max({rate, std::fabs(q.left - p.left) / 0.1, std::fabs(q.right - p.right) / 0.1});
+                    } else rate = std::max(rate, std::fabs(bank::Cross(s, u + 0.05) - bank::Cross(s, u - 0.05)) / 0.1);
                 }
                 double n = base;
                 if (rate > 1e-9) n = std::min(n, 0.036 / (width * rate));
@@ -155,6 +224,8 @@ inline Result Bake(const bank::Surface& s, const Options& o) {
     Result r;
     const double W = o.width;
     if (s.el.empty()) { r.why = "no road"; return r; }
+    if (!s.falls.empty()) { r.why="Leg crossfall needs a fitted strip"; return r; }
+    if (s.Ridge()) { r.why = "a crowned road needs a strip"; return r; }   // edges alone would plant it flat
     const double lo = std::max(0.0, o.lo), hi = o.hi < 0 ? s.total : std::min(o.hi, s.total);
     if (!(hi > lo)) { r.why = "no road"; return r; }
     double minWidth = std::min(bank::WidthAt(s, lo, W), bank::WidthAt(s, hi, W));
@@ -253,7 +324,11 @@ struct Check {
     int high = 0;                 // on the road, off bank::Height at the centroid by more than tol
     double worst = 0;             // the largest height difference at a road triangle's centroid, m
 };
-inline Check Verify(const bank::Surface& s, const std::vector<Pt>& p, const Tin& t, double W, double tol = 0.02, double lo = 0, double hi = -1) {
+// raised (rough_bake.h): stakes moved up one 2 cm mark to clear the finish. A triangle with one may stand 3 cm high,
+// the usual rounding plus that mark. The limit below the design and every other triangle keep `tol`.
+constexpr double kRaised = 0.03;
+inline Check Verify(const bank::Surface& s, const std::vector<Pt>& p, const Tin& t, double W, double tol = 0.02, double lo = 0, double hi = -1,
+                    const std::vector<bool>* raised = nullptr) {
     Check c;
     if (hi < 0) hi = s.total;
     for (auto& a : t.tri) {
@@ -271,7 +346,8 @@ inline Check Verify(const bank::Surface& s, const std::vector<Pt>& p, const Tin&
         double h = 0;
         if (!bank::Height(s, cx, cz, &h)) { c.high++; continue; }
         c.worst = std::max(c.worst, std::fabs(h - cy));
-        if (std::fabs(h - cy) > tol) c.high++;
+        const bool up = raised && ((*raised)[a[0]] || (*raised)[a[1]] || (*raised)[a[2]]);
+        if (h - cy > tol || cy - h > (up ? std::max(tol, kRaised) : tol)) c.high++;
     }
     char w[160] = "";
     if (!t.oneLoop) snprintf(w, sizeof w, "the pad's outline would not be one loop (the game would clear it)");

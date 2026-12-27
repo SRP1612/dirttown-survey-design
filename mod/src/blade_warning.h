@@ -73,9 +73,10 @@ inline Rig DeclaredRig(const calibration::Model& m) {
 enum class Limit { None, Lift, Tilt };
 struct Reading {
     uint64_t since=0,settleUntil=0;
-    trial::Errors errors{};
+    trial::Errors errors{};   // from the design under the centre and each tip
+    trial::CrownLine line{};  // how far above it S&D holds them across a crown
     float tolerance=0;
-    float error=0; // signed error at the largest deviation
+    float error=0; // signed error at the largest deviation from that line
     bool tip=false;
     Limit limit=Limit::None;
     Travel travel{};
@@ -94,24 +95,27 @@ struct Monitor {
     uint64_t progress=0,since=0;
     void Lost() { initial=false; since=0; latest.store({}); }
     void Update(uint64_t start,uint64_t now,const trial::Errors& err,float tolerance,
-                const Rig& rig,Travel travel) {
+                const Rig& rig,Travel travel,const trial::CrownLine& line={}) {
         Reading r{};
         r.errors=err;
+        r.line=line;
         r.tolerance=tolerance;
         r.travel=travel;
-        float tip=std::abs(err.plus)>=std::abs(err.minus) ? err.plus : err.minus;
-        r.tip=std::abs(tip)>std::abs(err.centre);
-        r.error=r.tip ? tip : err.centre;
+        // Judge the blade by the line it was told to follow.
+        const auto off=line.From(err);
+        float tip=std::abs(off.plus)>=std::abs(off.minus) ? off.plus : off.minus;
+        r.tip=std::abs(tip)>std::abs(off.centre);
+        r.error=r.tip ? tip : off.centre;
         if (std::abs(r.error)<=tolerance) {
             initial=false; since=0; latest.store(r); return;
         }
         if (!since) { since=now; best=r.error; progress=now; }
         r.since=since;
         if (travel.measured && rig.Valid()) {
-            if (std::abs(err.centre)>tolerance && rig.lift.Against(travel.lift,-err.centre))
+            if (std::abs(off.centre)>tolerance && rig.lift.Against(travel.lift,-off.centre))
                 r.limit=Limit::Lift;
-            else if (std::abs(tip)>tolerance && std::abs(err.plus-err.minus)>.01f &&
-                     rig.tilt.Against(travel.tilt,err.plus-err.minus))
+            else if (std::abs(tip)>tolerance && std::abs(off.plus-off.minus)>.01f &&
+                     rig.tilt.Against(travel.tilt,off.plus-off.minus))
                 r.limit=Limit::Tilt;
         }
         // The normal 250 ms timer runs throughout. Allow only the initial
@@ -119,7 +123,7 @@ struct Monitor {
         // Never mask an overcut, a growing error, a measured stop or a retry.
         if (initial) {
             if (now<start || now-start>=1000 || now-progress>=250 || r.error>best+.01f ||
-                std::min({err.centre,err.plus,err.minus}) < -tolerance ||
+                std::min({off.centre,off.plus,off.minus}) < -tolerance ||
                 r.limit!=Limit::None || r.error<0) initial=false;
             else {
                 if (r.error<=best-.005f) { best=r.error; progress=now; }

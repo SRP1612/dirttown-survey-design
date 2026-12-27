@@ -1,6 +1,7 @@
 // Exercise the mod's real edit, snapshot and reset paths with a local array of sticks.
 // No game or loader process. The caller supplies an isolated evidence directory.
 #include <windows.h>
+#define SD_PANEL_FIXTURE
 // The fixture supplies key presses and shiftAtPoll explicitly. A real modifier
 // held while these tests run must not suppress a simulated edit.
 static int fixtureHeld = 0;
@@ -15,7 +16,38 @@ static HWND FixtureWindow() { return fixtureFocus; }
 #undef GetAsyncKeyState
 #undef GetFocus
 #undef GetForegroundWindow
+#include "d6xe_fixture.h"
 
+// Inspect the actual item rectangles and glyphs submitted by the panels.
+static std::map<std::string_view,ImRect> panelItems;
+static void ObservePanelItem(std::string_view action,const ImRect& rect) { panelItems[action]=rect; }
+// Find the submitted child by its label, independent of tab IDs and child order.
+static ImGuiWindow* PanelChild(const ImGuiWindow* parent,std::string_view label) {
+    if (parent) for (auto* child:parent->DC.ChildWindows)
+        if (child->Active && std::string_view(child->Name).find(label)!=std::string_view::npos) return child;
+    return nullptr;
+}
+static bool PanelText(ImGuiWindow* window,const char* text,ImU32 color=0) {
+    // Compare UVs and relative glyph positions with an unbroken reference.
+    auto* ref=ImGui::GetForegroundDrawList();
+    const int first=ref->VtxBuffer.Size;
+    ref->AddText({0,0},IM_COL32_WHITE,text);
+    const int n=ref->VtxBuffer.Size-first;
+    const auto& actual=window->DrawList->VtxBuffer;
+    for (int i=0;n && i+n<=actual.Size;i++) {
+        const auto origin=actual[i].pos, base=ref->VtxBuffer[first].pos;
+        int j=0;
+        for (;j<n;j++) {
+            const auto& a=actual[i+j]; const auto& b=ref->VtxBuffer[first+j];
+            if (a.uv.x!=b.uv.x || a.uv.y!=b.uv.y || (color && a.col!=color) ||
+                !window->InnerClipRect.Contains(a.pos) ||
+                fabsf((a.pos.x-origin.x)-(b.pos.x-base.x))>1 ||
+                fabsf((a.pos.y-origin.y)-(b.pos.y-base.y))>1) break;
+        }
+        if (j==n) return true;
+    }
+    return false;
+}
 static void IgnoreLog(const char*, const char*, ...) {}
 #define REQUIRE(expr) do { if (!(expr)) { printf("FAIL %d: %s\n", __LINE__, #expr); return 1; } } while (0)
 #ifdef SURVEY_CREW_LAB
@@ -660,6 +692,108 @@ static bool FixtureSplitEdit(void*, const void* raw) {
     }
     return false;
 }
+// DT-0364. Activate the actual conversion buttons against the simulated native
+// editor. The summary and the number of stakes stay the same across both edits.
+static int TestConversionReview(const std::vector<selection::StickRef>& picks, const stake::Stick& target) {
+    auto* old = ImGui::GetCurrentContext();
+    ImGui::SetCurrentContext(ImGui::CreateContext());
+    auto& io = ImGui::GetIO();
+    io.IniFilename = nullptr; io.DisplaySize = {1200,900};
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+    mapview::MapInput in;
+    in.design = &g_design;
+    in.projectFeatures = &g_editor.project.features;
+    in.previewPlant = [](const auto& refs, std::string& preview) {
+        stake_convert::Plan plan;
+        return PlanProjectElements(refs, plan, preview);
+    };
+    g_map.convertPicks = picks;
+    auto frame = [&] {
+        g_map.events.clear();
+        ImGui::NewFrame();
+        ImGui::SetNextWindowSize({900,750});
+        ImGui::Begin("Conversion");
+        mapview::DrawStakeConvert(g_map, in, ImGui::GetContentRegionAvail().x);
+        ImGui::End();
+        ImGui::EndFrame();
+        for (const auto& event : g_map.events) MapEdit(event);
+    };
+    frame();
+    auto* window = ImGui::FindWindowByName("Conversion");
+    REQUIRE(window);
+    auto press = [&](const char* label) {
+        ImGui::ActivateItemByID(window->GetID(label));
+        frame();
+    };
+    const auto initial = target.mark;
+    for (bool undo : {false,true}) {
+        press("Plant 2 in game##plantElements");
+        REQUIRE(g_map.convertConfirmUntil && g_map.events.empty());
+        if (undo) MapEdit(mapview::MapEvent{mapview::MapEvent::Undo});
+        else EditKeys(false, nullptr, 1); // raise the selected stake
+        REQUIRE(undo ? target.mark == initial : target.mark > initial);
+        const auto height = target.mark;
+        const int calls = splitCalls;
+        press("Confirm plant##plantElements");
+        REQUIRE(g_map.events.size()==1 && g_map.events.front().kind==mapview::MapEvent::PlantProjectElements);
+        REQUIRE(!g_importBusy && splitCalls==calls && target.mark==height && StickCount(0)==3 && !StickCount(2));
+        REQUIRE(g_undo.Size()==(undo ? 0 : 1) && g_redo.Size()==(undo ? 1 : 0));
+        frame();
+    }
+    g_map.convertPicks.clear();
+    g_redo.Clear();
+    ImGui::DestroyContext();
+    ImGui::SetCurrentContext(old);
+    return 0;
+}
+
+static int TestFileImportReview(MLApi& api, const std::string& root, const stake::Stick& target) {
+    static std::string folder;
+    folder = root + "\\replacement preview";
+    const auto setting = api.Setting;
+    api.Setting = [](const char*, const char* key, char* out, int n) {
+        return !strcmp(key,"output folder") ? snprintf(out,n,"%s",folder.c_str()) : 0;
+    };
+    REQUIRE(EnsureOutputFolders());
+    stake::Share incoming;
+    incoming.sticks = {{0,true,0,60,10},{0,true,10,60,10}};
+    const auto path = ImportDir()+"\\replacement.dtdesign";
+    PutFile(path,stake::ShareText(incoming),false);
+    using E = mapview::MapEvent;
+    E scan{E::ImportScan};
+    scan.area = 0;
+    MapEdit(scan);
+    REQUIRE(g_impPaths.size()==1 && g_impPaths.front()==path);
+    const auto initial = target.mark;
+    for (bool shortcut : {false,true}) {
+        auto press = [&] {
+            if (shortcut) ImportKey();
+            else MapEdit(E{E::Import,0});
+        };
+        press();
+        REQUIRE(g_impArm && !g_importBusy);
+        if (shortcut) MapEdit(E{E::Undo});
+        else EditKeys(false, nullptr, 1);
+        REQUIRE(shortcut ? target.mark==initial : target.mark>initial);
+        const auto height = target.mark;
+        const int calls = splitCalls;
+        press();
+        REQUIRE(!g_impArm && !g_importBusy && splitCalls==calls && target.mark==height && StickCount(0)==3);
+        REQUIRE(g_undo.Size()==(shortcut ? 0 : 1) && g_redo.Size()==(shortcut ? 1 : 0));
+    }
+    ImportKey();
+    REQUIRE(g_impArm && !g_importBusy);
+    ImportKey();
+    REQUIRE(!g_impArm && g_importBusy);
+    StepImport();
+    REQUIRE(!g_importBusy && StickCount(0)==2 && g_undo.Size()==1);
+    Undo();
+    REQUIRE(StickCount(0)==3 && g_undo.Empty());
+    api.Setting = setting;
+    g_impList.clear(); g_impPaths.clear();
+    return 0;
+}
+
 // A keyboard edit can precede radial release in the same frame. Read the
 // selected native stake again for each height step and for Level.
 static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
@@ -1433,6 +1567,168 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
             REQUIRE(!g_importBusy && StickCount(1)>0 && g_undo.Size()==1);
             Undo();
             REQUIRE(!StickCount(1) && !StickCount(2) && g_undo.Empty());
+            // DT-0425. A switchback far below 256 stakes, where one colour would join its legs.
+            {
+                const Area original[]={areas[3],areas[4],areas[5]};
+                static stake::Stick more[3][256];
+                for (int c=0;c<3;++c)
+                    areas[3+c]={1,1,uintptr_t(more[c]),uintptr_t(more[c]),uintptr_t(more[c]+256)};
+                auto empty=[&]{ return !StickCount(1) && !StickCount(2) && !StickCount(3) && !StickCount(4) && !StickCount(5); };
+                auto finish=[&]{ for (int i=0;i<12 && g_importBusy;++i) StepImport(); };
+                auto switchback=[&](int legs) {
+                    pad.pts.clear();
+                    for (int i=0;i<legs;++i) for (double t : {0.,.5,1.}) {
+                        const uint32_t id=uint32_t(pad.pts.size()+1);
+                        pad.pts.push_back({100+(i%2 ? 120-120*t : 120*t),200+i*14.,10+.5*(i+.8*t),int(id),id});
+                    }
+                };
+                auto all=[&](mapview::MapEvent& e) {
+                    e.refs.clear();
+                    for (const auto& q : pad.pts) e.refs.push_back({pad.area,q.id});
+                };
+                g_design.f={g_design.f.front()};
+                mapview::MapEvent links{mapview::MapEvent::PreviewSelectedBake};
+                links.elementId=pad.elementId;
+                mapview::MapEvent whole{mapview::MapEvent::PreviewGameBake};
+                whole.elementId=pad.elementId;
+
+                // Copied points: Blue to Black in road order.
+                switchback(4); all(links);
+                const auto source=independent::Encode(g_editor.project);
+                g_lockedColours=0xe0;            // Purple, Pink and Cyan are locked: four are free
+                g_independent=true;
+                PreviewGameBake(links);
+                REQUIRE(g_map.gameBake && g_map.gameBake->road && g_map.gameBake->autoDivide && g_map.gameBake->parts.size()==4);
+                REQUIRE(g_map.gameBake->pts.size()==18 && empty() && !g_importBusy && g_undo.Empty());
+                for (int c=0;c<4;++c) REQUIRE(g_map.gameBake->parts[c].colour==c+1);
+                const auto shown=*g_map.gameBake;
+                // A colour locked after the preview stops the confirmation.
+                g_independent=false;
+                g_lockedColours=0xf0;
+                ConfirmNativeBake(pad.elementId,1);
+                REQUIRE(!g_importBusy && empty() && g_undo.Empty());
+                // Three free colours for four sections.
+                g_independent=true; g_map.gameBake.reset();
+                PreviewGameBake(links);
+                REQUIRE(!g_map.gameBake && empty() && !g_importBusy);
+                REQUIRE(g_map.bakeError.find("Need at least 4 empty, unlocked colours. Available: 3.")!=std::string::npos);
+                g_lockedColours=0xe0;
+                g_map.gameBake=shown;
+                g_independent=false;
+                ConfirmNativeBake(pad.elementId,1);
+                REQUIRE(g_importBusy);
+                finish();
+                REQUIRE(!g_importBusy && g_undo.Size()==1 && strstr(g_hud.msg,"4 road colours"));
+                size_t at=0;
+                for (int c=1;c<=4;++c) {
+                    REQUIRE(areas[c].mode==1);
+                    std::vector<stake::P> planted;
+                    const auto* s=reinterpret_cast<const stake::Stick*>(areas[c].b);
+                    for (int i=0;i<StickCount(c);++i,++at) {
+                        REQUIRE(s[i].x==float(shown.pts[at].x) && s[i].z==float(shown.pts[at].z));
+                        planted.push_back({s[i].x,s[i].z,s[i].mark});
+                    }
+                    REQUIRE(at==shown.parts[c-1].end && stake::GameKeepsOrder(planted));   // no shortcut between legs
+                }
+                Undo();
+                REQUIRE(empty() && StickCount(0)==3 && g_undo.Empty() && independent::Encode(g_editor.project)==source);
+
+                // The whole road as pads. The plain bake splits by itself.
+                g_lockedColours=0;
+                g_independent=true;
+                PreviewGameBake(whole);
+                REQUIRE(g_map.gameBake && !g_map.gameBake->road && g_map.gameBake->autoDivide && g_map.gameBake->parts.size()==5);
+                g_map.gameBake.reset();
+                g_lockedColours=0xe0;
+                PreviewGameBake(whole);
+                REQUIRE(!g_map.gameBake && empty() && g_map.bakeError.find("Need at least 5 empty, unlocked colours. Available: 4.")!=std::string::npos);
+                // Combined project path. Preview and rejection leave the
+                // authored crown and the live original completely untouched.
+                pad.crown=2;
+                const auto crownedSource=independent::Encode(g_editor.project);
+                const auto liveBefore=pool[0][1];
+                g_lockedColours=0;
+                PreviewGameBake(whole);
+                REQUIRE(g_map.gameBake && g_map.gameBake->autoDivide && !g_map.gameBake->road);
+                const auto crowned=*g_map.gameBake;
+                REQUIRE(crowned.parts.size()>1 && crowned.parts.size()<=5 && empty());
+                REQUIRE(crowned.warning.find("overlap at joins")!=std::string::npos);
+                size_t start=0;
+                for (const auto& part:crowned.parts) {
+                    REQUIRE(part.end>start && (part.end-start)%3==0 && part.end-start<=255);
+                    start=part.end;
+                }
+                REQUIRE(start==crowned.pts.size());
+                g_lockedColours=0xfe;
+                PreviewGameBake(whole);
+                REQUIRE(!g_map.gameBake && !g_importBusy && empty() && g_undo.Empty());
+                REQUIRE(independent::Encode(g_editor.project)==crownedSource);
+                g_lockedColours=0; PreviewGameBake(whole);
+                REQUIRE(g_map.gameBake && SameBake(crowned,*g_map.gameBake));
+                g_independent=false;
+                ConfirmNativeBake(pad.elementId,1);
+                REQUIRE(g_importBusy);
+                finish();
+                REQUIRE(!g_importBusy && g_undo.Size()==1);
+                size_t plantedCount=0;
+                for (const auto& part:crowned.parts) {
+                    REQUIRE(!areas[part.colour].mode);
+                    plantedCount+=StickCount(part.colour);
+                    REQUIRE(plantedCount==part.end);
+                }
+                Undo();
+                REQUIRE(empty() && StickCount(0)==3 && g_undo.Empty() && !memcmp(&liveBefore,&pool[0][1],sizeof liveBefore));
+                REQUIRE(independent::Encode(g_editor.project)==crownedSource);
+                pad.crown=0;
+                g_independent=true;
+                // More sections than an automatic split allows.
+                g_lockedColours=0;
+                switchback(6); all(links);
+                for (const auto* e : {&links,&whole}) {
+                    PreviewGameBake(*e);
+                    REQUIRE(!g_map.gameBake && empty() && !g_importBusy && g_undo.Empty());
+                    REQUIRE(g_map.bakeError.find("Automatic splits use up to 5. Available: 7.")!=std::string::npos);
+                }
+                // One colour is still enough for a gentle road.
+                pad.pts={{100,200,10,1,1},{140,205,10,2,2},{180,225,10,3,3},{200,260,10,4,4}};
+                all(links);
+                PreviewGameBake(links);
+                REQUIRE(g_map.gameBake && !g_map.gameBake->autoDivide && g_map.gameBake->parts.empty() && g_map.gameBake->pts.size()==4);
+                g_map.gameBake.reset();
+
+                // The same switchback already drawn in Game stakes.
+                switchback(4);
+                g_independent=false;
+                road.pts=pad.pts;
+                g_design.f={road};
+                g_align={align::Build(road,0,[](const stake::P&){return 10.;},5)};
+                g_bank={bank::Make(g_align.front(),0,20)};
+                BakeRoad(0,&hostBake);
+                REQUIRE(g_map.gameBake && g_map.gameBake->nativeBake && g_map.gameBake->parts.size()==5 && empty());
+                const auto pads=*g_map.gameBake;
+                g_map.gameBake.reset();
+                BakeRoad(0,&pads,1);
+                REQUIRE(g_importBusy);
+                finish();
+                REQUIRE(!g_importBusy && g_undo.Size()==1 && !areas[1].mode && !areas[5].mode && StickCount(5)>0);
+                Undo();
+                REQUIRE(empty() && StickCount(0)==3 && g_undo.Empty());
+                g_lockedColours=0xe0;
+                BakeRoad(0,&hostBake);
+                REQUIRE(!g_map.gameBake && empty() && g_map.bakeError.find("Available: 4.")!=std::string::npos);
+                g_lockedColours=0xfe; // keep the source editable, lock every destination
+                g_map.ClearBakeFault();
+                const auto beforeRefusal=DesignSig();
+                BakeRoad(0,&hostBake);
+                REQUIRE(g_map.bakeError.find("Need at least 5 empty, unlocked colours. Available: 0.")!=std::string::npos);
+                REQUIRE(!g_map.gameBake && !g_importBusy && empty() && StickCount(0)==3 && g_undo.Empty());
+                REQUIRE(DesignSig()==beforeRefusal);
+                g_lockedColours=0;
+                g_map.ClearBakeFault();
+                for (int c=1;c<6;++c) g_roadBakes[c]={};
+                for (int c=0;c<3;++c) areas[3+c]=original[c];
+                puts("PASS switchback split, four road colours, five pads, refusals, confirm and undo");
+            }
             pad=savedPad;
             areas[2]=originalSecond;
             puts("PASS multi-colour road preview, lock change, interruption, host and project planting, grouped undo");
@@ -1535,6 +1831,7 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
             const uint32_t roadId = road.elementId;
             mapview::MapEvent plant{mapview::MapEvent::PlantProjectElements};
             plant.refs = {{2,roadId},{0,padId}};
+            REQUIRE(reset() && TestConversionReview(plant.refs,pool[0][1])==0);
             // The first click is read-only. A stale preview cannot replace existing colours.
             stake_convert::Plan preview;
             REQUIRE(PlanProjectElements(plant.refs, preview, plant.value));
@@ -1544,6 +1841,33 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
             stale.value.clear();
             MapEdit(stale);
             REQUIRE(!g_importBusy && StickCount(0)==3 && StickCount(2)==0 && g_undo.Empty());
+            // Identical picks, count and notes cannot authorize new project geometry.
+            REQUIRE(reset() && PlanProjectElements(plant.refs, preview, plant.value));
+            auto& sourceHeight = g_editor.project.features.back().pts.front().y;
+            const double reviewedHeight = sourceHeight;
+            sourceHeight += .5;
+            MapEdit(plant);
+            REQUIRE(!g_importBusy && !splitCalls && g_undo.Empty() && strstr(g_hud.msg,"plan changed"));
+            sourceHeight = reviewedHeight;
+            REQUIRE(reset() && PlanProjectElements(plant.refs, preview, plant.value));
+            const auto previousSave = g_atSave;
+            g_atSave += "-renamed";
+            MapEdit(plant);
+            REQUIRE(!g_importBusy && !splitCalls && g_undo.Empty() && strstr(g_hud.msg,"site or save changed"));
+            g_atSave = previousSave;
+            // An empty destination fills after preview. Refuse the entire set,
+            // even though the other colour and the project have not changed.
+            REQUIRE(reset() && PlanProjectElements(plant.refs, preview, plant.value));
+            pool[2][0] = {80,80,10,10,0,1};
+            areas[2].e = uintptr_t(pool[2]+1); areas[2].next = 2;
+            MapEdit(plant);
+            REQUIRE(!g_importBusy && !splitCalls && StickCount(0)==3 && StickCount(2)==1 && g_undo.Empty());
+            REQUIRE(reset() && PlanProjectElements(plant.refs, preview, plant.value));
+            pool[0][0].x += 1;
+            MapEdit(plant);
+            REQUIRE(!g_importBusy && !splitCalls && pool[0][0].x==1 && g_undo.Empty());
+            REQUIRE(reset() && PlanProjectElements(plant.refs, preview, plant.value));
+            areas[3].mode = 0; // an unrelated change cannot invalidate either destination
             MapEdit(plant);
             REQUIRE(g_importBusy); StepImport();
             REQUIRE(!g_importBusy && StickCount(0)==4 && StickCount(2)==3 && areas[0].mode==0 && areas[2].mode==1 && g_undo.Size()==1);
@@ -1565,6 +1889,7 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
             REQUIRE(!g_importBusy && StickCount(2)==0 && StickCount(3)==0);
             g_editor.project.features.pop_back();
         }
+        REQUIRE(reset() && TestFileImportReview(api,root,pool[0][1])==0);
         g_map.edit = false; g_mapOpen = false;
         g_editor.undo.resize(5); g_editor.redo.resize(4);
         g_editor.undo.back().nextId = 77;
@@ -1861,6 +2186,95 @@ static int TestPlantReadback() {
     Undo(); REQUIRE(StickCount(1)==1 && pool[1][0].id==2);
     plantFault = PlantFault::None; plantFaultAt = 0; g_imp = {}; gfn::g_edit = nullptr; splitAreas = nullptr;
     g_undo.Clear(); g_redo.Clear(); g_live = false; g_liveSig = g_areas = g_stickSearchAt = 0; g_design = {};
+    return 0;
+}
+// S&D roads have a surface even with two points. Check the actual heights before, during and after crown.
+static int TestRoadCrown() {
+    const bool independent = g_independent, curves = g_curves, bankPercent = readout::bankPercent;
+    const double oldWidth = g_roadWidth, oldHalf = g_roadHalf, oldCurveR = g_curveR;
+    g_independent = g_curves = true; g_editor = {};
+    g_roadWidth = 6; g_roadHalf = g_roadWidth * .5;
+    auto& road = g_editor.project.Create(0,false);
+    road.pts = {{0,0,10},{40,0,10}}; road.pts[0].id = 1; road.pts[1].id = 2; g_editor.project.nextId = 3;
+    auto refresh = [] { g_design = independent::Design(g_editor.project); RefreshGeometry(); return g_projSig; };
+    const auto level = refresh();
+    auto flat = [] {
+        if (g_bank.size()!=1 || g_bank.front().crown!=0) return false;
+        double y; std::string on;
+        for (double z : {-2., 0., 2.})
+            if (!proj::Elevation(g_proj,20,z,g_roadHalf,&y,&on) || std::fabs(y-10)>1e-9) return false;
+        return true;
+    };
+    REQUIRE(flat());
+    g_editor.project.features[0].crown = 2;
+    REQUIRE(refresh() != level && g_bank.size() == 1 && std::fabs(g_bank.front().crown-.02)<1e-9);
+    double y = 0; std::string on;
+    REQUIRE(proj::Elevation(g_proj,20,2,g_roadHalf,&y,&on) && std::fabs(y-9.96) < 1e-9);
+    REQUIRE(proj::Elevation(g_proj,20,-2,g_roadHalf,&y,&on) && std::fabs(y-9.96) < 1e-9);
+    REQUIRE(proj::Elevation(g_proj,20,0,g_roadHalf,&y,&on) && std::fabs(y-10) < 1e-9);
+    // Road curves off keeps the crown. A width on another road must not switch it on or off.
+    g_curves = false;
+    for (bool width : {false,true,false}) {
+        g_editor.project.widths.clear();
+        if (width) g_editor.project.widths[bank::RoadWidthKey(0,1,2)] = 6;
+        refresh();
+        REQUIRE(g_bank.size() == 1 && proj::Elevation(g_proj,20,2,g_roadHalf,&y,&on) && std::fabs(y-9.96) < 1e-9);
+    }
+    g_curves = true; refresh();
+    mapview::MapEvent request{mapview::MapEvent::PreviewGameBake}, copy;
+    request.elementId = g_editor.project.features[0].elementId;
+    REQUIRE(PrepareProjectBake(request,copy) && copy.pts.size() == 6 && copy.coverage.size() == 4);
+    REQUIRE(std::fabs(copy.pts[2].y-10) < 1e-6 && std::fabs(copy.pts[0].y-(10-.02*g_roadHalf)) < .011);
+    const auto finished=copy;
+    g_editor.project.features[0].rough=true;
+    const auto roughSig=refresh();
+    REQUIRE(g_bank.front().rough && !g_bank.front().Ridge());
+    REQUIRE(proj::Elevation(g_proj,20,2,g_roadHalf,&y,&on) && std::fabs(y-10)<1e-9);
+    copy={};
+    REQUIRE(PrepareProjectBake(request,copy) && copy.rough && copy.pts.size()==4 && !SameBake(finished,copy));
+    const auto roughPreview=copy;
+    g_editor.project.features[0].rough=false;
+    REQUIRE(refresh()!=roughSig && g_bank.front().Ridge());
+    copy={}; REQUIRE(PrepareProjectBake(request,copy) && SameBake(finished,copy));
+    auto stale=roughPreview; stale.rough=false;
+    REQUIRE(!SameBake(stale,roughPreview)); // even equal heights need a new review
+    g_editor.project.features[0].crown = 0;
+    REQUIRE(refresh() == level && flat());
+    stake::SetFall(g_editor.project.features[0].falls,1,2,{stake::FallMode::Right,2});
+    for (bool curvesOn:{false,true}) {
+        g_curves=curvesOn;
+        REQUIRE(refresh()!=level);
+        REQUIRE(proj::Elevation(g_proj,20,2,g_roadHalf,&y,&on) && std::fabs(y-9.96)<1e-9);
+        REQUIRE(proj::Elevation(g_proj,20,-2,g_roadHalf,&y,&on) && std::fabs(y-10.04)<1e-9);
+    }
+    copy={}; REQUIRE(PrepareProjectBake(request,copy) && copy.pts.size()==4);
+    g_editor.project.features[0].falls.clear();
+    REQUIRE(refresh()==level && flat());
+    {
+        g_curves = true; g_curveR = 15;
+        g_editor.project.features[0].pts = {{0,0,10},{40,0,10},{40,40,10}};
+        g_editor.project.features[0].pts[0].id = 1; g_editor.project.features[0].pts[1].id = 2; g_editor.project.features[0].pts[2].id = 3;
+        g_editor.project.features[0].pts[1].b = 12;
+        g_editor.project.nextId = 4;
+        refresh();
+        auto bankMsg = []() -> std::string {
+            const auto* rep = ValidationReport();
+            if (!rep) return {};
+            for (const auto& f : rep->findings) if (f.code == "bank-high") return f.message;
+            return {};
+        };
+        readout::bankPercent = false;
+        const std::string degText = bankMsg();
+        REQUIRE(degText.find("6.8\xC2\xB0") != std::string::npos && degText.find("5.7\xC2\xB0") != std::string::npos);
+        readout::bankPercent = true;
+        const std::string pctText = bankMsg();
+        REQUIRE(pctText.find("12.0%") != std::string::npos && pctText.find("10.0%") != std::string::npos);
+        readout::bankPercent = false;
+        REQUIRE(bankMsg() == degText);
+    }
+    readout::bankPercent = bankPercent; g_curveR = oldCurveR;
+    g_roadWidth = oldWidth; g_roadHalf = oldHalf;
+    g_editor = {}; g_design = {}; g_independent = independent; RefreshGeometry(); g_curves = curves;
     return 0;
 }
 static int TestDrawingRefusal() {
@@ -2407,7 +2821,7 @@ int wmain(int argc, wchar_t** argv) {
     api.KeyName = [](const char*, const char* name, char* out, int n) {
         return snprintf(out, n, "%s", !strcmp(name, "show in world") ? "Alt+O" : "none");
     };
-    REQUIRE(KeyCardBinding("show in world", nullptr, true) == "Shift+Alt+O");
+    REQUIRE(KeyCardBinding("show in world", nullptr, true) == "Alt+Shift+O");
     REQUIRE(KeyCardBinding("show map", nullptr, false) == "none");
     REQUIRE(KeyOr("loop road", "Loop road") == "Loop road");
     REQUIRE(testguide::Action(testguide::kSteps[5], CurrentKey).find("Alt+O") != std::string::npos);
@@ -3097,7 +3511,7 @@ key="I / K"
             scriptTable[0x278/8]=uintptr_t(image.data()+0x1E1F40);
             *reinterpret_cast<uintptr_t**>(g_machine)=scriptTable;
             ImGui::GetIO().DisplaySize={1600,1000};
-            wizardText(); // Let the options panel auto-size before checking its contents.
+            wizardText(); // Let the details scrollbar settle before checking the footer.
             const string options=wizardText();
             *reinterpret_cast<uintptr_t**>(g_machine)=table;
             const auto startButton=options.find("Move to all extents + record");
@@ -3106,11 +3520,164 @@ key="I / K"
                 "The tool can move as soon as you start."+IM_NEWLINE+
                 "Ground contact can lift or tip the vehicle."+IM_NEWLINE+
                 "The tool can dig or hit objects."+IM_NEWLINE+
+                "Travel stopped by soil is not saved as a limit."+IM_NEWLINE+
                 "The tool will not return to rest."+IM_NEWLINE+
                 "Esc or Ctrl+F9 stops the sweep."+IM_NEWLINE;
             REQUIRE(options.find(warning)<startButton);
             const auto trackButton=options.find("Sweep, save and track");
             REQUIRE(trackButton!=string::npos && trackButton>startButton);
+            // Synthetic K11 v11 with the four distinct axis roles and two
+            // automatic levers. Keep the simulated script away from Pose().
+            const auto originalUi=ui;
+            auto& ioPanel=ImGui::GetIO();
+            auto* zhPanel=ioPanel.Fonts->AddFontFromFileTTF("C:/Windows/Fonts/msyh.ttc",18);
+            REQUIRE(zhPanel);
+            const int languageBefore=l10n::language;
+            commands::observeItem=ObservePanelItem;
+            const auto savedEdge=edge;
+            for (int language : {0,1}) for (bool automatic : {false,true}) {
+                l10n::language=language;
+                // Start unmeasured. The preceding digger sweep left Review open,
+                // with its own notice, samples, bindings and saved axes.
+                ui={};
+                ui.machine=g_machine;
+                ui.open=ui.eligible=true;
+                REQUIRE(!ui.guidance && ui.guidance==originalUi.guidance);
+                ui.nextMountCheck=UINT64_MAX;
+                ui.review=false;
+                ui.configure=automatic;
+                std::snprintf(ui.binding,sizeof ui.binding,"Ctrl+F9");
+                vehicle_wizard::SetTracking(true,grade_profile::Mode::Full,7.4f);
+                edge.width=ui.width;
+                auto& machine=ui.model;
+                machine.id="jk_k11_giant";machine.revision="11-1034978788951196449";
+                machine.attachment="none";machine.build="8bc760ee0dcf";
+                machine.fixedBlade=true;machine.fixedWidth=7.4f;
+                machine.axes={{"lift","Blade lift","lower","raise"},
+                    {"blade_tilt","Blade tilt","right down","left down"},
+                    {"blade_angle","Blade angle","angle right","angle left"},
+                    {"blade_pitch","Blade pitch","top forward","top back"}};
+                for (auto& axis:machine.axes) {
+                    axis.low=-12;axis.high=12;
+                    machine.joints[axis.key].kind="hinge";
+                    machine.joints[axis.key].child="blade";
+                    machine.leverForJoint[axis.key]=axis.key;
+                    machine.controls.push_back({axis.key,axis.label,"axis",
+                        {{"key","Ctrl+Numpad 8 / Ctrl+Numpad 2"},{"stick","Stick 1 Axis 4"},{"pad","Left trigger / Right trigger"}}});
+                    ui.bindings[axis.key]=machine.controls.back();
+                }
+                ui.name=machine.id;
+                ui.toolName=machine.attachment;
+                ui.saved={machine.axes,ui.source};
+                auto detected=std::make_shared<vehicle_catalog::Draft>();
+                detected->model=machine;
+                detected->file.edgeBody="blade";
+                detected->file.edgeWidth=ui.width;
+                ui.detected=detected;
+                REQUIRE(vehicle_presets::Find(machine,ui.width));
+                REQUIRE(vehicle_wizard::Offered(machine,machine.axes[0],contour::Driver::Script));
+                REQUIRE(vehicle_wizard::Offered(machine,machine.axes[1],contour::Driver::Script));
+                REQUIRE(!vehicle_wizard::Offered(machine,machine.axes[2],contour::Driver::Script));
+                REQUIRE(!vehicle_wizard::Offered(machine,machine.axes[3],contour::Driver::Script));
+                if (automatic) *reinterpret_cast<uintptr_t**>(g_machine)=scriptTable;
+                const char* lang=language?"zh-CN":"en";
+                const char* page=automatic?"automatic":"manual";
+                printf("K11 calibration %s %s at %.0fx%.0f\n",lang,page,ioPanel.DisplaySize.x,ioPanel.DisplaySize.y);
+                REQUIRE(ioPanel.DisplaySize.x==1600 && ioPanel.DisplaySize.y==1000 && paper::S()==1);
+                bool stress=false;
+                auto framePanel=[&](bool inspect=false) {
+                    panelItems.clear();
+                    ImGui::NewFrame();
+                    ImGui::PushFont(language?zhPanel:nullptr,20);
+                    // Stress the manual page with extra vertical spacing too.
+                    if (stress) ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,ImVec2(ImGui::GetStyle().ItemSpacing.x,16));
+                    vehicle_wizard::Frame(true,false);
+                    auto* win=ImGui::FindWindowByName("##sd_vehicle_calibration");
+                    if (inspect) {
+                        REQUIRE(win && win->DC.ChildWindows.Size);
+                        auto* details=PanelChild(win,"##calibration_details");
+                        REQUIRE(details);
+                        printf("K11 %s %s spacing=%.1f parentMax=%.1f childMax=%.1f content=%.1f inner=%.1f\n",
+                            lang,page,ImGui::GetStyle().ItemSpacing.y,win->ScrollMax.y,details->ScrollMax.y,
+                            details->ContentSize.y,details->InnerRect.GetHeight());
+                        REQUIRE(!ui.review && ui.index==0 && ui.configure==automatic && !panelItems.contains("calibration save"));
+                        if (automatic) REQUIRE(panelItems.contains("calibration record extents") && panelItems.contains("calibration back"));
+                        else REQUIRE(panelItems.contains("calibration next") && panelItems.contains("calibration review"));
+                        REQUIRE(win->ScrollMax.y==0 && win->Scroll.y==0);
+                        if (automatic || stress) REQUIRE(win->ScrollMax.y==0 && details->ScrollMax.y>0);
+                        REQUIRE(win->Pos.y>=0 && win->Pos.y+win->Size.y<=1000);
+                        REQUIRE(win->DC.CursorMaxPos.y<=win->InnerRect.Max.y+1);
+                        for (auto name:{"calibration guidance","calibration close"}) {
+                            REQUIRE(panelItems.contains(name));
+                            const auto rect=panelItems.at(name);
+                            REQUIRE(rect.Min.y>=details->Pos.y+details->Size.y && win->InnerClipRect.Contains(rect));
+                        }
+                        REQUIRE(PanelText(details,automatic?"Park clear on a test site.":"F8 exports a game dump."));
+                        if (automatic) {
+                            REQUIRE(PanelText(details,"Esc or Ctrl+F9 stops the sweep."));
+                            for (auto word:{"Defaults","overrides","bindings."}) REQUIRE(PanelText(details,word));
+                        } else REQUIRE(PanelText(details,"manually."));
+                    }
+                    if (stress) ImGui::PopStyleVar();
+                    ImGui::PopFont();
+                    ImGui::EndFrame();
+                    return 0;
+                };
+                REQUIRE(!framePanel() && !framePanel());
+                auto* win=ImGui::FindWindowByName("##sd_vehicle_calibration");
+                REQUIRE(win && win->DC.ChildWindows.Size);
+                auto* child=PanelChild(win,"##calibration_details");
+                REQUIRE(child);
+                // The previous page may have ended at the bottom. Check both pages
+                // with the normal style before adding the manual spacing stress.
+                ImGui::SetScrollY(child,0);
+                REQUIRE(!framePanel() && !framePanel(true));
+                stress=!automatic;
+                REQUIRE(!framePanel() && !framePanel());
+                const auto pointer=child->InnerRect.GetCenter();
+                ioPanel.AddMousePosEvent(pointer.x,pointer.y);
+                REQUIRE(!framePanel());
+                ioPanel.AddMouseWheelEvent(0,100);
+                REQUIRE(!framePanel() && !framePanel(true));
+                REQUIRE(child==PanelChild(win,"##calibration_details"));
+                REQUIRE(child->Scroll.y==0);
+                const auto guidance=panelItems.at("calibration guidance"),close=panelItems.at("calibration close");
+                ioPanel.AddMouseWheelEvent(0,-100);
+                REQUIRE(!framePanel() && !framePanel());
+                REQUIRE(child->Scroll.y>0 && child->Scroll.y==child->ScrollMax.y);
+                REQUIRE(win->ScrollMax.y==0 && win->Scroll.y==0);
+                REQUIRE(panelItems.contains("calibration guidance") && panelItems.contains("calibration close"));
+                const auto last=automatic?"calibration back":"calibration review";
+                REQUIRE(panelItems.contains(last) &&
+                    (automatic?child->InnerClipRect:win->InnerClipRect).Contains(panelItems.at(last)));
+                REQUIRE(panelItems.at("calibration guidance").Min.y==guidance.Min.y && panelItems.at("calibration close").Min.y==close.Min.y);
+                if (panelItems.contains("calibration sweep and track"))
+                    REQUIRE(child->InnerClipRect.Contains(panelItems.at("calibration sweep and track")));
+                for (auto name:{"calibration guidance","calibration close"}) {
+                    const auto rect=panelItems.at(name);
+                    const auto& initial=std::string_view(name)=="calibration guidance"?guidance:close;
+                    REQUIRE(rect.Min.x==initial.Min.x && rect.Max.x==initial.Max.x && rect.Max.y==initial.Max.y);
+                    REQUIRE(win->InnerClipRect.Contains(rect) && rect.Min.y>=child->Pos.y+child->Size.y);
+                }
+                const auto button=(automatic?guidance:close).GetCenter();
+                ioPanel.AddMousePosEvent(button.x,button.y);
+                REQUIRE(!framePanel());
+                ioPanel.AddMouseButtonEvent(0,true); REQUIRE(!framePanel());
+                ioPanel.AddMouseButtonEvent(0,false); REQUIRE(!framePanel());
+                REQUIRE(!ui.open && ui.guidance==(automatic?!originalUi.guidance:originalUi.guidance));
+                printf("PASS K11 %s %s wheel, fixed footer and %s click\n",lang,page,automatic?"Guidance":"Close");
+                *reinterpret_cast<uintptr_t**>(g_machine)=table;
+            }
+            commands::observeItem=nullptr;
+            l10n::language=languageBefore;
+            ui=originalUi;
+            edge=savedEdge;
+            // Restore the details scroll before checking Review below.
+            wizardText();wizardText();
+            auto* details=PanelChild(ImGui::FindWindowByName("##sd_vehicle_calibration"),"##calibration_details");
+            REQUIRE(details);
+            ImGui::SetScrollY(details,0);
+
             ImGui::GetIO().DisplaySize={1920,1080};
             bool correctCounts=true;
             for (unsigned count : {0u,1u,2u,5u}) {
@@ -3134,14 +3701,16 @@ key="I / K"
             const auto oldDisabled=disabled;
             const ImU32 gameDisabled=IM_COL32(100,92,61,255);
             disabled=ImGui::ColorConvertU32ToFloat4(gameDisabled);
-            wizardText(); // The full Review window auto-sizes after leaving the compact sweep.
+            wizardText(); // Settle the details area after leaving the compact sweep.
             REQUIRE(wizardText().find("Last sweep: Measured travel")!=string::npos);
             const auto* wizard=ImGui::FindWindowByName("##sd_vehicle_calibration");
-            REQUIRE(wizard);
-            const auto& vertices=wizard->DrawList->VtxBuffer;
-            const bool legibleStatus=std::any_of(vertices.begin(),vertices.end(),[](const auto& v) {
-                return v.col==IM_COL32(180,170,140,255);
-            });
+            REQUIRE(wizard && wizard->DC.ChildWindows.Size>0);
+            ImGui::NewFrame();
+            vehicle_wizard::Frame(true,false);
+            auto* reviewDetails=PanelChild(wizard,"##calibration_details");
+            REQUIRE(reviewDetails);
+            const bool legibleStatus=PanelText(reviewDetails,"Last sweep: Measured travel",IM_COL32(180,170,140,255));
+            ImGui::EndFrame();
             REQUIRE(ImGui::ColorConvertFloat4ToU32(disabled)==gameDisabled);
             disabled=oldDisabled;
             ui=ready;
@@ -3293,6 +3862,345 @@ key="I / K"
             string saved;
             REQUIRE(mpown::ReadText(stockPath,&saved) && saved==calibration::Encode(m) && m.axes[0].value[0]==8);
             StopContour();
+
+            // Same frame gates with a D6XE input guard attached from acquisition
+            // through F8. The native control reader is substituted at this boundary.
+            ui=ready;
+            m=D6XEFixtureModel();
+            ui.name=m.id;ui.mode=grade_profile::Mode::Full;ui.width=m.fixedWidth;
+            for (auto& a:m.axes) {
+                a.Set(0,*a.low*.25+*a.high*.75,true);
+                a.Set(1,*a.low,true);
+                a.Set(2,*a.high,true);
+            }
+            ui.saved={m.axes,ui.source};
+            const auto d6xe=ui;
+            const auto d6xePath=File(m),d6xeOriginal=calibration::Encode(m);
+            REQUIRE(mpown::WriteText(d6xePath,d6xeOriginal));
+            REQUIRE(Offered(m,*m.Find("lift"),contour::Driver::Script));
+            REQUIRE(Offered(m,*m.Find("blade_mount.tilt"),contour::Driver::Script));
+            for (const auto manual:{"blade_mount.angle","blade_mount.pitch","ripper_lift"})
+                REQUIRE(!Offered(m,*m.Find(manual),contour::Driver::Script));
+            std::vector<size_t> powered;
+            for (size_t i=0;i<m.axes.size();++i)
+                if (Offered(m,m.axes[i],contour::Driver::Script)) powered.push_back(i);
+            REQUIRE(powered.size()==2);
+            REQUIRE(SweepBinding(R"(["Ctrl+Numpad 8", "Ctrl+Numpad 2"])")=="Ctrl+Numpad 8, Ctrl+Numpad 2");
+            REQUIRE(SweepBinding(R"(["Left, right", 'Axis 2'])")=="Left, right, Axis 2");
+            REQUIRE(SweepBinding("[]")=="Unbound" && SweepBinding("Axis 2")=="Axis 2");
+            // Draw the verified linkage model with synthetic binding and seat inputs.
+            const auto previousSize=ImGui::GetIO().DisplaySize;
+            const auto previousD6XELanguage=l10n::language;
+            commands::observeItem=ObservePanelItem;
+            for (const auto size:{previousSize,ImVec2(1600,1000),ImVec2(2560,1440)}) {
+                ImGui::GetIO().DisplaySize=size;
+                for (int language:{0,1}) {
+                    l10n::language=language;
+                    for (int page:{0,1,2}) {
+                        ui=d6xe;
+                        ui.open=ui.eligible=true;
+                        ui.nextMountCheck=UINT64_MAX;
+                        ui.configure=page==1;
+                        ui.review=page==2;
+                        ui.index=0;
+                        ui.model.axes[0].Clear();
+                        for (auto& control:ui.model.controls)
+                            if (control.name=="blade_tilt")
+                                control.bindings["key"]=R"(["Left / Right", "LMB / RMB"])";
+                        *reinterpret_cast<uintptr_t**>(g_machine)=scriptTable;
+                        edge.width=4.18f;
+                        for (int frame=0;frame<2;++frame) {
+                            panelItems.clear();
+                            ImGui::NewFrame();
+                            ImGui::PushFont(language?zhPanel:nullptr,20);
+                            vehicle_wizard::Frame(true,false);
+                            if (!frame) { ImGui::PopFont();ImGui::EndFrame();continue; }
+                            auto* win=ImGui::FindWindowByName("##sd_vehicle_calibration");
+                            REQUIRE(win && win->Pos.y>=0 && win->Pos.y+win->Size.y<=size.y);
+                            auto* details=PanelChild(win,"##calibration_details");
+                            REQUIRE(details && win->ScrollMax.y==0);
+                            if (page==0) {
+                                for (auto key:{"calibration next","calibration review"}) {
+                                    REQUIRE(panelItems.contains(key));
+                                    const auto rect=panelItems.at(key);
+                                    REQUIRE(win->InnerClipRect.Contains(rect) && rect.Min.y>=details->Rect().Max.y);
+                                }
+                            } else {
+                                REQUIRE(PanelText(details,"manual only"));
+                                if (page==1) REQUIRE(PanelText(details,"Left / Right, LMB / RMB"));
+                            }
+                            ImGui::PopFont();
+                            ImGui::EndFrame();
+                        }
+                    }
+                }
+            }
+            *reinterpret_cast<uintptr_t**>(g_machine)=table;
+            commands::observeItem=nullptr;
+            l10n::language=previousD6XELanguage;
+            ImGui::GetIO().DisplaySize=previousSize;
+            ui=d6xe;
+            puts("PASS verified D6XE fixture layout in en and zh-CN at 1600x1000 and 2560x1440");
+            // Install the production hook chain into a fake signed image. The
+            // callbacks return sentinel originals, which this test never invokes.
+            signature(0x1922E10,"488b4118480568060000c3");
+            signature(0x42AA5A,"400fb6d6");signature(0x42EEFC,"0fb65424214889d9");
+            signature(0x42EE92,"4889d9");signature(0x42EE02,"4889d9");
+            signature(0x42A9A6,"c5fb104c24384889d9");
+            signature(0x191CC60,"5756534883ec304889ce89d74c89c385");
+            signature(0x42A98F,"4c8d4c24374c8d442438ffd584c0");
+            signature(0x1D5594,"4c8b7908488b2a4c8b52084d8ba7701d0000");
+            signature(0x1D56D7,"486396c8000000498b87501e0000c5fa5a0490");
+            REQUIRE(contour::D6XEControlLayout());
+            image[0x1D56D7]^=1;
+            REQUIRE(!contour::D6XEControlLayout());
+            image[0x1D56D7]^=1;
+            static std::vector<uint32_t> scriptHooks;
+            api.HookCall=[](const char*,uint32_t site,uint32_t target,void*,void** original) {
+                scriptHooks.push_back(site);
+                *original=dtg::g_ib+target;
+                return 1;
+            };
+            *reinterpret_cast<uintptr_t**>(g_machine)=scriptTable;
+            REQUIRE(contour::Install(&api,MOD,g_machine,contour::Mode::Full,true)==contour::Driver::Script);
+            const std::vector<uint32_t> expectedHooks{0x42A9AF,0x43255F,0x42EE95,0x42EE05,0x42EF04,0x42AA5E};
+            REQUIRE(scriptHooks==expectedHooks);
+            StartSweep();
+            REQUIRE(!ui.sweep.Running() && !contour::probe.load()); // fixture has no executable native pose
+            contour::lever=nullptr;contour::argument=nullptr;contour::originalStep=nullptr;
+            contour::error=nullptr;contour::cross=nullptr;contour::locked=nullptr;contour::engaged=nullptr;
+            api.HookCall=oldApi.HookCall;
+            *reinterpret_cast<uintptr_t**>(g_machine)=table;
+            puts("PASS D6XE synthetic hook chain, signature mismatch and blocked startup without native pose");
+            static double range, pitch, ripper, floatInput;
+            auto startD6XE=[&] {
+                reset();ui=d6xe;ui.samples={};ui.results.clear();
+                ui.open=true;
+                range=.56;pitch=ripper=floatInput=0;edge.width=4.18f;
+                auto& b=ui.sweep;
+                b.anchor=edge;b.seat=seat;b.since=b.stable=GetTickCount64();
+                b.axes=powered;b.draft=m.axes;b.driver=contour::Driver::Script;b.phase=Sweep::Settle;
+                b.inputGuard=std::make_shared<contour::Probe>(g_site,g_machine,b.driver,"",b.since,
+                    +[](uintptr_t,std::string_view key,double& value) {
+                        value=key=="range"?range:key=="blade_pitch"?pitch:key=="ripper"?ripper:
+                            key=="float"?floatInput:0;
+                        return true;
+                    });
+                b.inputGuard->fixedTool=true;
+                contour::probe.store(b.inputGuard);
+                return b.inputGuard;
+            };
+            auto sampleD6XE=[&](double lift,double tilt) {
+                calibration::Pose pose;
+                pose.seat=seat;pose.toolSeat=-1;pose.attachment="none";pose.speed=0;
+                pose.joints={{"lift",lift},{"blade_mount.tilt",tilt}};
+                pose.inputs={{"range",.56}};
+                g_dump.completed.clear();
+                SweepSample(std::move(pose),"",GetTickCount64(),edge);
+            };
+            auto& b=ui.sweep;
+            for (const auto fault:{"focus","ESC","shortcut","range","direct pitch","direct ripper","float","hold","seat","mount","lost input"}) {
+                const auto guard=startD6XE();
+                const std::string_view kind=fault;
+                b.target=SweepTarget();b.revision=g_geomRev;b.offset=g_pass.plan.Offset();
+                REQUIRE(b.target!=0);
+                if (kind!="lost input") REQUIRE(guard->D6XEInputs(0,true,.56));
+                b.since=GetTickCount64()-251;
+                if (kind!="lost input") {
+                    b.phase=Sweep::Capture;
+                    sampleD6XE(4,1);
+                    REQUIRE(b.phase==Sweep::Move && b.inputGuard==guard && ui.samples.count==1);
+                    guard->Input("blade_lift",0);
+                    b.since=GetTickCount64()-401;
+                    SweepFrame(GetTickCount64());
+                    REQUIRE(guard->direction==-1);
+                }
+                bool frame=false;
+                if (kind=="focus") fixtureFocus=nullptr;
+                else if (kind=="ESC") frame=true;
+                else if (kind=="shortcut") key=frame=true;
+                else if (kind=="range") { range=.79; REQUIRE(!guard->D6XEInputs(0,true,range)); }
+                else if (kind=="direct pitch") { pitch=.5; REQUIRE(!guard->D6XEInputs(0,false)); }
+                else if (kind=="direct ripper") { ripper=.5; REQUIRE(!guard->D6XEInputs(0,false)); }
+                else if (kind=="float") { floatInput=1; REQUIRE(!guard->D6XEInputs(0,false)); }
+                else if (kind=="hold") { hold=1;ValidateSeat(g_site,false);frame=true; }
+                else if (kind=="seat") { seat=1;ValidateSeat(g_site,false); }
+                else if (kind=="mount") mounted=1;
+                sweepLog.clear();
+                if (frame) {
+                    ImGui::NewFrame();vehicle_wizard::Frame(true,kind=="ESC");ImGui::EndFrame();
+                } else SweepFrame(GetTickCount64());
+                REQUIRE(!b.Running() && guard->cancelled && !guard->direction && !contour::probe.load());
+                REQUIRE(sweepLog.find("D6XE calibration first stop:")!=string::npos);
+                REQUIRE(!g_follow && !contour::active.load());
+                REQUIRE(mpown::ReadText(d6xePath,&saved) && saved==d6xeOriginal && calibration::Encode(m)==d6xeOriginal);
+                REQUIRE(!guard->D6XEInputs(0,true,.56));
+            }
+            for (auto age:{250u,251u}) {
+                const auto pending=startD6XE();
+                REQUIRE(pending->D6XEInputs(0,true,.56));
+                b.phase=Sweep::Capture;
+                sampleD6XE(4,1);
+                const auto now=GetTickCount64();
+                pending->selectorRead=now-age;
+                pending->refreshed=now;
+                b.since=now-400;
+                SweepFrame(now);
+                REQUIRE(b.phase==Sweep::Move && !pending->direction && !pending->cancelled);
+                REQUIRE(pending->D6XEInputs(0,true,.56));
+                pending->Input("blade_lift",0);
+                SweepFrame(GetTickCount64());
+                REQUIRE(b.phase==Sweep::Move && pending->direction==-1 && !pending->cancelled);
+                const auto activeNow=GetTickCount64();
+                pending->selectorRead=activeNow-age;
+                pending->refreshed=activeNow;
+                pending->read=activeNow;
+                SweepFrame(activeNow);
+                if (age==251) {
+                    REQUIRE(!b.Running() && pending->cancelled && !pending->direction);
+                    REQUIRE(std::string_view(pending->FirstStop().reason)=="range read expired");
+                } else REQUIRE(b.Running() && pending->direction==-1 && !pending->cancelled);
+            }
+            const auto expired=startD6XE();
+            REQUIRE(expired->D6XEInputs(0,true,.56));
+            b.phase=Sweep::Capture;
+            sampleD6XE(4,1);
+            const auto acquisitionNow=GetTickCount64();
+            b.since=acquisitionNow-651;
+            expired->refreshed=acquisitionNow;
+            SweepFrame(acquisitionNow);
+            REQUIRE(!b.Running() && expired->cancelled && !expired->direction);
+            REQUIRE(std::string_view(expired->FirstStop().reason)=="actuator acquisition expired");
+            const auto guard=startD6XE();
+            REQUIRE(guard->D6XEInputs(0,true,.56));
+            b.phase=Sweep::Capture;
+            guard->refreshed=guard->selectorRead.load()-251;
+            guard->selectorRead=guard->refreshed.load();
+            SweepFrame(GetTickCount64());
+            REQUIRE(b.phase==Sweep::Capture && !ui.samples.count && !guard->cancelled);
+            REQUIRE(guard->D6XEInputs(0,true,.56));
+            sampleD6XE(4,1);
+            for (const auto& [lift,tilt]:std::array<std::pair<double,double>,4>{{{-16,1},{25,1},{25,-8.5},{25,8.5}}}) {
+                REQUIRE(b.phase==Sweep::Move && b.inputGuard==guard);
+                REQUIRE(guard->D6XEInputs(0,true,.56));
+                guard->Input(guard->blade==1?"blade_lift":"blade_tilt",0);
+                b.since=GetTickCount64()-401;
+                b.stable=b.since-400;
+                SweepFrame(GetTickCount64());
+                REQUIRE(b.phase==Sweep::Settle && b.inputGuard==guard && !guard->direction && !guard->blade && !guard->cancelled);
+                b.phase=Sweep::Capture;
+                sampleD6XE(lift,tilt);
+            }
+            REQUIRE(!b.Running() && guard->cancelled && ui.samples.count==5 && ui.review && ui.source=="Draft");
+            REQUIRE(ui.results.size()==2 && !g_follow && !contour::active.load() && !contour::probe.load());
+            REQUIRE(mpown::ReadText(d6xePath,&saved) && saved==d6xeOriginal);
+            for (size_t i=0;i<m.axes.size();++i)
+                if (!Offered(m,m.axes[i],contour::Driver::Script))
+                    REQUIRE(m.axes[i].value==d6xe.model.axes[i].value);
+            puts("PASS D6XE five simulated samples, frame stops, existing manual ranges and no profile write");
+            const auto cueDir=fs::path(W(fixtureRoot))/"d6xe-cue";
+            const auto oldBudget=recorder::debug.budget;
+            recorder::debug.budget=1024*1024;
+            evidence::Configure(true,cueDir.wstring(),kModVersion,"fixture","fixture",SURVEY_COMMIT);
+            // The production startup path rejects the fixture's unverified setup.
+            ui=d6xe;reset();edge.width=4.18f;
+            StartSweep();
+            REQUIRE(!b.Running() && !b.inputGuard);
+            // Other vehicles must not publish D6XE startup/refusal rows.
+            ui=ready;
+            StartSweep();
+            REQUIRE(!b.Running() && !b.debugRun);
+            auto cueRun=[&](uint64_t runTick) {
+                const auto cue=startD6XE();
+                b.debugRun=runTick;
+                D6XEDebugEvent("start",b.since);
+                REQUIRE(cue->D6XEInputs(0,true,.56));
+                b.phase=Sweep::Capture;
+                sampleD6XE(4,1);
+                REQUIRE(b.phase==Sweep::Move && !cue->direction);
+                return 0;
+            };
+            REQUIRE(!cueRun(GetTickCount64()-2));
+            const auto staleCue=b.inputGuard;
+            edge.y-=.02;
+            auto now=GetTickCount64();
+            staleCue->selectorRead=now-251;
+            staleCue->refreshed=now;
+            SweepFrame(now);
+            REQUIRE(!b.debugCommand && !b.debugMotion && !staleCue->direction);
+            REQUIRE(staleCue->D6XEInputs(0,true,.56));
+            staleCue->Input("blade_lift",0);
+            b.since=GetTickCount64()-401;
+            SweepFrame(GetTickCount64());
+            REQUIRE(b.debugCommand && !b.debugMotion && staleCue->direction==-1);
+            edge.y-=.02;
+            now=GetTickCount64();
+            staleCue->selectorRead=now-251;
+            SweepFrame(now);
+            REQUIRE(!b.Running() && staleCue->cancelled);
+            REQUIRE(!cueRun(GetTickCount64()-1));
+            const auto motionCue=b.inputGuard;
+            motionCue->Input("blade_lift",0);
+            b.since=GetTickCount64()-401;
+            SweepFrame(GetTickCount64());
+            REQUIRE(b.debugCommand && !b.debugMotion && motionCue->direction==-1);
+            edge.y-=.002;
+            SweepFrame(GetTickCount64());
+            REQUIRE(!b.debugMotion);
+            edge.y-=.008;
+            SweepFrame(GetTickCount64());
+            REQUIRE(b.debugMotion);
+            edge.y-=.008;
+            SweepFrame(GetTickCount64()); // one-shot even during continued lowering
+            ImGui::NewFrame();vehicle_wizard::Frame(true,true);ImGui::EndFrame();
+            REQUIRE(!b.Running() && motionCue->cancelled);
+            for (bool delayed:{true,false}) {
+                REQUIRE(!cueRun(GetTickCount64()));
+                const auto stalled=b.inputGuard;
+                stalled->Input("blade_lift",0);
+                b.since=GetTickCount64()-401;
+                SweepFrame(GetTickCount64());
+                REQUIRE(b.debugCommand && !b.debugMotion && !b.debugActive && stalled->direction==-1);
+                if (delayed) {
+                    b.stable=b.debugCommand;
+                    stalled->read=b.debugCommand; stalled->selectorRead=b.debugCommand;
+                    SweepFrame(b.debugCommand+249);
+                    REQUIRE(!b.debugActive && b.phase==Sweep::Move);
+                    SweepFrame(b.debugCommand+250);
+                    REQUIRE(b.debugActive && b.phase==Sweep::Move && stalled->direction==-1);
+                    Sleep(260); // Let the real fixture clock catch up before recording the terminal row.
+                    REQUIRE(stalled->D6XEInputs(0,true,.56));
+                    stalled->Input("blade_lift",0);
+                }
+                b.stable=GetTickCount64()-701;
+                SweepFrame(GetTickCount64());
+                REQUIRE(b.phase==Sweep::Settle && !b.debugMotion && !stalled->direction && !stalled->cancelled);
+                ImGui::NewFrame();vehicle_wizard::Frame(true,true);ImGui::EndFrame();
+                REQUIRE(!b.Running() && stalled->cancelled);
+            }
+            REQUIRE(evidence::Flush() && !evidence::Dropped());
+            REQUIRE(fs::exists(cueDir));
+            size_t starts=0,commands=0,motions=0,stops=0,refusals=0,active=0,settling=0;
+            for (const auto& file:fs::directory_iterator(cueDir)) {
+                std::ifstream stream(file.path());
+                for (string row;std::getline(stream,row);) {
+                    if (row.find("\"event\":\"d6xe_calibration\"")==string::npos) continue;
+                    REQUIRE((row.find("\"session\":")!=string::npos) && (row.find("\"run_tick_ms\":")!=string::npos) &&
+                        (row.find("\"target\":0")!=string::npos) && (row.find("\"vehicle\":\"cat_d6xe\"")!=string::npos));
+                    starts+=(row.find("\"state\":\"start\"")!=string::npos);
+                    commands+=(row.find("\"state\":\"command\"")!=string::npos);
+                    motions+=(row.find("\"state\":\"first_motion\"")!=string::npos);
+                    stops+=(row.find("\"state\":\"stop\"")!=string::npos);
+                    refusals+=(row.find("\"state\":\"refused\"")!=string::npos);
+                    active+=(row.find("\"state\":\"command_active\"")!=string::npos);
+                    settling+=(row.find("\"state\":\"settling_without_motion\"")!=string::npos);
+                }
+            }
+            REQUIRE(starts==4 && commands==4 && motions==1 && stops==4 && refusals==1 && active==1 && settling==2);
+            recorder::debug.budget=oldBudget;
+            evidence::Configure(false,{},{},{},{},{});
+            puts("PASS D6XE debug journal starts, commands, simulated first displacement and terminal rows");
+
             fixtureFocus=nullptr;DestroyWindow(game);
             ImGui::DestroyContext(context);ImGui::SetCurrentContext(previous);
             ui=before;api=oldApi;g_site=oldSite;g_machine=oldMachine;
@@ -3369,6 +4277,106 @@ key="I / K"
                 ImGui::Render();
                 if (i==2 || i==5) REQUIRE(ImGui::GetDrawData()->TotalVtxCount>0);
             }
+            const auto savedInspection=inspection;
+            const int previousLanguage=l10n::language;
+            auto* zh=io.Fonts->AddFontFromFileTTF("C:/Windows/Fonts/msyh.ttc",16);
+            REQUIRE(zh);
+            commands::observeItem=ObservePanelItem;
+            for (int language : {0,1}) {
+                l10n::language=language;
+                inspection=savedInspection;inspection.data={};inspection.compact=false;
+                float rowY=-1;
+                snapshot.speed=12.34;snapshot.yaw=-45.6;
+                for (unsigned count : {0u,1u,2u}) {
+                    if (count) REQUIRE(inspection.data.Accept(wizard.model,2,"bucket",snapshot));
+                    REQUIRE(inspection.data.count==count);
+                    for (int pass=0;pass<2;pass++) {
+                        panelItems.clear();
+                        ImGui::NewFrame();
+                        ImGui::PushFont(language?zh:nullptr,16);
+                        inspector::Draw(wizard.model);
+                        auto* win=ImGui::FindWindowByName("##sd_machine_inspector");
+                        REQUIRE(win && panelItems.contains("inspector close"));
+                        const auto close=panelItems.at("inspector close");
+                        REQUIRE(win->InnerClipRect.Contains(close));
+                        if (rowY<0) rowY=close.Min.y; else REQUIRE(close.Min.y==rowY);
+                        const auto samples=l10n::Format(l10n::UiReadoutSamples,ImGui::GetFont(),
+                            {wizard.model.id,inspection.attachment,std::to_string(count)});
+                        const auto line=l10n::Format(l10n::UiReadoutSpeed,ImGui::GetFont(),{"12.34","-45.6"});
+                        const auto caption=l10n::Caption("Close",ImGui::GetFont());
+                        if (language) {
+                            REQUIRE(samples.font==zh && line.font==zh && caption.font==zh);
+                            REQUIRE(samples.text.find("F8 samples")==std::string::npos && line.text.find("Speed")==std::string::npos);
+                            REQUIRE(std::string_view(caption.text)!="Close" && l10n::Supports(zh,caption.text));
+                            REQUIRE(l10n::Supports(zh,line.text.c_str()) && l10n::Supports(zh,samples.text.c_str()));
+                        }
+                        if (pass) {
+                            REQUIRE(PanelText(win,caption.text));
+                            REQUIRE(PanelText(win,line.text.c_str())==(count>0));
+                        }
+                        ImGui::PopFont(); ImGui::Render();
+                    }
+                }
+                const auto button=panelItems.at("inspector close").GetCenter();
+                io.AddMousePosEvent(button.x,button.y);
+                for (int click=0;click<3;click++) {
+                    if (click) io.AddMouseButtonEvent(0,click==1);
+                    ImGui::NewFrame();ImGui::PushFont(language?zh:nullptr,16);
+                    inspector::Draw(wizard.model);ImGui::PopFont();ImGui::Render();
+                }
+                REQUIRE(!inspection.data.count && inspection.attachment.empty());
+                printf("PASS Inspector %s samples 0/1/2, speed, yaw and Close reset\n",language?"zh-CN":"en");
+
+                // Stay in the same language and use the same font for the long Joints tab.
+                inspection=savedInspection; inspection.compact=false;
+                const auto savedDeclared=wizard.model.declared;
+                for (int i=0;i<28;++i) {
+                    const std::string key="joint_"+std::to_string(i);
+                    wizard.model.declared[key]={key,key,"","","deg"};
+                }
+                auto frameInspector=[&] {
+                    panelItems.clear();
+                    ImGui::NewFrame();
+                    ImGui::PushFont(language?zh:nullptr,16);
+                    inspector::Draw(wizard.model);
+                    ImGui::PopFont();
+                    ImGui::Render();
+                };
+                frameInspector(); frameInspector();
+                auto* win=ImGui::FindWindowByName("##sd_machine_inspector");
+                REQUIRE(win && win->DC.ChildWindows.Size && panelItems.contains("inspector close"));
+                auto* tableChild=PanelChild(win,"##inspector_joints");
+                REQUIRE(tableChild);
+                ImGui::SetScrollY(tableChild,0);
+                frameInspector(); frameInspector();
+                REQUIRE(tableChild==PanelChild(win,"##inspector_joints") && tableChild->Scroll.y==0);
+                printf("Inspector %s 28 joints parentMax=%.1f childMax=%.1f\n",
+                    language?"zh-CN":"en",win->ScrollMax.y,tableChild->ScrollMax.y);
+                REQUIRE(panelItems.contains("inspector close"));
+                const auto closeBefore=panelItems.at("inspector close");
+                REQUIRE(win->ScrollMax.y==0 && tableChild->ScrollMax.y>0 && win->InnerClipRect.Contains(closeBefore));
+                const auto mid=tableChild->InnerRect.GetCenter();
+                io.AddMousePosEvent(mid.x,mid.y); frameInspector();
+                io.AddMouseWheelEvent(0,-100); frameInspector(); frameInspector();
+                REQUIRE(tableChild->Scroll.y>0 && win->Scroll.y==0);
+                REQUIRE(panelItems.contains("inspector close") &&
+                        panelItems.at("inspector close").Min.y==closeBefore.Min.y &&
+                        win->InnerClipRect.Contains(panelItems.at("inspector close")));
+                const auto closeAfter=panelItems.at("inspector close");
+                REQUIRE(win->ScrollMax.y==0 && closeAfter.Min.x==closeBefore.Min.x &&
+                        closeAfter.Max.x==closeBefore.Max.x && closeAfter.Max.y==closeBefore.Max.y);
+                const auto centre=closeAfter.GetCenter();
+                io.AddMousePosEvent(centre.x,centre.y); frameInspector();
+                io.AddMouseButtonEvent(0,true); frameInspector();
+                io.AddMouseButtonEvent(0,false); frameInspector();
+                REQUIRE(!inspection.data.count && inspection.attachment.empty());
+                printf("PASS Inspector %s 28 joints, wheel and fixed clickable Close\n",language?"zh-CN":"en");
+                wizard.model.declared=savedDeclared;
+            }
+            commands::observeItem=nullptr;
+            l10n::language=previousLanguage;
+            inspection=savedInspection;
+
             REQUIRE(!wizard.model.axes.front().seen && inspection.data.count==1);
             inspection={};
             wizard={};
@@ -3423,6 +4431,7 @@ key="I / K"
     REQUIRE(TestPlantReadback() == 0);
     REQUIRE(TestMissingPendingNativePick() == 0);
     REQUIRE(TestRadialGround(api) == 0);
+    REQUIRE(TestRoadCrown() == 0);
     REQUIRE(TestDrawingRefusal() == 0);
     // The live readers also consult the step and gap beyond the eight areas.
     alignas(8) unsigned char storage[0x500]{};
@@ -3594,6 +4603,13 @@ key="I / K"
         REQUIRE(strstr(g_hud.msg, "outside edge +7.9 cm, inside -7.9 cm") != nullptr);
         mapview::MapEvent bankInput{mapview::MapEvent::SetBank};
         bankInput.refs.push_back({0, bendStick.id});
+        readout::bankPercent=true;
+        bankInput.slopePercent=true; bankInput.value="6"; MapEdit(bankInput);
+        REQUIRE(g_bankE.begin()->second==6 && strstr(g_hud.msg,"6.0%"));
+        REQUIRE(RadialValue(2,0,1,value) && value.text=="Bank  6.0%");
+        bankInput.value="100.01"; MapEdit(bankInput);
+        REQUIRE(g_bankE.begin()->second==6);
+        readout::bankPercent=false; bankInput.slopePercent=false;
         bankInput.value = "30";
         MapEdit(bankInput);
         REQUIRE(std::fabs(g_bankE.begin()->second - 100.0 / std::sqrt(3.0)) < 1e-9);

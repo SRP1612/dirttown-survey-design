@@ -184,18 +184,48 @@ inline Rig Combine(const Vehicle& tow, const Vehicle* trailer = nullptr) {
     r.sec.insert(r.sec.end(), trailer->sec.begin(), trailer->sec.end());
     return r.Ok() ? r : Rig{};
 }
-// The same numbers the footprint tool uses, for its tightest-bend formula.
-inline double MinRadius(const Vehicle& v) {
-    if (v.lock <= 0 || v.sec.empty() || v.steer == Steer::Tracks || v.Trailer()) return 0;
+// A driven vehicle as the footprint, turning circle and bend checks use it, from the sections the swept path follows.
+// name points into v: give the copy its own text if it outlives the library.
+inline turn::Vehicle Footprint(const Vehicle& v) {
     turn::Vehicle t;
-    t.steer = v.lock; t.width = 0;
-    for (const auto& s : v.sec) t.width = std::max(t.width, 2 * s.tyre);
+    const Rig r = Combine(v);
+    if (!r.Ok()) return t;
+    t.name = v.name.c_str();
+    t.length = Length(r); t.width = Width(r); t.steer = v.lock;
+    for (const auto& s : v.sec) t.tyre = std::max(t.tyre, s.tyre);
+    // Either way round, so the wider side counts.
+    auto sweep = [&](const Section& s, double axle, double radius) {
+        for (auto p : s.hull) t.swept = std::max(t.swept, std::hypot(p.x - axle, radius + std::fabs(p.z)));
+    };
+    const auto& front = v.sec[0];
+    if (v.steer == Steer::Tracks) {
+        t.wheelbase = t.length; t.steer = 0;
+        sweep(front, front.pivot, 0);
+        return t;
+    }
+    t.frontOver = std::max(0.0, front.Front() - front.pivot);
     if (v.steer == Steer::Hinge && v.sec.size() > 1) {
-        const double a = v.sec[0].axle - v.sec[0].next, b = v.sec[1].Span();
-        if (a < 0.2 || b < 0.2) return 0;                // hinge over an axle: the lock says little about the bend
+        // The hinge can sit right over the front axle, as on a wheel tractor-scraper.
+        const double a = std::max(0.0, front.axle - front.next), b = v.sec[1].Span();
         t.articulated = true; t.wheelbase = a + b; t.hinge = a / (a + b);
-    } else t.wheelbase = v.sec[0].Span();
-    return turn::MinRadius(t);
+        sweep(front, front.axle, turn::FrontAxleRadius(t));
+        sweep(v.sec[1], v.sec[1].axle, turn::AxleRadius(t));
+    } else {
+        t.wheelbase = front.Span();
+        sweep(front, front.axle, turn::AxleRadius(t));
+    }
+    return t;
+}
+// 0 for tracks, which turn on the spot. Measure refuses a wheeled vehicle whose turning limit it cannot work out.
+inline double MinRadius(const Vehicle& v) {
+    return v.lock <= 0 || v.sec.empty() || v.steer == Steer::Tracks || v.Trailer() ? 0 : turn::MinRadius(Footprint(v));
+}
+// Mod names can be a sentence. Never cuts through a UTF-8 character.
+inline string ShortName(const string& s, size_t most = 34) {
+    if (s.size() <= most) return s;
+    size_t cut = most - 3;
+    while (cut && (s[cut] & 0xC0) == 0x80) --cut;
+    return s.substr(0, cut) + "...";
 }
 
 // ------------------------------------------------------------------ stock machines
@@ -487,6 +517,8 @@ inline Vehicle Measure(string id, string_view text, bool* vehicle) {
             (!rolls && !(s.Span() > 0.5 && s.Span() < 40))) return fail("Its axle or body measurements do not add up.");
     }
     if (v.steer == Steer::Front && v.lock > 80) return fail("Its steering limit does not add up.");
+    if (v.steer == Steer::Hinge && v.sec[0].axle - v.sec[0].next < -0.05) return fail("Its frame hinge is ahead of its front axle.");
+    if (!v.Trailer() && v.steer != Steer::Tracks && !(MinRadius(v) > 0)) return fail("Its file gives no turning limit.");
     return v;
 }
 
@@ -496,13 +528,41 @@ struct Library {
     bool scanned = false;
     int measured = 0, unavailable = 0, tools = 0;
     string notice;                                       // the last scan in one line
-    string use; unsigned useSeq = 0;                     // Use current: the seated vehicle, picked once per sequence
+    unsigned useSeq = 0;                                 // counts Use current, so the map can show the new choice
     unsigned seq = 0;
     const Vehicle* Find(string_view id) const {
         for (const auto& v : all) if (v.id == id) return &v;
         return nullptr;
     }
 };
+// ------------------------------------------------------------------ the design vehicle
+// One choice, saved as text: a stock preset's name, or "mod:" and the vehicle's ID.
+inline bool Drives(const Vehicle& v) { return v.problem.empty() && !v.Trailer(); }
+inline bool ModKey(string_view key) { return key.starts_with("mod:"); }
+inline string Key(const Vehicle& v) { return v.stock ? v.name : ModKey(v.id) ? v.id : "mod:" + v.id; }
+inline const Vehicle* FindKey(const Library& lib, const string& key) {
+    const bool mod = ModKey(key);
+    const string want = turn::Lower(mod ? key : string(turn::kPreset[std::max(0, turn::Find(key))].name));
+    for (const auto& v : lib.all) if (v.stock != mod && turn::Lower(Key(v)) == want) return &v;
+    return nullptr;
+}
+// Why a saved mod vehicle cannot be used now, or empty.
+inline string Missing(const Library& lib, const string& key) {
+    if (!ModKey(key)) return {};
+    const auto* v = FindKey(lib, key);
+    if (!v) return key.substr(4) + " is no longer loaded.";
+    return Drives(*v) ? string() : !v->problem.empty() ? v->name + " can no longer be measured. " + v->problem
+                                                       : v->name + " is a trailer.";
+}
+// The next (1) or previous (-1) vehicle that drives, in the list's order and round its ends.
+inline string Step(const Library& lib, const string& key, int by) {
+    std::vector<const Vehicle*> all;
+    for (const auto& v : lib.all) if (Drives(v)) all.push_back(&v);
+    if (all.empty()) return key;
+    const auto at = std::find(all.begin(), all.end(), FindKey(lib, key));
+    const int n = int(all.size()), i = at == all.end() ? (by > 0 ? -1 : 0) : int(at - all.begin());
+    return Key(*all[size_t(((i + by) % n + n) % n)]);
+}
 // A placed machine's class: "delivered_x" and "x_2" are both x.
 inline const Vehicle* Match(const Library& lib, string name) {
     if (name.starts_with("delivered_")) name.erase(0, 10);

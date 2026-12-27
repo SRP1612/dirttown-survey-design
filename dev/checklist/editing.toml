@@ -122,9 +122,9 @@ tests = ["mod/tests/playtest_integration.cpp"]
 [[case]]
 id = "edit.view"
 title = "Inspect a road without editing it"
-example = "Select a road point in View. Try Break link here on a segment, a height change in Properties, dragging a Profile marker, the raise shortcut and Undo. Repeat for Game stakes and S&D points."
+example = "Select a road point in View. Right-click between two points and try Edit segment, View profile here and Break link here. Open all four Properties tabs, then try a height change in Properties, dragging a Profile marker, the raise shortcut and Undo. Repeat for Game stakes and S&D points."
 expect = "Selection and navigation work. The road, heights and history stay unchanged. In Edit, break the link and undo it. Return to View and verify Redo is disabled."
-ui = "Capture View highlighted with the disabled road menu and selected point visible. Compare the same menu in Edit."
+ui = "Capture View highlighted with the disabled road menu and selected point visible. At 1280 x 800 in en and zh-CN, check that the road menu fits, the four tabs stay readable and pointing at each tab marks its point, segment or whole road. Compare the same menu in Edit."
 guide = "The toolbar"
 events = ["Select", "PathBreak", "Heights", "SetHeight", "Undo", "Redo"]
 settings = ["raise stake", "undo edit", "redo edit"]
@@ -309,9 +309,9 @@ tests = ["mod/tests/independent_test.cpp", "mod/tests/mapview_test.cpp"]
 [[case]]
 id = "share.stakes"
 title = "Import game stakes from a file"
-example = "On a disposable Game stakes site with two colours, preview a matching .dtdesign replacing one colour. Let the ten-second prompt expire, then preview again, confirm and undo."
-expect = "Expiry changes nothing. Only the listed colour is replaced, preserving its imported grade overrides. One Undo returns the original stakes."
-ui = "Capture the terrain check, replacement notice and Sure? plant state before confirmation."
+example = "On a disposable Game stakes site with two colours, preview a matching .dtdesign replacing one colour. Let the ten-second prompt expire, then preview again, confirm and undo. Preview replacement of an occupied colour. Raise a destination stake or use Undo before confirming with the same count. Repeat with Ctrl+Insert."
+expect = "Expiry changes nothing. Only the listed colour is replaced, preserving its imported grade overrides. One Undo returns the original stakes. A changed destination requires a new preview. Confirmation alone writes nothing and adds no Undo step."
+ui = "Capture the terrain check, replacement notice and Sure? plant state before confirmation. Show the changed-stakes warning, then the renewed preview."
 guide = "Folders, export and import"
 events = ["Import"]
 settings = ["import design"]
@@ -331,9 +331,9 @@ tests = ["mod/tests/mapview_test.cpp", "mod/tests/stake_convert_test.cpp"]
 [[case]]
 id = "share.plant"
 title = "Plant several project elements"
-example = "In solo Game stakes > Edit > File > Import on a test copy, preview two separated S&D elements in distinct empty colours. Let Confirm plant expire after 30 seconds. Preview again, confirm and undo. Retry with a point too close to a retained stake."
-expect = "Expiry makes no change. A valid preview matches both planted groups and Undo removes both. The blocked attempt plants neither group."
-ui = "Capture the two destination rows and total count, then the conflict identifying the blocked point."
+example = "In solo Game stakes > Edit > File > Import on a test copy, preview two separated S&D elements in distinct empty colours. Let Confirm plant expire after 30 seconds. Preview again, confirm and undo. Retry with a point too close to a retained stake. Preview replacement of an occupied colour. Raise a destination stake or use Undo before confirming with the same count. Preview a road with a 2% crown and one with Fall right on a leg, then cancel."
+expect = "Expiry makes no change. A valid preview matches both planted groups and Undo removes both. The blocked attempt plants neither group. A changed destination requires a new preview. Confirmation alone writes nothing and adds no Undo step. Each crowned or crossfall road starts the notes with a warning that the shape will be lost and names Bake roadway to game pad."
+ui = "Capture the two destination rows and total count, then the conflict identifying the blocked point. Show the changed-stakes warning, then the renewed preview."
 guide = "Copy between game stakes and S&D points"
 events = ["PlantProjectElements"]
 settings = []
@@ -364,9 +364,9 @@ tests = ["mod/tests/playtest_integration.cpp","mod/tests/mapview_test.cpp","mod/
 [[case]]
 id = "owners.permissions"
 title = "Check guest access by colour"
-example = "On an authorized disposable co-op site, enable Group owners checking. Allow the guest on one colour and reserve another for the host. Try both with the guest's game tool, S&D map and radial menu and recheck the player number on reconnect."
-expect = "Only the allowed guest edit appears. The host sees a refusal for the protected colour and can still edit it. Rules follow session numbers."
-ui = "Capture the host grid and refusal. On join and reconnect, compare the guest number with F8. Show waiting while unassigned, unknown permissions before import and the labelled copy after Read again. Check the guest Edit notice. Exclude player identities. In zh-CN and en, compare the same view. Compare checking on and off, host-only and numbered guest access with an imported snapshot."
+example = "On an authorized disposable co-op site, enable Group owners checking. Allow the guest on one colour and reserve another for the host. Try both with the guest's game tool, S&D map and radial menu and recheck the player number on reconnect. Close the shared view and change radius and bank locally."
+expect = "Only the allowed guest edit appears. The host sees a refusal for the protected colour and can still edit it. Rules follow session numbers. Bend edits change only the guest view for the session."
+ui = "Capture the host grid and refusal. On join and reconnect, compare the guest number with F8. Show waiting while unassigned, unknown permissions before import and the labelled copy after Read again. Check the guest Edit notice. Exclude player identities. In zh-CN and en, compare the same view. Compare checking on and off, host-only and numbered guest access with an imported snapshot. Check the local edit and host request guidance in both languages, including when rules arrive before the host design."
 guide = "Multiplayer group owners (`Ctrl+G`)"
 events = ["GroupOwners"]
 settings = ["group owners"]
@@ -393,6 +393,17 @@ guide = "Plant a project pad as game stakes"
 events = ["BakeBank", "PreviewGameBake", "ConfirmGameBake"]
 settings = []
 tests = ["mod/tests/bake_sections_test.cpp", "mod/tests/mapview_test.cpp", "mod/tests/playtest_integration.cpp"]
+
+[[case]]
+id = "bake.switchback"
+title = "Bake a switchback without shortcuts"
+example = "On a disposable solo site draw an S&D road of four 120 m legs, 14 m apart, with a point at each end and the middle of every leg. Leave four colours empty. Select every point and choose Pads > Copy selected points to game stakes. Cancel, lock one colour and retry. Unlock it, preview and confirm. Undo. Then use Bake roadway to game pad with four and five empty colours. Repeat the copy with six legs, and with one gentle bend. On the four-leg road set a 2% crown. Preview the pad, lock the destinations and retry, then unlock, confirm and Undo."
+expect = "The copy previews four colours in road order. In the game each colour follows its own leg, with no link between legs, and the colours overlap in the middle of a leg. With three free colours the message says four are needed. The pad needs five colours and is refused with four. Six legs exceed the limit of five and give both counts. Every refusal leaves the design and stakes unchanged. The gentle bend stays on one colour. One Undo removes each batch. A crowned pad keeps both lanes and the middle row in each colour. Rejected plans plant nothing and preserve the source."
+ui = "Capture the four colour labels, their separate lines and the ordered counts, the refusal with both counts and the game's own links along every leg after planting. Compare both lanes of the pad grids across a hairpin, including the crown row and all split warnings."
+guide = "Plant a project pad as game stakes"
+events = ["PreviewSelectedBake", "PreviewGameBake", "ConfirmGameBake"]
+settings = []
+tests = ["mod/tests/bake_sections_test.cpp", "mod/tests/stake_convert_test.cpp", "mod/tests/mapview_test.cpp", "mod/tests/playtest_integration.cpp"]
 
 [[case]]
 id = "bake.toolbox"

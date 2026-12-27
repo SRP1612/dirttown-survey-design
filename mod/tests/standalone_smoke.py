@@ -45,6 +45,7 @@ for kind in ["standalone", "plugin"]:
         controls = root / "mod_configs/survey_design/controllers.ini"
         controls.parent.mkdir(parents=True, exist_ok=True)
         controls.write_text("follow curves=00112233445566778899AABBCCDDEEFF/3\n"
+                            "follow curves=00112233445566778899AABBCCDDEE00/5\n"
                             "nearest stake=00112233445566778899AABBCCDDEE00/3\n"
                             "show keys=00112233445566778899AABBCCDDEEFF/3\n"
                             "show map=bad\nunknown=00112233445566778899AABBCCDDEEFF/4\n")
@@ -96,7 +97,7 @@ for kind in ["standalone", "plugin"]:
         assert log.count("ready: frame 1, ground yes") == (2 if kind == "plugin" else 1)
         assert "S&D F8 excerpt | Standalone |" in log and "map Alt+M" in log
         assert ("S&D F8 excerpt | Plugin |" in log) == (kind == "plugin")
-        assert log.count("Loaded 2 controller shortcuts") == 1, log[-1500:]
+        assert log.count("Loaded 3 controller shortcuts for 2 actions") == 1, log[-1500:]
         assert log.count("machine switch: verified game routines") == (2 if kind == "plugin" else 1)
         assert "stick edit found" in log and "world depth: hooks installed" in log
 

@@ -142,6 +142,32 @@ int main() {
         assert((input.Capture()==Button{right,3}) && input.Down({right,3}));
         assert(!input.Active("follow curves",true));
 
+        // Replacing the right stick leaves the left stick active. Either edge
+        // activates one action, even when both devices press in the same frame.
+        assert(input.bindings.Assign("follow curves",Button{right,3}.Encode()).empty());
+        assert(input.bindings.Assign("follow curves",Button{right,14}.Encode()).empty());
+        const auto settings = input.bindings.Encode();
+        input.bindings.Load(settings,[](const auto&) { return true; });
+        stick.down = none; pads[right].down = none; frame();
+        pads[right].down = fire; frame();
+        assert(!input.Active("follow curves") && !input.Active("follow curves",true));
+        pads[right].down = Buttons{}.set(14); frame();
+        assert(input.Active("follow curves") && input.Active("follow curves",true));
+        pads[right].down = none; frame();
+        stick.down = fire; pads[right].down = Buttons{}.set(14); frame();
+        assert(input.Active("follow curves"));
+        frame();
+        assert(!input.Active("follow curves") && input.Active("follow curves",true));
+        pads[right].plugged = false; frame(); frame();
+        assert(input.Count()==1 && input.Active("follow curves",true));
+        pads[right].plugged = true;
+        input.Frame(nullptr,false,false);
+        Until([&]{ frame(); return input.Count()==2; });
+        assert(!input.Active("follow curves") && !input.Active("follow curves",true));
+        pads[right].down = none; frame();
+        pads[right].down = Buttons{}.set(14); frame();
+        assert(input.Active("follow curves"));
+
         // Closing during a search discards its late result.
         input.Close();
         assert(!input.Open() && input.Count()==0 && stick.live==0 && pads[right].live==0);

@@ -58,6 +58,24 @@ int main() {
     assert(t.SampleBlade(.25,0,1,2,&b));
     assert(b.plus==Height(t,1.25,2) && b.minus==Height(t,-.75,-2));
 
+    {   // The same crowned section needs the same clearance, whether the road or one leg sets it.
+        auto crowned=[&](double road,double leg,double length) {
+            stake::Feature f;
+            f.pts={{0,0,11},{60,0,11}};
+            f.pts[0].id=1; f.pts[1].id=2;
+            f.crown=road;
+            if (leg>0) stake::SetFall(f.falls,1,2,{stake::FallMode::Crown,leg});
+            junction::PadTransition out;
+            const auto line=align::Build(f,0,[](const auto&){ return 10.; },5);
+            assert(junction::BuildPad({bank::Make(line,6,10),6},Yard(),{false,length,.2},&out));
+            return out;
+        };
+        for (double length : {0.,25.}) {
+            const auto whole=crowned(8,0,length), leg=crowned(0,8,length);
+            assert(whole.finish==leg.finish && whole.grade==leg.grade);
+        }
+    }
+
     // Same approach, reversed point order and the tip five metres inside.
     junction::PadTransition reverse;
     assert(junction::BuildPad(Road({{60,0,11},{-5,0,11}}),yard,{true,0,.2},&reverse));

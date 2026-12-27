@@ -108,6 +108,39 @@ class CompareStakes(unittest.TestCase):
                 self.frame(1, snapshot=change, action=change)
                 self.reject()
 
+    def test_encoded_solo_keys(self):
+        # The producer can cut a percent escape partway through at byte 111.
+        for key in ("~slot~flower_hill_13", "~slot~my%20valley", "~slot~workshop%2e123",
+                    "~slot~" + "a" * 105 + "~123abc", "~slot~" + "a" * 104 + "%~123abc",
+                    "~slot~" + "a" * 103 + "%2~123abc"):
+            with self.subTest(key=key):
+                for i in range(2):
+                    self.frame(i, snapshot=dict(save=key), action=dict(save=key))
+                self.assertIn("Identical native records", self.compare())
+
+    def test_invalid_encoded_keys_even_when_both_frames_match(self):
+        for key in ("~slot~", "~slot~bad%2", "~slot~bad%zz", "~slot~%61", "~slot~bad~123",
+                    "~slot~bad/path", "~slot~bad%2fpath", "~slot~bad%5cpath", "~slot~%00",
+                    "~slot~" + "a" * 105 + "~0123", "~slot~" + "a" * 123):
+            with self.subTest(key=key):
+                for i in range(2):
+                    self.frame(i, snapshot=dict(save=key), action=dict(save=key))
+                with self.assertRaisesRegex(ValueError, "missing or invalid site, save or version"):
+                    self.compare()
+
+    def test_distinct_encoded_slots(self):
+        for i, key in enumerate(("~slot~my%20valley%2e1", "~slot~my%20valley%2e2")):
+            self.frame(i, snapshot=dict(save=key), action=dict(save=key))
+        with self.assertRaisesRegex(ValueError, "Different save keys"):
+            self.compare()
+
+    def test_encoded_slot_missing_native_file(self):
+        key = "~slot~my%20valley"
+        self.frame(0, snapshot=dict(save=key), action=dict(save=key))
+        self.frame(1, snapshot=dict(save=key), action=dict(save=key), omit="sticks.toml")
+        with self.assertRaisesRegex(ValueError, "lacks a unique sticks"):
+            self.compare()
+
     def test_unnamed_frames_are_not_verified_slots(self):
         for i in range(2):
             self.frame(i, snapshot=dict(save=""), action=dict(save=""))

@@ -14,11 +14,13 @@ Compare with 1.3.0.0 on public Dirt Town 0.2.0 (Steam 27535554). Use disposable 
 - [ ] MAP-LAYERS. Toggle Lines and check curves and grades remain. Compare adjacent vehicle markers and local vehicle entries at normal and maximum minimap zoom.
 - [ ] MAN-KEYS. Compare fresh and upgraded bindings with custom conflicts. Verify Ctrl+F1 and Alt+F5 on the key card and preserve unrelated shortcuts.
 - [ ] MAN-PAD-TRACK. On a copied solo site select a sloped standalone S&D pad with no road. Start tracking with Ctrl+T and compare guidance at two different heights. Check boundary loss, invalid geometry and a target change. Confirm no stale target drives the blade. Stop on unexpected motion.
-- [ ] BIND-LIST. Compare the full action inventory, including map, panel and radial commands, against Change keys. Search for minimap zoom in both directions. Compare the assigned controls with map help and on-foot Ctrl+End at a small window size.
+- [ ] BIND-LIST. Compare the full action inventory, including map, panel and radial commands, against Controls & bindings. Search for minimap zoom in both directions. Compare the assigned controls with map help and on-foot Ctrl+End at a small window size.
 - [ ] MAN-BIND-INPUT. Assign a previously menu-only command to a key, a mouse button and a button on each joystick in turn. Check conflicts, persistence after reload, reset and suppression in text fields or unavailable contexts.
 - [ ] MAN-PAD-BIND. Bind contour tracking to a joystick button. On a disposable solo site check one toggle per press on a selected pad, manual override and safe release. Repeat on a road and a joined surface. Stop on unexpected motion.
 - [ ] MAN-DOZER. Check stock dozer handover on and off the road, coverage timeout and manual override. Stop on unexpected motion.
 - [ ] MAN-BUCKET. With a grounded stock bucket, check Alt+F5, Alt+T, Hard, Soft and Off on the same slope. Stop on release or unintended movement.
+- [ ] MAN-DESIGN-VEHICLE. In Layers > Vehicle select a loaded wheeled mod vehicle, compare outline and R min and restart with the same mods. Verify the saved selection. Separately check pivoting tracks, unavailable steering data and missing-mod fallback.
+- [ ] MAN-GRADE-PACKS. Follow [machine.tracking](CHECKLIST.md#arm-and-release-tracking) for both 24Ms, MG140 and both scrapers. Record game and file revisions. Check guidance on a mismatch and the front-blade MG140. Stop on unexpected motion or failed release. Check [machine.sweep](CHECKLIST.md#measure-implement-travel-automatically) for soil stops.
 - [ ] MAN-MACHINE. Check camera return, K11 lift and tilt, K8 and PC900 attachment recognition and grader readouts. Interrupt calibration and confirm the previous ranges survive.
 - [ ] MAN-GUEST. With a consenting host and guest on a disposable site, verify placement, refused split, interrupted move warning and edit lock. Compare both PCs before reloading.
 - [ ] MAN-SYNC. Compare guest bake counts, heights and persistence after reconnect. Check sync pause, revision and group permissions on matching builds.
@@ -217,7 +219,7 @@ Record edition, game and mod build, device, session and capture IDs when resumin
 
 - [-] MAN-HF-INSTALL. On clean disposable copies, test Standalone and Complete separately. Follow README.txt, copy only version.dll, launch, check automatic folders, Ctrl+M, Ctrl+End, edit and undo. Remove and relaunch. Check existing DLL guidance and Complete plugin cleanup. waived: Owner deferred live installation and removal checks for 1.0.0.1.
 - [-] MAN-HF-UPGRADE. Upgrade a backed-up 1.0.0.0 site with custom shortcuts. Check designs, original ground and keyboard bindings after reload. Switch editions and restore the backup. Check the plugin separately with a compatible loader. waived: Owner deferred live upgrade and rollback checks for 1.0.0.1.
-- [-] MAN-HF-BUTTONS. In each edition use Ctrl+M > Keys F1 > Change keys. Record a spare button and a hat direction, retry a duplicate and cancel. Save, reload, clear and recheck the keyboard binding. Confirm separate devices can use the same button number. waived: Owner deferred physical controller checks for 1.0.0.1.
+- [-] MAN-HF-BUTTONS. In each edition use Ctrl+M > Keys F1 > Controls & bindings > Joystick / controller cell. Record a spare button and a hat direction, retry a duplicate and cancel. Save, reload, clear and recheck the keyboard binding. Confirm separate devices can use the same button number. waived: Owner deferred physical controller checks for 1.0.0.1.
 - [-] MAN-HF-FOCUS. In a disposable solo site check nearest stake and follow curves while parked. Check Ctrl+T and one toggle per press. Hold through focus loss and reconnect, then release. Verify no unintended tracking or radial edit. Check native input, Grade Sticks priority and Hold Grade. waived: Owner deferred in-game device and vehicle checks for 1.0.0.1.
 
 ## Release 1.0.0.0 check
@@ -553,7 +555,7 @@ Offline checks and a version-only launch do not establish site compatibility.
 - [-] MAN-8. SDE v5 migration. On a copy of a v3 or v4 project join a road to a pad, verify the backup and reload after autosave. Check automatic and manual fits, names, original point heights and pad links. Detach the last connection and verify compatibility with the oldest applicable v3 or v4 format. waived: Owner deferred this check to prioritize user reports. See dev/POST_RELEASE_1.0.md.
 - [x] KEYS-1. On foot, compare KEYS with configured bindings. On defaults Ctrl+K opens and closes the key card. Check that the old binding does not also toggle it.
 - [-] MAN-KEYS-1. Retest KEYS-LAYER-1 with a physical keyboard (default Ctrl+End). In full-screen map VIEW toggle the card, middle-drag, refocus the map and toggle twice. Repeat with a window overlapping the card. Record the card staying above the map, pan working and one toggle per press. waived: Owner deferred this check to prioritize user reports. See dev/POST_RELEASE_1.0.md.
-- [-] MAN-KEYS-2. In each edition, stand still with the map open. Choose Change keys and hold W. Check that W appears without moving the player. Release it and cancel without saving. Start again, press Esc and check that listening stops without opening the pause menu. Try switching windows while listening. On return, verify normal movement and Esc work again and the old shortcut is unchanged. waived: Owner deferred this check to prioritize user reports. See dev/POST_RELEASE_1.0.md.
+- [-] MAN-KEYS-2. In each edition, stand still with the map open. Choose Controls & bindings, select a Keyboard cell and hold W. Check that W appears without moving the player. Release it and cancel without saving. Start again, press Esc and check that listening stops without opening the pause menu. Try switching windows while listening. On return, verify normal movement and Esc work again and the old shortcut is unchanged. waived: Owner deferred this check to prioritize user reports. See dev/POST_RELEASE_1.0.md.
 - [x] MAP-1. In the map, start a new road on an unused colour. Cancel with the displayed cancel binding. Verify no draft remains, the game is not paused and no extra stick was planted.
 - [x] MAP-2. Select a demo stick and enter an exact height in the right panel. Compare the map and slip, then undo. Verify the bottom toolbar and hovering hints remain readable near the bottom edge.
 - [x] MAP-3. Toggle World and HUD using the bottom toolbar, compare with their configured shortcuts, then restore both. Check one action per click.
@@ -914,8 +916,8 @@ Undo stack in `mod/src/undo.h` (unit test `undo_test`). Find the practical limit
 - [ ] U9. **Not live.** Only when the game's sticks are lost for a moment (the log's "sticks: the game's 8 areas"
       line appears again mid-site): Num0 then says "Undo: needs live sticks (the step is kept)" and a later Num0
       undoes it. Hard to provoke; tick if never seen wrong.
-- [ ] U10. **Multiplayer guest.** As a guest, Num0: "only the host can edit sticks"; the host's undo is unaffected
-      by the guest's sticks (the host's steps only hold the host's edits).
+- [ ] U10. **Multiplayer guest.** In the guest's local Game stakes view, change a bend radius and use Undo.
+      Check that only the guest's radius changes back. The host's own Undo history must stay intact.
 
 ## 0.8.2 step 7b: no stake selected (new; built + unit-tested, not yet tried)
 New key `clear selection` (Num-). Any site with sticks of 2+ colours, `stakeout from = sticks`.
@@ -1585,7 +1587,7 @@ Record `road width m` and `bank percent`. Keys: **Ctrl+Num7** `loop road`, **Ctr
 - [ ] LP-16 A banked loop with long run-offs (bank percent 6, runoff 40) on a small ring: no step in the road edges or
       the grade hold where the loop closes (the seam, on its longest leg) (#26). A too-tight bend beside it names real
       sticks ("move R4 or R2"), never "R0".
-- [ ] LP-17 Multiplayer guest: Ctrl+Num7 / Ctrl+Num1 say only the host can edit; the guest's loops file is unchanged (#24).
+- [ ] LP-17 Multiplayer guest. Try Ctrl+Num7 and Ctrl+Num1 on a local Game stakes road. Check that the host geometry and guest loops file stay unchanged (#24).
 
 - [ ] LP-18 With curves off, snap another road end to the closing edge of a loop; compare an open road edge.
 - [ ] LP-19 Shift+click the closing leg of a loop and check the planted stick's position and loop order.
@@ -1695,19 +1697,19 @@ The real map draw performance test runs in `mod\tests\run_tests.bat`. On a slow 
 - [ ] R1-7. Edit sticks, lock a touched colour, and undo. Verify the colour is named and neither stack nor sticks change. Unlock and undo; lock again and verify redo is refused, then unlock and redo. Repeat with a multi-colour step.
 - [ ] R1-8. Exercise level with a NaN target in the integration rig: it levels to the first selected height; infinity is refused.
 
-## Wave 6: guest radius/bank gate and control hints (branch `w6/audit-controls`; built + rig-tested, not yet tried in game)
+## Guest bend edits and control hints
 
-Needs two players for AC-1..AC-4: a host and a guest on the same save. Before the guest test, note the host's
-`site_data\<site>\<save>_curve_radii.txt` / `_curve_bank.txt` and the guest's own copies (size, time); expected: no
-change to the host's game either way (a guest's radii were only ever local), but the guest must not edit or write them.
+Use a host and guest on the same disposable site for AC-1 through AC-4. Record the host and guest file times for
+`site_data\<site>\<save>_curve_radii.txt` and `_curve_bank.txt`. Give the guest a player number and a local Game stakes
+view with Auto sync off and any shared snapshot closed. Check an unlocked road with Road curves on.
 
-- [ ] AC-1. **Guest, numpad.** Guest selects a road bend and presses Ctrl+Num8 / Ctrl+Num2 / Ctrl+Num9 / Ctrl+Num3:
-      each says "only the host can edit sticks in multiplayer"; the bend label (radius, bank) does not change; the
-      guest's radii / bank files are not written (time unchanged).
-- [ ] AC-2. **Guest, first-person radial.** Guest holds Mouse4 on a bend and releases on Radius and on Bank, then
-      again with Shift held: the same refusal each time, nothing changes.
-- [ ] AC-3. **Guest, map.** Guest selects a bend stick on the map and uses the selection panel's Radius and Bank
-      buttons (and the right-click menu's, if shown): the same refusal, nothing changes.
+- [ ] AC-1. **Guest, numpad.** Select a bend. Change radius with Ctrl+Num8 / Ctrl+Num2 and bank with Ctrl+Num9 /
+      Ctrl+Num3. Only the guest sees the new values. Check that both PCs retain the original files.
+- [ ] AC-2. **Guest, radial.** On the same bend, use Radius and Bank, then repeat with Shift held.
+      Verify that the host's design stays unchanged and no wooden stakes move.
+- [ ] AC-3. **Guest, map.** Check local bend changes in Properties. Open a shared snapshot and check the
+      view-only guidance. Rejoin with a local view and verify that the previous session's overrides are gone.
+
 - [ ] AC-4. **Host still edits.** The host changes a radius and a bank by keys, radial and map: they apply and the
       host's files are written. Repeat alone (single player): they apply. During an import or CLEAR ALL a step says
       "wait" and changes nothing.
@@ -1716,7 +1718,7 @@ change to the host's game either way (a guest's radii were only ever local), but
 - [ ] AC-6. **Num Lock note.** Num Lock off, every binding but loop road / loop stick later rebound off the numpad:
       the slip still shows "Num Lock is off; numpad bindings may not work." Turn Num Lock on: it goes.
 - [ ] AC-7. **Help text.** In the loader's settings, bake bank to pad and place curve sticks say "first unlocked colour
-      with no sticks"; curve radius up / curve bank up say only the host changes radii and banks; grade road
+      with no sticks"; curve radius up / curve bank up explain session-local guest changes; grade road
       describes the RAMP marks.
 
 ## Wave 7 pad geometry

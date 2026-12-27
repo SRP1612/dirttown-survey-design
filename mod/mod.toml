@@ -168,7 +168,7 @@ help = "Editing: moves the selected pad stick, or a road's first or last stick, 
 [[setting]]
 name = "curve radius up"
 default = "Ctrl+Numpad8"
-help = "Road curves: a bigger radius for the selected bend (a road stick with a stick either side). In multiplayer only the host can change radii and banks."
+help = "Road curves: a bigger radius for the selected bend (a road stick with a stick either side). If following the host design as a guest, turn off Auto sync or close the host snapshot first. The change stays on your PC for this session."
 
 [[setting]]
 name = "curve radius down"
@@ -178,7 +178,7 @@ help = "Road curves: a smaller radius for the selected bend."
 [[setting]]
 name = "curve bank up"
 default = "Ctrl+Numpad9"
-help = "Raise the selected bend by 0.5 degrees, up to 45. The outside rises and the inside drops. Host only in multiplayer."
+help = "Raise the selected bend by 0.5 degrees, up to 45. The outside rises and the inside drops. If following the host design as a guest, turn off Auto sync or close the host snapshot first. The change stays on your PC for this session."
 
 [[setting]]
 name = "curve bank down"
@@ -224,6 +224,11 @@ help = "Cycle world detail through Focus, Everything, Points or Stakes only, Lin
 name = "show map"
 default = "Ctrl+M"
 help = "Opens / closes the map window: ground contours, the design, road curves and sticks from above. Click a stick to select it; drag to pan, wheel to zoom. The mouse is free while it is open."
+
+[[setting]]
+name = "bank units"
+default = "degrees"
+help = "Crown and banking in the map, profile and readouts. Choose degrees or percent. This does not change saved designs or the units in this file."
 
 [[setting]]
 name = "readout units"
@@ -458,7 +463,7 @@ help = "Banked curves: the road width in metres: the drawn edges and cross bars,
 [[setting]]
 name = "design vehicle"
 default = "haul truck"
-help = "The machine the map's VEHICLE button draws to scale and checks road bends against: haul truck, dump truck, loader, excavator, pickup or dozer (or 1-6). Sizes are the game's own machines (hauler, hooklift, large loader, excavator, pickup, dozer), from their spec files; the four settings below override them."
+help = "The machine the map's VEHICLE button draws to scale and checks road bends against: haul truck, dump truck, loader, excavator, pickup or dozer (or 1-6), or mod: and the ID of a loaded mod vehicle. Pick it from the list on the map. Stock sizes are from the game's own files and the four settings below override them. A mod vehicle keeps the sizes read from its files."
 
 [[setting]]
 name = "vehicle wheelbase m"
@@ -513,7 +518,7 @@ help = "Where everything the mod writes goes (exports, share files, original gro
 [[setting]]
 name = "group owners"
 default = "Ctrl+G"
-help = "Open Group owners. The host chooses which players may edit each colour with the game's stick tool. Guests see their player number and receive the host's rules with Auto sync on. A manual copy also works."
+help = "Open Group owners. The host chooses which players may edit each colour, with the game's stick tool or as an S&D request. Guests see their player number and receive the host's rules with Auto sync on. A manual copy also works."
 
 [[setting]]
 name = "vehicle zip folder"
@@ -973,6 +978,21 @@ default = "none"
 help = "Map / Properties dock."
 
 [[setting]]
+name = "profile cross-section"
+default = "none"
+help = "Map / Toggle road cross-section."
+
+[[setting]]
+name = "profile previous station"
+default = "none"
+help = "Map / Previous cross-section station."
+
+[[setting]]
+name = "profile next station"
+default = "none"
+help = "Map / Next cross-section station."
+
+[[setting]]
 name = "profile pick"
 default = "none"
 help = "Map / Profile pick."
@@ -1326,6 +1346,11 @@ help = "Drawing / Draw finish."
 name = "draw cancel"
 default = "none"
 help = "Drawing / Draw cancel."
+
+[[setting]]
+name = "draw precision"
+default = "none"
+help = "Drawing / Draw precision."
 
 [[setting]]
 name = "lock length"
@@ -2443,6 +2468,11 @@ default = "none"
 help = "Settings / Cycle hold grade handover cm."
 
 [[setting]]
+name = "cycle bank units"
+default = "none"
+help = "Settings / Cycle crown and bank units."
+
+[[setting]]
 name = "cycle readout units"
 default = "none"
 help = "Settings / Cycle readout units."
@@ -2525,12 +2555,12 @@ help = "Settings / Edit off-plane tolerance."
 [[setting]]
 name = "edit setting bank angle deg"
 default = "none"
-help = "Settings / Edit default bank (deg)."
+help = "Settings / Edit default bank."
 
 [[setting]]
 name = "edit setting bank max deg"
 default = "none"
-help = "Settings / Edit max auto bank (deg)."
+help = "Settings / Edit max auto bank."
 
 [[setting]]
 name = "edit setting design speed kmh"

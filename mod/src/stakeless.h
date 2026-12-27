@@ -197,6 +197,113 @@ struct SweepReference {
 };
 } // namespace blade_midpoint
 
+// The 627F reports the lowest corner of any shape on its bowl. A little roll makes that a side cutter or
+// cheek, and a little pitch makes it the back of the floor. Work out the real lip from the loaded shapes,
+// but only after repeating the game's own answer from the same shapes. Nothing is guessed on a mismatch.
+namespace scraper_lip {
+using blade_midpoint::Vec;
+using blade_midpoint::Frame;
+inline constexpr float kWidth=3.16f;
+inline constexpr int kBody=4;
+struct Box {
+    float centre[3], pad0, half[3], pad1, rest[4], q[4];
+    // The two bottom and two top corners the grade reader tests, in body coordinates.
+    Vec Corner(int i) const {
+        const double y=(i&1?1:-1)*double(half[1]), z=(i&2?1:-1)*double(half[2]);
+        const double a=q[0],b=q[1],c=q[2],w=q[3];
+        return {centre[0]+2*(a*b-c*w)*y+2*(a*c+b*w)*z,
+                centre[1]+(1-2*(a*a+c*c))*y+2*(b*c-a*w)*z,
+                centre[2]+2*(b*c+a*w)*y+(1-2*(a*a+b*b))*z};
+    }
+};
+static_assert(sizeof(Box)==0x40 && offsetof(Box,half)==0x10 && offsetof(Box,q)==0x30);
+inline Vec World(const Frame& f,Vec v) {
+    return {f.origin.x+v.x*f.across.x+v.y*f.up.x+v.z*f.forward.x,
+            f.origin.y+v.x*f.across.y+v.y*f.up.y+v.z*f.forward.y,
+            f.origin.z+v.x*f.across.z+v.y*f.up.z+v.z*f.forward.z};
+}
+// The middle of the cutting lip in body coordinates: the bottom front corner of the one tilted lip plate.
+inline bool Find(const Box* boxes,size_t count,Vec& lip) {
+    if (count!=12) return false;
+    const Box* plate=nullptr;
+    for (size_t i=0;i<count;++i) {
+        const auto& b=boxes[i];
+        for (float v:b.centre) if (!std::isfinite(v)) return false;
+        for (float v:b.half) if (!std::isfinite(v) || v<=0) return false;
+        const double n=double(b.q[0])*b.q[0]+double(b.q[1])*b.q[1]+double(b.q[2])*b.q[2]+double(b.q[3])*b.q[3];
+        if (!(std::abs(n-1)<.001)) return false;
+        if (!(std::abs(b.half[0]-1.54f)<.001f && std::abs(b.half[1]-.02f)<.001f && std::abs(b.half[2]-.22f)<.001f)) continue;
+        // Six degrees nose down about the width, centred on the bowl.
+        if (plate || !(std::abs(b.centre[0])<.001f && std::abs(b.q[1])<.0005f && std::abs(b.q[2])<.0005f &&
+            std::abs(b.q[0]*b.q[3]-.05226f)<.0005f)) return false;
+        plate=&b;
+    }
+    if (!plate) return false;
+    lip=plate->Corner(2);
+    return true;
+}
+inline bool Resolve(const Frame& f,const Box* boxes,size_t count,Edge& edge) {
+    Vec lip{};
+    if (!f.Orthonormal() || !Valid(edge) || std::abs(edge.width-kWidth)>.001f ||
+        !(f.across.Dot({edge.dx,edge.dy,edge.dz})>.999) || !Find(boxes,count,lip)) return false;
+    double lowest=std::numeric_limits<double>::infinity();
+    for (size_t i=0;i<count;++i) for (int k=0;k<4;++k) lowest=std::min(lowest,World(f,boxes[i].Corner(k)).y);
+    if (!(std::abs(edge.y-lowest)<.003)) return false;
+    bool matched=false;
+    for (size_t i=0;i<count && !matched;++i) for (int k=0;k<4;++k) {
+        const auto p=World(f,boxes[i].Corner(k));
+        if (std::hypot(p.x-edge.x,p.y-edge.y,p.z-edge.z)<.005) {matched=true;break;}
+    }
+    if (!matched) return false;
+    const auto p=World(f,lip);
+    edge.x=p.x;edge.y=p.y;edge.z=p.z;
+    return Valid(edge);
+}
+inline bool Named(uintptr_t machine,float width) {
+    if (std::abs(width-kWidth)>.001f || !dtg::g_ml || !dtg::g_ml->MachineName) return false;
+    char name[64]{};
+    return dtg::g_ml->MachineName(machine,name,sizeof name) &&
+        (!strcmp(name,"delivered_scraper_627f") || !strcmp(name,"scraper_627f"));
+}
+inline bool Read(uintptr_t machine,Frame& f,Box (&boxes)[12]) {
+    static const bool layout=blade_midpoint::Layout() &&
+        dtg::Is(0x1E1BFA,"4d69c0d00100004c0346204d8b5858498b405049c1e307") &&
+        dtg::Is(0x1E1C40,"c57a106818c57a105014") && dtg::Is(0x1E1C5A,"c578104030");
+    uintptr_t def=0,bodies=0,parts=0,shapes=0;
+    size_t count=0;
+    int index=-1;
+    uint8_t attached=0;
+    if (!layout || !machine || !dtg::Rd(machine+0x1D70,&def) || !def || !dtg::Rd(def+0x1068,&attached) || attached ||
+        !dtg::Rd(def+0x1064,&index) || index!=kBody || !dtg::Rd(machine+0x1D80,&bodies) || !bodies ||
+        !dtg::Rd(def+0x20,&parts) || !parts || !dtg::Rd(parts+kBody*0x1D0+0x50,&shapes) || !shapes ||
+        !dtg::Rd(parts+kBody*0x1D0+0x58,&count) || count!=12) return false;
+    const uintptr_t body=bodies+kBody*0x100;
+    struct Column { float x,y,z; } x,y,z;
+    if (!dtg::Rd(body+0x20,&x) || !dtg::Rd(body+0x30,&y) || !dtg::Rd(body+0x40,&z) ||
+        !dtg::Rd(body+0x60,&f.origin)) return false;
+    f.across={x.x,x.y,x.z};f.up={y.x,y.y,y.z};f.forward={z.x,z.y,z.z};
+    for (size_t i=0;i<count;++i) if (!dtg::Rd(shapes+i*0x80,&boxes[i])) return false;
+    return true;
+}
+// Leaves the game's reading alone when the lip cannot be confirmed. Guidance still works from it, and
+// Confirm keeps tracking off.
+inline void Correct(uintptr_t machine,Edge& edge) {
+    Frame f{};
+    Box boxes[12];
+    if (Named(machine,edge.width) && Read(machine,f,boxes)) Resolve(f,boxes,12,edge);
+}
+// The caller already knows this is the reviewed 627F. The edge must sit on its lip, at its exact width.
+inline bool Confirm(uintptr_t machine,const Edge& edge) {
+    if (!(std::abs(edge.width-kWidth)<=.001f)) return false;
+    Frame f{};
+    Box boxes[12];
+    Vec lip{};
+    if (!Read(machine,f,boxes) || !f.Orthonormal() || !Find(boxes,12,lip)) return false;
+    const auto p=World(f,lip);
+    return std::hypot(p.x-edge.x,p.y-edge.y,p.z-edge.z)<.005;
+}
+} // namespace scraper_lip
+
 inline bool Pose(uintptr_t machine, Edge* edge, Edge* raw=nullptr) {
     using Accessor = bool (*)(uintptr_t, Edge*);
     uintptr_t table = 0;
@@ -206,7 +313,9 @@ inline bool Pose(uintptr_t machine, Edge* edge, Edge* raw=nullptr) {
     __try {
         if (!get(machine, edge) || !Valid(*edge)) return false;
         if (raw) *raw=*edge;
-        return blade_midpoint::Correct(machine,table,uintptr_t(get),*edge);
+        if (!blade_midpoint::Correct(machine,table,uintptr_t(get),*edge)) return false;
+        if (dtg::g_b==&dtg::kPublic && uintptr_t(get)==uintptr_t(dtg::g_ib)+0x1E1F40) scraper_lip::Correct(machine,*edge);
+        return true;
     }
     __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
@@ -268,7 +377,7 @@ inline bool Target(const bank::Surface& s, double x, double z, double* y, double
     const double half=bank::HalfAt(s,w.s,2*s.halfWidth,w.off);
     const double margin=junction::Road::TipMargin(extra,halfBlade,half);
     if (!junction::Road::ContainsAt(s,2*s.halfWidth,w,x,z,margin)) return false;
-    *y=w.base + bank::Cross(s,w.s)*w.off;
+    *y=w.base + bank::Rise(s,w.s,w.off);
     return std::isfinite(*y);
 }
 
@@ -392,6 +501,109 @@ inline bool Gradient(const Run& run, double x, double z, double* y, double* dx, 
         Target(run.road,x,z,y) && bank::HeightGrad(run.road,x,z,y,dx,dz);
     if (ok) *y += run.workingOffset;
     return ok && std::isfinite(*y);
+}
+// A straight edge can have its centre and both tips on design and still cut a crown between them.
+// Visit each place it crosses one, as metres from the centre toward the plus tip.
+template<class Visit>
+inline void CrownCrossings(const bank::Surface& s, const Edge& e, Visit visit) {
+    if (!s.Ridge() || !Valid(e)) return;
+    auto locate = [&](double arm, bank::Where& w) { return bank::Locate(s,e.x+arm*e.dx,e.z+arm*e.dz,&w); };
+    bank::Where centre, tip, mid;
+    if (!locate(0,centre)) return;
+    for (const double arm : {e.width*.5,-e.width*.5}) {
+        if (!locate(arm,tip) || !(centre.off*tip.off < 0)) continue;
+        double inner=0, outer=arm;
+        for (int i=0;i<14;++i) {
+            const double at=(inner+outer)*.5;
+            if (!locate(at,mid)) break;
+            (mid.off*centre.off > 0 ? inner : outer)=at;
+        }
+        // Midway between two legs the side also changes, with no crown there.
+        if (!locate(inner,mid) || std::abs(mid.off) > .01) continue;
+        const auto lanes=bank::LanesAt(s,mid.s);
+        if (lanes.right-lanes.left > 1e-9) visit(inner);
+    }
+    // A centre exactly on the survey line is on neither side.
+    if (centre.off==0 && locate(e.width*.5,tip) && locate(-e.width*.5,mid) && tip.off*mid.off < 0) {
+        const auto lanes=bank::LanesAt(s,centre.s);
+        if (lanes.right-lanes.left > 1e-9) visit(0.);
+    }
+}
+// The same on whatever surface this run follows, with the target height there.
+template<class Visit>
+inline void Crowns(const Run& run, const Edge& e, Visit visit) {
+    auto on = [&](const bank::Surface& s) {
+        CrownCrossings(s,e,[&](double arm) {
+            double y;
+            if (Target(run,e.x+arm*e.dx,e.z+arm*e.dz,&y)) visit(arm,y);
+        });
+    };
+    if (run.directPad) return;
+    if (run.pad) on(run.pad->road.surface);
+    else if (run.fork) for (const auto* road : run.fork->roads) on(road->surface);
+    else on(run.road);
+}
+// The edge's height above the nearest crown under it, or infinity.
+inline double CrownGap(const Run& run, const Edge& e) {
+    double gap=std::numeric_limits<double>::infinity();
+    Crowns(run,e,[&](double arm, double y) { gap=std::min(gap,e.y+arm*e.dy-y); });
+    return gap;
+}
+// The straight line a blade follows across a crown: its centre and tips stand this far above their own
+// design heights. It depends on the surface and where the edge is, never on its present height or tilt, so
+// raising the target by it adds no feedback. 0 where one plane or no crown is under the edge.
+struct CrownLine {
+    double centre=0, tip=0;
+    // Errors measured from that line. Both clearances are 0 or more, so a cut never reads shallower.
+    Errors From(const Errors& e) const { return {float(e.plus-tip),float(e.minus-tip),float(e.centre-centre)}; }
+};
+inline CrownLine LineOver(const Run& run, const Edge& e, const Errors& err) {
+    CrownLine line;
+    bool astride=false;
+    Crowns(run,e,[&](double arm, double y) {
+        astride=true;
+        // How far the crown stands above the line that puts the centre on design with the tips balanced.
+        if (arm) line.centre=std::max(line.centre,err.centre+(double(err.plus)-err.minus)*arm/e.width-(e.y+arm*e.dy-y));
+    });
+    if (astride) line.tip=std::max(0.,(double(err.plus)+err.minus)*.5-err.centre+line.centre);
+    return line;
+}
+// The least signed height of a straight lip over the design under it. A roll against the crossfall puts it
+// at one tip, which can be the higher of the two, and a crown or fold puts it anywhere between. The caller
+// has already sampled the centre and both tips. A point past the shoulder that is not on the design by
+// itself is skipped, because the bank runs on straight from there to the tip.
+inline double LipClearance(const Run& run, const Edge& e, const Errors& err) {
+    const double half=e.width*.5;
+    auto over=[&](double arm) {
+        const double x=e.x+arm*e.dx, z=e.z+arm*e.dz;
+        double y;
+        const bool plain=!run.fork && !run.pad && !run.directPad;
+        const bool ok=plain ? Target(run.road,x,z,&y,run.tipAllowance,half) : Target(run,x,z,&y);
+        if (!ok) return std::numeric_limits<double>::infinity();
+        return e.y+arm*e.dy-y-(plain ? run.workingOffset : 0);
+    };
+    const int parts=std::max(2,int(std::ceil(half/.25)))*2;
+    double best=std::min(double(err.centre),CrownGap(run,e)), at=0;
+    if (err.plus<best) { best=err.plus; at=half; }
+    if (err.minus<best) { best=err.minus; at=-half; }
+    for (int i=1;i<parts;++i) {
+        const double arm=-half+e.width*i/parts, gap=over(arm);
+        if (gap<best) { best=gap; at=arm; }
+    }
+    // Close in on a fold between two samples.
+    double a=std::max(-half,at-e.width/parts), b=std::min(half,at+e.width/parts);
+    for (int i=0;i<12;++i) {
+        const double p=a+(b-a)*.382, q=a+(b-a)*.618, gp=over(p), gq=over(q);
+        best=std::min({best,gp,gq});
+        if (gp<gq) b=q; else a=p;
+    }
+    return best;
+}
+inline double CrownRaise(const Run& run, const Edge& e, const Errors& err) { return LineOver(run,e,err).centre; }
+// The stage being tracked under the blade. The arms of a fork can differ.
+inline bool RoughUnder(const Run& run, const Edge& e) {
+    const auto* road=CentreLocation(run,e).road;
+    return road ? road->rough : run.road.rough;
 }
 inline bool Sample(const Run& run, const Edge& e, float offset, Errors* out) {
     if (!out) return false;

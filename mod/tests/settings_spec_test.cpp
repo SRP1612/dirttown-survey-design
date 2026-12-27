@@ -112,6 +112,9 @@ int main() {
     assert(ChoicesFor("language").count == 2 && v.language == "en");
     assert(ValidateSetting("language", " ZH-cn ").normalizedValue == "zh-CN");
     assert(!ValidateSetting("language", "unknown").ok);
+    assert(v.bankUnits=="degrees" && ChoicesFor("bank units").count==2);
+    assert(ValidateSetting("bank units"," Percent ").normalizedValue=="percent");
+    assert(!ValidateSetting("bank units","grads").ok);
     assert(ChoicesFor("readout units").count == 2 && v.readoutUnits == "metric" && v.volumeUnits == "auto");
     assert(ValidateSetting("readout units", " Standard ").normalizedValue == "standard");
     assert(!ValidateSetting("readout units", "unknown").ok);

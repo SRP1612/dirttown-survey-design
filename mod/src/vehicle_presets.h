@@ -74,12 +74,117 @@ inline bool ManualOnly(const Model& m,Role role) {
     const auto* p=Find(m,m.fixedWidth);
     return p && p->kind==Kind::LiftTiltOnly;
 }
+inline Role D6XESweepRole(const Model& m,const Axis& a) {
+    if (!D6XELinkage(m)) return Role::None;
+    const auto checked=[&](const Axis& axis, const char* lever, Role role) {
+        auto it=m.leverForJoint.find(axis.key);
+        return it!=m.leverForJoint.end() && it->second==lever && UniqueRole(m,axis)==role;
+    };
+    bool lift=false,tilt=false;
+    for (const auto& axis:m.axes) {
+        if (axis.key=="lift") lift=checked(axis,"blade_lift",Role::Lift);
+        if (axis.key=="blade_mount.tilt") tilt=checked(axis,"blade_tilt",Role::Tilt);
+    }
+    if (!lift || !tilt) return Role::None;
+    if (a.key=="lift") return Role::Lift;
+    if (a.key=="blade_mount.tilt") return Role::Tilt;
+    return Role::None;
+}
 inline string Registration(const Model& m,float width) {
     auto p=Find(m,width);
     if (!p) return {};
     return "SDVEH1 "+m.Key()+"\n"+std::to_string(p->width)+"\n";
 }
+// Graders and scrapers whose own Hold Grade script was read line by line. Each entry fixes the exact
+// file bytes, edge body, width and the chain of joints that carries it. Anything else stays guidance.
+struct Grade {
+    string_view id, revision, body, linkage;
+    float width;
+    grade_profile::Mode mode;
+    grade_profile::Checks checks;
+    const char* reason;
+    // The controls that drive and the ones whose movement makes the script let go of the blade.
+    string_view drive, release;
+};
+inline constexpr string_view kCat24Links="front/drawbar_bank:hinge/bank_frame/height:slider/blade_lift/turntable:hinge/circle/board_tip:hinge/saddle/traverse:slider/moldboard";
+inline constexpr string_view kCat24Release="blade_height blade_left blade_right slope";
+inline constexpr Grade grades[]{
+    {"cat24m","39-16578276292075309252","moldboard",kCat24Links,7.3152f,grade_profile::Mode::Full,
+        {true,false,1,.15f},"reviewed grader v39","pedal front_steer",kCat24Release},
+    {"cat24m_centennial","39-7290672477772999054","moldboard",kCat24Links,7.3152f,grade_profile::Mode::Full,
+        {true,false,1,.15f},"reviewed grader v39","pedal front_steer",kCat24Release},
+    // This script skips steps until 30 ms have passed.
+    {"gh_140h_gewicht","88-17479925857716848312","blade",
+        "front/drawbar_mount:gimbal/drawbar/circle:hinge/circle/tip:hinge/carrier/shift:slider/blade",3.658f,
+        grade_profile::Mode::Full,{true,false,5,.15f},"reviewed grader v88","throttle steering",
+        "blade_lift blade_tilt lift_left lift_right"},
+    {"scraper_627f","63-11939536009698230098","bowl",
+        "tractor/hitch:hinge/swivel/hitch_roll:articulation/goose/lift:hinge/rear/bowl_mount:hinge/bowl",3.16f,
+        grade_profile::Mode::Elevation,{true,true,1,.05f,true},"reviewed scraper v63, height only","throttle steer","lift"},
+    {"cat_657ng","17-3111368817321597347","grade_datum",
+        "tractor/hitch:articulation/gooseneck/bowl_lift:hinge/rear_module/bowl_blade_lock:articulation/bowl_blade/grade_datum_lock:articulation/grade_datum",
+        3.846f,grade_profile::Mode::Elevation,{true,true,1,.05f},"reviewed scraper v17, height only","throttle steer","bowl_ctrl"}
+};
+// The joints from the frame to a body, or nothing when more than one path leads there.
+inline string Linkage(const Model& m,string body) {
+    string chain=body;
+    for (int i=0;i<12;++i) {
+        const Joint* carrier=nullptr;
+        string name;
+        for (const auto& [key,j]:m.joints) {
+            if (j.child!=body) continue;
+            if (carrier) return {};
+            carrier=&j;name=key;
+        }
+        if (!carrier) return chain;
+        chain=carrier->parent+"/"+name+":"+carrier->kind+"/"+chain;
+        body=carrier->parent;
+    }
+    return {};
+}
+struct GradeMatch {
+    const Grade* grade=nullptr;
+    const char* refusal=nullptr; // set only for a machine from one of the reviewed packs
+};
+inline GradeMatch MatchGrade(const Model& m,float width) {
+    if (m.id=="gh_140h_dozer") return {nullptr,"front blade variant: its blade levers can move the other blade"};
+    const Grade* named=nullptr;
+    for (const auto& g:grades) {
+        if (g.id!=m.id) continue;
+        named=&g;
+        if (g.revision==m.revision) break;
+    }
+    if (!named) return {};
+    const auto& g=*named;
+    if (m.build!="8bc760ee0dcf") return {nullptr,"not reviewed on this game build"};
+    if (g.revision!=m.revision) return {nullptr,"this version of the vehicle is not reviewed"};
+    if (m.pinned || m.attachment!="none") return {nullptr,"an attachment is mounted or unconfirmed"};
+    if (!m.ambiguous.empty() || !m.bodies.contains(string(g.body)) || Linkage(m,string(g.body))!=g.linkage)
+        return {nullptr,"blade linkage differs from the reviewed vehicle"};
+    if (!(std::abs(m.fixedWidth-g.width)<=.01f) || !(std::abs(width-g.width)<=.01f))
+        return {nullptr,"edge width differs from the reviewed vehicle"};
+    return {&g,nullptr};
+}
+inline bool ReviewedPack(string_view id) {
+    return id=="gh_140h_dozer" || std::any_of(std::begin(grades),std::end(grades),[&](const auto& g){return g.id==id;});
+}
+// Script patterns alone never give one of these packs automatic control, however ordinary a changed
+// script looks. Only MatchGrade can, after the seat, files and setup have been checked.
+inline std::optional<grade_profile::Profile> Withhold(const string& machine,float width) {
+    if (!ReviewedPack(Id(machine))) return {};
+    return grade_profile::Profile{grade_profile::Mode::Guidance,"this vehicle has not passed its seat, file and project checks",width};
+}
+inline bool NeedsLip(const Model& m) {
+    const auto* g=MatchGrade(m,m.fixedWidth).grade;
+    return g && g->checks.lip;
+}
+inline grade_profile::Profile Tracking(const Grade& g,float width) {
+    grade_profile::Profile p{g.mode,g.reason,width};
+    p.checks=g.checks;
+    return p;
+}
 inline int CuttingBody(const Model& m) {
+    if (const auto* g=MatchGrade(m,m.fixedWidth).grade) return m.bodies.at(string(g->body));
     if (m.pinned || !m.fixedWidth || (!m.fixedBlade && !m.fixedBucket)) return -1;
     const auto key=m.fixedBucket?"bucket":m.bodies.contains("blade")?"blade":"moldboard";
     const auto it=m.bodies.find(key);

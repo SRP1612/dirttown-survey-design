@@ -1,6 +1,7 @@
 // Swept path, vehicle measurement and library scans. All definitions here are made up for the test.
 //   swept_path_test.exe <workshop-mods folder>   print what a scan reads from a private local collection
 #include "../src/vehicle_library.h"
+#include "../src/settings_spec.h"
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
@@ -176,6 +177,7 @@ static void TestMeasure() {
     CHECK(loader.problem.empty() && loader.steer == Steer::Hinge && loader.sec.size() == 2 && Near(loader.lock, 38));
     CHECK(loader.sec.size() == 2 && loader.sec[0].Span() == 0 && Near(loader.sec[0].next, 0) && Near(loader.sec[1].Span(), 2));
     CHECK(Near(MinRadius(loader), 2 / std::tan(19 * kDeg) + 1.6));
+    CHECK(!Measure("reversed", Swap(Loader(38), "body='front'\nz=2", "body='front'\nz=-0.5"), &vehicle).problem.empty());   // hinge ahead of the front axle
 
     const auto dozer = Measure("dozer", "[[body]]\nname='hull'\nshape=[{box=[1,1,2],at=[0,0,0]},{profile=[[0,3],[1,3.4]],width=5,at=[0,0,0]}]\n"
         "[[track_pair]]\nx=1\nwidth=0.6\nstations=6\nspacing=0.6\nradius=0.4\n[[hitch]]\nat=[0,0,-2.2]\n", &vehicle);
@@ -237,6 +239,71 @@ static void TestLibrary() {
     CHECK(twice.all.size() == stock.all.size() + 1 && twice.Find("tractor")->problem.starts_with("Two loaded mods"));
     CHECK(twice.unavailable == 1 && twice.measured == 0);
     CHECK(Scan({}, {}, read).all.size() == stock.all.size());
+}
+
+// The footprint and bend checks take their numbers from the same measured sections as the swept path.
+static void TestFootprint() {
+    bool vehicle = false;
+    const auto tractor = Measure("tractor", kTractor, &vehicle);
+    const auto t = Footprint(tractor);
+    CHECK(Near(t.wheelbase, 7) && Near(t.length, 9.5) && Near(t.width, 2.5) && Near(t.steer, 40) && !t.articulated && Near(t.frontOver, 1));
+    CHECK(Near(turn::MinRadius(t), MinRadius(tractor)));
+    const double turnR = 7 / std::tan(40 * kDeg);           // the bumper's corner or the front tyre's, whichever is further out
+    CHECK(Near(turn::SweptRadius(t), std::max(std::hypot(8, turnR + 1), std::hypot(7.5, turnR + 1.25))));
+    // A blade wider than the tyres widens the footprint and the turning circle, not the bend the wheels need.
+    auto grader = tractor;
+    for (double z : {-3.5, 3.5}) grader.sec[0].hull.push_back({4, z});
+    grader.sec[0].hull = Hull(grader.sec[0].hull);
+    CHECK(Near(Footprint(grader).width, 7) && Near(MinRadius(grader), MinRadius(tractor)) && turn::SweptRadius(Footprint(grader)) > turn::SweptRadius(t));
+    // A scraper bends right over its front axle. The front axle's circle is span / sin(lock).
+    const auto scraper = Measure("scraper", Swap(Swap(Loader(75), "body='front'\nz=2", "body='front'\nz=0"), "body='rear'\nz=-2", "body='rear'\nz=-9"), &vehicle);
+    CHECK(scraper.problem.empty() && scraper.steer == Steer::Hinge);
+    CHECK(Near(MinRadius(scraper), 9 / std::sin(75 * kDeg) + 1.6));
+    CHECK(turn::TooTight(Footprint(scraper), 8) && !turn::TooTight(Footprint(scraper), 12));
+    auto dozer = FromPreset(turn::kPreset[5]);
+    CHECK(turn::Pivots(Footprint(dozer)) && MinRadius(dozer) == 0 && Footprint(dozer).swept > 0);
+    // Stock machines give the presets' own limits either way.
+    for (const auto& p : turn::kPreset) CHECK(Near(turn::MinRadius(Footprint(FromPreset(p))), turn::MinRadius(p)));
+}
+
+// One saved choice: a stock name or a loaded mod's vehicle. It steps through every vehicle that drives.
+static void TestDesignVehicle() {
+    std::map<string, string> files{
+        {"a/mod.toml", "id='pack'\n[[item]]\nid='Tractor'\nfile='t.toml'\n[[item]]\nid='lowboy'\nfile='l.toml'\n[[item]]\nid='bad'\nfile='gone.toml'\n[[item]]\nid='hauler'\nfile='t.toml'\n"},
+        {"a/t.toml", kTractor}, {"a/l.toml", kLowboy}};
+    auto read = [&](const string& p) { const auto it = files.find(p); return it == files.end() ? string() : it->second; };
+    const Library stock;
+    const auto lib = Scan({"a"}, {}, read);
+    for (const char* key : {"haul truck", "dump truck", "loader", "excavator", "pickup", "dozer"}) {
+        const auto* v = FindKey(lib, key);
+        CHECK(v && v->stock && Key(*v) == key && Missing(lib, key).empty());
+    }
+    CHECK(FindKey(lib, "3") == FindKey(lib, "loader") && FindKey(lib, "") == FindKey(lib, "haul truck"));   // as an older ini has it
+    const auto* v = FindKey(lib, "mod:tractor");
+    CHECK(v && !v->stock && Key(*v) == "mod:Tractor" && Missing(lib, "mod:tractor").empty());
+    const auto* own = FindKey(lib, "mod:hauler");        // a mod's vehicle with a stock ID stays its own
+    CHECK(own && !own->stock && Key(*own) == "mod:hauler" && FindKey(lib, "haul truck")->stock);
+    CHECK(Missing(lib, "mod:lowboy").find("is a trailer") != string::npos);
+    CHECK(Missing(lib, "mod:bad").find("can no longer be measured") != string::npos);
+    CHECK(Missing(stock, "mod:tractor") == "tractor is no longer loaded." && !FindKey(stock, "mod:tractor"));
+
+    size_t drives = 0;
+    for (const auto& x : lib.all) drives += Drives(x);
+    CHECK(drives == turn::kPresets + 2);
+    for (int by : {1, -1}) {
+        std::set<string> seen;
+        string key = "haul truck";
+        for (size_t i = 0; i < drives; ++i) { seen.insert(key); CHECK(Drives(*FindKey(lib, key))); key = Step(lib, key, by); }
+        CHECK(seen.size() == drives && key == "haul truck");
+    }
+    CHECK(Step(stock, "haul truck", 1) == "dump truck" && Step(stock, "haul truck", -1) == "dozer");
+    CHECK(Step(stock, "mod:gone", 1) == "haul truck" && Step(stock, "mod:gone", -1) == "dozer");
+
+    using settings_spec::ValidateSetting;
+    CHECK(ValidateSetting("design vehicle", "mod:Cat_24M.v2").normalizedValue == "mod:Cat_24M.v2");
+    CHECK(ValidateSetting("design vehicle", " Loader ").normalizedValue == "loader");
+    for (const char* bad : {"mod:", "mod:../x", "mod:a b", "crane"}) CHECK(!ValidateSetting("design vehicle", bad).ok);
+    CHECK(ShortName("short") == "short" && ShortName(string(50, 'x')).size() == 34);
 }
 
 // Simulated: two players with stock, one shared mod and one of their own each. Every list shows what that player has.
@@ -373,7 +440,7 @@ static int Print(const char* folder) {
 }
 int main(int argc, char** argv) {
     if (argc > 1) return Print(argv[1]);
-    TestMeasure(); TestLibrary(); TestTwoPlayers(); TestSweep();
+    TestMeasure(); TestFootprint(); TestDesignVehicle(); TestLibrary(); TestTwoPlayers(); TestSweep();
     printf("Swept path: %d failed\n", fails);
     return fails != 0;
 }

@@ -47,7 +47,7 @@ id = "map.layers"
 title = "Contour layers"
 example = "On a surveyed slope change contour Step and Detail, zoom out, then return to the previous zoom. Compare a flat site at a contour elevation after driving across it with a deliberate cut nearby."
 expect = "A coarser drawn interval is identified when needed. Enclosed dips under 5 mm surrounded by level ground leave no brown ring. The cut and slope remain visible. Survey heights, proposed contours and cut/fill stay unchanged. Turning off contours leaves the design intact."
-ui = "Show the requested and drawn step together with contour labels at both zoom levels. In zh-CN change 地面 to 50% under 不透明度. Verify the design stays at 100%. Compare vehicle presets and right-click back to the first one."
+ui = "Show the requested and drawn step together with contour labels at both zoom levels. In zh-CN change 地面 to 50% under 不透明度. Verify the design stays at 100%. Compare stock vehicle names in the list and right-click the button for the one before."
 guide = "Site map"
 events = []
 settings = []
@@ -67,9 +67,9 @@ tests = ["mod/tests/mapview_test.cpp"]
 [[case]]
 id = "keys.card"
 title = "Source key card"
-example = "Open the key card with Game stakes active and compare it with the card in a solo S&D points fixture. On a private beta compare the number to the download. After a release repeat with the exact public ZIP installed over the beta. Page forward and back at 720p and 1080p, then toggle it off."
+example = "Open the key card with Game stakes active and compare it with the card in a solo S&D points fixture. On a private beta compare the number to the download. After a release repeat with the exact public ZIP installed over the beta. Check group spacing at 720p and 1440p. Page both ways if multiple pages appear, then toggle it off."
 expect = "Edit labels reflect the active source. Private builds show the matching beta number, ordinary builds and public downloads omit it, and closing the card preserves the selection."
-ui = "Show the page counter, minimap keys, machine and radial commands without clipping."
+ui = "Show group headings, stick numbers, minimap keys and radial commands without clipping, plus the counter on a multi-page card."
 guide = "Key card"
 events = []
 settings = ["show keys"]
@@ -78,7 +78,7 @@ tests = ["mod/tests/mapview_test.cpp"]
 [[case]]
 id = "keys.rebind"
 title = "Change a shortcut"
-example = "Open F1 > Change keys. Check the temporary road and limiter defaults on a fresh profile and after upgrading an old default profile. Reassign the slip shortcut, save, reopen and test it. Cancel a second change and restore the original."
+example = "Open F1 > Controls & bindings. Check the temporary road and limiter defaults on a fresh profile and after upgrading an old default profile. Reassign the slip shortcut, save, reopen and test it. Cancel a second change and restore the original."
 expect = "With no conflicting custom keys, the road shows Ctrl+F1 and the limiter cycle shows Alt+F5. Both F7 recording shortcuts are free. The saved shortcut survives reopening. Cancel keeps it and the map remains accessible."
 ui = "Capture the old and new keys before Save and the updated key card. In zh-CN and en, compare the same view. Show the current shortcut and reserved-key refusal. Compare the F1 list and Ctrl+End card after saving."
 guide = "Change keys"
@@ -89,9 +89,9 @@ tests = ["mod/tests/settings_spec_test.cpp","mod/tests/mapview_test.cpp","mod/te
 [[case]]
 id = "keys.commands"
 title = "Search, bind and use contextual commands"
-example = "From Settings open Controls & bindings and search for minimap. Bind both directions on separate sticks using the same button number. Give Fit a keyboard, mouse and controller input. Check both zoom directions with the map closed. Check Fit with the map open and closed. Try a disabled edit, then enter Edit. Preview a bake and cancel. Start a two-press move, cancel, repeat, then undo. Bind Layer contours and Map zoom in, then press them in turn. Press Quantities tolerance, then Map cancel. Give Fit a second keyboard shortcut in the INI during play, then edit the first in Controls. Reload and clear the new inputs."
-expect = "Keyboard and mouse survive joystick changes. Conflicts are refused. Closed panels, text entry and disabled tools discard presses. Menus respect permissions and previews. Cancelling a move changes nothing. No held input replays. A menu opened by a shortcut never blocks the next one, and Map cancel closes any open menu outside text entry. INI edits work within a few seconds. Editing one shortcut keeps the others. Saved assignments survive a restart."
-ui = "Capture search results, separate device IDs, keyboard, mouse, the duplicate warning, preview and the updated card in both languages."
+example = "Compare F1 and Settings. Check Common & assigned, search for Ctrl+Shift+F3 and assign a separate overlay button. Rebind design in world and verify its Shift shortcut follows. Assign a less common action from All actions, return to Common & assigned and search for minimap. Check headings after filtering, an empty search result and a source change. Bind both directions on separate sticks using the same button number. Give Fit a keyboard, mouse and controller input. Check both zoom directions with the map closed. Check Fit with the map open and closed. Try a disabled edit, then enter Edit. Preview a bake and cancel. Start a two-press move, cancel, repeat, then undo. Bind Layer contours and Map zoom in, then press them in turn. Press Quantities tolerance, then Map cancel. Give Fit a second keyboard shortcut in the INI during play, then edit the first in Controls. Reload and clear the new inputs."
+expect = "Common & assigned hides unused subtools and includes custom bindings. Overlay type shows both the linked Shift shortcut and any direct assignment. Keyboard and mouse survive joystick changes. Conflicts are refused. Closed panels, text entry and disabled tools discard presses. Menus respect permissions and previews. Cancelling a move changes nothing. No held input replays. A menu opened by a shortcut never blocks the next one, and Map cancel closes any open menu outside text entry. INI edits work within a few seconds. Editing one shortcut keeps the others. Saved assignments survive a restart."
+ui = "Capture readable headers, one band per matching group, separate stick labels and IDs, keyboard, mouse, the duplicate warning, preview and the updated card in both languages."
 guide = "Additional commands"
 events = ["Rebind", "BindController"]
 # BEGIN generated action bindings
@@ -181,6 +181,9 @@ settings = [
     "bank dock",
     "bank reset size",
     "properties dock",
+    "profile cross-section",
+    "profile previous station",
+    "profile next station",
     "profile pick",
     "legend zoom",
     "legend select",
@@ -252,6 +255,7 @@ settings = [
     "draw undo",
     "draw finish",
     "draw cancel",
+    "draw precision",
     "lock length",
     "lock grade",
     "lock elevation",
@@ -475,6 +479,7 @@ settings = [
     "slip more",
     "cycle excavator limiter",
     "cycle hold grade handover cm",
+    "cycle bank units",
     "cycle readout units",
     "cycle language",
     "cycle volume units",
@@ -535,7 +540,7 @@ tests = ["mod/tests/controller_test.cpp", "mod/tests/mapview_test.cpp", "dev/act
 [[case]]
 id = "keys.radial"
 title = "Switch the on-foot radial mouse preset"
-example = "In Change keys, note the original preset. Try 3 button, 5 button if available and Off. Cancel the shortcut draft. Reload with Off, check the card and hold R on foot with Grade Sticks stowed. Restore the original preset."
+example = "In Controls & bindings, select a shortcut cell and note the original preset. Try 3 button, 5 button if available and Off. Cancel the shortcut draft. Reload with Off, check the card and hold R on foot with Grade Sticks stowed. Restore the original preset."
 expect = "Each preset saves immediately without changing other shortcuts. Off survives reload and disables the preset select and clear buttons. The bound radial key works throughout. Map right-click still cancels drawing."
 ui = "Show the highlighted preset, actual hold button, radial key and the matching on-foot key card."
 guide = "Change keys"
@@ -546,9 +551,9 @@ tests = ["mod/tests/mapview_test.cpp","mod/tests/playtest_integration.cpp","mod/
 [[case]]
 id = "keys.controller"
 title = "Add a controller button"
-example = "While parked, assign a spare button to nearest stake and test both bindings. Try the same button on another action. Alt+Tab away and back, then press the button again. Restore."
-expect = "The keyboard still works. A conflicting assignment requires clearing the first one. The button works after returning to the game, without a freeze."
-ui = "Show the device and button under New and the duplicate warning."
+example = "While parked, bind nearest stake to both sticks and a gamepad. Change button 12 to 15 on the right stick. Clear that device, cancel, then repeat and save. Reload and test all bindings. Try the same button on another action. Alt+Tab away and back, then press the button again. Restore."
+expect = "Only the right stick changes after Save. Cancel preserves every binding. The keyboard, mouse and other controllers still work. A conflicting assignment requires clearing the first one. The button works after returning to the game, without a freeze."
+ui = "Show the device and button under New and the duplicate warning. At narrow width in English and zh-CN, scroll to each full device ID, the linked Shift shortcut, per-device Clear, Save and Cancel."
 guide = "Joysticks and controllers"
 events = ["BindController"]
 settings = []

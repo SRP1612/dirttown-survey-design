@@ -12,6 +12,9 @@
 //     reverse curve. A curve too short for its runoff never reaches full bank.
 // A point takes the nearest part of the centreline (foot F, station s along it, offset o to the left of travel):
 //     h = base(s) + q(s) * o        q = rise per metre toward the left (n = (-tz, tx)) = -turn * e on a curve
+// A crowned road (Surface::crown) falls from the survey line to both edges instead of lying level. Its two lanes then
+// have their own slopes (Lanes). Into a bend the outside lane rolls up from the crown through level to the bank, at the
+// bank's own rate, and the inside lane keeps the crown until the bank is steeper. A bend with no bank keeps the crown.
 // Pure maths: no game calls. Tested by tests/bank_test.cpp.
 #pragma once
 #include "align.h"
@@ -112,6 +115,19 @@ struct WidthPoint {               // station, full roadway width, and its shift 
     double first = 0, second = 0, shift = 0;
     bool operator==(const WidthPoint&) const = default;
 };
+// Each lane's slope, both as rise per metre toward the left. One plane when they are equal.
+struct Lanes {
+    double left = 0, right = 0;
+    double On(double off) const { return off < 0 ? right : left; }
+};
+struct FallBand {
+    double start=0, end=0;
+    stake::Fall value;
+    // A missing neighbour means blend into the unmodified road.
+    stake::Fall before, after;
+    double easeIn=0, easeOut=0;
+    bool operator==(const FallBand&) const = default;
+};
 struct Surface {
     std::vector<GradeBreak> grades;
     int area = -1; size_t feature = 0;
@@ -126,6 +142,16 @@ struct Surface {
     bool tieStart = false, tieEnd = false;
     double halfWidth = 0;         // >0: clamp banked cross-slope offset to [-halfWidth, +halfWidth] (flat auto-shoulder beyond edge)
     bool closed = false;          // a loop (align.h): station total is station 0 again; run-offs wrap across the seam
+    double crown = 0;             // fall from the survey line to each edge, as a fraction (0: level across)
+    std::vector<FallBand> falls;
+    std::vector<std::pair<uint32_t,uint32_t>> skippedFalls; // authored legs with no straight left for them
+    bool legCrown=false;
+    bool rough=false;
+    double designWidth=6;
+    bool Ridge() const { return !rough && (crown>0 || legCrown); }
+    bool FallSkipped(uint32_t a,uint32_t b) const {
+        return std::find(skippedFalls.begin(),skippedFalls.end(),std::pair<uint32_t,uint32_t>(std::minmax(a,b)))!=skippedFalls.end();
+    }
     bool Curved() const { return !cv.empty(); }
     bool Banked() const { return e > 0; }
 };
@@ -200,6 +226,11 @@ inline constexpr double kMaxBankPct = 100.0;
 inline double CleanPct(double pct) { return std::isfinite(pct) ? std::clamp(pct, 0.0, kMaxBankPct) / 100.0 : 0.0; }
 inline double PctToDeg(double pct) { return std::isfinite(pct) ? std::atan(pct / 100.0) * 180.0 / align::kPi : 0.0; }
 
+// Crown, on the same percent scale. 10 degrees is far past any real road and still drivable.
+inline constexpr double kMaxCrownDeg = 10.0;
+inline const double kMaxCrownPct = 100.0 * std::tan(kMaxCrownDeg * align::kPi / 180.0);
+inline bool ValidCrown(double pct) { return std::isfinite(pct) && pct >= 0 && pct <= kMaxCrownPct + 1e-9; }
+
 // Editor values are angles. Saved projects, shares and surface maths use percent rise.
 inline constexpr double kMaxBankDeg = 45.0;
 inline double DegToPct(double deg) {
@@ -250,6 +281,12 @@ inline double AutoPct(double V, double R, double emaxPct) {
     const double e = emax * (2 * x - x * x);
     return std::min(emax, std::ceil(e / 0.5 - 1e-9) * 0.5);
 }
+// the smallest radius (m) that may keep a crown at speed V: its outside lane leans away from the turn, so side friction
+// has to hold the vehicle and the lean. V off (0): the 20 km/h row, as AutoRunoff.
+inline double RMinCrowned(double V, double crown) {
+    const double v = V > 0 && std::isfinite(V) ? V : 20;
+    return v * v / (127.0 * std::max(0.01, FMax(v) - crown));
+}
 // runoff (m) from the relative gradient: the edge, W/2 from the centreline (the pivot), may climb at most delta(V)
 // more than the centreline does, so L = (W/2) e / delta, at least 10 m. V off (0): the 20 km/h row.
 inline double AutoRunoff(double width, double e, double V) {
@@ -295,6 +332,7 @@ inline void EaseBankTransitions(Surface& s) {
     }
 }
 
+inline void FitFalls(Surface& s,const align::Alignment& a);
 // bankPct(bend): the bank in % the player chose for that bend (or the default); runoff in m; onTan 0..1.
 // runoffFor (may be empty): a curve's own runoff in m from its bank (c.e, fraction) and radius (c.R), instead of
 // the one `runoff` for every curve (the "bank runoff m = 0" auto rule, AutoRunoff)
@@ -302,6 +340,8 @@ inline Surface Make(const align::Alignment& a, const std::function<double(const 
                     const std::function<double(const Curve&)>& runoffFor = nullptr, const std::vector<Width>& legWidths = {}) {
     Surface s; s.area = a.area; s.feature = a.feature; s.closed = a.closed;
     s.tieStart = a.tieStart; s.tieEnd = a.tieEnd;
+    s.rough=a.rough;
+    s.crown = ValidCrown(a.crown) ? a.crown / 100.0 : 0.0;
     s.runoff = std::isfinite(runoff) ? std::clamp(runoff, 0.0, 500.0) : 20.0;
     s.onTan = std::isfinite(onTan) ? std::clamp(onTan, 0.0, 1.0) : 1.0;
     const auto& p = a.pts;
@@ -406,6 +446,7 @@ inline Surface Make(const align::Alignment& a, const std::function<double(const 
     }
     s.total = st;
     EaseBankTransitions(s);
+    if (!a.falls.empty()) FitFalls(s,a);
     return s;
 }
 // every curve the same bank (default angle converted to percent)
@@ -455,13 +496,16 @@ inline Where Project(const Surface& s, size_t i, double x, double z) {
 }
 
 // The nearest part of the centreline to (x, z).
+inline double RoughLift(const Surface& s,double st);
 inline bool Locate(const Surface& s, double x, double z, Where* out) {
     bool any = false; Where best; best.d = 1e300;
     for (size_t i = 0; i < s.el.size(); i++) {
         const auto w = Project(s,i,x,z);
         if (w.d < best.d) { best = w; any = true; }
     }
-    if (any && out) { best.base += GradeOffset(s, best.s); *out = best; }
+    if (any && out) { best.base += GradeOffset(s, best.s);
+        if (s.rough) best.base+=RoughLift(s,best.s);
+        *out = best; }
     return any;
 }
 
@@ -480,22 +524,36 @@ inline Curve ShiftedBy(Curve c, double d) {
     c.sPC += d; c.sPT += d; c.sLevelIn += d; c.sFullIn += d; c.sFullOut += d; c.sLevelOut += d;
     return c;
 }
-inline double Cross(const Surface& s, double st, double* full = nullptr) {
+// the curve holding its bank at st, else the one held last before st and the next after it
+struct Beside {
+    const Curve *held = nullptr, *prev = nullptr, *next = nullptr;
+    Curve lap[2];
+    Beside(const Beside&) = delete;
+    Beside(const Surface& s, double st) {
+        const bool wrap = s.closed && s.total > 0;
+        const size_t n = s.cv.size(), m = wrap ? n + 2 : n;
+        if (!n) return;
+        if (wrap) { lap[0] = ShiftedBy(s.cv.back(), -s.total); lap[1] = ShiftedBy(s.cv.front(), s.total); }
+        for (size_t k = 0; k < m; k++) {
+            const Curve& c = !wrap ? s.cv[k] : k == 0 ? lap[0] : k == n + 1 ? lap[1] : s.cv[k - 1];
+            double a, b, q; Hold(c, &a, &b, &q);
+            if (st >= a && st <= b) { held = &c; return; }
+            if (b < st) prev = &c;
+            else if (!next && a > st) next = &c;
+        }
+    }
+};
+// the bank alone: a crowned road's lanes have their own slopes (Lanes)
+inline double CurveCross(const Surface& s, double st, double* full = nullptr) {
     if (full) *full = 0;
     if (!(s.e > 0) || s.cv.empty()) return 0;
-    const bool wrap = s.closed && s.total > 0;
-    const size_t n = s.cv.size(), m = wrap ? n + 2 : n;
-    Curve lap[2];
-    if (wrap) { lap[0] = ShiftedBy(s.cv.back(), -s.total); lap[1] = ShiftedBy(s.cv.front(), s.total); }
-    auto at = [&](size_t k) -> const Curve& { return !wrap ? s.cv[k] : k == 0 ? lap[0] : k == n + 1 ? lap[1] : s.cv[k - 1]; };
-    const Curve* pi = nullptr; const Curve* ni = nullptr;      // the curve held last before st, the next after it
-    for (size_t k = 0; k < m; k++) {
-        const Curve& c = at(k);
-        double a, b, q; Hold(c, &a, &b, &q);
-        if (st >= a && st <= b) { if (full) *full = c.e; return q; }   // in a curve's hold
-        if (b < st) pi = &c;
-        else if (!ni && a > st) ni = &c;
+    const Beside by(s, st);
+    if (by.held) {
+        double a, b, q; Hold(*by.held, &a, &b, &q);
+        if (full) *full = by.held->e;
+        return q;
     }
+    const Curve *pi = by.prev, *ni = by.next;
     double pa = 0, pb = 0, pq = 0, na = 0, nb = 0, nq = 0;
     if (pi) Hold(*pi, &pa, &pb, &pq);
     if (ni) Hold(*ni, &na, &nb, &nq);
@@ -515,6 +573,154 @@ inline double Cross(const Surface& s, double st, double* full = nullptr) {
     return q;
 }
 
+// how far before a bend's level station its outside lane starts to roll up from the crown, at the bank's own rate
+inline double CrownRunout(const Curve& c, double crown) {
+    return c.len > 1e-3 && c.e > 0 ? c.len * crown / std::max(c.e, crown) : 0;
+}
+// the lanes with only curve c acting
+inline Lanes Rolled(const Curve& c, double st, double crown) {
+    double outside = -crown;                                    // rise per metre away from the turn's centre, outside lane
+    if (c.e > 0) {
+        const double in = std::min(st - c.sLevelIn, c.sLevelOut - st), runout = CrownRunout(c, crown);
+        if (!(c.len > 1e-3)) { if (st >= c.sPC && st <= c.sPT) outside = c.e; }
+        else outside = in >= 0 ? c.e * std::min(1.0, in / c.len) : -crown * std::min(1.0, -in / runout);
+    }
+    const double inside = std::max(crown, outside);
+    return c.turn < 0 ? Lanes{outside, inside} : Lanes{-inside, -outside};
+}
+// Two bends on a crowned road with no room for the crown between them: the lanes roll straight from one hold to the
+// next. *t is how far along st is.
+inline bool CrownJoin(const Surface& s, const Curve* p, const Curve* n, double st, double* t) {
+    if (!p || !n || !(p->sLevelOut + CrownRunout(*p, s.crown) > n->sLevelIn - CrownRunout(*n, s.crown))) return false;
+    double pa, pb, na, nb, q; Hold(*p, &pa, &pb, &q); Hold(*n, &na, &nb, &q);
+    if (!(na > pb)) return false;
+    *t = (st - pb) / (na - pb);
+    return true;
+}
+inline Lanes NaturalLanes(const Surface& s, double st) {
+    if (!(s.crown > 0)) { const double q = CurveCross(s, st); return {q, q}; }
+    const Lanes level{-s.crown, s.crown};
+    if (!(s.e > 0) || s.cv.empty()) return level;
+    const Beside by(s, st);
+    auto hold = [&](const Curve& c) { return Rolled(c, (c.sPC + c.sPT) * 0.5, s.crown); };
+    if (by.held) return hold(*by.held);
+    const Curve *p = by.prev, *n = by.next;
+    const double out = p ? p->sLevelOut + CrownRunout(*p, s.crown) : -1e300, in = n ? n->sLevelIn - CrownRunout(*n, s.crown) : 1e300;
+    if (double t; CrownJoin(s, p, n, st, &t)) {
+        const Lanes a = hold(*p), b = hold(*n);
+        return {std::lerp(a.left, b.left, t), std::lerp(a.right, b.right, t)};
+    }
+    return p && st < out ? Rolled(*p, st, s.crown) : n && st > in ? Rolled(*n, st, s.crown) : level;
+}
+// Fit only on actual tangents. A bend, its runoff and the crown runout
+// take priority over a straight. Keep the loop seam inside the same leg.
+inline void FitFalls(Surface& s,const align::Alignment& a) {
+    const auto& p=a.pts;
+    for (const auto& leg:a.falls) s.skippedFalls.push_back(leg.first);
+    for (const auto& e:s.el) {
+        if (e.arc || e.leg+1>=p.size()) continue;
+        const bool seam=a.closed && (e.leg==0 || e.leg+2==p.size());
+        const uint32_t from=p[seam ? p.size()-2 : e.leg].id, to=p[seam ? 1 : e.leg+1].id;
+        const auto value=stake::LegFall(a.falls,from,to);
+        if (value.mode==stake::FallMode::Automatic) continue;
+        double lo=std::max(e.s0,s.roadStart), hi=std::min(e.s0+e.len,s.roadEnd);
+        auto reserve=[&](const Curve& c,double lap) {
+            if (c.e<=0) return;
+            const double extra=CrownRunout(c,s.crown);
+            if (c.sPT+lap<=e.s0+1e-7) lo=std::max(lo,c.sLevelOut+extra+lap);
+            if (c.sPC+lap>=e.s0+e.len-1e-7) hi=std::min(hi,c.sLevelIn-extra+lap);
+        };
+        for (const auto& c:s.cv) {
+            reserve(c,0);
+            if (s.closed) { reserve(c,-s.total); reserve(c,s.total); }
+        }
+        if (hi-lo<=1e-6) continue;
+        s.falls.push_back({lo,hi,value});
+        std::erase(s.skippedFalls,std::pair<uint32_t,uint32_t>(std::minmax(from,to)));
+        s.legCrown |= value.mode==stake::FallMode::Crown;
+    }
+    // Adjacent overrides meet at the same half-way section. Ease only
+    // inside the edited tangent, shortening both ramps before they overlap.
+    for (size_t i=0;i<s.falls.size();++i) {
+        auto& f=s.falls[i];
+        const auto& prev=i ? s.falls[i-1] : s.falls.back();
+        const auto& next=i+1<s.falls.size() ? s.falls[i+1] : s.falls.front();
+        if ((i || s.closed) && std::abs(f.start+(i?0:s.total)-prev.end)<1e-7) f.before=prev.value;
+        if ((i+1<s.falls.size() || s.closed) && std::abs(f.end-next.start-(i+1<s.falls.size()?0:s.total))<1e-7) f.after=next.value;
+        const double length=std::min(5.,(f.end-f.start)*.5);
+        if ((s.closed || f.start>1e-7) && f.before!=f.value) f.easeIn=length;
+        if ((s.closed || f.end<s.total-1e-7) && f.after!=f.value) f.easeOut=length;
+    }
+}
+inline Lanes FallLanes(stake::Fall f) {
+    const double q=f.pct*.01;
+    switch (f.mode) {
+        case stake::FallMode::Crown: return {-q,q};
+        // Positive offset is the driver's right (north is -z, see SeenSides).
+        case stake::FallMode::Right: return {-q,-q};
+        case stake::FallMode::Left: return {q,q};
+        default: return {};
+    }
+}
+inline const FallBand* FallAt(const Surface& s,double st) {
+    if (s.falls.empty()) return nullptr;
+    const auto it=std::lower_bound(s.falls.begin(),s.falls.end(),st,[](const FallBand& f,double at){return f.end<at;});
+    return it!=s.falls.end() && st>=it->start ? &*it : nullptr;
+}
+inline Lanes FinishLanes(const Surface& s,double st) {
+    const auto* f=FallAt(s,st);
+    if (!f) return NaturalLanes(s,st);
+    const auto target=FallLanes(f->value);
+    const bool enter=st<f->start+f->easeIn;
+    if (!enter && st<=f->end-f->easeOut) return target;
+    const auto other=enter ? f->before : f->after;
+    const bool automatic=other.mode==stake::FallMode::Automatic;
+    const Lanes to=automatic ? NaturalLanes(s,enter?f->start:f->end) : FallLanes(other);
+    const double t=std::clamp(enter ? (st-f->start)/f->easeIn : (f->end-st)/f->easeOut,0.,1.);
+    const double w=(automatic?1.:.5)*(1-t*t*(3-2*t));
+    return {std::lerp(target.left,to.left,w),std::lerp(target.right,to.right,w)};
+}
+inline double Cross(const Surface& s,double st,double* full=nullptr) {
+    const auto* f=FallAt(s,st);
+    if (!f) {
+        // Rough follows the finish where it rolls straight through two bends.
+        // Running the bank out to level there would add a hump and lift.
+        if (s.rough && s.crown>0 && s.e>0) {
+            const Beside by(s,st);
+            double t;
+            if (!by.held && CrownJoin(s,by.prev,by.next,st,&t)) {
+                double a,b,from,to;
+                Hold(*by.prev,&a,&b,&from);Hold(*by.next,&a,&b,&to);
+                const double q=from+(to-from)*t;
+                if (full) *full=by.prev->turn==by.next->turn ? std::max(by.prev->e,by.next->e) : q*-by.prev->turn>0 ? by.prev->e : by.next->e;
+                return q;
+            }
+        }
+        return CurveCross(s,st,full);
+    }
+    const auto q=FinishLanes(s,st);
+    const double plane=(q.left+q.right)*.5;
+    if (full) *full=std::max(std::abs(plane),f->value.pct*.01);
+    return plane;
+}
+// At a station the finished top is piecewise linear. The largest
+// difference from the bank plane occurs at an edge or the survey line.
+// Always measure against the finished design, never the last working pass.
+inline double RoughLift(const Surface& s,double st) {
+    if (!s.rough || !(s.crown>0 || s.legCrown)) return 0;
+    const auto finish=FinishLanes(s,st);
+    const double q=Cross(s,st);
+    const auto w=SidesAt(s,st,s.designWidth);
+    return std::max({0.,(finish.left-q)*w.Left(),(q-finish.right)*w.Right()});
+}
+inline Lanes LanesAt(const Surface& s,double st) {
+    if (!s.rough) return FinishLanes(s,st);
+    const double q=Cross(s,st);
+    return {q,q};
+}
+// the height above the survey line, off metres to the left of it
+inline double Rise(const Surface& s, double st, double off) { return LanesAt(s, st).On(off) * off; }
+
 // the design height at (x, z)
 inline bool Height(const Surface& s, double x, double z, double* h, Where* where = nullptr) {
     Where w;
@@ -524,7 +730,7 @@ inline bool Height(const Surface& s, double x, double z, double* h, Where* where
         const Width sides = SidesAt(s, w.s, 0);
         off = std::clamp(off, -std::max(s.halfWidth, sides.Right()), std::max(s.halfWidth, sides.Left()));
     }
-    const double v = w.base + Cross(s, w.s) * off;
+    const double v = w.base + Rise(s, w.s, off);
     if (!std::isfinite(v)) return false;
     *h = v;
     if (where) *where = w;
@@ -573,6 +779,7 @@ inline bool StationCursor::At(double st, double* x, double* z, double* y, double
         ArcAt(e, phi, x, z, tx, tz); *y = e.yPC + (e.yPT - e.yPC) * phi / e.delta;
     }
     *y += GradeOffset(s, st);
+    if (s.rough) *y+=RoughLift(s,st);
     return true;
 }
 
@@ -605,20 +812,39 @@ inline std::vector<Tick> Ticks(const Surface& s, double every) {
 
 // the road's two edges at station st, `half` m either side of the centreline at the design height: left (of
 // travel) and right. A one-sided width there moves both edges sideways, so pass half the full width.
-// q gets the cross-slope there (may be null)
+// q gets the bank there (may be null)
 inline bool StationCursor::Edges(double st, double half, Edge* L, Edge* R, double* q) {
     double x, z, y, tx, tz;
     if (!At(st, &x, &z, &y, &tx, &tz)) return false;
     const double c = Cross(s, st), nx = -tz, nz = tx, shift = SidesAt(s, st, 0).shift;
     const double left = half + shift, right = half - shift;
-    L->x = x + nx * left; L->z = z + nz * left; L->y = y + c * left;
-    R->x = x - nx * right; R->z = z - nz * right; R->y = y - c * right;
+    const Lanes lanes = s.Ridge() ? LanesAt(s, st) : Lanes{c, c};   // a side can be negative: past the survey line
+    L->x = x + nx * left; L->z = z + nz * left; L->y = y + lanes.On(left) * left;
+    R->x = x - nx * right; R->z = z - nz * right; R->y = y - lanes.On(-right) * right;
     if (q) *q = c;
     return true;
 }
 
 inline bool Edges(const Surface& s, double st, double half, Edge* L, Edge* R, double* q = nullptr) {
     return StationCursor(s).Edges(st, half, L, R, q);
+}
+
+// a point across the road at station st: t = 0 at the left edge, 1 at the right, straight between them on a road that
+// is level or banked, and over the crown on one that has it
+inline bool Across(const Surface& s, double st, double half, double t, Edge* out) {
+    Edge l, r;
+    if (!Edges(s, st, half, &l, &r)) return false;
+    *out = {std::lerp(l.x, r.x, t), std::lerp(l.z, r.z, t), std::lerp(l.y, r.y, t)};
+    if (s.Ridge()) {
+        double x, z, y, tx, tz;
+        if (!At(s, st, &x, &z, &y, &tx, &tz)) return false;
+        out->y = y + Rise(s, st, half + SidesAt(s, st, 0).shift - 2 * half * t);
+    }
+    return true;
+}
+// where the lanes meet, for drawing a crowned road as two strips: its share of the way from the left edge
+inline double LaneLine(const Surface& s, double st, double half) {
+    return std::clamp((half + SidesAt(s, st, 0).shift) / (2 * half), 0.0, 1.0);
 }
 
 // the stretch of road a curve's bank covers (runoff in, curve, runoff out), within the road's ends

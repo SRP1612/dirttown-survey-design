@@ -233,6 +233,10 @@ int main() {
     edge.dy=0;
     assert(lh::EdgeFault(edge,{.011f,-.011f,0})==Fault::None);
     assert(lh::EdgeFault(edge,{.0126f,-.0126f,0})==Fault::Crossfall);
+    // A crown between the tips can stand closer to the edge than any of the three samples.
+    const trial::Errors over{.02f,.02f,.018f};
+    assert(lh::EdgeFault(edge,over)==Fault::None && lh::EdgeFault(edge,over,.01)==Fault::None);
+    assert(lh::EdgeFault(edge,over,-.02)==Fault::Crossfall && lh::EdgeFault(edge,over,-.13)==Fault::Gap);
     auto pad=std::make_shared<junction::PadTransition>();
     pad->pad.pad=true;
     pad->pad.pts={{95,195,10},{105,195,10},{105,205,10},{95,205,10}};

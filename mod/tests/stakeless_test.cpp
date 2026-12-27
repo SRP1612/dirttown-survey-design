@@ -211,6 +211,22 @@ int main() {
     assert(!ctl.owned && toggles==4);
     puts("PASS fork capture, 201 bidirectional grade refreshes, blade readout and target loss");
 
+    // DT-0442. The stage shown is the one under the blade, not the road that was selected.
+    for (const bool rough : {false,true}) {
+        auto mixed = project;
+        mixed.features[0].rough = rough; mixed.features[1].rough = !rough;
+        auto fit = std::make_shared<junction::Fork>();
+        assert(independent::Validate(mixed) && independent::FitFork(mixed,mixed.forks[0],{},fit.get()));
+        auto links = std::make_shared<junction::Network>();
+        links->Add(fit);
+        for (const auto* selected : {&fit->branch.surface,&fit->main.surface}) {
+            const trial::Run run{site,machine,*selected,links};
+            assert(trial::RoughUnder(run,{-30,10,0,0,1,0,0,0,4}) == rough);
+            assert(trial::RoughUnder(run,{0,7,35,0,1,0,0,0,4}) == !rough);
+        }
+        assert(trial::RoughUnder(trial::Run{site,machine,fit->branch.surface},{0,7,35,0,1,0,0,0,4}) == !rough);
+    }
+
     // Every native group is occupied. Even group zero has a valid, unrelated
     // grade. Grid and other machines must keep it throughout the crossing.
     uint8_t sticks[8][24]{};

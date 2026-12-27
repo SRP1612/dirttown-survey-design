@@ -1,0 +1,440 @@
+// Runs the mod's own start, setup and sweep code for the reviewed graders and scrapers on a fake seat.
+// No game or loader process. Vehicle files are invented unless --installed names the real folder (read only).
+//   reviewed_tracking_integration [--installed <workshop-mods folder>]
+#include <windows.h>
+#define SD_PANEL_FIXTURE
+static ULONGLONG fixtureClock = 100000;
+static ULONGLONG FixtureTickCount() { return fixtureClock; }
+static SHORT FixtureKeyState(int) { return 0; }
+static HWND fixtureFocus = nullptr;
+static HWND FixtureWindow() { return fixtureFocus; }
+#define GetTickCount64 FixtureTickCount
+#define GetForegroundWindow FixtureWindow
+#define GetFocus FixtureWindow
+#define GetAsyncKeyState FixtureKeyState
+#include "../src/survey_design.cpp"
+#undef GetAsyncKeyState
+#undef GetFocus
+#undef GetForegroundWindow
+#include <array>
+#include <filesystem>
+#include <fstream>
+
+namespace fs = std::filesystem;
+using std::string;
+using grade_profile::Mode;
+static int failures = 0;
+#define CHECK(expr) do { if (!(expr)) { ++failures; printf("FAIL %d [%s]: %s\n", __LINE__, scenario.c_str(), #expr); } } while (0)
+static string scenario, vehicle, lastLog, savedOutput;
+static bool nameFails = false;
+static int hooks = 0;
+static trial::Edge edge;
+static bool Accessor(uintptr_t, trial::Edge* e) { *e = edge; return true; }
+static void Nothing() {}
+
+// ---- the fake game: only the bytes and fields the mod reads
+static uint8_t* image;
+static std::vector<uint8_t> site(0x18000), machine(0x2000), definition(0x1100), parts(8 * 0x1D0), bodies(8 * 0x100),
+    shapes(12 * 0x80);
+static uintptr_t rows[3];
+static void Bytes(size_t at, const char* hex) {
+    for (; *hex; hex += 2) image[at++] = uint8_t(strtoul(string(hex, 2).c_str(), nullptr, 16));
+}
+template <class T> static void Put(std::vector<uint8_t>& to, size_t at, const T& v) { memcpy(to.data() + at, &v, sizeof v); }
+static void Column(int body, size_t at, float x, float y, float z) {
+    const float c[]{x, y, z};
+    Put(bodies, body * 0x100 + at, c);
+}
+static void Game(MLApi& api) {
+    image = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x2000000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    // trial::Supported, MountLayout and the hook sites.
+    Bytes(0xD2B8AA, "41ff9078020000"); Bytes(0xD2BDD9, "ff9078020000"); Bytes(0x11BE86F, "488d8704060000");
+    Bytes(0x11BE88D, "488d8700060000"); Bytes(0x11BE899, "488d87f0050000"); Bytes(0x11BE8AC, "e80fccb6ff");
+    Bytes(0x116E631, "498b97f01b0100"); Bytes(0x116E648, "498b87e81b0100"); Bytes(0x116E68A, "4d8b064939985010000075e7");
+    Bytes(0x1922E10, "488b4118480568060000c3"); Bytes(0x42AA5A, "400fb6d6"); Bytes(0x42EEFC, "0fb65424214889d9");
+    Bytes(0x42EE92, "4889d9"); Bytes(0x42EE02, "4889d9"); Bytes(0x42A9A6, "c5fb104c24384889d9");
+    Bytes(0x191CC60, "5756534883ec304889ce89d74c89c385");
+    // The grade reader: its real first bytes, then a call to Accessor and the matching way out.
+    Bytes(0x1E1F40, "534881ece0000000c5f811b424d0000000"); Bytes(0x1E1F51, "4c8b89701d0000450fb691d0100000");
+    Bytes(0x1E1F60, "48b80000000000000000ffd0c5f810b424d00000004881c4e00000005bc3");
+    const auto target = uintptr_t(&Accessor);
+    memcpy(image + 0x1E1F62, &target, sizeof target);
+    Bytes(0x1E1F90, "4180b968100000007466"); Bytes(0x1E2000, "4d638164100000"); Bytes(0x1E2026, "e8d5faffff");
+    Bytes(0x1E1B72, "49c1e2084c0392801d0000"); Bytes(0x1E1C1D, "c4c17d106260c4410057ffc4c17c5a6a20c4c17c5a5a30c4c17c5a5240");
+    Bytes(0x1E1BFA, "4d69c0d00100004c0346204d8b5858498b405049c1e307"); Bytes(0x1E1C40, "c57a106818c57a105014");
+    Bytes(0x1E1C5A, "c578104030");
+    *reinterpret_cast<uintptr_t*>(image + 0x1F3F870 + 0x278) = uintptr_t(image) + 0x1E1F40;
+
+    dtg::g_b = &dtg::kPublic; dtg::g_ib = image; dtg::g_ml = &api; ml = &api;
+    g_site = uintptr_t(site.data()); g_machine = uintptr_t(machine.data());
+    Put(machine, 0, uintptr_t(image) + 0x1F3F870);
+    Put(machine, 0x1D70, uintptr_t(definition.data())); Put(machine, 0x1D80, uintptr_t(bodies.data()));
+    Put(definition, 0x20, uintptr_t(parts.data()));
+    machine[0xCA4] = 2;
+    rows[2] = g_machine;
+    Put(site, dtg::g_b->mach, uintptr_t(rows)); Put(site, dtg::g_b->mach + 8, size_t(3));
+    Put(site, dtg::g_b->seat, int(2)); Put(site, dtg::g_b->seat + 4, int(2));
+
+    api.version = 5;
+    api.Controlled = [](uintptr_t s) { return dtg::MachineAt(s, *reinterpret_cast<int*>(s + dtg::g_b->seat)); };
+    api.Session = [](int*) { return 0; };
+    api.PlayerPos = [](uintptr_t, double* p) { p[0] = p[1] = p[2] = 0; return 1; };
+    api.MachineName = [](uintptr_t, char* out, int n) {
+        if (nameFails) return 0;
+        strcpy_s(out, size_t(n), vehicle.c_str());
+        return 1;
+    };
+    api.Setting = [](const char*, const char* key, char* out, int n) {
+        strcpy_s(out, size_t(n), !strcmp(key, "output folder") ? savedOutput.c_str() : "");
+        return 1;
+    };
+    api.KeyName = [](const char*, const char*, char* out, int n) { strcpy_s(out, size_t(n), "Ctrl+F9"); return 1; };
+    api.KeyPressed = [](const char*, const char*) { return 0; };
+    api.Toast = [](const char*) {};
+    api.Log = [](const char*, const char* fmt, ...) {
+        char line[1024]; va_list a; va_start(a, fmt); vsnprintf(line, sizeof line, fmt, a); va_end(a); lastLog = line;
+    };
+    api.HookCall = [](const char*, uint32_t, uint32_t, void*, void** orig) { ++hooks; *orig = (void*)Nothing; return 1; };
+}
+// The cutting body, level across the road, with the edge at its middle.
+static void Body(int index, float width, double y = 10) {
+    Put(definition, 0x1064, index);
+    Column(index, 0x20, 0, 0, 1); Column(index, 0x30, 0, 1, 0); Column(index, 0x40, -1, 0, 0);
+    const double at[]{50, y + .5, 80};
+    Put(bodies, index * 0x100 + 0x60, at);
+    edge = {50, y, 80, 0, 0, 0, 1, 0, width};
+}
+
+// ---- vehicle files: ordinary script patterns, so the generic check alone says Full
+static fs::path root;
+static void Write(const fs::path& path, const string& text) {
+    fs::create_directories(path.parent_path());
+    std::ofstream(path, std::ios::binary) << text;
+}
+static string Item(float width) {
+    return R"([scripts]
+step = "tool.luau"
+[[grade_hold]]
+name = "hold"
+edge = { body = "blade", across = [1,0,0], width = )" + std::to_string(width) + R"( }
+tilt_lock = true
+releases = "float"
+[[body]]
+name = "frame"
+[[body]]
+name = "arm"
+[[body]]
+name = "blade"
+[[joint]]
+name = "raise"
+kind = "hinge"
+parent = "frame"
+child = "blade"
+min_deg = -10
+max_deg = 10
+[[ram]]
+joint = "raise"
+ask = "lift.value"
+[[control]]
+name = "lift"
+kind = "axis"
+ends = ["down", "up"]
+)";
+}
+struct Vehicle { const char* id; float width; };
+constexpr Vehicle vehicles[]{{"other_grader", 4.f}, {"gh_140h_dozer", 3.658f}, {"gh_140h_gewicht", 3.658f},
+    {"cat24m", 7.3152f}, {"cat24m_centennial", 7.3152f}, {"scraper_627f", 3.16f}, {"cat_657ng", 3.846f}};
+static void Files() {
+    const auto pack = root / "mods" / "pack";
+    string manifest = "version = 1\n";
+    for (const auto& v : vehicles) {
+        manifest += "[[item]]\nid = \"" + string(v.id) + "\"\nfile = \"" + v.id + ".toml\"\n";
+        Write(pack / (string(v.id) + ".toml"), Item(v.width));
+    }
+    Write(pack / "mod.toml", manifest);
+    Write(pack / "tool.luau", R"(
+local hold = machine.grade("hold")
+function step(dt)
+    if machine.lever("lift") > tune.hold_release then hold:let_go() end
+    if hold:engaged() then
+        lift:ask(hold:error())
+        if hold:locked() then tilt:ask(hold:cross_error()) end
+    end
+end
+)");
+    const auto log = root / "log" / ("run.1." + std::to_string(GetCurrentProcessId()) + ".log");
+    Write(log, "mod: loaded 'pack' 1 from " + root.generic_string() + "/mods/pack\nsite 'hill' loaded in 1.0 s\n");
+    g_logPath = log.string();
+    std::replace(g_logPath.begin(), g_logPath.end(), '/', '\\');
+    g_logNext = UINT64_MAX;
+}
+
+// ---- starts
+enum class Seat { Entered, Absent, WrongBuild, Stale };
+static calibration::Model Reviewed(const vehicle_presets::Grade& g) {
+    calibration::Model m;
+    m.build = "8bc760ee0dcf"; m.id = g.id; m.revision = g.revision; m.attachment = "none"; m.fixedWidth = g.width;
+    string rest(g.linkage);
+    std::vector<string> links;
+    for (size_t at = 0;;) {
+        const auto cut = rest.find('/', at);
+        links.push_back(rest.substr(at, cut - at));
+        if (cut == rest.npos) break;
+        at = cut + 1;
+    }
+    for (size_t i = 0; i < links.size(); i += 2) m.bodies.emplace(links[i], int(i / 2));
+    for (size_t i = 1; i < links.size(); i += 2) {
+        auto& j = m.joints[links[i].substr(0, links[i].find(':'))];
+        j.parent = links[i - 1]; j.child = links[i + 1]; j.kind = links[i].substr(links[i].find(':') + 1);
+    }
+    return m;
+}
+static void Reset(const Vehicle& v) {
+    contour::Clear(); g_follow = false; g_trial.reset(); nameFails = false;
+    vehicle = "delivered_" + string(v.id);
+    Body(2, v.width);
+    vehicle_wizard::Enter();
+}
+static std::shared_ptr<contour::Session> Start(bool project) {
+    g_independent = project;
+    if (!project) {
+        trial::Run run{g_site, g_machine, g_bank.front()};
+        run.road.halfWidth = 10;
+        g_trial = std::make_shared<trial::Run>(std::move(run));
+    }
+    hooks = 0;
+    ToggleFollow();
+    return contour::active.load();
+}
+static void GenericStarts() {
+    using vehicle_wizard::ui;
+    for (const auto& v : vehicles) for (bool project : {true, false})
+        for (auto seat : {Seat::Entered, Seat::Absent, Seat::WrongBuild, Seat::Stale}) {
+            const bool control = v.id == string("other_grader");
+            scenario = string(v.id) + (project ? " project " : " trial ") + std::to_string(int(seat));
+            Reset(v);
+            CHECK(ui.eligible && ui.model.id == v.id && ui.dirs.size() == 1);
+            CHECK(ui.automatic == control);                             // the panel must agree with the start
+            // The files really do pass the generic check, so only the gate can hold these back.
+            CHECK(grade_profile::Resolve(vehicle, LoadedModDirs(), ReadDefinition).mode == Mode::Full);
+            if (seat == Seat::Absent) ui = {};
+            if (seat == Seat::WrongBuild) ui.model.build = "25c710534b58";
+            if (seat == Seat::Stale)    // matched on entry, but the files on disk have since changed
+                for (const auto& g : vehicle_presets::grades) if (g.id == v.id) {
+                    ui.model = Reviewed(g);
+                    CHECK(vehicle_presets::MatchGrade(ui.model, v.width).grade == &g);
+                }
+            // A choice made in the calibration panel must not lift the gate either.
+            for (int panel = 0; panel < (control ? 1 : 3); ++panel) {
+                ui.limiter = panel == 1; ui.height = false; ui.model.verifiedMount = panel == 2;
+                const auto s = Start(project);
+                CHECK(s && s->mode == (control ? Mode::Full : Mode::Guidance));
+                if (!s) { printf("  %s\n", lastLog.c_str()); continue; }
+                CHECK(s->driver == (control ? contour::Driver::Script : contour::Driver::Guidance));
+                CHECK(control || !hooks);
+                if (!control) CHECK(lastLog.find("guidance only: ") != string::npos);
+                contour::Clear(); g_follow = false;
+            }
+        }
+}
+
+// ---- sweeps
+static string Dump(double angle) {
+    const string state = "[machine 2 other_grader]\nseated 1\ncarries -\nspeed 0\njoints raise " + std::to_string(angle) + "\n";
+    uint32_t crc = ~0u;
+    for (unsigned char c : state) {
+        crc ^= c;
+        for (int i = 0; i < 8; ++i) crc = (crc >> 1) ^ ((crc & 1) ? 0xedb88320u : 0u);
+    }
+    auto word = [](size_t v) { return string{char(v), char(v >> 8)}; };
+    auto dword = [&](size_t v) { return word(v) + word(v >> 16); };
+    const string fields = word(20) + word(0) + word(8) + dword(0) + dword(size_t(uint32_t(~crc))) + dword(state.size() + 5) +
+        dword(state.size()) + word(9) + word(0);
+    const string file = dword(0x04034b50) + fields + "state.txt" + char(1) + word(state.size()) + word(~size_t(state.size())) + state;
+    const string dir = dword(0x02014b50) + word(20) + fields + string(14, '\0') + "state.txt";
+    const auto path = root / "dump.zip";
+    Write(path, file + dir + dword(0x06054b50) + dword(0) + word(1) + word(1) + dword(dir.size()) + dword(file.size()) + word(0));
+    return path.string();
+}
+static double ridge = 0;            // height of a 20 cm wide soil ridge between the old five probes
+static bool noGround = false;
+static float Ground(uintptr_t, float, float z) {
+    if (noGround) return NAN;
+    return float(9 + (std::abs(z - 80.5f) < .1f ? ridge : 0));
+}
+struct SweepCase {
+    const char* name;
+    double low;                     // edge height where the first move stops
+    double settleTo;                // where it has sunk to before the reading
+    double ridge = 0;
+    bool late = false;              // soil comes up during the capture itself, under a still edge
+    bool declared = false;          // the vehicle file names the travel
+    double angle = -8;              // reading at the first stop
+    bool accepted = false;
+    bool noGround = false;
+};
+static void SweepRun(const SweepCase& c) {
+    using namespace vehicle_wizard;
+    scenario = c.name;
+    Reset(vehicles[0]);
+    g_independent = true; ridge = c.ridge; noGround = c.noGround;
+    ui.open = true;
+    auto& saved = ui.model.axes.at(0);
+    saved.Set(0, 1, false); saved.Set(1, -7, false); saved.Set(2, 7, false);
+    ui.source = "Local";
+    edge.y = 10;
+    StartSweep();
+    auto& b = ui.sweep;
+    CHECK(b.Running() && b.axes.size() == 1);
+    if (!b.Running()) { printf("  %s\n", ui.notice.c_str()); return; }
+    if (!c.declared) { b.draft[0].low.reset(); b.draft[0].high.reset(); }   // as for a vehicle that names no limits
+    for (int i = 0; i < 2000 && b.Running(); ++i) {
+        fixtureClock += 50;
+        if (auto p = contour::probe.load()) p->Input("lift", 0);
+        const bool first = b.position == 1, second = b.position == 2;
+        if (b.phase == Sweep::Move && fixtureClock > b.since + 450) {
+            const double to = first ? c.low : 11, step = std::clamp(to - edge.y, -.05, .05);
+            edge.y += step;
+        }
+        if (b.phase == Sweep::Settle && first && edge.y > c.settleTo) edge.y = std::max(c.settleTo, edge.y - .01);
+        if (b.phase == Sweep::Capture) {
+            if (c.late && first) ridge = c.low - 9;
+            // One frame of the capture passes before the finished dump arrives.
+            SweepFrame(fixtureClock);
+            fixtureClock += 50;
+            if (!b.Running()) break;
+            g_dump.completed = Dump(!b.position ? 0 : first ? c.angle : second ? 9.9 : 0);
+            g_dump.marked = fixtureClock;
+        }
+        g_f8Key = {};
+        SweepFrame(fixtureClock);
+        g_dump = {};
+    }
+    CHECK(!ui.sweep.Running() && !contour::probe.load());
+    const auto& a = ui.model.axes.at(0);
+    const bool kept = a.value[0] == 1 && a.value[1] == -7 && a.value[2] == 7, replaced = a.value[1] == c.angle && a.value[2] == 9.9;
+    CHECK(c.accepted ? replaced : kept);
+    if (c.accepted ? !replaced : !kept) printf("  %s\n", ui.notice.c_str());
+    CHECK(ui.samples.count == 3);                                       // refused by the check, not by an abort
+    CHECK(ui.source == (c.accepted ? "Draft" : "Local"));
+    CHECK(!g_follow && !contour::active.load());
+    ui = {};
+}
+static void Sweeps() {
+    dtg::g_ground = Ground;
+    for (const SweepCase& c : {
+        SweepCase{"clear at both ends", 9.4, 9.4, 0, false, false, -8, true},
+        SweepCase{"6 cm clear, held there", 9.06, 9.06, 0, false, false, -8, true},
+        SweepCase{"6 cm clear, then settles onto soil", 9.06, 9.0},
+        SweepCase{"settles 3 cm but stays 7 cm clear", 9.10, 9.07},
+        SweepCase{"stopped on soil", 9.0, 9.0},
+        SweepCase{"ridge between the old probes", 9.4, 9.4, .38},
+        SweepCase{"soil under it during the capture", 9.4, 9.4, 0, true},
+        SweepCase{"no ground reading", 9.4, 9.4, 0, false, false, -8, false, true},
+        SweepCase{"declared limit reached near soil", 9.02, 9.02, 0, false, true, -9.8, true},
+        SweepCase{"declared limit not reached", 9.4, 9.4, 0, false, true, -8}}) SweepRun(c);
+    dtg::g_ground = nullptr;
+}
+
+// ---- the real files, when they are on this PC
+static trial::scraper_lip::Box Plate(float x, float y, float z, float hx, float hy, float hz, double degrees = 0) {
+    trial::scraper_lip::Box b{};
+    b.centre[0] = x; b.centre[1] = y; b.centre[2] = z; b.half[0] = hx; b.half[1] = hy; b.half[2] = hz;
+    b.q[0] = float(std::sin(degrees * std::numbers::pi / 360)); b.q[3] = float(std::cos(degrees * std::numbers::pi / 360));
+    return b;
+}
+static void InstalledStarts(const string& mods) {
+    using namespace vehicle_wizard;
+    const std::vector<string> dirs{mods + "/3857045197", mods + "/3856439828", mods + "/3855889043", mods + "/3860672674"};
+    for (const auto& g : vehicle_presets::grades) for (bool project : {true, false}) {
+        scenario = "installed " + string(g.id) + (project ? " project" : " trial");
+        Reset({g.id.data(), g.width});
+        string text;
+        const auto revision = Resolve(dirs, string(g.id), text);
+        ui = {};
+        ui.machine = g_machine; ui.name = vehicle; ui.dirs = dirs; ui.toolName = "none";
+        ui.model.build = dtg::g_b->id;
+        const auto draft = Detected(string(g.id), revision, text);
+        CHECK(draft);
+        if (!draft) continue;
+        ui.model = draft->model; ui.model.build = dtg::g_b->id; ui.model.attachment = "none"; ui.eligible = true;
+        const int body = vehicle_presets::CuttingBody(ui.model);
+        CHECK(body >= 0);
+        if (body < 0) continue;
+        Body(body, g.width, 10.02);
+        const bool lip = g.id == "scraper_627f";
+        trial::Edge heel{};
+        if (lip) {                  // an invented bowl of the reviewed kind, its floor heel lowest
+            std::array<trial::scraper_lip::Box, 12> bowl;
+            bowl.fill(Plate(0, 1, -1, .5f, .1f, .1f));
+            bowl[0] = Plate(0, -.63f, -.4f, 1.5f, .02f, 1.5f);
+            bowl[1] = Plate(0, -.61f, 1.23f, 1.54f, .02f, .22f, 6);
+            for (int i = 0; i < 12; ++i) Put(shapes, i * 0x80, bowl[i]);
+            Put(parts, 4 * 0x1D0 + 0x50, uintptr_t(shapes.data())); Put(parts, 4 * 0x1D0 + 0x58, size_t(12));
+            trial::blade_midpoint::Frame f{};
+            trial::scraper_lip::Box boxes[12];
+            trial::blade_midpoint::Vec at{};
+            CHECK(trial::scraper_lip::Read(g_machine, f, boxes) && trial::scraper_lip::Find(boxes, 12, at));
+            // Bring the true lip to grade.
+            const double origin[]{50, 10.02 - at.y, 80};
+            Put(bodies, 4 * 0x100 + 0x60, origin);
+            f.origin = {origin[0], origin[1], origin[2]};
+            const auto low = trial::scraper_lip::World(f, bowl[0].Corner(0)), back = trial::scraper_lip::World(f, bowl[0].Corner(0));
+            edge.x = low.x; edge.y = std::min(low.y, back.y); edge.z = low.z;
+            heel = edge;
+        }
+        CheckTracking();
+        CHECK(ui.automatic && ui.mode == g.mode);
+        auto s = Start(project);
+        CHECK(s);
+        if (!s) { printf("  %s\n", lastLog.c_str()); continue; }
+        CHECK(s->mode == (project ? g.mode : Mode::Guidance));          // control needs an S&D project
+        CHECK(!project || (s->checks.lip == lip && s->edgeBody == body && s->checks.nearStart));
+        if (!project) continue;
+        contour::Demand demand;
+        CHECK(contour::Measure(*s, demand) && s->stopped == contour::Stop::None);
+        if (!lip) continue;
+        nameFails = true;           // the raw heel comes through on the very next reading
+        CHECK(!contour::Measure(*s, demand) && s->stopped == contour::Stop::Pose);
+        contour::Clear(); g_follow = false; nameFails = false;
+        edge.width = 3.162f;        // inside the profile's 1 cm, but not the exact lip width: refused at the start
+        CHECK(!Start(true) && lastLog.find("Cannot verify the cutting edge centre") != string::npos);
+        edge = heel;
+        CHECK(Start(true));
+        s = contour::active.load();
+        edge.width = 3.162f;
+        CHECK(s && !contour::Measure(*s, demand) && s->stopped == contour::Stop::Pose);
+    }
+    contour::Clear(); g_follow = false;
+}
+
+int main(int argc, char** argv) {
+    setvbuf(stdout, nullptr, _IONBF, 0);
+    root = fs::temp_directory_path() / ("sd-reviewed-" + std::to_string(GetCurrentProcessId()));
+    fs::create_directories(root);
+    savedOutput = root.string();
+    static MLApi api{};
+    Game(api);
+    auto* context = ImGui::CreateContext();
+    ImGui::SetCurrentContext(context);
+    ImGui::GetIO().IniFilename = nullptr;
+    fixtureFocus = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, nullptr, nullptr);
+    Files();
+    stake::Feature road;
+    road.elementId = 42; road.pts = {{20, 80, 10, 1}, {80, 80, 10, 2}};
+    g_design.f = {road};
+    g_bank = {bank::Make(align::Build(road, 0, [](const stake::P&) { return 10.; }, 5), 0, 20)};
+    g_stake = 0; g_haveSeatTick = g_contourEnabled = g_curves = true;
+    CHECK(contour::Supported() && contour::Detect(g_machine) == contour::Driver::Script);
+    GenericStarts();
+    Sweeps();
+    const bool installed = argc == 3 && string(argv[1]) == "--installed";
+    if (installed) InstalledStarts(argv[2]);
+    DestroyWindow(fixtureFocus);
+    ImGui::DestroyContext(context);
+    std::error_code ignored;
+    fs::remove_all(root, ignored);
+    if (failures) { printf("%d checks failed\n", failures); return 1; }
+    printf("PASS reviewed tracking: generic scripts stay guidance, sweep ends proven until recorded%s (simulated)\n",
+           installed ? ", installed files start and the 627F heel is refused" : "");
+}
