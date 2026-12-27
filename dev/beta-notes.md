@@ -1,11 +1,8 @@
-Survey and Design 1.3.1.0 for Dirt Town 0.2.0 (Steam 27535554). Back up and play on a copy.
+Survey and Design 1.3.1.0 for Dirt Town 0.2.0, public build (Steam 27535554). Back up and play on a copy.
 
-- D6XE Workshop 3855290306 revision 12-7268123333846727397 offers automatic lift and tilt. Angle, pitch and ripper are manual. Before motion, a steady selector can recover from a brief input delay. Active loss stops the sweep and logs why.
-- Calibration shows readable bindings and keeps Skip axis and Review visible.
-- Use a disposable solo site with full blade and ripper clearance, including below the blade. Turn off tracking, Hold Grade and float. First motion is down. Keep Esc ready. Powered stops and saved ranges need live checks.
-- Includes the combined controller bindings, road Properties and Recently cleared changes. Older builds cannot open uneven road sides. Alt+F5 cycles limiter modes. Ctrl+F1 toggles the test road. Guests cannot split roads.
+- **New since B033.27:** pick any scanned vehicle in Layers > Vehicle for the outline, R min and bend checks.
+- **Experimental, solo:** Ctrl+T tracks with the Cat 24M v39, GH MG140 v88 (no front blade), 627F-style v63 and 657 v17. Park within 15 cm of grade with Game Hold off. Stop on any unexpected movement.
+- **Cat D6XE:** automatic calibration moves lift and tilt only. Keep the blade clear of the ground and Esc ready.
+- **Also here:** saved roads, Rough and Finished passes, crossfall, crowned roads and switchback bakes.
 
-- Design vehicle check (pending). On a solo copy, open Layers > Vehicle and select a loaded wheeled mod vehicle with a turning limit. Inspect its outline and R min, then restart the game with the same mods and confirm the same vehicle is selected. Stop and report the vehicle name if the shape, radius or selection looks wrong. The radius is an estimate.
-- Tracked machines can pivot in place. A wheeled machine without a usable turning limit appears under Not available with a reason. If the saved mod is missing, expect a note and the haul truck until it returns.
-
-- Experimental solo tracking on the public build. On a copy, select an S&D road or pad, turn Game Hold off and park near grade. Ctrl+T can move the tool immediately. Both 24M v39 variants and the MG140 v88 without the front blade follow height and cross-slope. The 627F-style v63 and 657 v17 follow lip height only. Exact files required. Confirm the slip mode. Start within 15 cm, with grader tips within 30 cm. Stop on unexpected movement or failure to release on manual input. Shared 24M inputs release tracking. A soil stop cannot establish calibration travel. Ground probes may miss ridges between rows. Loss of the 627F name disables lip correction. Tracking stops if geometry confirmation fails. Tilt-only stalls and steady scraper errors within 5 cm do not trigger blocked release. Live checks pending.
+Older builds cannot open projects with uneven road sides or crossfall. Vehicle radius is an estimate. Live checks are still open.
