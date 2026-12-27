@@ -3,6 +3,7 @@
 //   reviewed_tracking_integration [--installed <workshop-mods folder>]
 #include <windows.h>
 #define SD_PANEL_FIXTURE
+#define SD_N1_TEST_INPUTS
 static ULONGLONG fixtureClock = 100000;
 static ULONGLONG FixtureTickCount() { return fixtureClock; }
 static SHORT FixtureKeyState(int) { return 0; }
@@ -16,6 +17,7 @@ static HWND FixtureWindow() { return fixtureFocus; }
 #undef GetAsyncKeyState
 #undef GetFocus
 #undef GetForegroundWindow
+#include "panel_fixture_inputs.h"
 #include <array>
 #include <filesystem>
 #include <fstream>
@@ -63,6 +65,7 @@ static void Game(MLApi& api) {
     Bytes(0x1E1B72, "49c1e2084c0392801d0000"); Bytes(0x1E1C1D, "c4c17d106260c4410057ffc4c17c5a6a20c4c17c5a5a30c4c17c5a5240");
     Bytes(0x1E1BFA, "4d69c0d00100004c0346204d8b5858498b405049c1e307"); Bytes(0x1E1C40, "c57a106818c57a105014");
     Bytes(0x1E1C5A, "c578104030");
+    *reinterpret_cast<uintptr_t*>(image + 0x1F3F870 + 0x268) = uintptr_t(&fixture::WrongSlot);
     *reinterpret_cast<uintptr_t*>(image + 0x1F3F870 + 0x278) = uintptr_t(image) + 0x1E1F40;
 
     dtg::g_b = &dtg::kPublic; dtg::g_ib = image; dtg::g_ml = &api; ml = &api;
@@ -70,14 +73,14 @@ static void Game(MLApi& api) {
     Put(machine, 0, uintptr_t(image) + 0x1F3F870);
     Put(machine, 0x1D70, uintptr_t(definition.data())); Put(machine, 0x1D80, uintptr_t(bodies.data()));
     Put(definition, 0x20, uintptr_t(parts.data()));
-    machine[0xCA4] = 2;
+    machine[0xCD4] = 2;
     rows[2] = g_machine;
     Put(site, dtg::g_b->mach, uintptr_t(rows)); Put(site, dtg::g_b->mach + 8, size_t(3));
     Put(site, dtg::g_b->seat, int(2)); Put(site, dtg::g_b->seat + 4, int(2));
 
     api.version = 5;
     api.Controlled = [](uintptr_t s) { return dtg::MachineAt(s, *reinterpret_cast<int*>(s + dtg::g_b->seat)); };
-    api.Session = [](int*) { return 0; };
+    api.Session = staging5::fixture::Solo;
     api.PlayerPos = [](uintptr_t, double* p) { p[0] = p[1] = p[2] = 0; return 1; };
     api.MachineName = [](uintptr_t, char* out, int n) {
         if (nameFails) return 0;
@@ -414,7 +417,9 @@ int main(int argc, char** argv) {
     fs::create_directories(root);
     savedOutput = root.string();
     static MLApi api{};
+    staging5::fixture::ScopedInputs publicInput;
     Game(api);
+    staging5::fixture::Load(g_site,g_site,0,0);
     auto* context = ImGui::CreateContext();
     ImGui::SetCurrentContext(context);
     ImGui::GetIO().IniFilename = nullptr;

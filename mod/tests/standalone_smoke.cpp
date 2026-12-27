@@ -52,7 +52,7 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(!Matches(raw.size()));
     g_game[0x1E075B9] ^= 1;
     g_game[0x971330] ^= 1;
-    CHECK(!AttachEvents() && g_loaderWrites.empty() && g_stubUsed == 0);
+    CHECK(!AttachEvents(raw.size()) && g_loaderWrites.empty() && g_stubUsed == 0);
     g_game[0x971330] ^= 1;
     wchar_t host[MAX_PATH];
     CHECK(GetModuleFileNameW(nullptr, host, MAX_PATH));

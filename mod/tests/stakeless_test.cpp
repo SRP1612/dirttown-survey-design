@@ -14,9 +14,9 @@ static int toggles;
 // The 25c7 simulation refreshes grade before the next readout. An empty
 // native area returns false, which releases the hold immediately.
 static bool Refresh(uintptr_t site, uintptr_t m) {
-    const bool ok = blade::Hook<0>((void*)(site+0x1618), (void*)(site+0x1710), (void*)(site+0x1A3C),
-        float(edge.x), float(edge.z), (float*)(m+0x5C0), (float*)(m+0x5D0), (float*)(m+0x5D4));
-    if (!ok) *reinterpret_cast<uint8_t*>(m+0x5BC) = 0;
+    const bool ok = blade::Hook<0>((void*)(site+0x1658), (void*)(site+0x1750), (void*)(site+0x1A7C),
+        float(edge.x), float(edge.z), (float*)(m+0x5F0), (float*)(m+0x600), (float*)(m+0x604));
+    if (!ok) *reinterpret_cast<uint8_t*>(m+0x5EC) = 0;
     return ok;
 }
 static bool Pose(uintptr_t m, trial::Edge* out) {
@@ -26,13 +26,13 @@ static bool Pose(uintptr_t m, trial::Edge* out) {
 }
 static int Toggle(uintptr_t site) {
     ++toggles;
-    auto& holding = *reinterpret_cast<uint8_t*>(machine + 0x5BC);
+    auto& holding = *reinterpret_cast<uint8_t*>(machine + 0x5EC);
     if (holding) { holding = 0; return 1; }
     // An empty area causes HoldOnSticks to ask for Nearest before sampling.
     const int a = blade::NearHook<1>((void*)site, float(edge.x), float(edge.z));
     assert(a == 0);
     float h = 0;
-    assert(blade::Hook<5>((void*)(site+0x1618), (void*)(site+0x1710), (void*)(site+0x1A3C),
+    assert(blade::Hook<5>((void*)(site+0x1658), (void*)(site+0x1750), (void*)(site+0x1A7C),
                           float(edge.x), float(edge.z), &h, nullptr, nullptr));
     assert(std::abs(h - 10) < 1e-5);
     holding = 1;
@@ -44,25 +44,25 @@ static void* EmptyRead(void* out, void*, void*) {
     *static_cast<Result*>(out) = {0, {}, {1,2,3,4}};
     return out;
 }
+#include "public_fixture.h"
 int main() {
-    std::vector<uint8_t> world(0x2000), vehicle(0x700), other(0x700);
+    fixture::Profile publicInput;
+    std::vector<uint8_t> world(0x16400), vehicle(0x700), other(0x700);
     const auto site = uintptr_t(world.data());
     const float step = .02f;
-    memcpy(world.data()+0x1A3C, &step, 4);
+    memcpy(world.data()+0x1A7C, &step, 4);
     uintptr_t table[90]{};
-    table[0x268/8] = uintptr_t(&Pose);
+    table[0x268/8] = uintptr_t(&fixture::WrongSlot);
+    table[0x278/8] = uintptr_t(&Pose);
     auto ptr = uintptr_t(table);
     memcpy(vehicle.data(), &ptr, 8);
     const int nearest = -1;
-    memcpy(vehicle.data()+0x5DC, &nearest, 4);
+    memcpy(vehicle.data()+0x60C, &nearest, 4);
     machine = uintptr_t(vehicle.data());
     MLApi api{};
     api.Controlled = [](uintptr_t){return machine;};
     dtg::g_ml = &api;
-    dtg::Build layout{};
-    layout.seat = 32; layout.walkers = 40; layout.player = 48;
-    dtg::g_b = &layout;
-    world[36] = 2; world[40] = 6;
+    world[dtg::kPublic.seat+4] = 2; world[dtg::kPublic.walkers] = 6;
     const auto saved = world;
     edge = {100,10.125,200,0, 0,0,1,0, 4};
     auto f = trial::Road(edge,90,10);
@@ -94,20 +94,20 @@ int main() {
     ctl.Capture(102); ctl.Capture(103);
     assert(ctl.owned && toggles==1 && trial::captures==1);
     assert(Refresh(site,machine) && blade::Holding(machine));
-    assert(*reinterpret_cast<float*>(machine+0x5C0)==10);
+    assert(*reinterpret_cast<float*>(machine+0x5F0)==10);
     assert(!Refresh(site,uintptr_t(other.data())));
     float grid = -1, gx = -1, gz = -1;
-    assert(!blade::Hook<0>(world.data()+0x1618, world.data()+0x1710, world.data()+0x1A3C,100,200,&grid,&gx,&gz));
+    assert(!blade::Hook<0>(world.data()+0x1658, world.data()+0x1750, world.data()+0x1A7C,100,200,&grid,&gx,&gz));
     assert(grid == -1 && gx == -1 && gz == -1);
     assert(blade::NearHook<1>(world.data(),100,200)==-1);
     float stepDummy = 0;
-    assert(!blade::Hook<5>(world.data()+0x1618, world.data()+0x1710, world.data()+0x1A3C,100,200,&stepDummy,nullptr,nullptr));
+    assert(!blade::Hook<5>(world.data()+0x1658, world.data()+0x1750, world.data()+0x1A7C,100,200,&stepDummy,nullptr,nullptr));
     puts("PASS explicit capture, empty areas, unrelated machines, native fallback and telemetry");
 
     // Move forward to the PC at full bank. A 4 m blade spans 24 cm of fall.
     edge.x += 15;
     float offset = .05f;
-    memcpy(vehicle.data()+0x5D8, &offset, 4);
+    memcpy(vehicle.data()+0x608, &offset, 4);
     read();
     assert(out.valid && blade::Following(GetTickCount64()));
     assert(std::abs(out.err.centre - .075f)<1e-5 && std::abs(out.err.plus-.195f)<1e-5 &&
@@ -117,8 +117,8 @@ int main() {
         bank::ArcAt(road.el[1], align::kPi*k/40, &edge.x, &edge.z, &dx, &dz);
         edge.dx = float(-dz); edge.dz = float(dx);
         assert(Refresh(site,machine));
-        const float sx = *reinterpret_cast<float*>(machine+0x5D0);
-        const float sz = *reinterpret_cast<float*>(machine+0x5D4);
+        const float sx = *reinterpret_cast<float*>(machine+0x600);
+        const float sz = *reinterpret_cast<float*>(machine+0x604);
         assert(std::abs(sx*edge.dx + sz*edge.dz + .06f)<1e-4);
         read();
         assert(out.valid && std::abs(out.err.plus - out.err.minus - .24f) < 1e-4);
@@ -155,12 +155,12 @@ int main() {
     assert(!out.valid && trial::lost);
     edge.z-=3;
     trial::lost=false;
-    world[0x1620 + 7*32] = 24;
+    world[0x1660 + 7*32] = 24;
     read();
     assert(!out.valid && trial::lost);
-    world[0x1620 + 7*32] = 0;
+    world[0x1660 + 7*32] = 0;
     trial::lost=false;
-    vehicle[0x5DC]=0;
+    vehicle[0x60C]=0;
     read();
     assert(!out.valid && trial::lost);
     trial::active.store(nullptr);
@@ -183,7 +183,7 @@ int main() {
     auto network = std::make_shared<junction::Network>();
     network->Add(fork);
     auto joined = std::make_shared<trial::Run>(trial::Run{site,machine,fork->branch.surface,network});
-    memcpy(vehicle.data()+0x5DC,&nearest,4);
+    memcpy(vehicle.data()+0x60C,&nearest,4);
     trial::active.store(joined);
     trial::lost=false;
     edge = {0,10,2,0,1,0,0,0,4};
@@ -195,9 +195,9 @@ int main() {
         double h,gx,gz;
         assert(fork->HeightGrad(edge.x,edge.z,&h,&gx,&gz));
         assert(Refresh(site,machine));
-        assert(std::abs(*reinterpret_cast<float*>(machine+0x5C0)-h)<1e-5);
-        assert(std::abs(*reinterpret_cast<float*>(machine+0x5D0)-gx)<1e-5);
-        assert(std::abs(*reinterpret_cast<float*>(machine+0x5D4)-gz)<1e-5);
+        assert(std::abs(*reinterpret_cast<float*>(machine+0x5F0)-h)<1e-5);
+        assert(std::abs(*reinterpret_cast<float*>(machine+0x600)-gx)<1e-5);
+        assert(std::abs(*reinterpret_cast<float*>(machine+0x604)-gz)<1e-5);
         read();
         assert(out.valid && std::abs(out.err.centre-(edge.y-h-offset))<1e-5);
         assert(std::abs(out.err.plus-out.err.minus)<1e-5 && !trial::lost);
@@ -231,8 +231,8 @@ int main() {
     // grade. Grid and other machines must keep it throughout the crossing.
     uint8_t sticks[8][24]{};
     for (int i=0;i<8;++i) {
-        uintptr_t v[] = {uintptr_t(sticks[i]),uintptr_t(sticks[i])+24,uintptr_t(sticks[i])+24};
-        memcpy(world.data()+0x1618+i*32,v,sizeof v);
+        uintptr_t v[] = {uintptr_t(sticks[i]),1,1};
+        memcpy(world.data()+0x1658+i*32,v,sizeof v);
     }
     const auto populated = world;
     assert(trial::SiteReady(site,true) && !trial::Empty(site));
@@ -267,14 +267,14 @@ int main() {
     assert(blade::NearHook<1>(world.data(),100,200)==6);
     blade::ReadHook(&out,world.data(),other.data());
     assert(out.valid && out.err.centre==10);
-    assert(blade::Hook<0>(world.data()+0x1618,world.data()+0x1710,world.data()+0x1A3C,100,200,&grid,&gx,&gz) && grid==55);
+    assert(blade::Hook<0>(world.data()+0x1658,world.data()+0x1750,world.data()+0x1A7C,100,200,&grid,&gx,&gz) && grid==55);
     for (int i=0;i<=160;i++) {
         edge.x = 95 + (80-std::abs(i-80))*.25;
         double h;
         std::string on;
         assert(proj::Elevation(design,edge.x,edge.z,3,&h,&on));
         assert(Refresh(site,machine));
-        assert(std::abs(*reinterpret_cast<float*>(machine+0x5C0)-h)<1e-5);
+        assert(std::abs(*reinterpret_cast<float*>(machine+0x5F0)-h)<1e-5);
         read();
         assert(out.valid && std::abs(out.err.centre-(edge.y-h-offset))<1e-5 && !trial::lost);
     }
@@ -282,7 +282,7 @@ int main() {
     read();
     assert(!out.valid && trial::lost);
     assert(!Refresh(site,machine) && trial::rejectedRefreshes==1);
-    assert(*reinterpret_cast<float*>(machine+0x5C0)!=55);
+    assert(*reinterpret_cast<float*>(machine+0x5F0)!=55);
     ctl.Release();
     trial::active.store(nullptr);
     read();

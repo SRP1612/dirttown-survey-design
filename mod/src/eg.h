@@ -49,7 +49,9 @@ struct Rect {
 };
 
 struct Grid;
-inline bool Save(const Grid& g, const std::string& path, std::string* error = nullptr) noexcept;
+inline bool Save(const Grid& g, const std::string& path, std::string* error = nullptr,
+                 const std::function<bool()>& current = {},
+                 const std::function<bool(const std::string&)>& prepare = {}) noexcept;
 inline bool Load(const std::string& path, Grid* out, std::string* error = nullptr) noexcept;
 
 struct Grid {
@@ -559,7 +561,16 @@ private:
 //   [36..39]  int32 nz
 //   [40..40 + 4*nx*nz - 1]  float32 heights (z-major, quiet NaN = no reading)
 //   [last 4]  uint32 CRC-32 of bytes [0 .. 40 + 4*nx*nz - 1]
-inline bool Save(const Grid& g, const std::string& path, std::string* error) noexcept {
+inline bool Save(const Grid& g, const std::string& path, std::string* error,
+                 const std::function<bool()>& current,
+                 const std::function<bool(const std::string&)>& prepare) noexcept {
+    auto staged = [&](const std::string& tmp) noexcept {
+        try { return !prepare || prepare(tmp); } catch (...) { return false; }
+    };
+    auto owned = [&]() noexcept {
+        try { return !current || current(); } catch (...) { return false; }
+    };
+    if (!owned()) { detail::SetErr(error, "snapshot owner changed"); return false; }
     static_assert(sizeof(float) == 4 && sizeof(double) == 8, "IEEE-754 float32/float64 required");
     try {
         detail::SetErr(error, "");
@@ -618,6 +629,8 @@ inline bool Save(const Grid& g, const std::string& path, std::string* error) noe
         if (!detail::WriteAllWin(f.h, tail, sizeof tail)) return failWin("failed writing file checksum");
         f.Close();
 
+        if (!staged(tmpPath)) return failWin("snapshot transaction not prepared");
+        if (!owned()) return failWin("snapshot owner changed");
         if (!MoveFileExW(wtmp.c_str(), wpath.c_str(), MOVEFILE_REPLACE_EXISTING)) {
             DeleteFileW(wtmp.c_str());
             detail::SetErr(error, "failed renaming temporary file into place");
@@ -651,6 +664,8 @@ inline bool Save(const Grid& g, const std::string& path, std::string* error) noe
         if (std::fwrite(tail, 1, sizeof tail, f) != sizeof tail) return failStd("failed writing file checksum");
         if (std::fflush(f) != 0 || std::fclose(f) != 0) { f = nullptr; return failStd("failed closing temporary file"); }
         f = nullptr;
+        if (!staged(tmpPath)) return failStd("snapshot transaction not prepared");
+        if (!owned()) return failStd("snapshot owner changed");
         if (std::rename(tmpPath.c_str(), path.c_str()) != 0) return failStd("failed renaming temporary file into place");
         return true;
 #endif

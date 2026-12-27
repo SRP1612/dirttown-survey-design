@@ -305,6 +305,7 @@ inline bool Confirm(uintptr_t machine,const Edge& edge) {
 } // namespace scraper_lip
 
 inline bool Pose(uintptr_t machine, Edge* edge, Edge* raw=nullptr) {
+    if (!dtg::EdgeReady()) return false; // edge and shape layouts unverified
     using Accessor = bool (*)(uintptr_t, Edge*);
     uintptr_t table = 0;
     Accessor get = nullptr;
@@ -320,12 +321,13 @@ inline bool Pose(uintptr_t machine, Edge* edge, Edge* raw=nullptr) {
     __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 inline bool Supported() {
-    return dtg::g_b == &dtg::kPublic &&
+    return dtg::EdgeReady() &&
         dtg::Is(0xD2B8AA, "41ff9078020000") && dtg::Is(0xD2BDD9, "ff9078020000") &&
         dtg::Is(0x11BE86F, "488d8704060000") && dtg::Is(0x11BE88D, "488d8700060000") &&
         dtg::Is(0x11BE899, "488d87f0050000") && dtg::Is(0x11BE8AC, "e80fccb6ff");
 }
 inline bool SiteReady(uintptr_t site, bool allowStakes) {
+    if (!dtg::EdgeReady() || !dtg::ReadAreas()) return false;
     float step = 0;
     if (!site || !dtg::Rd(site + dtg::g_areasOff + 0x42C, &step) || !(std::abs(step - .02f) < 1e-5f)) return false;
     for (int i = 0; i < 8; ++i) {

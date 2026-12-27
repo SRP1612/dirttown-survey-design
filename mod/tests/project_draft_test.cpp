@@ -4,6 +4,18 @@
 #include <cassert>
 #include <sstream>
 
+namespace project_draft {
+// Offline helpers for callers that own the entire folder.
+inline bool Recover(const fs::path& folder, const fs::path& logs, const std::string& save) {
+    return RecoverChecked(folder,logs,save,[]{return true;})==Recovery::Linked;
+}
+inline bool Finish(const fs::path& draft, const fs::path& logs, const std::string& expected={}) {
+    const auto save=Claim(draft,logs);
+    if (save.empty() || (!expected.empty() && save!=expected)) return false;
+    return Recover(draft.parent_path().parent_path(),logs,save);
+}
+}
+
 int main(int argc, char** argv) {
     namespace fs = std::filesystem;
     using namespace project_draft;
@@ -103,7 +115,37 @@ int main(int argc, char** argv) {
     assert(!fs::exists(saved) && WantsPoints(choice));
     std::ofstream(choice) << "points broken";
     assert(!WantsPoints(choice));
-    fs::remove(choice); fs::remove(log); fs::remove(draft.parent_path()); fs::remove(folder);
+    fs::remove(choice);
+    // Each rejected move preserves all bytes that have not already moved.
+    const auto secondLog=folder/"run.other.log";
+    const auto other=Path(folder,secondLog,offset);
+    std::ofstream(secondLog,std::ios::binary)<<run;
+    std::ofstream(other,std::ios::binary)<<"other";
+    std::ofstream(draft,std::ios::binary)<<data;
+    std::ofstream(pendingChoice,std::ios::binary)<<"points\n";
+    auto recover=[&](auto current){return RecoverChecked(folder,folder,"flower_hill_11",current);};
+    auto yes=[]{return true;};
+    assert(recover(yes)==Recovery::Ambiguous && fs::exists(other) && fs::exists(draft) && fs::exists(pendingChoice));
+    fs::remove(other); fs::remove(secondLog);
+    for (const auto& occupied:{choice,saved}) {
+        std::ofstream(occupied,std::ios::binary)<<"prior";
+        assert(recover(yes)==Recovery::Partial && fs::file_size(occupied)==5 && fs::exists(draft) && fs::exists(pendingChoice));
+        fs::remove(occupied);
+    }
+    int checks=0;
+    assert(recover([&]{return ++checks<2;})==Recovery::Waiting && checks==2 && fs::exists(draft) && fs::exists(pendingChoice));
+    checks=0;
+    assert(recover([&]{return ++checks<3;})==Recovery::Partial && checks==3);
+    assert(fs::exists(saved) && !fs::exists(draft) && fs::exists(pendingChoice) && !fs::exists(choice));
+    assert(recover(yes)==Recovery::Partial);
+    fs::rename(saved,draft);
+    HANDLE held=CreateFileW(pendingChoice.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,0,nullptr);
+    assert(held!=INVALID_HANDLE_VALUE);
+    const auto failed=recover(yes); CloseHandle(held);
+    assert(failed==Recovery::Partial && fs::file_size(saved)==data.size() && fs::exists(pendingChoice) && !fs::exists(choice));
+    fs::remove(saved); fs::remove(pendingChoice);
+    puts("unique draft, occupied single files, authority at each move and failed preference move passed");
+    fs::remove(log); fs::remove(draft.parent_path()); fs::remove(folder);
     if (argc == 2) {
         std::ifstream in(argv[1], std::ios::binary);
         std::string bytes((std::istreambuf_iterator<char>(in)), {});

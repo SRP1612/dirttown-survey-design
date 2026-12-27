@@ -35,6 +35,7 @@ struct Job {
     std::string from;                                   // Copy: the source
     std::function<bool(std::string* err)> run;          // Task: opaque work over data it owns (a copy of a grid, ...)
     bool carryCrLf = false;                             // Write: store "\n" as "\r\n" (the text files the mod used to write in text mode)
+    std::function<bool()> current;                     // copied context only, never read game memory on a worker
     bool createOnly = false;                            // Write: refuse a destination that already exists at rename time
 };
 

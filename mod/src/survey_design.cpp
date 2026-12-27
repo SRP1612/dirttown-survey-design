@@ -107,6 +107,7 @@
 static const char* const MOD = "survey_design";
 static const char* const kModVersion = "1.3.1.0";             // as mod.toml; written into exports
 static const MLApi* ml = nullptr;
+static staging5::Pair g_callbacks;
 static controller::Input g_controllers;
 
 // Mirror only selected diagnostics. The full host log also contains paths,
@@ -371,6 +372,7 @@ static std::string NewestLogScan() {
 // The log's shared state, under g_logLk: the newest log's path (scanned every 2 s), and its text, read once and then only
 // what the game appended since (it was read whole, several times every 2 s, on the game thread).
 static std::mutex g_logLk;
+static staging5::LoadProof g_logIdentity; // protected by g_logLk
 static std::string g_logPath, g_logTextFile, g_logText; static ULONGLONG g_logNext = 0; static unsigned g_logGen = 0;
 // async save io (6.2b): a log pump thread keeps all of that current and the game thread only
 // reads the copy. PumpUp(): the pump is running; otherwise (off, or not started yet) the game thread does it, as before.
@@ -393,6 +395,10 @@ static std::string NewestLog() {
 // is read from its start. fn runs on it under the lock with the text and its generation (a new one each time the text
 // starts again); false when the log cannot be opened. An explicit player edit
 // can request the disk tail before using the save identity, even with the pump running.
+#if defined(SD_N1_TEST_INPUTS)
+static std::function<void()> fixtureAppend;
+static bool fixturePollOnly=false;
+#endif
 template <class Fn> static bool WithLogText(Fn&& fn, bool fresh = false) {
     const std::string path = NewestLog();
     std::lock_guard<std::mutex> lock(g_logLk);
@@ -402,7 +408,14 @@ template <class Fn> static bool WithLogText(Fn&& fn, bool fresh = false) {
     if (h == INVALID_HANDLE_VALUE) { return false; }
     LARGE_INTEGER size{};
     if (!GetFileSizeEx(h, &size)) { CloseHandle(h); return false; }
-    if (path != g_logTextFile || size.QuadPart < (LONGLONG)g_logText.size()) { g_logTextFile = path; g_logText.clear(); g_logGen++; }
+    BY_HANDLE_FILE_INFORMATION info{};
+    if (!GetFileInformationByHandle(h,&info)) { CloseHandle(h); return false; }
+    const staging5::LoadProof identity{path,{},0,info.dwVolumeSerialNumber,
+        (uint64_t(info.nFileIndexHigh)<<32)|info.nFileIndexLow,
+        (uint64_t(info.ftCreationTime.dwHighDateTime)<<32)|info.ftCreationTime.dwLowDateTime};
+    if (identity!=g_logIdentity || path != g_logTextFile || size.QuadPart < (LONGLONG)g_logText.size()) {
+        g_logIdentity=identity; g_logTextFile=path; g_logText.clear(); ++g_logGen;
+    }
     if (fresh && !g_logText.empty()) {
         char tail[128]; DWORD got = 0;
         const DWORD count = DWORD(std::min(g_logText.size(), sizeof tail));
@@ -419,6 +432,9 @@ template <class Fn> static bool WithLogText(Fn&& fn, bool fresh = false) {
         char buf[65536]; DWORD got = 0;
         while (ReadFile(h, buf, sizeof buf, &got, nullptr) && got) g_logText.append(buf, got);
     }
+#if defined(SD_N1_TEST_INPUTS)
+    if (fresh && fixtureAppend) { auto append=std::move(fixtureAppend); fixtureAppend=nullptr; append(); }
+#endif
     const bool complete = !fresh || (GetFileSizeEx(h, &size) && size.QuadPart == (LONGLONG)g_logText.size());
     CloseHandle(h);
     if (!complete) return false;
@@ -429,6 +445,7 @@ template <class Fn> static bool WithLogText(Fn&& fn, bool fresh = false) {
 static persave::Event ParseSave(const std::string& text, unsigned gen);
 static project_draft::WriteCursor g_saveWrites;
 struct SavePoll {
+    staging5::LoadProof load;
     persave::Event event;
     project_draft::WriteCursor through;
     std::vector<std::string> writes;
@@ -476,6 +493,11 @@ static SiteInfo ReadSite(SavePoll* save = nullptr, bool fresh = false, project_d
         save->event = ParseSave(text, gen);
         save->through = project_draft::WriteCursor(text, gen, pos);
         save->complete = pos == text.size();
+        if (!si.log.empty() && si.log==g_logIdentity.log && si.loadOffset<pos) {
+            save->load=g_logIdentity;
+            save->load.offset=si.loadOffset;
+            save->load.line=text.substr(si.loadOffset,text.find('\n',si.loadOffset)+1-si.loadOffset);
+        }
         if (!fresh || save->complete) {
             auto& cursor = startup ? *startup : g_saveWrites;
             save->writes = cursor.Advance(text, save->through);
@@ -631,12 +653,23 @@ static std::string SiteKey(const SiteInfo& si) {
     return std::string(out, end.ptr);
 }
 // FNV-1a 64 of a file's bytes as 16 hex digits ("" when it cannot be read). No cache and no shared state: a worker thread may call it.
-static std::string FileHashRaw(const std::string& path) {
+static std::string FileHashRaw(const std::string& path, uint64_t limit = UINT64_MAX) {
     if (path.empty()) return "";
-    HANDLE h = CreateFileW(W(path).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    HANDLE h = CreateFileW(W(path).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
     if (h == INVALID_HANDLE_VALUE) return "";
-    uint64_t v = 1469598103934665603ull; char buf[65536]; DWORD got = 0;
-    while (ReadFile(h, buf, sizeof buf, &got, nullptr) && got) for (DWORD i = 0; i < got; i++) { v ^= (uint8_t)buf[i]; v *= 1099511628211ull; }
+    LARGE_INTEGER len{};
+    if (GetFileType(h) != FILE_TYPE_DISK || !GetFileSizeEx(h,&len) || len.QuadPart < 0 || uint64_t(len.QuadPart) > limit) {
+        CloseHandle(h); return "";
+    }
+    uint64_t v = 1469598103934665603ull; char buf[65536];
+    for (uint64_t left = uint64_t(len.QuadPart); left;) {
+        DWORD got = 0;
+        if (!ReadFile(h,buf,DWORD(std::min<uint64_t>(left,sizeof buf)),&got,nullptr) || !got) {
+            CloseHandle(h); return "";
+        }
+        for (DWORD i = 0; i < got; i++) { v ^= (uint8_t)buf[i]; v *= 1099511628211ull; }
+        left -= got;
+    }
     CloseHandle(h);
     char b[20]; snprintf(b, sizeof b, "%016llx", (unsigned long long)v);
     return b;
@@ -1481,16 +1514,14 @@ static void ValidateSeat(uintptr_t site, bool tick) {
     if (contour::ReleaseBlockedHold(site,toggle)) g_holdReleased = true;
     CheckTrackingTarget();
     if (auto p=contour::probe.load()) {
-        int player=-1;
-        if (p->site!=site || contour::Vehicle(site)!=p->machine || !ml->Session || ml->Session(&player))
+        if (p->site!=site || contour::Vehicle(site)!=p->machine || dtg::Authority(site) != staging5::Role::Solo)
             contour::StopProbe("seat or solo session changed");
         else if (contour::Holding(p->machine)) contour::StopProbe("native Hold on or unavailable");
         else if (contour::active.load()) contour::StopProbe("tracking started");
     }
     if (auto s = contour::active.load()) {
         const auto machine = contour::Vehicle(site);
-        int player = -1;
-        if (s->run->site != site || s->run->machine != machine || !ml->Session || ml->Session(&player))
+        if (s->run->site != site || s->run->machine != machine || dtg::Authority(site) != staging5::Role::Solo)
             s->Cancel(contour::Stop::Seat);
         else if (!s->sharesHold && contour::Holding(machine)) s->Cancel(contour::Stop::Native);
         else if (s->driver==contour::Driver::Loader && !recorder::debug.Enabled())
@@ -1535,8 +1566,11 @@ static void ReportHeldBlade() {
 static fpselect::PostGround g_postGround;
 static const bank::Surface* ProjectRoad();
 static bool SoloSession() {
-    int player = -1;
-    return ml->version >= 5 && ml->Session && !ml->Session(&player);
+    return !mpown::requireReload && dtg::Authority(g_site) == staging5::Role::Solo;
+}
+// Only independent project operations may see an explicitly verified new game.
+static bool ProjectSolo() {
+    return !mpown::requireReload && dtg::Identify(g_site,true).role == staging5::Role::Solo;
 }
 static std::string TrackingMachine() {
     char name[224]{};
@@ -1669,8 +1703,8 @@ static void ToggleFollow() {
     if (vehicle_wizard::ui.open) { Say("Close tool calibration before starting tracking.");return; }
     if (g_trackingPause.blocked) { Say("Resume play before starting S&D tracking"); return; }
     // Without simulation ticks the pause guard cannot tell whether play has resumed.
-    if (!g_haveSeatTick) { Say("S&D tracking requires simulation ticks. Check the mod loader."); return; }
-    if (!SoloSession()) { Say("%s", mapview::kCoopTracking); return; }
+    if (!dtg::EdgeReady() || !g_haveSeatTick) { Say("S&D tracking requires simulation ticks. Check the mod loader."); return; }
+    if (!SoloSession()) { Say("%s", ProjectSolo() ? mapview::kSaveFirst : mapview::kCoopTracking); return; }
     CheckSeat(g_site);
     if (!g_contourEnabled) { Say("Enable S&D tracking in Tracking & Bucket Limiter first"); return; }
     if (!g_independent && !g_trial) {
@@ -1869,6 +1903,7 @@ static bool MapInView() { return g_mapOpen && !g_map.edit && !g_map.pen.kind; }
 static bool CapturingBinding() { return g_mapOpen && g_map.keyEditor.Capturing(); }
 // the map window's place, full screen and the folded legend, kept in <output folder>\map_window.txt (map_window.h);
 // read once, before the map is first drawn; written when they change, never mid-drag. One file per PC, guests too.
+static std::string g_mapWinFile;
 static map_window::State g_mapWinSaved; static bool g_mapWinLoaded = false; static uint64_t g_mapWinCheck = 0;
 static map_window::State MapWindowNow() {
     map_window::State s; s.full = g_map.full; s.legendFolded = g_map.legendFolded;
@@ -1990,6 +2025,7 @@ struct Area { uint32_t mode, next; uintptr_t b, e, c; };
 // The signed public build stores element counts, not end pointers. Convert
 // only our copy, keeping the rest of the editing code in byte ranges.
 static bool AreaRules(Area& a) {
+    if (!dtg::ReadAreas()) return false;
     if (dtg::g_b == &dtg::kPublic) {
         if (a.e > a.c || a.c > 1000000 || (!a.b && a.c) || a.b > UINTPTR_MAX - a.c*24) return false;
         a.e = a.b + a.e*24;
@@ -2013,6 +2049,7 @@ static bool Readable(uintptr_t p, size_t n) {
     return true;
 }
 static bool AreasAt(uintptr_t p, Area* out, bool allowEmpty = false) {   // the 8 blocks at p, and every stick in them, pass the rules
+    if (!dtg::ReadAreas()) return false;
     for (int i = 0; i < 8; i++) out[i] = Area{};
     __try {
         size_t sticks = 0;
@@ -2033,6 +2070,8 @@ static bool CopySticks(const Area& a, stake::Stick* dst) {
 // Search live game frames in short slices. Retain the verified address across
 // view changes, and forget it when the site/save context resets.
 static __declspec(noinline) bool ReadLiveAreas(Area (&areas)[8], uintptr_t callerStack) {
+    // Never let an unidentified staging stake object fall through to a public stack search.
+    if (!dtg::ReadAreas()) { g_areas = 0; return false; }
     if (g_areas && AreasAt(g_areas, areas, true)) {
         g_stickSearchNext = 0;
         return true;
@@ -2155,6 +2194,22 @@ static __declspec(noinline) bool LiveSticks(stake::Design* d, uint64_t* sig, coo
 // Writes straight into the live records: a stick's height is base + steps x 0.02 m, as the game's own F / scroll
 // sets it, so an edit changes steps and mark and keeps base. Every edit first keeps the old values for undo.
 using undo::Was;                                           // undo.h: one stick as it was; added / removed / road
+// Never bind delayed work to a fresh frame by reusing a log slug or an address.
+static staging5::Context g_historyOwner, g_projectOwner;
+static bool CurrentOwner(staging5::Action action, const staging5::Context& owner) {
+    const auto role = dtg::Identify(g_site,action == staging5::Action::Draft).role;
+    return !mpown::requireReload && owner.site == g_site && owner == dtg::bound &&
+        staging5::Permit(action,owner,staging5::ConfirmedContext(),role);
+}
+namespace guest_edit { static bool PrivateHistory(); }
+static bool CaptureUndoOwner() {
+    if (guest_edit::PrivateHistory()) return true;
+    const auto now = dtg::bound;
+    if (!CurrentOwner(staging5::Action::Undo,now)) return false;
+    if (g_historyOwner.Known() && g_historyOwner != now) return false;
+    g_historyOwner = now;
+    return true;
+}
 static undo::Stack g_undo;                                 // newest last; cap = setting `undo steps`; cleared on a new load
 static undo::Stack g_redo;                                 // what undo took back: cleared by any new edit, and with g_undo
 // every edit's undo step goes through PushUndo: a new user action clears redo. While an UndoGroup is open the entries
@@ -2171,6 +2226,7 @@ struct UndoGroup {
         undo::Step s = undo::Normalize(std::move(Steps())); Steps().clear();
         if (s.empty()) return;
         std::string lab = Label().empty() ? undo::Describe("Edit", s) : Label();
+        if (!CaptureUndoOwner()) return;
         g_redo.Clear();
         g_undo.Push(std::move(s), std::move(lab));
     }
@@ -2178,6 +2234,7 @@ struct UndoGroup {
 static void PushUndo(undo::Step s, const std::string& label) {
     if (UndoGroup::Depth() > 0) { for (auto& w : s) UndoGroup::Steps().push_back(std::move(w)); return; }
     if (s.empty()) return;
+    if (!CaptureUndoOwner()) return;
     g_redo.Clear();
     g_undo.Push(std::move(s), label);
 }
@@ -2229,6 +2286,7 @@ static bool PokeMark(int area, stake::Stick* s, float mark, int32_t steps) {
         value.mark = mark;
         return guest_edit::planning->Write(area,s,value);
     }
+    if (!dtg::WriteAreas(g_areas) || !gfn::Sane(g_areas)) return false;
     if (!WriteMark(s, mark, steps)) return false;
     gfn::Share(g_areas, area);
     return true;
@@ -2242,6 +2300,7 @@ static bool WriteStick(stake::Stick* s, const stake::Stick& v) {   // place and 
 }
 static bool PokeStick(int area, stake::Stick* s, const stake::Stick& v) {
     if (guest_edit::planning) return guest_edit::planning->Write(area,s,v);
+    if (!dtg::WriteAreas(g_areas) || !gfn::Sane(g_areas)) return false;
     if (!WriteStick(s, v)) return false;
     gfn::Share(g_areas, area);
     return true;
@@ -2249,9 +2308,9 @@ static bool PokeStick(int area, stake::Stick* s, const stake::Stick& v) {
 // move a stick (area, index in the game's order) to x, z and, when height is finite, that height; one undo step
 // Host authority stays separate from guest request planning and private geometry.
 static ToolAccess CurrentToolAccess() {
-    int player = -1; // An online session may not have assigned a number yet.
-    const bool online = ml->version >= 5 && ml->Session && ml->Session(&player);
-    return {online, player, coop::viewing};
+    const auto who = dtg::Identify(g_site,true);
+    if (mpown::requireReload && who.role!=staging5::Role::Guest) return {true,-1,coop::viewing,false};
+    return {who.role != staging5::Role::Solo, who.slot, coop::viewing, who.context.Known()};
 }
 static bool Guest() { return !CurrentToolAccess().EditGameStakes(); }
 static bool g_importBusy = false;                         // a shared design being planted: no other edits till it ends
@@ -2264,6 +2323,13 @@ static bool CanEdit() {
     if (guest_edit::planning || !Guest()) return true;
     Say("Stick editing: only the host can edit sticks in multiplayer");
     return false;
+}
+static design_names::Names g_names;
+static std::string g_namesSite,g_namesSave;
+namespace guest_edit {
+    static bool PrivateValues();
+    static bool FollowGuestSlot(const dtg::Identity&,const staging5::Context&,const std::string&);
+    static std::atomic<uint64_t> privateEpoch{};
 }
 static unsigned g_lockedColours = 0;                      // colours the map may not edit (bit = area), kept per save
 static bool Locked(int area) { return area >= 0 && area < 8 && ((g_lockedColours >> area) & 1); }
@@ -2614,6 +2680,7 @@ static bool NativeUndoReady(const undo::Step& step, const char* action) {
     return true;
 }
 static void UndoRedo(bool redo) {
+    if (!guest_edit::PrivateHistory() && !CurrentOwner(staging5::Action::Undo,g_historyOwner)) return;
     const char* what = redo ? "redo" : "undo";
     undo::Stack& stack = redo ? g_redo : g_undo;
     undo::Stack* other = redo ? &g_undo : &g_redo;
@@ -2838,6 +2905,7 @@ static bool DeleteStick(int area, int idx, uint32_t id = 0, int shown = 0, bool 
 }
 
 static std::string g_savedShelfSite,g_savedShelfSave;
+static staging5::Context g_savedShelfOwner;
 static std::optional<saved_roads::NativeRestorePlan> g_pendingSavedNative;
 static std::vector<saved_roads::SavedRoad> g_pendingCleared;
 static void StageClearedNativeRoad(int area);
@@ -3058,12 +3126,25 @@ static bool EnsureParent(const std::wstring& file) {
     return k == std::wstring::npos || MakeDirsW(file.substr(0, k));
 }
 static std::string LastErr(const char* what) { char b[96]; snprintf(b, sizeof b, "%s (error %lu)", what, GetLastError()); return b; }
-static bool ExecIo(const saveio::Job& j, std::string* err) {
-    const std::wstring file = W(j.path), tmp = file + L".tmp";
+#if defined(SD_N1_TEST_INPUTS)
+static std::function<void(const std::string&)> fixtureBeforeMove;
+#endif
+static bool RunIo(const saveio::Job& j, std::string* err, bool exclusiveTemp) {
+    auto current = [&] {
+        if (!j.current || j.current()) return true;
+        *err = "Unconfirmed or changed site and save";
+        return false;
+    };
+    if (!current()) return false;
+    const std::wstring file = W(j.path);
+    static std::atomic<uint64_t> serial{};
+    const std::wstring tmp = !exclusiveTemp ? file + L".tmp" :
+        file + L"." + std::to_wstring(GetCurrentProcessId()) + L"." +
+        std::to_wstring(GetTickCount64()) + L"." + std::to_wstring(++serial) + L".tmp";
     switch (j.kind) {
     case saveio::Kind::Write: {
         if (!EnsureParent(file)) { *err = LastErr("cannot make the folder"); return false; }
-        HANDLE h = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        HANDLE h = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, exclusiveTemp ? CREATE_NEW : CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (h == INVALID_HANDLE_VALUE) { *err = LastErr("cannot open the temporary file"); return false; }
         std::string text; const std::string* out = &j.data;
         if (j.carryCrLf) { text.reserve(j.data.size() + j.data.size() / 16); for (char c : j.data) { if (c == '\n') text += '\r'; text += c; } out = &text; }
@@ -3074,6 +3155,10 @@ static bool ExecIo(const saveio::Job& j, std::string* err) {
         }
         if (!ok) *err = LastErr("cannot write the temporary file");
         if (!CloseHandle(h) && ok) { ok = false; *err = LastErr("cannot close the temporary file"); }
+#if defined(SD_N1_TEST_INPUTS)
+        if (ok && j.createOnly && fixtureBeforeMove) fixtureBeforeMove(j.path);
+#endif
+        if (ok && !current()) ok = false;
         if (ok && !MoveFileExW(tmp.c_str(), file.c_str(), j.createOnly ? 0 : MOVEFILE_REPLACE_EXISTING)) {
             const DWORD code = GetLastError();
             ok = false;
@@ -3090,11 +3175,12 @@ static bool ExecIo(const saveio::Job& j, std::string* err) {
         *err = LastErr("cannot delete"); return false;
     case saveio::Kind::Copy: {
         if (!EnsureParent(file)) { *err = LastErr("cannot make the folder"); return false; }
-        if (!CopyFileW(W(j.from).c_str(), tmp.c_str(), FALSE)) {
+        if (!CopyFileW(W(j.from).c_str(), tmp.c_str(), exclusiveTemp ? TRUE : FALSE)) {
             const DWORD e = GetLastError();
-            if (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND) return true;   // nothing to keep
+            if (!exclusiveTemp && (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND)) return true;   // nothing to keep
             SetLastError(e); *err = LastErr("cannot copy"); return false;
         }
+        if (!current()) { DeleteFileW(tmp.c_str()); return false; }
         if (!MoveFileExW(tmp.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING)) { *err = LastErr("cannot move the copy into place"); DeleteFileW(tmp.c_str()); return false; }
         return true;
     }
@@ -3102,6 +3188,7 @@ static bool ExecIo(const saveio::Job& j, std::string* err) {
     }
     return false;
 }
+static bool ExecIo(const saveio::Job& j, std::string* err) { return RunIo(j,err,false); }
 struct IoArg { saveio::Queue* q; HMODULE self; };
 static DWORD WINAPI IoWorker(LPVOID v) {
     IoArg a = *(IoArg*)v; delete (IoArg*)v;
@@ -3123,14 +3210,54 @@ static std::string SaveLeaf(const std::string& path) {
     const size_t k = path.find_last_of("\\/");
     return k == std::string::npos ? path : path.substr(k + 1);
 }
-static void Submit(saveio::Queue& q, saveio::Job j) {
-    if (g_asyncIo.load()) { if (q.Push(std::move(j))) StartIoWorker(q); return; }
+// Capture once, including for the nested write and retirement of a first save.
+// No SDK or game calls on a worker. Production publishes no lease yet.
+// A worker may still see the old published context while the frame reader
+// is waiting for the corresponding load. Invalidate already queued work too.
+static std::atomic<uint64_t> g_loadEpoch{0};
+static std::function<bool()> SaveGate() {
+    const staging5::Pending pending{staging5::Action::Queue,dtg::bound};
+    const auto role = mpown::requireReload || guest_edit::PrivateValues() ? staging5::Role::Unknown : dtg::Authority(g_site);
+    const auto epoch=guest_edit::privateEpoch.load();
+    const auto load=g_loadEpoch.load();
+    return [pending,role,epoch,load] {
+        return !dtg::logPaused.load() && load==g_loadEpoch.load() && epoch==guest_edit::privateEpoch.load() && role == staging5::PublishedRole() && pending.Current(staging5::ConfirmedContext(),role);
+    };
+}
+#if defined(SD_N1_TEST_INPUTS)
+static std::vector<std::string> fixtureSubmits;
+static std::string fixtureFailWrite;
+#endif
+static bool Submit(saveio::Queue& q, saveio::Job j, std::function<bool()> transfer={}) {
+#if defined(SD_N1_TEST_INPUTS)
+    fixtureSubmits.push_back(j.path);
+    if (!fixtureFailWrite.empty() && j.path==fixtureFailWrite) return false;
+#endif
+    j.current = SaveGate();
+    // A rename needs the actual commit result before advancing its cursor.
+    // Keep the fresh log and role check strictly on the frame thread.
+    if (transfer) {
+        j.current=[gate=j.current,transfer]{return gate() && transfer();};
+        j.createOnly=true;
+        std::string error;
+        return j.kind==saveio::Kind::Write && RunIo(j,&error,true);
+    }
+    // Do this before Push: a refused request must never displace a valid file
+    // in the coalescing queue, even if this player later becomes the host.
+    if (!j.current()) {
+        ml->Log(MOD,"save refused before enqueue: %s", j.path.c_str());
+        SayLater("Could not save %s: site or role not confirmed", SaveLeaf(j.path).c_str());
+        return false;
+    }
+    if (g_asyncIo.load()) { if (q.Push(std::move(j))) StartIoWorker(q); return true; }
     std::string err;
     if (!ExecIo(j, &err)) {
         ml->Log(MOD, "write failed: %s: %s", j.path.c_str(), err.c_str());
         // An edit's success toast can still follow in this frame.
-        if (&q == &g_saveQ) SayLater("Could not save %s: %s", SaveLeaf(j.path).c_str(), err.c_str());
+        if (&q == &g_saveQ || &q == &g_bigQ) SayLater("Could not save %s: %s", SaveLeaf(j.path).c_str(), err.c_str());
+        return false;
     }
+    return true;
 }
 static void PutFile(const std::string& file, std::string data, bool crlf, const std::string& scratch = {}) {
     saveio::Job j; j.kind = saveio::Kind::Write; j.path = file; j.data = std::move(data); j.carryCrLf = crlf;
@@ -3139,9 +3266,10 @@ static void PutFile(const std::string& file, std::string data, bool crlf, const 
     // Task is a queue barrier: a later game writing the same scratch path
     // cannot run before this cleanup or coalesce away the earlier write.
     saveio::Job move; move.kind = saveio::Kind::Task; move.path = file;
+    j.current = SaveGate();
     move.run = [write = std::move(j), scratch](std::string* err) {
         if (!ExecIo(write, err)) return false;
-        saveio::Job cleanup; cleanup.kind = saveio::Kind::Delete; cleanup.path = scratch;
+        saveio::Job cleanup; cleanup.kind = saveio::Kind::Delete; cleanup.path = scratch; cleanup.current = write.current;
         std::string why;
         if (!ExecIo(cleanup, &why))
             SayLater("Saved %s. Could not remove the unnamed copy: %s", SaveLeaf(write.path).c_str(), why.c_str());
@@ -3188,6 +3316,28 @@ static std::string SaveFile(const char* suffix) { return g_atSite.empty() ? std:
 static std::filesystem::path g_projectDraft, g_projectLog, g_sourceDraft;
 static size_t g_projectLoadOffset = 0;
 static bool g_saveSolo = false;
+// Log selection can briefly point elsewhere. Hold both stacks off the
+// editing path until the original load and every stake are corroborated.
+struct LoadHold {
+    undo::Stack back,forward;
+    guest_edit::Copy targets;
+    bool checked=false,solo=false;
+    project_draft::WriteCursor cursor;
+    bool SameTargets() const {
+        guest_edit::Copy live;
+        if (!checked || !g_areas || g_areas!=g_projectOwner.object+dtg::g_areasOff || !live.Read()) return false;
+        for (int i=0;i<8;++i) {
+            const auto& a=targets.groups[i];
+            const auto& b=live.groups[i];
+            if (a.next!=b.next || a.mode!=b.mode || a.points.size()!=b.points.size() ||
+                (!a.points.empty() && memcmp(a.points.data(),b.points.data(),a.points.size()*sizeof(stake::Stick)))) return false;
+        }
+        return true;
+    }
+};
+static std::optional<LoadHold> g_loadHold;
+static staging5::Role g_boundRole=staging5::Role::Unknown;
+static int g_boundPlayer=-1;
 static unsigned g_saveLogGeneration = 0;
 static ULONGLONG g_nextSoloCheck = 0;
 static ULONGLONG g_nextSourceRestore = 0;
@@ -3198,18 +3348,222 @@ static std::filesystem::path DraftPath() {
     return project_draft::Path(W(SitesDir() + "\\" + g_atSite), g_projectLog, g_projectLoadOffset);
 }
 
+static bool MatchesSlot(const staging5::Context& owner, const std::string& site, const std::string& save) {
+    return owner.Loaded() && owner.map == site &&
+        (owner.verifiedNewGame ? save.empty() : owner.save == save);
+}
+// Synchronous only. Inspect a copy so checking a draft cannot consume a Save As.
+static std::function<bool()> ProjectGate(bool native=false) {
+    return [native,owner=g_projectOwner,log=g_projectLog,offset=g_projectLoadOffset,gen=g_saveLogGeneration] {
+        const auto action=native ? staging5::Action::Edit : staging5::Action::Draft;
+        if ((!g_saveSolo && !native) || !MatchesSlot(owner,g_atSite,g_atSave) || owner!=g_projectOwner ||
+            log.empty() || log!=g_projectLog || offset!=g_projectLoadOffset || gen!=g_saveLogGeneration ||
+            !CurrentOwner(action,owner)) return false;
+        auto cursor=g_saveSolo ? g_saveWrites : g_startupSaveWrites;
+        SavePoll poll;
+        const auto info=ReadSite(&poll,true,&cursor);
+        return poll.read && poll.complete && cursor.next && poll.through.generation==gen &&
+            owner.load.Present() && owner.load==poll.load &&
+            info.loadOffset==offset && W(info.log)==log && SiteKey(info)==g_atSite &&
+            persave::SaveSlug(poll.event.path)==g_atSave &&
+            std::all_of(poll.writes.begin(),poll.writes.end(),[](const auto& name){return name==g_atSave;}) &&
+            CurrentOwner(action,owner);
+    };
+}
+
+static bool g_recoveryPending=false, g_retryOriginal=false;
+static std::string g_recoveryNotice, g_recoveryBanner;
+// A pending draft can block writes without hiding an independently
+// verified project. Retain the exact file for this load only.
+static std::string g_recoveryView;
+static bool IncompleteSlot(const std::string& map,const std::string& slot);
+static project_draft::Receipt g_recoveryProof;
+static staging5::Context g_recoveryOwner;
+static unsigned g_recoveryAttempts=0;
+static constexpr unsigned kRecoveryLimit=5;
+// A local run can use the game's alias. Resolve it only via the same
+// account and file equivalence required by the run-log scanner. Siblings
+// must be checked at the account root even when the alias has none.
+static std::filesystem::path ClaimLogs(const std::filesystem::path& run) {
+    namespace fs=std::filesystem;
+    const auto logs=run.parent_path(),account=logs.parent_path(),accounts=account.parent_path();
+    if (logs.filename()!=L"log" || accounts.filename()!=L"home") return logs;
+    if (accounts.parent_path().filename()!=L"out") return {};
+    wchar_t app[MAX_PATH]{};
+    const auto n=GetEnvironmentVariableW(L"APPDATA",app,MAX_PATH);
+    if (!n || n>=MAX_PATH) return {};
+    const auto game=accounts.parent_path().parent_path();
+    const auto canonical=fs::path(app)/L"Dirt Town"/account.filename()/L"log"/run.filename();
+    const auto local=fs::path(dump_log::LocalRun(canonical.wstring(),game));
+    if (local==canonical || local.lexically_normal()!=run.lexically_normal()) return {};
+    std::error_code ec;
+    if (!fs::equivalent(canonical,run,ec) || !fs::equivalent(canonical.parent_path(),logs,ec)) return {};
+    return canonical.parent_path();
+}
+static bool SettleRecovery() {
+    if (!g_recoveryPending) return true;
+    if (g_atSave.empty() || g_projectLoaded || !g_saveSolo || g_recoveryOwner!=g_projectOwner ||
+        (g_recoveryAttempts>=kRecoveryLimit && !g_retryOriginal)) return false;
+    using R=project_draft::Recovery;
+    const auto gate=ProjectGate();
+    if (!gate()) {
+        g_nextSoloCheck=GetTickCount64()+1000;
+        return false;
+    }
+    const auto previousAttempts=g_recoveryAttempts;
+    if (g_recoveryAttempts<kRecoveryLimit) ++g_recoveryAttempts;
+    const auto folder=W(SitesDir()+"\\"+g_atSite);
+    const auto target=W(SaveFile("_points.sdpoints"));
+    const auto choice=W(SaveFile(project_draft::SourceSuffix));
+    project_draft::Scan detail;
+    const bool retry=!g_recoveryProof.target.empty();
+    const auto result=project_draft::RecoverChecked(folder,ClaimLogs(g_projectLog),g_atSave,gate,
+                                                     &g_recoveryProof,&detail);
+    if (!gate()) {
+        g_recoveryAttempts=previousAttempts; // A transient current-log or role gap consumes no disk retry.
+        g_nextSoloCheck=GetTickCount64()+1000;
+        return false;
+    }
+    auto warn=[&](std::string message,const char* brief=nullptr) {
+        if (message==g_recoveryNotice) return;
+        g_recoveryNotice=std::move(message);
+        g_recoveryBanner=brief ? brief : "Drafts kept. See the local log for details.";
+        Say("%s",g_recoveryBanner.c_str());
+        ml->Log(MOD,"S&D %s/%s/pending for %s. Close the game. Back up the whole pending folder. Keep its files together.",
+                datadir::kSites,g_atSite.c_str(),g_atSave.c_str());
+        auto report=[](const char* reason,const auto& paths) {
+            for (const auto& path:paths)
+                ml->Log(MOD,"%s - pending/%s (original log %s)",reason,U8(path.c_str()).c_str(),
+                        U8(path.stem().stem().c_str()).c_str());
+        };
+        report("Matching draft",detail.matches);
+        report("Original log missing",detail.missingFiles);
+        report("Another account only",detail.siblingFiles);
+        report("Incomplete log",detail.incomplete);
+        report("Same log name in multiple accounts",detail.collisions);
+        report("Locked log",detail.locks);
+        report("Cannot inspect log",detail.failures);
+        // Keep every individual entry below the logger's line limit.
+        if (!detail.missingFiles.empty())
+            ml->Log(MOD,"Only restore missing original logs from a verified backup of this account. Keep all drafts. Then reopen the save. If unsure, keep everything unchanged.");
+        if (g_recoveryNotice.size()<512) ml->Log(MOD,"%s",g_recoveryNotice.c_str());
+    };
+    // Read attempts cannot consume the later two-file move's retry budget.
+    if (g_retryOriginal && result!=R::Unreadable) g_recoveryAttempts=1;
+    g_retryOriginal=result==R::Unreadable && detail.uncertain;
+    const bool missingMatch=result==R::Unreadable && !detail.matches.empty() && !detail.missingFiles.empty();
+    bool settled=result==R::None || result==R::Linked;
+    if (settled) { g_recoveryNotice.clear(); g_recoveryBanner.clear(); }
+    else {
+        const auto pending=!detail.unreadable.empty() ? detail.unreadable :
+            !g_recoveryProof.source.empty() ? g_recoveryProof.source : detail.candidate;
+        const std::string where=pending.empty() ? "pending" : "pending/"+U8(pending.filename().c_str());
+        const bool interrupted=!g_recoveryProof.target.empty();
+        auto files=[](auto& paths) {
+            std::sort(paths.begin(),paths.end());
+            std::string names;
+            for (const auto& path:paths) {
+                if (!names.empty()) names+=", ";
+                names+="pending/"+U8(path.c_str());
+            }
+            return names;
+        };
+        if (g_retryOriginal && detail.locked)
+            warn("Waiting for access to "+U8(pending.stem().stem().c_str())+". Drafts kept. S&D will check again.",
+                 "Waiting for access to a locked draft log. Drafts kept. S&D will check again.");
+        else if (g_retryOriginal && detail.damaged)
+            warn("Incomplete log. Keep "+files(detail.incomplete)+" together. Back up pending. Check the original log before reopening.",
+                 "Incomplete log. Back up pending. See the local log for filenames.");
+        else if (g_retryOriginal && detail.collision)
+            warn("Multiple accounts have the same log name for "+files(detail.collisions)+". Keep all drafts.",
+                 "Multiple accounts have the same log name. Drafts kept. See the local log.");
+        else if (g_retryOriginal)
+            warn("Cannot inspect the original log for "+where+". Drafts kept. S&D will check again.",
+                 "Cannot inspect draft logs. Drafts kept. S&D will check again.");
+        else if (result==R::Unreadable && !detail.missingFiles.empty()) {
+            std::string message="Drafts kept. ";
+            if (missingMatch) message+="Found matching draft files in "+files(detail.matches)+". ";
+            message+="Original log missing for "+files(detail.missingFiles)+". ";
+            if (!detail.siblingFiles.empty())
+                message+="Log found only in another account for "+files(detail.siblingFiles)+". ";
+            message+="Close the game. Back up the entire pending folder. Keep all drafts together. "
+                     "Only restore missing original logs from a verified backup of this account, then reopen the save. If unsure, leave all files alone.";
+            warn(std::move(message),"Back up pending. Draft logs missing. See the local log for this map and recovery steps.");
+            if (missingMatch) g_recoveryAttempts=kRecoveryLimit;
+        }
+        else if (result==R::Unreadable && detail.sibling)
+            warn("Log found only in another account. Draft kept in "+where+".",
+                 "Log found only in another account. Draft kept. See the local log.");
+        else if (result==R::Ambiguous) warn("Multiple drafts for this save. Keep both pairs in pending and check the original logs.");
+        else if (interrupted) warn("Points already moved. Keep "+where+" with "+SaveLeaf(SaveFile("_points.sdpoints"))+". Check the source choice before restoring it.");
+        else if (result==R::Waiting) warn("Waiting for draft files. Check "+where+" and reopen the save if necessary.");
+        else warn("Existing S&D files kept. Check "+where+" before restoring any draft.");
+        const bool unsafeRetry=retry && (result==R::Partial || result==R::Ambiguous);
+        const bool exhausted=g_recoveryAttempts>=kRecoveryLimit;
+        const bool inspectExisting=result==R::Unreadable && !interrupted &&
+            (detail.damaged || detail.collision || (!detail.uncertain && !detail.missingFiles.empty()));
+        if (inspectExisting && !g_dormantConflict && gate() && !IncompleteSlot(g_atSite,g_atSave)) {
+            std::string bytes,check;
+            independent::Project project;
+            if (project_draft::Bytes(target,bytes) && independent::Decode(bytes,&project) &&
+                project_draft::Bytes(target,check) && check==bytes && gate() && !IncompleteSlot(g_atSite,g_atSave)) {
+                g_recoveryView=std::move(bytes);
+                g_restorePoints=project_draft::WantsPoints(choice);
+                g_retryOriginal=false;
+                g_recoveryAttempts=kRecoveryLimit;
+                ml->Log(MOD,"Verified existing project %s for read-only viewing. Drafts and source preference kept.",
+                        SaveLeaf(SaveFile("_points.sdpoints")).c_str());
+                return false;
+            }
+        }
+        if (!inspectExisting && !missingMatch && !g_retryOriginal && (!interrupted || unsafeRetry || exhausted) &&
+            (result!=R::Waiting || exhausted)) {
+            std::string existing;
+            independent::Project project;
+            if (project_draft::Bytes(target,existing) && independent::Decode(existing,&project)) {
+                settled=true; // An existing, valid project wins. Never infer its source choice.
+            }
+        }
+        if (result==R::Unreadable && !detail.uncertain && exhausted && detail.candidate.empty() && !interrupted) {
+            // Only definite absence may release an unrelated slot. Never
+            // create a project or invent a preference during recovery.
+            std::error_code ec;
+            if (!std::filesystem::exists(target,ec) && !ec) {
+                std::string prior;
+                const bool exists=std::filesystem::exists(choice,ec);
+                settled=!ec && (!exists || (project_draft::Bytes(choice,prior) &&
+                    (prior=="points\n" || prior=="configured\n" || prior=="points\r\n" || prior=="configured\r\n")));
+            }
+        }
+        if (!settled) {
+            if (result==R::Ambiguous || (result==R::Partial && !interrupted) || unsafeRetry)
+                g_recoveryAttempts=kRecoveryLimit;
+            g_nextSoloCheck=GetTickCount64()+(exhausted && g_retryOriginal ? 30000ull : (250ull<<g_recoveryAttempts));
+            return false;
+        }
+    }
+    if (result==R::Linked) ml->Log(MOD,"S&D points recovered for this save");
+    g_recoveryPending=false;
+    g_recoveryProof={};
+    g_restorePoints=project_draft::WantsPoints(choice);
+    return true;
+}
+
 // Keep the preference outside both design formats. Never rewrite a project just
 // because the player opened it, or change the global "stakeout from" setting.
 static bool RememberSource() {
-    if (g_atSite.empty() || !SoloSession()) return false;
+    if (g_atSite.empty() || !ProjectSolo() || g_recoveryPending) return false;
     // A Save As collision leaves the open project unlinked. Changing the
     // current view must not change which project the destination will open.
     if (g_dormantConflict || (!g_atSave.empty() && g_projectLoaded && g_projectPath.empty())) return false;
     saveio::Job job;
+    job.current=ProjectGate();
     if (g_atSave.empty()) {
         auto draft = DraftPath();
         if (draft.empty()) return false;
         draft.replace_extension(L".source");
+        job.createOnly=g_sourceDraft.empty();
+        if (!job.createOnly && draft!=g_sourceDraft) return false;
         job.path = U8(draft.c_str());
     } else job.path = SaveFile(project_draft::SourceSuffix);
     job.data = g_independent || g_restorePoints ? "points\n" : "configured\n";
@@ -3240,7 +3594,14 @@ static bool ProjectStillMatches(const std::string& path, const std::string& expe
 // Independent projects never share a file or writer queue with native edit state.
 // A new, unnamed game has no stable identity until the first Save.
 static bool WriteProjectFile(const independent::Project& p, std::string& error, std::optional<std::string> encoded) {
+    if (g_recoveryPending || !CurrentOwner(staging5::Action::Draft,g_projectOwner)) { error = "Unconfirmed project generation"; return false; }
     saveio::Job job;
+    job.current = ProjectGate();
+    if (!job.current() || (g_atSave.empty() && (!g_projectPath.empty() ||
+        (!g_projectDraft.empty() && DraftPath()!=g_projectDraft)))) {
+        error = "Project slot changed";
+        return false;
+    }
     job.path = g_projectPath;
     const bool pending = job.path.empty();
     if (pending) {
@@ -3297,6 +3658,21 @@ static bool MissingProject(const std::string& path) {
     return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND;
 }
 static bool LoadProject() {
+    if (!g_saveSolo || !ProjectSolo()) { Say("Waiting for Solo save confirmation."); return false; }
+    if (g_recoveryPending) {
+        // Check the owner, marker and file even when reopening a cached view.
+        const auto gate=ProjectGate();
+        const auto path=SaveFile("_points.sdpoints");
+        std::string current;
+        if (g_recoveryView.empty() || g_recoveryOwner!=g_projectOwner || g_dormantConflict ||
+            g_atSave.empty() || path.empty() || !gate() || IncompleteSlot(g_atSite,g_atSave) ||
+            !project_draft::Bytes(W(path),current) || current!=g_recoveryView ||
+            !gate() || IncompleteSlot(g_atSite,g_atSave)) {
+            Say("S&D draft recovery pending. No new project opened.");
+            return false;
+        }
+        if (g_projectLoaded) return g_projectPath==path && g_projectBytes==current;
+    }
     if (g_projectLoaded) return true;
     if (g_atSite.empty()) { Say("Waiting for the game to identify the site"); return false; }
     // Selecting points after a dormant Save As collision must never attach
@@ -3319,6 +3695,8 @@ static bool LoadProject() {
             return false;
         }
     }
+    if (g_recoveryPending && (data.empty() || data!=g_recoveryView ||
+        !ProjectGate()() || IncompleteSlot(g_atSite,g_atSave))) return false;
     g_projectVersion = g_dormantConflict ? 0 : loadedVersion;
     g_projectBytes = std::move(data);
     g_editor.project = std::move(p);
@@ -3391,13 +3769,16 @@ static void ResetRadii() {
     g_radiiFile.clear(); g_atSite.clear(); g_atSave.clear(); g_followAt = 0; g_pruneAt = 0;
     SyncNames();
 }
+static std::string EncodeRadii() {
+    std::string data; char b[64];                             // the folders (a new install has none yet) are made by the writer
+    for (auto& kv : g_radius) { snprintf(b, sizeof b, "%llu %.17g\n", (unsigned long long)kv.first, kv.second); data += b; }
+    return data;
+}
 static void SaveRadii(const std::string& scratch) {
     session::Timer timer{session::costs.io};
     if (g_radiiFile.empty() || Guest()) return;               // the site is not known yet: held until it is; a guest
                                                               // writes none (the host's design, 6.6A)
-    std::string data; char b[64];                             // the folders (a new install has none yet) are made by the writer
-    for (auto& kv : g_radius) { snprintf(b, sizeof b, "%llu %.17g\n", (unsigned long long)kv.first, kv.second); data += b; }
-    PutFile(g_radiiFile, std::move(data), true, scratch);
+    PutFile(g_radiiFile, EncodeRadii(), true, scratch);
 }
 static void SaveLocks(const std::string& scratch = {}) {
     session::Timer timer{session::costs.io};
@@ -3417,8 +3798,13 @@ static std::string MapWindowFile() { return OutputRoot() + "\\map_window.txt"; }
 static void LoadMapWindow() {
     session::Timer timer{session::costs.io};
     g_mapWinLoaded = true;
+    g_mapWinFile = MapWindowFile();
     std::string data;
-    if (FILE* f = stake::Open(MapWindowFile(), "rb")) { char buf[1024]; size_t n; while ((n = fread(buf, 1, sizeof buf, f))) data.append(buf, n); fclose(f); }
+    if (FILE* f = stake::Open(g_mapWinFile, "rb")) {
+        char buf[4097]; const size_t n = fread(buf,1,sizeof buf,f);
+        if (!ferror(f) && n < sizeof buf) data.assign(buf,n);
+        fclose(f);
+    }
     const map_window::State s = map_window::Parse(data);
     g_map.winSet = g_map.winBack = s.win; g_map.full = s.full; g_map.legendFolded = s.legendFolded;
     g_map.bankW = s.bankW; g_map.bankH = s.bankH;
@@ -3430,9 +3816,25 @@ static void SaveMapWindow() {
     if (now < g_mapWinCheck) return;
     g_mapWinCheck = now + 500;
     const map_window::State s = MapWindowNow();
-    if (s == g_mapWinSaved || !s.win.Ok()) return;
+    const auto file = MapWindowFile();
+    if ((s == g_mapWinSaved && file == g_mapWinFile) || !s.win.Ok()) return;
     session::Timer timer{session::costs.io};
-    PutFile(MapWindowFile(), map_window::Serialize(s), false);
+    // One bounded, synchronous PC preference. Never accept a caller's job,
+    // filename or bytes. Leave the last acknowledgement intact on failure.
+    saveio::Job pref;
+    pref.path = file;
+    pref.data = map_window::Serialize(s);
+    pref.current = [file] { return file == MapWindowFile(); };
+    std::string err;
+    static bool reported = false;
+    if (!RunIo(pref,&err,true)) {
+        g_mapWinCheck = now + 5000;
+        if (!reported) ml->Log(MOD,"map layout pending: %s",err.c_str());
+        reported = true;
+        return;
+    }
+    reported = false;
+    g_mapWinFile = file;
     g_mapWinSaved = s;
 }
 static void SaveStretches(const std::string& scratch) {
@@ -3454,11 +3856,7 @@ static std::string BankFile(const std::string& radiiFile) {
     if (radiiFile.size() < r.size() || radiiFile.compare(radiiFile.size() - r.size(), r.size(), r) != 0) return std::string();
     return radiiFile.substr(0, radiiFile.size() - r.size()) + "_curve_bank.txt";
 }
-static void SaveBank(const std::string& scratch) {
-    session::Timer timer{session::costs.io};
-    if (Guest()) return;                                      // a guest writes none (6.6A), as SaveRadii
-    const std::string file = BankFile(g_radiiFile);
-    if (file.empty()) return;                                 // the site is not known yet: held until it is
+static std::string EncodeBank() {
     std::string data; char b[64];
     for (auto& kv : g_bankE) { snprintf(b, sizeof b, "%llu %.17g\n", (unsigned long long)kv.first, kv.second); data += b; }
     // Keep legacy numeric bank rows first so older readers can still load them.
@@ -3473,7 +3871,14 @@ static void SaveBank(const std::string& scratch) {
         snprintf(b, sizeof b, "shift %d %u %u %.17g\n", area, from, to, width.shift);
         data += b;
     }
-    PutFile(file, std::move(data), true, scratch);
+    return data;
+}
+static void SaveBank(const std::string& scratch) {
+    session::Timer timer{session::costs.io};
+    if (Guest()) return;                                      // a guest writes none (6.6A), as SaveRadii
+    const std::string file = BankFile(g_radiiFile);
+    if (file.empty()) return;                                 // the site is not known yet: held until it is
+    PutFile(file, EncodeBank(), true, scratch);
 }
 static void ReadBank(const std::string& radiiFrom) {          // the banks beside the radii file read (if any)
     const std::string file = BankFile(radiiFrom);
@@ -3618,6 +4023,45 @@ static void LoadRadii(const std::string& site, const std::string& save) {
 }
 // Follows the log (when it changes, at most every 2 s): the site named late, another save opened, a save-as or a
 // new game's first save (what is held goes to the new save's file; the unsaved file is removed). Owners too.
+static std::string TransferMarker(const std::string& map,const std::string& slot) {
+    return persave::File(SitesDir(),map,slot,"_save_as.incomplete");
+}
+#if defined(SD_N1_TEST_INPUTS)
+static std::string fixtureInspectError;
+static int fixtureInspections=0;
+#endif
+static DWORD MarkerAttributes(const std::string& path) {
+#if defined(SD_N1_TEST_INPUTS)
+    ++fixtureInspections;
+    if (fixtureInspectError==path) {
+        fixtureInspectError.clear(); SetLastError(ERROR_ACCESS_DENIED); return INVALID_FILE_ATTRIBUTES;
+    }
+#endif
+    return GetFileAttributesW(W(path).c_str());
+}
+enum class MarkerState { Absent, Present, Unavailable };
+static MarkerState InspectMarker(const std::string& map,const std::string& slot) {
+    if (map.empty() || slot.empty()) return MarkerState::Absent;
+    if (MarkerAttributes(TransferMarker(map,slot))!=INVALID_FILE_ATTRIBUTES) return MarkerState::Present;
+    const DWORD e=GetLastError();
+    return e==ERROR_FILE_NOT_FOUND || e==ERROR_PATH_NOT_FOUND ? MarkerState::Absent : MarkerState::Unavailable;
+}
+static bool IncompleteSlot(const std::string& map,const std::string& slot) {
+    return InspectMarker(map,slot)!=MarkerState::Absent;
+}
+static bool OwnerWait() { return dtg::logPaused || g_loadHold.has_value(); }
+static std::string OwnerFile() {
+    if (mpown::Blocked() || IncompleteSlot(g_atSite,g_atSave)) return {};
+    const std::string p = SaveFile("_owners.txt"), old = persave::Legacy(SitesDir(), g_atSite, "_owners.txt");
+    if (p.empty()) return p;
+    MakeDir(OutputRoot()); MakeDir(SitesDir()); MakeDir(SitesDir() + "\\" + g_atSite);
+    if (persave::Seed(g_atSave, Exists(p), Exists(old)) && CopyFileW(W(old).c_str(), W(p).c_str(), TRUE))
+        ml->Log(MOD, "group owners: %s started from the per-map %s", p.c_str(), old.c_str());
+    return p;
+}
+#if defined(SD_N1_TEST_INPUTS)
+static bool fixtureBeforeFinish=false;
+#endif
 static void ResetDesign();
 static void ResetRadial();
 // Another save opened while the save queue still writes: wait for it, but at most kLoadWaitMs (W6-6: a hung write on a
@@ -3635,7 +4079,10 @@ static bool HoldLoad(bool busy, ULONGLONG now) {
 }
 // On leaving a site the game's previous live arrays may already be gone.
 // Carry the in-memory settings, without dereferencing old game pointers.
-static void CarrySave(const std::string& save, bool leaving) {
+static bool IncompleteNotice(const std::string& slot);
+static bool CarrySave(const std::string& save, bool leaving) {
+    if (IncompleteSlot(g_atSite,save)) return IncompleteNotice(save);
+    if (guest_edit::PrivateValues() || !g_recoveryView.empty() || !SaveGate()()) return false;
     const bool fresh = g_atSave.empty();                  // a new game's first save: move its files, not copy
     const auto scratchRadii = fresh ? g_radiiFile : std::string{};
     const auto scratchRamps = fresh ? SaveFile("_ramps.txt") : std::string{};
@@ -3671,12 +4118,13 @@ static void CarrySave(const std::string& save, bool leaving) {
     if (!Guest() && (mpown::g_file == ownWas || (ownsFile && Exists(ownWas)))) {
         bool saved;
         if (mpown::g_file == ownWas) { mpown::g_file = ownNew; saved = mpown::Save(); }
-        else saved = CopyFileW(W(ownWas).c_str(), W(ownNew).c_str(), FALSE) != FALSE;
+        else saved = SaveGate()() && CopyFileW(W(ownWas).c_str(), W(ownNew).c_str(), TRUE) != FALSE;
         if (!saved) SayLater("Could not save %s. Check the output folder.", SaveLeaf(ownNew).c_str());
         else if (fresh && ownsFile && ownWas != ownNew) DeleteFileW(W(ownWas).c_str());
     }
     ml->Log(MOD, "curve radii: the game saved to %s: %zu radii now in %s", save.c_str(), g_radius.size(), g_radiiFile.c_str());
-    FlushSaves("the game saved");                         // the files of the save are on disk with it
+    FlushSaves("the game saved");
+    return true;
 }
 // Some loaders report a session during the first frame of Continue, before
 // the solo site is ready. Attach the project once, starting at this exact
@@ -3685,73 +4133,337 @@ static void AttachSoloProject(project_draft::WriteCursor through) {
     g_saveSolo = true;
     g_saveWrites = std::move(through);
     g_startupSaveWrites = {};
-    if (!g_dormantConflict) {
-        g_dormantSource = g_atSave;
-        if (project_draft::Recover(W(SitesDir() + "\\" + g_atSite), g_projectLog.parent_path(), g_atSave))
-            ml->Log(MOD, "S&D points: recovered first save for %s/%s", g_atSite.c_str(), g_atSave.c_str());
-    }
-    g_restorePoints = !g_dormantSource.empty() && project_draft::WantsPoints(
-        W(persave::File(SitesDir(), g_atSite, g_dormantSource, project_draft::SourceSuffix)));
+    if (!g_dormantConflict) g_dormantSource=g_atSave;
+    g_recoveryView.clear(); g_recoveryNotice.clear(); g_recoveryBanner.clear();
+    g_retryOriginal=false; g_recoveryAttempts=0; g_recoveryProof={}; g_recoveryOwner=g_projectOwner;
+    g_recoveryPending=!g_dormantConflict && !g_atSave.empty();
+    g_restorePoints=false;
+    SettleRecovery();
 }
 
 static void CheckLateSolo(ULONGLONG now) {
+    if (g_recoveryPending && (g_recoveryAttempts<kRecoveryLimit || g_retryOriginal) && now>=g_nextSoloCheck) {
+        g_nextSoloCheck=now+250;
+        SettleRecovery();
+    }
     if (g_saveSolo || g_atSite.empty() || g_projectLog.empty() || now < g_nextSoloCheck) return;
     g_nextSoloCheck = now + 250;
-    if (!SoloSession()) return;
+    if (!ProjectSolo()) return;
     auto startup = g_startupSaveWrites;
     SavePoll poll;
     const auto info = ReadSite(&poll, true, &startup);
-    if (!poll.read || !poll.complete || !startup.next || poll.through.generation != g_saveLogGeneration ||
+    if (!poll.read || !poll.complete || g_projectOwner.load!=poll.load || !startup.next || poll.through.generation != g_saveLogGeneration ||
         g_projectLog != W(info.log) || info.loadOffset != g_projectLoadOffset || SiteKey(info) != g_atSite ||
-        persave::SaveSlug(poll.event.path) != g_atSave || !SoloSession()) return;
+        persave::SaveSlug(poll.event.path) != g_atSave || !ProjectSolo()) return;
     auto previous = g_dormantSource;
     for (const auto& name : poll.writes) {
         if (name != previous && !CopyDormantProject(g_dormantSource, name)) return;
         previous = name;
     }
-    if (!SoloSession()) return;
+    if (!ProjectSolo()) return;
     AttachSoloProject(std::move(poll.through));
     ml->Log(MOD, "S&D points: confirmed solo after site load, restore=%d", int(g_restorePoints));
+}
+
+// A named Host transfer owns only files created during this attempt.
+// Existing or subsequently changed files never become retry targets.
+struct HostTransfer {
+    staging5::Context from,to;
+    std::vector<std::pair<std::string,std::string>> files;
+    size_t committed=0;
+    std::string markerPath;
+    std::shared_ptr<void> marker;
+    bool cached=false;
+    owners::Table rules;
+    std::string dirty;
+    // Persist before creating any companion. A restart never adopts a
+    // marker. Only the exclusive handle held by this transfer can finish.
+    bool Begin() {
+        markerPath=TransferMarker(to.map,to.save);
+        const auto path=W(markerPath);
+        const auto logs=ClaimLogs(g_projectLog);
+        if (logs.empty() || !EnsureParent(path)) return false;
+        const auto account=U8(logs.parent_path().filename().c_str());
+        if (account.empty()) return false;
+        const std::string receipt="S&D incomplete Save As v1\n"+account+"\n"+to.map+"\n"+from.save+"\n"+to.save+"\n";
+        HANDLE handle=CreateFileW(path.c_str(),GENERIC_WRITE|DELETE,0,nullptr,CREATE_NEW,FILE_FLAG_WRITE_THROUGH,nullptr);
+        if (handle==INVALID_HANDLE_VALUE) return false;
+        marker.reset(handle,[](void* h){CloseHandle(h);});
+        DWORD written=0;
+        return WriteFile(handle,receipt.data(),DWORD(receipt.size()),&written,nullptr) &&
+            written==receipt.size() && FlushFileBuffers(handle);
+    }
+    bool Finish() {
+        if (!marker || markerPath!=TransferMarker(to.map,to.save)) return false;
+        FILE_DISPOSITION_INFO remove{TRUE};
+        if (!SetFileInformationByHandle(marker.get(),FileDispositionInfo,&remove,sizeof remove)) return false;
+        marker.reset();
+        return MissingProject(markerPath);
+    }
+};
+static std::optional<HostTransfer> g_transfer;
+static std::string g_slotNotice;
+static bool SlotNotice(const char* message) {
+    if (g_slotNotice!=message) { g_slotNotice=message; Say("%s",message); ml->Log(MOD,"%s",message); }
+    return false;
+}
+static constexpr const char* companionSuffix[]={"_curve_radii.txt","_curve_bank.txt","_ramps.txt","_locks.txt",
+                                                "_loops.txt","_road_paths.txt","_names.txt","_owners.txt"};
+static bool IncompleteNotice(const std::string& slot) {
+    const std::string note="Save As incomplete. Keep both saves and their files. The original may be older and unsaved rules may be lost. Check "+slot+"_save_as.incomplete.";
+    return SlotNotice(note.c_str());
+}
+static bool WaitingForMarker() {
+    return SlotNotice("Save As paused. Cannot check the settings folder. Waiting for access.");
+}
+// Only a twice-confirmed destination can supply a read-only rule table
+// while the editing panel is frozen. Never borrow a previous slot's rules.
+static staging5::Context g_rulesDestination;
+static bool FrozenRules(uintptr_t site,owners::Table& out) {
+    const auto& next=g_rulesDestination;
+    auto host=[&] {
+        return next.Known() && next.site==site && dtg::InspectIdentity(site,next,false).role==staging5::Role::Host &&
+            staging5::PublishedRole()==staging5::Role::Host && !OwnerWait();
+    };
+    if (!host()) return false;
+    if (g_transfer) {
+        if (g_transfer->to!=next || !g_transfer->cached || g_transfer->rules!=mpown::g_table ||
+            !g_transfer->marker || g_transfer->markerPath!=TransferMarker(next.map,next.save)) return false;
+        out=g_transfer->rules;
+        return host();
+    }
+    if (IncompleteSlot(next.map,next.save)) return false;
+    const auto path=persave::File(SitesDir(),next.map,next.save,"_owners.txt");
+    std::string text;
+    return mpown::ReadText(path,&text) && !text.empty() && text.size()<65536 && owners::Parse(text,&out) &&
+        !IncompleteSlot(next.map,next.save) && host();
+}
+static bool OccupiedSlot(const std::string& save) {
+    for (auto* suffix:companionSuffix)
+        if (!MissingProject(persave::File(SitesDir(),g_atSite,save,suffix))) return true;
+    return false;
+}
+static bool TransferHost(const staging5::Context& old,const staging5::Context& next,
+                         const project_draft::WriteCursor& cursor) {
+    if (mpown::requireReload || guest_edit::PrivateValues()) return false;
+    auto valid=[&] {
+        if (g_projectOwner!=old || g_atSave!=old.save || dtg::bound!=next || !SaveGate()() ||
+            dtg::Authority(g_site)!=staging5::Role::Host || (g_areas && g_areas!=old.object+dtg::g_areasOff)) return false;
+        auto fresh=cursor;
+        SavePoll poll;
+        const auto site=ReadSite(&poll,true,&fresh);
+        return poll.read && poll.complete && poll.load==next.load && SiteKey(site)==next.map &&
+            fresh.next==cursor.next && poll.through.generation==cursor.generation && poll.event.wrote &&
+            persave::SaveSlug(poll.event.path)==next.save && dtg::Authority(g_site)==staging5::Role::Host &&
+            (!g_areas || g_areas==old.object+dtg::g_areasOff) && SaveGate()();
+    };
+    if (!valid()) return false;
+    const auto prior=SaveFile("_owners.txt");
+    if (!g_transfer) {
+        const auto marker=InspectMarker(next.map,next.save);
+        if (marker==MarkerState::Unavailable) return WaitingForMarker();
+        if (marker==MarkerState::Present) return IncompleteNotice(next.save);
+        if (OccupiedSlot(next.save))
+            return SlotNotice("Save As paused. This save already has local settings. Reload it to use those files.");
+        HostTransfer pending{old,next};
+        auto add=[&](int i,std::string data,bool crlf=false) {
+            if (crlf) {
+                std::string encoded;
+                for (char c:data) { if (c=='\n') encoded+='\r'; encoded+=c; }
+                data=std::move(encoded);
+            }
+            pending.files.emplace_back(persave::File(SitesDir(),g_atSite,next.save,companionSuffix[i]),std::move(data));
+        };
+        if (!g_radius.empty() || Exists(persave::Legacy(SitesDir(),g_atSite,companionSuffix[0]))) add(0,EncodeRadii(),true);
+        if (!g_bankE.empty() || !g_gradeM.empty() || !g_gradeRadiusM.empty() || !g_roadWidths.empty()) add(1,EncodeBank(),true);
+        add(2,stretches::Serialize(g_stretches));
+        add(3,colour_locks::Serialize(g_lockedColours));
+        if (g_loops.Any()) add(4,loop::Write(g_loops),true);
+        if (g_roadPaths.Any()) add(5,roadpath::Write(g_roadPaths),true);
+        if (design_names::Any(g_names)) add(6,design_names::Serialize(g_names));
+        if (mpown::g_file==prior) {
+            if (mpown::g_unread) return SlotNotice("Save As paused. Check the original owner rules.");
+            add(7,owners::Serialise(mpown::g_table));
+        } else if (!MissingProject(prior)) {
+            std::string data;
+            if (!project_draft::Bytes(W(prior),data)) return SlotNotice("Save As paused. Check the original owner rules.");
+            add(7,std::move(data));
+        }
+        pending.cached=mpown::g_file==prior;
+        pending.rules=mpown::g_table;
+        pending.dirty=mpown::g_unsavedFile;
+        if (!valid()) return SlotNotice("Save As paused. Waiting for Host confirmation.");
+        if (!pending.Begin()) return pending.marker ? IncompleteNotice(next.save) : WaitingForMarker();
+        g_transfer=std::move(pending);
+    }
+    auto& transfer=*g_transfer;
+    const auto incomplete=[&] {return IncompleteNotice(next.save);};
+    if (old!=transfer.from || next!=transfer.to) return incomplete();
+    auto unchanged=[&] {
+        if (!transfer.marker || transfer.markerPath!=TransferMarker(next.map,next.save) ||
+            InspectMarker(next.map,next.save)!=MarkerState::Present || transfer.cached!=(mpown::g_file==prior) ||
+            transfer.rules!=mpown::g_table || transfer.dirty!=mpown::g_unsavedFile) return false;
+        for (auto* suffix:companionSuffix) {
+            const auto file=persave::File(SitesDir(),g_atSite,next.save,suffix);
+            const auto end=transfer.files.begin()+transfer.committed;
+            const auto it=std::find_if(transfer.files.begin(),end,[&](const auto& item){return item.first==file;});
+            if (it==end ? !MissingProject(file) : !ProjectStillMatches(file,it->second)) return false;
+        }
+        return true;
+    };
+    if (!unchanged()) return incomplete();
+    while (transfer.committed<transfer.files.size()) {
+        const auto& [path,data]=transfer.files[transfer.committed];
+        saveio::Job job; job.path=path; job.data=data;
+        if (!valid() || !Submit(g_saveQ,std::move(job),valid)) return incomplete();
+        ++transfer.committed;
+    }
+#if defined(SD_N1_TEST_INPUTS)
+    if (fixtureBeforeFinish) return incomplete();
+#endif
+    if (!unchanged() || !valid() || !transfer.Finish()) return incomplete();
+    g_atSave=next.save; g_radiiFile=SaveFile("_curve_radii.txt");
+    g_namesSite=g_atSite; g_namesSave=g_atSave;
+    if (mpown::g_file==prior) {
+        mpown::g_file=mpown::g_from=SaveFile("_owners.txt");
+        mpown::g_unsavedFile.clear();
+    }
+    g_transfer.reset(); g_slotNotice.clear();
+    return true;
+}
+// Named online Save As. Consume one change only when both observers agree.
+// Keep the cursor on a refusal, so an unchanged log is enough for a retry.
+static bool g_waitingSlot=false;
+static bool FollowOnlineSlot(const SavePoll& poll,const staging5::Context& observed,const std::string& save,
+                             const project_draft::WriteCursor& cursor, ULONGLONG now) {
+    using staging5::Role;
+    if (!g_waitingSlot) ++g_loadEpoch;
+    g_rulesDestination={};
+    mpown::transferPaused=true;
+    g_waitingSlot=true; dtg::bound={}; g_followAt=now+100;
+    const auto old=g_projectOwner;
+    auto next=old; next.save=save;
+    const bool cancelled=save==g_atSave && poll.writes.empty() && !g_transfer;
+    if (!poll.read || !poll.complete || (!cancelled && !poll.event.wrote) || !old.Known() || !next.Known() ||
+        next!=observed || (!cancelled && save==g_atSave) || old.save!=g_atSave || old.map!=g_atSite ||
+        !old.load.Present() || poll.load!=old.load || !cursor.next || cursor.next!=poll.through.next ||
+        cursor.generation!=g_saveLogGeneration || (!cancelled && (poll.writes.empty() || poll.writes.back()!=save)) ||
+        (g_areas && g_areas!=old.object+dtg::g_areasOff) || g_saveQ.Busy() || g_bigQ.Busy()) return false;
+    bool changed=false;
+    for (const auto& slot:poll.writes) {
+        if (slot==save) changed=true;
+        else if (changed || slot!=g_atSave) return false;
+    }
+    const auto who=dtg::InspectIdentity(g_site,next,false);
+    if ((who.role!=Role::Guest && who.role!=Role::Host) || who.role!=g_boundRole || who.slot!=g_boundPlayer ||
+        staging5::PublishedRole()!=who.role) return false;
+    if (who.role==Role::Host && (guest_edit::PrivateValues() || mpown::requireReload)) return false;
+    auto check=g_startupSaveWrites;
+    SavePoll fresh;
+    const auto site=ReadSite(&fresh,true,&check);
+    const auto confirm=dtg::InspectIdentity(g_site,next,false);
+    if (!fresh.read || !fresh.complete || SiteKey(site)!=g_atSite || fresh.load!=old.load ||
+        fresh.through.generation!=cursor.generation || check.next!=cursor.next || check.tail!=cursor.tail ||
+        fresh.writes!=poll.writes || confirm.role!=who.role || confirm.slot!=who.slot ||
+        staging5::PublishedRole()!=who.role || g_saveQ.Busy() || g_bigQ.Busy() ||
+        (g_areas && g_areas!=old.object+dtg::g_areasOff)) return false;
+    if (cancelled) {
+        if (persave::SaveSlug(fresh.event.path)!=old.save) return false;
+        dtg::bound=old;
+        g_startupSaveWrites=cursor;
+        mpown::transferPaused=false;
+        g_waitingSlot=false;
+        return true;
+    }
+    g_rulesDestination=next;
+    if (who.role==Role::Guest) {
+        const auto marker=InspectMarker(next.map,next.save);
+        if (marker==MarkerState::Unavailable) return WaitingForMarker();
+        if (marker==MarkerState::Present)
+            return SlotNotice("Guest editing paused. Local Save As incomplete. Keep the local files and check with the Host.");
+        const auto file=persave::File(SitesDir(),g_atSite,save,"_curve_radii.txt");
+        if (!guest_edit::FollowGuestSlot(who,old,file)) return false;
+        if (OccupiedSlot(save)) {
+            mpown::requireReload=true;
+            SlotNotice("Local settings already exist here. Reload this save before editing as Host.");
+        }
+        // No SaveGate, queue, cached owner table, project or names writer.
+        g_atSave=save; g_radiiFile=file; g_namesSite=g_atSite; g_namesSave=save;
+        dtg::bound=g_projectOwner=next;
+    } else {
+        dtg::bound=next;
+        if (!TransferHost(old,next,cursor)) { dtg::bound={}; return false; }
+        g_projectOwner=next;
+    }
+    if (g_historyOwner==old) g_historyOwner=next;
+    g_startupSaveWrites=cursor;
+    mpown::transferPaused=false;
+    g_waitingSlot=false;
+    return true;
 }
 
 // F8 records the last native edit check without reading the log again or exposing save names.
 static const char* g_lastNativeSlotCheck = "none";
 static bool FollowSave(bool beforeProjectMutation = false, const char** refusal = nullptr) {
     const ULONGLONG now = GetTickCount64();
-    if (!beforeProjectMutation) CheckLateSolo(now);
-    if (!beforeProjectMutation && now < g_followAt) return true;
+    if (!beforeProjectMutation && !dtg::logPaused) CheckLateSolo(now);
+    if (!beforeProjectMutation && now < g_followAt) return !dtg::logPaused && !g_loadHold && !g_waitingSlot;
     session::Timer timer{session::costs.io};
-    static std::string s_log; static ULONGLONG s_size = 0; static FILETIME s_t{};
-    if (!beforeProjectMutation) {
-        g_followAt = now + 2000;
-        std::string log; ULONGLONG size = 0; FILETIME mtime{};
-        if (PumpUp()) {                                      // the normal poll uses the pump's last look
-            std::lock_guard<std::mutex> lock(g_logLk);
-            const LogStat& st = g_logStat;
-            if (!st.ok) { g_followAt = now + 100; return false; }
-            log = st.path; size = st.size; mtime = st.t;
-        } else {
-            log = NewestLog();
-            WIN32_FILE_ATTRIBUTE_DATA fa{};
-            if (log.empty() || !GetFileAttributesExW(W(log).c_str(), GetFileExInfoStandard, &fa)) return false;
-            size = (ULONGLONG(fa.nFileSizeHigh) << 32) | fa.nFileSizeLow; mtime = fa.ftLastWriteTime;
-        }
-        if (!g_atSite.empty() && log == s_log && size == s_size && CompareFileTime(&s_t, &mtime) == 0) {
-            // A fresh edit or solo check may already have detected different
-            // bytes even when a replacement kept its size and timestamp.
-            std::lock_guard<std::mutex> lock(g_logLk);
-            if (g_saveLogGeneration == g_logGen) return true;
-        }
-        s_log = log; s_size = size; s_t = mtime;
-    }
+    // File size and timestamps cannot distinguish a replacement with an
+    // identical prefix. Inspect the same handle used to read the bytes.
+    if (!beforeProjectMutation) g_followAt=now+2000;
     const auto previous = g_saveSolo ? g_saveWrites : project_draft::WriteCursor{};
     SavePoll poll;
-    const auto info = ReadSite(&poll, beforeProjectMutation);
+    auto startup=g_startupSaveWrites;
+    const auto info = ReadSite(&poll, true, g_saveSolo ? nullptr : &startup);
     const auto& ev = poll.event;
     const std::string site = SiteKey(info);
     const std::string save = persave::SaveSlug(ev.path);
+    const auto observed=staging5::ConfirmedContext();
+    static uint64_t lastGeneration=0; // survives menu teardown
+    const bool verified=poll.read && poll.complete && poll.load.Present() && observed.load==poll.load &&
+        MatchesSlot(observed,site,save) && observed.site==g_site && dtg::tickSite==g_site &&
+        (!save.empty() || ev.path.empty());
+    const bool attached=g_projectOwner.load.Present();
+    if (!poll.read || !poll.complete) {
+        if (attached && !g_loadHold) dtg::logPaused=true;
+        g_saveWrites=previous;
+        if (refusal) *refusal=poll.read ? "partial-log" : "log-unavailable";
+        g_followAt=now+100;
+        return false;
+    }
+    const bool changed=attached && poll.load!=g_projectOwner.load;
+    if (dtg::logPaused) {
+        const bool boundary=changed || g_saveLogGeneration!=poll.through.generation;
+        const bool rename=save!=g_atSave || (observed.Known() && observed.save!=g_atSave) ||
+            std::any_of(poll.writes.begin(),poll.writes.end(),[](const auto& slot){return slot!=g_atSave;});
+        if (!boundary && !rename && (!verified || observed!=g_projectOwner ||
+            !(g_saveSolo ? g_saveWrites : startup).next ||
+            dtg::InspectIdentity(g_site,observed,true).role==staging5::Role::Unknown)) {
+            g_saveWrites=previous; g_followAt=now+100; return false;
+        }
+        // No old worker may resume in the gap before the transition below.
+        if (boundary || rename) ++g_loadEpoch;
+        dtg::logPaused=false;
+        // A paused read must not spend a recovery attempt or postpone a
+        // due retry. Resume only after the same load and cursor agree.
+        if (!beforeProjectMutation && !boundary && !rename && !g_waitingSlot) CheckLateSolo(now);
+    }
+    if (attached && !g_loadHold && (changed || g_saveLogGeneration!=poll.through.generation)) {
+        ++g_loadEpoch;
+        auto& hold=g_loadHold.emplace();
+        hold.solo=g_saveSolo;
+        hold.cursor=g_saveSolo ? previous : g_startupSaveWrites;
+        hold.checked=g_historyOwner==g_projectOwner && observed==g_projectOwner &&
+            g_areas && g_areas==observed.object+dtg::g_areasOff && dtg::Identify(g_site,true).role==g_boundRole &&
+            (g_boundRole==staging5::Role::Solo || g_boundRole==staging5::Role::Host) && hold.targets.Read();
+        hold.back=std::move(g_undo); hold.forward=std::move(g_redo);
+        g_undo.Clear(); g_redo.Clear(); g_historyOwner={};
+        dtg::bound={}; g_saveSolo=false;
+        g_followAt=now+100;
+    }
     if (beforeProjectMutation &&
-        (!poll.read || !poll.complete || !g_saveWrites.next || site != g_atSite ||
+        (changed || g_loadHold || !poll.read || !poll.complete || !g_saveWrites.next || site != g_atSite ||
          g_projectLog != W(info.log) || g_projectLoadOffset != info.loadOffset)) {
         // A partial write or load boundary cannot identify the edited slot.
         // The ordinary site poll still owns that transition and its writes.
@@ -3759,12 +4471,52 @@ static bool FollowSave(bool beforeProjectMutation = false, const char** refusal 
         g_saveWrites = previous;
         return false;
     }
+    if (g_loadHold) {
+        if (!verified || (changed && observed.generation==lastGeneration)) { g_followAt=now+100; return false; }
+        if (!changed) {
+            auto& hold=*g_loadHold;
+            // The reader can have restarted. Rebase only after matching the
+            // exact event, then check the held tail and every intervening line.
+            auto cursor=hold.cursor;
+            cursor.generation=poll.through.generation;
+            SavePoll resumed;
+            ReadSite(&resumed,true,&cursor);
+            if (observed!=g_projectOwner || site!=g_atSite || save!=g_atSave ||
+                !resumed.read || !resumed.complete || resumed.load!=observed.load || !cursor.next ||
+                cursor.generation!=resumed.through.generation ||
+                persave::SaveSlug(resumed.event.path)!=save ||
+                !std::all_of(resumed.writes.begin(),resumed.writes.end(),[&](const auto& slot){return slot==save;})) {
+                g_followAt=now+100; return false;
+            }
+            dtg::bound=observed;
+            const auto role=dtg::Identify(g_site,true).role;
+            if (role==staging5::Role::Unknown) { dtg::bound={}; g_followAt=now+100; return false; }
+            if (role==g_boundRole && hold.SameTargets()) {
+                g_historyOwner=observed;
+                g_undo=std::move(hold.back); g_redo=std::move(hold.forward);
+            }
+            g_boundRole=role;
+            g_saveSolo=hold.solo && role==staging5::Role::Solo;
+            g_saveLogGeneration=cursor.generation;
+            g_startupSaveWrites=cursor;
+            g_saveWrites=g_saveSolo ? cursor : project_draft::WriteCursor{};
+            g_loadHold.reset();
+            return true;
+        }
+    }
     // Several Save As writes can complete in one two-second poll, including
     // a return to the starting slot. Apply them in order outside g_logLk.
     const bool sameLoad = g_projectLog == W(info.log) && g_projectLoadOffset == info.loadOffset &&
         g_saveLogGeneration == poll.through.generation && site == g_atSite;
+    if (sameLoad && !g_saveSolo && !beforeProjectMutation && g_projectOwner.Known() &&
+        (g_boundRole==staging5::Role::Guest || g_boundRole==staging5::Role::Host) &&
+        (g_waitingSlot || (ev.wrote && save!=g_atSave) ||
+         (observed.Known() && observed.load==poll.load && observed.save!=g_atSave) ||
+         std::any_of(poll.writes.begin(),poll.writes.end(),[](const auto& name){return name!=g_atSave;})))
+        return FollowOnlineSlot(poll,observed,save,startup,now);
     if (g_saveSolo && !poll.writes.empty()) {
-        if (SoloSession()) {
+        if (SoloSession() && std::all_of(poll.writes.begin(),poll.writes.end(),
+                [](const auto& name){return MatchesSlot(g_projectOwner,g_atSite,name);})) {
             for (const auto& name : poll.writes)
                 if (name != g_atSave) CarrySave(name, !g_saveWrites.next);
         } else if (sameLoad && (!g_saveWrites.next ||
@@ -3775,7 +4527,7 @@ static bool FollowSave(bool beforeProjectMutation = false, const char** refusal 
             // even if the last write returned to this one.
             if (refusal) *refusal = g_saveWrites.next ? "pending-save-as" : "load-boundary";
             g_saveWrites = previous;
-            s_log.clear();
+            g_followAt=now+100;
             return false;
         }
     }
@@ -3786,10 +4538,9 @@ static bool FollowSave(bool beforeProjectMutation = false, const char** refusal 
     const bool newLoad = !g_projectLog.empty() && site != "site" && !sameLoad;
     switch (newLoad ? persave::kLoad : persave::Next(g_atSite, g_atSave, site, ev)) {
     case persave::kStay: return true;
-    case persave::kLoad:
+    case persave::kLoad: {
         if (HoldLoad(g_saveQ.Busy(), now)) {
             // Retry the same log event once its files are ready, without blocking a frame.
-            s_log.clear();
             g_followAt = now + 100;
             return false;
         }
@@ -3800,6 +4551,29 @@ static bool FollowSave(bool beforeProjectMutation = false, const char** refusal 
             ResetDesign();
             if (site != g_atSite) { g_eg.Clear(); g_egOn = g_egLoaded = false; }
         }
+        if (!verified || observed.generation==lastGeneration) {
+            dtg::bound=g_projectOwner={};
+            ResetRadii();
+            g_followAt=now+100;
+            return false;
+        }
+        const auto marker=InspectMarker(site,save);
+        if (marker!=MarkerState::Absent) {
+            mpown::transferPaused=true;
+            dtg::bound=g_projectOwner={};
+            ResetRadii(); g_followAt=now+100;
+            if (marker==MarkerState::Unavailable) return WaitingForMarker();
+            lastGeneration=observed.generation;
+            if (dtg::InspectIdentity(g_site,observed,false).role==staging5::Role::Guest)
+                return SlotNotice("Guest editing paused. Local Save As incomplete. Keep the local files and check with the Host.");
+            return IncompleteNotice(save);
+        }
+        lastGeneration=observed.generation;
+        g_slotNotice.clear();
+        mpown::transferPaused=false;
+        dtg::bound = g_projectOwner = observed;
+        const auto attachedIdentity=dtg::Identify(g_site,true);
+        g_boundRole=attachedIdentity.role; g_boundPlayer=attachedIdentity.slot;
         g_projectLog = W(info.log);
         g_projectLoadOffset = info.loadOffset;
         g_saveLogGeneration = poll.through.generation;
@@ -3807,21 +4581,26 @@ static bool FollowSave(bool beforeProjectMutation = false, const char** refusal 
         g_startupSaveWrites = poll.through;
         g_dormantSource = save;
         LoadRadii(site, save);
-        if (SoloSession()) AttachSoloProject(std::move(poll.through));
+        if (ProjectSolo()) AttachSoloProject(std::move(poll.through));
         // A failed first save can leave another visit's unnamed table here.
         mpown::g_unclaimed = save.empty() ? SaveFile("_owners.txt") : std::string{};
         if (mpown::g_online || mpown::g_open) mpown::Load();
         else if (save.empty()) mpown::g_file.clear();
         return true;
+    }
     case persave::kCarry:
-        if (!g_saveSolo) CarrySave(save, false); // Solo writes were handled above, up to the first load boundary.
-        return true;
+        // No fallback carry when the provider cannot verify the transition.
+        return save==g_atSave;
     }
     return false;
 }
 
 static bool PrepareProjectMutation() {
-    if (g_saveSolo && SoloSession() && FollowSave(true) && SoloSession()) return true;
+    if (!g_recoveryView.empty()) {
+        Say("Existing S&D project is read-only while drafts are pending.");
+        return false;
+    }
+    if (g_saveSolo && ProjectSolo() && FollowSave(true) && ProjectSolo()) return true;
     Say("Waiting for the game to identify this save. Try again when the save is ready.");
     return false;
 }
@@ -3831,6 +4610,10 @@ static bool PrepareProjectMutation() {
 // Recheck once per pending batch, too. An incomplete line pauses it until
 // the next frame. A real load lets the ordinary poll reset the old batch.
 static bool NativeSlotReady() {
+    if (dtg::bound.verifiedNewGame) {
+        g_lastNativeSlotCheck="unnamed";
+        return false;
+    }
     if (g_projectLog.empty() || (!g_saveSolo && !SoloSession())) {
         g_lastNativeSlotCheck = g_projectLog.empty() ? "no-log" : "multiplayer";
         return true;
@@ -4801,6 +5584,8 @@ struct GuestBakeRun {
     uintptr_t areas;
     std::string site, save;
     int player, colour, road;
+    staging5::Context owner = dtg::bound;
+    uint32_t initialNext = 0, sourceNext = 0;
 };
 static std::optional<GuestBakeRun> g_guestBake, g_guestBakePreview;
 static std::string g_guestBakeLog;
@@ -4814,12 +5599,11 @@ static void LogGuestBake(const char* event, size_t step, uint64_t elapsed, const
 }
 #include "guest_edit_runtime.h"
 static int GuestBakePlayer() {
-    int player = -1;
     if (guest_edit::run || guest_edit::planning || g_guestBakeUnresolved || !ToolAccess::kGuestStakeRequests || g_independent ||
         g_trial || g_importBusy || g_clearBusy || !g_mapOpen || !g_fromSticks ||
-        !g_live || !gfn::g_edit || coop::viewing || ml->version < 5 ||
-        !ml->Session || !ml->Session(&player)) return -1;
-    return player > 0 ? player : -1;
+        !g_live || !gfn::RequestsAvailable() || coop::viewing || !gfn::Sane(g_areas)) return -1;
+    const auto who=dtg::Identify(g_site);
+    return who.role==staging5::Role::Guest && who.context.object==g_areas-dtg::g_areasOff ? who.slot : -1;
 }
 static int GuestBakeColour(int player) {
     Area areas[8]{};
@@ -4845,9 +5629,10 @@ static void StopGuestBake(const char* reason) {
     g_guestBake.reset();
 }
 static void StepGuestBake(bool interrupted) {
-    if (!g_guestBake) return;
+    if (!g_guestBake || (!interrupted && dtg::logPaused)) return;
     auto& run = *g_guestBake;
-    if (interrupted || GuestBakePlayer() != run.player || g_areas != run.areas ||
+    if (interrupted || unsigned(run.road)>=8 || unsigned(run.colour)>=8 || run.road==run.colour ||
+        GuestBakePlayer() != run.player || run.owner!=dtg::bound || g_areas != run.areas ||
         g_atSite != run.site || g_atSave != run.save ||
         !GuestColourAllowed(run.colour, run.player) || Locked(run.road))
         return StopGuestBake("Interrupted. Check for partial or late placements");
@@ -4859,6 +5644,12 @@ static void StepGuestBake(bool interrupted) {
         return StopGuestBake("Stakes changed or unavailable. Check for partial placements");
     auto& progress = run.progress;
     const auto before = progress.confirmed.size();
+    if (!run.initialNext || run.sourceNext!=areas[run.road].next ||
+        areas[run.colour].next!=run.initialNext+target.size() ||
+        !gfn::RequestOwner(g_site,g_areas,run.owner,run.player) || !GuestColourAllowed(run.colour,run.player))
+        return StopGuestBake("Conflict. Check for partial placements");
+    for (size_t i=0;i<target.size();++i)
+        if (target[i].id!=run.initialNext+i) return StopGuestBake("Conflict. Check for partial placements");
     const auto now = GetTickCount64();
     using R = guest_bake::Result;
     switch (progress.Observe(target, areas[run.colour].mode == 0, now, 8000)) {
@@ -4888,7 +5679,7 @@ static void StepGuestBake(bool interrupted) {
         op.x = point.x; op.z = point.z; op.y = point.mark;
     }
     LogGuestBake("request", before + 1, 0, op.kind == gfn::kMode ? "mode" : "plant");
-    if (!gfn::Edit(g_areas, op)) return StopGuestBake("Locally refused. Check for partial placements");
+    if (!guest_edit::RequestEdit(run.owner,run.player,op)) return StopGuestBake("Locally refused. Check for partial placements");
     progress.Submitted(now);
 }
 
@@ -5003,6 +5794,8 @@ static void BakeRoad(size_t fi, const mapview::MapEvent* request=nullptr, int co
             Say("Guest bake: stakes changed or unavailable. Preview again in Pads.");
             return;
         }
+        run.initialNext=areas[t].next;
+        run.sourceNext=areas[run.road].next;
         run.progress.initialPad = areas[t].mode == 0;
         for (const auto& p : r.pts) {
             if (!dtools::NativePointInRange(p.x, p.z, p.y)) {
@@ -5017,7 +5810,8 @@ static void BakeRoad(size_t fi, const mapview::MapEvent* request=nullptr, int co
             return;
         }
         auto reviewed = std::exchange(g_guestBakePreview, std::nullopt);
-        if (!reviewed || reviewed->areas != run.areas || reviewed->site != run.site ||
+        if (!reviewed || reviewed->owner!=run.owner || reviewed->initialNext!=run.initialNext ||
+            reviewed->sourceNext!=run.sourceNext || reviewed->areas != run.areas || reviewed->site != run.site ||
             reviewed->save != run.save || reviewed->player != run.player ||
             reviewed->colour != run.colour || reviewed->road != run.road ||
             reviewed->source != run.source || reviewed->progress.initialPad != run.progress.initialPad ||
@@ -5309,8 +6103,7 @@ static void ImportPick(size_t i) {                         // PLANT on the map's
 // The design manager's colour names (Wave 7 D; design_names.h), per save in <save>_names.txt beside _locks.txt.
 // Follow the same load/write event as the other per-save files. A guest never
 // reads or writes this file (its names last the session).
-static design_names::Names g_names;
-static std::string g_namesSite, g_namesSave;              // the site and save g_names were read for ("" = not known)
+
 static void SaveNames(const std::string& scratch = {}) {
     if (Guest()) return;
     const std::string file = SaveFile("_names.txt"); if (file.empty()) return;   // the site not known yet: held until it is
@@ -6202,30 +6995,48 @@ static EgId EgIdNow(const std::string* hash = nullptr, bool* workshop = nullptr)
     id.map = EgMapString();
     return id;
 }
-static bool EgIdReadFrom(const std::string& file, EgId* id) {   // no shared state: a worker may call it
-    FILE* f = stake::Open(file, "r");
-    if (!f) return false;
-    char line[1024];
-    while (fgets(line, sizeof line, f)) {
-        std::string l = line; while (!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
-        const size_t sp = l.find(' '); if (sp == std::string::npos) continue;
-        const std::string k = l.substr(0, sp), v = l.substr(sp + 1);
-        if (k == "source") id->source = v; else if (k == "hash") id->hash = v; else if (k == "map") id->map = v;
-    }
+// Only an absent companion is a legacy grid. Never repair a damaged or
+// unreadable companion as if it were missing.
+static bool EgIdReadFrom(const std::string& file, EgId* id, bool* bad = nullptr) {
+    if (bad) *bad = true;
+    FILE* f = stake::Open(file, "rb");
+    if (!f) { if (bad && errno == ENOENT) *bad = false; return false; }
+    char bytes[4097]; const size_t n = fread(bytes,1,sizeof bytes,f);
+    const bool valid = n && n < sizeof bytes && !ferror(f) && !memchr(bytes,0,n);
     fclose(f);
+    if (!valid) return false;
+    std::istringstream input(std::string(bytes,n));
+    unsigned seen = 0;
+    EgId parsed;
+    for (std::string line; std::getline(input,line); ) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty() || line.front() == '#') continue;
+        const auto sp = line.find(' ');
+        if (sp == line.npos || line.find('\r') != line.npos) return false;
+        const auto key = line.substr(0,sp), value = line.substr(sp+1);
+        const unsigned bit = key=="source" ? 1 : key=="hash" ? 2 : key=="map" ? 4 : 0;
+        if (!bit || (seen & bit)) return false;
+        seen |= bit;
+        (bit==1 ? parsed.source : bit==2 ? parsed.hash : parsed.map) = value;
+    }
+    if (!seen) return false;
+    *id = std::move(parsed);
+    if (bad) *bad = false;
     return true;
 }
 static bool EgIdRead(EgId* id) { return EgIdReadFrom(EgIdFile(), id); }
 static std::string EgIdText(const EgId& id) {
-    char b[1536];
-    snprintf(b, sizeof b, "# Survey and Design: the map this original ground was captured on\nsource %s\nhash %s\nmap %s\n",
-             id.source.c_str(), id.hash.c_str(), id.map.c_str());
-    return b;
+    return "# Survey and Design: the map this original ground was captured on\nsource " +
+           id.source + "\nhash " + id.hash + "\nmap " + id.map + "\n";
 }
+static std::string EgBytesHash(const std::string&);
+static std::string EgMetaBytes(const EgId&);
+static std::string g_egRepairHash;
 static void EgIdWrite(const EgId& id) {
+    if (!SaveGate()()) return;
     if (id.source.empty() && id.map.empty()) return;          // nothing known about this map yet
     saveio::Job job; job.path = EgIdFile(); job.data = EgIdText(id); job.carryCrLf = true;
-    Submit(g_bigQ, std::move(job));
+    if (Submit(g_bigQ, std::move(job))) g_egRepairHash=EgBytesHash(EgMetaBytes(id));
 }
 static bool g_egStale = false;                                // changed or unverified snapshot: keep it unused
 // What follows a successful load of the snapshot (the grid is already in g_eg): is it still this map's?
@@ -6266,52 +7077,240 @@ static void EgLoaded(const eg::Grid& gr, bool haveWas, const EgId& was, const st
 }
 // async save io: the snapshot is read on the worker; the next frame that sees it done applies it (EgLoadPoll). Until then
 // there is no snapshot (g_egLoading): nothing captures over it and the HUD says so.
-struct EgLoadRes { bool done = false, ok = false, haveWas = false; unsigned serial = 0; std::string file, err, hash, sourceAbs; eg::Grid grid; EgId was; };
-static EgLoadRes g_egLoadRes;                                 // under g_lk
-static unsigned g_egLoadSerial = 0;
-static void EgLoadAsync() {
-    // A load can start and finish between volume steps.
-    if (g_volOn && !coop::SharedGround()) { g_vol.Cancel(); g_volOrigWait = true; }
-    g_egLoading = true;
-    const unsigned serial = g_egLoadSerial;
-    const std::string file = g_egFile, idFile = EgIdFile(), sourceAbs = ReadSite().sourceAbs;
-    saveio::Job j; j.kind = saveio::Kind::Task; j.path = "load:" + file;
-    j.run = [serial, file, idFile, sourceAbs](std::string*) {
-        EgLoadRes r; r.serial = serial; r.file = file; r.sourceAbs = sourceAbs;
-        try {
-            r.ok = eg::Load(file, &r.grid, &r.err);
-            if (r.ok) { r.haveWas = EgIdReadFrom(idFile, &r.was); r.hash = FileHashRaw(sourceAbs); }
-        } catch (...) {                                       // W6-4: always post a result, or g_egLoading stays set
-            r.ok = false; r.err = "exception while reading"; r.grid = eg::Grid(); r.hash.clear();
-        }
-        r.done = true;
-        AcquireSRWLockExclusive(&g_lk); g_egLoadRes = std::move(r); ReleaseSRWLockExclusive(&g_lk);
-        return true;
-    };
-    Submit(g_bigQ, std::move(j));
+// Each request has its own completion. A cancelled worker can finish into
+// its private result but can never replace a newer frame's result.
+struct EgLoadRes {
+    std::atomic<bool> done{false};
+    bool ok = false, haveWas = false, missing = false;
+    dtg::Identity owner;
+    SiteInfo site;
+    std::atomic<ULONGLONG> until{UINT64_MAX}; // FIFO wait is not read time
+    bool unavailable = false, interrupted = false;
+    std::string file, hash, fingerprint, meta;
+    eg::Grid grid;
+    EgId was;
+};
+// Only a completed, current read (including a confirmed absent file) grants
+// a capture. The receipt keeps identity and fingerprint, never a second grid.
+static std::shared_ptr<EgLoadRes> g_egRead, g_egReceipt;
+static bool g_egRetry = false, g_egRetake = false;
+static ULONGLONG g_egRetryAt = 0;
+static const char* g_egHold = nullptr;
+static constexpr uint64_t kSnapshotLimit = 40ull + uint64_t(eg::kMaxDim) * eg::kMaxDim * 4 + 4;
+static bool EgAbsent(const std::string& path) {
+    if (GetFileAttributesW(W(path).c_str())!=INVALID_FILE_ATTRIBUTES) return false;
+    const DWORD e=GetLastError();
+    return e==ERROR_FILE_NOT_FOUND || e==ERROR_PATH_NOT_FOUND;
+}
+// Only an exact before or after pair can complete journal recovery.
+// "-" means a proven absence. An empty fingerprint always means unreadable.
+static std::string EgStamp(const std::string& file,uint64_t limit) {
+    return EgAbsent(file) ? "-" : FileHashRaw(file,limit);
+}
+static std::string EgBytesHash(const std::string& bytes) {
+    uint64_t x=1469598103934665603ull;
+    for (unsigned char b:bytes) { x^=b; x*=1099511628211ull; }
+    char buf[20]; snprintf(buf,sizeof buf,"%016llx",(unsigned long long)x); return buf;
+}
+static std::string EgMetaBytes(const EgId& id) {
+    std::string out;
+    for (char c:EgIdText(id)) { if (c=='\n') out+='\r'; out+=c; }
+    return out;
+}
+struct EgPair {
+    std::string grid, meta;
+    bool operator==(const EgPair&) const = default;
+    bool Known() const { return !grid.empty() && !meta.empty(); }
+};
+static EgPair EgObserve(const std::string& file,const std::string& id) {
+    return {EgStamp(file,kSnapshotLimit),EgStamp(id,4096)};
+}
+static std::string EgRecord(const std::string& file,const std::string& tx,const EgPair& before,const EgPair& after) {
+    return "SD-GROUND-1 "+EgBytesHash(file)+" "+tx+" "+before.grid+" "+before.meta+" "+after.grid+" "+after.meta+"\n";
+}
+enum class EgRecovery { None, Previous, Complete, Unavailable, Hold };
+static EgRecovery EgRecover(const std::string& file,const std::string& id,const std::function<bool()>& gate) {
+    const auto marker=file+".pending";
+    if (EgAbsent(marker)) return EgRecovery::None;
+    if (!gate()) return EgRecovery::Hold;
+    FILE* f=stake::Open(marker,"rb");
+    if (!f) return EgRecovery::Unavailable;
+    char buf[257]; const size_t n=fread(buf,1,sizeof buf,f);
+    const bool ok=!ferror(f); fclose(f);
+    if (!ok) return EgRecovery::Unavailable;
+    if (!n || n>=sizeof buf) return EgRecovery::Hold;
+    std::string text(buf,n), magic,path,tx;
+    EgPair before,after;
+    std::istringstream in(text);
+    auto hex=[](const std::string& x) { return x.size()==16 && x.find_first_not_of("0123456789abcdef")==x.npos; };
+    if (!(in>>magic>>path>>tx>>before.grid>>before.meta>>after.grid>>after.meta) ||
+        !hex(tx) || !hex(after.grid) || !hex(after.meta) ||
+        (before.grid!="-" && !hex(before.grid)) || (before.meta!="-" && !hex(before.meta)) ||
+        text!=EgRecord(file,tx,before,after)) return EgRecovery::Hold;
+    const auto seen=EgObserve(file,id);
+    if (!seen.Known()) return EgRecovery::Unavailable;
+    if (seen!=before && seen!=after) return EgRecovery::Hold;
+    if (seen.grid!="-") {
+        eg::Grid verify;
+        if (!eg::Load(file,&verify)) return EgRecovery::Hold;
+    }
+    if (seen.meta!="-") {
+        EgId verify;
+        if (!EgIdReadFrom(id,&verify)) return EgRecovery::Hold;
+    }
+    if (EgObserve(file,id)!=seen || EgStamp(marker,256)!=EgBytesHash(text) || !gate())
+        return EgRecovery::Hold;
+    if (!DeleteFileW(W(marker).c_str())) return EgRecovery::Unavailable;
+    return seen==after ? EgRecovery::Complete : EgRecovery::Previous;
+}
+static void HoldEg(const char* reason, bool retry = true) {
+    if (g_egHold!=reason) ml->Log(MOD,"original ground: %s",reason);
+    g_egHold=reason; g_egRetry=retry; g_egRetryAt=GetTickCount64()+1500;
+    g_egReceipt.reset(); g_egAuto=true;
+}
+static void LoadEg();
+static bool EgRetained();
+static void CancelEgRead() {
+    g_egRead.reset();
+    g_egLoading = false;
+}
+static bool SameEgOwner(const dtg::Identity& owner) {
+    const auto now = dtg::Identify(g_site);
+    return owner.role != staging5::Role::Unknown && now.role == owner.role &&
+           now.slot == owner.slot && now.context == owner.context &&
+           staging5::PublishedRole() == owner.role;
+}
+static bool EgRecipePath(const SiteInfo& site) {
+    if (site.sourceAbs.empty()) return site.source.empty();
+    // A remote filename from the log is not provenance. Keep this unsupported
+    // until an independently confirmed account and recipe root are available.
+    auto path = stake::Lower(site.sourceAbs);
+    std::replace(path.begin(),path.end(),'\\','/');
+    if (path.find("/remote/")!=path.npos || site.source.empty() || path.size() < 4 || path[0]<'a' || path[0]>'z' ||
+        path.substr(1,2)!=":/" || path.find(':',2)!=path.npos ||
+        path.find('\0')!=path.npos || !path.ends_with(".toml")) return false;
+    for (size_t start=3; start<path.size();) {
+        const auto end=path.find('/',start);
+        const auto part=path.substr(start,end-start);
+        if (part.empty() || part.back()=='.' || part.back()==' ') return false;
+        if (end==path.npos) break;
+        start=end+1;
+    }
+    return true;
+}
+static constexpr uint64_t kRecipeLimit = 16ull << 20;
+static bool EgReadCurrent(const EgLoadRes& r) {
+    if (!g_egLoaded || !SameEgOwner(r.owner) || g_egFile!=r.file || EgFile()!=r.file) return false;
+    const auto now = ReadSite();
+    return now.log==r.site.log && now.loadOffset==r.site.loadOffset &&
+           now.name==r.site.name && now.sourceAbs==r.site.sourceAbs;
 }
 static void EgLoadPoll() {
-    if (!g_egLoading) return;
-    EgLoadRes r;
-    AcquireSRWLockExclusive(&g_lk);
-    if (g_egLoadRes.done) { r = std::move(g_egLoadRes); g_egLoadRes = EgLoadRes(); }
-    ReleaseSRWLockExclusive(&g_lk);
-    if (!r.done || r.serial != g_egLoadSerial) return;        // none yet, or one for a load since replaced
-    g_egLoading = false;
-    if (!g_egLoaded || r.file != g_egFile) return;            // the site changed meanwhile
-    g_egRev++;
-    if (r.ok && g_eg.Set(r.grid)) EgLoaded(r.grid, r.haveWas, r.was, ReadSite().sourceAbs == r.sourceAbs ? &r.hash : nullptr);
-    else g_egDate.clear();
+    if (!g_egLoading) {
+        if (g_egLoaded && g_egRetry && !g_egOn && !g_bigQ.Busy() && !g_saveQ.Busy() &&
+            GetTickCount64()>=g_egRetryAt && SameEgOwner(dtg::Identify(g_site))) LoadEg();
+        return;
+    }
+    auto r = g_egRead;
+    if (!r || GetTickCount64() >= r->until.load() || !EgReadCurrent(*r)) {
+        CancelEgRead(); HoldEg("read expired or session changed, waiting to retry");
+        return;
+    }
+    if (!r->done.load(std::memory_order_acquire)) return;
+    CancelEgRead();
+    if (r->interrupted) {
+        HoldEg("incomplete snapshot pair, preserve files for recovery",false);
+        Say("Original ground: incomplete snapshot pair. Files kept for recovery. Capture blocked."); return;
+    }
+    if (r->unavailable) {
+        HoldEg("recipe, snapshot or owner unavailable, waiting to retry"); return;
+    }
+    if (r->ok && g_eg.Set(r->grid)) {
+        ++g_egRev;
+        g_egRepairHash.clear();
+        EgLoaded(r->grid,r->haveWas,r->was,&r->hash);
+        if (!g_egRepairHash.empty()) r->meta=g_egRepairHash;
+        r->grid=eg::Grid{};
+    } else if (!r->missing) {
+        g_egDate.clear(); g_egStale=true;
+        HoldEg("invalid snapshot or metadata, kept unused",false); return;
+    }
+    g_egReceipt=r; g_egHold=nullptr; g_egRetry=false; g_egRetake=false;
+}
+static void EgLoadAsync() {
+    CancelEgRead();
+    if (g_volOn && !coop::SharedGround()) { g_vol.Cancel(); g_volOrigWait = true; }
+    auto r = std::make_shared<EgLoadRes>();
+    r->owner = dtg::Identify(g_site);
+    r->file = g_egFile;
+    r->site = ReadSite();
+    g_egReceipt.reset(); g_egRetry=false;
+    if (!EgRecipePath(r->site)) {
+        HoldEg("unsupported recipe path or unverified remote source"); return;
+    }
+    if (SiteKey(r->site)=="site" || !EgReadCurrent(*r)) {
+        HoldEg("waiting for confirmed site, player and save");
+        return;
+    }
+    const auto idFile = EgIdFile();
+    saveio::Job j; j.kind = saveio::Kind::Task; j.path = "load:" + r->file;
+    // Closed read operation only. No requester-supplied callback, path or
+    // mutation. Keep FIFO ordering with snapshot writes and metadata.
+    j.run = [r,idFile,gate=SaveGate()](std::string*) {
+        r->until.store(GetTickCount64()+30000);
+        try {
+            if (r->owner.context!=staging5::ConfirmedContext() || r->owner.role!=staging5::PublishedRole()) {
+                r->unavailable=true;
+            } else if (const auto recovery=EgRecover(r->file,idFile,gate); recovery==EgRecovery::Hold) {
+                r->interrupted=true;
+            } else if (recovery==EgRecovery::Unavailable || (r->meta=EgStamp(idFile,4096)).empty()) {
+                WIN32_FILE_ATTRIBUTE_DATA attr{};
+                if (GetFileAttributesExW(W(idFile).c_str(),GetFileExInfoStandard,&attr) &&
+                    (attr.nFileSizeHigh || attr.nFileSizeLow>4096)) r->missing=false;
+                else r->unavailable=true;
+            } else {
+                r->missing=EgAbsent(r->file);
+                r->hash=FileHashRaw(r->site.sourceAbs,kRecipeLimit);
+                if (r->missing) {
+                    if (r->meta!="-") r->interrupted=true;
+                    else r->unavailable=!r->site.sourceAbs.empty() && r->hash.empty();
+                } else {
+                    r->fingerprint=FileHashRaw(r->file,kSnapshotLimit);
+                    if (r->fingerprint.empty()) r->unavailable=true;
+                    else if (eg::Load(r->file,&r->grid)) {
+                        bool bad=false;
+                        r->haveWas=EgIdReadFrom(idFile,&r->was,&bad);
+                        r->ok=!bad;
+                        if (!r->site.sourceAbs.empty() && r->hash.empty()) {
+                            // Legacy local grids can be viewed without a missing
+                            // recipe. A locked file is transient, never a map change.
+                            r->unavailable=!EgAbsent(r->site.sourceAbs) ||
+                                (!r->site.workshop && !r->was.hash.empty());
+                        }
+                        if (r->fingerprint!=FileHashRaw(r->file,kSnapshotLimit) ||
+                            r->meta!=EgStamp(idFile,4096)) r->unavailable=true;
+                    }
+                }
+            }
+        } catch (...) { r->unavailable=true; }
+        r->done.store(true,std::memory_order_release);
+        return true;
+    };
+    g_egRead = r; g_egLoading = true;
+    if (g_asyncIo.load()) {
+        if (g_bigQ.Push(std::move(j))) StartIoWorker(g_bigQ);
+    } else {
+        std::string err;
+        j.run(&err);
+        EgLoadPoll();
+    }
 }
 static void LoadEg() {
+    if (EgRetained()) return;
     session::Timer timer{session::costs.io};
-    // Snapshot reads and writes share the same FIFO, including the map ID.
     g_eg.Clear(); g_egOn = false; g_egFile = EgFile(); g_egLoaded = true; g_egAuto = false; g_egArm = 0; g_egStale = false; g_egRev++;
-    g_egLoadSerial++; g_egLoading = false;                    // a load still running for an older one is dropped when it ends
-    if (g_asyncIo.load()) { g_egDate.clear(); EgLoadAsync(); return; }
-    eg::Grid gr; std::string err;
-    if (eg::Load(g_egFile, &gr, &err) && g_eg.Set(gr)) { EgId was; const bool have = EgIdRead(&was); EgLoaded(gr, have, was, nullptr); }
-    else g_egDate.clear();
+    g_egDate.clear();
+    EgLoadAsync();
 }
 // Is there a snapshot file (or one queued to be written)? The big queue holds the snapshot's writes.
 static bool EgFileThere() {
@@ -6336,9 +7335,17 @@ static bool EgCoversMap(const DtMap& m) {
 // Capture the original ground: the whole map when the game gives its rectangle (else the design + 20 m, or round you).
 // Cells already captured keep their first reading, unless retake (the player asked to start again from the ground now).
 static void StartEg(uintptr_t site, bool have, double px, double pz, bool retake = false, bool quiet = false) {
+    if (EgRetained()) { if (!quiet) Say("Original ground: unsaved capture retained. Check the save folder."); return; }
+    if (!SaveGate()()) { if (!quiet) Say("Original ground: capture needs a confirmed local save"); return; }
     if (g_egFile != EgFile()) LoadEg();                      // the site's name came late
     if (g_egLoading) { if (!quiet) Say("Original ground: still reading the saved snapshot; press again in a moment"); return; }
-    if (g_egStale) { g_egStale = false; retake = true; }      // a changed map: start afresh (a re-take keeps the old as .bak)
+    if (!g_egReceipt || !EgReadCurrent(*g_egReceipt) ||
+        (!g_egReceipt->site.sourceAbs.empty() && g_egReceipt->hash.empty())) {
+        if (g_egReceipt) HoldEg("snapshot or recipe needs a current read");
+        if (!quiet) Say("Original ground: %s. Capture blocked.",g_egHold ? g_egHold : "snapshot not verified");
+        return;
+    }
+    if (g_egStale) retake = true;      // a changed map: start afresh (a re-take keeps the old as .bak)
     double x0 = 1e300, z0 = 1e300, x1 = -1e300, z1 = -1e300;
     DtMap m{};
     const bool rect = DtMapRect(site, &m);
@@ -6361,56 +7368,161 @@ static void StartEg(uintptr_t site, bool have, double px, double pz, bool retake
     while ((x1 - x0) / cell > eg::kMaxCells - 2 || (z1 - z0) / cell > eg::kMaxCells - 2) cell *= 2;
     if (!g_eg.Start(x0, z0, x1, z1, cell, retake)) { Say("Original ground: %s", g_eg.Error().c_str()); return; }
     g_egOn = true;
-    if (retake) {                                             // keep the one we replace, in case
-        {   // the copy of up to 64 MB goes after any save still queued, and before the new one (the same worker, in order)
-            session::Timer timer{session::costs.io};
-            saveio::Job c; c.kind = saveio::Kind::Copy; c.from = g_egFile; c.path = g_egFile + ".bak";
-            if (g_asyncIo.load()) Submit(g_bigQ, std::move(c)); else CopyFileW(W(g_egFile).c_str(), W(g_egFile + ".bak").c_str(), FALSE);
-        }
-        Say("Original ground: re-taking %.0f x %.0f %s from the ground as it is now. Stop and keep the old one (.bak): %s", readout::Length(x1 - x0), readout::Length(z1 - z0), readout::Unit(), KeyOr("area survey", "unbound").c_str());
+    g_egRetake=retake && !g_egReceipt->missing;
+    if (retake) {
+        Say("Original ground: re-taking %.0f x %.0f %s from the ground as it is now. A verified backup is required before replacement. Stop: %s", readout::Length(x1 - x0), readout::Length(z1 - z0), readout::Unit(), KeyOr("area survey", "unbound").c_str());
     } else if (quiet) Say("Original ground: first visit to this site, capturing the whole map (%.0f x %.0f %s)", readout::Length(x1 - x0), readout::Length(z1 - z0), readout::Unit());
     else Say("Original ground: capturing %.0f x %.0f %s at %.4g %s (cells already captured are kept). Stop: %s", readout::Length(x1 - x0), readout::Length(z1 - z0), readout::Unit(), readout::Length(cell), readout::Unit(), KeyOr("area survey", "unbound").c_str());
 }
-// async save io: the finished snapshot is copied (the worker never reads g_eg) and saved, with its map id, on the worker;
-// the player is told, and the date re-read, by the next frame (g_egSaved). A failure comes back through ReportIoFailures.
-static std::atomic<bool> g_egSaved{false};
+// A completion belongs to this specific site, save, role and path.
+struct EgSaveResult {
+    std::atomic<bool> done{false};
+    dtg::Identity owner;
+    std::shared_ptr<EgLoadRes> receipt;
+    saveio::Job job;
+    unsigned attempts=0;
+    bool waiting=false;
+    std::string file,note,tx;
+    EgPair after;
+};
+static std::shared_ptr<EgSaveResult> g_egSaved;
+static bool EgRetained() {
+    if (!g_egSaved) return false;
+    if (g_egLoaded && g_egSaved->file==g_egFile && g_egFile==EgFile() &&
+        (dtg::Identify(g_site).role==staging5::Role::Unknown || EgReadCurrent(*g_egSaved->receipt))) return true;
+    g_egSaved.reset(); return false;
+}
+static void EgAttempt(const std::shared_ptr<EgSaveResult>& result) {
+    ++result->attempts;
+    result->waiting=false;
+    Submit(g_bigQ,result->job);
+}
+static void EgSavePoll() {
+    auto result=g_egSaved;
+    if (!result || !EgRetained() || !EgReadCurrent(*result->receipt)) return;
+    if (result->done.load(std::memory_order_acquire)) {
+        g_egReceipt=result->receipt;
+        g_egReceipt->fingerprint=result->after.grid;
+        g_egReceipt->meta=result->after.meta;
+        g_egReceipt->missing=false;
+        g_egStale=false; g_egHold=nullptr;
+        g_egSaved.reset(); EgDate(); Say("%s",result->note.c_str());
+        return;
+    }
+    if (g_bigQ.Busy() || result->done.load(std::memory_order_acquire)) return;
+    if (!result->waiting) {
+        result->waiting=true;
+        g_egRetryAt=GetTickCount64()+1500*result->attempts;
+        Say(result->attempts<3 ? "Original ground: unsaved capture retained. Retrying the same readings." :
+            "Original ground: save stopped. Capture retained in memory only. Check files before leaving.");
+    } else if (result->attempts<3 && GetTickCount64()>=g_egRetryAt && SaveGate()()) {
+        EgAttempt(result);
+    }
+}
 static void EgSaveAsync(const eg::Grid& gr) {
+    const auto owner = dtg::Identify(g_site);
+    const auto current = SaveGate();
+    const auto site = ReadSite();
+    auto receipt=g_egReceipt;
+    if (!current() || !receipt || !EgReadCurrent(*receipt) || !EgRecipePath(site) ||
+        (!site.sourceAbs.empty() && receipt->hash.empty())) {
+        Say("Original ground: save blocked. Check site, recipe and snapshot ownership.");
+        return;
+    }
+    const bool backup=g_egRetake;
+    g_egRetake=false;
+    HoldEg("waiting for snapshot commit",false);
     auto grid = std::make_shared<const eg::Grid>(gr);
     const std::string noHash;
-    const EgId now0 = EgIdNow(&noHash);                       // source and map now (game memory); the hash is read by the worker
-    const std::string file = g_egFile, idFile = EgIdFile(), sourceAbs = ReadSite().sourceAbs;
+    const EgId now0 = EgIdNow(&noHash);
+    const std::string file = g_egFile, idFile = EgIdFile(), sourceAbs = site.sourceAbs;
     char msg[160]; snprintf(msg, sizeof msg, "Original ground saved: %.0f x %.0f %s, %.0f%% captured", readout::Length(gr.Bounds().Width()), readout::Length(gr.Bounds().Depth()), readout::Unit(), gr.Coverage() * 100);
-    const std::string note = msg;
-    saveio::Job j; j.kind = saveio::Kind::Task; j.path = file;
-    j.run = [grid, file, idFile, sourceAbs, now0, note](std::string* err) {
+    auto result = std::make_shared<EgSaveResult>();
+    result->owner=owner; result->file=file; result->note=msg;
+    result->receipt=receipt;
+    static std::atomic<uint64_t> serial{};
+    result->tx=EgBytesHash(file+std::to_string(GetCurrentProcessId())+"."+std::to_string(GetTickCount64())+"."+std::to_string(++serial));
+    g_egSaved=result;
+    auto& j=result->job; j.kind=saveio::Kind::Task; j.path=file;
+    j.run = [grid,file,idFile,sourceAbs,now0,current,weak=std::weak_ptr<EgSaveResult>(result),receipt,backup](std::string* err) {
+        auto result=weak.lock();
+        if (!result) { *err="snapshot attempt retired"; return false; }
+        if (!current()) { *err="snapshot owner changed"; return false; }
         if (!EnsureParent(W(file))) { *err = LastErr("cannot make the folder"); return false; }
-        EgId id = now0; id.hash = FileHashRaw(sourceAbs);     // W6-5: hash the map first, so the id follows the snapshot at once
-        if (!eg::Save(*grid, file, err)) return false;
-        if (!(id.source.empty() && id.map.empty())) {
-            saveio::Job w; w.kind = saveio::Kind::Write; w.path = idFile; w.data = EgIdText(id); w.carryCrLf = true;
-            if (!ExecIo(w, err)) return false;
+        EgId id = now0; id.hash = FileHashRaw(sourceAbs,kRecipeLimit);
+        if (id.hash!=receipt->hash || (!sourceAbs.empty() && id.hash.empty())) {
+            *err="map recipe changed or unavailable"; return false;
         }
-        SayLater("%s", note.c_str()); g_egSaved = true;
+        if (id.source.empty() && id.hash.empty()) {
+            id.source=receipt->was.source; id.hash=receipt->was.hash;
+        }
+        if (id.map.empty()) id.map=receipt->was.map;
+        const EgPair before{receipt->missing ? "-" : receipt->fingerprint,receipt->meta};
+        auto unchanged=[&] { return before.Known() && EgObserve(file,idFile)==before; };
+        if (!EgAbsent(file+".pending")) {
+            const auto recovery=EgRecover(file,idFile,current);
+            if (recovery==EgRecovery::Complete && result->after.Known() && EgObserve(file,idFile)==result->after) {
+                result->done.store(true,std::memory_order_release); return true;
+            }
+            if (recovery!=EgRecovery::Previous) { *err="incomplete ground pair, preserve files"; return false; }
+        }
+        if (!unchanged()) { *err="snapshot or metadata changed, preserving files"; return false; }
+        if (backup) {
+            // The copy must finish successfully before replacing a retake.
+            // An absent source is a failure even if an earlier .bak exists.
+            saveio::Job copy; copy.current=current; copy.kind=saveio::Kind::Copy;
+            copy.from=file; copy.path=file+".bak";
+            if (!RunIo(copy,err,true) || !unchanged() ||
+                FileHashRaw(copy.path,kSnapshotLimit)!=receipt->fingerprint) {
+                *err="backup not confirmed, snapshot retained"; return false;
+            }
+        }
+        // A crash or revoked lease between the two renames leaves an explicit
+        // incomplete pair, never a legacy file eligible for automatic repair.
+        const auto metadata=EgMetaBytes(id);
+        if (metadata.empty() || metadata.size()>4096) { *err="invalid map identity"; return false; }
+        const auto markerFile=file+".pending";
+        std::string record;
+        auto prepare=[&](const std::string& stage) {
+            result->after={FileHashRaw(stage,kSnapshotLimit),EgBytesHash(metadata)};
+            if (!result->after.Known() || !unchanged()) return false;
+            record=EgRecord(file,result->tx,before,result->after);
+            saveio::Job marker; marker.path=markerFile; marker.current=current;
+            marker.createOnly=true; marker.data=record;
+            return RunIo(marker,err,true);
+        };
+        auto ownRecord=[&] { return !record.empty() && EgStamp(markerFile,256)==EgBytesHash(record); };
+        auto commit=[&] { return unchanged() && (record.empty() || ownRecord()) && current(); };
+        if (!eg::Save(*grid,file,err,commit,prepare)) return false;
+        saveio::Job w; w.path=idFile; w.data=metadata;
+        w.current=[&] { return ownRecord() && EgStamp(idFile,4096)==before.meta && current(); };
+        if (!RunIo(w,err,true)) return false;
+        if (!ownRecord() || EgObserve(file,idFile)!=result->after || !current() ||
+            !DeleteFileW(W(markerFile).c_str())) {
+            *err="grid and metadata written, finalization pending"; return false;
+        }
+        result->done.store(true,std::memory_order_release);
         return true;
     };
-    Submit(g_bigQ, std::move(j));
+    EgAttempt(result);
+    if (!g_asyncIo.load()) EgSavePoll();
 }
 static void StepEg(uintptr_t site) {
     if (!g_egOn) return;
+    if (!g_egReceipt || !EgReadCurrent(*g_egReceipt) || !SaveGate()()) {
+        g_eg.Cancel(); g_egOn=false;
+        HoldEg("capture owner changed, waiting for reload");
+        Say("Original ground: session changed, capture stopped.");
+        return;
+    }
     g_eg.Step([site](float x, float z, float* y) { return DtGround(site, x, z, y) && std::isfinite(*y); }, 6000, 3.0);
     if (g_eg.Running()) return;
     g_egOn = false;
     ++g_egRev;
     if (g_volOn && !coop::SharedGround()) { g_vol.Cancel(); g_volOrigWait = true; } // capture may start and finish between volume steps
     const eg::Grid& gr = g_eg.Result();
-    std::string err;
     if (!g_eg.Error().empty()) Say("Original ground: %s", g_eg.Error().c_str());
-    else if (g_asyncIo.load()) EgSaveAsync(gr);
-    else {
-        session::Timer timer{session::costs.io};
-        if (MakeDir(OutputRoot()), MakeDir(SitesDir()), eg::Save(gr, g_egFile, &err) && (EgDate(), EgIdWrite(EgIdNow()), true)) Say("Original ground saved: %.0f x %.0f %s, %.0f%% captured", readout::Length(gr.Bounds().Width()), readout::Length(gr.Bounds().Depth()), readout::Unit(), gr.Coverage() * 100);
-        else Say("Original ground: saving failed: %s", err.c_str());
-    }
+    else EgSaveAsync(gr);
 }
 // A missing baseline sample must never be supplied by live terrain.
 static bool OriginalGround(float x, float z, float* y) {
@@ -6433,6 +7545,13 @@ static bool EgToSurvey(const std::string& dir, const std::string& name, Grid* ou
 }
 
 static void ResetDesign() {
+    ++g_loadEpoch;
+    dtg::logPaused=false;
+    mpown::deferred={}; g_rulesDestination={};
+    if (mpown::requireReload || g_transfer) mpown::transferPaused=true;
+    g_transfer.reset(); g_slotNotice.clear(); mpown::requireReload=false;
+    g_waitingSlot=false; g_boundPlayer=-1;
+    g_loadHold.reset(); g_boundRole=staging5::Role::Unknown;
     guest_edit::Reset();
     g_pendingBake = {};
     g_dividedParts.clear();
@@ -6451,21 +7570,21 @@ static void ResetDesign() {
     if (g_saveSolo && !g_projectLog.empty() && !g_atSite.empty() && SoloSession()) {
         std::ifstream log(g_projectLog, std::ios::binary);
         for (const auto& save : g_saveWrites.Finish(log))
-            if (save != g_atSave) CarrySave(save, true);
+            if (save != g_atSave && MatchesSlot(g_projectOwner,g_atSite,save)) CarrySave(save, true);
     }
     g_saveWrites = {};
     g_startupSaveWrites = {};
     g_dormantSource.clear();
     g_dormantConflict = false;
     g_saveSolo = false;
+    g_retryOriginal=false; g_recoveryPending=false; g_recoveryNotice.clear(); g_recoveryView.clear(); g_recoveryBanner.clear(); g_recoveryProof={}; g_recoveryOwner={}; g_recoveryAttempts=0;
     g_lastNativeSlotCheck = "none";
     g_saveLogGeneration = 0;
     g_nextSoloCheck = 0;
     g_nextSourceRestore = 0;
     if (!g_projectDraft.empty() || !g_sourceDraft.empty()) {
-        const auto& draft = g_projectDraft.empty() ? g_sourceDraft : g_projectDraft;
-        const bool linked = project_draft::Finish(draft, g_projectLog.parent_path());
-        ml->Log(MOD, "S&D points: %s", linked ? "linked draft to first save" : "kept pending draft");
+        // Only a corroborated named load may resolve competing claims.
+        ml->Log(MOD, "S&D points: kept pending draft");
         g_projectDraft.clear();
         g_sourceDraft.clear();
     }
@@ -6498,6 +7617,7 @@ static void ResetDesign() {
     g_postGround.Clear();
     g_align.clear(); g_bank.clear(); g_proj = {}; g_projSig = 0;
     g_nextSettings = 0; g_stake = kNoStake; g_pickArea = -1;
+    g_historyOwner = {}; g_projectOwner = {}; dtg::bound = {};
     g_undo.Clear(); g_redo.Clear(); g_rampGate = ramp::Gate(); g_importBusy = false; g_pendingSavedNative.reset(); g_pendingCleared.clear(); g_impOps.clear(); g_impArm = 0; g_impArmedIdx = -1; g_impAt = 0;
     g_impBake.clear(); g_impRadii = g_impBanks = false;
     g_clearAt = 0; g_clearRefused = 0; g_stickSearchAt = 0;
@@ -6640,7 +7760,7 @@ static void ProjectKey(uintptr_t site, bool confirmingBake = false) {
     if (restoring) choice = Choice::Points;
     if (choice != Choice::None && (g_typing || ImGuiWantsText())) choice = Choice::None;
     if (choice == Choice::None && !g_independent) return;
-    const bool solo = SoloSession();
+    const bool solo = ProjectSolo();
     if (!solo) {
         if (!g_independent) { if (!restoring) Say("S&D points currently require solo play"); return; }
         g_restorePoints = g_saveSolo;   // release tracking now, retry the saved view only on the same solo load
@@ -6653,18 +7773,22 @@ static void ProjectKey(uintptr_t site, bool confirmingBake = false) {
         if (!restoring) Say("Finish or cancel pending edits and remove any temporary test road first");
         return;
     }
-    if (solo && !restoring && (usePoints != g_independent || g_restorePoints) && !PrepareProjectMutation()) return;
+    if (solo && !restoring && (usePoints != g_independent || g_restorePoints)) {
+        if (!g_recoveryView.empty()) {
+            if (!g_saveSolo || !FollowSave(true) || !ProjectSolo()) return;
+        } else if (!PrepareProjectMutation()) return;
+    }
     if (solo && restoring) {
         const ULONGLONG now = GetTickCount64();
         if (now < g_nextSourceRestore) return;
-        if (!g_saveSolo || !FollowSave(true) || !SoloSession()) { g_nextSourceRestore = now + 250; return; }
+        if (!g_saveSolo || !FollowSave(true) || !ProjectSolo()) { g_nextSourceRestore = now + 250; return; }
         g_nextSourceRestore = 0;
     }
     // Save detection can finish after the player opens the map. Defer the
     // automatic request while busy, but try an unreadable project only once.
     const bool pending = solo && std::exchange(g_restorePoints, false);
     if (usePoints == g_independent) {
-        if (pending && !restoring && solo && !RememberSource()) Say("Could not remember the design source for this save.");
+        if (pending && !restoring && solo && g_recoveryView.empty() && !RememberSource()) Say("Could not remember the design source for this save.");
         return;
     }
     if (!g_independent && !LoadProject()) return;
@@ -6699,6 +7823,8 @@ static void ProjectKey(uintptr_t site, bool confirmingBake = false) {
     g_impArm = 0; g_impArmedIdx = -1;
     if (solo && g_independent && !g_atSave.empty() && g_projectPath.empty())
         Say("S&D points are separate from this save and may not reopen.");
+    else if (solo && !g_recoveryView.empty())
+        Say(g_independent ? "Existing S&D project is read-only. Drafts kept." : "Source switched for this view only. Drafts kept.");
     else if (solo && !restoring && !RememberSource()) Say("Source switched. Could not remember it for this save.");
     else if (!g_independent) Say(g_fromSticks ? "Using Game stakes." : "Using the configured design file.");
     else if (restoring) Say("Restored S&D points for this save.");
@@ -6716,8 +7842,7 @@ static void TrialKey(uintptr_t site) {
     }
     if (!pressed && !g_trial) return;
     CheckSeat(site);
-    int player = -1;
-    const bool solo = ml->version >= 5 && ml->Session && !ml->Session(&player);
+    const bool solo = SoloSession();
     if (g_trial) {
         if (!pressed && solo && g_trial->machine == g_machine && trial::Empty(site)) return;
         StopContour();
@@ -6761,7 +7886,8 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
     static unsigned s_loads = SiteLoads();
     if (const unsigned n = SiteLoads(); n != s_loads) {        // a map (or the menu) loaded, even at the same address
         s_loads = n;
-        if (site == g_site) { ml->Log(MOD, "site: a new load at the same address: closing the map, resetting"); g_site = 0; }
+        if (site==g_site && g_projectOwner.load.Present()) g_followAt=0; // corroborate before discarding history
+        else if (site == g_site) { ml->Log(MOD, "site: a new load at the same address: closing the map, resetting"); g_site = 0; }
     }
     if (site != g_site) { s_siteCheckUntil = GetTickCount64() + 30000; g_siteSince = GetTickCount64(); }
     if (GetTickCount64() < s_siteCheckUntil && GetTickCount64() >= s_nextSiteCheck && site == g_site) {
@@ -6780,12 +7906,21 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
         if (g_rigs.scanned && LoadedModDirs() != g_rigDirs) ScanVehicles(false);   // mods can change at the main menu
         PrepareFolders();
     }
-    guest_edit::CheckRole();
+    // A new published slot can lead the log. Suspend the visit before
+    // role cleanup or the next Guest request sees a mismatched binding.
+    const auto candidate=staging5::ConfirmedContext();
+    if (!g_waitingSlot && g_projectOwner.Known() && candidate.Known() &&
+        candidate.load==g_projectOwner.load && candidate.save!=g_atSave) g_followAt=0;
+    if (candidate==dtg::bound && candidate.Known()) guest_edit::CheckRole();
     FollowSave();
+    guest_edit::CheckRole();
+#if defined(SD_N1_TEST_INPUTS)
+    if (fixturePollOnly) return; // stop before pump, settings and input
+#endif
     EnsurePump();
     ReportIoFailures();
     EgLoadPoll();
-    if (g_egSaved.exchange(false)) EgDate();
+    EgSavePoll();
     ULONGLONG now = GetTickCount64();
     const int confirmedBakeColour = std::exchange(g_confirmProjectBake, -1);
     ProjectKey(site, confirmedBakeColour >= 0);
@@ -8907,6 +10042,12 @@ static stake::Share LiveShare(unsigned mask) {
 }
 
 static bool g_convertLoadTried = false;                     // the import panel tried LoadProject since it opened
+static bool PrepareProjectImport() {
+    if (!g_map.importOpen || g_independent || !g_fromSticks || !g_live ||
+        !g_saveSolo || g_recoveryPending || !SoloSession()) return false;
+    if (!g_projectLoaded && !g_convertLoadTried) { g_convertLoadTried=true; LoadProject(); }
+    return g_projectLoaded;
+}
 // Appends new S&D elements as one S&D history step. Game stakes are not touched.
 static void CopyStakesToProject(const std::vector<selection::StickRef>& colours) {
     if (g_independent || !g_fromSticks || !SoloSession()) { Say("Copy to S&D: choose Game stakes in solo play."); return; }
@@ -9093,7 +10234,8 @@ static bool ReadShelfFile(const std::string& path, std::string& bytes) {
 }
 
 static void SyncSavedRoadsShelf() {
-    if (g_savedShelfSite == g_atSite && g_savedShelfSave == g_atSave) return;
+    if (g_savedShelfSite == g_atSite && g_savedShelfSave == g_atSave && g_savedShelfOwner==dtg::bound) return;
+    g_savedShelfOwner=dtg::bound;
     g_savedShelfSite = g_atSite;
     g_savedShelfSave = g_atSave;
     g_savedShelf = {};
@@ -9118,7 +10260,7 @@ static void SyncSavedRoadsShelf() {
 
 static bool ShelfCurrent() {
     std::string bytes;
-    if (g_savedShelfError.empty() && g_atSite == g_savedShelfSite && g_atSave == g_savedShelfSave &&
+    if (g_savedShelfOwner==dtg::bound && g_savedShelfError.empty() && g_atSite == g_savedShelfSite && g_atSave == g_savedShelfSave &&
         ReadShelfFile(saved_roads::ShelfPath(SitesDir(),g_atSite),bytes) && bytes == g_savedShelfBytes) return true;
     g_savedShelfSite.clear();
     ResetSavedRoadPreviews();
@@ -9129,6 +10271,15 @@ static bool PersistSavedRoadsShelf(std::string& error) {
     saveio::Job j;
     j.kind = saveio::Kind::Write;
     j.path = saved_roads::ShelfPath(SitesDir(),g_atSite);
+    const auto owner=g_savedShelfOwner;
+    const auto role=dtg::Authority(g_site);
+    const auto project=g_independent;
+    const auto gate=ProjectGate(!project);
+    j.current=[owner,role,project,gate] {
+        if (guest_edit::PrivateValues() || project!=g_independent || !MatchesSlot(owner,g_atSite,g_atSave) ||
+            !owner.Known() || g_atSave.empty() || !ShelfCurrent() || role!=dtg::Authority(g_site)) return false;
+        return owner==g_projectOwner && gate();
+    };
     j.createOnly = g_savedShelfBytes.empty();
     j.data = saved_roads::EncodeShelf(g_savedShelf);
     ResetSavedRoadPreviews();
@@ -9181,6 +10332,11 @@ static void ReportClearedRoads(std::vector<saved_roads::SavedRoad> entries, bool
 }
 
 static void RecordClearedProjectRoads(const independent::Project& before, const independent::Project& after) {
+    if (g_atSave.empty()) {
+        Say("Roads cleared. Use Undo now. Save the game first to keep Recently cleared roads.");
+        return;
+    }
+    if (!SoloSession()) return;
     std::vector<saved_roads::SavedRoad> entries;
     for (const auto& f : before.features) {
         if (f.pad || f.shapedPad || f.pts.size() < 2) continue;
@@ -9245,7 +10401,7 @@ static stake::Design ShelfNativeDesign() {
 static bool ShelfEditable() {
     if (!g_mapOpen || !g_map.edit || coop::viewing || g_follow || g_trial || g_importBusy || g_clearBusy ||
         g_guestBake || guest_edit::run || guest_edit::planning) return false;
-    return g_independent ? SoloSession() && g_projectLoaded :
+    return g_independent ? SoloSession() && !g_atSave.empty() && g_projectLoaded :
         g_live && g_fromSticks && CurrentToolAccess().EditGameStakes() && !Guest() && !g_atSave.empty();
 }
 
@@ -9357,7 +10513,7 @@ static void PreviewSavedRoadRestore(const mapview::MapEvent& e) {
     std::string err;
     if (g_independent) {
         saved_roads::ProjectRestorePlan plan;
-        const bool canEdit = !MapInView() && SoloSession() && g_projectLoaded;
+        const bool canEdit = !MapInView() && SoloSession() && !g_atSave.empty() && g_projectLoaded;
         if (!saved_roads::PlanProjectRestore(*entry, e.savedRoadRecent, g_editor.project, g_atSite,
                                              CurrentSiteMap(), SampleGroundM, canEdit, e.savedRoadCopy, plan, err)) {
             pv.ok = false; pv.error = err; return;
@@ -10313,7 +11469,9 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
     }
     if (e.kind == mapview::MapEvent::NameColour) {          // the design manager's Rename (kept per save; a guest: this session)
         if (e.area < 0 || e.area > 7) return;
+        guest_edit::CheckRole();
         SyncNames();
+        if (!guest_edit::LocalColour()) return;
         const std::string name = design_names::Clean(e.name);
         g_names[e.area] = name;
         SaveNames();
@@ -10324,6 +11482,8 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
     }
     if (e.kind == mapview::MapEvent::LockColour) {
         if (e.area < 0 || e.area > 7) return;
+        guest_edit::CheckRole();
+        if (!guest_edit::LocalColour()) return;
         g_lockedColours ^= 1u << e.area;
         SaveLocks();
         Say("%s %s: %s", stake::kStickCol[e.area], Locked(e.area) ? "locked" : "unlocked",
@@ -10704,8 +11864,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.settings = SettingsSnapshot();
         in.keyMouse = RadialPreset();
         const auto access = CurrentToolAccess();
-        in.isMultiplayer = access.multiplayer;
-        in.canSwitchSource = ml->version >= 5 && ml->Session && !access.multiplayer;
+        in.SetAccess(access,ml->version >= 5 && ml->Session);
         in.fromSticks = g_fromSticks;
         char draft[64];
         if (g_independent && g_projectPath.empty())
@@ -10785,7 +11944,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             const auto& preview = *g_map.gameBake;
             const bool allowed = preview.nativeBake
                 ? !g_independent && (preview.guestBake ? in.guestBake : access.EditGameStakes())
-                : in.canSwitchSource && g_projectLoaded;
+                : in.namedSave && in.canSwitchSource && g_projectLoaded;
             if (!g_fromSticks || !allowed) g_map.gameBake.reset();
         }
         if (!g_map.gameBake) g_guestBakePreview.reset();
@@ -10796,10 +11955,9 @@ static void MapFrame(uintptr_t site, const Hud& h) {
                 PreviewGameBake(pending);
             }
         }
-        if (g_map.importOpen && !g_independent && g_fromSticks && g_live && SoloSession()) {
+        if (PrepareProjectImport()) {
             in.canConvert = true;
             // Offer S&D elements without a visit to S&D points first. Try once each time the panel opens.
-            if (!g_projectLoaded && !g_convertLoadTried) { g_convertLoadTried = true; LoadProject(); }
             if (g_projectLoaded) {
                 in.projectFeatures = &g_editor.project.features;
                 in.previewPlant = [](const auto& refs, std::string& preview) {
@@ -10815,6 +11973,8 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         if (h.recorder[0] && GetTickCount64() < h.recorderUntil) in.recorderNotice = h.recorder;
         if (h.msg[0] && GetTickCount64() < h.msgUntil) in.notice = h.msg;
         else if (g_map.full && h.bakeWarning[0]) in.notice = h.bakeWarning;
+        else if (!g_recoveryBanner.empty()) in.notice=g_recoveryBanner.c_str();
+        else if (!g_slotNotice.empty()) in.notice=g_slotNotice.c_str();
         in.now = (long long)std::time(nullptr);
         in.keyName = CurrentKey;
         in.bindingValue = SettingStr;
@@ -12000,6 +13160,7 @@ static void OnFrame(uintptr_t site) {
             FlushSaves("return to menu");
             if (!g_bigQ.Flush(5000)) ml->Log(MOD, "original ground: still working after return to menu");
             ResetDesign(); ResetRadii(); g_site = 0;
+            CancelEgRead(); g_egSaved.reset(); g_egReceipt.reset(); g_egRetry=false;
             g_eg.Clear(); g_egOn = g_egLoaded = false;          // Clear: the old site's grid is not kept in the menu
             mpown::g_open = false; mpown::g_site = 0;            // mpown::Frame does not run in the menu
             MapMouse();
@@ -12687,7 +13848,7 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
         if (pointFirst) DrawSlipPoint(dl, h);
         Rule();
         const auto pointsKey = CurrentKey("independent design");
-        const bool solo = SoloSession();
+        const bool solo = ProjectSolo();
         if (solo && !pointsKey.empty()) Row(dl, l10n::SlipSource, pointsKey.c_str(), kMuted);
         else Row(dl, l10n::SlipSource, l10n::Format(solo ? l10n::SlipUnbound : l10n::SlipMultiplayer, fMonoBold), kMuted);
         const auto choice = mapview::SourceSelector(g_independent, g_fromSticks, g_mapOpen, solo);
@@ -12874,7 +14035,7 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
 }
 
 #ifdef SURVEY_STANDALONE
-void StartSurvey(const MLApi* api) {
+bool StartSurvey(const MLApi* api, bool(*install)(const void*), const void* arg) {
     ml = api;
 #else
 BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID reserved) {
@@ -12891,43 +14052,64 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID reserved) {
     SupportLog(g_startLog,"S&D F8 excerpt | %s | revision %s | host %s",edition,SURVEY_COMMIT,
                ml->loader_version ? ml->loader_version : "unknown");
     SupportLog(g_startLog, "survey_design %s on game build %s", kModVersion, ml->version >= 3 && ml->game_id && *ml->game_id ? ml->game_id : "(unknown)");
-    const bool ground = DtGameInit(ml, MOD);
-    if (!ground || !dtg::g_grid || !dtg::g_rot || !gfn::Init(ml, MOD) || !gfn::g_edit) {
-        ml->Log(MOD, "S&D inactive. Requires Dirt Town Steam 27535554 (8bc760ee0dcf) and verified game functions.");
 #ifdef SURVEY_STANDALONE
-        return;
+    const auto path = install ? staging5::Edition::Standalone : staging5::Edition::Complete;
+#else
+    const auto path = staging5::Edition::Plugin;
+#endif
+    const bool ground = DtGameInit(ml, MOD, path);
+    if (!ml->Subscribe || !ground || !dtg::g_grid || !dtg::g_rot || !gfn::Init(ml, MOD) || !gfn::g_edit) {
+        ml->Log(MOD, "S&D inactive. Requires verified staging5 27700264 (d92831bb5c11) game functions.");
+#ifdef SURVEY_STANDALONE
+        return false;
 #else
         return TRUE;
 #endif
     }
-    EnsureOutputFolders();
-#ifdef SURVEY_DEPTH_PROBE
-    ml->Log(MOD, "depth probe: %s", depthprobe::Install(ml, MOD) ? "hooks installed" : "unsupported build or hook failure, using ImGui");
-#else
-    ml->Log(MOD, "world depth: %s", worlddepth::Install(ml, MOD) ? "hooks installed" : "unsupported build or hook failure, using see-through");
+    // Only inert wrappers are registered until both callbacks and setup succeed.
+    const bool f = g_callbacks.Bind(
+        [] { return ml->Subscribe(MOD, ML_TICK, (void*)+[](uintptr_t site) {
+            g_callbacks.Dispatch([=] { dtg::tickSite = site; CheckSeatTick(site); });
+        }) == 1; },
+        [] { return ml->Subscribe(MOD, ML_FRAME, (void*)+[](uintptr_t site) {
+            g_callbacks.Dispatch([=] { OnFrame(site); });
+        }) == 1; },
+        [&] {
+#ifdef SURVEY_STANDALONE
+            if (install && !install(arg)) return false;
 #endif
-    mpown::g_paths.file = [] {                               // per save, as the bend radii ("" until the log names the site)
-        const std::string p = SaveFile("_owners.txt"), old = persave::Legacy(SitesDir(), g_atSite, "_owners.txt");
-        if (p.empty()) return p;
-        MakeDir(OutputRoot()); MakeDir(SitesDir()); MakeDir(SitesDir() + "\\" + g_atSite);
-        if (persave::Seed(g_atSave, Exists(p), Exists(old)) && CopyFileW(W(old).c_str(), W(p).c_str(), TRUE))
-            ml->Log(MOD, "group owners: %s started from the per-map %s", p.c_str(), old.c_str());
-        return p;
-    };
-    mpown::g_paths.share = [] {                              // <save>_owners.txt: a guest takes the newest *_owners.txt
-        if (g_atSite.empty()) return std::string();
-        PrepareFolders(); return ShareDir() + "\\" + (g_atSave.empty() ? Slug(ReadSite().name) : g_atSave) + "_owners.txt";
-    };
-    mpown::g_paths.import = [] { return ImportDir(); };
-    g_haveSeatTick = ml->Subscribe(MOD, ML_TICK, (void*)&CheckSeatTick);
-    if (!g_haveSeatTick)
-        ml->Log(MOD, "ML_TICK unavailable. S&D tracking disabled.");
-    ml->Log(MOD, "machine switch: %s", g_haveSeatTick && vehicle_switch::Supported() ? "verified game routines" : "unavailable");
-    bool f = ml->Subscribe(MOD, ML_FRAME, (void*)&OnFrame);
+            g_haveSeatTick = true;
+            EnsureOutputFolders();
+#ifdef SURVEY_DEPTH_PROBE
+            ml->Log(MOD, "depth probe: %s", depthprobe::Install(ml, MOD) ? "hooks installed" : "unsupported build or hook failure, using ImGui");
+#else
+            ml->Log(MOD, "world depth: %s", worlddepth::Install(ml, MOD) ? "hooks installed" : "unsupported build or hook failure, using see-through");
+#endif
+            mpown::frozenRules=FrozenRules;
+            mpown::logWaiting=OwnerWait;
+            mpown::g_paths.file = OwnerFile;
+            mpown::g_paths.share = [] {                              // <save>_owners.txt: a guest takes the newest *_owners.txt
+                if (g_atSite.empty()) return std::string();
+                PrepareFolders(); return ShareDir() + "\\" + (g_atSave.empty() ? Slug(ReadSite().name) : g_atSave) + "_owners.txt";
+            };
+            mpown::g_paths.import = [] { return ImportDir(); };
+            return true;
+        });
+    if (!f) {
+        ml->Log(MOD, "S&D inactive. Both subscriptions and host setup are required.");
+#ifdef SURVEY_STANDALONE
+        return false;
+#else
+        return TRUE;
+#endif
+    }
+    ml->Log(MOD, "machine switch: %s", vehicle_switch::Supported() ? "verified game routines" : "unavailable");
     char k1[24] = "", k2[24] = "", k3[24] = "";
     ml->KeyName(MOD, "show hud", k1, sizeof k1); ml->KeyName(MOD, "show map", k2, sizeof k2); ml->KeyName(MOD, "area survey", k3, sizeof k3);
     SupportLog(g_startLog, "ready: frame %d, ground %s; keys: hud %s, map %s, original ground %s", f, ground ? "yes" : "NO", k1, k2, k3);
 #ifndef SURVEY_STANDALONE
     return TRUE;
+#else
+    return true;
 #endif
 }

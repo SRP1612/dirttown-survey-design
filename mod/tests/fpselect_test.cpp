@@ -197,10 +197,10 @@ int main() {
           h.Update(false,4.6,0.25,true,levelSector)==Gesture::Cancel, "scrolling leg width then releasing over Level cannot level");
     check(openMenu() && h.Update(true,4.4,0.25,true,-1,1)==Gesture::Page && h.Update(true,4.45,0.25,true,-1,1)==Gesture::Page &&
           h.page==0 && h.Update(false,4.5,0.25,true,7)==Gesture::Pick, "turning back restores the first page");
-    const ToolAccess guest{true,2,false};
+    const ToolAccess guest{true,2,false,true};
     check(guest.EditPoints(false)==ToolAccess::kGuestStakeRequests && !guest.EditGameStakes() &&
           !guest.StartTracking(), "guest requests are independent of host writes and tracking");
-    for (ToolAccess access : {ToolAccess{true, 2, true}, ToolAccess{true, -1, false}, ToolAccess{true, 0, true}}) {
+    for (ToolAccess access : {ToolAccess{true, 2, true,true}, ToolAccess{true, -1, false,true}, ToolAccess{true, 0, true,true}}) {
         const bool edit = access.EditPoints(false);
         check(!edit && !access.StartTracking(), "guest, joining and snapshot views are read-only");
         auto openView = [&]() {

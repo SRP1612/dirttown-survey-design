@@ -1,4 +1,4 @@
-"""Offline checks with an installed public game as read-only data. Never start Dirt Town."""
+"""Offline image checks. Never start Dirt Town. Public-only positive fixtures remain quarantined."""
 from pathlib import Path
 import hashlib
 import json
@@ -12,6 +12,12 @@ import tempfile
 import tomllib
 
 game = Path(sys.argv[1] if len(sys.argv) > 1 else r"C:\Program Files (x86)\Steam\steamapps\common\Dirt Town\dirttown.exe").resolve()
+# The old public smoke must never become a successful staging5 result.
+if tomllib.loads((Path(__file__).resolve().parents[1] / "mod.toml").read_text("utf-8")).get("game") == ["d92831bb5c11"]:
+    check = subprocess.run([sys.executable, "-I", Path(__file__).with_name("staging5_image.py"), game])
+    if check.returncode:
+        sys.exit(check.returncode)
+    sys.exit("Positive staging5 smoke blocked pending verified S&D site and editing fixtures")
 image = game.read_bytes()
 digest = hashlib.sha256(image).hexdigest()
 ids = sorted(set(re.findall(rb"([0-9a-f]{12})\x00(\d+\.\d+\.\d+)\x00", image)))

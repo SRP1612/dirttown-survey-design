@@ -3,6 +3,7 @@
 namespace guest_edit {
 // Local S&D metadata and history become visible only once a native batch is observed.
 struct Local {
+    staging5::Context historyOwner = g_historyOwner;
     decltype(g_undo) undo = g_undo, redo = g_redo;
     decltype(g_radius) radius = g_radius, bank = g_bankE, grade = g_gradeM, vertical = g_gradeRadiusM;
     decltype(g_roadWidths) widths = g_roadWidths;
@@ -13,6 +14,7 @@ struct Local {
     uint32_t id = g_pickId;
     void Swap() {
         using std::swap;
+        swap(g_historyOwner,historyOwner);
         swap(g_undo,undo); swap(g_redo,redo);
         swap(g_radius,radius); swap(g_bankE,bank); swap(g_gradeM,grade); swap(g_gradeRadiusM,vertical);
         swap(g_roadWidths,widths); swap(g_loops,loops); swap(g_roadPaths,paths);
@@ -48,11 +50,12 @@ struct Context {
     int player;
     uintptr_t areas = g_areas, site = g_site;
     std::string name = g_atSite, save = g_atSave;
+    staging5::Context identity = dtg::bound;
     bool Current() const {
-        const auto access = CurrentToolAccess();
-        return access.RequestStakes() && player == access.player && areas == g_areas && site == g_site &&
+        return ToolAccess::kGuestStakeRequests && !coop::viewing && areas == g_areas && site == g_site &&
+            gfn::RequestOwner(site,areas,identity,player) &&
             name == g_atSite && save == g_atSave && !g_independent && !g_trial && !g_importBusy &&
-            !g_clearBusy && g_live && g_fromSticks && gfn::g_edit && !g_guestBake &&
+            !g_clearBusy && g_live && g_fromSticks && !g_guestBake &&
             !g_guestBakeUnresolved && !g_guestBakePreview && !g_map.gameBake;
     }
     bool Allowed(unsigned mask) const {
@@ -78,15 +81,92 @@ static std::optional<Copy> history;
 static unsigned historyMask = 0;
 static int owner = -1;
 static std::optional<Local> prior;
-static uintptr_t ownerSite = 0;
+static staging5::Context ownerContext;
+// A brief gap in observation is not a new load. Retain the previous local
+// state off-screen only until the very same owner is confirmed or reset.
+static std::optional<Local> suspended;
+static std::string ownerSite, ownerSave, ownerFile;
+static uintptr_t ownerAreas = 0;
+static design_names::Names savedNames;
+static unsigned savedLocks=0;
+// Names and locks have no stake addresses. Never wait for a read that a
+// configured source skips, or authorize a stake operation on this evidence.
+static bool stakeSession=false;
+static int colourSlot=-1;
+static bool PrivateValues() { return owner>0 || suspended.has_value(); }
+// Renaming a Guest view cannot commit the visitor's local values or
+// forget the pre-visit state needed on promotion. Keep pending edits out.
+static bool FollowGuestSlot(const dtg::Identity& who,const staging5::Context& old,const std::string& file) {
+    if (planning || (run && (!run->pending || run->context.identity!=old || run->context.player!=who.slot ||
+        run->context.areas!=g_areas || run->context.site!=g_site || run->context.name!=g_atSite ||
+        run->context.save!=g_atSave || owner!=who.slot))) return false;
+    if (!PrivateValues()) return !run;
+    if (who.role!=staging5::Role::Guest || (owner>0 && who.slot!=owner) || ownerContext!=old ||
+        ownerSite!=g_atSite || ownerSave!=g_atSave || ownerFile!=g_radiiFile ||
+        (g_areas && ownerAreas!=g_areas)) return false;
+    if (run) {
+        // Already sent. Only observe the reply under the corroborated
+        // same-load name. Step still checks every stake and permission.
+        run->context.identity=who.context;
+        run->context.save=who.context.save;
+        if (run->after.historyOwner==old) run->after.historyOwner=who.context;
+    }
+    ownerSave=who.context.save; ownerFile=file; ownerContext=who.context;
+    for (auto* local:{&prior,&suspended})
+        if (*local && (*local)->historyOwner==old) (*local)->historyOwner=who.context;
+    return true;
+}
+static void AdoptLocal(const dtg::Identity& who) {
+    ++privateEpoch;
+    stakeSession=false; colourSlot=-1;
+    savedNames=g_names; savedLocks=g_lockedColours;
+    prior.emplace(); owner=who.slot; ownerContext=who.context;
+    ownerSite=g_atSite; ownerSave=g_atSave; ownerFile=g_radiiFile;
+    ownerAreas=who.context.object+dtg::g_areasOff;
+}
+static void RestoreLocal(Local& local) {
+    local.Swap(); g_names=savedNames; g_lockedColours=savedLocks;
+}
+static bool PrivateHistory() {
+    return planning && !planning->invalid && owner>0 && !coop::viewing &&
+        gfn::RequestOwner(g_site,g_areas,ownerContext,owner);
+}
+// Frame-thread endpoint. Never pass a writable stake pointer to a sender.
+static bool RequestEdit(const staging5::Context& identity, int player, const gfn::StickOp& op) {
+#if defined(SD_N1_TEST_INPUTS)
+    if (!ToolAccess::kGuestStakeRequests || !gfn::RequestShape(op) || coop::viewing ||
+        !gfn::RequestOwner(g_site,g_areas,identity,player) || !GuestColourAllowed(op.area,player)) return false;
+    return gfn::mockRequest(op);
+#else
+    return false;
+#endif
+}
 static void Forget() {
     history.reset(); historyMask = 0;
+    g_historyOwner={};
     g_undo.Clear(); g_redo.Clear();
 }
+static void ClearGuestValues() {
+    Forget();
+    g_names={}; g_lockedColours=0;
+    g_radius.clear(); g_bankE.clear(); g_gradeM.clear(); g_gradeRadiusM.clear();
+    g_roadWidths.clear(); g_loops={}; g_roadPaths={}; g_stretches.clear();
+    g_pickArea=-1; g_pickId=0; g_stretchesDirty=true; g_liveSig=g_projSig=0;
+}
+static bool SameLocalOwner(const dtg::Identity& now, bool resetting=false) {
+    const bool missingAllowed=!g_areas && (resetting || !stakeSession || !g_fromSticks || g_independent);
+    return now.role!=staging5::Role::Unknown && now.context==ownerContext &&
+        (ownerAreas==g_areas || missingAllowed) && ownerSite==g_atSite && ownerSave==g_atSave && ownerFile==g_radiiFile;
+}
 static void Reset() {
-    if (owner > 0) Forget();
+    if (owner>0 || suspended) {
+        const auto now=dtg::Identify(g_site);
+        if (SameLocalOwner(now,true) && (prior || suspended)) RestoreLocal(prior ? *prior : *suspended);
+        else ClearGuestValues();
+        Forget();
+    }
     owner = -1;
-    prior.reset();
+    prior.reset(); suspended.reset(); colourSlot=-1; stakeSession=false;
     run.reset();
 }
 // A move plants its replacement before pulling the original. Name the original
@@ -123,21 +203,65 @@ static void Stop(const char* why) {
 }
 // Before save polling or the first host action, detach guest-only geometry
 // and history. A new load discards both sets through ResetDesign.
+static bool AwaitingSlot() {
+    return !g_loadHold && (dtg::logPaused || (g_waitingSlot && g_boundRole==staging5::Role::Guest));
+}
 static void CheckRole() {
-    if (owner > 0) {
-        auto access = CurrentToolAccess();
-        if (!access.multiplayer || access.player != owner || ownerSite != g_site) {
-            Stop("Session changed.");
-            if (prior && ownerSite == g_site) prior->Swap();
-            prior.reset();
-            owner = -1;
-            history.reset(); historyMask = 0;
-            mapview::LeaveEdit(g_map);
-            ResetRadial();
+    if (AwaitingSlot() || (owner<=0 && !suspended)) return;
+    const auto now=dtg::Identify(g_site);
+    const bool same=SameLocalOwner(now);
+    const bool unresolved=now.role==staging5::Role::Unknown ||
+        (now.context==ownerContext && !same && (!g_areas || g_areas!=ownerAreas));
+    const bool keepColours=colourSlot>0 && now.role==staging5::Role::Guest &&
+        now.slot==colourSlot && SameLocalOwner(now,true);
+    if (!keepColours) colourSlot=-1;
+    if (suspended) {
+        if (!keepColours) { g_names={}; g_lockedColours=0; }
+        if (unresolved) return;
+        if (same) {
+            const auto names=g_names;
+            const auto locks=g_lockedColours;
+            RestoreLocal(*suspended);
+            if (keepColours) {
+                AdoptLocal(now); Forget();
+                colourSlot=now.slot; g_names=names; g_lockedColours=locks;
+            }
         }
+        suspended.reset(); // a distinct confirmed load inherits neither set
     }
+    if (owner<=0 || (SameLocalOwner(now) && now.role==staging5::Role::Guest && now.slot==owner)) return;
+    Stop("Session changed.");
+    if (prior && SameLocalOwner(now)) RestoreLocal(*prior);
+    else {
+        if (prior && unresolved) suspended=std::move(prior);
+        const auto names=g_names;
+        const auto locks=g_lockedColours;
+        ClearGuestValues();
+        if (keepColours) { g_names=names; g_lockedColours=locks; }
+    }
+    prior.reset();
+    owner=-1;
+    history.reset(); historyMask=0;
+    mapview::LeaveEdit(g_map);
+    ResetRadial();
+}
+// Local-only colour names and locks also start a private session. They
+// need no native request or stake edit, and cannot enter a later Host save.
+static bool LocalColour() {
+    const auto who=dtg::Identify(g_site);
+    if (who.role==staging5::Role::Unknown) return false;
+    if (suspended) return who.role==staging5::Role::Guest && who.slot==colourSlot && SameLocalOwner(who,true);
+    if (who.role!=staging5::Role::Guest) return owner<=0;
+    if (owner<=0) { AdoptLocal(who); Forget(); }
+    if (who.slot!=owner || who.context!=ownerContext) return false;
+    colourSlot=owner;
+    return true;
 }
 static void Step(bool interrupted) {
+    if (!interrupted && AwaitingSlot()) {
+        if (run && !run->pending) Stop("Save change in progress.");
+        return;
+    }
     CheckRole();
     if (!run) return;
     auto& r = *run;
@@ -146,7 +270,10 @@ static void Step(bool interrupted) {
         return Stop("Session, tool or permission changed.");
     Copy live;
     if (!live.Read()) return Stop("Stakes unavailable.");
+    if (r.at>=r.ops.size()) return Stop("Invalid target.");
     const auto& op = r.ops[r.at];
+    if (!gfn::RequestShape(op) || !(r.mask & (1u<<op.area)) ||
+        !r.context.Current() || !GuestColourAllowed(op.area,r.context.player)) return Stop("Invalid target.");
     auto now = GetTickCount64();
     if (r.pending) {
         // Look for the copy before the clock: a freeze can outlast the wait with the reply already here.
@@ -174,7 +301,7 @@ static void Step(bool interrupted) {
     if (op.kind == gfn::kPlant && !live.Room(op,MinGap())) return Stop("No room to plant.");
     r.reply = live.groups[op.area];
     if (!r.reply.Apply(op)) return Stop("Invalid target.");
-    if (!gfn::Edit(g_areas,op)) return Stop("Game refused request.");
+    if (!RequestEdit(r.context.identity,r.context.player,op)) return Stop("Game refused request.");
     r.pending = true;
     r.sent = now;
 }
@@ -186,6 +313,7 @@ struct Action {
     Plan plan;
     bool Begin() {
         CheckRole();
+        if (suspended) return false;
         auto access = CurrentToolAccess();
         if (planning) return true;
         if (access.EditGameStakes()) return true;
@@ -198,11 +326,12 @@ struct Action {
             return false;
         }
         if (owner != access.player) {
-            prior.emplace();
-            owner = access.player;
-            ownerSite = g_site;
+            const auto who=dtg::Identify(g_site);
+            if (who.role!=staging5::Role::Guest || who.context!=next.identity || who.slot!=access.player) return false;
+            AdoptLocal(who);
             Forget();
         } else if (history && !history->Matches(plan.before,historyMask)) Forget();
+        stakeSession=true;
         context = std::move(next);
         original.emplace();
         plan.draft = plan.before;

@@ -3,6 +3,7 @@
 //   grade_scraper_test --installed <workshop-mods folder>   checks the real files, read only
 #define NOMINMAX
 #include <windows.h>
+#include "public_fixture.h"
 static ULONGLONG fixtureClock=10000;
 static ULONGLONG FixtureTickCount() { return fixtureClock; }
 #define GetTickCount64 FixtureTickCount
@@ -66,6 +67,8 @@ static void Matching() {
         const std::string body(g.body);
         assert(refused([](auto& m){m.revision+="1";}));
         assert(refused([](auto& m){m.build="25c710534b58";}));
+        assert(refused([](auto& m){m.build="d92831bb5c11";}));
+        assert(refused([](auto& m){m.build="b9b1e6c63227";}));
         assert(refused([](auto& m){m.pinned=true;}));
         assert(refused([](auto& m){m.attachment="ripper";}));
         assert(refused([](auto& m){m.attachment.clear();}));
@@ -201,6 +204,8 @@ static void LiveMemory(const MLApi& api) {
     const auto target=uintptr_t(&Accessor);
     memcpy(image+0x1E1F46,&target,8);
     const auto accessor=uintptr_t(image)+0x1E1F40;
+    const auto trap=uintptr_t(&fixture::WrongSlot);
+    memcpy(image+0x1F3F870+0x268,&trap,8);
     memcpy(image+0x1F3F870+0x278,&accessor,8);
 
     std::vector<uint8_t> machine(0x2000),def(0x1100),parts(5*0x1D0),bodies(5*0x100),shapes(12*0x80);
@@ -215,6 +220,7 @@ static void LiveMemory(const MLApi& api) {
     auto column=[&](size_t at,Vec v){const float c[]{float(v.x),float(v.y),float(v.z)};set(bodies,4*0x100+at,c);};
     column(0x20,f.across);column(0x30,f.up);column(0x40,f.forward);set(bodies,4*0x100+0x60,f.origin);
 
+    fixture::Profile publicInput;
     dtg::g_b=&dtg::kPublic;dtg::g_ib=image;dtg::g_ml=&api;
     const auto m=uintptr_t(machine.data());
     gameEdge=GameEdge(f,boxes.data(),12,3.16f);
@@ -262,7 +268,7 @@ static void LiveMemory(const MLApi& api) {
     for (auto [x,z]:{std::pair{-20.,-20.},{20.,-20.},{20.,20.},{-20.,20.}}) pad.pts.push_back({middle.x+x,middle.z+z,middle.y});
     stake::ShapePad(pad);
     auto run=std::make_shared<Run>(Run{1,m,{}});
-    set(machine,0xCA4,uint8_t(2));
+    set(machine,0xCD4,uint8_t(2)); // simulated public driver byte at 0xCA4 + 0x30
     run->project=true;run->directPad=std::make_shared<trial::PadSurface>(0,pad);
     for (int fault:{0,1,2}) {
         machineName="delivered_scraper_627f";gameEdge=low;
@@ -378,12 +384,14 @@ static void* Data(void* L) {return L;}
 static Edge edge;
 static bool EdgeNow(uintptr_t,Edge* out) {*out=edge;return true;}
 static void Steps() {
+    fixture::Profile publicInput;
     std::array<uint8_t,0xD00> vehicle{};
     std::array<uintptr_t,90> table{};
-    table[0x268/8]=table[0x278/8]=uintptr_t(&EdgeNow);
+    table[0x268/8]=uintptr_t(&fixture::WrongSlot); table[0x278/8]=uintptr_t(&EdgeNow);
     const auto vt=uintptr_t(table.data()), m=uintptr_t(vehicle.data());
     memcpy(vehicle.data(),&vt,sizeof vt);
-    vehicle[0xCA4]=2;
+    vehicle[0xCD4]=2; vehicle[0xCA4]=0;
+    vehicle[0x5EC]=0; vehicle[0x5BC]=1; // trap an unshifted Hold read
     uintptr_t lua[4]{},global[210]{},context[9]{},input[2]{};
     uint8_t commands[240]{};
     lua[3]=uintptr_t(global);global[0x668/8]=uintptr_t(context);
@@ -438,8 +446,8 @@ static void Steps() {
     Release(lua);assert(s->stopped==Stop::Manual && !step());Error(lua,7);assert(result==7);
     s=arm(Mode::Elevation,scraper);assert(step());Release(lua);assert(s->stopped==Stop::Manual && !step());
     s=arm(Mode::Elevation,scraper);assert(step());commands[0xE0]=1;assert(!step() && s->stopped==Stop::Manual);
-    s=arm(Mode::Full,grader);assert(step());vehicle[0x5BC]=1;assert(!step() && s->stopped==Stop::Native && vehicle[0x5BC]==1);
-    s=arm(Mode::Full,grader);assert(step());vehicle[0xCA4]=1;assert(!step() && s->stopped==Stop::Seat);
+    s=arm(Mode::Full,grader);assert(step());vehicle[0x5BC]=0;vehicle[0x5EC]=1;assert(!step() && s->stopped==Stop::Native && vehicle[0x5EC]==1);
+    s=arm(Mode::Full,grader);assert(step());vehicle[0xCA4]=2;vehicle[0xCD4]=1;assert(!step() && s->stopped==Stop::Seat);
     s=arm(Mode::Full,grader);assert(step());edge.width+=.1f;assert(!step() && s->stopped==Stop::Pose);edge.width=w;
 
     // Letting go for one tick is enough, also while waiting off the road, and nothing S&D said lingers.
@@ -708,12 +716,15 @@ int main(int argc,char** argv) {
     if (argc==3 && string_view(argv[1])=="--installed") return Installed(argv[2]);
     MLApi api{};
     api.MachineName=NameOf;
+    if (argc==2 && string_view(argv[1])=="--steps-only") { Steps(); puts("PASS isolated Steps"); return 0; }
     Matching();
     Lip();
     LiveMemory(api);
+    assert(!dtg::g_b && !dtg::capabilities.edge && dtg::g_machShift==UINT32_MAX);
     Clearances();
     Guards();
     Steps();
+    fixture::Profile scriptCases;
     SharedSticks();
     Stops();
     SweepEnds();

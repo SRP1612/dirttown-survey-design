@@ -26,7 +26,7 @@ static void* Read(void* out, void* game, void*) {
     auto* g = (uint8_t*)game;
     auto sample = [&](int site, float z, float* y) {
         auto fn = (blade::GradFn)blade::kHooks[site];
-        if (!fn(g + 0x1618 + p.area * 32, g + 0x1710 + p.area * 96, g + 0x1A3C,
+        if (!fn(g + 0x1658 + p.area * 32, g + 0x1750 + p.area * 96, g + 0x1A7C,
                 10, z, y, nullptr, nullptr)) ++g_fail;
     };
     sample(2, p.z, &p.centre);
@@ -37,7 +37,9 @@ static void* Read(void* out, void* game, void*) {
     return out;
 }
 
+#include "public_fixture.h"
 int main() {
+    fixture::Profile publicInput;
     // the red road in road order (x, z, y); the bend at (357.9, 184.6) had R 200 in game, here every bend gets 60
     // so each one fits between its short neighbours (what matters is that the road is curved)
     stake::Feature f; f.name = "Red road"; f.area = 0;
@@ -48,16 +50,16 @@ int main() {
     const bank::Surface s = bank::Make(al, 0, 20);
     if (!s.Curved()) { printf("FAIL the test road has no curve\n"); return 1; }
 
-    // the game's stick object, as ReadArea reads it: area 0 a road of 4 sticks, the rebuild generation at +0x1A10
-    std::vector<uint8_t> mem(0x1A20 + 4 * 24);
+    // the game's stick object, as ReadArea reads it: area 0 a road of 4 sticks, the rebuild generation at +0x1A50
+    std::vector<uint8_t> mem(0x16400);
     const uintptr_t g = (uintptr_t)mem.data();
     auto setArea = [&](int area, uint8_t mode, size_t count) {
-        uint8_t* blk = mem.data() + 0x1610 + area * 0x20;
+        uint8_t* blk = mem.data() + 0x1650 + area * 0x20;
         blk[0] = mode;
-        const uintptr_t b = g + 0x1A20, e = b + count * 24;
+        const uintptr_t b = g + 0x1A60, e = count;
         memcpy(blk + 8, &b, 8); memcpy(blk + 16, &e, 8);
     };
-    auto setGen = [&](uint32_t gen) { memcpy(mem.data() + 0x1A10, &gen, 4); };
+    auto setGen = [&](uint32_t gen) { memcpy(mem.data() + 0x1A50, &gen, 4); };
     setArea(0, 1, 4); setGen(7);
 
     blade::Snap sn; sn.g = g; sn.reach = 5;
@@ -99,7 +101,7 @@ int main() {
     Is("a trimmed pad in the snapshot is not a road: the game's", blade::NearRoad(sn, 346.3f, 169.1f), -1);
 
     // A flat road at 10 m, and a pad at 20 m covering the entire shoulder.
-    float step = .02f; memcpy(mem.data() + 0x1A3C, &step, 4);
+    float step = .02f; memcpy(mem.data() + 0x1A7C, &step, 4);
     auto road = [&](double z, double y) {
         f.pts = {{0,z,y},{20,z,y}};
         return bank::Make(align::Build(f, 0, [](const stake::P&) { return 0.; }, 5), 0, 20);
@@ -109,9 +111,11 @@ int main() {
     b.p = padtrim::Make({{0,0,20},{20,0,20},{10,20,20}}, {{0,1,2}});
     blade::Publish(std::make_shared<blade::Snap>(sn));
     blade::g_on = true; blade::g_stdTracking = true; blade::originalRead = Read;
-    std::vector<uint8_t> machine(0x600);
+    constexpr size_t machineBytes = 0x640;
+    static_assert(machineBytes >= 0x60C + sizeof(int));
+    std::vector<uint8_t> machine(machineBytes);
     auto probe = [&](float z, int colour = -1, int area = 0, bool invalidate = false) {
-        memcpy(machine.data() + 0x5DC, &colour, 4);
+        memcpy(machine.data() + 0x60C, &colour, 4);
         Probe p{z}; p.invalidate = invalidate; p.area = area;
         blade::ReadHook(&p, mem.data(), machine.data());
         if (blade::current || p.grid != (area ? 20 : 10)) ++g_fail;
@@ -163,7 +167,7 @@ int main() {
         };
     {
         int colour = -1;
-        memcpy(machine.data() + 0x5DC, &colour, 4);
+        memcpy(machine.data() + 0x60C, &colour, 4);
         Probe p{2.0f}; p.area = 0;
         blade::ReadHook(&p, mem.data(), machine.data());
         Is("in-game tracking mode bypasses STD road surface", int(p.centre), 77);
@@ -182,13 +186,13 @@ int main() {
         // Simulate Hook<2> answering from STD corridor
         auto* g = (uint8_t*)game;
         float h = 0;
-        ((blade::GradFn)blade::kHooks[2])(g + 0x1618, g + 0x1710, g + 0x1A3C, 10, 2, &h, nullptr, nullptr);
+        ((blade::GradFn)blade::kHooks[2])(g + 0x1658, g + 0x1750, g + 0x1A7C, 10, 2, &h, nullptr, nullptr);
         return out;
     };
-    std::vector<uint8_t> otherMach(0x640);
-    machine.assign(0x640, 0);
-    machine[0x5BC] = 1; machine[0x5C4] = 0;
-    otherMach[0x5BC] = 1; otherMach[0x5C4] = 0;
+    std::vector<uint8_t> otherMach(machineBytes);
+    machine.assign(machineBytes, 0);
+    machine[0x5EC] = 1; machine[0x5F4] = 0;
+    otherMach[0x5EC] = 1; otherMach[0x5F4] = 0;
     blade::g_controlledMachine = (uintptr_t)machine.data();
     OutMock om{};
     blade::ReadHook(&om, mem.data(), otherMach.data());
@@ -214,12 +218,9 @@ int main() {
     MLApi api{};
     api.Controlled = [](uintptr_t) { return seated; };
     dtg::g_ml = &api;
-    dtg::Build layout{};
-    layout.seat = 32; layout.walkers = 40; layout.player = 48;
-    dtg::g_b = &layout;
     int mode = 2, walker = 6;
-    memcpy(mem.data() + 36, &mode, 4);
-    memcpy(mem.data() + 40, &walker, 4);
+    memcpy(mem.data() + dtg::kPublic.seat + 4, &mode, 4);
+    memcpy(mem.data() + dtg::kPublic.walkers, &walker, 4);
     blade::toggleGrade = [](uintptr_t) {
         ++actions;
         auto& on = *(uint8_t*)(seated + 0x5BC + dtg::g_machShift);
@@ -228,9 +229,9 @@ int main() {
     };
     auto& control = blade::control;
     seated = uintptr_t(machine.data());
-    memcpy(mem.data() + 32, &walker, 4);
+    memcpy(mem.data() + dtg::kPublic.seat, &walker, 4);
     Is("on foot is not a vehicle", blade::Vehicle(g) == 0, 1);
-    memset(mem.data() + 32, 0, 4);
+    memset(mem.data() + dtg::kPublic.seat, 0, 4);
     control.Seat(g, blade::Vehicle(g));
     Is("loaded seat releases an inherited hold", actions, 1);
     Is("entry clears stale green lamp", blade::Following(GetTickCount64()), 0);
@@ -252,22 +253,22 @@ int main() {
     Is("switching off releases STD hold", actions, 3);
     control.Request(200);
     blade::ReadHook(&om, mem.data(), machine.data());
-    machine[0x5BC] = 1;
+    machine[0x5EC] = 1;
     control.Capture(210);
     control.Release();
     Is("a manual hold is not toggled off", actions, 3);
-    machine[0x5BC] = 0;
+    machine[0x5EC] = 0;
     control.Request(300);
     blade::ReadHook(&om, mem.data(), machine.data());
     control.Capture(801);
     Is("a paused request expires", actions, 3);
     int level = -2;
-    memcpy(machine.data() + 0x5DC, &level, 4);
+    memcpy(machine.data() + 0x60C, &level, 4);
     control.Request(900);
     blade::ReadHook(&om, mem.data(), machine.data());
     control.Capture(910);
     Is("level mode never captures a contour", actions, 3);
-    memset(machine.data() + 0x5DC, 0, 4);
+    memset(machine.data() + 0x60C, 0, 4);
     control.Request(1000);
     blade::ReadHook(&om, mem.data(), machine.data());
     seated = uintptr_t(otherMach.data());
@@ -278,7 +279,7 @@ int main() {
     control.Request(1100);
     blade::ReadHook(&om, mem.data(), otherMach.data());
     control.Capture(1110);
-    otherMach[0x5BC] = 0;
+    otherMach[0x5EC] = 0;
     control.Release();
     control.Capture(1120);
     Is("manual release stays released", actions, 5);

@@ -53,7 +53,7 @@ inline bool Init(const MLApi* ml, const char* mod) {
     const char* id = ml && ml->version >= 3 && ml->game_id ? ml->game_id : "";
     const FnBuild* fb = nullptr;
     for (auto& r : kFnBuilds) if (!strcmp(r.id, id)) fb = &r;
-    if (!fb || !g_ib) {
+    if (!ReadAreas() || !capabilities.functions || !fb || !g_ib) {
         if (ml) ml->Log(mod, "gamefn: game build %s is not one this mod knows: the game's stick functions are off", *id ? id : "(none)");
         return false;
     }
@@ -95,7 +95,7 @@ struct Probe {
 // T0 + T1: everything read under SEH; false if any read fails
 inline bool Read(uintptr_t areas, Probe* p) {
     using dtg::Rd;
-    if (!areas) return false;
+    if (!dtg::ReadAreas() || areas <= dtg::g_areasOff) return false;
     const uintptr_t g = areas - dtg::g_areasOff;
     Probe q;
     bool ok = Rd(g + 0x174BC, &q.tick) && Rd(areas + 0x400, &q.gen) && Rd(areas + 0x404, &q.genTick) && Rd(areas + 0x408, &q.selArea) &&
@@ -119,7 +119,7 @@ inline bool Read(uintptr_t areas, Probe* p) {
 // stale g would let the game free or grow memory that is not its vectors
 inline bool Sane(uintptr_t areas) {
     float step = 0;
-    return areas && dtg::Rd(areas + 0x42C, &step) && std::fabs(step - 0.02f) < 1e-4f;
+    return dtg::ReadAreas() && areas > dtg::g_areasOff && dtg::Rd(areas + 0x42C, &step) && std::fabs(step - 0.02f) < 1e-4f;
 }
 
 // T2: the game's design height of an area at (x, z)
@@ -135,7 +135,7 @@ inline bool Height(uintptr_t areas, int area, double x, double z, float* h) {
 
 // the game rebuilds an area's road order / pad triangles and its grade grid (after the mod moved a stick)
 inline bool Rebuild(uintptr_t areas, int area) {
-    if (!g_rebuild || !areas || area < 0 || area > 7 || !Sane(areas)) return false;
+    if (!dtg::WriteAreas(areas) || !g_rebuild || !areas || area < 0 || area > 7 || !Sane(areas)) return false;
     __try { g_rebuild((void*)(areas - dtg::g_areasOff), area); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
     return true;
 }
@@ -144,7 +144,7 @@ inline bool Rebuild(uintptr_t areas, int area) {
 // game uses for height steps: the whole area goes out on the next paced send, so a drag cannot flood the link.
 // Nothing is written unless the game itself says it is hosting. Same thread and conditions as the game's own write.
 inline bool Share(uintptr_t areas, int area) {
-    if (!g_share || area < 0 || area > 7 || !Sane(areas)) return false;
+    if (!dtg::WriteAreas(areas,true) || !g_share || area < 0 || area > 7 || !Sane(areas)) return false;
     const uintptr_t g = areas - dtg::g_areasOff;
     uint8_t session = 0, ready = 0, host = 0;
     if (!dtg::Rd(g + 0x163B8, &session) || !dtg::Rd(g + 0x1A5C, &ready) || !dtg::Rd(g + 0x15B39, &host) ||
@@ -154,10 +154,37 @@ inline bool Share(uintptr_t areas, int area) {
 }
 // a stick edit through the game (validated, logged, rebuilt, sent to the host in a net game); true = applied / queued
 inline bool Edit(uintptr_t areas, const StickOp& op) {
-    if (!g_edit || !areas || op.area > 7 || !Sane(areas)) return false;
+    if (!dtg::WriteAreas(areas) || !g_edit || !areas || op.area > 7 || !Sane(areas)) return false;
     bool r = false;
     __try { r = g_edit((void*)(areas - dtg::g_areasOff), &op); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
     return r;
 }
 
+// A guest request has no write handle or native implementation. Only the
+// isolated test can supply a recording endpoint. Never fall back to g_edit.
+#if defined(SD_N1_TEST_INPUTS)
+inline bool (*mockRequest)(const StickOp&)=nullptr;
+inline bool mockRequestsEnabled=false;
+inline bool RequestsAvailable() { return mockRequestsEnabled && mockRequest; }
+#else
+inline bool RequestsAvailable() { return false; }
+#endif
+inline bool RequestOwner(uintptr_t site, uintptr_t areas, const staging5::Context& owner, int player) {
+    if (!RequestsAvailable() || !Sane(areas) || !owner.Known() ||
+        owner.site!=site || owner.object!=areas-dtg::g_areasOff) return false;
+    const auto who=dtg::Identify(site);
+    return who.slot==player && player>0 &&
+           staging5::Permit(staging5::Action::Request,owner,who.context,who.role);
+}
+inline bool RequestShape(const StickOp& op) {
+    if (op.area>=8) return false;
+    switch (op.kind) {
+    case kPlant: return !op.id && !op.steps && std::isfinite(op.x) && std::isfinite(op.z) &&
+                        std::isfinite(op.y) && std::abs(op.x)<100000 && std::abs(op.z)<100000 && std::abs(op.y)<10000;
+    case kPull: return op.id && !op.steps;
+    case kSteps: return op.id && op.steps>=-100000 && op.steps<=100000;
+    case kMode: return !op.id && op.road<=1 && !op.steps;
+    default: return false;
+    }
+}
 }  // namespace gfn

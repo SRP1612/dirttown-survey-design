@@ -39,6 +39,7 @@ struct Rig {
     bool applySelect = false;                            // a Select event moves in.selected at once (the mod does)
 
     Rig(ImVec2 display = ImVec2(1920, 1080)) {
+        in.namedSave=true; // fixture models a confirmed named save
         ImGui::CreateContext();
         ImGuiIO& io = ImGui::GetIO();
         io.IniFilename = nullptr;

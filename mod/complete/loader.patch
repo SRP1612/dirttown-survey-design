@@ -1,9 +1,16 @@
 --- a/src/mod_dirs.h
 +++ b/src/mod_dirs.h
-@@ -41,4 +41,5 @@
+@@ -14,4 +14,5 @@
+ #include <filesystem>
+ #include <string>
+ #include <vector>
++#include "survey_target.h"
+ 
+@@ -41,4 +42,6 @@
  // Steam build id ("27184849"). Read by Prepare.
  const std::string& GameId();
-+inline bool BuiltinSurvey() { return GameId() == "8bc760ee0dcf"; }
++inline bool SurveyTarget() { return GameId() == staging5::id; }
++inline bool BuiltinSurvey() { return SurveyTarget() && !staging5::Refusal(GameId(), staging5::CurrentSize()); }
  
  const std::string& GameNumber();
 --- a/src/mod_dirs.cpp
@@ -11,8 +18,8 @@
 @@ -636,4 +636,8 @@
      std::map<std::string, std::vector<std::string>> dependencies;
      for (auto& m : all) {
-+        if (BuiltinSurvey() && (m.low == "survey_design" || fs::is_regular_file(m.dir / "survey_design.dll", ec))) {
-+            Log("skip %s: Survey and Design is built into Complete", m.name.c_str());
++        if (m.low == "survey_design" || fs::is_regular_file(m.dir / "survey_design.dll", ec)) {
++            Log("skip %s: %s", m.name.c_str(), staging5::Duplicate(BuiltinSurvey()));
 +            continue;
 +        }
          fs::path toml = m.dir / "mod.toml";
@@ -20,17 +27,19 @@
 @@ -696,4 +700,5 @@
      g_dirs.clear();
      std::set<std::string> ready;
-+    if (BuiltinSurvey()) ready.insert("survey_design");
++    // Discovery precedes subscriptions. Never advertise S&D as ready here.
      while (!pending.empty()) {
          auto n = pending.size();
 --- a/src/manifest.cpp
 +++ b/src/manifest.cpp
-@@ -349,4 +349,11 @@
+@@ -349,4 +349,13 @@
      std::error_code ec;
      fs::path cache = game / "mods" / ".cache";
-+    if (mods::BuiltinSurvey()) {
-+        ml::Declare("survey_design", {"frame", "tick"});
-+        g_codeMods.push_back("Survey and Design");
++    if (mods::SurveyTarget()) {
++        if (mods::BuiltinSurvey()) {
++            ml::Declare("survey_design", {"frame", "tick"});
++            g_codeMods.push_back("Survey and Design");
++        }
 +        cfg::Declare("survey_design", "Survey and Design", {
 +#include "survey_settings.inc"
 +        });
@@ -45,47 +54,65 @@
 +#include "survey_version.h"
  #include "mod_config.h"
  #include "mod_dirs.h"
-@@ -339,6 +340,12 @@
+@@ -339,6 +340,11 @@
      }
  }
-+void StartSurvey(const MLApi*);
++bool StartSurvey(const MLApi*, bool(*)(const void*), const void*);
 +static bool g_startSurvey = false;
  static DWORD WINAPI LoadPlugins(LPVOID) {
      std::error_code ec;
-+    if (g_startSurvey) {
+-    mods::Report();
++    staging5::Worker(g_startSurvey, [] {
 +        Log("Survey and Design Complete: starting built-in survey_design");
-+        StartSurvey(ModLoaderApi(ML_API_VERSION));
-+    }
-     mods::Report();
++        return StartSurvey(ModLoaderApi(ML_API_VERSION), nullptr, nullptr);
++    }, [] { mods::Report(); });
      auto& dlls = g_dlls;
-@@ -485,4 +492,5 @@
+@@ -485,4 +491,5 @@
      g_log = _wfopen((g_game / "mods" / "modloader.log").c_str(), L"w");
      Log("Dirt Town Mod Loader %s | %s", LOADER_VERSION, kVersionMark);
 +    Log("Survey and Design Complete " SD_VERSION " | Dirt Town Mod Loader by veilednet");
      cfg::ReadOptions(g_game);
      mods::Prepare(g_game, LOADER_VERSION, Log);
-@@ -493,5 +501,5 @@
+@@ -493,5 +500,6 @@
      if (!g_over.empty()) Install();
      const auto& opt = cfg::Features();
 -    const bool runtime = !g_dlls.empty() || opt.spawner || opt.luau || opt.developer;
-+    const bool runtime = mods::BuiltinSurvey() || !g_dlls.empty() || opt.spawner || opt.luau || opt.developer;
++    if (mods::SurveyTarget() && !mods::BuiltinSurvey()) Log("S&D inactive: staging5 profile unverified");
++    const bool runtime = !g_dlls.empty() || opt.spawner || opt.luau || opt.developer;
      Log("Plan: %zu override paths, %zu native plugins, spawner %s, extended Luau %s, developer tools %s",
          g_over.size(), g_dlls.size(), opt.spawner ? "on" : "off", opt.luau ? "on" : "off", opt.developer ? "on" : "off");
-@@ -502,13 +510,15 @@
-         std::vector<std::string> plugins;
-         for (auto& p : g_dlls) plugins.push_back(kit::ModName(p.parent_path()));
+@@ -510,16 +518,21 @@
+     ml::SetSite(false, 0, 0, 0, 0);
+-    if (runtime) {
+-        g_prevFilter = SetUnhandledExceptionFilter(CrashNote);
+-        std::vector<std::string> plugins;
+-        for (auto& p : g_dlls) plugins.push_back(kit::ModName(p.parent_path()));
 -        if (!kit::PatchGame(Log, plugins) && !g_dlls.empty()) {
-+        const bool supported = kit::PatchGame(Log, plugins);
-+        g_startSurvey = supported && mods::BuiltinSurvey() && ModLoaderApi(ML_API_VERSION)->engine;
-+        if (!supported && !g_dlls.empty()) {
-             Log("Native plugins skipped on this unsupported game build.");
-             g_dlls.clear();
-         }
-     } else {
-         Log("Files and official machines only. Gameplay integration inactive.");
-         kit::MenuNote(Log);
-     }
+-            Log("Native plugins skipped on this unsupported game build.");
+-            g_dlls.clear();
+-        }
+-    } else {
+-        Log("Files and official machines only. Gameplay integration inactive.");
+-        kit::MenuNote(Log);
+-    }
 -    if (!g_dlls.empty() || mods::NeedsReport()) {
++    g_startSurvey = staging5::LoaderStart(runtime, mods::BuiltinSurvey(), [&] {
++        g_prevFilter = SetUnhandledExceptionFilter(CrashNote);
++        std::vector<std::string> plugins;
++        for (auto& p : g_dlls) plugins.push_back(kit::ModName(p.parent_path()));
++        const bool supported = kit::PatchGame(Log, plugins);
++        if (!supported && !g_dlls.empty()) {
++            Log("Native plugins skipped on this unsupported game build.");
++            g_dlls.clear();
++        }
++        return supported;
++    }, [] {
++        Log("Files and official machines only. Gameplay integration inactive.");
++        kit::MenuNote(Log);
++    }, [] {
++        const auto* api = ModLoaderApi(ML_API_VERSION);
++        return api && api->engine;
++    });
 +    if (g_startSurvey || !g_dlls.empty() || mods::NeedsReport()) {
          if (HANDLE t = CreateThread(nullptr, 0, LoadPlugins, nullptr, 0, nullptr)) CloseHandle(t);
          else Log("Could not start plugin worker");
@@ -96,8 +123,8 @@
  #include <winver.h>
 +#include "survey_version.h"
  VS_VERSION_INFO VERSIONINFO
- FILEVERSION 4,1,1,0
--PRODUCTVERSION 4,1,1,0
+ FILEVERSION 4,1,7,0
+-PRODUCTVERSION 4,1,7,0
 +PRODUCTVERSION SD_PRODUCT_VERSION
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0
@@ -106,9 +133,9 @@
              VALUE "CompanyName", "veilednet"
 -            VALUE "FileDescription", "Dirt Town Mod Loader"
 +            VALUE "FileDescription", "Survey and Design Complete with Dirt Town Mod Loader"
-             VALUE "FileVersion", "4.1.1"
+             VALUE "FileVersion", "4.1.7"
 -            VALUE "ProductName", "Dirt Town Mod Loader"
--            VALUE "ProductVersion", "4.1.1"
+-            VALUE "ProductVersion", "4.1.7"
 +            VALUE "ProductName", "Survey and Design Complete"
 +            VALUE "ProductVersion", SD_VERSION
              VALUE "OriginalFilename", "version.dll"
@@ -118,7 +145,7 @@
 @@ -7,13 +7,10 @@
  if not exist build\v4\imgui mkdir build\v4\imgui
  set IMGUI=third_party\imgui-1.92.9-docking
- set FLAGS=/nologo /O2 /MT /EHsc /std:c++20 /DNDEBUG /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /DWIN32_LEAN_AND_MEAN /DUNICODE /D_UNICODE /I%IMGUI% /DIMGUI_USER_CONFIG="\"../../src/loader_imconfig.h\""
+ set FLAGS=/nologo /Brepro /O2 /MT /EHsc /std:c++20 /DNDEBUG /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /DWIN32_LEAN_AND_MEAN /DUNICODE /D_UNICODE /I%IMGUI% /DIMGUI_USER_CONFIG="\"../../src/loader_imconfig.h\""
 -rem Dear ImGui (the game's version, drawn in the game's own context: kit_spawner.cpp); only rebuilt when missing
 -if not exist build\v4\imgui\imgui_widgets.obj (
 -  cl %FLAGS% /W1 /c /Fobuild\v4\imgui\ %IMGUI%\imgui.cpp %IMGUI%\imgui_draw.cpp %IMGUI%\imgui_tables.cpp %IMGUI%\imgui_widgets.cpp || (echo BUILD FAILED & exit /b 1)
@@ -127,8 +154,8 @@
  rc /nologo /fo build\v4\version.res src\version.rc || (echo BUILD FAILED & exit /b 1)
  ml64 /nologo /c /Fobuild\v4\kit_thunks.obj src\kit_thunks.asm || (echo BUILD FAILED & exit /b 1)
 -cl %FLAGS% /W3 /Fobuild\v4\ src\loader.cpp src\manifest.cpp src\kit.cpp src\kit_bring.cpp src\kit_light.cpp src\kit_spawner.cpp src\ml_api.cpp src\mod_config.cpp src\mod_dirs.cpp src\official.cpp src\kit_notice.cpp src\luau_bridge.cpp src\inspector.cpp /LD /Fe:build\v4\version.dll ^
--  build\v4\kit_thunks.obj build\v4\imgui\imgui.obj build\v4\imgui\imgui_draw.obj build\v4\imgui\imgui_tables.obj build\v4\imgui\imgui_widgets.obj build\v4\version.res /link /DEF:src\version.def user32.lib bcrypt.lib
+-  build\v4\kit_thunks.obj build\v4\imgui\imgui.obj build\v4\imgui\imgui_draw.obj build\v4\imgui\imgui_tables.obj build\v4\imgui\imgui_widgets.obj build\v4\version.res /link /Brepro /DEF:src\version.def user32.lib bcrypt.lib
 +cl %FLAGS% /MP6 /W3 /Fobuild\v4\ src\loader.cpp src\manifest.cpp src\kit.cpp src\kit_bring.cpp src\kit_light.cpp src\kit_spawner.cpp src\ml_api.cpp src\mod_config.cpp src\mod_dirs.cpp src\official.cpp src\kit_notice.cpp src\luau_bridge.cpp src\inspector.cpp /LD /Fe:build\v4\version.dll ^
-+  build\v4\kit_thunks.obj build\v4\imgui\imgui.obj build\v4\imgui\imgui_draw.obj build\v4\imgui\imgui_tables.obj build\v4\imgui\imgui_widgets.obj build\v4\version.res build\v4\survey_design.obj /link /DEF:src\version.def user32.lib bcrypt.lib shell32.lib ole32.lib
++  build\v4\kit_thunks.obj build\v4\imgui\imgui.obj build\v4\imgui\imgui_draw.obj build\v4\imgui\imgui_tables.obj build\v4\imgui\imgui_widgets.obj build\v4\version.res build\v4\survey_design.obj /link /Brepro /DEF:src\version.def user32.lib bcrypt.lib shell32.lib ole32.lib
  if errorlevel 1 (echo BUILD FAILED & exit /b 1)
  echo built build\v4\version.dll

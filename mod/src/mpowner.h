@@ -116,6 +116,14 @@ inline bool OnApply(void* g, const void* op) {
     return g_origApply(g, op);
 }
 
+// Keep installation outcome reporting testable without installing anything.
+inline void RecordInstall(const char* id,int d0,int d1,int a) {
+    // A missing sender path makes enforcement incomplete even when
+    // the apply callback was installed.
+    g_hookState = a && d0 && d1 ? 1 : a ? -2 : -1;
+    g_ml->Log(g_mod, "group owners: build %s, sender hooks %d %d, apply hook %d: %s", id, d0, d1, a,
+              g_hookState==1 ? "both sender paths available" : "guest edits not fully checked");
+}
 // every address checked, then the hooks in; once, when this game first hosts a session
 inline void Install() {
     if (g_hookState) return;
@@ -134,9 +142,7 @@ inline void Install() {
     const int d0 = g_ml->HookCall(g_mod, b->dispatchSite[0], b->dispatcher, (void*)&OnDispatch<0>, (void**)&g_origDispatch[0]);
     const int d1 = g_ml->HookCall(g_mod, b->dispatchSite[1], b->dispatcher, (void*)&OnDispatch<1>, (void**)&g_origDispatch[1]);
     const int a = (d0 || d1) ? g_ml->HookCall(g_mod, b->applySite, b->apply, (void*)&OnApply, (void**)&g_origApply) : 0;
-    g_hookState = a ? 1 : -1;
-    g_ml->Log(g_mod, "group owners: build %s, sender hooks %d %d, apply hook %d: %s", id, d0, d1, a,
-              a ? "guests' stick edits are checked" : "off");
+    RecordInstall(id,d0,d1,a);
 }
 
 // ---- the table, its file and the panel
@@ -157,9 +163,39 @@ inline int g_player = 0;
 inline uintptr_t g_site = 0;
 inline char g_legend[8][48] = {};
 
+// The panel, retry-on-open and the network publisher must all honour
+// the same frame-thread freeze. Keep the in-memory dirty table intact.
+inline bool requireReload=false, transferPaused=false;
+inline bool (*logWaiting)()=nullptr;
+inline bool (*frozenRules)(uintptr_t,owners::Table&)=nullptr;
+inline bool Blocked() { return transferPaused || requireReload || (logWaiting && logWaiting()); }
+struct PanelWait {
+    uintptr_t site=0;
+    int player=-1;
+    bool online=false, wanted=false;
+};
+inline PanelWait deferred;
+// Published rules and installation status are independent. A disabled
+// or stale table cannot provide evidence that a guest was checked.
+inline void PublishMasks(const owners::Table* table) {
+    if (!table) g_on=false;
+    for (int i=0;i<8;++i) g_mask[i]=table ? table->mask[i] : 0;
+    if (table) g_on=table->on;
+}
 inline void Publish() {
-    g_on = g_table.on;
-    for (int i = 0; i < 8; i++) g_mask[i] = g_table.mask[i];
+    if (!Blocked()) PublishMasks(&g_table);
+}
+inline void ReportChecks(bool host,bool changed,bool frozen) {
+    static int previous=0;
+    const int unknown=g_unknown.exchange(0);
+    const int reason=!host ? 0 : g_hookState!=1 ? 1 : frozen && !g_on ? 2 : 0;
+    if (host && g_ml->Toast && (unknown || (reason && (changed || previous!=reason))))
+        g_ml->Toast(unknown ? "Group Owners: an edit from an unknown sender was not checked." :
+            reason==1 ? "Group Owners: guest edits are not checked reliably on this build." :
+                        "Group Owners: rules unavailable. Guest edits are not checked.");
+    if (unknown || (reason && (changed || previous!=reason)))
+        g_ml->Log(g_mod,"group owners: unchecked edits possible, status %d, unknown senders %d",reason,unknown);
+    previous=reason;
 }
 inline std::wstring Wide(const std::string& s) {
     std::wstring w;
@@ -193,6 +229,7 @@ inline bool WriteText(const std::string& path, const std::string& text) {
 }
 // the host's own file; a guest: the newest *_owners.txt in its import folder (the host's copy)
 inline void Load() {
+    if (Blocked()) return;
     std::string path;
     const bool own = g_host || !g_online;
     if (own) {
@@ -239,6 +276,7 @@ inline void Load() {
     if (g_host || !g_online) Publish();
 }
 inline bool Save() {
+    if (Blocked()) return false;
     // The rules on disk were never read. Do not write defaults over them or into another save.
     if (g_unread && g_from.empty()) return false;
     Publish();
@@ -277,6 +315,7 @@ inline bool GuestSnapshot() {
 // May this guest edit a colour, as far as the known rules say? Limits guessed from a damaged copy give way to the
 // host's live rules, which are exact.
 inline bool GuestMayEdit(int colour, int player) {
+    if (transferPaused) return false;
     if (HasLiveRules() && !owners::Allowed(g_remote, colour, player)) return false;
     if (!GuestSnapshot() || (HasLiveRules() && (g_unread || !g_err.empty()))) return true;
     return owners::Allowed(g_table, colour, player);
@@ -289,9 +328,10 @@ inline const char* Legend(int i) {
     snprintf(g_legend[i], sizeof g_legend[i], "%s%s", g_host || HasLiveRules() ? "" : "snapshot ", owners::Describe(table.mask[i]).c_str());
     return g_legend[i];
 }
-inline bool PanelOpen() { return g_open; }
+inline bool PanelOpen() { return g_open && !Blocked(); }
 
 inline void Panel() {
+    if (Blocked()) return;
     using namespace paper;
     const float k = S();
     ImGuiIO& io = ImGui::GetIO();
@@ -394,19 +434,50 @@ inline void Frame(const MLApi* ml, const char* mod, uintptr_t site, bool key) {
     const bool host = online && p == 0;
     // A guest's number can settle after joining or change on reconnect without a site or role change.
     const int player = !online ? 0 : (p < 0 || p > owners::kMaxPlayer ? -1 : p);
-    const bool changed = online != g_online || host != g_host || site != g_site;
+    // Observe session changes even when we cannot touch this save's
+    // rules. Suspend the panel and remember toggles only for this player.
+    const bool same=site && deferred.site==site && deferred.online==online && deferred.player==player;
+    static bool refresh=false;
+    const bool changed = online!=g_online || host!=g_host || site!=g_site;
+    if (Blocked()) {
+        bool want=same ? deferred.wanted :
+            g_open && g_site==site && g_online==online && g_player==player;
+        if (key) want=!want;
+        if ((key || g_open) && ml->Toast) ml->Toast(requireReload ?
+            "Group Owners paused. Reload this save to read its local settings." :
+            "Group Owners paused until the save is confirmed.");
+        deferred={site,player,online,want};
+        const bool entering=!refresh || changed;
+        refresh=true;
+        g_open=false;
+        g_online=online; g_host=host; g_site=site; g_player=player;
+        // No writes, fallback, panel edits or installation during a freeze.
+        // The dirty editing table is independent of the current Host masks.
+        owners::Table active;
+        if (!host || !site) PublishMasks(nullptr);
+        else if (transferPaused || requireReload)
+            PublishMasks(frozenRules && frozenRules(site,active) ? &active : nullptr);
+        else if (changed) PublishMasks(nullptr);
+        ReportChecks(host,entering,true);
+        return;
+    }
+    if (same && deferred.wanted && !g_open) key=!key;
+    deferred={};
+    const bool resumed=refresh;
+    refresh=false;
     static ULONGLONG retryAt = 0;
-    if (changed) {
+    if (changed || resumed) {
         retryAt = 0;                                       // a new visit or role gets its own notice
         if (site != g_site) g_unsavedFile.clear();         // another visit reads its own file
         g_online = online; g_host = host; g_site = site;
-        if (online) Load();                                // single player: nothing read until the panel opens
+        if (online && (changed || !host || g_unsavedFile.empty() || !g_paths.file || g_file!=g_paths.file())) Load();
+        else if (online && host) Publish();                // same loaded file, including unsaved rules
         else if (g_unsavedFile.empty()) { g_table = owners::Table(); g_file.clear(); g_from.clear(); g_err.clear(); g_unread = false; }
-        if (!host) { g_on = false; }                       // only the host's game checks
+        if (!host) PublishMasks(nullptr);
     }
     if (changed || player != g_player) {
         g_player = player;
-        if (host) ml->Log(mod, "group owners: in a session as the host, player 0, checking %s", g_table.on ? "on" : "off");
+        if (host) ml->Log(mod, "group owners: Host requested limits %s", g_table.on ? "on" : "off");
         else if (online && player >= 0) ml->Log(mod, "group owners: in a session as player %d, %s", player,
             GuestSnapshot() ? "imported snapshot" : "host permissions unknown");
     }
@@ -429,6 +500,7 @@ inline void Frame(const MLApi* ml, const char* mod, uintptr_t site, bool key) {
     }
     if (!g_unread) retryAt = 0;
     if (host && g_table.on && g_hookState == 0) Install();
+    ReportChecks(host,changed || resumed,false);
     std::vector<Refusal> r;
     AcquireSRWLockExclusive(&g_rlk); r.swap(g_refused); ReleaseSRWLockExclusive(&g_rlk);
     static ULONGLONG lastNote = 0;
@@ -441,10 +513,6 @@ inline void Frame(const MLApi* ml, const char* mod, uintptr_t site, bool key) {
                      owners::Describe(g_table.mask[x.area & 7]).c_str());
             ml->Toast(t); lastNote = GetTickCount64();
         }
-    }
-    if (const int u = g_unknown.exchange(0)) {
-        static bool told = false;
-        if (!told) { ml->Log(mod, "group owners: %d stick edit(s) let through: the sender was not known (another mod on the same call?)", u); told = true; }
     }
     if (key) { g_open = !g_open; if (g_open) Load(); }
     if (!g_open) return;

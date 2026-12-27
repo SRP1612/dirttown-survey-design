@@ -1,6 +1,7 @@
 ﻿// Independent controller replay. Fake machine, no native grade functions.
 #define NOMINMAX
 #include <windows.h>
+#include "public_fixture.h"
 static ULONGLONG fixtureClock = 10000;
 static ULONGLONG FixtureTickCount() { return fixtureClock; }
 #define GetTickCount64 FixtureTickCount
@@ -155,15 +156,16 @@ static void DirectPadReplay() {
     assert(trial::Target(run,1,1,&y) && !trial::Target(run,8,8,&y));
 }
 static void StockBucketReplay() {
+    fixture::Profile caseInput;
     using namespace contour;
     std::array<uint8_t,0x1080> carrier{}, bucket{};
     std::array<uintptr_t,90> table{};
-    table[0x268/8]=uintptr_t(&Pose);
+    table[0x268/8]=uintptr_t(&fixture::WrongSlot); table[0x278/8]=uintptr_t(&Pose);
     uintptr_t m=uintptr_t(carrier.data()), tool=uintptr_t(bucket.data()), vt=uintptr_t(table.data()), iface=tool+0x1058;
     memcpy(carrier.data(),&vt,sizeof vt);
     memcpy(carrier.data()+0x1060,&iface,sizeof iface);
     memcpy(bucket.data()+0x1050,&m,sizeof m);
-    carrier[0xCA4]=2;
+    carrier[0xCD4]=2;
     auto before=carrier;
     edge={100,11.336,200,0,0,0,1,0,1.397f};
     auto road=trial::Surface(trial::Alignment(trial::Road(edge,90,10)));
@@ -329,9 +331,9 @@ static void StockBucketReplay() {
     carrier=before;
     s=arm(); bucket[0x1050]^=1; drive(-1); assert(s->stopped==Stop::Pose && seen.boom==-1);
     bucket[0x1050]^=1;
-    s=arm(); carrier[0xCA4]=0; drive(-1); assert(s->stopped==Stop::Seat && seen.boom==-1);
+    s=arm(); carrier[0xCD4]=0; drive(-1); assert(s->stopped==Stop::Seat && seen.boom==-1);
     carrier=before;
-    s=arm(); carrier[0x5BC]=1; drive(-1); assert(s->stopped==Stop::Native && seen.boom==-1);
+    s=arm(); carrier[0x5EC]=1; drive(-1); assert(s->stopped==Stop::Native && seen.boom==-1);
     carrier=before;
     s=arm(); s->Cancel(Stop::Pause); drive(-1); assert(seen.boom==-1);
     s=arm(); for (unsigned i=0;i<kTimeoutTicks;++i) s->Tick();
@@ -368,8 +370,8 @@ static void D6XEProbeReplay() {
     site[0x11BE8/8]=uintptr_t(&mount);
     tool.back()=m;
     auto& count=site[0x11BF0/8];
-    auto& hold=machine[0x5BC];
-    auto& seat=machine[0xCA4];
+    auto& hold=machine[0x5EC];
+    auto& seat=machine[0xCD4];
     uintptr_t lua[4]{},global[210]{},context[9]{},input[2]{};
     uint8_t commands[240]{};
     lua[3]=uintptr_t(global);global[0x668/8]=uintptr_t(context);
@@ -518,6 +520,7 @@ static void D6XEProbeReplay() {
 // Valley R10, K11 Giant on a 9.14 m road. The first pose has one tip
 // 2.039 m beyond the shoulder. The second is fully inside the bend.
 static void TimberRoadReplay() {
+    fixture::Profile caseInput;
     stake::Feature road,pad;
     road.pts={{381.235014,200.997770,30.380451},{393.747709,200.997770,30.074059},
               {400.345312,190.760111,31.416525},{400.345312,166.872239,31.723232},
@@ -556,16 +559,17 @@ static void TimberRoadReplay() {
 // refresh, its hold command and the clearing of the flag are simulated here.
 static uintptr_t toggledSite;
 static std::array<uint8_t,0x1D00> shared;
-static int FakeToggle(uintptr_t site) { toggledSite=site; shared[0x5BC]=!shared[0x5BC]; return 0; }
+static int FakeToggle(uintptr_t site) { toggledSite=site; shared[0x5EC]=!shared[0x5EC]; return 0; }
 static void SharedHoldReplay() {
+    fixture::Profile caseInput;
     using namespace contour;
     shared.fill(0);
     std::array<uintptr_t,90> table{};
-    table[0x268/8]=table[0x278/8]=uintptr_t(&Pose);
+    table[0x268/8]=uintptr_t(&fixture::WrongSlot); table[0x278/8]=uintptr_t(&Pose);
     const auto m=uintptr_t(shared.data());
     const auto vt=uintptr_t(table.data());
     memcpy(shared.data(),&vt,sizeof vt);
-    shared[0xCA4]=2;
+    shared[0xCD4]=2;
     auto put=[&](size_t at,float v) { memcpy(shared.data()+at,&v,sizeof v); };
     const trial::Edge on{100,10.05,200,0,0,0,1,0,4};
     trial::Edge off=on; off.z+=20;
@@ -576,8 +580,8 @@ static void SharedHoldReplay() {
     hydraulics=Original;
     std::shared_ptr<Session> s;
     // The game's surface, read as a plane through the grading edge.
-    auto surface=[&](double y,float gz=0,float offset=0) { put(0x5C0,float(y)); put(0x5D4,gz); put(0x5D8,offset); };
-    auto hold=[&](bool v) { shared[0x5BC]=v; };
+    auto surface=[&](double y,float gz=0,float offset=0) { put(0x5F0,float(y)); put(0x604,gz); put(0x608,offset); };
+    auto hold=[&](bool v) { shared[0x5EC]=v; };
     auto levers=[&](float lift,float tilt) { put(0x1CE8,lift); put(0x1CEC,tilt); };
     auto arm=[&](bool held) {
         blockedHold=0; holdHandover=.15f; hold(held); levers(0,0); edge=on; surface(10);
@@ -617,7 +621,7 @@ static void SharedHoldReplay() {
     // The same lever input with the game surface out of reach moves the blade by hand only.
     arm(true); surface(9); levers(.2f,0); step();
     assert(s->stopped==Stop::Manual && blockedHold==m && liftOut==.2f && tiltOut==0);
-    arm(true); shared[0xCCC]=1; step(); assert(s->stopped==Stop::Manual); shared[0xCCC]=0;
+    arm(true); shared[0xCFC]=1; step(); assert(s->stopped==Stop::Manual); shared[0xCFC]=0;
 
     // Off the road, within reach. S&D stays armed far beyond the coverage wait.
     arm(true); step(); leave();
@@ -661,7 +665,7 @@ static void SharedHoldReplay() {
     // The game's grade offset moves its surface.
     arm(true); step(); surface(9.5,0,.5f); leave(); assert(native());
     arm(true); step(); surface(10,0,.5f); leave(); assert(idle() && blockedHold==m);
-    put(0x5C0,NAN); blockedHold=0; step(); assert(blockedHold==m && idle());
+    put(0x5F0,NAN); blockedHold=0; step(); assert(blockedHold==m && idle());
     // Off never hands over, however close.
     arm(true); holdHandover=0; step(); surface(10.05); leave(); assert(idle() && blockedHold==m);
 
@@ -682,7 +686,7 @@ static void SharedHoldReplay() {
     for (double y:{9.,10.25}) { arm(true); step(); surface(y); turnOff(); assert(refused()); }
     levers(.4f,0); Drive(m,.8f,.7f,-.3f,-.6f,.5f,.02f); assert(liftOut==.4f && tiltOut==0); // only the hand moves it
     arm(true); step(); surface(10,.12f); turnOff(); assert(refused());     // one tip out of reach
-    arm(true); step(); put(0x5C0,NAN); turnOff(); assert(refused());
+    arm(true); step(); put(0x5F0,NAN); turnOff(); assert(refused());
     arm(true); holdHandover=0; surface(10.05); step(); turnOff(); assert(refused());
     arm(true); step(); leave(); surface(9); holdHandover=0; turnOff(); assert(kept() && s->handovers==1); // already its blade
     arm(true); step(); surface(9); edge=off; step(); assert(s->blade==Blade::Idle); turnOff(); assert(refused());
@@ -697,18 +701,18 @@ static void SharedHoldReplay() {
     arm(true); step(); leave();
     PauseGuard pause; pause.Frame(1000,true,true); step(); assert(s->stopped==Stop::Pause && native());
     arm(true); surface(9); step(); s->Cancel(Stop::Seat); step(); assert(native() && !blockedHold); // left to the game
-    arm(true); shared[0xCA4]=0; step(); assert(s->stopped==Stop::Seat); shared[0xCA4]=2;
+    arm(true); shared[0xCD4]=0; step(); assert(s->stopped==Stop::Seat); shared[0xCD4]=2;
 
     // The grade offset is part of the target. A pass replaces it. Neither is added twice.
     auto raised=std::make_shared<trial::Run>(*target); raised->workingOffset=.3;
     for (bool pass:{false,true}) {
-        arm(true); put(0x5D8,.3f);
+        arm(true); put(0x608,.3f);
         if (pass) raised->workingOffset=1.5;
         s=std::make_shared<Session>(raised,Driver::Dozer,GetTickCount64(),Mode::Full,4.f);
         s->sharesHold=true; s->onPass=pass; s->gameOffset=pass ? 0 : .3; active.store(s);
         edge.y=10.05+raised->workingOffset;
         step(); assert(tracks());
-        put(0x5D8,.6f); step(); assert(tracks()); // locked until rearmed
+        put(0x608,.6f); step(); assert(tracks()); // locked until rearmed
     }
 
     // DT-0442. Astride a crown, Hold Grade returns the blade on the line S&D follows there, where the
@@ -765,6 +769,7 @@ static void SharedHoldReplay() {
 }
 
 int main() {
+    fixture::Profile publicInput;
     DirectPadReplay();
     CrownReplay();
     SharedHoldReplay();
@@ -773,10 +778,10 @@ int main() {
     using namespace contour;
     std::array<uint8_t,0xD00> vehicle{}, other{};
     std::array<uintptr_t,90> table{};
-    table[0x268/8]=uintptr_t(&Pose);
+    table[0x268/8]=uintptr_t(&fixture::WrongSlot); table[0x278/8]=uintptr_t(&Pose);
     auto p=uintptr_t(table.data());
     memcpy(vehicle.data(),&p,sizeof p);
-    vehicle[0xCA4]=2;
+    vehicle[0xCD4]=2;
     const auto m=uintptr_t(vehicle.data());
     // The mounted tool belongs to the exact carrier, even on duplicate machines.
     std::vector<uintptr_t> site(0x11bf0/8+1),tool(0x1050/8+1),second(tool);
@@ -789,9 +794,9 @@ int main() {
     second.back()=m;assert(!lookup());
     site.back()=4097;assert(!lookup());
     // A fixed native colour and a 2 m native offset must not affect S&D.
-    vehicle[0x5DC]=6;
+    vehicle[0x60C]=6;
     float offset=2;
-    memcpy(vehicle.data()+0x5D8,&offset,sizeof offset);
+    memcpy(vehicle.data()+0x608,&offset,sizeof offset);
     const auto before=vehicle;
     edge={100,10.05,200,0,0,0,1,0,4};
     auto road=trial::Surface(trial::Alignment(trial::Road(edge,90,10)));
@@ -854,17 +859,17 @@ int main() {
     drive(m);
     assert(!liftOut && !tiltOut);
     arm();
-    vehicle[0xCCC]=1;
+    vehicle[0xCFC]=1;
     drive(m);
     assert(active.load()->stopped==Stop::Manual && !liftOut && active.load()->floatState==1);
-    vehicle[0xCCC]=0;
+    vehicle[0xCFC]=0;
     arm();
-    vehicle[0x5BC]=1;
+    vehicle[0x5EC]=1;
     drive(m,.65f,-.3f);
     assert(active.load()->stopped==Stop::Native && liftOut==.65f && tiltOut==-.3f);
     Clear();
-    assert(vehicle[0x5BC]==1);
-    vehicle[0x5BC]=0;
+    assert(vehicle[0x5EC]==1);
+    vehicle[0x5EC]=0;
     arm();
     const auto banked=edge;
     edge.z+=2.65;
@@ -915,10 +920,10 @@ int main() {
         assert(active.load()->coverageDeadlineMs && !liftOut && !tiltOut);
     };
     loseCentre();
-    vehicle[0x5BC]=1;
+    vehicle[0x5EC]=1;
     drive(m,.32f,.28f);
     assert(active.load()->stopped==Stop::Native && liftOut==.32f && tiltOut==.28f);
-    vehicle[0x5BC]=0;
+    vehicle[0x5EC]=0;
     loseCentre();
     drive(m,0,.12f);
     assert(active.load()->stopped==Stop::Manual && tiltOut==.12f);
@@ -1149,10 +1154,10 @@ int main() {
     Error(lua,5); assert(result==5);
     Cross(lua,4); assert(result==4);
     arm(Driver::Script);
-    vehicle[0x5BC]=1;
+    vehicle[0x5EC]=1;
     Error(lua,2.5); assert(result==2.5 && active.load()->stopped==Stop::Native);
     Clear();
-    vehicle[0x5BC]=0;
+    vehicle[0x5EC]=0;
     auto height = std::make_shared<Session>(target,Driver::Script,GetTickCount64(),Mode::Elevation,4.f);
     active.store(height);
     Engaged(lua,0); assert(flag);
@@ -1318,9 +1323,9 @@ int main() {
     assert(stalled->stopped==Stop::Timeout);
     auto native=std::make_shared<Session>(project,Driver::Script,GetTickCount64(),Mode::Elevation,4.f,Boom::Lift);
     active.store(native);
-    vehicle[0x5BC]=1;
+    vehicle[0x5EC]=1;
     Lever(lua,-1); assert(result==-1 && native->stopped==Stop::Native);
-    vehicle[0x5BC]=0;
+    vehicle[0x5EC]=0;
     auto guide = std::make_shared<Session>(target,Driver::Guidance,GetTickCount64(),Mode::Guidance,4.f);
     active.store(guide);
     Demand demand;

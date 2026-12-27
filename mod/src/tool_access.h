@@ -8,11 +8,14 @@ struct ToolAccess {
     bool multiplayer;
     int player; // 0 host, positive guest, negative while joining
     bool followingHost;
+    bool named;
+    constexpr ToolAccess(bool online, int slot, bool viewing, bool namedSave)
+        : multiplayer(online), player(slot), followingHost(viewing), named(namedSave) {}
 
-    bool EditGameStakes() const { return !followingHost && (!multiplayer || player == 0); }
-    bool RequestStakes() const { return kGuestStakeRequests && multiplayer && player > 0 && !followingHost; }
+    bool EditGameStakes() const { return named && !followingHost && (!multiplayer || player == 0); }
+    bool RequestStakes() const { return named && kGuestStakeRequests && multiplayer && player > 0 && !followingHost; }
     bool EditPoints(bool independent) const { return independent || EditGameStakes() || RequestStakes(); }
-    bool LocalColours() const { return multiplayer && player > 0; }
-    bool StartTracking() const { return !multiplayer && !followingHost; }
+    bool LocalColours() const { return named && multiplayer && player > 0; }
+    bool StartTracking() const { return named && !multiplayer && !followingHost; }
     static constexpr const char* hostHint = "Editing needs an active player slot and a local design.";
 };

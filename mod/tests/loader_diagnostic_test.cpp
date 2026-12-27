@@ -13,7 +13,7 @@ int main() {
     api.MachineName=[](uintptr_t,char* s,int n){return snprintf(s,n,"%s",toolName);};
     dtg::g_ml=&api;
     dtg::g_b=&dtg::kPublic;
-    dtg::g_machShift=0x30;
+    dtg::g_machShift=0x30; dtg::capabilities.edge=true;
     assert(!Layout()); // no game image
     std::vector<uint8_t> site(0x16400),arm(0x1400),bucket(0x1060),inputs(2*0xe4);
     auto put=[](auto& buf,size_t offset,auto value){memcpy(buf.data()+offset,&value,sizeof value);};

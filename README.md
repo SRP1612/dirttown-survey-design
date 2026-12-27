@@ -1,5 +1,7 @@
 # Survey and Design for Dirt Town
 
+> **Private staging5 safety checkpoint. S&D is inactive in all editions.** Complete can still load other plugins, use its own configuration, install loader hooks and show its menu note. Default F10 integration belongs to the loader. Complete suppresses external S&D copies even when the built-in is unavailable. This source is for offline checks only. The release and installation text below describes the earlier release.
+
 **Every work site needs STD.** Find **Survey To Design** on Nexus and **Survey and Design** in Dirt Town. Fit a haul road around the yard, check whether your truck can make the turn and see how much fill the low corner needs. After a pass, refresh Quantities to find the work that’s left.
 
 [Getting Started](https://srp1612.github.io/dirttown-survey-design/quick-start.html) · [Illustrated guide](docs/GUIDE.md) · [简体中文入门指南（部分译本）](https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.zh-CN.md) · [Website](https://srp1612.github.io/dirttown-survey-design/) · [Keys](docs/KEYS.md) · [Changes](CHANGELOG.md) · [Discord](https://discord.gg/euJyEn5FG)

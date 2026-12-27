@@ -338,6 +338,7 @@ inline l10n::Line PlayerNotice(const char* text, ImFont* face) {
     return {caption.text, caption.font};
 }
 
+inline constexpr const char* kSaveFirst = "Save the game first to edit game stakes or start tracking.";
 inline constexpr const char* kCoopTracking =
     "S&D tracking is solo only. Use Dirt Town's Hold Grade on game stakes. For banked roads, select the host's baked pad colour.";
 inline constexpr const char* kCoopBank =
@@ -523,7 +524,13 @@ struct MapInput {
     std::string syncStatus, syncQuantities;
     SyncChecks syncChecks;
     bool followingHost = false;
-    ToolAccess Access() const { return {isMultiplayer, syncPlayer, followingHost}; }
+    bool namedSave = false;
+    void SetAccess(ToolAccess access, bool sourceAvailable) {
+        isMultiplayer=access.multiplayer; syncPlayer=access.player;
+        followingHost=access.followingHost; namedSave=access.named;
+        canSwitchSource=sourceAvailable && !access.multiplayer;
+    }
+    ToolAccess Access() const { return {isMultiplayer, syncPlayer, followingHost, namedSave}; }
     bool canSwitchSource = false, fromSticks = true;
     const char* projectWarning = nullptr;
     unsigned manualPaths = 0;                            // bitmask of road colours using roadpath.h manual topology
@@ -6156,7 +6163,7 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
     if (commands::Hit("selection tracking", BarTool("Tracking##btfc", in.followCurvesOn, full, &used))) st.events.push_back(MapEvent{MapEvent::ToggleFollowCurves});
     ImGui::EndDisabled();
     if (in.followCurvesOn) Tip("Stop S&D tracking.", true);
-    else if (!in.Access().StartTracking()) Tip(kCoopTracking, true);
+    else if (!in.Access().StartTracking()) Tip(!in.namedSave && !in.isMultiplayer ? kSaveFirst : kCoopTracking, true);
     else shortcutTip(l10n::UiHintStartOrStopSDTracking, {KeyHint(in, "follow curves")});
     if (in.independent && in.drawPassControls) {
         if (commands::Hit("selection dig passes", BarTool("Passes##btpasses", ImGui::IsPopupOpen("Dig passes"), full, &used))) ImGui::OpenPopup("Dig passes");
@@ -7218,12 +7225,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         }
                         const char* block=RoadBakeBlock(*element,in.project,in.settings.roadCurves);
                         if (commands::Hit("element bake", item(element->pad ? "Bake entire pad to game stakes" : "Bake roadway to game pad",
-                                 !block && !lk && in.canSwitchSource && in.fromSticks))) {
+                                 !block && !lk && in.namedSave && in.canSwitchSource && in.fromSticks))) {
                             st.events.push_back(editElement(MapEvent::PreviewGameBake));
                             closeElementsForBake=true;
                         }
                         if (block) Tip(block);
                         else if (lk) Tip("Unlock the element before baking.");
+                        else if (!in.namedSave && !in.isMultiplayer) Tip(kSaveFirst);
                         else if (!in.canSwitchSource) Tip("Copying S&D elements to game stakes needs solo play.");
                         else if (!in.fromSticks) Tip("Choose Game stakes as your configured design source.");
                         if (ImGui::BeginMenu(l10n::Display("Display colour", true).get(),st.edit && !lk)) {
@@ -7513,7 +7521,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             ImGui::BeginDisabled(guestStakes || !pen.draft.empty());
             if (commands::Hit("map edit", LocalBar("Edit", l10n::MapEdit, st.edit || pen.kind, full, &used)) && !st.edit) { pen.returnToEdit = false; PenEnd(pen); st.edit = true; }
             ImGui::EndDisabled();
-            if (!in.independent && in.Access().RequestStakes())
+            if (!in.independent && !in.namedSave && !in.isMultiplayer) Tip(kSaveFirst,true);
+            else if (!in.independent && in.Access().RequestStakes())
                 Tip("Game stake requests go to the host. Allow room for a replacement when moving. Road settings stay local.", true);
             else if (in.followingHost && ToolAccess::kGuestStakeRequests)
                 Tip("Turn off Auto sync and close the shared design to edit Game stakes.", true);
@@ -8869,7 +8878,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             Rule();
             const auto& copy = *st.gameBake;
             const int colour = copy.guestBake ? copy.guestColour : in.padDestination;
-            const bool ready = copy.guestBake ? in.guestBake && in.fromSticks && colour >= 0 && colour < 8 : (copy.nativeBake ? in.Access().EditGameStakes() : in.canSwitchSource)
+            const bool ready = copy.guestBake ? in.guestBake && in.fromSticks && colour >= 0 && colour < 8 : (copy.nativeBake ? in.Access().EditGameStakes() : (in.namedSave && in.canSwitchSource))
                 && in.fromSticks && colour >= 0 && colour < 8 && (!copy.autoDivide || !copy.parts.empty());
             if (ready && !copy.parts.empty() && colour!=copy.parts.front().colour) {
                 ImGui::TextWrapped("%s", l10n::Display("Empty colours changed. Cancel and preview again.").get());
@@ -10775,6 +10784,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     const bool guest = !in.Access().EditGameStakes();
                     const char* block = in.independent ? RoadBakeBlock(road, in.project, in.settings.roadCurves) : nullptr;
                     if (!block && !in.fromSticks) block = "Choose Game stakes as your configured design source to plant.";
+                    if (!block && in.independent && !in.namedSave && !in.isMultiplayer) block=kSaveFirst;
                     if (!block && in.independent && !in.canSwitchSource) block = "Copying S&D elements to game stakes needs solo play.";
                     if (!block && st.gameBake) block = "Confirm or cancel the current preview first.";
                     if (!block && st.pen.kind) block = "Finish or cancel drawing first.";

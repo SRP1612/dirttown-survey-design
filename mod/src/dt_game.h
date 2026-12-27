@@ -18,12 +18,15 @@
 #pragma once
 #include <windows.h>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include "modloader.h"
+#include "staging5_guard.h"
+#include "owners.h"
 
 namespace dtg {
 // Per build, from the loader's tables. id + exe size: src/kit.cpp:597-648 (the loader requires both to match,
@@ -38,6 +41,9 @@ struct Build {
 };
 inline constexpr Build kPublic{"8bc760ee0dcf", 34397464, 0xD19D00, "c5e057db448b81202c0000", 0x1BE02F0, 0x1190,
                                0x15760, 0x15B5C, 0x15C14, 0x15690};
+inline constexpr Build kStaging5{staging5::id, staging5::fileSize, staging5::ground, staging5::groundBytes,
+                                 staging5::rotation, staging5::heading, staging5::machines, staging5::seat,
+                                 staging5::player, staging5::walkers};
 using GroundFn = float (*)(uintptr_t site, float x, float z);   // kit_bring.cpp:367
 using RotFn = float* (*)(float* out, uintptr_t m);              // kit_bring.cpp:57: out = quaternion (x, y, z, w)
 inline const MLApi* g_ml = nullptr;
@@ -49,11 +55,18 @@ inline GroundFn g_ground = nullptr;
 inline RotFn g_rot = nullptr;
 inline uintptr_t g_autosaveHz = 0;      // address of the simulation rate used by the verified autosave check
 inline bool g_grid = false;              // DtMapRect verified (5c25, 25c7, 6b14)
-inline uint32_t g_gridOff = 0x3990;      // site + this: terrain grid (5c25/25c7 0x3990, 6b14 0x39F0)
+inline uint32_t g_gridOff = 0;      // site + this: terrain grid (5c25/25c7 0x3990, 6b14 0x39F0)
 inline uint32_t g_gridShift = 0;         // grid fields +0x18 on 25c7 (ground routine reads grid+0xC4 for the cell, not +0xAC)
-inline uint32_t g_renderCam = 0x35BA0;   // site + this: the render camera (5c25 0x35BA0, 25c7 0x34EC0, 6b14 0x356A0)
-inline uint32_t g_areasOff = 0x1610;     // stick object g -> areas offset (5c25/25c7 0x1610, 6b14 0x1650)
-inline uint32_t g_machShift = 0;         // machine grade-hold fields shift from 25c7 (6b14: +0x30)
+inline uint32_t g_renderCam = 0, g_areasOff = 0, g_machShift = UINT32_MAX;
+inline staging5::Capabilities capabilities{};
+// No staging5 native implementation. Legacy operations are explicitly public-only.
+inline bool ReadAreas() { return g_b == &kPublic && capabilities.stakeRead && g_areasOff; }
+inline bool CameraReady() { return g_b == &kPublic && capabilities.camera && g_renderCam; }
+inline bool EdgeReady() { return g_b == &kPublic && capabilities.edge && g_machShift != UINT32_MAX; }
+inline uintptr_t tickSite{};
+inline staging5::Context bound; // captured once at a confirmed load, never inferred from log text
+inline staging5::Role Authority(uintptr_t site);
+inline bool WriteAreas(uintptr_t areas, bool share = false);
 
 // kit_bring.cpp:163-170: the bytes at rva are `hex`
 inline bool Is(uint32_t rva, const char* hex) {
@@ -73,7 +86,7 @@ template <class T> inline bool Rd(uintptr_t a, T* v) {
 inline uint64_t MachineCount(uintptr_t s) {
     uintptr_t b = 0, e = 0;
     if (!s || !g_b || !Rd(s + g_b->mach, &b) || !Rd(s + g_b->mach + 8, &e) || !b) return 0;
-    const uint64_t count = g_b == &kPublic ? e : (e >= b ? (e-b)/8 : 0);
+    const uint64_t count = (g_b == &kPublic || g_b == &kStaging5) ? e : (e >= b ? (e-b)/8 : 0);
     return count > 4096 ? 0 : count;
 }
 inline uintptr_t MachineAt(uintptr_t s, int64_t n) {
@@ -187,6 +200,7 @@ namespace dtg {
 inline bool g_gameCam = false;                     // set by DtGameInit when the 5c25 bytes match
 inline bool g_gameCamUsed = false;                 // the last DtCamera read the render camera (not the search's fallback)
 inline bool GameCam(uintptr_t site, DtCam* c) {
+    if (!CameraReady() || !site || !c) return false;
     double e[4]; float a[6];
     __try { memcpy(e, (void*)(site + g_renderCam), 32); memcpy(a, (void*)(site + g_renderCam + 0x20), 24); }
     __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
@@ -202,41 +216,94 @@ inline bool GameCam(uintptr_t site, DtCam* c) {
 }
 }  // namespace dtg
 
-inline bool DtGameInit(const MLApi* ml, const char* mod) {
+namespace dtg {
+struct Identity {
+    staging5::Role role = staging5::Role::Unknown;
+    int slot = -1;
+    staging5::Context context{};
+};
+// Inspect an independently supplied candidate without making it the active
+// binding. Only Identify below grants access to the current bound context.
+inline Identity InspectIdentity(uintptr_t site, const staging5::Context& expected, bool forProject) {
+    using namespace staging5;
+    const auto active = ConfirmedContext();
+    if (!capabilities.session || !site || site != tickSite || !(forProject ? active.Loaded() : active.Known()) ||
+        active.site != site || active != expected) return {};
+#if defined(SD_N1_TEST_INPUTS)
+    if (g_b != &kPublic) return {};
+    const auto evidence=staging5::fixture::Evidence(site);
+#else
+    if (g_b != &kStaging5 || !g_ml || g_ml->version < 5 || !g_ml->Session) return {};
+    Session evidence{};
+    evidence.site = site;
+    evidence.tickSite = tickSite;
+    evidence.confirmed = true;
+    // SDK v5 has no independent scan-success bit. Never infer it from slot 0.
+    evidence.scanned = false;
+    uint8_t flag = 0;
+    evidence.onlineRead = Rd(site+online,&flag);
+    evidence.online = flag;
+    evidence.playerRead = Rd(site+player,&evidence.player);
+    evidence.sdkOnline = g_ml->Session(&evidence.sdkPlayer);
+    evidence.sdkRead = true;
+#endif
+    const auto role=Resolve(evidence);
+    if (role==Role::Unknown || (!active.Known() && role!=Role::Solo) || evidence.player>owners::kMaxPlayer ||
+        site!=tickSite || active!=expected || ConfirmedContext()!=active) return {};
+    return {role,evidence.player,active};
+}
+// A transient read failure denies actions without discarding the binding.
+// Workers observe the same pause until the frame validates the saved cursor.
+inline std::atomic<bool> logPaused{false};
+inline Identity Identify(uintptr_t site, bool forProject = false) {
+    if (logPaused.load()) return {};
+    return InspectIdentity(site,bound,forProject);
+}
+inline staging5::Role Authority(uintptr_t site) { return Identify(site).role; }
+inline bool CanWrite(uintptr_t areas, bool share, const staging5::Context& owner,
+                     const staging5::Context& now, staging5::Role role) {
+    if (!ReadAreas() || !capabilities.stakeWrite || (share && !capabilities.share) || areas <= g_areasOff) return false;
+    return now.object == areas-g_areasOff &&
+        staging5::Permit(share ? staging5::Action::Share : staging5::Action::Edit, owner, now, role);
+}
+inline bool WriteAreas(uintptr_t areas, bool share) {
+    const auto role = Authority(bound.site);
+    return CanWrite(areas,share,bound,staging5::ConfirmedContext(),role);
+}
+} // namespace dtg
+
+inline bool DtGameInit(const MLApi* ml, const char* mod, staging5::Edition edition = staging5::Edition::Plugin) {
     using namespace dtg;
     g_autosaveHz = 0;
+    capabilities = {};
+    bound = {};
+    tickSite = g_renderCam = g_areasOff = g_gridOff = g_gridShift = 0;
+    g_machShift = UINT32_MAX;
+    g_camOff = 0; g_gameCamUsed = false;
     g_b = nullptr; g_ground = nullptr; g_rot = nullptr; g_grid = g_gameCam = false;
+    g_ib = nullptr;
     g_ml = ml; g_mod = mod ? mod : "";
     if (!ml) return false;
     if (ml->version < 3) { ml->Log(g_mod, "dt_game: loader API %d has no game_id (needs 3): no ground height", ml->version); return false; }
-    g_ib = ml->game;
     const char* id = ml->game_id ? ml->game_id : "";
-    // the exe's size, as kit.cpp:743-748 checks it next to the id
-    wchar_t exe[MAX_PATH] = L""; GetModuleFileNameW(nullptr, exe, MAX_PATH);
-    WIN32_FILE_ATTRIBUTE_DATA fa{}; uint64_t size = 0;
-    if (GetFileAttributesExW(exe, GetFileExInfoStandard, &fa)) size = ((uint64_t)fa.nFileSizeHigh << 32) | fa.nFileSizeLow;
-    if (g_ib && !strcmp(id, kPublic.id) && size == kPublic.size &&
-        Is(0x1E075B9, "38626337363065653064636600302e322e3000")) g_b = &kPublic;
-    if (!g_b || !g_ib) {
-        ml->Log(g_mod, "dt_game: game %s (%llu bytes) is unsupported. Update Dirt Town to Steam 27535554 (8bc760ee0dcf). S&D inactive", *id ? id : "(no id)", (unsigned long long)size);
+    const auto size = staging5::CurrentSize();
+    const char* why = staging5::Refusal(id, size);
+    if (why || !ml->game || ml->version < 5 || !ml->engine) {
+        ml->Log(g_mod, "dt_game: %s (%llu bytes): %s. S&D inactive", *id ? id : "(no id)",
+                (unsigned long long)size, why ? why : "missing v5 engine");
         return false;
     }
-    // the same checks the loader makes before using these routines (kit_bring.cpp:989-990, 998)
-    g_ground = Is(g_b->ground, g_b->hGround) ? (GroundFn)(g_ib + g_b->ground) : nullptr;
-    g_rot = Is(g_b->rot, "4883ec78") ? (RotFn)(g_ib + g_b->rot) : nullptr;
-    // Steam 27535554. The ground lookup delegates to the grid routine at D19C30.
-    g_grid = g_ground && Is(0xD19C30, "c5fa1081243a0000") && Is(0xD19C4A, "442b81383a0000") &&
-             Is(0xD19C5E, "442b89343a0000") && Is(0xD19C6A, "448b91143a0000") &&
-             Is(0xD19C76, "443981183a0000") && Is(0xD19C95, "4c8d9178390000");
-    g_gridOff = 0x3978; g_gridShift = 0;
-    g_areasOff = 0x1650; g_machShift = 0x30;
-    g_gameCam = Is(0x96BB13, "498d86c05c0300"); g_renderCam = 0x35CC0;
-    if (Is(0x977E09, "c4c17a10a6942c0000") && Is(0x979F08, "c5da5905c88d4501418b9ebc740100") &&
-        Is(0x979F20, "c5fa5905f8f73a01"))
-        g_autosaveHz = uintptr_t(g_ib + 0x1D29720);
-    ml->Log(g_mod, "dt_game: game %s: ground height %s (game+0x%X), machine rotation %s, map rectangle %s, camera %s",
-            g_b->id, g_ground ? "on" : "OFF (routine bytes differ)", g_b->ground, g_rot ? "on" : "off", g_grid ? "on" : "off", g_gameCam ? "the game's render camera" : "by search (on foot only)");
-    return g_ground != nullptr;
+    if (staging5::Preflight(edition,id,size,ml->game,staging5::Extent(ml->game),
+            staging5::verified, [] {}) != staging5::Stop::None) return false;
+    g_ib = ml->game;
+    capabilities = staging5::verified;
+    g_gridOff = staging5::grid;
+    g_gridShift = 0;
+    g_b = &kStaging5;
+    g_ground = GroundFn(g_ib + g_b->ground);
+    g_rot = RotFn(g_ib + g_b->rot);
+    g_grid = true;
+    return true;
 }
 
 // New sites start at tick zero. Mirror the game's lroundf threshold, but never
@@ -271,7 +338,7 @@ inline bool DtGround(uintptr_t site, float x, float z, float* y) {
 // (machine number player + walkers, ml_api.cpp:201) - the same test as ApiPlayerPos (ml_api.cpp:215-217).
 inline bool DtHeading(uintptr_t site, float* deg) {
     using namespace dtg;
-    if (!site || !deg) return false;
+    if (!site || !deg || !CameraReady()) return false;
     if (g_gameCam) {                                           // 5c25: the render camera (right in machines too)
         DtCam c{};
         if (GameCam(site, &c) && Bearing(c.fwd[0], c.fwd[2], deg)) return true;
@@ -321,7 +388,7 @@ inline bool DtMapRect(uintptr_t site, DtMap* out) {
 //     game only refreshes on foot - in a machine its eye becomes the machine's position and its forward freezes.
 inline bool DtCamera(uintptr_t site, DtCam* c) {
     using namespace dtg;
-    if (!site || !c) return false;
+    if (!site || !c || !CameraReady()) return false;
     g_gameCamUsed = g_gameCam && GameCam(site, c);
     if (g_gameCamUsed) return true;
     if (!CamFind(site)) return false;

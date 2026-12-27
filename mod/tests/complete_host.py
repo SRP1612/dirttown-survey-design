@@ -9,20 +9,21 @@ from zipfile import ZipFile
 
 mod = Path(__file__).resolve().parents[1]
 stage = mod / "build/complete"
+if not __debug__:
+    raise SystemExit("Assertions required")
 manifest = tomllib.loads((mod / "mod.toml").read_text("utf-8"))
 with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as folder:
     root = Path(folder)
     # A matching id exercises discovery, but the fixture size must reject gameplay.
-    # Separate the leading digit from the fixture's preceding C++ NUL escape.
-    host = (stage / "tests/host.cpp").read_text().replace("abc123def456", '" "8bc760ee0dcf')
+    host = (stage / "tests/host.cpp").read_text().replace("abc123def456", '" "d92831bb5c11')
     (root / "host.cpp").write_text(host.replace("../sdk/modloader.h", "modloader.h"))
     subprocess.run(["cl", "/nologo", "/MT", "/EHsc", "/std:c++20", "/I" + str(stage / "sdk"),
                     "host.cpp"], cwd=root, check=True)
     shutil.copyfile(stage / "build/v4/version.dll", root / "version.dll")
     mods = root / "mods"
     mods.mkdir()
-    size = (root / "host.exe").stat().st_size
-    (mods / "modloader_notices.txt").write_text(f"build:{size}:8bc760ee0dcf|Survey and Design\nnewer|future@4.1.2\n")
+    assert (root / "host.exe").stat().st_size != 31951640
+    (mods / "modloader_notices.txt").write_text("newer|future@4.1.8\n")
     configs = root / "mod_configs"
 
     def launch():
@@ -31,7 +32,9 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
         return (mods / "modloader.log").read_text(encoding="utf-8")
 
     loader_ini = configs / "mod_loader.ini"
-    assert "spawner on" in launch()
+    first = launch()
+    assert "spawner on" in first and "Unsupported build d92831bb5c11" in first, first
+    assert "starting built-in" not in first and "S&D inactive: staging5 profile unverified" in first, first
     assert "spawner = true" in loader_ini.read_text()
     survey_ini = configs / "survey_design.ini"
     mode = next(s["default"] for s in manifest["setting"] if s["name"] == "playtest mode")
@@ -42,10 +45,11 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
 
     def check(recorder="off"):
         log = launch()
-        assert "Survey and Design Complete" in log and "Dirt Town Mod Loader 4.1.1" in log and "veilednet" in log, log
-        assert "game: Dirt Town 0.2.0 8bc760ee0dcf" in log and "survey_design.ini" in log, log
+        assert "Survey and Design Complete" in log and "Dirt Town Mod Loader 4.1.7" in log and "veilednet" in log, log
+        assert "game: Dirt Town 0.2.0 d92831bb5c11" in log and "survey_design.ini" in log, log
         assert "spawner off" in log and "spawner = false" in loader_ini.read_text() and "0 native plugins" in log, log
-        assert "Unsupported build" in log and "starting built-in" not in log, log
+        assert "S&D inactive: staging5 profile unverified" in log, log
+        assert "Gameplay integration inactive" in log and "starting built-in" not in log, log
         settings = survey_ini.read_text(encoding="utf-8")
         keys = [line.split("=", 1)[0].strip() for line in settings.splitlines()
                 if "=" in line and not line.startswith("#")]
@@ -67,17 +71,17 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
         z.writestr("mods/survey_design/survey_design.dll", "dummy")
     dependent = mods / "dependent"
     dependent.mkdir()
-    (dependent / "mod.toml").write_text('name="Dependent"\nloader="4.1.1"\nrequires=["survey_design"]\n')
+    (dependent / "mod.toml").write_text('name="Dependent"\nloader="4.1.7"\nrequires=["survey_design"]\n')
     future = mods / "future"
     future.mkdir()
-    (future / "mod.toml").write_text('name="Future"\nloader="4.1.2"\n')
+    (future / "mod.toml").write_text('name="Future"\nloader="4.1.8"\n')
     log = check()
-    assert "skip future: needs loader 4.1.2" in log and "ready future" not in log, log
-    assert "Survey and Design is built into Complete" in log and "ready dependent" in log, log
+    assert "skip future: needs loader 4.1.8" in log and "ready future" not in log, log
+    assert "external S&D suppressed by Complete, built-in inactive" in log and "ready dependent" not in log and "skip dependent: missing or circular dependency survey_design" in log, log
     (mods / "extra.zip").unlink()
     renamed = mods / "renamed"
     renamed.mkdir()
     (renamed / "survey_design.dll").write_bytes(b"dummy")
     (renamed / "mod.toml").write_text('name="Duplicate"')
-    assert "Survey and Design is built into Complete" in check()
-    print("PASS first launch, embedded settings, duplicate suppression, dependencies, 4.1.1 version gate, F10 default and opt-out and game build guard")
+    assert "external S&D suppressed by Complete, built-in inactive" in check()
+    print("PASS first launch, embedded settings, duplicate suppression, inactive dependency refusal, 4.1.7 version gate, F10 default and opt-out and game build guard")

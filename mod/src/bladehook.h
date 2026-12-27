@@ -257,6 +257,7 @@ inline Control control;
 
 // an area's mode (1 road), the game's rebuild generation and its stick count; read under SEH
 inline bool ReadArea(uintptr_t g, int area, uint8_t* mode, uint32_t* gen, size_t* count) {
+    if (!dtg::ReadAreas() || !g || area < 0 || area > 7) return false;
     __try {
         const uintptr_t areas = g + dtg::g_areasOff;
         const uintptr_t blk = areas + uintptr_t(area) * 0x20;
@@ -269,6 +270,7 @@ inline bool ReadArea(uintptr_t g, int area, uint8_t* mode, uint32_t* gen, size_t
 }
 // which colour a sampler call is for: sticks = areas+8+area*0x20, cache = areas+0x100+area*0x60, ctx = areas+0x42C
 inline bool Identify(const void* sticks, const void* cache, const void* ctx, uintptr_t* g, int* area) {
+    if (!dtg::ReadAreas()) return false;
     const uintptr_t c = (uintptr_t)ctx;
     if (c < 0x10000) return false;
     const uintptr_t areas = c - 0x42C, off = (uintptr_t)sticks - (areas + 8);

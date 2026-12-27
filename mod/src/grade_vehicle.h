@@ -2,7 +2,7 @@
 #include "dt_game.h"
 namespace grade_vehicle {
 inline uintptr_t Vehicle(uintptr_t site) {
-    if (!site || !dtg::g_b || !dtg::g_ml || !dtg::g_ml->Controlled) return 0;
+    if (!dtg::EdgeReady() || !site || !dtg::g_b || !dtg::g_ml || !dtg::g_ml->Controlled) return 0;
     int mode = 0;
     if (!dtg::Rd(site + dtg::g_b->seat + 4, &mode) || mode != 2) return 0;
     // Controlled also returns the local walker on foot in control mode 2.
@@ -17,14 +17,14 @@ inline uintptr_t Vehicle(uintptr_t site) {
 // Steam 27535554. Read the same attachment list and carrier pointer
 // used for "carries" in state.txt, without requesting a debug export.
 inline bool MountLayout() {
-    return dtg::g_b==&dtg::kPublic &&
+    return dtg::EdgeReady() &&
         dtg::Is(0x116E631,"498b97f01b0100") && dtg::Is(0x116E648,"498b87e81b0100") &&
         dtg::Is(0x116E68A,"4d8b064939985010000075e7");
 }
 inline bool Mounted(uintptr_t site,uintptr_t carrier,uintptr_t& matched) {
     uintptr_t list=0, tool=0;
     uint64_t count=0;
-    if (!site || !carrier || !dtg::Rd(site+0x11BE8,&list) ||
+    if (!dtg::EdgeReady() || !site || !carrier || !dtg::Rd(site+0x11BE8,&list) ||
         !dtg::Rd(site+0x11BF0,&count) || count>4096 || (count && !list)) return false;
     for (uint64_t i=0;i<count;++i) {
         uintptr_t item=0, owner=0;
@@ -42,13 +42,13 @@ inline bool Mounted(uintptr_t site,uintptr_t carrier,uintptr_t& matched) {
 using ToggleHold = int (*)(uintptr_t site);
 inline ToggleHold VerifiedToggle() {
     constexpr uint32_t action = 0xD2C1C0;
-    return dtg::g_b == &dtg::kPublic && dtg::g_ib && dtg::Is(0xD2BDB0, "5756534881ecd0000000488b02") &&
+    return dtg::EdgeReady() && dtg::g_ib && dtg::Is(0xD2BDB0, "5756534881ecd0000000488b02") &&
         dtg::Is(action, "4883ec384989c883b9605b0100020f857c000000") &&
         dtg::Is(0xD2C236, "80baec0500000075214c89c14883c438e965fbffff") &&
         dtg::Is(0xD2C260, "31c0c682ec05000000") ? ToggleHold(uintptr_t(dtg::g_ib) + action) : nullptr;
 }
 inline bool Holding(uintptr_t m) {
     uint8_t on = 0;
-    return m && dtg::Rd(m + 0x5BC + dtg::g_machShift, &on) && on == 1;
+    return dtg::EdgeReady() && m && dtg::Rd(m + 0x5BC + dtg::g_machShift, &on) && on == 1;
 }
 }

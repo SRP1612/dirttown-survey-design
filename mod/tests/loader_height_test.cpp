@@ -28,7 +28,7 @@ int main() {
     assert(lh::Requested(false)==lh::Test::Off && lh::Requested(true)==lh::Test::Parked);
     SetEnvironmentVariableA("SD_LOADER_HEIGHT_TEST","follow-v1");
     assert(lh::Requested(false)==lh::Test::Off && lh::Requested(true)==lh::Test::Follow);
-    dtg::g_b=&dtg::kPublic; dtg::g_machShift=0x30;
+    dtg::g_b=&dtg::kPublic; dtg::g_machShift=0x30; dtg::capabilities.edge=true;
     assert(!lh::Layout() && lh::Install(nullptr,"test")==Driver::None);
     std::vector<uint8_t> site(0x16400),arm(0x1600),bucket(0x1060),inputs(2*0xe4);
     uintptr_t table[90]{};
