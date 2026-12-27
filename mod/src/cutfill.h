@@ -10,6 +10,7 @@
 // Header only, no game and no ImGui: callers pack Rgb into their own colour type (mapview.h CutFillCol).
 #pragma once
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <unordered_map>
@@ -77,22 +78,44 @@ inline double Drape(double design, double ground) {
     return std::isfinite(ground) ? std::max(design, ground + kDrapeLift) : design;
 }
 
-// Cut a convex polygon at the near plane. depth[i] is point i's distance ahead of the eye. Returns the number of
-// points written to out, which needs room for n + 1.
-template<class Point>
-int ClipNear(const Point* in, const double* depth, int n, double nearest, Point* out) {
-    int count = 0;
-    for (int i = 0; i < n; ++i) {
-        const int j = (i + 1) % n;
+// Cut a triangle or quad at the near plane. depth[i] is point i's distance ahead of the eye. Returns the number of
+// points written to out. The plane may cross the outline twice at most: ClipQuad below handles a bent quad.
+template<class Point, size_t N>
+int ClipNear(const Point (&in)[N], const double (&depth)[N], double nearest, Point (&out)[N + 1]) {
+    size_t count = 0;
+    auto put = [&](const Point& p) { if (count <= N) out[count] = p; ++count; };
+    for (size_t i = 0; i < N; ++i) {
+        const size_t j = (i + 1) % N;
         const bool a = depth[i] > nearest, b = depth[j] > nearest;
-        if (a) out[count++] = in[i];
+        if (a) put(in[i]);
         if (a == b) continue;
         const double t = (nearest - depth[i]) / (depth[j] - depth[i]);
         Point p = in[i];
         p.x += (in[j].x - p.x) * t; p.y += (in[j].y - p.y) * t; p.z += (in[j].z - p.z) * t;
-        out[count++] = p;
+        put(p);
     }
-    return count;
+    return count <= N + 1 ? int(count) : 0;                    // more than two crossings: draw nothing, never overrun
+}
+
+// Cut a quad at the near plane and pass each visible piece to emit(points, count), at most kClipMax points each.
+// On uneven ground opposite corners can lie on the same side of the plane with the other two across it. The plane
+// then crosses all four edges, so cut the two triangles the quad is drawn as (corners 0 1 2 and 0 2 3) instead.
+inline constexpr int kClipMax = 5;
+template<class Point, class Emit>
+void ClipQuad(const Point (&in)[4], const double (&depth)[4], double nearest, Emit emit) {
+    const bool a = depth[0] > nearest, b = depth[1] > nearest, c = depth[2] > nearest, d = depth[3] > nearest;
+    auto pass = [&](const Point* p, int n) { if (n >= 3) emit(p, n); };
+    if (a != c || b != d || a == b) {
+        Point out[kClipMax];
+        pass(out, ClipNear(in, depth, nearest, out));
+        return;
+    }
+    for (int k = 1; k <= 2; ++k) {
+        const Point half[3] = {in[0], in[k], in[k + 1]};
+        const double at[3] = {depth[0], depth[k], depth[k + 1]};
+        Point out[4];
+        pass(out, ClipNear(half, at, nearest, out));
+    }
 }
 
 // Cache live ground per 0.1 m spot for at most one refresh interval.
@@ -103,20 +126,33 @@ public:
     template <class Read>
     double At(double x, double z, uint64_t now, Read&& read) {
         if (!std::isfinite(x) || !std::isfinite(z)) return NAN;
-        const uint64_t key = (uint64_t(uint32_t(int32_t(std::lround(x * 10)))) << 32) | uint32_t(int32_t(std::lround(z * 10)));
+        const uint32_t ix = uint32_t(int32_t(std::lround(x * 10))), iz = uint32_t(int32_t(std::lround(z * 10)));
+        const uint64_t key = (uint64_t(ix) << 32) | iz;
+        // Neighbouring ribbon strips sample the same corners. Check a small
+        // fixed table first, using exactly the same keys and expiry as the map.
+        auto& recent = recent_[(ix * 37u + iz * 97u) % recent_.size()];
+        if (recent.valid && recent.key == key && Fresh(recent.entry, now)) return recent.entry.y;
         auto it = m_.find(key);
-        if (it != m_.end() && now >= it->second.at && now - it->second.at < every) return it->second.y;
-        if (it == m_.end() && m_.size() >= cap) { m_.clear(); }
+        if (it != m_.end() && Fresh(it->second, now)) {
+            recent = {key, it->second, true};
+            return it->second.y;
+        }
+        if (it == m_.end() && m_.size() >= cap) Clear();
         float y = 0;
         const double v = read(float(x), float(z), &y) && std::isfinite(y) ? double(y) : NAN;
-        m_[key] = E{v, now};
+        const E entry{v, now};
+        m_[key] = entry;
+        recent = {key, entry, true};
         return v;
     }
     size_t Size() const { return m_.size(); }
-    void Clear() { m_.clear(); }
+    void Clear() { m_.clear(); recent_.fill({}); }
 private:
     struct E { double y; uint64_t at; };
+    bool Fresh(const E& e, uint64_t now) const { return now >= e.at && now - e.at < every; }
+    struct Recent { uint64_t key; E entry; bool valid; };
     std::unordered_map<uint64_t, E> m_;
+    std::array<Recent, 64> recent_{};
 };
 
 }  // namespace cutfill

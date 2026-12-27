@@ -222,6 +222,19 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
         if (!f.elementId || f.elementId >= project.nextElementId || !elements.insert(f.elementId).second)
             return fail("Missing, duplicate or stale element ID");
         if (f.displayColour < -1 || f.displayColour > 7) return fail("Invalid element display colour");
+        if (f.pad && f.rough) return fail("Rough requires a road");
+        if (!f.falls.empty()) {
+            size_t seen=0;
+            ForLegs(f,[&](uint32_t a,uint32_t b) {
+                auto value=stake::LegFall(f.falls,a,b);
+                using Mode=stake::FallMode;
+                if (value.mode==Mode::Level ? value.pct==0 :
+                    (value.mode==Mode::Crown || value.mode==Mode::Left || value.mode==Mode::Right) &&
+                    value.pct>0 && bank::ValidCrown(value.pct)) ++seen;
+            });
+            if (seen!=f.falls.size()) return fail("Invalid leg crossfall");
+        }
+        if (!bank::ValidCrown(f.crown) || (f.pad && f.crown != 0)) return fail("Invalid road crown");
         if (f.name.find_first_of("\r\n\0", 0, 3) != std::string::npos) return fail("Invalid feature name");
         if (f.pts.empty() || f.pts.size() > size_t((std::numeric_limits<int>::max)()) ||
             (f.closed && f.pts.size() < 3)) return fail("Invalid feature point count");
@@ -257,10 +270,11 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
             cells[{x,z}].push_back(&p);
         }
         if (f.shapedPad) {
-            if (!f.pad || (f.ring && f.ring != f.pts.size())) return fail("Invalid strip perimeter");
+            if (!f.pad || (f.ring && f.ring != f.pts.size() && !road_strip::Crowned(f))) return fail("Invalid strip perimeter");
             // Regenerate from the perimeter alone. Never dereference untrusted indices.
             stake::Feature mesh;
             mesh.pts = f.pts;
+            mesh.ring = f.ring;
             if (!road_strip::Mesh(&mesh, error)) return false;
             if (mesh.tri != f.tri) return fail("Strip faces do not match the neighbouring edge pairs");
         }
@@ -309,6 +323,12 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
 // the same layout with extended slots. V5 adds pad transitions and V6 adds widths.
 // Keep writing the oldest compatible format after detaching or clearing.
 inline unsigned ProjectVersion(const Project& p) {
+    // V15 stores the reversible working stage independently of all heights.
+    for (const auto& f:p.features) if (f.rough) return 15;
+    // V14 adds only authored straight-leg crossfalls. Automatic has no record.
+    for (const auto& f : p.features) if (!f.falls.empty()) return 14;
+    // V13: a road can have a crown, and a strip baked from one has a row of points along it
+    for (const auto& f : p.features) if (f.crown != 0 || (f.shapedPad && f.ring && f.ring < f.pts.size())) return 13;
     // V12: a road leg can be wider on one side (its width record gains the shift)
     for (const auto& [key,w] : p.widths) if (w.shift != 0) return 12;
     for (const auto& f : p.features) if (f.displayColour != -1) return 11;
@@ -345,10 +365,17 @@ inline std::string Encode(const Project& project) {
             << (f.pad ? f.drawnOutline : f.closed) << ' '
             << f.pts.size() << ' ' << f.ring << ' ' << f.tri.size() << ' ' << std::quoted(f.name);
         if (version >= 11) out << ' ' << f.displayColour;
+        if (version >= 13) out << ' ' << f.crown;
+        if (version >= 15) out << ' ' << int(f.rough);
         out << '\n';
         for (const auto& p : f.pts)
             out << "p " << p.id << ' ' << p.x << ' ' << p.z << ' ' << p.y << ' ' << p.r << ' ' << p.b
                 << ' ' << p.grade << ' ' << p.gradeRadius << '\n';
+        if (version >= 14) {
+            out << "falls " << f.falls.size() << '\n';
+            for (const auto& [ids,v] : f.falls)
+                out << "fall " << ids.first << ' ' << ids.second << ' ' << int(v.mode) << ' ' << v.pct << '\n';
+        }
         for (const auto& t : f.tri) out << "t " << t[0] << ' ' << t[1] << ' ' << t[2] << '\n';
     }
     {
@@ -428,7 +455,7 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
     std::string tag;
     size_t count = 0;
     unsigned version;
-    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || version < 1 || version > 12 ||
+    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || version < 1 || version > 15 ||
         (version >= 3 && !Number(in, project.nextElementId)) ||
         !Number(in, project.nextId) || !Number(in, count) || (version < 4 && count > 8) ||
         count >= project.nextId || (version >= 3 && count >= project.nextElementId))
@@ -448,10 +475,17 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
         f.shapedPad = tag == "strip";
         if (version >= 11 && (!Number(in,f.displayColour) || f.displayColour < -1 || f.displayColour > 7))
             return fail("Invalid element display colour");
+        if (version >= 13 && !Number(in,f.crown)) return fail("Invalid road crown");
+        if (version >= 15) {
+            unsigned rough;
+            if (!Number(in,rough) || rough>1 || (f.pad && rough)) return fail("Invalid road stage");
+            f.rough=rough!=0;
+        }
         // V9 pads: the flag is the drawn outline. Earlier files never set it on a pad (Validate refused a pad loop).
         if (f.pad && version >= 9) f.drawnOutline = closed != 0;
         else f.closed = closed != 0;
-        if (version < 10 && !f.shapedPad && f.ring) return fail("Invalid feature header");
+        if ((version < 10 && !f.shapedPad && f.ring) || (version < 13 && f.shapedPad && f.ring && f.ring != n))
+            return fail("Invalid feature header");
         // Never allocate from an untrusted count. Consume each record first.
         for (size_t j = 0; j < n; ++j) {
             stake::P p{};
@@ -460,6 +494,17 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
                 !Number(in, p.r) || !Number(in, p.b) || !Number(in, p.grade) || !Number(in, p.gradeRadius))
                 return fail("Invalid or incomplete point");
             f.pts.push_back(p);
+        }
+        if (version >= 14) {
+            size_t records;
+            if (!(in>>tag) || tag!="falls" || !Number(in,records) || records>n) return fail("Invalid leg crossfall");
+            for (size_t j=0;j<records;++j) {
+                uint32_t a,b; unsigned mode; double pct;
+                if (!(in>>tag) || tag!="fall" || !Number(in,a) || !Number(in,b) || !a || a>=b ||
+                    !Number(in,mode) || mode<1 || mode>unsigned(stake::FallMode::Right) || !Number(in,pct) ||
+                    !f.falls.emplace(std::make_pair(a,b),stake::Fall{stake::FallMode(mode),pct}).second)
+                    return fail("Invalid leg crossfall");
+            }
         }
         for (size_t j = 0; j < faces; ++j) {
             std::array<int,3> t{};

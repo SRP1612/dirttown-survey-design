@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-148 scenarios cover 85 map event names, 107 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+156 scenarios cover 93 map event names, 545 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -85,6 +85,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **UI and guide capture** Show the selected numbers, road mode, height and banking note, then each disabled action or refusal. Flag any text promising identical numbering.
 - **Actions and defaults** `PreviewSelectedBake`
 
+### Bake a switchback without shortcuts
+
+[`bake.switchback`](checklist/editing.toml) · [Plant a project pad as game stakes](../docs/GUIDE.md#plant-a-project-pad-as-game-stakes) · [bake_sections_test](../mod/tests/bake_sections_test.cpp), [stake_convert_test](../mod/tests/stake_convert_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
+
+- **Try** On a disposable solo site draw an S&D road of four 120 m legs, 14 m apart, with a point at each end and the middle of every leg. Leave four colours empty. Select every point and choose Pads > Copy selected points to game stakes. Cancel, lock one colour and retry. Unlock it, preview and confirm. Undo. Then use Bake roadway to game pad with four and five empty colours. Repeat the copy with six legs, and with one gentle bend. On the four-leg road set a 2% crown. Preview the pad, lock the destinations and retry, then unlock, confirm and Undo.
+- **Expect** The copy previews four colours in road order. In the game each colour follows its own leg, with no link between legs, and the colours overlap in the middle of a leg. With three free colours the message says four are needed. The pad needs five colours and is refused with four. Six legs exceed the limit of five and give both counts. Every refusal leaves the design and stakes unchanged. The gentle bend stays on one colour. One Undo removes each batch. A crowned pad keeps both lanes and the middle row in each colour. Rejected plans plant nothing and preserve the source.
+- **UI and guide capture** Capture the four colour labels, their separate lines and the ordered counts, the refusal with both counts and the game's own links along every leg after planting. Compare both lanes of the pad grids across a hairpin, including the crown row and all split warnings.
+- **Actions and defaults** `PreviewSelectedBake`, `PreviewGameBake`, `ConfirmGameBake`
+
 ### Find grading and sharing controls in Pads
 
 [`bake.toolbox`](checklist/editing.toml) · [Check a banked road with a guest](../docs/GUIDE.md#check-a-banked-road-with-a-guest) · [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
@@ -107,20 +116,20 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Set a bend bank
 
-[`bank.angle`](checklist/design.toml) · [Banked curves (superelevation)](../docs/GUIDE.md#banked-curves-superelevation) · [bank_test](../mod/tests/bank_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
+[`bank.angle`](checklist/design.toml) · [Banked curves (superelevation)](../docs/GUIDE.md#banked-curves-superelevation) · [bank_test](../mod/tests/bank_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [settings_spec_test](../mod/tests/settings_spec_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** On a fitted bend enter a manual bank, step it up and down and lower it to zero. Step down once more to return to Auto.
-- **Expect** Each step changes bank by half a degree. Manual zero is flat. Auto restores the configured bank at zero design speed.
+- **Try** At 1280 x 800 select a fitted bend, open Properties > Transitions > Banking and set a manual bank. Choose Percent in Units & HUD and type 6. Check default and maximum automatic bank. Switch back to Degrees, reopen and reload. Reject negative values, a crown above 10 degrees and banking above 100%. Fold the controls, undo and reopen. Set a bank again, step it up and down and lower it to zero. Step down once more to return to Auto.
+- **Expect** Each step changes bank by half a degree. Manual zero keeps any crown. Unit changes leave geometry and Undo history unchanged. Six percent is about 3.43 degrees. Auto restores the configured bank at zero design speed.
 - **UI and guide capture** Show the manual value, outer-edge rise and the return to Auto on the same bend. In zh-CN and en, compare the same view. Show radius, bank angle and the smooth entry toggle on a fitted bend. Compare the graph legend and the entry and exit lengths with the vertical curve tooltip.
-- **Actions and defaults** `Bank`, `SetBank`, `curve bank up = Ctrl+Numpad9`, `curve bank down = Ctrl+Numpad3`, `bank angle deg = default`
+- **Actions and defaults** `Bank`, `SetBank`, `curve bank up = Ctrl+Numpad9`, `curve bank down = Ctrl+Numpad3`, `bank angle deg = default`, `bank units = degrees`
 
 ### Bake a banked road to game stakes
 
 [`bank.bake`](checklist/design.toml) · [Bake a Game stakes road](../docs/GUIDE.md#bake-a-game-stakes-road) · [bake_test](../mod/tests/bake_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** On a disposable solo Game stakes site with curves enabled, select a three-stick banked bend in Edit. Choose Pads > Bake roadway to game pad. Check the preview, confirm into an empty unlocked colour and undo. Repeat with Ctrl+Num6 and with Bake road on the second wheel page, in Game stakes and S&D points. Open How baking works in Pads. Repeat the preview with no spare colour.
+- **Try** On a disposable solo Game stakes site with curves enabled, select a three-stick banked bend in Edit. Choose Pads > Bake roadway to game pad. Check the preview, confirm into an empty unlocked colour and undo. Repeat with Ctrl+Num6 and with Bake road on the second wheel page, in Game stakes and S&D points. Open How baking works in Pads. Repeat the preview with no spare colour. Compare a 6 m Game stakes road with a 4 m grading half-width.
 - **Expect** Every entry opens the same map preview in Edit and plants nothing until Confirm bake. Pressing the shortcut again never confirms. The help lists four steps and the original road stays unchanged. Paired edge heights follow local width and bank. One undo clears the baked pad. With no spare colour the bake refuses without planting.
-- **UI and guide capture** Show the new pad colour, reported count and edge pairs at the bend. Capture the refusal separately.
+- **UI and guide capture** Show the new pad colour, reported count and edge pairs at the bend. Capture the refusal separately. Show 8 m measured and 6 m drawn with the preview and confirmation controls.
 - **Actions and defaults** `BakeBank`, `ConfirmGameBake`, `bake bank to pad = Ctrl+Numpad6`, `road width m = 6`
 
 ### Compare a baked bank with a guest
@@ -145,7 +154,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`bank.runoff`](checklist/design.toml) · [Banked curves (superelevation)](../docs/GUIDE.md#banked-curves-superelevation) · [bank_test](../mod/tests/bank_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
 
-- **Try** On two long bends set a positive design speed and a maximum auto bank. Enable Smooth bank entry, set 20 m runoff and compare tangent shares of 1 and 0.67.
+- **Try** On two long bends set a positive design speed and a maximum auto bank. Open Properties > Transitions > Banking, enable Smooth bank entry, set 20 m runoff and compare tangent shares of 1 and 0.67.
 - **Expect** The tighter bend gets at least as much bank within the cap. On an unconstrained approach the tilt starts about 20 m then 13 m before the curve. Restore settings.
 - **UI and guide capture** Capture the Bank Diagram with curve start and both transition lengths readable.
 - **Actions and defaults** `design speed kmh = 0`, `bank max deg = default`, `bank auto transition = on`, `bank runoff m = 20`, `bank runoff on tangent = 1`
@@ -334,7 +343,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`draw.offset`](checklist/design.toml) · [Drawing roads and pads](../docs/GUIDE.md#drawing-roads-and-pads) · [mapview_test](../mod/tests/mapview_test.cpp)
 
-- **Try** Select a straight Game stakes road with a spare colour. Use Draw > Offset left at 6 m. Undo and try Offset right.
+- **Try** Select a straight Game stakes road with a spare colour. Open Draw > New road > Precision and choose Offset left at 6 m. Undo and try Offset right.
 - **Expect** Each copy is parallel, 6 m from the original on the chosen side. Clearing selection disables the offset tools.
 - **UI and guide capture** Compare Offset left and Offset right in en and zh-CN. Show the selected road, offset distance, both colour labels and the disabled controls after deselection.
 - **Actions and defaults** `PlantMany`
@@ -352,8 +361,8 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`draw.road`](checklist/design.toml) · [Pads and roads with Game stakes](../docs/GUIDE.md#pads-and-roads-with-game-stakes) · [mapview_test](../mod/tests/mapview_test.cpp)
 
-- **Try** In Game stakes choose Edit > Draw > New road. Use an empty colour, lock grade at -2% for a 20 m leg and add a level leg.
-- **Expect** The first leg drops 0.40 m and the second stays level. Undo removes both. Right-click cancels a new draft without planting.
+- **Try** In Game stakes choose Edit > Draw > New road. Preview a three-point road without opening precision settings, then cancel. Start again in an empty colour, lock grade at -2% for a 20 m leg, fold the controls and add a level leg after releasing the lock.
+- **Expect** The first preview needs no precision settings. The active grade stays visible and still applies while folded. The first leg drops 0.40 m and the second stays level. Undo removes both. Right-click cancels a new draft without planting.
 - **UI and guide capture** Compare the dashed leg and signed grade with both finished legs in Profile. In zh-CN capture the New road tooltip, grade entry, Level and Finish. Compare Reverse before and after two points. Check the Undo hint against the current binding. Compare Auto and continuing a road in en and zh-CN. Confirm the banner, locked rows, colour names and S&D codes agree with the legend.
 - **Actions and defaults** `PlantMany`
 
@@ -361,8 +370,8 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`draw.snap`](checklist/design.toml) · [Drawing roads and pads](../docs/GUIDE.md#drawing-roads-and-pads) · [mapview_test](../mod/tests/mapview_test.cpp)
 
-- **Try** Near a leg midpoint, cycle competing drawing snaps with Tab. Try a 2 m grid, lock length and bearing, then release the locks and hold Alt for a free point.
-- **Expect** Each preview follows the active constraint. Alt bypasses snapping for that click. Backspace removes only the last draft point.
+- **Try** Near a leg midpoint, cycle competing drawing snaps with Tab. Try a 2 m grid, lock length and bearing, fold and reopen the controls, then release the locks and hold Alt for a free point.
+- **Expect** Each preview follows the active constraint. The locked dimensions stay visible when folded and retain their values when reopened. Alt bypasses snapping for that click. Backspace removes only the last draft point.
 - **UI and guide capture** Frame the snap name, pointer and locks together. Check that the label clears on free placement. Compare Snap and Grid in en and zh-CN on a road and a pad, including the same spacing in feet. Capture the first-point warning, a 10 ft length entry and the bearing popup at narrow width. Reject 361°, accept 360° as north and check that en restores the same values. Capture the Ctrl insertion hint and a refused snap with the minimum gap in both languages.
 
 ## Edit
@@ -542,9 +551,9 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`edit.view`](checklist/editing.toml) · [The toolbar](../docs/GUIDE.md#the-toolbar) · [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** Select a road point in View. Try Break link here on a segment, a height change in Properties, dragging a Profile marker, the raise shortcut and Undo. Repeat for Game stakes and S&D points.
+- **Try** Select a road point in View. Right-click between two points and try Edit segment, View profile here and Break link here. Open all four Properties tabs, then try a height change in Properties, dragging a Profile marker, the raise shortcut and Undo. Repeat for Game stakes and S&D points.
 - **Expect** Selection and navigation work. The road, heights and history stay unchanged. In Edit, break the link and undo it. Return to View and verify Redo is disabled.
-- **UI and guide capture** Capture View highlighted with the disabled road menu and selected point visible. Compare the same menu in Edit.
+- **UI and guide capture** Capture View highlighted with the disabled road menu and selected point visible. At 1280 x 800 in en and zh-CN, check that the road menu fits, the four tabs stay readable and pointing at each tab marks its point, segment or whole road. Compare the same menu in Edit.
 - **Actions and defaults** `Select`, `PathBreak`, `Heights`, `SetHeight`, `Undo`, `Redo`, `raise stake = Numpad8`, `undo edit = Ctrl+Z`, `redo edit = Ctrl+Y`
 
 ## Evidence
@@ -628,37 +637,46 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`keys.card`](checklist/controls.toml) · [Key card](../docs/GUIDE.md#key-card) · [mapview_test](../mod/tests/mapview_test.cpp)
 
-- **Try** Open the key card with Game stakes active and compare it with the card in a solo S&D points fixture. On a private beta compare the number to the download. After a release repeat with the exact public ZIP installed over the beta. Toggle it off.
+- **Try** Open the key card with Game stakes active and compare it with the card in a solo S&D points fixture. On a private beta compare the number to the download. After a release repeat with the exact public ZIP installed over the beta. Check group spacing at 720p and 1440p. Page both ways if multiple pages appear, then toggle it off.
 - **Expect** Edit labels reflect the active source. Private builds show the matching beta number, ordinary builds and public downloads omit it, and closing the card preserves the selection.
-- **UI and guide capture** Show the full heading, including any beta number, and the radial mouse hint without overlap.
+- **UI and guide capture** Show group headings, stick numbers, minimap keys and radial commands without clipping, plus the counter on a multi-page card.
 - **Actions and defaults** `show keys = Ctrl+End`
+
+### Search, bind and use contextual commands
+
+[`keys.commands`](checklist/controls.toml) · [Additional commands](../docs/GUIDE.md#additional-commands) · [controller_test](../mod/tests/controller_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [action_bindings](../dev/action_bindings.py)
+
+- **Try** Compare F1 and Settings. Check Common & assigned, search for Ctrl+Shift+F3 and assign a separate overlay button. Rebind design in world and verify its Shift shortcut follows. Assign a less common action from All actions, return to Common & assigned and search for minimap. Check headings after filtering, an empty search result and a source change. Bind both directions on separate sticks using the same button number. Give Fit a keyboard, mouse and controller input. Check both zoom directions with the map closed. Check Fit with the map open and closed. Try a disabled edit, then enter Edit. Preview a bake and cancel. Start a two-press move, cancel, repeat, then undo. Bind Layer contours and Map zoom in, then press them in turn. Press Quantities tolerance, then Map cancel. Give Fit a second keyboard shortcut in the INI during play, then edit the first in Controls. Reload and clear the new inputs.
+- **Expect** Common & assigned hides unused subtools and includes custom bindings. Overlay type shows both the linked Shift shortcut and any direct assignment. Keyboard and mouse survive joystick changes. Conflicts are refused. Closed panels, text entry and disabled tools discard presses. Menus respect permissions and previews. Cancelling a move changes nothing. No held input replays. A menu opened by a shortcut never blocks the next one, and Map cancel closes any open menu outside text entry. INI edits work within a few seconds. Editing one shortcut keeps the others. Saved assignments survive a restart.
+- **UI and guide capture** Capture readable headers, one band per matching group, separate stick labels and IDs, keyboard, mouse, the duplicate warning, preview and the updated card in both languages.
+- **Actions and defaults** `Rebind`, `BindController`, `world depth toggle = none`, `volume detail = none`, `grade transition up = none`, `grade transition down = none`, `to ground = none`, `to road surface = none`, `to road centre = none`, `road width increase = none`, `road width decrease = none`, `leg width increase = none`, `leg width decrease = none`, `key card next = Ctrl+Alt+PageDown`, `key card previous = Ctrl+Alt+PageUp`, `open controls = none`, `map zoom in = none`, `map zoom out = none`, `map pan west = none`, `map pan east = none`, `map pan north = none`, `map pan south = none`, `vehicle turn left = none`, `vehicle turn right = none`, `map primary = none`, `map secondary = none`, `map middle = none`, `map add selection = none`, `map ramp mark = none`, `map snap cycle = none`, `map cancel = none`, `map finish = none`, `map undo point = none`, `map legend fold = none`, `map legend next = none`, `map legend previous = none`, `map focus mode = none`, `map key reference = none`, `menu file = none`, `menu measure = none`, `menu elements = none`, `menu pads = none`, `menu quantities = none`, `menu layers = none`, `menu draw = none`, `menu ramp = none`, `menu more = none`, `map fullscreen = none`, `map settings = none`, `map previous view = none`, `map next view = none`, `map follow me = none`, `map fit = none`, `map undo = none`, `map redo = none`, `map view = none`, `map edit = none`, `map game stakes = none`, `map design points = none`, `map profile = none`, `map check design = none`, `map survey = none`, `map cut fill = none`, `map place point = none`, `map add target = none`, `map road or pad = none`, `map move all = none`, `map delete = none`, `map cancel edit = none`, `profile lower = none`, `profile raise = none`, `survey close = none`, `help close = none`, `keys close = none`, `vehicle pin = none`, `vehicle align = none`, `vehicles fallback = none`, `plant colour = none`, `element pick = none`, `map add colour = none`, `map add element = none`, `check show finding = none`, `map overlap pick = none`, `bank fold = none`, `bank dock = none`, `bank reset size = none`, `properties dock = none`, `profile cross-section = none`, `profile previous station = none`, `profile next station = none`, `profile pick = none`, `legend zoom = none`, `legend select = none`, `legend world = none`, `legend menu = none`, `map drag point = none`, `map drag and snap = none`, `map drag design = none`, `map box select = none`, `map box add = none`, `report whole project = none`, `report road section = none`, `report refresh = none`, `report close = none`, `vehicles rescan = none`, `vehicles use current = none`, `vehicles close = none`, `vehicles select row = none`, `copy toggle colour = none`, `copy to design = none`, `plant toggle element = none`, `plant in game = none`, `selection remove row = none`, `selection set all = none`, `selection offset = none`, `properties more tools = none`, `properties move here = none`, `properties snap curve = none`, `properties snap edge = none`, `properties place curve points = none`, `properties loop = none`, `properties swap next = none`, `selection previous = none`, `selection next = none`, `selection nearest = none`, `selection ground = none`, `selection snap curve = none`, `selection snap edge = none`, `selection to road = none`, `selection centre = none`, `selection level = none`, `selection move here = none`, `selection ramp = none`, `selection loop = none`, `selection manual path = none`, `selection connect = none`, `selection unlink = none`, `selection tracking = none`, `selection dig passes = none`, `selection world = none`, `selection depth = none`, `selection detail = none`, `selection hud = none`, `selection owners = none`, `draw colour = none`, `draw select colour = none`, `draw snap = none`, `draw grid = none`, `pad decrease dimension = none`, `pad edit dimension = none`, `pad apply dimension = none`, `pad increase dimension = none`, `pad rotate left = none`, `pad angle = none`, `pad apply rotation = none`, `pad rotate right = none`, `pad freeform = none`, `pad height mode = none`, `draw undo = none`, `draw finish = none`, `draw cancel = none`, `draw precision = none`, `lock length = none`, `lock grade = none`, `lock elevation = none`, `lock bearing = none`, `draw apply lock = none`, `draw decrease = none`, `draw increase = none`, `draw level = none`, `draw reverse = none`, `draw offset left = none`, `draw offset right = none`, `draw offset distance = none`, `draw new road = none`, `draw new pad = none`, `draw colour auto = none`, `draw previous grid = none`, `pad reset dimension = none`, `pad reset angle = none`, `map stop placing = none`, `pad previous height = none`, `draw type lock = none`, `draw previous offset = none`, `pad auto length = none`, `pad shorter = none`, `pad longer = none`, `pad detach = none`, `pad join target = none`, `pad show joined road = none`, `pad fit join = none`, `junction type = none`, `detach fitted join = none`, `fork auto = none`, `fork shorter = none`, `fork longer = none`, `fork detach = none`, `sync automatic = none`, `sync export design = none`, `sync export survey = none`, `sync share folder = none`, `sync open snapshot = none`, `sync close snapshot = none`, `file export = none`, `file import = none`, `file folder = none`, `file help = none`, `element rename = none`, `element save name = none`, `element clear name = none`, `element select all = none`, `element move = none`, `element bake = none`, `element display colour = none`, `element delete = none`, `element keep = none`, `element zoom = none`, `element map visibility = none`, `element world visibility = none`, `element lock = none`, `element path mode = none`, `measure points = none`, `measure road = none`, `measure stop = none`, `quantities unfinished = none`, `quantities tolerance = none`, `quantities refresh = none`, `quantities report = none`, `quantities previous tolerance = none`, `layer contours = none`, `layer interval = none`, `layer detail = none`, `layer proposed = none`, `layer lines = none`, `layer curves = none`, `layer bank diagram = none`, `layer grades = none`, `layer cut fill = none`, `layer reference surface = none`, `layer shade = none`, `layer band = none`, `layer cut fill lines = none`, `layer vehicle = none`, `layer vehicle type = none`, `layer swept path = none`, `layer vehicles = none`, `layer flip route = none`, `layer follow road = none`, `layer terrain opacity = none`, `layer design opacity = none`, `layer label opacity = none`, `layer previous interval = none`, `layer previous detail = none`, `layer previous shade = none`, `layer previous band = none`, `layer previous vehicle = none`, `layer previous opacity = none`, `ramp from = none`, `ramp to = none`, `ramp apply = none`, `ramp clear = none`, `ramp saved row = none`, `more curve points = none`, `more swap next = none`, `more bake bank = none`, `more loop road = none`, `more clear colour = none`, `more clear all = none`, `bake help = none`, `bake show fault = none`, `bake dismiss fault = none`, `bake switch edit = none`, `bake confirm colour = none`, `bake cancel = none`, `bake subdivide = none`, `bake section = none`, `bake selected = none`, `bake design pad = none`, `bake game pad = none`, `bake roadway = none`, `import local = none`, `import share = none`, `import recent = none`, `import all = none`, `import refresh = none`, `import folder = none`, `import close = none`, `import apply all pads = none`, `import selected file = none`, `point continue = none`, `point break link = none`, `point break same colour = none`, `point branch same colour = none`, `point split road = none`, `point start branch = none`, `point lock = none`, `point connect = none`, `point unlink = none`, `point ramp from = none`, `point ramp to = none`, `point auto snap = none`, `point cap = none`, `point detach junction = none`, `point raise = none`, `point lower = none`, `point ground = none`, `point level selection = none`, `point level colour = none`, `point delete = none`, `point zoom = none`, `point deselect = none`, `properties fold = none`, `properties pad outline = none`, `properties lower metre = none`, `properties lower = none`, `properties raise = none`, `properties raise metre = none`, `properties narrow = none`, `properties widen = none`, `properties smaller bend = none`, `properties bigger bend = none`, `properties bank down = none`, `properties bank up = none`, `properties smooth bank = none`, `properties grade down = none`, `properties grade up = none`, `properties auto grade = none`, `properties west = none`, `properties north = none`, `properties south = none`, `properties east = none`, `properties level first = none`, `properties level mean = none`, `properties apply grade = none`, `properties ground = none`, `properties remove = none`, `properties apply ramp = none`, `calibration test boom = none`, `calibration start boom = none`, `calibration automatic = none`, `calibration record extents = none`, `calibration back = none`, `calibration sweep and track = none`, `calibration record ends = none`, `calibration record positions = none`, `calibration record row = none`, `calibration zero row = none`, `calibration midpoint = none`, `calibration previous = none`, `calibration next = none`, `calibration review = none`, `calibration edit axis = none`, `calibration save = none`, `calibration apply and track = none`, `calibration check mount = none`, `calibration add vehicle = none`, `calibration read joints = none`, `calibration guidance = none`, `calibration close = none`, `inspector observe = none`, `inspector reset = none`, `inspector export = none`, `inspector close = none`, `inspector joints = none`, `inspector controls = none`, `inspector inputs = none`, `owners close = none`, `owners checking = none`, `owners all = none`, `owners host = none`, `owners player = none`, `owners reload = none`, `pass previous = none`, `pass next = none`, `pass scan = none`, `pass clear = none`, `pass finished grade = none`, `pass starting offset = none`, `pass show working = none`, `pass show finished = none`, `picker close = none`, `picker enter machine = none`, `slip more = none`, `cycle excavator limiter = none`, `cycle hold grade handover cm = none`, `cycle bank units = none`, `cycle readout units = none`, `cycle language = none`, `cycle volume units = none`, `cycle hud corner = none`, `cycle design vehicle = none`, `cycle minimap lines = none`, `cycle road curves = none`, `cycle blades follow curves = none`, `cycle bank auto transition = none`, `edit setting edit step = none`, `edit setting undo steps = none`, `edit setting road half width = none`, `edit setting curve radius = none`, `edit setting curve stick spacing = none`, `edit setting coverage wait s = none`, `edit setting off plane tolerance m = none`, `edit setting bank angle deg = none`, `edit setting bank max deg = none`, `edit setting design speed kmh = none`, `edit setting grade radius m = none`, `edit setting grade length m = none`, `edit setting bank runoff m = none`, `edit setting bank runoff on tangent = none`, `edit setting cut slope = none`, `edit setting fill slope = none`, `edit setting slope reach m = none`, `edit setting pad max edge m = none`, `edit setting grade ok percent = none`, `edit setting grade max percent = none`, `guide skip = none`, `guide next = none`, `height digit 0 = none`, `height digit 1 = none`, `height digit 2 = none`, `height digit 3 = none`, `height digit 4 = none`, `height digit 5 = none`, `height digit 6 = none`, `height digit 7 = none`, `height digit 8 = none`, `height digit 9 = none`, `height decimal = none`, `height sign = none`, `height delete = none`, `height cancel = none`, `height accept = none`, `radial choose = none`, `radial clear = none`, `radial cancel = none`, `radial place = none`, `radial wheel up = none`, `radial wheel down = none`, `radial confirm colour = none`
 
 ### Add a controller button
 
-[`keys.controller`](checklist/controls.toml) · [Joysticks and controllers](../docs/GUIDE.md#joysticks-and-controllers) · [controller_test](../mod/tests/controller_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
+[`keys.controller`](checklist/controls.toml) · [Joysticks and controllers](../docs/GUIDE.md#joysticks-and-controllers) · [controller_test](../mod/tests/controller_test.cpp), [controller_input_test](../mod/tests/controller_input_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
 
-- **Try** While parked, assign a spare button to nearest stake and test both bindings. Try the same button on another action, then restore.
-- **Expect** The keyboard still works. A conflicting assignment requires clearing the first one.
-- **UI and guide capture** Show the device and button under New and the duplicate warning.
+- **Try** While parked, bind nearest stake to both sticks and a gamepad. Change button 12 to 15 on the right stick. Clear that device, cancel, then repeat and save. Reload and test all bindings. Try the same button on another action. Alt+Tab away and back, then press the button again. Restore.
+- **Expect** Only the right stick changes after Save. Cancel preserves every binding. The keyboard, mouse and other controllers still work. A conflicting assignment requires clearing the first one. The button works after returning to the game, without a freeze.
+- **UI and guide capture** Show the device and button under New and the duplicate warning. At narrow width in English and zh-CN, scroll to each full device ID, the linked Shift shortcut, per-device Clear, Save and Cancel.
 - **Actions and defaults** `BindController`
 
 ### Switch the on-foot radial mouse preset
 
 [`keys.radial`](checklist/controls.toml) · [Change keys](../docs/GUIDE.md#change-keys) · [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp), [standalone_smoke](../mod/tests/standalone_smoke.cpp)
 
-- **Try** In Change keys, note the original preset. Try 3 button, 5 button if available and Off. Cancel the shortcut draft. Reload with Off, check the card and hold R on foot with Grade Sticks stowed. Restore the original preset.
+- **Try** In Controls & bindings, select a shortcut cell and note the original preset. Try 3 button, 5 button if available and Off. Cancel the shortcut draft. Reload with Off, check the card and hold R on foot with Grade Sticks stowed. Restore the original preset.
 - **Expect** Each preset saves immediately without changing other shortcuts. Off survives reload and disables the preset select and clear buttons. The bound radial key works throughout. Map right-click still cancels drawing.
 - **UI and guide capture** Show the highlighted preset, actual hold button, radial key and the matching on-foot key card.
 - **Actions and defaults** `Setting`, `radial mouse = right mouse`, `radial key = R`
 
 ### Change a shortcut
 
-[`keys.rebind`](checklist/controls.toml) · [Change keys](../docs/GUIDE.md#change-keys) · [settings_spec_test](../mod/tests/settings_spec_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
+[`keys.rebind`](checklist/controls.toml) · [Change keys](../docs/GUIDE.md#change-keys) · [settings_spec_test](../mod/tests/settings_spec_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** Open F1 > Change keys. Reassign the slip shortcut, save, reopen and test it. Cancel a second change and restore the original.
-- **Expect** The saved shortcut survives reopening. Cancel keeps it and the map remains accessible.
+- **Try** Open F1 > Controls & bindings. Check the temporary road and limiter defaults on a fresh profile and after upgrading an old default profile. Reassign the slip shortcut, save, reopen and test it. Cancel a second change and restore the original.
+- **Expect** With no conflicting custom keys, the road shows Ctrl+F1 and the limiter cycle shows Alt+F5. Both F7 recording shortcuts are free. The saved shortcut survives reopening. Cancel keeps it and the map remains accessible.
 - **UI and guide capture** Capture the old and new keys before Save and the updated key card. In zh-CN and en, compare the same view. Show the current shortcut and reserved-key refusal. Compare the F1 list and Ctrl+End card after saving.
-- **Actions and defaults** `Rebind`
+- **Actions and defaults** `Rebind`, `zero stake road = Ctrl+F1`, `cycle limiter = Alt+F5`
 
 ## Machine
 
@@ -666,10 +684,10 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`machine.bucket`](checklist/field.toml) · [Excavator buckets](../docs/GUIDE.md#excavator-buckets) · [contour_control_test](../mod/tests/contour_control_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** In solo play lock a delivered digging bucket on a stock excavator. With Game Hold off, check the mount, re-enter and arm on an S&D road. Lower safely, unlock and relock. Repeat with a planing bucket. Compare Hard and Soft with the digging bucket centre over design and one tip outside. Disarm between trials. Then hold boom and stick together along a steep road grade and a flat road in Hard and Soft. While armed near grade, press Alt+T twice and Alt+F7 three times.
+- **Try** In solo play lock a delivered digging bucket on a stock excavator. With Game Hold off, check the mount, re-enter and arm on an S&D road. Lower safely, unlock and relock. Repeat with a planing bucket. Compare Hard and Soft with the digging bucket centre over design and one tip outside. Disarm between trials. Then hold boom and stick together along a steep road grade and a flat road in Hard and Soft. While armed near grade, press Alt+T twice and Alt+F5 three times.
 - **Expect** The original and delivered stock digging buckets offer the same limiter. Detaching releases it. A new mount needs a fresh start. Unverified tools cannot arm braking. Hard can retain partial braking at the edge. Soft frees the controls outside. Neither mode blocks lifting or swinging away. Travel along the slope stays smooth without repeated stops. Off shows GUIDE and clearance with no braking. The bucket stays attached and the coupler stays locked. Each key changes the mode without arming or disarming, and the last braking mode survives a restart.
 - **UI and guide capture** Compare Ctrl+F5 attachment and support with F8 before and after the swap. Capture READY, then EDGE or OUTSIDE at matched positions without cutting input. Show LIMITER as OFF, SOFT and HARD on the slip.
-- **Actions and defaults** `calibrate vehicle = Ctrl+F5`, `follow curves = Ctrl+T`, `excavator limiter = hard`, `excavator limiter resume = hard`, `toggle limiter = Alt+T`, `cycle limiter = Alt+F7`
+- **Actions and defaults** `calibrate vehicle = Ctrl+F5`, `follow curves = Ctrl+T`, `excavator limiter = hard`, `excavator limiter resume = hard`, `toggle limiter = Alt+T`, `cycle limiter = Alt+F5`
 
 ### Record, cancel and save tool ranges
 
@@ -677,7 +695,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Park in solo play with tracking and Hold Grade off. Open calibration on a detachable tool, check the mount and retake one supported axis position. Close at Review without saving and reopen. Retake it, save the local profile and re-enter the seat. If available include an axis whose second direction gives the smaller reading. On a fixed modded blade compare Record both ends with a known fresh-spawn pose, then retake a short endpoint.
 - **Expect** Only the requested sample is replaced. A missing attachment prompts a mount check. Closing restores the previous ranges. Saving keeps complete ranges only, leaves tracking off and shows Local after re-entry. A reversed axis is labelled. Two confirmed stops give an estimated midpoint, preserved on reload. Short travel cannot supply it. A separately recorded rest takes precedence.
-- **UI and guide capture** Pair the axis prompt with the review range, direction and any reversed label, then Local after re-entry. Keep the active attachment visible. Show estimated rest and the recorded alternative.
+- **UI and guide capture** At 1600 x 1000 show the four-axis page, readable instructions and the guidance and Close actions; scroll the details if needed. Pair the axis prompt with the review range, direction and any reversed label, then Local after re-entry. Keep the active attachment visible. Show estimated rest and the recorded alternative.
 - **Actions and defaults** `calibrate vehicle = Ctrl+F5`
 
 ### Compare nearby and distant seat changes
@@ -740,7 +758,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Player only, solo with tracking off. Open Alt+I in a parked dozer. Choose Observe, press F8 at rest, wait for the count, move one control by hand and take a second F8 more than five seconds later. Review with Alt+I and export before changing seats.
 - **Expect** The count advances once per new dump. The two exported poses stay distinct from the live cutting edge. Calibration stays unchanged. A fresh inspection in the next seat starts empty.
-- **UI and guide capture** Show Observe, both counts and reviewed travel beside the live edge. Compare declared limits separately. In zh-CN and en, compare the same view. Show sample count, controller headings and the machine chooser with the same bindings.
+- **UI and guide capture** Show Observe, zero, one and two sample counts and reviewed travel beside the live edge. Check that Close stays in place and speed and yaw remain readable. Compare declared limits separately. In zh-CN and en, compare the same view. Show sample count, controller headings and the machine chooser with the same bindings.
 - **Actions and defaults** `machine inspector = Alt+I`
 
 ### Check for unexpected tracking restarts
@@ -788,6 +806,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **UI and guide capture** Capture the selected road, parked loader, visible ground clearance, LIFT to OFF transition, final slip and manual release. Pair video with the input, arm command, joint and edge timeline.
 - **Actions and defaults** `playtest mode = off`, `debug bookmark = Alt+End`, `follow curves = Ctrl+T`
 
+### Track a selected pad without a road
+
+[`machine.pad_tracking`](checklist/field.toml) · [S&D Contour Tracking (`Ctrl+T`)](../docs/GUIDE.md#sd-contour-tracking-ctrlt) · [contour_control_test](../mod/tests/contour_control_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
+
+- **Try** On a disposable solo site with Game Hold off and Road curves off, select a sloped S&D pad. Arm the parked dozer with Ctrl+T. Move one tip outside, return, then select another element. Repeat with Tracking on the map. Try a collinear pad, a trimmed gap, the stock bucket and a joined road with curves back on.
+- **Expect** The blade follows the selected pad slope. Missing faces refuse arming. A tip or gap outside coverage pauses blade control until stable return. Changing elements disarms. The bucket limiter respects coverage. Only selecting the joined road includes its approach. Clear any road pass before tracking a pad alone.
+- **UI and guide capture** Show the P code, ON, GAME HOLD OFF, WAIT at the boundary, resumed ON and OFF after changing selection. Compare the R code on the approach and the bucket clearance.
+- **Actions and defaults** `ToggleFollowCurves`, `follow curves = Ctrl+T`, `blades follow curves = on`, `road curves = on`
+
 ### Add a modded vehicle to contour tracking
 
 [`machine.register`](checklist/field.toml) · [Calibrate a vehicle or attachment](../docs/GUIDE.md#calibrate-a-vehicle-or-attachment) · [vehicle_registration_test](../mod/tests/vehicle_registration_test.cpp), [grade_profile_test](../mod/tests/grade_profile_test.cpp)
@@ -808,11 +835,11 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Measure implement travel automatically
 
-[`machine.sweep`](checklist/field.toml) · [Calibrate a vehicle or attachment](../docs/GUIDE.md#calibrate-a-vehicle-or-attachment) · [calibration_test](../mod/tests/calibration_test.cpp), [contour_control_test](../mod/tests/contour_control_test.cpp), [blade_midpoint_test](../mod/tests/blade_midpoint_test.cpp), [vehicle_hydraulics_test](../mod/tests/vehicle_hydraulics_test.cpp), [standalone_smoke](../mod/tests/standalone_smoke.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
+[`machine.sweep`](checklist/field.toml) · [Calibrate a vehicle or attachment](../docs/GUIDE.md#calibrate-a-vehicle-or-attachment) · [calibration_test](../mod/tests/calibration_test.cpp), [contour_control_test](../mod/tests/contour_control_test.cpp), [blade_midpoint_test](../mod/tests/blade_midpoint_test.cpp), [vehicle_hydraulics_test](../mod/tests/vehicle_hydraulics_test.cpp), [standalone_smoke](../mod/tests/standalone_smoke.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp), [vehicle_catalog_test](../mod/tests/vehicle_catalog_test.cpp)
 
-- **Try** On a disposable solo site park a fixed bucket with clearance and one remapped lever. Open calibration with both grade controls off. Check the override, start the sweep, cancel during motion and retry. In separate runs touch a lever, switch window focus and press Esc. Select an S&D road and try Sweep, save and track, then repeat and change the road mid-sweep. Inspect the last ZIP.
-- **Expect** Only the listed implement axes move, one at a time. Every interruption stops motion, leaves the tool where it is and keeps saved ranges. Missing readings and short travel stay out of the draft. The report identifies the vehicle, controls and poses. A complete single run saves and tries to arm tracking. A partial run stops at Review with tracking off. Changing the road cancels the run.
-- **UI and guide capture** Show the binding list, one moving axis, the stop shortcut, review and tracking mode. On a K11 Giant v11 expect manual angle and pitch, five samples and both tilt stops even with a side plate lowest. Compare the estimated midpoint with the fresh spawn and check the saved ranges after re-entry.
+- **Try** On a disposable solo site park a fixed bucket with clearance and one remapped lever. Open calibration with both grade controls off. Check the override, start the sweep, cancel during motion and retry. In separate runs touch a lever, switch window focus and press Esc. Select an S&D road and try Sweep, save and track, then repeat and change the road mid-sweep. Inspect the last ZIP. Separately, on the verified Cat D6XE v12 pack, park on a disposable site with the whole implement travel clear and both grade controls off. Leave Range 3 steady for the first motion, then stop. In separate attempts change range or touch the direct pitch or ripper input.
+- **Expect** Only the listed implement axes move, one at a time. Every interruption stops motion, leaves the tool where it is and keeps saved ranges. Missing readings and short travel stay out of the draft. The report identifies the vehicle, controls and poses. A complete single run saves and tries to arm tracking. A partial run stops at Review with tracking off. On a stock dozer without declared lift limits, verify a soil stop leaves the range unsaved and tracking off. Changing the road cancels the run. The verified D6XE offers lift and tilt. Angle, pitch and ripper stay manual. A steady valid range permits the run. Selector changes, float and manual input release automatic motion without saving or starting tracking.
+- **UI and guide capture** At 1600 x 1000 show automatic options with whole words and punctuation, the scrollable details and the guidance and Close actions. Show the binding list, one moving axis, the stop shortcut, review and tracking mode. On a K11 Giant v11 expect manual angle and pitch, five samples and both tilt stops even with a side plate lowest. Compare the estimated midpoint with the fresh spawn and check the saved ranges after re-entry. For the verified D6XE compare both language settings at the original layout and 1600 × 1000 and 2560 × 1440. Show formatted bindings, Skip axis and Review without scrolling, and manual-only angle, pitch and ripper on both pages. Pair the first downward lift and stopped state with the first-stop log.
 - **Actions and defaults** `calibrate vehicle = Ctrl+F5`, `follow curves = Ctrl+T`
 
 ### Keep the blade on the correct leg
@@ -831,15 +858,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Try** In a disposable supported solo dozer fixture with empty groups, map closed, S&D points and Game Hold off, toggle the temporary road on and off.
 - **Expect** The temporary banked road disappears on the second toggle. No game stakes are planted.
 - **UI and guide capture** Show the temporary target and empty group counts before and after.
-- **Actions and defaults** `zero stake road = Ctrl+F7`
+- **Actions and defaults** `zero stake road = Ctrl+F1`
 
 ### Arm and release tracking
 
-[`machine.tracking`](checklist/field.toml) · [S&D Contour Tracking (`Ctrl+T`)](../docs/GUIDE.md#sd-contour-tracking-ctrlt) · [contour_control_test](../mod/tests/contour_control_test.cpp)
+[`machine.tracking`](checklist/field.toml) · [S&D Contour Tracking (`Ctrl+T`)](../docs/GUIDE.md#sd-contour-tracking-ctrlt) · [contour_control_test](../mod/tests/contour_control_test.cpp), [grade_scraper_test](../mod/tests/grade_scraper_test.cpp), [reviewed_tracking_integration](../mod/tests/reviewed_tracking_integration.cpp)
 
-- **Try** In a solo dozer on a selected S&D road with curves and tracking enabled, verify Game Hold off. Arm while stopped, then override manually.
-- **Expect** The slip identifies the correct target and mode. Manual blade input releases control and it stays off until rearmed.
-- **UI and guide capture** Show road ID, ON and GAME HOLD OFF together, then OFF after override.
+- **Try** In a solo dozer on a selected S&D road with curves and tracking enabled, verify Game Hold off. Arm while stopped, then override manually. Separately on a solo copy, check both 24M v39 variants, MG140 v88 without front blade, 627F-style v63 and 657 v17. Park 30 cm high, retry within 15 cm with grader tips within 30 cm. Override with lift and test float where fitted. Only after release checks, drive slowly over a crown and crossfall both ways, leave and return high, then lower. Check MG140 reverse and return. Stop on unexpected motion or failed release.
+- **Expect** The slip identifies the correct target and mode. Manual blade input releases control and it stays off until rearmed. High starts are refused and high returns wait. Graders follow height and slope. Scrapers use minimum local clearance along the lip. Check both ends. Check blocked height release outside tolerance. Do not expect release for tilt alone or steady scraper error within 5 cm. Check 24M shared drive input warning and release only with overlapping bindings. Mismatches and front-blade MG140 stay on guidance.
+- **UI and guide capture** Show road ID, ON and GAME HOLD OFF together, then OFF after override. Capture the high refusal, shared input warning, grader tips and scraper lip against the same crossfall.
 - **Actions and defaults** `ToggleFollowCurves`, `follow curves = Ctrl+T`, `blades follow curves = on`
 
 ## Map
@@ -858,7 +885,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** On a surveyed slope change contour Step and Detail, zoom out, then return to the previous zoom. Compare a flat site at a contour elevation after driving across it with a deliberate cut nearby.
 - **Expect** A coarser drawn interval is identified when needed. Enclosed dips under 5 mm surrounded by level ground leave no brown ring. The cut and slope remain visible. Survey heights, proposed contours and cut/fill stay unchanged. Turning off contours leaves the design intact.
-- **UI and guide capture** Show the requested and drawn step together with contour labels at both zoom levels. In zh-CN change 地面 to 50% under 不透明度. Verify the design stays at 100%. Compare vehicle presets and right-click back to the first one.
+- **UI and guide capture** Show the requested and drawn step together with contour labels at both zoom levels. In zh-CN change 地面 to 50% under 不透明度. Verify the design stays at 100%. Compare stock vehicle names in the list and right-click the button for the one before.
 
 ### Map visibility and picking
 
@@ -899,9 +926,9 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`owners.permissions`](checklist/editing.toml) · [Multiplayer group owners (`Ctrl+G`)](../docs/GUIDE.md#multiplayer-group-owners-ctrlg) · [owners_test](../mod/tests/owners_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** On an authorized disposable co-op site, enable Group owners checking. Allow the guest on one colour and reserve another for the host. Try both with the guest's game tool, S&D map and radial menu and recheck the player number on reconnect.
-- **Expect** Only the allowed guest edit appears. The host sees a refusal for the protected colour and can still edit it. Rules follow session numbers.
-- **UI and guide capture** Capture the host grid and refusal. On join and reconnect, compare the guest number with F8. Show waiting while unassigned, unknown permissions before import and the labelled copy after Read again. Check the guest Edit notice. Exclude player identities. In zh-CN and en, compare the same view. Compare checking on and off, host-only and numbered guest access with an imported snapshot.
+- **Try** On an authorized disposable co-op site, enable Group owners checking. Allow the guest on one colour and reserve another for the host. Try both with the guest's game tool, S&D map and radial menu and recheck the player number on reconnect. Close the shared view and change radius and bank locally.
+- **Expect** Only the allowed guest edit appears. The host sees a refusal for the protected colour and can still edit it. Rules follow session numbers. Bend edits change only the guest view for the session.
+- **UI and guide capture** Capture the host grid and refusal. On join and reconnect, compare the guest number with F8. Show waiting while unassigned, unknown permissions before import and the labelled copy after Read again. Check the guest Edit notice. Exclude player identities. In zh-CN and en, compare the same view. Compare checking on and off, host-only and numbered guest access with an imported snapshot. Check the local edit and host request guidance in both languages, including when rules arrive before the host design.
 - **Actions and defaults** `GroupOwners`, `group owners = Ctrl+G`
 
 ## Pad
@@ -1074,6 +1101,24 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **UI and guide capture** Capture paired F8s before and after host Undo, guest Edit and radial placement. Show the experimental move warning, the guest split refusal, local width, shared read-only view, colour denial, an interrupted request, and the disabled build. Compare road order and selected IDs after a move. Exclude names and paths.
 - **Actions and defaults** `WholeRoadWidth`, `PathAutoSnap`, `Undo`
 
+### Set crossfall on a straight leg
+
+[`road.crossfall`](checklist/design.toml) · [Pads and roads with Game stakes](../docs/GUIDE.md#pads-and-roads-with-game-stakes) · [road_crown_test](../mod/tests/road_crown_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
+
+- **Try** In S&D Edit right-click a 6 m straight and choose Set crossfall. Set Fall right to 2%. Check both edges in section, switch to degrees, save and reload, then Undo and Redo an edit. Try Fall left, Level, Normal crown, unequal widths, a short middle leg and a banked bend. Set a crossfall on a leg that two banked bends fill and open Check design. Preview the stakes and reset to Automatic.
+- **Expect** Left rises 6 cm and right falls 6 cm in road order. The survey line stays put. Cross-sections, tracking, quantities and the baked points agree within the bake tolerance. A tight fit is refused. Existing bank runoff keeps priority. A leg with no room says so in Properties and Check design. Automatic restores the original road.
+- **UI and guide capture** Show the Segment tab with both leg buttons, the point numbers it changes, current units and its live cross-section. Compare it with Profile at the middle of the straight.
+- **Actions and defaults** `LegCrossfall`, `bank units = degrees`
+
+### Drain a road to both edges with a crown
+
+[`road.crown`](checklist/design.toml) · [Pads and roads with Game stakes](../docs/GUIDE.md#pads-and-roads-with-game-stakes) · [road_crown_test](../mod/tests/road_crown_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
+
+- **Try** On a 6 m S&D road with a banked bend and a bend set to 0 degrees, set CROWN to 1.15 degrees. Switch Units & HUD > Crown & bank units to Percent, type 2 and check the edges again. Switch back without touching the field. Compare both lanes on the straight, through each bend and in the Bank Diagram. Then preview a bake and plant it in an empty colour. Turn Road curves off and on. Connect the end of a level road to it, make the crowns equal and try again. Use Curve points. Track with a wide blade centred about a quarter of its width off the crown, then cross slowly to the other lane. Repeat on a 5% crown, stop astride it and return there from Hold Grade. Connect a single point to a Rough road.
+- **Expect** Both edges sit 6 cm below the survey line on the straight. The outside lane rolls up to the full bank without a step and back again. The 0 degree bend keeps the crown and Check design flags it if it is tight. Cut and fill, tracking and the slip's CROSS reading follow the lane you are in. The bake has three stakes at each station and the game's pad rises to the crown with no flat face across it. Undo restores a level road. The crown stays visible with Road curves off. Connect refuses different crowns and changes nothing. The Curve points copy has the same crown. The blade never cuts the crown, sits slightly high while astride it and settles without hunting. No BLADE HIGH shows once it has settled there, and S&D takes the blade back from Hold Grade. A tilted or low blade still warns. The single point takes the crown and stage.
+- **UI and guide capture** Show the CROWN field, the Bank Diagram with both lines below zero on the straight, and the world ribbon across the crown.
+- **Actions and defaults** `RoadCrown`, `bank units = degrees`
+
 ### Apply a signed grade to several points
 
 [`road.grade`](checklist/design.toml) · [Editing on the map](../docs/GUIDE.md#editing-on-the-map) · [road_tools_test](../mod/tests/road_tools_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
@@ -1097,7 +1142,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 [`road.lowboy`](checklist/design.toml) · [Design vehicle and grades](../docs/GUIDE.md#design-vehicle-and-grades) · [swept_path_test](../mod/tests/swept_path_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [grade_profile_test](../mod/tests/grade_profile_test.cpp)
 
 - **Try** In Layers > Vehicles, rescan and pick a tractor and matching trailer from the dropdowns. Expand Not available. On a narrow window in View, left-drag across open ground, then approach a 20 m radius bend on a road narrower than the turn needs. Pin, flip the route, rotate and realign. Pick a vehicle with no hitch, sit in one and choose Use current. Restart without the trailer mod and rescan. Hide the drawing with right-click. In multiplayer give both players one shared mod and each a different mod of their own, then compare both lists. Remove one mod on one PC, restart, rejoin and rescan.
-- **Expect** Layers closes to reveal the selector. Only matching trailers are offered. Losing a hitch or a mod drops that choice with a note. Vehicles without usable sizes give a reason. Each player sees stock, the shared mod and only their own other mod. The removed mod leaves that player's list and the other list is unchanged. Machines from any mod keep their map markers. The free rig faces the drag direction. Within 6 m of a road it follows the route. The trailer cuts inside the bend, the band turns red past the road edge and the labels agree. The road, undo history and design vehicle setting never change.
+- **Expect** Layers closes to reveal the selector. Only matching trailers are offered. Losing a hitch or a mod drops that choice with a note. Vehicles without usable sizes give a reason. Each player sees stock, the shared mod and only their own other mod. The removed mod leaves that player's list and the other list is unchanged. Machines from any mod keep their map markers. The free rig faces the drag direction. Within 6 m of a road it follows the route. The trailer cuts inside the bend, the band turns red past the road edge and the labels agree. The road and undo history never change. The vehicle picked here is the design vehicle for the footprint and bend warnings too.
 - **UI and guide capture** Show both selectors with the trailer list open and an unavailable entry expanded below. Capture the pinned combination with its band, tyre tracks, hitch angle and clearance, then the same location after flipping.
 - **Actions and defaults** `ScanVehicles`
 
@@ -1119,6 +1164,23 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **UI and guide capture** Compare the dashed FROM and TO preview with the solid stretch and its grade in Profile. In zh-CN and en, compare the same view. Capture both endpoints and the large-change preview before pressing Apply again.
 - **Actions and defaults** `RampApply`, `grade road = NumpadSlash`
 
+### Read a road's cross-section at a station
+
+[`road.section`](checklist/design.toml) · [Road profile](../docs/GUIDE.md#road-profile) · [road_section_test](../mod/tests/road_section_test.cpp), [profile_test](../mod/tests/profile_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
+
+- **Try** On a 6 m S&D road with a 1.15 degree crown, a banked bend, a bend set to 0 degrees and one leg widened on the left only, open Profile and choose Cross-section. Drag along the chart from end to end, type a distance and step with - and +. Select another point, click a marker, then lock the road and click the chart again. Repeat on a road with Game stakes, on a loop and where the road joins a pad.
+- **Expect** The straight shows both edges 3 m out and about 6 cm lower. The widened leg shows only its left width growing and its right edge unchanged. The section rolls to the full bank and back without a jump, and the 0 degree bend keeps the crown. The dashed line on the chart and the blue line on the map stay together, and the blue line ends on the drawn edges. Selecting a point takes the section there. Nothing is edited, no history step appears and the lock does not get in the way. A road without a crown or bank is level.
+- **UI and guide capture** Show the crowned straight with its two falls, then the widened leg inside the banked bend with the blue line across the map. Compare m with ft and in, and en with zh-CN. Check that Left and Right match the LEFT and RIGHT widths in Properties. At narrow width check that the labels do not touch and the text wraps.
+
+### Save, find and restore one finished road
+
+[`road.shelf`](checklist/design.toml) · [Pads and roads with Game stakes](../docs/GUIDE.md#pads-and-roads-with-game-stakes) · [saved_roads_test](../mod/tests/saved_roads_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
+
+- **Try** Save a Rough road with crown, asymmetric widths and a one-way crossfall. Find it, clear it, then restore to a new slot and Undo. Compare the last clear with the Recently cleared total after clearing matching roads across saves. Try Update with different saves sharing element 1, a reused save name and two versions. Confirm the named target twice, then change it between clicks. Repeat with a connected Game stakes road and an empty unlocked colour. Change the shelf, destination or permissions after preview.
+- **Expect** The finished road returns with its shape and grades. The last clear counts only retained entries. A failed write points to Undo. Exact matches use Find. A changed road needs Restore copy. The old work stays intact. Stale confirmations, guests, occupied or locked colours and native crown or crossfall restores are refused.
+- **UI and guide capture** Check File > Saved roads, Recently cleared, the source save, the Finished preview notes and the second click to remove a shelf entry.
+- **Actions and defaults** `SaveRoad`, `FindSavedRoad`, `PreviewSavedRoad`, `RestoreSavedRoad`, `DeleteSavedRoad`
+
 ### Add a passing bay on one side
 
 [`road.sides`](checklist/design.toml) · [Pads and roads with Game stakes](../docs/GUIDE.md#pads-and-roads-with-game-stakes) · [road_sides_test](../mod/tests/road_sides_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
@@ -1137,6 +1199,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **UI and guide capture** Show the segment menu and destination colour, then the branch height and unchanged through road.
 - **Actions and defaults** `SplitRoad`, `PlantMany`
 
+### Switch between Rough and Finished on one road
+
+[`road.stage`](checklist/design.toml) · [Pads and roads with Game stakes](../docs/GUIDE.md#pads-and-roads-with-game-stakes) · [road_crown_test](../mod/tests/road_crown_test.cpp), [bake_sections_test](../mod/tests/bake_sections_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
+
+- **Try** Choose a centred 8 m S&D road with 3% crown. Compare Finished and Rough through a bank and an asymmetric taper. Check Passes, a cross-section and the tracking label. Bake a straight, a bend onto a 10% climb, a sag, a 6% banked bend with a 2% crown and a level switchback to empty game pads. Try a switchback that climbs 0.5 m a leg. Compare an S-bend whose banks nearly meet. Join a Rough branch to a Finished road and drive across. Then restore Finished and reload.
+- **Expect** Rough starts at centre height and clears both straight edges by 12 cm. The two-edge preview clears the finished design after rounding or refuses. The bends, sag and level switchback bake with no stake more than 3 cm above rough grade. The climbing switchback refuses, or its pads leave the next leg uncut. A suggested section passes its own preview. The S-bend has no hump between the banks. ROAD STAGE follows the road under the blade. Switching stage cancels stale previews and plans. The finished crown returns without changing any authored heights or existing game stakes.
+- **UI and guide capture** Show the active road stage in Properties, Passes and both bake previews.
+- **Actions and defaults** `RoadStage`, `road curves = on`
+
 ### Check the Tracking button on foot
 
 [`road.tracking`](checklist/design.toml) · [S&D Contour Tracking (`Ctrl+T`)](../docs/GUIDE.md#sd-contour-tracking-ctrlt) · [mapview_test](../mod/tests/mapview_test.cpp), [contour_control_test](../mod/tests/contour_control_test.cpp)
@@ -1150,9 +1221,9 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`road.vehicle`](checklist/design.toml) · [Design vehicle and grades](../docs/GUIDE.md#design-vehicle-and-grades) · [turn_test](../mod/tests/turn_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
 
-- **Try** Outside Edit, enable Layers > Vehicle. Away from roads, left-drag in four cardinal and four diagonal directions. Stop, hover and pan with right and middle drag. Cycle presets, pin on a tight bend, rotate one notch, realign and unpin. Compare with custom dimensions and steering, then restore settings.
-- **Expect** The arrow follows each drag and remains steady through hover, small pointer jitter and panning. The footprint stays pinned through the 15 degree turn and realigns to the road. A bend below the vehicle minimum shows a warning. Unpinning returns control to the pointer. Edit gestures still move points.
-- **UI and guide capture** Show the front arrow after two opposite drags, then the pinned footprint, turning circle and R min warning with the preset.
+- **Try** Outside Edit, enable Layers > Vehicle. Away from roads, left-drag in four cardinal and four diagonal directions. Stop, hover and pan with right and middle drag. Click the button beside Vehicle and pick a stock machine, then a mod vehicle such as a grader. Right-click the button for the one before. Pin on a tight bend, rotate one notch, realign and unpin. Restart with the mod vehicle saved, then once more with its mod switched off. Compare a stock machine with custom dimensions and steering, then restore settings.
+- **Expect** The arrow follows each drag and remains steady through hover, small pointer jitter and panning. The footprint stays pinned through the 15 degree turn and realigns to the road. A bend below the vehicle minimum shows a warning on the map, in the world and in Check design with the same vehicle and R min. The list holds stock machines and loaded mods only. A mod vehicle shows its own outline and ignores custom dimensions. It is still chosen after a restart. Tracked machines can pivot. A wheeled machine without a usable turning limit appears under Not available with a reason. Without its mod a note names it and the haul truck is used. Unpinning returns control to the pointer. Edit gestures still move points.
+- **UI and guide capture** Show the front arrow after two opposite drags, then the pinned footprint, turning circle and R min warning with a stock machine and a mod grader. Show the saved choice after restart and the unavailable entry separately.
 - **Actions and defaults** `Vehicle`, `design vehicle = haul truck`, `vehicle wheelbase m = 0`, `vehicle width m = 0`, `vehicle length m = 0`, `vehicle steer deg = 0`
 
 ### Smooth a grade break
@@ -1215,9 +1286,9 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`share.plant`](checklist/editing.toml) · [Copy between game stakes and S&D points](../docs/GUIDE.md#copy-between-game-stakes-and-sd-points) · [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp), [stake_convert_test](../mod/tests/stake_convert_test.cpp)
 
-- **Try** In solo Game stakes > Edit > File > Import on a test copy, preview two separated S&D elements in distinct empty colours. Let Confirm plant expire after 30 seconds. Preview again, confirm and undo. Retry with a point too close to a retained stake.
-- **Expect** Expiry makes no change. A valid preview matches both planted groups and Undo removes both. The blocked attempt plants neither group.
-- **UI and guide capture** Capture the two destination rows and total count, then the conflict identifying the blocked point.
+- **Try** In solo Game stakes > Edit > File > Import on a test copy, preview two separated S&D elements in distinct empty colours. Let Confirm plant expire after 30 seconds. Preview again, confirm and undo. Retry with a point too close to a retained stake. Preview replacement of an occupied colour. Raise a destination stake or use Undo before confirming with the same count. Preview a road with a 2% crown and one with Fall right on a leg, then cancel.
+- **Expect** Expiry makes no change. A valid preview matches both planted groups and Undo removes both. The blocked attempt plants neither group. A changed destination requires a new preview. Confirmation alone writes nothing and adds no Undo step. Each crowned or crossfall road starts the notes with a warning that the shape will be lost and names Bake roadway to game pad.
+- **UI and guide capture** Capture the two destination rows and total count, then the conflict identifying the blocked point. Show the changed-stakes warning, then the renewed preview.
 - **Actions and defaults** `PlantProjectElements`
 
 ### Check a design before planting
@@ -1241,9 +1312,9 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`share.stakes`](checklist/editing.toml) · [Folders, export and import](../docs/GUIDE.md#folders-export-and-import) · [mapview_test](../mod/tests/mapview_test.cpp), [stakeout_test](../mod/tests/stakeout_test.cpp)
 
-- **Try** On a disposable Game stakes site with two colours, preview a matching .dtdesign replacing one colour. Let the ten-second prompt expire, then preview again, confirm and undo.
-- **Expect** Expiry changes nothing. Only the listed colour is replaced, preserving its imported grade overrides. One Undo returns the original stakes.
-- **UI and guide capture** Capture the terrain check, replacement notice and Sure? plant state before confirmation.
+- **Try** On a disposable Game stakes site with two colours, preview a matching .dtdesign replacing one colour. Let the ten-second prompt expire, then preview again, confirm and undo. Preview replacement of an occupied colour. Raise a destination stake or use Undo before confirming with the same count. Repeat with Ctrl+Insert.
+- **Expect** Expiry changes nothing. Only the listed colour is replaced, preserving its imported grade overrides. One Undo returns the original stakes. A changed destination requires a new preview. Confirmation alone writes nothing and adds no Undo step.
+- **UI and guide capture** Capture the terrain check, replacement notice and Sure? plant state before confirmation. Show the changed-stakes warning, then the renewed preview.
 - **Actions and defaults** `Import`, `import design = Ctrl+Insert`
 
 ## Snap

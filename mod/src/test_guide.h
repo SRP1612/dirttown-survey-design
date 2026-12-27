@@ -26,6 +26,7 @@
 #ifndef TESTGUIDE_NO_UI
 #include <cmath>
 #include "paper.h"
+#include "commands.h"
 #endif
 
 namespace testguide {
@@ -226,9 +227,9 @@ inline void Draw(bool mapOpen, bool edit, bool marked, bool& ramped, bool& undon
             Rule();
             if (mapOpen) {
                 const float bw = std::floor((ImGui::GetContentRegionAvail().x - 6 * k) * 0.5f);
-                if (Button("Skip##tg", ImVec2(bw, 0), false)) button = 2;
+                if (commands::Hit("guide skip", Button("Skip##tg", ImVec2(bw, 0), false))) button = 2;
                 ImGui::SameLine(0, 6 * k);
-                if (Button("Next##tg", ImVec2(bw, 0), false)) button = 1;
+                if (commands::Hit("guide next", Button("Next##tg", ImVec2(bw, 0), false))) button = 1;
                 detail::Para("Skip: not tried. Next: checked by eye, no evidence.", fLabel, kSmall, kMuted);
             } else {
                 const auto key = keyName("show map");

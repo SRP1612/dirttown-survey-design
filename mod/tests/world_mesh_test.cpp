@@ -24,9 +24,10 @@ int main() {
 
     const double eye[3] = {100.0, 20.0, -50.0};
     const uintptr_t state = 0x12345678u;
+    std::vector<worlddepth::Vertex> tagScratch;
 
     {
-        worlddepth::Builder b(eye, state, io.DisplaySize);
+        worlddepth::Builder b(eye, state, io.DisplaySize, &tagScratch);
         ImDrawList* dl = &b.list;
         dl->ChannelsSplit(2);
         dl->ChannelsSetCurrent(0);
@@ -84,12 +85,47 @@ int main() {
     const auto& lastVtx = mesh->vertices.back();
     assert(std::fabs(lastVtx.xyz[1] - 3.4f) < 1e-4f);
 
-    // Empty frame unpublishes cleanly
+    // Draw the same line with retained and fresh scratch. The mesh data is
+    // identical while the retained tag storage has zero growth allocations.
+    assert(tagScratch.empty() && tagScratch.capacity() >= 18);
+    const size_t warmCapacity = tagScratch.capacity();
+    auto lineFrame = [&](std::vector<worlddepth::Vertex>* scratch, bool staleAtlas) {
+        worlddepth::Builder b(eye, state, io.DisplaySize, scratch);
+        const ImVec2 p0(400.f, 500.f), p1(800.f, 520.f);
+        b.list.AddLine(p0, p1, IM_COL32(255, 215, 30, 235), 2.5f);
+        b.Line({105.0, 23.0, -60.0, p0}, {115.0, 23.0, -65.0, p1});
+        if (staleAtlas) b.texture = nullptr;
+        const bool finished = b.Finish();
+        assert(finished != staleAtlas);
+        return b.tagged.capacity();
+    };
+    const auto firstFrameVertices = mesh->vertices;
+    // AddText above can dirty the atlas by requesting new glyphs. Without a
+    // renderer, explicitly acknowledge that upload before checking cache reuse.
+    assert(tex == io.Fonts->TexData);
+    tex->Status = ImTextureStatus_OK;
+    assert(lineFrame(nullptr, false) > 0);
+    const auto fresh = worlddepth::published.load();
+    assert(lineFrame(&tagScratch, false) == warmCapacity);
+    const auto reused = worlddepth::published.load();
+    auto same = [](const auto& a, const auto& b) {
+        return a.size() == b.size() && memcmp(a.data(), b.data(), a.size() * sizeof(worlddepth::Vertex)) == 0;
+    };
+    assert(fresh != reused);
+    assert(fresh->atlas == reused->atlas);
+    assert(same(fresh->vertices, reused->vertices));
+    assert(same(mesh->vertices, firstFrameVertices));
+    assert(lineFrame(&tagScratch, true) == warmCapacity);
+    assert(worlddepth::published.load() == reused && tagScratch.empty());
+    puts("PASS retained tags: zero growth on repeat geometry, identical mesh, immutable old frame and atlas fallback");
+
+    // Empty frame unpublishes cleanly, and an oversized scratch allocation is released.
     {
-        worlddepth::Builder empty(eye, state, io.DisplaySize);
+        worlddepth::Builder empty(eye, state, io.DisplaySize, &tagScratch);
+        empty.tagged.reserve(worlddepth::Builder::kRetainedTags + 1);
         assert(empty.Finish());
     }
-    assert(worlddepth::published.load() == nullptr);
+    assert(worlddepth::published.load() == nullptr && tagScratch.capacity() == 0);
 
     ImGui::Render();
     ImGui::DestroyContext(ctx);

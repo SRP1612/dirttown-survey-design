@@ -46,6 +46,29 @@ static void Timing() {
     assert(!Step(pass,100,high).Settling(10100));
     assert(Step(pass,350,high).Alert(10350));
 }
+// Errors are judged from the line S&D follows. Over a crown its tips stand above their own design.
+static void Crown() {
+    const trial::CrownLine line{.01,.22};
+    auto step=[&](Monitor& m,uint64_t ms,trial::Errors e,Travel t={}) {
+        m.Update(10000,10000+ms,e,.15f,rig,t,line);
+        return m.latest.load();
+    };
+    const trial::Errors settled{.22f,.22f,.01f};
+    Monitor on,plain,cut,high,tilted,limit;
+    assert(!step(on,0,settled).since && !step(on,400,settled).since);
+    assert(on.latest.load().errors.plus==.22f && on.latest.load().line.tip==.22);
+    Step(plain,0,settled); assert(Step(plain,250,settled).Alert(10250));   // one plane: a real error
+    // The tips read 6 cm high, but the blade is 16 cm below its line and into the crown.
+    step(cut,0,{.06f,.06f,-.15f});
+    auto r=step(cut,250,{.06f,.06f,-.15f});
+    assert(r.Alert(10250) && !strcmp(r.Direction(),"BLADE LOW") && std::abs(r.error+.16f)<1e-5f);
+    step(high,0,{.4f,.4f,.19f}); r=step(high,250,{.4f,.4f,.19f});
+    assert(r.Alert(10250) && !strcmp(r.Direction(),"BLADE HIGH") && std::abs(r.error-.18f)<1e-5f);
+    r=step(tilted,0,{.42f,.02f,.01f},{0,15,true});
+    assert(r.tip && r.limit==Limit::Tilt && !r.Settling(10000));
+    assert(step(limit,0,{.4f,.4f,.19f},{-7.99,0,true}).limit==Limit::Lift);
+    assert(step(limit,50,{.22f,.22f,.01f},{-7.99,0,true}).limit==Limit::None);
+}
 static void Limits() {
     const trial::Errors high{.4f,.3f,.35f},crossfall{.25f,-.21f,.02f};
     Monitor m;
@@ -154,6 +177,7 @@ axes=[
 int main() {
     Timing();
     Limits();
+    Crown();
     Geometry();
     DeclaredTravel();
     puts("Blade warnings: timing, signed errors and joint limits passed");

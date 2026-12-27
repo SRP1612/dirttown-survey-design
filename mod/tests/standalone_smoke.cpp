@@ -89,7 +89,8 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(api.Setting("survey_design", "show keys", setting, sizeof setting) && !strcmp(setting, "Ctrl+End"));
     CHECK(api.Setting("survey_design", "minimap lines", setting, sizeof setting) && !strcmp(setting, "on"));
     CHECK(api.KeyName("survey_design", "add point here", setting, sizeof setting) && !strcmp(setting, "Alt+Ins"));
-    CHECK(api.KeyName("survey_design", "cycle limiter", setting, sizeof setting) && !strcmp(setting, "Alt+F7"));
+    CHECK(api.KeyName("survey_design", "cycle limiter", setting, sizeof setting) && !strcmp(setting, "Alt+F5"));
+    CHECK(api.KeyName("survey_design", "zero stake road", setting, sizeof setting) && !strcmp(setting, "Ctrl+F1"));
     CHECK(api.KeyName("survey_design", "cycle slip", setting, sizeof setting) && !strcmp(setting, "Ctrl+Shift+Home"));
     CHECK(api.KeyName("survey_design", "show map", setting, sizeof setting) && !strcmp(setting, "Alt+M"));
     CHECK(!api.KeyName("survey_design", "area survey", setting, sizeof setting) && !*setting);
@@ -209,6 +210,7 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(gfn::g_ok && gfn::g_edit && gfn::g_share);
         CHECK(!vehicle_switch::Supported() && !trial::Supported() && !grade_vehicle::MountLayout());
         CHECK(!loader_diagnostic::Layout() && !loader_height::Layout());
+        CHECK(!contour::D6XEControlLayout());
         CHECK(g_posSlot==31 && g_site.seat==dtg::g_b->seat && g_site.player==dtg::g_b->player);
         std::vector<uint8_t> state(0x26000), stakes(0x500);
         auto base = uintptr_t(state.data()), obj = uintptr_t(stakes.data());
@@ -243,6 +245,11 @@ int wmain(int argc, wchar_t** argv) {
         puts("PASS staging4 terrain, camera, autosave, stake identity, host flags and public feature guards");
         return 0;
     }
+    // Verify the D6XE native value reader signature against the actual game image.
+    CHECK(contour::D6XEControlLayout());
+    g_game[0x1D56D7]^=1;
+    CHECK(!contour::D6XEControlLayout());
+    g_game[0x1D56D7]^=1;
     // Exercise lazy game bindings on the same non-executable image.
     CHECK(dtg::g_b == &dtg::kPublic && dtg::g_gameCam && dtg::g_autosaveHz);
     // The public image above is data only. All transitions below use test doubles.

@@ -9,6 +9,8 @@ struct Sweep {
     vehicle_response::Test test;
     std::vector<size_t> axes;
     std::vector<Axis> draft;
+    std::map<string,unsigned> clear; // ends of each axis recorded with the edge held off the ground
+    vehicle_geometry::Endpoint end;
     size_t current=0;
     int seat=-1,position=0;
     uint64_t since=0,stable=0;
@@ -19,6 +21,10 @@ struct Sweep {
     trial::Edge anchor{};
     trial::blade_midpoint::SweepReference blade;
     bool usedPlate=false;
+    uint64_t debugRun=0,debugCommand=0;
+    double debugBaseline=0;
+    bool debugMotion=false,debugActive=false;
+    std::shared_ptr<contour::Probe> inputGuard;
     contour::Driver driver=contour::Driver::None;
     bool Running() const {return phase!=Idle;}
     bool Still(const trial::Edge& e,uint64_t now) {
@@ -71,6 +77,31 @@ struct Wizard {
     }
 };
 static Wizard ui;
+static void D6XEDebugEvent(const char* state,uint64_t now,const trial::Edge* edge=nullptr,const char* reason=nullptr) {
+    const auto& b=ui.sweep;
+    if (!b.debugRun || !recorder::debug.Enabled()) return;
+    evidence::Object row;
+    row.Add("state",state).Add("run_tick_ms",b.debugRun).Add("tick_ms",now)
+        .Add("target",b.target).Add("seat",b.seat).Add("vehicle",ui.model.id).Add("revision",ui.model.revision);
+    if (edge)
+        row.Add("axis","blade_lift").Add("phase",string_view(state)=="settling_without_motion"?"settle":"move")
+            .Add("position",b.position).Add("direction","down")
+            .Add("command_tick_ms",b.debugCommand).Add("baseline_y_m",b.debugBaseline).Add("edge_y_m",edge->y);
+    if (reason) row.Add("reason",reason);
+    evidence::Event("d6xe_calibration",row);
+}
+static void ReportInputStop(const char* reason) {
+    if (auto p=ui.sweep.inputGuard) {
+        p->Cancel(reason);
+        const auto stop=p->FirstStop();
+        D6XEDebugEvent("stop",GetTickCount64(),nullptr,stop.reason?stop.reason:reason);
+        ml->Log(MOD,"D6XE calibration first stop: %s key=%s value=%.9g elapsed_ms=%llu refresh_age_ms=%llu",
+            stop.reason?stop.reason:reason,stop.key[0]?stop.key:"-",stop.value,
+            static_cast<unsigned long long>(stop.at>=p->started?stop.at-p->started:0),
+            static_cast<unsigned long long>(stop.at>=stop.refresh?stop.at-stop.refresh:0));
+    } else D6XEDebugEvent("refused",GetTickCount64(),nullptr,reason);
+}
+
 // Frame-owned snapshot. The scanner never touches the active wizard or a live seat.
 static std::shared_ptr<const vehicle_catalog::Index> catalog;
 static bool CatalogMatches() {
@@ -119,6 +150,14 @@ static void SetTracking(bool readable,grade_profile::Mode mode,float width=0,con
     ui.mode=mode;ui.width=readable?width:0;ui.reason=reason;
     if (readable && ui.model.fixedBlade) ui.bladeSeen=true;
 }
+// Raise a guidance answer for a reviewed grader or scraper only. The machine must match in full, and a
+// near miss keeps guidance and says why. ToggleFollow checks the files again before every start.
+static void ApplyReviewed() {
+    if (!ui.width || ui.mode!=grade_profile::Mode::Guidance || contour::Detect(g_machine)!=contour::Driver::Script) return;
+    const auto match=vehicle_presets::MatchGrade(ui.model,ui.width);
+    if (match.grade) SetTracking(true,match.grade->mode,ui.width,match.grade->reason);
+    else if (match.refusal && !ui.model.attachment.empty()) ui.reason=match.refusal;
+}
 static void CheckTracking() {
     trial::Edge edge{};
     const auto family=contour::Detect(g_machine);
@@ -127,6 +166,7 @@ static void CheckTracking() {
     const auto p=TrackingProfile(family,ui.name,edge.width);
     SetTracking(true,p.mode,edge.width,p.reason);
     ui.leverOnly=p.leverOnly;
+    ApplyReviewed();
 }
 // The lowest contact can change while the player measures the same fixed blade.
 // Recheck the cheap pose first. Only resolve scripts on recovery, not every frame.
@@ -174,10 +214,19 @@ static grade_profile::Profile Limiter(const Model& m) {
 static bool CurrentSetup();
 static grade_profile::Profile SelectedProfile(contour::Driver family,const string& name,float width,
                                               grade_profile::Profile standard,uintptr_t& mount,const Axis*& direct) {
-    if ((!ui.limiter && !ui.height && !ui.model.verifiedMount) || ui.guidance || !ui.eligible || ui.machine!=g_machine || ui.name!=name ||
+    const bool usual=!vehicle_presets::ReviewedPack(ui.model.id) &&
+        (ui.limiter || ui.height || ui.model.verifiedMount);
+    const auto reviewed=usual?vehicle_presets::GradeMatch{}:vehicle_presets::MatchGrade(ui.model,width);
+    if (reviewed.refusal && ui.machine==g_machine && ui.name==name && standard.mode==grade_profile::Mode::Guidance)
+        standard.reason=reviewed.refusal;
+    if ((!usual && !reviewed.grade) || ui.guidance || !ui.eligible || ui.machine!=g_machine || ui.name!=name ||
         family!=contour::Driver::Script || standard.mode!=grade_profile::Mode::Guidance ||
         ui.model.build!=dtg::g_b->id || std::abs(ui.model.fixedWidth-width)>.01f) return standard;
-    if (!CurrentSetup()) return standard;
+    if (!CurrentSetup()) {
+        if (reviewed.grade) standard.reason="the vehicle files or setup changed, leave and re-enter the seat";
+        return standard;
+    }
+    if (reviewed.grade) return vehicle_presets::Tracking(*reviewed.grade,width);
     if (ui.model.verifiedMount && ui.tool && vehicle_presets::Find(ui.model,width)) {
         mount=ui.tool;
         return {grade_profile::Mode::Elevation,"matched quick coupler",width,grade_profile::Boom::Lift,"reach","tilt"};
@@ -344,6 +393,7 @@ static bool CheckMount() {
         ui.toolName=ui.model.attachment="none";
         ui.notice.clear();
         if (!ui.width) CheckTracking();
+        else ApplyReviewed();
         Load();
         return false;
     }

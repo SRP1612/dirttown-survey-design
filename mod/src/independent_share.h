@@ -87,6 +87,9 @@ inline bool AppendProject(Project& dest, const Project& src, std::string& error)
         f.area = slots.at(f.area);
         f.elementId = elements[f.elementId] = dest.nextElementId++;
         for (auto& q : f.pts) q.id = ids[q.id] = dest.nextId++;
+        stake::LegFalls mapped;
+        for (auto [ab,v]:f.falls) stake::SetFall(mapped,ids.at(ab.first),ids.at(ab.second),v);
+        f.falls=std::move(mapped);
         dest.features.push_back(std::move(f));
     }
     for (auto link : src.forks) {

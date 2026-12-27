@@ -2,7 +2,7 @@
 # Survey and Design: survey, design, stake out and check earthworks in Dirt Town.
 # Installed as <game>\mods\survey_design\ with survey_design.dll next to this file.
 name = "Survey and Design"
-version = "1.3.0.0"
+version = "1.3.1.0"
 author = "Stickypow"
 description = "Survey slip, live grade-stick editing, road curves, a site map you can edit on, original ground, cut / fill volumes and LandXML export."
 loader = "4.1.4"
@@ -168,7 +168,7 @@ help = "Editing: moves the selected pad stick, or a road's first or last stick, 
 [[setting]]
 name = "curve radius up"
 default = "Ctrl+Numpad8"
-help = "Road curves: a bigger radius for the selected bend (a road stick with a stick either side). In multiplayer only the host can change radii and banks."
+help = "Road curves: a bigger radius for the selected bend (a road stick with a stick either side). If following the host design as a guest, turn off Auto sync or close the host snapshot first. The change stays on your PC for this session."
 
 [[setting]]
 name = "curve radius down"
@@ -178,7 +178,7 @@ help = "Road curves: a smaller radius for the selected bend."
 [[setting]]
 name = "curve bank up"
 default = "Ctrl+Numpad9"
-help = "Raise the selected bend by 0.5 degrees, up to 45. The outside rises and the inside drops. Host only in multiplayer."
+help = "Raise the selected bend by 0.5 degrees, up to 45. The outside rises and the inside drops. If following the host design as a guest, turn off Auto sync or close the host snapshot first. The change stays on your PC for this session."
 
 [[setting]]
 name = "curve bank down"
@@ -224,6 +224,11 @@ help = "Cycle world detail through Focus, Everything, Points or Stakes only, Lin
 name = "show map"
 default = "Ctrl+M"
 help = "Opens / closes the map window: ground contours, the design, road curves and sticks from above. Click a stick to select it; drag to pan, wheel to zoom. The mouse is free while it is open."
+
+[[setting]]
+name = "bank units"
+default = "degrees"
+help = "Crown and banking in the map, profile and readouts. Choose degrees or percent. This does not change saved designs or the units in this file."
 
 [[setting]]
 name = "readout units"
@@ -332,7 +337,7 @@ help = "In solo play, switch between S&D points and your configured design. The 
 
 [[setting]]
 name = "zero stake road"
-default = "Ctrl+F7"
+default = "Ctrl+F1"
 help = "Experimental solo test. Create/remove a temporary banked road at your blade with all stake groups empty. Use the follow curves shortcut to engage independent tracking."
 
 [[setting]]
@@ -368,7 +373,7 @@ help = "Open solo tool calibration while seated. Attachment checks are automatic
 [[setting]]
 name = "follow curves"
 default = "Ctrl+T"
-help = "Start or stop S&D tracking on the selected road. ON controls lift and tilt, LIFT controls elevation, and GUIDE shows manual corrections. On the stock dozer, game Hold Grade can stay on."
+help = "Start or stop S&D tracking on the selected road or pad. ON controls lift and tilt, LIFT controls elevation, and GUIDE shows manual corrections. On the stock dozer, game Hold Grade can stay on."
 
 [[setting]]
 name = "toggle limiter"
@@ -377,13 +382,13 @@ help = "Switch the bucket limiter between Off and your last braking mode (Hard o
 
 [[setting]]
 name = "cycle limiter"
-default = "Alt+F7"
+default = "Alt+F5"
 help = "Cycle the bucket limiter through Off, Soft and Hard. Tracking stays as it is."
 
 [[setting]]
 name = "blades follow curves"
 default = "on"
-help = "Allow S&D grading on compatible machines. Tracking starts off on vehicle entry. Use the follow curves shortcut to start on a selected S&D road."
+help = "Allow S&D grading on compatible machines. Tracking starts off on vehicle entry. Use the follow curves shortcut to start on a selected S&D road or pad."
 
 [[setting]]
 name = "excavator limiter"
@@ -398,7 +403,7 @@ help = "Braking mode (hard or soft) that toggle limiter restores from Off. Saved
 [[setting]]
 name = "coverage wait s"
 default = "5"
-help = "Seconds S&D tracking waits when the blade leaves the road or loses coverage (5 to 60, default 5). Automatic blade control stays idle while waiting and resumes by itself once coverage is stable."
+help = "Seconds S&D tracking waits when the blade leaves the design or loses coverage (5 to 60, default 5). Automatic blade control stays idle while waiting and resumes by itself once coverage is stable."
 
 [[setting]]
 name = "off plane tolerance m"
@@ -408,7 +413,7 @@ help = "S&D Contour Tracking shows OFF PLANE on the slip when a blade edge stays
 [[setting]]
 name = "hold grade handover cm"
 default = "15"
-help = "Stock dozer with S&D tracking and game Hold Grade both on. When the blade leaves the S&D road or you turn tracking off, Hold Grade takes over only if its surface is within this many centimetres of the centre and both tips (5 to 50, default 15). S&D takes it back within the same distance. Otherwise, or with off, Hold Grade is released."
+help = "Stock dozer with S&D tracking and game Hold Grade both on. When the blade leaves the S&D surface or you turn tracking off, Hold Grade takes over only if its surface is within this many centimetres of the centre and both tips (5 to 50, default 15). S&D takes it back within the same distance. Otherwise, or with off, Hold Grade is released."
 
 [[setting]]
 name = "bank angle deg"
@@ -458,7 +463,7 @@ help = "Banked curves: the road width in metres: the drawn edges and cross bars,
 [[setting]]
 name = "design vehicle"
 default = "haul truck"
-help = "The machine the map's VEHICLE button draws to scale and checks road bends against: haul truck, dump truck, loader, excavator, pickup or dozer (or 1-6). Sizes are the game's own machines (hauler, hooklift, large loader, excavator, pickup, dozer), from their spec files; the four settings below override them."
+help = "The machine the map's VEHICLE button draws to scale and checks road bends against: haul truck, dump truck, loader, excavator, pickup or dozer (or 1-6), or mod: and the ID of a loaded mod vehicle. Pick it from the list on the map. Stock sizes are from the game's own files and the four settings below override them. A mod vehicle keeps the sizes read from its files."
 
 [[setting]]
 name = "vehicle wheelbase m"
@@ -513,7 +518,7 @@ help = "Where everything the mod writes goes (exports, share files, original gro
 [[setting]]
 name = "group owners"
 default = "Ctrl+G"
-help = "Open Group owners. The host chooses which players may edit each colour with the game's stick tool. Guests see their player number and receive the host's rules with Auto sync on. A manual copy also works."
+help = "Open Group owners. The host chooses which players may edit each colour, with the game's stick tool or as an S&D request. Guests see their player number and receive the host's rules with Auto sync on. A manual copy also works."
 
 [[setting]]
 name = "vehicle zip folder"
@@ -544,3 +549,2191 @@ help = "Per-session budget for extra debug data (1 to 512 MiB). Regular playtest
 name = "async save io"
 default = "off"
 help = "Experimental. on: the mod's save-related file writes (bend radii, banks, loop roads, ramps, colour locks, map window, the original ground's save and .bak copy) and the game-log polling run on background threads instead of the game thread, to avoid hitches. Writes go to a temporary file and are renamed into place, and the queue is flushed soon after the game saves (within about 2 s, when the log shows the save), when the site changes and you return to the menu. Closing the process during a write may leave the previous version on disk. off (default): everything runs on the game thread as before."
+
+# BEGIN generated action bindings
+
+[[setting]]
+name = "world depth toggle"
+default = "none"
+help = "Field / Toggle depth or see-through."
+
+[[setting]]
+name = "volume detail"
+default = "none"
+help = "Field / Toggle cut and fill detail."
+
+[[setting]]
+name = "grade transition up"
+default = "none"
+help = "Field / Grade transition up."
+
+[[setting]]
+name = "grade transition down"
+default = "none"
+help = "Field / Grade transition down."
+
+[[setting]]
+name = "to ground"
+default = "none"
+help = "Field / Snap selected point to ground."
+
+[[setting]]
+name = "to road surface"
+default = "none"
+help = "Field / Snap selected point to road surface."
+
+[[setting]]
+name = "to road centre"
+default = "none"
+help = "Field / Snap selected point to road centre."
+
+[[setting]]
+name = "road width increase"
+default = "none"
+help = "Field / Road width increase."
+
+[[setting]]
+name = "road width decrease"
+default = "none"
+help = "Field / Road width decrease."
+
+[[setting]]
+name = "leg width increase"
+default = "none"
+help = "Field / Leg width increase."
+
+[[setting]]
+name = "leg width decrease"
+default = "none"
+help = "Field / Leg width decrease."
+
+[[setting]]
+name = "key card next"
+default = "Ctrl+Alt+PageDown"
+help = "Field / Next page of shortcuts."
+
+[[setting]]
+name = "key card previous"
+default = "Ctrl+Alt+PageUp"
+help = "Field / Previous page of shortcuts."
+
+[[setting]]
+name = "open controls"
+default = "none"
+help = "Field / Open Controls & bindings."
+
+[[setting]]
+name = "map zoom in"
+default = "none"
+help = "Map / Map zoom in."
+
+[[setting]]
+name = "map zoom out"
+default = "none"
+help = "Map / Map zoom out."
+
+[[setting]]
+name = "map pan west"
+default = "none"
+help = "Map / Map pan west."
+
+[[setting]]
+name = "map pan east"
+default = "none"
+help = "Map / Map pan east."
+
+[[setting]]
+name = "map pan north"
+default = "none"
+help = "Map / Map pan north."
+
+[[setting]]
+name = "map pan south"
+default = "none"
+help = "Map / Map pan south."
+
+[[setting]]
+name = "vehicle turn left"
+default = "none"
+help = "Map / Vehicle turn left."
+
+[[setting]]
+name = "vehicle turn right"
+default = "none"
+help = "Map / Vehicle turn right."
+
+[[setting]]
+name = "map primary"
+default = "none"
+help = "Map / Select or place at pointer."
+
+[[setting]]
+name = "map secondary"
+default = "none"
+help = "Map / Context menu or cancel at pointer."
+
+[[setting]]
+name = "map middle"
+default = "none"
+help = "Map / Finish drawing at pointer."
+
+[[setting]]
+name = "map add selection"
+default = "none"
+help = "Map / Toggle selection at pointer."
+
+[[setting]]
+name = "map ramp mark"
+default = "none"
+help = "Map / Mark ramp start or end at pointer."
+
+[[setting]]
+name = "map snap cycle"
+default = "none"
+help = "Map / Map snap cycle."
+
+[[setting]]
+name = "map cancel"
+default = "none"
+help = "Map / Map cancel."
+
+[[setting]]
+name = "map finish"
+default = "none"
+help = "Map / Map finish."
+
+[[setting]]
+name = "map undo point"
+default = "none"
+help = "Map / Map undo point."
+
+[[setting]]
+name = "map legend fold"
+default = "none"
+help = "Map / Map legend fold."
+
+[[setting]]
+name = "map legend next"
+default = "none"
+help = "Map / Map legend next."
+
+[[setting]]
+name = "map legend previous"
+default = "none"
+help = "Map / Map legend previous."
+
+[[setting]]
+name = "map focus mode"
+default = "none"
+help = "Map / Map focus mode."
+
+[[setting]]
+name = "map key reference"
+default = "none"
+help = "Map / Map key reference."
+
+[[setting]]
+name = "menu file"
+default = "none"
+help = "Map / Menu file."
+
+[[setting]]
+name = "menu measure"
+default = "none"
+help = "Map / Menu measure."
+
+[[setting]]
+name = "menu elements"
+default = "none"
+help = "Map / Menu elements."
+
+[[setting]]
+name = "menu pads"
+default = "none"
+help = "Map / Menu pads."
+
+[[setting]]
+name = "menu quantities"
+default = "none"
+help = "Map / Menu quantities."
+
+[[setting]]
+name = "menu layers"
+default = "none"
+help = "Map / Menu layers."
+
+[[setting]]
+name = "menu draw"
+default = "none"
+help = "Map / Menu draw."
+
+[[setting]]
+name = "menu ramp"
+default = "none"
+help = "Map / Menu ramp."
+
+[[setting]]
+name = "menu more"
+default = "none"
+help = "Map / Menu more."
+
+[[setting]]
+name = "map fullscreen"
+default = "none"
+help = "Map / Toggle full screen."
+
+[[setting]]
+name = "map settings"
+default = "none"
+help = "Map / Map settings."
+
+[[setting]]
+name = "map previous view"
+default = "none"
+help = "Map / Map previous view."
+
+[[setting]]
+name = "map next view"
+default = "none"
+help = "Map / Map next view."
+
+[[setting]]
+name = "map follow me"
+default = "none"
+help = "Map / Centre on me."
+
+[[setting]]
+name = "map fit"
+default = "none"
+help = "Map / Fit design to map."
+
+[[setting]]
+name = "map undo"
+default = "none"
+help = "Map / Map undo."
+
+[[setting]]
+name = "map redo"
+default = "none"
+help = "Map / Map redo."
+
+[[setting]]
+name = "map view"
+default = "none"
+help = "Map / Map view."
+
+[[setting]]
+name = "map edit"
+default = "none"
+help = "Map / Map edit."
+
+[[setting]]
+name = "map game stakes"
+default = "none"
+help = "Map / Switch to configured source."
+
+[[setting]]
+name = "map design points"
+default = "none"
+help = "Map / Switch to S&D points."
+
+[[setting]]
+name = "map profile"
+default = "none"
+help = "Map / Map profile."
+
+[[setting]]
+name = "map check design"
+default = "none"
+help = "Map / Map check design."
+
+[[setting]]
+name = "map survey"
+default = "none"
+help = "Map / Map survey."
+
+[[setting]]
+name = "map cut fill"
+default = "none"
+help = "Map / Map cut fill."
+
+[[setting]]
+name = "map place point"
+default = "none"
+help = "Map / Map place point."
+
+[[setting]]
+name = "map add target"
+default = "none"
+help = "Map / Map add target."
+
+[[setting]]
+name = "map road or pad"
+default = "none"
+help = "Map / Map road or pad."
+
+[[setting]]
+name = "map move all"
+default = "none"
+help = "Map / Map move all."
+
+[[setting]]
+name = "map delete"
+default = "none"
+help = "Map / Map delete."
+
+[[setting]]
+name = "map cancel edit"
+default = "none"
+help = "Map / Map cancel edit."
+
+[[setting]]
+name = "profile lower"
+default = "none"
+help = "Map / Profile lower."
+
+[[setting]]
+name = "profile raise"
+default = "none"
+help = "Map / Profile raise."
+
+[[setting]]
+name = "survey close"
+default = "none"
+help = "Map / Survey close."
+
+[[setting]]
+name = "help close"
+default = "none"
+help = "Map / Help close."
+
+[[setting]]
+name = "keys close"
+default = "none"
+help = "Map / Keys close."
+
+[[setting]]
+name = "vehicle pin"
+default = "none"
+help = "Map / Vehicle pin."
+
+[[setting]]
+name = "vehicle align"
+default = "none"
+help = "Map / Vehicle align."
+
+[[setting]]
+name = "vehicles fallback"
+default = "none"
+help = "Map / Vehicles fallback at pointer."
+
+[[setting]]
+name = "plant colour"
+default = "none"
+help = "Map / Plant colour at pointer."
+
+[[setting]]
+name = "element pick"
+default = "none"
+help = "Map / Element pick at pointer."
+
+[[setting]]
+name = "map add colour"
+default = "none"
+help = "Map / Map add colour at pointer."
+
+[[setting]]
+name = "map add element"
+default = "none"
+help = "Map / Map add element at pointer."
+
+[[setting]]
+name = "check show finding"
+default = "none"
+help = "Map / Check show finding at pointer."
+
+[[setting]]
+name = "map overlap pick"
+default = "none"
+help = "Map / Map overlap pick at pointer."
+
+[[setting]]
+name = "bank fold"
+default = "none"
+help = "Map / Bank fold."
+
+[[setting]]
+name = "bank dock"
+default = "none"
+help = "Map / Bank dock."
+
+[[setting]]
+name = "bank reset size"
+default = "none"
+help = "Map / Bank reset size."
+
+[[setting]]
+name = "properties dock"
+default = "none"
+help = "Map / Properties dock."
+
+[[setting]]
+name = "profile cross-section"
+default = "none"
+help = "Map / Toggle road cross-section."
+
+[[setting]]
+name = "profile previous station"
+default = "none"
+help = "Map / Previous cross-section station."
+
+[[setting]]
+name = "profile next station"
+default = "none"
+help = "Map / Next cross-section station."
+
+[[setting]]
+name = "profile pick"
+default = "none"
+help = "Map / Profile pick."
+
+[[setting]]
+name = "legend zoom"
+default = "none"
+help = "Map / Legend zoom."
+
+[[setting]]
+name = "legend select"
+default = "none"
+help = "Map / Legend select."
+
+[[setting]]
+name = "legend world"
+default = "none"
+help = "Map / Legend world."
+
+[[setting]]
+name = "legend menu"
+default = "none"
+help = "Map / Legend menu."
+
+[[setting]]
+name = "map drag point"
+default = "none"
+help = "Map / Move point or selection in two presses."
+
+[[setting]]
+name = "map drag and snap"
+default = "none"
+help = "Map / Move and snap in two presses."
+
+[[setting]]
+name = "map drag design"
+default = "none"
+help = "Map / Move design in two presses."
+
+[[setting]]
+name = "map box select"
+default = "none"
+help = "Map / Box selection in two presses."
+
+[[setting]]
+name = "map box add"
+default = "none"
+help = "Map / Add a box in two presses."
+
+[[setting]]
+name = "report whole project"
+default = "none"
+help = "Report / Report whole project."
+
+[[setting]]
+name = "report road section"
+default = "none"
+help = "Report / Report road section."
+
+[[setting]]
+name = "report refresh"
+default = "none"
+help = "Report / Report refresh."
+
+[[setting]]
+name = "report close"
+default = "none"
+help = "Report / Report close."
+
+[[setting]]
+name = "vehicles rescan"
+default = "none"
+help = "Vehicles / Vehicles rescan."
+
+[[setting]]
+name = "vehicles use current"
+default = "none"
+help = "Vehicles / Vehicles use current."
+
+[[setting]]
+name = "vehicles close"
+default = "none"
+help = "Vehicles / Vehicles close."
+
+[[setting]]
+name = "vehicles select row"
+default = "none"
+help = "Vehicles / Vehicles select row at pointer."
+
+[[setting]]
+name = "copy toggle colour"
+default = "none"
+help = "Transfer / Copy toggle colour at pointer."
+
+[[setting]]
+name = "copy to design"
+default = "none"
+help = "Transfer / Copy to design."
+
+[[setting]]
+name = "plant toggle element"
+default = "none"
+help = "Transfer / Plant toggle element at pointer."
+
+[[setting]]
+name = "plant in game"
+default = "none"
+help = "Transfer / Plant in game."
+
+[[setting]]
+name = "selection remove row"
+default = "none"
+help = "Transfer / Selection remove row at pointer."
+
+[[setting]]
+name = "selection set all"
+default = "none"
+help = "Transfer / Selection set all."
+
+[[setting]]
+name = "selection offset"
+default = "none"
+help = "Transfer / Selection offset."
+
+[[setting]]
+name = "properties more tools"
+default = "none"
+help = "Selection / Properties more tools."
+
+[[setting]]
+name = "properties move here"
+default = "none"
+help = "Selection / Properties move here."
+
+[[setting]]
+name = "properties snap curve"
+default = "none"
+help = "Selection / Properties snap curve."
+
+[[setting]]
+name = "properties snap edge"
+default = "none"
+help = "Selection / Properties snap edge."
+
+[[setting]]
+name = "properties place curve points"
+default = "none"
+help = "Selection / Properties place curve points."
+
+[[setting]]
+name = "properties loop"
+default = "none"
+help = "Selection / Properties loop."
+
+[[setting]]
+name = "properties swap next"
+default = "none"
+help = "Selection / Properties swap next."
+
+[[setting]]
+name = "selection previous"
+default = "none"
+help = "Selection / Selection previous."
+
+[[setting]]
+name = "selection next"
+default = "none"
+help = "Selection / Selection next."
+
+[[setting]]
+name = "selection nearest"
+default = "none"
+help = "Selection / Selection nearest."
+
+[[setting]]
+name = "selection ground"
+default = "none"
+help = "Selection / Selection ground."
+
+[[setting]]
+name = "selection snap curve"
+default = "none"
+help = "Selection / Selection snap curve."
+
+[[setting]]
+name = "selection snap edge"
+default = "none"
+help = "Selection / Selection snap edge."
+
+[[setting]]
+name = "selection to road"
+default = "none"
+help = "Selection / Selection to road."
+
+[[setting]]
+name = "selection centre"
+default = "none"
+help = "Selection / Selection centre."
+
+[[setting]]
+name = "selection level"
+default = "none"
+help = "Selection / Selection level."
+
+[[setting]]
+name = "selection move here"
+default = "none"
+help = "Selection / Selection move here."
+
+[[setting]]
+name = "selection ramp"
+default = "none"
+help = "Selection / Selection ramp."
+
+[[setting]]
+name = "selection loop"
+default = "none"
+help = "Selection / Selection loop."
+
+[[setting]]
+name = "selection manual path"
+default = "none"
+help = "Selection / Selection manual path."
+
+[[setting]]
+name = "selection connect"
+default = "none"
+help = "Selection / Selection connect."
+
+[[setting]]
+name = "selection unlink"
+default = "none"
+help = "Selection / Selection unlink."
+
+[[setting]]
+name = "selection tracking"
+default = "none"
+help = "Selection / Selection tracking."
+
+[[setting]]
+name = "selection dig passes"
+default = "none"
+help = "Selection / Selection dig passes."
+
+[[setting]]
+name = "selection world"
+default = "none"
+help = "Selection / Selection world."
+
+[[setting]]
+name = "selection depth"
+default = "none"
+help = "Selection / Selection depth."
+
+[[setting]]
+name = "selection detail"
+default = "none"
+help = "Selection / Selection detail."
+
+[[setting]]
+name = "selection hud"
+default = "none"
+help = "Selection / Selection hud."
+
+[[setting]]
+name = "selection owners"
+default = "none"
+help = "Selection / Selection owners."
+
+[[setting]]
+name = "draw colour"
+default = "none"
+help = "Drawing / Draw colour."
+
+[[setting]]
+name = "draw select colour"
+default = "none"
+help = "Drawing / Draw select colour at pointer."
+
+[[setting]]
+name = "draw snap"
+default = "none"
+help = "Drawing / Draw snap."
+
+[[setting]]
+name = "draw grid"
+default = "none"
+help = "Drawing / Draw grid."
+
+[[setting]]
+name = "pad decrease dimension"
+default = "none"
+help = "Drawing / Pad decrease dimension at pointer."
+
+[[setting]]
+name = "pad edit dimension"
+default = "none"
+help = "Drawing / Pad edit dimension at pointer."
+
+[[setting]]
+name = "pad apply dimension"
+default = "none"
+help = "Drawing / Pad apply dimension."
+
+[[setting]]
+name = "pad increase dimension"
+default = "none"
+help = "Drawing / Pad increase dimension at pointer."
+
+[[setting]]
+name = "pad rotate left"
+default = "none"
+help = "Drawing / Pad rotate left."
+
+[[setting]]
+name = "pad angle"
+default = "none"
+help = "Drawing / Pad angle."
+
+[[setting]]
+name = "pad apply rotation"
+default = "none"
+help = "Drawing / Pad apply rotation."
+
+[[setting]]
+name = "pad rotate right"
+default = "none"
+help = "Drawing / Pad rotate right."
+
+[[setting]]
+name = "pad freeform"
+default = "none"
+help = "Drawing / Pad freeform."
+
+[[setting]]
+name = "pad height mode"
+default = "none"
+help = "Drawing / Pad height mode."
+
+[[setting]]
+name = "draw undo"
+default = "none"
+help = "Drawing / Draw undo."
+
+[[setting]]
+name = "draw finish"
+default = "none"
+help = "Drawing / Draw finish."
+
+[[setting]]
+name = "draw cancel"
+default = "none"
+help = "Drawing / Draw cancel."
+
+[[setting]]
+name = "draw precision"
+default = "none"
+help = "Drawing / Draw precision."
+
+[[setting]]
+name = "lock length"
+default = "none"
+help = "Drawing / Lock length."
+
+[[setting]]
+name = "lock grade"
+default = "none"
+help = "Drawing / Lock grade."
+
+[[setting]]
+name = "lock elevation"
+default = "none"
+help = "Drawing / Lock elevation."
+
+[[setting]]
+name = "lock bearing"
+default = "none"
+help = "Drawing / Lock bearing."
+
+[[setting]]
+name = "draw apply lock"
+default = "none"
+help = "Drawing / Draw apply lock."
+
+[[setting]]
+name = "draw decrease"
+default = "none"
+help = "Drawing / Decrease active precision lock."
+
+[[setting]]
+name = "draw increase"
+default = "none"
+help = "Drawing / Increase active precision lock."
+
+[[setting]]
+name = "draw level"
+default = "none"
+help = "Drawing / Draw level."
+
+[[setting]]
+name = "draw reverse"
+default = "none"
+help = "Drawing / Draw reverse."
+
+[[setting]]
+name = "draw offset left"
+default = "none"
+help = "Drawing / Draw offset left."
+
+[[setting]]
+name = "draw offset right"
+default = "none"
+help = "Drawing / Draw offset right."
+
+[[setting]]
+name = "draw offset distance"
+default = "none"
+help = "Drawing / Draw offset distance."
+
+[[setting]]
+name = "draw new road"
+default = "none"
+help = "Drawing / Draw new road."
+
+[[setting]]
+name = "draw new pad"
+default = "none"
+help = "Drawing / Draw new pad."
+
+[[setting]]
+name = "draw colour auto"
+default = "none"
+help = "Drawing / Draw colour auto."
+
+[[setting]]
+name = "draw previous grid"
+default = "none"
+help = "Drawing / Draw previous grid."
+
+[[setting]]
+name = "pad reset dimension"
+default = "none"
+help = "Drawing / Pad reset dimension at pointer."
+
+[[setting]]
+name = "pad reset angle"
+default = "none"
+help = "Drawing / Pad reset angle."
+
+[[setting]]
+name = "map stop placing"
+default = "none"
+help = "Drawing / Map stop placing."
+
+[[setting]]
+name = "pad previous height"
+default = "none"
+help = "Drawing / Pad previous height."
+
+[[setting]]
+name = "draw type lock"
+default = "none"
+help = "Drawing / Draw type lock at pointer."
+
+[[setting]]
+name = "draw previous offset"
+default = "none"
+help = "Drawing / Draw previous offset."
+
+[[setting]]
+name = "pad auto length"
+default = "none"
+help = "Joins / Pad auto length."
+
+[[setting]]
+name = "pad shorter"
+default = "none"
+help = "Joins / Pad shorter."
+
+[[setting]]
+name = "pad longer"
+default = "none"
+help = "Joins / Pad longer."
+
+[[setting]]
+name = "pad detach"
+default = "none"
+help = "Joins / Pad detach."
+
+[[setting]]
+name = "pad join target"
+default = "none"
+help = "Joins / Pad join target at pointer."
+
+[[setting]]
+name = "pad show joined road"
+default = "none"
+help = "Joins / Pad show joined road at pointer."
+
+[[setting]]
+name = "pad fit join"
+default = "none"
+help = "Joins / Pad fit join at pointer."
+
+[[setting]]
+name = "junction type"
+default = "none"
+help = "Joins / Junction type at pointer."
+
+[[setting]]
+name = "detach fitted join"
+default = "none"
+help = "Joins / Detach fitted join at pointer."
+
+[[setting]]
+name = "fork auto"
+default = "none"
+help = "Joins / Fork auto at pointer."
+
+[[setting]]
+name = "fork shorter"
+default = "none"
+help = "Joins / Fork shorter at pointer."
+
+[[setting]]
+name = "fork longer"
+default = "none"
+help = "Joins / Fork longer at pointer."
+
+[[setting]]
+name = "fork detach"
+default = "none"
+help = "Joins / Fork detach at pointer."
+
+[[setting]]
+name = "sync automatic"
+default = "none"
+help = "File / Sync automatic."
+
+[[setting]]
+name = "sync export design"
+default = "none"
+help = "File / Sync export design."
+
+[[setting]]
+name = "sync export survey"
+default = "none"
+help = "File / Sync export survey."
+
+[[setting]]
+name = "sync share folder"
+default = "none"
+help = "File / Sync share folder."
+
+[[setting]]
+name = "sync open snapshot"
+default = "none"
+help = "File / Sync open snapshot."
+
+[[setting]]
+name = "sync close snapshot"
+default = "none"
+help = "File / Sync close snapshot."
+
+[[setting]]
+name = "file export"
+default = "none"
+help = "File / File export."
+
+[[setting]]
+name = "file import"
+default = "none"
+help = "File / File import."
+
+[[setting]]
+name = "file folder"
+default = "none"
+help = "File / File folder."
+
+[[setting]]
+name = "file help"
+default = "none"
+help = "File / File help."
+
+[[setting]]
+name = "element rename"
+default = "none"
+help = "Element Menu / Element rename."
+
+[[setting]]
+name = "element save name"
+default = "none"
+help = "Element Menu / Element save name."
+
+[[setting]]
+name = "element clear name"
+default = "none"
+help = "Element Menu / Element clear name."
+
+[[setting]]
+name = "element select all"
+default = "none"
+help = "Element Menu / Element select all."
+
+[[setting]]
+name = "element move"
+default = "none"
+help = "Element Menu / Element move."
+
+[[setting]]
+name = "element bake"
+default = "none"
+help = "Element Menu / Element bake."
+
+[[setting]]
+name = "element display colour"
+default = "none"
+help = "Element Menu / Element display colour at pointer."
+
+[[setting]]
+name = "element delete"
+default = "none"
+help = "Element Menu / Element delete."
+
+[[setting]]
+name = "element keep"
+default = "none"
+help = "Element Menu / Element keep."
+
+[[setting]]
+name = "element zoom"
+default = "none"
+help = "Element Menu / Element zoom."
+
+[[setting]]
+name = "element map visibility"
+default = "none"
+help = "Element Menu / Element map visibility."
+
+[[setting]]
+name = "element world visibility"
+default = "none"
+help = "Element Menu / Element world visibility."
+
+[[setting]]
+name = "element lock"
+default = "none"
+help = "Element Menu / Element lock."
+
+[[setting]]
+name = "element path mode"
+default = "none"
+help = "Element Menu / Element path mode."
+
+[[setting]]
+name = "measure points"
+default = "none"
+help = "Measure / Measure points."
+
+[[setting]]
+name = "measure road"
+default = "none"
+help = "Measure / Measure road."
+
+[[setting]]
+name = "measure stop"
+default = "none"
+help = "Measure / Measure stop."
+
+[[setting]]
+name = "quantities unfinished"
+default = "none"
+help = "Quantities / Quantities unfinished."
+
+[[setting]]
+name = "quantities tolerance"
+default = "none"
+help = "Quantities / Quantities tolerance."
+
+[[setting]]
+name = "quantities refresh"
+default = "none"
+help = "Quantities / Quantities refresh."
+
+[[setting]]
+name = "quantities report"
+default = "none"
+help = "Quantities / Quantities report."
+
+[[setting]]
+name = "quantities previous tolerance"
+default = "none"
+help = "Quantities / Quantities previous tolerance."
+
+[[setting]]
+name = "layer contours"
+default = "none"
+help = "Layers / Layer contours."
+
+[[setting]]
+name = "layer interval"
+default = "none"
+help = "Layers / Next contour interval."
+
+[[setting]]
+name = "layer detail"
+default = "none"
+help = "Layers / Layer detail."
+
+[[setting]]
+name = "layer proposed"
+default = "none"
+help = "Layers / Layer proposed."
+
+[[setting]]
+name = "layer lines"
+default = "none"
+help = "Layers / Layer lines."
+
+[[setting]]
+name = "layer curves"
+default = "none"
+help = "Layers / Layer curves."
+
+[[setting]]
+name = "layer bank diagram"
+default = "none"
+help = "Layers / Layer bank diagram."
+
+[[setting]]
+name = "layer grades"
+default = "none"
+help = "Layers / Layer grades."
+
+[[setting]]
+name = "layer cut fill"
+default = "none"
+help = "Layers / Layer cut fill."
+
+[[setting]]
+name = "layer reference surface"
+default = "none"
+help = "Layers / Layer reference surface."
+
+[[setting]]
+name = "layer shade"
+default = "none"
+help = "Layers / Layer shade."
+
+[[setting]]
+name = "layer band"
+default = "none"
+help = "Layers / Layer band."
+
+[[setting]]
+name = "layer cut fill lines"
+default = "none"
+help = "Layers / Layer cut fill lines."
+
+[[setting]]
+name = "layer vehicle"
+default = "none"
+help = "Layers / Layer vehicle."
+
+[[setting]]
+name = "layer vehicle type"
+default = "none"
+help = "Layers / Layer vehicle type."
+
+[[setting]]
+name = "layer swept path"
+default = "none"
+help = "Layers / Layer swept path."
+
+[[setting]]
+name = "layer vehicles"
+default = "none"
+help = "Layers / Layer vehicles."
+
+[[setting]]
+name = "layer flip route"
+default = "none"
+help = "Layers / Layer flip route."
+
+[[setting]]
+name = "layer follow road"
+default = "none"
+help = "Layers / Layer follow road."
+
+[[setting]]
+name = "layer terrain opacity"
+default = "none"
+help = "Layers / Layer terrain opacity."
+
+[[setting]]
+name = "layer design opacity"
+default = "none"
+help = "Layers / Layer design opacity."
+
+[[setting]]
+name = "layer label opacity"
+default = "none"
+help = "Layers / Layer label opacity."
+
+[[setting]]
+name = "layer previous interval"
+default = "none"
+help = "Layers / Layer previous interval."
+
+[[setting]]
+name = "layer previous detail"
+default = "none"
+help = "Layers / Layer previous detail."
+
+[[setting]]
+name = "layer previous shade"
+default = "none"
+help = "Layers / Layer previous shade."
+
+[[setting]]
+name = "layer previous band"
+default = "none"
+help = "Layers / Layer previous band."
+
+[[setting]]
+name = "layer previous vehicle"
+default = "none"
+help = "Layers / Layer previous vehicle."
+
+[[setting]]
+name = "layer previous opacity"
+default = "none"
+help = "Layers / Layer previous opacity at pointer."
+
+[[setting]]
+name = "ramp from"
+default = "none"
+help = "Ramp / Ramp from."
+
+[[setting]]
+name = "ramp to"
+default = "none"
+help = "Ramp / Ramp to."
+
+[[setting]]
+name = "ramp apply"
+default = "none"
+help = "Ramp / Ramp apply."
+
+[[setting]]
+name = "ramp clear"
+default = "none"
+help = "Ramp / Ramp clear."
+
+[[setting]]
+name = "ramp saved row"
+default = "none"
+help = "Ramp / Ramp saved row at pointer."
+
+[[setting]]
+name = "more curve points"
+default = "none"
+help = "More / More curve points."
+
+[[setting]]
+name = "more swap next"
+default = "none"
+help = "More / More swap next."
+
+[[setting]]
+name = "more bake bank"
+default = "none"
+help = "More / More bake bank."
+
+[[setting]]
+name = "more loop road"
+default = "none"
+help = "More / More loop road."
+
+[[setting]]
+name = "more clear colour"
+default = "none"
+help = "More / Clear colour (confirm twice)."
+
+[[setting]]
+name = "more clear all"
+default = "none"
+help = "More / Clear all (confirm twice)."
+
+[[setting]]
+name = "bake help"
+default = "none"
+help = "Bake / Bake help."
+
+[[setting]]
+name = "bake show fault"
+default = "none"
+help = "Bake / Bake show fault."
+
+[[setting]]
+name = "bake dismiss fault"
+default = "none"
+help = "Bake / Bake dismiss fault."
+
+[[setting]]
+name = "bake switch edit"
+default = "none"
+help = "Bake / Bake switch edit."
+
+[[setting]]
+name = "bake confirm colour"
+default = "none"
+help = "Bake / Bake confirm colour at pointer."
+
+[[setting]]
+name = "bake cancel"
+default = "none"
+help = "Bake / Bake cancel."
+
+[[setting]]
+name = "bake subdivide"
+default = "none"
+help = "Bake / Bake subdivide."
+
+[[setting]]
+name = "bake section"
+default = "none"
+help = "Bake / Bake section."
+
+[[setting]]
+name = "bake selected"
+default = "none"
+help = "Bake / Bake selected."
+
+[[setting]]
+name = "bake design pad"
+default = "none"
+help = "Bake / Bake design pad."
+
+[[setting]]
+name = "bake game pad"
+default = "none"
+help = "Bake / Bake game pad."
+
+[[setting]]
+name = "bake roadway"
+default = "none"
+help = "Bake / Bake roadway."
+
+[[setting]]
+name = "import local"
+default = "none"
+help = "Import / Import local."
+
+[[setting]]
+name = "import share"
+default = "none"
+help = "Import / Import share."
+
+[[setting]]
+name = "import recent"
+default = "none"
+help = "Import / Import recent."
+
+[[setting]]
+name = "import all"
+default = "none"
+help = "Import / Import all."
+
+[[setting]]
+name = "import refresh"
+default = "none"
+help = "Import / Import refresh."
+
+[[setting]]
+name = "import folder"
+default = "none"
+help = "Import / Import folder."
+
+[[setting]]
+name = "import close"
+default = "none"
+help = "Import / Import close."
+
+[[setting]]
+name = "import apply all pads"
+default = "none"
+help = "Import / Import apply all pads."
+
+[[setting]]
+name = "import selected file"
+default = "none"
+help = "Import / Import selected file at pointer."
+
+[[setting]]
+name = "point continue"
+default = "none"
+help = "Point Menu / Point continue."
+
+[[setting]]
+name = "point break link"
+default = "none"
+help = "Point Menu / Point break link."
+
+[[setting]]
+name = "point break same colour"
+default = "none"
+help = "Point Menu / Point break same colour."
+
+[[setting]]
+name = "point branch same colour"
+default = "none"
+help = "Point Menu / Point branch same colour."
+
+[[setting]]
+name = "point split road"
+default = "none"
+help = "Point Menu / Point split road."
+
+[[setting]]
+name = "point start branch"
+default = "none"
+help = "Point Menu / Point start branch."
+
+[[setting]]
+name = "point lock"
+default = "none"
+help = "Point Menu / Point lock."
+
+[[setting]]
+name = "point connect"
+default = "none"
+help = "Point Menu / Point connect."
+
+[[setting]]
+name = "point unlink"
+default = "none"
+help = "Point Menu / Point unlink."
+
+[[setting]]
+name = "point ramp from"
+default = "none"
+help = "Point Menu / Point ramp from."
+
+[[setting]]
+name = "point ramp to"
+default = "none"
+help = "Point Menu / Point ramp to."
+
+[[setting]]
+name = "point auto snap"
+default = "none"
+help = "Point Menu / Point auto snap."
+
+[[setting]]
+name = "point cap"
+default = "none"
+help = "Point Menu / Cap or uncap endpoint."
+
+[[setting]]
+name = "point detach junction"
+default = "none"
+help = "Point Menu / Point detach junction."
+
+[[setting]]
+name = "point raise"
+default = "none"
+help = "Point Menu / Point raise."
+
+[[setting]]
+name = "point lower"
+default = "none"
+help = "Point Menu / Point lower."
+
+[[setting]]
+name = "point ground"
+default = "none"
+help = "Point Menu / Point ground."
+
+[[setting]]
+name = "point level selection"
+default = "none"
+help = "Point Menu / Point level selection."
+
+[[setting]]
+name = "point level colour"
+default = "none"
+help = "Point Menu / Point level colour."
+
+[[setting]]
+name = "point delete"
+default = "none"
+help = "Point Menu / Point delete."
+
+[[setting]]
+name = "point zoom"
+default = "none"
+help = "Point Menu / Point zoom."
+
+[[setting]]
+name = "point deselect"
+default = "none"
+help = "Point Menu / Point deselect."
+
+[[setting]]
+name = "properties fold"
+default = "none"
+help = "Properties / Properties fold."
+
+[[setting]]
+name = "properties pad outline"
+default = "none"
+help = "Properties / Properties pad outline."
+
+[[setting]]
+name = "properties lower metre"
+default = "none"
+help = "Properties / Properties lower metre."
+
+[[setting]]
+name = "properties lower"
+default = "none"
+help = "Properties / Properties lower."
+
+[[setting]]
+name = "properties raise"
+default = "none"
+help = "Properties / Properties raise."
+
+[[setting]]
+name = "properties raise metre"
+default = "none"
+help = "Properties / Properties raise metre."
+
+[[setting]]
+name = "properties narrow"
+default = "none"
+help = "Properties / Properties narrow at pointer."
+
+[[setting]]
+name = "properties widen"
+default = "none"
+help = "Properties / Properties widen at pointer."
+
+[[setting]]
+name = "properties smaller bend"
+default = "none"
+help = "Properties / Properties smaller bend."
+
+[[setting]]
+name = "properties bigger bend"
+default = "none"
+help = "Properties / Properties bigger bend."
+
+[[setting]]
+name = "properties bank down"
+default = "none"
+help = "Properties / Properties bank down."
+
+[[setting]]
+name = "properties bank up"
+default = "none"
+help = "Properties / Properties bank up."
+
+[[setting]]
+name = "properties smooth bank"
+default = "none"
+help = "Properties / Properties smooth bank."
+
+[[setting]]
+name = "properties grade down"
+default = "none"
+help = "Properties / Properties grade down."
+
+[[setting]]
+name = "properties grade up"
+default = "none"
+help = "Properties / Properties grade up."
+
+[[setting]]
+name = "properties auto grade"
+default = "none"
+help = "Properties / Properties auto grade."
+
+[[setting]]
+name = "properties west"
+default = "none"
+help = "Properties / Properties west."
+
+[[setting]]
+name = "properties north"
+default = "none"
+help = "Properties / Properties north."
+
+[[setting]]
+name = "properties south"
+default = "none"
+help = "Properties / Properties south."
+
+[[setting]]
+name = "properties east"
+default = "none"
+help = "Properties / Properties east."
+
+[[setting]]
+name = "properties level first"
+default = "none"
+help = "Properties / Properties level first."
+
+[[setting]]
+name = "properties level mean"
+default = "none"
+help = "Properties / Properties level mean."
+
+[[setting]]
+name = "properties apply grade"
+default = "none"
+help = "Properties / Properties apply grade."
+
+[[setting]]
+name = "properties ground"
+default = "none"
+help = "Properties / Properties ground."
+
+[[setting]]
+name = "properties remove"
+default = "none"
+help = "Properties / Properties remove."
+
+[[setting]]
+name = "properties apply ramp"
+default = "none"
+help = "Properties / Properties apply ramp."
+
+[[setting]]
+name = "calibration test boom"
+default = "none"
+help = "Calibration / Calibration test boom."
+
+[[setting]]
+name = "calibration start boom"
+default = "none"
+help = "Calibration / Calibration start boom."
+
+[[setting]]
+name = "calibration automatic"
+default = "none"
+help = "Calibration / Calibration automatic."
+
+[[setting]]
+name = "calibration record extents"
+default = "none"
+help = "Calibration / Calibration record extents."
+
+[[setting]]
+name = "calibration back"
+default = "none"
+help = "Calibration / Calibration back."
+
+[[setting]]
+name = "calibration sweep and track"
+default = "none"
+help = "Calibration / Calibration sweep and track."
+
+[[setting]]
+name = "calibration record ends"
+default = "none"
+help = "Calibration / Calibration record ends."
+
+[[setting]]
+name = "calibration record positions"
+default = "none"
+help = "Calibration / Calibration record positions."
+
+[[setting]]
+name = "calibration record row"
+default = "none"
+help = "Calibration / Calibration record row at pointer."
+
+[[setting]]
+name = "calibration zero row"
+default = "none"
+help = "Calibration / Calibration zero row at pointer."
+
+[[setting]]
+name = "calibration midpoint"
+default = "none"
+help = "Calibration / Calibration midpoint."
+
+[[setting]]
+name = "calibration previous"
+default = "none"
+help = "Calibration / Calibration previous."
+
+[[setting]]
+name = "calibration next"
+default = "none"
+help = "Calibration / Next axis, skip or review."
+
+[[setting]]
+name = "calibration review"
+default = "none"
+help = "Calibration / Calibration review."
+
+[[setting]]
+name = "calibration edit axis"
+default = "none"
+help = "Calibration / Calibration edit axis at pointer."
+
+[[setting]]
+name = "calibration save"
+default = "none"
+help = "Calibration / Calibration save."
+
+[[setting]]
+name = "calibration apply and track"
+default = "none"
+help = "Calibration / Calibration apply and track."
+
+[[setting]]
+name = "calibration check mount"
+default = "none"
+help = "Calibration / Calibration check mount."
+
+[[setting]]
+name = "calibration add vehicle"
+default = "none"
+help = "Calibration / Calibration add vehicle."
+
+[[setting]]
+name = "calibration read joints"
+default = "none"
+help = "Calibration / Calibration read joints."
+
+[[setting]]
+name = "calibration guidance"
+default = "none"
+help = "Calibration / Calibration guidance."
+
+[[setting]]
+name = "calibration close"
+default = "none"
+help = "Calibration / Calibration close."
+
+[[setting]]
+name = "inspector observe"
+default = "none"
+help = "Inspector / Inspector observe."
+
+[[setting]]
+name = "inspector reset"
+default = "none"
+help = "Inspector / Inspector reset."
+
+[[setting]]
+name = "inspector export"
+default = "none"
+help = "Inspector / Inspector export."
+
+[[setting]]
+name = "inspector close"
+default = "none"
+help = "Inspector / Inspector close."
+
+[[setting]]
+name = "inspector joints"
+default = "none"
+help = "Inspector / Inspector joints."
+
+[[setting]]
+name = "inspector controls"
+default = "none"
+help = "Inspector / Inspector controls."
+
+[[setting]]
+name = "inspector inputs"
+default = "none"
+help = "Inspector / Inspector inputs."
+
+[[setting]]
+name = "owners close"
+default = "none"
+help = "Owners / Owners close."
+
+[[setting]]
+name = "owners checking"
+default = "none"
+help = "Owners / Owners checking."
+
+[[setting]]
+name = "owners all"
+default = "none"
+help = "Owners / Owners all at pointer."
+
+[[setting]]
+name = "owners host"
+default = "none"
+help = "Owners / Owners host at pointer."
+
+[[setting]]
+name = "owners player"
+default = "none"
+help = "Owners / Owners player at pointer."
+
+[[setting]]
+name = "owners reload"
+default = "none"
+help = "Owners / Owners reload."
+
+[[setting]]
+name = "pass previous"
+default = "none"
+help = "Passes / Pass previous."
+
+[[setting]]
+name = "pass next"
+default = "none"
+help = "Passes / Pass next."
+
+[[setting]]
+name = "pass scan"
+default = "none"
+help = "Passes / Pass scan."
+
+[[setting]]
+name = "pass clear"
+default = "none"
+help = "Passes / Pass clear."
+
+[[setting]]
+name = "pass finished grade"
+default = "none"
+help = "Passes / Pass finished grade."
+
+[[setting]]
+name = "pass starting offset"
+default = "none"
+help = "Passes / Pass starting offset."
+
+[[setting]]
+name = "pass show working"
+default = "none"
+help = "Passes / Pass show working."
+
+[[setting]]
+name = "pass show finished"
+default = "none"
+help = "Passes / Pass show finished."
+
+[[setting]]
+name = "picker close"
+default = "none"
+help = "Machines / Picker close."
+
+[[setting]]
+name = "picker enter machine"
+default = "none"
+help = "Machines / Picker enter machine at pointer."
+
+[[setting]]
+name = "slip more"
+default = "none"
+help = "Machines / Show more or less on the slip."
+
+[[setting]]
+name = "cycle excavator limiter"
+default = "none"
+help = "Settings / Cycle excavator limiter."
+
+[[setting]]
+name = "cycle hold grade handover cm"
+default = "none"
+help = "Settings / Cycle hold grade handover cm."
+
+[[setting]]
+name = "cycle bank units"
+default = "none"
+help = "Settings / Cycle crown and bank units."
+
+[[setting]]
+name = "cycle readout units"
+default = "none"
+help = "Settings / Cycle readout units."
+
+[[setting]]
+name = "cycle language"
+default = "none"
+help = "Settings / Cycle language."
+
+[[setting]]
+name = "cycle volume units"
+default = "none"
+help = "Settings / Cycle volume units."
+
+[[setting]]
+name = "cycle hud corner"
+default = "none"
+help = "Settings / Cycle hud corner."
+
+[[setting]]
+name = "cycle design vehicle"
+default = "none"
+help = "Settings / Cycle design vehicle."
+
+[[setting]]
+name = "cycle minimap lines"
+default = "none"
+help = "Settings / Cycle minimap lines."
+
+[[setting]]
+name = "cycle road curves"
+default = "none"
+help = "Settings / Cycle road curves."
+
+[[setting]]
+name = "cycle blades follow curves"
+default = "none"
+help = "Settings / Allow or disable S&D tracking."
+
+[[setting]]
+name = "cycle bank auto transition"
+default = "none"
+help = "Settings / Cycle bank auto transition."
+
+[[setting]]
+name = "edit setting edit step"
+default = "none"
+help = "Settings / Edit edit step."
+
+[[setting]]
+name = "edit setting undo steps"
+default = "none"
+help = "Settings / Edit max undo steps (1-500)."
+
+[[setting]]
+name = "edit setting road half width"
+default = "none"
+help = "Settings / Edit grading half-width."
+
+[[setting]]
+name = "edit setting curve radius"
+default = "none"
+help = "Settings / Edit default curve radius."
+
+[[setting]]
+name = "edit setting curve stick spacing"
+default = "none"
+help = "Settings / Edit curve stick spacing."
+
+[[setting]]
+name = "edit setting coverage wait s"
+default = "none"
+help = "Settings / Edit coverage wait."
+
+[[setting]]
+name = "edit setting off plane tolerance m"
+default = "none"
+help = "Settings / Edit off-plane tolerance."
+
+[[setting]]
+name = "edit setting bank angle deg"
+default = "none"
+help = "Settings / Edit default bank."
+
+[[setting]]
+name = "edit setting bank max deg"
+default = "none"
+help = "Settings / Edit max auto bank."
+
+[[setting]]
+name = "edit setting design speed kmh"
+default = "none"
+help = "Settings / Edit design speed."
+
+[[setting]]
+name = "edit setting grade radius m"
+default = "none"
+help = "Settings / Edit grade radius."
+
+[[setting]]
+name = "edit setting grade length m"
+default = "none"
+help = "Settings / Edit max grade length."
+
+[[setting]]
+name = "edit setting bank runoff m"
+default = "none"
+help = "Settings / Edit bank runoff."
+
+[[setting]]
+name = "edit setting bank runoff on tangent"
+default = "none"
+help = "Settings / Edit runoff on tangent."
+
+[[setting]]
+name = "edit setting cut slope"
+default = "none"
+help = "Settings / Edit cut slope."
+
+[[setting]]
+name = "edit setting fill slope"
+default = "none"
+help = "Settings / Edit fill slope."
+
+[[setting]]
+name = "edit setting slope reach m"
+default = "none"
+help = "Settings / Edit slope reach."
+
+[[setting]]
+name = "edit setting pad max edge m"
+default = "none"
+help = "Settings / Edit pad max edge."
+
+[[setting]]
+name = "edit setting grade ok percent"
+default = "none"
+help = "Settings / Edit grade ok limit."
+
+[[setting]]
+name = "edit setting grade max percent"
+default = "none"
+help = "Settings / Edit grade max limit."
+
+[[setting]]
+name = "guide skip"
+default = "none"
+help = "Guided Test / Skip guide step."
+
+[[setting]]
+name = "guide next"
+default = "none"
+help = "Guided Test / Next guide step."
+
+[[setting]]
+name = "height digit 0"
+default = "none"
+help = "Height Entry / Height digit 0."
+
+[[setting]]
+name = "height digit 1"
+default = "none"
+help = "Height Entry / Height digit 1."
+
+[[setting]]
+name = "height digit 2"
+default = "none"
+help = "Height Entry / Height digit 2."
+
+[[setting]]
+name = "height digit 3"
+default = "none"
+help = "Height Entry / Height digit 3."
+
+[[setting]]
+name = "height digit 4"
+default = "none"
+help = "Height Entry / Height digit 4."
+
+[[setting]]
+name = "height digit 5"
+default = "none"
+help = "Height Entry / Height digit 5."
+
+[[setting]]
+name = "height digit 6"
+default = "none"
+help = "Height Entry / Height digit 6."
+
+[[setting]]
+name = "height digit 7"
+default = "none"
+help = "Height Entry / Height digit 7."
+
+[[setting]]
+name = "height digit 8"
+default = "none"
+help = "Height Entry / Height digit 8."
+
+[[setting]]
+name = "height digit 9"
+default = "none"
+help = "Height Entry / Height digit 9."
+
+[[setting]]
+name = "height decimal"
+default = "none"
+help = "Height Entry / Height decimal."
+
+[[setting]]
+name = "height sign"
+default = "none"
+help = "Height Entry / Height sign."
+
+[[setting]]
+name = "height delete"
+default = "none"
+help = "Height Entry / Height delete."
+
+[[setting]]
+name = "height cancel"
+default = "none"
+help = "Height Entry / Height cancel."
+
+[[setting]]
+name = "height accept"
+default = "none"
+help = "Height Entry / Height accept."
+
+[[setting]]
+name = "radial choose"
+default = "none"
+help = "Radial / Radial choose."
+
+[[setting]]
+name = "radial clear"
+default = "none"
+help = "Radial / Radial clear."
+
+[[setting]]
+name = "radial cancel"
+default = "none"
+help = "Radial / Radial cancel."
+
+[[setting]]
+name = "radial place"
+default = "none"
+help = "Radial / Radial place."
+
+[[setting]]
+name = "radial wheel up"
+default = "none"
+help = "Radial / Radial increase or next page."
+
+[[setting]]
+name = "radial wheel down"
+default = "none"
+help = "Radial / Radial decrease or previous page."
+
+[[setting]]
+name = "radial confirm colour"
+default = "none"
+help = "Radial / Radial confirm colour."
+# END generated action bindings

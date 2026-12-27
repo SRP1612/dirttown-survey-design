@@ -196,6 +196,12 @@ static void Locked(const char* leftover=nullptr) {
 }
 static void Local() {
     Seed(3,true);
+    // Permissions can arrive before a compatible host design. A guest still
+    // edits local bend settings without disconnecting or sending requests.
+    mpown::g_online=true; mpown::g_player=player; mpown::g_host=false;
+    owners::Table rules; rules.on=true;
+    EXPECT(mpown::LiveRules(owners::Serialise(rules)) && mpown::HasLiveRules());
+    EXPECT(!coop::viewing && CurrentToolAccess().RequestStakes());
     const auto initial=host.site;
     E w{E::WholeRoadWidth}; w.refs={{0,1}}; w.value="8";
     MapEdit(w); EXPECT(DefaultWidth(g_design.f.front())==8);
@@ -260,6 +266,13 @@ static void Import() {
     auto written=fwrite(bytes.data(),1,bytes.size(),f);
     fclose(f); EXPECT(written==bytes.size());
     FILETIME stamp{1,2};
+    ImportFile(name,stamp,"PLANT",-1); EXPECT(g_impArm && !sent);
+    // The host changes the mode of an empty destination between clicks.
+    host.site[1].road=!host.site[1].road;
+    for (auto& peer:host.peers) peer.view=host.site;
+    CopyIn();
+    ImportFile(name,stamp,"PLANT",-1);
+    EXPECT(!g_impArm && !guest_edit::run && !sent && g_undo.Empty());
     ImportFile(name,stamp,"PLANT",-1); EXPECT(g_impArm && !sent);
     ImportFile(name,stamp,"PLANT",-1); Finish();
     EXPECT(host.site[1].points.size()==2 && host.site[2].points.size()==1 && !host.site[2].road);

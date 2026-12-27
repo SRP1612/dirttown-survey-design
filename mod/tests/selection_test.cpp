@@ -18,8 +18,71 @@ static stake::Design Make() {
     return d;
 }
 
+static void CheckLargeSelection(size_t count) {
+    stake::Design d;
+    const int areas[] = {0, 7, 64, 1000000};
+    std::vector<StickRef> designOrder;
+    for (int area : areas) {
+        auto& ft = d.f.emplace_back();
+        ft.area = area;
+        if (area >= 8) ft.elementId = uint32_t(area + 1);
+        for (uint32_t id = 1; id <= count / 4; ++id) {
+            ft.pts.push_back({double(id), 0, double(area), int(id), id, 0, -1, int(id - 1)});
+            designOrder.push_back({area, id});
+        }
+    }
+    std::vector<StickRef> picked(designOrder.rbegin(), designOrder.rend());
+    const Membership index(picked);
+    size_t comparisons = 0, lookups = 0;
+    // Two label passes with the entire selection visible. Count API lookups
+    // separately from linear identity comparisons (hash bucket costs vary).
+    for (int pass = 0; pass < 2; ++pass) for (const auto& ref : designOrder) {
+        const auto linear = std::find_if(picked.begin(), picked.end(), [&](const StickRef& candidate) {
+            ++comparisons;
+            return candidate == ref;
+        });
+        ++lookups;
+        CHECK(linear != picked.end() && index.contains(ref));
+    }
+    CHECK(comparisons == count * (count + 1) && lookups == 2 * count);
+    printf("selection %zu: %zu linear comparisons, %zu indexed lookups + %zu inserts\n",
+           count, comparisons, lookups, picked.size());
+
+    const auto reverseOrder = picked;
+    picked.insert(picked.begin(), {{64, UINT32_MAX}, {2, 1}});
+    const auto found = Resolve(d, picked);
+    CHECK(found.size() == count);
+    for (size_t i = 0; i < found.size(); ++i) {
+        CHECK(found[i].ref == designOrder[i] && found[i].stake == i);
+        CHECK(found[i].idx == int(designOrder[i].id - 1));
+    }
+    CHECK(!found.empty() && FirstPicked(found, picked) == &found.back());
+    CHECK(Prune(picked, d) == 2 && picked == reverseOrder);
+
+    slots::Mask locked; locked.Set(7); locked.Set(64);
+    std::vector<StickRef> box = {{1000000, 1}};
+    CHECK(Pick(d, 0, -1, double(count), 1, &box, locked) == count / 2 - 1);
+    std::vector<StickRef> expected = {{1000000, 1}};
+    for (const auto& ref : designOrder)
+        if (!locked.Has(ref.area) && ref != expected.front()) expected.push_back(ref);
+    CHECK(box == expected);
+}
+
 int main() {
     const stake::Design d = Make();
+    const std::vector<StickRef> empty;
+    CHECK(!Membership(empty).contains({0,0}));
+    for (size_t n : {2u, 4u, 5u}) {
+        std::vector<StickRef> refs{{0,11}, {1,11}, {1,12}, {0,13}, {0,14}};
+        refs.resize(n);
+        {
+            const Membership membership(refs);
+            for (int area : {0,1,42}) for (uint32_t id = 11; id <= 15; ++id)
+                CHECK(membership.contains({area,id}) == Has(refs, {area,id}));
+        }
+        refs.front() = {4,11};
+        CHECK(Prune(refs,d) == 1 && refs.size() == n - 1 && refs.front() == StickRef{1,11});
+    }
     {   // refs: (area, id) is the identity, the same id in another colour is another stick
         StickRef a{0, 11}, b{1, 11}, none;
         CHECK(a.Ok() && b.Ok() && !none.Ok() && !(a == b) && a == StickRef{0, 11} && a != b);
@@ -175,6 +238,8 @@ int main() {
         first = FirstPicked(found, {{32, 12}, {0, 11}});
         CHECK(first && first->ref == StickRef{32, 12} && first->y == 5);
     }
+    CheckLargeSelection(256);
+    CheckLargeSelection(2048);
     printf(g_fail ? "selection_test: %d FAILED\n" : "selection_test: all passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

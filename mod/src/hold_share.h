@@ -59,7 +59,8 @@ inline void GateHold(Session& s) {
 }
 
 // Hold Grade has the blade and S&D stays armed. Take it back anywhere on the road, after
-// the usual steady steps, once the whole blade is within reach of the S&D surface.
+// the usual steady steps, once the whole blade is within reach of the line S&D would follow.
+// Astride a crown that line clears the crown, so the tips stand above their own design.
 inline bool Rejoin(Session& s) {
     const auto step=s.tick.load();
     s.observedBladeTick=step;
@@ -71,9 +72,12 @@ inline bool Rejoin(Session& s) {
     }
     Demand cmd;
     trial::Errors err{};
+    trial::CrownLine line;
     const auto here=trial::CentreLocation(*s.run,edge);
-    const bool full=Calculate(*s.run,edge,cmd,err), reachable=full && WithinHandover(err);
-    s.roadGap=full ? Worst(err) : NAN;
+    const bool full=Calculate(*s.run,edge,cmd,err,&line);
+    const auto off=line.From(err);
+    const bool reachable=full && WithinHandover(off);
+    s.roadGap=full ? Worst(off) : NAN;
     if (reachable && !s.returning.stable) s.returning.anchor=here;
     if (!s.returning.Fresh(step,reachable ? &here : nullptr,edge.width)) return false;
     s.returning.anchor=here;

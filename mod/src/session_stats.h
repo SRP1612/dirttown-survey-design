@@ -2,8 +2,10 @@
 // snapshot from the interval containing the game's own dump and screenshot.
 #pragma once
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <utility>
 #include <vector>
 #include "evidence.h"
@@ -28,11 +30,38 @@ inline bool record = false, guided = false, ramped = false, undone = false;
 inline double Now() {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
+// Render callbacks may run on a different thread. Charge each completed scope to
+// the next sample, independently of the frame-thread update and draw totals.
+struct DepthStage {
+    std::atomic<int64_t> ns{};
+    double TakeMs() { return ns.exchange(0, std::memory_order_relaxed) / 1e6; }
+};
+inline DepthStage depthPrepare, depthUpload, depthDraw;
+struct DepthTimer {
+    using Clock = std::chrono::steady_clock;
+    DepthStage& stage;
+    bool enabled = evidence::Enabled();
+    Clock::time_point start = enabled ? Clock::now() : Clock::time_point{};
+    ~DepthTimer() {
+        if (enabled) stage.ns.fetch_add(std::chrono::duration_cast<std::chrono::nanoseconds>(
+            Clock::now() - start).count(), std::memory_order_relaxed);
+    }
+};
+struct DepthSample {
+    double prepare = 0, upload = 0, draw = 0;
+    static DepthSample Take() { return {depthPrepare.TakeMs(), depthUpload.TakeMs(), depthDraw.TakeMs()}; }
+    void Write(evidence::Object& o, double n = 1) const {
+        o.Add("depth_prepare_ms", prepare/n).Add("depth_upload_ms", upload/n).Add("depth_draw_ms", draw/n);
+    }
+};
 struct Counters {
     // Layers (ground..tint) are inside `map`; `map`, `world`, `fp`, `mp` and `capture` are inside the draw half;
+    // `controllers` and `startup` (vehicle discovery) are inside the update half.
     // `io` (save/design file work) can fall in either half.
-    double ground = 0, design = 0, contours = 0, tint = 0, world = 0, io = 0, capture = 0, map = 0, fp = 0, mp = 0;
+    double ground = 0, design = 0, contours = 0, tint = 0, world = 0, io = 0, capture = 0, map = 0, fp = 0, mp = 0,
+           controllers = 0, startup = 0;
     unsigned rebuilds = 0;
+    DepthSample depth;
 };
 // Timers write to the current frame only. Its scene is known after the frame finishes.
 inline Counters costs;
@@ -52,6 +81,7 @@ struct Window {
     double elapsed = 0, update = 0, draw = 0, peak = 0;
     unsigned spikes = 0;
     Counters totals;
+    DepthSample depthPeak;
     double spikeUpdate = 0, spikeDraw = 0, spikeIo = 0, spikeMod = 0;
     std::string scene;
     void Add(double frame, double u, double d, const Counters& c) {
@@ -63,6 +93,13 @@ struct Window {
         totals.world += c.world; totals.ground += c.ground; totals.design += c.design;
         totals.contours += c.contours; totals.tint += c.tint;
         totals.io += c.io; totals.capture += c.capture;
+        totals.depth.prepare += c.depth.prepare;
+        totals.depth.upload += c.depth.upload;
+        totals.depth.draw += c.depth.draw;
+        // A short stall can disappear in the mean and still be below the hitch threshold.
+        depthPeak.prepare = std::max(depthPeak.prepare, c.depth.prepare);
+        depthPeak.upload = std::max(depthPeak.upload, c.depth.upload);
+        depthPeak.draw = std::max(depthPeak.draw, c.depth.draw);
         if (frame > 32) { ++spikes; spikeUpdate += u; spikeDraw += d; spikeIo += c.io; spikeMod += u + d; }
     }
     evidence::Object Summary(const std::string& site, const std::string& save) const {
@@ -81,6 +118,9 @@ struct Window {
          .Add("io_ms", totals.io/n).Add("capture_ms", totals.capture)
          .Add("spike_update_ms", spikeUpdate).Add("spike_draw_ms", spikeDraw)
          .Add("spike_io_ms", spikeIo).Add("spike_mod_ms", spikeMod);
+        totals.depth.Write(o, n);
+        o.Add("depth_prepare_max_ms", depthPeak.prepare).Add("depth_upload_max_ms", depthPeak.upload)
+         .Add("depth_draw_max_ms", depthPeak.draw);
         if (elapsed > 0) o.Add("fps", 1000.0*n/elapsed);
         if (worst > 0 && t.size() >= 100) o.Add("low_1_fps", 1000.0*tail/worst);
         return o;
@@ -106,7 +146,9 @@ struct Hitches {
         evidence::Object layers, hooks;
         layers.Add("ground_ms", c.ground).Add("design_ms", c.design).Add("contours_ms", c.contours).Add("tint_ms", c.tint);
         hooks.Add("update_ms", update).Add("draw_ms", draw).Add("map_ms", c.map).Add("world_ms", c.world)
-             .Add("first_person_ms", c.fp).Add("multiplayer_ms", c.mp).Add("io_ms", c.io).Add("capture_ms", c.capture);
+             .Add("first_person_ms", c.fp).Add("multiplayer_ms", c.mp).Add("io_ms", c.io).Add("capture_ms", c.capture)
+             .Add("controllers_ms", c.controllers).Add("startup_ms", c.startup);
+        c.depth.Write(hooks);
         evidence::Object o;
         o.Add("scene", scene).Add("frame_ms", frameMs).Add("mod_ms", mod)
          .Add("game_ms", std::max(0.0, frameMs - mod)).Add("threshold_ms", kHitchMs)
@@ -121,7 +163,8 @@ inline Hitches hitches;
 template<class Emit>
 inline void FinishFrame(const char* scene, double frame, double update, double draw,
                         const std::string& site, const std::string& save, Emit emit) {
-    const auto sample = std::exchange(costs, Counters{});
+    auto sample = std::exchange(costs, Counters{});
+    sample.depth = DepthSample::Take();
     if (frame <= 0) return;
     if (window.scene != scene) {
         if (window.intervals.size() >= 100) emit("perf", window.Summary(site, save));
@@ -140,5 +183,5 @@ inline void FinishFrame(const char* scene, double frame, double update, double d
         window = {};
     }
 }
-inline void Reset() { costs = {}; window = {}; hitches = {}; ramped = undone = false; }
+inline void Reset() { DepthSample::Take(); costs = {}; window = {}; hitches = {}; ramped = undone = false; }
 }

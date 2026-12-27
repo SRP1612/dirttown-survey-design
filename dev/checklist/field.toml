@@ -113,7 +113,7 @@ id = "machine.inspect"
 title = "Inspect and sample a tool"
 example = "Player only, solo with tracking off. Open Alt+I in a parked dozer. Choose Observe, press F8 at rest, wait for the count, move one control by hand and take a second F8 more than five seconds later. Review with Alt+I and export before changing seats."
 expect = "The count advances once per new dump. The two exported poses stay distinct from the live cutting edge. Calibration stays unchanged. A fresh inspection in the next seat starts empty."
-ui = "Show Observe, both counts and reviewed travel beside the live edge. Compare declared limits separately. In zh-CN and en, compare the same view. Show sample count, controller headings and the machine chooser with the same bindings."
+ui = "Show Observe, zero, one and two sample counts and reviewed travel beside the live edge. Check that Close stays in place and speed and yaw remain readable. Compare declared limits separately. In zh-CN and en, compare the same view. Show sample count, controller headings and the machine chooser with the same bindings."
 guide = "Machine Inspector"
 events = []
 settings = ["machine inspector"]
@@ -124,7 +124,7 @@ id = "machine.calibrate"
 title = "Record, cancel and save tool ranges"
 example = "Park in solo play with tracking and Hold Grade off. Open calibration on a detachable tool, check the mount and retake one supported axis position. Close at Review without saving and reopen. Retake it, save the local profile and re-enter the seat. If available include an axis whose second direction gives the smaller reading. On a fixed modded blade compare Record both ends with a known fresh-spawn pose, then retake a short endpoint."
 expect = "Only the requested sample is replaced. A missing attachment prompts a mount check. Closing restores the previous ranges. Saving keeps complete ranges only, leaves tracking off and shows Local after re-entry. A reversed axis is labelled. Two confirmed stops give an estimated midpoint, preserved on reload. Short travel cannot supply it. A separately recorded rest takes precedence."
-ui = "Pair the axis prompt with the review range, direction and any reversed label, then Local after re-entry. Keep the active attachment visible. Show estimated rest and the recorded alternative."
+ui = "At 1600 x 1000 show the four-axis page, readable instructions and the guidance and Close actions; scroll the details if needed. Pair the axis prompt with the review range, direction and any reversed label, then Local after re-entry. Keep the active attachment visible. Show estimated rest and the recorded alternative."
 guide = "Calibrate a vehicle or attachment"
 events = []
 settings = ["calibrate vehicle"]
@@ -177,24 +177,35 @@ tests = ["mod/tests/vehicle_hydraulics_test.cpp", "mod/tests/vehicle_registratio
 [[case]]
 id = "machine.sweep"
 title = "Measure implement travel automatically"
-example = "On a disposable solo site park a fixed bucket with clearance and one remapped lever. Open calibration with both grade controls off. Check the override, start the sweep, cancel during motion and retry. In separate runs touch a lever, switch window focus and press Esc. Select an S&D road and try Sweep, save and track, then repeat and change the road mid-sweep. Inspect the last ZIP."
-expect = "Only the listed implement axes move, one at a time. Every interruption stops motion, leaves the tool where it is and keeps saved ranges. Missing readings and short travel stay out of the draft. The report identifies the vehicle, controls and poses. A complete single run saves and tries to arm tracking. A partial run stops at Review with tracking off. Changing the road cancels the run."
-ui = "Show the binding list, one moving axis, the stop shortcut, review and tracking mode. On a K11 Giant v11 expect manual angle and pitch, five samples and both tilt stops even with a side plate lowest. Compare the estimated midpoint with the fresh spawn and check the saved ranges after re-entry."
+example = "On a disposable solo site park a fixed bucket with clearance and one remapped lever. Open calibration with both grade controls off. Check the override, start the sweep, cancel during motion and retry. In separate runs touch a lever, switch window focus and press Esc. Select an S&D road and try Sweep, save and track, then repeat and change the road mid-sweep. Inspect the last ZIP. Separately, on the verified Cat D6XE v12 pack, park on a disposable site with the whole implement travel clear and both grade controls off. Leave Range 3 steady for the first motion, then stop. In separate attempts change range or touch the direct pitch or ripper input."
+expect = "Only the listed implement axes move, one at a time. Every interruption stops motion, leaves the tool where it is and keeps saved ranges. Missing readings and short travel stay out of the draft. The report identifies the vehicle, controls and poses. A complete single run saves and tries to arm tracking. A partial run stops at Review with tracking off. On a stock dozer without declared lift limits, verify a soil stop leaves the range unsaved and tracking off. Changing the road cancels the run. The verified D6XE offers lift and tilt. Angle, pitch and ripper stay manual. A steady valid range permits the run. Selector changes, float and manual input release automatic motion without saving or starting tracking."
+ui = "At 1600 x 1000 show automatic options with whole words and punctuation, the scrollable details and the guidance and Close actions. Show the binding list, one moving axis, the stop shortcut, review and tracking mode. On a K11 Giant v11 expect manual angle and pitch, five samples and both tilt stops even with a side plate lowest. Compare the estimated midpoint with the fresh spawn and check the saved ranges after re-entry. For the verified D6XE compare both language settings at the original layout and 1600 × 1000 and 2560 × 1440. Show formatted bindings, Skip axis and Review without scrolling, and manual-only angle, pitch and ripper on both pages. Pair the first downward lift and stopped state with the first-stop log."
 guide = "Calibrate a vehicle or attachment"
 events = []
 settings = ["calibrate vehicle", "follow curves"]
-tests = ["mod/tests/calibration_test.cpp","mod/tests/contour_control_test.cpp","mod/tests/blade_midpoint_test.cpp","mod/tests/vehicle_hydraulics_test.cpp","mod/tests/standalone_smoke.cpp","mod/tests/playtest_integration.cpp"]
+tests = ["mod/tests/calibration_test.cpp","mod/tests/contour_control_test.cpp","mod/tests/blade_midpoint_test.cpp","mod/tests/vehicle_hydraulics_test.cpp","mod/tests/standalone_smoke.cpp","mod/tests/playtest_integration.cpp","mod/tests/vehicle_catalog_test.cpp"]
+
+[[case]]
+id = "machine.pad_tracking"
+title = "Track a selected pad without a road"
+example = "On a disposable solo site with Game Hold off and Road curves off, select a sloped S&D pad. Arm the parked dozer with Ctrl+T. Move one tip outside, return, then select another element. Repeat with Tracking on the map. Try a collinear pad, a trimmed gap, the stock bucket and a joined road with curves back on."
+expect = "The blade follows the selected pad slope. Missing faces refuse arming. A tip or gap outside coverage pauses blade control until stable return. Changing elements disarms. The bucket limiter respects coverage. Only selecting the joined road includes its approach. Clear any road pass before tracking a pad alone."
+ui = "Show the P code, ON, GAME HOLD OFF, WAIT at the boundary, resumed ON and OFF after changing selection. Compare the R code on the approach and the bucket clearance."
+guide = "S&D Contour Tracking (`Ctrl+T`)"
+events = ["ToggleFollowCurves"]
+settings = ["follow curves","blades follow curves","road curves"]
+tests = ["mod/tests/contour_control_test.cpp","mod/tests/playtest_integration.cpp"]
 
 [[case]]
 id = "machine.tracking"
 title = "Arm and release tracking"
-example = "In a solo dozer on a selected S&D road with curves and tracking enabled, verify Game Hold off. Arm while stopped, then override manually."
-expect = "The slip identifies the correct target and mode. Manual blade input releases control and it stays off until rearmed."
-ui = "Show road ID, ON and GAME HOLD OFF together, then OFF after override."
+example = "In a solo dozer on a selected S&D road with curves and tracking enabled, verify Game Hold off. Arm while stopped, then override manually. Separately on a solo copy, check both 24M v39 variants, MG140 v88 without front blade, 627F-style v63 and 657 v17. Park 30 cm high, retry within 15 cm with grader tips within 30 cm. Override with lift and test float where fitted. Only after release checks, drive slowly over a crown and crossfall both ways, leave and return high, then lower. Check MG140 reverse and return. Stop on unexpected motion or failed release."
+expect = "The slip identifies the correct target and mode. Manual blade input releases control and it stays off until rearmed. High starts are refused and high returns wait. Graders follow height and slope. Scrapers use minimum local clearance along the lip. Check both ends. Check blocked height release outside tolerance. Do not expect release for tilt alone or steady scraper error within 5 cm. Check 24M shared drive input warning and release only with overlapping bindings. Mismatches and front-blade MG140 stay on guidance."
+ui = "Show road ID, ON and GAME HOLD OFF together, then OFF after override. Capture the high refusal, shared input warning, grader tips and scraper lip against the same crossfall."
 guide = "S&D Contour Tracking (`Ctrl+T`)"
 events = ["ToggleFollowCurves"]
 settings = ["follow curves","blades follow curves"]
-tests = ["mod/tests/contour_control_test.cpp"]
+tests = ["mod/tests/contour_control_test.cpp","mod/tests/grade_scraper_test.cpp","mod/tests/reviewed_tracking_integration.cpp"]
 
 [[case]]
 id = "machine.holdshare"
@@ -232,7 +243,7 @@ tests = ["mod/tests/calibration_test.cpp", "mod/tests/contour_control_test.cpp"]
 [[case]]
 id = "machine.bucket"
 title = "Bucket limiter"
-example = "In solo play lock a delivered digging bucket on a stock excavator. With Game Hold off, check the mount, re-enter and arm on an S&D road. Lower safely, unlock and relock. Repeat with a planing bucket. Compare Hard and Soft with the digging bucket centre over design and one tip outside. Disarm between trials. Then hold boom and stick together along a steep road grade and a flat road in Hard and Soft. While armed near grade, press Alt+T twice and Alt+F7 three times."
+example = "In solo play lock a delivered digging bucket on a stock excavator. With Game Hold off, check the mount, re-enter and arm on an S&D road. Lower safely, unlock and relock. Repeat with a planing bucket. Compare Hard and Soft with the digging bucket centre over design and one tip outside. Disarm between trials. Then hold boom and stick together along a steep road grade and a flat road in Hard and Soft. While armed near grade, press Alt+T twice and Alt+F5 three times."
 expect = "The original and delivered stock digging buckets offer the same limiter. Detaching releases it. A new mount needs a fresh start. Unverified tools cannot arm braking. Hard can retain partial braking at the edge. Soft frees the controls outside. Neither mode blocks lifting or swinging away. Travel along the slope stays smooth without repeated stops. Off shows GUIDE and clearance with no braking. The bucket stays attached and the coupler stays locked. Each key changes the mode without arming or disarming, and the last braking mode survives a restart."
 ui = "Compare Ctrl+F5 attachment and support with F8 before and after the swap. Capture READY, then EDGE or OUTSIDE at matched positions without cutting input. Show LIMITER as OFF, SOFT and HARD on the slip."
 guide = "Excavator buckets"

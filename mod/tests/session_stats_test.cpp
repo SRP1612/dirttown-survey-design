@@ -2,6 +2,7 @@
 #include "../src/session_stats.h"
 #include <cassert>
 #include <cstdio>
+#include <thread>
 
 int main() {
     using namespace session;
@@ -82,14 +83,37 @@ int main() {
     // Record format: the reader in dev/evidence.py depends on these names.
     h.Check(250.0);
     costs.tint = 40; costs.map = 60; costs.ground = 7; costs.io = 2.5; costs.fp = 1; costs.mp = 0.5;
+    costs.controllers = 1.5; costs.startup = 0.25;
     const std::string j = h.Record(250, 4, 66, "map/3", costs).Json();
     for (const char* f : {"\"scene\":\"map/3\"", "\"frame_ms\":250", "\"mod_ms\":70", "\"game_ms\":180",
                           "\"threshold_ms\":100", "\"layers\":{\"ground_ms\":7,\"design_ms\":0,\"contours_ms\":0,\"tint_ms\":40}",
                           "\"hooks\":{\"update_ms\":4,\"draw_ms\":66,\"map_ms\":60,\"world_ms\":0,\"first_person_ms\":1,"
-                          "\"multiplayer_ms\":0.5,\"io_ms\":2.5,\"capture_ms\":0}", "\"n\":2", "\"suppressed\":0"})
+                          "\"multiplayer_ms\":0.5,\"io_ms\":2.5,\"capture_ms\":0,\"controllers_ms\":1.5,\"startup_ms\":0.25,", "\"n\":2", "\"suppressed\":0"})
         if (j.find(f) == std::string::npos) { printf("missing %s in %s\n", f, j.c_str()); return 1; }
     // The mod can be slower than the interval it sits in (first frame after a load): game share clamps at 0.
     assert(h.Record(120, 150, 0, "", {}).Json().find("\"game_ms\":0") != std::string::npos);
+    // Simulated render completions accumulate once. They may overlap OnFrame.
+    depthDraw.ns = 9000000;
+    Reset();
+    events.clear();
+    depthUpload.ns = 9000000;
+    tick("world", 0);
+    std::thread render([] {
+        depthPrepare.ns += 500000;
+        depthUpload.ns += 2000000;
+        depthUpload.ns += 3000000;
+        depthDraw.ns += 1000000;
+    });
+    render.join();
+    tick("world", 150);
+    assert(events.size() == 1 && events[0].find(R"("mod_ms":3,"game_ms":147)") != std::string::npos);
+    assert(events[0].find(R"("depth_prepare_ms":0.5,"depth_upload_ms":5,"depth_draw_ms":1)") != std::string::npos);
+    tick("world", 10);
+    assert(window.Summary("A", "1").Json().find(R"("depth_prepare_ms":0.25,"depth_upload_ms":2.5,"depth_draw_ms":0.5)") != std::string::npos);
+    assert(window.Summary("A", "1").Json().find(R"("depth_prepare_max_ms":0.5,"depth_upload_max_ms":5,"depth_draw_max_ms":1)") != std::string::npos);
+    tick("map", 150);
+    assert(events.back().find(R"("depth_prepare_ms":0,"depth_upload_ms":0,"depth_draw_ms":0)") != std::string::npos);
+    assert(window.spikeMod == 3 && window.depthPeak.upload == 0);
     // Cap: at most kHitchCap records per session, the rest counted.
     Reset();
     events.clear();

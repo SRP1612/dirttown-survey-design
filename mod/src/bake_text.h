@@ -19,7 +19,7 @@ inline std::string Detail(Sentence& tr, View raw, int depth = 0) {
         if (raw.size() > suffix.size() && raw.ends_with(suffix))
             return Detail(tr,raw.substr(0,raw.size()-suffix.size()),depth+1) + tr(msg);
     }
-    for (auto msg : {BakeExtra, BakeTrim, BakeStraight, BakeInterior, BakeOwn}) {
+    for (auto msg : {BakeExtra, BakeTrim, BakeReordered, BakeStraight, BakePointsRough, BakePointsLevel, BakeInterior, BakeOwn}) {
         View tail(msg.text[0]);
         if (raw == tail) return tr(msg);
         if (raw.size() > tail.size() && raw.ends_with(tail) && raw[raw.size()-tail.size()-1] == ' ')
@@ -35,13 +35,13 @@ inline std::string Detail(Sentence& tr, View raw, int depth = 0) {
     }
     // d = count, u = measurement, f = decimal, l = point list, s = literal data.
     static constexpr Rule rules[] = {
-        {BakeTight,"fuf"}, {BakePadCount,"d"}, {BakeFitCount,"d"}, {BakeColours,"dd"}, {BakeOut,"d"},
+        {BakeTight,"fuf"}, {BakePadCount,"d"}, {BakeFitCount,"d"}, {BakeColours,"dd"}, {BakeColourCap,"ddd"}, {BakeOut,"d"},
         {BakeTooFew,"ds"}, {BakeLeft,"dd"}, {BakeRight,"dd"}, {BakeGenerated,"dd"},
         {BakePadPair,"dd"}, {BakeSelection,"dd"}, {BakeOther,"ds"}, {BakeSpacing,"suu"},
         {BakeBankRate,"ddud"}, {BakeNearby,"d"}, {BakeNear,"d"}, {BakeTry,"ddd"}, {BakeKept,"udd"},
         {BakeOrange,"fu"}, {BakeSelected,"l"}, {BakePlan,"d"}, {BakeLocked,"s"},
         {BakeSampled,"sd"}, {BakeCapacity,"sd"}, {BakeOutside,"sd"}, {BakeShared,"sds"},
-        {BakeNoPoints,"s"}, {BakePath,"s"}, {BakeJoins,"s"}, {BakeTransitions,"s"},
+        {BakeNoPoints,"s"}, {BakePath,"s"}, {BakeJoins,"s"}, {BakeTransitions,"s"}, {BakeRoadLevel,"s"}, {BakeRoadRough,"s"},
         {BakeBlocked,"sduu"}, {BakeHeight,"sdsu"}, {BakeGap,"sdusu"},
         {BakeAcross,"d"}, {BakeWide,"d"}, {BakeHigh,"duu"}, {BakeNeed,"dd"}
     };

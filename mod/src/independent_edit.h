@@ -3,6 +3,7 @@
 #include "independent_fork.h"
 #include "independent_share.h"
 #include "mapview.h"
+#include <optional>
 
 namespace independent {
 using Event = mapview::MapEvent;
@@ -148,6 +149,12 @@ inline bool SyncForks(Project& p, const std::vector<Ref>& refs, std::string& err
 inline void InsertPoint(Project& p,stake::Feature& f,size_t at,const stake::P& q) {
     if (at && (at < f.pts.size() || (at == f.pts.size() && f.closed))) {
         const auto a=f.pts[at-1].id, b=f.pts[at%f.pts.size()].id;
+        const auto fall=stake::LegFall(f.falls,a,b);
+        if (fall.mode!=stake::FallMode::Automatic) {
+            stake::SetFall(f.falls,a,b,{});
+            stake::SetFall(f.falls,a,q.id,fall);
+            stake::SetFall(f.falls,q.id,b,fall);
+        }
         if (p.widths.contains(bank::RoadWidthKey(f.area,a,b))) {
             const auto w = bank::LegSides(p.widths,f.area,a,b,0); // the new ID can sort differently
             bank::SetLegWidth(p.widths,f.area,a,q.id,w);
@@ -162,6 +169,11 @@ inline void InsertPoint(Project& p,stake::Feature& f,size_t at,const stake::P& q
 // A road is one ordered chain. Breaking a link creates separate elements,
 // keeping point IDs, authored geometry and the widths of surviving legs.
 inline void RetainWidths(Project& p) {
+    for (auto& f:p.features) if (!f.falls.empty()) {
+        stake::LegFalls keep;
+        ForLegs(f,[&](auto a,auto b){stake::SetFall(keep,a,b,stake::LegFall(f.falls,a,b));});
+        f.falls.swap(keep);
+    }
     if (p.widths.empty()) return;
     bank::RoadWidths keep;
     for (const auto& f : p.features) if (!f.pad) {
@@ -174,10 +186,16 @@ inline void RetainWidths(Project& p) {
     }
     p.widths.swap(keep);
 }
+inline double CleanCrownInputPct(double value, bool slopePercent) {
+    if (!std::isfinite(value)) return value;
+    if (!slopePercent) return value <= 0 ? value : bank::DegToPct(value);
+    const double maxShown = std::ceil(bank::kMaxCrownPct * 1e4) / 1e4;
+    return value > bank::kMaxCrownPct && value <= maxShown + 1e-9 ? bank::kMaxCrownPct : value;
+}
 inline bool PathEdit(Project& p, const Event& e, Ref& selected, const Options& opt, std::string& error) {
     auto fail = [&](const char* why){ error = why; return false; };
     const bool pair = e.kind == Event::PathConnect || e.kind == Event::PathBreak ||
-                      e.kind == Event::SegmentWidth || e.kind == Event::SegmentSides;
+                      e.kind == Event::SegmentWidth || e.kind == Event::SegmentSides || e.kind == Event::LegCrossfall;
     if (e.refs.size() != (pair ? 2 : 1)) return fail("Select road points first");
     const Ref a = e.refs.front(), b = e.refs.back();
     auto *f = Group(p,a.area), *g = Group(p,b.area);
@@ -187,6 +205,32 @@ inline bool PathEdit(Project& p, const Event& e, Ref& selected, const Options& o
     if (i >= n || j >= g->pts.size() || (pair && a.id == b.id)) return fail("Road selection changed");
     const bool adjacent = f == g && (i+1 == j || j+1 == i || (f->closed && std::min(i,j)==0 && std::max(i,j)==n-1));
     const auto baseKey = bank::RoadWidthKey(a.area,0,0);
+    if (e.kind==Event::RoadStage) {
+        f->rough=e.rough;
+        return true;
+    }
+    if (e.kind == Event::LegCrossfall) {
+        if (!adjacent) return fail("Select two adjacent road points");
+        using Mode=stake::FallMode;
+        const Mode mode=e.fallMode;
+        if (mode<Mode::Automatic || mode>Mode::Right) return fail("Invalid leg crossfall");
+        double pct=0;
+        if (mode!=Mode::Automatic && mode!=Mode::Level) {
+            pct=CleanCrownInputPct(e.x,e.slopePercent);
+            if (!std::isfinite(e.x) || e.x<=0 || (!e.slopePercent && e.x>bank::kMaxCrownDeg) || !bank::ValidCrown(pct))
+                return fail("Enter a positive crossfall up to 10 degrees (about 17.6327%). Use Level for zero.");
+        }
+        const bool forward=i+1==j || (f->closed && i+1==n && j==0);
+        stake::SetFall(f->falls,forward?a.id:b.id,forward?b.id:a.id,{mode,pct});
+        return true;
+    }
+    if (e.kind == Event::RoadCrown) {
+        const double pct = CleanCrownInputPct(e.x, e.slopePercent);
+        if (!std::isfinite(e.x) || (!e.slopePercent && e.x > bank::kMaxCrownDeg) || !bank::ValidCrown(pct))
+            return fail(e.slopePercent ? "Crown must be between 0% and the slope of 10 degrees (about 17.6327%)" : "Enter a crown from 0 to 10 degrees");
+        f->crown = pct;
+        return true;
+    }
     if (e.kind == Event::SegmentSides) {
         if (!adjacent) return fail("Select two adjacent road points");
         if (!settings_spec::ValidSideWidths(e.x,e.z)) return fail("Enter at least 0.01 m on each side and up to 25 m in total");
@@ -195,6 +239,10 @@ inline bool PathEdit(Project& p, const Event& e, Ref& selected, const Options& o
     }
     if (e.kind == Event::WholeRoadWidth || e.kind == Event::SegmentWidth) {
         if (pair && !adjacent) return fail("Select two adjacent road points");
+        if (pair && e.value == "auto") {                 // back to the road's own width
+            if (!p.widths.erase(bank::RoadWidthKey(a.area,a.id,b.id))) return fail("No change.");
+            return true;
+        }
         const auto value = settings_spec::ValidateSetting("road width m",e.value,{});
         if (!value.ok) return fail("Enter a road width of at least 0.01 m");
         if (!pair) std::erase_if(p.widths,[&](const auto& item){ return std::get<0>(item.first)==a.area; });
@@ -222,6 +270,13 @@ inline bool PathEdit(Project& p, const Event& e, Ref& selected, const Options& o
             if (!endA || !endB || n < 3) return fail("Choose both ends of an open road to close a loop");
             f->closed = true;
         } else if (endA && endB) {
+            // One road has one stage and one crown. Joining two would change the shape of the second without a word.
+            // A lone point has no surface yet and takes both from the road it joins.
+            const bool two = f->pts.size() > 1 && g->pts.size() > 1;
+            if (two && f->rough!=g->rough) return fail("Set both roads to the same stage before joining");
+            if (two && std::abs(f->crown-g->crown) > 1e-9)
+                return fail("Set both roads to the same crown before connecting them");
+            if (f->pts.size() < 2) { f->crown = g->crown; f->rough = g->rough; }
             // The first road keeps its direction, name and future extension width.
             if ((i == 0) == (j == 0)) std::reverse(g->pts.begin(),g->pts.end());
             const double base = bank::LegWidth(p.widths,a.area,0,0,opt.width);
@@ -231,6 +286,7 @@ inline bool PathEdit(Project& p, const Event& e, Ref& selected, const Options& o
                 if (!(w == base) || p.widths.count(bank::RoadWidthKey(b.area,u,v)))
                     bank::SetLegWidth(p.widths,a.area,u,v,w);
             });
+            f->falls.insert(g->falls.begin(),g->falls.end());
             f->pts.insert(i ? f->pts.end() : f->pts.begin(),g->pts.begin(),g->pts.end());
             std::erase_if(p.features,[&](const auto& road){return road.area == b.area;});
         } else {
@@ -268,13 +324,20 @@ inline bool PathEdit(Project& p, const Event& e, Ref& selected, const Options& o
     const size_t after = cut + (unlink ? 1 : 0);
     auto pts = std::move(f->pts);
     const auto name = f->name;
+    const double crown = f->crown;
+    const auto falls = f->falls;
+    const bool rough = f->rough;
     bool first = true;
     auto part = [&](size_t lo, size_t hi) {
         if (lo == hi) return;
         auto& road = first ? *f : p.Create(FirstFreeSlot(p),false);
         first = false;
         road.name = name;
+        road.crown = crown;
+        road.rough = rough;
+        road.falls.clear();
         road.pts.assign(pts.begin()+lo,pts.begin()+hi);
+        if (!falls.empty()) ForLegs(road,[&](auto u,auto v){stake::SetFall(road.falls,u,v,stake::LegFall(falls,u,v));});
         if (road.area != a.area) {
             auto copy = [&](uint32_t u,uint32_t v){
                 auto it = p.widths.find(bank::RoadWidthKey(a.area,u,v));
@@ -306,14 +369,15 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         return true;
     }
     constexpr auto baked = "Clear the baked pad and bake its source road again";
-    if (e.kind == Event::Import) {
+    if (e.kind == Event::Import || e.kind == Event::RestoreSavedRoad) {
         Project source;
         const size_t first = p.features.size();
         if (!Decode(e.value,&source,&error) || !AppendProject(p,source,error)) return false;
         selected = {p.features[first].area,p.features[first].pts.front().id};
     } else if (e.kind == Event::PathConnect || e.kind == Event::PathBreak || e.kind == Event::PathAutoSnap ||
         e.kind == Event::LoopRoad || e.kind == Event::LoopStickLater ||
-        e.kind == Event::WholeRoadWidth || e.kind == Event::SegmentWidth || e.kind == Event::SegmentSides) {
+        e.kind == Event::WholeRoadWidth || e.kind == Event::SegmentWidth || e.kind == Event::SegmentSides ||
+        e.kind == Event::RoadCrown || e.kind == Event::LegCrossfall || e.kind == Event::RoadStage) {
         if (!PathEdit(p,e,selected,opt,error)) return false;
     } else if (e.kind == Event::PlaceCurveSticks) {
         // Use the displayed alignment, including fork tangents and the loop seam.
@@ -330,12 +394,37 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         if (a->closed && count < 3) return fail("A loop needs at least three distinct rings");
         const int slot = FirstFreeSlot(p);
         if (slot < 0) return fail("No free S&D slot");
+        const auto& from = d.f[a->feature];
         auto& road = p.Create(slot,false);
         road.closed = a->closed;
+        road.crown = from.crown;
+        road.rough = from.rough;
         road.pts.reserve(count);
         for (size_t i = 0; i < count; ++i) {
             const auto& q = a->rings[i].p;
             road.pts.push_back({q.x,q.z,q.y,0,p.nextId++});
+        }
+        // Rings run in road order. A new leg keeps a crossfall when it lies on that one straight.
+        if (!from.falls.empty()) {
+            auto point = [&](uint32_t id) {
+                return *std::find_if(from.pts.begin(),from.pts.end(),[&](const auto& q){ return q.id==id; });
+            };
+            auto copy = [&](const stake::P& u, const stake::P& v) {
+                ForLegs(from,[&](uint32_t s, uint32_t t) {
+                    const auto fall = stake::LegFall(from.falls,s,t);
+                    if (fall.mode == stake::FallMode::Automatic) return;
+                    const auto A = point(s), B = point(t);
+                    const double len = std::hypot(B.x-A.x,B.z-A.z);
+                    auto on = [&](const stake::P& q) {
+                        const double x = q.x-A.x, z = q.z-A.z, dx = (B.x-A.x)/len, dz = (B.z-A.z)/len;
+                        const double along = x*dx+z*dz;
+                        return std::abs(x*dz-z*dx) < 1e-3 && along > -1e-3 && along < len+1e-3;
+                    };
+                    if (len > 1e-3 && on(u) && on(v)) stake::SetFall(road.falls,u.id,v.id,fall);
+                });
+            };
+            for (size_t i = 1; i < road.pts.size(); ++i) copy(road.pts[i-1],road.pts[i]);
+            if (road.closed) copy(road.pts.back(),road.pts.front());
         }
         selected = {slot,road.pts.front().id};
     } else if (e.kind == Event::RampApply) {
@@ -460,6 +549,9 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         if (f->drawnOutline) f->ring = DrawnRing(*f);   // the hull keeps ring, so switching back restores the outline
     } else if (e.kind == Event::BakeBank) {
         if (!opt.road) return fail("Select a road to bake");
+        // A detached pad loses its finished reference. Keep the road through
+        // the final native triangulation and confirmation instead.
+        if (opt.road->rough) return fail("For Rough use Bake roadway to game pad directly so the finish can be checked.");
         const int a = FirstFreeSlot(p);
         if (a < 0) return fail("No free S&D slot");
         stake::Feature pad;
@@ -576,6 +668,11 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
                 if (i>=e.ys.size() || !std::isfinite(e.ys[i])) return fail("Missing ground elevation");
                 q.y=e.ys[i]; break;
             case Event::Radius: {
+                if (!e.x && e.value == "auto") {         // back to the default radius
+                    if (!(q.r>0)) return fail("No change.");
+                    q.r=0;
+                    break;
+                }
                 // Step from the fitted curve and stop at the legs' limit (align::LimitRadius)
                 const align::Bend* b = nullptr;
                 if (opt.alignment && opt.alignment->area == f->area)
@@ -607,7 +704,13 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
                 break;
             }
             case Event::SetBank:
-                if (!mapview::ParseBankAngle(e.value.c_str(),q.b)) return fail("Enter a bank angle from 0 to 45 degrees");
+                if (e.value == "auto") {                 // back to the automatic or default bank
+                    if (q.b<0) return fail("No change.");
+                    q.b=-1;
+                    break;
+                }
+                if (!mapview::ParseBankAngle(e.value.c_str(),q.b,e.slopePercent))
+                    return fail(e.slopePercent ? "Enter a bank from 0 to 100 percent" : "Enter a bank angle from 0 to 45 degrees");
                 break;
             case Event::AutoGrade: q.grade=q.gradeRadius=-1; break;
             case Event::SetGrade: case Event::SetGradeRadius: {
@@ -655,7 +758,7 @@ inline bool LocksPreserved(const Project& before, const Project& after) {
         auto it = std::find_if(after.features.begin(),after.features.end(),
                                [&](const auto& g){ return g.elementId == f.elementId; });
         if (it == after.features.end() || it->area != f.area || it->closed != f.closed ||
-            it->name != f.name || it->displayColour != f.displayColour || it->tri != f.tri || it->pad != f.pad ||
+            it->name != f.name || it->displayColour != f.displayColour || it->crown != f.crown || it->falls != f.falls || it->rough != f.rough || it->tri != f.tri || it->pad != f.pad ||
             it->drawnOutline != f.drawnOutline || it->ring != f.ring ||
             !std::equal(f.pts.begin(),f.pts.end(),it->pts.begin(),it->pts.end(),
                         [&](const auto& a,const auto& b){ return coords(a)==coords(b); })) return false;
@@ -715,12 +818,16 @@ inline const char* EditLabel(const Event& e, const Project& before) {
     case Event::PathAutoSnap: return "Unlink point";
     case Event::SegmentWidth: case Event::SegmentSides: return "Segment width";
     case Event::WholeRoadWidth: return "Road width";
+    case Event::RoadCrown: return "Road crown";
+    case Event::RoadStage: return "Road stage";
+    case Event::LegCrossfall: return "Leg crossfall";
     case Event::JoinFork: return "Join roads";
     case Event::DetachFork: return "Detach fork";
     case Event::JoinPad: return "Join pad";
     case Event::DetachPad: return "Detach pad";
     case Event::PadLength: return "Pad transition length";
     case Event::Import: return "Import design";
+    case Event::RestoreSavedRoad: return "Restore saved road";
     default: return "Edit project";
     }
 }
@@ -741,11 +848,21 @@ struct Editor {
     template<class Save>
     bool Apply(const stake::Design& view, const Event& e, Ref& selected, const Options& opt,
                size_t cap, Save save, std::string& error) {
+        return ApplyWithBytes(view, e, selected, opt, cap,
+            [&](const Project& after, std::string& why, const std::optional<std::string>&) { return save(after, why); }, error);
+    }
+
+    // Supply the validated candidate bytes when the no-op comparison encoded
+    // them. A disengaged optional asks the writer to encode the candidate.
+    template<class Save>
+    bool ApplyWithBytes(const stake::Design& view, const Event& e, Ref& selected, const Options& opt,
+                        size_t cap, Save save, std::string& error) {
         const bool back = e.kind==Event::Undo, forward = e.kind==Event::Redo;
         auto& src = back ? undo : redo;
         auto& dst = back ? redo : undo;
         Ref next = selected;
         Project after;
+        std::optional<std::string> afterText;
         if (back || forward) {
             if (src.empty()) { error = "No more history"; return false; }
             after = src.back();
@@ -761,9 +878,12 @@ struct Editor {
             // Compare the complete persisted project, including stable IDs and
             // counters. An unchanged edit must not consume history or redo.
             const auto beforeText = Encode(project);
-            if (!beforeText.empty() && beforeText == Encode(after)) {
-                error = "No change.";
-                return false;
+            if (!beforeText.empty()) {
+                afterText = Encode(after);
+                if (beforeText == *afterText) {
+                    error = "No change.";
+                    return false;
+                }
             }
         }
         if (!CheckForks(after,opt,error)) {
@@ -788,7 +908,7 @@ struct Editor {
                 return false;
             }
         }
-        if (!save(after,error)) return false;
+        if (!save(after,error,std::move(afterText))) return false;
         const char* label = back || forward ? src.back().label : EditLabel(e,project);
         if (back || forward) src.pop_back(); else redo.clear();
         dst.emplace_back(std::move(project),label);

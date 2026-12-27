@@ -5,6 +5,8 @@
 - **DT-0330** Compare [Layers > Vehicles](CHECKLIST.md#read-a-swept-path-from-a-scanned-vehicle-prototype) as host and guest with one shared mod and a different enabled mod on each PC. Each list should match that player's setup. Remove one mod, restart and rescan. Only that player's list should change.
 - **DT-0331** Spawn a second stock vehicle beside the player and check [both maps](CHECKLIST.md#find-the-work-site) at near and far zoom. Verify the seated heading through a turn, move both vehicles and reopen the map. Check that host and guest each see the other's vehicles move.
 
+- **DT-0475** Pick a loaded wheeled mod vehicle in [Layers > Vehicle](CHECKLIST.md#check-clearance-for-a-design-vehicle). Check its outline and R min against the machine, restart to see it kept. In a separate test, switch its mod off and look for the haul truck note. Try **Use current** in a stock and a mod vehicle, on Plugin and Standalone.
+
 ## Released in 1.3.0.0 on 24 December 2026
 
 See the [release record](HANDOFF.md#1300-published-on-24-december-2026) for the public build and the separate staging4 beta.

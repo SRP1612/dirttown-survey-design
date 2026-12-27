@@ -1,4 +1,5 @@
 #include "../src/profile.h"
+#include "../src/road_section.h"
 #include <cassert>
 #include <cstdio>
 #include <cmath>
@@ -26,6 +27,7 @@ int main() {
         auto chord = profile::Build(r, original, current, 2);
         auto arc = profile::Build(r, original, current, 2, &bs);
         assert(std::fabs(chord.sticks.back().chain - 80) < 1e-9);
+        assert(chord.start == 0 && arc.start == 0);
         assert(std::fabs(arc.sticks.back().chain - bs.total) < 0.01 && arc.sticks.back().chain < 80 - 1);   // the arc cuts the corner
         double worst = 0, last = -1;
         for (const auto& q : arc.samples) {                    // every sample: its chainage is its station on the alignment
@@ -79,6 +81,12 @@ int main() {
         for (size_t k = 1; k < p.sticks.size(); ++k) assert(p.sticks[k].chain > p.sticks[k - 1].chain);
         assert(std::fabs(p.sticks[1].chain - bs.total / 4) < 0.01 && std::fabs(p.sticks[2].chain - bs.total / 2) < 0.01);   // a square: quarter by quarter
         assert(std::fabs(p.samples.back().chain - bs.total) < 1e-9 && p.grades.size() == 4);
+        // the chart starts at stick 1, the alignment may not: start takes a chainage to its cross-section
+        for (const auto& q : p.samples) {
+            road_section::Section cut;
+            assert(road_section::Cut(bs, p.start + q.chain, 6, &cut));
+            assert(std::hypot(cut.line.x - q.x, cut.line.z - q.z) < 1e-6 && std::fabs(cut.line.y - q.proposed) < 1e-6);
+        }
         double a, b; assert(profile::StretchSpan(p, 1, 3, &a, &b) && a == 0 && std::fabs(b - p.sticks[2].chain) < 1e-12);
     }
     puts("profile tests passed");

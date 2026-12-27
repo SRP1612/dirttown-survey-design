@@ -24,6 +24,7 @@
 #include "modloader.h"
 #include "owners.h"
 #include "caption_controls.h"
+#include "commands.h"
 
 namespace mpown {
 
@@ -311,7 +312,7 @@ inline void Panel() {
         } else {
             { Font title(heading.font, kTitle); ImGui::TextUnformatted(heading.text); }
             ImGui::SameLine();
-            if (mapview::CaptionButton("##close", ImVec2(0,0), false, kCaps, 0, l10n::Resolve(l10n::UiImportClose, fBold))) g_open = false;
+            if (commands::Hit("owners close", mapview::CaptionButton("##close", ImVec2(0,0), false, kCaps, 0, l10n::Resolve(l10n::UiImportClose, fBold)))) g_open = false;
             Rule();
         }
         const bool edit = g_host || !g_online;
@@ -328,7 +329,7 @@ inline void Panel() {
         const owners::Table before = g_table;
         if (edit) {
             ImGui::PushID("enforce");
-            if (mapview::CaptionButton(g_table.on ? "Checking: on" : "Checking: off", ImVec2(0, 0), g_table.on)) { g_table.on = !g_table.on; changed = true; }
+            if (commands::Hit("owners checking", mapview::CaptionButton(g_table.on ? "Checking: on" : "Checking: off", ImVec2(0, 0), g_table.on))) { g_table.on = !g_table.on; changed = true; }
             ImGui::PopID();
         } else if (HasLiveRules()) {
             mapview::CaptionDim(g_remote.on ? "Live host rules · checking on" : "Live host rules · checking off", kInk);
@@ -345,14 +346,14 @@ inline void Panel() {
             { Font f(fBold, kCaps); ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(owners::kGroup[i]); }
             ImGui::SameLine(86 * k);
             if (edit) {
-                if (mapview::CaptionButton("All", ImVec2(std::floor(40 * k), 0), m == owners::kEveryone, kCaps, bh)) { m = owners::kEveryone; changed = true; }
+                if (commands::Target("owners all", mapview::CaptionButton("All", ImVec2(std::floor(40 * k), 0), m == owners::kEveryone, kCaps, bh))) { m = owners::kEveryone; changed = true; }
                 ImGui::SameLine(0, 4 * k);
-                if (mapview::CaptionButton("Host", ImVec2(std::floor(48 * k), 0), m == 0, kCaps, bh)) { m = 0; changed = true; }
+                if (commands::Target("owners host", mapview::CaptionButton("Host", ImVec2(std::floor(48 * k), 0), m == 0, kCaps, bh))) { m = 0; changed = true; }
                 for (int p = 1; p <= 7; p++) {
                     ImGui::SameLine(0, 4 * k);
                     char n[4]; snprintf(n, sizeof n, "%d", p);
                     const bool on = m != owners::kEveryone && ((m >> p) & 1u);
-                    if (mapview::CaptionButton(n, ImVec2(bw, 0), on, kCaps, bh)) {
+                    if (commands::Target("owners player", mapview::CaptionButton(n, ImVec2(bw, 0), on, kCaps, bh))) {
                         if (m == owners::kEveryone) m = 1u << p; else m ^= 1u << p;
                         changed = true;
                     }
@@ -366,11 +367,11 @@ inline void Panel() {
         }
         Rule();
         if (edit) ownerNote("All allows everyone. Host reserves a colour for you. Pick guest numbers to allow those players too. Compatible guests see changes automatically with Auto sync on. A manual copy is in the share folder.");
-        else if (HasLiveRules()) ownerNote("Rules update automatically for the game's stick tool. Only the host can edit game stakes in S&D.");
+        else if (HasLiveRules()) ownerNote("Rules update automatically for the game's stick tool and S&D stake requests. If following the host design, turn off Auto sync in File to edit. Bend radius and bank changes stay on your PC for this session.");
         else {
-            ownerNote("Put the host's <save>_owners.txt from the share folder in your import folder. Read again loads the newest copy. These rules apply to the game's stick tool. Only the host can edit game sticks in S&D.");
+            ownerNote("Put the host's <save>_owners.txt from the share folder in your import folder. Read again loads the newest copy. S&D checks it before requesting stake changes. Bend radius and bank changes stay on your PC for this session.");
             ImGui::PushID("reload");
-            if (mapview::CaptionButton("Read again", ImVec2(0, 0), false)) Load();
+            if (commands::Hit("owners reload", mapview::CaptionButton("Read again", ImVec2(0, 0), false))) Load();
             ImGui::PopID();
         }
         if (!g_err.empty()) {

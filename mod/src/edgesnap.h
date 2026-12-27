@@ -5,7 +5,7 @@
 // from the road's first stick to its last):
 //   - a road with an alignment (bank.h Surface: curves, banks) follows its tangents and arcs; an arc's edge is an
 //     arc of radius R -/+ half about the same centre. Its height is the centreline's plus the bank across:
-//     base(s) + Cross(s) * offset, so the edge on the outside of a banked curve is higher.
+//     base(s) + the lane's slope * offset, so the edge on the outside of a banked curve is higher.
 //   - any other road (curves off, 2 sticks, no bend) is the game's own: straight legs between sticks, level across.
 // Where two straight legs meet at a stick with no curve, the edges are mitred: the inside edges stop where they
 // cross, the outside ones run on to their corner (at most a 150 degree turn's worth). The edges stop at the road's
@@ -136,7 +136,7 @@ inline bool OnRoad(const bank::Surface& s, double half, double x, double z, Hit*
             // not an edge where it lies inside the road (another leg, or a fold on a tight inside curve)
             bank::Where w;
             if (bank::Locate(s, h.x, h.z, &w) && w.d < half - tol) continue;
-            h.q = bank::Cross(s, h.s);
+            h.q = bank::LanesAt(s, h.s).On(o);
             h.y = base + h.q * o;
             if (!std::isfinite(h.y)) continue;
             h.ok = true; best = h;
@@ -183,7 +183,7 @@ inline bool ProjectEdge(const bank::Surface& s, double half, double x, double z,
                 if (!(d < best.d)) continue;
                 bank::Where w;
                 if (bank::Locate(s,q.x,q.z,&w) && w.d+.0001 < bank::HalfAt(s,w.s,half*2,w.off)) continue;
-                best = {true,s.feature,side,q.x,q.z,q.y,at,d,bank::Cross(s,at),at==s.roadStart || at==end};
+                best = {true,s.feature,side,q.x,q.z,q.y,at,d,bank::LanesAt(s,at).On(side),at==s.roadStart || at==end};
             }
         }
     }

@@ -83,6 +83,10 @@ struct Input {
     std::function<double(size_t feature, size_t point)> bendRadius;
     // the bank in % at road point (feature, point), or <= 0 when it is not a bend or level (the main thread reads the settings)
     std::function<double(size_t feature, size_t point)> bendBank;
+    // the least radius (m) that suits a bend keeping its road's crown, or <= 0 when it has a bank or the road no crown
+    std::function<double(size_t feature, size_t point)> bendCrown;
+    // true when the fitted bends left no room for the crossfall chosen on this leg
+    std::function<bool(size_t feature, uint32_t from, uint32_t to)> fallSkipped;
 };
 
 struct Report {
@@ -256,10 +260,27 @@ inline Report Check(const Input& in) {
             for (size_t i = loop ? 0 : 1; loop ? i < pts.size() : i + 1 < pts.size(); i++) {
                 const double bk = in.bendBank(fi, i);
                 if (!(bk > s.bankAdvisoryPct)) continue;
-                const double bkDeg = std::atan(bk / 100.0) * 180.0 / 3.14159265358979323846;
-                const double limDeg = std::atan(s.bankAdvisoryPct / 100.0) * 180.0 / 3.14159265358979323846;
                 out.Add(Severity::Advisory, "bank-high", {Ref(f, pts[i])}, l10n::CheckBankTip, [&](Sentence& t) {
-                    return t(l10n::CheckBank, {Name(t, f, pts[i]), detail::Label(f), Number(bkDeg), Number(limDeg)});
+                    return t(readout::bankPercent ? l10n::CheckBankPct : l10n::CheckBank,
+                        {Name(t, f, pts[i]), detail::Label(f), Number(readout::Slope(bk)), Number(readout::Slope(s.bankAdvisoryPct))});
+                });
+            }
+        // tight bends that keep a crown: the outside lane leans away from the turn
+        if (in.bendCrown && in.bendRadius)
+            for (size_t i = loop ? 0 : 1; loop ? i < pts.size() : i + 1 < pts.size(); i++) {
+                const double least = in.bendCrown(fi, i), R = in.bendRadius(fi, i);
+                if (!(least > 0 && R > 0 && R < least)) continue;
+                out.Add(Severity::Advisory, "crown-tight", {Ref(f, pts[i])}, l10n::CheckCrownTip, [&](Sentence& t) {
+                    return t(l10n::CheckCrown, {Name(t, f, pts[i]), detail::Label(f), Distance(R), Distance(least)});
+                });
+            }
+        // a chosen crossfall that the road does not have
+        if (in.fallSkipped && !f.falls.empty())
+            for (size_t i = 0; i < legs; i++) {
+                const stake::P& p0 = pts[i]; const stake::P& p1 = pts[(i + 1) % pts.size()];
+                if (stake::LegFall(f.falls, p0.id, p1.id).mode == stake::FallMode::Automatic || !in.fallSkipped(fi, p0.id, p1.id)) continue;
+                out.Add(Severity::Advisory, "fall-no-room", {Ref(f, p0), Ref(f, p1)}, l10n::CheckFallTip, [&](Sentence& t) {
+                    return t(l10n::CheckFall, {Name(t, f, p0), Name(t, f, p1)});
                 });
             }
         // short or dangling roads

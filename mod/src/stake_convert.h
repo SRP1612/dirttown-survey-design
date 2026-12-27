@@ -7,6 +7,7 @@
 #include "independent.h"
 #include "road_strip.h"
 #include "bake.h"
+#include "rough_bake.h"
 #include "design_tools.h"
 #include "gap.h"
 #include "selection.h"
@@ -45,8 +46,10 @@ inline std::string Spacing(const std::string& labels, double distance, double ga
 
 // The game triangulates its own pads. Check that the stakes form a single pad
 // first, sampling a baked strip down to edge pairs the game can join.
+constexpr const char* kNoSinglePad = "Game stakes cannot form a single pad from these points.";
+constexpr const char* kLegsBridge = "Game stakes would bridge or miss road sections. Bake shorter sections separately.";
 inline bool NativePadPoints(const stake::Feature& pad, double minGap, std::vector<bake::Pt>& points, std::string& why, std::string* warning = nullptr,
-                            std::vector<stake::P>* fault = nullptr, bool* bank = nullptr) {
+                            std::vector<stake::P>* fault = nullptr, bool* bank = nullptr, bool dense = false) {
     if (fault) fault->clear();
     if (bank) *bank = false;   // true: the road's bank blocked the fit, see BankLimit
     why.clear();
@@ -59,7 +62,7 @@ inline bool NativePadPoints(const stake::Feature& pad, double minGap, std::vecto
     }
     if (pad.shapedPad) {
         road_strip::FitFailure fit;
-        if (!road_strip::NativePairs(pad, minGap, points, &fit)) {
+        if (!road_strip::NativePairs(pad, minGap, points, &fit, kMaxSticks/2, dense)) {
             if (fit.required) {
                 why = "This fit needs " + std::to_string(fit.required) + " stakes. One colour holds 256.";
             } else if (!fit.close.empty()) {
@@ -87,10 +90,10 @@ inline bool NativePadPoints(const stake::Feature& pad, double minGap, std::vecto
         return false;
     }
     const auto tin = bake::PadTin(points);
-    if (!tin.oneLoop || tin.tri.empty()) { why = "Game stakes cannot form a single pad from these points."; return false; }
+    if (!tin.oneLoop || tin.tri.empty()) { why = kNoSinglePad; return false; }
     bool extraCoverage = false;
     if (pad.shapedPad && !road_strip::NativeStripFits(pad, points, tin, &extraCoverage)) {
-        why = "Game stakes would bridge or miss road sections. Bake shorter sections separately.";
+        why = kLegsBridge;
         return false;
     }
     if (warning) {
@@ -98,6 +101,28 @@ inline bool NativePadPoints(const stake::Feature& pad, double minGap, std::vecto
         else if (HasNotch(pad)) *warning = "The game may grade across the notch in this pad.";
     }
     return true;
+}
+
+// The game stakes for one colour of an S&D road. Rough must also clear the finished design. The fewest stakes can
+// leave a triangle too flat for a rolling bank or a sag, so try closer ones before refusing. The bake preview and
+// SectionHint both use this, so a suggested section is one the preview accepts.
+inline bool RoadPadPoints(const stake::Feature& strip, const bank::Surface& road, double width, double minGap,
+                          std::vector<bake::Pt>& points, bake::Tin& tin, std::string& why, std::string* warning = nullptr,
+                          std::vector<stake::P>* fault = nullptr, bool* bank = nullptr) {
+    if (!NativePadPoints(strip, minGap, points, why, warning, fault, bank)) return false;
+    tin = bake::PadTin(points);
+    if (rough_bake::Protect(road, width, points, tin)) return true;
+    if (NativePadPoints(strip, minGap, points, why, warning, fault, bank, true)) {
+        tin = bake::PadTin(points);
+        if (rough_bake::Protect(road, width, points, tin)) return true;
+    }
+    // The closer fit's own limits would mislead: the fewest stakes did fit.
+    points.clear();
+    if (warning) warning->clear();
+    if (fault) fault->clear();
+    if (bank) *bank = false;
+    why = rough_bake::kRefusal;
+    return false;
 }
 
 // The generated samples can sit near a level point while the next bend's bank
@@ -140,10 +165,11 @@ inline std::string SectionHint(const stake::Feature& road, const align::Alignmen
             auto part=surface;
             stake::Feature strip;
             std::vector<bake::Pt> points;
+            bake::Tin tin;
             std::string why;
             if (!road_strip::Section(alignment,part,road.pts[start].id,road.pts[end].id) ||
                 !road_strip::Build(part,width,&strip,&why) ||
-                !NativePadPoints(strip,gap,points,why)) continue;
+                !RoadPadPoints(strip,part,width,gap,points,tin,why)) continue;
             if (std::any_of(points.begin(),points.end(),[&](const auto& p){
                     return gap::TooClose(existing,gap,p.x,p.z)>=0;
                 })) continue;
@@ -159,25 +185,26 @@ inline std::string Label(const stake::Feature& f) {
     return f.Code() + (f.name.empty() ? "" : " " + f.name);
 }
 
+// Copied points carry no crown or leg crossfall, so the planted road comes out level across.
+// ids: only the legs between these points count.
+inline bool LosesCrossfall(const stake::Feature& road, const std::set<uint32_t>* ids = nullptr) {
+    if (road.pad || road.pts.size() < 2) return false;
+    if (road.crown > 0) return true;
+    return std::any_of(road.falls.begin(), road.falls.end(), [&](const auto& leg) {
+        return leg.second.pct > 0 && (!ids || (ids->contains(leg.first.first) && ids->contains(leg.first.second)));
+    });
+}
+
 // True when the game's own road links (farthest insertion) visit the points
 // in the authored order, either way round.
-inline bool GameKeepsOrder(const std::vector<stake::P>& pts) {
-    if (pts.size() < 3) return true;
-    const auto order = stake::GameRoadOrder(pts);
-    if (order.size() != pts.size()) return false;
-    bool forward = true, backward = true;
-    for (size_t i = 0; i < order.size(); ++i) {
-        forward = forward && order[i] == i;
-        backward = backward && order[i] == order.size()-1-i;
-    }
-    return forward || backward;
-}
+using stake::GameKeepsOrder;
 
 inline bool SelectedPoints(const independent::Project& project, uint32_t element,
                            const std::vector<selection::StickRef>& refs, double minGap,
                            stake::Feature& selected, std::string& description,
-                           std::vector<stake::P>* fault = nullptr) {
+                           std::vector<stake::P>* fault = nullptr, bool* reordered = nullptr) {
     if (fault) fault->clear();
+    if (reordered) *reordered = false;   // set: the caller must split these points across colours
     const auto it=std::find_if(project.features.begin(),project.features.end(),
         [&](const auto& f){ return f.elementId==element; });
     auto refuse=[&](const char* reason) { description=reason; return false; };
@@ -227,12 +254,18 @@ inline bool SelectedPoints(const independent::Project& project, uint32_t element
         if (numbers.size()<2) return refuse("Select at least two consecutive road points.");
         if (last-first+1!=numbers.size()) return refuse("The selection has a gap. Bake one consecutive road span at a time.");
         if (it->closed && numbers.size()==it->pts.size()) return refuse("Game stakes would open this loop. Choose an open span.");
-        if (!GameKeepsOrder(selected.pts)) return refuse("The game would reorder these road points. Choose a shorter span.");
+        const bool kept=GameKeepsOrder(selected.pts);
+        if (reordered) *reordered=!kept;
+        else if (!kept) return refuse("The game would reorder these road points. Choose a shorter span.");
     }
     description="Selected points";
     for (size_t n : numbers) description+=" "+std::to_string(n);
     description+=". The game uses 2 cm height steps.";
-    if (!it->pad) description+=" Straight links in the shown order. Curves, banking and junction transitions stay in S&D.";
+    if (!it->pad) {
+        description+=" Straight links in the shown order. Curves, banking and junction transitions stay in S&D.";
+        if (it->rough) description+=" Rough grade needs Bake roadway to game pad. These stakes use the authored point heights.";
+        if (LosesCrossfall(*it,&ids)) description+=" The crown or leg crossfall will be lost. To keep the shape, use Bake roadway to game pad.";
+    }
     else if (numbers.size()!=it->pts.size()) description+=" Unselected interior points are omitted. The game fits its own pad surface.";
     return true;
 }
@@ -273,6 +306,7 @@ inline bool ToNative(const independent::Project& project, const std::vector<Pick
     std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.f->pad && !b.f->pad; });
     struct Placed { double x, z, y; size_t item; };
     std::vector<Placed> placed;
+    std::vector<std::string> lost;       // a changed road surface leads the notes
     char b[256];
     for (size_t i = 0; i < items.size(); ++i) {
         auto& it = items[i];
@@ -334,6 +368,9 @@ inline bool ToNative(const independent::Project& project, const std::vector<Pick
         for (size_t j = 0; j < pts.size(); ++j) if (keep[j]) kept.push_back(pts[j]);
         if (kept.empty()) { error = name + " has no points of its own to plant."; return false; }
         const int c = it.colour;
+        if (f.rough) lost.push_back(name + ": Rough grade needs Bake roadway to game pad. These stakes use the authored point heights.");
+        if (LosesCrossfall(f))
+            lost.push_back(name + ": the crown or leg crossfall will be lost. Plant in game copies the points only. To keep the shape, use Bake roadway to game pad.");
         if (!f.pad) {
             if (f.closed && kept.size() >= 3) out.share.loop[c] = true;
             else if (!GameKeepsOrder(kept)) {
@@ -363,6 +400,7 @@ inline bool ToNative(const independent::Project& project, const std::vector<Pick
         }
         out.points += it.sticks.size();
     }
+    out.notes.insert(out.notes.begin(), lost.begin(), lost.end());
     // Native shares list sticks by colour. Chain indices count within a colour.
     std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.colour < b.colour; });
     for (const auto& it : items) out.share.sticks.insert(out.share.sticks.end(), it.sticks.begin(), it.sticks.end());

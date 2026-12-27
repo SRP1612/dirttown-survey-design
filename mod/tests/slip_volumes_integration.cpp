@@ -36,10 +36,14 @@ int main() {
     static int pressed = 0;
     static int volumeKeyReads = 0;
     static std::vector<std::string> reads;
+    static std::string bankUnits,bankDefault,bankLimit;
     static std::string preset = "3 button", units, volume, languageCode, limiterSetting="hard", limiterResume="hard", limiterKey, volumeBinding="Alt+V";
     MLApi api{};
     api.Setting = [](const char*, const char* name, char* out, int n) {
         if (!strcmp(name, "readout units")) snprintf(out, n, "%s", units.c_str());
+        else if (!strcmp(name,"bank units")) snprintf(out,n,"%s",bankUnits.c_str());
+        else if (!strcmp(name,"bank angle deg")) snprintf(out,n,"%s",bankDefault.c_str());
+        else if (!strcmp(name,"bank max deg")) snprintf(out,n,"%s",bankLimit.c_str());
         else if (!strcmp(name, "language")) snprintf(out, n, "%s", languageCode.c_str());
         else if (!strcmp(name, "volume units")) snprintf(out, n, "%s", volume.c_str());
         else if (!strcmp(name, "radial mouse")) snprintf(out, n, "%s", preset.c_str());
@@ -50,6 +54,9 @@ int main() {
     };
     api.SetSetting = [](const char*, const char* name, const char* value) {
         if (!strcmp(name, "readout units")) units = value;
+        else if (!strcmp(name,"bank units")) bankUnits=value;
+        else if (!strcmp(name,"bank angle deg")) bankDefault=value;
+        else if (!strcmp(name,"bank max deg")) bankLimit=value;
         else if (!strcmp(name, "language")) languageCode = value;
         else if (!strcmp(name, "volume units")) volume = value;
         else if (!strcmp(name, "excavator limiter")) limiterSetting = value;
@@ -607,7 +614,7 @@ int main() {
                 if (size.y == 800 && (detail || selected)) REQUIRE(window->ScrollbarY);
                 if (size.y == 1080 && !detail) REQUIRE(!window->ScrollbarY);
                 const auto hint = detail ? SlipUseSummary : SlipHideQuantities;
-                const auto key = detail ? "Shift+Ctrl+B" : "Ctrl+B";
+                const auto key = detail ? "Ctrl+Shift+B" : "Ctrl+B";
                 REQUIRE(SlipTextVisible(*window, window->ScrollbarY ? Format(hint, nullptr, {key}) : fallback, paper::kSmall));
                 REQUIRE(!SlipTextVisible(*window, oldEscape, paper::kSmall));
                 REQUIRE(SlipTextVisible(*window, mapview::PlayerNotice(slip.msg, nullptr), paper::kSmall) == during);
@@ -725,6 +732,27 @@ int main() {
     languageCode = "unsupported"; ReadLanguage();
     REQUIRE(SettingsSnapshot().language == "en" && !readout::standard);
     REQUIRE(!strcmp(l10n::Resolve(l10n::SlipDesign, nullptr).text, "DESIGN") && DesignSig() == beforeUnits);
+    REQUIRE(!readout::bankPercent && SettingsSnapshot().bankUnits=="degrees");
+    const auto undoBefore=g_undo.Size(),redoBefore=g_redo.Size();
+    const auto editorBefore=independent::Encode(g_editor.project);
+    change.name="bank units"; change.value="percent"; MapEdit(change);
+    REQUIRE(bankUnits=="percent" && bankDefault.empty() && bankLimit.empty());
+    readout::bankPercent=false; ReadUnits(); // simulate a fresh process reading persisted settings
+    REQUIRE(readout::bankPercent && SettingsSnapshot().bankUnits=="percent");
+    REQUIRE(DesignSig()==beforeUnits && independent::Encode(g_editor.project)==editorBefore);
+    REQUIRE(g_undo.Size()==undoBefore && g_redo.Size()==redoBefore);
+    change.slopePercent=true;
+    for (auto name:{"bank angle deg","bank max deg"}) {
+        change.name=name; change.value="6"; MapEdit(change);
+        REQUIRE(std::fabs(BankSettingPct(name,"unused",0)-6)<1e-12);
+        change.value="101"; MapEdit(change);
+        REQUIRE(std::fabs(BankSettingPct(name,"unused",0)-6)<1e-12);
+    }
+    const auto stored=bankDefault;
+    change.slopePercent=false; change.name="bank units"; change.value="degrees"; MapEdit(change);
+    ReadUnits();
+    REQUIRE(!readout::bankPercent && bankDefault==stored && bankLimit==stored);
+    REQUIRE(DesignSig()==beforeUnits && g_undo.Size()==undoBefore && g_redo.Size()==redoBefore);
     change.name = "readout units"; change.value = "Standard";
     MapEdit(change);
     REQUIRE(units == "standard");
@@ -807,10 +835,23 @@ int main() {
     }
 
     REQUIRE(KeyCardBinding("volumes",nullptr,false)=="Alt+V");
-    REQUIRE(KeyCardBinding("volumes",nullptr,true)=="Shift+Alt+V");
+    REQUIRE(KeyCardBinding("volumes",nullptr,true)=="Alt+Shift+V");
     REQUIRE(KeyCardBinding("undo edit",nullptr,false)=="F11" && KeyCardBinding("redo edit",nullptr,false)=="F12");
     REQUIRE(KeyCardBinding("select target alternate",nullptr,false)=="F3");
     REQUIRE(KeyCardBinding(nullptr,"Right mouse",false)=="Right mouse");
+    {
+        const auto saved = g_controllers.bindings;
+        const controller::Button one{"00112233445566778899AABBCCDDEE00",20}, two{"00112233445566778899AABBCCDDEEFF",20};
+        g_controllers.bindings = {};
+        REQUIRE(g_controllers.bindings.Assign("volumes",two.Encode()).empty());
+        REQUIRE(KeyCardBinding("volumes",nullptr,true)=="Alt+Shift+V / Shift+Button 21");
+        REQUIRE(g_controllers.bindings.Assign("undo edit",one.Encode()).empty());
+        REQUIRE(KeyCardBinding("volumes",nullptr,true)=="Alt+Shift+V / Shift+Stick 2 Button 21");
+        REQUIRE(KeyCardBinding("undo edit",nullptr,false)=="F11 / Stick 1 Button 21");
+        // Other on-screen hints keep the short name.
+        REQUIRE(CurrentKey("undo edit")=="F11 / Button 21");
+        g_controllers.bindings = saved;
+    }
 
     // Cycling from either input path announces the active source's terms.
     for (bool project : {false, true}) {
@@ -834,9 +875,14 @@ int main() {
     // actual HUD requests from the loader, including each on-foot preset.
     for (bool project : {false,true}) for (const char* mouse : {"3 button", "5 button", "right mouse"}) {
         preset = mouse; g_independent = project; io.DisplaySize = ImVec2(2560,1440);
-        reads.clear(); ImGui::NewFrame(); ImGui::LogToBuffer(); KeysCard(310,55);
-        const std::string labels = ImGui::GetCurrentContext()->LogBuffer.c_str();
-        ImGui::LogFinish(); ImGui::Render();
+        reads.clear();
+        std::string labels;
+        for (int page=0; page<3; ++page) {
+            g_keyPage = page;
+            ImGui::NewFrame(); ImGui::LogToBuffer(); KeysCard(310,55);
+            labels += ImGui::GetCurrentContext()->LogBuffer.c_str();
+            ImGui::LogFinish(); ImGui::Render();
+        }
         auto has = [&](const char* name) { return std::find(reads.begin(),reads.end(),name) != reads.end(); };
         for (const char* name : {"grade road","snap to curve","snap to edge","loop road"})
             REQUIRE(has(name));
@@ -852,10 +898,37 @@ int main() {
         REQUIRE(labels.find(project ? "POINTS & PICKING" : "STAKEOUT & PICKING") != std::string::npos);
         REQUIRE(labels.find("RADIAL ON FOOT") != std::string::npos);
         REQUIRE(labels.find("S&D (SOLO)") < labels.find("ROAD CURVES"));
-        REQUIRE(labels.find("ROAD CURVES") < labels.find("RADIAL ON FOOT"));
+        REQUIRE(labels.find("RADIAL ON FOOT") < labels.find("ROAD CURVES"));
+        for (const auto name : {"choose machine","return to machine","cycle machine forward","cycle machine backward",
+                                "machine inspector","radius up","radius down","debug bookmark","minimap zoom in","minimap zoom out"})
+            REQUIRE(has(name));
+        REQUIRE(has("zero stake road") == !project);
         REQUIRE((labels.find("SHARE & MP") != std::string::npos) == !project);
     }
     g_independent = false;
+    // Areas stay whole with a gap between them. Only one taller than a column splits.
+    {
+        const std::vector<std::vector<float>> areas{std::vector<float>(6,kKeyRowH),std::vector<float>(10,kKeyRowH),
+            std::vector<float>(5,kKeyRowH),std::vector<float>(30,kKeyRowH),std::vector<float>(2,kKeyRowH)};
+        const float height = 400;
+        const auto slots = KeyCardLayout(areas,2,height);
+        std::vector<int> headings(areas.size()), rows(areas.size());
+        for (size_t i=0; i<slots.size(); ++i) {
+            const auto& s = slots[i];
+            REQUIRE(s.column >= 0 && s.column < 2 && s.y + (s.row<0 ? kKeyHeadH : kKeyRowH) <= height);
+            if (s.row < 0) ++headings[s.area]; else REQUIRE(s.row == rows[s.area]++);
+            if (!i) { REQUIRE(!s.page && !s.column && s.y == 0 && s.row == -1); continue; }
+            const auto& before = slots[i-1];
+            const bool same = before.page == s.page && before.column == s.column;
+            if (!same) REQUIRE(s.y == 0 && s.row == -1);
+            else REQUIRE(s.y == before.y + (before.row<0 ? kKeyHeadH : kKeyRowH) + (before.area != s.area ? kKeyAreaGap : 0));
+        }
+        for (size_t a=0; a<areas.size(); ++a) {
+            REQUIRE(rows[a] == int(areas[a].size()));
+            REQUIRE(a == 3 ? headings[a] > 1 : headings[a] == 1);
+        }
+        REQUIRE(KeyCardLayout({},2,height).empty());
+    }
     // The card is click-through, so all its content must fit without scrolling.
     // Check both anchor sides, all presets and both sources at common UI scales.
     const auto originalSpacing = ImGui::GetStyle().ItemSpacing;
@@ -927,13 +1000,15 @@ int main() {
     g_design.f = {{"Pad", true, {{0,20,0}}, 0}, {"Road", false, {{0,20,0}}, 1}};
     g_design.f[0].elementId = 2;
     g_design.f[1].elementId = 1;
-    g_postGround.assign(2, 0);
+    const auto oldGround = dtg::g_ground;
+    dtg::g_ground = [](uintptr_t, float, float) { return 0.f; };
+    g_postGround.Clear();
     g_lblPlacer.Reset();
     auto labelTop = [&](bool hidePad, size_t selected) {
         g_worldHide.Set(0, hidePad);
         ImGui::NewFrame();
         auto* dl = ImGui::GetBackgroundDrawList();
-        DrawWorldScene(dl,view,g_site,selected,0);
+        DrawWorldScene(dl,view,1,selected,0);
         // The name is above its point. Read the top of each colour's ink.
         std::array<float,2> top{300,300};
         for (const auto& v : dl->VtxBuffer)
@@ -949,6 +1024,29 @@ int main() {
     REQUIRE(labelTop(false, SIZE_MAX) == both);
     const auto pad = labelTop(false, 0);
     REQUIRE(pad[0] == road[1] && pad[1] < pad[0]);
+    // With the overlay off, deleting the elevated point moves the other
+    // point into its cache slot before the 250 ms refresh.
+    const bool worldWasOn = g_world;
+    g_world = false;
+    g_postGround.Clear();
+    g_design.f = {{"Road", false, {{1,20,0,0,1},{0,20,0,0,2}}, 0}};
+    dtg::g_ground = [](uintptr_t, float x, float) { return x > .5f ? 10.f : 0.f; };
+    UpdateFirstPersonTarget(1, 10, view, true);
+    REQUIRE(g_fpTarget.id == 2);
+    g_design.f.front().pts.erase(g_design.f.front().pts.begin());
+    UpdateFirstPersonTarget(1, 11, view, true);
+    REQUIRE(g_fpTarget.id == 2);
+    g_fpOpen = true;
+    g_design.f.front().pts.front().x = 1;
+    UpdateFirstPersonTarget(1, 12, view, true);
+    REQUIRE(g_fpTarget.id == 2);
+    g_fpOpen = false;
+    UpdateFirstPersonTarget(1, 13, view, true);
+    REQUIRE(g_fpTarget.area < 0);
+    g_fpLastForward = {};
+    g_world = worldWasOn;
+    dtg::g_ground = oldGround;
+    g_postGround.Clear();
     puts("PASS snapped world labels keep their slots on reveal and yield to selection");
 
     // The straight red stake legs should disappear on the bend. The road

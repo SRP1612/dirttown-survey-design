@@ -5,6 +5,7 @@ static bool Offered(const Model& m,const Axis& a,contour::Driver d) {
     if (d==contour::Driver::Dozer)
         return m.id=="dozer" && m.revision=="stock" && (a.key=="lift" || a.key=="tilt");
     if (d!=contour::Driver::Script) return false;
+    if (D6XEFamily(m)) return vehicle_presets::D6XESweepRole(m,a)!=Role::None;
     const auto role=UniqueRole(m,a);
     return role!=Role::None && !vehicle_presets::ManualOnly(m,role);
 }
@@ -14,17 +15,16 @@ static string LeverName(const Model& m,const Axis& a) {
 }
 static void AbortSweep(const char* reason) {
     const bool running=ui.sweep.Running();
+    ReportInputStop(reason);
     ui.StopSweep();
     if (running && (g_follow || contour::active.load())) StopContour();
     ml->Log(MOD,"Calibration stopped after %u samples: %s",ui.samples.count,reason);
     ui.notice=reason;
 }
 static uint32_t SweepTarget() {
-    if (!g_independent || !g_curves || !g_contourEnabled || ui.guidance || !ui.width ||
+    if (!g_independent || !g_contourEnabled || ui.guidance || !ui.width ||
         ui.source=="Draft" || (!ui.automatic && !ui.model.fixedBucket)) return 0;
-    const auto* road=ProjectRoad();
-    if (!road || g_joinErrors.contains(road->feature) ||
-        (g_pass.source && (!g_pass.Ready() || !g_pass.Matches(*road)))) return 0;
+    if (!SelectedTrackingTarget().error.empty()) return 0;
     if (!ui.automatic && std::none_of(ui.model.axes.begin(),ui.model.axes.end(),
         [](const auto& a){
             if (UniqueRole(ui.model,a)!=Role::Boom || ReversedLever(a)) return false;
@@ -41,7 +41,9 @@ static void ApplyTracking(bool limiter) {
 static void StartSweep(uint32_t target=0,bool response=false) {
     auto& b=ui.sweep;
     const auto& m=ui.model;
+    if (b.Running()) return;
     b={};
+    if (recorder::debug.Enabled() && D6XELinkage(m)) b.debugRun=GetTickCount64();
     b.target=target;b.revision=g_geomRev;b.offset=g_pass.Ready()?g_pass.plan.Offset():0;
     b.driver=contour::Detect(g_machine);
     ui.response={};
@@ -55,6 +57,9 @@ static void StartSweep(uint32_t target=0,bool response=false) {
         (m.fixedWidth && std::abs(b.anchor.width-m.fixedWidth)>.01f) ||
         contour::Install(ml,MOD,g_machine,contour::Mode::Full,true)!=b.driver)
         return AbortSweep("Cannot verify the seat, edge or control driver. Use manual recording.");
+    if (D6XEFamily(m) && (response || ui.mode!=grade_profile::Mode::Full || ui.guidance ||
+        b.axes.size()!=2 || !contour::D6XEControlLayout()))
+        return AbortSweep("Cannot verify D6XE lift, tilt and manual input. Use manual recording.");
     if (response) {
         auto axis=vehicle_presets::BoomAxis(m,ui.width);
         if (!axis || b.driver!=contour::Driver::Script || !ui.leverOnly || ui.guidance ||
@@ -75,15 +80,31 @@ static void StartSweep(uint32_t target=0,bool response=false) {
     b.draft=m.axes;
     ui.samples={};ui.results.clear();
     b.phase=Sweep::Settle; b.since=b.stable=GetTickCount64();
+    if (D6XEFamily(m)) {
+        b.inputGuard=std::make_shared<contour::Probe>(g_site,g_machine,b.driver,"",b.since,contour::D6XEControl);
+        b.inputGuard->fixedTool=true;
+        contour::probe.store(b.inputGuard);
+        D6XEDebugEvent("start",b.since);
+    }
     ui.notice.clear();
 }
-static bool AtLimits(const Axis& a) {
-    return a.low && a.high ? FullTravel(a) : a.Valid();
+// A stop in the air is the end of the ram. One against soil proves nothing about the travel.
+static bool ClearOfGround(const trial::Edge& e) {
+    return vehicle_geometry::ClearOfGround(e,[](float x,float z,float* y){return DtGround(g_site,x,z,y);});
 }
 static void BeginMove(uint64_t now,const trial::Edge& edge) {
     auto& b=ui.sweep;
     const auto& a=b.draft[b.axes[b.current]];
-    b.phase=Sweep::Move;b.anchor=edge;b.stable=b.since=now;
+    b.phase=Sweep::Move;b.anchor=edge;b.stable=b.since=now;b.end={};
+    if (auto p=b.inputGuard) {
+        const auto role=vehicle_presets::D6XESweepRole(ui.model,a);
+        if (role==Role::None) return AbortSweep("The verified D6XE actuator is unavailable.");
+        p->direction=0;
+        p->read=0;
+        p->refreshed=now;
+        p->blade=role==Role::Lift?1:2;
+        return;
+    }
     auto p=std::make_shared<contour::Probe>(g_site,g_machine,b.driver,LeverName(ui.model,a),now);
     p->mount=ui.tool;
     p->fixedTool=b.driver==contour::Driver::Script && !ui.model.pinned;
@@ -108,6 +129,8 @@ static void SetSweepRest(Axis& a,const Axis& saved) {
 }
 static void CompleteSweep() {
     auto& b=ui.sweep;
+    if (b.inputGuard && !b.inputGuard->Finish())
+        return AbortSweep("Stopped. D6XE input changed or became unavailable.");
     const bool requested=b.target!=0;
     const bool sameTarget=requested && b.target==SweepTarget() && b.revision==g_geomRev &&
         b.offset==(g_pass.Ready()?g_pass.plan.Offset():0);
@@ -115,14 +138,15 @@ static void CompleteSweep() {
     for (auto i:b.axes) {
         auto& a=b.draft[i];
         if (ui.model.fixedBlade) SetSweepRest(a,ui.model.axes[i]);
-        if (AtLimits(a)) {
+        if (ConfirmedTravel(a,b.clear[a.key])) {
             ui.model.axes[i]=a;++accepted;
             ui.results[a.key]=a.low && a.high?"Matched declared limits":"Measured travel";
         } else if (!a.seen) ui.results[a.key]="No rest reading";
         else if (a.seen!=7) ui.results[a.key]="No live lever response";
-        else ui.results[a.key]="Limits not reached";
+        else ui.results[a.key]=a.low && a.high?"Limits not reached":"Stopped at or near the ground. Limit not confirmed";
     }
     const bool complete=accepted==b.axes.size() && accepted>0;
+    D6XEDebugEvent("complete",GetTickCount64());
     // Ranges that reached both stops go to Review. Only the player saves a partial run.
     if (accepted) ui.source="Draft";
     ui.review=true;
@@ -133,7 +157,7 @@ static void CompleteSweep() {
     if (requested) {
         const bool brake=!ui.automatic && Limiter(ui.model).mode==grade_profile::Mode::Limit;
         if (sameTarget && complete && (ui.automatic || brake)) ApplyTracking(brake);
-        else ui.notice+=" Tracking stayed off. Review the ranges and selected road.";
+        else ui.notice+=" Tracking stayed off. Review the ranges and selected surface.";
     }
     if (!complete || (requested && !sameTarget))
         ml->Log(MOD,"Calibration stopped: %s",ui.notice.c_str());
@@ -154,12 +178,16 @@ static void SweepSample(Pose pose,string_view state,uint64_t now,const trial::Ed
             a.Clear();
             if (auto it=pose.joints.find(a.key);it!=pose.joints.end()) a.Set(0,it->second,false);
         }
+        if (b.inputGuard && std::any_of(b.axes.begin(),b.axes.end(),[&](size_t i){return !b.draft[i].seen;}))
+            return AbortSweep("D6XE lift or tilt rest reading unavailable.");
         b.position=1;
     } else {
         auto& a=b.draft[b.axes[b.current]];
         auto it=pose.joints.find(a.key);
         if (it==pose.joints.end()) return AbortSweep("Joint reading lost. Check the tool.");
         a.Set(b.position,it->second,false);
+        if (b.end.proven) b.clear[a.key]|=1u<<b.position;
+        else b.clear[a.key]&=~(1u<<b.position);
         if (++b.position>2) {++b.current;b.position=1;}
     }
     while (b.current<b.axes.size() && !b.draft[b.axes[b.current]].seen) ++b.current;
@@ -171,7 +199,7 @@ static void SweepFrame(uint64_t now) {
     if (!b.Running()) return;
     if (b.target && (SweepTarget()!=b.target || b.revision!=g_geomRev ||
         b.offset!=(g_pass.Ready()?g_pass.plan.Offset():0)))
-        return AbortSweep("Road or pass changed. Start calibration again.");
+        return AbortSweep("Target or pass changed. Start calibration again.");
     HWND window=RadialWindow();
     int seat=-1;
     double pos[3]{};
@@ -215,6 +243,29 @@ static void SweepFrame(uint64_t now) {
         return AbortSweep("Stopped. The cutting width changed.");
     if (now>b.since+(b.phase==Sweep::Move?30000:15000))
         return AbortSweep("Stopped. Timed out waiting for movement or a dump.");
+    if (auto p=b.inputGuard) {
+        if (!p->Safe(now)) return AbortSweep("Stopped. D6XE input changed or became unavailable.");
+        const auto read=p->selectorRead.load();
+        const bool stale=!read || now>read+250;
+        const bool moving=b.phase==Sweep::Move;
+        const auto acquireUntil=b.since+650;
+        // Actuator selection can follow a capture just before the selector
+        // lease expires. Wait for the next simulation sample with direction
+        // zero, within the existing 400 ms observation period plus one lease.
+        if ((moving && stale && (p->direction || now>acquireUntil)) ||
+            (!read && !moving && now>b.since+250)) {
+            p->Cancel("range read expired","range");
+            return AbortSweep("Stopped. D6XE range input was unavailable.");
+        }
+        p->refreshed=now;
+        // Do not progress a passive capture after a stall until a new
+        // sample confirms the original selector and the manual channels.
+        if (stale) return;
+        if (moving && !p->direction && now>acquireUntil) {
+            p->Cancel("actuator acquisition expired",LeverName(ui.model,b.draft[b.axes[b.current]]));
+            return AbortSweep("Stopped. D6XE actuator acquisition timed out.");
+        }
+    }
     if (b.phase==Sweep::Response) {
         auto p=contour::probe.load();
         const auto* axis=vehicle_presets::BoomAxis(ui.model,ui.width);
@@ -239,6 +290,8 @@ static void SweepFrame(uint64_t now) {
         }
         return;
     }
+    // From the stop until the reading is taken, the tool must neither settle nor meet the ground.
+    if (b.phase!=Sweep::Move && b.end.proven) b.end.Watch(edge,ClearOfGround(edge));
     if (b.phase==Sweep::Capture) {
         if (g_dump.completed.empty() || g_dump.marked<b.since) return;
         if (!b.Still(edge,now)) return AbortSweep("Tool moved during capture. Check the site and retry.");
@@ -254,8 +307,13 @@ static void SweepFrame(uint64_t now) {
         p->refreshed=now;
         if (now<b.since+400) {b.stable=now;b.anchor=edge;return;}
         if (!p->read || now>p->read.load()+250) {
+            if (b.inputGuard && !p->direction && now<=b.since+650) return;
             // Some step scripts use the direct ram instead of machine.lever.
-            if (p->direction || p->read) return AbortSweep("Control stopped responding.");
+            if (b.inputGuard || p->direction || p->read) {
+                const auto actuator=b.inputGuard?LeverName(ui.model,b.draft[b.axes[b.current]]):p->key;
+                p->Cancel("actuator read expired",actuator);
+                return AbortSweep("Control stopped responding.");
+            }
             contour::StopProbe();
             ++b.current;b.position=1;
             while (b.current<b.axes.size() && !b.draft[b.axes[b.current]].seen) ++b.current;
@@ -263,9 +321,41 @@ static void SweepFrame(uint64_t now) {
             return BeginMove(now,edge);
         }
         const auto& axis=b.draft[b.axes[b.current]];
-        p->direction=(b.position==1?-1:1)*(p->blade && ReversedLever(axis)?-1:1);
-        if (!b.Still(edge,now)) return;
-        contour::StopProbe();
+        const int direction=(b.position==1?-1:1)*(p->blade && ReversedLever(axis)?-1:1);
+        if (b.inputGuard && !p->direction) {
+            const auto commandNow=GetTickCount64();
+            if (!p->Safe(commandNow)) return AbortSweep("Stopped. D6XE input changed or became unavailable.");
+            const auto selector=p->selectorRead.load(), actuator=p->read.load();
+            if (!selector || commandNow>selector+250 || !actuator || commandNow>actuator+250) return;
+            if (!p->Command(direction)) return AbortSweep("Stopped. D6XE input changed or became unavailable.");
+            if (b.debugRun && !b.debugCommand && b.current==0 && b.position==1 && p->blade==1) {
+                b.debugCommand=commandNow;
+                b.debugBaseline=edge.y;
+                D6XEDebugEvent("command",commandNow,&edge);
+            }
+        } else if (!b.inputGuard) p->direction=direction;
+        // The UI shows Moving during acquisition. Report actual downward
+        // displacement only after commanding lift and while input is still valid.
+        const bool watchLift=b.debugCommand && !b.debugMotion && b.current==0 && b.position==1 &&
+            p->blade==1 && p->direction && !p->cancelled;
+        if (watchLift && b.debugBaseline-edge.y>.004) {
+            b.debugMotion=true;
+            D6XEDebugEvent("first_motion",now,&edge);
+        }
+        const bool settled=b.Still(edge,now);
+        if (watchLift && !b.debugMotion && !b.target && !p->cancelled) {
+            if (settled) D6XEDebugEvent("settling_without_motion",now,&edge);
+            else if (!b.debugActive && now>=b.debugCommand+250) {
+                b.debugActive=true;
+                D6XEDebugEvent("command_active",now,&edge);
+            }
+        }
+        if (!settled) return;
+        b.end.Begin(edge,ClearOfGround(edge));
+        if (b.inputGuard) {
+            p->direction=0;
+            p->blade=0;
+        } else contour::StopProbe();
         b.phase=Sweep::Settle;b.since=b.stable=now;b.anchor=edge;
         return;
     }

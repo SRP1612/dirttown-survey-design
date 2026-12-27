@@ -49,6 +49,32 @@ def read_frame(root, dumps, ref, used=None):
         raise EvidenceError(f"{ref} missing, damaged or unreadable capture evidence.") from None
 
 
+def valid_save_key(key):
+    # persave::SaveSlug keeps simple legacy keys or encodes bytes in ~slot~.
+    if not isinstance(key, str):
+        return False
+    if re.fullmatch(r"[a-z0-9_]*", key):
+        return True
+    if not key.startswith("~slot~") or len(key) > 128:
+        return False
+    encoded = key[6:]
+    # SaveSlug strips path components and folds ASCII case before escaping.
+    def canonical_escapes(text):
+        for pair in re.findall(r"%([0-9a-f]{2})", text):
+            byte = int(pair, 16)
+            if byte in b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_/\x00\\":
+                return False
+        return True
+
+    truncated = re.fullmatch(r"(.+)~(0|[1-9a-f][0-9a-f]{0,15})", encoded)
+    if truncated:
+        prefix = truncated[1]
+        if len(prefix) != 105:  # 111 characters including ~slot~
+            return False
+        return bool(re.fullmatch(r"(?:[a-z0-9_]|%[0-9a-f]{2})*(?:%[0-9a-f]?)?", prefix)) and canonical_escapes(prefix)
+    return bool(re.fullmatch(r"(?:[a-z0-9_]|%[0-9a-f]{2})+", encoded)) and canonical_escapes(encoded)
+
+
 def verify_snapshot(snapshot, ref):
     session, seq = ref.split(":")
     check(snapshot.get("session") == session and type(snapshot.get("seq")) is int and
@@ -58,7 +84,7 @@ def verify_snapshot(snapshot, ref):
           f"{ref} needs a complete capture matching its folder.")
     check(all(isinstance(snapshot.get(k), str) and re.fullmatch(r"[A-Za-z0-9_.-]+", snapshot[k])
               for k in ("site", "game_build", "mod_version")) and snapshot["site"] != "site" and
-          isinstance(snapshot.get("save"), str) and re.fullmatch(r"[a-z0-9_]*", snapshot["save"]),
+          valid_save_key(snapshot.get("save")),
           f"{ref} missing or invalid site, save or version.")
     live, points = snapshot.get("live"), snapshot.get("independent", False)
     check((live is True and points is False) or (live is False and points is True),

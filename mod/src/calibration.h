@@ -310,6 +310,25 @@ inline bool ReversedLever(const Axis& a) {
     return pair=="up/down" || pair=="raise/lower" || pair=="in/out" || pair=="curl/dump" ||
         pair=="left down/right down" || pair=="angle left/angle right" || pair=="top back/top forward";
 }
+// This linkage and the grade callbacks are verified for one Workshop revision.
+inline bool D6XEFamily(const Model& m) {
+    return m.id=="cat_d6xe" || m.id.starts_with("cat_d6xe_");
+}
+inline bool D6XELinkage(const Model& m) {
+    if (m.id!="cat_d6xe" || m.build!="8bc760ee0dcf" || m.revision!="12-7268123333846727397" ||
+        m.pinned || !m.fixedBlade || m.attachment!="none" || !(std::abs(m.fixedWidth-4.18f)<=.01f) ||
+        !m.ambiguous.empty() || !m.bodies.contains("hull") || !m.bodies.contains("push_frame") ||
+        !m.bodies.contains("blade") || !m.joints.contains("lift") || !m.joints.contains("blade_mount")) return false;
+    const auto& lift=m.joints.at("lift");
+    const auto& mount=m.joints.at("blade_mount");
+    if (lift.parent!="hull" || lift.child!="push_frame" || lift.kind!="hinge" ||
+        mount.parent!="push_frame" || mount.child!="blade" || mount.kind!="gimbal" ||
+        mount.level!="lift" ||
+        std::count(mount.keys.begin(),mount.keys.end(),"blade_mount.tilt")!=1) return false;
+    return std::count_if(m.joints.begin(),m.joints.end(),[](const auto& entry) {
+        return entry.second.child=="push_frame" || entry.second.child=="blade";
+    })==2;
+}
 inline Role Implement(const Model& m,const Axis& a) {
     if ((m.pinned && !m.verifiedMount) || !m.fixedWidth || !a.low || !a.high || *a.low>=*a.high ||
         *a.low < -180 || *a.high>180 || a.unit!="deg") return Role::None;
@@ -331,6 +350,7 @@ inline Role Implement(const Model& m,const Axis& a) {
         if (pair=="out/in" && (key=="stick" || key=="reach" || key=="crowd" || key=="dipper") && j.child=="stick") return Role::Stick;
         if (pair=="dump/curl" && (key=="curl" || key=="bucket" || key=="tilt" || key=="bucket_curl") && j.child=="bucket") return Role::Curl;
     }
+    if (up && key=="blade_lift" && a.key=="lift" && D6XELinkage(m)) return Role::Lift;
     if (m.fixedBlade && (j.child=="blade" || j.child=="moldboard" || j.child=="pushframe")) {
         if (up && (key=="blade_height" || key=="blade_lift" || key=="lift" || key=="raise_blade")) return Role::Lift;
         if (pair=="right down/left down" && (key=="blade_tilt" || key=="slope" || key=="roll")) return Role::Tilt;
@@ -348,6 +368,13 @@ inline Role UniqueRole(const Model& m,const Axis& a) {
 }
 inline bool FullTravel(const Axis& a) {
     return a.Valid() && a.AtStops();
+}
+// Whether a sweep really reached both ends. Declared limits decide when the vehicle has them. Without any,
+// a tool that stopped moving may only have met soil, so both stops must have been seen clear of the ground.
+// clear holds bit 1 for the first end and bit 2 for the second.
+inline bool ConfirmedTravel(const Axis& a,unsigned clear) {
+    if (a.low && a.high) return FullTravel(a);
+    return a.Valid() && (clear&6)==6;
 }
 // Travel of a sliding joint in metres, from where the game puts its two bodies. Scripted machines store no joint
 // readings of their own. Anything off the rail or turned on it gives no reading.

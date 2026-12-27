@@ -40,6 +40,69 @@ inline Controls Overrides(string_view text,const string& id,bool mod) {
     return result;
 }
 
+// The analog inputs a control really listens to. A saved override replaces the default in its own slot
+// only, and a blank one unbinds it. Direction never matters here, so a leading minus is dropped.
+inline std::set<string> Inputs(const Model& m,const Controls& overrides,string_view control,string_view device) {
+    string slots[2];
+    for (const auto& c:m.controls) if (c.name==control)
+        if (auto it=c.bindings.find(string(device)); it!=c.bindings.end()) {
+            auto raw=Trim(it->second);
+            if (raw.starts_with("[") && raw.ends_with("]")) {
+                raw=raw.substr(1,raw.size()-2);
+                for (auto& slot:slots) {
+                    const auto comma=raw.find(',');
+                    slot=Trim(raw.substr(0,comma));
+                    if (comma==raw.npos) break;
+                    raw.remove_prefix(comma+1);
+                }
+            } else slots[0]=raw;
+        }
+    if (auto it=overrides.find(string(control)); it!=overrides.end())
+        for (int i=0;i<2;++i)
+            if (auto b=it->second.bindings.find(string(device)+(i?"_alt":"")); b!=it->second.bindings.end())
+                slots[i]=b->second;
+    std::set<string> inputs;
+    for (const auto& slot:slots) {
+        const string text=slot.empty()?string{}:Lower(Binding(slot));
+        for (string_view rest=text;!rest.empty();) {
+            const auto cut=rest.find(" / ");
+            auto one=Trim(rest.substr(0,cut));
+            if (one.starts_with("-")) one=Trim(one.substr(1));
+            if (!one.empty() && one!="unbound") inputs.emplace(one);
+            if (cut==rest.npos) break;
+            rest.remove_prefix(cut+3);
+        }
+    }
+    return inputs;
+}
+struct Shared { string drive, release, input; };
+// A driving input that also moves a control on which the script lets go of the blade. Lists are space separated.
+inline std::optional<Shared> SharedInput(const Model& m,const Controls& overrides,string_view drive,string_view release) {
+    auto each=[](string_view names,auto visit) {
+        while (!names.empty()) {
+            const auto cut=names.find(' ');
+            if (visit(names.substr(0,cut))) return;
+            if (cut==names.npos) return;
+            names.remove_prefix(cut+1);
+        }
+    };
+    std::optional<Shared> found;
+    each(drive,[&](string_view d) {
+        each(release,[&](string_view r) {
+            for (auto device:{"stick","pad"}) {
+                const auto a=Inputs(m,overrides,d,device), b=Inputs(m,overrides,r,device);
+                for (const auto& input:a) if (b.contains(input)) {
+                    found=Shared{string(d),string(r),input};
+                    return true;
+                }
+            }
+            return false;
+        });
+        return found.has_value();
+    });
+    return found;
+}
+
 struct Reading {
     double last=0, low=0, high=0;
     unsigned count=0, sample=0;

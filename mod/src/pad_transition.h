@@ -228,11 +228,16 @@ inline bool BuildPad(Road road,stake::Feature pad,Options options,PadTransition*
         const auto s=f.Station(t);
         bank::Edge l,r;
         if (!bank::Edges(surface,s,f.road.Half(s),&l,&r)) return false;
-        // Bounds are grade-Lipschitz and this cross-section is linear.
-        // Reserve enough clearance for the spaces between our samples.
-        const double gap=(f.grade*std::hypot(l.x-r.x,l.z-r.z)+std::abs(l.y-r.y))/128;
+        // Bounds are grade-Lipschitz and each lane of this cross-section is linear.
+        // Reserve enough clearance for the spaces between our samples. The steeper lane sets
+        // it, whether the slope comes from a bank, the road's crown or one leg's crossfall.
+        const auto lanes=bank::LanesAt(surface,s);
+        const double gap=(f.grade+std::max(std::abs(lanes.left),std::abs(lanes.right)))*std::hypot(l.x-r.x,l.z-r.z)/128;
         for (int i=0;i<=64;i++) {
-            const double u=i/64., x=std::lerp(l.x,r.x,u), z=std::lerp(l.z,r.z,u), y=std::lerp(l.y,r.y,u);
+            const double u=i/64.;
+            bank::Edge at;
+            if (!bank::Across(surface,s,f.road.Half(s),u,&at)) return false;
+            const double x=at.x, z=at.z, y=at.y;
             double lo,hi;
             if (stake::PadTop(f.pad,x,z,&lo)) return false;
             f.Bounds(x,z,lo,hi);

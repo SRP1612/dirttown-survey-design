@@ -41,6 +41,9 @@ struct Alignment {
     std::vector<std::string> warn;
     bool tieStart = false, tieEnd = false;     // pts.front() / pts.back() is then a virtual point on the other road
     bool closed = false;                       // a loop (loop.h): pts.front() and pts.back() are one virtual point, the seam
+    stake::LegFalls falls;
+    bool rough=false; // working stage, never a change to point heights
+    double crown = 0;                          // the road's crown, percent (stakeout.h Feature)
 };
 
 constexpr double kPi = 3.14159265358979;
@@ -84,7 +87,8 @@ inline double TangentLimit(double length, double other) {
 inline Alignment Build(const stake::Feature& ft, size_t feature, const std::function<double(const stake::P&)>& radius,
                        double spacing, double minR = 2, const Tie& tieS = Tie(), const Tie& tieE = Tie(),
                        double pointTolerance = 0.05) {
-    Alignment a; a.area = ft.area; a.feature = feature; a.name = ft.name;
+    Alignment a; a.area = ft.area; a.feature = feature; a.name = ft.name; a.crown = ft.pad ? 0 : ft.crown;
+    if (!ft.pad) { a.falls=ft.falls; a.rough=ft.rough; }
     const char tag = ft.name.empty() ? '?' : ft.name[0];
     std::vector<stake::P> p(ft.pts);
     // the road in its given order: the game's link order for live sticks (stakeout.h GameRoadOrder), file order otherwise

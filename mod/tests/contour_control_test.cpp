@@ -24,6 +24,136 @@ static void ExcavatorOriginal(uintptr_t,const contour::ExcavatorDemand* d,float 
     seen=*d;
     ++forwarded;
 }
+// Off-centre on a crown: the commanded line clears it, settles, and leaves flat roads alone.
+static void CrownReplay() {
+    using namespace contour;
+    stake::Feature f;
+    f.area=0;
+    f.pts={{0,0,10},{60,0,10}};
+    f.pts[0].id=1; f.pts[1].id=2;
+    auto make=[&](double crown) {
+        f.crown=crown;
+        trial::Run run{1,1,bank::Make(align::Build(f,0,[](const auto&){ return 20.; },5),nullptr,20,1,nullptr,{8})};
+        run.road.halfWidth=4;
+        run.tipAllowance=2.22;
+        return run;
+    };
+    trial::Edge e{};
+    e.x=30; e.y=10; e.z=1.85; e.dz=1; e.width=7.4f;
+    Demand d{};
+    trial::Errors err{};
+    const auto level=make(0);
+    assert(Calculate(level,e,d,err) && d.lift==-double(err.centre) && Clearance(level,e,err)==Clearance(err));
+    f.rough=true;
+    const auto rough=make(5);
+    assert(rough.road.rough && Calculate(rough,e,d,err) && trial::CrownRaise(rough,e,err)==0);
+    assert(!std::isfinite(trial::CrownGap(rough,e)));
+    f.rough=false;
+    const auto run=make(5);
+    assert(Calculate(run,e,d,err));
+    assert(std::abs(err.centre-.0925)<1e-5);              // still the measured difference
+    assert(std::abs(d.lift-(.05*.925-.0925))<1e-4);       // c*(d-d*d/a) above the centre's own design
+    // Below design at the crown alone. The centre and both tips cannot see it.
+    e.y=float(10-.0925); e.dy=-.025f;
+    assert(trial::Sample(run,e,0,&err) && Clearance(err)>-1e-4 && Clearance(run,e,err)<-.04);
+    // Half the error each step, wandering across the crown. It never hunts or cuts.
+    e.y=10.3; e.dy=0;
+    for (int i=0;i<400;++i) {
+        e.z=1.85*std::cos(i*.01);
+        assert(Calculate(run,e,d,err));
+        e.y+=.5*d.lift;
+        e.dy-=float(.5*d.tilt/e.width);
+        if (i>30) assert(std::abs(d.lift)<.004 && trial::CrownGap(run,e)>-.004);
+    }
+    // DT-0442. Settled on that line a wide blade's tips stand well above the falling lanes. That is
+    // where it was sent, so it is neither BLADE HIGH nor out of reach. Real errors still are.
+    trial::CrownLine line{1,1};
+    assert(Calculate(level,e,d,err,&line) && line.centre==0 && line.tip==0);
+    assert(Calculate(rough,e,d,err,&line) && line.centre==0 && line.tip==0);
+    for (const double crown:{5.,6.}) for (const double across:{0.,.3,-.3,1.85}) {
+        const auto road=make(crown);
+        auto settle=[&](double lift,float tilt) {
+            e.y=10; e.z=float(across); e.dy=0;
+            for (int i=0;i<60;++i) {
+                assert(Calculate(road,e,d,err));
+                e.y+=float(d.lift); e.dy-=float(d.tilt/e.width);
+            }
+            e.y+=float(lift); e.dy+=tilt;
+            assert(Calculate(road,e,d,err,&line));
+            blade_warning::Monitor m;
+            for (int ms=0;ms<=600;ms+=50) m.Update(10000,10000+ms,err,.15f,{},{},line);
+            return m.latest.load();
+        };
+        auto r=settle(0,0);
+        const auto off=line.From(err);
+        assert(!r.since && !r.Alert(10600) && r.errors.plus==err.plus && r.line.tip==line.tip);
+        assert(std::abs(off.centre)<1e-4 && std::abs(off.plus)<1e-4 && std::abs(off.minus)<1e-4 && line.centre>=0 && line.tip>0);
+        assert(trial::CrownGap(road,e)>-1e-4);                                   // and the crown is untouched
+        if (across<1) assert(err.plus>.15f && !WithinHandover(err) && WithinHandover(off)); // the old false alarm
+        if (!across) assert(line.centre==0 && std::abs(line.tip-crown*.01*3.7)<1e-4);
+        r=settle(.16,0);
+        assert(r.Alert(10600) && r.error>.15f && !strcmp(r.Direction(),"BLADE HIGH"));
+        r=settle(-.16,0);
+        assert(r.Alert(10600) && r.error<-.15f && !strcmp(r.Direction(),"BLADE LOW") && !WithinHandover(line.From(err)));
+        assert(trial::CrownGap(road,e)<-.15);                                    // a real cut into the crown
+        r=settle(0,.05f);
+        assert(r.Alert(10600) && r.tip && !WithinHandover(line.From(err)));      // one tip 18 cm out
+    }
+}
+static void DirectPadReplay() {
+    using namespace contour;
+    stake::Feature pad;
+    pad.pad=true; pad.area=7; pad.elementId=8;
+    pad.pts={{0,0,10},{10,0,11},{10,10,11.5},{0,10,10.5}};
+    stake::ShapePad(pad);
+    trial::Run run{1,1,{}};
+    run.project=true;
+    run.directPad=std::make_shared<trial::PadSurface>(3,pad);
+    assert(run.Area()==7 && run.Feature()==3 && !run.pad && !run.fork);
+    pad.pts.clear(); // editor changes cannot alter the armed surface
+    trial::Edge e{5,11,5,0,1,0,0,0,4};
+    trial::Errors err{};
+    Demand d{};
+    double y,gx,gz;
+    assert(trial::Gradient(run,5,5,&y,&gx,&gz));
+    assert(std::abs(y-10.75)<1e-6 && std::abs(gx-.1)<1e-6 && std::abs(gz-.05)<1e-6);
+    assert(!trial::CentreLocation(run,e).road && Calculate(run,e,d,err));
+    assert(std::abs(d.lift+.25)<1e-5 && std::abs(d.tilt+.4)<1e-5);
+    run.workingOffset=.25;
+    assert(Calculate(run,e,d,err) && std::abs(d.lift)<1e-5 && std::abs(d.tilt+.4)<1e-5);
+    assert(trial::Target(run,5,5,&y) && std::abs(y-11)<1e-6);
+    run.tipAllowance=2;
+    e.x=2;
+    assert(Calculate(run,e,d,err));
+    e.x=1.99;
+    const auto previous=err;
+    assert(!Calculate(run,e,d,err) && err.minus==previous.minus && err.plus==previous.plus);
+    assert(!trial::Target(run,-.01,5,&y) && !trial::Gradient(run,-.01,5,&y,&gx,&gz));
+    assert(!trial::Target(run,NAN,5,&y));
+
+    // The middle and both tips are inside, but a notch cuts the right half.
+    pad={}; pad.pad=true; pad.drawnOutline=true;
+    pad.pts={{0,0,10},{10,0,10},{10,10,10},{8,10,10},{8,4,10},{7,4,10},{7,10,10},{0,10,10}};
+    stake::ShapePad(pad);
+    assert(stake::FollowsOutline(pad) && !stake::PadTop(pad,7.5,5,&y));
+    run.directPad=std::make_shared<trial::PadSurface>(3,pad);
+    e.x=5; e.width=8;
+    for (double x : {1.,5.,9.}) assert(trial::Target(run,x,5,&y));
+    assert(!Calculate(run,e,d,err));
+    const auto left=trial::CentreLocation(run,e);
+    e.x=9;
+    assert(!left.SameStretch(trial::CentreLocation(run,e)));
+    e.x=5; e.z=3;
+    assert(Calculate(run,e,d,err));
+
+    pad.drawnOutline=false;
+    pad.pts={{0,0,10},{4,0,10},{0,4,10},{20,20,20}};
+    stake::ShapePad(pad);
+    stake::TrimPad(pad,6);
+    assert(stake::Trimmed(pad));
+    run.directPad=std::make_shared<trial::PadSurface>(3,pad);
+    assert(trial::Target(run,1,1,&y) && !trial::Target(run,8,8,&y));
+}
 static void StockBucketReplay() {
     using namespace contour;
     std::array<uint8_t,0x1080> carrier{}, bucket{};
@@ -56,6 +186,25 @@ static void StockBucketReplay() {
     };
     // Flower Hill edge and approach clearance, followed by synthetic passes.
     limiter=Limiter::Hard;
+    {
+        stake::Feature pad;
+        pad.pad=true;
+        pad.pts={{95,195,10},{105,195,10},{105,205,10},{95,205,10}};
+        stake::ShapePad(pad);
+        auto saved=run;
+        run=std::make_shared<trial::Run>(trial::Run{1,m,{}});
+        run->project=true;
+        run->directPad=std::make_shared<trial::PadSurface>(0,pad);
+        const auto initial=edge;
+        edge.y=10.01;
+        auto session=arm();
+        drive(-1); assert(session->coverage==Coverage::Full && !seen.boom);
+        edge.z=204.8;
+        session->Tick(); drive(-1); assert(session->coverage==Coverage::Partial && !seen.boom);
+        edge.z=207;
+        session->Tick(); drive(-1); assert(session->coverage==Coverage::None && seen.boom==-1);
+        Clear(); run=saved; edge=initial;
+    }
     auto s=arm();
     drive(-1);
     assert(s->excavator && seen.boom==-1 && s->coverage==Coverage::Full && !s->limitReads);
@@ -202,6 +351,169 @@ static const char* ArgumentName(void*,int index,size_t* n) {
     return axis;
 }
 static void* Data(void* L) { return L; }
+
+static std::map<std::string_view,double> d6xeInputs;
+static bool D6XEInput(uintptr_t,std::string_view name,double& value) {
+    const auto it=d6xeInputs.find(name);
+    if (it==d6xeInputs.end()) return false;
+    value=it->second;
+    return true;
+}
+static void D6XEProbeReplay() {
+    using namespace contour;
+    std::vector<uintptr_t> site(0x11BF0/8+1),tool(0x1050/8+1);
+    std::array<uint8_t,0xD00> machine{};
+    const auto m=uintptr_t(machine.data());
+    uintptr_t mount=uintptr_t(tool.data());
+    site[0x11BE8/8]=uintptr_t(&mount);
+    tool.back()=m;
+    auto& count=site[0x11BF0/8];
+    auto& hold=machine[0x5BC];
+    auto& seat=machine[0xCA4];
+    uintptr_t lua[4]{},global[210]{},context[9]{},input[2]{};
+    uint8_t commands[240]{};
+    lua[3]=uintptr_t(global);global[0x668/8]=uintptr_t(context);
+    context[0]=uintptr_t(input);context[1]=uintptr_t(commands);context[8]=2;
+    input[0]=uintptr_t(dtg::g_ib)+0x1D4BF98;input[1]=m;
+    const auto clock=fixtureClock;
+    auto start=[&](double range=.56) {
+        Clear();
+        fixtureClock+=1000;
+        seat=2;hold=0;count=0;commands[0xE0]=0;
+        d6xeInputs={{"range",range},{"steer",0},{"throttle",0},{"blade_lift",0},{"blade_tilt",0},
+            {"blade_angle",0},{"blade_pitch",0},{"ripper",0},{"float",0},{"brake",0},{"attach",0}};
+        auto p=std::make_shared<Probe>(uintptr_t(site.data()),m,Driver::Script,"",fixtureClock,D6XEInput);
+        p->fixedTool=true;
+        probe.store(p);
+        return p;
+    };
+    auto leverRead=[&](const char* name,double value) {
+        axis=name;
+        Lever(lua,value);
+        assert(result==value); // Grade callbacks are the only sweep outputs.
+    };
+    auto sample=[&] {
+        leverRead("range",d6xeInputs.at("range"));
+        leverRead("steer",0);
+        leverRead("blade_lift",0);
+        leverRead("blade_tilt",0);
+        leverRead("float",0);
+        leverRead("blade_angle",0);
+    };
+    for (double range:{.31,.42,.56,.79,1.0}) {
+        const auto p=start(range);
+        // No acquisition yet. Neutral reads can't arm a command.
+        p->blade=1;p->direction=1;
+        leverRead("blade_lift",0);
+        assert(!p->read);
+        p->direction=0;p->blade=0;
+        ++fixtureClock;sample();
+        assert(!p->cancelled && p->selectorRead==fixtureClock && !p->direction && !p->read);
+        Engaged(lua,0);assert(!flag);
+        for (int blade:{1,2}) {
+            p->blade=blade;p->read=0;p->direction=0;
+            ++fixtureClock;sample();
+            assert(p->read==fixtureClock);
+            p->direction=1;
+            Engaged(lua,0);assert(flag);
+            Locked(lua,0);assert(flag==(blade==2));
+            Error(lua,99);assert(result==(blade==1?.05:0));
+            Cross(lua,99);assert(result==(blade==2?.05:0));
+            p->direction=0;
+            Engaged(lua,0);assert(!flag);
+        }
+        assert(p->Finish());
+        Engaged(lua,0);assert(!flag);
+        assert(p->cancelled && !p->Command(1) && !p->direction && !p->Finish());
+    }
+    {
+        auto p=start();
+        sample();p->blade=1;p->direction=1;
+        fixtureClock+=250;sample();Engaged(lua,0);
+        assert(flag && !p->cancelled);
+        ++fixtureClock;leverRead("range",.56);
+        assert(p->cancelled && !p->direction);
+        const auto stop=p->FirstStop();
+        assert(std::string_view(stop.reason)=="command expired" &&
+            std::string_view(stop.key)=="range" && stop.value==.56 && stop.at-stop.refresh==251);
+    }
+    for (double bad:{0.,.5,std::numeric_limits<double>::quiet_NaN()}) {
+        auto p=start();
+        axis="range";Lever(lua,bad);
+        assert(p->cancelled && !p->selectorRead && !p->Finish());
+        assert(std::string_view(p->FirstStop().reason)=="invalid range selector");
+    }
+    {
+        auto p=start();
+        sample();p->blade=1;
+        d6xeInputs["range"]=.79;
+        sample();
+        assert(p->cancelled && !p->read && !p->Finish());
+        d6xeInputs["range"]=.56;
+        sample();
+        assert(p->cancelled && !p->read);
+        p->Cancel("later failure");
+        const auto stop=p->FirstStop();
+        assert(std::string_view(stop.reason)=="range selector changed or unavailable" && stop.value==.79);
+    }
+    {
+        auto p=start();
+        d6xeInputs["range"]=.79;
+        leverRead("range",.56); // disagreement with the native effective control
+        assert(p->cancelled && !p->selectorRead);
+    }
+    for (const auto key:{"throttle","steer","blade_lift","blade_tilt","blade_angle",
+                        "blade_pitch","ripper","brake","float","attach"}) {
+        auto p=start();
+        sample();p->blade=2;sample();p->direction=-1;
+        d6xeInputs[key]=.2; // including controls absent from the Lua lever calls
+        Cross(lua,99);
+        const auto stop=p->FirstStop();
+        assert(result==99 && p->cancelled && std::string_view(stop.key)==key && stop.value==.2);
+        Engaged(lua,0);assert(!flag);
+    }
+    {
+        auto p=start();
+        d6xeInputs["float"]=.001;
+        sample();
+        assert(p->cancelled && std::string_view(p->FirstStop().reason)=="float enabled");
+    }
+    {
+        auto p=start();
+        d6xeInputs.erase("blade_pitch");
+        sample();
+        assert(p->cancelled && std::string_view(p->FirstStop().reason)=="control unavailable");
+    }
+    {
+        auto p=start();
+        sample();
+        leverRead("unexpected\n",0);
+        assert(p->cancelled && std::string_view(p->FirstStop().key)=="unexpected?");
+    }
+    for (const auto fault:{"hold","seat","mount","release","let go","stop","pause","stale range","stale actuator"}) {
+        auto p=start();
+        sample();p->blade=1;sample();
+        const std::string_view kind=fault;
+        if (kind!="let go") p->direction=1;
+        if (kind=="hold") hold=1;
+        else if (kind=="seat") seat=0;
+        else if (kind=="mount") count=1;
+        else if (kind=="release") commands[0xE0]=1;
+        else if (kind=="let go") Release(lua);
+        else if (kind=="stop") StopProbe("stop shortcut");
+        else if (kind=="pause") { PauseGuard pause;pause.Frame(fixtureClock,true,true); }
+        else {
+            fixtureClock+=251;p->refreshed=fixtureClock;
+            if (kind=="stale range") p->read=fixtureClock;
+            else p->selectorRead=fixtureClock;
+        }
+        Engaged(lua,0);
+        assert(!flag && p->cancelled && p->FirstStop().reason && !p->Finish());
+        assert(!active.load());
+    }
+    Clear();axis="lift";fixtureClock=clock;
+    puts("PASS D6XE selector acquisition, phase continuity, native direct inputs, cancellation and no rearm");
+}
 
 // Valley R10, K11 Giant on a 9.14 m road. The first pose has one tip
 // 2.039 m beyond the shoulder. The second is fully inside the bend.
@@ -399,6 +711,35 @@ static void SharedHoldReplay() {
         put(0x5D8,.6f); step(); assert(tracks()); // locked until rearmed
     }
 
+    // DT-0442. Astride a crown, Hold Grade returns the blade on the line S&D follows there, where the
+    // tips stand 18 cm over a 5% road. Too high, or cutting the crown, it keeps the blade.
+    {
+        stake::Feature f; f.area=0; f.crown=5;
+        f.pts={{60,200,10},{140,200,10}}; f.pts[0].id=1; f.pts[1].id=2;
+        auto over=std::make_shared<trial::Run>(trial::Run{1,m,bank::Make(align::Build(f,0,[](const auto&){return 20.;},5),nullptr,20,1,nullptr,{8})});
+        over->project=true; over->tipAllowance=2.22; over->road.halfWidth=4;
+        for (const double across:{0.,.3}) for (const double lift:{0.,.16,-.16}) {
+            arm(true); surface(10);
+            edge.width=7.4f; edge.y=10; edge.z=200+across;
+            Demand d{};
+            trial::Errors err{};
+            for (int i=0;i<60;++i) {
+                assert(Calculate(*over,edge,d,err));
+                edge.y+=float(d.lift); edge.dy-=float(d.tilt/edge.width);
+            }
+            assert(err.plus>.17f && !WithinHandover(err));
+            edge.y+=float(lift);
+            s=std::make_shared<Session>(over,Driver::Dozer,GetTickCount64(),Mode::Full,7.4f);
+            s->sharesHold=true; s->blade=Blade::Game;
+            s->returning.anchor=trial::CentreLocation(*over,edge); s->returning.haveAnchor=true;
+            active.store(s);
+            for (unsigned i=1;i<kReturnTicks;++i) { step(); assert(native() && !s->returns); }
+            step();
+            if (lift) assert(native() && !s->returns && s->blade==Blade::Game && std::abs(s->roadGap-lift)<.001f);
+            else assert(s->returns==1 && s->blade==Blade::SD && std::abs(liftOut)<.01f && std::abs(tiltOut)<.01f && !s->bladeWarning.latest.load().since);
+        }
+    }
+
     // Main thread release. Only the seated machine, and never a toggle that would engage.
     const auto savedBuild=dtg::g_b; const auto savedLoader=dtg::g_ml;
     std::vector<uint8_t> site(0x18000);
@@ -424,6 +765,8 @@ static void SharedHoldReplay() {
 }
 
 int main() {
+    DirectPadReplay();
+    CrownReplay();
     SharedHoldReplay();
     TimberRoadReplay();
     StockBucketReplay();
@@ -473,6 +816,28 @@ int main() {
         assert(forwarded==n+1);
     };
     hydraulics=Original;
+    {
+        stake::Feature pad;
+        pad.pad=true;
+        pad.pts={{95,195,10},{105,195,10},{105,205,10},{95,205,10}};
+        stake::ShapePad(pad);
+        auto saved=target;
+        target=std::make_shared<trial::Run>(trial::Run{1,m,{}});
+        target->project=true;
+        target->directPad=std::make_shared<trial::PadSurface>(0,pad);
+        arm(); drive(m);
+        auto s=active.load();
+        assert(s->HasSample() && liftOut<0 && tiltOut==0);
+        edge.z=204;
+        s->Tick(); drive(m);
+        assert(s->GraceSeconds()>0 && !liftOut && !tiltOut);
+        edge.z=200;
+        for (unsigned i=0;i<kReturnTicks;++i) { s->Tick(); drive(m); }
+        assert(s->recovered==1 && s->HasSample() && liftOut<0);
+        drive(m,.25f);
+        assert(s->stopped==Stop::Manual && liftOut==.25f);
+        Clear(); target=saved;
+    }
     drive(m,.2f,.4f);
     assert(liftOut==.2f && tiltOut==.4f);
     arm();
@@ -666,6 +1031,7 @@ int main() {
     Engaged(lua,0);assert(!flag && testProbe->cancelled);
     Cross(lua,99);assert(result==99);
     Clear();axis="lift";
+    D6XEProbeReplay();
     // K11 on a 6 m road. Its 0.7 m overhang leaves 1.55 m to steer
     // before the 2.25 m shoulder cap stops supporting the outer tip.
     auto narrow=std::make_shared<trial::Run>(*target);

@@ -69,7 +69,7 @@ SHORTCUTS = {
     "bake-preview": ("bake bank to pad", "Ctrl+Num6", 0x66, True, False, False, "foot"),
     "machine-list": ("choose machine", "Alt+V", ord("V"), False, False, True, "either"),
     "machine-return": ("return to machine", "Alt+Home", 0x24, False, False, True, "either"),
-    "limiter-cycle": ("cycle limiter", "Alt+F7", 0x76, False, False, True, "seat"),
+    "limiter-cycle": ("cycle limiter", "Alt+F5", 0x74, False, False, True, "seat"),
     "limiter-toggle": ("toggle limiter", "Alt+T", ord("T"), False, False, True, "seat"),
     "slip-view": ("cycle slip", "Ctrl+Shift+Home", 0x24, True, True, False, "either"),
     "minimap-in": ("minimap zoom in", "Ctrl+=", 0xBB, True, False, False, "either"),

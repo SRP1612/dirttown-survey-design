@@ -9,6 +9,7 @@
 #include "vehicle_geometry.h"
 #include "vehicle_response.h"
 #include "loader_follow.h"
+#include <mutex>
 
 namespace contour {
 using grade_vehicle::Vehicle;
@@ -27,7 +28,7 @@ inline const char* DriverName(Driver driver) {
     default: return "none";
     }
 }
-enum class Stop { None, Native, Manual, Coverage, Seat, Timeout, Pose, Centre, Pause, GraceExpired, Target, Settled, Guard };
+enum class Stop { None, Native, Manual, Coverage, Seat, Timeout, Pose, Centre, Pause, GraceExpired, Target, Settled, Guard, Blocked };
 // Wide blades need room to steer even on a road wider than the tool.
 inline double BladeTipAllowance(double width) {
     return std::clamp(.30 * width, 1.25, junction::Road::kMaxTipMargin);
@@ -75,12 +76,13 @@ struct ReturnWindow {
     trial::Location anchor, previous;
     bool haveAnchor=false;
 
-    bool Fresh(uint64_t step, const trial::Location* here, double bladeWidth) {
+    // Some step scripts skip machine ticks. gap is the most that may pass between two votes in a row.
+    bool Fresh(uint64_t step, const trial::Location* here, double bladeWidth, unsigned gap=1) {
         if (!here) stable=0;
         if (step==lastVote) return false;
         const bool continuous=here && haveAnchor && anchor.SameStretch(*here,bladeWidth) &&
             std::hypot(here->x-anchor.x,here->z-anchor.z)<=12+bladeWidth;
-        const bool consecutive=continuous && stable && step==lastVote+1 &&
+        const bool consecutive=continuous && stable && step>lastVote && step-lastVote<=gap &&
             std::hypot(here->x-previous.x,here->z-previous.z)<=.35 && previous.SameStretch(*here);
         stable=continuous ? (consecutive ? stable+1 : 1) : 0;
         lastVote=step;
@@ -117,7 +119,37 @@ struct Motion {
 inline double Clearance(const trial::Errors& err) {
     return std::min({err.centre,err.plus,err.minus});
 }
+// The same, including a crown between the centre and a tip.
+inline double Clearance(const trial::Run& run,const trial::Edge& e,const trial::Errors& err) {
+    return std::min(Clearance(err),trial::CrownGap(run,e));
+}
+// A reviewed grader or scraper takes the blade only from close to grade, so a start or a return never
+// begins with a long powered move. height is the clearance that will be driven to zero.
+inline bool NearGrade(Mode mode,double height,const trial::Errors& err) {
+    constexpr double rounding=1e-4; // the errors are floats
+    if (!(std::abs(height)<=kCaptureM+rounding)) return false;
+    return mode!=Mode::Full || std::max(std::abs(err.plus),std::abs(err.minus))<=kBreakawayM+rounding;
+}
+// Watches for a blade that is asked to move and gets no closer: at the end of its travel, stalled in soil
+// or lifting the machine. Counted in machine ticks, so a paused game or a slow frame is never a stall.
+inline constexpr unsigned kBlockedTicks=120;
+inline constexpr double kBlockedProgressM=.005;
+struct Blocked {
+    double best=0;
+    uint64_t since=0;
+    int direction=0;
+    void Reset() { direction=0; }
+    bool Update(uint64_t tick,double lift,double limit) {
+        const double off=std::abs(lift);
+        if (!(limit>0) || off<=limit) { Reset(); return false; }
+        const int sign=lift>0?1:-1;
+        if (sign!=direction || off<=best-kBlockedProgressM) { direction=sign; best=off; since=tick; return false; }
+        return tick-since>=kBlockedTicks;
+    }
+};
 struct Session {
+    grade_profile::Checks checks; // set once, before the session is armed
+    Blocked blocked;
     std::shared_ptr<const trial::Run> run;
     Driver driver;
     Mode mode;
@@ -253,6 +285,16 @@ struct Session {
     }
 };
 inline std::atomic<std::shared_ptr<Session>> active;
+// The D6XE script never queries some live controls, including the two direct
+// ram inputs. Read the same effective controls as machine.lever, even for
+// those channels, before any grade callback can supply a command.
+using ProbeControl = bool (*)(uintptr_t input, std::string_view key, double& value);
+struct ProbeStop {
+    const char* reason=nullptr;
+    char key[32]{};
+    double value=0;
+    uint64_t at=0,refresh=0;
+};
 // A calibration command expires independently of the UI. Only one named
 // actuator can receive it. No drive keys or latched input state are written.
 struct Probe {
@@ -261,27 +303,115 @@ struct Probe {
     const std::string key;
     // Full blade scripts often read hand levers solely to release grade.
     // Their grade callbacks (1 lift, 2 tilt) actually command the rams.
-    int blade=0;
+    std::atomic<int> blade{0};
     double strength=.55;
     uintptr_t mount=0;
     bool fixedTool=false;
     std::atomic<uint64_t> refreshed,read{0};
     std::atomic<int> direction{0};
     std::atomic<bool> cancelled{false};
-    Probe(uintptr_t where,uintptr_t who,Driver d,std::string name,uint64_t now)
-        :site(where),machine(who),driver(d),key(std::move(name)),refreshed(now) {}
-    double Input(std::string_view name,double value) {
-        uint8_t hold=0,seat=0;
-        const auto now=GetTickCount64();
-        if (cancelled) return value;
-        uintptr_t actual=0;
-        if ((mount || fixedTool) && (!grade_vehicle::Mounted(site,machine,actual) || actual!=mount)) {
-            cancelled=true;return value;
+    const ProbeControl d6xeControl;
+    const uint64_t started;
+    std::atomic<uint64_t> selectorRead{0};
+    Probe(uintptr_t where,uintptr_t who,Driver d,std::string name,uint64_t now,ProbeControl control=nullptr)
+        :site(where),machine(who),driver(d),key(std::move(name)),refreshed(now),d6xeControl(control),started(now) {}
+
+    void Cancel(const char* reason,std::string_view name={},double value=0) {
+        if (cancelled) return;
+        std::lock_guard lock(stopMutex);
+        if (cancelled.exchange(true)) return;
+        stop.reason=reason;
+        stop.value=value;
+        stop.at=GetTickCount64();
+        stop.refresh=refreshed.load();
+        const size_t count=std::min(name.size(),sizeof stop.key-1);
+        for (size_t i=0;i<count;++i) {
+            const char c=name[i];
+            stop.key[i]=(c>='a' && c<='z') || (c>='A' && c<='Z') || (c>='0' && c<='9') || c=='_' ? c : '?';
         }
-        if (!(std::abs(value)<=.06) || now>refreshed.load()+250 ||
-            !dtg::Rd(machine+0x5BC+dtg::g_machShift,&hold) || hold ||
-            !dtg::Rd(machine+0xCA4+dtg::g_machShift,&seat) || seat!=2) {
-            cancelled=true;
+        direction=0;
+    }
+    ProbeStop FirstStop() {
+        std::lock_guard lock(stopMutex);
+        return stop;
+    }
+    bool Command(int sign) {
+        std::lock_guard lock(stopMutex);
+        if (cancelled) return false;
+        direction=sign;
+        return true;
+    }
+    // Seal a completed capture before publishing any ranges.
+    bool Finish() {
+        std::lock_guard lock(stopMutex);
+        direction=0;
+        return !cancelled.exchange(true);
+    }
+    bool Safe(uint64_t now,std::string_view name={},double value=0) {
+        if (cancelled) return false;
+        uintptr_t actual=0;
+        uint8_t hold=0,seat=0;
+        // F8 can block a passive capture. The 250 ms command lease applies
+        // from actuator selection until it is cleared, even at direction zero.
+        if ((!d6xeControl || blade) && now>refreshed.load()+250) Cancel("command expired",name,value);
+        else if ((mount || fixedTool) && (!grade_vehicle::Mounted(site,machine,actual) || actual!=mount))
+            Cancel("mount changed or unavailable",name,value);
+        else if (!dtg::Rd(machine+0x5BC+dtg::g_machShift,&hold) || hold)
+            Cancel("native Hold on or unavailable",name,value);
+        else if (!dtg::Rd(machine+0xCA4+dtg::g_machShift,&seat) || seat!=2)
+            Cancel("seat changed or unavailable",name,value);
+        return !cancelled;
+    }
+    bool CheckSelector(double value,bool acquire) {
+        constexpr double detents[]{.31,.42,.56,.79,1.0};
+        int detent=-1;
+        for (int i=0;i<5;++i)
+            if (std::abs(value-detents[i])<=1e-6) detent=i;
+        if (detent<0) Cancel("invalid range selector","range",value);
+        else {
+            int unset=-1;
+            if (acquire) selector.compare_exchange_strong(unset,detent);
+            if (selector.load()!=detent) Cancel("range selector changed or unavailable","range",value);
+        }
+        return !cancelled;
+    }
+    bool D6XEInputs(uintptr_t input,bool acquire,double leverRange=0) {
+        if (cancelled) return false;
+        double value=0;
+        if (!d6xeControl(input,"range",value)) Cancel("control unavailable","range");
+        else if (!CheckSelector(acquire?leverRange:value,acquire) || !CheckSelector(value,false)) return false;
+        for (const auto name:{"throttle","steer","blade_lift","blade_tilt","blade_angle","blade_pitch",
+                              "ripper","brake","float","attach"}) {
+            if (cancelled) return false;
+            const std::string_view key=name;
+            if (!d6xeControl(input,key,value)) Cancel("control unavailable",key);
+            else if (!(std::abs(value)<=(key=="brake" || key=="float" || key=="attach" ? 0.0 : .06)))
+                Cancel(key=="float"?"float enabled":"manual or invalid input",key,value);
+        }
+        if (acquire && !cancelled) selectorRead=GetTickCount64();
+        return !cancelled;
+    }
+    double Input(std::string_view name,double value) {
+        const auto now=GetTickCount64();
+        if (!Safe(now,name,value)) return value;
+        if (d6xeControl && name=="range") {
+            CheckSelector(value,false);
+            return value;
+        }
+        if (d6xeControl && name!="throttle" && name!="steer" && name!="blade_lift" &&
+            name!="blade_tilt" && name!="blade_angle" && name!="float") {
+            Cancel("unexpected lever",name,value);
+            return value;
+        }
+        if (!(std::abs(value)<=(d6xeControl && name=="float"?0.0:.06))) {
+            Cancel(name=="float"?"float enabled":"manual or invalid input",name,value);
+            return value;
+        }
+        if (d6xeControl) {
+            const auto axis=blade.load();
+            const auto range=selectorRead.load();
+            if (range && now<=range+250 && ((axis==1 && name=="blade_lift") ||
+                (axis==2 && name=="blade_tilt"))) read=now;
             return value;
         }
         if (name!=key) return value;
@@ -289,10 +419,14 @@ struct Probe {
         const int sign=direction.load();
         return sign && !blade && !cancelled ? sign*strength : value;
     }
+private:
+    std::atomic<int> selector{-1};
+    std::mutex stopMutex;
+    ProbeStop stop;
 };
 inline std::atomic<std::shared_ptr<Probe>> probe;
-inline void StopProbe() {
-    if (auto p=probe.exchange(nullptr)) p->cancelled=true;
+inline void StopProbe(const char* reason="probe stopped") {
+    if (auto p=probe.exchange(nullptr)) p->Cancel(reason);
 }
 // ML_TICK stops in the solo site menu but ML_FRAME continues. Release on
 // Escape immediately. Also cover pauses where no key was seen by counting
@@ -315,7 +449,7 @@ struct PauseGuard {
         previousFrame = now;
         if (escape) blocked = true;
         if (blocked) {
-            StopProbe();
+            StopProbe("simulation paused");
             if (auto s = active.load()) s->Cancel(Stop::Pause);
         }
     }
@@ -349,11 +483,15 @@ inline bool Available(Session& s) {
 }
 
 struct Demand { double lift, tilt; };
-inline bool Calculate(const trial::Run& run, const trial::Edge& e, Demand& cmd, trial::Errors& err) {
+inline bool Calculate(const trial::Run& run, const trial::Edge& e, Demand& cmd, trial::Errors& err, trial::CrownLine* over=nullptr) {
     // No native area, hold height, tilt lock or offset. Sample the centre and
     // both tips on the same immutable project surface, including joined pads.
     if (!trial::Sample(run,e,0,&err)) return false;
-    cmd = {-double(err.centre),double(err.plus)-err.minus};
+    // Astride a crown the centre rides just high enough to leave the crown uncut. err stays the
+    // measured difference, so the centre then reads that much above design.
+    const auto line=trial::LineOver(run,e,err);
+    if (over) *over=line;
+    cmd = {line.centre-err.centre,double(err.plus)-err.minus};
     return std::isfinite(cmd.lift) && std::isfinite(cmd.tilt);
 }
 // One grade sample per step, shared by the lever, release and hold
@@ -364,7 +502,7 @@ inline Coverage ReadBucket(Session& s) {
     auto& edge=s.sampledEdge;
     auto& err=s.sampledErrors;
     if (!trial::Pose(s.run->machine,&edge) || std::abs(edge.width-s.edgeWidth)>.01f ||
-        (s.edgeBody>=0 && !vehicle_geometry::Check(s.run->machine,s.edgeBody,edge))) {
+        (s.edgeBody>=0 && !vehicle_geometry::Check(s.run->machine,s.edgeBody,edge,s.checks.lip))) {
         s.Cancel(Stop::Pose);
         s.coverage=Coverage::None;
         return Coverage::None;
@@ -394,7 +532,7 @@ inline Coverage ReadBucket(Session& s) {
         s.coverage=coverage; s.checkedTick=tick;
         return coverage;
     }
-    const auto gap=Clearance(err);
+    const double crown=trial::CrownGap(*s.run,edge), gap=std::min(Clearance(err),crown);
     const bool consecutive=s.checkedTick && s.checkedTick+1==tick && s.coverage==coverage;
     s.closing=consecutive ? s.clearance-gap : 0;
     const auto setting=limiter.load();
@@ -405,7 +543,7 @@ inline Coverage ReadBucket(Session& s) {
     s.downCap=setting==Limiter::Off ? 1 : std::clamp((gap-lead-stop)/(start-stop),0.,1.);
     s.downScale=float(s.downCap);
     s.checkedTick=tick; s.clearance=gap;
-    s.gapM=float(gap); s.lowCentre=err.centre<std::min(err.plus,err.minus);
+    s.gapM=float(gap); s.lowCentre=std::min<double>(err.centre,crown)<std::min(err.plus,err.minus);
     s.coverage=coverage;
     return coverage;
 }
@@ -413,6 +551,7 @@ inline bool Measure(Session& s, Demand& cmd) {
     const auto now = GetTickCount64();
     trial::Edge edge{};
     trial::Errors err{};
+    trial::CrownLine line;
     if (s.excavator) {
         if (ReadBucket(s)!=Coverage::Full || !Available(s)) return false;
         err=s.sampledErrors;
@@ -420,7 +559,7 @@ inline bool Measure(Session& s, Demand& cmd) {
         if (!s.Capture(s.sampledEdge,s.clearance)) return false;
     } else {
         if (!trial::Pose(s.run->machine,&edge) || (s.edgeWidth && std::abs(edge.width-s.edgeWidth) > .01f) ||
-            (s.edgeBody>=0 && !vehicle_geometry::Check(s.run->machine,s.edgeBody,edge))) {
+            (s.edgeBody>=0 && !vehicle_geometry::Check(s.run->machine,s.edgeBody,edge,s.checks.lip))) {
             s.Cancel(Stop::Pose);
             return false;
         }
@@ -428,8 +567,13 @@ inline bool Measure(Session& s, Demand& cmd) {
         const auto step=s.tick.load();
         s.observedBladeTick=step;
         const auto here=trial::CentreLocation(*s.run,edge);
-        const bool full=Calculate(*s.run,edge,cmd,err) && (s.coverageDeadlineMs || !s.returning.haveAnchor ||
+        bool full=Calculate(*s.run,edge,cmd,err,&line) && (s.coverageDeadlineMs || !s.returning.haveAnchor ||
             here.road!=s.returning.anchor.road || s.returning.anchor.SameStretch(here));
+        // Height alone cannot level a blade that rolls with its machine. Hold the point of the lip that
+        // stands lowest over its own design, so neither end nor a crown between them is cut below grade.
+        if (full && s.checks.lowestPoint) cmd={-trial::LipClearance(*s.run,edge,err),0};
+        // After a gap the blade may have been moved well away. Wait for it rather than drive it back.
+        if (full && s.checks.nearStart && s.coverageDeadlineMs && !NearGrade(s.mode,cmd.lift,err)) full=false;
         if (!full && !s.coverageDeadlineMs) {
             if (!s.returning.haveAnchor) {
                 double centre;
@@ -438,15 +582,17 @@ inline bool Measure(Session& s, Demand& cmd) {
             }
             s.coverageDeadlineMs = now + coverageWaitMs;
             s.returning.stable=0;
+            s.blocked.Reset();
             s.bladeWarning.Lost();
             s.offSince=0; s.lift=0; s.tilt=0;
             ++s.tipMisses;
         }
         if (const auto deadline = s.coverageDeadlineMs.load()) {
             if (now >= deadline) { s.Cancel(Stop::GraceExpired); return false; }
-            if (!s.returning.Fresh(step,full ? &here : nullptr,edge.width)) return false;
+            if (!s.returning.Fresh(step,full ? &here : nullptr,edge.width,s.checks.stepGap)) return false;
             s.coverageDeadlineMs=0;
         }
+        if (s.blocked.Update(step,cmd.lift,s.checks.blocked)) { s.Cancel(Stop::Blocked); return false; }
         s.returning.anchor=here;
         s.returning.haveAnchor=true;
     }
@@ -455,7 +601,7 @@ inline bool Measure(Session& s, Demand& cmd) {
         if (std::abs(cmd.lift)<=tolerance.load()) s.offSince=0;
         else if (!s.offSince) s.offSince=now;
     } else {
-        s.bladeWarning.Update(s.start,now,err,tolerance.load(),s.bladeRig,s.bladeRig.Read(s.run->machine,edge));
+        s.bladeWarning.Update(s.start,now,err,tolerance.load(),s.bladeRig,s.bladeRig.Read(s.run->machine,edge),line);
     }
     s.lift = float(cmd.lift); s.tilt = float(cmd.tilt);
     s.last = now; ++s.updates;
@@ -525,16 +671,45 @@ using StepData = void* (*)(void*);
 inline StepData originalStep = nullptr;
 inline PushBool engaged = nullptr, locked = nullptr;
 inline PushNumber error = nullptr, cross = nullptr;
-struct Step { uintptr_t machine=0, commands=0; };
+struct Step { uintptr_t machine=0, commands=0, input=0; };
 inline bool Context(void* L, Step& step) {
-    uintptr_t global=0, context=0, input=0, table=0;
+    uintptr_t global=0, context=0, table=0;
     uint8_t phase=0;
     return L && dtg::Rd(uintptr_t(L)+0x18,&global) && global &&
         dtg::Rd(global+0x668,&context) && context &&
         dtg::Rd(context+0x40,&phase) && phase==2 &&
-        dtg::Rd(context,&input) && input && dtg::Rd(input,&table) &&
-        table==uintptr_t(dtg::g_ib)+0x1D4BF98 && dtg::Rd(input+8,&step.machine) &&
+        dtg::Rd(context,&step.input) && step.input && dtg::Rd(step.input,&table) &&
+        table==uintptr_t(dtg::g_ib)+0x1D4BF98 && dtg::Rd(step.input+8,&step.machine) &&
         dtg::Rd(context+8,&step.commands) && step.commands;
+}
+// Steam 27535554: machine.lever resolves the name through slot 0x1B8 on
+// this step input interface. Pass the same {length, text} view to the getter.
+inline bool D6XEControlLayout() {
+    return dtg::Is(0x42A98F,"4c8d4c24374c8d442438ffd584c0") &&
+        dtg::Is(0x1D5594,"4c8b7908488b2a4c8b52084d8ba7701d0000") &&
+        dtg::Is(0x1D56D7,"486396c8000000498b87501e0000c5fa5a0490");
+}
+inline bool D6XEControl(uintptr_t input,std::string_view key,double& value) {
+    struct Name { size_t length; const char* text; };
+    using ReadControl = bool (*)(uintptr_t,const Name*,double*,uint8_t*);
+    uintptr_t table=0,reader=0;
+    const auto base=uintptr_t(dtg::g_ib);
+    if (!base || !dtg::Rd(input,&table) || table!=base+0x1D4BF98 ||
+        !dtg::Rd(table+0x1B8,&reader) || reader!=base+0x1D5580) return false;
+    const Name name{key.size(),key.data()};
+    uint8_t press=0;
+    __try {
+        // Lua refuses press controls in lever(). The native getter still
+        // returns the value used by the D6XE hitch's attach.value channel.
+        return reinterpret_cast<ReadControl>(reader)(input,&name,&value,&press) &&
+            press==uint8_t(key=="attach");
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+inline bool ProbeRelease(Probe& p,const Step& step) {
+    uint8_t release=0;
+    if (!dtg::Rd(step.commands+0xE0,&release)) p.Cancel("grade release unavailable","hold_release");
+    else if (release) p.Cancel("grade release enabled","hold_release",release);
+    return !p.cancelled;
 }
 // machine.lever(name) has already validated its first argument. Read it
 // before the result is pushed. No writes to the input table or Workshop files.
@@ -574,8 +749,14 @@ inline void Lever(void* L,double value) {
     if (auto p=probe.load(); !s && p && p->driver==Driver::Script && Context(L,step) && p->machine==step.machine) {
         size_t length=0;
         const auto key=argument(L,1,&length);
-        if (!key || length>159) p->cancelled=true;
-        else value=p->Input({key,length},value);
+        if (!key || !length || length>159) p->Cancel("invalid lever name");
+        else {
+            const std::string_view name{key,length};
+            if (p->d6xeControl && name=="range") {
+                if (p->Safe(GetTickCount64(),name,value) && ProbeRelease(*p,step))
+                    p->D6XEInputs(step.input,true,value);
+            } else value=p->Input(name,value);
+        }
     } else if (s && s->excavator && (std::abs(value)<=1 || !s->directKey.empty()) && Context(L,step) &&
         Matches(*s,step.machine,Driver::Script)) {
         size_t length=0;
@@ -603,16 +784,27 @@ inline std::shared_ptr<Probe> BladeProbe(void* L) {
     Step step;
     if (!p || !p->blade || !p->direction || p->cancelled || !Context(L,step) ||
         p->machine!=step.machine || active.load()) return {};
-    uint8_t release=0;
-    if (!dtg::Rd(step.commands+0xE0,&release) || release || GetTickCount64()>p->read.load()+250)
-        p->cancelled=true;
-    p->Input({},0); // recheck the seat, native hold and command expiry
+    const auto now=GetTickCount64();
+    if (!p->Safe(now) || !ProbeRelease(*p,step)) return {};
+    const auto read=p->read.load();
+    if (!read || now>read+250) {
+        const std::string_view actuator=p->d6xeControl ? (p->blade==1?"blade_lift":"blade_tilt") : p->key;
+        p->Cancel("actuator read expired",actuator);
+    }
+    if (p->d6xeControl && !p->cancelled) {
+        const auto range=p->selectorRead.load();
+        if (!range || now>range+250) p->Cancel("range read expired","range");
+        else p->D6XEInputs(step.input,false);
+    }
     return p->cancelled?nullptr:p;
 }
 // The step script may skip engaged() entirely on float. Observe its
 // let_go() immediately, even for a one-tick hand override.
 inline void* Release(void* L) {
-    if (auto p=BladeProbe(L)) p->cancelled=true;
+    if (auto p=probe.load(); p && p->d6xeControl) {
+        Step step;
+        if (Context(L,step) && p->machine==step.machine) p->Cancel("script released Hold");
+    } else if (auto blade=BladeProbe(L)) blade->Cancel("script released Hold");
     if (auto s=Script(L)) s->Manual();
     return originalStep(L);
 }

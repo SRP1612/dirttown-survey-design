@@ -11,7 +11,8 @@ import sys
 import tempfile
 import tomllib
 
-game = Path(sys.argv[1] if len(sys.argv) > 1 else r"C:\Program Files (x86)\Steam\steamapps\common\Dirt Town\dirttown.exe").resolve()
+# SD_GAME_EXE points at a saved copy of the staging4 executable while Steam stays on public. The digest below still applies.
+game = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("SD_GAME_EXE") or r"C:\Program Files (x86)\Steam\steamapps\common\Dirt Town\dirttown.exe").resolve()
 image = game.read_bytes()
 digest = hashlib.sha256(image).hexdigest()
 ids = sorted(set(re.findall(rb"([0-9a-f]{12})\x00(\d+\.\d+\.\d+)\x00", image)))
@@ -45,6 +46,7 @@ for kind in ["standalone", "plugin"]:
         controls = root / "mod_configs/survey_design/controllers.ini"
         controls.parent.mkdir(parents=True, exist_ok=True)
         controls.write_text("follow curves=00112233445566778899AABBCCDDEEFF/3\n"
+                            "follow curves=00112233445566778899AABBCCDDEE00/5\n"
                             "nearest stake=00112233445566778899AABBCCDDEE00/3\n"
                             "show keys=00112233445566778899AABBCCDDEEFF/3\n"
                             "show map=bad\nunknown=00112233445566778899AABBCCDDEEFF/4\n")
@@ -96,7 +98,7 @@ for kind in ["standalone", "plugin"]:
         assert log.count("ready: frame 1, ground yes") == (2 if kind == "plugin" else 1)
         assert "S&D F8 excerpt | Standalone |" in log and "map Alt+M" in log
         assert ("S&D F8 excerpt | Plugin |" in log) == (kind == "plugin")
-        assert log.count("Loaded 2 controller shortcuts") == 1, log[-1500:]
+        assert log.count("Loaded 3 controller shortcuts for 2 actions") == 1, log[-1500:]
         assert log.count("machine switch: unavailable") == (2 if kind == "plugin" else 1)
         assert "stick edit found" in log and "world depth: unsupported build or hook failure, using see-through" in log
 

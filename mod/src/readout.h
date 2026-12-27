@@ -1,10 +1,18 @@
 // Display conversions only. Geometry, edit events, files and thresholds stay metric.
 #pragma once
+#include <cmath>
 
 namespace readout {
 
 // Set on the frame thread when the mod settings are refreshed.
 inline bool standard = false;
+// Display preference only. Projects and shares store percent rise and
+// the two explicit default settings still store degrees.
+inline bool bankPercent = false;
+inline double Slope(double pct) {
+    return bankPercent ? pct : std::atan(pct / 100.0) * 180.0 / 3.14159265358979323846;
+}
+inline const char* SlopeUnit() { return bankPercent ? "%" : "\xC2\xB0"; }
 inline constexpr double metresPerFoot = 0.3048;
 inline double Length(double m) { return standard ? m / metresPerFoot : m; }
 inline double Metres(double value) { return standard ? value * metresPerFoot : value; }

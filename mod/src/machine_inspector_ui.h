@@ -130,6 +130,12 @@ static void Save(const Model& model) {
     p.notice=mpown::WriteText(dir+"\\"+name,record.Json()) ?
         "Saved machine_inspections\\"+name : "Could not save inspection.";
 }
+// Keep the action row in the same place before and after the first sample.
+static void SampleReadout() {
+    const auto& data=panel.data;
+    if (data.speed && data.yaw) l10n::ShowLine(l10n::UiReadoutSpeed, {mapview::PreviewNumber(*data.speed, "%.2f"), mapview::PreviewNumber(*data.yaw, "%.1f")});
+    else ImGui::Dummy(ImVec2(0,ImGui::GetTextLineHeight()));
+}
 static void Draw(const Model& model) {
     auto& p=panel;
     const bool compact=p.compact;
@@ -156,20 +162,27 @@ static void Draw(const Model& model) {
         } else ImGui::TextDisabled("%s", l10n::Display("No live cutting edge").get());
         if (compact) l10n::ShowLine(l10n::UiReadoutReview, {p.binding.c_str()}, true);
         else {
-            if (p.data.speed && p.data.yaw) l10n::ShowLine(l10n::UiReadoutSpeed, {mapview::PreviewNumber(*p.data.speed, "%.2f"), mapview::PreviewNumber(*p.data.yaw, "%.1f")});
-            if (ImGui::Button(l10n::Display("Observe", true).get())) p.compact=true;
+            SampleReadout();
+            if (commands::Hit("inspector observe", ImGui::Button(l10n::Display("Observe", true).get()))) p.compact=true;
             ImGui::SameLine();
-            if (ImGui::Button(l10n::Display("Reset samples", true).get())) {p.data={};p.lastZip=vehicle_wizard::Latest(true);p.notice.clear();}
+            if (commands::Hit("inspector reset", ImGui::Button(l10n::Display("Reset samples", true).get()))) {p.data={};p.lastZip=vehicle_wizard::Latest(true);p.notice.clear();}
             ImGui::SameLine();
-            if (ImGui::Button(l10n::Display("Export JSON", true).get())) Save(model);
+            if (commands::Hit("inspector export", ImGui::Button(l10n::Display("Export JSON", true).get()))) Save(model);
             ImGui::SameLine();
-            close=ImGui::Button(l10n::Display("Close", true).get());
+            close=commands::Hit("inspector close", ImGui::Button(l10n::Display("Close", true).get()));
         }
         ImGui::TextWrapped("%s", l10n::Display(p.notice.empty() ? "F8 creates a game dump and adds one sample." : p.notice.c_str()).get());
         if (!compact && ImGui::BeginTabBar("inspection")) {
-            if (ImGui::BeginTabItem(l10n::Display("Joints", true).get())) { AxisTable(model); ImGui::EndTabItem(); }
-            if (ImGui::BeginTabItem(l10n::Display("Controls", true).get())) { ControlsTable(model); ImGui::EndTabItem(); }
-            if (ImGui::BeginTabItem(l10n::Display("Inputs", true).get())) { InputTable(); ImGui::EndTabItem(); }
+            auto tab = [&](const char* label, const char* command, const char* child, auto&& draw) {
+                if (!ImGui::BeginTabItem(l10n::Display(label, true).get(), nullptr,
+                        commands::Available() && commands::Take(command) ? ImGuiTabItemFlags_SetSelected : 0)) return;
+                if (ImGui::BeginChild(child, ImVec2(0, 0), ImGuiChildFlags_None)) draw();
+                ImGui::EndChild();
+                ImGui::EndTabItem();
+            };
+            tab("Joints", "inspector joints", "##inspector_joints", [&] { AxisTable(model); });
+            tab("Controls", "inspector controls", "##inspector_controls", [&] { ControlsTable(model); });
+            tab("Inputs", "inspector inputs", "##inspector_inputs", [&] { InputTable(); });
             ImGui::EndTabBar();
         }
     }

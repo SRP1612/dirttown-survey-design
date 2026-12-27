@@ -63,7 +63,8 @@ struct Scan {
                 const int across = 2*int(std::ceil(half));
                 Point left{},right{},prev{};
                 for (int j=0; j<=across; ++j) {
-                    Point p = Between(a,b,double(j)/across);
+                    Point p;
+                    if (!bank::Across(road,station,half,double(j)/across,&p)) { failed = true; break; }
                     // At a fork or transition the fitted target can differ from the original bank.
                     if ((run.fork || run.pad) && !trial::Target(run,p.x,p.z,&p.y)) { failed = true; break; }
                     if (!sample(p)) { failed = true; break; }

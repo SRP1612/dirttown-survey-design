@@ -123,11 +123,35 @@ inline bool Insert(string& zip, string_view log,bool machine=false) {
     return true;
 }
 
+// Both plugins run in the same process. Serialize the full read/replace
+// transaction, including the gap between closing handles and publishing.
+// Only background writers wait. Keep this name in sync across the plugins.
+struct DumpWriteLock {
+    HANDLE handle = nullptr;
+    bool held = false;
+    explicit DumpWriteLock(DWORD timeout) {
+        const auto name = L"Local\\DirtTown.DumpWrite." + std::to_wstring(GetCurrentProcessId());
+        handle = CreateMutexW(nullptr, FALSE, name.c_str());
+        if (handle) {
+            const DWORD result = WaitForSingleObject(handle, timeout);
+            held = result == WAIT_OBJECT_0 || result == WAIT_ABANDONED;
+        }
+    }
+    DumpWriteLock(const DumpWriteLock&) = delete;
+    DumpWriteLock& operator=(const DumpWriteLock&) = delete;
+    ~DumpWriteLock() {
+        if (held) ReleaseMutex(handle);
+        if (handle) CloseHandle(handle);
+    }
+};
+
 struct Handle {
     HANDLE value;
     ~Handle() { if (value!=INVALID_HANDLE_VALUE) CloseHandle(value); }
 };
 inline bool Attach(const path& file, string_view log,string_view machine={}) {
+    DumpWriteLock lock(5000);
+    if (!lock.held) return false;
     Handle in{CreateFileW(file.c_str(),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_DELETE,nullptr,
                           OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr)};
     BY_HANDLE_FILE_INFORMATION info{};

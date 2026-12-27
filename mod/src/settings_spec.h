@@ -30,6 +30,7 @@ inline const char* RoadWidthWarning(double width) {
 // Current values of all settings editable from the map UI (read-only snapshot passed via MapInput).
 struct Values {
     // Units & HUD
+    std::string bankUnits = "degrees";
     std::string readoutUnits = "metric";
     std::string volumeUnits = "auto";
     std::string language = "en";
@@ -88,6 +89,7 @@ struct SettingMeta {
 };
 
 inline constexpr const char* kHudCorners[4] = {"top left", "top right", "bottom left", "bottom right"};
+inline constexpr const char* kBankUnits[] = {"degrees", "percent"};
 inline constexpr const char* kReadoutUnits[] = {"metric", "standard"};
 inline constexpr const char* kVolumeUnits[] = {"auto", "m3", "yd3"};
 inline constexpr const char* kDesignVehicles[6] = {"haul truck", "dump truck", "loader", "excavator", "pickup", "dozer"};
@@ -98,6 +100,7 @@ inline constexpr const char* kGroups[] = {
 };
 
 inline constexpr SettingMeta kSettings[] = {
+    {"bank units", "Crown & bank units", "Units & HUD", "", "Choose degrees or percent rise for crown and banking. Switching units leaves the road unchanged.", false},
     {"readout units", "Readout units", "Units & HUD", "", "Metric (m, cm, m2, km/h) or standard (ft, in, ft2, mph) across all saves. Files stay metric.", false},
     {"volume units", "Volume units", "Units & HUD", "", "Auto follows readout units (metric m3, standard yd3). Choose m3 or yd3 to override.", false},
     {"language", "Language (pilot)", "Units & HUD", "", "en = English. zh-CN = Simplified Chinese preview for map tools, layers, earthwork and survey readings. Missing text or glyphs use English.", false},
@@ -111,11 +114,11 @@ inline constexpr SettingMeta kSettings[] = {
     {"road curves", "Road curves", "Roads & Curves", "", "Show circular curve alignments and rings on 3+ stick roads (on / off).", false},
     {"curve radius", "Default curve radius", "Roads & Curves", "m", "Starting radius for new road bends (2..1000 m).", false},
     {"curve stick spacing", "Curve stick spacing", "Roads & Curves", "m", "Spacing between numbered curve rings (1..100 m).", false},
-    {"blades follow curves", "S&D tracking", "Tracking & Bucket Limiter", "", "Allow independent S&D blade control. Select an S&D road and use Tracking to start. On the stock dozer, game Hold Grade can stay on.", true, "follow curves"},
+    {"blades follow curves", "S&D tracking", "Tracking & Bucket Limiter", "", "Allow independent S&D blade control. Select an S&D road or pad and use Tracking to start. On the stock dozer, game Hold Grade can stay on.", true, "follow curves"},
     {"excavator limiter", "Bucket limiter", "Tracking & Bucket Limiter", "", "Hard brakes earlier for bulk digging. Soft allows more travel for feathering. Off shows clearance without braking. Arm S&D tracking with the stock digging bucket or a supported fixed bucket.", true, "cycle limiter"},
-    {"coverage wait s", "Coverage wait", "Tracking & Bucket Limiter", "s", "Seconds S&D tracking waits for the blade to return to the road (5 to 60, default 5). Tracking then resumes by itself, so keep it short unless you need time to turn.", false},
+    {"coverage wait s", "Coverage wait", "Tracking & Bucket Limiter", "s", "Seconds S&D tracking waits for the blade to return to the design (5 to 60, default 5). Tracking then resumes by itself, so keep it short unless you need time to turn.", false},
     {"off plane tolerance m", "Off-plane tolerance", "Tracking & Bucket Limiter", "m", "Warning threshold for OFF PLANE (0.02..2.0 m, default 0.15). This does not change bucket braking.", false},
-    {"hold grade handover cm", "Hold Grade handover", "Tracking & Bucket Limiter", "", "Stock dozer with S&D tracking and game Hold Grade both on. When the blade leaves the S&D road or you turn tracking off, Hold Grade takes over only if its surface is this close. S&D takes the blade back the same way. Otherwise, or with Off, Hold Grade is released. Separate from off-plane tolerance.", true},
+    {"hold grade handover cm", "Hold Grade handover", "Tracking & Bucket Limiter", "", "Stock dozer with S&D tracking and game Hold Grade both on. When the blade leaves the S&D surface or you turn tracking off, Hold Grade takes over only if its surface is this close. S&D takes the blade back the same way. Otherwise, or with Off, Hold Grade is released. Separate from off-plane tolerance.", true},
     {"bank angle deg", "Default bank (deg)", "Banking", "deg", "Bank angle with design speed off. Enter 0 to 45 degrees.", false},
     {"bank max deg", "Max auto bank (deg)", "Banking", "deg", "Maximum bank from design speed. Enter 0 to 45 degrees.", false},
     {"design speed kmh", "Design speed", "Banking", "km/h", "Target speed for automatic bend banking (0 = off, up to 200 km/h).", false},
@@ -132,7 +135,7 @@ inline constexpr SettingMeta kSettings[] = {
 
     {"grade ok percent", "Grade OK limit", "Grades & Vehicle", "%", "Grades up to this % show green (0.5..100 %).", false},
     {"grade max percent", "Grade max limit", "Grades & Vehicle", "%", "Grades up to this % show amber; steeper show red (0.5..100 %, >= Grade OK).", false},
-    {"design vehicle", "Design vehicle", "Grades & Vehicle", "", "Preset machine for footprint and minimum turning radius checks.", false},
+    {"design vehicle", "Design vehicle", "Grades & Vehicle", "", "Machine for the footprint, turning circle and bend checks. Lists stock machines and your loaded vehicle mods.", false},
 };
 
 // Fixed choices for a setting the UI shows as a toggle / dropdown instead of a text field.
@@ -149,6 +152,7 @@ inline constexpr const char* kOnOff[2] = {"on", "off"};
 inline Choices ChoicesFor(const char* name) {
     if (!strcmp(name, "excavator limiter")) return {kExcavatorLimiters,3,false};
     if (!strcmp(name, "hold grade handover cm")) return {kHandovers,11,false};
+    if (!strcmp(name, "bank units")) return {kBankUnits, 2, false};
     if (!strcmp(name, "readout units")) return {kReadoutUnits, 2, false};
     if (!strcmp(name, "language")) return {l10n::codes, l10n::count, false};
     if (!strcmp(name, "volume units")) return {kVolumeUnits, 3, false};
@@ -223,6 +227,7 @@ inline std::string ExperimentalBadge(const std::string& featureName) {
 
 inline std::string CurrentValueString(const std::string& name, const Values& cur) {
     const std::string key = TrimLower(name);
+    if (key == "bank units") return cur.bankUnits;
     if (key == "readout units") return cur.readoutUnits;
     if (key == "volume units") return cur.volumeUnits;
     if (key == "language") return cur.language;
@@ -307,6 +312,10 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
     };
 
     // Units & HUD
+    if (key == "bank units") {
+        if (val != "degrees" && val != "percent") return reject("expected degrees or percent");
+        res.ok = true; res.normalizedValue = val; return res;
+    }
     if (key == "readout units") {
         if (val == "metric" || val == "standard") {
             res.ok = true; res.normalizedValue = val; return res;
@@ -404,7 +413,13 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
         if (val.size() == 1 && val[0] >= '1' && val[0] <= '6') { res.ok = true; res.normalizedValue = kDesignVehicles[val[0] - '1']; return res; }
         for (const char* v : kDesignVehicles)
             if (val == v) { res.ok = true; res.normalizedValue = v; return res; }
-        return reject("expected haul truck, dump truck, loader, excavator, pickup or dozer");
+        // A scanned mod vehicle. Keep its ID as the mod spells it. The map says when that mod is not loaded.
+        if (val.starts_with("mod:") && val.size() > 4 && val.size() < 164 &&
+            val.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-.", 4) == val.npos) {
+            res.ok = true; res.normalizedValue = "mod:" + value.substr(value.find(':') + 1, val.size() - 4);
+            return res;
+        }
+        return reject("expected haul truck, dump truck, loader, excavator, pickup, dozer or mod: and a loaded vehicle's ID");
     }
 
     return reject("unsupported setting");

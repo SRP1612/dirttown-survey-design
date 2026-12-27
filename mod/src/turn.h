@@ -32,6 +32,8 @@ struct Vehicle {
     double hinge = 0.5;          // articulated: the share of the wheelbase ahead of the hinge (0.5 = in the middle)
     double frontOver = -1;       // m, front-most point ahead of the front axle (tracks: of the track); < 0 = half of
                                  // (length - wheelbase)
+    double tyre = -1;            // m, centreline to the outer tyre edge; < 0 = half the width (a grader's blade is wider)
+    double swept = -1;           // m, radius a measured outline sweeps at full lock; < 0 = worked out from the box
 };
 
 // The game's machines (game class in brackets), from their spec files (see the top of this file).
@@ -91,7 +93,7 @@ inline bool Pivots(const Vehicle& v) { return !(v.steer > 0.5); }   // tracks: t
 
 // articulated: the front axle a metres ahead of the hinge, the rear axle (or tandem middle) b metres behind it
 inline void HingeArms(const Vehicle& v, double* a, double* b) {
-    const double h = std::isfinite(v.hinge) ? std::clamp(v.hinge, 0.05, 0.95) : 0.5;
+    const double h = std::isfinite(v.hinge) ? std::clamp(v.hinge, 0.0, 1.0) : 0.5;   // 0: over the front axle, as on a scraper
     *a = v.wheelbase * h; *b = v.wheelbase - *a;
 }
 inline double SteerRad(const Vehicle& v) { return std::clamp(v.steer, 1.0, 89.0) * kPi / 180; }
@@ -125,12 +127,13 @@ inline double FrontOverhang(const Vehicle& v) {
 inline double MinRadius(const Vehicle& v) {
     if (Pivots(v)) return 0;
     const double r = v.articulated ? std::max(AxleRadius(v), FrontAxleRadius(v)) : AxleRadius(v);
-    return r + v.width / 2;
+    return r + (v.tyre > 0 ? v.tyre : v.width / 2);
 }
 
 // the circle the whole machine sweeps turning at full lock (outer front corner), as a radius about the turn centre.
 // Turning on the spot: half the diagonal.
 inline double SweptRadius(const Vehicle& v) {
+    if (v.swept > 0) return v.swept;
     if (Pivots(v)) return 0.5 * std::hypot(v.length, v.width);
     const double over = FrontOverhang(v);
     // outer front corner ahead of the radial line it is measured from: rigid, the rear axle's line (the front corner is

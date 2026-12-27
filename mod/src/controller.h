@@ -2,6 +2,7 @@
 #include <bitset>
 #include <charconv>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 
@@ -38,23 +39,59 @@ struct Button {
 };
 
 struct Bindings {
-    std::map<std::string,Button,std::less<>> byAction;
-    Button Get(const std::string& action) const {
-        auto it = byAction.find(action);
-        return it == byAction.end() ? Button{} : it->second;
+    using DeviceBindings = std::map<std::string,Button,std::less<>>;
+    std::map<std::string,DeviceBindings,std::less<>> byAction;
+
+    const DeviceBindings& For(std::string_view action) const {
+        static const DeviceBindings empty;
+        const auto it = byAction.find(action);
+        return it == byAction.end() ? empty : it->second;
     }
-    std::string Assign(const std::string& action, const std::string& token) {
-        if (token.empty()) { byAction.erase(action); return {}; }
+    Button Get(std::string_view action, std::string_view device) const {
+        const auto& buttons = For(action);
+        const auto it = buttons.find(device);
+        return it == buttons.end() ? Button{} : it->second;
+    }
+    // Stick numbers follow GUID order, independently of attach order.
+    int Stick(const std::string& device) const {
+        std::set<std::string_view> devices;
+        for (const auto& [name,buttons] : byAction)
+            for (const auto& [id,button] : buttons) devices.insert(id);
+        const auto it = devices.find(device);
+        return devices.size() < 2 || it == devices.end() ? 0 : 1 + int(std::distance(devices.begin(),it));
+    }
+    std::string Label(const Button& b) const {
+        const int stick = Stick(b.device);
+        return (stick ? "Stick " + std::to_string(stick) + " " : "") + b.Label();
+    }
+    std::string_view Conflict(std::string_view action, const Button& button) const {
+        for (const auto& [name,buttons] : byAction) {
+            if (name == action) continue;
+            const auto it = buttons.find(button.device);
+            if (it != buttons.end() && it->second == button) return name;
+        }
+        return {};
+    }
+    std::string Assign(const std::string& action, std::string_view token) {
         auto button = Button::Parse(token);
         if (button.device.empty()) return "Choose a controller button.";
-        for (const auto& [name,b] : byAction)
-            if (name != action && button == b) return "Already used by " + name + ". Clear that button first.";
-        byAction[action] = button;
+        if (const auto other = Conflict(action,button); !other.empty())
+            return "Already used by " + std::string(other) + ". Clear that button first.";
+        byAction[action].insert_or_assign(button.device,button);
         return {};
+    }
+    // Match the original button too, so a delayed Clear can't remove its replacement.
+    bool Clear(std::string_view action, const Button& button) {
+        if (button.device.empty() || Get(action,button.device) != button) return false;
+        const auto it = byAction.find(action);
+        it->second.erase(button.device);
+        if (it->second.empty()) byAction.erase(it);
+        return true;
     }
     std::string Encode() const {
         std::string out;
-        for (const auto& [name,b] : byAction) out += name + "=" + b.Encode() + "\n";
+        for (const auto& [name,buttons] : byAction)
+            for (const auto& [id,button] : buttons) out += name + "=" + button.Encode() + "\n";
         return out;
     }
     template<class Editable>
@@ -66,7 +103,11 @@ struct Bindings {
             auto split = line.find('=');
             if (split != line.npos) {
                 std::string name(line.substr(0,split));
-                if (editable(name)) Assign(name,std::string(line.substr(split+1)));
+                if (editable(name)) {
+                    const auto token = line.substr(split+1);
+                    if (token.empty()) byAction.erase(name); // legacy explicit unbind
+                    else Assign(name,token);
+                }
             }
             if (end == text.npos) break;
             text.remove_prefix(end+1);

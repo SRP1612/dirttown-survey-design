@@ -42,8 +42,8 @@ inline bool Stock(uintptr_t site,uintptr_t m,uintptr_t& tool) {
         dtg::g_ml->MachineName(tool,name,sizeof name) && std::string_view(name)=="large_loader_bucket";
 }
 using loader_follow::Fault;
-inline Fault EdgeFault(const trial::Edge& e,const trial::Errors& err) {
-    const double gap=Clearance(err);
+// gap: the clearance the lift command uses, including a crown between the tips.
+inline Fault EdgeFault(const trial::Edge& e,const trial::Errors& err,double gap) {
     if (!trial::Valid(e) || std::abs(e.width-2.7198f)>.01f) return Fault::Width;
     if (!(std::abs(e.dy*e.width)<=.025)) return Fault::Roll;
     if (!(std::abs(gap)<=.12)) return Fault::Gap;
@@ -51,6 +51,7 @@ inline Fault EdgeFault(const trial::Edge& e,const trial::Errors& err) {
           std::abs(err.minus-gap)<=.025)) return Fault::Crossfall;
     return Fault::None;
 }
+inline Fault EdgeFault(const trial::Edge& e,const trial::Errors& err) { return EdgeFault(e,err,Clearance(err)); }
 inline Stop Reject(Session& s,Fault fault) {
     s.loader.follow.fault=fault;
     return fault==Fault::Surface ? Stop::Coverage : Stop::Guard;
@@ -88,12 +89,12 @@ inline Stop Correction(Session& s,float dt,float& command) {
     if (!trial::Pose(s.run->machine,&edge)) return Stop::Pose;
     if (!trial::Sample(*s.run,edge,0,&err)) return Stop::Coverage;
     auto& a=s.loader;
-    const double gap=Clearance(err),distance=std::abs(gap);
+    const double gap=Clearance(*s.run,edge,err),distance=std::abs(gap);
     s.lift=float(-gap);
     a.plus=err.plus;
     a.minus=err.minus;
     a.roll=float(std::atan2(edge.dy,std::hypot(edge.dx,edge.dz))*57.29577951);
-    if (auto fault=EdgeFault(edge,err); fault!=Fault::None) return Reject(s,fault);
+    if (auto fault=EdgeFault(edge,err,gap); fault!=Fault::None) return Reject(s,fault);
     if (a.follow.enabled) {
         float arm=0;
         if (!dtg::Rd(s.run->machine+0x13B4,&arm)) return Stop::Pose;
