@@ -1,6 +1,10 @@
 Survey and Design Standalone | Dirt Town 0.2.0 (Steam staging5 only, 27700264, Windows x64)
 If another mod needs Dirt Town Mod Loader, use Complete instead.
 
+Use only on staging5 (d92831bb5c11). The shared PDF covers the public game.
+Watch the stock dozer blade yourself on staging5. Its full-down message
+is limited to the public game build. Back up your save and S&D data together.
+
 Install on your own PC
 1. Close Dirt Town. In Downloads, right-click the ZIP and choose Extract All.
 2. In Steam, right-click Dirt Town > Manage > Browse local files.
