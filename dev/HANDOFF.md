@@ -1,16 +1,16 @@
 # Survey and Design handoff · 27 December 2026
 
-## Current owner betas: B033.31 to B033.33
+## Current owner betas
 
 | Game branch | Beta | Source | State |
 | --- | --- | --- | --- |
-| public 27535554 | `B033.31-9b3ed34e-e224fd1df571` | `main` | Complete installed for the owner |
+| public 27535554 | `B033.37-180351b2-a47ea324334c` | `main` | Complete installed for the owner |
 | staging4 27634278 | `B033.32-61e219ba-d616ff75bbf7` | `staging` | Packaged, not installed |
 | staging5 27700264 | `B033.33-80fd95f6-a62e2c965c9e` | `staging5` | Packaged, not installed |
 
 All three passed the full `release.bat beta` gate offline and include Mod Loader 4.1.7. No live checks yet. The preview gates ran with Steam on public by setting `SD_GAME_EXE` to a saved executable for that build.
 
-- **Next on public:** short solo route on a copied save. Check Ctrl+End, a scanned design vehicle and its R min, a crowned road bake with Undo, then tracking.
+- **Owner check on public.** On a copied solo save, confirm B033.37 with Ctrl+End. Park a 24M v39 over a level road with full blade coverage. Check neutral and manual lift with both holds off. Within 15 cm of target, arm S&D and verify a manual raise releases tracking. Stop on unexpected movement or failed release. Design vehicle radius and crowned bake with Undo remain separate checks.
 - **Next on staging4 and staging5:** slip, map, a short road and Undo. Machine switching, tracking, calibration, zero-stake driving and group ownership stay off there.
 - **staging5 port:** restarted from `staging` with offsets matched function by function against the staging4 code. The earlier inactive port stays in branch history at `8f9639a`.
 - The map renders last differed from the approved pictures in 6 of 12 views on this source and need a look before release.
@@ -19,7 +19,7 @@ All three passed the full `release.bat beta` gate offline and include Mod Loader
 
 DT-0500 integrates DT-0499 with DT-0501 from the numbered vehicle worktree. Exact items take priority over numbered copies. Keep the live instance for mount changes. A native servo with the stock digging bucket can provide clearance only. A versioned pack tool cannot claim that exception. The PC7000 limiter requires calibration and a closed bucket door. The offline fleet reader now checks the reviewed grade linkage as well as the generic script.
 
-The next combined owner beta needs the current sources. B033.36 predates the combined changes. Check the automatic seat hint, shared controls, a second delivery, the locked bucket and release after manual input. Verify the live tool and game Hold before each start. Use the [tracking case](CHECKLIST.md#arm-and-release-tracking). Keep travel and crossfall separate from parked checks.
+B033.37 combines the changes above. All three editions passed the private build and verification gates. Only Complete was installed. B033.36 predates the combined changes. The new beta still needs physical controls and in-game verification. Check the automatic seat hint, shared controls, a second delivery and the locked bucket separately. See the [tracking case](CHECKLIST.md#arm-and-release-tracking). Keep travel and crossfall separate from parked checks.
 
 ## Pad tracking and action bindings (1.3.1.0, unreleased)
 
