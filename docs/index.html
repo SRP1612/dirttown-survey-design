@@ -102,7 +102,7 @@ kbd{font:600 13px/1 Inter,sans-serif;background:var(--soil2);border:1px solid va
 .feat.flip .wrap{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
 .feat.flip .txt{order:2}
 .feat.alt{background:var(--soil2)}
-#highlights .wrap + .wrap{margin-top:32px;padding-top:32px;border-top:1px solid var(--line)}
+#highlights .wrap + .wrap,#dig .wrap + .wrap{margin-top:32px;padding-top:32px;border-top:1px solid var(--line)}
 .num{color:var(--clay);font-weight:600;font-size:15px;margin-bottom:8px}
 ul.pts{list-style:none;padding:0;margin:16px 0 0}
 ol.pts{padding-left:1.5em}
@@ -174,7 +174,8 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <p>Use <strong>S&amp;D points</strong> to <a href="#radial">try another route</a> without moving a single stake. This experimental solo mode saves your design in a separate project.</p>
       <p>Happy with the route? Bake it into wooden stakes for Hold Grade. Still tweaking the bends? Try S&amp;D tracking directly on the design.</p>
       <div class="btns">
-        <a class="btn main" href="quick-start.html">Getting Started · Your first road</a>
+        <a class="btn main" href="quick-start.html">Draw your first road</a>
+        <a class="btn" href="https://www.youtube.com/watch?v=nxn1pbhEuHc">▶ Watch the crash course · 3:23</a>
         <a class="btn" href="#bake">Bake a road</a>
         <a class="btn" href="Survey-and-Design-1.4.0.0.pdf" download>Download PDF guide</a>
       </div>
@@ -460,7 +461,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <p>Design lines, posts, vertical transitions and slopes are drawn right in the world (<kbd>Ctrl+F3</kbd>). The compact survey slip (<kbd>Ctrl+Home</kbd>) tells you if the spot under you needs a CUT, a FILL or is ON GRADE.</p>
       <ul class="pts">
         <li><b>Choose the grade control</b>Use Hold Grade for wooden stakes. With <a href="#tracking">experimental solo tracking</a>, check that the slip names your intended road. The game grid can show a different height.</li>
-        <li><b>Read the slip</b>ON controls lift and tilt. LIFT controls elevation only. GUIDE gives manual corrections. Press <kbd>Ctrl+T</kbd> and check OFF before pausing. <a href="GUIDE.html#sd-contour-tracking-ctrlt">Check blade limits</a>.</li>
+        <li><b>Read the slip</b><a href="#grader-scraper">Compare ON and LIFT</a> below. In GUIDE you move the tool yourself. At <a href="images/dozer_tilt_limit.jpg" data-still="K11 on a bank. TILT LIMIT means the blade cannot tilt any farther. One tip is still 0.95 ft high.">TILT LIMIT</a>, turn tracking off and reposition the tracks. Check OFF before pausing.</li>
         <li><b>Cut in <a href="GUIDE.html#deep-cuts-in-steps">passes</a></b>With tracking off, select the road and choose Passes → Plan passes. The cyan grid shows the current target. Map cut/fill and quantities use finished grade.</li>
         <li><b>Dig with a <a href="GUIDE.html#excavator-buckets">bucket limiter</a></b>The stock digging bucket brakes cutting inputs. You can swing outside to dig out a rock and return below grade. At BELOW GRADE, raise the boom manually. Supported fixed buckets can also follow grade. <a href="GUIDE.html#calibrate-a-vehicle-or-attachment">Calibration</a> is optional.</li>
         <li><b>See behind the machine</b>Press <kbd>Ctrl+Shift+F3</kbd> for see-through lines. <kbd>Ctrl+F2</kbd> changes how much detail you see.</li>
@@ -474,6 +475,34 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <figure>
         <img src="images/hero_main.jpg" alt="Dozer on R05 with cut, on grade and fill labels along the road" width="1920" height="1080" loading="lazy">
         <figcaption class="cap">Follow the marks on R05. Point 4 is on grade, but the next point still needs fill.</figcaption>
+      </figure>
+    </div>
+  </div>
+  <div class="wrap" id="grader-scraper">
+    <div class="txt">
+      <div class="num">Experimental · Solo only</div>
+      <h2>What moves when you arm tracking?</h2>
+      <p>Read <strong>S&amp;D Contour Tracking</strong> on the slip. In both passes, <strong>GAME HOLD</strong> says <strong>OFF</strong> while S&amp;D moves the tool.</p>
+      <ul class="pts">
+        <li><b>Grader · ON</b>On the Cat 24M, S&amp;D adjusts blade height and tilt. You steer and can still turn the blade or slide it sideways.</li>
+        <li><b>Scraper · LIFT</b>On the 627F, S&amp;D adjusts bowl height only. Watch both ends of the cutting edge on a slope. Move the bowl up or down by hand to take over.</li>
+      </ul>
+      <p>These machines are works in progress. <a href="GUIDE.html#sd-contour-tracking-ctrlt">Check your model and setup</a> before arming. The tool can move immediately.</p>
+    </div>
+    <div class="shots">
+      <figure class="replay">
+        <video controls muted playsinline preload="none" poster="media/grader-on.jpg" width="1260" height="384" aria-label="Cat 24M grader with S&amp;D tracking ON" aria-describedby="grader-film">
+          <source src="media/grader-on.mp4" type="video/mp4">
+          <a href="media/grader-on.mp4">Watch the grader pass</a>
+        </video>
+        <figcaption class="cap" id="grader-film">Cat 24M · The slip shows ON with R01 set to <a href="GUIDE.html#rough-and-finished">Finished</a>. <a href="media/grader-on.jpg" data-still="Cat 24M on R01, Finished. ON controls blade height and tilt while GAME HOLD is OFF.">Enlarge the grader slip</a>.</figcaption>
+      </figure>
+      <figure class="replay">
+        <video controls muted playsinline preload="none" poster="media/scraper-lift.jpg" width="1260" height="414" aria-label="627F scraper returning to manual control" aria-describedby="scraper-film">
+          <source src="media/scraper-lift.mp4" type="video/mp4">
+          <a href="media/scraper-lift.mp4">Watch the scraper pass</a>
+        </video>
+        <figcaption class="cap" id="scraper-film">627F · A separate pass on R01 in Rough. Watch LIFT change to OFF as the driver takes over. <a href="media/scraper-lift.jpg" data-still="627F on R01, Rough. LIFT controls bowl height only. GAME HOLD is OFF.">Enlarge the scraper slip</a>.</figcaption>
       </figure>
     </div>
   </div>

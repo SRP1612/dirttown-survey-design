@@ -1862,6 +1862,12 @@ After a switch, the chase camera reaches a nearby machine in about 0.3 seconds a
 | Cat 24M, MG140, DRM 140H | Blade height and cross slope | Driving, steering, articulation, wheel lean, circle rotation, sideshift and blade pitch |
 | 627F, Cat 657 | Bowl height | Driving, steering, apron and ejector. The bowl cannot tilt on its own. |
 
+**Read the tracking row.** Find **S&D Contour Tracking** on the slip. **GAME HOLD** can say **OFF** while S&D is moving the tool. Check **TARGET** for the road and **ROAD STAGE** for the [surface you chose](#rough-and-finished).
+
+[![Cat 24M on R01, Finished. ON means S&D controls blade height and tilt. You steer.](media/grader-on.jpg)](media/grader-on.mp4)
+
+[![627F on R01, Rough. LIFT controls bowl height only. Moving the bowl by hand changes LIFT to OFF.](media/scraper-lift.jpg)](media/scraper-lift.mp4)
+
 **Two sticks on the 24M.** With tracking off, open **Ctrl+F5**. Check for a shared input before driving. For combined blade control, use left Y for travel, left X for steering, right Y for moldboard height and right X for cross slope. Clear the separate left and right moldboard lifts from both stick slots. An inverted axis still counts as the same input. Reopen the panel after saving the game bindings.
 
 **First pass.** Select an S&D point on a wide, flat pad, turn game Hold Grade off and position the entire cutting edge over the pad. Raise the blade first if there is anything under it. Park, close the panel and press **Ctrl+T**. The blade moves to grade from any height as soon as you arm it. Moving the blade height or tilt by hand, or the bowl height on a scraper, releases tracking. The controls you keep do not. If the cut is too deep, tracking stays on and the slip suggests a shallower pass. If a parked grader stays high, S&D tries easing the blade up slightly. Watch the front wheels and release tracking if they start to lift. Drive ahead and the cut resumes.
@@ -1880,7 +1886,7 @@ To select a nearby point and toggle tracking from the cab, [bind two joystick or
 |---|---|
 | **READY** | Armed and waiting for machine updates. On an excavator, check the limiter and clearance rows below. |
 | **ON** | Automatic lift and tilt, as on the stock dozer. Leave tilt control on automatic. |
-| **LIFT** | S&D holds elevation. You control tilt. |
+| **LIFT** | S&D controls height only. Use manual tilt if fitted. On a scraper, watch both ends of the lip because the bowl cannot tilt independently. |
 | **HOLD GRADE** | Stock dozer with both controls on. The game's Hold Grade is moving the blade and S&D is waiting for the road. |
 | **GUIDE** | Move the tool yourself. **Manual** gives the height correction. Use this reading when a vehicle mod or attachment lacks automatic control. |
 | **WAIT 5.0 s** | Automatic blade control is idle. Steer back over the same local stretch. The centre and both tips must regain stable coverage before the countdown ends. Change the wait from 5 to 60 seconds with **Coverage wait** in **Settings > Tracking & Bucket Limiter**. Tracking resumes by itself, so choose a short wait if people work nearby. At a tight switchback, a tip over the neighbouring leg can trigger this wait. |
@@ -1892,7 +1898,9 @@ To select a nearby point and toggle tracking from the cab, [bind two joystick or
 
 **When the blade is all the way down.** A dozer blade reaches only a limited depth below the tracks, with S&D or with game Hold Grade. If the slip says **Blade is all the way down**, leave tracking on and drive ahead. The tracks follow the blade into the cut and it works down to grade over the next few metres. If it says **Blade still high at full down**, S&D has been asking the blade to lower fully without getting closer to grade. Tracking stays on. Disarm with **Ctrl+T** and try a shallower pass before returning to finished grade.
 
-**On a bank**, check the tool position as well as the road width. In **ON**, you still control dozer blade angle and pitch. If the tool reaches its travel limit, turn tracking off, reposition and try a shallower pass.
+**On a bank**, check how the tracks sit across the slope. In **ON**, you still control dozer blade angle and pitch. If the blade reaches **TILT LIMIT**, turn tracking off, reposition the tracks and try a shallower pass.
+
+![The K11 has reached TILT LIMIT on a bank. BLADE HIGH shows that one tip is still 0.95 ft above the target.](images/dozer_tilt_limit.jpg)
 
 #### Hold Grade and S&D tracking together
 
