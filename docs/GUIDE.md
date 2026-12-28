@@ -31,7 +31,9 @@
 
 ### What you need
 
-Dirt Town **0.2.0** · build `8bc760ee0dcf` (Steam 27535554). Pick **one edition**. Same tools in all three.
+For Dirt Town **0.2.0** on the default Steam branch (27535554, build `8bc760ee0dcf`), choose a base download. Pick **one edition**.
+
+**On a Steam beta branch?** Choose **staging4** for 27634278 or **staging5** for 27700264. The ZIP name must match both the branch and the number. Use Mod Loader 4.1.7 with the staging plugin. Back up your save and S&D data before switching branches. This guide shows the base game. On staging, watch the stock dozer blade yourself because its full-down message is only available on the base build.
 
 - **Standalone** — For S&D alone or with Steam Workshop mods.
 - **Complete** — Adds Dirt Town Mod Loader 4.1.7 for mods that need it. Also supports Workshop.

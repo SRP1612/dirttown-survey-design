@@ -219,7 +219,7 @@ B019 and later include [Ground change beyond tolerance](TESTING.md#private-beta-
 | Scope | Verified state |
 | --- | --- |
 | Public | 1.3.0.0. [Nexus](https://www.nexusmods.com/dirttown/mods/397?tab=files) Standalone 2099 and Complete 2101 are main files. Plugin 2102, Tools 2103 and the Simplified Chinese guide 2104 are optional. Staging4 B033.6 (2097, 2098, 2100) stays separate. |
-| Candidate | 1.4.0.0 Express on main for public Dirt Town 27535554. See [release review](signoff/1.4.0.0.md). Local preparation only. Publication and Discord remain pending. |
+| Candidate | 1.4.0.0 Express on main for public Dirt Town 27535554, with [separate staging4 and staging5 downloads](releases/1.4.0.0-staging.md). See [release review](signoff/1.4.0.0.md). Local preparation only. Publication and Discord remain pending. |
 | Source | Last public tag `v1.3.0.0` points to `59d209f`. The published site includes the later GIF at `67e4ef4`. Preserve the live Nexus header and main image. |
 | Steam | Owner beta B033.42 Complete remains installed. The latest recorded review is above. Express skips a new gameplay cycle. Keep the [open cases](TESTING.md#release-1400-check) separate from package checks. |
 
