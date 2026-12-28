@@ -6,6 +6,7 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 
 ## 1.3.1.0 (2026-12-25)
 
+- **Mod Loader 4.1.7 in Complete.** The F10 menu includes veilednet's fixes through 4.1.7. If an older loader left F10 off by default, it turns on once. Turn it off again and it stays off. The plugin also works with a separate Mod Loader 4.1.7.
 - Assign the same action to multiple controllers. Each device has its own button and Clear control. Long device labels wrap in the bindings table.
 - Right-click a road between points to inspect the segment, whole road or profile. Properties groups linked point settings under Point, Segment, Road and Transitions.
 - Recently cleared shows the source save, how many roads the last clear kept and what returns as Finished.

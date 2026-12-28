@@ -175,7 +175,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 [`complete.spawner`](checklist/controls.toml) · [S&D Complete](../docs/GUIDE.md#sd-complete) · [complete_host](../mod/tests/complete_host.py), [manual_install](../mod/tests/manual_install.py)
 
 - **Try** On a disposable Complete install with fresh loader settings and a second trusted plugin, open F10 in solo play and close without ordering. Check Ctrl+M and the other plugin. Quit, set spawner = false in mod_configs/mod_loader.ini, restart and repeat. Restore the settings.
-- **Expect** The loader reports 4.1.1. Only the first run opens the machine menu. Neither run places an order. The map and the other plugin work on both runs.
+- **Expect** The loader reports 4.1.7. Only the first run opens the machine menu. Neither run places an order. The map and the other plugin work on both runs.
 - **UI and guide capture** Capture the loader version, the machine menu and the F10 menu off message after restart.
 
 ## Curve

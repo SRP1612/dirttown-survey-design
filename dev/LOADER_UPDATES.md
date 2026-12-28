@@ -6,13 +6,18 @@ The full SHA-256 lives in [the offline smoke test](../mod/tests/standalone_smoke
 
 ## What changed on this build
 
-[Complete](../mod/complete/prepare.py) pins veilednet's [Dirt Town Mod Loader 4.1.1](https://github.com/veilednet/DirtTownModLoader/tree/dbbd011960a63fce36ac0310672165aa3a3b04f2).
+[Complete](../mod/complete/prepare.py) pins veilednet's [Dirt Town Mod Loader 4.1.7](https://github.com/veilednet/DirtTownModLoader/tree/f60fa7cb5d05145b75dde9f7ba62a5d00a8ec115).
 It replaces [Community Loader 4.0.8](https://github.com/Fabinext/DirtTownCommunityLoader/tree/26a1d6b7f5e400e5b7af107b31ede269aa162164)
 in development builds after B004. Both use the same tick and HUD calls, mouse
 compare, R14 site register and position slot 30 for the public build. Upstream
 now handles counted lists, the main menu notice and the F10 delivery rules.
 F10 defaults to on and an existing opt-out still applies. The on-foot yaw
 fallback remains at +0x1190. The render camera still takes priority.
+
+Loader 4.1.7 supports the public build, staging4 27634278 and staging5 27700264
+in one source, so `main`, `staging` and `staging5` share this pin. On an
+`mod_loader.ini` that still has the old default comment with `spawner = false`,
+it turns F10 on once. A later opt-out stays.
 
 The [integration patch](../mod/complete/loader.patch) now covers built-in
 discovery, settings, startup, identity and linking. Build-specific game support

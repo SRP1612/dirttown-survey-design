@@ -8794,7 +8794,7 @@ static bool BakeError(const std::string& name, const std::string& why, const std
     g_map.bakeError=name+"  "+why+hint;
     g_map.bakeNameBytes=name.size()+2;
     const std::string detail = "Bake " + name + ": " + why + hint;
-    // Loader 4.1.1 renders API toasts through its 96-byte HUD buffer.
+    // Loader 4.1.7 renders API toasts through its 96-byte HUD buffer.
     if (!g_mapOpen) ml->Toast(mapview::BakeNotice(name,detail,hint,96).c_str());
     KeepNotice(mapview::BakeNotice(name,detail,hint,sizeof g_hud.msg).c_str());
     ml->Log(MOD,"%s",detail.c_str());

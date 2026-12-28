@@ -33,7 +33,7 @@
 Dirt Town **0.2.0** · build `8bc760ee0dcf` (Steam 27535554). Pick **one edition**. Same tools in all three.
 
 - **Standalone** — For S&D alone or with Steam Workshop mods.
-- **Complete** — Adds Dirt Town Mod Loader 4.1.1 for mods that need it. Also supports Workshop.
+- **Complete** — Adds Dirt Town Mod Loader 4.1.7 for mods that need it. Also supports Workshop.
 - **[Plugin only](#regular-plugin)** — Keep your existing compatible loader. Skip the DLL steps below.
 
 ### Install steps
@@ -2782,9 +2782,9 @@ If **Ctrl+M** does nothing, check your edition below, then see [Troubleshooting 
 
 #### S&D Complete
 
-[Install Complete](#install-steps) with its built-in [Dirt Town Mod Loader 4.1.1](https://github.com/veilednet/DirtTownModLoader/tree/dbbd011960a63fce36ac0310672165aa3a3b04f2). To check startup, look in `mods\modloader.log` for `starting built-in survey_design` and `ready: frame 1, ground yes`.
+[Install Complete](#install-steps) with its built-in [Dirt Town Mod Loader 4.1.7](https://github.com/veilednet/DirtTownModLoader/tree/f60fa7cb5d05145b75dde9f7ba62a5d00a8ec115). To check startup, look in `mods\modloader.log` for `starting built-in survey_design` and `ready: frame 1, ground yes`.
 
-**F10 machine menu.** Mod Loader 4.1.1 turns it on for new installs. If the main menu says **F10 menu off**, close Dirt Town, set `spawner = true` in `mod_configs\mod_loader.ini` and restart. Set it to `false` to keep the menu off. If you changed `spawner menu`, use that key instead of F10.
+**F10 machine menu.** Mod Loader 4.1.7 turns it on for new installs. If the main menu says **F10 menu off**, close Dirt Town, set `spawner = true` in `mod_configs\mod_loader.ini` and restart. Set it to `false` to keep the menu off. If you changed `spawner menu`, use that key instead of F10.
 
 **Updates and removal.** For full loader removal, first follow the cleanup steps in `README.txt`. Close the game and move Complete's `version.dll` out of the game folder. This removes S&D and its loader together. Other plugins need a compatible loader.
 
