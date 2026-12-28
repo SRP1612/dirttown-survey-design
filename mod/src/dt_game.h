@@ -38,8 +38,8 @@ struct Build {
 };
 inline constexpr Build kPublic{"8bc760ee0dcf", 34397464, 0xD19D00, "c5e057db448b81202c0000", 0x1BE02F0, 0x1190,
                                0x15760, 0x15B5C, 0x15C14, 0x15690};
-// Steam staging4 27634278, Mod Loader 4.1.4 k778e. The site owns a separate stake object.
-inline constexpr Build kStaging4{"778e4f870e24", 33650456, 0xCA5D30, "c5d857e4448b81a8110000c5fa1099f4", 0x1B77690, 0x1190,
+// Steam staging4 27634278. The site owns a separate stake object.
+inline constexpr Build kStaging{"778e4f870e24", 33650456, 0xCA5D30, "c5d857e4448b81a8110000c5fa1099f4", 0x1B77690, 0x1190,
                                 0x11870, 0x11A84, 0x11B34, 0x117A0};
 using GroundFn = float (*)(uintptr_t site, float x, float z);   // kit_bring.cpp:367
 using RotFn = float* (*)(float* out, uintptr_t m);              // kit_bring.cpp:57: out = quaternion (x, y, z, w)
@@ -76,7 +76,7 @@ template <class T> inline bool Rd(uintptr_t a, T* v) {
 inline uint64_t MachineCount(uintptr_t s) {
     uintptr_t b = 0, e = 0;
     if (!s || !g_b || !Rd(s + g_b->mach, &b) || !Rd(s + g_b->mach + 8, &e) || !b) return 0;
-    const uint64_t count = (g_b == &kPublic || g_b == &kStaging4) ? e : (e >= b ? (e-b)/8 : 0);
+    const uint64_t count = (g_b == &kPublic || g_b == &kStaging) ? e : (e >= b ? (e-b)/8 : 0);
     return count > 4096 ? 0 : count;
 }
 inline uintptr_t MachineAt(uintptr_t s, int64_t n) {
@@ -218,8 +218,8 @@ inline bool DtGameInit(const MLApi* ml, const char* mod) {
     wchar_t exe[MAX_PATH] = L""; GetModuleFileNameW(nullptr, exe, MAX_PATH);
     WIN32_FILE_ATTRIBUTE_DATA fa{}; uint64_t size = 0;
     if (GetFileAttributesExW(exe, GetFileExInfoStandard, &fa)) size = ((uint64_t)fa.nFileSizeHigh << 32) | fa.nFileSizeLow;
-    if (g_ib && !strcmp(id, kStaging4.id) && size == kStaging4.size &&
-        Is(0x1D61879, "37373865346638373065323400302e322e3000")) g_b = &kStaging4;
+    if (g_ib && !strcmp(id, kStaging.id) && size == kStaging.size &&
+        Is(0x1D61879, "37373865346638373065323400302e322e3000")) g_b = &kStaging;
     if (!g_b || !g_ib) {
         ml->Log(g_mod, "dt_game: game %s (%llu bytes) is unsupported. Requires staging4 27634278 (778e4f870e24). S&D inactive", *id ? id : "(no id)", (unsigned long long)size);
         return false;
@@ -248,8 +248,8 @@ inline int DtFirstAutosaveSeconds(uintptr_t site) {
     using namespace dtg;
     float minutes, hz;
     int tick;
-    if (!site || !g_autosaveHz || !Rd(g_autosaveHz, &hz) || !Rd(site + (g_b == &kStaging4 ? 0x1214 : 0x2C94), &minutes) ||
-        !Rd(site + (g_b == &kStaging4 ? 0x12C04 : 0x174BC), &tick) || tick < 0 || !(hz >= 1 && hz <= 1000) ||
+    if (!site || !g_autosaveHz || !Rd(g_autosaveHz, &hz) || !Rd(site + (g_b == &kStaging ? 0x1214 : 0x2C94), &minutes) ||
+        !Rd(site + (g_b == &kStaging ? 0x12C04 : 0x174BC), &tick) || tick < 0 || !(hz >= 1 && hz <= 1000) ||
         !(minutes > 0 && minutes <= 1440)) return 0;
     const int due = std::max(1L, std::lround(minutes * 60.f * hz));
     return tick < due ? int(std::ceil((due - tick) / double(hz))) : 0;

@@ -78,7 +78,7 @@ inline bool Init(const MLApi* ml, const char* mod) {
 // The public stick interaction checks the belt tool (1 = sticks) before
 // accessing the area list. Verify both instructions before reading this field.
 inline bool GradeSticks(uintptr_t site, bool fallback) {
-    const bool known = dtg::g_b == &dtg::kStaging4 &&
+    const bool known = dtg::g_b == &dtg::kStaging &&
         dtg::Is(0x1174915, "83bb7008000001") && dtg::Is(0x1174922, "488b8350090000");
     int tool = -1;
     return known && site && dtg::Rd(site + 0x870, &tool) && tool >= 0 && tool <= 9 ? tool == 1 : fallback;
@@ -92,7 +92,7 @@ inline uintptr_t CurrentAreas() {
     return frameSite && dtg::Rd(frameSite + 0x950, &p) && p >= 65536 && !(p & 7) ? p : 0;
 }
 inline uintptr_t SiteFor(uintptr_t areas) {
-    if (dtg::g_b != &dtg::kStaging4) return areas - dtg::g_areasOff;
+    if (dtg::g_b != &dtg::kStaging) return areas - dtg::g_areasOff;
     return areas && areas == CurrentAreas() ? frameSite : 0;
 }
 
@@ -121,7 +121,7 @@ inline bool Read(uintptr_t areas, Probe* p) {
         uintptr_t v[8];
         for (int k = 0; k < 4 && ok; k++) ok = Rd(c + k * 0x18, &v[2 * k]) && Rd(c + k * 0x18 + 8, &v[2 * k + 1]);
         if (!ok) break;
-        auto n = [&](int k, size_t sz) { if (dtg::g_b == &dtg::kPublic || dtg::g_b == &dtg::kStaging4) return v[2*k+1]; return v[2 * k + 1] >= v[2 * k] ? (v[2 * k + 1] - v[2 * k]) / sz : SIZE_MAX; };
+        auto n = [&](int k, size_t sz) { if (dtg::g_b == &dtg::kPublic || dtg::g_b == &dtg::kStaging) return v[2*k+1]; return v[2 * k + 1] >= v[2 * k] ? (v[2 * k + 1] - v[2 * k]) / sz : SIZE_MAX; };
         q.tris[a] = n(0, 12); q.nbrs[a] = n(1, 12); q.loop[a] = n(2, 8); q.order[a] = n(3, 4);
     }
     q.valid = ok;
@@ -133,7 +133,7 @@ inline bool Read(uintptr_t areas, Probe* p) {
 // stale g would let the game free or grow memory that is not its vectors
 inline bool Sane(uintptr_t areas) {
     float step = 0;
-    return areas && (dtg::g_b != &dtg::kStaging4 || SiteFor(areas)) && dtg::Rd(areas + 0x42C, &step) && std::fabs(step - 0.02f) < 1e-4f;
+    return areas && (dtg::g_b != &dtg::kStaging || SiteFor(areas)) && dtg::Rd(areas + 0x42C, &step) && std::fabs(step - 0.02f) < 1e-4f;
 }
 
 // T2: the game's design height of an area at (x, z)
@@ -161,7 +161,7 @@ inline bool Share(uintptr_t areas, int area) {
     if (!g_share || area < 0 || area > 7 || !Sane(areas)) return false;
     const uintptr_t g = SiteFor(areas);
     uint8_t session = 0, ready = 0, host = 0;
-    if (dtg::g_b == &dtg::kStaging4) {
+    if (dtg::g_b == &dtg::kStaging) {
         if (!g || !dtg::Rd(g + 0x121E0, &session) || !dtg::Rd(areas + 0x40C, &ready) ||
             !dtg::Rd(g + 0x11A60, &host) || session != 1 || ready != 1 || host != 1) return false;
         __try { *(uint8_t*)(areas + 0x429) |= uint8_t(1u << area); }

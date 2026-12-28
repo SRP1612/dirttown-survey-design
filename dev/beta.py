@@ -149,7 +149,7 @@ Extract the ZIP to Downloads. Copy only version.dll next to dirttown.exe.
 Never overwrite it. See README.txt for updates.
 
 Plugin only
-With Dirt Town Mod Loader 4.1.4, put the unopened plugin ZIP in mods.
+With Dirt Town Mod Loader 4.1.7, put the unopened plugin ZIP in mods.
 
 Illustrated guide online
 https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.md

@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
     mods = root / "mods"
     mods.mkdir()
     size = (root / "host.exe").stat().st_size
-    (mods / "modloader_notices.txt").write_text(f"build:{size}:778e4f870e24|Survey and Design\nnewer|future@4.1.5\n")
+    (mods / "modloader_notices.txt").write_text(f"build:{size}:778e4f870e24|Survey and Design\nnewer|future@4.1.8\n")
     configs = root / "mod_configs"
 
     def launch():
@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
 
     def check(recorder="off"):
         log = launch()
-        assert "Survey and Design Complete" in log and "Dirt Town Mod Loader 4.1.4" in log and "veilednet" in log, log
+        assert "Survey and Design Complete" in log and "Dirt Town Mod Loader 4.1.7" in log and "veilednet" in log, log
         assert "game: Dirt Town 0.2.0 778e4f870e24" in log and "survey_design.ini" in log, log
         assert "spawner off" in log and "spawner = false" in loader_ini.read_text() and "0 native plugins" in log, log
         assert "Unsupported build" in log and "starting built-in" not in log, log
@@ -67,12 +67,12 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
         z.writestr("mods/survey_design/survey_design.dll", "dummy")
     dependent = mods / "dependent"
     dependent.mkdir()
-    (dependent / "mod.toml").write_text('name="Dependent"\nloader="4.1.4"\nrequires=["survey_design"]\n')
+    (dependent / "mod.toml").write_text('name="Dependent"\nloader="4.1.7"\nrequires=["survey_design"]\n')
     future = mods / "future"
     future.mkdir()
-    (future / "mod.toml").write_text('name="Future"\nloader="4.1.5"\n')
+    (future / "mod.toml").write_text('name="Future"\nloader="4.1.8"\n')
     log = check()
-    assert "skip future: needs loader 4.1.5" in log and "ready future" not in log, log
+    assert "skip future: needs loader 4.1.8" in log and "ready future" not in log, log
     assert "Survey and Design is built into Complete" in log and "ready dependent" in log, log
     (mods / "extra.zip").unlink()
     renamed = mods / "renamed"
@@ -80,4 +80,4 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
     (renamed / "survey_design.dll").write_bytes(b"dummy")
     (renamed / "mod.toml").write_text('name="Duplicate"')
     assert "Survey and Design is built into Complete" in check()
-    print("PASS first launch, embedded settings, duplicate suppression, dependencies, 4.1.4 version gate, F10 default and opt-out and game build guard")
+    print("PASS first launch, embedded settings, duplicate suppression, dependencies, 4.1.7 version gate, F10 default and opt-out and game build guard")

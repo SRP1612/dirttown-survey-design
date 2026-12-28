@@ -205,7 +205,7 @@ int wmain(int argc, wchar_t** argv) {
     }
     // Staging4 runs against a read-only copy of the real Steam image. Never
     // call its code. Use synthetic site and stake objects for the data paths.
-    if (dtg::g_b == &dtg::kStaging4) {
+    if (dtg::g_b == &dtg::kStaging) {
         CHECK(dtg::g_gameCam && dtg::g_autosaveHz && dtg::g_grid && dtg::g_ground && dtg::g_rot);
         CHECK(gfn::g_ok && gfn::g_edit && gfn::g_share);
         CHECK(!vehicle_switch::Supported() && !trial::Supported() && !grade_vehicle::MountLayout());

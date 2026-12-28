@@ -39,7 +39,7 @@
 4. Copy **only `version.dll`** from the extracted folder next to `dirttown.exe`. Leave the ZIP and folder in Downloads.
 5. Load a site and press **Ctrl+M** to open the map.
 
-**Downloaded the [plugin only](docs/GUIDE.md#regular-plugin)?** With Dirt Town Mod Loader 4.1.4, put the **unopened plugin ZIP** in the game's `mods` folder. Skip this if you chose Standalone or Complete.
+**Downloaded the [plugin only](docs/GUIDE.md#regular-plugin)?** With Dirt Town Mod Loader 4.1.7, put the **unopened plugin ZIP** in the game's `mods` folder. Skip this if you chose Standalone or Complete.
 
 Requires Dirt Town 0.2.0 staging4 build `778e4f870e24` (Steam 27634278) only. [Civil 3D tools](tools/README.md) are optional.
 
@@ -119,7 +119,7 @@ Omit `--html-only` to rebuild the release PDF too.
 
 ## Credits
 
-Complete builds S&D into [Dirt Town Mod Loader 4.1.4](https://github.com/veilednet/DirtTownModLoader/tree/755ca042192628cfa3fc0e950d277897b008bcd5) by veilednet (MIT licence). The download includes the original licence notices. Thank you to veilednet for the loader, SDK and F10 spawner.
+Complete builds S&D into [Dirt Town Mod Loader 4.1.7](https://github.com/veilednet/DirtTownModLoader/tree/f60fa7cb5d05145b75dde9f7ba62a5d00a8ec115) by veilednet (MIT licence). The download includes the original licence notices. Thank you to veilednet for the loader, SDK and F10 spawner.
 `mod\src\dt_game.h` reuses its ground-height and camera lookups. The standalone runtime adapts the event, input, settings, player, ImGui and Windows forwarding code from [v4.0.6](https://github.com/veilednet/DirtTownModLoader/tree/54050090540446b4ae940fe5c09e8b56c46ae1fd). It does not scan for plugins or include the loader's spawner or script extensions. The same source supplies the SDK, Dear ImGui 1.92.9 docking and Visual Studio setup helper.
 
 ## Licence

@@ -1990,7 +1990,7 @@ struct Area { uint32_t mode, next; uintptr_t b, e, c; };
 // The signed public build stores element counts, not end pointers. Convert
 // only our copy, keeping the rest of the editing code in byte ranges.
 static bool AreaRules(Area& a) {
-    if (dtg::g_b == &dtg::kPublic || dtg::g_b == &dtg::kStaging4) {
+    if (dtg::g_b == &dtg::kPublic || dtg::g_b == &dtg::kStaging) {
         if (a.e > a.c || a.c > 1000000 || (!a.b && a.c) || a.b > UINTPTR_MAX - a.c*24) return false;
         a.e = a.b + a.e*24;
         a.c = a.b + a.c*24;
@@ -2013,7 +2013,7 @@ static bool Readable(uintptr_t p, size_t n) {
     return true;
 }
 static bool AreasAt(uintptr_t p, Area* out, bool allowEmpty = false) {   // the 8 blocks at p, and every stick in them, pass the rules
-    if (dtg::g_b == &dtg::kStaging4 && !gfn::Sane(p)) return false;
+    if (dtg::g_b == &dtg::kStaging && !gfn::Sane(p)) return false;
     for (int i = 0; i < 8; i++) out[i] = Area{};
     __try {
         size_t sticks = 0;
@@ -2034,7 +2034,7 @@ static bool CopySticks(const Area& a, stake::Stick* dst) {
 // Search live game frames in short slices. Retain the verified address across
 // view changes, and forget it when the site/save context resets.
 static __declspec(noinline) bool ReadLiveAreas(Area (&areas)[8], uintptr_t callerStack) {
-    if (dtg::g_b == &dtg::kStaging4) {
+    if (dtg::g_b == &dtg::kStaging) {
         const auto p = gfn::CurrentAreas();
         g_areas = p && AreasAt(p, areas, true) ? p : 0;
         return g_areas != 0;
@@ -2235,7 +2235,7 @@ static bool PokeMark(int area, stake::Stick* s, float mark, int32_t steps) {
         value.mark = mark;
         return guest_edit::planning->Write(area,s,value);
     }
-    if (dtg::g_b == &dtg::kStaging4 && !gfn::Sane(g_areas)) return false;
+    if (dtg::g_b == &dtg::kStaging && !gfn::Sane(g_areas)) return false;
     if (!WriteMark(s, mark, steps)) return false;
     gfn::Share(g_areas, area);
     return true;
@@ -2249,7 +2249,7 @@ static bool WriteStick(stake::Stick* s, const stake::Stick& v) {   // place and 
 }
 static bool PokeStick(int area, stake::Stick* s, const stake::Stick& v) {
     if (guest_edit::planning) return guest_edit::planning->Write(area,s,v);
-    if (dtg::g_b == &dtg::kStaging4 && !gfn::Sane(g_areas)) return false;
+    if (dtg::g_b == &dtg::kStaging && !gfn::Sane(g_areas)) return false;
     if (!WriteStick(s, v)) return false;
     gfn::Share(g_areas, area);
     return true;

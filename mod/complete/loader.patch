@@ -96,8 +96,8 @@
  #include <winver.h>
 +#include "survey_version.h"
  VS_VERSION_INFO VERSIONINFO
- FILEVERSION 4,1,4,0
--PRODUCTVERSION 4,1,4,0
+ FILEVERSION 4,1,7,0
+-PRODUCTVERSION 4,1,7,0
 +PRODUCTVERSION SD_PRODUCT_VERSION
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0
@@ -106,9 +106,9 @@
              VALUE "CompanyName", "veilednet"
 -            VALUE "FileDescription", "Dirt Town Mod Loader"
 +            VALUE "FileDescription", "Survey and Design Complete with Dirt Town Mod Loader"
-             VALUE "FileVersion", "4.1.4"
+             VALUE "FileVersion", "4.1.7"
 -            VALUE "ProductName", "Dirt Town Mod Loader"
--            VALUE "ProductVersion", "4.1.4"
+-            VALUE "ProductVersion", "4.1.7"
 +            VALUE "ProductName", "Survey and Design Complete"
 +            VALUE "ProductVersion", SD_VERSION
              VALUE "OriginalFilename", "version.dll"

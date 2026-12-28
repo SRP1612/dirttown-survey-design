@@ -1990,7 +1990,7 @@ static int TestNativeUndoSafety() {
     auto move = [&] { return MoveStick(0,1,10,10,NAN,2) && refresh(); };
     {   // Steam staging4. The site and the counted stake lists are separate allocations.
         std::vector<uint64_t> site(0x13000/8);
-        auto previousBuild = std::exchange(dtg::g_b, &dtg::kStaging4);
+        auto previousBuild = std::exchange(dtg::g_b, &dtg::kStaging);
         auto previousSite = std::exchange(gfn::frameSite, uintptr_t(site.data()));
         site[0x950/8] = uintptr_t(areas);
         for (int i=0; i<8; ++i) areas[i] = {1,1,0,0,0};

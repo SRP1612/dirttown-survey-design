@@ -305,7 +305,7 @@ inline bool Confirm(uintptr_t machine,const Edge& edge) {
 } // namespace scraper_lip
 
 inline bool Pose(uintptr_t machine, Edge* edge, Edge* raw=nullptr) {
-    if (dtg::g_b == &dtg::kStaging4) return false; // Edge accessor unverified on this build.
+    if (dtg::g_b == &dtg::kStaging) return false; // Edge accessor unverified on this build.
     using Accessor = bool (*)(uintptr_t, Edge*);
     uintptr_t table = 0;
     Accessor get = nullptr;
@@ -327,7 +327,7 @@ inline bool Supported() {
         dtg::Is(0x11BE899, "488d87f0050000") && dtg::Is(0x11BE8AC, "e80fccb6ff");
 }
 inline bool SiteReady(uintptr_t site, bool allowStakes) {
-    if (dtg::g_b == &dtg::kStaging4) return false;
+    if (dtg::g_b == &dtg::kStaging) return false;
     float step = 0;
     if (!site || !dtg::Rd(site + dtg::g_areasOff + 0x42C, &step) || !(std::abs(step - .02f) < 1e-5f)) return false;
     for (int i = 0; i < 8; ++i) {
