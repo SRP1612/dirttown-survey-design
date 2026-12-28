@@ -131,6 +131,9 @@ static string Read(const string& path) {
 static string Resolve(const std::vector<string>& dirs,const string& id,string& definition) {
     return vehicle_presets::Resolve(dirs,id,definition,Read);
 }
+static string ResolveCopy(const std::vector<string>& dirs,string& id,string& definition) {
+    return vehicle_presets::ResolveCopy(dirs,id,definition,Read);
+}
 static void Load() {
     auto& m=ui.model;
     ui.source.clear();
@@ -187,7 +190,8 @@ static void RefreshBlade() {
     }
 }
 static bool NeedsPrompt() {
-    return ui.source.empty() && (!ui.automatic || (ui.model.revision!="stock" && ui.width));
+    // A matching automatic driver already works without a saved calibration.
+    return ui.source.empty() && !ui.automatic;
 }
 // An explicit seat choice may enable braking only. Never synthesize a grade
 // controller or give a local file the ability to name an input to write.
@@ -264,7 +268,7 @@ static void Enter() {
     ui.dirs.erase(std::unique(ui.dirs.begin(),ui.dirs.end()),ui.dirs.end());
     string def;
     m.id=Id(ui.name);
-    m.revision=Resolve(ui.dirs,m.id,def);
+    m.revision=ResolveCopy(ui.dirs,m.id,def);
     if (m.revision.empty() && ui.name.starts_with("delivered_")) {
         ui.notice="Waiting for the loaded vehicle definition.";
         ui.retryAt=GetTickCount64()+5000;
@@ -368,22 +372,20 @@ static bool ServoCarrier() {
 // Keep the instance name for the mount check. A versioned pack tool is never
 // the game's bucket, and this match must never authorize a hydraulic driver.
 static bool ServoBucket(string_view id) {
-    if (!ServoCarrier()) return false;
-    if (id=="excavator_bucket") return true;
-    constexpr string_view prefix="excavator_bucket_";
-    if (!id.starts_with(prefix)) return false;
-    const auto suffix=id.substr(prefix.size());
-    return !suffix.empty() && suffix.size()<=3 && suffix.front()!='0' && suffix!="1" &&
-        suffix.find_first_not_of("0123456789")==suffix.npos;
+    return ServoCarrier() && (id=="excavator_bucket" || grade_profile::CopyOf(id)=="excavator_bucket");
 }
 static bool StockBucketPair(const string& id) {
     return ui.model.revision=="stock" && ui.model.id=="excavator" && id=="excavator_bucket";
+}
+// A second bucket on the site is "excavator_bucket_2". ReadMount still checks its live interface.
+static bool StockBucketName(const string& id) {
+    return StockBucketPair(id) || StockBucketPair(string(grade_profile::CopyOf(id)));
 }
 static bool ReadMount(uintptr_t& tool,char (&name)[224]) {
     return ui.machine==g_machine && grade_vehicle::MountLayout() &&
         grade_vehicle::Mounted(g_site,g_machine,tool) && (!tool || ui.model.pinned) &&
         (!tool || (ml->MachineName && ml->MachineName(tool,name,sizeof name) && SimpleName(name) &&
-            (!StockBucketPair(Id(name)) || contour::SameBucket(g_machine,tool))));
+            (!StockBucketName(Id(name)) || contour::SameBucket(g_machine,tool))));
 }
 // The same answer as CheckMount, leaving the calibration untouched. For exports.
 static bool MountMatches() {
@@ -426,18 +428,20 @@ static bool CheckMount() {
     ClearTool();
     string key=id;
     if (tool) {
-        string definition;
-        auto version=Resolve(ui.dirs,id,definition);
-        // Stock braking requires a verified bucket interface. Native servo carriers
-        // expose the edge for manual guidance only. Other delivered tools need a pack.
+        string definition, item=id;
+        auto version=ResolveCopy(ui.dirs,item,definition);
+        if (version.empty() && StockBucketName(id)) item="excavator_bucket";
+        key=item;
+        // The game also prefixes its own digging bucket on delivery. ReadMount
+        // verified its live interface. A native servo can only read guidance from the unversioned digging bucket.
         if (version=="ambiguous" || version=="missing" ||
-            (version.empty() && string_view(name).starts_with("delivered_") && !StockBucketPair(id) &&
+            (version.empty() && string_view(name).starts_with("delivered_") && !StockBucketPair(item) &&
                 !ServoBucket(id))) {
             ui.notice="Cannot identify this attachment.";return false;
         }
         if (!version.empty()) {
             key+="@"+version;
-            ui.implement=Detected(id,version,definition);
+            ui.implement=Detected(item,version,definition);
             if (!ui.implement) {ui.notice="Cannot identify this attachment.";return false;}
         }
     }
@@ -555,8 +559,10 @@ static bool CurrentSetup() {
         !dtg::g_b || m.build!=dtg::g_b->id || grade_vehicle::Vehicle(g_site)!=g_machine ||
         (m.revision!="stock" && Resolve(ui.dirs,m.id,def)!=m.revision)) return false;
     if (m.pinned) {
-        const auto rev=Resolve(ui.dirs,ui.toolName,def);
-        if (!ui.tool || (rev.empty()?ui.toolName:ui.toolName+"@"+rev)!=m.attachment) return false;
+        string item=ui.toolName;
+        const auto rev=ResolveCopy(ui.dirs,item,def);
+        if (rev.empty() && StockBucketName(item)) item="excavator_bucket";
+        if (!ui.tool || (rev.empty()?item:item+"@"+rev)!=m.attachment) return false;
     }
     trial::Edge edge{};
     if (!ui.width) return !ui.bladeSeen;

@@ -268,9 +268,11 @@ inline l10n::Line PlayerNotice(const char* text, ImFont* face) {
     using namespace l10n;
     if (language) {
         const std::string_view raw(text);
-        if (raw.starts_with("Bring the blade ") || raw.starts_with("Level the blade ") || raw.starts_with("S&D armed. ")) {
+        if (raw.starts_with("Bring the blade ") || raw.starts_with("Level the blade ") || raw.starts_with("The blade midpoint ") ||
+            raw.starts_with("One end of the blade ") || raw.starts_with("S&D armed. ")) {
             for (auto rule : {notice_fields::Rule{GradeHigh,"uu"}, notice_fields::Rule{GradeLow,"uu"},
-                              notice_fields::Rule{GradeTip,"u"}, notice_fields::Rule{GradeInput,"s"}}) {
+                              notice_fields::Rule{GradeTip,"u"}, notice_fields::Rule{GradeOutside,"u"},
+                              notice_fields::Rule{GradeTipOutside,"u"}, notice_fields::Rule{GradeInput,"s"}}) {
                 std::string_view args[2]{};
                 if (notice_fields::Fields(raw,rule,args)) return Format(rule.msg,face,{args[0],args[1]});
             }

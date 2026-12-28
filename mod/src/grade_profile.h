@@ -52,6 +52,20 @@ inline bool SimpleName(std::string_view name) {
     return !name.empty() && name.size() < 160 && name.front() != '.' &&
         name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.") == name.npos;
 }
+// The game numbers repeat copies: a second "cat24m" on the site is "cat24m_2". This is the item such a name
+// may be a copy of, or nothing. "x_797" can also be a real item, so always look the full name up first.
+inline std::string_view CopyOf(std::string_view id) {
+    const auto cut = id.find_last_not_of("0123456789");
+    if (cut == id.npos || !cut || id[cut] != '_' || cut+1 == id.size()) return {};
+    const auto number = id.substr(cut+1);
+    if (number.size() > 3 || number.front() == '0' || number == "1") return {};
+    return id.substr(0,cut);
+}
+// Whether a live machine name is this item, delivered or numbered.
+inline bool Is(std::string_view machine, std::string_view id) {
+    if (machine.starts_with("delivered_")) machine.remove_prefix(10);
+    return !id.empty() && (machine == id || CopyOf(machine) == id);
+}
 // The player's own mods as the game last read them, limited to directories immediately below this run's account.
 // The game writes one unbroken block of lines per read, and each read replaces the one before it. As a guest it reads
 // the host's mods instead: from remote-mods, or from the player's own copy. That set lasts for the session only, so
@@ -281,7 +295,7 @@ inline Profile Classify(const Spec& spec, std::string_view script) {
 }
 
 template<class Read>
-Profile Resolve(std::string_view machine, const std::vector<std::string>& dirs, Read read) {
+Profile Resolve(std::string_view machine, const std::vector<std::string>& dirs, Read read, bool copy=false) {
     if (machine.starts_with("delivered_")) machine.remove_prefix(10);
     if (machine == "Bulldozer D11") machine = "bulldozer_d11";
     if (!SimpleName(machine)) return {};
@@ -297,7 +311,10 @@ Profile Resolve(std::string_view machine, const std::vector<std::string>& dirs, 
         directory = dir;
         path = dir + "/" + std::string(file);
     }
-    if (path.empty()) return {};
+    if (path.empty()) {
+        const auto item = copy ? std::string_view{} : CopyOf(machine);
+        return item.empty() ? Profile{} : Resolve(item,dirs,read,true);
+    }
     const std::string definition = read(path);
     const auto spec = Definition(definition);
     if (!SimpleName(spec.step) || !spec.step.ends_with(".luau"))

@@ -821,7 +821,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Park an unlisted mod with a readable edge in solo play. With both grade controls off, open calibration, choose Add vehicle and re-enter the seat. Edit one range, close without saving and reopen. Compare with a reviewed K11 or K8 and watch both tips and centre while tilting. Compare Ctrl+F5, the saved report and F8 after the blade returns from an unreadable pose.
 - **Expect** Adding leaves tracking off. Local returns only for the same setup. Cancel restores the saved profile. A guidance-only vehicle still requires manual movement. Compare with a supported automatic blade. On recovery the panel and report agree on the edge width and mode without losing draft measurements.
-- **UI and guide capture** Pair the Add vehicle view with Local after re-entry. Include the vehicle, edge width, attachment if present and control status.
+- **UI and guide capture** Pair the Add vehicle view with Local after re-entry. Include the vehicle, edge width, attachment if present and control status. On an already automatic vehicle, verify there is no Add vehicle hint, including after the edge recovers.
 - **Actions and defaults** `calibrate vehicle = Ctrl+F5`, `follow curves = Ctrl+T`
 
 ### Test a lever-driven boom before tracking

@@ -3109,6 +3109,8 @@ GradeTip = { source = "Level the blade closer to the design before starting. One
 GradeInput = { source = "S&D armed. {0} drives and also moves the blade, so using it turns tracking off. Check the game bindings.", text = "S&D 已开启。{0} 同时控制行驶和铲刀，使用时会解除跟踪。请检查游戏绑定。" }
 GradeBindingConflict = { source = "{0} controls both travel ({1}) and the implement ({2}). Separate them in the game bindings to avoid releasing tracking while driving.", text = "{0} 同时控制行驶（{1}）和机具（{2}）。请在游戏中分别绑定，以免行驶时解除跟踪。" }
 ServoBucketGuide = { source = "The game controls this tool. S&D cannot brake it. With the digging bucket mounted, keep both tips over the design to read clearance.", text = "此机具由游戏控制，S&D 无法制动。安装挖斗后，将两端保持在设计面范围内即可查看净距。" }
+GradeOutside = { source = "The blade midpoint is {0} outside the selected road. Move it onto the road or its linked surface.", text = "铲刀中点位于所选道路外 {0}。请将其移到道路或与其相连的曲面上。" }
+GradeTipOutside = { source = "One end of the blade is {0} too far outside the road. Move toward the middle.", text = "铲刀一端超出道路允许范围 {0}。请向道路中间移动。" }
 UiGradeReason0 = { source = "S&D guidance only: this vehicle has not passed its seat, file and project checks. Move the tool manually.", text = "S&D 仅提供引导。车辆未通过座位、文件和项目检查。请手动操作机具。" }
 UiGradeReason1 = { source = "S&D guidance only: the vehicle files or setup changed, leave and re-enter the seat. Move the tool manually.", text = "S&D 仅提供引导。车辆文件或设置已更改，请离座后重新入座。请手动操作机具。" }
 UiGradeReason2 = { source = "S&D guidance only: front blade variant: its blade levers can move the other blade. Move the tool manually.", text = "S&D 仅提供引导。前铲版本的操纵杆可能控制另一把铲刀。请手动操作机具。" }

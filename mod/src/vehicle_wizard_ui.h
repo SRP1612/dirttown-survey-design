@@ -289,6 +289,8 @@ static void Frame(bool gui,bool escape) {
         CheckMount();
         ui.nextMountCheck=GetTickCount64()+500;
     }
+    // A readable blade or a newly verified tool can become automatic during the hint.
+    if (prompt && !NeedsPrompt()) {ui.promptUntil=0;prompt=false;}
     if (!prompt && !ui.open) return;
     if (ui.open) {
         const auto now=GetTickCount64();

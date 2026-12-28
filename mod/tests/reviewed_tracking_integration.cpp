@@ -193,9 +193,10 @@ static calibration::Model Reviewed(const vehicle_presets::Grade& g) {
     }
     return m;
 }
+static const char* copy = "";     // how the game numbers a second machine of the same kind
 static void Reset(const Vehicle& v) {
     contour::Clear(); g_follow = false; g_trial.reset(); nameFails = false;
-    vehicle = "delivered_" + string(v.id);
+    vehicle = "delivered_" + string(v.id) + copy;
     Body(2, v.width);
     vehicle_wizard::Enter();
 }
@@ -215,7 +216,7 @@ static void GenericStarts() {
     for (const auto& v : vehicles) for (bool project : {true, false})
         for (auto seat : {Seat::Entered, Seat::Absent, Seat::WrongBuild, Seat::Stale}) {
             const bool control = v.id == string("other_grader");
-            scenario = string(v.id) + (project ? " project " : " trial ") + std::to_string(int(seat));
+            scenario = string(v.id) + copy + (project ? " project " : " trial ") + std::to_string(int(seat));
             Reset(v);
             CHECK(ui.eligible && ui.model.id == v.id && ui.dirs.size() == 1);
             CHECK(ui.automatic == control);                             // the panel must agree with the start
@@ -351,7 +352,7 @@ static void InstalledStarts(const string& mods) {
     using namespace vehicle_wizard;
     const std::vector<string> dirs{mods + "/3857045197", mods + "/3856439828", mods + "/3855889043", mods + "/3860672674"};
     for (const auto& g : vehicle_presets::grades) for (bool project : {true, false}) {
-        scenario = "installed " + string(g.id) + (project ? " project" : " trial");
+        scenario = "installed " + string(g.id) + copy + (project ? " project" : " trial");
         Reset({g.id.data(), g.width});
         string text;
         const auto revision = Resolve(dirs, string(g.id), text);
@@ -502,19 +503,21 @@ int main(int argc, char** argv) {
     g_bank = {bank::Make(align::Build(road, 0, [](const stake::P&) { return 10.; }, 5), 0, 20)};
     g_stake = 0; g_haveSeatTick = g_contourEnabled = g_curves = true;
     CHECK(contour::Supported() && contour::Detect(g_machine) == contour::Driver::Script);
-    GenericStarts();
+    for (const char* number : {"", "_2", "_12"}) { copy = number; GenericStarts(); }
+    copy = "";
     Sweeps();
     const bool installed = argc == 3 && string(argv[1]) == "--installed";
-    if (installed) InstalledStarts(argv[2]);
     const bool field = argc == 3 && string(argv[1]) == "--field";
     if (field) {
         stake::Feature pad;
         pad.pad=true; pad.elementId=43;
         pad.pts={{40,70,10,1},{60,70,10,2},{60,90,10,3},{40,90,10,4}};
         stake::ShapePad(pad); g_design.f={pad};
-        InstalledStarts(argv[2]);
-        BucketStarts(argv[2]);
     }
+    if (installed || field) for (const char* number : {"", "_2"}) { copy = number; InstalledStarts(argv[2]); }
+    copy = "";
+    if (field) BucketStarts(argv[2]);
+
     DestroyWindow(fixtureFocus);
     ImGui::DestroyContext(context);
     std::error_code ignored;

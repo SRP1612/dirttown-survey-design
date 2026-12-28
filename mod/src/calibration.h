@@ -70,6 +70,7 @@ struct Control {
 struct Model {
     string id, build, revision, attachment;
     bool pinned=false, fixedBucket=false;
+    bool scoop=false; // the edge rides a body hinged inside the bucket, so S&D may brake but never drive it
     float fixedWidth=0;
     bool fixedBlade=false, verifiedMount=false;
     std::set<string> ambiguous;
@@ -183,7 +184,8 @@ inline void Definition(Model& model,string_view text,FileData* file=nullptr) {
             file->edgeBody=Literal(fields["body"]);
             file->edgeWidth=Dimension(fields["width"]);
         }
-        model.fixedBucket=Literal(fields["body"])=="bucket";
+        model.scoop=Literal(fields["body"])=="scoop";
+        model.fixedBucket=model.scoop || Literal(fields["body"])=="bucket";
         model.fixedBlade=Literal(fields["body"])=="blade" || Literal(fields["body"])=="moldboard";
         auto width=Number(fields["width"]);
         if (!spec.servo && SimpleName(spec.step) && spec.step.ends_with(".luau") &&
@@ -268,6 +270,12 @@ inline void Definition(Model& model,string_view text,FileData* file=nullptr) {
         f[key]=value;
     }
     flush();
+    if (model.scoop) {
+        const auto mount=model.joints.find("scoop");
+        if (mount==model.joints.end() || mount->second.kind!="hinge" || mount->second.parent!="bucket" ||
+            mount->second.child!="scoop" || !model.bodies.contains("scoop") || !model.bodies.contains("bucket"))
+            model.scoop=model.fixedBucket=false;
+    }
     // Match the vehicle's controls card even when hydraulic rams are listed
     // in a different order. Profiles still use the stable joint keys.
     auto position=[&](const Fields& ram) {

@@ -72,6 +72,15 @@ class VehicleSuiteTest(unittest.TestCase):
     def read(self, key):
         return json.loads((self.store / (key + ".json")).read_text("utf-8"))
 
+    def test_reviewed_pack_name_alone_cannot_enable_grade(self):
+        manifest = MANIFEST.replace('id = "hoe"', 'id = "cat24m"')
+        (self.folder / "mod.toml").write_text(manifest)
+        self.assertEqual(self.scan(), 0)
+        row = self.read("report")["items"]["cat24m"]
+        self.assertEqual(row["mode"], "guidance")
+        self.assertIn("not reviewed", row["reason"])
+        self.assertNotIn("reviewed_grade", row)
+
     def test_real_profile_and_script_regression(self):
         self.assertEqual(self.scan(accept=True), 0)
         before = self.read("baseline")

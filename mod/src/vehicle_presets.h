@@ -37,6 +37,16 @@ inline string Resolve(const std::vector<string>& dirs,const string& id,string& d
     }
     return rev;
 }
+// The same for a live name. A numbered copy resolves to its item, and id becomes that item's.
+template<class Reader>
+inline string ResolveCopy(const std::vector<string>& dirs,string& id,string& definition,Reader Read) {
+    auto rev=Resolve(dirs,id,definition,Read);
+    const string item(grade_profile::CopyOf(id));
+    if (!rev.empty() || item.empty()) return rev;
+    rev=Resolve(dirs,item,definition,Read);
+    if (!rev.empty()) id=item;
+    return rev;
+}
 enum class Kind { Standard, LeverBucket, Coupler, LiftTiltOnly };
 struct Preset {
     string_view id, revision, tool;
@@ -168,10 +178,15 @@ inline GradeMatch MatchGrade(const Model& m,float width) {
 inline bool ReviewedPack(string_view id) {
     return id=="gh_140h_dozer" || std::any_of(std::begin(grades),std::end(grades),[&](const auto& g){return g.id==id;});
 }
+// The same for a live machine name, delivered or numbered.
+inline bool ReviewedName(const string& machine) {
+    const auto id=Id(machine);
+    return ReviewedPack(id) || ReviewedPack(grade_profile::CopyOf(id));
+}
 // Script patterns alone never give one of these packs automatic control, however ordinary a changed
 // script looks. Only MatchGrade can, after the seat, files and setup have been checked.
 inline std::optional<grade_profile::Profile> Withhold(const string& machine,float width) {
-    if (!ReviewedPack(Id(machine))) return {};
+    if (!ReviewedName(machine)) return {};
     return grade_profile::Profile{grade_profile::Mode::Guidance,"this vehicle has not passed its seat, file and project checks",width};
 }
 inline bool NeedsLip(const Model& m) {
@@ -186,7 +201,7 @@ inline grade_profile::Profile Tracking(const Grade& g,float width) {
 inline int CuttingBody(const Model& m) {
     if (const auto* g=MatchGrade(m,m.fixedWidth).grade) return m.bodies.at(string(g->body));
     if (m.pinned || !m.fixedWidth || (!m.fixedBlade && !m.fixedBucket)) return -1;
-    const auto key=m.fixedBucket?"bucket":m.bodies.contains("blade")?"blade":"moldboard";
+    const auto key=m.scoop?"scoop":m.fixedBucket?"bucket":m.bodies.contains("blade")?"blade":"moldboard";
     const auto it=m.bodies.find(key);
     return it!=m.bodies.end() && !m.ambiguous.contains(key)?it->second:-1;
 }
@@ -194,7 +209,7 @@ inline int CuttingBody(const Model& m) {
 // A local profile never chooses the lever. Only an unambiguous direct
 // boom ram on a fixed shaft can be probed for closed-loop height control.
 inline const Axis* BoomAxis(const Model& m,float width) {
-    if (m.pinned || m.revision=="stock" || !m.fixedBucket || m.attachment!="none" ||
+    if (m.pinned || m.scoop || m.revision=="stock" || !m.fixedBucket || m.attachment!="none" ||
         !vehicle_registration::Matches(m,width) || !m.bodies.contains("bucket") ||
         !m.bodies.contains("boom") || m.ambiguous.contains("bucket") || m.ambiguous.contains("boom")) return nullptr;
     for (const auto& a:m.axes)

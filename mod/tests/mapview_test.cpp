@@ -3748,6 +3748,8 @@ static void TestLocalization() {
         CHECK(mapview::PlayerNotice("Bring the blade within 0.15 m of grade before starting. It is 0.30 m high.", nullptr).text == world(GradeHigh,{"0.15 m","0.30 m"}));
         CHECK(mapview::PlayerNotice("Bring the blade within 0.49 ft of grade before starting. It is 1.00 ft low.", nullptr).text == world(GradeLow,{"0.49 ft","1.00 ft"}));
         CHECK(mapview::PlayerNotice("Level the blade closer to the design before starting. One end is more than 0.30 m off.", nullptr).text == world(GradeTip,{"0.30 m"}));
+        CHECK(mapview::PlayerNotice("The blade midpoint is 3.2 m outside the selected road. Move it onto the road or its linked surface.", nullptr).text == world(GradeOutside,{"3.2 m"}));
+        CHECK(mapview::PlayerNotice("One end of the blade is 1.5 ft too far outside the road. Move toward the middle.", nullptr).text == world(GradeTipOutside,{"1.5 ft"}));
         CHECK(mapview::PlayerNotice("S&D armed. Stick 1 drives and also moves the blade, so using it turns tracking off. Check the game bindings.", nullptr).text == world(GradeInput,{"Stick 1"}));
         CHECK(mapview::PlayerNotice(UiGradeReason3.text[0], nullptr).text == UiGradeReason3.text[zh]);
         CHECK(Format(PlotBank,font,{"  North {0} 50%"}).text == world(PlotBank,{"  North {0} 50%"}));

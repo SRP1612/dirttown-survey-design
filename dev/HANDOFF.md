@@ -15,6 +15,12 @@ All three passed the full `release.bat beta` gate offline and include Mod Loader
 - **staging5 port:** restarted from `staging` with offsets matched function by function against the staging4 code. The earlier inactive port stays in branch history at `8f9639a`.
 - The map renders last differed from the approved pictures in 6 of 12 views on this source and need a look before release.
 
+## Vehicle controls and copies (unreleased, public game branch)
+
+DT-0500 integrates DT-0499 with DT-0501 from the numbered vehicle worktree. Exact items take priority over numbered copies. Keep the live instance for mount changes. A native servo with the stock digging bucket can provide clearance only. A versioned pack tool cannot claim that exception. The PC7000 limiter requires calibration and a closed bucket door. The offline fleet reader now checks the reviewed grade linkage as well as the generic script.
+
+The next combined owner beta needs the current sources. B033.36 predates the combined changes. Check the automatic seat hint, shared controls, a second delivery, the locked bucket and release after manual input. Verify the live tool and game Hold before each start. Use the [tracking case](CHECKLIST.md#arm-and-release-tracking). Keep travel and crossfall separate from parked checks.
+
 ## Pad tracking and action bindings (1.3.1.0, unreleased)
 
 DT-0419 combines DT-0417 and DT-0418 on `release/1.3.1.0`. B033.20 predates both.

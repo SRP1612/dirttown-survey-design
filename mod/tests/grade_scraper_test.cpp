@@ -79,7 +79,7 @@ static void Matching() {
         assert(refused([](auto&){},NAN));
         assert(ReviewedPack(g.id));
         // Patterns alone never pass one of these, delivered or not, whatever the width reads.
-        for (const auto& name:{string(g.id),"delivered_"+string(g.id)}) for (float width:{g.width,0.f}) {
+        for (const auto& name:{string(g.id),"delivered_"+string(g.id),"delivered_"+string(g.id)+"_2"}) for (float width:{g.width,0.f}) {
             const auto held=Withhold(name,width);
             assert(held && held->mode==Mode::Guidance && held->width==width && *held->reason);
         }
@@ -237,6 +237,15 @@ static void LiveMemory(const MLApi& api) {
            !vehicle_geometry::Check(m,4,low,true));
     // The refusal needs neither the machine's name nor its usual width.
     auto wide=low;wide.width=3.162f;
+    // The second and later copies on a site are the same scraper.
+    for (const char* name:{"delivered_scraper_627f_2","scraper_627f_12"}) {
+        machineName=name;
+        assert(trial::scraper_lip::Named(m,3.16f));
+    }
+    for (const char* name:{"scraper_627f_","scraper_627f_x","scraper_627f_1","my_scraper_627f"}) {
+        machineName=name;
+        assert(!trial::scraper_lip::Named(m,3.16f));
+    }
     for (const char* name:{"delivered_scraper_627f","another_scraper",""}) {
         machineName=name;
         assert(!vehicle_geometry::Check(m,4,low,true) && !vehicle_geometry::Check(m,4,wide,true));

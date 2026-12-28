@@ -1103,6 +1103,16 @@ int main() {
         assert(trial::Sample(valley,k8,0,&errors));
         k8.z+=.25;
         assert(!trial::Sample(valley,k8,0,&errors)); // tip still has a finite boundary
+        // The refusal says how far out the blade is, and says nothing once it samples.
+        k8.z-=.25;
+        assert(trial::OutsideRoad(valley,k8).centre==0 && trial::OutsideRoad(valley,k8).tip<1e-9);
+        k8.z+=.3;
+        const double tip=trial::OutsideRoad(valley,k8).tip;
+        assert(trial::OutsideRoad(valley,k8).centre==0 && tip>0 && tip<=.3);
+        k8.z+=20;
+        const double centre=trial::OutsideRoad(valley,k8).centre;
+        k8.x+=2;
+        assert(centre>15 && std::abs(std::abs(trial::OutsideRoad(valley,k8).centre-centre)-2)<.05);
         const std::string why=trial::Explain(*narrow,edge);
         assert(why.find("edge=(")!=std::string::npos && why.find("plus=(")!=std::string::npos &&
                why.find("minus=(")!=std::string::npos && why.find("OUT")!=std::string::npos);

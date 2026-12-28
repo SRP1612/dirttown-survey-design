@@ -177,20 +177,21 @@ def next_check(row):
 def render(run):
     items = run["items"]
     counts = Counter(r.get("mode", "unresolved") for r in items.values())
-    presets = sum(len(fields(r, "preset.")) for r in items.values())
+    presets = sum(len(fields(r, "preset.")) + (r.get("reviewed_grade") == "1") for r in items.values())
     lines = ["# S&D vehicle compatibility", "",
              f"{run['time']} · {run['source']} · target game build {run['build']}", "",
              f"**{len(run['packs'])} mods · {len(items)} item IDs · {presets} reviewed setup matches**", "",
              " · ".join(f"{n} {mode}" for mode, n in sorted(counts.items())), "",
              "Offline recognition only. Guidance is the fallback even on items without a usable edge. "
-             "A preset match checks revisions and registration. Coupler widths are assumed until measured. "
+             "Reviewed grades check build, revision, linkage and declared width. Confirm the live seat, mount, target and coverage. "
+             "Coupler widths are assumed until measured. "
              "No motion, mounting, geometry or hydraulic response has been verified.", "",
              f"Snapshot {run['snapshot']}", "", f"Baseline {run['baseline']}", ""]
     for title, key in [("Reader changes on frozen files", "reader_changes"),
                        ("Workshop file updates", "updates"), ("Changes from updated files", "mod_changes"),
                        ("Unresolved items", "errors")]:
         lines += [f"## {title}", ""] + (["- " + s for s in run[key]] or ["None"]) + [""]
-    lines += ["## Item results", "", "| Item | Edge | Script profile | Reason | Unique axes | Player check |",
+    lines += ["## Item results", "", "| Item | Edge | File profile | Reason | Unique axes | Player check |",
               "|---|---|---|---|---|---|"]
     for key, r in sorted(items.items()):
         edge = r.get("edge", "-")
@@ -202,6 +203,8 @@ def render(run):
                      f"| {roles} | {next_check(r)} |")
     lines += ["", "## Reviewed setups", ""]
     for key, r in sorted(items.items()):
+        if r.get("reviewed_grade") == "1":
+            lines.append(f"- {key} / {r['mode']} ({r['width']} m, confirm at seat)")
         for tool in fields(r, "preset."):
             lines.append(f"- {key} / {tool} ({r['preset.'+tool]} m)")
     lines += ["", "## Pack inventory", ""]

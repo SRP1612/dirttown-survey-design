@@ -1754,7 +1754,7 @@ static void ToggleFollow() {
         profile.mode!=contour::Mode::Guidance?vehicle_presets::CuttingBody(wizard.model):-1;
     const bool reviewed=profile.checks.nearStart;
     const bool reviewedPack=family==contour::Driver::Script && profile.mode==contour::Mode::Guidance &&
-        !(wizard.machine==g_machine && wizard.guidance) && vehicle_presets::ReviewedPack(calibration::Id(name));
+        !(wizard.machine==g_machine && wizard.guidance) && vehicle_presets::ReviewedName(name);
     if (testedHeight && (!direct || edgeBody<0)) {
         Say("Boom test no longer matches this setup. Check the vehicle and selected surface.");return;
     }
@@ -1778,6 +1778,10 @@ static void ToggleFollow() {
                 trial::Explain(*target,edge).c_str());
         if (target->directPad)
             Say("Keep the whole blade inside the selected pad. Avoid gaps and trimmed edges.");
+        else if (const auto off=trial::OutsideRoad(*target,edge); off.centre>=.05 || off.tip>=.05)
+            Say(off.centre>=.05 ? "The blade midpoint is %.1f %s outside the selected road. Move it onto the road or its linked surface." :
+                    "One end of the blade is %.1f %s too far outside the road. Move toward the middle.",
+                readout::Length(std::max(off.centre,off.tip)),readout::Unit());
         else if (!centreIn)
             Say("Move the blade midpoint onto the selected road or its linked surface.");
         else
@@ -1816,7 +1820,7 @@ static void ToggleFollow() {
     session->loader.follow.enabled=loaderFollow;
     if (driver==contour::Driver::Script && !swing && profile.mode==contour::Mode::Full &&
         wizard.eligible && edgeBody==2 && std::abs(wizard.model.fixedWidth-edge.width)<=.01f &&
-        wizard.model.id==calibration::Id(name) && trial::blade_midpoint::Layout())
+        grade_profile::Is(name,wizard.model.id) && trial::blade_midpoint::Layout())
         session->bladeRig=blade_warning::DeclaredRig(wizard.model);
     if (direct && swing) {
         session->directKey=wizard.model.leverForJoint.at(direct->key);
@@ -12369,7 +12373,14 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 const auto name = TrackingMachine();
                 trial::Edge edge{};
                 if (family != contour::Driver::None && trial::Pose(g_machine,&edge)) {
-                    const auto profile = TrackingProfile(family,name,edge.width);
+                    auto profile = TrackingProfile(family,name,edge.width);
+                    // Report what the seat's own checks allow, as the calibration panel and Ctrl+T do.
+                    const auto& seat = vehicle_wizard::ui;
+                    if (profile.mode == contour::Mode::Guidance && seat.machine == g_machine && seat.name == name &&
+                        seat.eligible && seat.automatic && !seat.guidance) {
+                        profile.mode = seat.mode;
+                        profile.reason = seat.reason.c_str();
+                    }
                     SupportLog(g_f8Log,"S&D capability F8: machine=%s family=%s width=%.3f mode=%s reason=%s",
                             name.c_str(),contour::DriverName(family),edge.width,grade_profile::Label(profile.mode),profile.reason);
                 } else SupportLog(g_f8Log,"S&D capability F8: machine=%s reason=no grade edge",name.c_str());
