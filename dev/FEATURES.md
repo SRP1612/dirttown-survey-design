@@ -11,6 +11,10 @@
 
 - **DT-0475** Pick a loaded wheeled mod vehicle in [Layers > Vehicle](CHECKLIST.md#check-clearance-for-a-design-vehicle). Check its outline and R min against the machine, restart to see it kept. In a separate test, switch its mod off and look for the haul truck note. Try **Use current** in a stock and a mod vehicle, on Plugin and Standalone.
 
+## Released in 1.4.0.0 on 28 December 2026
+
+[Public, staging4 and staging5](releases/1.4.0.0-staging.md) include one-sided road widths, crowns and crossfall, Rough and Finished passes, and recovery previews. The stock dozer full-down indicator applies only to the public build. Solo tracking and multiplayer remain experimental. Keep the machine checks above and the [owner follow-ups](HANDOFF.md#current-owner-betas) open. New translations were deferred.
+
 ## Released in 1.3.0.0 on 24 December 2026
 
 See the [release record](HANDOFF.md#1300-published-on-24-december-2026) for the public build and the separate staging4 beta.

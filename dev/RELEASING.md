@@ -177,7 +177,7 @@ build. Owner decision, 24 December 2026.
 - **1.4.0.0 release exception (28 December 2026).** The owner selected separate versioned
   downloads for public, staging4 and staging5. Follow the [three-build packet](releases/1.4.0.0-staging.md).
   Keep the six staging files optional and verify them separately from the five base downloads.
-  This preparation leaves publication pending.
+  All eleven downloads were published and verified on 28 December. This exception covers 1.4.0.0 only.
 - **Other staging builds for players.** Share them only as numbered betas under the
   [private beta rules](#private-volunteer-betas). Add staging files to Nexus only when
   the owner asks for that exact build, as with B033.6. Keep them optional and labelled.
