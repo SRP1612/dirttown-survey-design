@@ -1,4 +1,6 @@
-# Survey and Design for Dirt Town
+# Survey and Design for Dirt Town · staging4 only
+
+**Steam 27634278 · 778e4f870e24.** Use Mod Loader 4.1.7 with the plugin. The shared PDF describes the public release. On staging4, watch the stock dozer blade yourself. Its full-down message is limited to the public game build.
 
 **Every work site needs STD.** Find **Survey To Design** on Nexus and **Survey and Design** in Dirt Town. Fit a haul road around the yard, check whether your truck can make the turn and see how much fill the low corner needs. After a pass, refresh Quantities to find the work that’s left.
 
