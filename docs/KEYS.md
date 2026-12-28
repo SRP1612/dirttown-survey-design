@@ -1,6 +1,6 @@
-# Survey and Design 1.3.1.0: keys
+# Survey and Design 1.4.0.0: keys
 
-Survey and Design 1.3.1.0 requires Dirt Town 0.2.0 public build 8bc760ee0dcf (Steam 27535554). Complete includes Mod Loader 4.1.7 with its F10 machine menu enabled on fresh installs. Standalone uses the in-game station.
+Survey and Design 1.4.0.0 requires Dirt Town 0.2.0 staging5 build d92831bb5c11 (Steam 27700264). Complete includes Mod Loader 4.1.7 with its F10 machine menu enabled on fresh installs. Standalone uses the in-game station.
 
 **Guest placement (experimental).** With the host’s permission, open **Ctrl+M > Game stakes**, turn off **File > Auto sync**, close any snapshot and choose **Edit**. [Check one stake together](GUIDE.md#guest-experience). **Esc** stops pending work. Interrupted moves can leave a duplicate stake. Check both PCs and reload before editing again. Ask the host to split roads.
 
@@ -38,7 +38,7 @@ Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes r
 
 Before driving, open **Map > Keys F1 > Controls & bindings**. A 0.9.3.3 INI may keep **Numpad .** for the key card and **Numpad +** for `follow curves`. The latter now arms experimental tracking and can move a blade immediately. Use Dirt Town’s Hold Grade for wooden stakes.
 
-**Upgrading from a beta?** S&D moves the temporary test road from **Ctrl+F7** to **Ctrl+F1** and the limiter cycle from **Alt+F7** or **Alt+Y** to **Alt+F5**. This leaves both F7 shortcuts for AutoDump recording and avoids the excavator coupler. Add point here moves from **Alt+P** to **Alt+Insert** to avoid recording a route in Operations. Each upgrade checks exact old defaults once. Other custom bindings stay in place. If another S&D action uses the new shortcut, the moved action stays unbound. Choose a free key under **Map > Keys F1 > Controls & bindings**.
+**Moving from older defaults?** S&D moves the temporary test road from **Ctrl+F7** to **Ctrl+F1** and the limiter cycle from **Alt+F7** or **Alt+Y** to **Alt+F5**. This leaves both F7 shortcuts for AutoDump recording and avoids the excavator coupler. Add point here moves from **Alt+P** to **Alt+Insert** to avoid recording a route in Operations. Each upgrade checks exact old defaults once. Other custom bindings stay in place. If another S&D action uses the new shortcut, the moved action stays unbound. Choose a free key under **Map > Keys F1 > Controls & bindings**.
 
 On first run, S&D moves six old Ctrl shortcuts off excavator controls when the old binding matches exactly and the new shortcut is free in S&D. Other custom bindings stay in place. Check the [old and new keys](GUIDE.md#upgrade-from-0933) if a shortcut still moves the machine. Add **Shift** to the world overlay shortcut to change depth.
 
@@ -72,7 +72,7 @@ Upgrading from 0.9.0 also moves the original **Numpad 0** undo shortcut to **Ctr
 | Ctrl+Shift+F3 | Shift with `show in world` | Find **Overlay type** under **Survey & world**. Hold Shift with the current world shortcut to switch between depth-tested and see-through. Assign an extra button on this row if desired. The selected target stays visible in both modes. |
 | Ctrl+F2 | `world detail` | Cycle [Focus, Everything, Points or Stakes only and Lines only](GUIDE.md#detail-modes-ctrlf2). Continue to Alignment only (yellow centreline) and Road only (centreline and cut/fill ribbon). |
 | Ctrl+F6 | `independent design` | In solo play with the map open or closed, switch between S&D points and the configured source (usually Game stakes). Switching clears selection and stops S&D tracking. The slip highlights the saved choice. |
-| Ctrl+F1 | `zero stake road` | Experimental temporary road at the blade. Use a solo test site with all game groups empty on public build `8bc760ee0dcf`. Sit in a dozer, close the map and turn off S&D points and game Hold Grade. |
+| Ctrl+F1 | `zero stake road` | Experimental temporary road at the blade. Use a solo test site with all game groups empty on staging5 build `d92831bb5c11`. Sit in a dozer, close the map and turn off S&D points and game Hold Grade. |
 | Ctrl+M | `show map` | Open or close the map. With the map focused, F1 shows the map controls. |
 | Ctrl+B | `volumes` | Measure cut and fill. Press again to hide current totals or remeasure stale ones. With quantities on, **Ctrl+Shift+B** toggles the slip between summary and detail (Shift plus your volumes key). Use detail for warning counts. A short Full slip shows the shortcut to hide current quantities or return to summary. If unavailable, it points to the map. Use **Quantities > [Earthwork report](GUIDE.md#earthwork-report)** for the whole project or a road section. |
 | Ctrl+E | `export design` | Export LandXML and PNEZD plus an `.sdpoints` project in S&D points, or a `.dtdesign` share and sticks CSV in Game stakes. |

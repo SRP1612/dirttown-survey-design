@@ -61,7 +61,7 @@ static void Matching() {
         const auto r=MatchGrade(good,g.width);
         assert(r.grade==&g && !r.refusal && CuttingBody(good)==good.bodies.at(std::string(g.body)));
         const auto p=Tracking(g,g.width);
-        assert(p.checks.nearStart && p.checks.blocked>0 && p.excavator==Boom::None && !p.stick && !p.curl);
+        assert(p.checks.reviewed && p.excavator==Boom::None && !p.stick && !p.curl);
         assert(p.checks.lowestPoint==(p.mode==Mode::Elevation));
         const std::string body(g.body);
         assert(refused([](auto& m){m.revision+="1";}));
@@ -79,12 +79,25 @@ static void Matching() {
         assert(refused([](auto&){},NAN));
         assert(ReviewedPack(g.id));
         // Patterns alone never pass one of these, delivered or not, whatever the width reads.
-        for (const auto& name:{string(g.id),"delivered_"+string(g.id)}) for (float width:{g.width,0.f}) {
+        for (const auto& name:{string(g.id),"delivered_"+string(g.id),"delivered_"+string(g.id)+"_2"}) for (float width:{g.width,0.f}) {
             const auto held=Withhold(name,width);
             assert(held && held->mode==Mode::Guidance && held->width==width && *held->reason);
         }
         assert(p.checks.lip==(g.id=="scraper_627f") && NeedsLip(good)==p.checks.lip);
+        assert(WorkInProgress(good,p.mode) && WorkInProgress(good,Mode::Guidance));
     }
+    // Supported: stock machines with stock tools and recognized dozers. Everything else carries the label.
+    calibration::Model seat;
+    assert(!WorkInProgress(seat,Mode::Guidance));
+    seat.id="excavator";seat.revision="stock";seat.pinned=true;
+    for (auto tool:{"","none","excavator_bucket"}) {seat.attachment=tool;assert(!WorkInProgress(seat,Mode::Limit));}
+    seat.attachment="drm_solo_gp175@48-1";
+    assert(WorkInProgress(seat,Mode::Guidance));
+    calibration::Model dozer;
+    dozer.id="somebody_elses_dozer";dozer.revision="1-2";dozer.attachment="none";dozer.fixedBlade=true;dozer.bodies["blade"]=2;
+    assert(!WorkInProgress(dozer,Mode::Full) && WorkInProgress(dozer,Mode::Guidance) && WorkInProgress(dozer,Mode::Elevation));
+    dozer.bodies["moldboard"]=3;
+    assert(WorkInProgress(dozer,Mode::Full));
     assert(Withhold("gh_140h_dozer",3.658f) && Withhold("delivered_gh_140h_dozer",3.658f));
     for (auto name:{"","dozer","bulldozer_d11","scraper","cat24","gh_140h","delivered_somebody_elses_grader"})
         assert(!Withhold(name,4));
@@ -99,7 +112,7 @@ static void Matching() {
     other.id="gh_140h_dozer";
     assert(!MatchGrade(other,3.658f).grade && MatchGrade(other,3.658f).refusal && ReviewedPack(other.id));
     const grade_profile::Profile usual{Mode::Full,"scripted blade",4};
-    assert(!usual.checks.nearStart && !usual.checks.lowestPoint && usual.checks.stepGap==1 && !usual.checks.blocked);
+    assert(!usual.checks.reviewed && !usual.checks.lowestPoint && usual.checks.stepGap==1);
 }
 
 // ---- 627F lip
@@ -237,6 +250,15 @@ static void LiveMemory(const MLApi& api) {
            !vehicle_geometry::Check(m,4,low,true));
     // The refusal needs neither the machine's name nor its usual width.
     auto wide=low;wide.width=3.162f;
+    // The second and later copies on a site are the same scraper.
+    for (const char* name:{"delivered_scraper_627f_2","scraper_627f_12"}) {
+        machineName=name;
+        assert(trial::scraper_lip::Named(m,3.16f));
+    }
+    for (const char* name:{"scraper_627f_","scraper_627f_x","scraper_627f_1","my_scraper_627f"}) {
+        machineName=name;
+        assert(!trial::scraper_lip::Named(m,3.16f));
+    }
     for (const char* name:{"delivered_scraper_627f","another_scraper",""}) {
         machineName=name;
         assert(!vehicle_geometry::Check(m,4,low,true) && !vehicle_geometry::Check(m,4,wide,true));
@@ -267,7 +289,7 @@ static void LiveMemory(const MLApi& api) {
     for (int fault:{0,1,2}) {
         machineName="delivered_scraper_627f";gameEdge=low;
         auto s=std::make_shared<Session>(run,Driver::Script,GetTickCount64(),Mode::Elevation,3.16f);
-        s->edgeBody=4;s->checks={true,true,1,.05f,true};
+        s->edgeBody=4;s->checks={true,true,1,true};
         Demand d;
         assert(contour::Measure(*s,d) && s->stopped==Stop::None);               // corrected onto the lip
         if (fault==0) machineName=nullptr;                                       // the name stops reading
@@ -408,7 +430,7 @@ static void Steps() {
         Engaged(lua,0);
         return flag!=0;
     };
-    const grade_profile::Checks scraper{true,true,1,.05f}, grader{true,false,5,.15f};
+    const grade_profile::Checks scraper{true,true,1}, grader{true,false,5};
     const float w=3.846f;
 
     // A scraper answers height only, from the lowest clearance, and never claims the tilt or its lock.
@@ -487,8 +509,12 @@ static void Steps() {
     }
     on(Road(4));
 
-    // Leaving the road and coming back high: wait, never drive down. Close to grade it resumes, even when
-    // the script runs only every fourth tick.
+    // Starting high works like a dozer: the blade is driven down at once.
+    edge=Across(3,10.6,.1,w);
+    s=arm(Mode::Full,grader);
+    assert(step());Error(lua,7);assert(result<-.4);
+    // Leaving the road and coming back high: it waits for steady coverage, then resumes from any height,
+    // even when the script runs only every fourth tick.
     for (auto [mode,checks,gap]:{std::tuple{Mode::Elevation,scraper,1u},std::tuple{Mode::Full,grader,4u}}) {
         edge=Across(3,9.93,-.02,w);
         s=arm(mode,checks);
@@ -497,11 +523,10 @@ static void Steps() {
         edge.z+=9;
         assert(!step(gap) && s->coverageDeadlineMs && s->stopped==Stop::None);
         edge=was;edge.y+=.4;
-        for (unsigned i=0;i<40;++i) assert(!step(gap) && s->stopped==Stop::None);
-        edge=was;
         unsigned taken=0;
         while (!step(gap)) assert(++taken<20);
         assert(taken+1==kReturnTicks && s->recovered==1);
+        Error(lua,7);assert(result<-.2);
     }
     {   // A machine without that allowance keeps the old rule: every tick, or the count starts again.
         edge=Across(3,9.93,-.02,w);
@@ -514,45 +539,67 @@ static void Steps() {
         assert(step());
     }
 
-    // Asked to go down and getting nowhere: on its stop, in hard soil or lifting the machine.
-    for (double off:{.12,-.12}) {
+    // Asked to move and getting nowhere: on its stop, in hard soil or lifting the machine. It keeps
+    // tracking so the machine can work down, and the slip says so only for a blade that stays high.
+    for (double off:{.3,-.3}) for (auto [mode,checks]:{std::pair{Mode::Elevation,scraper},std::pair{Mode::Full,grader}}) {
         edge=Across(3,10-.12+off,-.04,w);
+        s=arm(mode,checks);
+        for (unsigned i=0;i<400;++i) {assert(step());Error(lua,7);assert(result!=7);}
+        assert(s->stopped==Stop::None && s->loweringStalled==(off>0));
+        edge.y-=off;assert(step() && !s->loweringStalled);
+    }
+    {   // A parked grader stops pressing on ground that will not give, lifts a little and waits to be driven.
+        edge=Across(3,10.1,-.04,w);
+        s=arm(Mode::Full,grader);
+        s->easesDown=true;
+        unsigned pressed=0;
+        for (;;++pressed) {assert(step());Error(lua,7);if (result>0) break;assert(result<0 && pressed<200);}
+        assert(pressed>=Ease::kStillTicks-1 && s->eased==1);
+        Cross(lua,7);assert(result==0);
+        for (int i=0;i<10;++i) {assert(step());Error(lua,7);assert(result>0);}      // the frame settles first
+        edge.y+=.03;assert(step());Error(lua,7);assert(result==0);                 // then the edge comes free
+        for (int i=0;i<600;++i) {assert(step());Error(lua,7);assert(result==0);Cross(lua,7);assert(result==0);}
+        assert(s->eased==1 && s->stopped==Stop::None);
+        edge.x+=.3;assert(step());Error(lua,7);assert(result<0);Cross(lua,7);assert(result!=0); // driving resumes the cut
+        for (int i=0;i<600;++i) {edge.x+=.01;assert(step());Error(lua,7);assert(result<0);}      // and keeps it
+        for (int i=0;i<100;++i) {assert(step());Error(lua,7);}
+        assert(s->easing!=Ease::Phase::Cut);
+        Release(lua);assert(s->stopped==Stop::Manual);
+        edge=Across(3,10.6,-.04,w);                 // a blade still coming down is left alone
+        s=arm(Mode::Full,grader);s->easesDown=true;
+        for (int i=0;i<250;++i) {assert(step());Error(lua,7);assert(result<0);edge.y-=.001;}
+        edge=Across(3,10.1,-.04,w);                 // dozers never opt in
+        s=arm(Mode::Full,{});
+        for (int i=0;i<600;++i) {assert(step());Error(lua,7);assert(result<0);}
+        assert(!s->eased);
+    }
+    {   // A scraper on a crossfall is on grade when its low side is.
+        on(cross(.09));
+        edge=Across(.2,10,0,3.16f);
         s=arm(Mode::Elevation,scraper);
-        unsigned n=0;
-        while (step()) {Error(lua,7);assert(++n<400);}
-        assert(s->stopped==Stop::Blocked && n>=kBlockedTicks && n<=kBlockedTicks+2);
-        Error(lua,7);assert(result==7);
+        for (int i=0;i<100;++i) {assert(step());Error(lua,7);edge.y+=.5*result;}
+        const auto r=s->bladeWarning.latest.load();
+        assert(!r.since && !r.Alert(fixtureClock) && std::abs(r.FarSide()-.09*3.16)<.01);
+        edge.y+=.3;
+        for (int i=0;i<100;++i) {assert(step());Error(lua,7);}
+        const auto high=s->bladeWarning.latest.load();
+        assert(high.Alert(fixtureClock) && !high.tip && std::abs(high.error-.3)<.01);
+        edge.y-=.6;
+        for (int i=0;i<100;++i) {assert(step());Error(lua,7);}
+        assert(s->bladeWarning.latest.load().Alert(fixtureClock) && s->bladeWarning.latest.load().error<0);
+        on(Road(4));
     }
     edge=Across(3,10,-.04,w);                       // slow but moving is fine
     s=arm(Mode::Elevation,scraper);
-    for (int i=0;i<400;++i) {assert(step());Error(lua,7);edge.y+=std::clamp(result,-.0001,.0001);}
+    for (int i=0;i<400;++i) {assert(step() && !s->loweringStalled);Error(lua,7);edge.y+=std::clamp(result,-.0001,.0001);}
     edge=Across(3,9.88,-.04,w);                     // so is a small steady error
     s=arm(Mode::Elevation,scraper);
     edge.y+=.03;
-    for (int i=0;i<400;++i) {assert(step());Error(lua,7);}
-    edge.y+=.09;
-    s=arm(Mode::Elevation,{});                      // other machines are never stopped by this
     for (int i=0;i<400;++i) {assert(step());Error(lua,7);}
     Clear();
     assert(!step() && s->stopped==Stop::Seat);
 }
 static void Guards() {
-    Errors e{.1f,-.1f,0};
-    assert(NearGrade(Mode::Full,.149,e) && NearGrade(Mode::Full,-.149,e) && !NearGrade(Mode::Full,.151,e));
-    assert(!NearGrade(Mode::Full,NAN,e) && !NearGrade(Mode::Elevation,-.151,e));
-    // Exactly on a limit counts, however the float rounds. A quarter millimetre past it does not.
-    for (float limit:{.15f,-.15f}) for (auto mode:{Mode::Full,Mode::Elevation}) {
-        assert(NearGrade(mode,limit,e) && NearGrade(mode,double(std::nextafterf(limit,limit*2)),e));
-        assert(!NearGrade(mode,limit*1.00167,e));
-    }
-    for (float tip:{.3f,-.3f}) {
-        Errors ends{tip,0,0},other{0,tip,0},past{tip*1.00084f,0,0};
-        assert(NearGrade(Mode::Full,.15,ends) && NearGrade(Mode::Full,.15,other) && !NearGrade(Mode::Full,0,past));
-        ends.plus=std::nextafterf(tip,tip*2);
-        assert(NearGrade(Mode::Full,.15,ends));
-    }
-    e.plus=.31f;
-    assert(!NearGrade(Mode::Full,0,e) && NearGrade(Mode::Elevation,0,e));  // a scraper cannot level its ends
     Blocked b;
     for (uint64_t t=0;t<1000;++t) assert(!b.Update(t,.5,0));
     for (uint64_t t=0;t<1000;++t) assert(!b.Update(t,t%100<50?.2:-.2,.05)); // changing direction is movement
@@ -699,6 +746,17 @@ static int Installed(const string& root) {
         auto m=d->model;m.attachment="none";
         assert(!vehicle_presets::MatchGrade(m,3.658f).grade);
     }
+    unsigned dozers=0;
+    const std::vector<string> dozerDirs{root+"/3855290306",root+"/3855705419"};
+    const auto tracked=vehicle_catalog::Scan("8bc760ee0dcf",dozerDirs,LoadFile);
+    for (const auto& [id,d]:tracked.items) {
+        auto m=d->model;m.attachment="none";
+        const auto p=grade_profile::Resolve(id,dozerDirs,LoadFile);
+        if (p.mode!=grade_profile::Mode::Full || vehicle_presets::WorkInProgress(m,p.mode) ||
+            !blade_warning::DeclaredRig(m).Valid()) {printf("  %s is not a supported dozer\n",id.c_str());return 1;}
+        ++dozers;
+    }
+    printf("PASS %u installed dozers have lift, tilt and readable stops\n",dozers);
     const auto bowl=Shapes(LoadFile(dirs[2]+"/scraper_627f.toml"),"bowl");
     printf("627F bowl shapes %zu, readings that were not the lip %u of 105\n",bowl.size(),LipCases(bowl.data(),bowl.size()));
     printf("PASS %u installed machines match the reviewed files, no files written\n",matched);
@@ -717,6 +775,6 @@ int main(int argc,char** argv) {
     SharedSticks();
     Stops();
     SweepEnds();
-    puts("PASS reviewed graders and scrapers: exact files, 627F lip, lowest clearance, near-grade start and return, "
-         "release, blocked stop, shared sticks and uncertain stops (simulated)");
+    puts("PASS reviewed graders and scrapers: exact files, 627F lip, lowest clearance, start and return from any height, "
+         "release, stalled blade kept, shared sticks and uncertain stops (simulated)");
 }

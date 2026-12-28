@@ -2,9 +2,11 @@
 // An unnamed project belongs to one site load, not to every new game on that map.
 // A first save can happen after the last in-world frame, even on process exit.
 #include "persave.h"
+#include <algorithm>
 #include <charconv>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <sstream>
 #include <vector>
 #include <windows.h>
@@ -92,8 +94,107 @@ struct WriteCursor {
     }
 };
 
+// A save name can be recycled. Only the first write of a new site after an
+// explicit deletion in this profile can retire its predecessor. The run and
+// site-load offset are also the identity used for unnamed drafts.
+struct SlotHistory {
+    bool deleted = false;
+    fs::path first;
+};
+inline SlotHistory History(const fs::path& logs, const std::string& save) {
+    std::error_code ec;
+    std::vector<fs::path> files;
+    for (fs::directory_iterator it(logs, ec), end; !ec && it != end; it.increment(ec)) {
+        const auto name = it->path().filename();
+        if (name.native().starts_with(L"run.") && name.extension() == L".log")
+            files.push_back(it->path());
+    }
+    if (ec) return {};
+    std::sort(files.rbegin(), files.rend());
+    // Bound synchronous I/O even if a profile has years of logs. Missing
+    // evidence keeps the normal occupied-slot protection.
+    size_t budget = 8 * 1024 * 1024;
+    std::string firstPath;
+    fs::path first;
+    for (const auto& file : files) {
+        const auto bytes = fs::file_size(file, ec);
+        if (ec || bytes > budget) return {};
+        budget -= bytes;
+        std::ifstream in(file, std::ios::binary);
+        if (!in) return {};
+        std::string line, removed, candidate;
+        fs::path origin;
+        size_t offset = 0, load = 0;
+        bool loaded = false, fresh = false, found = false;
+        while (std::getline(in, line) && !in.eof()) {
+            const auto here = offset;
+            offset += line.size() + 1;
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (line == "main menu" || line.starts_with("site 'start' loaded in")) {
+                loaded = fresh = false;
+            } else if (SiteLoad(line)) {
+                load = here;
+                fresh = !loaded;
+                loaded = false;
+            } else if (line.starts_with("save: deleted ")) {
+                const auto path = line.substr(14);
+                if (persave::SaveExtension(path) && persave::SaveSlug(path) == save) {
+                    removed = path;
+                    found = false;
+                    fresh = false;
+                }
+            } else if (line.starts_with("save: wrote ") || line.starts_with("save: loaded")) {
+                const auto event = persave::LastSave(line);
+                if (!found && persave::SaveSlug(event.path) == save) {
+                    found = true;
+                    candidate = event.path;
+                    origin = fresh && event.wrote ? Path({}, file, load).stem() : fs::path{};
+                }
+                fresh = false;
+                loaded = !event.wrote;
+            }
+        }
+        if (in.bad()) return {};
+        if (found) { firstPath = candidate; first = origin; }
+        if (!removed.empty())
+            return {true, removed == firstPath ? first : fs::path{}};
+    }
+    return {};
+}
+
+// Move only exact companion names. A numbered neighbour and the site-wide
+// road shelf belong to other scopes. A completed directory is a receipt:
+// recovery must never archive the new design on a later replay.
+inline constexpr const char* companions[] = {"_points.sdpoints", SourceSuffix, "_curve_radii.txt",
+    "_curve_bank.txt", "_loops.txt", "_road_paths.txt", "_names.txt", "_owners.txt", "_locks.txt", "_ramps.txt"};
+inline bool Retire(const fs::path& folder, const std::string& save, const fs::path& identity) {
+    const auto archive = folder / "retired" / identity;
+    std::error_code ec;
+    if (fs::is_directory(archive, ec)) return true;
+    const auto staging = folder / "retired" / (identity.native() + L".tmp");
+    if (!fs::create_directories(staging, ec)) return false;
+    std::vector<fs::path> moved;
+    auto rollback = [&] {
+        for (const auto& name : moved)
+            MoveFileW((staging / name).c_str(), (folder / name).c_str());
+        RemoveDirectoryW(staging.c_str());
+        return false;
+    };
+    for (const char* suffix : companions) {
+        const fs::path name(save + suffix);
+        const auto src = folder / name;
+        const auto attr = GetFileAttributesW(src.c_str());
+        if (attr == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_FILE_NOT_FOUND) continue;
+        if ((attr & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) ||
+            !MoveFileW(src.c_str(), (staging / name).c_str())) return rollback();
+        moved.push_back(name);
+    }
+    return MoveFileW(staging.c_str(), archive.c_str()) || rollback();
+}
+
 // Do not replace a project, even if another writer created it after the lookup.
-inline bool Finish(const fs::path& draft, const fs::path& logs, const std::string& expected = {}) {
+inline bool Finish(const fs::path& draft, const fs::path& logs, const std::string& expected = {},
+                   std::optional<SlotHistory>* cached = nullptr) {
     if (draft.empty() || logs.empty() ||
         (draft.extension() != L".sdpoints" && draft.extension() != L".source")) return false;
     const auto stem = draft.stem();
@@ -114,6 +215,22 @@ inline bool Finish(const fs::path& draft, const fs::path& logs, const std::strin
     const auto project = fs::path(draft).replace_extension(L".sdpoints");
     const auto source = fs::path(draft).replace_extension(L".source");
     std::error_code ec;
+    std::optional<SlotHistory> local;
+    auto& entry = cached ? *cached : local;
+    if (!entry) entry = History(logs, save);
+    const auto& history = *entry;
+    if (history.deleted) {
+        if (history.first != stem) return false; // stale draft from a deleted game
+        // A later edit to the named file may already belong to the new
+        // game. Leave both copies for an explicit recovery in that case.
+        const auto stamp = fs::last_write_time(fs::exists(project, ec) ? project : source, ec);
+        if (ec) return false;
+        for (const auto& path : {target, choice}) {
+            if (fs::exists(path, ec) && fs::last_write_time(path, ec) >= stamp) return false;
+            if (ec) return false;
+        }
+        if (!Retire(folder, save, stem)) return false;
+    }
     if (fs::exists(choice, ec) || ec) return false;
     if (fs::exists(project, ec)) {
         if (!MoveFileW(project.c_str(), target.c_str())) return false;
@@ -130,9 +247,10 @@ inline bool Finish(const fs::path& draft, const fs::path& logs, const std::strin
 inline bool Recover(const fs::path& folder, const fs::path& logs, const std::string& save) {
     if (save.empty() || logs.empty()) return false;
     std::error_code ec;
+    std::optional<SlotHistory> cached;
     fs::directory_iterator it(folder / L"pending", ec), end;
     for (; !ec && it != end; it.increment(ec)) {
-        if (it->is_regular_file(ec) && Finish(it->path(), logs, save)) return true;
+        if (it->is_regular_file(ec) && Finish(it->path(), logs, save, &cached)) return true;
     }
     return false;
 }

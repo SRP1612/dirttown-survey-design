@@ -268,9 +268,10 @@ inline l10n::Line PlayerNotice(const char* text, ImFont* face) {
     using namespace l10n;
     if (language) {
         const std::string_view raw(text);
-        if (raw.starts_with("Bring the blade ") || raw.starts_with("Level the blade ") || raw.starts_with("S&D armed. ")) {
-            for (auto rule : {notice_fields::Rule{GradeHigh,"uu"}, notice_fields::Rule{GradeLow,"uu"},
-                              notice_fields::Rule{GradeTip,"u"}, notice_fields::Rule{GradeInput,"s"}}) {
+        if (raw.starts_with("The blade midpoint ") ||
+            raw.starts_with("One end of the blade ") || raw.starts_with("S&D armed. ")) {
+            for (auto rule : {notice_fields::Rule{GradeOutside,"u"},
+                              notice_fields::Rule{GradeTipOutside,"u"}, notice_fields::Rule{GradeInput,"s"}}) {
                 std::string_view args[2]{};
                 if (notice_fields::Fields(raw,rule,args)) return Format(rule.msg,face,{args[0],args[1]});
             }
@@ -1004,6 +1005,8 @@ struct MapState {
     bool importOpen = false;                             // the IMPORT panel
     saved_roads::SavedRoadsUiState savedRoads;           // per-site Saved roads panel & preview
     bool importAll = false;                              // ... lists every file, not only the last 7 days'
+    bool importRecovery = false;
+    int ImportSource() const { return importRecovery ? 2 : importFromShare ? 1 : 0; }
     bool importFromShare = false;                        // ... list exported files in share/ instead of import/
     ImVec4 recorderRect{};                                // recorder status banner under it
     ImVec4 noticeRect{};                                  // full-screen notice screen rect last frame
@@ -1611,6 +1614,34 @@ inline bool Tag(ImDrawList* dl, ImVec2 p, ImU32 col, const char* s, std::vector<
     dl->AddText(p, col, s);
     FadeSince(dl, first, g_labelAlpha);
     return true;
+}
+// Fixed places along a road for its ROUGH tag, about 40 m apart, the middle one first.
+inline constexpr ImU32 kRoughMapInk = IM_COL32(150, 72, 8, 255), kRoughWorldInk = IM_COL32(255, 176, 92, 255);
+inline std::vector<stake::P> RoughSpots(const std::vector<stake::P>& path) {
+    double total = 0;
+    for (size_t i = 1; i < path.size(); ++i) total += std::hypot(path[i].x - path[i-1].x, path[i].z - path[i-1].z);
+    std::vector<stake::P> out;
+    if (!(total > 0.1) || !std::isfinite(total)) return out;
+    const int n = std::clamp(int(std::ceil(total / 40)), 1, 64);
+    double before = 0;
+    for (size_t i = 1; i < path.size() && int(out.size()) < n; ++i) {
+        const auto& a = path[i-1]; const auto& b = path[i];
+        const double run = std::hypot(b.x - a.x, b.z - a.z);
+        while (int(out.size()) < n) {
+            const double at = total * (out.size() + 0.5) / n - before;
+            if (at > run || run <= 0) break;
+            const double t = at / run;
+            out.push_back({a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, a.y + (b.y - a.y) * t});
+        }
+        before += run;
+    }
+    const size_t mid = out.size() / 2;
+    std::vector<stake::P> sorted;
+    for (size_t d = 0; d <= out.size(); ++d) {
+        if (d && d <= mid) sorted.push_back(out[mid - d]);
+        if (mid + d < out.size()) sorted.push_back(out[mid + d]);
+    }
+    return sorted;
 }
 inline std::string PreviewNumber(double value, const char* fmt = "%.2f") {
     char text[64];
@@ -7427,7 +7458,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 ImGui::BeginDisabled(guestStakes);
                 if (commands::Hit("file import", LocalTool("Import##imp", FileImport, st.importOpen, full, &used))) {
                     st.focus = false; st.importOpen = !st.importOpen;
-                    if (st.importOpen) { MapEvent e{MapEvent::ImportScan}; e.area = st.importFromShare ? 1 : 0; st.events.push_back(e); }
+                    if (st.importOpen) { MapEvent e{MapEvent::ImportScan}; e.area = st.ImportSource(); st.events.push_back(e); }
                     ImGui::CloseCurrentPopup();
                 }
                 ImGui::EndDisabled();
@@ -8948,11 +8979,20 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             int recent = 0;
             for (int i = 0; i < total; i++) if (Recent((*in.imports)[i], in.now)) recent++;
             const ImVec2 top = ImGui::GetCursorScreenPos();
-            const char* heading = st.importFromShare ? "EXPORTED DESIGNS (SHARE FOLDER)" : "DESIGNS IN THE IMPORT FOLDER";
+            const char* heading = st.importRecovery ? "PROJECT RECOVERY" : st.importFromShare ? "EXPORTED DESIGNS (SHARE FOLDER)" : "DESIGNS IN THE IMPORT FOLDER";
             float titleW = 0;
             { auto c = l10n::Caption(heading, fBold); heading = c.text; Font f(c.font, kCaps); titleW = ImGui::CalcTextSize(heading).x; ImGui::TextUnformatted(heading); }
-            const ImVec2 after = ImGui::GetCursorScreenPos();
             const float h = std::floor(24 * k), gapX = 5 * k;
+            if (in.independent) {
+                if (titleW + CaptionWidth("Recovery") + 16 * k < full) ImGui::SameLine(0, 10 * k);
+                if (CaptionButton("Recovery##impsrc2", ImVec2(0, 0), st.importRecovery, kCaps, h) && !st.importRecovery) {
+                    st.importRecovery = true; st.importFromShare = false;
+                    MapEvent e{MapEvent::ImportScan}; e.area = 2; st.events.push_back(e);
+                }
+                Tip("Review drafts and archived projects for this site. Add imports a copy.");
+                titleW = full;
+            }
+            const ImVec2 after = ImGui::GetCursorScreenPos();
             const bool showFilter = total > 0 && recent < total;
             char all[48] = ""; if (showFilter) snprintf(all, sizeof all, "All files (%d)##impall", total);
             const float wImp = CaptionWidth("Import folder"), wShr = CaptionWidth("Share folder");
@@ -8965,13 +9005,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 ImGui::SetCursorScreenPos(ImVec2(top.x + full - ctrlW, top.y));
             else
                 ImGui::SetCursorScreenPos(ImVec2(top.x, after.y + 2 * k));
-            if (commands::Hit("import local", CaptionButton("Import folder##impsrc0", ImVec2(wImp, 0), !st.importFromShare, kCaps, h)) && st.importFromShare) {
-                st.importFromShare = false; MapEvent e{MapEvent::ImportScan}; e.area = 0; st.events.push_back(e);
+            if (commands::Hit("import local", CaptionButton("Import folder##impsrc0", ImVec2(wImp, 0), st.ImportSource() == 0, kCaps, h)) && st.ImportSource() != 0) {
+                st.importRecovery = false; st.importFromShare = false; MapEvent e{MapEvent::ImportScan}; e.area = 0; st.events.push_back(e);
             }
             Tip(in.independent ? "List .sdpoints, .dtdesign and .sticks.csv files." : "List .dtdesign and .sticks.csv files in the import folder (designs from other players).");
             ImGui::SameLine(0, gapX);
             if (commands::Hit("import share", CaptionButton("Share folder##impsrc1", ImVec2(wShr, 0), st.importFromShare, kCaps, h)) && !st.importFromShare) {
-                st.importFromShare = true; MapEvent e{MapEvent::ImportScan}; e.area = 1; st.events.push_back(e);
+                st.importRecovery = false; st.importFromShare = true; MapEvent e{MapEvent::ImportScan}; e.area = 1; st.events.push_back(e);
             }
             Tip("List your own exported designs in the share folder.");
             if (showFilter) {
@@ -8984,23 +9024,25 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
             ImGui::SameLine(0, gapX);
             if (commands::Hit("import refresh", CaptionButton("Refresh##impref", ImVec2(wRef, 0), false, kCaps, h))) {
-                MapEvent e{MapEvent::ImportScan}; e.area = st.importFromShare ? 1 : 0; st.events.push_back(e);
+                MapEvent e{MapEvent::ImportScan}; e.area = st.ImportSource(); st.events.push_back(e);
             }
             Tip("Rescan this folder for new or updated design files.");
             ImGui::SameLine(0, gapX);
             if (commands::Hit("import folder", CaptionButton("Open folder##impdir", ImVec2(wOpen, 0), false, kCaps, h))) {
-                MapEvent e{MapEvent::ImportFolder}; e.area = st.importFromShare ? 1 : 0; st.events.push_back(e);
+                MapEvent e{MapEvent::ImportFolder}; e.area = st.ImportSource(); st.events.push_back(e);
             }
-            Tip(st.importFromShare ? "Open the share folder in Explorer." : "Open the import folder in Explorer.");
+            Tip(st.importRecovery ? "Open the site folder in Explorer." : st.importFromShare ? "Open the share folder in Explorer." : "Open the import folder in Explorer.");
             ImGui::SameLine(0, gapX);
             if (commands::Hit("import close", CaptionButton("Close##impcls", ImVec2(wCls, 0), false, kCaps, h))) st.importOpen = false;
             const ImVec2 afterCtrl = ImGui::GetCursorScreenPos();
             ImGui::SetCursorScreenPos(ImVec2(top.x, std::max(after.y, afterCtrl.y) + 2 * k));
+            if (st.importRecovery) CaptionNote("Review drafts and archived projects for this site. Add imports a copy.");
             if (!st.edit) PanelNote("Choose Edit to import, copy or plant points.",full);
             if (in.canConvert) DrawStakeConvert(st, in, full);
             const bool showAll = st.importAll || recent == total;
             if (total == 0) {
-                if (st.importFromShare)
+                if (st.importRecovery) CaptionNote("No drafts or archives found for this site.");
+                else if (st.importFromShare)
                     l10n::ShowLine(l10n::UiImportEmpty, {ShortcutSuffix(in, "export design")}, true);
                 else CaptionNote(in.independent ? "Put a .sdpoints, .dtdesign or .sticks.csv file in the import folder and press Refresh."
                         : "None yet. Put a .dtdesign file in the import folder (OPEN FOLDER opens it; another player finds theirs in their share folder), then press REFRESH.");
@@ -9021,7 +9063,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     const ImVec2 row = ImGui::GetCursorScreenPos();
                     {
                         Font f(fMonoBold, kSmall);
-                        ImGui::TextUnformatted(it.file.c_str());
+                        if (st.importRecovery) ImGui::TextUnformatted(l10n::Display(it.file.c_str()).get());
+                        else ImGui::TextUnformatted(it.file.c_str());
                         if (!it.date.empty()) {
                             ImGui::SameLine(0, 10 * k);
                             ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kMuted)); ImGui::TextUnformatted(it.date.c_str()); ImGui::PopStyleColor();
@@ -10257,6 +10300,30 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
         }
 
+        if (in.design) {                                   // one ROUGH tag for each road in that stage, clear of the point names
+            Fade fd(dl, designA);
+            const auto word = l10n::Resolve(l10n::RoadRoughTag, fMonoBold);
+            Font f(word.font, kSmall);
+            const ImVec2 ts = ImGui::CalcTextSize(word.text);
+            for (size_t fi = 0; fi < in.design->f.size(); ++fi) {
+                const auto& ft = in.design->f[fi];
+                if (!ft.rough || ft.pad || ft.unlinked || mapOff(ft.area)) continue;
+                const auto* path = &ft.pts;
+                if (st.curves && in.aligns) for (const auto& al : *in.aligns)
+                    if (al.feature == fi && al.path.size() > 1) path = &al.path;
+                bool placed = false;
+                for (const auto& q : RoughSpots(*path)) {
+                    const ImVec2 s = P(q.x, q.z);
+                    for (const ImVec2 at : {ImVec2(s.x - ts.x * 0.5f, s.y + 8 * k), ImVec2(s.x - ts.x * 0.5f, s.y - 8 * k - ts.y),
+                                            ImVec2(s.x + 10 * k, s.y - ts.y * 0.5f), ImVec2(s.x - 10 * k - ts.x, s.y - ts.y * 0.5f)}) {
+                        if (!Inside(at, a, b) || !Inside(ImVec2(at.x + ts.x, at.y + ts.y), a, b)) continue;
+                        if ((placed = Tag(dl, at, kRoughMapInk, word.text, taken))) break;
+                    }
+                    if (placed) break;
+                }
+            }
+        }
+
         if (fleet.count && st.ppm >= 0.35 * k) {           // machine names fill the gaps left by survey work, close enough to read
             auto avoid = taken;
             auto keep = [&](double x, double z, float r) {
@@ -10723,6 +10790,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
                 if (row("Edit segment", !locked)) properties(PropTab::Segment);
                 if (row("Edit entire road", !locked)) properties(PropTab::Road);
+                if (row("Select entire road", st.edit && !locked)) {   // every point, ready to move or edit together
+                    std::vector<StickRef> all;
+                    for (const auto& q : road.pts) if (q.id) all.push_back({road.area, q.id});
+                    choose();
+                    if (all.size() >= 2) st.multi = std::move(all);
+                    st.addColour = road.area;
+                }
                 if (row("View profile here", !locked)) {
                     st.profileGoal = {choose(), PropTab::Point, PropGoal::None, ImGui::GetTime() + 2};
                     st.profileX = st.branchPoint.x; st.profileZ = st.branchPoint.z;
@@ -11306,7 +11380,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                         MapEvent e{MapEvent::RoadStage}; e.refs={chosen.front()}; e.rough=rough;
                                         st.events.push_back(std::move(e));
                                     }
-                                    Tip("Rough keeps bank and one-way fall. Its plane clears the finished crown. Tracking and Passes use this stage. Bake directly to game pads for Hold Grade. Terrain and blade accuracy still matter.");
+                                    Tip(rough ? l10n::UiRoughHelp : l10n::UiFinishedHelp);
                                 };
                                 stage(false); ImGui::SameLine(); stage(true);
                                 const double crown = readout::Slope(pf.crown);
@@ -11324,6 +11398,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 ImGui::SameLine(0, 4 * k);
                                 CaptionDim(readout::bankPercent ? "CROWN %" : "CROWN \xC2\xB0");
                                 if (pf.crown > 0 && !in.settings.roadCurves) PanelNote("Turn on Road curves in Roads & Curves.",inner);
+                                else {
+                                    // The two stages share one surface unless some of the road falls both ways.
+                                    const bool crowned = pf.crown > 0 || std::any_of(pf.falls.begin(), pf.falls.end(),
+                                        [](const auto& leg) { return leg.second.mode == stake::FallMode::Crown && leg.second.pct > 0; });
+                                    const auto line = l10n::Resolve(crowned ? l10n::UiStageDiffers : l10n::UiStageSame, fLabel);
+                                    PanelNote(line.text, inner, kMuted, line.font, true);
+                                }
                             }
                             }
                             auto legWidth = [&](size_t other, bool ahead) {
@@ -11397,7 +11478,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                         ImGui::EndCombo();
                                     }
                                     ImGui::PopFont();
-                                    Tip("Left and right follow road point order. Automatic uses the road crown. Straight overrides ease into adjacent legs. Fitted curves and their runoff take priority.");
+                                    Tip(l10n::UiFallTip);
                                     if (value.pct>0) {
                                         const auto shown=settings_spec::FormatNum(readout::Slope(value.pct),5);
                                         snprintf(v,sizeof v,"%s",shown.c_str());

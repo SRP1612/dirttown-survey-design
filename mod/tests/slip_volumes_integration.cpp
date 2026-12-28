@@ -1078,6 +1078,30 @@ int main() {
         ImGui::Render();
         return ink;
     };
+    // The ROUGH tag shows wherever the road's surface or point labels do.
+    auto roughInk = [&](int mode, size_t selected) {
+        g_detail = mode;
+        ImGui::NewFrame();
+        auto* dl = ImGui::GetBackgroundDrawList();
+        DrawWorldScene(dl,view,0,selected,0);
+        int n = 0;
+        for (const auto& q : dl->VtxBuffer) n += q.col == mapview::kRoughWorldInk;
+        ImGui::Render();
+        return n;
+    };
+    for (int mode : {kFocus,kFull,kStakes,kLines,kAlignmentOnly,kRoadOnly}) {
+        g_design.f[0].rough = false;
+        REQUIRE(!roughInk(mode,0));
+        g_design.f[0].rough = true;
+        g_lblPlacer.Reset();
+        const int ink = roughInk(mode,0);
+        REQUIRE((ink > 0) == (mode != kLines && mode != kAlignmentOnly));
+    }
+    g_lblPlacer.Reset();
+    REQUIRE(!roughInk(kFocus,3)); // another element is selected
+    g_design.f[0].rough = false;
+    g_lblPlacer.Reset();
+    puts("PASS World names a Rough road once and leaves Finished roads plain");
     for (bool project : {false,true}) {
         g_independent = project;
         g_design.f[0].elementId = project ? 1 : 0;

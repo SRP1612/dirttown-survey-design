@@ -271,7 +271,7 @@ def shortcut_vk(action):
     return ord(key) if len(key) == 1 else {"Home": 0x24, "End": 0x23, "F3": 0x72, "F6": 0x75}[key]
 
 
-EXTENDED = (0x23, 0x24, 0x2D)  # End, Home, Insert. Without the flag these are numpad keys.
+EXTENDED = (0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2D)  # End, Home, arrows, Insert. Otherwise numpad.
 
 
 def tap(pid, key, ctrl=False, shift=False, *, alt=False, while_held=None, held_mouse=None):

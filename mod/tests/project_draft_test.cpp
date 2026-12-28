@@ -103,7 +103,47 @@ int main(int argc, char** argv) {
     assert(!fs::exists(saved) && WantsPoints(choice));
     std::ofstream(choice) << "points broken";
     assert(!WantsPoints(choice));
-    fs::remove(choice); fs::remove(log); fs::remove(draft.parent_path()); fs::remove(folder);
+    // Exit after the first autosave. The prior run deleted this native slot.
+    const auto prior = folder / "run.20261219-210011.37019.log";
+    const std::string deleted = "save: deleted C:\\profile/saves/flower_hill.11.save\r\n";
+    std::ofstream(prior, std::ios::binary) << wrote << deleted;
+    std::ofstream(saved) << "old road";
+    std::ofstream(choice) << "points\n";
+    const auto earlier = fs::file_time_type::clock::now() - std::chrono::hours(1);
+    fs::last_write_time(saved, earlier);
+    fs::last_write_time(choice, earlier);
+    std::ofstream(draft, std::ios::binary) << data;
+    std::ofstream(pendingChoice) << "points\n";
+    assert(Recover(folder, folder, "flower_hill_11"));
+    assert(fs::file_size(saved) == data.size() && WantsPoints(choice));
+    const auto archive = folder / "retired" / draft.stem();
+    assert(fs::file_size(archive / saved.filename()) == 8);
+    assert(!Recover(folder, folder, "flower_hill_11"));
+    // A stale pending draft must not fill a slot after a later delete.
+    std::ofstream(draft) << "stale";
+    const auto newer = folder / "run.20261219-230011.37021.log";
+    std::ofstream(newer, std::ios::binary) << wrote << deleted << menu << load << wrote;
+    const auto next = Path(folder, newer, wrote.size()+deleted.size()+offset);
+    assert(History(folder, "flower_hill_11").first == next.stem());
+    assert(!Finish(draft, folder));
+    // A failed archive must put the old project back before giving up.
+    fs::remove(choice);
+    fs::create_directory(choice);
+    assert(!Retire(folder, "flower_hill_11", next.stem()));
+    assert(fs::file_size(saved) == data.size() && fs::is_directory(choice));
+    fs::remove(choice);
+    // The named design was edited after the draft. Never displace it on recovery.
+    std::ofstream(next) << "pending";
+    fs::last_write_time(next, earlier);
+    assert(!Finish(next, folder) && fs::file_size(saved) == data.size());
+    // A Save As from an already loaded game is not a new game.
+    std::ofstream(newer, std::ios::binary) << deleted << "save: loaded from test/other.save\n" << load << wrote;
+    assert(History(folder, "flower_hill_11").first.empty());
+    std::ofstream(newer, std::ios::binary) << deleted << load << second << wrote;
+    assert(History(folder, "flower_hill_11").first.empty());
+    std::ofstream(newer, std::ios::binary) << deleted << load << wrote.substr(0, wrote.size()-1);
+    assert(History(folder, "flower_hill_11").first.empty());
+    fs::remove_all(folder);
     if (argc == 2) {
         std::ifstream in(argv[1], std::ios::binary);
         std::string bytes((std::istreambuf_iterator<char>(in)), {});
@@ -112,6 +152,11 @@ int main(int argc, char** argv) {
         std::istringstream replay(bytes);
         assert(FirstSave(replay, pos) == "flower_hill_11");
         puts("Flower Hill leave-site log replay passed");
+    }
+    if (argc == 4) {
+        const auto birth = History(fs::path(argv[1]), argv[2]);
+        assert(birth.deleted && birth.first == fs::path(argv[3]));
+        puts("slot history replay passed");
     }
     puts("project draft tests passed");
 }

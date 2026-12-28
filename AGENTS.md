@@ -2,12 +2,14 @@
 
 ## Local workspace coordination
 
-In the DT workspace, follow the parent AGENTS.md and use
-`dirt-town-dashboard` at `../.agents/skills/dirt-town-dashboard/SKILL.md` when
-present. Check `../dashboard.json` for overlapping work and pending decisions
-before substantial changes. Route new requests and checkpoint updates
-through the coordinator or solo operator. Keep project records authoritative
-and read-only requests unchanged. Standalone checkouts need no dashboard.
+In DT, follow the parent AGENTS.md. Work directly on the requested outcome.
+Use the shared dashboard for substantial work or intake. Standalone checkouts
+need no dashboard. Keep read-only requests unchanged.
+
+For a fix or feature, reproduce the player's steps when practical, trace the
+affected inputs and check the result with a focused regression test. Use
+`dirt-town-implementation` when available for code changes. Broaden checks for shared paths,
+data integrity and host integration. Preserve other work in the checkout.
 
 ## Rebuilds and feature parity
 
@@ -42,19 +44,22 @@ membership and public releases each require their own authorization.
 
 ## Player documentation
 
-For a full documentation refresh, use the [documentation skill](.agents/skills/survey-design-documentation/SKILL.md).
-For each Nexus release, refresh the illustrated highlights from the changelog.
-When an update changes what players see, add or reopen affected views in the
-[running shot list](dev/SCREENSHOTS.md#running-shot-list). Leave steps with outdated images text-only.
-For a Terra map screenshot request, use the [capture loop](.agents/skills/survey-design-terra-capture/SKILL.md).
+Correct affected instructions when controls or behavior change. If a view
+changes, flag it in the [shot list](dev/SCREENSHOTS.md#running-shot-list)
+and keep outdated steps text-only. Batch broader guide updates and captures
+for [documentation work](.agents/skills/survey-design-documentation/SKILL.md)
+or release preparation. Refresh illustrated highlights for each Nexus release.
+Use the [capture loop](.agents/skills/survey-design-terra-capture/SKILL.md)
+for Terra map screenshot requests.
 
 ## Tool checklist and guide captures
 
-For player-facing changes, check the [tool inventory](dev/CHECKLIST.md).
-Add or revise the affected [cases](dev/checklist/README.md) with an example,
-expected behavior, UI capture and guide destination. Review gestures and
-shared actions manually. Run `python -I dev/checklist.py --write` after
-catalog changes and `python -I dev/checklist.py` to check for drift.
+For player-facing changes check the [relevant cases](dev/CHECKLIST.md).
+A fix restoring existing behavior can reuse an accurate case. For new or
+changed actions update the affected [cases](dev/checklist/README.md) with an
+example, expected result, UI capture and guide destination. Review affected
+gestures and shared actions manually. After catalog edits run
+`python -I dev/checklist.py --write` and check drift with `python -I dev/checklist.py`.
 
 For an approved playtest, choose one [batch](dev/checklist/RUNS.md) per run
 unless the brief specifies cases. Use the [tracked sheet](dev/checklist/README.md#choose-cases-for-a-recording)

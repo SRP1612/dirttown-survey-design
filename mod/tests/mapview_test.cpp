@@ -1125,6 +1125,15 @@ static void TestImportPanel() {
     r.Clear();
     CHECK(r.Button("Import folder##impsrc0"));
     CHECK(!r.st.importFromShare && r.Count(MapEvent::ImportScan) == 1 && r.log.back().area == 0);
+    r.in.independent = true; r.Frame(2); r.Clear();
+    CHECK(r.Button("Recovery##impsrc2"));
+    CHECK(r.st.importRecovery && r.Count(MapEvent::ImportScan) == 1 && r.log.back().area == 2);
+    r.Clear();
+    CHECK(r.Button("Refresh##impref"));
+    CHECK(r.Count(MapEvent::ImportScan) == 1 && r.log.back().area == 2);
+    CHECK(r.Button("Import folder##impsrc0"));
+    CHECK(r.st.ImportSource() == 0);
+    r.in.independent = false; r.Frame(2);
     CHECK(r.Button("Close##impcls"));
     CHECK(!r.st.importOpen);
 
@@ -3745,9 +3754,8 @@ static void TestLocalization() {
         CHECK(fallback.text == "Zoom to \xef\xbf\xbf");
         CHECK(mapview::PlayerNotice("Import: no elements", nullptr).text == UiSayImportNoElements.text[zh]);
         Sentence world{zh};
-        CHECK(mapview::PlayerNotice("Bring the blade within 0.15 m of grade before starting. It is 0.30 m high.", nullptr).text == world(GradeHigh,{"0.15 m","0.30 m"}));
-        CHECK(mapview::PlayerNotice("Bring the blade within 0.49 ft of grade before starting. It is 1.00 ft low.", nullptr).text == world(GradeLow,{"0.49 ft","1.00 ft"}));
-        CHECK(mapview::PlayerNotice("Level the blade closer to the design before starting. One end is more than 0.30 m off.", nullptr).text == world(GradeTip,{"0.30 m"}));
+        CHECK(mapview::PlayerNotice("The blade midpoint is 3.2 m outside the selected road. Move it onto the road or its linked surface.", nullptr).text == world(GradeOutside,{"3.2 m"}));
+        CHECK(mapview::PlayerNotice("One end of the blade is 1.5 ft too far outside the road. Move toward the middle.", nullptr).text == world(GradeTipOutside,{"1.5 ft"}));
         CHECK(mapview::PlayerNotice("S&D armed. Stick 1 drives and also moves the blade, so using it turns tracking off. Check the game bindings.", nullptr).text == world(GradeInput,{"Stick 1"}));
         CHECK(mapview::PlayerNotice(UiGradeReason3.text[0], nullptr).text == UiGradeReason3.text[zh]);
         CHECK(Format(PlotBank,font,{"  North {0} 50%"}).text == world(PlotBank,{"  North {0} 50%"}));
@@ -4763,7 +4771,7 @@ static void TestRoadMenu() {
         };
         CHECK(open() && r.log.empty() && r.in.selected == 4);
         CHECK(Same(r.st.segment, {{0,1},{0,2}}) && Near(r.st.branchT, .6, .02));
-        for (const char* row : {"Edit segment", "Edit entire road", "View profile here", "Insert point here", "Set width...",
+        for (const char* row : {"Edit segment", "Edit entire road", "Select entire road", "View profile here", "Insert point here", "Set width...",
                                 "Save road to shelf...", "Preview bake..."})
             CHECK(r.HoverIn(Popup(), row));
         CHECK(r.log.empty());
@@ -4779,6 +4787,10 @@ static void TestRoadMenu() {
         CHECK(r.st.panelOpen && r.st.propTab == mapview::PropTab::Segment && Same(r.st.propLeg, {{0,1},{0,2}}) && Near(r.st.propLegAt,.6,.02) && !r.st.propGoal.point.Ok());
         CHECK(open() && PressIn(r, Popup(), "Edit entire road")); r.Frame(2);
         CHECK(r.log.size() == r.Count(E::Select) && r.st.propTab == mapview::PropTab::Road);
+        CHECK(open() && PressIn(r, Popup(), "Select entire road")); r.Frame(3);
+        CHECK(r.log.size() == 1 && r.Count(E::Select) == 1 && r.st.multi.size() == r.d.f[0].pts.size());
+        for (const auto& q : r.d.f[0].pts) CHECK(selection::Has(r.st.multi, {r.d.f[0].area, q.id}));
+        r.st.multi.clear();
         CHECK(open() && PressIn(r, Popup(), "Set width...")); r.Frame(2);
         CHECK(r.log.size() == r.Count(E::Select) && r.st.propTab == mapview::PropTab::Segment);
         ImGui::ClearActiveID(); r.Frame(2);
@@ -4820,7 +4832,7 @@ static void TestRoadMenu() {
         // Locked: only Unlock works. View: inspect, change nothing.
         if (project) r.in.projectLocks.Set(0, true); else r.in.locked = 1u;
         CHECK(open());
-        for (const char* row : {"Edit segment", "Edit entire road", "View profile here", "Insert point here", "Set width...", "Preview bake...",
+        for (const char* row : {"Edit segment", "Edit entire road", "Select entire road", "View profile here", "Insert point here", "Set width...", "Preview bake...",
                                 project ? "Break link here" : "Break link here (same colour)"})
             CHECK(PressIn(r, Popup(), row) && r.log.empty());
         CHECK(PressIn(r, Popup(), "Unlock road") && r.log.size() == 1 && r.Count(E::LockColour) == 1 && r.log[0].area == 0);
@@ -4828,7 +4840,7 @@ static void TestRoadMenu() {
         close();
         r.st.edit = false; r.Left();
         CHECK(open());
-        for (const char* row : {"Insert point here", "Set width...", "Save road to shelf...", project ? "Break link here" : "Break link here (same colour)"})
+        for (const char* row : {"Select entire road", "Insert point here", "Set width...", "Save road to shelf...", project ? "Break link here" : "Break link here (same colour)"})
             CHECK(PressIn(r, Popup(), row) && r.log.empty());
         CHECK(PressIn(r, Popup(), "Edit segment") && r.log.size() == 1 && r.Count(E::Select) == 1);
 
@@ -5948,6 +5960,31 @@ static void TestLegBankPlot() {
         }
         readout::bankPercent = oldBankPct;
     }
+}
+
+// A road in the Rough stage carries one tag on the map. A finished, hidden or off-screen one has none.
+static void TestRoughTag() {
+    const auto spots = mapview::RoughSpots({{0,0,0},{100,0,10}});
+    CHECK(spots.size() == 3 && Near(spots[0].x,50) && Near(spots[0].y,5));
+    CHECK(mapview::RoughSpots({}).empty() && mapview::RoughSpots({{1,1,1}}).empty() && mapview::RoughSpots({{1,1,1},{1,1,1}}).empty());
+    for (int lang : {0,1}) {
+        l10n::language = lang;
+        Rig r; r.in.independent = true; r.Frame(2);
+        auto ink = [&] {
+            int n = 0;
+            for (auto* w : GImGui->Windows) if (w->WasActive)
+                for (const auto& v : w->DrawList->VtxBuffer) n += v.col == mapview::kRoughMapInk;
+            return n;
+        };
+        CHECK(!ink());
+        r.d.f[0].rough = true; r.Frame(2);
+        const int one = ink(); CHECK(one > 0 && one <= 5 * 4);
+        const double cx = r.st.cx;
+        r.st.cx += 1e5; r.Frame(2); CHECK(!ink());
+        r.st.cx = cx; r.Frame(2); CHECK(ink() == one);
+        r.d.f[0].rough = false; r.Frame(2); CHECK(!ink());
+    }
+    l10n::language = 0;
 }
 
 static void TestBankResizeAndSurveyPanel() {
@@ -8462,6 +8499,7 @@ static const Case kCases[] = {
     CASE(TestOpacity),
     CASE(TestBankDock),
     CASE(TestLegBankPlot),
+    CASE(TestRoughTag),
     CASE(TestBankResizeAndSurveyPanel),
     CASE(TestAddToDrafts),
     CASE(TestEditNoneAndCancel),

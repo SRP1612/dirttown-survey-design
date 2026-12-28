@@ -1,6 +1,6 @@
 ---
 name: survey-design-documentation
-description: Coordinate Survey and Design documentation updates across player guides, generated manuals, readmes, the website and Nexus drafts. Audit screenshot gaps after UI changes and refresh illustrations from reviewed playtests.
+description: Coordinate a full Survey and Design documentation refresh, release materials or a requested screenshot audit.
 ---
 
 # Survey and Design documentation

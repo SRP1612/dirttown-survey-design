@@ -5,6 +5,7 @@
 #include "junction.h"
 #include "pad_transition.h"
 #include "dt_game.h"
+#include "grade_profile.h"
 #include <atomic>
 #include <memory>
 #include <cstddef>
@@ -84,7 +85,7 @@ inline bool FixedBladeBodies(uintptr_t machine, uintptr_t& bodies) {
     return true;
 }
 inline bool ReadBody(uintptr_t bodies, unsigned index, Frame& frame) {
-    if (!bodies || index>2) return false;
+    if (!bodies || index>4) return false;
     const uintptr_t body=bodies+index*0x100;
     struct Column { float x,y,z; };
     Column x,y,z;
@@ -150,7 +151,7 @@ inline bool Correct(uintptr_t machine, uintptr_t table, uintptr_t accessor, Edge
         std::abs(edge.width-7.4)>.001 || !dtg::g_ml || !dtg::g_ml->MachineName) return true;
     char name[64]{};
     if (!dtg::g_ml->MachineName(machine,name,sizeof name) ||
-        (strcmp(name,"delivered_jk_k11_giant") && strcmp(name,"jk_k11_giant"))) return true;
+        !grade_profile::Is(name,"jk_k11_giant")) return true;
     static const bool verified=Layout();
     Frame frame{};
     uintptr_t bodies=0;
@@ -263,7 +264,7 @@ inline bool Named(uintptr_t machine,float width) {
     if (std::abs(width-kWidth)>.001f || !dtg::g_ml || !dtg::g_ml->MachineName) return false;
     char name[64]{};
     return dtg::g_ml->MachineName(machine,name,sizeof name) &&
-        (!strcmp(name,"delivered_scraper_627f") || !strcmp(name,"scraper_627f"));
+        grade_profile::Is(name,"scraper_627f");
 }
 inline bool Read(uintptr_t machine,Frame& f,Box (&boxes)[12]) {
     static const bool layout=blade_midpoint::Layout() &&
@@ -627,6 +628,28 @@ inline bool Sample(const Run& run, const Edge& e, float offset, Errors* out) {
     if (!std::isfinite(r.plus) || !std::isfinite(r.minus) || !std::isfinite(r.centre)) return false;
     *out = r;
     return true;
+}
+
+// How far the centre, or else the worse tip, sits outside the selected road, in metres. 0 when that is unknown
+// or the road covers them all. A pad or a linked surface has no single edge to measure a tip from.
+struct Outside { double centre=0, tip=0; };
+inline Outside OutsideRoad(const Run& run, const Edge& e) {
+    Outside out;
+    if (run.directPad || !Valid(e)) return out;
+    auto past=[&](double arm) {
+        bank::Where w;
+        if (!bank::Locate(run.road,e.x+arm*e.dx,e.z+arm*e.dz,&w)) return 0.;
+        const double half=bank::HalfAt(run.road,w.s,2*run.road.halfWidth,w.off);
+        const double margin=arm ? junction::Road::TipMargin(run.tipAllowance,std::abs(arm),half) : 0;
+        const double end=run.road.roadEnd>0 ? run.road.roadEnd : run.road.total;
+        const double beyond=run.road.closed ? 0 : std::max({0.,run.road.roadStart-w.s,w.s-end});
+        const double off=std::hypot(std::max(0.,w.d-half-margin),beyond);
+        return std::isfinite(off) ? off : 0.;
+    };
+    double y;
+    if (!Target(run,e.x,e.z,&y)) out.centre=past(0);
+    else if (!run.fork && !run.pad) out.tip=std::max(past(e.width*.5),past(-e.width*.5));
+    return out;
 }
 
 // One loader-log line on why a blade does or doesn't sample: the edge as the game

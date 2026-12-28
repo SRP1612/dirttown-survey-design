@@ -3229,10 +3229,12 @@ int wmain(int argc, wchar_t** argv) {
     {
         using namespace vehicle_wizard;
         ui={}; ui.open=true; ui.model.id="dozer"; ui.toolName=ui.model.attachment="none";
-        SetTracking(true,grade_profile::Mode::Full);
+        ui.model.revision="reviewed";
+        SetTracking(true,grade_profile::Mode::Full,7.3152f);
         REQUIRE(!NeedsPrompt());
-        SetTracking(true,grade_profile::Mode::Elevation);
+        SetTracking(true,grade_profile::Mode::Elevation,3.16f);
         REQUIRE(!NeedsPrompt());
+        ui.model.revision="stock";
         SetTracking(true,grade_profile::Mode::Guidance);
         REQUIRE(NeedsPrompt());
         calibration::StockAxes(ui.model);
@@ -3273,6 +3275,108 @@ int wmain(int argc, wchar_t** argv) {
         ClearTool();
         REQUIRE(ui.model.axes.empty() && ui.toolName.empty());
         ui={};
+    }
+    // A bottom-dump shovel cuts with a scoop hinged inside its bucket. S&D may brake it after calibration, and
+    // never holds its height. Any other scoop gets nothing.
+    {
+        using namespace vehicle_wizard;
+        const string shovel=R"(
+[scripts]
+step="step.luau"
+[[body]]
+name="house"
+[[body]]
+name="boom"
+[[body]]
+name="stick"
+[[body]]
+name="bucket"
+[[body]]
+name="scoop"
+[[grade_hold]]
+name="hold"
+edge={body="scoop",across=[1.0,0.0,0.0],width=5.2}
+[[joint]]
+name="boom"
+kind="hinge"
+parent="house"
+child="boom"
+min_deg=-19
+max_deg=33
+[[joint]]
+name="stick"
+kind="hinge"
+parent="boom"
+child="stick"
+min_deg=-110
+max_deg=12
+[[joint]]
+name="bucket"
+kind="hinge"
+parent="stick"
+child="bucket"
+min_deg=-75
+max_deg=35
+[[joint]]
+name="scoop"
+kind="hinge"
+parent="bucket"
+child="scoop"
+min_deg=0
+max_deg=120
+[[ram]]
+joint="scoop"
+[[ram]]
+joint="boom"
+ask="boom.value"
+[[ram]]
+joint="stick"
+ask="stick.value"
+[[ram]]
+joint="bucket"
+ask="bucket.value"
+[[control]]
+name="boom"
+kind="axis"
+ends=["lower","raise"]
+[[control]]
+name="stick"
+kind="axis"
+ends=["out","in"]
+[[control]]
+name="bucket"
+kind="axis"
+ends=["dump","curl"]
+)";
+        auto check=[&](const string& text,bool measured) {
+            Model m;
+            m.id="fixture_shovel";m.revision="rev1";m.attachment="none";m.build="fixture";
+            calibration::Definition(m,text);
+            if (measured) for (auto& a:m.axes) {a.Set(0,0,false);a.Set(1,*a.high,false);a.Set(2,*a.low,false);}
+            return m;
+        };
+        const auto cold=check(shovel,false), m=check(shovel,true);
+        REQUIRE(m.scoop && m.fixedBucket && m.axes.size()==3 && Limiter(cold).mode==grade_profile::Mode::Guidance);
+        const auto p=Limiter(m);
+        REQUIRE(p.mode==grade_profile::Mode::Limit && p.excavator==grade_profile::Boom::Boom &&
+            p.stick && !strcmp(p.stick,"stick") && p.curl && !strcmp(p.curl,"bucket") && p.width==5.2f);
+        REQUIRE(vehicle_presets::CuttingBody(m)==m.bodies.at("scoop") && !vehicle_presets::BoomAxis(m,5.2f));
+        for (auto [from,to]:{std::pair{"parent=\"bucket\"","parent=\"stick\""},std::pair{"child=\"scoop\"","child=\"tray\""}}) {
+            auto text=shovel;text.replace(text.find(from),strlen(from),to);
+            const auto other=check(text,true);
+            REQUIRE(!other.fixedBucket && Limiter(other).mode==grade_profile::Mode::Guidance &&
+                vehicle_presets::CuttingBody(other)<0);
+        }
+        // The real file, when this PC has it: SD_SHOVEL names the definition.
+        if (const char* path=getenv("SD_SHOVEL")) {
+            const auto text=Read(path);
+            REQUIRE(!text.empty());
+            const auto real=check(text,true);
+            REQUIRE(real.scoop && real.ambiguous.empty() && Limiter(real).mode==grade_profile::Mode::Limit &&
+                Limiter(real).stick && Limiter(real).curl && vehicle_presets::CuttingBody(real)==real.bodies.at("scoop"));
+            puts("PASS installed shovel definition");
+        }
+        puts("PASS bottom-dump shovel limiter");
     }
     // A whole automatic sweep has a single rest pose. Reject interrupted and
     // obstructed runs, and keep measured values separate from control authority.

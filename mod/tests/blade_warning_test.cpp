@@ -2,6 +2,7 @@
 #include "../src/blade_warning.h"
 #include <cassert>
 #include <cstdio>
+#include <vector>
 
 using namespace blade_warning;
 constexpr Rig rig{{-8,15},{-15,15}};
@@ -75,7 +76,7 @@ static void Limits() {
     auto r=Step(m,0,high,{-7.99,0,true});
     assert(r.tip && r.limit==Limit::Lift && !r.Settling(10000));
     assert(r.errors.centre==high.centre && r.errors.plus==r.error && r.tolerance==.15f);
-    assert(!strcmp(r.Direction(),"BLADE HIGH") && !strcmp(r.Stop(),"LIFT LIMIT"));
+    assert(!strcmp(r.Direction(),"BLADE HIGH") && !strcmp(r.Stop(),"LIFT LIMIT") && r.FullDown());
     assert(Step(m,50,high,{15,0,true}).limit==Limit::None);
     assert(Step(m,100,{-.3f,-.3f,-.3f},{15,0,true}).limit==Limit::Lift);
     assert(Step(m,150,crossfall).limit==Limit::None);
@@ -104,6 +105,37 @@ static void Geometry() {
     assert(!rig.Measure(cab,blade,blade).measured);
     assert(!rig.Measure(cab,arms,{}).measured);
     assert(!rig.Read(0,{}).measured);
+}
+// Stock dozer spec and joint values from the 28 December 2026 owner run.
+static void StockStop() {
+    std::vector<uint8_t> machine(0x1C20), spec(0x4C8);
+    auto put=[](auto& to,size_t at,auto v) { memcpy(to.data()+at,&v,sizeof v); };
+    const auto m=uintptr_t(machine.data());
+    auto lift=[&](double deg) { put(machine,0x1C10,float(deg*std::numbers::pi/180)); return StockLift::At(m); };
+    assert(!StockLift::At(0).measured && !lift(0).measured);
+    put(machine,0x1090,uintptr_t(spec.data()));
+    assert(!lift(0).measured);
+    put(spec,0x4BC,-16.f); put(spec,0x4C0,25.f);
+    assert(lift(-15.893).FullDown() && std::abs(lift(-15.893).angle+15.893)<.001);
+    for (double deg:{-14.9,-1.62,24.972}) assert(lift(deg).measured && !lift(deg).FullDown());
+    assert(!lift(-40).measured && !lift(NAN).measured);
+    assert(!StockLift::Read(m).measured); // unknown game code
+
+    // Both stalls: 0.349 m and 0.234 m high on the stop. No settling grace.
+    for (float gap:{.349f,.234f}) {
+        Monitor on,off;
+        const trial::Errors e{gap,gap,gap};
+        on.Update(10000,10000,e,.15f,{},{},{},true);
+        off.Update(10000,10000,e,.15f,{},{});
+        assert(on.latest.load().limit==Limit::Lift && !on.latest.load().Settling(10000));
+        assert(off.latest.load().limit==Limit::None && off.latest.load().Settling(10000));
+    }
+    // On the stop at grade or below it, nothing is out of reach.
+    for (float gap:{.1f,-.3f}) {
+        Monitor m2;
+        m2.Update(10000,10000,{gap,gap,gap},.15f,{},{},{},true);
+        assert(m2.latest.load().limit==Limit::None);
+    }
 }
 static void DeclaredTravel() {
     calibration::Model model;
@@ -180,5 +212,6 @@ int main() {
     Crown();
     Geometry();
     DeclaredTravel();
+    StockStop();
     puts("Blade warnings: timing, signed errors and joint limits passed");
 }

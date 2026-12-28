@@ -105,7 +105,7 @@
 #include <vector>
 
 static const char* const MOD = "survey_design";
-static const char* const kModVersion = "1.3.1.0";             // as mod.toml; written into exports
+static const char* const kModVersion = "1.4.0.0";             // as mod.toml; written into exports
 static const MLApi* ml = nullptr;
 static controller::Input g_controllers;
 
@@ -1703,24 +1703,37 @@ static void ToggleFollow() {
     const auto family = contour::Detect(g_machine);
     trial::Edge edge{};
     trial::Errors errors{};
-    if (family == contour::Driver::None || !trial::Pose(g_machine,&edge)) {
+    const auto& wizard=vehicle_wizard::ui;
+    if (vehicle_wizard::ToothProfile()) vehicle_wizard::CheckTracking();
+    const bool teeth=wizard.machine==g_machine && wizard.estimatedTeeth;
+    if (family == contour::Driver::None || !vehicle_wizard::SeatEdge(edge) ||
+        (teeth && (!project || family!=contour::Driver::Script || !wizard.eligible ||
+                   wizard.name!=name || !vehicle_wizard::CurrentSetup()))) {
         ml->Log(MOD,"S&D controls unavailable: machine=%s build=%s reason=no grade edge",name.c_str(),dtg::g_b->id);
         Say("S&D cannot read a grading edge on this machine or attachment"); return;
     }
     uintptr_t mounted=0;
-    const auto& wizard=vehicle_wizard::ui;
     const bool testedHeight=wizard.height;
     if (project && wizard.machine==g_machine && wizard.eligible && wizard.model.pinned &&
         !vehicle_wizard::CheckMount()) {
         Say("Attachment changed or unavailable. Check the mount before starting tracking.");return;
     }
-    auto profile = TrackingProfile(family,name,edge.width,&mounted);
+    auto profile = teeth ? grade_profile::Profile{contour::Mode::Guidance,"estimated tooth line",edge.width}
+                         : TrackingProfile(family,name,edge.width,&mounted);
     const calibration::Axis* direct=nullptr;
-    if (project) profile=vehicle_wizard::SelectedProfile(family,name,edge.width,profile,mounted,direct);
+    if (project && !teeth) profile=vehicle_wizard::SelectedProfile(family,name,edge.width,profile,mounted,direct);
     if (!project && profile.mode==contour::Mode::Limit)
         profile={grade_profile::Mode::Guidance,"bucket limiter requires an S&D project",edge.width};
     if (vehicle_wizard::ui.machine==g_machine && vehicle_wizard::ui.guidance)
         profile={grade_profile::Mode::Guidance,"guidance chosen for this seat",edge.width};
+    // A pinned native servo can supply an edge, but never a scripted braking input.
+    const bool bucketGuide=teeth || (project && profile.mode==contour::Mode::Guidance &&
+        wizard.machine==g_machine && wizard.name==name && wizard.eligible && wizard.tool &&
+        vehicle_wizard::ServoBucket(wizard.model.attachment));
+    if (bucketGuide && !teeth && !vehicle_wizard::CurrentSetup()) {
+        Say("Attachment changed or unavailable. Check the mount before starting tracking.");return;
+    }
+    if (profile.mode==contour::Mode::Guidance) mounted=bucketGuide?wizard.tool:0;
     const auto loaderMode=project && family==contour::Driver::Guidance && wizard.machine==g_machine &&
         wizard.eligible && !wizard.guidance && wizard.name==name && wizard.model.id=="large_loader" &&
         wizard.model.revision=="stock" ? loader_height::Requested(recorder::debug.Enabled()) : loader_height::Test::Off;
@@ -1744,9 +1757,9 @@ static void ToggleFollow() {
     }
     const int edgeBody=family==contour::Driver::Script && wizard.machine==g_machine && wizard.name==name &&
         profile.mode!=contour::Mode::Guidance?vehicle_presets::CuttingBody(wizard.model):-1;
-    const bool reviewed=profile.checks.nearStart;
+    const bool reviewed=profile.checks.reviewed;
     const bool reviewedPack=family==contour::Driver::Script && profile.mode==contour::Mode::Guidance &&
-        !(wizard.machine==g_machine && wizard.guidance) && vehicle_presets::ReviewedPack(calibration::Id(name));
+        !(wizard.machine==g_machine && wizard.guidance) && vehicle_presets::ReviewedName(name);
     if (testedHeight && (!direct || edgeBody<0)) {
         Say("Boom test no longer matches this setup. Check the vehicle and selected surface.");return;
     }
@@ -1762,14 +1775,18 @@ static void ToggleFollow() {
             name.c_str(),contour::DriverName(family),edge.width,grade_profile::Label(profile.mode),profile.reason);
     const auto boom = project ? profile.excavator : grade_profile::Boom::None;
     const bool swing = boom != grade_profile::Boom::None;
-    if (project && !project->directPad && !swing && !loaderTest) project->tipAllowance = contour::BladeTipAllowance(edge.width);
-    if (!swing && !trial::Sample(*target,edge,0,&errors)) {
+    if (project && !project->directPad && !swing && !loaderTest && !bucketGuide) project->tipAllowance = contour::BladeTipAllowance(edge.width);
+    if (!swing && !teeth && !trial::Sample(*target,edge,0,&errors)) {
         double centre;
         const bool centreIn = trial::Target(*target,edge.x,edge.z,&centre);
         ml->Log(MOD,"S&D refused: machine=%s reason=%s %s",name.c_str(),centreIn ? "tip out" : "centre out",
                 trial::Explain(*target,edge).c_str());
         if (target->directPad)
             Say("Keep the whole blade inside the selected pad. Avoid gaps and trimmed edges.");
+        else if (const auto off=trial::OutsideRoad(*target,edge); off.centre>=.05 || off.tip>=.05)
+            Say(off.centre>=.05 ? "The blade midpoint is %.1f %s outside the selected road. Move it onto the road or its linked surface." :
+                    "One end of the blade is %.1f %s too far outside the road. Move toward the middle.",
+                readout::Length(std::max(off.centre,off.tip)),readout::Unit());
         else if (!centreIn)
             Say("Move the blade midpoint onto the selected road or its linked surface.");
         else
@@ -1781,16 +1798,6 @@ static void ToggleFollow() {
         if (!contour::Calculate(*target,edge,demand,errors)) {
             Say("The blade needs one continuous surface. Move both tips onto the same local stretch.");return;
         }
-        const double height=profile.checks.lowestPoint ? trial::LipClearance(*target,edge,errors) : demand.lift;
-        if (!contour::NearGrade(profile.mode,height,errors)) {
-            const auto limit=readout::Length(contour::kCaptureM), off=readout::Length(std::abs(height));
-            if (std::abs(height)>contour::kCaptureM)
-                Say("Bring the blade within %.2f %s of grade before starting. It is %.2f %s %s.",limit,readout::Unit(),off,
-                    readout::Unit(),(profile.checks.lowestPoint ? height>0 : height<0) ? "high" : "low");
-            else Say("Level the blade closer to the design before starting. One end is more than %.2f %s off.",
-                    readout::Length(contour::kBreakawayM),readout::Unit());
-            return;
-        }
     }
     const auto driver = loaderTest ? loader_height::Install(ml,MOD) :
         contour::Install(ml,MOD,g_machine,profile.mode,swing);
@@ -1799,8 +1806,12 @@ static void ToggleFollow() {
     }
     g_trial = target;
     auto session=std::make_shared<contour::Session>(target,driver,GetTickCount64(),profile.mode,edge.width,boom,profile.stick,profile.curl,mounted);
+    session->estimatedTeeth=teeth;
     session->edgeBody=edgeBody;
     session->checks=profile.checks;
+    // The supported dozers keep pressing and drive ahead. Everything else with lift and tilt here is a grader.
+    session->easesDown=driver==contour::Driver::Script && !swing && profile.mode==contour::Mode::Full &&
+        wizard.machine==g_machine && wizard.name==name && vehicle_presets::WorkInProgress(wizard.model,profile.mode);
     session->sharesHold=project && driver==contour::Driver::Dozer && contour::HoldLayout();
     session->gameOffset=gameOffset;
     session->onPass=project && g_pass.Ready();
@@ -1808,7 +1819,7 @@ static void ToggleFollow() {
     session->loader.follow.enabled=loaderFollow;
     if (driver==contour::Driver::Script && !swing && profile.mode==contour::Mode::Full &&
         wizard.eligible && edgeBody==2 && std::abs(wizard.model.fixedWidth-edge.width)<=.01f &&
-        wizard.model.id==calibration::Id(name) && trial::blade_midpoint::Layout())
+        grade_profile::Is(name,wizard.model.id) && trial::blade_midpoint::Layout())
         session->bladeRig=blade_warning::DeclaredRig(wizard.model);
     if (direct && swing) {
         session->directKey=wizard.model.leverForJoint.at(direct->key);
@@ -1832,21 +1843,22 @@ static void ToggleFollow() {
             "Bucket guidance on. The limiter is Off, so nothing brakes near grade." :
         profile.mode==contour::Mode::Limit ? "Bucket limiter armed. Dig manually. Lift and swing remain free." :
         swing ? "Excavator armed. Lower over the design and release the boom near grade." :
-        profile.mode == contour::Mode::Guidance && calibration::ClassId(name)=="excavator" ?
+        profile.mode == contour::Mode::Guidance && (bucketGuide || calibration::ClassId(name)=="excavator") ?
             "Manual guidance only. Bucket limiter inactive." :
         reviewedPack ? "S&D guidance only: %s. Move the tool manually." :
         profile.mode == contour::Mode::Guidance ? "S&D guidance only. Move the tool manually." :
         profile.checks.lowestPoint ? "S&D height armed. The lowest point of the lip follows grade. You steer and work the rest." :
         profile.mode == contour::Mode::Elevation ? "S&D elevation armed. Control tilt manually." :
         "S&D lift and tilt armed. Manual override releases tracking.",profile.reason);
-    if (reviewed)
-        if (const auto match=vehicle_presets::MatchGrade(wizard.model,edge.width); match.grade)
-            if (const auto shared=inspector::SharedInput(wizard.model,wizard.bindings,match.grade->drive,match.grade->release)) {
-                ml->Log(MOD,"S&D shared input: machine=%s %s and %s both use %s",name.c_str(),shared->drive.c_str(),
-                    shared->release.c_str(),shared->input.c_str());
-                Say("S&D armed. %s drives and also moves the blade, so using it turns tracking off. Check the game bindings.",
-                    shared->input.c_str());
-            }
+    if (reviewed) {
+        vehicle_wizard::RefreshBindings();
+        if (const auto& shared=wizard.sharedInput) {
+            ml->Log(MOD,"S&D shared input: machine=%s %s and %s both use %s",name.c_str(),shared->drive.c_str(),
+                shared->release.c_str(),shared->input.c_str());
+            Say("S&D armed. %s drives and also moves the blade, so using it turns tracking off. Check the game bindings.",
+                shared->input.c_str());
+        }
+    }
 }
 
 // the selected stake, in stake::Design::At order; kNoStake: none (a new site starts with none). Being past the end,
@@ -3641,6 +3653,25 @@ static bool HoldLoad(bool busy, ULONGLONG now) {
     Say("Still saving the last save's files (slow folder?): opening the new save anyway");
     return false;
 }
+// Check for a recycled slot before any of its companion files are written.
+// Brand new slots have no companions and need no history scan.
+static bool PrepareFirstSlot(const std::string& save) {
+    if (g_projectLog.empty()) return true;
+    const auto draft = DraftPath();
+    const auto folder = draft.parent_path().parent_path();
+    for (const char* suffix : project_draft::companions) {
+        if (MissingProject(persave::File(SitesDir(), g_atSite, save, suffix))) continue;
+        const auto history = project_draft::History(g_projectLog.parent_path(), save);
+        if (!history.deleted || history.first != draft.stem()) return true;
+        if (!project_draft::Retire(folder, save, history.first)) {
+            Say("Could not archive the previous save. Check the output folder.");
+            return false;
+        }
+        ml->Log(MOD, "S&D points: archived previous slot %s before first save", save.c_str());
+        break;
+    }
+    return true;
+}
 // On leaving a site the game's previous live arrays may already be gone.
 // Carry the in-memory settings, without dereferencing old game pointers.
 static void CarrySave(const std::string& save, bool leaving) {
@@ -3652,6 +3683,7 @@ static void CarrySave(const std::string& save, bool leaving) {
     // An unopened project still belongs to the loaded slot. An intervening
     // Save As collision must never become the source for the next copy.
     const auto previous = g_saveSolo && !g_projectLoaded ? g_dormantSource : g_atSave;
+    if (fresh && g_saveSolo && SoloSession() && !PrepareFirstSlot(save)) return;
     g_atSave = save; g_radiiFile = SaveFile("_curve_radii.txt");
     SyncNames(true);
     if (g_saveSolo) CarryProject(previous);
@@ -3714,6 +3746,7 @@ static void CheckLateSolo(ULONGLONG now) {
         persave::SaveSlug(poll.event.path) != g_atSave || !SoloSession()) return;
     auto previous = g_dormantSource;
     for (const auto& name : poll.writes) {
+        if (previous.empty() && !PrepareFirstSlot(name)) return;
         if (name != previous && !CopyDormantProject(g_dormantSource, name)) return;
         previous = name;
     }
@@ -3773,8 +3806,17 @@ static bool FollowSave(bool beforeProjectMutation = false, const char** refusal 
         g_saveLogGeneration == poll.through.generation && site == g_atSite;
     if (g_saveSolo && !poll.writes.empty()) {
         if (SoloSession()) {
-            for (const auto& name : poll.writes)
-                if (name != g_atSave) CarrySave(name, !g_saveWrites.next);
+            for (const auto& name : poll.writes) {
+                if (name == g_atSave) continue;
+                CarrySave(name, !g_saveWrites.next);
+                if (g_atSave != name) {
+                    // Archive refused. Retry the first write before any later Save As.
+                    g_saveWrites = previous;
+                    s_log.clear();
+                    if (refusal) *refusal = "archive-blocked";
+                    return false;
+                }
+            }
         } else if (sameLoad && (!g_saveWrites.next ||
                    std::any_of(poll.writes.begin(), poll.writes.end(),
                                [](const auto& name) { return name != g_atSave; }))) {
@@ -3855,7 +3897,7 @@ static bool PrepareNativeMutation() {
 // Every feature of the design shown now (the game's live sticks, or the design file) written for Civil 3D:
 // LandXML feature lines (PlanFeatures, "GreenPad" / "BlackRoad", pads closed) that Civil 3D imports and
 // dt_sticks.py import reads back, a PNEZD csv with "GREEN PAD" descriptions, and dt_sticks.py's own csv.
-static std::string ShareDir(); static std::string CadDir(); static void PrepareFolders(); static void ScanImports(bool fromShare = false);
+static std::string ShareDir(); static std::string CadDir(); static void PrepareFolders(); static void ScanImports(int source = 0);
 static void ExportDesign() {
     session::Timer timer{session::costs.io};
     if (!g_design.Stakes()) { Say("Export: no design or sticks to write"); return; }
@@ -4019,7 +4061,7 @@ static void ExportDesign() {
     }
     if (!shareName.empty()) {
         ml->Log(MOD, "export: share file %s\\%s (another player puts it in their <output>\\import folder); CAD files %s", ShareDir().c_str(), shareName.c_str(), dir.c_str());
-        if (g_mapOpen && g_map.importOpen && g_map.importFromShare) ScanImports(true);
+        if (g_mapOpen && g_map.importOpen && g_map.importFromShare) ScanImports(1);
     }
     Grid og;                                                  // and the original ground as a surface beside it
     if (EgToSurvey(dir, name + "_original_ground", &og)) WriteAsync(std::move(og));
@@ -5089,25 +5131,52 @@ static std::string FitText(const stake::Fit& f, bool caps) {
 }
 // the files in the import folder, newest first, for the map's IMPORT panel
 static std::vector<mapview::ImportItem> g_impList; static std::vector<std::string> g_impPaths; static int g_impArmedIdx = -1;
-static void ScanImports(bool fromShare) {
+static void ScanImports(int source) {
     session::Timer timer{session::costs.io};
     struct F { std::string path, name; FILETIME when; };
     std::vector<F> fs;
-    PrepareFolders();
-    const std::string dir = fromShare ? ShareDir() : ImportDir();
-    WIN32_FIND_DATAW f; HANDLE h = FindFirstFileW(W(dir + "\\*").c_str(), &f);
-    if (h != INVALID_HANDLE_VALUE) {
-        do {
-            if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-            const std::string n = U8(f.cFileName), l = stake::Lower(n);
-            auto ends = [&](const char* e) { const size_t k = strlen(e); return l.size() > k && l.compare(l.size() - k, k, e) == 0; };
-            if (ends(".dtdesign") || ends(".sticks.csv") || (g_independent && ends(".sdpoints"))) fs.push_back({dir + "\\" + n, n, f.ftLastWriteTime});
-        } while (FindNextFileW(h, &f));
-        FindClose(h);
+    // Recovery uses the ordinary two-press, undoable S&D import. Keep these
+    // private copies out of share/, the normal import list and the newest-file hotkey.
+    if (source == 2) {
+        namespace disk = std::filesystem;
+        const auto site = disk::path(W(SitesDir() + "\\" + g_atSite));
+        auto collect = [&](const disk::path& dir, const char* label) {
+            std::error_code ec;
+            for (disk::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+                const auto& path = it->path();
+                if (path.extension() != L".sdpoints" || path == g_projectDraft) continue;
+                WIN32_FILE_ATTRIBUTE_DATA stat{};
+                if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &stat) &&
+                    !(stat.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)))
+                    fs.push_back({U8(path.c_str()), label, stat.ftLastWriteTime});
+            }
+        };
+        if (g_independent && SoloSession() && !g_atSite.empty()) {
+            collect(site / "pending", "Draft");
+            std::error_code ec;
+            for (disk::directory_iterator it(site / "retired", ec), end; !ec && it != end; it.increment(ec)) {
+                const auto attr = GetFileAttributesW(it->path().c_str());
+                if ((attr & FILE_ATTRIBUTE_DIRECTORY) && !(attr & FILE_ATTRIBUTE_REPARSE_POINT))
+                    collect(it->path(), "Archive");
+            }
+        }
+    } else {
+        PrepareFolders();
+        const std::string dir = source == 1 ? ShareDir() : ImportDir();
+        WIN32_FIND_DATAW f; HANDLE h = FindFirstFileW(W(dir + "\\*").c_str(), &f);
+        if (h != INVALID_HANDLE_VALUE) {
+            do {
+                if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+                const std::string n = U8(f.cFileName), l = stake::Lower(n);
+                auto ends = [&](const char* e) { const size_t k = strlen(e); return l.size() > k && l.compare(l.size() - k, k, e) == 0; };
+                if (ends(".dtdesign") || ends(".sticks.csv") || (g_independent && ends(".sdpoints"))) fs.push_back({dir + "\\" + n, n, f.ftLastWriteTime});
+            } while (FindNextFileW(h, &f));
+            FindClose(h);
+        }
     }
     std::sort(fs.begin(), fs.end(), [](const F& a, const F& b) { return CompareFileTime(&a.when, &b.when) > 0; });
     if (fs.size() > 200) fs.resize(200);                  // the panel shows the last 7 days unless ALL FILES; each file is read
-    g_impList.clear(); g_impPaths.clear(); g_impArmedIdx = -1;
+    g_impList.clear(); g_impPaths.clear(); g_impArmedIdx = -1; g_impArm = 0;
     for (auto& x : fs) {
         mapview::ImportItem it; it.file = x.name;
         {
@@ -5120,7 +5189,7 @@ static void ScanImports(bool fromShare) {
             }
         }
         stake::Share sh; std::string err;
-        if (g_independent && stake::Lower(x.name).ends_with(".sdpoints")) {
+        if (source == 2 || (g_independent && stake::Lower(x.name).ends_with(".sdpoints"))) {
             // Avoid decoding every large project on the game thread during a folder scan.
             it.verdict = 0;
             it.fit = "Check map";
@@ -6458,8 +6527,10 @@ static void ResetDesign() {
     // only complete writes from this exact site load, never the next one.
     if (g_saveSolo && !g_projectLog.empty() && !g_atSite.empty() && SoloSession()) {
         std::ifstream log(g_projectLog, std::ios::binary);
-        for (const auto& save : g_saveWrites.Finish(log))
+        for (const auto& save : g_saveWrites.Finish(log)) {
             if (save != g_atSave) CarrySave(save, true);
+            if (save != g_atSave) break;
+        }
     }
     g_saveWrites = {};
     g_startupSaveWrites = {};
@@ -6869,7 +6940,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
                 g_map.relativeInput[0] = g_map.selHeightInput[0] = 0;
                 ++g_map.heightRevision;
                 g_passDepth[0] = g_startOffset[0] = 0;
-                if (g_map.importOpen) ScanImports(g_map.importFromShare);
+                if (g_map.importOpen) ScanImports(g_map.ImportSource());
             }
             {
                 std::string wd = datadir::Trim(SettingStr("world depth")); for (auto& ch : wd) ch = (char)tolower((unsigned char)ch);
@@ -7065,7 +7136,6 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
     if (auto s = contour::active.load(); s && s->stopped != contour::Stop::None) {
         const auto reason = s->stopped.load();
         const char* stop =
-                reason == contour::Stop::Blocked ? "blocked" :
                 reason == contour::Stop::Settled ? "height reached" : reason == contour::Stop::Guard ? "loader guard" :
                 reason == contour::Stop::Pause ? "pause" : reason == contour::Stop::Target ? "target" :
                 reason == contour::Stop::Native ? "native" : reason == contour::Stop::Manual ? "manual" :
@@ -7081,8 +7151,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             if (s->driver == contour::Driver::Loader) loader_height::Record(report,*s);
             recorder::debug.Write("debug_tracking_stop",report);
             if (reason == contour::Stop::Timeout || reason == contour::Stop::GraceExpired ||
-                reason == contour::Stop::Coverage || reason == contour::Stop::Centre || reason == contour::Stop::Pose ||
-                reason == contour::Stop::Blocked)
+                reason == contour::Stop::Coverage || reason == contour::Stop::Centre || reason == contour::Stop::Pose)
                 recorder::debug.Mark(GetTickCount64(), "debug_alert", stop);
         }
         ml->Log(MOD,"S&D controls stopped: reason=%s updates=%llu tipMisses=%u recovered=%u driver=%s", stop,
@@ -7103,7 +7172,6 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             else Say("Loader test off. Check %s.",loader_follow::Reason(fault));
         } else Say(kept ? "S&D off. Game Hold Grade has control." :
             reason == contour::Stop::Settled ? "Loader test off. Bucket reached the height band." :
-            reason == contour::Stop::Blocked ? "S&D off. The blade stopped closing on grade. Check soil load and travel, then start near grade." :
             reason == contour::Stop::Coverage && s->driver==contour::Driver::Loader ?
                 "Loader test off. Keep the whole bucket on the same surface." :
             reason == contour::Stop::Manual && s->driver==contour::Driver::Loader ? "Loader test off. Manual control." :
@@ -7656,7 +7724,7 @@ static void Line3(ImDrawList* dl, const View& v, const stake::P& a, double ay, c
 // winners in place so neighbours stop trading places as the camera bobs, and a stick's lines together. Placed labels go
 // on channel 1, above every line on channel 0.
 namespace wlbl {                                 // a label's kind: its priority, and part of its key
-enum Kind { SelStick = 0, Stick = 10, Bend = 20, Ring = 30, BankMid = 40, VTrans = 45, BankStation = 50, Leg = 70 };
+enum Kind { SelStick = 0, Stage = 5, Stick = 10, Bend = 20, Ring = 30, BankMid = 40, VTrans = 45, BankStation = 50, Leg = 70 };
 inline constexpr int kOtherColour = 100;         // added to every label of a colour other than the selected one
 }
 struct WorldLabel {
@@ -7997,6 +8065,21 @@ static void DrawCentreline(ImDrawList* dl, const View& v, const std::vector<stak
     for (size_t i = 1; i < path.size(); ++i) segment(path[i-1], path[i]);
     if (close && path.size() > 2) segment(path.back(), path.front());
 }
+// A road in the Rough stage says so at the nearest of its fixed spots in view.
+static void DrawRoughTag(ImDrawList* dl, const View& v, const std::vector<stake::P>& path, double yOff) {
+    const stake::P* best = nullptr; ImVec2 at; double nearest = 120;
+    const auto spots = mapview::RoughSpots(path);
+    for (const auto& q : spots) {
+        ImVec2 s; double depth;
+        if (!v.Point(q.x, q.y + yOff + 1, q.z, &s, &depth) || depth >= nearest) continue;
+        if (s.x < 0 || s.x > v.w || s.y < 0 || s.y > v.h) continue;
+        best = &q; at = s; nearest = depth;
+    }
+    if (!best) return;
+    const auto word = l10n::Resolve(l10n::RoadRoughTag, paper::fMonoBold);
+    paper::Font font(word.font, paper::kSmall);
+    LabelAt(dl, at, best->x, best->y + yOff + 1, best->z, at, mapview::kRoughWorldInk, word.text, wlbl::Stage);
+}
 static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t selected, double yOff) {
     using namespace paper;
     const float k = S();
@@ -8027,6 +8110,11 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
             const bool fork = fidx < g_proj.forks.size() && g_proj.forks[fidx];
             const auto& path = padJoin || fork ? g_proj.d.f[fidx].pts : al ? al->path : ft.pts;
             DrawCentreline(dl, v, path, !al && ft.closed, IM_COL32(255, 215, 30, 235), yOff);
+            if (g_detail == kRoadOnly && ft.rough) {
+                g_lblBase = fidx == selF ? 0 : wlbl::kOtherColour;
+                g_lblFeature = lblplace::FeatureKey(ft.elementId, ft.area, ft.chain, fidx);
+                DrawRoughTag(dl, v, path, yOff);
+            }
             continue;
         }
         g_lblBase = fidx == selF ? 0 : wlbl::kOtherColour;      // the selected colour's labels place first
@@ -8035,6 +8123,8 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
         // focus: every other colour (all of them with nothing selected) is a faint line only - no names, rings,
         // curves, banks or pad triangles
         const bool other = g_detail == kFocus && fidx != selF;
+        if (ft.rough && !ft.pad && !ft.unlinked && !other && g_detail != kLines)
+            DrawRoughTag(dl, v, padJoin ? g_proj.d.f[fidx].pts : al ? al->path : ft.pts, yOff);
         const bool legText = focus && g_detail != kStakes;
         const bool stickText = g_detail != kLines && !other;       // name (and, unless dimmed, height / cut)
         const bool stickFull = focus || g_detail == kStakes;
@@ -10301,8 +10391,8 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
     }
     if (e.kind == mapview::MapEvent::Folder) { PrepareFolders(); OpenFolder(OutputRoot()); return; }
     if (e.kind == mapview::MapEvent::Export) { ExportDesign(); return; }
-    if (e.kind == mapview::MapEvent::ImportScan) { ScanImports(e.area != 0); return; }
-    if (e.kind == mapview::MapEvent::ImportFolder) { PrepareFolders(); OpenFolder(e.area != 0 ? ShareDir() : ImportDir()); return; }
+    if (e.kind == mapview::MapEvent::ImportScan) { ScanImports(e.area); return; }
+    if (e.kind == mapview::MapEvent::ImportFolder) { PrepareFolders(); OpenFolder(e.area == 2 ? SitesDir() + "\\" + g_atSite : e.area == 1 ? ShareDir() : ImportDir()); return; }
     if (e.kind == mapview::MapEvent::Import) { ImportPick(e.stake); return; }
     if (e.kind == mapview::MapEvent::Vehicle) {          // a row of the list, or the one after or before the current one
         if (e.name.empty() && !g_rigs.scanned) ScanVehicles(false, true);
@@ -11036,7 +11126,7 @@ static void CaptureEdge(evidence::Object& tracking, bool activeOnly = false) {
     if (!g_machine || !SoloSession() || !contour::Supported() ||
         contour::Detect(g_machine)==contour::Driver::None) return;
     trial::Edge e{},raw{};
-    if (!trial::Pose(g_machine,&e,&raw)) {
+    if (!vehicle_wizard::SeatEdge(e,&raw)) {
         // Preserve the rejected contact separately. Never use it for guidance.
         if (trial::Valid(raw)) {
             evidence::Object rejected;
@@ -11047,7 +11137,9 @@ static void CaptureEdge(evidence::Object& tracking, bool activeOnly = false) {
         return;
     }
     evidence::Object pose;
-    if (raw.x!=e.x || raw.y!=e.y || raw.z!=e.z)
+    const bool teeth=vehicle_wizard::ui.machine==g_machine && vehicle_wizard::ui.estimatedTeeth;
+    if (teeth) pose.Add("source","estimated tooth line");
+    else if (raw.x!=e.x || raw.y!=e.y || raw.z!=e.z)
         pose.Add("contact_x",raw.x).Add("contact_y",raw.y).Add("contact_z",raw.z);
     pose.Add("x",e.x).Add("y",e.y).Add("z",e.z).Add("width_m",e.width)
         .Add("dx",e.dx).Add("dy",e.dy).Add("dz",e.dz)
@@ -11070,7 +11162,7 @@ static void CaptureEdge(evidence::Object& tracking, bool activeOnly = false) {
         const auto selected=SelectedTrackingTarget();
         if (selected.error.empty()) {
             auto run = selected.Snapshot();
-            if (selected.road) run.tipAllowance = contour::BladeTipAllowance(e.width);
+            if (selected.road && !teeth) run.tipAllowance = contour::BladeTipAllowance(e.width);
             if (g_pass.Ready()) run.workingOffset = g_pass.plan.Offset();
             compare(run);
         }
@@ -11082,9 +11174,12 @@ static void CaptureBladeWarning(evidence::Object& out,const contour::Session& s,
     if (s.excavator || s.driver==contour::Driver::Guidance || s.driver==contour::Driver::Loader) return;
     evidence::Object blade;
     blade.Add("state",r.Settling(now) ? "SETTLING" : r.Alert(now) ? "OFF PLANE" : r.since ? "PENDING" : "ON GRADE")
-        .Add("error_m",r.error).Add("at",r.tip ? "tip" : "centre").Add("tolerance_m",r.tolerance)
+        .Add("error_m",r.error).Add("at",std::isfinite(r.held) ? "lowest" : r.tip ? "tip" : "centre").Add("tolerance_m",r.tolerance)
         .Add("centre_error_m",r.errors.centre).Add("plus_error_m",r.errors.plus).Add("minus_error_m",r.errors.minus)
         .Add("measured",r.travel.measured);
+    if (std::isfinite(r.held)) blade.Add("far_side_m",r.FarSide());
+    if (s.easesDown) blade.Add("eased",s.eased.load()).Add("easing",s.easing==contour::Ease::Phase::Cut ? "no" :
+        s.easing==contour::Ease::Phase::Raise ? "raising" : "holding");
     if (r.line.tip>0) blade.Add("crown_centre_m",r.line.centre).Add("crown_tip_m",r.line.tip);
     if (r.since) blade.Add("direction",r.Direction()).Add("limit",r.Stop());
     if (r.travel.measured) {
@@ -11097,6 +11192,13 @@ static void CaptureBladeWarning(evidence::Object& out,const contour::Session& s,
 }
 
 static void AddBladeOwner(evidence::Object& out, const contour::Session& s) {
+    if (s.driver==contour::Driver::Dozer) {
+        out.Add("sd_lift_command",s.commandedLift.load()).Add("sd_tilt_command",s.commandedTilt.load())
+           .Add("lowering_stalled",s.loweringStalled.load());
+        if (const auto ram=s.stockLift.load(); ram.measured)
+            out.Add("lift_deg",ram.angle).Add("lift_min_deg",ram.low).Add("lift_max_deg",ram.high)
+               .Add("full_down",ram.FullDown());
+    }
     if (!s.sharesHold) return;
     const auto blade = s.blade.load();
     out.Add("blade_owner",blade == contour::Blade::Game ? "hold grade" : blade == contour::Blade::Idle ? "released" : "s&d")
@@ -11164,6 +11266,10 @@ static void CapturePlaytest() {
             .Add("recovered", s->recovered.load());
         AddBladeOwner(tracking,*s);
         if (s->driver==contour::Driver::Loader) loader_height::Record(tracking,*s);
+        if (s->BucketGuide()) {
+            tracking.Add("bucket_guidance",true).Add("braking",false);
+            if (s->HasSample()) tracking.Add("lowest_clearance_m",s->gapM.load());
+        }
         if (s->excavator) {
             tracking.Add("bucket_state",s->Status()).Add("limited_steps",s->limitReads.load())
                 .Add("limiter",contour::LimiterName()).Add("stick_limited_steps",s->stickLimited.load())
@@ -11969,6 +12075,10 @@ static void DebugFrame() {
                 CaptureBladeWarning(sample,*t,blade,now);
             }
             if (t->excavator) sample.Add("bucket",t->Status());
+            if (t->BucketGuide()) {
+                sample.Add("bucket_guidance",true).Add("braking",false);
+                if (t->HasSample()) sample.Add("lowest_clearance_m",t->gapM.load());
+            }
         }
         trace.Record(now,std::move(sample));
         trace.Deviation(now,following && g_followState == kFollowOn && t && t->OffPlane(now,blade));
@@ -12364,8 +12474,17 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
                 const auto family = contour::Detect(g_machine);
                 const auto name = TrackingMachine();
                 trial::Edge edge{};
-                if (family != contour::Driver::None && trial::Pose(g_machine,&edge)) {
-                    const auto profile = TrackingProfile(family,name,edge.width);
+                if (family != contour::Driver::None && vehicle_wizard::SeatEdge(edge)) {
+                    auto profile = vehicle_wizard::ui.estimatedTeeth ?
+                        grade_profile::Profile{contour::Mode::Guidance,"estimated tooth line",edge.width} :
+                        TrackingProfile(family,name,edge.width);
+                    // Report what the seat's own checks allow, as the calibration panel and Ctrl+T do.
+                    const auto& seat = vehicle_wizard::ui;
+                    if (profile.mode == contour::Mode::Guidance && seat.machine == g_machine && seat.name == name &&
+                        seat.eligible && seat.automatic && !seat.guidance) {
+                        profile.mode = seat.mode;
+                        profile.reason = seat.reason.c_str();
+                    }
                     SupportLog(g_f8Log,"S&D capability F8: machine=%s family=%s width=%.3f mode=%s reason=%s",
                             name.c_str(),contour::DriverName(family),edge.width,grade_profile::Label(profile.mode),profile.reason);
                 } else SupportLog(g_f8Log,"S&D capability F8: machine=%s reason=no grade edge",name.c_str());
@@ -12743,6 +12862,8 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                 const auto tip = Compose(ImGui::GetFont(), [&](Sentence& tr) {
                     const auto action = fk.empty() ? tr(UiTrackClick) : tr(UiTrackShortcut, {fk});
                     if (!solo) return tr(UiCoopSDTrackingIsSoloOnly);
+                    if (tracking && tracking->BucketGuide())
+                        return tr(tracking->estimatedTeeth ? EstimatedBucketGuide : ServoBucketGuide) + "\n" + tr(UiTrackDisarm, {action});
                     if (tracking && tracking->mode == contour::Mode::Limit)
                         return tr(contour::limiter==contour::Limiter::Off ? UiTrackLimiterOffTip : UiTrackLimitTip) + "\n" + tr(UiTrackDisarm, {action});
                     if (tracking && !tracking->directKey.empty())
@@ -12777,6 +12898,7 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                 if (rx > ImGui::GetCursorScreenPos().x + 4 * k) ImGui::SetCursorScreenPos(ImVec2(rx, p.y));
                 ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(dotCol), "%s", stateTxt);
             }
+            if (tracking && vehicle_wizard::WorkInProgress()) SlipNote(l10n::VehicleWip);
             if (remaining>0) SlipNote("Return to the same stretch. Automatic blade control is idle.");
             auto statusRow = [&](const char* label, const char* value) {
                 auto caption = l10n::Caption(value, fMonoBold);
@@ -12785,7 +12907,7 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
             if (g_machine) statusRow("GAME HOLD", gameHold ? "ON" : "OFF");
             if (tracking && tracking->run && tracking->run->project && !tracking->run->directPad) {
                 trial::Edge at{};
-                const bool rough = g_machine == tracking->run->machine && trial::Pose(g_machine,&at)
+                const bool rough = g_machine == tracking->run->machine && vehicle_wizard::SeatEdge(at)
                     ? trial::RoughUnder(*tracking->run,at) : tracking->run->road.rough;
                 statusRow("ROAD STAGE",rough ? "Rough" : "Finished");
             }
@@ -12806,11 +12928,13 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                 vehicle_wizard::ui.machine == g_machine && vehicle_wizard::ui.model.id == "excavator" &&
                 vehicle_wizard::ui.model.revision == "stock")
                 statusRow("BUCKET LIMITER","Inactive");
-            if (tracking && tracking->excavator) {
+            if (tracking && (tracking->excavator || tracking->BucketGuide())) {
                 const auto coverage=tracking->coverage.load();
                 const auto state=tracking->bucket.load();
                 const double gap=tracking->gapM.load();
-                if (!tracking->directKey.empty()) statusRow("BOOM","Tested height");
+                if (tracking->estimatedTeeth) statusRow("BUCKET LIMITER","Inactive (estimate)");
+                else if (tracking->BucketGuide()) statusRow("BUCKET LIMITER","Inactive");
+                else if (!tracking->directKey.empty()) statusRow("BOOM","Tested height");
                 else statusRow("LIMITER",contour::limiter==contour::Limiter::Off ? "OFF" :
                     contour::limiter==contour::Limiter::Soft ? "SOFT" : "HARD");
                 if (coverage!=contour::Coverage::None) {
@@ -12821,6 +12945,7 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                 }
                 if (coverage==contour::Coverage::Partial) SlipNote("Tip out. Centre the bucket.");
                 else if (coverage==contour::Coverage::None) SlipNote("Move both tips over the design.");
+                else if (tracking->BucketGuide()) SlipNote(gap<-.005 ? "Below grade. Raise boom." : "Dig manually. Braking is off.");
                 else if (tracking->mode==contour::Mode::Limit)
                     SlipNote(gap<-.005 ? "Below grade. Raise boom." :
                         contour::limiter==contour::Limiter::Off ? "Dig manually. Braking is off." : "Dig manually. Braking armed.");
@@ -12859,11 +12984,18 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
             }
             if (offPlane && !tracking->excavator) {
                 char warn[64];
-                snprintf(warn,sizeof warn,"%s %+.2f %s",blade.tip ? "Tip" : "Centre",
+                snprintf(warn,sizeof warn,"%s %+.2f %s",std::isfinite(blade.held) ? "Low side" : blade.tip ? "Tip" : "Centre",
                          readout::Length(blade.error),readout::Unit());
                 Row(dl,blade.Direction(),warn,kRed);
-                if (blade.limit!=blade_warning::Limit::None) SlipNote(blade.Stop());
+                // A dozer cuts its way down. The same note suits a modded one whose ram S&D can read.
+                if (blade.FullDown() && !vehicle_wizard::WorkInProgress())
+                    SlipNote(l10n::StockFullDown);
+                else if (blade.limit!=blade_warning::Limit::None) SlipNote(blade.Stop());
+                else if (tracking->loweringStalled && tracking->easing==contour::Ease::Phase::Cut) SlipNote(l10n::StockShallowPass);
             }
+            if (followOn && tracking && tracking->easing!=contour::Ease::Phase::Cut) SlipNote(l10n::GraderEased);
+            if (followOn && tracking && tracking->HasSample() && blade.FarSide()>g_offPlaneTol)
+                SlipNote(l10n::Format(l10n::ScraperFarSide,fLabel,{mapview::PreviewNumber(readout::Length(blade.FarSide())),readout::Unit()}));
         }
         if (!pointFirst) DrawSlipPoint(dl, h);
         if (h.job || h.writing) {

@@ -1,8 +1,7 @@
-Survey and Design 1.3.1.0 preview for Dirt Town staging5 only (Steam 27700264, d92831bb5c11). Use the public beta on public Dirt Town.
+Survey and Design 1.4.0.0 for Dirt Town staging5 only (Steam 27700264, d92831bb5c11). Use the base download on public Dirt Town.
 
-Back up saves and mod_configs. Start solo on a disposable site. Complete includes Mod Loader 4.1.7. The plugin needs that loader separately.
+Back up your save, settings and S&D data together. Use a disposable solo site. Complete includes Mod Loader 4.1.7. The plugin requires that loader separately.
 
-- **New here:** the staging5 preview now has the same features as the public beta. This adds machine switching, blade tracking, automatic calibration, zero-stake driving, Hold Grade sharing, group ownership and world lines hidden behind terrain.
-- **Experimental, solo:** tracking and calibration move the machine. Park within 15 cm of grade, keep the blade clear and Esc ready. Stop on any unexpected movement.
-
-Older builds cannot open projects with uneven road sides or crossfall. Vehicle radius is an estimate. Multiplayer is unverified.
+- Crown a road, widen one edge and grade each lane in Finished after a Rough first pass. Keep an untouched backup for older versions.
+- Preview a missing design in File > Import > Recovery before adding a copy.
+- Experimental tracking can move the blade immediately. Stop on unexpected movement. The stock dozer's full-down message is only available on the public build. Graders and scrapers are works in progress. Multiplayer remains experimental.

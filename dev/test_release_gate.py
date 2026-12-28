@@ -31,6 +31,7 @@ class PlayerReference(unittest.TestCase):
                             '[[setting]]\nname="bank angle deg"\ndefault="default"\n',
             "docs/KEYS.md": "| Mouse4 | `select target` | Select |\n| Num8 | `raise stake` | Raise |",
             "docs/GUIDE.md": "## Keys\n### Default shortcuts\n| Mouse4 | `select target` | Select |\n"
+                             "## Command reference\n### Additional commands\n"
                              "| Num8 | `raise stake` | Raise |\n## Menus\n"
                              "### Settings reference\n| `bank angle deg` | `default` | Angle |\n### FAQ\n",
         }

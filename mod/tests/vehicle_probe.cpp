@@ -63,6 +63,17 @@ int main() {
         if (def.empty() || !vehicle_registration::Identified(m)) continue;
         Definition(m,def);
         auto p=grade_profile::Resolve("delivered_"+id,dirs,read);
+        // Use the same exact revision and linkage check as the cab. A file
+        // match is conditional on that setup still being present at the seat.
+        if (vehicle_presets::ReviewedPack(id)) {
+            const auto match=vehicle_presets::MatchGrade(m,m.fixedWidth);
+            if (match.grade) {
+                p=vehicle_presets::Tracking(*match.grade,m.fixedWidth);
+                field("reviewed_grade",1);
+            } else {
+                p={grade_profile::Mode::Guidance,match.refusal,m.fixedWidth};
+            }
+        }
         field("mode",grade_profile::Label(p.mode));
         field("reason",p.reason);
         field("profile_width",p.width);
