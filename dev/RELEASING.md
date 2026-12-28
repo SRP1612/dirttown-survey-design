@@ -158,12 +158,13 @@ ships together.
 `main` is the public release line. `staging` carries the port for the game's current staging
 build. Owner decision, 24 December 2026.
 
-- **Two branches.** `main` supports the public build and `staging` supports the staging build.
+- **One branch per game build.** `main` supports public, `staging` supports staging4 and `staging5` supports staging5.
   Each selects its game by exact executable ID and stays inactive on any other build. Merging
   both into one source is deferred. Revisit it when staging goes public or keeping the branches
   in step becomes a burden.
 - **Daily work.** Shared fixes and features go to `main`, then merge `main` into `staging`
-  regularly. Commit only port work directly to `staging`, and do not merge `staging` into `main`
+  and `staging` into `staging5`. The preview build is `kStaging` in both, so `staging5` mostly
+  changes numbers. All three pin the same Mod Loader. Commit only port work directly to `staging`, and do not merge `staging` into `main`
   while it supports staging alone. Cut each owner beta from the branch for the game build under
   test. Port a new staging build when it looks settled or adds something S&D needs. Skipping one
   is fine.
@@ -176,6 +177,9 @@ build. Owner decision, 24 December 2026.
 - **Staging builds for players.** Share them only as numbered betas under the
   [private beta rules](#private-volunteer-betas). Add staging files to Nexus only when
   the owner asks for that exact build, as with B033.6. Keep them optional and labelled.
+- **Building more than one beta.** Run the gates one after another. A number is claimed only when
+  a run finishes, so overlapping runs pick the same one and stop. For a preview build set
+  `SD_GAME_EXE` to its saved executable while Steam stays on public.
 - **When staging goes public.** Compare the executable SHA-256 with the port. If it matches,
   bring the port into `main`, run the gate and prepare a compatibility release. Otherwise repeat the
   [port checks](LOADER_UPDATES.md#when-steam-updates) first. Drop the old public build after that
