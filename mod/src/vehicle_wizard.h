@@ -46,7 +46,7 @@ struct Wizard {
     string name,account,notice,lastZip,source,reason;
     grade_profile::Mode mode=grade_profile::Mode::Guidance;
     float width=0;
-    bool bladeSeen=false;
+    bool bladeSeen=false, estimatedTeeth=false;
     vehicle_registration::Saved saved;
     std::vector<string> dirs;
     bool open=false, guidance=false, review=false, eligible=false, sequence=false;
@@ -162,11 +162,35 @@ static void ApplyReviewed() {
     if (match.grade) SetTracking(true,match.grade->mode,ui.width,match.grade->reason);
     else if (match.refusal && !ui.model.attachment.empty()) ui.reason=match.refusal;
 }
+// This fallback never supplies a native reading to a powered driver.
+static bool ToothProfile() {
+    const auto& m=ui.model;
+    return ui.machine && ui.machine==g_machine && m.build=="8bc760ee0dcf" &&
+        m.id=="liebherr_r9350" && m.revision=="2-6187603064407535344" &&
+        grade_profile::Is(ui.name,m.id) && !m.pinned && m.attachment=="none" &&
+        ui.detected && ui.detected->file.faces.contains("bucket") &&
+        std::abs(ui.detected->Width()-vehicle_geometry::r9350::width)<.001;
+}
+static bool ReadTeeth(trial::Edge& edge) {
+    uintptr_t actual=0;
+    return ToothProfile() && grade_vehicle::MountLayout() &&
+        grade_vehicle::Mounted(g_site,g_machine,actual) && !actual &&
+        vehicle_geometry::r9350::Read(g_machine,edge);
+}
+static bool SeatEdge(trial::Edge& edge,trial::Edge* raw=nullptr) {
+    return ui.machine==g_machine && ui.estimatedTeeth ? ReadTeeth(edge) : trial::Pose(g_machine,&edge,raw);
+}
 static void CheckTracking() {
     trial::Edge edge{};
     const auto family=contour::Detect(g_machine);
-    if (family==contour::Driver::None || !trial::Pose(g_machine,&edge))
+    ui.estimatedTeeth=false;
+    if (family==contour::Driver::None || !trial::Pose(g_machine,&edge)) {
+        if (family==contour::Driver::Script && ReadTeeth(edge)) {
+            ui.estimatedTeeth=true;
+            return SetTracking(true,grade_profile::Mode::Guidance,edge.width,"estimated tooth line");
+        }
         return SetTracking(false,grade_profile::Mode::Guidance);
+    }
     const auto p=TrackingProfile(family,ui.name,edge.width);
     SetTracking(true,p.mode,edge.width,p.reason);
     ui.leverOnly=p.leverOnly;
@@ -175,6 +199,7 @@ static void CheckTracking() {
 // The lowest contact can change while the player measures the same fixed blade.
 // Recheck the cheap pose first. Only resolve scripts on recovery, not every frame.
 static void RefreshBlade() {
+    if (ui.eligible && ToothProfile()) { CheckTracking(); return; }
     if (!ui.eligible || ui.machine!=g_machine || !ui.model.fixedBlade || ui.model.pinned ||
         ui.toolName!="none" || ui.sweep.Running()) return;
     trial::Edge e{};
@@ -189,9 +214,14 @@ static void RefreshBlade() {
         ui.review=vehicle_registration::Measured(ui.model);
     }
 }
+static bool WorkInProgress() {
+    const auto& m=ui.model;
+    return ui.machine && ui.machine==g_machine && (ui.width>0 || m.pinned || m.fixedBucket) &&
+        vehicle_presets::WorkInProgress(m,ui.mode);
+}
 static bool NeedsPrompt() {
     // A matching automatic driver already works without a saved calibration.
-    return ui.source.empty() && !ui.automatic;
+    return ui.source.empty() && !ui.automatic && !ui.estimatedTeeth;
 }
 // An explicit seat choice may enable braking only. Never synthesize a grade
 // controller or give a local file the ability to name an input to write.
@@ -297,7 +327,8 @@ static void Enter() {
     ui.eligible=true;
     RefreshBindings();
     ml->KeyName(MOD,"calibrate vehicle",ui.binding,sizeof ui.binding);
-    if (NeedsPrompt()) ui.promptUntil=GetTickCount64()+12000;
+    // Players open calibration with the shortcut. Only debug mode offers it on entry.
+    if (recorder::debug.Enabled() && NeedsPrompt()) ui.promptUntil=GetTickCount64()+12000;
 }
 static string Latest(bool fresh=false) {
     string result;
@@ -340,6 +371,7 @@ static evidence::Object Snapshot() {
     record.Add("machine",m.id).Add("revision",m.revision).Add("game_build",m.build)
           .Add("attachment",m.attachment).Add("source",ui.source).Add("axes",axes)
           .Add("edge_width_m",ui.width).Add("tracking",vehicle_registration::Support(ui.width>0,ui.mode,ui.guidance,ui.limiter));
+    if (ui.estimatedTeeth) record.Add("edge_source","estimated tooth line");
     if (ui.response.Valid()) {
         auto response=[](const vehicle_response::Leg& leg) {
             evidence::Object r;
@@ -361,7 +393,7 @@ static void ClearTool() {
     for (auto& a:m.axes) {a.Clear();}
     ui.index=0;ui.review=false;ui.slot=-1;ui.sequence=false;
     ui.tool=0;ui.implement.reset();ui.toolName.clear();m.attachment.clear();ui.source.clear();
-    ui.saved={};ui.bladeSeen=false;
+    ui.saved={};ui.bladeSeen=false;ui.estimatedTeeth=false;
     SetTracking(false,grade_profile::Mode::Guidance);
 }
 // A mod's native grade servo never passes through the scripted lever limiter.
@@ -566,7 +598,7 @@ static bool CurrentSetup() {
     }
     trial::Edge edge{};
     if (!ui.width) return !ui.bladeSeen;
-    return trial::Pose(g_machine,&edge) && std::abs(edge.width-ui.width)<=.01f;
+    return SeatEdge(edge) && std::abs(edge.width-ui.width)<=.01f;
 }
 static bool Save() {
     RefreshBlade();

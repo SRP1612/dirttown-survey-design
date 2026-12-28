@@ -85,7 +85,7 @@ inline bool FixedBladeBodies(uintptr_t machine, uintptr_t& bodies) {
     return true;
 }
 inline bool ReadBody(uintptr_t bodies, unsigned index, Frame& frame) {
-    if (!bodies || index>2) return false;
+    if (!bodies || index>4) return false;
     const uintptr_t body=bodies+index*0x100;
     struct Column { float x,y,z; };
     Column x,y,z;

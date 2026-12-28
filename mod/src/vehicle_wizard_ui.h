@@ -26,7 +26,7 @@ static void Instruction(const char* format, ...) {
 }
 static void EdgePreview() {
     trial::Edge e{};
-    if (!trial::Pose(g_machine,&e) || std::abs(e.width-ui.width)>.01f) {
+    if (!SeatEdge(e) || std::abs(e.width-ui.width)>.01f) {
         Instruction("Edge changed or unreadable. Recheck the tool.");
         return;
     }
@@ -380,12 +380,14 @@ static void Frame(bool gui,bool escape) {
                     Instruction("Declared width    %.3f m",tool->Width());
             }
             Instruction("Standard tracking    %s",vehicle_registration::Support(ui.width>0,ui.mode,ui.guidance,ui.limiter));
+            if (WorkInProgress()) l10n::ShowLine(l10n::VehicleWip,{},true);
             if (ui.sharedInput) {
                 const auto& clash=*ui.sharedInput;
                 l10n::ShowLine(l10n::GradeBindingConflict,{clash.input,clash.drive,clash.release},true);
             }
             if (ServoCarrier()) l10n::ShowLine(l10n::ServoBucketGuide,{},true);
-            if (ui.width && !ui.automatic && !ui.guidance && !ui.limiter)
+            if (ui.estimatedTeeth) l10n::ShowLine(l10n::EstimatedBucketGuide,{},true);
+            else if (ui.width && !ui.automatic && !ui.guidance && !ui.limiter)
                 Instruction("Standard grade control unavailable (%s).",ui.reason.c_str());
             if (m.fixedBucket) Instruction("Fixed bucket    No attachment check needed.");
             if (m.pinned) {
@@ -397,7 +399,7 @@ static void Frame(bool gui,bool escape) {
                 Instruction("Edge %.2f m    Revision %s",ui.width,m.revision.c_str());
                 const auto keyName=CurrentKey("follow curves");
                 if (!keyName.empty()) Instruction("Select an S&D road or pad and press %s with this panel closed.",keyName.c_str());
-                if (ui.source.empty() && vehicle_registration::Matches(m,ui.width)) {
+                if (!ui.estimatedTeeth && ui.source.empty() && vehicle_registration::Matches(m,ui.width)) {
                     Instruction("Save this setup locally without moving the tool. Tracking stays off.");
                     if (commands::Hit("calibration add vehicle", ImGui::Button("Add vehicle"))) Save();
                 }

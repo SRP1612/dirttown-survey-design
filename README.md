@@ -4,7 +4,7 @@
 
 [Getting Started](https://srp1612.github.io/dirttown-survey-design/quick-start.html) · [Illustrated guide](docs/GUIDE.md) · [简体中文入门指南（部分译本）](https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.zh-CN.md) · [Website](https://srp1612.github.io/dirttown-survey-design/) · [Keys](docs/KEYS.md) · [Changes](CHANGELOG.md) · [Discord](https://discord.gg/euJyEn5FG)
 
-**Release candidate 1.3.1.0** · [GitHub downloads](https://github.com/SRP1612/dirttown-survey-design/releases) · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · [Illustrated guide online](https://srp1612.github.io/dirttown-survey-design/GUIDE.html).
+**Release build 1.4.0.0** · [GitHub downloads](https://github.com/SRP1612/dirttown-survey-design/releases) · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · [Illustrated guide online](https://srp1612.github.io/dirttown-survey-design/GUIDE.html).
 
 [![Seven road points form a loop around a yard on the contour map. Watch three playtest examples.](docs/images/road_loop.jpg)](docs/media/worksite.mp4)
 
@@ -21,7 +21,9 @@
 
 **Survey slip.** **Ctrl+Shift+Home** cycles [Full, Lite and Minimap only](docs/GUIDE.md#survey-slip). **Ctrl+Home** hides or restores the slip. Steam crews on the same build can try experimental [File > Auto sync](docs/GUIDE.md#automatic-sync-on-steam) in Game stakes. If the designs differ after reconnecting, please tell me what the host and guest each see for MATCH, revision and Original HOST.
 
-**New in 1.3.1.0.** Widen either side of a road in **Properties**, review stakes before baking and hide straight lines under **Layers**. Keep a backup before changing widths. Older versions cannot open projects saved with uneven sides.
+**New in 1.4.0.0.** [Crown a road](docs/GUIDE.md#crown-a-road) for drainage or [widen just one side](docs/GUIDE.md#set-road-and-leg-widths) for a passing bay. Make the first pass in **Rough**, then switch to **Finished** and grade each lane. In solo play, select a road or pad and press **Ctrl+T** for experimental tracking. The blade can move immediately. Check the slip for your machine’s mode.
+
+**Before upgrading**, back up your save and S&D data together. Keep the originals for rollback. Older versions cannot read projects saved with uneven widths, a crown, custom crossfall or Rough grading. If a design goes missing, open **S&D points > File > Import > Recovery** and preview it before adding a copy.
 
 **Experimental guest placement.** Join a host running plain Dirt Town and [try placing one Game stake](docs/GUIDE.md#guest-experience). Agree on a colour, work on a copy and ask the host to check the result. Live replication is unverified. Interrupted moves can leave a duplicate stake. Check both PCs and reload before editing again. Ask the host to split roads.
 

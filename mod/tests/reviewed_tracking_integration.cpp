@@ -219,6 +219,12 @@ static void GenericStarts() {
             scenario = string(v.id) + copy + (project ? " project " : " trial ") + std::to_string(int(seat));
             Reset(v);
             CHECK(ui.eligible && ui.model.id == v.id && ui.dirs.size() == 1);
+            CHECK(!ui.promptUntil);                 // entering a seat never opens calibration for a player
+            recorder::debug.budget = 1;
+            Reset(v);
+            CHECK(!ui.promptUntil == !vehicle_wizard::NeedsPrompt());
+            recorder::debug.budget = 0;
+            Reset(v);
             CHECK(ui.automatic == control);                             // the panel must agree with the start
             // The files really do pass the generic check, so only the gate can hold these back.
             CHECK(grade_profile::Resolve(vehicle, LoadedModDirs(), ReadDefinition).mode == Mode::Full);
@@ -406,7 +412,7 @@ static void InstalledStarts(const string& mods) {
         CHECK(s);
         if (!s) { printf("  %s\n", lastLog.c_str()); continue; }
         CHECK(s->mode == (project ? g.mode : Mode::Guidance));          // control needs an S&D project
-        CHECK(!project || (s->checks.lip == lip && s->edgeBody == body && s->checks.nearStart));
+        CHECK(!project || (s->checks.lip == lip && s->edgeBody == body && s->checks.reviewed));
         if (!project) continue;
         contour::Demand demand;
         CHECK(contour::Measure(*s, demand) && s->stopped == contour::Stop::None);
@@ -464,6 +470,41 @@ static void BucketStarts(const fs::path& mods) {
             CHECK(contour::DirectLever(*s,"stick",.5)==.5 && s->stopped==contour::Stop::Manual);
         } else printf("  %s\n",lastLog.c_str());
     }
+    // No grade hold. The reviewed R9350 can report an estimated tooth
+    // line while the standard game accessor is unavailable.
+    Put(definition,0x28,size_t(5));
+    Body(3,0); Body(4,0);
+    auto position=[&](double z) {
+        // In memory every body keeps the definition's shared origin. The
+        // hinges end up at (60.039,11.799,z) and (54.831,11.799,z).
+        const double shared[]{71.073475,9.21513,z+.3906};
+        Put(bodies,3*0x100+0x60,shared);Put(bodies,4*0x100+0x60,shared);
+    };
+    for (const char* suffix:{"","_2"}) {
+        copy=suffix;
+        position(80);
+        load("3856259909","liebherr_r9350","liebherr_r9350.luau",0);
+        CHECK(ui.estimatedTeeth && !ui.automatic && !ui.limiter && !NeedsPrompt());
+        auto guide=Start(true);
+        CHECK(guide && guide->estimatedTeeth && guide->BucketGuide() && !hooks && !guide->excavator);
+        if (!guide) {printf("  %s\n",lastLog.c_str());continue;}
+        CheckSeatTick(g_site);
+        CHECK(guide->HasSample() && std::abs(guide->gapM.load()-.10)<.001 && guide->downScale==1);
+        position(89);
+        CheckSeatTick(g_site);
+        CHECK(!guide->HasSample() && guide->coverage==contour::Coverage::None);
+        position(80);
+        CheckSeatTick(g_site);
+        CHECK(guide->HasSample() && !guide->limitReads);
+        Put(definition,0x28,size_t(4));
+        CheckSeatTick(g_site);
+        CHECK(guide->stopped==contour::Stop::Pose && !guide->HasSample());
+        Put(definition,0x28,size_t(5));
+        contour::Clear(); g_follow=false;
+        ui.model.revision="changed";
+        CHECK(!Start(true) && !hooks);
+    }
+    copy="";
     std::vector<uint8_t> tool(0x1100);
     uintptr_t item=uintptr_t(tool.data());
     Put(site,0x11BE8,uintptr_t(&item)); Put(site,0x11BF0,size_t(1)); Put(tool,0x1050,g_machine);
@@ -523,7 +564,7 @@ int main(int argc, char** argv) {
     std::error_code ignored;
     fs::remove_all(root, ignored);
     if (failures) { printf("%d checks failed\n", failures); return 1; }
-    if (field) puts("PASS simulated 20 m pad, five graded vehicles, R9800 response and R956 bucket guidance");
+    if (field) puts("PASS simulated 20 m pad, five graded vehicles, R9800 response, R9350 tooth estimate and R956 bucket guidance");
     printf("PASS reviewed tracking: generic scripts stay guidance, sweep ends proven until recorded%s (simulated)\n",
            installed ? ", installed files start and the 627F heel is refused" : "");
 }

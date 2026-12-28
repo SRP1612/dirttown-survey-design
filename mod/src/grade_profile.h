@@ -12,10 +12,9 @@ enum class Boom { None, Lift, Boom };
 enum class Mode { Guidance, Elevation, Full, Limit };
 // Extra rules for the reviewed graders and scrapers. Every other machine keeps the defaults.
 struct Checks {
-    bool nearStart=false;   // take the blade only while it is already close to grade
+    bool reviewed=false;    // matched one of the reviewed graders or scrapers
     bool lowestPoint=false; // height only: hold the point of the lip nearest the design
     unsigned stepGap=1;     // most machine ticks between two runs of the step script
-    float blocked=0;        // let go when an error above this many metres stops closing
     bool lip=false;         // every reading must be proved to lie on the 627F lip, whatever its name or width
 };
 struct Profile {

@@ -1,8 +1,15 @@
 # In-game test checklist
 
-## Release 1.3.1.0 check
+## Release 1.4.0.0 check
 
-Compare with 1.3.0.0 on public Dirt Town 0.2.0 (Steam 27535554). Use disposable copies. Record edition, build, settings and evidence privately. Check host-specific changes on Mod Loader, Standalone and Complete. See the [freeze scope](RELEASE_1.3.1.md).
+Express carries the open 1.3.1.0 freeze cases below forward. Gameplay is outside the Express gate. Leave each case open until verified on the named build.
+
+- [ ] MAN-CROWN. Compare Rough and Finished on the map and in World. Check a wide first pass and each lane, then preview a crowned bake, plant on a copy and Undo.
+- [ ] MAN-RECOVERY. Reuse a deleted solo slot on a disposable save. Restart, reload, preview Recovery, add a copy and Undo. Verify the archived and neighbouring projects remain intact.
+- [ ] MAN-TRACKING. Check manual release, parked grader easing and the scraper far-side note on a crossfall. Compare a steady pass at speed. Stop on unexpected motion or failed release.
+- [ ] MAN-ROAD-EDIT. In Edit, check Select entire road and the stage help. Save a road, clear it and restore a copy without replacing other work.
+
+Compare with 1.3.0.0 on public Dirt Town 0.2.0 (Steam 27535554). Use disposable copies. Record edition, build, settings and evidence privately. Check host-specific changes on Mod Loader, Standalone and Complete. See the [historical 1.3.1.0 freeze scope](RELEASE_1.3.1.md).
 
 - [ ] MAN-ROAD-VIEW. Orbit a banked road on uneven ground from the dozer and on foot with cut and fill visible. Check both depth modes for a crash, lost edges or stray colour.
 - [ ] MAP-EDIT. Pan and zoom a large selection. Edit ground, pick the same point, undo an edit and verify the geometry and selection.

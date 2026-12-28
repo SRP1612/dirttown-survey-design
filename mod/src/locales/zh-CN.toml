@@ -862,6 +862,14 @@ FileWriteFailed = { source = "S&D write failed ({0}). Current points may not reo
 FileEditFailed = { source = "S&D points - {0}", text = "S&D 设计点：{0}" }
 UiImportExportedDesignsShareFolder = { source = "EXPORTED DESIGNS (SHARE FOLDER)", text = "已导出的设计（分享文件夹）" }
 UiImportDesignsInTheImportFolder = { source = "DESIGNS IN THE IMPORT FOLDER", text = "导入文件夹中的设计" }
+UiRecovery = { source = "Recovery", text = "恢复" }
+UiRecoveryTitle = { source = "PROJECT RECOVERY", text = "恢复项目" }
+UiRecoveryHint = { source = "Review drafts and archived projects for this site. Add imports a copy.", text = "查看此场地的草稿和已归档项目。“添加”会导入副本。" }
+UiRecoveryFolder = { source = "Open the site folder in Explorer.", text = "在资源管理器中打开场地文件夹。" }
+UiRecoveryNone = { source = "No drafts or archives found for this site.", text = "此场地暂无草稿或归档项目。" }
+UiRecoveryDraft = { source = "Draft", text = "草稿" }
+UiRecoveryArchive = { source = "Archive", text = "归档" }
+UiRecoveryFailed = { source = "Could not archive the previous save. Check the output folder.", text = "无法归档之前的存档。请检查输出文件夹。" }
 UiImportImportFolder = { source = "Import folder", text = "导入文件夹" }
 UiImportShareFolder = { source = "Share folder", text = "分享文件夹" }
 UiImportLast7Days = { source = "Last 7 days", text = "最近 7 天" }
@@ -1475,6 +1483,7 @@ UiPropsLegGrade = { source = "GRADE % (point to point)", text = "坡度 %（点�
 UiPropsLegGradeTip = { source = "Keep the lower numbered point's height and move the other one to this grade. Positive rises in road order.", text = "保持编号较小点的标高，将另一点调整到此坡度。正值沿道路顺序上升。" }
 UiPropsEditSegment = { source = "Edit segment", text = "编辑路段" }
 UiPropsEditEntireRoad = { source = "Edit entire road", text = "编辑整条道路" }
+UiPropsSelectEntireRoad = { source = "Select entire road", text = "选择整条道路" }
 UiPropsViewProfileHere = { source = "View profile here", text = "查看此处纵断面" }
 UiPropsInsertPointHere = { source = "Insert point here", text = "在此插入点" }
 UiPropsSetWidth = { source = "Set width...", text = "设置宽度..." }
@@ -2958,7 +2967,7 @@ UiBindingsSectionHeightEntry = { source = "HEIGHT ENTRY", text = "标高输入" 
 UiBindingsSectionRadial = { source = "RADIAL", text = "轮盘" }
 UiBindingsSectionNextPageOfShortcuts = { source = "Next page of shortcuts", text = "下一页快捷键" }
 UiBindingsSectionPreviousPageOfShortcuts = { source = "Previous page of shortcuts", text = "上一页快捷键" }
-PropsCrownTip = { source = "Fall from the survey line to both edges, in degrees, for the whole road. 1.15 is about 2%. The points keep their heights. Bends roll from the crown to their bank, and a bend set to 0 keeps the crown. Set 0 for a level road. Maximum 10. A bake adds a row of stakes along the crown.", text = "整条道路从测量线向两侧边缘的下降角度（度）。1.15 约为 2%。测量点高度不变。弯道会从路拱过渡到其横坡，设为 0 的弯道保留路拱。设为 0 则路面水平。最大 10。烘焙会沿路拱增加一排标桩。" }
+PropsCrownTip = { source = "Makes the middle of the road higher than its edges, so water runs off both sides. Enter the slope in degrees. 2 drops each edge about 3.5 for every 100 across. 0 is flat and 10 is the most. Point heights stay the same and only the edges drop. Bends roll from the crown into their bank. A bend banked at 0 keeps the crown. Baking adds a row of stakes along the middle.", text = "使道路中间高于两侧，让水向两边排走。输入坡度（度）。2 表示每横向 100 单位，边缘下降约 3.5。0 为水平，最大 10。测量点高度不变，只有边缘下降。弯道会从路拱过渡到超高，超高为 0 的弯道保留路拱。烘焙会沿中线增加一排标桩。" }
 UiPropsCrown = { source = "CROWN °", text = "路拱 °" }
 UiRejectCrown = { source = "Enter a crown from 0 to 10 degrees", text = "请输入 0 到 10 度的路拱" }
 HistoryStepRoadCrown = { source = "Road crown", text = "道路路拱" }
@@ -2976,7 +2985,7 @@ SettingMaxBankPctTip = { source = "Maximum bank from design speed. Enter 0 to 10
 UiPropsCrownPct = { source = "CROWN %", text = "路拱 %" }
 UiPropsBankPct = { source = "BANK %", text = "超高 %" }
 UiPropsBankPctAuto = { source = "BANK % (auto)", text = "超高 %（自动）" }
-PropsCrownPctTip = { source = "Enter 2 for a 2% fall to both edges. Set 0 to remove the crown. Maximum 10 degrees (about 17.6327%). Bends roll into their bank. A zero bank keeps the crown. Baking adds a centre row.", text = "输入 2 表示从道路中心向两边下降 2%。输入 0 取消路拱。上限为 10 度（约 17.6327%）。弯道平滑过渡到超高，超高为零时保留路拱。烘焙时增加一排中心桩。" }
+PropsCrownPctTip = { source = "Makes the middle of the road higher than its edges, so water runs off both sides. Enter the slope in percent. 2 drops each edge 2 for every 100 across. 0 is flat and about 17.6 is the most. Point heights stay the same and only the edges drop. Bends roll from the crown into their bank. A bend banked at 0 keeps the crown. Baking adds a row of stakes along the middle.", text = "使道路中间高于两侧，让水向两边排走。输入坡度（百分比）。2 表示每横向 100 单位，边缘下降 2。0 为水平，最大约 17.6。测量点高度不变，只有边缘下降。弯道会从路拱过渡到超高，超高为 0 的弯道保留路拱。烘焙会沿中线增加一排标桩。" }
 PropsBankPctTip = { source = "Enter 6 for 6% bank. Range 0 to 100%. Step down again at 0 to restore automatic or default banking.", text = "输入 6 表示 6% 超高。范围为 0 至 100%。设为 0 后再减一次，恢复自动或默认超高。" }
 PropsBankStepTip = { source = "Buttons and shortcuts still step by half a degree. Maximum 100% (45 degrees).", text = "按钮和快捷键仍以半度为步长。上限为 100%（45 度）。" }
 UiRejectCrownPct = { source = "Crown must be between 0% and the slope of 10 degrees (about 17.6327%)", text = "路拱范围为 0% 至 10 度对应的坡度（约 17.6327%）" }
@@ -3013,13 +3022,14 @@ UiFallLeft = { source = "Fall left", text = "向左下降" }
 UiFallRight = { source = "Fall right", text = "向右下降" }
 UiFallPct = { source = "FALL %", text = "横坡 %" }
 UiFallDegrees = { source = "FALL (deg)", text = "横坡（度）" }
-UiFallTip = { source = "Left and right follow road point order. Automatic uses the road crown. Straight overrides ease into adjacent legs. Fitted curves and their runoff take priority.", text = "左右方向以道路点的顺序为准。自动模式沿用整条路的路拱。直线路段的横坡平滑衔接相邻路段，拟合弯道及其超高过渡优先。" }
+UiFallTip = { source = "How this segment slopes from side to side. Automatic uses the road's crown. Normal crown falls to both edges. Level is flat. Fall left and Fall right tilt the full width one way, looking from the lower numbered point to the next. The change eases into the neighbouring segments. Curved bends keep their own bank.", text = "此路段的横向坡度。自动沿用道路的路拱。双向路拱向两侧倾斜。水平为平整。向左下降和向右下降使整幅路面朝一侧倾斜，方向以从较小编号点看向下一点为准。变化会平滑过渡到相邻路段。曲线弯道保留自身超高。" }
 UiFallLimit = { source = "Enter a positive crossfall up to 10 degrees (about 17.6327%). Use Level for zero.", text = "输入大于零且不超过 10 度（约 17.6327%）的横坡。零坡请选水平。" }
 UiFallInvalid = { source = "Invalid leg crossfall", text = "路段横坡无效" }
 UiFallStrip = { source = "Leg crossfall needs a fitted strip", text = "路段横坡需要拟合的条带。" }
 HistoryStepRoadStage = { source = "Road stage", text = "道路施工阶段" }
 UiRoadStageLabel = { source = "ROAD STAGE", text = "施工阶段" }
 UiRoadRough = { source = "Rough", text = "粗平" }
+RoadRoughTag = { source = "ROUGH", text = "粗平" }
 UiRoadFinished = { source = "Finished", text = "精平" }
 UiRoughName = { source = "Rough road", text = "粗平道路" }
 UiFinishedName = { source = "Finished road", text = "精平道路" }
@@ -3028,7 +3038,10 @@ UiRoughGrade = { source = "Rough grade", text = "粗平标高" }
 UiRoughPass = { source = "Target at rough grade", text = "目标为粗平标高" }
 UiRoughWorld = { source = "Rough design in World", text = "在世界中显示粗平设计" }
 UiRoughWorldHelp = { source = "Close the map to see this pass. The map shows rough grade.", text = "关闭地图查看本次施工。地图显示粗平标高。" }
-UiRoughHelp = { source = "Rough keeps bank and one-way fall. Its plane clears the finished crown. Tracking and Passes use this stage. Bake directly to game pads for Hold Grade. Terrain and blade accuracy still matter.", text = "粗平保留弯道超高和单向横坡。粗平面不低于精平路拱。跟踪和分层施工采用当前阶段。使用游戏保持标高时请直接烘焙到游戏平台。实际效果受地形和刀板精度影响。" }
+UiRoughHelp = { source = "A first pass for a straight blade. Rough is flat across, without the crown, and never cuts below the finished road. Banked bends and one-way crossfall stay. Tracking, Passes and cut and fill all aim for it. Switch to Finished for the last passes.", text = "适合直刃铲刀的第一遍施工。粗平阶段横向平整、不带路拱，且不会切到精平路面以下。弯道超高和单向横坡保留。跟踪、分层施工和挖填均以此为目标。最后几遍请切换到精平。" }
+UiFinishedHelp = { source = "The road as designed, including its crown. Tracking, Passes and cut and fill all aim for it.", text = "按设计完成的道路，包含路拱。跟踪、分层施工和挖填均以此为目标。" }
+UiStageSame = { source = "This road has no crown, so Rough and Finished are the same.", text = "此道路没有路拱，因此粗平与精平相同。" }
+UiStageDiffers = { source = "Finished slopes down to both edges. Rough is flat across. Close the map to compare them in World.", text = "精平向两侧边缘倾斜，粗平横向平整。关闭地图即可在世界视图中比较。" }
 UiRoughRefuse = { source = "Rough pad could cut below the finish. Try a shorter section or track the road directly.", text = "粗平平台可能低于精平面。请缩短路段或直接跟踪道路。" }
 UiRoughDirect = { source = "For Rough use Bake roadway to game pad directly so the finish can be checked.", text = "粗平时请直接将道路烘焙到游戏平台，以便检查精平面。" }
 UiRoughJoin = { source = "Set both roads to the same stage before joining", text = "请先将两条道路设为同一施工阶段" }
@@ -3100,14 +3113,17 @@ ShelfRecentFinished = { source = "Roads from Rough restore as Finished. The Roug
 ShelfRecentFinishedStakes = { source = "Game stakes use the finished road geometry. The Rough stage is not recovered.", text = "游戏标桩采用精平道路的几何形状，无法恢复粗平阶段。" }
 
 UiGradeSurface = { source = "The blade needs one continuous surface. Move both tips onto the same local stretch.", text = "铲刀需要连续的设计面。请把两端移到同一段上。" }
-UiGradeBlocked = { source = "S&D off. The blade stopped closing on grade. Check soil load and travel, then start near grade.", text = "S&D 已关闭。铲刀不再接近设计面。请检查土方负荷和行程，在接近设计标高时重新启动。" }
 UiGradeLip = { source = "S&D height armed. The lowest point of the lip follows grade. You steer and work the rest.", text = "S&D 高度控制已开启。按刃口与设计面的最小净距跟踪。请自行转向并操作其他部件。" }
 UiGradeTilt = { source = "S&D lift and tilt armed. Manual override releases tracking.", text = "S&D 升降和倾斜控制已开启。手动操作将解除跟踪。" }
-GradeHigh = { source = "Bring the blade within {0} of grade before starting. It is {1} high.", text = "启动前请把铲刀与设计面的距离调至 {0} 以内。当前高出 {1}。" }
-GradeLow = { source = "Bring the blade within {0} of grade before starting. It is {1} low.", text = "启动前请把铲刀与设计面的距离调至 {0} 以内。当前低于设计面 {1}。" }
-GradeTip = { source = "Level the blade closer to the design before starting. One end is more than {0} off.", text = "启动前请调平铲刀，使其贴近设计面。一端偏差超过 {0}。" }
 GradeInput = { source = "S&D armed. {0} drives and also moves the blade, so using it turns tracking off. Check the game bindings.", text = "S&D 已开启。{0} 同时控制行驶和铲刀，使用时会解除跟踪。请检查游戏绑定。" }
 GradeBindingConflict = { source = "{0} controls both travel ({1}) and the implement ({2}). Separate them in the game bindings to avoid releasing tracking while driving.", text = "{0} 同时控制行驶（{1}）和机具（{2}）。请在游戏中分别绑定，以免行驶时解除跟踪。" }
+StockShallowPass = { source = "Blade still high at full down. Try a shallower pass.", text = "铲刀已全力下压但仍偏高。请尝试分层浅切。" }
+StockFullDown = { source = "Blade is all the way down. Drive ahead to work down to grade.", text = "铲刀已降到最低位置。继续前进，逐步推至设计高程。" }
+GraderEased = { source = "Blade eased up so it does not lift the front wheels. Drive ahead to keep cutting.", text = "铲刀已略微抬起，避免顶起前轮。继续前进即可继续切削。" }
+ScraperFarSide = { source = "Low side sets the height. The road slopes, so the other side sits {0} {1} high.", text = "高度以较低一侧为准。路面有横坡，另一侧高出 {0} {1}。" }
+VehicleWip = { source = "Work in progress on this vehicle or tool. Watch the edge and be ready to take over.", text = "对此车辆或机具的支持仍在开发中。请留意刃口，随时准备手动接管。" }
+EstimatedBucketGuide = { source = "Estimated tooth clearance only. Dig manually. S&D cannot brake this bucket.", text = "仅估算斗齿净距。请手动挖掘，S&D 无法对该铲斗制动。" }
+UiTrackEstimatedInactive = { source = "Inactive (estimate)", text = "未启用（估算）" }
 ServoBucketGuide = { source = "The game controls this tool. S&D cannot brake it. With the digging bucket mounted, keep both tips over the design to read clearance.", text = "此机具由游戏控制，S&D 无法制动。安装挖斗后，将两端保持在设计面范围内即可查看净距。" }
 GradeOutside = { source = "The blade midpoint is {0} outside the selected road. Move it onto the road or its linked surface.", text = "铲刀中点位于所选道路外 {0}。请将其移到道路或与其相连的曲面上。" }
 GradeTipOutside = { source = "One end of the blade is {0} too far outside the road. Move toward the middle.", text = "铲刀一端超出道路允许范围 {0}。请向道路中间移动。" }

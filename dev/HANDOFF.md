@@ -1,19 +1,66 @@
-# Survey and Design handoff · 27 December 2026
+# Survey and Design handoff · 28 December 2026
 
 ## Current owner betas
 
 | Game branch | Beta | Source | State |
 | --- | --- | --- | --- |
-| public 27535554 | `B033.37-180351b2-a47ea324334c` | `main` | Complete installed for the owner |
-| staging4 27634278 | `B033.32-61e219ba-d616ff75bbf7` | `staging` | Packaged, not installed |
-| staging5 27700264 | `B033.33-80fd95f6-a62e2c965c9e` | `staging5` | Packaged, not installed |
+| public 27535554 | `B033.42-b5b957c6-27bb536168b1` | `main` | Complete installed for the owner |
+| staging4 27634278 | `B033.34-b9dc62be-4393f07df9d8` | `staging` | Private preview |
+| staging5 27700264 | `B033.35-f2190eb1-e015169daba5` | `staging5` | Private preview |
 
-All three passed the full `release.bat beta` gate offline and include Mod Loader 4.1.7. No live checks yet. The preview gates ran with Steam on public by setting `SD_GAME_EXE` to a saved executable for that build.
+B033.34 and B033.35 supersede the limited B033.32 and B033.33 previews. The staging ports include machine switching, tracking, calibration, zero-stake driving, Hold Grade sharing, group ownership and terrain depth. Keep each package with its exact game build. Complete includes Dirt Town Mod Loader 4.1.7. Use the same loader version for the separate plugin. Standalone supplies its own runtime.
 
-- **Owner check on public.** On a copied solo save, confirm B033.37 with Ctrl+End. Park a 24M v39 over a level road with full blade coverage. Check neutral and manual lift with both holds off. Within 15 cm of target, arm S&D and verify a manual raise releases tracking. Stop on unexpected movement or failed release. Design vehicle radius and crowned bake with Undo remain separate checks.
-- **Next on staging4 and staging5:** slip, map, a short road and Undo. Machine switching, tracking, calibration, zero-stake driving and group ownership stay off there.
+- **Owner check on public.** On a copied solo save, confirm B033.42 with Ctrl+End. With playtest mode off, enter stock and modded vehicles and verify the calibration window stays closed. The owner install is set to debug, which still shows the hint. Check the tracking and save cases below.
+- **Earlier fleet checks still open.** Park a 24M v39 over a level road with full blade coverage. Check neutral and manual lift with both holds off. Arm S&D and verify a manual raise releases tracking. Stop on unexpected movement or failed release. Design vehicle radius and crowned bake with Undo remain separate checks.
+- **Staging follow-up.** Keep powered controls and calibration for a player, and verify host and guest behavior separately. Keep all previews local pending owner testing and approval.
 - **staging5 port:** restarted from `staging` with offsets matched function by function against the staging4 code. The earlier inactive port stays in branch history at `8f9639a`.
 - The map renders last differed from the approved pictures in 6 of 12 views on this source and need a look before release.
+
+## B033.42 and B033.41 owner runs (28 December 2026)
+
+[B033.42 review](../surveys/evidence/134429419469390829_42732/tracking-review.md). First live 24M run: lift within 2 cm once on grade, in Finished and Rough. The 627F had a median error of 1.7 cm and ended 6.8 cm high at 2.5 m/s. The ROUGH tag showed in World. The owner said it all felt pretty good. Easing and the far-side note were not triggered.
+
+[B033.41 review](../surveys/evidence/134429393687987462_30952/tracking-review.md). The DRM 140H and 627F followed a crowned road cleanly, with no false BLADE HIGH. The run did not trigger the grader easing or the far-side note, so both still need a live check. Use a deep parked start, and a crossfall steep enough to put the far side over 15 cm high.
+
+B033.42 adds plainer Crown, Rough, Finished and Crossfall tooltips, a stage note on the Road tab, and **Select entire road** in the road menu. A Rough road carries a **ROUGH** tag on the map and in World. The full offline gate passed. The map tag, tooltips and menu row have no recorded check in the game.
+
+## B033.40 owner run (28 December 2026)
+
+[Review](../surveys/evidence/134429378213370832_14436/tracking-review.md). The DRM 140H grader and the 627F scraper followed R01 closely in four of five passes. Both problems below are addressed in B033.41, checked by simulation and by replaying the recorded grader passes. Live checks remain open.
+
+- A grader armed high over uncut ground can press on its blade until the front wheels lift and it stops driving. `contour::Ease` now raises the blade slightly after one second high and still, then holds until the machine moves 25 cm. It infers this from the edge position. Wheel load is not read. Dozers are unchanged.
+- A scraper on a crossfall shows BLADE HIGH throughout although its controlled side is on grade. Reviewed scrapers are now judged by the lowest point of the lip, and the slip gives the height of the far side.
+
+At B033.40 the 24M, MG140, 657 and seat-entry change were still unchecked. See the later B033.42 run for the 24M.
+
+## Tracking scope and B033.39 results (28 December 2026)
+
+Owner direction: support stock vehicles and as many dozers as possible. Graders, scrapers, modded excavators and modded attachments are work in progress. `vehicle_presets::WorkInProgress` decides the label on the slip and in Ctrl+F5. Owner direction later the same day: graders and scrapers should follow automatically like the dozers. Their 15 cm start limit, the matching wait on return and the blocked blade release are gone. Circle, sideshift, pitch, articulation, apron and ejector stay manual. Simulated checks only. These changes are uncommitted source after B033.39 and first ship in B033.40.
+
+- **Stock dozer.** Reached grade on R01 in two of three passes that began about 1 m high, by driving ahead with the full-down note showing. The first pass was released by hand at 0.26 m.
+- **K11 v21.** Followed the road within a few centimetres for most of three passes. It ran out of tilt with the tracks on a side slope, and dipped 28 cm below grade for under a second when the machine tipped over an edge.
+- **Stock excavator, stock bucket.** The limiter stopped the bucket about 5 cm above grade three times.
+- **Not a pass.** The R956 and the DRM bucket on the stock excavator gave guidance only. The R9350 was not tried.
+- **Dozer coverage.** All eight D6XE v12 variants and the K11 v21 resolve to lift and tilt with readable stops from their installed files. The D6XE LGP was driven on R01 in B033.39 from 07:07 to 07:09. It reached grade from 1.3 m high and mostly held within 2 cm.
+
+## B033.39 tracking fixes
+
+The B033.38 run showed both tracking problems still present. B033.39 contains the fixes below plus everything in B033.38. All three editions passed the private beta gate and Complete was installed from the verified archive. The source is uncommitted working changes on 17ebe2a, kept in the beta's source.zip. Live checks remain open.
+
+- **Stock dozer (DT-0505).** Both stalls had the lift ram on its -16 degree stop. Game Hold Grade levelled out at the same height until the tracks followed the cut. The slip now says the blade is all the way down and to drive ahead. Lift demand is unchanged. Owner check: arm on R02, keep tracking on and drive ahead several metres.
+- **R9350 (DT-0508).** The B033.38 estimate always refused because memory and F8 dumps use different body origins. Owner check: Ctrl+T on the fixed bucket over a road, then compare the teeth with the ground at two curls.
+
+## B033.38 tracking and recovery
+
+DT-0509 bundles DT-0505, DT-0506 and DT-0508. The three editions passed the private beta gate. Complete was installed from the verified archive. Live checks remain open.
+
+With Game Hold off, compare a shallow stock dozer pass with Finished and bookmark while still armed. The deep-cut shortfall remains open. Check the full-down warning and manual release. On the stock digging bucket, check release as the teeth move away with and without boom lift. On the fixed R9350 v2, check the estimated tooth line against a level pad at two curls. Swing one end off and back. Dig manually throughout. S&D provides no braking on this setup.
+
+## Reused solo saves (unreleased, public game branch)
+
+DT-0506 follows B033.37. When the log confirms that a new game took a deleted slot, S&D archives its old project and settings before linking the first save. Keep ambiguous drafts separate. See [Recover a project](../docs/GUIDE.md#recover-a-project).
+
+On B033.42 Complete, check [first save and reuse](CHECKLIST.md#link-the-first-project-to-a-save) and [unlinked drafts](CHECKLIST.md#protect-an-unlinked-draft) with disposable saves. Include a restart between deletion and reuse, a first save on exit and a neighbouring slot. Capture the Recovery preview in both languages.
 
 ## Vehicle controls and copies (unreleased, public game branch)
 
@@ -43,7 +90,7 @@ A hinge over the front axle (scraper_627f) now gives an R min. A wheeled power u
 
 ## Workshop grader and scraper tracking (DT-0476, unreleased)
 
-Public build `8bc760ee0dcf` only. Preserve revision, linkage and edge checks. Staging4 and staging5 need independent hook and edge review. See [pending cases](TESTING.md#release-1310-check). Check MG140 reverse and skipped updates, the 24M shared input, lip clearance on slopes and blocked release. The 120-tick stall and five-tick MG140 gap are provisional. A tilt-only stall or steady scraper error within 5 cm does not trigger blocked release. Loss of the 627F name disables lip correction. Cancellation depends on failed geometry confirmation. Probe rows can miss intervening soil. Check side cutters and shoe pitch, and check sweep drift over 1 cm. No live results.
+Public build `8bc760ee0dcf` only. Preserve revision, linkage and edge checks. Staging4 and staging5 need independent hook and edge review. See [pending cases](TESTING.md#release-1310-check). Check MG140 reverse and skipped updates, the 24M shared input, lip clearance on slopes. The five-tick MG140 gap is provisional. Loss of the 627F name disables lip correction. Cancellation depends on failed geometry confirmation. Probe rows can miss intervening soil. Check side cutters and shoe pitch, and check sweep drift over 1 cm. No live results.
 
 ## Vehicle scan and automatic calibration awaiting live checks
 
@@ -172,9 +219,9 @@ B019 and later include [Ground change beyond tolerance](TESTING.md#private-beta-
 | Scope | Verified state |
 | --- | --- |
 | Public | 1.3.0.0. [Nexus](https://www.nexusmods.com/dirttown/mods/397?tab=files) Standalone 2099 and Complete 2101 are main files. Plugin 2102, Tools 2103 and the Simplified Chinese guide 2104 are optional. Staging4 B033.6 (2097, 2098, 2100) stays separate. |
-| Source | Tag `v1.3.0.0` points to `59d209f`. `site` is at `6a58f86` with the later guide update. The hotfix batch is on branch `hotfix/1.3.0.1`, pushed at `d177630`. The B033.10 shortcut changes are committed there locally. |
-| Steam | B033.10 Complete installed 24 December 2026 from the verified ZIP. Installed SHA-256 `e4f723a8e213bad9058aa972fe585c9db83b9f9c5325cd4967edad85c992fee5`. See DT-0327 for rollback to B033.9, settings and saves. |
-| Previous beta | `B033.9-1c210956-410f6aa648ed`. See DT-0322 for the owner review and DT-0321 for the public 1.3.0.0 backup. |
+| Candidate | 1.4.0.0 Express on main for public Dirt Town 27535554. See [release review](signoff/1.4.0.0.md). Local preparation only. Publication and Discord remain pending. |
+| Source | Last public tag `v1.3.0.0` points to `59d209f`. The published site includes the later GIF at `67e4ef4`. Preserve the live Nexus header and main image. |
+| Steam | Owner beta B033.42 Complete remains installed. The latest recorded review is above. Express skips a new gameplay cycle. Keep the [open cases](TESTING.md#release-1400-check) separate from package checks. |
 
 **Earlier evidence.** B010 (`B010-93eef89c-ade8ddfeabff`) added host save handling and F8 diagnostics. B009 (`B009-d9f80732-b5666b52f952`) combined the B008 fixes in `914fd56` with the Chinese pilot through `9a6bf54`. Clone DLL and key card confirmed B009 on Dirt Town `8bc760ee0dcf`. B008 and B009 archives verified. B009 passed 185 Python tests, 68 native executables (16,544 map checks), integration, migration, smoke and disposable installs. The separate clean `d9f8073` test run passed with AddressSanitizer. The full public gate remains outstanding for any new candidate.
 

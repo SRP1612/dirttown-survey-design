@@ -22,7 +22,7 @@ category           = "main"
 archive_previous   = false
 update_mod_version = false
 allow_mod_manager_download = false
-description        = 'For S&D alone or native mods. Guest stake placement (experimental). Hosts can play without S&D. Dirt Town {{game_version}} ({{game_build}}). Extract and copy only version.dll next to dirttown.exe. Never share or overwrite it. See README.txt. PDF online.'
+description        = 'For S&D alone or native mods. Crowned roads and solo pad tracking. Back up before upgrading. Dirt Town {{game_version}} ({{game_build}}). Extract and copy only version.dll next to dirttown.exe. Never share or overwrite it. See README.txt. PDF online.'
 
 [[file]]
 zip                = "survey_design-complete-{{version}}.zip"
@@ -32,7 +32,7 @@ category           = "main"
 archive_previous   = false
 update_mod_version = true
 allow_mod_manager_download = false
-description        = 'Includes Dirt Town Mod Loader {{loader}}. Guest stake placement (experimental). Hosts can play without S&D. Dirt Town {{game_version}} ({{game_build}}). Extract and copy only version.dll next to dirttown.exe. Never share or overwrite it. See README.txt. PDF online.'
+description        = 'Includes Dirt Town Mod Loader {{loader}}. Crowned roads and solo pad tracking. Back up before upgrading. Dirt Town {{game_version}} ({{game_build}}). Extract and copy only version.dll next to dirttown.exe. Never share or overwrite it. See README.txt. PDF online.'
 
 [[file]]
 zip                = "survey_design-{{version}}.zip"
@@ -41,7 +41,7 @@ name               = "Survey Design Plugin {{version}}"
 category           = "optional"
 archive_previous   = false                # false: the old version shows under "Old versions", as with 0.7.0
 update_mod_version = false
-description        = 'Plugin only. Skip for Standalone or Complete. Requires a compatible loader such as Dirt Town Mod Loader {{loader}} for Dirt Town {{game_version}} ({{game_build}}). Put the unopened ZIP in mods. Guest stake placement (experimental). Hosts can play without S&D.'
+description        = 'Plugin only. Skip for Standalone or Complete. Requires a compatible loader such as Dirt Town Mod Loader {{loader}} for Dirt Town {{game_version}} ({{game_build}}). Put the unopened ZIP in mods. Crowned roads and solo pad tracking. Back up before upgrading.'
 
 [[file]]
 zip                = "survey_design-tools-{{version}}.zip"
@@ -50,7 +50,7 @@ name               = "Survey Design Tools {{version}}"
 category           = "optional"
 archive_previous   = false
 update_mod_version = false
-description        = "Optional Python 3.8+ tools for Civil 3D surveys, feature lines and design checks. The live survey script needs Mod Loader. Back up saves before editing them."
+description        = "Optional Python 3.8+ tools {{version}} for Civil 3D surveys, feature lines and design checks. The live survey script needs Mod Loader. Back up saves before editing them."
 
 [[file]]
 zip                = "survey_design-guide-zh-CN-{{version}}.zip"
@@ -60,4 +60,4 @@ category           = "optional"
 archive_previous   = false
 update_mod_version = false
 allow_mod_manager_download = false
-description        = "简体中文入门指南（部分译本）。解压后可离线阅读 PDF、图文网页和中英术语表，无需安装。很抱歉，这份指南的翻译还很粗糙。我会尽力逐步改进。 Simplified Chinese guide {{version}}. Extract anywhere for the PDF, HTML and glossary. I’m sorry the translation is still very rough. I’ll do my best to improve it over time."
+description        = "简体中文入门指南（部分译本）。解压后可离线阅读 PDF、图文网页和中英术语表，无需安装。欢迎反馈翻译问题。 Simplified Chinese guide {{version}}. Extract anywhere for the PDF, HTML and glossary. Partial translation. Feedback welcome."

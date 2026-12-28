@@ -2,39 +2,6 @@
 [b]Survey To Design · {{version}}[/b]
 [url=https://srp1612.github.io/dirttown-survey-design/]Website[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/quick-start.html]Draw your first road[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/#install]Install[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html]Full guide[/url]
 
-Draw a haul road on the map, then walk it before you dig. Red shows where to cut. Blue shows where to put the dirt.
-
-[b]Solo?[/b] Try as many routes as you like with [b]S&D points[/b]. Your wooden stakes stay put.
-[b]With friends? Only the designer needs S&D.[/b] Bake a road into wooden stakes and everyone can use Dirt Town’s Hold Grade. [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#guest-experience]Guest editing is experimental.[/url]
-
-[img]https://srp1612.github.io/dirttown-survey-design/images/walk_grade.jpg[/img]
-[i]Cut on the left, fill on the right. After a pass, refresh Quantities and turn on Unfinished to spot missed strips.[/i]
-
-[size=4][b]Why use S&D points?[/b][/size]
-Bank a bend, widen just the approach or join a side road to a yard. Plan more than eight roads and pads in one project. S&D points are experimental and solo only.
-
-[img]https://srp1612.github.io/dirttown-survey-design/media/start-adjust.gif[/img]
-[i]Four clicks draw the road. Then tilt the bend and lower the far end by a metre, right there on site.[/i]
-
-[b]Grade straight from the plan.[/b] On a stock dozer, experimental [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#sd-contour-tracking-ctrlt]S&D Contour Tracking[/url] adjusts blade lift and tilt as you drive. No stakes needed. In 1.3.0.0, turn off Hold Grade first. The blade can move immediately.
-[img]https://srp1612.github.io/dirttown-survey-design/images/tracking_target.jpg[/img]
-[i]Tracking is on for R01. GAME HOLD is off.[/i]
-[b]In testing for the stock dozer[/b] — Hold Grade can take over as you leave the S&D road if the blade is close enough to the game’s grade.
-
-[b]Prefer Dirt Town’s Hold Grade?[/b] Bake the road to plant stakes along both edges. Select the new pad colour and check the grid before grading.
-[img]https://srp1612.github.io/dirttown-survey-design/media/start-bake.gif[/img]
-[i]Six points become 60 wooden stakes. Orange marks extra ground the game may grade inside the bend.[/i]
-
-[size=4][b]What’s new in {{version}}[/b][/size]
-[b]Place stakes as a guest again (experimental).[/b] Use [b]Game stakes[/b] on a shared site. Ask the host to back up first. [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#guest-experience]Test one stake together[/url] before baking. Interrupted moves or splits can duplicate or lose stakes. Live testing is pending.
-[url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#multiplayer]Design sync[/url] is optional for viewing the host’s curves and banking. I’d love to hear what each player saw.
-
-[b]Will the trailer clear the bend?[/b] Try [b]Layers > Vehicles[/b] with a compatible trailer. Leave extra room and test the turn yourself.
-[img]https://srp1612.github.io/dirttown-survey-design/media/start-turn.gif[/img]
-[i]In this experimental preview, the steering warning clears as the radius grows from 5 m to 12 m.[/i]
-
-[b]Find your next machine[/b] on the map. Zoom the minimap with [b]Ctrl+=[/b] and [b]Ctrl+-[/b].
-
 [size=4][b]Installation[/b][/size]
 [b]Public Dirt Town {{game_version}}[/b] · {{game_build}} (Steam 27535554)
 [b]Pick one download.[/b] Same S&D tools in every edition.
@@ -50,9 +17,39 @@ Bank a bend, widen just the approach or join a side road to a yard. Plan more th
 [*]In Steam, right-click [b]Dirt Town > Manage > Browse local files[/b].[/*]
 [*]Already have S&D or version.dll? [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#updating-or-switching-editions]Stop and back up first.[/url] Otherwise copy only [b]version.dll[/b] next to [b]dirttown.exe[/b]. Never overwrite or share it.[/*]
 [/list]
+Keep an untouched backup of your save and S&D data together. Older releases cannot open projects saved with uneven widths, crowns, custom crossfall or Rough grading.
 Load a solo site and press [b]Ctrl+M[/b] to [url=https://srp1612.github.io/dirttown-survey-design/quick-start.html]draw your first road[/url].
 
 [b]Steam staging4 build 27634278 only[/b] — Choose a B033.6 beta under Optional Files. Back up and use a test site. No tracking, automatic grade, machine switching, zero-stake driving or group ownership checks. Lines show through terrain. Multiplayer is unverified.
+
+[size=4][b]Multiplayer is experimental[/b][/size]
+[b]Multiplayer is still experimental.[/b] I’m still working on sync and I’d love your feedback. What worked, what went wrong or felt confusing? Please tell me what the host and each guest saw.
+
+[b]Manual sync (WIP)[/b]
+On the same site, choose [b]Game stakes[/b]. The host opens [b]Ctrl+M > File > Export design[/b] and sends the .sdsync file to the crew. Each guest chooses [b]File > Open snapshot[/b] and opens that file. Compare MATCH, the revision and the road shape with the host. This view is read-only. Send a fresh snapshot after changes.
+
+[b]Auto sync (very WIP)[/b]
+On Steam with the same S&D build, try [b]File > Auto sync[/b] in Game stakes. It can fail, especially after reconnecting. Compare MATCH and the revision. If the views differ, turn it off and use the manual steps above.
+[url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#guest-experience]Guest editing[/url] is experimental. Ask the host to back up first and handle road splits. An interrupted move can duplicate a stake. Compare both PCs and reload before editing again.
+
+[size=4][b]What’s new in {{version}}[/b][/size]
+[b]Widen just one side.[/b] In solo S&D points, make a passing bay without moving the opposite edge. Open Properties > Segment and check the point numbers.
+[img]https://srp1612.github.io/dirttown-survey-design/media/start-sides.gif[/img]
+[i]The stretch from 5 to 6 ends up 10 ft wide on the left and 20 ft on the right.[/i]
+
+[b]Grade a crowned road.[/b] Set Crown under Properties > Road. Use Rough for the first wide pass. Switch to Finished and grade each lane separately. A straight blade across the centre can be on grade while the tips sit above the lanes.
+[img]https://srp1612.github.io/dirttown-survey-design/media/start-crown.gif[/img]
+[i]At 2° both edges of this road sit 6.2 inches below the survey line.[/i]
+
+[b]Keep your work.[/b] Save a road for later passes on the same site. Missing a design? In S&D points, open [b]File > Import > Recovery[/b] to preview a draft or archive and add a copy.
+
+[b]Try a road or pad without stakes.[/b] Select a point and position the whole blade over the design. On a stock dozer, leave Hold Grade off for your first pass. Press [b]Ctrl+T[/b] for [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#sd-contour-tracking-ctrlt]experimental solo tracking[/url]. The blade can move immediately. Graders, scrapers, modded excavators and attachments are works in progress. Check the slip for guidance-only setups.
+[img]https://srp1612.github.io/dirttown-survey-design/images/tracking_target.jpg[/img]
+[i]The survey slip shows R01 as the target with GAME HOLD off.[/i]
+
+[b]Working with friends?[/b] Bake the design into wooden stakes for Dirt Town’s Hold Grade. Only the designer needs S&D. Check colours and stake counts in the preview before you confirm.
+[img]https://srp1612.github.io/dirttown-survey-design/media/start-bake.gif[/img]
+[i]Six points become 60 stakes here. Orange marks extra ground the game may grade inside the bend.[/i]
 
 [url=https://srp1612.github.io/dirttown-survey-design/]Website[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/Survey-and-Design-{{version}}.pdf]English PDF[/url]  |  [url=https://discord.gg/euJyEn5FG]Discord[/url]
 [b]简体中文入门指南（部分译本）[/b] 在 Optional Files 中下载 Survey Design Simplified Chinese Guide。解压后可离线阅读，无需放入游戏目录。[url=https://srp1612.github.io/dirttown-survey-design/zh-CN-review.html]校对简体中文[/url]

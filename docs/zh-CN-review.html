@@ -601,8 +601,8 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="PropRadiusHelp4"><td><a href="#PropRadiusHelp4">PropRadiusHelp4</a></td><td>输入竖曲线半径会替换手动长度。输入 0 可直接变坡。</td><td lang="en">Entering a Vertical R replaces any manual Length override; 0 makes a sharp grade break.</td></tr>
 <tr id="PropManualHelp1"><td><a href="#PropManualHelp1">PropManualHelp1</a></td><td>手动过渡长度（0 至 30 m 或 0 至 98.42 ft）。按 Enter 应用固定长度，替换竖曲线半径。</td><td lang="en">Manual transition length (0 to 30 m or 0 to 98.42 ft). Press Enter to force a fixed length directly (replaces Vertical R).</td></tr>
 <tr id="PropManualHelp2"><td><a href="#PropManualHelp2">PropManualHelp2</a></td><td>弯道两端均采用此长度，仍受相邻路段长度限制。输入 0 可直接变坡。</td><td lang="en">Applies to both ends of a bend (still limited by adjacent segment lengths). 0 keeps a sharp break.</td></tr>
-<tr id="PropsCrownTip"><td><a href="#PropsCrownTip">PropsCrownTip</a></td><td>整条道路从测量线向两侧边缘的下降角度（度）。1.15 约为 2%。测量点高度不变。弯道会从路拱过渡到其横坡，设为 0 的弯道保留路拱。设为 0 则路面水平。最大 10。烘焙会沿路拱增加一排标桩。</td><td lang="en">Fall from the survey line to both edges, in degrees, for the whole road. 1.15 is about 2%. The points keep their heights. Bends roll from the crown to their bank, and a bend set to 0 keeps the crown. Set 0 for a level road. Maximum 10. A bake adds a row of stakes along the crown.</td></tr>
-<tr id="PropsCrownPctTip"><td><a href="#PropsCrownPctTip">PropsCrownPctTip</a></td><td>输入 2 表示从道路中心向两边下降 2%。输入 0 取消路拱。上限为 10 度（约 17.6327%）。弯道平滑过渡到超高，超高为零时保留路拱。烘焙时增加一排中心桩。</td><td lang="en">Enter 2 for a 2% fall to both edges. Set 0 to remove the crown. Maximum 10 degrees (about 17.6327%). Bends roll into their bank. A zero bank keeps the crown. Baking adds a centre row.</td></tr>
+<tr id="PropsCrownTip"><td><a href="#PropsCrownTip">PropsCrownTip</a></td><td>使道路中间高于两侧，让水向两边排走。输入坡度（度）。2 表示每横向 100 单位，边缘下降约 3.5。0 为水平，最大 10。测量点高度不变，只有边缘下降。弯道会从路拱过渡到超高，超高为 0 的弯道保留路拱。烘焙会沿中线增加一排标桩。</td><td lang="en">Makes the middle of the road higher than its edges, so water runs off both sides. Enter the slope in degrees. 2 drops each edge about 3.5 for every 100 across. 0 is flat and 10 is the most. Point heights stay the same and only the edges drop. Bends roll from the crown into their bank. A bend banked at 0 keeps the crown. Baking adds a row of stakes along the middle.</td></tr>
+<tr id="PropsCrownPctTip"><td><a href="#PropsCrownPctTip">PropsCrownPctTip</a></td><td>使道路中间高于两侧，让水向两边排走。输入坡度（百分比）。2 表示每横向 100 单位，边缘下降 2。0 为水平，最大约 17.6。测量点高度不变，只有边缘下降。弯道会从路拱过渡到超高，超高为 0 的弯道保留路拱。烘焙会沿中线增加一排标桩。</td><td lang="en">Makes the middle of the road higher than its edges, so water runs off both sides. Enter the slope in percent. 2 drops each edge 2 for every 100 across. 0 is flat and about 17.6 is the most. Point heights stay the same and only the edges drop. Bends roll from the crown into their bank. A bend banked at 0 keeps the crown. Baking adds a row of stakes along the middle.</td></tr>
 <tr id="PropsBankPctTip"><td><a href="#PropsBankPctTip">PropsBankPctTip</a></td><td>输入 6 表示 6% 超高。范围为 0 至 100%。设为 0 后再减一次，恢复自动或默认超高。</td><td lang="en">Enter 6 for 6% bank. Range 0 to 100%. Step down again at 0 to restore automatic or default banking.</td></tr>
 <tr id="PropsBankStepTip"><td><a href="#PropsBankStepTip">PropsBankStepTip</a></td><td>按钮和快捷键仍以半度为步长。上限为 100%（45 度）。</td><td lang="en">Buttons and shortcuts still step by half a degree. Maximum 100% (45 degrees).</td></tr>
 <tr id="PropFallLevel"><td><a href="#PropFallLevel">PropFallLevel</a></td><td>水平</td><td lang="en">Level</td></tr>
@@ -1014,6 +1014,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiTrackGradeOffset"><td><a href="#UiTrackGradeOffset">UiTrackGradeOffset</a></td><td>坡度偏移</td><td lang="en">GRADE OFFSET</td></tr>
 <tr id="UiTrackHoldKeeps"><td><a href="#UiTrackHoldKeeps">UiTrackHoldKeeps</a></td><td>S&amp;D 设计面超出交接距离。Hold Grade 继续控制铲刀。</td><td lang="en">S&amp;D surface out of reach. Hold Grade keeps the blade.</td></tr>
 <tr id="UiTrackOffsetChanged"><td><a href="#UiTrackOffsetChanged">UiTrackOffsetChanged</a></td><td>坡度偏移已更改。请关闭并重新开启跟踪以应用。</td><td lang="en">Grade offset changed. Turn tracking off and on to use it.</td></tr>
+<tr id="UiTrackEstimatedInactive"><td><a href="#UiTrackEstimatedInactive">UiTrackEstimatedInactive</a></td><td>未启用（估算）</td><td lang="en">Inactive (estimate)</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-UiPass">分层开挖 · Dig passes</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="UiPassPrevious"><td><a href="#UiPassPrevious">UiPassPrevious</a></td><td>上一层</td><td lang="en">Previous</td></tr>
@@ -1396,6 +1397,14 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiRigListTip"><td><a href="#UiRigListTip">UiRigListTip</a></td><td>选择用于占地范围、弯道检查和扫掠路径的车辆，添加挂车，或重新扫描模组。</td><td lang="en">Pick the vehicle for the footprint, bend checks and swept path, add a trailer, or rescan your mods.</td></tr>
 <tr id="UiRigFlipTip"><td><a href="#UiRigFlipTip">UiRigFlipTip</a></td><td>从同一道路的另一端向前行驶。恢复沿路行驶。</td><td lang="en">Drive forward from the other end of the same road. Returns to road following.</td></tr>
 <tr id="UiProfileSection"><td><a href="#UiProfileSection">UiProfileSection</a></td><td>横断面</td><td lang="en">Cross-section</td></tr>
+<tr id="UiRecovery"><td><a href="#UiRecovery">UiRecovery</a></td><td>恢复</td><td lang="en">Recovery</td></tr>
+<tr id="UiRecoveryTitle"><td><a href="#UiRecoveryTitle">UiRecoveryTitle</a></td><td>恢复项目</td><td lang="en">PROJECT RECOVERY</td></tr>
+<tr id="UiRecoveryHint"><td><a href="#UiRecoveryHint">UiRecoveryHint</a></td><td>查看此场地的草稿和已归档项目。“添加”会导入副本。</td><td lang="en">Review drafts and archived projects for this site. Add imports a copy.</td></tr>
+<tr id="UiRecoveryFolder"><td><a href="#UiRecoveryFolder">UiRecoveryFolder</a></td><td>在资源管理器中打开场地文件夹。</td><td lang="en">Open the site folder in Explorer.</td></tr>
+<tr id="UiRecoveryNone"><td><a href="#UiRecoveryNone">UiRecoveryNone</a></td><td>此场地暂无草稿或归档项目。</td><td lang="en">No drafts or archives found for this site.</td></tr>
+<tr id="UiRecoveryDraft"><td><a href="#UiRecoveryDraft">UiRecoveryDraft</a></td><td>草稿</td><td lang="en">Draft</td></tr>
+<tr id="UiRecoveryArchive"><td><a href="#UiRecoveryArchive">UiRecoveryArchive</a></td><td>归档</td><td lang="en">Archive</td></tr>
+<tr id="UiRecoveryFailed"><td><a href="#UiRecoveryFailed">UiRecoveryFailed</a></td><td>无法归档之前的存档。请检查输出文件夹。</td><td lang="en">Could not archive the previous save. Check the output folder.</td></tr>
 <tr id="UiMapShow"><td><a href="#UiMapShow">UiMapShow</a></td><td>显示</td><td lang="en">SHOW</td></tr>
 <tr id="UiMapHide"><td><a href="#UiMapHide">UiMapHide</a></td><td>隐藏</td><td lang="en">HIDE</td></tr>
 <tr id="UiMapRightEdge"><td><a href="#UiMapRightEdge">UiMapRightEdge</a></td><td>右边缘</td><td lang="en">right edge</td></tr>
@@ -1758,6 +1767,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiPropsLegGradeTip"><td><a href="#UiPropsLegGradeTip">UiPropsLegGradeTip</a></td><td>保持编号较小点的标高，将另一点调整到此坡度。正值沿道路顺序上升。</td><td lang="en">Keep the lower numbered point&#x27;s height and move the other one to this grade. Positive rises in road order.</td></tr>
 <tr id="UiPropsEditSegment"><td><a href="#UiPropsEditSegment">UiPropsEditSegment</a></td><td>编辑路段</td><td lang="en">Edit segment</td></tr>
 <tr id="UiPropsEditEntireRoad"><td><a href="#UiPropsEditEntireRoad">UiPropsEditEntireRoad</a></td><td>编辑整条道路</td><td lang="en">Edit entire road</td></tr>
+<tr id="UiPropsSelectEntireRoad"><td><a href="#UiPropsSelectEntireRoad">UiPropsSelectEntireRoad</a></td><td>选择整条道路</td><td lang="en">Select entire road</td></tr>
 <tr id="UiPropsViewProfileHere"><td><a href="#UiPropsViewProfileHere">UiPropsViewProfileHere</a></td><td>查看此处纵断面</td><td lang="en">View profile here</td></tr>
 <tr id="UiPropsInsertPointHere"><td><a href="#UiPropsInsertPointHere">UiPropsInsertPointHere</a></td><td>在此插入点</td><td lang="en">Insert point here</td></tr>
 <tr id="UiPropsSetWidth"><td><a href="#UiPropsSetWidth">UiPropsSetWidth</a></td><td>设置宽度...</td><td lang="en">Set width...</td></tr>
@@ -2206,7 +2216,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiFallRight"><td><a href="#UiFallRight">UiFallRight</a></td><td>向右下降</td><td lang="en">Fall right</td></tr>
 <tr id="UiFallPct"><td><a href="#UiFallPct">UiFallPct</a></td><td>横坡 %</td><td lang="en">FALL %</td></tr>
 <tr id="UiFallDegrees"><td><a href="#UiFallDegrees">UiFallDegrees</a></td><td>横坡（度）</td><td lang="en">FALL (deg)</td></tr>
-<tr id="UiFallTip"><td><a href="#UiFallTip">UiFallTip</a></td><td>左右方向以道路点的顺序为准。自动模式沿用整条路的路拱。直线路段的横坡平滑衔接相邻路段，拟合弯道及其超高过渡优先。</td><td lang="en">Left and right follow road point order. Automatic uses the road crown. Straight overrides ease into adjacent legs. Fitted curves and their runoff take priority.</td></tr>
+<tr id="UiFallTip"><td><a href="#UiFallTip">UiFallTip</a></td><td>此路段的横向坡度。自动沿用道路的路拱。双向路拱向两侧倾斜。水平为平整。向左下降和向右下降使整幅路面朝一侧倾斜，方向以从较小编号点看向下一点为准。变化会平滑过渡到相邻路段。曲线弯道保留自身超高。</td><td lang="en">How this segment slopes from side to side. Automatic uses the road&#x27;s crown. Normal crown falls to both edges. Level is flat. Fall left and Fall right tilt the full width one way, looking from the lower numbered point to the next. The change eases into the neighbouring segments. Curved bends keep their own bank.</td></tr>
 <tr id="UiFallLimit"><td><a href="#UiFallLimit">UiFallLimit</a></td><td>输入大于零且不超过 10 度（约 17.6327%）的横坡。零坡请选水平。</td><td lang="en">Enter a positive crossfall up to 10 degrees (about 17.6327%). Use Level for zero.</td></tr>
 <tr id="UiFallInvalid"><td><a href="#UiFallInvalid">UiFallInvalid</a></td><td>路段横坡无效</td><td lang="en">Invalid leg crossfall</td></tr>
 <tr id="UiFallStrip"><td><a href="#UiFallStrip">UiFallStrip</a></td><td>路段横坡需要拟合的条带。</td><td lang="en">Leg crossfall needs a fitted strip</td></tr>
@@ -2220,7 +2230,10 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiRoughPass"><td><a href="#UiRoughPass">UiRoughPass</a></td><td>目标为粗平标高</td><td lang="en">Target at rough grade</td></tr>
 <tr id="UiRoughWorld"><td><a href="#UiRoughWorld">UiRoughWorld</a></td><td>在世界中显示粗平设计</td><td lang="en">Rough design in World</td></tr>
 <tr id="UiRoughWorldHelp"><td><a href="#UiRoughWorldHelp">UiRoughWorldHelp</a></td><td>关闭地图查看本次施工。地图显示粗平标高。</td><td lang="en">Close the map to see this pass. The map shows rough grade.</td></tr>
-<tr id="UiRoughHelp"><td><a href="#UiRoughHelp">UiRoughHelp</a></td><td>粗平保留弯道超高和单向横坡。粗平面不低于精平路拱。跟踪和分层施工采用当前阶段。使用游戏保持标高时请直接烘焙到游戏平台。实际效果受地形和刀板精度影响。</td><td lang="en">Rough keeps bank and one-way fall. Its plane clears the finished crown. Tracking and Passes use this stage. Bake directly to game pads for Hold Grade. Terrain and blade accuracy still matter.</td></tr>
+<tr id="UiRoughHelp"><td><a href="#UiRoughHelp">UiRoughHelp</a></td><td>适合直刃铲刀的第一遍施工。粗平阶段横向平整、不带路拱，且不会切到精平路面以下。弯道超高和单向横坡保留。跟踪、分层施工和挖填均以此为目标。最后几遍请切换到精平。</td><td lang="en">A first pass for a straight blade. Rough is flat across, without the crown, and never cuts below the finished road. Banked bends and one-way crossfall stay. Tracking, Passes and cut and fill all aim for it. Switch to Finished for the last passes.</td></tr>
+<tr id="UiFinishedHelp"><td><a href="#UiFinishedHelp">UiFinishedHelp</a></td><td>按设计完成的道路，包含路拱。跟踪、分层施工和挖填均以此为目标。</td><td lang="en">The road as designed, including its crown. Tracking, Passes and cut and fill all aim for it.</td></tr>
+<tr id="UiStageSame"><td><a href="#UiStageSame">UiStageSame</a></td><td>此道路没有路拱，因此粗平与精平相同。</td><td lang="en">This road has no crown, so Rough and Finished are the same.</td></tr>
+<tr id="UiStageDiffers"><td><a href="#UiStageDiffers">UiStageDiffers</a></td><td>精平向两侧边缘倾斜，粗平横向平整。关闭地图即可在世界视图中比较。</td><td lang="en">Finished slopes down to both edges. Rough is flat across. Close the map to compare them in World.</td></tr>
 <tr id="UiRoughRefuse"><td><a href="#UiRoughRefuse">UiRoughRefuse</a></td><td>粗平平台可能低于精平面。请缩短路段或直接跟踪道路。</td><td lang="en">Rough pad could cut below the finish. Try a shorter section or track the road directly.</td></tr>
 <tr id="UiRoughDirect"><td><a href="#UiRoughDirect">UiRoughDirect</a></td><td>粗平时请直接将道路烘焙到游戏平台，以便检查精平面。</td><td lang="en">For Rough use Bake roadway to game pad directly so the finish can be checked.</td></tr>
 <tr id="UiRoughJoin"><td><a href="#UiRoughJoin">UiRoughJoin</a></td><td>请先将两条道路设为同一施工阶段</td><td lang="en">Set both roads to the same stage before joining</td></tr>
@@ -2269,7 +2282,6 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiFallNoRoom"><td><a href="#UiFallNoRoom">UiFallNoRoom</a></td><td>此横坡没有足够空间。弯道及其超高过渡占满了该路段。</td><td lang="en">No room for this crossfall. The bends and their runoff fill the leg.</td></tr>
 <tr id="UiConfirmShelfUpdate"><td><a href="#UiConfirmShelfUpdate">UiConfirmShelfUpdate</a></td><td>确认更新</td><td lang="en">Confirm update</td></tr>
 <tr id="UiGradeSurface"><td><a href="#UiGradeSurface">UiGradeSurface</a></td><td>铲刀需要连续的设计面。请把两端移到同一段上。</td><td lang="en">The blade needs one continuous surface. Move both tips onto the same local stretch.</td></tr>
-<tr id="UiGradeBlocked"><td><a href="#UiGradeBlocked">UiGradeBlocked</a></td><td>S&amp;D 已关闭。铲刀不再接近设计面。请检查土方负荷和行程，在接近设计标高时重新启动。</td><td lang="en">S&amp;D off. The blade stopped closing on grade. Check soil load and travel, then start near grade.</td></tr>
 <tr id="UiGradeLip"><td><a href="#UiGradeLip">UiGradeLip</a></td><td>S&amp;D 高度控制已开启。按刃口与设计面的最小净距跟踪。请自行转向并操作其他部件。</td><td lang="en">S&amp;D height armed. The lowest point of the lip follows grade. You steer and work the rest.</td></tr>
 <tr id="UiGradeTilt"><td><a href="#UiGradeTilt">UiGradeTilt</a></td><td>S&amp;D 升降和倾斜控制已开启。手动操作将解除跟踪。</td><td lang="en">S&amp;D lift and tilt armed. Manual override releases tracking.</td></tr>
 <tr id="UiGradeReason0"><td><a href="#UiGradeReason0">UiGradeReason0</a></td><td>S&amp;D 仅提供引导。车辆未通过座位、文件和项目检查。请手动操作机具。</td><td lang="en">S&amp;D guidance only: this vehicle has not passed its seat, file and project checks. Move the tool manually.</td></tr>
@@ -3047,6 +3059,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="RoadPreviewFirst"><td><a href="#RoadPreviewFirst">RoadPreviewFirst</a></td><td>锁定：请先将光标移到地图上，锁定时会采用该处预览显示的数值。</td><td lang="en">Lock: point at the map first; the lock takes the value the preview shows there.</td></tr>
 <tr id="RoadStartFirst"><td><a href="#RoadStartFirst">RoadStartFirst</a></td><td>锁定：请先放置第一个点。长度、坡度和方位角均从上一个点算起。</td><td lang="en">Lock: place the first point first (length, grade and bearing are from the last point).</td></tr>
 <tr id="RoadSelectFirst"><td><a href="#RoadSelectFirst">RoadSelectFirst</a></td><td>请先选择道路上的一个点，偏移时会复制这条道路。</td><td lang="en">Select a road stick first: the offset copies that road.</td></tr>
+<tr id="RoadRoughTag"><td><a href="#RoadRoughTag">RoadRoughTag</a></td><td>粗平</td><td lang="en">ROUGH</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-Snap">捕捉 · Snapping</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="SnapFree"><td><a href="#SnapFree">SnapFree</a></td><td>自由</td><td lang="en">Free</td></tr>
@@ -3241,11 +3254,14 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="ShelfRecentSourceUnknown"><td><a href="#ShelfRecentSourceUnknown">ShelfRecentSourceUnknown</a></td><td>来源存档未知</td><td lang="en">Source save unavailable</td></tr>
 <tr id="ShelfRecentFinished"><td><a href="#ShelfRecentFinished">ShelfRecentFinished</a></td><td>粗平道路将以精平阶段恢复，无法恢复粗平阶段。</td><td lang="en">Roads from Rough restore as Finished. The Rough stage is not recovered.</td></tr>
 <tr id="ShelfRecentFinishedStakes"><td><a href="#ShelfRecentFinishedStakes">ShelfRecentFinishedStakes</a></td><td>游戏标桩采用精平道路的几何形状，无法恢复粗平阶段。</td><td lang="en">Game stakes use the finished road geometry. The Rough stage is not recovered.</td></tr>
-<tr id="GradeHigh"><td><a href="#GradeHigh">GradeHigh</a></td><td>启动前请把铲刀与设计面的距离调至 {0} 以内。当前高出 {1}。</td><td lang="en">Bring the blade within {0} of grade before starting. It is {1} high.</td></tr>
-<tr id="GradeLow"><td><a href="#GradeLow">GradeLow</a></td><td>启动前请把铲刀与设计面的距离调至 {0} 以内。当前低于设计面 {1}。</td><td lang="en">Bring the blade within {0} of grade before starting. It is {1} low.</td></tr>
-<tr id="GradeTip"><td><a href="#GradeTip">GradeTip</a></td><td>启动前请调平铲刀，使其贴近设计面。一端偏差超过 {0}。</td><td lang="en">Level the blade closer to the design before starting. One end is more than {0} off.</td></tr>
 <tr id="GradeInput"><td><a href="#GradeInput">GradeInput</a></td><td>S&amp;D 已开启。{0} 同时控制行驶和铲刀，使用时会解除跟踪。请检查游戏绑定。</td><td lang="en">S&amp;D armed. {0} drives and also moves the blade, so using it turns tracking off. Check the game bindings.</td></tr>
 <tr id="GradeBindingConflict"><td><a href="#GradeBindingConflict">GradeBindingConflict</a></td><td>{0} 同时控制行驶（{1}）和机具（{2}）。请在游戏中分别绑定，以免行驶时解除跟踪。</td><td lang="en">{0} controls both travel ({1}) and the implement ({2}). Separate them in the game bindings to avoid releasing tracking while driving.</td></tr>
+<tr id="StockShallowPass"><td><a href="#StockShallowPass">StockShallowPass</a></td><td>铲刀已全力下压但仍偏高。请尝试分层浅切。</td><td lang="en">Blade still high at full down. Try a shallower pass.</td></tr>
+<tr id="StockFullDown"><td><a href="#StockFullDown">StockFullDown</a></td><td>铲刀已降到最低位置。继续前进，逐步推至设计高程。</td><td lang="en">Blade is all the way down. Drive ahead to work down to grade.</td></tr>
+<tr id="GraderEased"><td><a href="#GraderEased">GraderEased</a></td><td>铲刀已略微抬起，避免顶起前轮。继续前进即可继续切削。</td><td lang="en">Blade eased up so it does not lift the front wheels. Drive ahead to keep cutting.</td></tr>
+<tr id="ScraperFarSide"><td><a href="#ScraperFarSide">ScraperFarSide</a></td><td>高度以较低一侧为准。路面有横坡，另一侧高出 {0} {1}。</td><td lang="en">Low side sets the height. The road slopes, so the other side sits {0} {1} high.</td></tr>
+<tr id="VehicleWip"><td><a href="#VehicleWip">VehicleWip</a></td><td>对此车辆或机具的支持仍在开发中。请留意刃口，随时准备手动接管。</td><td lang="en">Work in progress on this vehicle or tool. Watch the edge and be ready to take over.</td></tr>
+<tr id="EstimatedBucketGuide"><td><a href="#EstimatedBucketGuide">EstimatedBucketGuide</a></td><td>仅估算斗齿净距。请手动挖掘，S&amp;D 无法对该铲斗制动。</td><td lang="en">Estimated tooth clearance only. Dig manually. S&amp;D cannot brake this bucket.</td></tr>
 <tr id="ServoBucketGuide"><td><a href="#ServoBucketGuide">ServoBucketGuide</a></td><td>此机具由游戏控制，S&amp;D 无法制动。安装挖斗后，将两端保持在设计面范围内即可查看净距。</td><td lang="en">The game controls this tool. S&amp;D cannot brake it. With the digging bucket mounted, keep both tips over the design to read clearance.</td></tr>
 <tr id="GradeOutside"><td><a href="#GradeOutside">GradeOutside</a></td><td>铲刀中点位于所选道路外 {0}。请将其移到道路或与其相连的曲面上。</td><td lang="en">The blade midpoint is {0} outside the selected road. Move it onto the road or its linked surface.</td></tr>
 <tr id="GradeTipOutside"><td><a href="#GradeTipOutside">GradeTipOutside</a></td><td>铲刀一端超出道路允许范围 {0}。请向道路中间移动。</td><td lang="en">One end of the blade is {0} too far outside the road. Move toward the middle.</td></tr>

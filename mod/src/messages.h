@@ -833,6 +833,14 @@ inline constexpr Message FileWriteFailed{{"S&D write failed ({0}). Current point
 inline constexpr Message FileEditFailed{{"S&D points - {0}", "S&D \350\256\276\350\256\241\347\202\271\357\274\232{0}"}};
 inline constexpr Message UiImportExportedDesignsShareFolder{{"EXPORTED DESIGNS (SHARE FOLDER)", "\345\267\262\345\257\274\345\207\272\347\232\204\350\256\276\350\256\241\357\274\210\345\210\206\344\272\253\346\226\207\344\273\266\345\244\271\357\274\211"}};
 inline constexpr Message UiImportDesignsInTheImportFolder{{"DESIGNS IN THE IMPORT FOLDER", "\345\257\274\345\205\245\346\226\207\344\273\266\345\244\271\344\270\255\347\232\204\350\256\276\350\256\241"}};
+inline constexpr Message UiRecovery{{"Recovery", "\346\201\242\345\244\215"}};
+inline constexpr Message UiRecoveryTitle{{"PROJECT RECOVERY", "\346\201\242\345\244\215\351\241\271\347\233\256"}};
+inline constexpr Message UiRecoveryHint{{"Review drafts and archived projects for this site. Add imports a copy.", "\346\237\245\347\234\213\346\255\244\345\234\272\345\234\260\347\232\204\350\215\211\347\250\277\345\222\214\345\267\262\345\275\222\346\241\243\351\241\271\347\233\256\343\200\202\342\200\234\346\267\273\345\212\240\342\200\235\344\274\232\345\257\274\345\205\245\345\211\257\346\234\254\343\200\202"}};
+inline constexpr Message UiRecoveryFolder{{"Open the site folder in Explorer.", "\345\234\250\350\265\204\346\272\220\347\256\241\347\220\206\345\231\250\344\270\255\346\211\223\345\274\200\345\234\272\345\234\260\346\226\207\344\273\266\345\244\271\343\200\202"}};
+inline constexpr Message UiRecoveryNone{{"No drafts or archives found for this site.", "\346\255\244\345\234\272\345\234\260\346\232\202\346\227\240\350\215\211\347\250\277\346\210\226\345\275\222\346\241\243\351\241\271\347\233\256\343\200\202"}};
+inline constexpr Message UiRecoveryDraft{{"Draft", "\350\215\211\347\250\277"}};
+inline constexpr Message UiRecoveryArchive{{"Archive", "\345\275\222\346\241\243"}};
+inline constexpr Message UiRecoveryFailed{{"Could not archive the previous save. Check the output folder.", "\346\227\240\346\263\225\345\275\222\346\241\243\344\271\213\345\211\215\347\232\204\345\255\230\346\241\243\343\200\202\350\257\267\346\243\200\346\237\245\350\276\223\345\207\272\346\226\207\344\273\266\345\244\271\343\200\202"}};
 inline constexpr Message UiImportImportFolder{{"Import folder", "\345\257\274\345\205\245\346\226\207\344\273\266\345\244\271"}};
 inline constexpr Message UiImportShareFolder{{"Share folder", "\345\210\206\344\272\253\346\226\207\344\273\266\345\244\271"}};
 inline constexpr Message UiImportLast7Days{{"Last 7 days", "\346\234\200\350\277\221 7 \345\244\251"}};
@@ -1446,6 +1454,7 @@ inline constexpr Message UiPropsLegGrade{{"GRADE % (point to point)", "\345\235\
 inline constexpr Message UiPropsLegGradeTip{{"Keep the lower numbered point's height and move the other one to this grade. Positive rises in road order.", "\344\277\235\346\214\201\347\274\226\345\217\267\350\276\203\345\260\217\347\202\271\347\232\204\346\240\207\351\253\230\357\274\214\345\260\206\345\217\246\344\270\200\347\202\271\350\260\203\346\225\264\345\210\260\346\255\244\345\235\241\345\272\246\343\200\202\346\255\243\345\200\274\346\262\277\351\201\223\350\267\257\351\241\272\345\272\217\344\270\212\345\215\207\343\200\202"}};
 inline constexpr Message UiPropsEditSegment{{"Edit segment", "\347\274\226\350\276\221\350\267\257\346\256\265"}};
 inline constexpr Message UiPropsEditEntireRoad{{"Edit entire road", "\347\274\226\350\276\221\346\225\264\346\235\241\351\201\223\350\267\257"}};
+inline constexpr Message UiPropsSelectEntireRoad{{"Select entire road", "\351\200\211\346\213\251\346\225\264\346\235\241\351\201\223\350\267\257"}};
 inline constexpr Message UiPropsViewProfileHere{{"View profile here", "\346\237\245\347\234\213\346\255\244\345\244\204\347\272\265\346\226\255\351\235\242"}};
 inline constexpr Message UiPropsInsertPointHere{{"Insert point here", "\345\234\250\346\255\244\346\217\222\345\205\245\347\202\271"}};
 inline constexpr Message UiPropsSetWidth{{"Set width...", "\350\256\276\347\275\256\345\256\275\345\272\246..."}};
@@ -2929,7 +2938,7 @@ inline constexpr Message UiBindingsSectionHeightEntry{{"HEIGHT ENTRY", "\346\240
 inline constexpr Message UiBindingsSectionRadial{{"RADIAL", "\350\275\256\347\233\230"}};
 inline constexpr Message UiBindingsSectionNextPageOfShortcuts{{"Next page of shortcuts", "\344\270\213\344\270\200\351\241\265\345\277\253\346\215\267\351\224\256"}};
 inline constexpr Message UiBindingsSectionPreviousPageOfShortcuts{{"Previous page of shortcuts", "\344\270\212\344\270\200\351\241\265\345\277\253\346\215\267\351\224\256"}};
-inline constexpr Message PropsCrownTip{{"Fall from the survey line to both edges, in degrees, for the whole road. 1.15 is about 2%. The points keep their heights. Bends roll from the crown to their bank, and a bend set to 0 keeps the crown. Set 0 for a level road. Maximum 10. A bake adds a row of stakes along the crown.", "\346\225\264\346\235\241\351\201\223\350\267\257\344\273\216\346\265\213\351\207\217\347\272\277\345\220\221\344\270\244\344\276\247\350\276\271\347\274\230\347\232\204\344\270\213\351\231\215\350\247\222\345\272\246\357\274\210\345\272\246\357\274\211\343\200\2021.15 \347\272\246\344\270\272 2%\343\200\202\346\265\213\351\207\217\347\202\271\351\253\230\345\272\246\344\270\215\345\217\230\343\200\202\345\274\257\351\201\223\344\274\232\344\273\216\350\267\257\346\213\261\350\277\207\346\270\241\345\210\260\345\205\266\346\250\252\345\235\241\357\274\214\350\256\276\344\270\272 0 \347\232\204\345\274\257\351\201\223\344\277\235\347\225\231\350\267\257\346\213\261\343\200\202\350\256\276\344\270\272 0 \345\210\231\350\267\257\351\235\242\346\260\264\345\271\263\343\200\202\346\234\200\345\244\247 10\343\200\202\347\203\230\347\204\231\344\274\232\346\262\277\350\267\257\346\213\261\345\242\236\345\212\240\344\270\200\346\216\222\346\240\207\346\241\251\343\200\202"}};
+inline constexpr Message PropsCrownTip{{"Makes the middle of the road higher than its edges, so water runs off both sides. Enter the slope in degrees. 2 drops each edge about 3.5 for every 100 across. 0 is flat and 10 is the most. Point heights stay the same and only the edges drop. Bends roll from the crown into their bank. A bend banked at 0 keeps the crown. Baking adds a row of stakes along the middle.", "\344\275\277\351\201\223\350\267\257\344\270\255\351\227\264\351\253\230\344\272\216\344\270\244\344\276\247\357\274\214\350\256\251\346\260\264\345\220\221\344\270\244\350\276\271\346\216\222\350\265\260\343\200\202\350\276\223\345\205\245\345\235\241\345\272\246\357\274\210\345\272\246\357\274\211\343\200\2022 \350\241\250\347\244\272\346\257\217\346\250\252\345\220\221 100 \345\215\225\344\275\215\357\274\214\350\276\271\347\274\230\344\270\213\351\231\215\347\272\246 3.5\343\200\2020 \344\270\272\346\260\264\345\271\263\357\274\214\346\234\200\345\244\247 10\343\200\202\346\265\213\351\207\217\347\202\271\351\253\230\345\272\246\344\270\215\345\217\230\357\274\214\345\217\252\346\234\211\350\276\271\347\274\230\344\270\213\351\231\215\343\200\202\345\274\257\351\201\223\344\274\232\344\273\216\350\267\257\346\213\261\350\277\207\346\270\241\345\210\260\350\266\205\351\253\230\357\274\214\350\266\205\351\253\230\344\270\272 0 \347\232\204\345\274\257\351\201\223\344\277\235\347\225\231\350\267\257\346\213\261\343\200\202\347\203\230\347\204\231\344\274\232\346\262\277\344\270\255\347\272\277\345\242\236\345\212\240\344\270\200\346\216\222\346\240\207\346\241\251\343\200\202"}};
 inline constexpr Message UiPropsCrown{{"CROWN \302\260", "\350\267\257\346\213\261 \302\260"}};
 inline constexpr Message UiRejectCrown{{"Enter a crown from 0 to 10 degrees", "\350\257\267\350\276\223\345\205\245 0 \345\210\260 10 \345\272\246\347\232\204\350\267\257\346\213\261"}};
 inline constexpr Message HistoryStepRoadCrown{{"Road crown", "\351\201\223\350\267\257\350\267\257\346\213\261"}};
@@ -2947,7 +2956,7 @@ inline constexpr Message SettingMaxBankPctTip{{"Maximum bank from design speed. 
 inline constexpr Message UiPropsCrownPct{{"CROWN %", "\350\267\257\346\213\261 %"}};
 inline constexpr Message UiPropsBankPct{{"BANK %", "\350\266\205\351\253\230 %"}};
 inline constexpr Message UiPropsBankPctAuto{{"BANK % (auto)", "\350\266\205\351\253\230 %\357\274\210\350\207\252\345\212\250\357\274\211"}};
-inline constexpr Message PropsCrownPctTip{{"Enter 2 for a 2% fall to both edges. Set 0 to remove the crown. Maximum 10 degrees (about 17.6327%). Bends roll into their bank. A zero bank keeps the crown. Baking adds a centre row.", "\350\276\223\345\205\245 2 \350\241\250\347\244\272\344\273\216\351\201\223\350\267\257\344\270\255\345\277\203\345\220\221\344\270\244\350\276\271\344\270\213\351\231\215 2%\343\200\202\350\276\223\345\205\245 0 \345\217\226\346\266\210\350\267\257\346\213\261\343\200\202\344\270\212\351\231\220\344\270\272 10 \345\272\246\357\274\210\347\272\246 17.6327%\357\274\211\343\200\202\345\274\257\351\201\223\345\271\263\346\273\221\350\277\207\346\270\241\345\210\260\350\266\205\351\253\230\357\274\214\350\266\205\351\253\230\344\270\272\351\233\266\346\227\266\344\277\235\347\225\231\350\267\257\346\213\261\343\200\202\347\203\230\347\204\231\346\227\266\345\242\236\345\212\240\344\270\200\346\216\222\344\270\255\345\277\203\346\241\251\343\200\202"}};
+inline constexpr Message PropsCrownPctTip{{"Makes the middle of the road higher than its edges, so water runs off both sides. Enter the slope in percent. 2 drops each edge 2 for every 100 across. 0 is flat and about 17.6 is the most. Point heights stay the same and only the edges drop. Bends roll from the crown into their bank. A bend banked at 0 keeps the crown. Baking adds a row of stakes along the middle.", "\344\275\277\351\201\223\350\267\257\344\270\255\351\227\264\351\253\230\344\272\216\344\270\244\344\276\247\357\274\214\350\256\251\346\260\264\345\220\221\344\270\244\350\276\271\346\216\222\350\265\260\343\200\202\350\276\223\345\205\245\345\235\241\345\272\246\357\274\210\347\231\276\345\210\206\346\257\224\357\274\211\343\200\2022 \350\241\250\347\244\272\346\257\217\346\250\252\345\220\221 100 \345\215\225\344\275\215\357\274\214\350\276\271\347\274\230\344\270\213\351\231\215 2\343\200\2020 \344\270\272\346\260\264\345\271\263\357\274\214\346\234\200\345\244\247\347\272\246 17.6\343\200\202\346\265\213\351\207\217\347\202\271\351\253\230\345\272\246\344\270\215\345\217\230\357\274\214\345\217\252\346\234\211\350\276\271\347\274\230\344\270\213\351\231\215\343\200\202\345\274\257\351\201\223\344\274\232\344\273\216\350\267\257\346\213\261\350\277\207\346\270\241\345\210\260\350\266\205\351\253\230\357\274\214\350\266\205\351\253\230\344\270\272 0 \347\232\204\345\274\257\351\201\223\344\277\235\347\225\231\350\267\257\346\213\261\343\200\202\347\203\230\347\204\231\344\274\232\346\262\277\344\270\255\347\272\277\345\242\236\345\212\240\344\270\200\346\216\222\346\240\207\346\241\251\343\200\202"}};
 inline constexpr Message PropsBankPctTip{{"Enter 6 for 6% bank. Range 0 to 100%. Step down again at 0 to restore automatic or default banking.", "\350\276\223\345\205\245 6 \350\241\250\347\244\272 6% \350\266\205\351\253\230\343\200\202\350\214\203\345\233\264\344\270\272 0 \350\207\263 100%\343\200\202\350\256\276\344\270\272 0 \345\220\216\345\206\215\345\207\217\344\270\200\346\254\241\357\274\214\346\201\242\345\244\215\350\207\252\345\212\250\346\210\226\351\273\230\350\256\244\350\266\205\351\253\230\343\200\202"}};
 inline constexpr Message PropsBankStepTip{{"Buttons and shortcuts still step by half a degree. Maximum 100% (45 degrees).", "\346\214\211\351\222\256\345\222\214\345\277\253\346\215\267\351\224\256\344\273\215\344\273\245\345\215\212\345\272\246\344\270\272\346\255\245\351\225\277\343\200\202\344\270\212\351\231\220\344\270\272 100%\357\274\21045 \345\272\246\357\274\211\343\200\202"}};
 inline constexpr Message UiRejectCrownPct{{"Crown must be between 0% and the slope of 10 degrees (about 17.6327%)", "\350\267\257\346\213\261\350\214\203\345\233\264\344\270\272 0% \350\207\263 10 \345\272\246\345\257\271\345\272\224\347\232\204\345\235\241\345\272\246\357\274\210\347\272\246 17.6327%\357\274\211"}};
@@ -2984,13 +2993,14 @@ inline constexpr Message UiFallLeft{{"Fall left", "\345\220\221\345\267\246\344\
 inline constexpr Message UiFallRight{{"Fall right", "\345\220\221\345\217\263\344\270\213\351\231\215"}};
 inline constexpr Message UiFallPct{{"FALL %", "\346\250\252\345\235\241 %"}};
 inline constexpr Message UiFallDegrees{{"FALL (deg)", "\346\250\252\345\235\241\357\274\210\345\272\246\357\274\211"}};
-inline constexpr Message UiFallTip{{"Left and right follow road point order. Automatic uses the road crown. Straight overrides ease into adjacent legs. Fitted curves and their runoff take priority.", "\345\267\246\345\217\263\346\226\271\345\220\221\344\273\245\351\201\223\350\267\257\347\202\271\347\232\204\351\241\272\345\272\217\344\270\272\345\207\206\343\200\202\350\207\252\345\212\250\346\250\241\345\274\217\346\262\277\347\224\250\346\225\264\346\235\241\350\267\257\347\232\204\350\267\257\346\213\261\343\200\202\347\233\264\347\272\277\350\267\257\346\256\265\347\232\204\346\250\252\345\235\241\345\271\263\346\273\221\350\241\224\346\216\245\347\233\270\351\202\273\350\267\257\346\256\265\357\274\214\346\213\237\345\220\210\345\274\257\351\201\223\345\217\212\345\205\266\350\266\205\351\253\230\350\277\207\346\270\241\344\274\230\345\205\210\343\200\202"}};
+inline constexpr Message UiFallTip{{"How this segment slopes from side to side. Automatic uses the road's crown. Normal crown falls to both edges. Level is flat. Fall left and Fall right tilt the full width one way, looking from the lower numbered point to the next. The change eases into the neighbouring segments. Curved bends keep their own bank.", "\346\255\244\350\267\257\346\256\265\347\232\204\346\250\252\345\220\221\345\235\241\345\272\246\343\200\202\350\207\252\345\212\250\346\262\277\347\224\250\351\201\223\350\267\257\347\232\204\350\267\257\346\213\261\343\200\202\345\217\214\345\220\221\350\267\257\346\213\261\345\220\221\344\270\244\344\276\247\345\200\276\346\226\234\343\200\202\346\260\264\345\271\263\344\270\272\345\271\263\346\225\264\343\200\202\345\220\221\345\267\246\344\270\213\351\231\215\345\222\214\345\220\221\345\217\263\344\270\213\351\231\215\344\275\277\346\225\264\345\271\205\350\267\257\351\235\242\346\234\235\344\270\200\344\276\247\345\200\276\346\226\234\357\274\214\346\226\271\345\220\221\344\273\245\344\273\216\350\276\203\345\260\217\347\274\226\345\217\267\347\202\271\347\234\213\345\220\221\344\270\213\344\270\200\347\202\271\344\270\272\345\207\206\343\200\202\345\217\230\345\214\226\344\274\232\345\271\263\346\273\221\350\277\207\346\270\241\345\210\260\347\233\270\351\202\273\350\267\257\346\256\265\343\200\202\346\233\262\347\272\277\345\274\257\351\201\223\344\277\235\347\225\231\350\207\252\350\272\253\350\266\205\351\253\230\343\200\202"}};
 inline constexpr Message UiFallLimit{{"Enter a positive crossfall up to 10 degrees (about 17.6327%). Use Level for zero.", "\350\276\223\345\205\245\345\244\247\344\272\216\351\233\266\344\270\224\344\270\215\350\266\205\350\277\207 10 \345\272\246\357\274\210\347\272\246 17.6327%\357\274\211\347\232\204\346\250\252\345\235\241\343\200\202\351\233\266\345\235\241\350\257\267\351\200\211\346\260\264\345\271\263\343\200\202"}};
 inline constexpr Message UiFallInvalid{{"Invalid leg crossfall", "\350\267\257\346\256\265\346\250\252\345\235\241\346\227\240\346\225\210"}};
 inline constexpr Message UiFallStrip{{"Leg crossfall needs a fitted strip", "\350\267\257\346\256\265\346\250\252\345\235\241\351\234\200\350\246\201\346\213\237\345\220\210\347\232\204\346\235\241\345\270\246\343\200\202"}};
 inline constexpr Message HistoryStepRoadStage{{"Road stage", "\351\201\223\350\267\257\346\226\275\345\267\245\351\230\266\346\256\265"}};
 inline constexpr Message UiRoadStageLabel{{"ROAD STAGE", "\346\226\275\345\267\245\351\230\266\346\256\265"}};
 inline constexpr Message UiRoadRough{{"Rough", "\347\262\227\345\271\263"}};
+inline constexpr Message RoadRoughTag{{"ROUGH", "\347\262\227\345\271\263"}};
 inline constexpr Message UiRoadFinished{{"Finished", "\347\262\276\345\271\263"}};
 inline constexpr Message UiRoughName{{"Rough road", "\347\262\227\345\271\263\351\201\223\350\267\257"}};
 inline constexpr Message UiFinishedName{{"Finished road", "\347\262\276\345\271\263\351\201\223\350\267\257"}};
@@ -2999,7 +3009,10 @@ inline constexpr Message UiRoughGrade{{"Rough grade", "\347\262\227\345\271\263\
 inline constexpr Message UiRoughPass{{"Target at rough grade", "\347\233\256\346\240\207\344\270\272\347\262\227\345\271\263\346\240\207\351\253\230"}};
 inline constexpr Message UiRoughWorld{{"Rough design in World", "\345\234\250\344\270\226\347\225\214\344\270\255\346\230\276\347\244\272\347\262\227\345\271\263\350\256\276\350\256\241"}};
 inline constexpr Message UiRoughWorldHelp{{"Close the map to see this pass. The map shows rough grade.", "\345\205\263\351\227\255\345\234\260\345\233\276\346\237\245\347\234\213\346\234\254\346\254\241\346\226\275\345\267\245\343\200\202\345\234\260\345\233\276\346\230\276\347\244\272\347\262\227\345\271\263\346\240\207\351\253\230\343\200\202"}};
-inline constexpr Message UiRoughHelp{{"Rough keeps bank and one-way fall. Its plane clears the finished crown. Tracking and Passes use this stage. Bake directly to game pads for Hold Grade. Terrain and blade accuracy still matter.", "\347\262\227\345\271\263\344\277\235\347\225\231\345\274\257\351\201\223\350\266\205\351\253\230\345\222\214\345\215\225\345\220\221\346\250\252\345\235\241\343\200\202\347\262\227\345\271\263\351\235\242\344\270\215\344\275\216\344\272\216\347\262\276\345\271\263\350\267\257\346\213\261\343\200\202\350\267\237\350\270\252\345\222\214\345\210\206\345\261\202\346\226\275\345\267\245\351\207\207\347\224\250\345\275\223\345\211\215\351\230\266\346\256\265\343\200\202\344\275\277\347\224\250\346\270\270\346\210\217\344\277\235\346\214\201\346\240\207\351\253\230\346\227\266\350\257\267\347\233\264\346\216\245\347\203\230\347\204\231\345\210\260\346\270\270\346\210\217\345\271\263\345\217\260\343\200\202\345\256\236\351\231\205\346\225\210\346\236\234\345\217\227\345\234\260\345\275\242\345\222\214\345\210\200\346\235\277\347\262\276\345\272\246\345\275\261\345\223\215\343\200\202"}};
+inline constexpr Message UiRoughHelp{{"A first pass for a straight blade. Rough is flat across, without the crown, and never cuts below the finished road. Banked bends and one-way crossfall stay. Tracking, Passes and cut and fill all aim for it. Switch to Finished for the last passes.", "\351\200\202\345\220\210\347\233\264\345\210\203\351\223\262\345\210\200\347\232\204\347\254\254\344\270\200\351\201\215\346\226\275\345\267\245\343\200\202\347\262\227\345\271\263\351\230\266\346\256\265\346\250\252\345\220\221\345\271\263\346\225\264\343\200\201\344\270\215\345\270\246\350\267\257\346\213\261\357\274\214\344\270\224\344\270\215\344\274\232\345\210\207\345\210\260\347\262\276\345\271\263\350\267\257\351\235\242\344\273\245\344\270\213\343\200\202\345\274\257\351\201\223\350\266\205\351\253\230\345\222\214\345\215\225\345\220\221\346\250\252\345\235\241\344\277\235\347\225\231\343\200\202\350\267\237\350\270\252\343\200\201\345\210\206\345\261\202\346\226\275\345\267\245\345\222\214\346\214\226\345\241\253\345\235\207\344\273\245\346\255\244\344\270\272\347\233\256\346\240\207\343\200\202\346\234\200\345\220\216\345\207\240\351\201\215\350\257\267\345\210\207\346\215\242\345\210\260\347\262\276\345\271\263\343\200\202"}};
+inline constexpr Message UiFinishedHelp{{"The road as designed, including its crown. Tracking, Passes and cut and fill all aim for it.", "\346\214\211\350\256\276\350\256\241\345\256\214\346\210\220\347\232\204\351\201\223\350\267\257\357\274\214\345\214\205\345\220\253\350\267\257\346\213\261\343\200\202\350\267\237\350\270\252\343\200\201\345\210\206\345\261\202\346\226\275\345\267\245\345\222\214\346\214\226\345\241\253\345\235\207\344\273\245\346\255\244\344\270\272\347\233\256\346\240\207\343\200\202"}};
+inline constexpr Message UiStageSame{{"This road has no crown, so Rough and Finished are the same.", "\346\255\244\351\201\223\350\267\257\346\262\241\346\234\211\350\267\257\346\213\261\357\274\214\345\233\240\346\255\244\347\262\227\345\271\263\344\270\216\347\262\276\345\271\263\347\233\270\345\220\214\343\200\202"}};
+inline constexpr Message UiStageDiffers{{"Finished slopes down to both edges. Rough is flat across. Close the map to compare them in World.", "\347\262\276\345\271\263\345\220\221\344\270\244\344\276\247\350\276\271\347\274\230\345\200\276\346\226\234\357\274\214\347\262\227\345\271\263\346\250\252\345\220\221\345\271\263\346\225\264\343\200\202\345\205\263\351\227\255\345\234\260\345\233\276\345\215\263\345\217\257\345\234\250\344\270\226\347\225\214\350\247\206\345\233\276\344\270\255\346\257\224\350\276\203\343\200\202"}};
 inline constexpr Message UiRoughRefuse{{"Rough pad could cut below the finish. Try a shorter section or track the road directly.", "\347\262\227\345\271\263\345\271\263\345\217\260\345\217\257\350\203\275\344\275\216\344\272\216\347\262\276\345\271\263\351\235\242\343\200\202\350\257\267\347\274\251\347\237\255\350\267\257\346\256\265\346\210\226\347\233\264\346\216\245\350\267\237\350\270\252\351\201\223\350\267\257\343\200\202"}};
 inline constexpr Message UiRoughDirect{{"For Rough use Bake roadway to game pad directly so the finish can be checked.", "\347\262\227\345\271\263\346\227\266\350\257\267\347\233\264\346\216\245\345\260\206\351\201\223\350\267\257\347\203\230\347\204\231\345\210\260\346\270\270\346\210\217\345\271\263\345\217\260\357\274\214\344\273\245\344\276\277\346\243\200\346\237\245\347\262\276\345\271\263\351\235\242\343\200\202"}};
 inline constexpr Message UiRoughJoin{{"Set both roads to the same stage before joining", "\350\257\267\345\205\210\345\260\206\344\270\244\346\235\241\351\201\223\350\267\257\350\256\276\344\270\272\345\220\214\344\270\200\346\226\275\345\267\245\351\230\266\346\256\265"}};
@@ -3069,14 +3082,17 @@ inline constexpr Message ShelfRecentSourceUnknown{{"Source save unavailable", "\
 inline constexpr Message ShelfRecentFinished{{"Roads from Rough restore as Finished. The Rough stage is not recovered.", "\347\262\227\345\271\263\351\201\223\350\267\257\345\260\206\344\273\245\347\262\276\345\271\263\351\230\266\346\256\265\346\201\242\345\244\215\357\274\214\346\227\240\346\263\225\346\201\242\345\244\215\347\262\227\345\271\263\351\230\266\346\256\265\343\200\202"}};
 inline constexpr Message ShelfRecentFinishedStakes{{"Game stakes use the finished road geometry. The Rough stage is not recovered.", "\346\270\270\346\210\217\346\240\207\346\241\251\351\207\207\347\224\250\347\262\276\345\271\263\351\201\223\350\267\257\347\232\204\345\207\240\344\275\225\345\275\242\347\212\266\357\274\214\346\227\240\346\263\225\346\201\242\345\244\215\347\262\227\345\271\263\351\230\266\346\256\265\343\200\202"}};
 inline constexpr Message UiGradeSurface{{"The blade needs one continuous surface. Move both tips onto the same local stretch.", "\351\223\262\345\210\200\351\234\200\350\246\201\350\277\236\347\273\255\347\232\204\350\256\276\350\256\241\351\235\242\343\200\202\350\257\267\346\212\212\344\270\244\347\253\257\347\247\273\345\210\260\345\220\214\344\270\200\346\256\265\344\270\212\343\200\202"}};
-inline constexpr Message UiGradeBlocked{{"S&D off. The blade stopped closing on grade. Check soil load and travel, then start near grade.", "S&D \345\267\262\345\205\263\351\227\255\343\200\202\351\223\262\345\210\200\344\270\215\345\206\215\346\216\245\350\277\221\350\256\276\350\256\241\351\235\242\343\200\202\350\257\267\346\243\200\346\237\245\345\234\237\346\226\271\350\264\237\350\215\267\345\222\214\350\241\214\347\250\213\357\274\214\345\234\250\346\216\245\350\277\221\350\256\276\350\256\241\346\240\207\351\253\230\346\227\266\351\207\215\346\226\260\345\220\257\345\212\250\343\200\202"}};
 inline constexpr Message UiGradeLip{{"S&D height armed. The lowest point of the lip follows grade. You steer and work the rest.", "S&D \351\253\230\345\272\246\346\216\247\345\210\266\345\267\262\345\274\200\345\220\257\343\200\202\346\214\211\345\210\203\345\217\243\344\270\216\350\256\276\350\256\241\351\235\242\347\232\204\346\234\200\345\260\217\345\207\200\350\267\235\350\267\237\350\270\252\343\200\202\350\257\267\350\207\252\350\241\214\350\275\254\345\220\221\345\271\266\346\223\215\344\275\234\345\205\266\344\273\226\351\203\250\344\273\266\343\200\202"}};
 inline constexpr Message UiGradeTilt{{"S&D lift and tilt armed. Manual override releases tracking.", "S&D \345\215\207\351\231\215\345\222\214\345\200\276\346\226\234\346\216\247\345\210\266\345\267\262\345\274\200\345\220\257\343\200\202\346\211\213\345\212\250\346\223\215\344\275\234\345\260\206\350\247\243\351\231\244\350\267\237\350\270\252\343\200\202"}};
-inline constexpr Message GradeHigh{{"Bring the blade within {0} of grade before starting. It is {1} high.", "\345\220\257\345\212\250\345\211\215\350\257\267\346\212\212\351\223\262\345\210\200\344\270\216\350\256\276\350\256\241\351\235\242\347\232\204\350\267\235\347\246\273\350\260\203\350\207\263 {0} \344\273\245\345\206\205\343\200\202\345\275\223\345\211\215\351\253\230\345\207\272 {1}\343\200\202"}};
-inline constexpr Message GradeLow{{"Bring the blade within {0} of grade before starting. It is {1} low.", "\345\220\257\345\212\250\345\211\215\350\257\267\346\212\212\351\223\262\345\210\200\344\270\216\350\256\276\350\256\241\351\235\242\347\232\204\350\267\235\347\246\273\350\260\203\350\207\263 {0} \344\273\245\345\206\205\343\200\202\345\275\223\345\211\215\344\275\216\344\272\216\350\256\276\350\256\241\351\235\242 {1}\343\200\202"}};
-inline constexpr Message GradeTip{{"Level the blade closer to the design before starting. One end is more than {0} off.", "\345\220\257\345\212\250\345\211\215\350\257\267\350\260\203\345\271\263\351\223\262\345\210\200\357\274\214\344\275\277\345\205\266\350\264\264\350\277\221\350\256\276\350\256\241\351\235\242\343\200\202\344\270\200\347\253\257\345\201\217\345\267\256\350\266\205\350\277\207 {0}\343\200\202"}};
 inline constexpr Message GradeInput{{"S&D armed. {0} drives and also moves the blade, so using it turns tracking off. Check the game bindings.", "S&D \345\267\262\345\274\200\345\220\257\343\200\202{0} \345\220\214\346\227\266\346\216\247\345\210\266\350\241\214\351\251\266\345\222\214\351\223\262\345\210\200\357\274\214\344\275\277\347\224\250\346\227\266\344\274\232\350\247\243\351\231\244\350\267\237\350\270\252\343\200\202\350\257\267\346\243\200\346\237\245\346\270\270\346\210\217\347\273\221\345\256\232\343\200\202"}};
 inline constexpr Message GradeBindingConflict{{"{0} controls both travel ({1}) and the implement ({2}). Separate them in the game bindings to avoid releasing tracking while driving.", "{0} \345\220\214\346\227\266\346\216\247\345\210\266\350\241\214\351\251\266\357\274\210{1}\357\274\211\345\222\214\346\234\272\345\205\267\357\274\210{2}\357\274\211\343\200\202\350\257\267\345\234\250\346\270\270\346\210\217\344\270\255\345\210\206\345\210\253\347\273\221\345\256\232\357\274\214\344\273\245\345\205\215\350\241\214\351\251\266\346\227\266\350\247\243\351\231\244\350\267\237\350\270\252\343\200\202"}};
+inline constexpr Message StockShallowPass{{"Blade still high at full down. Try a shallower pass.", "\351\223\262\345\210\200\345\267\262\345\205\250\345\212\233\344\270\213\345\216\213\344\275\206\344\273\215\345\201\217\351\253\230\343\200\202\350\257\267\345\260\235\350\257\225\345\210\206\345\261\202\346\265\205\345\210\207\343\200\202"}};
+inline constexpr Message StockFullDown{{"Blade is all the way down. Drive ahead to work down to grade.", "\351\223\262\345\210\200\345\267\262\351\231\215\345\210\260\346\234\200\344\275\216\344\275\215\347\275\256\343\200\202\347\273\247\347\273\255\345\211\215\350\277\233\357\274\214\351\200\220\346\255\245\346\216\250\350\207\263\350\256\276\350\256\241\351\253\230\347\250\213\343\200\202"}};
+inline constexpr Message GraderEased{{"Blade eased up so it does not lift the front wheels. Drive ahead to keep cutting.", "\351\223\262\345\210\200\345\267\262\347\225\245\345\276\256\346\212\254\350\265\267\357\274\214\351\201\277\345\205\215\351\241\266\350\265\267\345\211\215\350\275\256\343\200\202\347\273\247\347\273\255\345\211\215\350\277\233\345\215\263\345\217\257\347\273\247\347\273\255\345\210\207\345\211\212\343\200\202"}};
+inline constexpr Message ScraperFarSide{{"Low side sets the height. The road slopes, so the other side sits {0} {1} high.", "\351\253\230\345\272\246\344\273\245\350\276\203\344\275\216\344\270\200\344\276\247\344\270\272\345\207\206\343\200\202\350\267\257\351\235\242\346\234\211\346\250\252\345\235\241\357\274\214\345\217\246\344\270\200\344\276\247\351\253\230\345\207\272 {0} {1}\343\200\202"}};
+inline constexpr Message VehicleWip{{"Work in progress on this vehicle or tool. Watch the edge and be ready to take over.", "\345\257\271\346\255\244\350\275\246\350\276\206\346\210\226\346\234\272\345\205\267\347\232\204\346\224\257\346\214\201\344\273\215\345\234\250\345\274\200\345\217\221\344\270\255\343\200\202\350\257\267\347\225\231\346\204\217\345\210\203\345\217\243\357\274\214\351\232\217\346\227\266\345\207\206\345\244\207\346\211\213\345\212\250\346\216\245\347\256\241\343\200\202"}};
+inline constexpr Message EstimatedBucketGuide{{"Estimated tooth clearance only. Dig manually. S&D cannot brake this bucket.", "\344\273\205\344\274\260\347\256\227\346\226\227\351\275\277\345\207\200\350\267\235\343\200\202\350\257\267\346\211\213\345\212\250\346\214\226\346\216\230\357\274\214S&D \346\227\240\346\263\225\345\257\271\350\257\245\351\223\262\346\226\227\345\210\266\345\212\250\343\200\202"}};
+inline constexpr Message UiTrackEstimatedInactive{{"Inactive (estimate)", "\346\234\252\345\220\257\347\224\250\357\274\210\344\274\260\347\256\227\357\274\211"}};
 inline constexpr Message ServoBucketGuide{{"The game controls this tool. S&D cannot brake it. With the digging bucket mounted, keep both tips over the design to read clearance.", "\346\255\244\346\234\272\345\205\267\347\224\261\346\270\270\346\210\217\346\216\247\345\210\266\357\274\214S&D \346\227\240\346\263\225\345\210\266\345\212\250\343\200\202\345\256\211\350\243\205\346\214\226\346\226\227\345\220\216\357\274\214\345\260\206\344\270\244\347\253\257\344\277\235\346\214\201\345\234\250\350\256\276\350\256\241\351\235\242\350\214\203\345\233\264\345\206\205\345\215\263\345\217\257\346\237\245\347\234\213\345\207\200\350\267\235\343\200\202"}};
 inline constexpr Message GradeOutside{{"The blade midpoint is {0} outside the selected road. Move it onto the road or its linked surface.", "\351\223\262\345\210\200\344\270\255\347\202\271\344\275\215\344\272\216\346\211\200\351\200\211\351\201\223\350\267\257\345\244\226 {0}\343\200\202\350\257\267\345\260\206\345\205\266\347\247\273\345\210\260\351\201\223\350\267\257\346\210\226\344\270\216\345\205\266\347\233\270\350\277\236\347\232\204\346\233\262\351\235\242\344\270\212\343\200\202"}};
 inline constexpr Message GradeTipOutside{{"One end of the blade is {0} too far outside the road. Move toward the middle.", "\351\223\262\345\210\200\344\270\200\347\253\257\350\266\205\345\207\272\351\201\223\350\267\257\345\205\201\350\256\270\350\214\203\345\233\264 {0}\343\200\202\350\257\267\345\220\221\351\201\223\350\267\257\344\270\255\351\227\264\347\247\273\345\212\250\343\200\202"}};
@@ -3108,6 +3124,7 @@ inline constexpr Message captions[] = {
     UiCard5ButtonDeselect,
     UiCard5ButtonSelect,
     UiKeys5ButtonSelectHoldRadial,
+    UiRoughHelp,
     UiBakeAGameColourHoldsUpTo,
     UiPropsAJunctionNeedsAtLeastTwo,
     UiRejectALoopNeedsAtLeastThreeMore,
@@ -3148,6 +3165,7 @@ inline constexpr Message captions[] = {
     UiMapApplyGrade,
     UiMapApplyRamp,
     UiImportApplyToAllPads,
+    UiRecoveryArchive,
     UiBindingsAssign,
     UiMapAtTheMostThisBendS,
     UiRejectAttachedTJunctionToTrunkStick,
@@ -3351,6 +3369,7 @@ inline constexpr Message captions[] = {
     UiSayCopyToSDWaitA,
     UiSayCopyToSDWaitingFor,
     UiMapCopyingSDElementsToGame,
+    UiRecoveryFailed,
     UiTrackCouldNotEnterThatMachine,
     UiSayCouldNotSaveTheRadialMouse,
     UiOwnersCouldNotSaveRules,
@@ -3415,6 +3434,7 @@ inline constexpr Message captions[] = {
     UiMapDisableAutoSnapUnlinkThisStick,
     UiMapDismiss,
     UiActionsDisplayColour,
+    UiRecoveryDraft,
     UiMapDragAnEdgeToResizeDouble,
     UiMapDragAnywhereOnTheMapTo,
     UiMapDrawARoadOrPadTo,
@@ -3484,6 +3504,7 @@ inline constexpr Message captions[] = {
     UiPassFinishedDesignInWorld,
     UiTrackFinishedGrade,
     UiFinishedName,
+    UiStageDiffers,
     UiMapFitTheRoadToThePad,
     UiMapFitTheTransitionLengthFromThe,
     UiMapFoldThePropertiesPaletteAway,
@@ -3554,6 +3575,7 @@ inline constexpr Message captions[] = {
     UiOwnersHostPermissionsUnknownNoValidSnapshot,
     UiSayHoverMoveToPreviewTheDestination,
     UiMapHowBakingWorks,
+    UiFallTip,
     UiBindingsSectionImport,
     UiBindingsSectionInspector,
     UiImportImportFolder,
@@ -3570,6 +3592,7 @@ inline constexpr Message captions[] = {
     UiOwnersImportedSnapshotCheckingOff,
     UiOwnersImportedSnapshotCheckingOn,
     UiTrackInactive,
+    UiTrackEstimatedInactive,
     UiRejectIncompleteGameCoverage,
     UiPassIncompleteScanCheckGroundCoverageAnd,
     UiActionsIndigo,
@@ -3640,7 +3663,6 @@ inline constexpr Message captions[] = {
     UiInspectorLastF8,
     UiRejectLeaveAtLeastTwoSticksOn,
     UiNoticeAddPointLeaveMachine,
-    UiFallTip,
     UiMapLeftClickOnOpenGroundTo,
     UiFallStrip,
     UiRadialLegWidth,
@@ -3734,6 +3756,7 @@ inline constexpr Message captions[] = {
     UiRejectNoChange,
     UiExtraNoControllerDetectedConnectOneOr,
     UiWheelNoCurveRingOnAnotherVisible,
+    UiRecoveryNone,
     UiSavedRoadsNoEmptyColour,
     UiMapNoEmptyUnlockedGameColourAll,
     UiBakeNoEmptyUnlockedGameColours,
@@ -3797,6 +3820,7 @@ inline constexpr Message captions[] = {
     UiBakeOpenTheLoopBeforeSubdividing,
     UiMapOpenTheLoopToJoinRoads,
     UiImportOpenTheShareFolderInExplorer,
+    UiRecoveryFolder,
     UiRejectOpenedLoopAtClosingLeg,
     UiRejectOpenedLoopIntoAnOpenChain,
     UiActionsOrange,
@@ -3820,6 +3844,7 @@ inline constexpr Message captions[] = {
     UiBindingsSectionPointMenu,
     UiRejectPointsPicking,
     UiOtherPositionSnap,
+    UiRecoveryTitle,
     UiBindingsSectionProperties,
     UiActionsPad,
     UiNoticePadDetachedOriginalRoadElevationsRestored,
@@ -3905,6 +3930,7 @@ inline constexpr Message captions[] = {
     UiOwnersReadAgain,
     UiRigScanTip,
     UiMapReadOnlyPadEditTheSource,
+    UiRecovery,
     UiImportRefresh,
     UiRadialReleaseAndReopenToEdit,
     UiTrackReleaseBoomToTrack,
@@ -3945,6 +3971,7 @@ inline constexpr Message captions[] = {
     UiSavedRoadsDestColour,
     UiNoticeResumePlayBeforeStartingSD,
     UiTrackReturnToTheSameStretchAutomatic,
+    UiRecoveryHint,
     UiExtraRightMouse,
     UiMapRightClickForElementActions,
     UiActionsRoad,
@@ -3983,7 +4010,6 @@ inline constexpr Message captions[] = {
     UiRoadRough,
     UiRoughWorld,
     UiRoughGrade,
-    UiRoughHelp,
     UiRoughRefuse,
     UiRoughRoadOnly,
     UiRoughName,
@@ -4015,7 +4041,6 @@ inline constexpr Message captions[] = {
     UiGradeTilt,
     UiNoticeCoverageDidNotReturn,
     UiNoticeHoldHasControl,
-    UiGradeBlocked,
     UiNoticeSDPointsCurrentlyRequireSolo,
     UiCardSDPointsSelectedGameStake,
     UiImportSDProjectClickAddTo,
@@ -4076,6 +4101,7 @@ inline constexpr Message captions[] = {
     UiRejectSelectAnOrdinaryPad,
     UiBakeSelectAtLeastTwoConsecutiveRoad,
     UiRejectSelectConsecutiveSticksOnOneOpen,
+    UiPropsSelectEntireRoad,
     UiBakeSelectEveryPadBoundaryPointInterior,
     UiExtraSelectNone,
     UiRejectSelectOneLinkedPoint,
@@ -4217,6 +4243,7 @@ inline constexpr Message captions[] = {
     UiMapTheMostRadiusThisBendS,
     UiMapThePadFollowsItsOutlineIn,
     UiExtraThePadWrapsTheConvexHull,
+    UiFinishedHelp,
     UiPassTheScanIncludesLinkedRoadsAnd,
     UiBakeTheSelectionChangedChooseThePoints,
     UiBakeTheSelectionHasAGapBake,
@@ -4231,6 +4258,7 @@ inline constexpr Message captions[] = {
     UiRejectThisPadTransitionHasChanged,
     UiRejectThisPointHasNoFork,
     UiRejectThisRoadAlreadyJoinsThePad,
+    UiStageSame,
     UiRejectThisToolIsUnavailableInThe,
     UiMapTidyUnloop,
     UiBakeGuestTimeout,
