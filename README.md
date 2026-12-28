@@ -72,11 +72,11 @@ Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check 
 
 **Map controls.** View lets you inspect a design. Switch to Edit to change it, import, confirm a bake or undo. Right-click empty ground to clear a selection.
 
-**Controller shortcuts.** Add an optional [joystick or controller shortcut](docs/GUIDE.md#joysticks-and-controllers) to an action in **Change keys**. Pick a spare button while parked. Hardware support is experimental, and the game can respond to the same button.
+**Controller shortcuts.** Add an optional [joystick or controller shortcut](docs/GUIDE.md#joysticks-and-controllers) to an action in **Controls & bindings**. Pick a spare button while parked. Hardware support is experimental, and the game can respond to the same button.
 
-Open **Map > Keys F1 > Change keys**. [First-run migration](docs/GUIDE.md#upgrade-from-0933) moves six old shortcuts off excavator controls when the new bindings are free. Older settings may keep **Numpad .** for the key card and **Numpad +** for tracking. The defaults are **Ctrl+End** and **Ctrl+T**.
+Open **Map > Keys F1 > Controls & bindings**. [First-run migration](docs/GUIDE.md#upgrade-from-0933) moves six old shortcuts off excavator controls when the new bindings are free. Older settings may keep **Numpad .** for the key card and **Numpad +** for tracking. The defaults are **Ctrl+End** and **Ctrl+T**.
 
-- Use Dirt Town’s **Hold Grade** for wooden stakes. For [experimental solo tracking](docs/GUIDE.md#sd-contour-tracking-ctrlt), select an S&D road and release Hold Grade. The stock dozer can [keep both on](docs/GUIDE.md#hold-grade-and-sd-tracking-together). The blade can move immediately. A [pass plan](docs/GUIDE.md#deep-cuts-in-steps) sets a temporary target across the road and its joined surfaces.
+- Use Dirt Town’s **Hold Grade** for wooden stakes. For [experimental solo tracking](docs/GUIDE.md#sd-contour-tracking-ctrlt), select an S&D road or pad and release Hold Grade. The stock dozer can [keep both on](docs/GUIDE.md#hold-grade-and-sd-tracking-together). The blade can move immediately. A [pass plan](docs/GUIDE.md#deep-cuts-in-steps) sets a temporary target across the road and its joined surfaces.
 - The [stock digging bucket](docs/GUIDE.md#excavator-buckets) brakes cutting inputs near the target. If you swing back **BELOW GRADE**, raise the boom manually. Supported fixed buckets can also follow grade. [Tool calibration](docs/GUIDE.md#calibrate-a-vehicle-or-attachment) is optional.
 
 ## Report a bug

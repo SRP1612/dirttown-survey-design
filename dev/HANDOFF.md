@@ -68,7 +68,7 @@ DT-0500 integrates DT-0499 with DT-0501 from the numbered vehicle worktree. Exac
 
 B033.37 combines the changes above. All three editions passed the private build and verification gates. Only Complete was installed. B033.36 predates the combined changes. The new beta still needs physical controls and in-game verification. Check the automatic seat hint, shared controls, a second delivery and the locked bucket separately. See the [tracking case](CHECKLIST.md#arm-and-release-tracking). Keep travel and crossfall separate from parked checks.
 
-## Pad tracking and action bindings (1.3.1.0, unreleased)
+## Pad tracking and action bindings (1.3.1.0 freeze history)
 
 DT-0419 combines DT-0417 and DT-0418 on `release/1.3.1.0`. B033.20 predates both.
 
