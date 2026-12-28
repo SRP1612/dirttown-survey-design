@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
     root = Path(folder)
     # A matching id exercises discovery, but the fixture size must reject gameplay.
     # Separate the leading digit from the fixture's preceding C++ NUL escape.
-    host = (stage / "tests/host.cpp").read_text().replace("abc123def456", '" "778e4f870e24')
+    host = (stage / "tests/host.cpp").read_text().replace("abc123def456", '" "d92831bb5c11')
     (root / "host.cpp").write_text(host.replace("../sdk/modloader.h", "modloader.h"))
     subprocess.run(["cl", "/nologo", "/MT", "/EHsc", "/std:c++20", "/I" + str(stage / "sdk"),
                     "host.cpp"], cwd=root, check=True)
@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
     mods = root / "mods"
     mods.mkdir()
     size = (root / "host.exe").stat().st_size
-    (mods / "modloader_notices.txt").write_text(f"build:{size}:778e4f870e24|Survey and Design\nnewer|future@4.1.8\n")
+    (mods / "modloader_notices.txt").write_text(f"build:{size}:d92831bb5c11|Survey and Design\nnewer|future@4.1.8\n")
     configs = root / "mod_configs"
 
     def launch():
@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
     def check(recorder="off"):
         log = launch()
         assert "Survey and Design Complete" in log and "Dirt Town Mod Loader 4.1.7" in log and "veilednet" in log, log
-        assert "game: Dirt Town 0.2.0 778e4f870e24" in log and "survey_design.ini" in log, log
+        assert "game: Dirt Town 0.2.0 d92831bb5c11" in log and "survey_design.ini" in log, log
         assert "spawner off" in log and "spawner = false" in loader_ini.read_text() and "0 native plugins" in log, log
         assert "Unsupported build" in log and "starting built-in" not in log, log
         settings = survey_ini.read_text(encoding="utf-8")

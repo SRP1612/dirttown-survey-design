@@ -12902,7 +12902,7 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID reserved) {
     SupportLog(g_startLog, "survey_design %s on game build %s", kModVersion, ml->version >= 3 && ml->game_id && *ml->game_id ? ml->game_id : "(unknown)");
     const bool ground = DtGameInit(ml, MOD);
     if (!ground || !dtg::g_grid || !dtg::g_rot || !gfn::Init(ml, MOD) || !gfn::g_edit) {
-        ml->Log(MOD, "S&D inactive. Requires Dirt Town staging4 27634278 (778e4f870e24) and verified game functions.");
+        ml->Log(MOD, "S&D inactive. Requires Dirt Town staging5 27700264 (d92831bb5c11) and verified game functions.");
 #ifdef SURVEY_STANDALONE
         return;
 #else

@@ -41,7 +41,7 @@
 
 **Downloaded the [plugin only](docs/GUIDE.md#regular-plugin)?** With Dirt Town Mod Loader 4.1.7, put the **unopened plugin ZIP** in the game's `mods` folder. Skip this if you chose Standalone or Complete.
 
-Requires Dirt Town 0.2.0 staging4 build `778e4f870e24` (Steam 27634278) only. [Civil 3D tools](tools/README.md) are optional.
+Requires Dirt Town 0.2.0 staging5 build `d92831bb5c11` (Steam 27700264) only. [Civil 3D tools](tools/README.md) are optional.
 
 ## Before opening an old save
 

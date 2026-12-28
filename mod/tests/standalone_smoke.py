@@ -1,4 +1,4 @@
-"""Offline checks with an installed staging4 game as read-only data. Never start Dirt Town."""
+"""Offline checks with an installed staging5 game as read-only data. Never start Dirt Town."""
 from pathlib import Path
 import hashlib
 import json
@@ -11,7 +11,7 @@ import sys
 import tempfile
 import tomllib
 
-# SD_GAME_EXE points at a saved copy of the staging4 executable while Steam stays on public. The digest below still applies.
+# SD_GAME_EXE points at a saved copy of the staging5 executable while Steam stays on public. The digest below still applies.
 game = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("SD_GAME_EXE") or r"C:\Program Files (x86)\Steam\steamapps\common\Dirt Town\dirttown.exe").resolve()
 image = game.read_bytes()
 digest = hashlib.sha256(image).hexdigest()
@@ -20,8 +20,8 @@ print(f"Game {len(image)} bytes, SHA-256 {digest}", flush=True)
 for build_id, version in ids:
     print(f"Embedded build {build_id.decode()} ({version.decode()})", flush=True)
 del image
-if digest != "d89a27086e3216095316de691b247a2f03c538ccd04f6ec7aaa48a646bdb8876":
-    sys.exit("Requires an unmodified staging4 778e4f870e24 executable")
+if digest != "e657244cd510d797dbb0f9dce853051fdbb509ecb1f228be1060a4d8a7b14dcc":
+    sys.exit("Requires an unmodified staging5 d92831bb5c11 executable")
 build = Path(__file__).resolve().parents[1] / "build"
 out = build / "standalone"
 settings = tomllib.loads((build.parent / "mod.toml").read_text(encoding="utf-8"))["setting"]

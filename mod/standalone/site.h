@@ -3,7 +3,7 @@
 // ---- the site
 template <class T> T At(std::uintptr_t a) { return *(const T*)a; }
 struct SiteOffsets {
-    uint32_t machines = 0x11870, seat = 0x11A84, player = 0x11B34, walkers = 0x117A0, online = 0x121E0;
+    uint32_t machines = 0x11820, seat = 0x11A4C, player = 0x11B14, walkers = 0x11750, online = 0x121C0;
 };
 constexpr SiteOffsets g_site;
 constexpr int g_posSlot = 31;
@@ -38,7 +38,7 @@ int ApiPlayerPos(std::uintptr_t s, double xyz[3]) {
     if (!w) return 0;
     alignas(32) double c[4] = {};
     using Centre = double* (*)(double*, uintptr_t);
-    __try { reinterpret_cast<Centre>(g_game + 0x1B770F0)(c, w); }
+    __try { reinterpret_cast<Centre>(g_game + 0x1A317F0)(c, w); }
     __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
     if (!std::isfinite(c[0]) || !std::isfinite(c[1]) || !std::isfinite(c[2])) return 0;
     std::copy_n(c, 3, xyz);

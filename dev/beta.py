@@ -130,7 +130,7 @@ def compile_and_test(work):
 def welcome(number):
     return f"""Survey and Design | Private beta {number}
 
-For Steam staging4 build 27634278 only (778e4f870e24). Start on a disposable
+For Steam staging5 build 27700264 only (d92831bb5c11). Start on a disposable
 solo site. Machine switching, tracking, grade automation and group ownership
 enforcement are unavailable. World lines show through terrain. See WHATS-NEW.txt.
 Tell us what you built or what felt off in #beta-chat.

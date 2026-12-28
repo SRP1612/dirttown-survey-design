@@ -38,9 +38,9 @@ struct Build {
 };
 inline constexpr Build kPublic{"8bc760ee0dcf", 34397464, 0xD19D00, "c5e057db448b81202c0000", 0x1BE02F0, 0x1190,
                                0x15760, 0x15B5C, 0x15C14, 0x15690};
-// Steam staging4 27634278. The site owns a separate stake object.
-inline constexpr Build kStaging{"778e4f870e24", 33650456, 0xCA5D30, "c5d857e4448b81a8110000c5fa1099f4", 0x1B77690, 0x1190,
-                                0x11870, 0x11A84, 0x11B34, 0x117A0};
+// Steam staging5 27700264. The site owns a separate stake object.
+inline constexpr Build kStaging{"d92831bb5c11", 31951640, 0xC39920, "c5d857e4448b81f8100000c5fa109964", 0x1A31D90, 0x1190,
+                                0x11820, 0x11A4C, 0x11B14, 0x11750};
 using GroundFn = float (*)(uintptr_t site, float x, float z);   // kit_bring.cpp:367
 using RotFn = float* (*)(float* out, uintptr_t m);              // kit_bring.cpp:57: out = quaternion (x, y, z, w)
 inline const MLApi* g_ml = nullptr;
@@ -219,24 +219,24 @@ inline bool DtGameInit(const MLApi* ml, const char* mod) {
     WIN32_FILE_ATTRIBUTE_DATA fa{}; uint64_t size = 0;
     if (GetFileAttributesExW(exe, GetFileExInfoStandard, &fa)) size = ((uint64_t)fa.nFileSizeHigh << 32) | fa.nFileSizeLow;
     if (g_ib && !strcmp(id, kStaging.id) && size == kStaging.size &&
-        Is(0x1D61879, "37373865346638373065323400302e322e3000")) g_b = &kStaging;
+        Is(0x1BF26C1, "64393238333162623563313100302e322e3000")) g_b = &kStaging;
     if (!g_b || !g_ib) {
-        ml->Log(g_mod, "dt_game: game %s (%llu bytes) is unsupported. Requires staging4 27634278 (778e4f870e24). S&D inactive", *id ? id : "(no id)", (unsigned long long)size);
+        ml->Log(g_mod, "dt_game: game %s (%llu bytes) is unsupported. Requires staging5 27700264 (d92831bb5c11). S&D inactive", *id ? id : "(no id)", (unsigned long long)size);
         return false;
     }
     // the same checks the loader makes before using these routines (kit_bring.cpp:989-990, 998)
     g_ground = Is(g_b->ground, g_b->hGround) ? (GroundFn)(g_ib + g_b->ground) : nullptr;
-    g_rot = Is(g_b->rot, "4881eca8000000c5f8113424c5f8117c") ? (RotFn)(g_ib + g_b->rot) : nullptr;
-    // Steam 27634278. The ground lookup delegates to the grid routine at CA5C30.
-    g_grid = g_ground && Is(0xCA5C60, "c5fa1081f41c0000") && Is(0xCA5C7A, "442b81081d0000") &&
-             Is(0xCA5C8E, "442b89041d0000") && Is(0xCA5C9A, "448b91e41c0000") &&
-             Is(0xCA5CA6, "443981e81c0000") && Is(0xCA5CC5, "4c8d91481c0000");
-    g_gridOff = 0x1C48; g_gridShift = 0;
+    g_rot = Is(g_b->rot, "4881ecb8000000c5f811742410c5f811") ? (RotFn)(g_ib + g_b->rot) : nullptr;
+    // Steam 27700264. The ground lookup delegates to the grid routine at C39820.
+    g_grid = g_ground && Is(0xC39850, "c5fa1081641c0000") && Is(0xC3986A, "442b81781c0000") &&
+             Is(0xC3987E, "442b89741c0000") && Is(0xC3988A, "448b91541c0000") &&
+             Is(0xC39896, "443981581c0000") && Is(0xC398B5, "4c8d91b81b0000");
+    g_gridOff = 0x1BB8; g_gridShift = 0;
     g_areasOff = 0x1650; g_machShift = 0x30;
-    g_gameCam = Is(0x95230B, "498d8780500200"); g_renderCam = 0x25080;
-    if (Is(0x95ECF9, "c4c17a10a714120000") && Is(0x960F20, "c5da5905d0173d01418b9f042c0100") &&
-        Is(0x960F38, "c5fa590560643601"))
-        g_autosaveHz = uintptr_t(g_ib + 0x1CC73A0);
+    g_gameCam = Is(0x91AB6B, "498986103d0200") && Is(0x91AB72, "c4c1781186003d0200"); g_renderCam = 0x23CE0;
+    if (Is(0x928BE4, "c5fa108774110000") && Is(0x92BD8F, "c5fa590551a329018b9fe4290100") &&
+        Is(0x92BD9D, "c5fa5905fbef2201"))
+        g_autosaveHz = uintptr_t(g_ib + 0x1B5ADA0);
     ml->Log(g_mod, "dt_game: game %s: ground height %s (game+0x%X), machine rotation %s, map rectangle %s, camera %s",
             g_b->id, g_ground ? "on" : "OFF (routine bytes differ)", g_b->ground, g_rot ? "on" : "off", g_grid ? "on" : "off", g_gameCam ? "the game's render camera" : "by search (on foot only)");
     return g_ground != nullptr;
@@ -248,8 +248,8 @@ inline int DtFirstAutosaveSeconds(uintptr_t site) {
     using namespace dtg;
     float minutes, hz;
     int tick;
-    if (!site || !g_autosaveHz || !Rd(g_autosaveHz, &hz) || !Rd(site + (g_b == &kStaging ? 0x1214 : 0x2C94), &minutes) ||
-        !Rd(site + (g_b == &kStaging ? 0x12C04 : 0x174BC), &tick) || tick < 0 || !(hz >= 1 && hz <= 1000) ||
+    if (!site || !g_autosaveHz || !Rd(g_autosaveHz, &hz) || !Rd(site + (g_b == &kStaging ? 0x1174 : 0x2C94), &minutes) ||
+        !Rd(site + (g_b == &kStaging ? 0x129E4 : 0x174BC), &tick) || tick < 0 || !(hz >= 1 && hz <= 1000) ||
         !(minutes > 0 && minutes <= 1440)) return 0;
     const int due = std::max(1L, std::lround(minutes * 60.f * hz));
     return tick < due ? int(std::ceil((due - tick) / double(hz))) : 0;

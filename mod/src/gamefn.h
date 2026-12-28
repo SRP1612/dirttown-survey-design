@@ -20,7 +20,7 @@ inline HeightFn g_height = nullptr;
 // rebuild fn+0, edit fn+0 and fn+0x21 (which holds the take flag's offset, g+0x1630A in 5c25, g+0x15CAA in 25c7).
 struct FnBuild { const char* id; uint32_t height, rebuild, edit; const char* heightPat2; const char* editPat2; };
 inline const FnBuild kFnBuilds[] = {
-    { "778e4f870e24", 0xCB37B0, 0x1173330, 0x1173AF0, "89d2488b8150090000c5fa115c2420", "0fb63a4889cb4889d680b9e221010000" },
+    { "d92831bb5c11", 0xC48A90, 0x10AF940, 0x10B00C0, "89d2488b8110090000c5fa115c2420", "0fb63a4889cb4889d680b9c221010000" },
 };
 inline uint32_t kHeight = 0, kRebuild = 0, kEdit = 0;
 constexpr const char* kHeightPat = "4883ec4831c083fa0777";   // up to the rel8 wildcard
@@ -59,12 +59,12 @@ inline bool Init(const MLApi* ml, const char* mod) {
     }
     kHeight = fb->height; kRebuild = fb->rebuild; kEdit = fb->edit; kHeightPat2 = fb->heightPat2; kEditPat2 = fb->editPat2;
     const bool h = Is(kHeight, kHeightPat) && Is(kHeight + 11, kHeightPat2);
-    const bool r = Is(kRebuild, kRebuildPat) && Is(kRebuild + 0x1C, "488b99500900004863") && Is(0x1173705, "e826fcffff");
-    const bool e = Is(kEdit, kEditPat) && Is(kEdit + 0x1A, kEditPat2) && Is(kEdit + 0x30, "4c8b895009000080b9e021010000");
+    const bool r = Is(kRebuild, kRebuildPat) && Is(kRebuild + 0x1C, "488b99100900004863") && Is(0x10AFD1A, "e821fcffff");
+    const bool e = Is(kEdit, kEditPat) && Is(kEdit + 0x1A, kEditPat2) && Is(kEdit + 0x30, "488b891009000080bbc021010000");
     // The logged apply sets a bit per area once these three session bytes say this game is the host:
-    // Staging4 tests site.session, stakes.ready and site.host before setting the paced send bit.
-    g_share = Is(0x117370A, "4180bde021010000") && Is(0x1173714, "4180be0c04000000") && Is(0x117371E, "4180bd601a010000") &&
-              Is(0x1173A70, "41088629040000") && Is(0xB9C696, "410ab829040000") && Is(0xB9C6C8, "209029040000");
+    // Staging5 tests site.session, stakes.ready and site.host before setting the paced send bit.
+    g_share = Is(0x10AFD1F, "80bec021010000") && Is(0x10AFD28, "4180be0c04000000") && Is(0x10AFD32, "80be281a010000") &&
+              Is(0x10B0070, "41088629040000") && Is(0xB47276, "410ab829040000") && Is(0xB472A8, "209029040000");
     if (h) g_height = (HeightFn)(g_ib + kHeight);
     if (r) g_rebuild = (RebuildFn)(g_ib + kRebuild);
     if (e) g_edit = (EditFn)(g_ib + kEdit);
@@ -79,17 +79,17 @@ inline bool Init(const MLApi* ml, const char* mod) {
 // accessing the area list. Verify both instructions before reading this field.
 inline bool GradeSticks(uintptr_t site, bool fallback) {
     const bool known = dtg::g_b == &dtg::kStaging &&
-        dtg::Is(0x1174915, "83bb7008000001") && dtg::Is(0x1174922, "488b8350090000");
+        dtg::Is(0x10B0D65, "83bb2008000001") && dtg::Is(0x10B0D72, "488b8310090000");
     int tool = -1;
-    return known && site && dtg::Rd(site + 0x870, &tool) && tool >= 0 && tool <= 9 ? tool == 1 : fallback;
+    return known && site && dtg::Rd(site + 0x820, &tool) && tool >= 0 && tool <= 9 ? tool == 1 : fallback;
 }
 
 // The frame supplies the site. Never derive it by subtracting an offset from
-// the separately allocated staging4 stake object. Revalidate before each edit.
+// the separately allocated staging5 stake object. Revalidate before each edit.
 inline uintptr_t frameSite = 0;
 inline uintptr_t CurrentAreas() {
     uintptr_t p = 0;
-    return frameSite && dtg::Rd(frameSite + 0x950, &p) && p >= 65536 && !(p & 7) ? p : 0;
+    return frameSite && dtg::Rd(frameSite + 0x910, &p) && p >= 65536 && !(p & 7) ? p : 0;
 }
 inline uintptr_t SiteFor(uintptr_t areas) {
     if (dtg::g_b != &dtg::kStaging) return areas - dtg::g_areasOff;
@@ -111,8 +111,8 @@ inline bool Read(uintptr_t areas, Probe* p) {
     const uintptr_t g = SiteFor(areas);
     if (!g) return false;
     Probe q;
-    bool ok = Rd(g + 0x12C04, &q.tick) && Rd(areas + 0x400, &q.gen) && Rd(areas + 0x404, &q.genTick) && Rd(areas + 0x408, &q.selArea) &&
-              Rd(areas + 0x4D4, &q.heightArea) && Rd(areas + 0x4D8, &q.heightId) && Rd(g + 0x121E2, &q.take) && Rd(g + 0x121E0, &q.net);
+    bool ok = Rd(g + 0x129E4, &q.tick) && Rd(areas + 0x400, &q.gen) && Rd(areas + 0x404, &q.genTick) && Rd(areas + 0x408, &q.selArea) &&
+              Rd(areas + 0x4D4, &q.heightArea) && Rd(areas + 0x4D8, &q.heightId) && Rd(g + 0x121C2, &q.take) && Rd(g + 0x121C0, &q.net);
     for (int i = 0; i < 9 && ok; i++) ok = Rd(areas + 0x42C + 4 * i, &q.ctx[i]);
     // The old public diagnostic grid no longer resides at the same address.
     for (auto& value : q.grid) value = NAN;
@@ -162,8 +162,8 @@ inline bool Share(uintptr_t areas, int area) {
     const uintptr_t g = SiteFor(areas);
     uint8_t session = 0, ready = 0, host = 0;
     if (dtg::g_b == &dtg::kStaging) {
-        if (!g || !dtg::Rd(g + 0x121E0, &session) || !dtg::Rd(areas + 0x40C, &ready) ||
-            !dtg::Rd(g + 0x11A60, &host) || session != 1 || ready != 1 || host != 1) return false;
+        if (!g || !dtg::Rd(g + 0x121C0, &session) || !dtg::Rd(areas + 0x40C, &ready) ||
+            !dtg::Rd(g + 0x11A28, &host) || session != 1 || ready != 1 || host != 1) return false;
         __try { *(uint8_t*)(areas + 0x429) |= uint8_t(1u << area); }
         __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
         return true;

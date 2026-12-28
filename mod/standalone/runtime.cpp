@@ -12,7 +12,7 @@
 extern "C" {
     uint8_t g_modMouse = 0;
     extern uintptr_t g_kitHudNext, g_kitLateNext, g_kitLightSprings, g_kitMouseNext;
-    void KitHudThunkR15(), KitHudLateThunkR15(), KitLightSprings(), KitMouseThunkBl();
+    void KitHudThunkRdi(), KitHudLateThunkRdi(), KitLightSprings(), KitMouseThunkAl();
 }
 void StartSurvey(const MLApi* api);
 
@@ -33,8 +33,8 @@ void Log(const char* fmt, ...) {
 #include "keys.h"
 #include "site.h"
 
-constexpr char buildId[] = "778e4f870e24";
-constexpr uint32_t imguiContext = 0x2204A28, allocFn = 0x1CC3258, freeFn = 0x1CC3250, allocUser = 0x2204AA0;
+constexpr char buildId[] = "d92831bb5c11";
+constexpr uint32_t imguiContext = 0x2065CC8, allocFn = 0x1B56C98, freeFn = 0x1B56C90, allocUser = 0x2065D40;
 
 using Callback = void (*)(uintptr_t);
 Callback tick, frame;
@@ -132,15 +132,15 @@ void Draw(uintptr_t site) {
     gui.context = nullptr;
 }
 
-// Steam staging4 27634278. Check the mapped image and all five event sites before
+// Steam staging5 27700264. Check the mapped image and all five event sites before
 // changing any of them. The two HUD paths can run in the same ImGui frame.
 bool Matches(size_t size) {
-    return size == 33650456 && ImageSize() == 0x224F000 &&
-        !memcmp(g_game + 0x1D61879, "778e4f870e24\0" "0.2.0", 19) &&
-        !memcmp(g_game + 0x1B770F0, "\x56\x53\x48\x81\xec\xe8", 6) &&
-        !memcmp(g_game + 0x17F3250, "\x48\x8b\x05\xd1\x17\xa1\x00\x48\x8b\x09\x83\x88\x58\x20\x00\x00\x02", 17) &&
-        !memcmp(g_game + 0x184548E, "\x48\x8b\x15\x0b\xf6\x9b\x00\x48\x89\xcb\xb9\x60\x2d\x00\x00\xff\x15\xb5\xdd\x47\x00", 21) &&
-        !memcmp(g_game + 0x95B0B0, "\x48\x8b\x8c\x24\xb0\x00\x00\x00\x4c\x89\xfa", 11);
+    return size == 31951640 && ImageSize() == 0x20B0000 &&
+        !memcmp(g_game + 0x1BF26C1, "d92831bb5c11\0" "0.2.0", 19) &&
+        !memcmp(g_game + 0x1A317F0, "\x56\x53\x48\x81\xec\xe8", 6) &&
+        !memcmp(g_game + 0x1718A90, "\x48\x8b\x05\x31\xd2\x94\x00\x48\x8b\x09\x83\x88\x58\x20\x00\x00\x02", 17) &&
+        !memcmp(g_game + 0x176ACCE, "\x48\x8b\x15\x6b\xb0\x8f\x00\x48\x89\xcb\xb9\x60\x2d\x00\x00\xff\x15\xb5\xbf\x3e\x00", 21) &&
+        !memcmp(g_game + 0x924A0D, "\x48\x89\xfa\x48\x8d\x8c\x24\x90\x32\x00\x00", 11);
 }
 bool AttachEvents() {
     struct Event {
@@ -151,17 +151,17 @@ bool AttachEvents() {
         DWORD protection = 0;
     };
     Event events[] = {
-        {0xEF9182, 0xCBC6F0, (void*)KitLightSprings, &g_kitLightSprings},
-        {0xEFBE10, 0xCBC6F0, (void*)KitLightSprings, &g_kitLightSprings},
-        {0x961BF8, 0x92BBF0, (void*)KitHudThunkR15, &g_kitHudNext},
-        {0x95B0BB, 0xCC6E10, (void*)KitHudLateThunkR15, &g_kitLateNext},
-        {0x957B10, 0, (void*)KitMouseThunkBl, &g_kitMouseNext},
+        {0xE514A4, 0xC54450, (void*)KitLightSprings, &g_kitLightSprings},
+        {0xE54317, 0xC54450, (void*)KitLightSprings, &g_kitLightSprings},
+        {0x92498D, 0x9075A0, (void*)KitHudThunkRdi, &g_kitHudNext},
+        {0x924A18, 0xC60EA0, (void*)KitHudLateThunkRdi, &g_kitLateNext},
+        {0x92006F, 0, (void*)KitMouseThunkAl, &g_kitMouseNext},
     };
     for (auto& e : events) {
         auto p = g_game + e.at;
         if (e.target) {
             if (*p != 0xE8 || e.at + 5 + At<int32_t>(uintptr_t(p+1)) != e.target) return false;
-        } else if (memcmp(p, "\x3a\x9c\x24\x0e\x03\x00\x00", 7)) return false;
+        } else if (memcmp(p, "\x3a\x84\x24\x60\x04\x00\x00", 7)) return false;
     }
     g_loaderWrites.reserve(std::size(events));
     for (auto& e : events) {
@@ -177,7 +177,7 @@ bool AttachEvents() {
             *e.original = uintptr_t(replay);
         }
     }
-    // These sites occupy distinct pages. Acquire all five before writing any.
+    // Both HUD calls share a page. Acquire all five, then restore in reverse order.
     bool ok = true;
     for (auto& e : events)
         if (!VirtualProtect(g_game + e.at, 7, PAGE_EXECUTE_READWRITE, &e.protection)) { ok = false; break; }
@@ -192,8 +192,10 @@ bool AttachEvents() {
             g_loaderWrites.push_back({p, e.target ? 5u : 7u});
             FlushInstructionCache(GetCurrentProcess(), p, 7);
         }
+    }
+    for (auto e = std::rbegin(events); e != std::rend(events); ++e) {
         DWORD ignored;
-        VirtualProtect(p, 7, e.protection, &ignored);
+        if (e->protection) VirtualProtect(g_game + e->at, 7, e->protection, &ignored);
     }
     return ok;
 }
@@ -203,7 +205,7 @@ void Start(const std::filesystem::path& exe) {
     logFile = _wfopen((root / "survey_design.log").c_str(), L"w");
     Log("Survey and Design standalone");
     if (!Matches(std::filesystem::file_size(exe))) {
-        Log("Unsupported Dirt Town executable. S&D inactive. Expected staging4 %s.", buildId);
+        Log("Unsupported Dirt Town executable. S&D inactive. Expected staging5 %s.", buildId);
         return;
     }
     cfg::Declare("survey_design", "Survey and Design", {
@@ -231,7 +233,7 @@ void Start(const std::filesystem::path& exe) {
     api.HookCall = ApiHookCall;
     api.game_id = buildId;
     api.game_version = "0.2.0";
-    api.steam_branch = "staging4";
+    api.steam_branch = "staging5";
     api.engine = 1;
     api.Session = Session;
     StartSurvey(&api);
