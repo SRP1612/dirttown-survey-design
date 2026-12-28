@@ -196,7 +196,7 @@ Capture the starting state, the named action and its result for each case.
 
 ### Player checks
 
-- [-] MAN-INSTALL-11. Follow each packaged README on clean copies. Check one S&D instance, map and key card, removal and restart. Test the external plugin on 4.1.1. For Complete check F10 on a fresh install, a saved opt-out and a custom menu key. Check Standalone leaves native deliveries available. waived: Owner waived remaining gameplay checks for 1.1.0.0 on 2026-12-22 after B007 solo testing. No packaged gameplay pass claimed.
+- [-] MAN-INSTALL-11. Follow each packaged README on clean copies. Check one S&D instance, map and key card, removal and restart. Test the external plugin on 4.1.7. For Complete check F10 on a fresh install, a saved opt-out and a custom menu key. Check Standalone leaves native deliveries available. waived: Owner waived remaining gameplay checks for 1.1.0.0 on 2026-12-22 after B007 solo testing. No packaged gameplay pass claimed.
 - [-] MAN-UPGRADE-11. Back up a 1.0.0.1 site and a legacy 0.9.3.3 site. Upgrade copies, check designs, older hull pads, original ground, custom shortcuts and controller bindings. Save a drawn pad in hull mode, reload and restore its outline. Verify rollback of the entire backup. waived: Owner waived remaining gameplay checks for 1.1.0.0 on 2026-12-22 after B007 solo testing. No packaged gameplay pass claimed.
 - [-] MAN-IMPORT-11. In File > Import copy game colours to a project. Preview planting two roads with coincident points more than 1 mm apart vertically. Confirm refusal leaves stakes intact. Check warnings, cancel and confirm a valid replacement. Undo once and compare originals. Check partial redo skips missing stakes. waived: Owner waived remaining gameplay checks for 1.1.0.0 on 2026-12-22 after B007 solo testing. No packaged gameplay pass claimed.
 - [-] MAN-GRADE-11. Bake a selected road section to a free colour. Check game Hold Grade follows the copy and source edits warn in the same session. Compare a whole road and a notched pad. Check undo and save persistence. waived: Owner waived remaining gameplay checks for 1.1.0.0 on 2026-12-22 after B007 solo testing. No packaged gameplay pass claimed.
@@ -394,7 +394,7 @@ for the same checks on Standalone.
 For an in-game check on the public build, use a disposable install with
 no separate S&D ZIP. Confirm `starting built-in survey_design` and one
 `ready: frame 1, ground yes` in `mods\modloader.log`. Open the map, then
-check F10 with a second trusted plugin on fresh 4.1.1 settings. Restart
+check F10 with a second trusted plugin on fresh 4.1.7 settings. Restart
 with `spawner = false` and check that only F10 is disabled. Confirm the
 other plugin and Ctrl+M still work. Follow README.txt for loader cleanup and move the Complete DLL out
 before switching back to veilednet's loader and the regular plugin.

@@ -1,4 +1,19 @@
-# Survey and Design handoff · 24 December 2026
+# Survey and Design handoff · 27 December 2026
+
+## Current owner betas: B033.29 and B033.30
+
+| Game branch | Beta | Source | State |
+| --- | --- | --- | --- |
+| public 27535554 | `B033.29-b19d8790-7097b02f41d6` | `main` | Complete installed for the owner |
+| staging4 27634278 | `B033.30-2fb579b6-13ff8ba67879` | `staging` | Packaged, not installed |
+| staging5 27700264 | none | `staging5` | Port source only. S&D refuses to start |
+
+Both betas passed the full `release.bat beta` gate offline. No live checks yet. The staging4 gate ran with Steam on public by setting `SD_GAME_EXE` to a saved staging4 executable.
+
+- **Next on public:** short solo route on a copied save. Check Ctrl+End, a scanned design vehicle and its R min, a crowned road bake with Undo, then tracking.
+- **Next on staging4:** slip, map, a short road and Undo. Machine switching, tracking, calibration, zero-stake driving and group ownership stay off there.
+- **Next on staging5:** verify the stake, camera and session layouts, starting with a read-only display. Do not merge `staging5` until then.
+- The map renders last differed from the approved pictures in 6 of 12 views on this source and need a look before release.
 
 ## Pad tracking and action bindings (1.3.1.0, unreleased)
 
