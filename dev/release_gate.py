@@ -373,7 +373,7 @@ def check_keys_settings(rep: Report) -> None:
         match = re.search(rf"^{re.escape(heading)}$.*?(?=^#{{1,{depth}}} |\Z)", g, re.S | re.M)
         return match.group(0) if match else ""
 
-    key_table("docs/GUIDE.md Keys", guide_section("## Keys"))
+    key_table("docs/GUIDE.md Keys", guide_section("## Keys") + "\n" + guide_section("## Command reference"))
 
     # non-key settings: any GUIDE table row "| `name` | `default` |"
     guide_set = {}

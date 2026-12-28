@@ -37,6 +37,16 @@ inline string Resolve(const std::vector<string>& dirs,const string& id,string& d
     }
     return rev;
 }
+// The same for a live name. A numbered copy resolves to its item, and id becomes that item's.
+template<class Reader>
+inline string ResolveCopy(const std::vector<string>& dirs,string& id,string& definition,Reader Read) {
+    auto rev=Resolve(dirs,id,definition,Read);
+    const string item(grade_profile::CopyOf(id));
+    if (!rev.empty() || item.empty()) return rev;
+    rev=Resolve(dirs,item,definition,Read);
+    if (!rev.empty()) id=item;
+    return rev;
+}
 enum class Kind { Standard, LeverBucket, Coupler, LiftTiltOnly };
 struct Preset {
     string_view id, revision, tool;
@@ -110,20 +120,20 @@ inline constexpr string_view kCat24Links="front/drawbar_bank:hinge/bank_frame/he
 inline constexpr string_view kCat24Release="blade_height blade_left blade_right slope";
 inline constexpr Grade grades[]{
     {"cat24m","39-16578276292075309252","moldboard",kCat24Links,7.3152f,grade_profile::Mode::Full,
-        {true,false,1,.15f},"reviewed grader v39","pedal front_steer",kCat24Release},
+        {true,false,1},"reviewed grader v39","pedal front_steer",kCat24Release},
     {"cat24m_centennial","39-7290672477772999054","moldboard",kCat24Links,7.3152f,grade_profile::Mode::Full,
-        {true,false,1,.15f},"reviewed grader v39","pedal front_steer",kCat24Release},
+        {true,false,1},"reviewed grader v39","pedal front_steer",kCat24Release},
     // This script skips steps until 30 ms have passed.
     {"gh_140h_gewicht","88-17479925857716848312","blade",
         "front/drawbar_mount:gimbal/drawbar/circle:hinge/circle/tip:hinge/carrier/shift:slider/blade",3.658f,
-        grade_profile::Mode::Full,{true,false,5,.15f},"reviewed grader v88","throttle steering",
+        grade_profile::Mode::Full,{true,false,5},"reviewed grader v88","throttle steering",
         "blade_lift blade_tilt lift_left lift_right"},
     {"scraper_627f","63-11939536009698230098","bowl",
         "tractor/hitch:hinge/swivel/hitch_roll:articulation/goose/lift:hinge/rear/bowl_mount:hinge/bowl",3.16f,
-        grade_profile::Mode::Elevation,{true,true,1,.05f,true},"reviewed scraper v63, height only","throttle steer","lift"},
+        grade_profile::Mode::Elevation,{true,true,1,true},"reviewed scraper v63, height only","throttle steer","lift"},
     {"cat_657ng","17-3111368817321597347","grade_datum",
         "tractor/hitch:articulation/gooseneck/bowl_lift:hinge/rear_module/bowl_blade_lock:articulation/bowl_blade/grade_datum_lock:articulation/grade_datum",
-        3.846f,grade_profile::Mode::Elevation,{true,true,1,.05f},"reviewed scraper v17, height only","throttle steer","bowl_ctrl"}
+        3.846f,grade_profile::Mode::Elevation,{true,true,1},"reviewed scraper v17, height only","throttle steer","bowl_ctrl"}
 };
 // The joints from the frame to a body, or nothing when more than one path leads there.
 inline string Linkage(const Model& m,string body) {
@@ -168,11 +178,23 @@ inline GradeMatch MatchGrade(const Model& m,float width) {
 inline bool ReviewedPack(string_view id) {
     return id=="gh_140h_dozer" || std::any_of(std::begin(grades),std::end(grades),[&](const auto& g){return g.id==id;});
 }
+// The same for a live machine name, delivered or numbered.
+inline bool ReviewedName(const string& machine) {
+    const auto id=Id(machine);
+    return ReviewedPack(id) || ReviewedPack(grade_profile::CopyOf(id));
+}
 // Script patterns alone never give one of these packs automatic control, however ordinary a changed
 // script looks. Only MatchGrade can, after the seat, files and setup have been checked.
 inline std::optional<grade_profile::Profile> Withhold(const string& machine,float width) {
-    if (!ReviewedPack(Id(machine))) return {};
+    if (!ReviewedName(machine)) return {};
     return grade_profile::Profile{grade_profile::Mode::Guidance,"this vehicle has not passed its seat, file and project checks",width};
+}
+// Supported: the game's own vehicles with their own tools, and dozers whose blade script S&D recognizes.
+// Graders, scrapers, modded excavators and modded attachments still work as before but are labelled.
+inline bool WorkInProgress(const Model& m,grade_profile::Mode mode) {
+    if (m.id.empty() || m.revision.empty()) return false;
+    if (m.revision=="stock") return m.attachment.find('@')!=string::npos; // only a modded tool has a version
+    return mode!=grade_profile::Mode::Full || !m.fixedBlade || m.bodies.contains("moldboard") || ReviewedPack(m.id);
 }
 inline bool NeedsLip(const Model& m) {
     const auto* g=MatchGrade(m,m.fixedWidth).grade;
@@ -186,7 +208,7 @@ inline grade_profile::Profile Tracking(const Grade& g,float width) {
 inline int CuttingBody(const Model& m) {
     if (const auto* g=MatchGrade(m,m.fixedWidth).grade) return m.bodies.at(string(g->body));
     if (m.pinned || !m.fixedWidth || (!m.fixedBlade && !m.fixedBucket)) return -1;
-    const auto key=m.fixedBucket?"bucket":m.bodies.contains("blade")?"blade":"moldboard";
+    const auto key=m.scoop?"scoop":m.fixedBucket?"bucket":m.bodies.contains("blade")?"blade":"moldboard";
     const auto it=m.bodies.find(key);
     return it!=m.bodies.end() && !m.ambiguous.contains(key)?it->second:-1;
 }
@@ -194,7 +216,7 @@ inline int CuttingBody(const Model& m) {
 // A local profile never chooses the lever. Only an unambiguous direct
 // boom ram on a fixed shaft can be probed for closed-loop height control.
 inline const Axis* BoomAxis(const Model& m,float width) {
-    if (m.pinned || m.revision=="stock" || !m.fixedBucket || m.attachment!="none" ||
+    if (m.pinned || m.scoop || m.revision=="stock" || !m.fixedBucket || m.attachment!="none" ||
         !vehicle_registration::Matches(m,width) || !m.bodies.contains("bucket") ||
         !m.bodies.contains("boom") || m.ambiguous.contains("bucket") || m.ambiguous.contains("boom")) return nullptr;
     for (const auto& a:m.axes)

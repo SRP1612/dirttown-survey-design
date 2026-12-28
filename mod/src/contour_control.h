@@ -28,7 +28,7 @@ inline const char* DriverName(Driver driver) {
     default: return "none";
     }
 }
-enum class Stop { None, Native, Manual, Coverage, Seat, Timeout, Pose, Centre, Pause, GraceExpired, Target, Settled, Guard, Blocked };
+enum class Stop { None, Native, Manual, Coverage, Seat, Timeout, Pose, Centre, Pause, GraceExpired, Target, Settled, Guard };
 // Wide blades need room to steer even on a road wider than the tool.
 inline double BladeTipAllowance(double width) {
     return std::clamp(.30 * width, 1.25, junction::Road::kMaxTipMargin);
@@ -104,11 +104,11 @@ struct Motion {
     // The same lever may be read repeatedly in a single vehicle step.
     // Infer closing motion from actual edge travel, never from a fixed
     // stick/curl sign: the same lever can raise the teeth at another angle.
-    double Limit(uint64_t now,double value,double closing,double cap,bool hard) {
+    double Limit(uint64_t now,double value,double closing,double cap,bool hard,bool freeOpening=false) {
         if (tick==now) return output;
         const int sign=value>.065 ? 1 : value<-.065 ? -1 : 0;
         const double travel=hard ? cap : .12+.88*cap;
-        if (!sign || !tick || tick+1!=now || sign!=direction || cap>=1) braking=false;
+        if (!sign || !tick || tick+1!=now || sign!=direction || cap>=1 || (freeOpening && closing<-.0005)) braking=false;
         else if (braking) reach=std::clamp(reach-std::max(kReleasePerM*closing,-kReleaseStep),travel,1.);
         else if (closing>.0005) { braking=true; reach=travel; }
         tick=now;direction=sign;
@@ -123,17 +123,11 @@ inline double Clearance(const trial::Errors& err) {
 inline double Clearance(const trial::Run& run,const trial::Edge& e,const trial::Errors& err) {
     return std::min(Clearance(err),trial::CrownGap(run,e));
 }
-// A reviewed grader or scraper takes the blade only from close to grade, so a start or a return never
-// begins with a long powered move. height is the clearance that will be driven to zero.
-inline bool NearGrade(Mode mode,double height,const trial::Errors& err) {
-    constexpr double rounding=1e-4; // the errors are floats
-    if (!(std::abs(height)<=kCaptureM+rounding)) return false;
-    return mode!=Mode::Full || std::max(std::abs(err.plus),std::abs(err.minus))<=kBreakawayM+rounding;
-}
 // Watches for a blade that is asked to move and gets no closer: at the end of its travel, stalled in soil
 // or lifting the machine. Counted in machine ticks, so a paused game or a slow frame is never a stall.
 inline constexpr unsigned kBlockedTicks=120;
 inline constexpr double kBlockedProgressM=.005;
+struct Demand { double lift, tilt; };
 struct Blocked {
     double best=0;
     uint64_t since=0;
@@ -147,9 +141,50 @@ struct Blocked {
         return tick-since>=kBlockedTicks;
     }
 };
+// A parked grader can press its blade into hard ground until the front wheels lift and it can no longer
+// drive off. S&D cannot read wheel load, so watch for a blade that stays high while the machine and the
+// edge both stand still. Ease it up, then hold until the machine moves on. Counted in machine ticks.
+struct Ease {
+    static constexpr double kHighM=.10, kProgressM=.015, kStillM=.08, kMovedM=.25, kLiftM=.02;
+    static constexpr float kRaise=.05f;
+    static constexpr unsigned kStillTicks=60, kRaiseTicks=90;
+    enum class Phase { Cut, Raise, Hold };
+    Phase phase=Phase::Cut;
+    double x=0,z=0,best=0,low=0;
+    uint64_t since=0;
+    bool watching=false;
+    void Reset() { phase=Phase::Cut; watching=false; }
+    // highest is the worst point of the edge above the line S&D follows. True while S&D holds off.
+    bool Update(uint64_t tick,const trial::Edge& e,double highest,const Demand& cmd) {
+        if (highest<=kHighM || cmd.lift>.02) { Reset(); return false; }
+        const double moved=watching ? std::hypot(e.x-x,e.z-z) : 0;
+        const double tip=e.y-std::abs(e.dy)*e.width*.5;
+        if (phase!=Phase::Cut) {
+            if (moved>kMovedM) Reset();
+            else {
+                low=std::min(low,tip);
+                if (phase==Phase::Raise && (tip>=low+kLiftM || tick-since>=kRaiseTicks)) phase=Phase::Hold;
+                return true;
+            }
+        }
+        if (!watching || moved>kStillM || highest<=best-kProgressM) {
+            watching=true; x=e.x; z=e.z; best=highest; since=tick;
+        } else if (tick-since>=kStillTicks) {
+            phase=Phase::Raise; low=tip; since=tick;
+            return true;
+        }
+        return false;
+    }
+};
 struct Session {
     grade_profile::Checks checks; // set once, before the session is armed
+    bool easesDown=false;         // graders. Set once, before the session is armed
+    Ease ease;
+    std::atomic<Ease::Phase> easing{Ease::Phase::Cut}; // what the step script is told this step
+    std::atomic<unsigned> eased{0};
     Blocked blocked;
+    std::atomic<bool> loweringStalled{false};
+    std::atomic<blade_warning::StockLift> stockLift{blade_warning::StockLift{}};
     std::shared_ptr<const trial::Run> run;
     Driver driver;
     Mode mode;
@@ -157,6 +192,10 @@ struct Session {
     const Boom boom;
     const bool excavator;
     const uintptr_t mountedTool;
+    bool estimatedTeeth=false; // Fixed R9350, guidance only. Set before publishing the session.
+    bool BucketGuide() const {
+        return driver==Driver::Guidance && mode==Mode::Guidance && (mountedTool || estimatedTeeth) && run->project;
+    }
     vehicle_response::Controller direct;
     std::string directKey;
     int directSign=1;
@@ -189,6 +228,7 @@ struct Session {
     std::atomic<uint64_t> coverageDeadlineMs{0}, observedBladeTick{0};
     ReturnWindow returning;
     std::atomic<float> inputLift{0}, inputTilt{0};
+    std::atomic<float> commandedLift{0}, commandedTilt{0}; // S&D contribution only
     struct LoaderMotion {
         loader_follow::Controller follow;
         trial::Edge anchor{};
@@ -269,7 +309,7 @@ struct Session {
         if (const auto deadline = coverageDeadlineMs.load(); deadline && GetTickCount64() >= deadline)
             Cancel(Stop::GraceExpired);
         const auto count=driver == Driver::Script && mode!=Mode::Limit ? liftReads.load() : updates.load();
-        if ((excavator && waitingTick==completed) || (coverageDeadlineMs && observedBladeTick==completed) || observed!=count) {
+        if (((excavator || BucketGuide()) && waitingTick==completed) || (coverageDeadlineMs && observedBladeTick==completed) || observed!=count) {
             observed=count; idleTicks=0;
         }
         else if (++idleTicks>=kTimeoutTicks) Cancel(Stop::Timeout);
@@ -278,7 +318,8 @@ struct Session {
         const auto deadline = coverageDeadlineMs.load(), now = GetTickCount64();
         return blade != Blade::Game && deadline > now && stopped == Stop::None ? (deadline - now) / 1000. : 0.;
     }
-    bool HasSample() const { return updates && !coverageDeadlineMs && !tipMisses && stopped==Stop::None && (!excavator || bucket==Bucket::Tracking); }
+    bool HasSample() const { return updates && !coverageDeadlineMs && !tipMisses && stopped==Stop::None &&
+        (!excavator || bucket==Bucket::Tracking) && (!BucketGuide() || coverage==Coverage::Full); }
     void Cancel(Stop why) {
         auto expected = Stop::None;
         stopped.compare_exchange_strong(expected,why);
@@ -470,9 +511,10 @@ inline bool Matches(const Session& s, uintptr_t m, Driver d) {
 }
 inline bool Available(Session& s) {
     const auto m = s.run->machine;
-    if (s.driver==Driver::Script && (s.mountedTool || !s.directKey.empty())) {
+    if (s.BucketGuide() || (s.driver==Driver::Script && (s.mountedTool || !s.directKey.empty()))) {
         uintptr_t actual=0;
         if (!grade_vehicle::Mounted(s.run->site,m,actual) || actual!=s.mountedTool) {
+            if (s.BucketGuide()) s.coverage=Coverage::None;
             s.Cancel(Stop::Pose);return false;
         }
     }
@@ -482,7 +524,6 @@ inline bool Available(Session& s) {
     return s.stopped == Stop::None;
 }
 
-struct Demand { double lift, tilt; };
 inline bool Calculate(const trial::Run& run, const trial::Edge& e, Demand& cmd, trial::Errors& err, trial::CrownLine* over=nullptr) {
     // No native area, hold height, tilt lock or offset. Sample the centre and
     // both tips on the same immutable project surface, including joined pads.
@@ -501,7 +542,10 @@ inline Coverage ReadBucket(Session& s) {
     if (s.checkedTick==tick) return s.coverage.load();
     auto& edge=s.sampledEdge;
     auto& err=s.sampledErrors;
-    if (!trial::Pose(s.run->machine,&edge) || std::abs(edge.width-s.edgeWidth)>.01f ||
+    const bool valid=s.estimatedTeeth ?
+        s.BucketGuide() && !s.mountedTool && vehicle_geometry::r9350::Read(s.run->machine,edge) :
+        trial::Pose(s.run->machine,&edge);
+    if (!valid || std::abs(edge.width-s.edgeWidth)>.01f ||
         (s.edgeBody>=0 && !vehicle_geometry::Check(s.run->machine,s.edgeBody,edge,s.checks.lip))) {
         s.Cancel(Stop::Pose);
         s.coverage=Coverage::None;
@@ -512,7 +556,7 @@ inline Coverage ReadBucket(Session& s) {
         double y=0;
         // Hard still protects the portion on the design. Never command
         // automatic tracking on incomplete coverage or invent tip heights.
-        if (s.directKey.empty() && limiter==Limiter::Hard && trial::Target(*s.run,edge.x,edge.z,&y)) {
+        if (!s.BucketGuide() && s.directKey.empty() && limiter==Limiter::Hard && trial::Target(*s.run,edge.x,edge.z,&y)) {
             coverage=Coverage::Partial;
             err.centre=float(edge.y-y);
             auto tip=[&](double arm) {
@@ -535,7 +579,7 @@ inline Coverage ReadBucket(Session& s) {
     const double crown=trial::CrownGap(*s.run,edge), gap=std::min(Clearance(err),crown);
     const bool consecutive=s.checkedTick && s.checkedTick+1==tick && s.coverage==coverage;
     s.closing=consecutive ? s.clearance-gap : 0;
-    const auto setting=limiter.load();
+    const auto setting=s.BucketGuide()?Limiter::Off:limiter.load();
     const bool hard=setting==Limiter::Hard;
     const double stop=hard ? .04 : .01;
     const double start=hard ? .50 : .25;
@@ -552,6 +596,12 @@ inline bool Measure(Session& s, Demand& cmd) {
     trial::Edge edge{};
     trial::Errors err{};
     trial::CrownLine line;
+    if (s.BucketGuide()) {
+        // Check the actual mount even during a swing outside the design.
+        if (!Available(s) || ReadBucket(s)!=Coverage::Full) return false;
+        s.lift=float(-s.clearance); s.last=now; ++s.updates;
+        return true;
+    }
     if (s.excavator) {
         if (ReadBucket(s)!=Coverage::Full || !Available(s)) return false;
         err=s.sampledErrors;
@@ -572,8 +622,6 @@ inline bool Measure(Session& s, Demand& cmd) {
         // Height alone cannot level a blade that rolls with its machine. Hold the point of the lip that
         // stands lowest over its own design, so neither end nor a crown between them is cut below grade.
         if (full && s.checks.lowestPoint) cmd={-trial::LipClearance(*s.run,edge,err),0};
-        // After a gap the blade may have been moved well away. Wait for it rather than drive it back.
-        if (full && s.checks.nearStart && s.coverageDeadlineMs && !NearGrade(s.mode,cmd.lift,err)) full=false;
         if (!full && !s.coverageDeadlineMs) {
             if (!s.returning.haveAnchor) {
                 double centre;
@@ -582,7 +630,8 @@ inline bool Measure(Session& s, Demand& cmd) {
             }
             s.coverageDeadlineMs = now + coverageWaitMs;
             s.returning.stable=0;
-            s.blocked.Reset();
+            s.blocked.Reset(); s.loweringStalled=false;
+            s.ease.Reset(); s.easing=Ease::Phase::Cut;
             s.bladeWarning.Lost();
             s.offSince=0; s.lift=0; s.tilt=0;
             ++s.tipMisses;
@@ -592,7 +641,19 @@ inline bool Measure(Session& s, Demand& cmd) {
             if (!s.returning.Fresh(step,full ? &here : nullptr,edge.width,s.checks.stepGap)) return false;
             s.coverageDeadlineMs=0;
         }
-        if (s.blocked.Update(step,cmd.lift,s.checks.blocked)) { s.Cancel(Stop::Blocked); return false; }
+        // A deep cut puts the ram on its lower stop until the tracks or wheels follow the blade down,
+        // exactly as game Hold Grade does. Keep the demand and report the stop, or missing progress,
+        // instead of disarming.
+        if (s.driver==Driver::Dozer) s.stockLift=blade_warning::StockLift::Read(s.run->machine);
+        if (s.driver!=Driver::Loader)
+            s.loweringStalled=s.blocked.Update(step,std::min(cmd.lift,0.),std::max(.1f,tolerance.load()));
+        if (s.easesDown) {
+            const auto off=line.From(err);
+            const bool was=s.ease.phase!=Ease::Phase::Cut;
+            const bool holding=s.ease.Update(step,edge,std::max({off.centre,off.plus,off.minus}),cmd);
+            if (holding && !was) ++s.eased;
+            s.easing=s.ease.phase;
+        }
         s.returning.anchor=here;
         s.returning.haveAnchor=true;
     }
@@ -601,7 +662,9 @@ inline bool Measure(Session& s, Demand& cmd) {
         if (std::abs(cmd.lift)<=tolerance.load()) s.offSince=0;
         else if (!s.offSince) s.offSince=now;
     } else {
-        s.bladeWarning.Update(s.start,now,err,tolerance.load(),s.bladeRig,s.bladeRig.Read(s.run->machine,edge),line);
+        s.bladeWarning.Update(s.start,now,err,tolerance.load(),s.bladeRig,s.bladeRig.Read(s.run->machine,edge),line,
+            s.driver==Driver::Dozer && s.stockLift.load().FullDown(),
+            s.checks.lowestPoint ? float(-cmd.lift) : NAN);
     }
     s.lift = float(cmd.lift); s.tilt = float(cmd.tilt);
     s.last = now; ++s.updates;
@@ -649,6 +712,8 @@ inline void Drive(uintptr_t m,float lift,float a,float b,float tilt,float speed,
                 }
                 if (!holding || commanded) s->blade = Blade::SD;
             }
+            s->commandedLift=commanded ? lift : 0;
+            s->commandedTilt=commanded ? tilt : 0;
         }
         if (holding && !commanded) {
             // Tracking ended by itself. The hold gets the blade only within reach.
@@ -832,7 +897,8 @@ inline void Locked(void* L,int value) {
 inline void Error(void* L,double value) {
     if (auto p=BladeProbe(L)) value=p->blade==1 ? .05*p->direction.load() : 0;
     if (auto s=Script(L); s && s->measuredTick == s->tick && s->HasSample()) {
-        value=s->lift.load();
+        const auto easing=s->easing.load();
+        value=easing==Ease::Phase::Raise ? Ease::kRaise : easing==Ease::Phase::Hold ? 0 : s->lift.load();
         if (s->excavator) {
             const auto tick=s->tick.load();
             if (s->lastLiftTick.exchange(tick)!=tick && s->blend<kBlendSteps) ++s->blend;
@@ -845,7 +911,7 @@ inline void Error(void* L,double value) {
 inline void Cross(void* L,double value) {
     if (auto p=BladeProbe(L)) value=p->blade==2 ? .05*p->direction.load() : 0;
     if (auto s=Script(L); s && s->mode == Mode::Full && s->measuredTick == s->tick && s->HasSample()) {
-        value=s->tilt.load();
+        value=s->easing==Ease::Phase::Cut ? s->tilt.load() : 0;
         ++s->crossReads;
     }
     cross(L,value);
@@ -892,7 +958,10 @@ inline void DriveExcavator(uintptr_t m,const ExcavatorDemand* demand,float power
                     // A second call in a tick may carry a new input. Never
                     // replay a previous value over a release or reversal.
                     if (motion.tick==tick && (!motion.braking || motion.direction*input<=0)) return input;
-                    const float limited=float(motion.Limit(tick,input,s->closing,s->downCap,limiter==Limiter::Hard));
+                    // Restore immediate release on an opening stroke. Keep the
+                    // anti-lurch ramp when lifting and pulling together on a slope.
+                    const float limited=float(motion.Limit(tick,input,s->closing,s->downCap,
+                        limiter==Limiter::Hard,demand->boom<=.065f));
                     const float v=std::abs(limited)<std::abs(input) ? limited : input;
                     if (fresh && v!=input) ++count;
                     return v;

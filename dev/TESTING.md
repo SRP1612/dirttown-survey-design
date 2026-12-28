@@ -1,8 +1,15 @@
 # In-game test checklist
 
-## Release 1.3.1.0 check
+## Release 1.4.0.0 check
 
-Compare with 1.3.0.0 on public Dirt Town 0.2.0 (Steam 27535554). Use disposable copies. Record edition, build, settings and evidence privately. Check host-specific changes on Mod Loader, Standalone and Complete. See the [freeze scope](RELEASE_1.3.1.md).
+Express carries the open 1.3.1.0 freeze cases below forward. Gameplay is outside the Express gate. Leave each case open until verified on the named build.
+
+- [ ] MAN-CROWN. Compare Rough and Finished on the map and in World. Check a wide first pass and each lane, then preview a crowned bake, plant on a copy and Undo.
+- [ ] MAN-RECOVERY. Reuse a deleted solo slot on a disposable save. Restart, reload, preview Recovery, add a copy and Undo. Verify the archived and neighbouring projects remain intact.
+- [ ] MAN-TRACKING. Check manual release, parked grader easing and the scraper far-side note on a crossfall. Compare a steady pass at speed. Stop on unexpected motion or failed release.
+- [ ] MAN-ROAD-EDIT. In Edit, check Select entire road and the stage help. Save a road, clear it and restore a copy without replacing other work.
+
+Compare with 1.3.0.0 on public Dirt Town 0.2.0 (Steam 27535554). Use disposable copies. Record edition, build, settings and evidence privately. Check host-specific changes on Mod Loader, Standalone and Complete. See the [historical 1.3.1.0 freeze scope](RELEASE_1.3.1.md).
 
 - [ ] MAN-ROAD-VIEW. Orbit a banked road on uneven ground from the dozer and on foot with cut and fill visible. Check both depth modes for a crash, lost edges or stray colour.
 - [ ] MAP-EDIT. Pan and zoom a large selection. Edit ground, pick the same point, undo an edit and verify the geometry and selection.
@@ -21,7 +28,7 @@ Compare with 1.3.0.0 on public Dirt Town 0.2.0 (Steam 27535554). Use disposable 
 - [ ] MAN-BUCKET. With a grounded stock bucket, check Alt+F5, Alt+T, Hard, Soft and Off on the same slope. Stop on release or unintended movement.
 - [ ] MAN-DESIGN-VEHICLE. In Layers > Vehicle select a loaded wheeled mod vehicle, compare outline and R min and restart with the same mods. Verify the saved selection. Separately check pivoting tracks, unavailable steering data and missing-mod fallback.
 - [ ] MAN-GRADE-PACKS. Follow [machine.tracking](CHECKLIST.md#arm-and-release-tracking) for both 24Ms, MG140 and both scrapers. Record game and file revisions. Check guidance on a mismatch and the front-blade MG140. Stop on unexpected motion or failed release. Check [machine.sweep](CHECKLIST.md#measure-implement-travel-automatically) for soil stops.
-- [ ] MAN-MACHINE. Check camera return, K11 lift and tilt, K8 and PC900 attachment recognition and grader readouts. Interrupt calibration and confirm the previous ranges survive.
+- [ ] MAN-MACHINE. Check camera return, K11 lift and tilt, K8 and PC900 attachment recognition and grader readouts. Compare a first and numbered delivery. An automatic tool should skip the Add vehicle hint. Interrupt calibration and confirm the previous ranges survive.
 - [ ] MAN-GUEST. With a consenting host and guest on a disposable site, verify placement, refused split, interrupted move warning and edit lock. Compare both PCs before reloading.
 - [ ] MAN-SYNC. Compare guest bake counts, heights and persistence after reconnect. Check sync pause, revision and group permissions on matching builds.
 - [ ] MAN-UPGRADE. Check English and Simplified Chinese bake help, Undo, tooltips and units at small window sizes. Verify F8 output with and without Operations.

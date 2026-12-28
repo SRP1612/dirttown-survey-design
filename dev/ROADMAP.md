@@ -16,6 +16,8 @@ One list of what comes next. Updated 2026-12-21 from the old `PLAN.md` and far-o
 
 ## Automatic machine and implement profiles
 
+**Scope (owner direction, 28 December 2026).** Support the stock vehicles and as many dozers as possible. Graders, scrapers, modded excavators and modded attachments stay work in progress. Their current behaviour is kept and labelled. The grader, scraper, PC900, WA900, R9800 and R9350 rows below are not release goals.
+
 **Development build, all three editions.** Startup discovery and profile generation are implemented. [Check the loaded packs and tool changes](CHECKLIST.md#check-automatic-vehicle-profiles) in game before expanding control support. Keep calibration available for corrections. This work is independent of the trailer swept-path prototype.
 
 1. **Resolve the current blade issue first.** On a parked K11, compare live centre and tips with the calibration panel, F8 report and saved profile through both tilt extremes and recovery. Check manual release and native Hold Grade priority on a bank. Repeat on a K8. See [machine coverage](CHECKLIST.md#blade-coverage-and-tolerance) and [registration](CHECKLIST.md#add-a-modded-vehicle-to-contour-tracking).

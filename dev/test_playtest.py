@@ -155,6 +155,13 @@ class Playtest(unittest.TestCase):
                 pt.live(self.session, "map", [], self.rows[-1]["seq"])
         send.assert_not_called()
 
+    def test_arrow_taps_are_not_keypad_input(self):
+        send = self.mock_controller()
+        for vk in range(0x25, 0x29):
+            pt.tap(456, vk)
+            self.assertEqual([(c.args[0], c.args[2]) for c in send.call_args_list[-2:]],
+                             [(vk, 1), (vk, 3)])
+
     def test_bookmark_releases_alt_on_interruption(self):
         send = self.mock_controller()
         pt.time.sleep.side_effect = RuntimeError("interrupted")

@@ -70,6 +70,31 @@ inline Rig DeclaredRig(const calibration::Model& m) {
     return {};
 }
 
+// Steam 27535554, stock dozer. The hydraulic step clamps the lift ram to two
+// angles in the machine's spec, in degrees, and treats the last degree above
+// the lower one as resting on the stop. The joint itself is in radians.
+struct StockLift {
+    double angle=0,low=0,high=0;
+    bool measured=false;
+    bool FullDown() const { return measured && angle<=low+1; }
+    static StockLift At(uintptr_t machine) {
+        uintptr_t spec=0;
+        float joint=0,low=0,high=0;
+        if (!machine || !dtg::Rd(machine+0x1090,&spec) || !spec || !dtg::Rd(machine+0x1C10,&joint) ||
+            !dtg::Rd(spec+0x4BC,&low) || !dtg::Rd(spec+0x4C0,&high)) return {};
+        const StockLift r{joint*180/std::numbers::pi,low,high,true};
+        // One degree of slack covers the ram giving under load.
+        if (!(low>=-90 && high<=90 && high-low>5 && r.angle>=low-1 && r.angle<=high+1)) return {};
+        return r;
+    }
+    static StockLift Read(uintptr_t machine) {
+        static const bool layout=dtg::Is(0x2D0746,"488b8190100000") &&
+            dtg::Is(0x2D083C,"c5c259a5c0040000c5c25995bc040000") &&
+            dtg::Is(0x2D0F48,"c5f810cfc4e2419988bc040000c5f82f8e101c0000");
+        return dtg::g_b==&dtg::kPublic && layout ? At(machine) : StockLift{};
+    }
+};
+
 enum class Limit { None, Lift, Tilt };
 struct Reading {
     uint64_t since=0,settleUntil=0;
@@ -78,11 +103,16 @@ struct Reading {
     float tolerance=0;
     float error=0; // signed error at the largest deviation from that line
     bool tip=false;
+    float held=NAN; // height only: the lowest point of the lip, which is all the machine can put on grade
     Limit limit=Limit::None;
     Travel travel{};
     bool Settling(uint64_t now) const { return since && now<settleUntil; }
     bool Alert(uint64_t now) const { return since && now>=since && now-since>=250 && !Settling(now); }
     const char* Direction() const { return error<0 ? "BLADE LOW" : "BLADE HIGH"; }
+    // How far the design falls away from a lip that cannot tilt to match it.
+    float FarSide() const { return std::isfinite(held) ? std::max({errors.centre,errors.plus,errors.minus})-held : 0; }
+    // The lift ram has run out with the blade still above the design, not below it.
+    bool FullDown() const { return limit==Limit::Lift && line.From(errors).centre>0; }
     const char* Stop() const { return limit==Limit::Lift ? "LIFT LIMIT" : limit==Limit::Tilt ? "TILT LIMIT" : ""; }
 };
 
@@ -95,14 +125,15 @@ struct Monitor {
     uint64_t progress=0,since=0;
     void Lost() { initial=false; since=0; latest.store({}); }
     void Update(uint64_t start,uint64_t now,const trial::Errors& err,float tolerance,
-                const Rig& rig,Travel travel,const trial::CrownLine& line={}) {
+                const Rig& rig,Travel travel,const trial::CrownLine& line={},bool fullDown=false,float held=NAN) {
         Reading r{};
         r.errors=err;
         r.line=line;
         r.tolerance=tolerance;
         r.travel=travel;
-        // Judge the blade by the line it was told to follow.
-        const auto off=line.From(err);
+        r.held=held;
+        // Judge the blade by the line it was told to follow, or by the one point a height-only machine holds.
+        const auto off=std::isfinite(held) ? trial::Errors{held,held,held} : line.From(err);
         float tip=std::abs(off.plus)>=std::abs(off.minus) ? off.plus : off.minus;
         r.tip=std::abs(tip)>std::abs(off.centre);
         r.error=r.tip ? tip : off.centre;
@@ -117,7 +148,7 @@ struct Monitor {
             else if (std::abs(tip)>tolerance && std::abs(off.plus-off.minus)>.01f &&
                      rig.tilt.Against(travel.tilt,off.plus-off.minus))
                 r.limit=Limit::Tilt;
-        }
+        } else if (fullDown && off.centre>tolerance) r.limit=Limit::Lift;
         // The normal 250 ms timer runs throughout. Allow only the initial
         // descent from above, while closing by at least 5 mm per 250 ms.
         // Never mask an overcut, a growing error, a measured stop or a retry.

@@ -11,6 +11,49 @@ inline Line Points(const trial::Edge& e) {
     return {{e.x-r*e.dx,e.y-r*e.dy,e.z-r*e.dz},{e.x,e.y,e.z},
             {e.x+r*e.dx,e.y+r*e.dy,e.z+r*e.dz}};
 }
+// R9350 v2 has no grade_hold. The face origin is a reference for the
+// profile, not the teeth. Only this reviewed definition uses these offsets.
+// Project the five tooth ends onto a straight line across the declared face.
+// This estimate is exclusively for manual clearance guidance.
+namespace r9350 {
+using trial::blade_midpoint::Frame;
+inline constexpr float width=2.9296f;
+inline bool Estimate(const Frame& stick,const Frame& bucket,trial::Edge& out) {
+    if (!stick.Orthonormal() || !bucket.Orthonormal() || !(stick.across.Dot(bucket.across)>.999)) return false;
+    // The hinge is 5.208 m along the stick. Reject a stale body index or a
+    // shifted physics origin instead of using a frame from another tool.
+    const auto hinge=trial::scraper_lip::World(stick,{0,0,5.208});
+    const auto& p=bucket.origin;
+    if (!(std::hypot(hinge.x-p.x,hinge.y-p.y,hinge.z-p.z)<.02)) return false;
+    // cut.face.at - bucket.origin = (0,-.429,.951). Each tooth profile
+    // terminates at (up -1.27, forward 3.88) relative to that face.
+    const auto point=trial::scraper_lip::World(bucket,{0,-.429-1.27,.951+3.88});
+    const auto& a=bucket.across;
+    trial::Edge e{point.x,point.y,point.z,0,float(a.x),float(a.y),float(a.z),0,width};
+    if (!trial::Valid(e)) return false;
+    out=e;
+    return true;
+}
+// Body transforms in memory share the origin of the definition, while F8 dumps
+// report each body at its own declared origin. Move both to those hinge points.
+// Checked against the running game on 28 December 2026.
+inline void Rebase(Frame& stick,Frame& bucket) {
+    stick.origin=trial::scraper_lip::World(stick,{-.3906,2.58387,11.034475});
+    bucket.origin=trial::scraper_lip::World(bucket,{-.3906,2.58387,16.242475});
+}
+inline bool Read(uintptr_t m,trial::Edge& edge) {
+    using namespace trial::blade_midpoint;
+    uintptr_t bodies=0,definition=0;
+    size_t count=0;
+    Frame stick{},bucket{};
+    if (!m || !Layout() || !dtg::Rd(m+0x1D70,&definition) || !definition ||
+        !dtg::Rd(definition+0x28,&count) || count!=5 || !dtg::Rd(m+0x1D80,&bodies) ||
+        !ReadBody(bodies,3,stick) || !ReadBody(bodies,4,bucket)) return false;
+    Rebase(stick,bucket);
+    return Estimate(stick,bucket,edge);
+}
+} // namespace r9350
+
 // A side contact cannot stand in for a midpoint. In particular a bucket
 // side wall can become the low point as the carrier rolls on a crossfall.
 inline bool Centred(const trial::Edge& e,Vec origin,Vec across) {

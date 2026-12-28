@@ -75,6 +75,13 @@ int main() {
         return Resolve("delivered_new_machine",dirs,[&](auto path){ return files.at(path); });
     };
     assert(resolve().mode==Mode::Full && resolve().width==7.4f);
+    // The game numbers repeat copies of a machine. An item whose own name ends in a number comes first.
+    const auto named=[&](const char* name){ return Resolve(name,dirs,[&](auto path){ return files.at(path); }); };
+    assert(named("delivered_new_machine_2").mode==Mode::Full && named("new_machine_14").width==7.4f);
+    for (auto name:{"new_machine_","new_machine_0","new_machine_1","new_machine_02","new_machine_1234","new_machine_2_3","new_machine_b2"})
+        assert(named(name).mode==Mode::Guidance && !named(name).width);
+    assert(CopyOf("cat24m_2")=="cat24m" && CopyOf("cat24m").empty() && CopyOf("_2").empty() && CopyOf("").empty());
+    assert(Is("delivered_cat24m_2","cat24m") && Is("cat24m","cat24m") && Is("cat_797","cat_797") && !Is("cat24m_centennial","cat24m") && !Is("",""));
     files[root+"tool.luau"] = script.substr(0,script.find("hold:let_go()")) +
         "-- hold:let_go()\n" + script.substr(script.find("if hold:engaged()"));
     assert(resolve().mode==Mode::Guidance);

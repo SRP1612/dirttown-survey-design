@@ -23,24 +23,24 @@ tests = ["mod/tests/stakeout_test.cpp"]
 [[case]]
 id = "project.draft"
 title = "Link the first project to a save"
-example = "On a new disposable solo site, place an S&D point before the first autosave. Wait for save confirmation and reopen the site."
-expect = "The draft becomes a saved project and the point reappears once. A different save on the site does not inherit it."
+example = "On a new disposable solo site, place an S&D point before the first autosave. Wait for save confirmation and reopen the site. Delete that disposable save in game. Start again on the same site and draw a different road. Repeat across a restart and with the first save on leaving."
+expect = "The draft becomes a saved project and the point reappears once. A different save on the site does not inherit it. After confirmed slot reuse only the new road opens. Check the previous design in Recovery and verify a neighbouring save is unchanged."
 ui = "Capture the project status before and after linking, keeping site and profile identifiers private."
 guide = "Independent S&D elements (solo only)"
 events = ["Add"]
 settings = []
-tests = ["mod/tests/project_draft_test.cpp", "mod/tests/independent_test.cpp"]
+tests = ["mod/tests/project_draft_test.cpp", "mod/tests/independent_test.cpp", "mod/tests/migration_integration.cpp"]
 
 [[case]]
 id = "project.conflict"
 title = "Protect an unlinked draft"
-example = "Use a prepared test slot with both an existing saved project and a conflicting first-save draft. Inspect its status and both files before any further edit."
-expect = "S&D keeps the draft separate and preserves the existing project. Another autosave cannot silently replace it."
-ui = "Capture the Unlinked draft warning with the active source visible and local paths excluded. In zh-CN hover the warning and scroll to 恢复项目 in File > How to share. Confirm both the draft and saved project are identified for backup."
+example = "Use a prepared slot with an existing project and a conflicting draft without a confirmed deletion. Check the warning, reopen the slot and use S&D points > Edit > File > Import > Recovery. Preview a draft, close, then preview again, confirm and undo."
+expect = "S&D keeps the draft separate and preserves the existing project. Another autosave cannot silently replace it. The dated draft offers a count preview. Confirmation adds a copy. Undo leaves the original project and draft intact."
+ui = "Capture the Unlinked draft warning with the active source visible and local paths excluded. In zh-CN hover the warning and scroll to 恢复项目 in File > How to share. Confirm both the draft and saved project are identified for backup. Show the Recovery list and preview counts in both languages."
 guide = "Recover a project"
-events = []
+events = ["ImportScan", "Import"]
 settings = []
-tests = ["mod/tests/project_draft_test.cpp", "mod/tests/mapview_test.cpp"]
+tests = ["mod/tests/project_draft_test.cpp", "mod/tests/mapview_test.cpp", "mod/tests/migration_integration.cpp"]
 
 [[case]]
 id = "project.persistence"
@@ -124,7 +124,7 @@ id = "edit.view"
 title = "Inspect a road without editing it"
 example = "Select a road point in View. Right-click between two points and try Edit segment, View profile here and Break link here. Open all four Properties tabs, then try a height change in Properties, dragging a Profile marker, the raise shortcut and Undo. Repeat for Game stakes and S&D points."
 expect = "Selection and navigation work. The road, heights and history stay unchanged. In Edit, break the link and undo it. Return to View and verify Redo is disabled."
-ui = "Capture View highlighted with the disabled road menu and selected point visible. At 1280 x 800 in en and zh-CN, check that the road menu fits, the four tabs stay readable and pointing at each tab marks its point, segment or whole road. Compare the same menu in Edit."
+ui = "Capture View highlighted with the disabled road menu and selected point visible. At 1280 x 800 in en and zh-CN, check that the road menu fits, the four tabs stay readable and pointing at each tab marks its point, segment or whole road. Compare the same menu in Edit. Choose Select entire road there and show every point selected. In the Road tab show the stage note with and without a crown. Set the road to Rough and show its ROUGH tag on the map and in World, in both languages, then Finished with no tag."
 guide = "The toolbar"
 events = ["Select", "PathBreak", "Heights", "SetHeight", "Undo", "Redo"]
 settings = ["raise stake", "undo edit", "redo edit"]

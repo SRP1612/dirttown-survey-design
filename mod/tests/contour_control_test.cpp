@@ -154,7 +154,34 @@ static void DirectPadReplay() {
     run.directPad=std::make_shared<trial::PadSurface>(3,pad);
     assert(trial::Target(run,1,1,&y) && !trial::Target(run,8,8,&y));
 }
+static void ToothReplay() {
+    using namespace trial::blade_midpoint;
+    using namespace vehicle_geometry::r9350;
+    Frame stick{{0,0,0},{1,0,0},{0,1,0},{0,0,1}};
+    Frame bucket=stick;
+    bucket.origin.z=5.208;
+    trial::Edge tooth{};
+    assert(Estimate(stick,bucket,tooth) && std::abs(tooth.y+1.699)<1e-6 &&
+        std::abs(tooth.z-10.039)<1e-6 && tooth.width==width);
+    bucket.up={0,0,1};bucket.forward={0,-1,0};
+    assert(Estimate(stick,bucket,tooth) && std::abs(tooth.y+4.831)<1e-6);
+    bucket.origin.y=.05;
+    assert(!Estimate(stick,bucket,tooth));
+    bucket.origin.y=0;bucket.up=bucket.across;
+    assert(!Estimate(stick,bucket,tooth));
+    // Parked R9350 read from the running game, 28 December 2026. Memory holds
+    // both transforms at the definition's origin. The F8 dump of the same pose
+    // reports the hinges at (72.478,7.999,94.916) and (68.192,5.240,93.851).
+    Frame s{{82.7335,11.6836,98.0536},{-.2768,.0598,.9591},{-.4959,.8460,-.1959},{-.8231,-.5299,-.2045}};
+    Frame b{{83.1187,.4757,98.8644},{-.2769,.0598,.9590},{.1488,.9887,-.0187},{-.9493,.1375,-.2826}};
+    assert(!Estimate(s,b,tooth));
+    Rebase(s,b);
+    assert(std::hypot(s.origin.x-72.478,s.origin.y-7.999,s.origin.z-94.916)<.005);
+    assert(std::hypot(b.origin.x-68.192,b.origin.y-5.240,b.origin.z-93.851)<.005);
+    assert(Estimate(s,b,tooth) && std::abs(tooth.y-(5.240-1.699*.9887+4.831*.1375))<.005);
+}
 static void StockBucketReplay() {
+    ToothReplay();
     using namespace contour;
     std::array<uint8_t,0x1080> carrier{}, bucket{};
     std::array<uintptr_t,90> table{};
@@ -249,6 +276,15 @@ static void StockBucketReplay() {
     edge.y=11.62; edge.dy=.2f; edge.dz=std::sqrt(.96f);
     s->Tick(); drive(-1); assert(s->coverage==Coverage::Full && s->gapM<0 && !seen.boom);
     edge.dy=0; edge.dz=1;
+    // Stock stick and curl release as soon as the cutting edge moves
+    // away, just as in 1.3.0.0. No boom assist or lever reversal required.
+    limiter=Limiter::Hard;
+    edge.y=11.54;
+    s=arm(); drive(0,.8f,-.7f);
+    s->Tick(); edge.y-=.01; drive(0,.8f,-.7f);
+    assert(!seen.stick && !seen.curl);
+    s->Tick(); edge.y+=.002; drive(0,.8f,-.7f);
+    assert(seen.stick==.8f && seen.curl==-.7f);
     // Combined lever sweeps. A limiter can only reduce a command toward
     // zero. Test both directions and a second call in the same tick.
     for (auto setting:{Limiter::Soft,Limiter::Hard}) {
@@ -838,6 +874,40 @@ int main() {
         assert(s->stopped==Stop::Manual && liftOut==.25f);
         Clear(); target=saved;
     }
+    // Solo stock response on a descending cut and around the public
+    // 10 cm saturation point, without a near-start gate or blocked timer.
+    {
+        auto prior=edge;
+        arm();
+        auto s=active.load();
+        for (double gap:{1.543,.667,.328,.1,.05,.0,-.05,-.1}) {
+            edge.y=10+gap;
+            s->Tick(); drive(m);
+            assert(std::abs(liftOut-std::clamp(-10*gap,-1.,1.))<.001 && tiltOut==0);
+            assert(s->commandedLift==liftOut && s->commandedTilt==tiltOut);
+        }
+        edge.y=10.667;
+        for (unsigned i=0;i<=kBlockedTicks;++i) {s->Tick();drive(m);}
+        assert(s->loweringStalled && liftOut==-1 && s->stopped==Stop::None);
+        edge.y-=.02; s->Tick(); drive(m);
+        assert(!s->loweringStalled && liftOut==-1);
+        // A real crown between the centre and a tip must still be protected.
+        stake::Feature f; f.area=0; f.crown=5;
+        f.pts={{60,200,10},{140,200,10}};f.pts[0].id=1;f.pts[1].id=2;
+        auto crowned=std::make_shared<trial::Run>(trial::Run{1,m,bank::Make(align::Build(f,0,[](const auto&){return 20.;},5),nullptr,20,1,nullptr,{8})});
+        crowned->project=true; crowned->road.halfWidth=4;
+        edge.y=10;edge.z=201;
+        s=std::make_shared<Session>(crowned,Driver::Dozer,GetTickCount64(),Mode::Full,4.f);
+        active.store(s);
+        trial::Errors err{};
+        assert(trial::Sample(*crowned,edge,0,&err) && trial::LineOver(*crowned,edge,err).centre>.01);
+        drive(m);
+        assert(std::abs(liftOut-10*(trial::LineOver(*crowned,edge,err).centre-err.centre))<.001);
+        drive(m,.11f);
+        assert(s->stopped==Stop::Manual && !s->commandedLift && !s->commandedTilt);
+        edge=prior;
+        Clear();
+    }
     drive(m,.2f,.4f);
     assert(liftOut==.2f && tiltOut==.4f);
     arm();
@@ -1103,6 +1173,16 @@ int main() {
         assert(trial::Sample(valley,k8,0,&errors));
         k8.z+=.25;
         assert(!trial::Sample(valley,k8,0,&errors)); // tip still has a finite boundary
+        // The refusal says how far out the blade is, and says nothing once it samples.
+        k8.z-=.25;
+        assert(trial::OutsideRoad(valley,k8).centre==0 && trial::OutsideRoad(valley,k8).tip<1e-9);
+        k8.z+=.3;
+        const double tip=trial::OutsideRoad(valley,k8).tip;
+        assert(trial::OutsideRoad(valley,k8).centre==0 && tip>0 && tip<=.3);
+        k8.z+=20;
+        const double centre=trial::OutsideRoad(valley,k8).centre;
+        k8.x+=2;
+        assert(centre>15 && std::abs(std::abs(trial::OutsideRoad(valley,k8).centre-centre)-2)<.05);
         const std::string why=trial::Explain(*narrow,edge);
         assert(why.find("edge=(")!=std::string::npos && why.find("plus=(")!=std::string::npos &&
                why.find("minus=(")!=std::string::npos && why.find("OUT")!=std::string::npos);
@@ -1167,6 +1247,36 @@ int main() {
     // operator, then blend in once per machine step over the new cut.
     auto project=std::make_shared<trial::Run>(*target);
     project->project=true; project->tipAllowance=0;
+    // A native servo supplies measurements only. Ignore Hard even over a partial cut.
+    {
+        auto padRun=std::make_shared<trial::Run>(*project);
+        padRun->site=uintptr_t(site.data());
+        stake::Feature pad;
+        pad.pad=true; pad.area=5; pad.elementId=7;
+        pad.pts={{90,190,10},{110,190,10},{110,210,10},{90,210,10}};
+        stake::ShapePad(pad);
+        padRun->directPad=std::make_shared<trial::PadSurface>(0,pad);
+        site.back()=2;tool.back()=m;second.back()=0;
+        auto guide=std::make_shared<Session>(padRun,Driver::Guidance,fixtureClock,Mode::Guidance,
+                                            4.f,Boom::None,nullptr,nullptr,list[0]);
+        active.store(guide);
+        const auto saved=edge;
+        const auto setting=limiter.exchange(Limiter::Hard);
+        edge={100,10.05,200,0,0,.1f,.9949874f,0,4};
+        Demand d{};
+        auto read=[&]{guide->Tick();return Measure(*guide,d);};
+        assert(guide->BucketGuide() && !guide->excavator && read() && guide->HasSample());
+        assert(std::abs(guide->gapM.load()+.15)<.001 && guide->downScale==1);
+        axis="boom";Lever(lua,-1);assert(result==-1 && !guide->limitReads);
+        edge.z=209;
+        for (unsigned i=0;i<kTimeoutTicks+2;++i) assert(!read() && !guide->HasSample());
+        assert(guide->coverage==Coverage::None && guide->stopped==Stop::None);
+        edge.z=200;assert(read());
+        edge.z=230;assert(!read());
+        tool.back()=0;second.back()=m;
+        assert(!read() && guide->stopped==Stop::Pose && guide->coverage==Coverage::None);
+        limiter=setting;edge=saved;axis="lift";Clear();
+    }
     {
         auto brake=std::make_shared<Session>(project,Driver::Script,fixtureClock,Mode::Limit,4.f,Boom::Boom,"stick","bucket");
         active.store(brake);

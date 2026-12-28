@@ -23,6 +23,7 @@ MOD_VERSION = _ver.group(1) if _ver else "?"
 
 # Keep bookmarks to the old numbered chapters working on the published site.
 LEGACY_ANCHORS = {
+    "first-steps": "quick-start",
     "1-installation--first-launch": "installation",
     "tools": "design-tools",
     "projects-and-multiplayer": "project-files-and-sharing",
@@ -884,15 +885,16 @@ def build_html(md_text: str) -> str:
     .content {{ padding: 10px 4px; }}
     .cover .spec-strip, .cover-sub {{ display: none; }}
     .cover h1 {{ margin-bottom: 0; }}
+    #command-reference ~ .table-wrap :is(th, td) {{ padding-block: 4px; }}
     #table-of-contents {{ page-break-before: auto; break-before: auto; }}
     #table-of-contents + .table-wrap td:first-child {{ padding-left: 38pt; width: 32%; }}
-    #table-of-contents + .table-wrap td {{ font-size: 10pt; padding: 7px; line-height: 1.4; }}
-    #installation ~ :is(p, ol, ul):not(#first-steps ~ *),
-    #multiplayer ~ :is(p, ol, ul):not(#how-to-examples ~ *) {{
+    #table-of-contents + .table-wrap td {{ font-size: 10pt; padding: 5px 7px; line-height: 1.4; }}
+    #installation ~ :is(p, ol, ul):not(#quick-start ~ *),
+    #multiplayer ~ :is(p, ol, ul):not(#project-files-and-sharing ~ *) {{
       margin-block: 6px; line-height: 1.36;
     }}
-    #installation ~ h3:not(#first-steps ~ *) {{ margin-top: 14px; }}
-    #common-keys, #host-and-client-permissions, #automatic-sync-on-steam, #guest-permissions,
+    #installation ~ h3:not(#quick-start ~ *) {{ margin-top: 14px; }}
+    #host-and-client-permissions, #automatic-sync-on-steam, #guest-permissions,
     #your-first-level-pad, #on-foot-radial-menu,
     #choose-metric-or-standard-units, #when-it-refuses-nothing-is-planted,
     #remaining-work-and-grade-completion, #solo-machine-controls {{ break-before: page; }}
@@ -997,10 +999,11 @@ def build_html(md_text: str) -> str:
           Draw a road and walk the grade. Follow it with your dozer or plant stakes for the crew.
         </p>
         <nav class="guide-links" aria-label="Start here">
-          <a href="#what-you-need">Choose an edition</a>
-          <a href="quick-start.html">Your first road in seven clips</a>
-          <a href="#your-first-level-pad">Your first pad</a>
-          <a href="#guest-experience">Edit as a guest</a>
+          <a href="#installation">Install</a>
+          <a href="quick-start.html">Quick start with GIFs</a>
+          <a href="#keys">Keys</a>
+          <a href="#design-tools">Tools</a>
+          <a href="#how-to-examples">Examples</a>
         </nav>
         <div class="spec-strip">
           <div class="spec-cell"><span>S&amp;D version</span><strong>{MOD_VERSION}</strong></div>
@@ -1110,7 +1113,12 @@ def index_pdf(md_text: str, pdf_path: pathlib.Path, *, number_contents: bool = T
             pdf.set_toc(outline, collapse=1)
 
         cover = pdf[0]
+        # Ignore chapter shortcuts in the introduction above the printed table.
+        contents = destinations.get("table-of-contents")
+        table_top = cover.rect.height - contents["to"][1] if contents and "to" in contents else 0
         for link in cover.get_links() if chapters else ():
+            if link["from"].y0 < table_top:
+                continue
             slug = link.get("nameddest")
             if slug in chapters and link.get("page", -1) >= 0:
                 # First-column print padding leaves a gutter for the section page.

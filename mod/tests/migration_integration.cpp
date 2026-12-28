@@ -700,6 +700,70 @@ static void OrderedWrites() {
           Read(File("newb", "_points.sdpoints")) == drawn && g_atSave == "newb",
           "a draft links to the first save before carrying to a second destination");
 }
+static void ReusedSlot() {
+    const std::string slot = "recycled";
+    const auto target = File(slot, "_points.sdpoints");
+    const auto choice = File(slot, project_draft::SourceSuffix);
+    const auto prior = Read(File("active", "_points.sdpoints"));
+    PutFile(target, prior, false);
+    PutFile(choice, "points\n", false);
+    PutFile(File(slot, "_names.txt"), "names-v1\n0 Retired\n", false);
+    PutFile(File(slot + "_2", "_points.sdpoints"), "neighbour", false);
+    // A deletion in the previous launch, then two new games using the same name.
+    std::string previous = prior;
+    for (int pass = 1; pass <= 2; ++pass) {
+        std::ofstream(W(g_logPath), std::ios::binary | std::ios::app)
+            << "save: deleted test/saves/recycled.save\r\n";
+        Load("");
+        Select(Choice::Points);
+        MapEdit(Add(0, 10 * pass, 12));
+        const auto draft = g_projectDraft;
+        const auto archive = draft.parent_path().parent_path() / "retired" / draft.stem();
+        const auto drawn = independent::Encode(g_editor.project);
+        if (pass == 1) {
+            HANDLE held = CreateFileW(W(choice).c_str(), GENERIC_READ, FILE_SHARE_READ,
+                                      nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+            Check(held != INVALID_HANDLE_VALUE, "hold old choice to block archiving");
+            std::ofstream(W(g_logPath), std::ios::binary | std::ios::app)
+                << "save: wrote test/saves/recycled.save at tick 80\r\n";
+            g_followAt = 0;
+            Check(!FollowSave() && g_atSave.empty() && fs::exists(draft) &&
+                  Read(target) == previous && !fs::exists(archive), "locked companion rolls back and retains draft");
+            if (held != INVALID_HANDLE_VALUE) CloseHandle(held);
+            g_followAt = 0;
+            Check(FollowSave() && g_atSave == slot, "retry same first write once unlocked");
+            SaveAs(slot);
+        } else {
+            std::ofstream(W(g_logPath), std::ios::binary | std::ios::app)
+                << "save: wrote test/saves/recycled.save at tick 90\r\nmain menu\r\n";
+        }
+        Load(slot);
+        const auto backup = archive / "recycled_points.sdpoints";
+        Check(Read(U8(backup.c_str())) == previous && !previous.empty() &&
+              project_draft::WantsPoints(archive / "recycled_design_source.txt") &&
+              Read(File(slot + "_2", "_points.sdpoints")) == "neighbour", "reuse archives exact old slot only");
+        Check(!fs::exists(draft) && g_independent && g_design.Stakes() == 1 &&
+              Read(target) == drawn && independent::Encode(g_editor.project) == drawn, "reload the new project after slot reuse");
+        if (pass == 1) Check(fs::exists(archive / "recycled_names.txt"), "old colour names archived");
+        Event scan{Event::ImportScan}; scan.area = 2;
+        MapEdit(scan);
+        const auto row = std::find(g_impPaths.begin(), g_impPaths.end(), U8(backup.c_str()));
+        Check(row != g_impPaths.end(), "Recovery offers the retired design");
+        if (row != g_impPaths.end()) {
+            Event add{Event::Import}; add.stake = size_t(row - g_impPaths.begin());
+            MapEdit(add);
+            Check(g_impList[add.stake].previewOther > 0 && Read(target) == drawn, "Recovery previews without editing");
+            MapEdit(scan);
+            MapEdit(add);
+            Check(g_impArmedIdx == add.stake && g_design.Stakes() == 1 && Read(target) == drawn,
+                  "Recovery refresh requires a fresh preview");
+            MapEdit(add);
+            Check(g_design.Stakes() > 1 && Read(U8(backup.c_str())) == previous &&
+                  ProjectEdit(Event{Event::Undo}) && g_design.Stakes() == 1, "Recovery adds an undoable copy");
+        }
+        previous = Read(target);
+    }
+}
 static void LeavingCases() {
     // No FollowSave call between the last write and the menu.
     Load("inactive");
@@ -1192,6 +1256,7 @@ int wmain(int argc, wchar_t** argv) {
     DelayedFirstSave();
     OrderedWrites();
     LeavingCases();
+    ReusedSlot();
     PreviewUpgrade();
     RepeatUpgrade();
     DormantConflict();
