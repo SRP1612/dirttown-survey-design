@@ -99,8 +99,8 @@ for kind in ["standalone", "plugin"]:
         assert "S&D F8 excerpt | Standalone |" in log and "map Alt+M" in log
         assert ("S&D F8 excerpt | Plugin |" in log) == (kind == "plugin")
         assert log.count("Loaded 3 controller shortcuts for 2 actions") == 1, log[-1500:]
-        assert log.count("machine switch: unavailable") == (2 if kind == "plugin" else 1)
-        assert "stick edit found" in log and "world depth: unsupported build or hook failure, using see-through" in log
+        assert log.count("machine switch: verified game routines") == (2 if kind == "plugin" else 1)
+        assert "stick edit found" in log and "world depth: hooks installed" in log
 
         # A fresh process rechecks inputs, preserving an identical report and
         # replacing it when a loaded item disappears. Wait on the second report.

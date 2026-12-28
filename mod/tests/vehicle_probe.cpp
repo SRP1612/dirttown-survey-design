@@ -44,12 +44,12 @@ int main() {
         auto it=files.find(Lower(key));
         return it!=files.end() && it->second.size()<65536 ? it->second : string{};
     };
-    auto scanned=vehicle_catalog::Scan(dtg::kPublic.id,dirs,read);
-    std::cout<<"build\t"<<dtg::kPublic.id<<"\n";
+    auto scanned=vehicle_catalog::Scan(dtg::kStaging.id,dirs,read);
+    std::cout<<"build\t"<<dtg::kStaging.id<<"\n";
     for (const auto& id:ids) {
         Model m;
         m.id=id;
-        m.build=dtg::kPublic.id;
+        m.build=dtg::kStaging.id;
         m.attachment="none";
         string def;
         m.revision=vehicle_presets::Resolve(dirs,id,def,read);

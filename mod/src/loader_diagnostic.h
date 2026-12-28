@@ -1,4 +1,4 @@
-// Debug journal only. Read the same public-build fields printed by state.txt.
+// Debug journal only. Read the same staging4 fields printed by state.txt.
 // These are game input channels, not key states, actuator commands or forces.
 #pragma once
 #include "grade_vehicle.h"
@@ -9,24 +9,24 @@ namespace loader_diagnostic {
 inline bool Layout() {
     // The dump loop uses the same index for site.machines and site.inputs.
     // Its loader lookup returns the matching machine from the native loader list.
-    return dtg::g_b==&dtg::kPublic && dtg::g_machShift==0x30 &&
+    return dtg::g_b==&dtg::kStaging && dtg::g_machShift==0x30 &&
         grade_vehicle::MountLayout() && trial::Supported() &&
-        dtg::Is(0x116D945,"498d8760570100") &&
-        dtg::Is(0x116D978,"488b8c24480100004889f2e87863a7004c8b48084989f04889c3") &&
-        dtg::Is(0x116F961,"493bb7605901000f82ee200000") &&
-        dtg::Is(0x1171A5C,"4c69eee40000004d03af58590100488d15efedcc00") &&
-        dtg::Is(0x1171B83,"c4c14a5a450cc5f913442428c4c14a5a4508c5f913442420") &&
-        dtg::Is(0xD0CF73,"488b81d81b01004c8b48084989d34d85c90f849d0100004c8b00") &&
-        dtg::Is(0xD0D133,"498b0cd0c5fe6fca4939cb0f847c010000") &&
-        dtg::Is(0x116E212,"4889da4c89f9e853edb9ff4885c07448c57a1005d649cd00c5ba5980b8130000488d15c11dcd00c53a5980b4130000") &&
-        dtg::Is(0x1E42C00,"e12e6542") && // radians to degrees
-        dtg::Is(0x116EDA3,"440fb683ec050000") &&
-        dtg::Is(0x116EDEE,"c5ca5a83f00500004584c0740b80bbd40c000002410f94c1");
+        dtg::Is(0x111CA86,"498d8770180100") &&
+        dtg::Is(0x111CAB9,"488b8c24480100004889f2e807e4a5004c8b48084989f04889c3") &&
+        dtg::Is(0x111EA9B,"493bb7401a01000f822e260000") &&
+        dtg::Is(0x11210D6,"4c69eee80000004d03af381a0100488d15a534c700") &&
+        dtg::Is(0x112120C,"c4c14a5a450cc5f913442428c4c14a5a4508c5f913442420") &&
+        dtg::Is(0xCA1733,"488b8100e800004c8b48084989d34d85c90f849d0100004c8b00") &&
+        dtg::Is(0xCA18F3,"498b0cd0c5fe6fca4939cb0f847c010000") &&
+        dtg::Is(0x111D351,"4889da4c89f9e874cab7ff4885c07448c57a1005d795c700c5ba5980d8130000488d15b269c700c53a5980d4130000") &&
+        dtg::Is(0x1D96940,"e12e6542") && // radians to degrees
+        dtg::Is(0x111DEE3,"440fb683ec050000") &&
+        dtg::Is(0x111DF2E,"c5ca5a83f00500004584c0740b80bbd40c000002410f94c1");
 }
 inline bool NativeLoader(uintptr_t site,uintptr_t machine) {
     uintptr_t registry=0,list=0;
     uint64_t count=0;
-    if (!dtg::Rd(site+0x11BD8,&registry) || !registry ||
+    if (!dtg::Rd(site+0xE800,&registry) || !registry ||
         !dtg::Rd(registry,&list) || !list || !dtg::Rd(registry+8,&count) || count>4096) return false;
     for (uint64_t i=0;i<count;++i) {
         uintptr_t item=0;
@@ -46,20 +46,20 @@ inline bool Sample(uintptr_t site,uintptr_t machine,const std::string& name,uint
     uintptr_t inputs=0,tool=0;
     uint64_t count=0;
     char attachment[224]{};
-    if (!site || !machine || dtg::g_b!=&dtg::kPublic || !dtg::g_ml || !dtg::g_ml->MachineName ||
-        !Rd(site+0x163B8,&online) || online || !Rd(site+0x15E28,&pending) || pending!=-1 ||
-        !Rd(site+dtg::kPublic.seat,&seat) || seat<0 || dtg::MachineAt(site,seat)!=machine ||
+    if (!site || !machine || dtg::g_b!=&dtg::kStaging || !dtg::g_ml || !dtg::g_ml->MachineName ||
+        !Rd(site+0x121E0,&online) || online || !Rd(site+0x11D48,&pending) || pending!=-1 ||
+        !Rd(site+dtg::kStaging.seat,&seat) || seat<0 || dtg::MachineAt(site,seat)!=machine ||
         grade_vehicle::Vehicle(site)!=machine || !NativeLoader(site,machine) ||
         !grade_vehicle::Mounted(site,machine,tool) || !tool ||
         !dtg::g_ml->MachineName(tool,attachment,sizeof attachment) ||
         std::string_view(attachment)!="large_loader_bucket" ||
-        !Rd(site+0x15958,&inputs) || !inputs || !Rd(site+0x15960,&count) || count>4096 || uint64_t(seat)>=count)
+        !Rd(site+0x11A38,&inputs) || !inputs || !Rd(site+0x11A40,&count) || count>4096 || uint64_t(seat)>=count)
         return false;
-    const auto row=inputs+uintptr_t(seat)*0xE4;
+    const auto row=inputs+uintptr_t(seat)*0xE8;
     float lift=0,tilt=0,arm=0,curl=0,holdY=0;
     trial::Edge e{};
     if (!Rd(row+8,&lift) || !Rd(row+12,&tilt) || !(std::abs(lift)<=1 && std::abs(tilt)<=1) ||
-        !Rd(machine+0x13B4,&arm) || !Rd(machine+0x13B8,&curl) ||
+        !Rd(machine+0x13D4,&arm) || !Rd(machine+0x13D8,&curl) ||
         !Rd(machine+0x5EC,&holding) || holding>1 ||
         // state.txt only consults the engagement byte when holding.
         (holding && (!Rd(machine+0xCD4,&driver) || !Rd(machine+0x5F0,&holdY) || !std::isfinite(holdY))) ||

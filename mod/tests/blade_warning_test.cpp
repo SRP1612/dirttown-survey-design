@@ -107,7 +107,7 @@ static void Geometry() {
 }
 static void DeclaredTravel() {
     calibration::Model model;
-    model.build=dtg::kPublic.id;
+    model.build=dtg::kStaging.id;
     model.revision="test";
     model.attachment="none";
     calibration::Definition(model,R"(
@@ -152,11 +152,11 @@ axes=[
     model.declared["mount.roll"].low.reset();
     assert(!DeclaredRig(model).Valid());
 
-    std::vector<unsigned char> machine(0x2000),definition(0x1100),bodies(0x300);
+    std::vector<unsigned char> machine(0x2000),definition(0x1200),bodies(0x300);
     auto put=[](auto& data,int pos,auto value){ memcpy(data.data()+pos,&value,sizeof value); };
     put(machine,0x1D70,definition.data());
     put(machine,0x1D80,bodies.data());
-    put(definition,0x1064,2);
+    put(definition,0x1144,2);
     for (int b:{0,0x100,0x200}) {
         put(bodies,b+0x20,1.f);
         put(bodies,b+0x34,1.f);
@@ -165,9 +165,9 @@ axes=[
     auto m=uintptr_t(machine.data());
     trial::Edge edge{0,0,0,0,1,0,0,0,7.4f};
     assert(declared.Read(m,edge).measured);
-    definition[0x1068]=1;
+    definition[0x1148]=1;
     assert(!declared.Read(m,edge).measured);
-    definition[0x1068]=0;
+    definition[0x1148]=0;
     edge.dx=-1;
     assert(!declared.Read(m,edge).measured);
     edge.dx=1;

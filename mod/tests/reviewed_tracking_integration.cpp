@@ -34,7 +34,7 @@ static void Nothing() {}
 
 // ---- the fake game: only the bytes and fields the mod reads
 static uint8_t* image;
-static std::vector<uint8_t> site(0x18000), machine(0x2000), definition(0x1100), parts(8 * 0x1D0), bodies(8 * 0x100),
+static std::vector<uint8_t> site(0x18000), machine(0x2000), definition(0x1200), parts(8 * 0x1D0), bodies(8 * 0x100),
     shapes(12 * 0x80);
 static uintptr_t rows[3];
 static void Bytes(size_t at, const char* hex) {
@@ -48,26 +48,26 @@ static void Column(int body, size_t at, float x, float y, float z) {
 static void Game(MLApi& api) {
     image = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x2000000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
     // trial::Supported, MountLayout and the hook sites.
-    Bytes(0xD2B8AA, "41ff9078020000"); Bytes(0xD2BDD9, "ff9078020000"); Bytes(0x11BE86F, "488d8704060000");
-    Bytes(0x11BE88D, "488d8700060000"); Bytes(0x11BE899, "488d87f0050000"); Bytes(0x11BE8AC, "e80fccb6ff");
-    Bytes(0x116E631, "498b97f01b0100"); Bytes(0x116E648, "498b87e81b0100"); Bytes(0x116E68A, "4d8b064939985010000075e7");
-    Bytes(0x1922E10, "488b4118480568060000c3"); Bytes(0x42AA5A, "400fb6d6"); Bytes(0x42EEFC, "0fb65424214889d9");
-    Bytes(0x42EE92, "4889d9"); Bytes(0x42EE02, "4889d9"); Bytes(0x42A9A6, "c5fb104c24384889d9");
-    Bytes(0x191CC60, "5756534883ec304889ce89d74c89c385");
+    Bytes(0xCB3BAA, "41ff9080020000"); Bytes(0xCB40D9, "ff9080020000"); Bytes(0x116D1C8, "488d8604060000");
+    Bytes(0x116D1E8, "488d8600060000"); Bytes(0x116D1F4, "488d86f0050000"); Bytes(0x116D207, "e8a465b4ff");
+    Bytes(0x111D773, "498b9738e60000"); Bytes(0x111D78A, "498b8730e60000"); Bytes(0x111D7CC, "4d8b064939986810000075e7");
+    Bytes(0x18D21D0, "488b4118480568060000c3"); Bytes(0x439DEA, "400fb6d6"); Bytes(0x43E3BC, "0fb65424214889d9");
+    Bytes(0x43E352, "4889d9"); Bytes(0x43E2C2, "4889d9"); Bytes(0x439B96, "c5fb104c24384889d9");
+    Bytes(0x18CC020, "5756534883ec304889ce89d74c89c385");
     // The grade reader: its real first bytes, then a call to Accessor and the matching way out.
-    Bytes(0x1E1F40, "534881ece0000000c5f811b424d0000000"); Bytes(0x1E1F51, "4c8b89701d0000450fb691d0100000");
-    Bytes(0x1E1F60, "48b80000000000000000ffd0c5f810b424d00000004881c4e00000005bc3");
+    Bytes(0x1D36E0, "534881ece0000000c5f811b424d0000000"); Bytes(0x1D36F1, "4c8b89701d0000450fb691b0110000");
+    Bytes(0x1D3700, "48b80000000000000000ffd0c5f810b424d00000004881c4e00000005bc3");
     const auto target = uintptr_t(&Accessor);
-    memcpy(image + 0x1E1F62, &target, sizeof target);
-    Bytes(0x1E1F90, "4180b968100000007466"); Bytes(0x1E2000, "4d638164100000"); Bytes(0x1E2026, "e8d5faffff");
-    Bytes(0x1E1B72, "49c1e2084c0392801d0000"); Bytes(0x1E1C1D, "c4c17d106260c4410057ffc4c17c5a6a20c4c17c5a5a30c4c17c5a5240");
-    Bytes(0x1E1BFA, "4d69c0d00100004c0346204d8b5858498b405049c1e307"); Bytes(0x1E1C40, "c57a106818c57a105014");
-    Bytes(0x1E1C5A, "c578104030");
-    *reinterpret_cast<uintptr_t*>(image + 0x1F3F870 + 0x278) = uintptr_t(image) + 0x1E1F40;
+    memcpy(image + 0x1D3702, &target, sizeof target);
+    Bytes(0x1D3730, "4180b948110000007466"); Bytes(0x1D37A0, "4d638144110000"); Bytes(0x1D37C6, "e8d5faffff");
+    Bytes(0x1D3312, "49c1e2084c0392801d0000"); Bytes(0x1D33BD, "c4c17d106260c4410057ffc4c17c5a6a20c4c17c5a5a30c4c17c5a5240");
+    Bytes(0x1D339A, "4d69c0d00100004c0346204d8b5858498b405049c1e307"); Bytes(0x1D33E0, "c57a106818c57a105014");
+    Bytes(0x1D33FA, "c578104030");
+    *reinterpret_cast<uintptr_t*>(image + 0x1E8E750 + 0x280) = uintptr_t(image) + 0x1D36E0;
 
-    dtg::g_b = &dtg::kPublic; dtg::g_ib = image; dtg::g_ml = &api; ml = &api;
+    dtg::g_b = &dtg::kStaging; dtg::g_ib = image; dtg::g_ml = &api; ml = &api;
     g_site = uintptr_t(site.data()); g_machine = uintptr_t(machine.data());
-    Put(machine, 0, uintptr_t(image) + 0x1F3F870);
+    Put(machine, 0, uintptr_t(image) + 0x1E8E750);
     Put(machine, 0x1D70, uintptr_t(definition.data())); Put(machine, 0x1D80, uintptr_t(bodies.data()));
     Put(definition, 0x20, uintptr_t(parts.data()));
     machine[0xCA4] = 2;
@@ -98,7 +98,7 @@ static void Game(MLApi& api) {
 }
 // The cutting body, level across the road, with the edge at its middle.
 static void Body(int index, float width, double y = 10) {
-    Put(definition, 0x1064, index);
+    Put(definition, 0x1144, index);
     Column(index, 0x20, 0, 0, 1); Column(index, 0x30, 0, 1, 0); Column(index, 0x40, -1, 0, 0);
     const double at[]{50, y + .5, 80};
     Put(bodies, index * 0x100 + 0x60, at);
@@ -173,7 +173,7 @@ end
 enum class Seat { Entered, Absent, WrongBuild, Stale };
 static calibration::Model Reviewed(const vehicle_presets::Grade& g) {
     calibration::Model m;
-    m.build = "8bc760ee0dcf"; m.id = g.id; m.revision = g.revision; m.attachment = "none"; m.fixedWidth = g.width;
+    m.build = "778e4f870e24"; m.id = g.id; m.revision = g.revision; m.attachment = "none"; m.fixedWidth = g.width;
     string rest(g.linkage);
     std::vector<string> links;
     for (size_t at = 0;;) {

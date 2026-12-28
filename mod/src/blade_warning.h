@@ -45,7 +45,7 @@ struct Rig {
 // entered range or blade width by itself cannot establish a physical stop.
 inline Rig DeclaredRig(const calibration::Model& m) {
     if (!m.fixedBlade || m.pinned || m.fixedBucket || !m.ambiguous.empty() ||
-        m.attachment!="none" || m.build!=dtg::kPublic.id ||
+        m.attachment!="none" || m.build!=dtg::kStaging.id ||
         m.revision.empty() || m.revision=="stock" || m.revision=="missing" || m.revision=="ambiguous") return {};
     auto body=[&](const std::string& name,int index) {
         auto it=m.bodies.find(name);

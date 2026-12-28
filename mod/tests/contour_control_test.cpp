@@ -158,11 +158,11 @@ static void StockBucketReplay() {
     using namespace contour;
     std::array<uint8_t,0x1080> carrier{}, bucket{};
     std::array<uintptr_t,90> table{};
-    table[0x268/8]=uintptr_t(&Pose);
-    uintptr_t m=uintptr_t(carrier.data()), tool=uintptr_t(bucket.data()), vt=uintptr_t(table.data()), iface=tool+0x1058;
+    table[0x280/8]=uintptr_t(&Pose);
+    uintptr_t m=uintptr_t(carrier.data()), tool=uintptr_t(bucket.data()), vt=uintptr_t(table.data()), iface=tool+0x1070;
     memcpy(carrier.data(),&vt,sizeof vt);
-    memcpy(carrier.data()+0x1060,&iface,sizeof iface);
-    memcpy(bucket.data()+0x1050,&m,sizeof m);
+    memcpy(carrier.data()+0x1078,&iface,sizeof iface);
+    memcpy(bucket.data()+0x1068,&m,sizeof m);
     carrier[0xCA4]=2;
     auto before=carrier;
     edge={100,11.336,200,0,0,0,1,0,1.397f};
@@ -325,10 +325,10 @@ static void StockBucketReplay() {
     edge.y=11.51;
     edge.width=1.5f; s->Tick(); drive(-1); assert(s->stopped==Stop::Pose && seen.boom==-1);
     edge.width=1.397f;
-    s=arm(); carrier[0x1060]^=1; drive(-1); assert(s->stopped==Stop::Pose && seen.boom==-1);
+    s=arm(); carrier[0x1078]^=1; drive(-1); assert(s->stopped==Stop::Pose && seen.boom==-1);
     carrier=before;
-    s=arm(); bucket[0x1050]^=1; drive(-1); assert(s->stopped==Stop::Pose && seen.boom==-1);
-    bucket[0x1050]^=1;
+    s=arm(); bucket[0x1068]^=1; drive(-1); assert(s->stopped==Stop::Pose && seen.boom==-1);
+    bucket[0x1068]^=1;
     s=arm(); carrier[0xCA4]=0; drive(-1); assert(s->stopped==Stop::Seat && seen.boom==-1);
     carrier=before;
     s=arm(); carrier[0x5BC]=1; drive(-1); assert(s->stopped==Stop::Native && seen.boom==-1);
@@ -361,20 +361,20 @@ static bool D6XEInput(uintptr_t,std::string_view name,double& value) {
 }
 static void D6XEProbeReplay() {
     using namespace contour;
-    std::vector<uintptr_t> site(0x11BF0/8+1),tool(0x1050/8+1);
+    std::vector<uintptr_t> site(0xE638/8+1),tool(0x1068/8+1);
     std::array<uint8_t,0xD00> machine{};
     const auto m=uintptr_t(machine.data());
     uintptr_t mount=uintptr_t(tool.data());
-    site[0x11BE8/8]=uintptr_t(&mount);
+    site[0xE630/8]=uintptr_t(&mount);
     tool.back()=m;
-    auto& count=site[0x11BF0/8];
+    auto& count=site[0xE638/8];
     auto& hold=machine[0x5BC];
     auto& seat=machine[0xCA4];
     uintptr_t lua[4]{},global[210]{},context[9]{},input[2]{};
     uint8_t commands[240]{};
     lua[3]=uintptr_t(global);global[0x668/8]=uintptr_t(context);
     context[0]=uintptr_t(input);context[1]=uintptr_t(commands);context[8]=2;
-    input[0]=uintptr_t(dtg::g_ib)+0x1D4BF98;input[1]=m;
+    input[0]=uintptr_t(dtg::g_ib)+0x1CDA568;input[1]=m;
     const auto clock=fixtureClock;
     auto start=[&](double range=.56) {
         Clear();
@@ -555,13 +555,13 @@ static void TimberRoadReplay() {
 // Stock dozer with S&D tracking and game Hold Grade both on. Offline fixture. The game's
 // refresh, its hold command and the clearing of the flag are simulated here.
 static uintptr_t toggledSite;
-static std::array<uint8_t,0x1D00> shared;
+static std::array<uint8_t,0x1E80> shared;
 static int FakeToggle(uintptr_t site) { toggledSite=site; shared[0x5BC]=!shared[0x5BC]; return 0; }
 static void SharedHoldReplay() {
     using namespace contour;
     shared.fill(0);
     std::array<uintptr_t,90> table{};
-    table[0x268/8]=table[0x278/8]=uintptr_t(&Pose);
+    table[0x268/8]=table[0x280/8]=uintptr_t(&Pose);
     const auto m=uintptr_t(shared.data());
     const auto vt=uintptr_t(table.data());
     memcpy(shared.data(),&vt,sizeof vt);
@@ -578,7 +578,7 @@ static void SharedHoldReplay() {
     // The game's surface, read as a plane through the grading edge.
     auto surface=[&](double y,float gz=0,float offset=0) { put(0x5C0,float(y)); put(0x5D4,gz); put(0x5D8,offset); };
     auto hold=[&](bool v) { shared[0x5BC]=v; };
-    auto levers=[&](float lift,float tilt) { put(0x1CE8,lift); put(0x1CEC,tilt); };
+    auto levers=[&](float lift,float tilt) { put(0x1E08,lift); put(0x1E0C,tilt); };
     auto arm=[&](bool held) {
         blockedHold=0; holdHandover=.15f; hold(held); levers(0,0); edge=on; surface(10);
         s=std::make_shared<Session>(target,Driver::Dozer,GetTickCount64(),Mode::Full,4.f);
@@ -745,13 +745,13 @@ static void SharedHoldReplay() {
     std::vector<uint8_t> site(0x18000);
     const auto base=uintptr_t(site.data());
     uintptr_t rows[]={m};
-    *reinterpret_cast<uintptr_t**>(base+0x15760)=rows;
-    *reinterpret_cast<size_t*>(base+0x15768)=1;
-    *reinterpret_cast<int64_t*>(base+0x15690)=1;
-    *reinterpret_cast<int*>(base+0x15B60)=2;
+    *reinterpret_cast<uintptr_t**>(base+0x11870)=rows;
+    *reinterpret_cast<size_t*>(base+0x11878)=1;
+    *reinterpret_cast<int64_t*>(base+0x117A0)=1;
+    *reinterpret_cast<int*>(base+0x11A88)=2;
     MLApi api{};
-    api.Controlled=[](uintptr_t v) { return dtg::MachineAt(v,*reinterpret_cast<int*>(v+0x15B5C)); };
-    dtg::g_b=&dtg::kPublic; dtg::g_ml=&api;
+    api.Controlled=[](uintptr_t v) { return dtg::MachineAt(v,*reinterpret_cast<int*>(v+0x11A84)); };
+    dtg::g_b=&dtg::kStaging; dtg::g_ml=&api;
     hold(true); blockedHold=m; toggledSite=0;
     assert(!ReleaseBlockedHold(base,nullptr) && blockedHold==m && Holding(m));
     assert(ReleaseBlockedHold(base,FakeToggle) && toggledSite==base && !Holding(m) && !blockedHold);
@@ -773,15 +773,15 @@ int main() {
     using namespace contour;
     std::array<uint8_t,0xD00> vehicle{}, other{};
     std::array<uintptr_t,90> table{};
-    table[0x268/8]=uintptr_t(&Pose);
+    table[0x280/8]=uintptr_t(&Pose);
     auto p=uintptr_t(table.data());
     memcpy(vehicle.data(),&p,sizeof p);
     vehicle[0xCA4]=2;
     const auto m=uintptr_t(vehicle.data());
     // The mounted tool belongs to the exact carrier, even on duplicate machines.
-    std::vector<uintptr_t> site(0x11bf0/8+1),tool(0x1050/8+1),second(tool);
+    std::vector<uintptr_t> site(0xE638/8+1),tool(0x1068/8+1),second(tool);
     uintptr_t list[]{uintptr_t(tool.data()),uintptr_t(second.data())}, matched=42;
-    site[0x11be8/8]=uintptr_t(list);site[0x11bf0/8]=2;
+    site[0xE630/8]=uintptr_t(list);site[0xE638/8]=2;
     auto lookup=[&]{return grade_vehicle::Mounted(uintptr_t(site.data()),m,matched);};
     second.back()=uintptr_t(other.data());
     assert(lookup() && !matched);
@@ -1009,7 +1009,7 @@ int main() {
     uint8_t commands[240]{};
     lua[3]=uintptr_t(global); global[0x668/8]=uintptr_t(context);
     context[0]=uintptr_t(input); context[1]=uintptr_t(commands); context[8]=2;
-    input[0]=uintptr_t(dtg::g_ib)+0x1D4BF98; input[1]=m;
+    input[0]=uintptr_t(dtg::g_ib)+0x1CDA568; input[1]=m;
     engaged=locked=Boolean; error=cross=Number; originalStep=Data;
     // Automatic calibration owns one control only, with no latched output.
     Clear();argument=ArgumentName;lever=Number;

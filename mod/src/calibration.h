@@ -315,7 +315,7 @@ inline bool D6XEFamily(const Model& m) {
     return m.id=="cat_d6xe" || m.id.starts_with("cat_d6xe_");
 }
 inline bool D6XELinkage(const Model& m) {
-    if (m.id!="cat_d6xe" || m.build!="8bc760ee0dcf" || m.revision!="12-7268123333846727397" ||
+    if (m.id!="cat_d6xe" || m.build!="778e4f870e24" || m.revision!="12-7268123333846727397" ||
         m.pinned || !m.fixedBlade || m.attachment!="none" || !(std::abs(m.fixedWidth-4.18f)<=.01f) ||
         !m.ambiguous.empty() || !m.bodies.contains("hull") || !m.bodies.contains("push_frame") ||
         !m.bodies.contains("blade") || !m.joints.contains("lift") || !m.joints.contains("blade_mount")) return false;

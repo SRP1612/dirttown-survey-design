@@ -174,14 +174,14 @@ int main() {
     {
         using contour::Driver;
         using contour::Mode;
-        std::vector<uintptr_t> site(0x11bf0/8+1), carrier(0x1060/8+1), tool(0x1050/8+1);
+        std::vector<uintptr_t> site(0xE638/8+1), carrier(0x1078/8+1), tool(0x1068/8+1);
         uintptr_t attachment=uintptr_t(tool.data());
         g_machine=uintptr_t(carrier.data());
         g_site=uintptr_t(site.data());
-        site[0x11be8/8]=uintptr_t(&attachment);
+        site[0xE630/8]=uintptr_t(&attachment);
         site.back()=1;
         tool.back()=g_machine;
-        carrier.back()=attachment+0x1058;
+        carrier.back()=attachment+0x1070;
         static const char* name="delivered_excavator_bucket";
         api.MachineName=[](uintptr_t,char* out,int n) { return snprintf(out,n,"%s",name); };
         uintptr_t mount=0;
@@ -189,13 +189,13 @@ int main() {
         // Run the same mount check as the calibration panel and Ctrl+T.
         // Only the attachment-list layout is present in this synthetic image.
         std::vector<uint8_t> image(0x116e700);
-        memcpy(image.data()+0x116e631,"\x49\x8b\x97\xf0\x1b\x01\x00",7);
-        memcpy(image.data()+0x116e648,"\x49\x8b\x87\xe8\x1b\x01\x00",7);
-        memcpy(image.data()+0x116e68a,"\x4d\x8b\x06\x49\x39\x98\x50\x10\x00\x00\x75\xe7",12);
+        memcpy(image.data()+0x111D773,"\x49\x8b\x97\x38\xe6\x00\x00",7);
+        memcpy(image.data()+0x111D78A,"\x49\x8b\x87\x30\xe6\x00\x00",7);
+        memcpy(image.data()+0x111D7CC,"\x4d\x8b\x06\x49\x39\x98\x68\x10\x00\x00\x75\xe7",12);
         auto oldImage=dtg::g_ib;
         auto oldBuild=dtg::g_b;
         dtg::g_ib=image.data();
-        dtg::g_b=&dtg::kPublic;
+        dtg::g_b=&dtg::kStaging;
         REQUIRE(grade_vehicle::MountLayout());
         auto& wizard=vehicle_wizard::ui;
         wizard={};
@@ -227,12 +227,12 @@ int main() {
         carrier.back()=0;
         REQUIRE(profile().mode==Mode::Guidance);
         REQUIRE(!vehicle_wizard::CheckMount() && !wizard.tool);
-        carrier.back()=attachment+0x1058;
+        carrier.back()=attachment+0x1070;
         name="delivered_excavator_bucket";
         REQUIRE(!vehicle_wizard::CheckMount() && vehicle_wizard::CheckMount());
         REQUIRE(profile().mode==Mode::Limit);
         uintptr_t duplicate[]={attachment,attachment};
-        site[0x11be8/8]=uintptr_t(duplicate);
+        site[0xE630/8]=uintptr_t(duplicate);
         site.back()=2;
         REQUIRE(profile().mode==Mode::Guidance && !vehicle_wizard::CheckMount() && !wizard.tool);
         site.back()=1;

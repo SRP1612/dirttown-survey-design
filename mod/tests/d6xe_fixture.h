@@ -5,7 +5,7 @@
 inline calibration::Model D6XEFixtureModel() {
     using namespace calibration;
     Model m;
-    m.id="cat_d6xe";m.build="8bc760ee0dcf";m.revision="12-7268123333846727397";m.attachment="none";
+    m.id="cat_d6xe";m.build="778e4f870e24";m.revision="12-7268123333846727397";m.attachment="none";
     Definition(m,R"(
 [scripts]
 step="step.luau"

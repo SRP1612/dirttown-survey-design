@@ -28,7 +28,7 @@ constexpr double kRad=3.14159265358979323846/180;
 // ---- which files qualify
 static calibration::Model Reviewed(const vehicle_presets::Grade& g) {
     calibration::Model m;
-    m.build="8bc760ee0dcf";m.id=g.id;m.revision=g.revision;m.attachment="none";m.fixedWidth=g.width;
+    m.build="778e4f870e24";m.id=g.id;m.revision=g.revision;m.attachment="none";m.fixedWidth=g.width;
     std::string_view rest=g.linkage;
     auto next=[&] {
         const auto cut=rest.find('/');
@@ -93,7 +93,7 @@ static void Matching() {
     loop.joints["a"]={"y","x","hinge"};loop.joints["b"]={"x","y","hinge"};
     assert(Linkage(loop,"x").empty());
     calibration::Model other;
-    other.build="8bc760ee0dcf";other.id="somebody_elses_grader";other.revision="1-2";other.attachment="none";other.fixedWidth=4;
+    other.build="778e4f870e24";other.id="somebody_elses_grader";other.revision="1-2";other.attachment="none";other.fixedWidth=4;
     assert(!MatchGrade(other,4).grade && !MatchGrade(other,4).refusal && !ReviewedPack(other.id));
     // Its blade levers can be switched to the front blade, so letting go cannot be promised.
     other.id="gh_140h_dozer";
@@ -192,22 +192,22 @@ static void LiveMemory(const MLApi& api) {
     auto put=[&](uint32_t at,const char* hex) {
         for (;*hex;hex+=2,++at) {unsigned v=0;sscanf_s(hex,"%2x",&v);image[at]=uint8_t(v);}
     };
-    put(0x1E1F51,"4c8b89701d0000450fb691d0100000");put(0x1E1F90,"4180b968100000007466");
-    put(0x1E2000,"4d638164100000");put(0x1E2026,"e8d5faffff");put(0x1E1B72,"49c1e2084c0392801d0000");
-    put(0x1E1C1D,"c4c17d106260c4410057ffc4c17c5a6a20c4c17c5a5a30c4c17c5a5240");
-    put(0x1E1BFA,"4d69c0d00100004c0346204d8b5858498b405049c1e307");put(0x1E1C40,"c57a106818c57a105014");
-    put(0x1E1C5A,"c578104030");
-    put(0x1E1F40,"ff2500000000");
+    put(0x1D36F1,"4c8b89701d0000450fb691b0110000");put(0x1D3730,"4180b948110000007466");
+    put(0x1D37A0,"4d638144110000");put(0x1D37C6,"e8d5faffff");put(0x1D3312,"49c1e2084c0392801d0000");
+    put(0x1D33BD,"c4c17d106260c4410057ffc4c17c5a6a20c4c17c5a5a30c4c17c5a5240");
+    put(0x1D339A,"4d69c0d00100004c0346204d8b5858498b405049c1e307");put(0x1D33E0,"c57a106818c57a105014");
+    put(0x1D33FA,"c578104030");
+    put(0x1D36E0,"ff2500000000");
     const auto target=uintptr_t(&Accessor);
-    memcpy(image+0x1E1F46,&target,8);
-    const auto accessor=uintptr_t(image)+0x1E1F40;
-    memcpy(image+0x1F3F870+0x278,&accessor,8);
+    memcpy(image+0x1D36E6,&target,8);
+    const auto accessor=uintptr_t(image)+0x1D36E0;
+    memcpy(image+0x1E8E750+0x280,&accessor,8);
 
-    std::vector<uint8_t> machine(0x2000),def(0x1100),parts(5*0x1D0),bodies(5*0x100),shapes(12*0x80);
+    std::vector<uint8_t> machine(0x2000),def(0x1200),parts(5*0x1D0),bodies(5*0x100),shapes(12*0x80);
     auto set=[](std::vector<uint8_t>& to,size_t at,const auto& v){memcpy(to.data()+at,&v,sizeof v);};
-    set(machine,0,uintptr_t(image)+0x1F3F870);
+    set(machine,0,uintptr_t(image)+0x1E8E750);
     set(machine,0x1D70,uintptr_t(def.data()));set(machine,0x1D80,uintptr_t(bodies.data()));
-    set(def,0x20,uintptr_t(parts.data()));set(def,0x1064,int(4));
+    set(def,0x20,uintptr_t(parts.data()));set(def,0x1144,int(4));
     set(parts,4*0x1D0+0x50,uintptr_t(shapes.data()));set(parts,4*0x1D0+0x58,size_t(12));
     const auto boxes=Bowl();
     for (int i=0;i<12;++i) set(shapes,i*0x80,boxes[i]);
@@ -215,7 +215,7 @@ static void LiveMemory(const MLApi& api) {
     auto column=[&](size_t at,Vec v){const float c[]{float(v.x),float(v.y),float(v.z)};set(bodies,4*0x100+at,c);};
     column(0x20,f.across);column(0x30,f.up);column(0x40,f.forward);set(bodies,4*0x100+0x60,f.origin);
 
-    dtg::g_b=&dtg::kPublic;dtg::g_ib=image;dtg::g_ml=&api;
+    dtg::g_b=&dtg::kStaging;dtg::g_ib=image;dtg::g_ml=&api;
     const auto m=uintptr_t(machine.data());
     gameEdge=GameEdge(f,boxes.data(),12,3.16f);
     Edge e{},raw{};
@@ -380,7 +380,7 @@ static bool EdgeNow(uintptr_t,Edge* out) {*out=edge;return true;}
 static void Steps() {
     std::array<uint8_t,0xD00> vehicle{};
     std::array<uintptr_t,90> table{};
-    table[0x268/8]=table[0x278/8]=uintptr_t(&EdgeNow);
+    table[0x268/8]=table[0x280/8]=uintptr_t(&EdgeNow);
     const auto vt=uintptr_t(table.data()), m=uintptr_t(vehicle.data());
     memcpy(vehicle.data(),&vt,sizeof vt);
     vehicle[0xCA4]=2;
@@ -388,7 +388,7 @@ static void Steps() {
     uint8_t commands[240]{};
     lua[3]=uintptr_t(global);global[0x668/8]=uintptr_t(context);
     context[0]=uintptr_t(input);context[1]=uintptr_t(commands);context[8]=2;
-    input[0]=uintptr_t(dtg::g_ib)+0x1D4BF98;input[1]=m;
+    input[0]=uintptr_t(dtg::g_ib)+0x1CDA568;input[1]=m;
     engaged=locked=Boolean;error=cross=Number;originalStep=Data;
     std::shared_ptr<Run> run;
     auto on=[&](Run r) {r.machine=m;r.project=true;run=std::make_shared<Run>(std::move(r));};
@@ -668,7 +668,7 @@ static std::vector<Box> Shapes(string_view text,string_view body) {
 }
 static int Installed(const string& root) {
     const std::vector<string> dirs{root+"/3857045197",root+"/3856439828",root+"/3855889043",root+"/3860672674"};
-    const auto found=vehicle_catalog::Scan("8bc760ee0dcf",dirs,LoadFile);
+    const auto found=vehicle_catalog::Scan("778e4f870e24",dirs,LoadFile);
     unsigned matched=0;
     for (const auto& g:vehicle_presets::grades) {
         const auto draft=found.Match(string(g.id),string(g.revision));

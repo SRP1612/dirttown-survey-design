@@ -5,13 +5,13 @@ static trial::Edge pose;
 static bool ReadEdge(uintptr_t,trial::Edge* edge) { *edge=pose;return true; }
 static int Run() {
     using namespace contour;
-    std::vector<uint8_t> site(0x11c00),machine(0x2100),def(0x1100),bodies(0xd00);
+    std::vector<uint8_t> site(0x11c00),machine(0x2100),def(0x1200),bodies(0xd00);
     std::array<uintptr_t,90> table{};
     auto put=[](auto& buf,size_t offset,auto value){memcpy(buf.data()+offset,&value,sizeof value);};
-    table[0x278/8]=uintptr_t(ReadEdge);
+    table[0x280/8]=uintptr_t(ReadEdge);
     put(machine,0,table.data());
     put(machine,0x1d70,def.data());put(machine,0x1d80,bodies.data());
-    put(def,0x1064,12);put(bodies,0xc28,1.f);
+    put(def,0x1144,12);put(bodies,0xc28,1.f);
     machine[0xca4+dtg::g_machShift]=2;
     pose={100,10.10,200,0,0,0,1,0,4.9f};
     put(bodies,0xc60,100.);put(bodies,0xc68,10.);put(bodies,0xc70,200.);
