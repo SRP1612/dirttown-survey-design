@@ -53,6 +53,7 @@ struct Wizard {
     bool automatic=false, discovered=false, leverOnly=false;
     std::map<string,double> restJoints;
     inspector::Controls bindings;
+    std::optional<inspector::Shared> sharedInput;
     inspector::Observations samples;
     std::map<string,string> results;
     Sweep sweep;
@@ -238,6 +239,12 @@ static grade_profile::Profile SelectedProfile(contour::Driver family,const strin
     return ui.limiter?Limiter(ui.model):standard;
 }
 static bool CheckMount();
+static void RefreshBindings() {
+    ui.bindings=inspector::Overrides(Read(ui.account+"/player/bindings.toml"),ui.model.id,ui.model.revision!="stock");
+    ui.sharedInput.reset();
+    if (auto g=vehicle_presets::MatchGrade(ui.model,ui.width).grade)
+        ui.sharedInput=inspector::SharedInput(ui.model,ui.bindings,g->drive,g->release);
+}
 static void Enter() {
     contour::StopProbe();
     ui={};ui.machine=g_machine;
@@ -284,7 +291,7 @@ static void Enter() {
         else CheckMount();
     }
     ui.eligible=true;
-    ui.bindings=inspector::Overrides(Read(ui.account+"/player/bindings.toml"),m.id,m.revision!="stock");
+    RefreshBindings();
     ml->KeyName(MOD,"calibrate vehicle",ui.binding,sizeof ui.binding);
     if (NeedsPrompt()) ui.promptUntil=GetTickCount64()+12000;
 }
@@ -353,6 +360,22 @@ static void ClearTool() {
     ui.saved={};ui.bladeSeen=false;
     SetTracking(false,grade_profile::Mode::Guidance);
 }
+// A mod's native grade servo never passes through the scripted lever limiter.
+// Recognize the digging bucket for measurements only, never as a stock carrier.
+static bool ServoCarrier() {
+    return ui.model.pinned && ui.detected && ui.detected->file.gradeServo;
+}
+// Keep the instance name for the mount check. A versioned pack tool is never
+// the game's bucket, and this match must never authorize a hydraulic driver.
+static bool ServoBucket(string_view id) {
+    if (!ServoCarrier()) return false;
+    if (id=="excavator_bucket") return true;
+    constexpr string_view prefix="excavator_bucket_";
+    if (!id.starts_with(prefix)) return false;
+    const auto suffix=id.substr(prefix.size());
+    return !suffix.empty() && suffix.size()<=3 && suffix.front()!='0' && suffix!="1" &&
+        suffix.find_first_not_of("0123456789")==suffix.npos;
+}
 static bool StockBucketPair(const string& id) {
     return ui.model.revision=="stock" && ui.model.id=="excavator" && id=="excavator_bucket";
 }
@@ -405,10 +428,11 @@ static bool CheckMount() {
     if (tool) {
         string definition;
         auto version=Resolve(ui.dirs,id,definition);
-        // The game also prefixes its own digging bucket on delivery. ReadMount
-        // verified its live interface. Other delivered tools still need a pack.
+        // Stock braking requires a verified bucket interface. Native servo carriers
+        // expose the edge for manual guidance only. Other delivered tools need a pack.
         if (version=="ambiguous" || version=="missing" ||
-            (version.empty() && string_view(name).starts_with("delivered_") && !StockBucketPair(id))) {
+            (version.empty() && string_view(name).starts_with("delivered_") && !StockBucketPair(id) &&
+                !ServoBucket(id))) {
             ui.notice="Cannot identify this attachment.";return false;
         }
         if (!version.empty()) {

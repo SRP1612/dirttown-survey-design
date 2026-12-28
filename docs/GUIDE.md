@@ -1750,7 +1750,9 @@ After a switch, the chase camera reaches a nearby machine in about 0.3 seconds a
 
 **Workshop graders and scrapers (experimental).** On this public build, both Cat 24M variants (v39) and the GH MG140 (v88 without the front blade) can follow height and cross-slope. The 627F-style v63 and Caterpillar 657 v17 follow height only. S&D checks the exact files and cutting edge. A different revision or the front-blade MG140 gets guidance only. Keep control of the machine and check the mode on the slip.
 
-Start or return within 15 cm of grade, with both grader tips within 30 cm. If the 24M warns that a driving input also controls the blade, that input will release tracking. Check your game bindings. If the blade stops approaching grade, tracking can release. Tilt alone and steady scraper errors within 5 cm do not trigger this stop. Stop and check the load and travel before trying again.
+**Two sticks on the 24M (unreleased).** With tracking off, open **Ctrl+F5**. Check for a shared input before driving. For combined blade control, use left Y for travel, left X for steering, right Y for moldboard height and right X for cross slope. Clear the separate left and right moldboard lifts from both stick slots. An inverted axis still counts as the same input. Reopen the panel after saving the game bindings.
+
+**First pass.** Select an S&D point on a wide, flat pad, turn game Hold Grade off and position the entire cutting edge over the pad. Start or return within 15 cm of grade, with both grader tips within 30 cm. Park, close the panel and press **Ctrl+T**. Check the mode on the slip before moving. Manual blade input releases tracking. If the blade stops approaching grade, tracking can release. Tilt alone and steady scraper errors within 5 cm do not trigger this stop. Stop and check the load and travel before trying again.
 
 Scraper height follows the point along the lip closest to cutting below the local design, even if the other end sits lower in the world. Watch both ends. A nose-down 627F can put a side cutter below the lip. The 657 reference can sit slightly above the shoe when pitched. These limits still need driving checks.
 
@@ -1814,6 +1816,8 @@ For a sampled 2.50 m cut with 0.50 m steps, the five targets are 2.00, 1.50, 1.0
 Keep the planned road selected to arm tracking, even on a joined pad. To work on another road, select it and choose **Rescan selected road** to start over from current ground. After an edit, rescan or choose **Clear plan** to return to normal tracking. Switching design sources or leaving the site clears the plan. The saved design and game stakes stay unchanged.
 
 #### Excavator buckets
+
+**Modded excavators with a built-in grade servo (unreleased).** On machines such as the Liebherr R956, check the mounted standard digging bucket with **Ctrl+F5**. Select an S&D road or pad with game Hold Grade off, centre the whole bucket over the surface, close the panel and press **Ctrl+T**. **BUCKET LIMITER · Inactive** means you must stop the cut yourself. The slip shows the lowest clearance, including the tips. If a tip leaves the design, the reading disappears until the whole edge returns. A mount change ends this guidance. Recheck the bucket before restarting.
 
 Choose **Hard**, **Soft** or **Off** in **Settings > Tracking & Bucket Limiter**. In the cab, **Alt+T** switches between Off and your last braking mode and **Alt+F5** cycles all three. Neither key arms or disarms tracking. With game Hold Grade off, select an S&D road or pad and press **Ctrl+T** once. Check the slip. **GUIDE** means you control the tool manually with no braking. **READY** means the bucket control is armed. Press **Ctrl+T** again to disarm.
 

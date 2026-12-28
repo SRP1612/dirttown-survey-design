@@ -1167,6 +1167,36 @@ int main() {
     // operator, then blend in once per machine step over the new cut.
     auto project=std::make_shared<trial::Run>(*target);
     project->project=true; project->tipAllowance=0;
+    // A native servo supplies measurements only. Ignore Hard even over a partial cut.
+    {
+        auto padRun=std::make_shared<trial::Run>(*project);
+        padRun->site=uintptr_t(site.data());
+        stake::Feature pad;
+        pad.pad=true; pad.area=5; pad.elementId=7;
+        pad.pts={{90,190,10},{110,190,10},{110,210,10},{90,210,10}};
+        stake::ShapePad(pad);
+        padRun->directPad=std::make_shared<trial::PadSurface>(0,pad);
+        site.back()=2;tool.back()=m;second.back()=0;
+        auto guide=std::make_shared<Session>(padRun,Driver::Guidance,fixtureClock,Mode::Guidance,
+                                            4.f,Boom::None,nullptr,nullptr,list[0]);
+        active.store(guide);
+        const auto saved=edge;
+        const auto setting=limiter.exchange(Limiter::Hard);
+        edge={100,10.05,200,0,0,.1f,.9949874f,0,4};
+        Demand d{};
+        auto read=[&]{guide->Tick();return Measure(*guide,d);};
+        assert(guide->BucketGuide() && !guide->excavator && read() && guide->HasSample());
+        assert(std::abs(guide->gapM.load()+.15)<.001 && guide->downScale==1);
+        axis="boom";Lever(lua,-1);assert(result==-1 && !guide->limitReads);
+        edge.z=209;
+        for (unsigned i=0;i<kTimeoutTicks+2;++i) assert(!read() && !guide->HasSample());
+        assert(guide->coverage==Coverage::None && guide->stopped==Stop::None);
+        edge.z=200;assert(read());
+        edge.z=230;assert(!read());
+        tool.back()=0;second.back()=m;
+        assert(!read() && guide->stopped==Stop::Pose && guide->coverage==Coverage::None);
+        limiter=setting;edge=saved;axis="lift";Clear();
+    }
     {
         auto brake=std::make_shared<Session>(project,Driver::Script,fixtureClock,Mode::Limit,4.f,Boom::Boom,"stick","bucket");
         active.store(brake);

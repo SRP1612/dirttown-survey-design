@@ -157,6 +157,7 @@ struct CutFace {
     double width=0,height=0,thickness=0;
 };
 struct FileData {
+    bool gradeServo=false;
     bool hooks=false,seat=false;
     string edgeBody;
     double edgeWidth=0;
@@ -175,6 +176,7 @@ inline void Definition(Model& model,string_view text,FileData* file=nullptr) {
     auto spec=grade_profile::Definition(text);
     auto edge=spec.edge;
     model.pinned=edge=="\"pinned\"";
+    if (file) file->gradeServo=spec.servo;
     if (edge.starts_with("{") && edge.ends_with("}")) {
         auto fields=InlineFields(edge.substr(1,edge.size()-2));
         if (file) {

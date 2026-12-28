@@ -157,6 +157,9 @@ struct Session {
     const Boom boom;
     const bool excavator;
     const uintptr_t mountedTool;
+    bool BucketGuide() const {
+        return driver==Driver::Guidance && mode==Mode::Guidance && mountedTool && run->project;
+    }
     vehicle_response::Controller direct;
     std::string directKey;
     int directSign=1;
@@ -269,7 +272,7 @@ struct Session {
         if (const auto deadline = coverageDeadlineMs.load(); deadline && GetTickCount64() >= deadline)
             Cancel(Stop::GraceExpired);
         const auto count=driver == Driver::Script && mode!=Mode::Limit ? liftReads.load() : updates.load();
-        if ((excavator && waitingTick==completed) || (coverageDeadlineMs && observedBladeTick==completed) || observed!=count) {
+        if (((excavator || BucketGuide()) && waitingTick==completed) || (coverageDeadlineMs && observedBladeTick==completed) || observed!=count) {
             observed=count; idleTicks=0;
         }
         else if (++idleTicks>=kTimeoutTicks) Cancel(Stop::Timeout);
@@ -278,7 +281,8 @@ struct Session {
         const auto deadline = coverageDeadlineMs.load(), now = GetTickCount64();
         return blade != Blade::Game && deadline > now && stopped == Stop::None ? (deadline - now) / 1000. : 0.;
     }
-    bool HasSample() const { return updates && !coverageDeadlineMs && !tipMisses && stopped==Stop::None && (!excavator || bucket==Bucket::Tracking); }
+    bool HasSample() const { return updates && !coverageDeadlineMs && !tipMisses && stopped==Stop::None &&
+        (!excavator || bucket==Bucket::Tracking) && (!BucketGuide() || coverage==Coverage::Full); }
     void Cancel(Stop why) {
         auto expected = Stop::None;
         stopped.compare_exchange_strong(expected,why);
@@ -470,9 +474,10 @@ inline bool Matches(const Session& s, uintptr_t m, Driver d) {
 }
 inline bool Available(Session& s) {
     const auto m = s.run->machine;
-    if (s.driver==Driver::Script && (s.mountedTool || !s.directKey.empty())) {
+    if (s.BucketGuide() || (s.driver==Driver::Script && (s.mountedTool || !s.directKey.empty()))) {
         uintptr_t actual=0;
         if (!grade_vehicle::Mounted(s.run->site,m,actual) || actual!=s.mountedTool) {
+            if (s.BucketGuide()) s.coverage=Coverage::None;
             s.Cancel(Stop::Pose);return false;
         }
     }
@@ -512,7 +517,7 @@ inline Coverage ReadBucket(Session& s) {
         double y=0;
         // Hard still protects the portion on the design. Never command
         // automatic tracking on incomplete coverage or invent tip heights.
-        if (s.directKey.empty() && limiter==Limiter::Hard && trial::Target(*s.run,edge.x,edge.z,&y)) {
+        if (!s.BucketGuide() && s.directKey.empty() && limiter==Limiter::Hard && trial::Target(*s.run,edge.x,edge.z,&y)) {
             coverage=Coverage::Partial;
             err.centre=float(edge.y-y);
             auto tip=[&](double arm) {
@@ -535,7 +540,7 @@ inline Coverage ReadBucket(Session& s) {
     const double crown=trial::CrownGap(*s.run,edge), gap=std::min(Clearance(err),crown);
     const bool consecutive=s.checkedTick && s.checkedTick+1==tick && s.coverage==coverage;
     s.closing=consecutive ? s.clearance-gap : 0;
-    const auto setting=limiter.load();
+    const auto setting=s.BucketGuide()?Limiter::Off:limiter.load();
     const bool hard=setting==Limiter::Hard;
     const double stop=hard ? .04 : .01;
     const double start=hard ? .50 : .25;
@@ -552,6 +557,12 @@ inline bool Measure(Session& s, Demand& cmd) {
     trial::Edge edge{};
     trial::Errors err{};
     trial::CrownLine line;
+    if (s.BucketGuide()) {
+        // Check the actual mount even during a swing outside the design.
+        if (!Available(s) || ReadBucket(s)!=Coverage::Full) return false;
+        s.lift=float(-s.clearance); s.last=now; ++s.updates;
+        return true;
+    }
     if (s.excavator) {
         if (ReadBucket(s)!=Coverage::Full || !Available(s)) return false;
         err=s.sampledErrors;

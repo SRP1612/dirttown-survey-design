@@ -278,6 +278,7 @@ static void Frame(bool gui,bool escape) {
         if (ui.sweep.Running()) return AbortSweep("Stopped. Existing ranges unchanged.");
         if (ui.slot>=0) {ui.slot=-1;ui.notice="Recording paused.";return;}
         if (ui.open) {ui.Close();return;}
+        RefreshBindings();
         ui.open=true;ui.review=vehicle_registration::Measured(ui.model);ui.promptUntil=0;
     }
     bool prompt=!inspector::panel.machine && !ui.open && ui.eligible && GetTickCount64()<ui.promptUntil;
@@ -377,6 +378,11 @@ static void Frame(bool gui,bool escape) {
                     Instruction("Declared width    %.3f m",tool->Width());
             }
             Instruction("Standard tracking    %s",vehicle_registration::Support(ui.width>0,ui.mode,ui.guidance,ui.limiter));
+            if (ui.sharedInput) {
+                const auto& clash=*ui.sharedInput;
+                l10n::ShowLine(l10n::GradeBindingConflict,{clash.input,clash.drive,clash.release},true);
+            }
+            if (ServoCarrier()) l10n::ShowLine(l10n::ServoBucketGuide,{},true);
             if (ui.width && !ui.automatic && !ui.guidance && !ui.limiter)
                 Instruction("Standard grade control unavailable (%s).",ui.reason.c_str());
             if (m.fixedBucket) Instruction("Fixed bucket    No attachment check needed.");

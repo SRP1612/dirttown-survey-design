@@ -1,6 +1,7 @@
 // Runs the mod's own start, setup and sweep code for the reviewed graders and scrapers on a fake seat.
 // No game or loader process. Vehicle files are invented unless --installed names the real folder (read only).
 //   reviewed_tracking_integration [--installed <workshop-mods folder>]
+//   --field <folder> runs the flat pad with those packs plus the R9800 and R956.
 #include <windows.h>
 #define SD_PANEL_FIXTURE
 static ULONGLONG fixtureClock = 100000;
@@ -34,13 +35,16 @@ static void Nothing() {}
 
 // ---- the fake game: only the bytes and fields the mod reads
 static uint8_t* image;
-static std::vector<uint8_t> site(0x18000), machine(0x2000), definition(0x1100), parts(8 * 0x1D0), bodies(8 * 0x100),
+static std::vector<uint8_t> site(0x18000), machine(0x2000), definition(0x1100), parts(8 * 0x1D0), bodies(128 * 0x100),
     shapes(12 * 0x80);
 static uintptr_t rows[3];
 static void Bytes(size_t at, const char* hex) {
     for (; *hex; hex += 2) image[at++] = uint8_t(strtoul(string(hex, 2).c_str(), nullptr, 16));
 }
-template <class T> static void Put(std::vector<uint8_t>& to, size_t at, const T& v) { memcpy(to.data() + at, &v, sizeof v); }
+template <class T> static void Put(std::vector<uint8_t>& to, size_t at, const T& v) {
+    if (at > to.size() || sizeof v > to.size()-at) throw std::out_of_range("mock vehicle field");
+    memcpy(to.data() + at, &v, sizeof v);
+}
 static void Column(int body, size_t at, float x, float y, float z) {
     const float c[]{x, y, z};
     Put(bodies, body * 0x100 + at, c);
@@ -79,9 +83,9 @@ static void Game(MLApi& api) {
     api.Controlled = [](uintptr_t s) { return dtg::MachineAt(s, *reinterpret_cast<int*>(s + dtg::g_b->seat)); };
     api.Session = [](int*) { return 0; };
     api.PlayerPos = [](uintptr_t, double* p) { p[0] = p[1] = p[2] = 0; return 1; };
-    api.MachineName = [](uintptr_t, char* out, int n) {
+    api.MachineName = [](uintptr_t item, char* out, int n) {
         if (nameFails) return 0;
-        strcpy_s(out, size_t(n), vehicle.c_str());
+        strcpy_s(out, size_t(n), item==g_machine ? vehicle.c_str() : "delivered_excavator_bucket");
         return 1;
     };
     api.Setting = [](const char*, const char* key, char* out, int n) {
@@ -385,6 +389,18 @@ static void InstalledStarts(const string& mods) {
         }
         CheckTracking();
         CHECK(ui.automatic && ui.mode == g.mode);
+        if (g.id=="cat24m" && project) {
+            ui.account=root.string();
+            const auto path=root/"player"/"bindings.toml";
+            const string drive="[mod.cat24m.pedal]\nstick = '-left y'\n";
+            Write(path,drive);
+            RefreshBindings();
+            CHECK(ui.sharedInput && ui.sharedInput->release=="blade_left");
+            Write(path,drive+"[mod.cat24m.blade_left]\nstick = ''\n[mod.cat24m.blade_right]\nstick = ''\n"
+                             "[mod.cat24m.blade_height]\nstick = 'right y'\n[mod.cat24m.slope]\nstick = 'right x'\n");
+            RefreshBindings();
+            CHECK(!ui.sharedInput);
+        }
         auto s = Start(project);
         CHECK(s);
         if (!s) { printf("  %s\n", lastLog.c_str()); continue; }
@@ -393,6 +409,8 @@ static void InstalledStarts(const string& mods) {
         if (!project) continue;
         contour::Demand demand;
         CHECK(contour::Measure(*s, demand) && s->stopped == contour::Stop::None);
+        CHECK(!g_design.f.front().pad || (s->run->directPad && !s->run->tipAllowance &&
+              std::abs(demand.lift+.02)<.002 && std::abs(demand.tilt)<.001));
         if (!lip) continue;
         nameFails = true;           // the raw heel comes through on the very next reading
         CHECK(!contour::Measure(*s, demand) && s->stopped == contour::Stop::Pose);
@@ -406,6 +424,64 @@ static void InstalledStarts(const string& mods) {
         CHECK(s && !contour::Measure(*s, demand) && s->stopped == contour::Stop::Pose);
     }
     contour::Clear(); g_follow = false;
+}
+
+// Optional field set. Only copy definitions and scripts to the fake account, never run them.
+static void BucketStarts(const fs::path& mods) {
+    using namespace vehicle_wizard;
+    const auto pack=root/"mods"/"pack";
+    auto load=[&](const char* dir,const char* id,const char* script,float width) {
+        scenario=id;
+        for (auto file:{string("mod.toml"),string(id)+".toml",string(script)})
+            Write(pack/file,ReadDefinition((mods/dir/file).string()));
+        Reset({id,width});
+        CHECK(ui.eligible && ui.model.id==id);
+    };
+    load("3856288700","r9800_hd_standard","r9800_step.luau",4.9f);
+    const int body=vehicle_presets::CuttingBody(ui.model);
+    CHECK(body>=0 && ui.leverOnly && vehicle_presets::BoomAxis(ui.model,4.9f));
+    if (body>=0) {
+        Body(body,4.9f,10.10);
+        vehicle_response::Test test;
+        double y=12;
+        test.Begin(fixtureClock,y);
+        for (int i=0;i<70 && test.phase!=test.Done;++i) {
+            fixtureClock+=50;
+            y+=test.Direction()*.015;
+            test.Sample(fixtureClock,y);
+        }
+        CHECK(test.phase==test.Done && test.result.Valid());
+        ui.response=test.result; ui.height=true;
+        auto s=Start(true);
+        CHECK(s && s->directKey=="boom" && s->run->directPad);
+        if (s) {
+            double demand=0;
+            for (unsigned i=0;i<contour::kSettleSteps;++i) {
+                s->Tick(); demand=contour::DirectLever(*s,"boom",0);
+            }
+            CHECK(demand<0 && demand>=-vehicle_response::testInput);
+            CHECK(contour::DirectLever(*s,"stick",.5)==.5 && s->stopped==contour::Stop::Manual);
+        } else printf("  %s\n",lastLog.c_str());
+    }
+    std::vector<uint8_t> tool(0x1100);
+    uintptr_t item=uintptr_t(tool.data());
+    Put(site,0x11BE8,uintptr_t(&item)); Put(site,0x11BF0,size_t(1)); Put(tool,0x1050,g_machine);
+    load("3856661761","liebherr_r956","liebherr_r956.luau",1.397f);
+    CHECK(ServoCarrier() && ui.tool==item && ui.model.attachment=="excavator_bucket");
+    CHECK(ServoBucket("excavator_bucket_2") && !ServoBucket("excavator_bucket_2@1-123") &&
+          !ServoBucket("excavator_bucket_02") && !ServoBucket("excavator_bucket_1") &&
+          !ServoBucket("excavator_bucket_") && !ServoBucket("excavator_bucket_rock"));
+    auto s=Start(true);
+    CHECK(s && s->BucketGuide() && !hooks && !s->excavator);
+    if (s) {
+        CheckSeatTick(g_site);
+        CHECK(s->HasSample() && std::abs(s->gapM.load())<.001);
+        Put(tool,0x1050,uintptr_t(0));
+        CheckSeatTick(g_site);
+        CHECK(s->stopped==contour::Stop::Pose);
+    } else printf("  %s\n",lastLog.c_str());
+    contour::Clear();g_follow=false;
+    Put(site,0x11BE8,uintptr_t(0));Put(site,0x11BF0,size_t(0));
 }
 
 int main(int argc, char** argv) {
@@ -430,11 +506,21 @@ int main(int argc, char** argv) {
     Sweeps();
     const bool installed = argc == 3 && string(argv[1]) == "--installed";
     if (installed) InstalledStarts(argv[2]);
+    const bool field = argc == 3 && string(argv[1]) == "--field";
+    if (field) {
+        stake::Feature pad;
+        pad.pad=true; pad.elementId=43;
+        pad.pts={{40,70,10,1},{60,70,10,2},{60,90,10,3},{40,90,10,4}};
+        stake::ShapePad(pad); g_design.f={pad};
+        InstalledStarts(argv[2]);
+        BucketStarts(argv[2]);
+    }
     DestroyWindow(fixtureFocus);
     ImGui::DestroyContext(context);
     std::error_code ignored;
     fs::remove_all(root, ignored);
     if (failures) { printf("%d checks failed\n", failures); return 1; }
+    if (field) puts("PASS simulated 20 m pad, five graded vehicles, R9800 response and R956 bucket guidance");
     printf("PASS reviewed tracking: generic scripts stay guidance, sweep ends proven until recorded%s (simulated)\n",
            installed ? ", installed files start and the 627F heel is refused" : "");
 }

@@ -1721,6 +1721,14 @@ static void ToggleFollow() {
         profile={grade_profile::Mode::Guidance,"bucket limiter requires an S&D project",edge.width};
     if (vehicle_wizard::ui.machine==g_machine && vehicle_wizard::ui.guidance)
         profile={grade_profile::Mode::Guidance,"guidance chosen for this seat",edge.width};
+    // A pinned native servo can supply an edge, but never a scripted braking input.
+    const bool bucketGuide=project && profile.mode==contour::Mode::Guidance &&
+        wizard.machine==g_machine && wizard.name==name && wizard.eligible && wizard.tool &&
+        vehicle_wizard::ServoBucket(wizard.model.attachment);
+    if (bucketGuide && !vehicle_wizard::CurrentSetup()) {
+        Say("Attachment changed or unavailable. Check the mount before starting tracking.");return;
+    }
+    if (profile.mode==contour::Mode::Guidance) mounted=bucketGuide?wizard.tool:0;
     const auto loaderMode=project && family==contour::Driver::Guidance && wizard.machine==g_machine &&
         wizard.eligible && !wizard.guidance && wizard.name==name && wizard.model.id=="large_loader" &&
         wizard.model.revision=="stock" ? loader_height::Requested(recorder::debug.Enabled()) : loader_height::Test::Off;
@@ -1762,7 +1770,7 @@ static void ToggleFollow() {
             name.c_str(),contour::DriverName(family),edge.width,grade_profile::Label(profile.mode),profile.reason);
     const auto boom = project ? profile.excavator : grade_profile::Boom::None;
     const bool swing = boom != grade_profile::Boom::None;
-    if (project && !project->directPad && !swing && !loaderTest) project->tipAllowance = contour::BladeTipAllowance(edge.width);
+    if (project && !project->directPad && !swing && !loaderTest && !bucketGuide) project->tipAllowance = contour::BladeTipAllowance(edge.width);
     if (!swing && !trial::Sample(*target,edge,0,&errors)) {
         double centre;
         const bool centreIn = trial::Target(*target,edge.x,edge.z,&centre);
@@ -1832,21 +1840,22 @@ static void ToggleFollow() {
             "Bucket guidance on. The limiter is Off, so nothing brakes near grade." :
         profile.mode==contour::Mode::Limit ? "Bucket limiter armed. Dig manually. Lift and swing remain free." :
         swing ? "Excavator armed. Lower over the design and release the boom near grade." :
-        profile.mode == contour::Mode::Guidance && calibration::ClassId(name)=="excavator" ?
+        profile.mode == contour::Mode::Guidance && (bucketGuide || calibration::ClassId(name)=="excavator") ?
             "Manual guidance only. Bucket limiter inactive." :
         reviewedPack ? "S&D guidance only: %s. Move the tool manually." :
         profile.mode == contour::Mode::Guidance ? "S&D guidance only. Move the tool manually." :
         profile.checks.lowestPoint ? "S&D height armed. The lowest point of the lip follows grade. You steer and work the rest." :
         profile.mode == contour::Mode::Elevation ? "S&D elevation armed. Control tilt manually." :
         "S&D lift and tilt armed. Manual override releases tracking.",profile.reason);
-    if (reviewed)
-        if (const auto match=vehicle_presets::MatchGrade(wizard.model,edge.width); match.grade)
-            if (const auto shared=inspector::SharedInput(wizard.model,wizard.bindings,match.grade->drive,match.grade->release)) {
-                ml->Log(MOD,"S&D shared input: machine=%s %s and %s both use %s",name.c_str(),shared->drive.c_str(),
-                    shared->release.c_str(),shared->input.c_str());
-                Say("S&D armed. %s drives and also moves the blade, so using it turns tracking off. Check the game bindings.",
-                    shared->input.c_str());
-            }
+    if (reviewed) {
+        vehicle_wizard::RefreshBindings();
+        if (const auto& shared=wizard.sharedInput) {
+            ml->Log(MOD,"S&D shared input: machine=%s %s and %s both use %s",name.c_str(),shared->drive.c_str(),
+                shared->release.c_str(),shared->input.c_str());
+            Say("S&D armed. %s drives and also moves the blade, so using it turns tracking off. Check the game bindings.",
+                shared->input.c_str());
+        }
+    }
 }
 
 // the selected stake, in stake::Design::At order; kNoStake: none (a new site starts with none). Being past the end,
@@ -11156,6 +11165,10 @@ static void CapturePlaytest() {
             .Add("recovered", s->recovered.load());
         AddBladeOwner(tracking,*s);
         if (s->driver==contour::Driver::Loader) loader_height::Record(tracking,*s);
+        if (s->BucketGuide()) {
+            tracking.Add("bucket_guidance",true).Add("braking",false);
+            if (s->HasSample()) tracking.Add("lowest_clearance_m",s->gapM.load());
+        }
         if (s->excavator) {
             tracking.Add("bucket_state",s->Status()).Add("limited_steps",s->limitReads.load())
                 .Add("limiter",contour::LimiterName()).Add("stick_limited_steps",s->stickLimited.load())
@@ -12734,6 +12747,8 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                 const auto tip = Compose(ImGui::GetFont(), [&](Sentence& tr) {
                     const auto action = fk.empty() ? tr(UiTrackClick) : tr(UiTrackShortcut, {fk});
                     if (!solo) return tr(UiCoopSDTrackingIsSoloOnly);
+                    if (tracking && tracking->BucketGuide())
+                        return tr(ServoBucketGuide) + "\n" + tr(UiTrackDisarm, {action});
                     if (tracking && tracking->mode == contour::Mode::Limit)
                         return tr(contour::limiter==contour::Limiter::Off ? UiTrackLimiterOffTip : UiTrackLimitTip) + "\n" + tr(UiTrackDisarm, {action});
                     if (tracking && !tracking->directKey.empty())
@@ -12797,11 +12812,12 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                 vehicle_wizard::ui.machine == g_machine && vehicle_wizard::ui.model.id == "excavator" &&
                 vehicle_wizard::ui.model.revision == "stock")
                 statusRow("BUCKET LIMITER","Inactive");
-            if (tracking && tracking->excavator) {
+            if (tracking && (tracking->excavator || tracking->BucketGuide())) {
                 const auto coverage=tracking->coverage.load();
                 const auto state=tracking->bucket.load();
                 const double gap=tracking->gapM.load();
-                if (!tracking->directKey.empty()) statusRow("BOOM","Tested height");
+                if (tracking->BucketGuide()) statusRow("BUCKET LIMITER","Inactive");
+                else if (!tracking->directKey.empty()) statusRow("BOOM","Tested height");
                 else statusRow("LIMITER",contour::limiter==contour::Limiter::Off ? "OFF" :
                     contour::limiter==contour::Limiter::Soft ? "SOFT" : "HARD");
                 if (coverage!=contour::Coverage::None) {
@@ -12812,6 +12828,7 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                 }
                 if (coverage==contour::Coverage::Partial) SlipNote("Tip out. Centre the bucket.");
                 else if (coverage==contour::Coverage::None) SlipNote("Move both tips over the design.");
+                else if (tracking->BucketGuide()) SlipNote(gap<-.005 ? "Below grade. Raise boom." : "Dig manually. Braking is off.");
                 else if (tracking->mode==contour::Mode::Limit)
                     SlipNote(gap<-.005 ? "Below grade. Raise boom." :
                         contour::limiter==contour::Limiter::Off ? "Dig manually. Braking is off." : "Dig manually. Braking armed.");
