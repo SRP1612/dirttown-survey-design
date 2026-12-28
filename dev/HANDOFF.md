@@ -1,18 +1,18 @@
 # Survey and Design handoff · 27 December 2026
 
-## Current owner betas: B033.29 and B033.30
+## Current owner betas: B033.31 to B033.33
 
 | Game branch | Beta | Source | State |
 | --- | --- | --- | --- |
-| public 27535554 | `B033.29-b19d8790-7097b02f41d6` | `main` | Complete installed for the owner |
-| staging4 27634278 | `B033.30-2fb579b6-13ff8ba67879` | `staging` | Packaged, not installed |
-| staging5 27700264 | none | `staging5` | Port source only. S&D refuses to start |
+| public 27535554 | `B033.31-9b3ed34e-e224fd1df571` | `main` | Complete installed for the owner |
+| staging4 27634278 | `B033.32-61e219ba-d616ff75bbf7` | `staging` | Packaged, not installed |
+| staging5 27700264 | `B033.33-80fd95f6-a62e2c965c9e` | `staging5` | Packaged, not installed |
 
-Both betas passed the full `release.bat beta` gate offline. No live checks yet. The staging4 gate ran with Steam on public by setting `SD_GAME_EXE` to a saved staging4 executable.
+All three passed the full `release.bat beta` gate offline and include Mod Loader 4.1.7. No live checks yet. The preview gates ran with Steam on public by setting `SD_GAME_EXE` to a saved executable for that build.
 
 - **Next on public:** short solo route on a copied save. Check Ctrl+End, a scanned design vehicle and its R min, a crowned road bake with Undo, then tracking.
-- **Next on staging4:** slip, map, a short road and Undo. Machine switching, tracking, calibration, zero-stake driving and group ownership stay off there.
-- **Next on staging5:** verify the stake, camera and session layouts, starting with a read-only display. Do not merge `staging5` until then.
+- **Next on staging4 and staging5:** slip, map, a short road and Undo. Machine switching, tracking, calibration, zero-stake driving and group ownership stay off there.
+- **staging5 port:** restarted from `staging` with offsets matched function by function against the staging4 code. The earlier inactive port stays in branch history at `8f9639a`.
 - The map renders last differed from the approved pictures in 6 of 12 views on this source and need a look before release.
 
 ## Pad tracking and action bindings (1.3.1.0, unreleased)

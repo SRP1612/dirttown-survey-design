@@ -28,21 +28,21 @@ int main() {
     assert(lh::Requested(false)==lh::Test::Off && lh::Requested(true)==lh::Test::Parked);
     SetEnvironmentVariableA("SD_LOADER_HEIGHT_TEST","follow-v1");
     assert(lh::Requested(false)==lh::Test::Off && lh::Requested(true)==lh::Test::Follow);
-    dtg::g_b=&dtg::kPublic; dtg::g_machShift=0x30;
+    dtg::g_b=&dtg::kStaging; dtg::g_machShift=0x30;
     assert(!lh::Layout() && lh::Install(nullptr,"test")==Driver::None);
-    std::vector<uint8_t> site(0x16400),arm(0x1600),bucket(0x1060),inputs(2*0xe4);
+    std::vector<uint8_t> site(0x16400),arm(0x1600),bucket(0x1080),inputs(2*0xE8);
     uintptr_t table[90]{};
-    table[0x278/8]=uintptr_t(&Pose);
+    table[0x280/8]=uintptr_t(&Pose);
     const auto m=uintptr_t(arm.data()),tool=uintptr_t(bucket.data());
     uintptr_t machines[]={tool,m};
     auto put=[](auto& buf,size_t offset,auto value){memcpy(buf.data()+offset,&value,sizeof value);};
     put(arm,0,uintptr_t(table)); arm[0xcd4]=2;
-    put(site,0x15760,uintptr_t(machines));put(site,0x15768,uint64_t(2));
-    put(site,0x15958,uintptr_t(inputs.data()));put(site,0x15960,uint64_t(2));
+    put(site,0x11820,uintptr_t(machines));put(site,0x11828,uint64_t(2));
+    put(site,0x11A00,uintptr_t(inputs.data()));put(site,0x11A08,uint64_t(2));
     put(inputs,0,1.f); // other seat
-    put(site,0x15b5c,1);put(site,0x15b60,2);put(site,0x15e28,-1);
-    put(site,0x11be8,uintptr_t(&tool));put(site,0x11bf0,uint64_t(1));
-    put(bucket,0x1050,m);
+    put(site,0x11A4C,1);put(site,0x11A50,2);put(site,0x11D28,-1);
+    put(site,0xE5D8,uintptr_t(&tool));put(site,0xE5E0,uint64_t(1));
+    put(bucket,0x1060,m);
     const auto pristine=arm;
     edge={100,10.06,200,0,0,0,1,0,2.7198f};
     auto road=trial::Surface(trial::Alignment(trial::Road(edge,90,10)));
@@ -87,7 +87,7 @@ int main() {
     assert(step(.01f)==.01f && s->stopped==Stop::Manual && step()==0);
     powered();assert(!step(0,-.5f) && s->stopped==Stop::Manual && !step());
     powered();assert(!step(0,0,.5f) && s->stopped==Stop::Manual);
-    for (auto offset:{0xe4,0xe8}) {
+    for (auto offset:{0xE8,0xEC}) {
         powered();put(inputs,offset,.1f);
         assert(!step() && s->stopped==Stop::Manual);
         put(inputs,offset,0.f);
@@ -98,10 +98,10 @@ int main() {
         assert(!step() && s->stopped==(offset==0x5ec?Stop::Native:offset==0xcfc?Stop::Manual:Stop::Seat));
         arm[offset]=pristine[offset];
     }
-    powered();site[0x163b8]=1;assert(!step() && s->stopped==Stop::Seat);site[0x163b8]=0;
-    powered();put(site,0x15e28,0);assert(!step() && s->stopped==Stop::Seat);put(site,0x15e28,-1);
+    powered();site[0x121C0]=1;assert(!step() && s->stopped==Stop::Seat);site[0x121C0]=0;
+    powered();put(site,0x11D28,0);assert(!step() && s->stopped==Stop::Seat);put(site,0x11D28,-1);
     powered();machines[1]=tool;assert(!step() && s->stopped==Stop::Seat);machines[1]=m;
-    powered();put(bucket,0x1050,uintptr_t(0));assert(!step() && s->stopped==Stop::Pose);put(bucket,0x1050,m);
+    powered();put(bucket,0x1060,uintptr_t(0));assert(!step() && s->stopped==Stop::Pose);put(bucket,0x1060,m);
     powered();edge.z+=3;assert(!step() && s->stopped==Stop::Coverage);
     powered();edge.width=1;assert(!step() && s->stopped==Stop::Guard);
     powered();edge.y=NAN;assert(!step() && s->stopped==Stop::Pose);
@@ -147,7 +147,7 @@ int main() {
         double velocity=0,peak=0;
         int sign=0,neutral=0;
         for (int leg:{1,0,-1,0}) {
-            put(inputs,0xe4,float(leg));
+            put(inputs,0xE8,float(leg));
             put(inputs,0xe8,float(leg)*.15f);
             const auto controls=inputs;
             bool corrected=false;
@@ -166,7 +166,7 @@ int main() {
                 }
                 velocity+=.25*(gain*out-velocity);
                 edge.y+=velocity*.02;
-                put(arm,0x13b4,float((edge.y-10)*.34));
+                put(arm,0x13B4,float((edge.y-10)*.34));
                 const double error=std::abs(edge.y-(10.035+.02*(edge.x-100)));
                 peak=std::max(peak,error);
                 assert(error<.035);
@@ -178,7 +178,7 @@ int main() {
         printf("PASS 18 m bidirectional follow, simulated gain %.2f, peak error %.1f mm\n",gain,peak*1000);
         Clear();
         assert(!step());
-        put(arm,0x13b4,0.f);
+        put(arm,0x13B4,0.f);
     }
     run->workingOffset=0;
     // Constant chassis height, changing longitudinal grade. Synthetic full
@@ -189,7 +189,7 @@ int main() {
         follow();
         expectedDt=1.f/60;
         double velocity=0,peak=0;
-        put(inputs,0xe4,.5f);
+        put(inputs,0xE8,.5f);
         for (int i=0;i<600 && s->stopped==Stop::None;++i) {
             edge.x+=travel*expectedDt;
             const double error=10+slope*(edge.x-100)-edge.y;
@@ -199,7 +199,7 @@ int main() {
             assert(out>=0 && out<=.12f);
             velocity+=.25*(1.25*out-velocity);
             edge.y+=velocity*expectedDt;
-            put(arm,0x13b4,float((edge.y-10)*.34));
+            put(arm,0x13B4,float((edge.y-10)*.34));
         }
         const bool held=s->stopped==Stop::None;
         printf("grid %.1f m/s %.0f%% %s peak %.1f mm\n",travel,slope*100,held?"held":"gap stop",peak*1000);
@@ -209,7 +209,7 @@ int main() {
         if (travel*slope<=.150001) assert(held && peak<.065);
         else if (travel*slope<.16) assert(held && peak<.10);
         else assert(!held && s->loader.follow.fault==loader_follow::Fault::Gap && !received);
-        put(inputs,0xe4,0.f);put(arm,0x13b4,0.f);
+        put(inputs,0xE8,0.f);put(arm,0x13B4,0.f);
         expectedDt=.02f;
     }
     run->road=road;
@@ -266,19 +266,19 @@ int main() {
     follow(.05);machines[1]=tool;assert(!step() && s->stopped==Stop::Seat);machines[1]=m;
     follow(.05);s->Cancel(Stop::Target);assert(!step());
     follow(.05);arm[0x5ec]=1;assert(!step() && s->stopped==Stop::Native);arm[0x5ec]=0;
-    follow(.05);put(bucket,0x1050,uintptr_t(0));assert(!step() && s->stopped==Stop::Pose);put(bucket,0x1050,m);
-    follow(.05);site[0x163b8]=1;assert(!step() && s->stopped==Stop::Seat);site[0x163b8]=0;
+    follow(.05);put(bucket,0x1060,uintptr_t(0));assert(!step() && s->stopped==Stop::Pose);put(bucket,0x1060,m);
+    follow(.05);site[0x121C0]=1;assert(!step() && s->stopped==Stop::Seat);site[0x121C0]=0;
     follow(.05);nowMs+=350;step();stoppedBy(Fault::Stale);
-    follow(.05);put(arm,0x13b4,.003f);assert(!step() && s->loader.follow.fault==loader_follow::Fault::Response);
-    put(arm,0x13b4,0.f);
+    follow(.05);put(arm,0x13B4,.003f);assert(!step() && s->loader.follow.fault==loader_follow::Fault::Response);
+    put(arm,0x13B4,0.f);
     follow(.05);for(int i=0;i<25;++i) step();
     assert(!received && s->loader.follow.fault==loader_follow::Fault::Response);
-    follow(.05);put(inputs,0xe4,NAN);assert(!step() && s->stopped==Stop::Manual);put(inputs,0xe4,0.f);
+    follow(.05);put(inputs,0xE8,NAN);assert(!step() && s->stopped==Stop::Manual);put(inputs,0xE8,0.f);
     follow(.05);PauseGuard pause;pause.Frame(nowMs,true,true);assert(!step() && s->stopped==Stop::Pause);
     start();s->loader.follow.enabled=true;edge.x+=.02;
     assert(!step() && s->loader.follow.fault==loader_follow::Fault::Entry);
-    start();s->loader.follow.enabled=true;put(inputs,0xe4,1.f);
-    assert(!step() && s->stopped==Stop::Manual);put(inputs,0xe4,0.f);
+    start();s->loader.follow.enabled=true;put(inputs,0xE8,1.f);
+    assert(!step() && s->stopped==Stop::Manual);put(inputs,0xE8,0.f);
     assert(arm==pristine);
     puts("PASS continuous lift hysteresis, reversal delay, command telemetry, travel, override and response guards");
 }

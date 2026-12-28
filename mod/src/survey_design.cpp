@@ -6735,7 +6735,7 @@ static void TrialKey(uintptr_t site) {
         Say("Zero-stake test ended. Restoring the configured design.");
         return;
     }
-    if (!solo || !contour::Supported()) { Say("Zero stakes: solo play on public build 8bc760ee0dcf only"); return; }
+    if (!solo || !contour::Supported()) { Say("Zero stakes: solo play on staging5 build d92831bb5c11 only"); return; }
     if (!trial::Empty(site)) { Say("Zero stakes: use a test save with all eight groups empty"); return; }
     if (!g_machine || contour::Holding(g_machine) || g_importBusy || g_clearBusy || g_mapOpen) {
         Say("Zero stakes: sit in a dozer, release Hold grade and close the map"); return;

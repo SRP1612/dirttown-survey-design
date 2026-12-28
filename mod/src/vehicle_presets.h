@@ -61,7 +61,7 @@ inline constexpr Preset catalog[]{
     {"jk_k11_giant","21-5994956421737838004","none",7.4f,Kind::LiftTiltOnly}
 };
 inline const Preset* Find(const Model& m,float width) {
-    if (m.build!="8bc760ee0dcf" || !vehicle_registration::Matches(m,width)) return nullptr;
+    if (m.build!="d92831bb5c11" || !vehicle_registration::Matches(m,width)) return nullptr;
     for (const auto& p:catalog)
         if (m.id==p.id && m.revision==p.revision && m.attachment==p.tool &&
             m.pinned==(p.kind==Kind::Coupler) && std::abs(width-p.width)<=.01f) return &p;
@@ -156,7 +156,7 @@ inline GradeMatch MatchGrade(const Model& m,float width) {
     }
     if (!named) return {};
     const auto& g=*named;
-    if (m.build!="8bc760ee0dcf") return {nullptr,"not reviewed on this game build"};
+    if (m.build!="d92831bb5c11") return {nullptr,"not reviewed on this game build"};
     if (g.revision!=m.revision) return {nullptr,"this version of the vehicle is not reviewed"};
     if (m.pinned || m.attachment!="none") return {nullptr,"an attachment is mounted or unconfirmed"};
     if (!m.ambiguous.empty() || !m.bodies.contains(string(g.body)) || Linkage(m,string(g.body))!=g.linkage)

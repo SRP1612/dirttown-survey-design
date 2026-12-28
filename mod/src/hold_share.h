@@ -1,5 +1,5 @@
 // Stock dozer with S&D tracking and game Hold Grade both on. Included by contour_control.h
-// inside namespace contour. Static read of 8bc760ee0dcf: dev/research/stock_dozer_hold_2026-12-24.md.
+// inside namespace contour. Mapped from the public read in dev/research/stock_dozer_hold_2026-12-24.md.
 // S&D moves the blade on its road. Elsewhere the game's own command passes through, but only
 // after its surface was found within reach of the whole blade.
 
@@ -9,18 +9,18 @@ inline std::atomic<uintptr_t> blockedHold{0};
 
 struct Levers { float lift, tilt; };
 // The step stores both clamped levers here before the hold can replace them.
-inline constexpr uint32_t kRawLevers=0x1CE8;
+inline constexpr uint32_t kRawLevers=0x1E08;
 inline bool RawLevers(uintptr_t m, Levers& out) { return dtg::Rd(m+kRawLevers,&out); }
 
 inline bool HoldLayout() {
-    static const bool known=dtg::g_b==&dtg::kPublic &&
-        dtg::Is(0x2D14C3,"c4c17a104c2408") && dtg::Is(0x2D150A,"c4c17a1044240c") &&        // lift and tilt inputs
-        dtg::Is(0x2D1526,"c4c17014c2410fb6442440c5f81385e81c0000") &&                      // raw levers stored
-        dtg::Is(0x2D1570,"c685ec05000000") && dtg::Is(0x2D1828,"80bdec05000000") &&        // cleared by hand, then applied
-        dtg::Is(0x2D1842,"c5fa108df00500004889eac572589d08060000") &&                      // height + offset
-        dtg::Is(0x2D2131,"c52a599504060000c4e229998500060000") &&                          // tilt from both slopes
-        dtg::Is(0x11BB554,"48c7870006000000000000") &&                                     // level or unheld: slopes are zero
-        dtg::Is(0x11BE876,"c5f91013c5c35a5b10") &&                                         // queried at the grading edge
+    static const bool known=dtg::g_b==&dtg::kStaging &&
+        dtg::Is(0x2F41F3,"c4c17a104c2408") && dtg::Is(0x2F423A,"c4c17a1044240c") &&        // lift and tilt inputs
+        dtg::Is(0x2F4256,"c4c17014c2410fb6442444c5f81385081e0000") &&                      // raw levers stored
+        dtg::Is(0x2F42A0,"c685ec05000000") && dtg::Is(0x2F4558,"80bdec05000000") &&        // cleared by hand, then applied
+        dtg::Is(0x2F4572,"c5fa108df00500004889eac572589d08060000") &&                      // height + offset
+        dtg::Is(0x2F4E61,"c52a599504060000c4e229998500060000") &&                          // tilt from both slopes
+        dtg::Is(0x10A7BA4,"48c7860006000000000000") &&                                     // level or unheld: slopes are zero
+        dtg::Is(0x10A9AD2,"c4c1791016") && dtg::Is(0x10A9AE0,"c4c14b5a5e10") &&                                         // queried at the grading edge
         grade_vehicle::VerifiedToggle();
     return known;
 }

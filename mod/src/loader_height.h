@@ -17,27 +17,27 @@ inline Test Requested(bool debug) {
     return Test::Off;
 }
 inline bool Layout() {
-    // Public 27535554. +8/+C are paired in that order before native Hold.
+    // Staging5 27700264. +8/+C are paired in that order before native Hold.
     // After Hold, low/high go to XMM2/XMM3. The step scales XMM2 by lift
     // rate and dt when float is off. HookCall checks the original call target.
     return loader_diagnostic::Layout() &&
-        dtg::Is(0x3BC179,"c5fa104d00") && dtg::Is(0x3BC9D0,"c5fa104504") &&
-        dtg::Is(0x3B2190,"4883ec58488b81a01000004989d14885") &&
-        dtg::Is(0x3BC40B,"c5fa104508c4417810d5c5782fe87704c5225dd0c5fa10450c") &&
-        dtg::Is(0x3BC441,"c52814d1") && dtg::Is(0x3BC527,"c578139370140000c57a11ab78140000") &&
-        dtg::Is(0x3BC75D,"c5f96ed6c5f857c048c1ee20c5f82e83e8060000c5f96ede") &&
-        dtg::Is(0x3BC803,"c5fa114424284889fa4889d9c57a11442430c57a116c2420") &&
-        dtg::Is(0x3BACD0,"4157415641554154555756534881ecd8") &&
-        dtg::Is(0x3BAD58,"c57810e2c5f810fb") && dtg::Is(0x3BB340,"c4411a59f6");
+        dtg::Is(0x3EE0B9,"c5fa104d00") && dtg::Is(0x3EE9E0,"c57a104d04") &&
+        dtg::Is(0x3D90E0,"4883ec58488b81a01000004989d14885") &&
+        dtg::Is(0x3EE36B,"c5fa104508c4417810d5c5782fe87704c5225dd0c5fa10450c") &&
+        dtg::Is(0x3EE3A1,"c52814d1") && dtg::Is(0x3EE43B,"c578139370140000") &&
+        dtg::Is(0x3EE65E,"c5f96ed6c5f857c048c1ee20c5f82e83e8060000c5f96ede") &&
+        dtg::Is(0x3EE704,"c5fa114424284889fa4889d9c57a11442430c57a116c2420") &&
+        dtg::Is(0x3ECEA0,"415641554154555756534881ec80010000") &&
+        dtg::Is(0x3ECF34,"c57810eac57810d3") && dtg::Is(0x3ED4A0,"c51259c7");
 }
 inline bool Stock(uintptr_t site,uintptr_t m,uintptr_t& tool) {
     uintptr_t table=0,tick=0,pose=0;
     char name[224]{};
     const auto base=uintptr_t(dtg::g_ib);
     return site && m && Layout() && Vehicle(site)==m && loader_diagnostic::NativeLoader(site,m) &&
-        dtg::Rd(m,&table) && table==base+0x1F41C30 &&
-        dtg::Rd(table+0x18,&tick) && tick==base+0x3BBF40 &&
-        dtg::Rd(table+0x278,&pose) && pose==base+0x3B2190 &&
+        dtg::Rd(m,&table) && table==base+0x1D1EFB0 &&
+        dtg::Rd(table+0x18,&tick) && tick==base+0x3EDE80 &&
+        dtg::Rd(table+0x280,&pose) && pose==base+0x3D90E0 &&
         grade_vehicle::Mounted(site,m,tool) && tool && dtg::g_ml->MachineName &&
         dtg::g_ml->MachineName(tool,name,sizeof name) && std::string_view(name)=="large_loader_bucket";
 }
@@ -67,14 +67,14 @@ inline Stop Guard(const Session& s,float lift,float tilt,float aux) {
     uint64_t count=0;
     float throttle=0,steer=0;
     float rawLift=0,rawTilt=0;
-    if (dtg::g_b!=&dtg::kPublic || !site || !m || !s.run->project || s.mode!=Mode::Elevation ||
-        !dtg::Rd(site+0x163B8,&online) || online || !dtg::Rd(site+0x15E28,&pending) || pending!=-1 ||
-        !dtg::Rd(site+dtg::kPublic.seat,&seat) || seat<0 || dtg::MachineAt(site,seat)!=m ||
-        !dtg::Rd(site+dtg::kPublic.seat+4,&mode) || mode!=2 ||
-        !dtg::Rd(site+0x15958,&inputs) || !inputs || !dtg::Rd(site+0x15960,&count) ||
+    if (dtg::g_b!=&dtg::kStaging || !site || !m || !s.run->project || s.mode!=Mode::Elevation ||
+        !dtg::Rd(site+0x121C0,&online) || online || !dtg::Rd(site+0x11D28,&pending) || pending!=-1 ||
+        !dtg::Rd(site+dtg::kStaging.seat,&seat) || seat<0 || dtg::MachineAt(site,seat)!=m ||
+        !dtg::Rd(site+dtg::kStaging.seat+4,&mode) || mode!=2 ||
+        !dtg::Rd(site+0x11A00,&inputs) || !inputs || !dtg::Rd(site+0x11A08,&count) ||
         count>4096 || uint64_t(seat)>=count) return Stop::Seat;
     if (!s.mountedTool || !grade_vehicle::Mounted(site,m,tool) || tool!=s.mountedTool) return Stop::Pose;
-    const auto row=inputs+uintptr_t(seat)*0xE4;
+    const auto row=inputs+uintptr_t(seat)*0xE8;
     const bool driving=s.loader.follow.enabled && s.loader.follow.ready;
     if (!dtg::Rd(row,&throttle) || !dtg::Rd(row+4,&steer) ||
         !(std::abs(throttle)<=1 && std::abs(steer)<=1) || (!driving && (throttle!=0 || steer!=0)) ||
@@ -154,7 +154,7 @@ inline void Drive(uintptr_t m,uintptr_t world,float lift,float tilt,float aux,fl
 }
 inline Driver Install(const MLApi* api,const char* mod) {
     if (!api || api->version<5 || !api->HookCall || !Layout()) return Driver::None;
-    if (!original && !(api->HookCall(mod,0x3BC81B,0x3BACD0,(void*)Drive,(void**)&original) && original))
+    if (!original && !(api->HookCall(mod,0x3EE71C,0x3ECEA0,(void*)Drive,(void**)&original) && original))
         return Driver::None;
     return Driver::Loader;
 }

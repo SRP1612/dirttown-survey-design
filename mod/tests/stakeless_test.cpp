@@ -49,8 +49,11 @@ int main() {
     const auto site = uintptr_t(world.data());
     const float step = .02f;
     memcpy(world.data()+0x1A3C, &step, 4);
+    // The site points at its stake object. Keep both in one buffer so any write to either shows up.
+    const uintptr_t stakeObject = site + 0x1610;
+    memcpy(world.data()+dtg::kStakes, &stakeObject, 8);
     uintptr_t table[90]{};
-    table[0x268/8] = uintptr_t(&Pose);
+    table[0x280/8] = uintptr_t(&Pose);
     auto ptr = uintptr_t(table);
     memcpy(vehicle.data(), &ptr, 8);
     const int nearest = -1;

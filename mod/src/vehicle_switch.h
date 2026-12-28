@@ -1,20 +1,20 @@
-// Solo machine selection. The public game's own cycle command checks eligibility
-// at 9684C3 and requests the seat at 9684F9. Never assign seat or simulator fields.
+// Solo machine selection. Staging5's own cycle command checks eligibility
+// at 91775A and requests the seat at 91776E. Never assign seat or simulator fields.
 #pragma once
 #include "dt_game.h"
 
 namespace vehicle_switch {
-constexpr uint32_t kEligible = 0xD61250, kEnter = 0xDB1C90;
+constexpr uint32_t kEligible = 0xC77CE0, kEnter = 0xCA5890;
 using Eligible = bool (*)(uintptr_t, uint64_t);
 using Enter = void (*)(uintptr_t, uint64_t);
 
 inline bool Supported() {
-    return dtg::g_b == &dtg::kPublic && dtg::g_ib &&
-        dtg::Is(0x9684C3, "e8888d3f00488b54243084c07525") &&
-        dtg::Is(0x9684F6, "488b0ee892974400") &&
-        dtg::Is(kEligible, "56534883ec284c8b81685701004889ce4889d34c39c2") &&
-        dtg::Is(kEnter, "41565756534883ec38488b81185c01004c8b81685701") &&
-        dtg::Is(0xDB1E19, "c783605b01000200000089b35c5b0100");
+    return dtg::g_b == &dtg::kStaging && dtg::g_ib &&
+        dtg::Is(0x91775A, "e881053600448b4c244084c074a1") &&
+        dtg::Is(0x917768, "488b0b4489cae81de13800") &&
+        dtg::Is(kEligible, "56534883ec284c8b81281801004889ce4889d34c39c2") &&
+        dtg::Is(kEnter, "415741564154555756534883ec40488b81181b01004c8b8128180100") &&
+        dtg::Is(0xCA5BE3, "c783501a01000200000089b34c1a0100");
 }
 
 struct Seat {
@@ -32,18 +32,18 @@ struct Fleet {
     bool Read(uintptr_t s) {
         *this = {};
         using dtg::Rd;
-        const auto& b = dtg::kPublic;
+        const auto& b = dtg::kStaging;
         uint8_t online = 1;
         int player = -1, mode = 0, pending = 0;
         uint64_t n = 0, nr = 0, ns = 0, first = 0;
-        if (!s || dtg::g_b != &b || !Rd(s + 0x163B8, &online) || online ||
+        if (!s || dtg::g_b != &b || !Rd(s + 0x121C0, &online) || online ||
             !Rd(s + b.player, &player) || player != 0 ||
             !Rd(s + b.seat + 4, &mode) || mode != 2 ||
-            !Rd(s + 0x15E28, &pending) || pending != -1 ||
+            !Rd(s + 0x11D28, &pending) || pending != -1 ||
             !Rd(s + b.mach + 8, &n) || !n || n > 4096 ||
             !Rd(s + b.walkers, &first) || first >= n || !dtg::MachineAt(s, first) ||
-            !Rd(s + 0x15778, &records) || !records || !Rd(s + 0x15780, &nr) || nr < n ||
-            !Rd(s + 0x15C18, &simulators) || !simulators || !Rd(s + 0x15C20, &ns) || ns < n ||
+            !Rd(s + 0x11838, &records) || !records || !Rd(s + 0x11840, &nr) || nr < n ||
+            !Rd(s + 0x11B18, &simulators) || !simulators || !Rd(s + 0x11B20, &ns) || ns < n ||
             !Rd(s + b.seat, &current.index) || !(current.machine = dtg::MachineAt(s, current.index)))
             return false;
         site = s;
@@ -105,7 +105,9 @@ struct CameraJump {
     }
 };
 inline CameraJump cameraJump;
-inline constexpr uint32_t kCameraState=0x35800, kCameraTransition=0x37200;
+inline constexpr uint32_t kCameraState=0x23820, kCameraTransition=0x35640;
+// Session replay and scripted blends live in objects the site points to.
+inline constexpr uint32_t kReplay=0xAE8, kBlend=0xDC48;
 // duration = max(minimum, travel/speed). The game treats a speed of zero as a cut.
 using StartTransition=void (*)(uintptr_t,const double*,const double*,float,float,float,float,float);
 inline StartTransition cameraTransition=nullptr;
@@ -118,12 +120,13 @@ inline void Transition(uintptr_t state,const double* pivot,const double* look,fl
         int mode=-1, replay=0;
         uint8_t explicitBlend=1;
         float blend=0;
+        uintptr_t replays=0,blends=0;
         double x=0,z=0;
         Fleet current;
         if (dtg::Rd(cameraJump.site+kCameraState,&mode) && mode==0 &&
-            dtg::Rd(cameraJump.site+0x23E4,&replay) && replay<0 &&
-            dtg::Rd(cameraJump.site+0x16D20,&explicitBlend) &&
-            (!explicitBlend || (dtg::Rd(cameraJump.site+0x16D80,&blend) && blend==0)) &&
+            dtg::Rd(cameraJump.site+kReplay,&replays) && replays && dtg::Rd(replays,&replay) && replay<0 &&
+            dtg::Rd(cameraJump.site+kBlend,&blends) && blends && dtg::Rd(blends+0x20,&explicitBlend) &&
+            (!explicitBlend || (dtg::Rd(blends+0x80,&blend) && blend==0)) &&
             current.Read(cameraJump.site) && dtg::Rd(uintptr_t(pivot),&x) && dtg::Rd(uintptr_t(pivot)+16,&z) &&
             cameraJump.Consume(current.site,current.current,now,x,z))
             speed=cameraJump.cut ? 0.f : 1e6f;
@@ -133,12 +136,12 @@ inline void Transition(uintptr_t state,const double* pivot,const double* look,fl
 
 inline bool InstallCamera(const MLApi* api,const char* mod) {
     if (!api || api->version<2 || !api->HookCall || !Supported() ||
-        !dtg::Is(0x96D15D,"498d8600580300") ||            // camera state in the site
-        !dtg::Is(0x973FA7,"e8042cfdff") ||
-        !dtg::Is(0x943409,"4c8dbb40020000") ||            // transition state in the camera
-        !dtg::Is(0x943D92,"c5fa11442430c5fa115c2428c57811e3c5f877") || // speed, distance, yaw
+        !dtg::Is(0x919C59,"498d8620380200") ||            // camera state in the site
+        !dtg::Is(0x922F74,"e81741feff") ||
+        !dtg::Is(0x9032F6,"4c8dab40020000") ||            // transition state in the camera
+        !dtg::Is(0x903C32,"c5fa11442430c5fa115c2428c57811e3c5f877") || // speed, distance, yaw
         !dtg::Is(kCameraTransition,"534883ec60c5f811742430c5f8117c2440c57811442450c5fd104140") ||
-        !dtg::Is(0x37313,"c5c25ec5c5fa10ac24a8000000c5d25fc8")) return false; // max(minimum, travel/speed)
-    return api->HookCall(mod,0x943DA5,kCameraTransition,(void*)Transition,(void**)&cameraTransition) && cameraTransition;
+        !dtg::Is(0x35753,"c5c25ec5c5fa10ac24a8000000c5d25fc8")) return false; // max(minimum, travel/speed)
+    return api->HookCall(mod,0x903C45,kCameraTransition,(void*)Transition,(void**)&cameraTransition) && cameraTransition;
 }
 } // namespace vehicle_switch

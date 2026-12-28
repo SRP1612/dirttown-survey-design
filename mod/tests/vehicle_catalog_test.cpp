@@ -39,7 +39,7 @@ int main(int argc,char** argv) {
     D6XEAxes(D6XEFixtureModel());
     std::cout<<"PASS D6XE exact-revision lift and tilt, manual angle/pitch and ambiguous linkage refusal\n";
     if (argc==3 && std::string_view(argv[1])=="--d6xe") {
-        const auto collection=Scan("8bc760ee0dcf",{argv[2]},[](const string& path) {
+        const auto collection=Scan("d92831bb5c11",{argv[2]},[](const string& path) {
             std::ifstream input(path,std::ios::binary);
             return string(std::istreambuf_iterator<char>(input),{});
         });
@@ -109,7 +109,7 @@ edge={body="blade",width=7.4,across=[1,0,0]}
     auto quick=std::make_shared<Draft>(),dig=std::make_shared<Draft>(*tool);
     const auto& p=*std::find_if(std::begin(vehicle_presets::catalog),std::end(vehicle_presets::catalog),
         [](const auto& x){return x.kind==vehicle_presets::Kind::Coupler;});
-    quick->model.id=p.id;quick->model.build="8bc760ee0dcf";
+    quick->model.id=p.id;quick->model.build="d92831bb5c11";
     quick->model.revision=p.revision;quick->model.pinned=true;
     dig->model.id=p.tool.substr(0,p.tool.find('@'));
     dig->model.revision=p.tool.substr(p.tool.find('@')+1);
@@ -145,7 +145,7 @@ edge={body="blade",width=7.4,across=[1,0,0]}
         std::vector<string> dirs;
         for (int i=1;i<argc;i++) for (const auto& dir:fs::directory_iterator(argv[i]))
             if (dir.is_directory()) dirs.push_back(dir.path().generic_string());
-        auto collection=Scan("8bc760ee0dcf",dirs,[](const string& path) {
+        auto collection=Scan("d92831bb5c11",dirs,[](const string& path) {
             std::ifstream input(path,std::ios::binary);
             return string(std::istreambuf_iterator<char>(input),{});
         });

@@ -14,21 +14,21 @@ inline uintptr_t Vehicle(uintptr_t site) {
         walkers == int64_t(seat) - player) return 0;
     return dtg::g_ml->Controlled(site);
 }
-// Steam 27535554. Read the same attachment list and carrier pointer
+// Steam staging5 27700264. Read the same attachment list and carrier pointer
 // used for "carries" in state.txt, without requesting a debug export.
 inline bool MountLayout() {
-    return dtg::g_b==&dtg::kPublic &&
-        dtg::Is(0x116E631,"498b97f01b0100") && dtg::Is(0x116E648,"498b87e81b0100") &&
-        dtg::Is(0x116E68A,"4d8b064939985010000075e7");
+    return dtg::g_b==&dtg::kStaging &&
+        dtg::Is(0x106118D,"498b96e0e50000") && dtg::Is(0x10611A4,"498b86d8e50000") &&
+        dtg::Is(0x10611D6,"4d8b074939986010000075e7");
 }
 inline bool Mounted(uintptr_t site,uintptr_t carrier,uintptr_t& matched) {
     uintptr_t list=0, tool=0;
     uint64_t count=0;
-    if (dtg::g_b == &dtg::kStaging || !site || !carrier || !dtg::Rd(site+0x11BE8,&list) ||
-        !dtg::Rd(site+0x11BF0,&count) || count>4096 || (count && !list)) return false;
+    if (!site || !carrier || !dtg::Rd(site+0xE5D8,&list) ||
+        !dtg::Rd(site+0xE5E0,&count) || count>4096 || (count && !list)) return false;
     for (uint64_t i=0;i<count;++i) {
         uintptr_t item=0, owner=0;
-        if (!dtg::Rd(list+i*sizeof(item),&item) || !item || !dtg::Rd(item+0x1050,&owner)) return false;
+        if (!dtg::Rd(list+i*sizeof(item),&item) || !item || !dtg::Rd(item+0x1060,&owner)) return false;
         if (owner!=carrier) continue;
         if (tool || item==carrier) return false; // ambiguous, never guess the tool
         tool=item;
@@ -41,14 +41,14 @@ inline bool Mounted(uintptr_t site,uintptr_t carrier,uintptr_t& matched) {
 // It is a toggle. Call it only on the main thread, right after reading Holding.
 using ToggleHold = int (*)(uintptr_t site);
 inline ToggleHold VerifiedToggle() {
-    constexpr uint32_t action = 0xD2C1C0;
-    return dtg::g_b == &dtg::kPublic && dtg::g_ib && dtg::Is(0xD2BDB0, "5756534881ecd0000000488b02") &&
-        dtg::Is(action, "4883ec384989c883b9605b0100020f857c000000") &&
-        dtg::Is(0xD2C236, "80baec0500000075214c89c14883c438e965fbffff") &&
-        dtg::Is(0xD2C260, "31c0c682ec05000000") ? ToggleHold(uintptr_t(dtg::g_ib) + action) : nullptr;
+    constexpr uint32_t action = 0xC497C0;
+    return dtg::g_b == &dtg::kStaging && dtg::g_ib && dtg::Is(0xC49390, "5756534881ecd0000000488b02") &&
+        dtg::Is(action, "4883ec384989c883b9501a0100020f857c000000") &&
+        dtg::Is(0xC49836, "80baec0500000075214c89c14883c438e945fbffff") &&
+        dtg::Is(0xC49860, "31c0c682ec05000000") ? ToggleHold(uintptr_t(dtg::g_ib) + action) : nullptr;
 }
 inline bool Holding(uintptr_t m) {
     uint8_t on = 0;
-    return dtg::g_b != &dtg::kStaging && m && dtg::Rd(m + 0x5BC + dtg::g_machShift, &on) && on == 1;
+    return m && dtg::Rd(m + 0x5BC + dtg::g_machShift, &on) && on == 1;
 }
 }

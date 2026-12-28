@@ -1992,7 +1992,7 @@ static int TestNativeUndoSafety() {
         std::vector<uint64_t> site(0x13000/8);
         auto previousBuild = std::exchange(dtg::g_b, &dtg::kStaging);
         auto previousSite = std::exchange(gfn::frameSite, uintptr_t(site.data()));
-        site[0x910/8] = uintptr_t(areas);
+        site[dtg::kStakes/8] = uintptr_t(areas);
         for (int i=0; i<8; ++i) areas[i] = {1,1,0,0,0};
         for (int i=0; i<3; ++i) pool[0][i] = {float(i*10),0,10,10,0,uint32_t(i+1)};
         areas[0] = {1,4,uintptr_t(pool[0]),3,16};
@@ -2000,7 +2000,7 @@ static int TestNativeUndoSafety() {
         REQUIRE(move() && pool[0][1].z==10);
         Undo();
         REQUIRE(refresh() && pool[0][1].z==0);
-        site[0x910/8]=0;
+        site[dtg::kStakes/8]=0;
         REQUIRE(!PokeMark(0,pool[0],11,50) && pool[0][0].mark==10);
         REQUIRE(!refresh() && !g_areas);
         dtg::g_b=previousBuild;
@@ -2978,28 +2978,36 @@ int wmain(int argc, wchar_t** argv) {
     REQUIRE(TestLiveCommandBindings() == 0);
     REQUIRE(TestTrackingNoTickGuard() == 0);
     {
-        // Steam 27535554 uses counts for both native arrays. Two identical
+        // This build uses counts for both native arrays. Two identical
         // machines must still be distinguished by instance when switching seats.
-        dtg::g_b = &dtg::kPublic;
+        dtg::g_b = &dtg::kStaging;
         dtg::g_ml = &api;
         stake::Stick sticks[] = {{3,4,11,11,0,1},{9,12,12,12,0,2}};
-        Area raw[8]{}, view[8]{};
-        for (auto& a : raw) a.next = 1;
+        Area view[8]{};
+        // Stakes live in their own object, reached only through the current site.
+        std::vector<uint64_t> stakes(0x500/8), owner(0x1000/8);
+        auto* raw = reinterpret_cast<Area*>(stakes.data());
+        const float stakeStep = .02f;
+        memcpy(reinterpret_cast<uint8_t*>(raw)+0x42C,&stakeStep,4);
+        owner[dtg::kStakes/8] = uintptr_t(raw);
+        const auto frameWas = std::exchange(gfn::frameSite,uintptr_t(owner.data()));
+        for (int i=0; i<8; ++i) raw[i].next = 1;
         raw[0] = {1,3,uintptr_t(sticks),2,4};
         REQUIRE(AreasAt(uintptr_t(raw),view) && view[0].e == uintptr_t(sticks+2));
         REQUIRE(raw[0].e == 2 && raw[0].c == 4);
         raw[0].e = 5;
         REQUIRE(!AreasAt(uintptr_t(raw),view));
+        gfn::frameSite = frameWas;
         std::vector<unsigned char> site(0x18000);
         static unsigned char machines[2][0x1D00]{};
         uintptr_t rows[] = {uintptr_t(machines[0]),uintptr_t(machines[1])};
         uintptr_t base = uintptr_t(site.data());
-        *reinterpret_cast<uintptr_t**>(base+0x15760) = rows;
-        *reinterpret_cast<size_t*>(base+0x15768) = 2;
-        *reinterpret_cast<int64_t*>(base+0x15690) = 2;
-        *reinterpret_cast<int*>(base+0x15B60) = 2;
+        *reinterpret_cast<uintptr_t**>(base+0x11820) = rows;
+        *reinterpret_cast<size_t*>(base+0x11828) = 2;
+        *reinterpret_cast<int64_t*>(base+0x11750) = 2;
+        *reinterpret_cast<int*>(base+0x11A50) = 2;
         auto saved = api;
-        api.Controlled = [](uintptr_t s) { return dtg::MachineAt(s, *reinterpret_cast<int*>(s+0x15B5C)); };
+        api.Controlled = [](uintptr_t s) { return dtg::MachineAt(s, *reinterpret_cast<int*>(s+0x11A4C)); };
         api.Session = [](int*) { return 0; };
         auto run = std::make_shared<trial::Run>();
         run->site = base; run->machine = rows[0];
@@ -3007,12 +3015,12 @@ int wmain(int argc, wchar_t** argv) {
         contour::active.store(session);
         ValidateSeat(base,false);
         REQUIRE(session->stopped == contour::Stop::None);
-        *reinterpret_cast<int*>(base+0x15B5C) = 1;
+        *reinterpret_cast<int*>(base+0x11A4C) = 1;
         ValidateSeat(base,false);
         REQUIRE(session->stopped == contour::Stop::Seat);
         // Game Hold Grade on. Only a stock dozer that shares the blade keeps tracking,
         // and a seat change or co-op session still stops it without touching the hold.
-        *reinterpret_cast<int*>(base+0x15B5C) = 0;
+        *reinterpret_cast<int*>(base+0x11A4C) = 0;
         machines[0][0x5BC+dtg::g_machShift] = 1;
         auto start = [&](bool shares) {
             session = std::make_shared<contour::Session>(run,contour::Driver::Dozer,GetTickCount64());
@@ -3022,10 +3030,10 @@ int wmain(int argc, wchar_t** argv) {
             return session->stopped.load();
         };
         REQUIRE(start(false) == contour::Stop::Native && start(true) == contour::Stop::None);
-        *reinterpret_cast<int*>(base+0x15B5C) = 1;
+        *reinterpret_cast<int*>(base+0x11A4C) = 1;
         ValidateSeat(base,false);
         REQUIRE(session->stopped == contour::Stop::Seat);
-        *reinterpret_cast<int*>(base+0x15B5C) = 0;
+        *reinterpret_cast<int*>(base+0x11A4C) = 0;
         REQUIRE(start(true) == contour::Stop::None);
         api.Session = [](int*) { return 1; };
         ValidateSeat(base,false);
@@ -3035,7 +3043,7 @@ int wmain(int argc, wchar_t** argv) {
         // Turning tracking off. The key and slip call ToggleFollow, the map goes through its
         // event, and the S&D tracking setting calls StopContour. All must judge the hold alike.
         static uintptr_t accessors[90]{};
-        accessors[0x278/8] = uintptr_t(+[](uintptr_t, trial::Edge* e) { *e = {100,10.05,200,0,0,0,1,0,4}; return true; });
+        accessors[0x280/8] = uintptr_t(+[](uintptr_t, trial::Edge* e) { *e = {100,10.05,200,0,0,0,1,0,4}; return true; });
         *reinterpret_cast<uintptr_t*>(rows[0]) = uintptr_t(accessors);
         static float moved[2];
         const auto oldHydraulics = std::exchange(contour::hydraulics,
@@ -3362,24 +3370,24 @@ key="I / K"
             auto signature=[&](size_t at,const char* bytes) {
                 for (;*bytes;bytes+=2) image[at++]=uint8_t(strtoul(string(bytes,2).c_str(),nullptr,16));
             };
-            signature(0xD2B8AA,"41ff9078020000");signature(0xD2BDD9,"ff9078020000");
-            signature(0x11BE86F,"488d8704060000");signature(0x11BE88D,"488d8700060000");
-            signature(0x11BE899,"488d87f0050000");signature(0x11BE8AC,"e80fccb6ff");
-            signature(0x116E631,"498b97f01b0100");signature(0x116E648,"498b87e81b0100");
-            signature(0x116E68A,"4d8b064939985010000075e7");
-            dtg::g_b=&dtg::kPublic;dtg::g_ib=image.data();dtg::g_ml=&api;
+            signature(0xC48E8A,"41ff9080020000");signature(0xC493B9,"ff9080020000");
+            signature(0x10A9ACB,"488d8604060000");signature(0x10A9AEB,"488d8600060000");
+            signature(0x10A9AF7,"488d86f0050000");signature(0x10A9B0A,"e881efb9ff");
+            signature(0x106118D,"498b96e0e50000");signature(0x10611A4,"498b86d8e50000");
+            signature(0x10611D6,"4d8b074939986010000075e7");
+            dtg::g_b=&dtg::kStaging;dtg::g_ib=image.data();dtg::g_ml=&api;
             g_site=uintptr_t(site.data());g_machine=uintptr_t(machine.data());
             static trial::Edge edge;
             uintptr_t table[90]{},rows[]={0,0,g_machine},mount=uintptr_t(tool.data());
-            table[0x278/8]=uintptr_t(+[](uintptr_t,trial::Edge* e){*e=edge;return true;});
+            table[0x280/8]=uintptr_t(+[](uintptr_t,trial::Edge* e){*e=edge;return true;});
             *reinterpret_cast<uintptr_t**>(g_machine)=table;
-            *reinterpret_cast<uintptr_t**>(g_site+0x15760)=rows;
-            *reinterpret_cast<size_t*>(g_site+0x15768)=3;
+            *reinterpret_cast<uintptr_t**>(g_site+0x11820)=rows;
+            *reinterpret_cast<size_t*>(g_site+0x11828)=3;
             auto& seat=*reinterpret_cast<int*>(g_site+dtg::g_b->seat);
             *reinterpret_cast<int*>(g_site+dtg::g_b->seat+4)=2;
-            *reinterpret_cast<uintptr_t**>(g_site+0x11BE8)=&mount;
-            *reinterpret_cast<uintptr_t*>(mount+0x1050)=g_machine;
-            auto& mounted=*reinterpret_cast<uint64_t*>(g_site+0x11BF0);
+            *reinterpret_cast<uintptr_t**>(g_site+0xE5D8)=&mount;
+            *reinterpret_cast<uintptr_t*>(mount+0x1060)=g_machine;
+            auto& mounted=*reinterpret_cast<uint64_t*>(g_site+0xE5E0);
             auto& hold=machine[0x5BC+dtg::g_machShift];
             machine[0xCA4+dtg::g_machShift]=2;
             static bool key,online;
@@ -3525,9 +3533,9 @@ key="I / K"
             ui.nextMountCheck=UINT64_MAX;
             std::snprintf(ui.binding,sizeof ui.binding,"Ctrl+F9");
             // Model a detected script driver without calling its pose slot.
-            signature(0x1E1F40,"534881ece0000000c5f811b424d0000000");
-            auto* scriptTable=reinterpret_cast<uintptr_t*>(image.data()+0x1F3F870);
-            scriptTable[0x278/8]=uintptr_t(image.data()+0x1E1F40);
+            signature(0x1C2DE0,"534881ece0000000c5f811b424d0000000");
+            auto* scriptTable=reinterpret_cast<uintptr_t*>(image.data()+0x1D1CB60);
+            scriptTable[0x280/8]=uintptr_t(image.data()+0x1C2DE0);
             *reinterpret_cast<uintptr_t**>(g_machine)=scriptTable;
             ImGui::GetIO().DisplaySize={1600,1000};
             wizardText(); // Let the details scrollbar settle before checking the footer.
@@ -3570,7 +3578,7 @@ key="I / K"
                 edge.width=ui.width;
                 auto& machine=ui.model;
                 machine.id="jk_k11_giant";machine.revision="11-1034978788951196449";
-                machine.attachment="none";machine.build="8bc760ee0dcf";
+                machine.attachment="none";machine.build="d92831bb5c11";
                 machine.fixedBlade=true;machine.fixedWidth=7.4f;
                 machine.axes={{"lift","Blade lift","lower","raise"},
                     {"blade_tilt","Blade tilt","right down","left down"},
@@ -3962,18 +3970,18 @@ key="I / K"
             puts("PASS verified D6XE fixture layout in en and zh-CN at 1600x1000 and 2560x1440");
             // Install the production hook chain into a fake signed image. The
             // callbacks return sentinel originals, which this test never invokes.
-            signature(0x1922E10,"488b4118480568060000c3");
-            signature(0x42AA5A,"400fb6d6");signature(0x42EEFC,"0fb65424214889d9");
-            signature(0x42EE92,"4889d9");signature(0x42EE02,"4889d9");
-            signature(0x42A9A6,"c5fb104c24384889d9");
-            signature(0x191CC60,"5756534883ec304889ce89d74c89c385");
-            signature(0x42A98F,"4c8d4c24374c8d442438ffd584c0");
-            signature(0x1D5594,"4c8b7908488b2a4c8b52084d8ba7701d0000");
-            signature(0x1D56D7,"486396c8000000498b87501e0000c5fa5a0490");
+            signature(0x17F7A10,"488b4118480568060000c3");
+            signature(0x46735C,"400fb6d6");signature(0x46759E,"0fb65424214889d9");
+            signature(0x4674F8,"4889d9");signature(0x467428,"4889d9");
+            signature(0x467778,"c5fb104c24384889d9");
+            signature(0x17F1860,"5756534883ec304889ce89d74c89c385");
+            signature(0x467761,"4c8d4c24374c8d442438ffd584c0");
+            signature(0x1B29F0,"4c8b6908488b3a4c8b72084d8ba5701d0000");
+            signature(0x1B2B1D,"486393c8000000498b85501e0000c5f157c9c5f25a0490");
             REQUIRE(contour::D6XEControlLayout());
-            image[0x1D56D7]^=1;
+            image[0x1B2B1D]^=1;
             REQUIRE(!contour::D6XEControlLayout());
-            image[0x1D56D7]^=1;
+            image[0x1B2B1D]^=1;
             static std::vector<uint32_t> scriptHooks;
             api.HookCall=[](const char*,uint32_t site,uint32_t target,void*,void** original) {
                 scriptHooks.push_back(site);
@@ -3982,7 +3990,7 @@ key="I / K"
             };
             *reinterpret_cast<uintptr_t**>(g_machine)=scriptTable;
             REQUIRE(contour::Install(&api,MOD,g_machine,contour::Mode::Full,true)==contour::Driver::Script);
-            const std::vector<uint32_t> expectedHooks{0x42A9AF,0x43255F,0x42EE95,0x42EE05,0x42EF04,0x42AA5E};
+            const std::vector<uint32_t> expectedHooks{0x467781,0x4670BE,0x4674FB,0x46742B,0x4675A6,0x467360};
             REQUIRE(scriptHooks==expectedHooks);
             StartSweep();
             REQUIRE(!ui.sweep.Running() && !contour::probe.load()); // fixture has no executable native pose

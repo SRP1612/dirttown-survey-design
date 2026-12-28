@@ -35,19 +35,19 @@ float* Walking(float* q, uintptr_t) { q[3] = 1; return q; } // the walking figur
 constexpr float kEast = 1.57079633f;
 uintptr_t Controlled(uintptr_t s) {
     int index = -1;
-    if (!dtg::Rd(s+dtg::kPublic.seat,&index)) return 0;
+    if (!dtg::Rd(s+dtg::kStaging.seat,&index)) return 0;
     return dtg::MachineAt(s,index);
 }
 
 void TestFleet() {
-    const auto& b = dtg::kPublic;
+    const auto& b = dtg::kStaging;
     dtg::g_b = &b;
     dtg::g_rot = Walking;
     MLApi api{};
     api.Controlled = Controlled;
-    ReadPos vehicle[32]{}, walker[32]{};
-    vehicle[30] = walker[30] = PositionAt;
-    vehicle[31] = TransformAt;
+    ReadPos vehicle[33]{}, walker[33]{};
+    vehicle[31] = walker[31] = PositionAt;
+    vehicle[32] = TransformAt;
     FakeMachine me{vehicle,1,2,kEast}, other{vehicle,4,5}, bad{vehicle,NAN,4};
     FakeMachine person{walker,0,0}, guest{walker,0,0};
     uintptr_t list[]{uintptr_t(&me),uintptr_t(&person),uintptr_t(&guest),uintptr_t(&other),0,uintptr_t(&bad)};
@@ -62,7 +62,7 @@ void TestFleet() {
     assert(std::abs(frame->fx-1)<1e-5 && std::abs(frame->fz)<1e-5);
     assert(frame->others.size() == 1 && frame->others[0].x == 4 && frame->others[0].z == 5);
     // No stale heading after a failed read. Surrounding vehicles update at 8 Hz.
-    vehicle[31] = nullptr;
+    vehicle[32] = nullptr;
     other.x = 13;
     frame = fleet.Read(s,&api,{1,2},120);
     assert(frame && frame->seated && !frame->directed && reads == 4);
@@ -100,13 +100,13 @@ void TestFleet() {
 // Simulated site: the game appends a new machine after the walkers. Vehicles there from the start and ones spawned
 // later must both appear, move and leave without a reload.
 void TestLateSpawns() {
-    const auto& b = dtg::kPublic;
+    const auto& b = dtg::kStaging;
     dtg::g_b = &b;
     MLApi api{};
     api.Controlled = Controlled;
-    ReadPos vehicle[32]{}, walker[32]{};
-    vehicle[30] = walker[30] = PositionAt;
-    vehicle[31] = TransformAt;
+    ReadPos vehicle[33]{}, walker[33]{};
+    vehicle[31] = walker[31] = PositionAt;
+    vehicle[32] = TransformAt;
     FakeMachine first{vehicle,10,10}, person{walker,0,0}, guest{walker,0,0}, late{vehicle,20,20,kEast}, later{vehicle,30,30};
     uintptr_t list[8]{uintptr_t(&first),uintptr_t(&person),uintptr_t(&guest)}, grown[8]{};
     std::vector<unsigned char> site(b.player+16);
@@ -144,21 +144,21 @@ void TestLateSpawns() {
 }
 
 void TestForward() {
-    dtg::g_b = &dtg::kPublic;
-    ReadPos table[32]{};
+    dtg::g_b = &dtg::kStaging;
+    ReadPos table[33]{};
     FakeMachine m{table,5,6,kEast};
     const auto p = uintptr_t(&m);
     float f[3]{};
     assert(!dtg::MachineForward(0,f) && !dtg::MachineForward(p,f));
-    table[31] = TransformAt;
+    table[32] = TransformAt;
     assert(dtg::MachineForward(p,f) && std::abs(f[0]-1) < 1e-5 && std::abs(f[2]) < 1e-5);
     m.yaw = 2*kEast;
     assert(dtg::MachineForward(p,f) && std::abs(f[2]+1) < 1e-5);
     m.yaw = 0;                                                  // the base class's "no rotation" is not a heading
     assert(!dtg::MachineForward(p,f));
     m.yaw = kEast;
-    for (ReadPos broken : {Unfilled,Skewed,Faults}) { table[31] = broken; assert(!dtg::MachineForward(p,f)); }
-    table[31] = TransformAt;
+    for (ReadPos broken : {Unfilled,Skewed,Faults}) { table[32] = broken; assert(!dtg::MachineForward(p,f)); }
+    table[32] = TransformAt;
     dtg::g_b = nullptr;                                         // the slots are known for the public build only
     assert(!dtg::MachineForward(p,f));
 }

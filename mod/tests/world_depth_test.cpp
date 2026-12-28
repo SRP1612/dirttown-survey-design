@@ -181,7 +181,7 @@ int main() {
     float walkerVal = 2.5f;
     memcpy(fakeWalker + 0x608, &walkerVal, sizeof(float));
 
-    const dtg::Build* currentBuild = &dtg::kPublic;
+    const dtg::Build* currentBuild = &dtg::kStaging;
     dtg::g_b = currentBuild;
     assert(std::fabs(MachineGradeOffset(uintptr_t(fakeMachine), currentBuild) - 3.0) < 1e-6);
 

@@ -88,8 +88,7 @@ inline bool GradeSticks(uintptr_t site, bool fallback) {
 // the separately allocated staging5 stake object. Revalidate before each edit.
 inline uintptr_t frameSite = 0;
 inline uintptr_t CurrentAreas() {
-    uintptr_t p = 0;
-    return frameSite && dtg::Rd(frameSite + 0x910, &p) && p >= 65536 && !(p & 7) ? p : 0;
+    return dtg::StakeObject(frameSite);
 }
 inline uintptr_t SiteFor(uintptr_t areas) {
     if (dtg::g_b != &dtg::kStaging) return areas - dtg::g_areasOff;

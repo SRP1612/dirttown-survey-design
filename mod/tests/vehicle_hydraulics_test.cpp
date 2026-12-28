@@ -24,7 +24,7 @@ static void Presets() {
     assert(!grade_profile::Resolve("hoe",{"d"},read).leverOnly);
     for (const auto* revision:{"11-1034978788951196449","21-5994956421737838004"}) {
         Model m;
-        m.id="jk_k11_giant";m.revision=revision;m.attachment="none";m.build="8bc760ee0dcf";
+        m.id="jk_k11_giant";m.revision=revision;m.attachment="none";m.build="d92831bb5c11";
         m.fixedBlade=true;m.fixedWidth=7.4f;
         const auto* preset=vehicle_presets::Find(m,m.fixedWidth);
         assert(preset && preset->kind==vehicle_presets::Kind::LiftTiltOnly);
@@ -35,7 +35,7 @@ static void Presets() {
     }
     for (const auto& p:vehicle_presets::catalog) {
         Model m;
-        m.id=p.id;m.revision=p.revision;m.attachment=p.tool;m.build="8bc760ee0dcf";
+        m.id=p.id;m.revision=p.revision;m.attachment=p.tool;m.build="d92831bb5c11";
         m.pinned=p.kind==vehicle_presets::Kind::Coupler;
         const auto record=vehicle_presets::Registration(m,p.width);
         assert(!record.empty() && vehicle_registration::Restore(m,p.width,record));
@@ -63,7 +63,7 @@ static void Presets() {
 static void Updated() {
     auto find=[](string id,string revision,string tool,float width) {
         Model m;
-        m.id=id;m.revision=revision;m.attachment=tool;m.build="8bc760ee0dcf";m.pinned=tool!="none";
+        m.id=id;m.revision=revision;m.attachment=tool;m.build="d92831bb5c11";m.pinned=tool!="none";
         return vehicle_presets::Find(m,width);
     };
     using vehicle_presets::Kind;
@@ -187,11 +187,11 @@ static void Dispatch() {
     assert(DirectLever(s,"hoist",0)==0);
     Session pinned(run,Driver::Script,1,Mode::Elevation,2,Boom::Lift,"reach","tilt",uintptr_t(tool.data()));
     uintptr_t ptr=uintptr_t(tool.data()),list=uintptr_t(&ptr);
-    memcpy(site.data()+0x11be8,&list,sizeof list);
-    site[0x11bf0]=1;
-    memcpy(tool.data()+0x1050,&run->machine,sizeof run->machine);
+    memcpy(site.data()+0xE5D8,&list,sizeof list);
+    site[0xE5E0]=1;
+    memcpy(tool.data()+0x1060,&run->machine,sizeof run->machine);
     assert(Available(pinned));
-    site[0x11bf0]=0;
+    site[0xE5E0]=0;
     assert(!Available(pinned) && pinned.stopped==Stop::Pose);
 
     // Model the live script call rather than calling DirectLever directly.
@@ -199,16 +199,16 @@ static void Dispatch() {
     uint8_t commands[240]{};
     lua[3]=uintptr_t(global);global[0x668/8]=uintptr_t(context);
     context[0]=uintptr_t(input);context[1]=uintptr_t(commands);context[8]=2;
-    input[0]=uintptr_t(dtg::g_ib)+0x1D4BF98;input[1]=run->machine;
+    input[0]=uintptr_t(dtg::g_ib)+0x1B6D7B0;input[1]=run->machine;
     static double returned;
     argument=[](void*,int,size_t* len)->const char*{*len=5;return "hoist";};
     lever=[](void*,double v){returned=v;};
     auto pulse=std::make_shared<Probe>(run->site,run->machine,Driver::Script,"hoist",GetTickCount64());
     pulse->fixedTool=true;pulse->strength=testInput;pulse->direction=-1;probe.store(pulse);
     Lever(lua,0);assert(returned==-testInput);
-    site[0x11bf0]=1;
+    site[0xE5E0]=1;
     Lever(lua,0);assert(returned==0 && pulse->cancelled);
-    StopProbe();site[0x11bf0]=0;
+    StopProbe();site[0xE5E0]=0;
     auto live=std::make_shared<Session>(run,Driver::Script,1,Mode::Elevation,4.f,Boom::Boom);
     live->directKey="hoist";live->directSign=-1;live->direct.output=.08;
     live->bucket=Bucket::Tracking;live->updates=1;live->lastLiftTick=1;live->measuredTick=1;
@@ -229,7 +229,7 @@ static void Fleet(const std::vector<string>& dirs) {
     for (const auto& p:vehicle_presets::catalog) {
         Model m;
         string def;
-        m.build=dtg::kPublic.id;m.id=p.id;
+        m.build=dtg::kStaging.id;m.id=p.id;
         m.revision=vehicle_presets::Resolve(dirs,m.id,def,read);
         // Only one revision can be installed, and a newer pack may drop an item.
         if (m.revision.empty()) {std::cout<<"SKIP "<<m.id<<" not installed\n";continue;}

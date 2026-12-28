@@ -72,6 +72,12 @@ inline bool Is(uint32_t rva, const char* hex) {
 template <class T> inline bool Rd(uintptr_t a, T* v) {
     __try { *v = *(const T*)a; return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
+// The site owns a separate stake object here. Its areas start at the object itself.
+inline constexpr uint32_t kStakes = 0x910;
+inline uintptr_t StakeObject(uintptr_t site) {
+    uintptr_t p = 0;
+    return site && Rd(site + kStakes, &p) && p >= 65536 && !(p & 7) ? p : 0;
+}
 // a machine by number in the site's vector<Machine*> (src/ml_api.cpp:190-194, MachineAt)
 inline uint64_t MachineCount(uintptr_t s) {
     uintptr_t b = 0, e = 0;
@@ -84,20 +90,20 @@ inline uintptr_t MachineAt(uintptr_t s, int64_t n) {
     if (n < 0 || uint64_t(n) >= MachineCount(s) || !Rd(s + g_b->mach, &b)) return 0;
     return Rd(b + (uint64_t)n * 8, &m) ? m : 0;
 }
-// A machine's forward (local +Z) in the world, from vtable slot 31 beside the position in slot 30. The slot fills
+// A machine's forward (local +Z) in the world, from vtable slot 32 beside the position in slot 31. The slot fills
 // three float columns and a double translation at +0x40. Every class with a seat returns its own transform. Loads
 // and attachments inherit a base version with no rotation, which must not pass for a heading. g_rot reads the
 // walking figure's fields, so on a machine it returns unrelated memory.
 inline bool MachineForward(uintptr_t m, float f[3]) {
-    if (!m || g_b != &kPublic) return false;
+    if (!m || g_b != &kStaging) return false;
     using Transform = void* (*)(void*, uintptr_t);
     struct alignas(32) { float c[3][4]; float pad[4]; double at[4]; } t;
     static_assert(offsetof(decltype(t), at) == 0x40);
     memset(&t, 0xFF, sizeof t);                                // NaN until the game fills it
     __try {
         const auto table = *reinterpret_cast<Transform**>(m);
-        if (!table || !table[31]) return false;
-        table[31](&t, m);
+        if (!table || !table[32]) return false;
+        table[32](&t, m);
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
     for (int i = 0; i < 3; ++i) {
         if (!std::isfinite(t.at[i])) return false;
