@@ -1,0 +1,288 @@
+#pragma once
+// S&D points in a session, against the real source switch, project files and geometry: a host, a guest whose host has
+// no S&D, roads shared by other players, and what happens when they change or the session ends.
+template <class Load>
+static int TestCrewPoints(Load& load, bool& online, int& player) {
+    using Choice = mapview::SourceChoice;
+    const auto read = [](const std::string& path) {
+        std::ifstream stream(W(path), std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(stream), {});
+    };
+    const auto road = [](independent::Project& p, double z, double y) {
+        auto& f = p.Create(independent::FirstFreeSlot(p.features), false);
+        for (double x : {0., 60., 120.}) f.pts.push_back({x, z + (x == 60 ? 25 : 0), y, 0, p.nextId++});
+        return f.elementId;
+    };
+    const auto choose = [](Choice c) { g_sourceClick = c; ProjectKey(0); };
+    // What crew::Wire hands over once another player's design has arrived whole.
+    const auto receive = [](uint64_t id, int who, const independent::Project& p, double width = 9) {
+        crew::Shared s;
+        s.player = who; s.site = crewpoints::SiteDigest(); s.settings = ProjectSettings(); s.settings.width = width; s.project = p;
+        crew::Wire::Peer w;
+        w.id = id; w.live = true;
+        w.design = std::make_shared<const std::string>(crew::Pack(s));
+        std::erase_if(crewpoints::wire.peers, [&](const auto& old) { return old.id == id; });
+        crewpoints::wire.peers.push_back(std::move(w));
+        crewpoints::Receive(crewpoints::Player());
+    };
+    const auto width = [](uint32_t element) {
+        for (const auto& b : g_bank) if (g_design.f[b.feature].elementId == element) return bank::SidesAt(b, 5, ElementWidth(b.area)).total;
+        return 0.;
+    };
+    const double oldWidth = g_roadWidth;
+    const bool oldCurves = g_curves;
+    g_curves = true; g_roadWidth = 6;
+
+    // The host's points stay with the save, solo or hosting.
+    online = false; player = 0;
+    load("crew_points");
+    choose(Choice::Points);
+    REQUIRE(g_independent && !crewpoints::projectGuest);
+    independent::Project mine;
+    std::string error;
+    road(mine, 0, 10);
+    REQUIRE(StoreProject(mine, error));
+    g_editor.project = mine;
+    const auto saved = g_projectPath;
+    online = true; player = 0;
+    ProjectKey(0);
+    REQUIRE(g_independent && g_projectPath == saved && PrepareProjectMutation());
+    load("crew_points");
+    REQUIRE(g_saveSolo && g_attachedOnline && g_independent && independent::Encode(g_editor.project) == independent::Encode(mine));
+    REQUIRE(NativeSlotReady() && !strcmp(g_lastNativeSlotCheck, "multiplayer"));   // host stake edits keep their old check
+    mapview::MapEvent raise{mapview::MapEvent::SetHeight};
+    raise.refs = {{0, 1}}; raise.y = 12;
+    REQUIRE(ProjectEdit(raise) && g_editor.project.features[0].pts[0].y == 12 && read(saved) == g_projectBytes);
+    const auto hostBytes = read(saved);
+
+    // Player 2 joins a host. Their points go in a file of their own, never with a save.
+    player = 2;
+    load("crew_points");
+    REQUIRE(!g_independent && !g_projectLoaded && !g_saveSolo);
+    choose(Choice::Points);
+    REQUIRE(!g_independent);                                    // the host is not identified yet
+    syncsteam::hintPlayer = 2; syncsteam::hints.player = 2; syncsteam::hints.host = 76561190000000001ull;
+    choose(Choice::Points);
+    REQUIRE(g_independent && crewpoints::projectGuest && g_editor.project.features.empty());
+    REQUIRE(g_projectPath.find("\\guest\\") != std::string::npos && g_projectPath.find("76561190000000001") == std::string::npos);
+    mapview::MapEvent add{mapview::MapEvent::Add};
+    add.area = 0; add.road = true; add.x = 5; add.z = -60; add.y = 8;
+    REQUIRE(ProjectEdit(add) && g_editor.project.features.size() == 1);
+    const auto guestFile = g_projectPath, guestBytes = read(guestFile);
+    REQUIRE(guestBytes == g_projectBytes && read(saved) == hostBytes);
+
+    // Player 4 shares a road and a pad. The host has no S&D and sends nothing.
+    crewpoints::siteNow = crewpoints::SiteDigest();
+    independent::Project four;
+    const auto theirs = road(four, 200, 20);
+    auto& pad = four.Create(1, true);
+    for (auto [x, z] : {std::pair{0., 300.}, {30., 300.}, {30., 330.}, {0., 330.}}) pad.pts.push_back({x, z, 15, 0, four.nextId++});
+    receive(400, 4, four);
+    const uint32_t shared = 5 * crew::kIdSpan + theirs;
+    REQUIRE(crewpoints::merged && g_design.f.size() == 3 && g_design.f[1].elementId == shared);
+    REQUIRE(g_design.f[1].Code() == "P4:R01" && g_design.f[2].Code() == "P4:P02" && g_editor.project.features.size() == 1);
+    RefreshGeometry();
+    REQUIRE(std::abs(width(shared) - 9) < 1e-6);                // the owner's 9 m default, not my 6 m
+    // The other player's pad is a separate read-only target. Only its own geometry matters.
+    g_stake = independent::Index(g_design, {g_design.f[2].area, g_design.f[2].pts[0].id});
+    RefreshGeometry();
+    REQUIRE(SelectedTrackingTarget().error.empty() && !SelectedTrackingTarget().road);
+    const auto sharedPad = SelectedTrackingTarget().Snapshot();
+    REQUIRE(sharedPad.directPad && sharedPad.directPad->top.pts.front().y == 15 && SameStakeSurface(sharedPad));
+    raise.refs = {{g_design.f[2].area, g_design.f[2].pts[0].id}};
+    REQUIRE(!ProjectEdit(raise) && read(guestFile) == guestBytes);
+    four.features[0].pts[0].y += 1;
+    receive(400, 4, four);
+    RefreshGeometry();
+    REQUIRE(SameStakeSurface(sharedPad));
+    four.features[1].pts[0].y += 1;
+    receive(400, 4, four);
+    RefreshGeometry();
+    REQUIRE(!SameStakeSurface(sharedPad));
+    // Selecting the road is enough to track it. Editing it is refused and writes nothing.
+    g_stake = independent::Index(g_design, {g_design.f[1].area, g_design.f[1].pts[1].id});
+    RefreshGeometry();
+    REQUIRE(SelectedTrackingTarget().error.empty() && SelectedTrackingTarget().road && TrackingElement() == shared);
+    REQUIRE(SelectedTrackingTarget().Snapshot().road.halfWidth == 4.5);
+    raise.refs = {{g_design.f[1].area, g_design.f[1].pts[1].id}};
+    REQUIRE(!ProjectEdit(raise) && read(guestFile) == guestBytes);
+    mapview::MapEvent gone{mapview::MapEvent::Clear};
+    gone.area = -1; gone.elementId = shared;
+    REQUIRE(!ProjectEdit(gone) && read(guestFile) == guestBytes);
+    // My own edits keep their road in view and never copy it into my file. Undo leaves it selected.
+    add.x = 45;
+    REQUIRE(ProjectEdit(add) && g_editor.project.features[0].pts.size() == 2 && TrackingElement() == 1);
+    for (const auto& f : g_design.f) if (f.elementId == shared) g_stake = independent::Index(g_design, {f.area, f.pts[1].id});
+    REQUIRE(ProjectEdit(mapview::MapEvent{mapview::MapEvent::Undo}) && TrackingElement() == shared);
+    REQUIRE(read(guestFile).find("P4") == std::string::npos && g_design.f.size() == g_editor.project.features.size() + 2);
+
+    // Tracking: only a change to the tracked road matters, whoever makes one and wherever it lands in the list.
+    RefreshGeometry();
+    auto run = SelectedTrackingTarget().Snapshot();
+    g_trackingElement = TrackingElement();
+    auto source = SurfaceSource(run.Area());
+    independent::Project three;
+    road(three, 500, 30);
+    receive(300, 3, three);
+    RefreshGeometry();
+    REQUIRE(g_design.f[TrackedFeature(run)].elementId == shared && TrackedFeature(run) == run.Feature() + 1);
+    REQUIRE(TrackingElement() == shared && SurfaceSource(run.Area()) == source && SameStakeSurface(run));
+    const auto other = SurfaceSource(4 * crew::kSlotSpan);
+    road(four, 700, 5);
+    receive(400, 4, four);
+    RefreshGeometry();
+    REQUIRE(SurfaceSource(run.Area()) != source && SameStakeSurface(run) && SurfaceSource(4 * crew::kSlotSpan) == other);
+    // Peer widths and tapers follow remapped point IDs. A changed target requires a new tracking selection.
+    bank::SetLegWidth(four.widths,0,2,3,12);
+    receive(400, 4, four);
+    RefreshGeometry();
+    REQUIRE(!SameStakeSurface(run));
+    run = SelectedTrackingTarget().Snapshot();
+    stake::SetTaper(four.features[0].tapers,2,3,12.192);
+    receive(400, 4, four);
+    RefreshGeometry();
+    REQUIRE(!SameStakeSurface(run) && TrackingElement() == shared);
+    run = SelectedTrackingTarget().Snapshot();
+    const auto& shown = g_design.f[TrackedFeature(run)];
+    REQUIRE(stake::LegTaper(shown.tapers,shown.pts[1].id,shown.pts[2].id) == 12.192);
+    mapview::MapEvent editTaper{mapview::MapEvent::SegmentTaper};
+    editTaper.refs = {{shown.area,shown.pts[1].id},{shown.area,shown.pts[2].id}};
+    editTaper.x = 2;
+    // The intervening local Add/Undo retains the new ID high-water mark.
+    const auto beforeTaper = read(guestFile);
+    REQUIRE(beforeTaper == independent::Encode(g_editor.project) && g_editor.project.nextId == 3);
+    REQUIRE(crewpoints::EditOwner(editTaper) == 4);
+    REQUIRE(!ProjectEdit(editTaper));
+    REQUIRE(read(guestFile) == beforeTaper && read(saved) == hostBytes);
+    REQUIRE(stake::LegTaper(shown.tapers,shown.pts[1].id,shown.pts[2].id) == 12.192);
+    four.features[0].pts[1].y = 21;
+    receive(400, 4, four);
+    RefreshGeometry();
+    REQUIRE(!SameStakeSurface(run));
+
+    // A road joined to a pad, and one joined to another road, follow the same rule. So does a dig plan on either.
+    for (bool fork : {false, true}) {
+        independent::Project six;
+        const auto add = [&](std::initializer_list<stake::P> pts, bool isPad) -> stake::Feature& {
+            auto& f = six.Create(independent::FirstFreeSlot(six.features), isPad);
+            for (auto p : pts) { p.id = six.nextId++; f.pts.push_back(p); }
+            return f;
+        };
+        if (fork) {
+            add({{-40, 1000, 10}, {0, 1000, 10}, {40, 1000, 10}}, false);
+            add({{0, 1000, 10}, {0, 1045, 6}}, false);
+            six.forks.push_back({2, 4});
+        } else {
+            add({{0, 1000, 10}, {60, 1000, 10}}, false);
+            add({{60, 990, 10}, {80, 990, 10}, {80, 1010, 10}, {60, 1010, 10}}, true);
+            six.pads.push_back({2, 2});
+        }
+        receive(600, 6, six);
+        RefreshGeometry();
+        const uint32_t joined = 7 * crew::kIdSpan + 1;
+        const auto pick = [&] { for (const auto& f : g_design.f) if (f.elementId == joined) g_stake = independent::Index(g_design, {f.area, f.pts[0].id}); };
+        pick();
+        REQUIRE(SelectedTrackingTarget().error.empty() && SelectedTrackingTarget().road);
+        const auto tied = SelectedTrackingTarget().Snapshot();
+        REQUIRE((fork ? bool(tied.fork) : bool(tied.pad)) && SameStakeSurface(tied));
+        g_pass = {};
+        g_pass.source = std::make_shared<trial::Run>(tied);
+        g_pass.element = joined; g_pass.revision = g_geomRev; g_pass.scan.done = true;
+        REQUIRE(g_pass.Ready() && g_pass.plan.FromOffset(.5, 1));
+        // Its owner adds an unrelated road, and a player listed earlier adds one too.
+        road(six, 1200, 5);
+        receive(600, 6, six);
+        road(three, 1400, 5);
+        receive(300, 3, three);
+        RefreshGeometry(); pick();
+        REQUIRE(!g_pass.Current());
+        KeepPassPlan();
+        REQUIRE(g_pass.Ready() && g_pass.plan.Offset() == 1 && g_pass.source->road.feature != tied.road.feature);
+        REQUIRE(g_pass.Matches(*SelectedTrackingTarget().road) && g_design.f[g_pass.source->road.feature].elementId == joined);
+        REQUIRE(SelectedTrackingTarget().error.empty() && SameStakeSurface(tied));
+        // The far side of the join moves: the plan and the tracked surface are both out of date.
+        for (auto& p : six.features[1].pts) if (!fork || p.id == 5) p.y -= .5;
+        receive(600, 6, six);
+        RefreshGeometry(); pick();
+        KeepPassPlan();
+        REQUIRE(!g_pass.Current());
+        g_pass = {};
+        REQUIRE(!SameStakeSurface(tied));
+        std::erase_if(crewpoints::wire.peers, [](const auto& p) { return p.id == 600; });
+        crewpoints::Receive(crewpoints::Player());
+        RefreshGeometry();
+        for (const auto& f : g_design.f) if (f.elementId == shared) g_stake = independent::Index(g_design, {f.area, f.pts[1].id});
+    }
+
+    // Wrong map, my own number, someone posing as the host, and damaged bytes are all left out.
+    const auto before = g_design.f.size();
+    receive(500, 0, three); receive(501, 2, three);
+    REQUIRE(g_design.f.size() == before);
+    crewpoints::wire.peers.push_back({});
+    crewpoints::wire.peers.back().id = 502;
+    crewpoints::wire.peers.back().design = std::make_shared<const std::string>("SDCREW 1 5 nonsense");
+    crewpoints::Receive(2);
+    REQUIRE(g_design.f.size() == before);
+
+    // Baking someone's road: checked again after the switch to Game stakes, with its owner's settings.
+    {
+        const auto area = g_design.f[TrackedFeature(run)].area;
+        REQUIRE(crewpoints::PeerOf(area) && ElementSettings(area).width == 9);
+        const bool from = g_fromSticks; g_fromSticks = true;
+        choose(Choice::Configured);
+        REQUIRE(!g_independent && !crewpoints::merged && !crewpoints::PeerOf(area));
+        {
+            const crewpoints::Scope scope;
+            REQUIRE(crewpoints::merged && ElementSettings(area).width == 9 && ShownProject().features.size() > g_editor.project.features.size());
+        }
+        REQUIRE(!crewpoints::merged);
+        g_fromSticks = from;
+    }
+    // Losing the number leaves the view, and it returns with the number.
+    choose(Choice::Points);
+    REQUIRE(g_independent && crewpoints::merged);
+    player = -1;
+    ProjectKey(0);
+    REQUIRE(!g_independent && g_restorePoints && !PrepareProjectMutation());
+    player = 2;
+    ProjectKey(0);
+    REQUIRE(g_independent && crewpoints::projectGuest);
+    // Leaving the session never turns a guest's file into the save's project.
+    online = false;
+    ProjectKey(0);
+    REQUIRE(!g_independent);
+    crewpoints::Poll(1000);
+    REQUIRE(crewpoints::peers.empty());
+    const auto kept = read(guestFile);
+    load("crew_points");
+    REQUIRE(!crewpoints::projectGuest && g_projectPath == saved && read(saved) == hostBytes && read(guestFile) == kept);
+    // Back with the same host: the guest's points are still there. Another host starts empty.
+    online = true; player = 5;
+    syncsteam::hintPlayer = 5; syncsteam::hints.player = 5; syncsteam::hints.host = 76561190000000001ull;
+    load("crew_points");
+    syncsteam::hintPlayer = 5; syncsteam::hints.player = 5; syncsteam::hints.host = 76561190000000001ull;
+    choose(Choice::Points);
+    REQUIRE(g_independent && g_projectPath == guestFile && independent::Encode(g_editor.project) == kept);
+    REQUIRE(crewpoints::RoleMatches());
+    crewpoints::siteNow = crewpoints::SiteDigest();
+    crewpoints::hostNow = syncsteam::hints.host;
+    receive(400, 4, four);
+    REQUIRE(!crewpoints::peers.empty());
+    syncsteam::hints.host = 76561190000000002ull;
+    REQUIRE(!PrepareProjectMutation() && !crewpoints::RoleMatches());
+    crewpoints::nextHints = 2000;
+    crewpoints::Poll(1000);
+    REQUIRE(crewpoints::peers.empty() && crewpoints::wire.peers.empty() && !crewpoints::RoleMatches());
+    ProjectKey(0);
+    REQUIRE(!g_independent);
+    choose(Choice::Points);
+    REQUIRE(g_independent && g_projectPath != guestFile && g_editor.project.features.empty() && read(guestFile) == kept);
+    choose(Choice::Configured);
+    syncsteam::hints = {}; syncsteam::hintPlayer = -1;
+    online = false; player = 0;
+    load("crew_points");
+    choose(Choice::Configured);
+    g_curves = oldCurves; g_roadWidth = oldWidth;
+    puts("PASS S&D points in a session: host and guest files, shared roads, owner widths, tracking identity, refusals and leaving");
+    return 0;
+}

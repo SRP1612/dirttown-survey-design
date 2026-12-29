@@ -10,6 +10,7 @@
 #include <exception>
 #include <memory>
 #include <set>
+#include <utility>
 #include <vector>
 #pragma comment(lib, "dinput8.lib")
 #pragma comment(lib, "dxguid.lib")
@@ -37,6 +38,7 @@ struct Found {
     std::string id;
     std::wstring name;
     std::unique_ptr<Source> source;
+    std::string oldId = {};  // instance GUID, which older settings used
 };
 using Known = std::set<std::string>;
 // Opens every attached controller that is not already known. Runs on a worker.
@@ -80,11 +82,15 @@ inline std::vector<Found> DirectSearch(const Known& known) {
             id += digits[bytes[i] >> 4];
             id += digits[bytes[i] & 15];
         }
-        if (self.known.contains(id)) return DIENUM_CONTINUE;
         ComPtr<IDirectInputDevice8W> device;
-        if (SUCCEEDED(self.api->CreateDevice(info->guidInstance,&device,nullptr)) &&
-            SUCCEEDED(device->SetDataFormat(&c_dfDIJoystick2)))
-            self.found.push_back({id,info->tszInstanceName,std::make_unique<DirectSource>(self.api,std::move(device))});
+        if (FAILED(self.api->CreateDevice(info->guidInstance,&device,nullptr))) return DIENUM_CONTINUE;
+        DIPROPGUIDANDPATH path{};
+        path.diph = {sizeof path,sizeof path.diph,0,DIPH_DEVICE};
+        std::string oldId;
+        if (SUCCEEDED(device->GetProperty(DIPROP_GUIDANDPATH,&path.diph)) && path.wszPath[0])
+            oldId = std::exchange(id,PathId(path.wszPath));
+        if (!self.known.contains(id) && SUCCEEDED(device->SetDataFormat(&c_dfDIJoystick2)))
+            self.found.push_back({id,info->tszInstanceName,std::make_unique<DirectSource>(self.api,std::move(device)),oldId});
         return DIENUM_CONTINUE;
     },&context,DIEDFL_ATTACHEDONLY);
     return std::move(context.found);
@@ -110,7 +116,7 @@ class Input {
     Search search;
     HWND window = nullptr;
     ULONGLONG nextScan = 0;
-    bool editing = false, lostHold = false;
+    bool editing = false, lostHold = false, renamed = false;
     bool Missing() const {
         for (const auto& [name,buttons] : bindings.byAction)
             for (const auto& [id,button] : buttons)
@@ -139,7 +145,10 @@ class Input {
     }
     void FinishScan() {
         if (!scan || !scan->done.load(std::memory_order_acquire)) return;
-        for (auto& f : scan->found) devices.try_emplace(std::move(f.id),Device{std::move(f.source),std::move(f.name)});
+        for (auto& f : scan->found) {
+            if (!f.oldId.empty() && bindings.Rename(f.oldId,f.id)) renamed = true;
+            devices.try_emplace(std::move(f.id),Device{std::move(f.source),std::move(f.name)});
+        }
         scan.reset();
     }
     // Buttons held across a focus change must be released before they count again.
@@ -199,6 +208,8 @@ public:
         }
     }
     bool LostHold() const { return lostHold; }
+    // True once after older device IDs were replaced, so the caller can save the bindings.
+    bool TakeRenamed() { return std::exchange(renamed,false); }
     bool Open() const { return window || scan || !devices.empty(); }
     size_t Count() const { return devices.size(); }
     std::wstring Name(const Button& b) const {
@@ -221,6 +232,8 @@ public:
         for (const auto& [id,button] : bindings.For(action)) {
             const auto it = devices.find(id);
             if (it == devices.end()) continue;
+            // One press never starts two actions. The first by name keeps a button that a file gives to both.
+            if (const auto other = bindings.Conflict(action,button); !other.empty() && other < std::string_view(action)) continue;
             const auto& state = it->second.state;
             if ((held ? state.held : state.pressed)[button.index]) return true;
         }

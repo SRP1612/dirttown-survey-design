@@ -897,7 +897,7 @@ int main() {
         REQUIRE(labels.find(project ? "EDIT POINTS" : "EDIT STICKS") != std::string::npos);
         REQUIRE(labels.find(project ? "POINTS & PICKING" : "STAKEOUT & PICKING") != std::string::npos);
         REQUIRE(labels.find("RADIAL ON FOOT") != std::string::npos);
-        REQUIRE(labels.find("S&D (SOLO)") < labels.find("ROAD CURVES"));
+        REQUIRE(labels.find("S&D POINTS") < labels.find("ROAD CURVES"));
         REQUIRE(labels.find("RADIAL ON FOOT") < labels.find("ROAD CURVES"));
         for (const auto name : {"choose machine","return to machine","cycle machine forward","cycle machine backward",
                                 "machine inspector","radius up","radius down","debug bookmark","minimap zoom in","minimap zoom out"})
@@ -1120,6 +1120,96 @@ int main() {
     const auto straight = overlay(kRoadOnly);
     REQUIRE(straight.yellow && straight.ribbon && !straight.other && !straight.target);
     puts("PASS alignment and road views on a curve and a two-stake road");
+
+    // DT-0521: pad outlines. The real scene builds, with the depth test on and off.
+    {
+        const auto heldGround = dtg::g_ground;
+        const bool heldFollow = g_follow;
+        g_independent = true; g_pass = {};
+        dtg::g_ground = [](uintptr_t, float, float) { return 22.f; };     // 2 m left to cut
+        stake::Feature a{"A", true, {{-4,20,-4,1,1},{4,20,-4,2,2},{4,28,-4,3,3},{-4,28,-4,4,4}}, 0}, b = a;
+        a.elementId = 1; b.elementId = 2; b.area = 1;
+        for (auto& q : b.pts) q.x += 12;
+        stake::ShapePad(a); stake::ShapePad(b);
+        REQUIRE(a.tri.size() == 2 && b.tri.size() == 2);
+        g_design.f = {a, b};
+        const auto before = g_design.f;
+        struct Edge { int core[2]{}, casing = 0, ticks = 0; double low = 1e9; };
+        auto pads = [&](int mode, size_t selected, bool depth) {
+            g_detail = mode; g_postGround.Clear();
+            ImGui::NewFrame();
+            Edge out;
+            {
+                worlddepth::Builder builder(view.e, 0, io.DisplaySize);
+                g_worldDepthBuild = depth ? &builder : nullptr;
+                DrawWorldScene(&builder.list, view, 1, selected, 0);
+                g_worldDepthBuild = nullptr;
+                const auto& vtx = builder.list.VtxBuffer;
+                for (int i = 0; i < vtx.Size; ++i) {
+                    const ImU32 rgb = vtx[i].col & ~IM_COL32_A_MASK;
+                    for (int f = 0; f < 2; ++f) out.core[f] += rgb == (mapview::ProjectColour(f) & ~IM_COL32_A_MASK);
+                    out.ticks += vtx[i].col == kPadTracked;
+                    if (vtx[i].col != kPadSelected) continue;
+                    ++out.casing;
+                    if (depth && size_t(i) < builder.tagged.size())
+                        out.low = std::min(out.low, double(builder.tagged[i].xyz[1]) + view.e[1]);
+                }
+            }
+            ImGui::Render();
+            return out;
+        };
+        const auto low = pads(kFocus, 0, true);
+        // Only the selected pad has the casing. With depth on, all of it lies above the ground left to cut.
+        REQUIRE(low.casing && low.core[0] && low.core[1] && !low.ticks);
+        REQUIRE(std::fabs(low.low - (22 + cutfill::kDrapeLift)) < 1e-4);
+        REQUIRE(pads(kFocus, 0, false).casing && !pads(kFocus, SIZE_MAX, true).casing);
+        for (int mode : {kFull, kStakes, kLines}) REQUIRE(pads(mode, 4, true).casing);
+        for (int mode : {kAlignmentOnly, kRoadOnly}) {
+            const auto none = pads(mode, 0, true);
+            REQUIRE(!none.casing && !none.core[0] && !none.core[1]);
+        }
+        // Ticks follow the armed pad by identity, even when the other one is selected.
+        trial::Run run{1, 1, {}};
+        run.project = true;
+        run.directPad = std::make_shared<trial::PadSurface>(0, b);        // stale index: the element is what counts
+        auto session = std::make_shared<contour::Session>(std::make_shared<const trial::Run>(run), contour::Driver::Guidance, 1);
+        contour::active = session; g_follow = true;
+        REQUIRE(!TrackedPad(g_design.f[0]) && TrackedPad(g_design.f[1]));
+        const auto tracked = pads(kFocus, 0, true);
+        REQUIRE(tracked.ticks && tracked.casing && pads(kFocus, 0, false).ticks);
+        g_worldHide.Set(1, true);                                         // hidden stays hidden, tracked or not
+        const auto hidden = pads(kFocus, 0, true);
+        REQUIRE(!hidden.ticks && !hidden.core[1] && hidden.casing);
+        g_worldHide.Set(1, false); g_worldHide.Set(0, true);
+        REQUIRE(!pads(kFocus, 0, true).casing);
+        g_worldHide.Set(0, false);
+        session->Cancel(contour::Stop::Seat);
+        REQUIRE(!pads(kFocus, 0, true).ticks);
+        contour::active = std::shared_ptr<contour::Session>{};
+        g_follow = heldFollow;
+        for (size_t f = 0; f < before.size(); ++f) for (size_t i = 0; i < before[f].pts.size(); ++i) {
+            const auto &p = before[f].pts[i], &q = g_design.f[f].pts[i];
+            REQUIRE(p.x == q.x && p.y == q.y && p.z == q.z && before[f].tri == g_design.f[f].tri);
+        }
+        // Cost of a busy site: 40 pads of 60 x 60 m around the eye, ground cache warm.
+        g_design.f.clear();
+        for (int i = 0; i < 40; ++i) {
+            stake::Feature f{"P", true, {}, i};
+            const double x = (i % 8 - 4) * 70, z = 20 + i / 8 * 70;
+            f.pts = {{x,z,-4,1,1},{x+60,z,-4,2,2},{x+60,z+60,-4,3,3},{x,z+60,-4,4,4}};
+            f.elementId = i + 1;
+            stake::ShapePad(f);
+            g_design.f.push_back(f);
+        }
+        pads(kFocus, 0, true);
+        const auto t0 = std::chrono::steady_clock::now();
+        for (int i = 0; i < 100; ++i) pads(kFocus, 0, true);
+        printf("INFO 40 pads, whole scene with depth: %.3f ms a frame\n",
+               std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / 100);
+        g_design.f.clear();
+        g_independent = false; dtg::g_ground = heldGround; g_postGround.Clear();
+    }
+    puts("PASS pad outlines: selected, tracked, hidden, detail modes and ground left to cut");
     ImGui::DestroyContext();
     puts("Survey slip volumes and key card passed");
     return 0;

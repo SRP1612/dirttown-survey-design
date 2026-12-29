@@ -125,7 +125,8 @@ elements. Baking exports selected elements to Dirt Town's eight stake colours fo
 |---|---|
 | 1.1.0.0 | Host editing, bake picker, work ledger and read-only guest review with comparable ORIGINAL quantities. Minor release on GitHub and Nexus. S&D contour tracking remains solo in 1.1. |
 | Guest review fallback | If the bundle misses its gate, explicitly re-scope 1.1 to host design and baked stakes. Update the release notes and test the crew workflow for that scope. |
-| Multiplayer tracking | Separate release decision, with 1.2 as the earliest target. Host and guest control share the same gate. |
+| Multiplayer tracking | The 1.4.0.1 hotfix covers Game stakes and each player’s own roads and pads. The host and guests each control only their own seat. Live two-player evidence is still open (`tracking.coop`). |
+| S&D points in a session | The next numbered beta tests automatic exchange between directly connected Steam players. The host may run plain Dirt Town. No public rollout is approved. Each player edits only their own project. The host keeps it with the save, a guest on their own PC per host and site. Shared elements can be tracked and baked, never edited. Baking is how players without S&D get them. Implemented in simulation ([format and exchange](../mod/src/crew_points.h), [runtime](../mod/src/crew_points_runtime.h)). Live evidence is open (`points.coop`). |
 | Sharing | Use files for 1.1. Evaluate automatic sharing separately. |
 | Players | Support up to four players in verified configurations. Treat up to eight with player-count mods as exploratory. |
 | Default design source | Reserve changing the product default and deciding the future of Game stakes editing for 2.0. |

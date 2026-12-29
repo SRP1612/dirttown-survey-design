@@ -1,4 +1,4 @@
-// Solo S&D controller. Never captures or refreshes Dirt Town Hold Grade. On the stock
+// S&D controller for the machine this player drives. Never captures or refreshes Dirt Town Hold Grade. On the stock
 // dozer both can stay on and one of them moves the blade at a time (hold_share.h).
 // Outputs affect only the current machine step, including manual bucket limits.
 #pragma once
@@ -178,6 +178,7 @@ struct Ease {
 };
 struct Session {
     grade_profile::Checks checks; // set once, before the session is armed
+    std::string releaseKey;       // a float toggle S&D must watch itself. Set once, before the session is armed
     bool easesDown=false;         // graders. Set once, before the session is armed
     Ease ease;
     std::atomic<Ease::Phase> easing{Ease::Phase::Cut}; // what the step script is told this step
@@ -770,6 +771,7 @@ inline bool D6XEControl(uintptr_t input,std::string_view key,double& value) {
             press==uint8_t(key=="attach");
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
+inline ProbeControl releaseControl=D6XEControl; // replaced only by tests
 inline bool ProbeRelease(Probe& p,const Step& step) {
     uint8_t release=0;
     if (!dtg::Rd(step.commands+0xE0,&release)) p.Cancel("grade release unavailable","hold_release");
@@ -842,6 +844,10 @@ inline std::shared_ptr<Session> Script(void* L) {
     uint8_t release=0;
     if (!dtg::Rd(step.commands+0xE0,&release)) { s->Cancel(Stop::Manual); return {}; }
     if (release) { s->Manual(); return {}; }
+    // An unreadable toggle counts as on. Never keep driving a blade the player may have floated.
+    if (double on=0; !s->releaseKey.empty() && (!releaseControl(step.input,s->releaseKey,on) || on!=0)) {
+        s->Manual(); return {};
+    }
     return s;
 }
 inline std::shared_ptr<Probe> BladeProbe(void* L) {
@@ -853,7 +859,7 @@ inline std::shared_ptr<Probe> BladeProbe(void* L) {
     if (!p->Safe(now) || !ProbeRelease(*p,step)) return {};
     const auto read=p->read.load();
     if (!read || now>read+250) {
-        const std::string_view actuator=p->d6xeControl ? (p->blade==1?"blade_lift":"blade_tilt") : p->key;
+        const std::string_view actuator=p->d6xeControl ? (p->blade==1?"blade_lift":"blade_tilt") : std::string_view(p->key);
         p->Cancel("actuator read expired",actuator);
     }
     if (p->d6xeControl && !p->cancelled) {
@@ -1004,6 +1010,15 @@ inline Driver Detect(uintptr_t m) {
         return Driver::Script;
     // The common grade readout calls this slot on other stock machines.
     return pose && trial::Supported() ? Driver::Guidance : Driver::None;
+}
+// When a vehicle's own script fails, the game carries on without it and stops reporting a grading edge.
+// This is the state its edge reader tests first. Used only to explain the refusal, never to track.
+inline bool ScriptStopped(uintptr_t m) {
+    uintptr_t script=0;
+    uint8_t state=0;
+    return dtg::g_b==&dtg::kPublic && Detect(m)==Driver::Script &&
+        dtg::Is(0x1E1F77,"488b91602000004885d2740d80baac01000002") &&
+        dtg::Rd(m+0x2060,&script) && script && dtg::Rd(script+0x1AC,&state) && state==2;
 }
 inline Driver Install(const MLApi* api,const char* mod,uintptr_t m,Mode mode,bool excavator=false) {
     const auto driver = Detect(m);

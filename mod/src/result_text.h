@@ -188,6 +188,7 @@ inline bool Translate(View raw, ImFont* face, Line& out) {
         {ResultSegmentSet,"u"},
         {ResultSegmentSetNarrow,"u"},
         {ResultSegmentSides,"uu"},
+        {UiNoticeCrewShared,"s"}, {UiNoticeCrewShares,"s"}, {UiNoticeCrewOwner,"s"},
         {ResultGuestName,"ss"}, {ResultLaterName,"ss"}, {ResultRenamed,"ss"},
         {ResultMoveGap,"puffus"},
         {ResultRolledMore,"sdds"}, {ResultRolledNone,"sdds"},

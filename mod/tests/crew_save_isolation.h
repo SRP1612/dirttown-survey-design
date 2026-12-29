@@ -162,7 +162,7 @@ static int TestCrewSaveIsolation(const std::string& root, Load& load, bool& onli
     player = 0;
     PutFile(file("crew_host", kOwners), localOwners, false);
     load("crew_host");
-    REQUIRE(!Guest() && !g_saveSolo);
+    REQUIRE(!Guest() && g_saveSolo && g_attachedOnline);
     append("save: wrote x/saves/crew_host_copy.save at tick 40\n");
     REQUIRE(FollowSave() && g_atSave == "crew_host_copy");
     REQUIRE(read(file("crew_host", kOwners)) == localOwners &&

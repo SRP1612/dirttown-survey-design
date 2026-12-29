@@ -193,6 +193,48 @@ static void Lip() {
     assert(refuses([](auto& b){b[9].half[1]=0;}));
 }
 
+// ---- a dozer blade made of a middle plate, swept segments and side plates
+static std::vector<Box> Row() {
+    std::vector<Box> b{Plate(0,-1.03f,5.15f,2,.04f,.217f,51)};
+    for (float side:{-1.f,1.f}) {
+        for (int i=0;i<4;++i) b.push_back(Plate(side*(2.14f+.29f*i),-1.03f,5.23f+.105f*i,.144f,.04f,.217f,51));
+        b.push_back(Plate(side*3.1f,-.65f,5.07f,.045f,.35f,.2f));
+    }
+    b.push_back(Plate(0,.2f,4.6f,2.1f,.7f,.08f));
+    return b;
+}
+static void RowLine() {
+    namespace row=trial::blade_row;
+    const auto good=Row();
+    Vec line{};
+    assert(row::Find(good.data(),good.size(),line) && line.x==0);
+    unsigned side=0;
+    for (double roll:{-12.,-4.,-.05,0.,.05,4.,12.}) for (double pitch:{-15.,-2.,0.,2.,15.}) for (double yaw:{0.,73.,190.}) {
+        const auto f=Pose3(roll,pitch,yaw);
+        auto e=GameEdge(f,good.data(),good.size(),6.3f);
+        side+=!vehicle_geometry::Centred(e,f.origin,f.across);
+        const auto want=trial::scraper_lip::World(f,line);
+        assert(row::Resolve(f,good.data(),good.size(),e) && vehicle_geometry::Centred(e,f.origin,f.across));
+        assert(std::hypot(e.x-want.x,e.y-want.y,e.z-want.z)<1e-6);                 // one line at every angle
+        for (int spoil:{0,1,2}) {
+            auto bad=GameEdge(f,good.data(),good.size(),6.3f);
+            if (spoil==0) bad.y+=.01;
+            if (spoil==1) bad.x+=.3;
+            if (spoil==2) {bad.dx*=-1;bad.dy*=-1;bad.dz*=-1;}
+            const auto kept=bad;
+            assert(!row::Resolve(f,good.data(),good.size(),bad) && bad.x==kept.x && bad.y==kept.y && bad.z==kept.z);
+        }
+    }
+    assert(side>=60);                                                             // even 0.05 degrees moves the raw answer
+    auto refuses=[&](auto change) {auto b=good;change(b);return !row::Find(b.data(),b.size(),line);};
+    assert(refuses([](auto& b){b.resize(1);}));                                    // one plate needs no help
+    assert(refuses([](auto& b){b.resize(65,b[0]);}));
+    assert(refuses([](auto& b){b[0].centre[0]=.5f;b.pop_back();}));                // no middle plate
+    assert(refuses([](auto& b){b[0].centre[1]+=.05f;}));                           // it is not the edge that cuts
+    assert(refuses([](auto& b){b[3].q[3]=NAN;}));
+    assert(refuses([](auto& b){b[3].half[1]=0;}));
+}
+
 // The same through the live memory path, with the layout bytes the reader insists on.
 static Edge gameEdge;
 static bool Accessor(uintptr_t,Edge* e) { *e=gameEdge; return true; }
@@ -307,9 +349,71 @@ static void LiveMemory(const MLApi& api) {
         Demand d;
         assert(contour::Measure(*s,d) && s->stopped==Stop::None);
     }
+    // A row of edge boxes on the dozer in use tracks from its middle. Any other machine keeps the raw answer.
+    machineName="delivered_dozer";
+    const auto blade=Row();
+    std::vector<uint8_t> plates(blade.size()*0x80);
+    for (size_t i=0;i<blade.size();++i) set(plates,i*0x80,blade[i]);
+    set(parts,4*0x1D0+0x50,uintptr_t(plates.data()));set(parts,4*0x1D0+0x58,blade.size());
+    column(0x20,f.across);column(0x30,f.up);column(0x40,f.forward);
+    gameEdge=GameEdge(f,blade.data(),blade.size(),6.3f);
+    assert(trial::Pose(m,&e) && e.x==gameEdge.x && !vehicle_geometry::Check(m,4,e));
+    for (auto [who,index]:{std::pair{m+8,4},{m,3},{m,-1}}) {
+        trial::blade_row::Use(who,index);
+        assert(trial::Pose(m,&e) && e.x==gameEdge.x);
+    }
+    trial::blade_row::Use(m,4);
+    assert(trial::Pose(m,&e,&raw) && raw.x==gameEdge.x && vehicle_geometry::Check(m,4,e));
+    assert(std::hypot(raw.x-e.x,raw.z-e.z)>2.9);
+    {
+        auto s=std::make_shared<Session>(run,Driver::Script,GetTickCount64(),Mode::Full,6.3f);
+        s->edgeBody=4;
+        Demand d;
+        assert(contour::Measure(*s,d) && s->stopped==Stop::None);
+        trial::blade_row::Use(0,-1);                                               // leaving the seat ends it
+        assert(!contour::Measure(*s,d) && s->stopped==Stop::Pose);
+    }
     machineName="delivered_scraper_627f";
     dtg::g_ib=nullptr;dtg::g_ml=nullptr;
     VirtualFree(image,0,MEM_RELEASE);
+}
+
+// ---- a float toggle the script leaves to the game
+static double floatOn=0;
+static bool floatReads=true;
+static std::string floatKey;
+static bool FloatControl(uintptr_t,std::string_view key,double& value) { floatKey=key;value=floatOn;return floatReads; }
+static void WatchedFloat() {
+    static uint8_t image[1];
+    dtg::g_b=&dtg::kPublic;dtg::g_ib=image;
+    std::vector<uint8_t> machine(0x2100),commands(0x100),lua(0x20),global(0x670),context(0x48),input(0x10);
+    auto set=[](auto& to,size_t at,const auto& v){memcpy(to.data()+at,&v,sizeof v);};
+    const auto m=uintptr_t(machine.data());
+    set(machine,0xCA4+dtg::g_machShift,uint8_t(2));
+    set(lua,0x18,uintptr_t(global.data()));set(global,0x668,uintptr_t(context.data()));
+    set(context,0,uintptr_t(input.data()));set(context,8,uintptr_t(commands.data()));set(context,0x40,uint8_t(2));
+    set(input,0,uintptr_t(image)+0x1D4BF98);set(input,8,m);
+    auto run=std::make_shared<Run>(Run{1,m,{}});
+    const auto original=contour::releaseControl;
+    contour::releaseControl=FloatControl;
+    auto keeps=[&](const char* key,double on,bool reads) {
+        floatOn=on;floatReads=reads;floatKey.clear();
+        auto s=std::make_shared<Session>(run,Driver::Script,GetTickCount64(),Mode::Full,4);
+        s->releaseKey=key;
+        contour::active.store(s);
+        const bool kept=contour::Script(lua.data())==s;
+        assert(kept==(s->stopped==Stop::None) && (kept || s->stopped==Stop::Manual));
+        assert(floatKey==key);
+        floatOn=0;floatReads=true;                          // switching float off again never resumes by itself
+        assert(kept || !contour::Script(lua.data()));
+        contour::active.store(nullptr);
+        return kept;
+    };
+    assert(keeps("float",0,true) && keeps("free",0,true));
+    assert(!keeps("float",1,true) && !keeps("blade_float",1,true) && !keeps("float",0,false));
+    assert(keeps("",1,false));                              // scripts that drop grade themselves are not read
+    contour::releaseControl=original;
+    dtg::g_ib=nullptr;
 }
 
 // ---- lowest clearance along the lip
@@ -717,7 +821,9 @@ static int Installed(const string& root) {
     const std::vector<string> dirs{root+"/3857045197",root+"/3856439828",root+"/3855889043",root+"/3860672674"};
     const auto found=vehicle_catalog::Scan("8bc760ee0dcf",dirs,LoadFile);
     unsigned matched=0;
+    std::set<string_view> machines,present; // a machine can have several reviewed revisions, one installed
     for (const auto& g:vehicle_presets::grades) {
+        machines.insert(g.id);
         const auto draft=found.Match(string(g.id),string(g.revision));
         if (!draft) {printf("NOT INSTALLED at the reviewed revision: %.*s\n",int(g.id.size()),g.id.data());continue;}
         auto m=draft->model;
@@ -741,6 +847,7 @@ static int Installed(const string& root) {
         if (!text(g.drive) || !text(g.release)) {puts("  a listed control is missing");return 1;}
         if (inspector::SharedInput(m,{},g.drive,g.release)) {puts("  default bindings overlap");return 1;}
         ++matched;
+        present.insert(g.id);
     }
     for (const auto& [id,d]:found.items) if (id=="gh_140h_dozer") {
         auto m=d->model;m.attachment="none";
@@ -760,7 +867,7 @@ static int Installed(const string& root) {
     const auto bowl=Shapes(LoadFile(dirs[2]+"/scraper_627f.toml"),"bowl");
     printf("627F bowl shapes %zu, readings that were not the lip %u of 105\n",bowl.size(),LipCases(bowl.data(),bowl.size()));
     printf("PASS %u installed machines match the reviewed files, no files written\n",matched);
-    return matched==std::size(vehicle_presets::grades)?0:1;
+    return present==machines?0:1;
 }
 int main(int argc,char** argv) {
     if (argc==3 && string_view(argv[1])=="--installed") return Installed(argv[2]);
@@ -768,13 +875,15 @@ int main(int argc,char** argv) {
     api.MachineName=NameOf;
     Matching();
     Lip();
+    RowLine();
     LiveMemory(api);
+    WatchedFloat();
     Clearances();
     Guards();
     Steps();
     SharedSticks();
     Stops();
     SweepEnds();
-    puts("PASS reviewed graders and scrapers: exact files, 627F lip, lowest clearance, start and return from any height, "
+    puts("PASS reviewed graders and scrapers: exact files, 627F lip, segmented dozer blades, lowest clearance, start and return from any height, "
          "release, stalled blade kept, shared sticks and uncertain stops (simulated)");
 }

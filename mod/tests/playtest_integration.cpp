@@ -405,6 +405,89 @@ static int TestGuestBakeNative(MLApi& api) {
         puts("disabled guest policy rejects legacy On: ok");
         return 0;
     }
+    {   // Guest player 2 bakes player 4's S&D road. The host runs plain Dirt Town and only sees stake requests.
+        auto savedDesign = g_design; auto savedEditor = g_editor;
+        const bool loaded = g_projectLoaded, curves = g_curves, edit = g_map.edit;
+        const auto selected = g_stake;
+        g_editor = {}; g_projectLoaded = g_curves = g_map.edit = true;
+        const auto oldSite = g_atSite, oldPath = g_projectPath;
+        const auto oldHints = syncsteam::hints;
+        const auto oldPlayer = syncsteam::hintPlayer;
+        g_atSite = "guest_bake";
+        syncsteam::hintPlayer = syncsteam::hints.player = player;
+        syncsteam::hints.host = 76561190000000001ull;
+        g_projectPath = crewpoints::GuestPath();
+        crewpoints::projectGuest = true;
+        REQUIRE(crewpoints::RoleMatches());
+        crewpoints::Peer four;
+        four.data.player = 4; four.data.settings = ProjectSettings(); four.data.settings.width = 9;
+        auto& theirs = four.data.project.Create(0,false);
+        for (auto [x,z] : {std::pair{100.,100.},{130.,100.},{150.,115.}})
+            theirs.pts.push_back({x,z,12,0,four.data.project.nextId++});
+        four.bytes = std::make_shared<const std::string>(crew::Pack(four.data));
+        crewpoints::peers = {four};
+        stake::Stick planted[256]{};
+        for (int i=0;i<8;++i) areas[i]={1,1,0,0,0};
+        areas[1]={1,1,uintptr_t(planted),uintptr_t(planted),uintptr_t(planted+256)};
+        g_lockedColours = 1;                                   // the first empty colour is locked, so the second is used
+        const uint32_t element = 5*crew::kIdSpan+1;
+        auto preview = [&] {
+            g_independent = true;
+            crewpoints::Merge(); g_design = ShownDesign(); g_stake = 0;
+            RefreshGeometry();
+            mapview::MapEvent e{mapview::MapEvent::PreviewGameBake};
+            e.elementId = element;
+            MapEdit(e);
+            REQUIRE(g_map.gameBake && g_map.gameBake->elementId==element && g_map.gameBake->pts.size()>=6);
+            REQUIRE(ProjectBakeDestination()==1 && calls.empty() && g_editor.project.features.empty());
+            g_independent = false;                             // Confirm switches to Game stakes first
+            crewpoints::Merge(); g_design = {}; g_stake = kNoStake; RefreshGeometry();
+            return 0;
+        };
+        REQUIRE(preview()==0);
+        // A different host on the same map must not receive the pending bake.
+        ++syncsteam::hints.host;
+        ConfirmNativeBake(element,1);
+        REQUIRE(!guest_edit::run && calls.empty() && !g_map.gameBake);
+        --syncsteam::hints.host;
+        REQUIRE(preview()==0);
+        // Its owner moves the road between Preview and Confirm: nothing is sent.
+        crewpoints::peers[0].data.project.features[0].pts[2].z += 9;
+        ConfirmNativeBake(element,1);
+        REQUIRE(!guest_edit::run && calls.empty());
+        REQUIRE(preview()==0);
+        const auto expected = g_map.gameBake->pts;
+        // Across the road the stakes span the owner's 9 m, not this player's default.
+        double nearest = 1e9, farthest = -1e9;
+        for (const auto& p : expected) if (p.x < 101) { nearest = std::min(nearest,p.z); farthest = std::max(farthest,p.z); }
+        REQUIRE(std::abs(farthest-nearest-9) < .1);
+        ConfirmNativeBake(element,1);
+        REQUIRE(guest_edit::run && calls.empty() && !crewpoints::merged && g_undo.Empty());
+        size_t n = 0;
+        for (int i=0; i<2000 && guest_edit::run; ++i) {
+            const auto before = calls.size();
+            guest_edit::Step(false);
+            if (calls.size()==before) continue;
+            const auto op = calls.back();                      // the host's copy arrives
+            REQUIRE(op.area==1);
+            if (op.kind==gfn::kPlant) {
+                planted[n] = {op.x,op.z,op.y,op.y,0,uint32_t(n+1)};
+                ++n; areas[1].next=uint32_t(n+1); areas[1].e=uintptr_t(planted+n);
+            } else if (op.kind==gfn::kMode) areas[1].mode=op.road;
+        }
+        REQUIRE(!guest_edit::run && !g_guestBakeUnresolved && n==expected.size() && areas[1].mode==0 && g_undo.Size()==1);
+        for (size_t i=0;i<n;++i) REQUIRE(std::abs(planted[i].x-expected[i].x)<1e-3 && std::abs(planted[i].mark-expected[i].y)<.02);
+        crewpoints::peers.clear(); crewpoints::Merge();
+        crewpoints::projectGuest = false;
+        g_atSite = oldSite; g_projectPath = oldPath;
+        syncsteam::hints = oldHints; syncsteam::hintPlayer = oldPlayer;
+        g_undo.Clear(); g_redo.Clear(); guest_edit::Reset();
+        calls.clear(); g_lockedColours = 0; g_map.gameBake.reset();
+        g_design = std::move(savedDesign); g_editor = std::move(savedEditor); g_stake = selected;
+        g_projectLoaded = loaded; g_curves = curves; g_map.edit = edit;
+        RefreshGeometry();
+        puts("PASS guest bakes another player's S&D road through the host, owner width, changed road refused");
+    }
     // Legacy settings cannot override the build policy.
     REQUIRE(GuestBakePlayer() == (ToolAccess::kGuestStakeRequests ? 2 : -1) && !CanEdit());
     setting = nullptr;
@@ -1365,9 +1448,14 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
         api.Session = guest;
         const bool oldTick = g_haveSeatTick;
         g_haveSeatTick = true;
+        // A joined guest passes the session checks and stops at this fixture's unsupported build.
         ToggleFollow();
+        REQUIRE(!g_follow && strstr(g_hud.msg,"unavailable on this game build"));
+        api.Session = [](int* p) { *p = -1; return 1; };
+        ToggleFollow();
+        REQUIRE(!g_follow && strstr(g_hud.msg,"Waiting for your player number"));
+        api.Session = guest;
         g_haveSeatTick = oldTick;
-        REQUIRE(!g_follow && strstr(g_hud.msg,"Hold Grade"));
         BakeRoad(0);
         REQUIRE(!g_importBusy && !StickCount(1));
         api.Session = host;
@@ -2623,6 +2711,23 @@ static int TestSplitSafety(const std::string& scratch) {
     memcpy(pool[0],initial.data(),sizeof pool[0]); areas[0].e=uintptr_t(pool[0]+4); areas[0].next=5;
     areas[1].e=areas[1].b; areas[1].next=1; g_undo.Clear(); g_redo.Clear(); splitCalls=0;
     g_roadWidths.clear(); g_liveSig=0; REQUIRE(LiveSticks(&g_design,&g_liveSig));
+    {   // Standard-unit map input and both radial controls use the full converted width on Game stakes.
+        const bool wasStandard = readout::standard;
+        readout::standard = true;
+        mapview::MapEvent whole{mapview::MapEvent::WholeRoadWidth};
+        whole.refs = {{0,1}}; whole.value = mapview::MetricLengthInput("20",6);
+        MapEdit(whole);
+        auto leg = [](uint32_t id) { return SegmentWidth(0,id,id+1,DefaultWidth(g_design.f[0])); };
+        REQUIRE(std::abs(leg(1) - 6.096) < 1e-9);
+        for (int step = 0; step < 10; ++step) RoadWidthStep(0,0,1);
+        REQUIRE(std::abs(leg(1) - 9.144) < 1e-9);
+        for (int step = 0; step < 10; ++step) LegWidthStep(0,0,-1);
+        REQUIRE(std::abs(leg(1) - 6.096) < 1e-9 && std::abs(leg(2) - 9.144) < 1e-9);
+        Undo();
+        REQUIRE(std::abs(leg(1) - 6.4008) < 1e-9);
+        readout::standard = wasStandard;
+        g_roadWidths.clear(); g_undo.Clear(); g_redo.Clear(); SaveBank();
+    }
     {   // One-sided legs: the same edges survive undo, a replaced stick and both directions of a split.
         auto legSides = [](size_t f, size_t i) {
             const auto& r=g_design.f[f];
@@ -2634,6 +2739,8 @@ static int TestSplitSafety(const std::string& scratch) {
         REQUIRE(legSides(0,2)==bank::Sides(3,8) && g_undo.Size()==1);
         MapEdit(sides); REQUIRE(g_undo.Size()==1); // no change, no step
         sides.x=0; MapEdit(sides); REQUIRE(legSides(0,2)==bank::Sides(3,8) && g_undo.Size()==1);
+        mapview::MapEvent taper{mapview::MapEvent::SegmentTaper}; taper.refs=sides.refs; taper.x=12; // S&D points only
+        MapEdit(taper); REQUIRE(legSides(0,2)==bank::Sides(3,8) && g_design.f[0].tapers.empty() && g_undo.Size()==1);
         mapview::MapEvent full{mapview::MapEvent::SegmentWidth}; full.refs={{0,3},{0,4}}; full.value="12";
         MapEdit(full); REQUIRE(legSides(0,2)==bank::Sides(3.5,8.5));
         Undo(); REQUIRE(legSides(0,2)==bank::Sides(3,8));
@@ -2749,6 +2856,7 @@ static int TestTrackingNoTickGuard() {
 }
 
 #include "crew_save_isolation.h"
+#include "crew_points_integration.h"
 
 // Commands assigned in the INI during play start working without a restart or another save in game.
 static int TestLiveCommandBindings() {
@@ -2777,6 +2885,14 @@ static int TestLiveCommandBindings() {
     ini["to ground"] = "none";
     pass();
     REQUIRE(commands::pending.empty() && g_commandKeys.size() == 1);
+    // A duplicate from the INI must not lock this action's other shortcuts, or stop the player clearing it.
+    api.SetSetting = [](const char*, const char* name, const char* value) { ini[name] = value; return 1; };
+    ini = {{"map fit","Alt+J or Mouse4"},{"map edit","Alt+J"}};
+    REQUIRE(SaveBinding("map fit","Alt+J").empty() && ini["map fit"] == "Alt+J");
+    REQUIRE(!SaveBinding("to ground","Alt+J").empty());
+    REQUIRE(SaveBinding("map fit","none").empty() && ini["map fit"] == "none");
+    REQUIRE(!SaveBinding("map fit","Alt+J").empty());
+    ini.clear(); ini["map fit"] = "Alt+J";
     // A joystick button keeps its action when the keyboard key goes.
     REQUIRE(g_controllers.bindings.Assign("map fit",controller::Button{"00112233445566778899AABBCCDDEEFF",3}.Encode()).empty());
     ini.clear();
@@ -2981,7 +3097,7 @@ int wmain(int argc, wchar_t** argv) {
         *reinterpret_cast<int*>(base+0x15B60) = 2;
         auto saved = api;
         api.Controlled = [](uintptr_t s) { return dtg::MachineAt(s, *reinterpret_cast<int*>(s+0x15B5C)); };
-        api.Session = [](int*) { return 0; };
+        api.version = 5; api.Session = [](int*) { return 0; };
         auto run = std::make_shared<trial::Run>();
         run->site = base; run->machine = rows[0];
         auto session = std::make_shared<contour::Session>(run,contour::Driver::Dozer,GetTickCount64());
@@ -5235,7 +5351,7 @@ key="I / K"
     g_sourceClick = Choice::Points; ProjectKey(0);
     REQUIRE(g_independent && project_draft::WantsPoints(source));
     g_mapOpen = false;
-    online = true; ProjectKey(0);
+    online = true; sessionPlayer = -1; ProjectKey(0);            // joining: no number yet
     REQUIRE(!g_independent && project_draft::WantsPoints(source));
     load("first");
     REQUIRE(!g_independent && !g_projectLoaded);
@@ -5272,6 +5388,7 @@ key="I / K"
     std::ofstream(W(g_logPath), std::ios::app) << "site 'Sample' loaded in 2 ms\n";
     FollowSave(); ProjectKey(0);
     REQUIRE(!g_saveSolo && !g_independent && !g_projectLoaded);
+    sessionPlayer = 0;
     puts("delayed solo confirmation, partial log, different save and load boundary: ok");
     load("other");
     REQUIRE(!g_independent && !g_projectLoaded);
@@ -5309,6 +5426,7 @@ key="I / K"
     REQUIRE(!g_independent && !g_projectLoaded && !g_follow && !g_restorePoints);
     puts("design source restore, legacy saves, multiplayer, Save As and invalid project: ok");
     REQUIRE(TestCrewSaveIsolation(fixtureRoot, load, online, sessionPlayer) == 0);
+    REQUIRE(TestCrewPoints(load, online, sessionPlayer) == 0);
 
     load("first");
     REQUIRE(g_independent && independent::Encode(p) == bytes);
@@ -5501,10 +5619,10 @@ key="I / K"
         LogCoopStakes(report);
         REQUIRE(report.find("last=partial-log save_solo=1 named=1") != report.npos && report.find("hostroad") == report.npos);
         append("\nsave: wrote x/saves/otherroad.save at tick 50\nsave: wrote x/saves/hostroad.save at tick 60\n");
-        REQUIRE(!PrepareNativeMutation());
+        REQUIRE(PrepareNativeMutation() && g_atSave == "hostroad");     // a host follows Save As in order, as solo does
         report.clear();
         LogCoopStakes(report);
-        REQUIRE(report.find("last=pending-save-as") != report.npos);
+        REQUIRE(report.find("last=ready") != report.npos);
         load("hostroad");
         sessionCheck(g_roadWidths.size() == 3 && g_roadWidths.at(bank::RoadWidthKey(1,1,1)) == 4 &&
                      roadpath::HasId(g_roadPaths.col[1].unlinked, 1), "host edits survive undo, redo and reload");
@@ -5514,11 +5632,11 @@ key="I / K"
     load("first", true);
     REQUIRE(g_saveSolo && g_restorePoints && !g_independent);
     const auto firstSource = W(SaveFile(project_draft::SourceSuffix));
-    online = true;
+    online = true; sessionPlayer = -1;
     g_mapOpen = false;
     ProjectKey(0);
     REQUIRE(!g_independent && !g_follow && project_draft::WantsPoints(firstSource));
-    online = false;
+    online = false; sessionPlayer = 0;
     FollowSave(); ProjectKey(0);
     sessionCheck(g_independent && g_projectLoaded && !g_follow && independent::Encode(p) == bytes,
                  "pending project restores after a transient online report");
@@ -5527,13 +5645,13 @@ key="I / K"
     REQUIRE(g_saveSolo && g_independent && project_draft::WantsPoints(firstSource));
     g_follow = true;
     append("save: wrote x/saves/brief_online.save at tick 45\n");
-    online = true;
+    online = true; sessionPlayer = -1;
     g_followAt = 0;
     FollowSave(); ProjectKey(0);
     REQUIRE(!g_independent && !g_follow && g_atSave == "first");
     REQUIRE(project_draft::WantsPoints(firstSource));
     sessionCheck(!PrepareNativeMutation(), "a pending solo Save As also blocks native writes during the online report");
-    online = false;
+    online = false; sessionPlayer = 0;
     g_followAt = 0;
     FollowSave(); ProjectKey(0);
     sessionCheck(g_atSave == "brief_online" && g_independent && !g_follow &&
@@ -5543,7 +5661,7 @@ key="I / K"
                  "a transient online report cannot drop Save As or lock later edits");
     REQUIRE(project_draft::WantsPoints(firstSource) && FileHashRaw(firstProject) == firstHash);
 
-    online = true;
+    online = true; sessionPlayer = -1;
     load("first");
     REQUIRE(!g_saveSolo);
     const auto firstGeneration = g_saveLogGeneration;
@@ -5553,7 +5671,7 @@ key="I / K"
     PutFile(g_logPath, "save: loaded from x/saves/first.save\nsite 'Sample' loaded in 9 ms\n", false);
     std::filesystem::last_write_time(W(g_logPath), logTime);
     REQUIRE(std::filesystem::last_write_time(W(g_logPath)) == logTime);
-    online = false;
+    online = false; sessionPlayer = 0;
     g_followAt = 0;
     FollowSave(); ProjectKey(0);
     sessionCheck(g_saveLogGeneration != firstGeneration && g_saveSolo && g_independent &&
@@ -5563,7 +5681,7 @@ key="I / K"
 
     // The loader can still report online when the first Save As finishes.
     // Retain the initial slot and writes observed after that exact load.
-    online = true;
+    online = true; sessionPlayer = -1;
     load("first");
     REQUIRE(!g_saveSolo && !g_independent);
     const auto earlyFile = [&](const char* slot, const char* suffix) {
@@ -5572,23 +5690,23 @@ key="I / K"
     const auto preSoloProject = earlyFile("before_solo", "_points.sdpoints");
     const auto preSoloSource = earlyFile("before_solo", project_draft::SourceSuffix);
     append("save: wrote x/saves/before_solo.save at tick 46");
-    online = false;
+    online = false; sessionPlayer = 0;
     g_followAt = 0;
     FollowSave(); ProjectKey(0);
     REQUIRE(!g_saveSolo && !g_independent && !Exists(preSoloProject) && !Exists(preSoloSource));
-    online = true;
+    online = true; sessionPlayer = -1;
     append("\n");
     g_followAt = 0; FollowSave(); ProjectKey(0);
     REQUIRE(g_atSave == "before_solo" && !g_saveSolo && !g_independent);
     REQUIRE(!Exists(preSoloProject) && !Exists(preSoloSource));
-    online = false;
+    online = false; sessionPlayer = 0;
     g_nextSoloCheck = 0; g_followAt = 0; FollowSave(); ProjectKey(0);
     sessionCheck(g_saveSolo && g_independent && !g_follow && g_atSave == "before_solo" &&
                  FileHashRaw(preSoloProject) == firstHash && project_draft::WantsPoints(W(preSoloSource)),
                  "a startup Save As receives the project only after solo confirmation");
     REQUIRE(FileHashRaw(firstProject) == firstHash && project_draft::WantsPoints(firstSource));
 
-    online = true;
+    online = true; sessionPlayer = -1;
     load("first");
     REQUIRE(!g_saveSolo && !g_independent);
     const auto occupiedProject = earlyFile("existing_project", "_points.sdpoints");
@@ -5602,7 +5720,7 @@ key="I / K"
            "save: wrote x/saves/after_both.save at tick 49\n");
     g_followAt = 0; FollowSave(); ProjectKey(0);
     REQUIRE(g_atSave == "after_both" && !g_independent && !Exists(earlyFile("after_both", "_points.sdpoints")));
-    online = false;
+    online = false; sessionPlayer = 0;
     g_nextSoloCheck = 0; g_followAt = 0; FollowSave(); ProjectKey(0);
     REQUIRE(FileHashRaw(occupiedProject) == protectedProjectHash &&
             FileHashRaw(occupiedSource) == protectedSourceHash &&
@@ -5613,12 +5731,12 @@ key="I / K"
                  project_draft::WantsPoints(W(earlyFile("after_both", project_draft::SourceSuffix))),
                  "startup recovery keeps occupied destinations and copies the next free slot");
 
-    online = true;
+    online = true; sessionPlayer = -1;
     load("first");
     append("save: wrote x/saves/before_boundary.save at tick 50\n"
            "save: loaded from x/saves/after_boundary.save\n"
            "site 'Sample' loaded in 2 ms\n");
-    online = false;
+    online = false; sessionPlayer = 0;
     g_nextSoloCheck = 0; g_followAt = 0; FollowSave(); ProjectKey(0);
     sessionCheck(g_atSave == "after_boundary" && !g_independent &&
                  !Exists(earlyFile("before_boundary", "_points.sdpoints")) &&

@@ -31,6 +31,13 @@ static void TestOwnMods() {
     assert(Loaded(own+again+site,root).empty());                                           // the last one removed
     // Other lines of the same read do not split it.
     assert(Loaded(line("shared","/workshop-mods/1")+"mod: refused 'bad': no mod.toml\n"+line("mine","/mods/mine"),root) == mine);
+    // The game's order: loaded, inactive, refused. An inactive mod must not make the refused one look like a new read.
+    assert(Loaded(own+"mod: inactive old: needs another mod\nmod: refused bad: no mod.toml\n"+site,root) == mine);
+    assert(Loaded(own+again+own+"mod: inactive old: needs another mod\nmod: refused bad: no mod.toml\n"+site,root) == mine);
+    for (const char* other : {"mod: cannot copy a into b: denied\n","pad: opened a pad\n","audio: 2 beds\n","mod: 'off' switched off\n"}) {
+        assert(Loaded(line("shared","/workshop-mods/1")+other+line("mine","/mods/mine")+other+site,root) == mine);
+        assert(Loaded(own+other+site+own+site,root) == mine);                              // a second read is not doubled
+    }
 }
 
 int main() {
@@ -170,5 +177,41 @@ int main() {
     assert(without("g:error()","g:height()") && without("g:cross_error()","g:roll()"));
     assert(without("hold:let_go()","hold:stay()") && without("hold:locked()","true"));
     assert(without("local h = g:error()","-- g:error()"));
+    // Other names for the same calls. Full control needs a declared toggle, which S&D then watches itself.
+    files[root+"machine.toml"] = spec;
+    files[root+"tool.luau"] = script;
+    assert(resolve().mode==Mode::Full && resolve().release.empty());        // the script handles float itself
+    std::string plain = script;
+    plain.replace(plain.find("tune.hold_release"),17,"0.1");
+    files[root+"tool.luau"] = plain;
+    assert(resolve().mode==Mode::Guidance);                                 // no float toggle declared
+    const auto control = [](const char* name,const char* kind) {
+        return "\n[[control]]\nname = \"" + std::string(name) + "\"\nkind = \"" + kind + "\"\n";
+    };
+    files[root+"machine.toml"] = spec + control("float","toggle");
+    assert(resolve().mode==Mode::Full && resolve().release=="float");
+    files[root+"machine.toml"] = control("float","toggle") + spec;          // the order in the file does not matter
+    assert(resolve().mode==Mode::Full && resolve().release=="float");
+    files[root+"machine.toml"] = grader + control("blade_float","toggle");
+    assert(resolve().mode==Mode::Full && resolve().release=="blade_float");
+    for (const auto& other : {control("blade_float","press"),control("blade_float","axis"),control("float","toggle")}) {
+        files[root+"machine.toml"] = grader + other;
+        assert(resolve().mode==Mode::Guidance && resolve().release.empty());
+    }
+    for (const char* call : {"hold:let_go()","hold:locked()","hold:cross_error()","hold:error()","hold:engaged()"}) {
+        std::string missing = plain;
+        missing.replace(missing.find(call),std::string_view(call).size(),"0");
+        files[root+"machine.toml"] = spec + control("float","toggle");
+        files[root+"tool.luau"] = missing;
+        assert(resolve().mode==Mode::Guidance);
+    }
+    // A blade body with a French name is still a blade. An unknown name is not.
+    files[root+"tool.luau"] = script;
+    for (const char* body : {"lame","lamelle","ripper"}) {
+        std::string named = spec;
+        named.replace(named.find("\"blade\""),7,"\"" + std::string(body) + "\"");
+        files[root+"machine.toml"] = named;
+        assert((resolve().mode==Mode::Full)==(std::string_view(body)=="lame"));
+    }
     puts("PASS loaded item resolution, grade modes, missing release, servo and attachment fallback");
 }

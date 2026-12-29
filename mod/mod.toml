@@ -2,7 +2,7 @@
 # Survey and Design: survey, design, stake out and check earthworks in Dirt Town.
 # Installed as <game>\mods\survey_design\ with survey_design.dll next to this file.
 name = "Survey and Design"
-version = "1.4.0.0"
+version = "1.4.0.1"
 author = "Stickypow"
 description = "Survey slip, live grade-stick editing, road curves, a site map you can edit on, original ground, cut / fill volumes and LandXML export."
 loader = "4.0"
@@ -750,7 +750,7 @@ help = "Map / Menu elements."
 [[setting]]
 name = "menu pads"
 default = "none"
-help = "Map / Menu pads."
+help = "Map / Bake menu."
 
 [[setting]]
 name = "menu quantities"
@@ -1693,6 +1693,11 @@ default = "none"
 help = "Layers / Layer contours."
 
 [[setting]]
+name = "layer satellite"
+default = "none"
+help = "Layers / Layer satellite."
+
+[[setting]]
 name = "layer interval"
 default = "none"
 help = "Layers / Next contour interval."
@@ -2041,6 +2046,16 @@ help = "Point Menu / Point ramp from."
 name = "point ramp to"
 default = "none"
 help = "Point Menu / Point ramp to."
+
+[[setting]]
+name = "point ramp apply"
+default = "none"
+help = "Point Menu / Apply marked ramp from point menu."
+
+[[setting]]
+name = "point select road"
+default = "none"
+help = "Point Menu / Select entire road from point menu."
 
 [[setting]]
 name = "point auto snap"

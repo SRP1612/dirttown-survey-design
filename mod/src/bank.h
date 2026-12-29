@@ -156,6 +156,13 @@ struct Surface {
     bool Banked() const { return e > 0; }
 };
 
+// The same shape on the ground. Its place in the design may differ: another player's edit can move a road in the list.
+inline bool SameShape(const Surface& a, const Surface& b) {
+    return a.area==b.area && a.el==b.el && a.cv==b.cv && a.grades==b.grades && a.widths==b.widths && a.falls==b.falls &&
+        a.crown==b.crown && a.legCrown==b.legCrown && a.rough==b.rough && a.closed==b.closed && a.total==b.total &&
+        a.runoff==b.runoff && a.onTan==b.onTan && a.roadStart==b.roadStart && a.roadEnd==b.roadEnd;
+}
+
 inline Width SidesAt(const Surface& s, double station, double fallback) {
     if (s.widths.empty()) return fallback;
     const auto next = std::upper_bound(s.widths.begin(), s.widths.end(), station,
@@ -167,6 +174,16 @@ inline Width SidesAt(const Surface& s, double station, double fallback) {
     return {std::lerp(width, next->second, t), std::lerp(shift, next->shift, t)};
 }
 inline double WidthAt(const Surface& s, double station, double fallback) { return SidesAt(s, station, fallback).total; }
+// Width changes are linear between points, so the widest place in a stretch is one of its ends or a point inside it.
+template<class Value>
+inline double Widest(const Surface& s, double from, double to, Value value) {
+    double most = std::max(value(from), value(to));
+    const auto first = std::upper_bound(s.widths.begin(), s.widths.end(), from,
+        [](double station, const WidthPoint& width) { return station < width.first; });
+    for (auto w = first; w != s.widths.end() && w->first < to; ++w)
+        most = std::max(most, value(w->first));
+    return most;
+}
 // from the survey line to the edge on the side of `off` (> 0: the left of travel, as Where::off)
 inline double HalfAt(const Surface& s, double station, double fallback, double off) {
     const Width w = SidesAt(s, station, fallback);
@@ -333,6 +350,123 @@ inline void EaseBankTransitions(Surface& s) {
 }
 
 inline void FitFalls(Surface& s,const align::Alignment& a);
+
+// Replace the usual 2 m ease with the lengths chosen for each leg (stake::LegTapers). A leg starts and ends abreast of
+// its points, which on a bend is the middle of the arc. A positive length holds the previous leg's width up to that
+// point, then runs both edges along this leg's stations to its own sides. A negative one does the same back from the
+// leg's end. Each stops where the leg ends or its other width change begins. Points without a chosen length keep their
+// ease. If both legs claim a point, they meet there at the mean.
+inline void FitTapers(Surface& s, const align::Alignment& a, const std::vector<Width>& legs) {
+    const auto& p = a.pts;
+    if (a.tapers.empty() || s.widths.empty() || s.el.empty() || p.size() < 3 || legs.size() + 1 != p.size()) return;
+    const size_t n = p.size();
+    const bool seam = a.closed && !p.front().id && !p.back().id; // the closing leg is split by a virtual point
+    auto same = [](const Width& u, const Width& v) { return u.total == v.total && u.shift == v.shift; };
+    auto taper = [&](size_t leg) {
+        const bool closing = seam && (leg == 0 || leg + 2 == n);
+        return stake::LegTaper(a.tapers, p[closing ? n - 2 : leg].id, p[closing ? 1 : leg + 1].id);
+    };
+    struct Joint { double lo, mid, hi; size_t before, after; }; // where its curve begins and ends, and its two legs
+    std::vector<Joint> joints;
+    if (a.closed && !seam) joints.push_back({0, 0, 0, n - 2, 0});
+    double st = 0;                                              // the same steps as Make, so stations match exactly
+    stake::P cur = p.front();
+    for (size_t i = 1; i + 1 < n && i - 1 < a.bends.size(); ++i) {
+        const align::Bend& b = a.bends[i - 1];
+        const bool arc = (b.st == align::Ok || b.st == align::Reduced) && b.R > 0 && b.delta > 0;
+        const auto& to = arc ? b.pc : p[i];
+        const double L = std::hypot(to.x - cur.x, to.z - cur.z);
+        if (L > 1e-6) st += L;
+        const double len = arc ? b.R * b.delta : 0;
+        joints.push_back({st, st + len * .5, st + len, i - 1, i});
+        st += len;
+        cur = arc ? b.pt : p[i];
+    }
+    const size_t m = joints.size();
+    if (!m) return;
+    // Neighbouring points. An open road's first and last leg run to its ends.
+    auto prevMid = [&](size_t j) { return j ? joints[j - 1].mid : a.closed ? joints[m - 1].mid - s.total : 0.; };
+    auto prevHi = [&](size_t j) { return j ? joints[j - 1].hi : a.closed ? joints[m - 1].hi - s.total : 0.; };
+    auto nextMid = [&](size_t j) { return j + 1 < m ? joints[j + 1].mid : a.closed ? joints[0].mid + s.total : s.total; };
+    auto nextLo = [&](size_t j) { return j + 1 < m ? joints[j + 1].lo : a.closed ? joints[0].lo + s.total : s.total; };
+    struct Change { bool active = false, chosen = false; double from = 0, to = 0; };
+    std::vector<Change> change(m);
+    auto entry = [&](size_t j) { return std::max(0., taper(joints[j].after)); };
+    auto exit = [&](size_t j) { return std::max(0., -taper(joints[j].before)); };
+    for (size_t j = 0; j < m; ++j) {
+        const auto& q = joints[j];
+        auto& c = change[j];
+        c.active = !same(legs[q.before], legs[q.after]);
+        c.chosen = entry(j) > 0 || exit(j) > 0;
+        const bool arc = q.hi > q.lo;
+        c.from = arc ? q.lo : q.lo - std::min(2., (q.lo - prevHi(j)) * .5);
+        c.to = arc ? q.hi : q.hi + std::min(2., (nextLo(j) - q.hi) * .5);
+    }
+    std::vector<WidthPoint> knots;
+    auto knot = [&](double at, const Width& w) {
+        if (!knots.empty()) at = std::max(at, knots.back().first);
+        knots.push_back({at, w.total, w.shift});
+    };
+    bool any = false;
+    for (size_t j = 0; j < m; ++j) {
+        const auto& c = change[j];
+        if (!c.active) continue;
+        const auto& q = joints[j];
+        const Width &from = legs[q.before], &to = legs[q.after];
+        const Width mean{(from.total + to.total) * .5, (from.shift + to.shift) * .5};
+        if (!c.chosen) {
+            knot(c.from, from);
+            if (q.hi == q.lo) knot(q.mid, mean);
+            knot(c.to, to);
+            continue;
+        }
+        any = true;
+        const double in = entry(j), out = exit(j);
+        const size_t before = j ? j - 1 : m - 1, after = j + 1 < m ? j + 1 : 0;
+        const double lap = j ? 0 : s.total, lapNext = j + 1 < m ? 0 : s.total;
+        // The other point only takes room on this leg when its own ease is still in place.
+        double lo = prevMid(j), hi = nextMid(j);
+        if ((j || a.closed) && change[before].active && !change[before].chosen) lo = change[before].to - lap;
+        if ((j + 1 < m || a.closed) && change[after].active && !change[after].chosen) hi = change[after].from + lapNext;
+        if (out > 0) knot(q.mid - std::min(out, q.mid - lo), from);
+        knot(q.mid, in > 0 && out > 0 ? mean : in > 0 ? from : to);
+        if (in > 0) knot(q.mid + std::min(in, hi - q.mid), to);
+    }
+    if (!any) return;
+    if (a.closed) {                                            // the same changes one lap either side of the seam
+        std::vector<WidthPoint> laps;
+        for (double lap : {-s.total, 0., s.total})
+            for (auto k : knots) { k.first += lap; laps.push_back(k); }
+        knots.swap(laps);
+    }
+    auto at = [&](double station) -> Width {
+        const auto next = std::upper_bound(knots.begin(), knots.end(), station,
+            [](double x, const WidthPoint& k) { return x < k.first; });
+        if (next == knots.begin()) return {next->second, next->shift};
+        const auto& k = *std::prev(next);
+        if (next == knots.end() || !(next->first > k.first)) return {k.second, k.shift};
+        const double t = (station - k.first) / (next->first - k.first);
+        return {std::lerp(k.second, next->second, t), std::lerp(k.shift, next->shift, t)};
+    };
+    // Edge snapping reads one straight or arc at a time, so every element boundary keeps a point of its own.
+    std::vector<double> stations;
+    for (const auto& e : s.el) stations.push_back(e.s0);
+    stations.push_back(s.total);
+    const size_t fixed = stations.size();
+    for (const auto& k : knots) {
+        if (!(k.first > 0 && k.first < s.total)) continue;
+        const auto end = stations.begin() + fixed;
+        const auto nearest = std::lower_bound(stations.begin(), end, k.first - 1e-7);
+        if (nearest == end || *nearest > k.first + 1e-7) stations.push_back(k.first);
+    }
+    std::sort(stations.begin(), stations.end());
+    s.widths.clear();
+    for (double x : stations) {
+        if (!s.widths.empty() && x - s.widths.back().first <= 1e-9) continue;
+        const Width w = at(x);
+        s.widths.push_back({x, w.total, w.shift});
+    }
+}
 // bankPct(bend): the bank in % the player chose for that bend (or the default); runoff in m; onTan 0..1.
 // runoffFor (may be empty): a curve's own runoff in m from its bank (c.e, fraction) and radius (c.R), instead of
 // the one `runoff` for every curve (the "bank runoff m = 0" auto rule, AutoRunoff)
@@ -445,6 +579,7 @@ inline Surface Make(const align::Alignment& a, const std::function<double(const 
         if (!s.el.back().arc) s.el.back().openEnd = true;
     }
     s.total = st;
+    if (variableWidth) FitTapers(s, a, legWidths);
     EaseBankTransitions(s);
     if (!a.falls.empty()) FitFalls(s,a);
     return s;

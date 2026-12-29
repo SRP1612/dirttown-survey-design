@@ -70,10 +70,11 @@ struct Session {
 };
 static Session state;
 static saveio::Queue io;
+static bool holdView = false;   // a guest's S&D bake is planting: stake requests need the local design
 
 static bool Active() { return state.player >= 0; }
 static void Stop() {
-    if (state.automatic.enabled && !state.player) Network().Publish({}, {}, {});
+    if (state.automatic.enabled && !state.player && !g_independent) Network().Publish({}, {}, {});
     state = {};
 }
 static void AutoReset() { if (state.automatic.enabled) Stop(); }
@@ -149,7 +150,7 @@ static void BeginSession(int player) {
 static void Start(const string& action, const string& selected = {}) {
     const int player = Player();
     if (player < 0 || (player ? action!="open" : action!="export" && action!="survey")) return;
-    if (!g_live || !g_fromSticks || g_trial || g_independent || g_atSite.empty() || g_atSite == "site") {
+    if (!g_live || !g_fromSticks || ZeroTrial() || g_independent || g_atSite.empty() || g_atSite == "site") {
         Say("Snapshots need a known site with live Game stakes.");
         return;
     }
@@ -286,7 +287,7 @@ static void Finish(Session& s) {
 #include "sync_bridge.h"
 inline void Frame::Live(const std::vector<stake::Stick> (&groups)[8], unsigned roads, uint64_t hash) {
     if (AutoActive()) {
-        if (!Active() && !g_atSite.empty() && g_atSite!="site" && !g_independent && g_fromSticks && !g_trial) {
+        if (!Active() && !g_atSite.empty() && g_atSite!="site" && !g_independent && g_fromSticks && !ZeroTrial()) {
             const int player=Player();
             if (player>=0) {
                 BeginSession(player);
@@ -297,7 +298,7 @@ inline void Frame::Live(const std::vector<stake::Stick> (&groups)[8], unsigned r
     } else if (!CatchingUp()) AutoReset();
     if (!Active()) return;
     auto& s = state;
-    if (s.player != Player() || s.site != g_atSite || s.save != g_atSave || g_independent || !g_fromSticks || g_trial) {
+    if (s.player != Player() || s.site != g_atSite || s.save != g_atSave || g_independent || !g_fromSticks || ZeroTrial()) {
         Stop();
         return;
     }
@@ -336,6 +337,7 @@ inline void Frame::Live(const std::vector<stake::Stick> (&groups)[8], unsigned r
         s.note = "Stakes differ. Local view.";
         return;
     }
+    if (holdView) { s.note = "Baking. Local view."; return; }
     applied = s.accepted;
     verify = changed || received;
     Exchange(applied->view);

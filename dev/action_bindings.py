@@ -38,16 +38,27 @@ def actions():
             raise ValueError(f"No binding for {name}")
 
 
+def offered():
+    """The actions Controls & bindings lists before they have a shortcut."""
+    source = (ROOT / "mod/src/mapview.h").read_text(encoding="utf-8")
+    block = source.split("kOffered[] = {", 1)[1].split("\n};", 1)[0]
+    return re.findall(r'"([^"]+)"', block)
+
+
 def main(write=False):
+    listed = offered()
+    if unknown := set(listed) - {name for _, name, _, _ in actions()}:
+        raise ValueError(f"Offered actions without a binding {sorted(unknown)}")
     manifest, reference, tests = [], [], ["settings = ["]
     previous = ""
     for group, name, default, label in actions():
-        if previous != group:
+        if name in listed and previous != group:
             reference.extend(["", "#### " + group.title(), "", "| Default | Setting | Action |", "|---|---|---|"])
             previous = group
         manifest.extend(["", "[[setting]]", f'name = "{name}"', f'default = "{default}"',
                          f'help = "{group.title()} / {label}."'])
-        reference.append(f"| {default} | `{name}` | {label} |")
+        if name in listed:
+            reference.append(f"| {default} | `{name}` | {label} |")
         tests.append(f'    "{name}",')
     tests.append("]")
     reference.insert(0, "Assign these under **Map > Settings > Controls & bindings**. "

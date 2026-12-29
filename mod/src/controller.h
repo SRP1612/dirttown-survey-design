@@ -1,6 +1,7 @@
 #pragma once
 #include <bitset>
 #include <charconv>
+#include <cstdint>
 #include <map>
 #include <set>
 #include <string>
@@ -14,8 +15,23 @@ inline void SetHat(Buttons& buttons, unsigned hat, unsigned angle) {
         buttons.set(128 + 4 * hat + angle / 9000);
 }
 
+// Identical controllers trade DirectInput instance GUIDs when Windows lists them in
+// a different order. The device path stays with the controller, so name it by that.
+inline std::string PathId(std::wstring_view path) {
+    constexpr char digits[] = "0123456789ABCDEF";
+    std::string id;
+    for (uint64_t hash : {0xCBF29CE484222325ull,0x9E3779B97F4A7C15ull}) {
+        for (wchar_t c : path) {
+            if (c >= L'A' && c <= L'Z') c += L'a' - L'A';
+            hash = (hash ^ c) * 0x100000001B3ull;
+        }
+        for (int shift=60; shift>=0; shift-=4) id += digits[hash >> shift & 15];
+    }
+    return id;
+}
+
 struct Button {
-    std::string device;   // DirectInput instance GUID, independent of enumeration order
+    std::string device;   // PathId, or the DirectInput instance GUID in older settings
     unsigned index = 0;
     bool operator==(const Button&) const = default;
     std::string Encode() const {
@@ -52,7 +68,7 @@ struct Bindings {
         const auto it = buttons.find(device);
         return it == buttons.end() ? Button{} : it->second;
     }
-    // Stick numbers follow GUID order, independently of attach order.
+    // Stick numbers follow ID order, independently of attach order.
     int Stick(const std::string& device) const {
         std::set<std::string_view> devices;
         for (const auto& [name,buttons] : byAction)
@@ -88,6 +104,21 @@ struct Bindings {
         if (it->second.empty()) byAction.erase(it);
         return true;
     }
+    // Moves buttons saved under an older device ID. Buttons already set for the new ID win.
+    bool Rename(std::string_view from, const std::string& to) {
+        bool changed = false;
+        for (auto it=byAction.begin(); it!=byAction.end();) {
+            auto& [name,buttons] = *it;
+            if (const auto old = buttons.find(from); old != buttons.end()) {
+                const Button button{to,old->second.index};
+                buttons.erase(old);
+                if (!buttons.contains(to) && Conflict(name,button).empty()) buttons.emplace(to,button);
+                changed = true;
+            }
+            it = buttons.empty() ? byAction.erase(it) : std::next(it);
+        }
+        return changed;
+    }
     std::string Encode() const {
         std::string out;
         for (const auto& [name,buttons] : byAction)
@@ -106,7 +137,9 @@ struct Bindings {
                 if (editable(name)) {
                     const auto token = line.substr(split+1);
                     if (token.empty()) byAction.erase(name); // legacy explicit unbind
-                    else Assign(name,token);
+                    // Keep a button that a hand-edited file gives to two actions, so the map can show it.
+                    else if (auto button = Button::Parse(token); !button.device.empty())
+                        byAction[name].insert_or_assign(button.device,button);
                 }
             }
             if (end == text.npos) break;

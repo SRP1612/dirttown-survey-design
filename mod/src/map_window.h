@@ -3,6 +3,7 @@
 //   window <x> <y> <w> <h>     screen pixels, the window as last placed by hand (not full screen)
 //   full <0|1>                 full screen when the map was last shut
 //   legend <0|1>               the colour legend folded away (1) or open (0)
+//   satellite <0|1>            Layers > Satellite
 //   bank <w> <h>               screen pixels, the superelevation diagram size when resized by hand
 // No ImGui and no file I/O in here: the mod reads and writes the file, the map applies Fit() to a different display.
 #include <algorithm>
@@ -24,8 +25,9 @@ struct State {
     Rect win;                                            // !Ok(): never placed (the map picks its first place itself)
     bool full = false;
     bool legendFolded = false;
+    bool satellite = false;
     float bankW = 0, bankH = 0;                          // > 0: custom superelevation diagram size (0 = default)
-    bool operator==(const State& o) const { return win == o.win && full == o.full && legendFolded == o.legendFolded && bankW == o.bankW && bankH == o.bankH; }
+    bool operator==(const State& o) const { return win == o.win && full == o.full && legendFolded == o.legendFolded && satellite == o.satellite && bankW == o.bankW && bankH == o.bankH; }
     bool operator!=(const State& o) const { return !(*this == o); }
 };
 
@@ -35,6 +37,7 @@ inline std::string Serialize(const State& s) {
     if (s.win.Ok()) { snprintf(buf, sizeof buf, "window %.0f %.0f %.0f %.0f\n", s.win.x, s.win.y, s.win.w, s.win.h); out += buf; }
     out += s.full ? "full 1\n" : "full 0\n";
     out += s.legendFolded ? "legend 1\n" : "legend 0\n";
+    out += s.satellite ? "satellite 1\n" : "satellite 0\n";
     if (std::isfinite(s.bankW) && std::isfinite(s.bankH) && s.bankW > 0 && s.bankH > 0) {
         snprintf(buf, sizeof buf, "bank %.0f %.0f\n", s.bankW, s.bankH); out += buf;
     }
@@ -53,9 +56,9 @@ inline State Parse(const std::string& text) {
         std::istringstream ls(line); std::string key; ls >> key;
         if (key == "window") {
             Rect r; if (ls >> r.x >> r.y >> r.w >> r.h && r.Ok()) s.win = r;
-        } else if (key == "full" || key == "legend") {
+        } else if (key == "full" || key == "legend" || key == "satellite") {
             int v = 0; if (!(ls >> v) || (v != 0 && v != 1)) continue;
-            (key == "full" ? s.full : s.legendFolded) = v == 1;
+            (key == "full" ? s.full : key == "legend" ? s.legendFolded : s.satellite) = v == 1;
         } else if (key == "bank") {
             float w = 0, h = 0;
             if (ls >> w >> h && std::isfinite(w) && std::isfinite(h) && w > 0 && h > 0) { s.bankW = w; s.bankH = h; }

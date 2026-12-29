@@ -127,12 +127,33 @@ def compile_and_test(work):
     batch(r"mod\tests\run_tests.bat", "run")
 
 
-def welcome(number):
-    return f"""Survey and Design | Private beta {number}
+def welcome(number, *, discord=False):
+    title = "Discord beta" if discord else "Private beta"
+    reports = "#bug-reports" if discord else "#beta-bugs"
+    intro = ("""Read WHATS-NEW before joining a game. Use #help-and-install for setup.
+This build shares existing S&D designs automatically, even in Game stakes
+with Auto sync off. Use a disposable project with no private designs.
+The online guide describes the public release. This beta changes sharing.
+If a player leaves, their last design can stay until the session ends.
+Check every target before grading. A relayed Steam connection can prevent
+two guests from seeing each other's designs.
 
-Play as you normally would. Tell us what you built or what felt off in #beta-chat.
+For a two-player check, start with a stock dozer on a flat test site.
+Ctrl+F6 opens S&D points. In Edit, use Add to for a road or pad. Try
+matching road numbers on both PCs. Check the player prefix, width and
+high edge. Only the owner should be able to edit a shared design.
+Enable S&D tracking and Road curves. With Hold Grade off, select a point,
+position the blade over the road or fully inside the pad and press Ctrl+T.
+The blade can move immediately. Check TARGET. Test hand lift and float.
+Stop on unexpected movement, a wrong target, failure to release or any
+save discrepancy. Do not grade until both players agree on the layout.
+Rejoin the same host and map and check that your project comes back.
+Try a different host and confirm that your earlier project stays separate.""" if discord else """Play as you normally would. Tell us what you built or what felt off in #beta-chat.
 Even a quick "I made a haul road with a friend and it worked" helps.
-There are no assignments or deadlines. Please keep the build in this group.
+There are no assignments or deadlines. Please keep the build in this group.""")
+    return f"""Survey and Design | {title} {number}
+
+{intro}
 
 Before playing
 Close Dirt Town. Back up the previous mod, saves, mod_configs and any custom
@@ -153,7 +174,7 @@ https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.md
 Ctrl+End opens the key card by default. Look for BETA {number} in its heading.
 
 If something goes wrong
-Use #beta-bugs. One issue per post. What did you do, what did you expect,
+Use {reports}. One issue per post. What did you do, what did you expect,
 and what happened? Include {number}, edition, game build and solo, host or guest.
 If you have a clip, a short one around the problem is plenty.
 
@@ -195,9 +216,13 @@ def inspect_archive(path, edition, revision):
         return digest(payload)
 
 
-def package(work, out, info, notes):
+def package(work, out, info, notes, *, discord=False):
     number = info["beta"]
-    instructions = welcome(number)
+    instructions = welcome(number, discord=discord)
+    title = "Discord beta" if discord else "Private beta"
+    feedback = ("Use #bug-reports for issues and #help-and-install for setup. " if discord else
+                "Play at your own pace. Tell us what you did in #beta-chat, even if everything worked. "
+                "Use #beta-bugs for issues. ")
     writers = runpy.run_path(str(work / "dev/release_archives.py"))
     downloads = out / "Downloads"
     downloads.mkdir()
@@ -214,17 +239,16 @@ def package(work, out, info, notes):
             writers["check_contents"](z.namelist(), edition.lower(), beta=True)
         info["dll_sha256"][edition] = inspect_archive(path, edition, info["revision"])
     (downloads / "START-HERE.txt").write_text(instructions, encoding="utf-8")
-    (downloads / "WHATS-NEW.txt").write_text(f"S&D private beta {number}\n\n{notes}\n", encoding="utf-8")
+    (downloads / "WHATS-NEW.txt").write_text(f"S&D {title} {number}\n\n{notes}\n", encoding="utf-8")
     sums = "\n".join(policy.checksums(sorted(downloads.iterdir()))) + "\n"
     (out / "SHA256SUMS").write_bytes(sums.encode())
     info["sums_sha256"] = digest(sums.encode())
     (out / "manifest.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
     (out / "discord-draft.md").write_text(
-        f"**Survey and Design · Private beta {number}**\n\n{notes}\n\n"
+        f"**Survey and Design · {title} {number}**\n\n{notes}\n\n"
         "Pick one attached ZIP and read START-HERE before installing. Back up your mod, saves, "
         "settings and survey data together and play on a copy.\n\n"
-        "Play at your own pace. Tell us what you did in #beta-chat, even if everything worked. "
-        "Use #beta-bugs for issues. Your build number is on the key card (Ctrl+End by default). "
+        f"{feedback}Your build number is on the key card (Ctrl+End by default). "
         "Keep raw files private and review them before uploading. Thanks for helping!\n\n"
         "Optional private evidence — DM Stickypow2821 (stickypow_2821) on Discord.\n", encoding="utf-8")
 
@@ -319,6 +343,7 @@ def main(argv):
     options.add_argument("--verify", metavar="B001", help="recheck a saved local beta")
     options.add_argument("--dropbox", metavar="B001", help="copy verified player files to Beta Downloads")
     options.add_argument("--inbox", action="store_true", help="index private evidence locally")
+    parser.add_argument("--discord", action="store_true", help="prepare shared-points Discord instructions locally")
     parser.add_argument("--notes", type=Path, help="player-facing changes for this build")
     options.add_argument("--new-series", action="store_true",
                          help="advance the main number for the next minor or major feature release")
@@ -354,7 +379,7 @@ def main(argv):
             info = snapshot(work, out, number)
             print("Snapshot", info["revision"], flush=True)
             compile_and_test(work)
-            package(work, out, info, notes)
+            package(work, out, info, notes, discord=args.discord)
         verify(out)
         destination = BETA / number
         if destination.exists():

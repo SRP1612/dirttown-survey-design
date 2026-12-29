@@ -421,4 +421,15 @@ struct Network {
     }
 };
 
+// Build fits a join from exactly these, so equal inputs and extents give the same surface.
+inline bool SameShape(const Road& a, const Road& b) { return a.width==b.width && bank::SameShape(a.surface,b.surface); }
+inline bool SameShape(const Network& a, const Network& b) {
+    return a.roads.size()==b.roads.size() &&
+        std::equal(a.roads.begin(),a.roads.end(),b.roads.begin(),[](const Road* p,const Road* q) { return SameShape(*p,*q); }) &&
+        std::equal(a.links.begin(),a.links.end(),b.links.begin(),b.links.end(),[](const auto& p,const auto& q) {
+            return p->atEnd==q->atEnd && p->exit==q->exit && p->finish==q->finish && p->grade==q->grade &&
+                SameShape(p->main,q->main) && SameShape(p->branch,q->branch);
+        });
+}
+
 } // namespace junction

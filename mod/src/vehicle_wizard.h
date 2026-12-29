@@ -54,6 +54,7 @@ struct Wizard {
     std::map<string,double> restJoints;
     inspector::Controls bindings;
     std::optional<inspector::Shared> sharedInput;
+    std::optional<inspector::KeyClash> keyClash; // a vehicle control on the tracking shortcut
     inspector::Observations samples;
     std::map<string,string> results;
     Sweep sweep;
@@ -278,9 +279,21 @@ static void RefreshBindings() {
     ui.sharedInput.reset();
     if (auto g=vehicle_presets::MatchGrade(ui.model,ui.width).grade)
         ui.sharedInput=inspector::SharedInput(ui.model,ui.bindings,g->drive,g->release);
+    ui.keyClash=inspector::SharedKey(ui.model,ui.bindings,keybind::Alternatives(SettingStr("follow curves")));
+}
+// Said once per vehicle and shortcut, on taking the seat, before the first press can move anything.
+static void WarnKeyClash() {
+    if (!ui.keyClash || ui.machine!=g_machine || !(ui.width>0 || ui.model.fixedBlade || ui.model.fixedBucket)) return;
+    static std::set<string> warned;
+    const auto& clash=*ui.keyClash;
+    if (!warned.insert(ui.model.id+"\n"+clash.shortcut+"\n"+clash.control).second) return;
+    ml->Log(MOD,"S&D shared key: machine=%s control=%s shortcut=%s",ui.name.c_str(),clash.control.c_str(),clash.shortcut.c_str());
+    Say("%s also works \"%s\" on this vehicle. Rebind that in the game's controls, or S&D tracking in Map > Keys F1 > Controls & bindings.",
+        clash.shortcut.c_str(),clash.control.c_str());
 }
 static void Enter() {
     contour::StopProbe();
+    trial::blade_row::Use(0,-1);
     ui={};ui.machine=g_machine;
     if (!g_machine) return;
     ui.name=TrackingMachine();
@@ -311,6 +324,9 @@ static void Enter() {
     } else if (auto draft=Detected(m.id,m.revision,def)) {
         ui.detected=draft;
         m=draft->model; // copy before applying local measurements, mount or preset
+        // The K11 has its own measured line, and the graders were reviewed on the game's reading.
+        if (m.tracked && m.fixedBlade && !m.pinned && m.id!="jk_k11_giant")
+            trial::blade_row::Use(g_machine,vehicle_presets::CuttingBody(m));
     } else {
         ui.notice="Vehicle definition unavailable or ambiguous. Check the installed mods.";return;
     }

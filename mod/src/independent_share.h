@@ -90,6 +90,9 @@ inline bool AppendProject(Project& dest, const Project& src, std::string& error)
         stake::LegFalls mapped;
         for (auto [ab,v]:f.falls) stake::SetFall(mapped,ids.at(ab.first),ids.at(ab.second),v);
         f.falls=std::move(mapped);
+        stake::LegTapers tapers;
+        for (auto [ab,m]:f.tapers) stake::SetTaper(tapers,ids.at(ab.first),ids.at(ab.second),m);
+        f.tapers=std::move(tapers);
         dest.features.push_back(std::move(f));
     }
     for (auto link : src.forks) {

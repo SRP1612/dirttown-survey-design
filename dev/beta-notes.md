@@ -1,8 +1,9 @@
-Survey and Design 1.4.0.0 for Dirt Town 0.2.0 (Steam public 27535554). Back up first and play on a copy.
+Road, pad and control updates + experimental shared S&D points
 
-- Roads: a Rough road now carries a ROUGH tag on the map and in World. The stage and crown tooltips are plainer. Right-click a road and choose Select entire road to pick all its points.
-- Graders: watch for the blade easing up when a parked grader stays above target. Drive ahead to resume. Stop on unexpected motion.
-- Scrapers: check BLADE HIGH on a sloping road. The slip judges the low side and shows how much higher the other side sits.
-- Graders and scrapers follow from any height and are still work in progress. Ctrl+F5 opens calibration.
+Back up first. Joining can share existing designs automatically, even in Game stakes with Auto sync off. Use a disposable site without private designs. Both players should use this beta.
 
-Older builds cannot open projects with uneven road sides or crossfall.
+Identical joysticks keep their own S&D buttons when Windows reorders them. Controls & bindings offers a shorter list, flags duplicates and clears controller buttons in place. Repeat Num3 to cycle stacked points at a shared corner.
+
+Try a ramp by right-clicking its ends. Check 20 ft plus ten clicks for 30 ft, and set a 40 ft width taper on one leg (format 16). Check pad outlines above a cut, remembered Layers > Satellite, Profile with Bank and section bakes.
+
+Compare owner labels, edges and slopes on both PCs. Only the owner can edit. With Hold Grade off, Ctrl+T can move the blade immediately. Send paired F8 dumps privately.

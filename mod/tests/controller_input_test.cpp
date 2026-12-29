@@ -40,13 +40,14 @@ struct Fake : Source {
         return S_OK;
     }
 };
+static std::map<std::string,std::string> oldIds;
 static std::vector<Found> Find(const Known& known) {
     searcher = std::this_thread::get_id();
     std::unique_lock lock(gate);
     opened.wait(lock,[]{ return !blocked; });
     std::vector<Found> found;
     if (!fail) for (auto& [id,p] : pads)
-        if (p.plugged && !known.contains(id)) found.push_back({id,L"Stick",std::make_unique<Fake>(p)});
+        if (p.plugged && !known.contains(id)) found.push_back({id,L"Stick",std::make_unique<Fake>(p),oldIds.contains(id) ? oldIds[id] : ""});
     ++searches;
     if (fail) throw std::runtime_error("search failed");
     return found;
@@ -81,6 +82,15 @@ int main() {
         stick.down = none; frame();
         stick.down = fire; frame();
         assert(input.Active("follow curves") && input.Active("follow curves",true));
+        {   // A file that gives this button to a second action never starts both.
+            const auto saved = input.bindings;
+            input.bindings.Load(saved.Encode() + "nearest stake=" + Button{left,3}.Encode(),[](const auto&) { return true; });
+            assert(input.bindings.For("nearest stake").size()==1);
+            assert(input.Active("follow curves") && !input.Active("nearest stake") && !input.Active("nearest stake",true));
+            input.bindings.Clear("follow curves",Button{left,3});
+            assert(input.Active("nearest stake"));
+            input.bindings = saved;
+        }
         frame();
         assert(!input.Active("follow curves") && input.Active("follow curves",true));
 
@@ -201,6 +211,38 @@ int main() {
         Block(false);
         Until([&]{ return searches==before+1; });
         Until([&]{ return stick.live==0; });
+    }
+    // Identical sticks trade instance GUIDs when Windows lists them in another order.
+    {
+        const std::string slot1 = "1039F0D27C00F2118001444553540000", slot2 = "1039F0D27C00F2118002444553540000";
+        const std::wstring path = L"\\\\?\\HID#VID_044F&PID_0416#B&2B9C5451&0&0000", other = L"\\\\?\\HID#VID_044F&PID_0416#B&73B274D&0&0000";
+        const auto a = PathId(path), b = PathId(other);
+        assert(a!=b && a==PathId(L"\\\\?\\hid#vid_044f&pid_0416#b&2b9c5451&0&0000"));
+        assert((Button::Parse(Button{a,18}.Encode())==Button{a,18}));
+        pads.clear(); pads[a]; pads[b];
+        oldIds = {{a,slot1},{b,slot2}};
+        const auto any = [](const auto&) { return true; };
+        std::string saved = "follow curves="+slot1+"/19\nshow map="+slot2+"/19\n";
+        for (int run=0; run<2; ++run) {  // the second run finds the slots traded
+            Input input(Find);
+            input.bindings.Load(saved,any);
+            Until([&]{ input.Frame(game,false,false); return input.Count()==2; });
+            assert(input.TakeRenamed()==(run==0) && !input.TakeRenamed());
+            pads[a].down = Buttons{}.set(18); input.Frame(game,false,false);
+            assert(input.Active("follow curves") && !input.Active("show map"));
+            pads[a].down = none; pads[b].down = Buttons{}.set(18); input.Frame(game,false,false);
+            assert(!input.Active("follow curves") && input.Active("show map"));
+            pads[b].down = none;
+            saved = input.bindings.Encode();
+            assert(saved.find(slot1)==saved.npos && saved.find(slot2)==saved.npos);
+            std::swap(oldIds[a],oldIds[b]);
+        }
+        // An absent stick keeps its saved ID, and a newer assignment is never replaced.
+        Bindings mixed;
+        mixed.Load("follow curves="+slot1+"/4\nfollow curves="+a+"/5\nshow map="+slot2+"/6\nnearest stake="+slot1+"/5\n",any);
+        assert(mixed.Rename(slot1,a) && !mixed.Rename(slot1,a));
+        assert(mixed.Get("follow curves",a).index==4 && mixed.For("nearest stake").empty());
+        assert(mixed.Get("show map",slot2).index==5);
     }
     puts("PASS controller focus changes, background search, reconnection, capture and shutdown");
 }

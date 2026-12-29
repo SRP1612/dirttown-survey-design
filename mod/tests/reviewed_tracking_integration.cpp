@@ -28,6 +28,7 @@ static int failures = 0;
 #define CHECK(expr) do { if (!(expr)) { ++failures; printf("FAIL %d [%s]: %s\n", __LINE__, scenario.c_str(), #expr); } } while (0)
 static string scenario, vehicle, lastLog, savedOutput;
 static bool nameFails = false;
+static int online = 0, playerNumber = 0, simulator = 0;   // the fake session
 static int hooks = 0;
 static trial::Edge edge;
 static bool Accessor(uintptr_t, trial::Edge* e) { *e = edge; return true; }
@@ -35,7 +36,7 @@ static void Nothing() {}
 
 // ---- the fake game: only the bytes and fields the mod reads
 static uint8_t* image;
-static std::vector<uint8_t> site(0x18000), machine(0x2000), definition(0x1100), parts(8 * 0x1D0), bodies(128 * 0x100),
+static std::vector<uint8_t> site(0x18000), machine(0x2100), definition(0x1100), parts(8 * 0x1D0), bodies(128 * 0x100),
     shapes(12 * 0x80);
 static uintptr_t rows[3];
 static void Bytes(size_t at, const char* hex) {
@@ -81,7 +82,8 @@ static void Game(MLApi& api) {
 
     api.version = 5;
     api.Controlled = [](uintptr_t s) { return dtg::MachineAt(s, *reinterpret_cast<int*>(s + dtg::g_b->seat)); };
-    api.Session = [](int*) { return 0; };
+    api.Session = [](int* p) { if (p) *p = online ? playerNumber : 0; return online; };
+    api.Simulator = [](uintptr_t, uintptr_t) { return simulator; };
     api.PlayerPos = [](uintptr_t, double* p) { p[0] = p[1] = p[2] = 0; return 1; };
     api.MachineName = [](uintptr_t item, char* out, int n) {
         if (nameFails) return 0;
@@ -89,7 +91,7 @@ static void Game(MLApi& api) {
         return 1;
     };
     api.Setting = [](const char*, const char* key, char* out, int n) {
-        strcpy_s(out, size_t(n), !strcmp(key, "output folder") ? savedOutput.c_str() : "");
+        strcpy_s(out, size_t(n), !strcmp(key, "output folder") ? savedOutput.c_str() : !strcmp(key, "follow curves") ? "Ctrl+T" : "");
         return 1;
     };
     api.KeyName = [](const char*, const char*, char* out, int n) { strcpy_s(out, size_t(n), "Ctrl+F9"); return 1; };
@@ -247,6 +249,173 @@ static void GenericStarts() {
                 contour::Clear(); g_follow = false;
             }
         }
+}
+
+// The game's edge reader gives no edge once the vehicle's own script has failed. Say so, and never start.
+static void StoppedScript() {
+    scenario = "stopped script";
+    std::vector<uint8_t> script(0x1B0);
+    uint8_t reader[0x30];
+    memcpy(reader, image + 0x1E1F60, sizeof reader);
+    Reset(vehicles[0]);
+    CHECK(!contour::ScriptStopped(g_machine));
+    Bytes(0x1E1F60, "31c04881c4e00000005bc3");                          // no edge
+    Bytes(0x1E1F77, "488b91602000004885d2740d80baac01000002");
+    auto refused = [&](const char* reason) {
+        lastLog.clear();
+        CHECK(!Start(true) && !hooks && lastLog.find(reason) != string::npos);
+    };
+    refused("cannot read a grading edge");                                     // no script object
+    Put(machine, 0x2060, uintptr_t(script.data()));
+    for (uint8_t state : {uint8_t(0), uint8_t(1)}) { script[0x1AC] = state; refused("cannot read a grading edge"); }
+    script[0x1AC] = 2;
+    CHECK(contour::ScriptStopped(g_machine));
+    refused("own script stopped");
+    image[0x1E1F77] ^= 1;                                                // another build's layout
+    CHECK(!contour::ScriptStopped(g_machine));
+    Put(machine, 0x2060, uintptr_t(0));
+    memcpy(image + 0x1E1F60, reader, sizeof reader);
+    Reset(vehicles[0]);
+    CHECK(Start(true));
+    contour::Clear(); g_follow = false;
+}
+
+// Host and guests follow the live Game stakes with their own machine, and let go when it or the stakes change.
+static void Multiplayer() {
+    using contour::Stop;
+    const auto design = g_design; const auto banks = g_bank; const auto stake = g_stake;
+    const auto width = g_roadWidth;
+    auto stop = [] { contour::Clear(); g_follow = false; g_trial.reset(); };
+    auto stakes = [&] {
+        stake::Feature road, other;
+        road.area = 1; road.name = "Blue road"; road.pts = {{20, 80, 10, 1, 1}, {50, 80, 10, 2, 2}, {80, 80, 10, 3, 3}};
+        other.area = 3; other.name = "Green road"; other.pts = {{20, 200, 10, 1, 1}, {50, 200, 10, 2, 2}, {80, 200, 10, 3, 3}};
+        g_design.f = {road, other}; g_stake = 0;
+        RefreshGeometry();
+    };
+    auto start = [&] { stop(); hooks = 0; lastLog.clear(); ToggleFollow(); return contour::active.load(); };
+    scenario = "multiplayer";
+    Reset(vehicles[0]);
+    g_independent = false; g_live = g_fromSticks = true; g_roadWidth = 10;
+    online = 1;
+    stakes();
+    CHECK(g_bank.size() == 2);
+    for (int who : {0, 2}) for (int sim : {who, -1}) {                 // host, guest, and an edition without the answer
+        scenario = "multiplayer player " + std::to_string(who) + " simulator " + std::to_string(sim);
+        playerNumber = who; simulator = sim;
+        CHECK(!SoloSession() && SeatSession() && TrackStakes());
+        auto s = start();
+        CHECK(s && s->driver == contour::Driver::Script && s->mode == Mode::Full && s->run->project && !s->sharesHold);
+        if (!s) { printf("  %s\n", lastLog.c_str()); continue; }
+        CHECK(StakesArmed() && !ZeroTrial());                          // the design stays live and editable
+        BuildAlignments();
+        CHECK(g_bank.size() == 2);
+        CheckSeatTick(g_site);
+        CHECK(s->stopped == Stop::None);
+        contour::Demand demand;
+        edge.y = 10.1;
+        CHECK(contour::Measure(*s, demand) && demand.lift < 0);        // a high blade is asked down to the stakes
+        edge.y = 10;
+        // someone else's colour moves: keep going. This road moves: let go.
+        g_design.f[1].pts[1].y = 11; RefreshGeometry();
+        CHECK(SameStakeSurface(*s->run) && TrackingElement() == g_trackingElement);
+        g_design.f[0].pts[1].y = 10.5; RefreshGeometry();
+        CHECK(!SameStakeSurface(*s->run));
+        stakes();
+        CHECK(SameStakeSurface(*s->run));
+        g_roadWidth = 8; RefreshGeometry();
+        CHECK(!SameStakeSurface(*s->run));
+        g_roadWidth = 10; RefreshGeometry();
+        auto cancels = [&](Stop why, auto change, auto restore) {
+            auto t = start();
+            CHECK(t);
+            change(); CheckSeatTick(g_site);
+            CHECK(t && t->stopped == why);
+            restore(); CheckSeatTick(g_site);
+            CHECK(t && t->stopped == why);                             // never resumes by itself
+        };
+        cancels(Stop::Target, [] { g_stake = 3; }, [] { g_stake = 0; });
+        cancels(Stop::Target, [] { g_live = false; }, [] { g_live = true; });
+        cancels(Stop::Seat, [&] { simulator = who + 1; }, [&] { simulator = sim; });
+        cancels(Stop::Seat, [] { playerNumber = -1; }, [&] { playerNumber = who; });
+        cancels(Stop::Seat, [&] { playerNumber = simulator = who + 1; }, [&] { playerNumber = who; simulator = sim; });
+        cancels(Stop::Seat, [] { online = 0; }, [] { online = 1; });
+        cancels(Stop::Seat, [] { Put(site, dtg::g_b->seat, int(1)); }, [] { Put(site, dtg::g_b->seat, int(2)); });
+        cancels(Stop::Native, [] { Put(machine, 0x5BC + dtg::g_machShift, uint8_t(1)); },
+                [] { Put(machine, 0x5BC + dtg::g_machShift, uint8_t(0)); });
+        StopContour();
+        CHECK(!g_trial && !g_follow);
+    }
+    scenario = "multiplayer refusals";
+    playerNumber = simulator = 2;
+    simulator = 0; CHECK(!start() && !hooks);                          // the host still steps this machine
+    simulator = -2; CHECK(!start() && !hooks);
+    simulator = 2; playerNumber = -1; CHECK(!start() && !hooks);       // joining
+    playerNumber = 2; g_independent = true;                            // local S&D points on this player's machine
+    {
+        auto t = start();
+        CHECK(t && t->run->project && !StakesArmed() && t->mode == Mode::Full);
+        playerNumber = 3; CheckSeatTick(g_site);
+        CHECK(t && t->stopped == Stop::Seat);
+        playerNumber = 2; stop();
+        playerNumber = -1; CHECK(!start() && !hooks);                  // joining
+        playerNumber = 2;
+    }
+    g_independent = false; hooks = 0; g_live = false; CHECK(!start() && !hooks);
+    g_live = true; g_stake = kNoStake; CHECK(!start() && !hooks);
+    g_stake = 0; online = 0; CHECK(!start() && !hooks);                // solo Game stakes keep Hold Grade, as before
+    online = 1;
+    scenario = "multiplayer straight road";
+    g_design.f.resize(1); g_design.f[0].pts = {{20, 80, 10, 1, 1}, {80, 80, 10, 2, 2}}; RefreshGeometry();
+    CHECK(g_bank.empty());
+    auto s = start();
+    CHECK(s && s->run->road.total > 59 && SameStakeSurface(*s->run));
+    g_design.f[0].unlinked = true; RefreshGeometry();
+    CHECK(!start());
+    scenario = "multiplayer pad";
+    stake::Feature pad;
+    pad.pad = true; pad.area = 1; pad.name = "Blue pad";
+    pad.pts = {{40, 70, 10, 1, 1}, {60, 70, 10, 2, 2}, {60, 90, 10, 3, 3}, {40, 90, 10, 4, 4}};
+    stake::ShapePad(pad); g_design.f = {pad}; RefreshGeometry();
+    s = start();
+    CHECK(s && s->run->directPad && SameStakeSurface(*s->run));
+    g_design.f[0].pts[2].y = 10.2; RefreshGeometry();
+    CHECK(s && !SameStakeSurface(*s->run));
+    // A local project needs no network snapshot or native stake source.
+    stop(); g_independent = true; g_live = false;
+    for (int who : {0, 2}) for (bool isPad : {false, true}) {
+        scenario = "local project player " + std::to_string(who) + (isPad ? " pad" : " road");
+        playerNumber = simulator = who;
+        stakes();
+        if (isPad) g_design.f = {pad};
+        g_design.f[0].elementId = 7;
+        RefreshGeometry();
+        Put(machine, 0x5BC + dtg::g_machShift, uint8_t(1));
+        CHECK(!start() && !hooks);
+        Put(machine, 0x5BC + dtg::g_machShift, uint8_t(0));
+        auto local = start();
+        CHECK(local && local->run->project && bool(local->run->directPad) == isPad && !local->sharesHold);
+        CHECK(!StakesArmed() && g_trackingElement == 7);
+        if (local) {
+            contour::Demand demand;
+            edge.y = 10.1;
+            CHECK(contour::Measure(*local, demand) && demand.lift < 0);
+            edge.y = 10;
+            simulator = who == 0 ? 2 : 0;
+            CheckSeatTick(g_site);
+            CHECK(local->stopped == Stop::Seat);
+            CHECK(!start() && !hooks);
+        }
+    }
+    scenario = "multiplayer calibration";
+    stop(); g_haveSeatTick = true;
+    g_independent = true; vehicle_wizard::ui.open = true;
+    vehicle_wizard::StartSweep();
+    CHECK(!vehicle_wizard::ui.sweep.Running());                        // sweeps move the tool by themselves: solo only
+    stop(); vehicle_wizard::ui = {};
+    online = playerNumber = simulator = 0;
+    g_independent = g_live = g_fromSticks = false; g_roadWidth = width;
+    g_design = design; g_bank = banks; g_stake = stake;
 }
 
 // ---- sweeps
@@ -407,6 +576,26 @@ static void InstalledStarts(const string& mods) {
                              "[mod.cat24m.blade_height]\nstick = 'right y'\n[mod.cat24m.slope]\nstick = 'right x'\n");
             RefreshBindings();
             CHECK(!ui.sharedInput);
+            {   // the real pack puts frame articulation on T
+                const auto before=ui.model.controls;
+                ui.model.controls={{"frame_bend","Frame articulation","axis",{{"key","\"T / R\""}}}};
+                RefreshBindings();
+                CHECK(ui.keyClash && ui.keyClash->control=="Frame articulation");
+                static std::set<string> heard;                          // installed runs revisit a vehicle
+                const bool first=heard.insert(ui.model.id).second;
+                lastLog.clear();
+                WarnKeyClash();
+                CHECK((lastLog.find("Frame articulation")!=string::npos)==first);
+                lastLog.clear();
+                WarnKeyClash();
+                CHECK(lastLog.empty());                                 // once
+                Write(path,drive+"[mod.cat24m.frame_bend]\nkey = 'G / H'\n[mod.cat24m.blade_left]\nstick = ''\n");
+                RefreshBindings();
+                CHECK(!ui.keyClash);
+                ui.model.controls=before;
+                Write(path,drive+"[mod.cat24m.blade_left]\nstick = ''\n[mod.cat24m.blade_right]\nstick = ''\n");
+                RefreshBindings();
+            }
         }
         auto s = Start(project);
         CHECK(s);
@@ -546,6 +735,9 @@ int main(int argc, char** argv) {
     CHECK(contour::Supported() && contour::Detect(g_machine) == contour::Driver::Script);
     for (const char* number : {"", "_2", "_12"}) { copy = number; GenericStarts(); }
     copy = "";
+    StoppedScript();
+    copy = "";
+    Multiplayer();
     Sweeps();
     const bool installed = argc == 3 && string(argv[1]) == "--installed";
     const bool field = argc == 3 && string(argv[1]) == "--field";

@@ -40,7 +40,8 @@ static void PollNetwork(uint64_t now) {
         sessionPlayer=player;
         if (keepPause) enabled=false;
     }
-    if (!enabled || player<0 || player>7 || !g_fromSticks || g_trial || g_independent) {
+    // S&D points mode keeps the connection: guests still get the host's rules and last Game stake design.
+    if (!enabled || player<0 || player>7 || !g_fromSticks || ZeroTrial()) {
         if (ready) Disconnect();
         return;
     }

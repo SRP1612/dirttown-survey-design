@@ -54,6 +54,17 @@ settings = []
 tests = ["mod/tests/contours_test.cpp","mod/tests/mapview_test.cpp"]
 
 [[case]]
+id = "map.satellite"
+title = "Satellite ground view"
+example = "On a site with an unmarked gravel road, open Layers > Satellite. Pan, zoom right in and fit the site. Dump gravel on grass and dig a strip through it with the map open. Turn on Cut/Fill, fade Ground opacity, enter Edit, then turn Satellite off. Load another site and turn it on again. Restart the game with it on, then with it off."
+expect = "Gravel, sand, pavement and bare soil stand apart from grass and line up with the contours and the world. The new gravel and the cut appear within a few seconds. Contours, points, labels and cut/fill stay readable on top. Off restores the plain sheet. The second site never shows the first one's ground. Each restart keeps the last choice. Frame rate holds steady."
+ui = "Pair the same gravel road with Satellite off and on, then the full site at the fitted zoom."
+guide = "Site map"
+events = []
+settings = []
+tests = ["mod/tests/ground_photo_test.cpp","mod/tests/mapview_test.cpp"]
+
+[[case]]
 id = "map.legend"
 title = "Map visibility and picking"
 example = "Hide one of two nearby colours on the map. Try picking the hidden road, compare quantities, then restore it."
@@ -89,8 +100,8 @@ tests = ["mod/tests/settings_spec_test.cpp","mod/tests/mapview_test.cpp","mod/te
 [[case]]
 id = "keys.commands"
 title = "Search, bind and use contextual commands"
-example = "Compare F1 and Settings. Check Common & assigned, search for Ctrl+Shift+F3 and assign a separate overlay button. Rebind design in world and verify its Shift shortcut follows. Assign a less common action from All actions, return to Common & assigned and search for minimap. Check headings after filtering, an empty search result and a source change. Bind both directions on separate sticks using the same button number. Give Fit a keyboard, mouse and controller input. Check both zoom directions with the map closed. Check Fit with the map open and closed. Try a disabled edit, then enter Edit. Preview a bake and cancel. Start a two-press move, cancel, repeat, then undo. Bind Layer contours and Map zoom in, then press them in turn. Press Quantities tolerance, then Map cancel. Give Fit a second keyboard shortcut in the INI during play, then edit the first in Controls. Reload and clear the new inputs."
-expect = "Common & assigned hides unused subtools and includes custom bindings. Overlay type shows both the linked Shift shortcut and any direct assignment. Keyboard and mouse survive joystick changes. Conflicts are refused. Closed panels, text entry and disabled tools discard presses. Menus respect permissions and previews. Cancelling a move changes nothing. No held input replays. A menu opened by a shortcut never blocks the next one, and Map cancel closes any open menu outside text entry. INI edits work within a few seconds. Editing one shortcut keeps the others. Saved assignments survive a restart."
+example = "Compare F1 and Settings. Check Common & assigned, search for Ctrl+Shift+F3 and assign a separate overlay button. Rebind design in world and verify its Shift shortcut follows. Assign a less common action from All actions, return to Common & assigned and search for minimap. Check headings after filtering, an empty search result and a source change. Bind both directions on separate sticks using the same button number. Give Fit a keyboard, mouse and controller input. Check both zoom directions with the map closed. Check Fit with the map open and closed. Try a disabled edit, then enter Edit. Preview a bake and cancel. Start a two-press move, cancel, repeat, then undo. Bind Layer contours and Map zoom in, then press them in turn. Press Quantities tolerance, then Map cancel. Give Fit a second keyboard shortcut in the INI during play, then edit the first in Controls. Reload and clear the new inputs. Give two actions the same key in the INI, then choose Duplicate shortcuts and clear one."
+expect = "Common & assigned hides unused subtools and includes custom bindings. Rarely used actions, such as Bake dismiss fault, appear only while assigned. Overlay type shows both the linked Shift shortcut and any direct assignment. Keyboard and mouse survive joystick changes. Conflicts are refused. Closed panels, text entry and disabled tools discard presses. Menus respect permissions and previews. Cancelling a move changes nothing. No held input replays. A menu opened by a shortcut never blocks the next one, and Map cancel closes any open menu outside text entry. INI edits work within a few seconds. Editing one shortcut keeps the others. Duplicates are red, name the other action and disappear once resolved. Saved assignments survive a restart."
 ui = "Capture readable headers, one band per matching group, separate stick labels and IDs, keyboard, mouse, the duplicate warning, preview and the updated card in both languages."
 guide = "Additional commands"
 events = ["Rebind", "BindController"]
@@ -324,6 +335,7 @@ settings = [
     "quantities report",
     "quantities previous tolerance",
     "layer contours",
+    "layer satellite",
     "layer interval",
     "layer detail",
     "layer proposed",
@@ -394,6 +406,8 @@ settings = [
     "point unlink",
     "point ramp from",
     "point ramp to",
+    "point ramp apply",
+    "point select road",
     "point auto snap",
     "point cap",
     "point detach junction",
@@ -551,8 +565,8 @@ tests = ["mod/tests/mapview_test.cpp","mod/tests/playtest_integration.cpp","mod/
 [[case]]
 id = "keys.controller"
 title = "Add a controller button"
-example = "While parked, bind nearest stake to both sticks and a gamepad. Change button 12 to 15 on the right stick. Clear that device, cancel, then repeat and save. Reload and test all bindings. Try the same button on another action. Alt+Tab away and back, then press the button again. Restore."
-expect = "Only the right stick changes after Save. Cancel preserves every binding. The keyboard, mouse and other controllers still work. A conflicting assignment requires clearing the first one. The button works after returning to the game, without a freeze."
+example = "While parked, bind nearest stake to both sticks and a gamepad. Change button 12 to 15 on the right stick. Clear that device in the editor, cancel, then repeat and save. Reload and test all bindings. Choose Clear beside one button in the list. Try the same button on another action. Alt+Tab away and back, then press the button again. Restore."
+expect = "Only the right stick changes after Save. Cancel preserves every binding. The keyboard, mouse and other controllers still work. Clear in the list removes only that button at once. A conflicting assignment requires clearing the first one. The button works after returning to the game, without a freeze."
 ui = "Show the device and button under New and the duplicate warning. At narrow width in English and zh-CN, scroll to each full device ID, the linked Shift shortcut, per-device Clear, Save and Cancel."
 guide = "Joysticks and controllers"
 events = ["BindController"]
@@ -619,13 +633,13 @@ tests = ["mod/tests/slip_volumes_integration.cpp","mod/tests/minimap_test.cpp","
 [[case]]
 id = "display.world"
 title = "World overlay and depth"
-example = "Show two colours behind a parked machine. Toggle a legend swatch, change depth mode, cycle detail through Focus and restore."
-expect = "The swatch affects its own colour. On supported builds depth hides occluded lines. In Focus the selected crosshair and ID remain visible through the machine until the element or overlay is hidden. Focus dims unrelated elements."
-ui = "Pair depth and see-through views from the same camera with the selected label visible. In zh-CN and en, compare the same view. Compare Survey and the bottom toolbar with depth and see-through active in turn."
+example = "Show two colours behind a parked machine. Toggle a legend swatch, change depth mode, cycle detail through Focus and restore. Repeat with two S&D pads partly below ground: select each in turn, then track one."
+expect = "The swatch affects its own colour. On supported builds depth hides occluded lines. In Focus the selected crosshair and ID remain visible through the machine until the element or overlay is hidden. Focus dims unrelated elements. With depth on, a pad outline stays on top of ground left to cut and hides behind machines and hills. The selected pad has a yellow border. The tracked pad has white marks inside its edge."
+ui = "Pair depth and see-through views from the same camera with the selected label visible. In zh-CN and en, compare the same view. Compare Survey and the bottom toolbar with depth and see-through active in turn. Show a selected, a tracked and an unselected pad outline over cut and fill."
 guide = "World overlay"
 events = ["World","ToggleWorld","ToggleWorldDepth","CycleWorldDetail"]
 settings = ["show in world","world depth","world detail"]
-tests = ["mod/tests/world_mesh_test.cpp","mod/tests/world_depth_test.cpp","mod/tests/slip_volumes_integration.cpp"]
+tests = ["mod/tests/world_mesh_test.cpp","mod/tests/world_depth_test.cpp","mod/tests/pad_outline_test.cpp","mod/tests/slip_volumes_integration.cpp"]
 
 [[case]]
 id = "display.roads"
@@ -654,7 +668,7 @@ id = "display.units"
 title = "Readout and volume units"
 example = "Compare a known road length and cut total in metric and standard units. Set a fixed volume unit, switch readouts back, then restore."
 expect = "Auto converts quantities with the readout. A fixed volume unit stays fixed and geometry does not change."
-ui = "Capture the settings and matching length and volume suffixes on the map and slip. In zh-CN check the Edit step hint in feet and the HUD corner choices. Compare both radius settings in 道路与曲线 and Design speed in 弯道超高. Check ft and mph entry hints against the metric limits."
+ui = "Capture the settings and matching length and volume suffixes on the map and slip. Check Edit step, Off-plane tolerance, radius and design speed tips against the converted bounds in en and zh-CN. Show a width and vertical transition length before and after a standard-unit step."
 guide = "Map settings"
 events = ["Setting"]
 settings = ["readout units","volume units"]

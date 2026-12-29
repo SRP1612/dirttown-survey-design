@@ -140,17 +140,33 @@ template <class Pt> Preview MakeWhole(const std::vector<Pt>& pts) { return pts.s
 // The gate: a ramp that would move a stick more than kConfirmMove is only SHOWN the first time (armed); the same ramp
 // asked again within `window` seconds is applied. Asked for another range, or a different plan, it arms again.
 struct Gate {
-    bool armed = false; int area = -1; uint32_t from = 0, to = 0; size_t count = 0; long maxCm = 0; double until = 0;
+    struct Point { uint32_t id; double x, z, y; };
+    bool armed = false; int area = -1; uint32_t from = 0, to = 0; double until = 0;
+    std::vector<Point> span;                              // ordered inputs including both ends, even for a whole road
 };
 inline bool Armed(const Gate& g, double now) { return g.armed && now <= g.until; }
-inline bool Same(const Gate& g, int area, uint32_t from, uint32_t to, size_t count, double maxMove) {
-    return g.area == area && g.from == from && g.to == to && g.count == count && g.maxCm == std::lround(maxMove * 100);
+template <class Pt> bool Same(const Gate& g, int area, uint32_t from, uint32_t to, const std::vector<Pt>& pts, const Preview& v) {
+    if (!v.ok || g.area != area || g.from != from || g.to != to || v.plan.hi >= pts.size() ||
+        g.span.size() != v.plan.hi - v.plan.lo + 1) return false;
+    for (size_t i = 0; i < g.span.size(); ++i) {
+        const auto& was = g.span[i];
+        const auto& q = pts[v.plan.lo + i];
+        if (q.id != was.id || q.x != was.x || q.z != was.z || q.y != was.y) return false;
+    }
+    return true;
 }
-// true: apply now. false: the plan is only shown (the gate is armed; ask again to apply)
-inline bool Allow(Gate& g, int area, uint32_t from, uint32_t to, size_t count, double maxMove, double now, double window = 20) {
-    if (!(maxMove > kConfirmMove)) { g = Gate(); return true; }
-    if (Armed(g, now) && Same(g, area, from, to, count, maxMove)) { g = Gate(); return true; }
-    g.armed = true; g.area = area; g.from = from; g.to = to; g.count = count; g.maxCm = std::lround(maxMove * 100); g.until = now + window;
+// true: apply now. false: show the current plan and wait for a matching confirmation.
+template <class Pt> bool Allow(Gate& g, int area, uint32_t from, uint32_t to, const std::vector<Pt>& pts,
+                               const Preview& v, double now, double window = 20) {
+    if (!v.ok || v.plan.hi >= pts.size()) { g = {}; return false; }
+    if (v.maxMove <= kConfirmMove || (Armed(g, now) && Same(g, area, from, to, pts, v))) { g = {}; return true; }
+    g.armed = true; g.area = area; g.from = from; g.to = to; g.until = now + window;
+    g.span.clear();
+    g.span.reserve(v.plan.hi - v.plan.lo + 1);
+    for (size_t i = v.plan.lo; i <= v.plan.hi; ++i) {
+        const auto& q = pts[i];
+        g.span.push_back({q.id, q.x, q.z, q.y});
+    }
     return false;
 }
 

@@ -16,8 +16,13 @@ For a manual snapshot, the host uses Ctrl+M > File > Export design.
 Send only the .sdsync file. Guests use File > Open snapshot on the same
 site. Compare Design view MATCH and the revision. Resend after edits.
 
-Survey and Design 1.4.0.0
+Survey and Design 1.4.0.1
 Press Ctrl+End to check your version and shortcuts.
+Shared points beta. Back up before joining. Even in Game stakes with
+Auto sync off, your existing S&D designs can be shared automatically.
+Use a disposable project without private designs. Read BETA.txt first.
+Tracking is experimental. Turn off Hold Grade before using Ctrl+T
+in multiplayer. The blade can move immediately. Try a copy first.
 Ctrl+Shift+Home cycles Full, Lite and Minimap only. Ctrl+Home hides or
 restores the slip. For experimental Steam auto sync, use the same build
 on each PC and choose Game stakes. Check Ctrl+M > File > Auto sync.

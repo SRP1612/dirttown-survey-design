@@ -31,6 +31,7 @@ namespace fs = std::filesystem;
 static int failures = 0;
 static std::string root;
 static bool online = false;
+static int sessionPlayer = 0;                               // online: 0 hosts, -1 is still joining
 static int toasts = 0;
 static void Check(bool ok, const char* what) {
     printf("%s %s\n", ok ? "PASS" : "FAIL", what);
@@ -295,10 +296,19 @@ static void SaveAsCases() {
     Check(!g_projectLoaded && !Exists(SaveFile("_points.sdpoints")) &&
           Read(SaveFile(project_draft::SourceSuffix)) == "points\n", "inactive Save As respects existing choice alone");
     online = true; // simulate only, no connection
+    for (const int player : {-1, 1}) {
+        sessionPlayer = player;
+        Load("active");
+        SaveAs(player < 0 ? "joining" : "guest");
+        Check(!g_projectLoaded && !g_independent && !g_saveSolo && !Exists(SaveFile("_points.sdpoints")) &&
+              !Exists(SaveFile(project_draft::SourceSuffix)), "a joining player's or guest's Save As cannot activate or copy a local project");
+    }
+    sessionPlayer = 0;
+    const auto hosted = Read(File("active", "_points.sdpoints"));
     Load("active");
-    SaveAs("online");
-    Check(!g_projectLoaded && !g_independent && !Exists(SaveFile("_points.sdpoints")) &&
-          !Exists(SaveFile(project_draft::SourceSuffix)), "non-solo Save As cannot activate or copy a local project");
+    SaveAs("hosting");
+    Check(!hosted.empty() && Read(SaveFile("_points.sdpoints")) == hosted && Read(File("active", "_points.sdpoints")) == hosted,
+          "a host's Save As carries their own project and leaves the source intact");
     online = false;
 
     Load("inactive");
@@ -978,11 +988,11 @@ static void DormantConflict() {
     PutFile(choice("dormant"), "points\n", false);
     PutFile(choice("waitheld"), "configured\n", false);
     for (const std::string slot : {"waitheld", "freeafterwait"}) {
-        online = true;
+        online = true; sessionPlayer = -1;
         Load("dormant");
         SaveAs(slot); SaveAs(slot);
         Check(!g_projectLoaded && !g_saveSolo, "startup waits for solo confirmation");
-        online = false;
+        online = false; sessionPlayer = 0;
         g_followAt = g_nextSoloCheck = 0; FollowSave(); ProjectKey(0);
         Check(g_independent && independent::Encode(g_editor.project) == source &&
               (slot == "waitheld" ? g_projectPath.empty() && Read(choice(slot)) == "configured\n" :
@@ -1240,7 +1250,7 @@ int wmain(int argc, wchar_t** argv) {
     };
     api.KeyName = [](const char*, const char*, char*, int) { return 0; };
     api.version = 5;
-    api.Session = [](int* player) { *player = 0; return int(online); };
+    api.Session = [](int* player) { if (player) *player = online ? sessionPlayer : 0; return int(online); };
     api.KeyPressed = [](const char*, const char*) { return 0; };
     ml = &api;
     if (OutputRoot() != root) return 2;
