@@ -1713,6 +1713,7 @@ LegendPoints = { source = "Total  {0} point{1}", text = "共 {0} 个点{1}" }
 LegendStakes = { source = "Total  {0} stake{1}", text = "共 {0} 个标桩{1}" }
 UiBakeParts = { source = "{0}   /   {1} game stakes in road order", text = "{0}   /   按道路顺序放置 {1} 个游戏标桩" }
 UiBakeEnds = { source = "Circled stakes extend the pad by {0} to clear existing stakes. Check the extra grading area before confirming.", text = "为避开现有标桩，圈出的标桩将场坪延长了 {0}。确认前请检查新增的整平区域。" }
+UiBakeReplaces = { source = "Replaces this road's earlier bake in {0} ({1} stakes). One Undo in Game stakes brings it back.", text = "将替换此道路先前烘焙到 {0} 的 {1} 个标桩。在游戏标桩中撤销一次即可恢复。" }
 UiBakeLonger = { source = "Longer overlap", text = "加长重叠段" }
 UiBakeShorter = { source = "Shorter overlap", text = "缩短重叠段" }
 UiBakeConflicts = { source = "The map marks all {0} spacing conflicts. The first is described above.", text = "地图已标出全部 {0} 处间距冲突。上方显示第一处冲突的详情。" }
@@ -2284,6 +2285,7 @@ ResultUndoKey = { source = "Undo changed from Numpad 0 to {0}. You can change it
 ResultOpenFailed = { source = "Cannot open {0}", text = "无法打开 {0}" }
 ResultOpened = { source = "Opened {0} (alt-tab to it)", text = "已打开 {0}（按 Alt+Tab 切换）" }
 ResultIncomplete = { source = "Incomplete bake: {0} stakes planted. Do not grade. Use Undo to remove the batch.", text = "烘焙未完成，已放置 {0} 个桩点。请勿整平。撤销可移除本批桩点。" }
+ResultReplaced = { source = "Baked {0} stakes into {1} pad(s) and removed {2} older ones. Check each grade grid. One Undo restores them.", text = "已将 {0} 个桩点烘焙为 {1} 个场坪，并移除 {2} 个旧桩点。请逐一检查整平网格。一次撤销即可恢复。" }
 ResultBaked = { source = "Baked {0} stakes into {1} pad(s). Check each grade grid. One Undo removes the batch.", text = "已将 {0} 个桩点烘焙为 {1} 个场坪。请逐一检查整平网格。一次撤销即可移除整批。" }
 ResultCopiedRoads = { source = "Copied {0} stakes into {1} road colours. Check the links at each join. One Undo removes the batch.", text = "已将 {0} 个桩点复制到 {1} 种道路颜色。请检查每个连接处的连线。一次撤销即可移除整批桩点。" }
 ResultPartial = { source = "Incomplete bake on {0}: {1} planted, {2} skipped. Do not grade. Undo removes the planted sticks.", text = "{0} 烘焙未完成，已放置 {1} 个，跳过 {2} 个。请勿整平。撤销可移除已放置的桩点。" }

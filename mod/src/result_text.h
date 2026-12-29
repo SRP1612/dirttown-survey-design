@@ -219,7 +219,7 @@ inline bool Translate(View raw, ImFont* face, Line& out) {
         {ResultOpenFailed,"s"},
         {ResultOpened,"s"},
         {ResultIncomplete,"d"},
-        {ResultBaked,"dd"},
+        {ResultBaked,"dd"}, {ResultReplaced,"ddd"},
         {ResultCopiedRoads,"dd"},
         {ResultPartial,"sdd"},
         {ResultVerify,"sd"},

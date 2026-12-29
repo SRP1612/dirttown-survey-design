@@ -26,6 +26,8 @@ struct Plan {
     std::string error;
     std::vector<gap::Pt> conflict;
     size_t required = 0; // colours the split needs, when known. Also set on a refusal.
+    double extension = 0; // m the ends were continued to clear planted stakes
+    bool start = false, end = false;
 };
 struct Chain {
     std::vector<std::vector<stake::P>> parts;
@@ -202,8 +204,35 @@ inline bool Covered(const Pad& pad) {
     return covered.Complete();
 }
 
+// Continue a road end that lands on planted stakes along its own edges, up to about
+// 1 m, until it clears them. The grade carries on, so the road itself keeps its shape.
+inline double ClearEnd(std::vector<bake::Pt>& pairs, size_t rows, bool last, double gapM,
+                       const std::vector<gap::Pt>& occupied) {
+    const size_t from=last ? pairs.size()-rows : 0, next=last ? from-rows : rows;
+    auto blocked=[&](const bake::Pt& p) { return gap::TooClose(occupied,gapM,float(p.x),float(p.z))>=0; };
+    if (std::none_of(pairs.begin()+from,pairs.begin()+from+rows,blocked)) return 0;
+    for (int step=1;step<=8;++step) {
+        const double distance=step*.25*gapM+gap::kMargin;
+        if (distance>1.05) break;
+        std::vector<bake::Pt> row(pairs.begin()+from,pairs.begin()+from+rows);
+        bool clear=true;
+        for (size_t i=0;i<rows && clear;++i) {
+            const auto &a=pairs[from+i], &b=pairs[next+i];
+            const double len=std::hypot(a.x-b.x,a.z-b.z), t=distance/len;
+            if (len<gapM) return 0;
+            row[i].x=a.x+(a.x-b.x)*t; row[i].z=a.z+(a.z-b.z)*t; row[i].y=a.y+(a.y-b.y)*t;
+            clear=!blocked(row[i]);
+        }
+        if (!clear) continue;
+        std::copy(row.begin(),row.end(),pairs.begin()+from);
+        return distance;
+    }
+    return 0;
+}
+
+// ends: a blocked road end may continue past the stakes in its way.
 inline Plan Divide(const bank::Surface& surface, double width, std::vector<bake::Pt> pairs,
-                   double gapM, std::vector<gap::Pt> occupied, size_t colours, bool apart=false) {
+                   double gapM, std::vector<gap::Pt> occupied, size_t colours, bool apart=false, bool ends=false) {
     const size_t rows=bake::Rows(pairs), cap=dtools::kMaxSticks/rows;
     const size_t n=pairs.size()/rows;
     if (surface.closed || n<2 || pairs.size()%rows || rows!=(surface.Ridge() ? 3u : 2u) || !(gapM>0)) return {{},"Choose an open road with two complete edge pairs."};
@@ -219,6 +248,12 @@ inline Plan Divide(const bank::Surface& surface, double width, std::vector<bake:
         return {{},ColourError(std::max(minimum,colours+1),kGameColours,colours),{},minimum};
     const auto source=pairs;
     const auto stakes=occupied;
+    Plan plan;
+    if (ends) {
+        const double first=ClearEnd(pairs,rows,false,gapM,stakes), last=ClearEnd(pairs,rows,true,gapM,stakes);
+        plan.start=first>0; plan.end=last>0;
+        plan.extension=std::max(first,last);
+    }
     int hit=-1;
     auto reserve = [&](bake::Pt& p) {
         p.x=float(p.x); p.z=float(p.z);
@@ -281,8 +316,15 @@ inline Plan Divide(const bank::Surface& surface, double width, std::vector<bake:
         // cuts already show in the triangles alone.
         why="The game would join legs that run too close.";
         if (pad.tin.oneLoop && Covered(pad)) {
-            const auto check=bake::Verify(surface,p,pad.tin,width,.02,surface.roadStart,
-                                          surface.roadEnd>0 ? surface.roadEnd : surface.total);
+            // The design stops at its own ends. Judge the triangles there, not past them.
+            auto design=p;
+            for (size_t i=0;i<rows;++i) {
+                if (plan.start && !begin) { design[i]=source[i]; design[i].pair=p[i].pair; design[i].y=dtools::NativeMark(source[i].y); }
+                const size_t q=p.size()-rows+i, s=source.size()-rows+i;
+                if (plan.end && end==n) { design[q]=source[s]; design[q].pair=p[q].pair; design[q].y=dtools::NativeMark(source[s].y); }
+            }
+            const auto check=bake::Verify(surface,design,pad.tin,width,.02,surface.roadStart,
+                                          surface.roadEnd>0 ? surface.roadEnd : surface.total,nullptr,.06);
             if (check.ok) return pad;
             why=check.why;
         }
@@ -306,7 +348,6 @@ inline Plan Divide(const bank::Surface& surface, double width, std::vector<bake:
         for (size_t i=0;i<tries.size();++i) if (!good[i]) note(tries[i].first,why[i]);
         return good;
     };
-    Plan plan;
     auto search = [&](auto&& self, size_t begin, size_t left) -> bool {
         const size_t first=begin ? 1 : 0;
         if (n-begin+first+2*(left-1)>left*cap) return false;
@@ -327,14 +368,14 @@ inline Plan Divide(const bank::Surface& surface, double width, std::vector<bake:
         if (search(search,0,count)) {
             std::vector<size_t> used{0};
             for (const auto& pad : plan.pads) used.push_back(used.back()+pad.points.size()/rows-(used.back()>0)-(&pad!=&plan.pads.back()));
-            if (!apart && JoinsClash(joins,used,gapM)) return Divide(surface,width,source,gapM,stakes,colours,true);
+            if (!apart && JoinsClash(joins,used,gapM)) return Divide(surface,width,source,gapM,stakes,colours,true,ends);
             plan.required=count;
             return plan;
         }
     // Legs that run close together can need many cuts tried.
     const auto cuts=FewestSections(n,[&](size_t i){return joins[i].has_value();},
         fits,[&]{return work<=0;},plan.required);
-    if (!apart && JoinsClash(joins,cuts,gapM)) return Divide(surface,width,source,gapM,stakes,colours,true);
+    if (!apart && JoinsClash(joins,cuts,gapM)) return Divide(surface,width,source,gapM,stakes,colours,true,ends);
     plan.error=ColourError(plan.required,limit,colours);
     if (!plan.error.empty()) return plan;
     if (cuts.empty()) {
@@ -351,13 +392,13 @@ inline Plan Divide(const bank::Surface& surface, double width, std::vector<bake:
 // when it needs fewer colours. A road that fits one colour keeps the automatic limit.
 template<class Dense>
 Plan DivideFewest(const bank::Surface& surface, double width, std::vector<bake::Pt> sparse, Dense dense,
-                  double gapM, std::vector<gap::Pt> occupied, size_t colours) {
+                  double gapM, std::vector<gap::Pt> occupied, size_t colours, bool ends=false) {
     const bool single=sparse.size()<=dtools::kMaxSticks;
-    auto plan=Divide(surface,width,std::move(sparse),gapM,occupied,colours);
+    auto plan=Divide(surface,width,std::move(sparse),gapM,occupied,colours,false,ends);
     if (plan.pads.size()==1 || !plan.conflict.empty() || (!single && !plan.pads.empty())) return plan;
     auto retry=dense();
     if (retry.empty() || retry.size()>kGameColours*dtools::kMaxSticks) return plan;
-    auto other=Divide(surface,width,std::move(retry),gapM,std::move(occupied),colours);
+    auto other=Divide(surface,width,std::move(retry),gapM,std::move(occupied),colours,false,ends);
     if (!other.required || (plan.required && other.required>=plan.required) ||
         (!plan.pads.empty() && other.pads.empty())) return plan;
     if (single && other.required>kSnapColours) {

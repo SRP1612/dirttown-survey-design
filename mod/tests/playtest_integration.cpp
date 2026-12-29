@@ -1968,6 +1968,74 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
             std::copy_n(red,3,pool[0]);
             pad=saved; g_roadWidth=oldWidth;
         }
+        {
+            // Bake a tight bend, then bake it again with no room for both. The second takes
+            // over the first. Red holds other stakes throughout and must never change.
+            const auto saved=pad;
+            const auto oldWidth=g_roadWidth;
+            const Area oldBlue=areas[1], oldYellow=areas[2];
+            static stake::Stick blue[256], yellow[256];
+            areas[1]={0,1,uintptr_t(blue),uintptr_t(blue),uintptr_t(blue+256)};
+            areas[2]={0,1,uintptr_t(yellow),uintptr_t(yellow),uintptr_t(yellow+256)};
+            g_roadWidth=6;
+            pad.pad=false; pad.shapedPad=false;
+            pad.pts={{126.892,-32.234,9.972,0,901},{107.780,-65.806,23.176,15,902},{112.443,-91.960,27.471,0,903}};
+            const auto snapshot=independent::Encode(g_editor.project);
+            stake::Stick red[3];
+            std::copy_n(pool[0],3,red);
+            mapview::MapEvent whole{mapview::MapEvent::PreviewGameBake}, first, again;
+            whole.elementId=pad.elementId;
+            REQUIRE(PrepareProjectBake(whole,first) && first.replaced.empty());
+            g_map.gameBake=first;
+            MapEdit(confirm);
+            const int planted=StickCount(1);
+            REQUIRE(planted==int(first.pts.size()) && planted>8 && g_undo.Size()==1);
+            std::vector<stake::Stick> old(blue,blue+planted);
+
+            REQUIRE(PrepareProjectBake(whole,again));
+            REQUIRE(int(again.replaced.size())==planted && again.replaced.front().colour==1 && g_map.bakeFault.empty());
+            REQUIRE(StickCount(1)==planted && g_undo.Size()==1);          // a preview changes nothing
+            for (int player : {0,2}) {                                    // host or guest: never remove shared stakes
+                static int seat; seat=player;
+                const auto session=api.Session;
+                api.Session=[](int* id) { if (id) *id=seat; return 1; };
+                mapview::MapEvent shared;
+                PrepareProjectBake(whole,shared);
+                REQUIRE(shared.replaced.empty() && StickCount(1)==planted);
+                api.Session=session;
+                g_map.ClearBakeFault();
+            }
+            g_lockedColours=2;                                            // a locked bake is never replaced
+            mapview::MapEvent locked;
+            REQUIRE(!PrepareProjectBake(whole,locked) && locked.replaced.empty() && !g_map.bakeError.empty());
+            g_lockedColours=0; g_map.ClearBakeFault();
+            blue[3].x+=3;                                              // nor one mixed with other work
+            mapview::MapEvent moved;
+            REQUIRE(!PrepareProjectBake(whole,moved) && moved.replaced.empty());
+            g_map.ClearBakeFault();
+            mapview::MapEvent toYellow=confirm;
+            toYellow.area=2;
+            g_map.gameBake=again;                                         // a reviewed preview goes stale
+            MapEdit(toYellow);
+            REQUIRE(!g_importBusy && StickCount(1)==planted && !StickCount(2) && g_undo.Size()==1);
+            blue[3]=old[3]; g_map.ClearBakeFault();
+
+            g_map.gameBake=again;
+            MapEdit(toYellow);
+            REQUIRE(g_importBusy);
+            for (int i=0;i<12 && g_importBusy;++i) StepImport();
+            REQUIRE(!g_importBusy && !StickCount(1) && StickCount(2)==int(again.pts.size()) && !areas[2].mode);
+            REQUIRE(g_undo.Size()==2 && strstr(g_hud.msg,"removed") && !memcmp(red,pool[0],sizeof red));
+            Undo();
+            REQUIRE(StickCount(1)==planted && !StickCount(2) && !areas[1].mode && g_undo.Size()==1);
+            for (int i=0;i<planted;++i) REQUIRE(blue[i].x==old[i].x && blue[i].z==old[i].z && blue[i].mark==old[i].mark);
+            Undo();
+            REQUIRE(!StickCount(1) && !memcmp(red,pool[0],sizeof red) && independent::Encode(g_editor.project)==snapshot);
+            areas[1]=oldBlue; areas[2]=oldYellow;
+            g_redo.Clear();
+            pad=saved; g_roadWidth=oldWidth;
+            puts("PASS a repeat bake replaces only the road's own earlier bake, with one Undo");
+        }
         pad.shapedPad=true;
         // Issue #45: chosen S&D elements to chosen game colours through the native import.
         {
