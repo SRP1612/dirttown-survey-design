@@ -2,6 +2,8 @@
 
 Use the [documentation skill](../.agents/skills/survey-design-documentation/SKILL.md) and the [case inventory](CHECKLIST.md). The [1.3 gallery](nexus/gallery-1.3.0.0.toml) keeps the live thumbnail and brings Game stakes, the Place wheel, trailer turns and bake coverage to the front. The first two show controls only. Keep the paired guest result open until both players confirm it. The [1.2 gallery order and captions](nexus/gallery-1.2.0.0.toml) retain the [1.1 examples](nexus/B004-highlights-draft.md) and add the section, project, measurement and subdivision previews. Review stills at print size as well as on screen. Keep raw evidence and the WIP reference in private storage.
 
+The [1.4.0.1 gallery](nexus/gallery-1.4.0.1.toml) keeps the live walking thumbnail and 19 other images. The solo R01 slip illustrates the target check. Keep the D575A blade fix, shared-key warning and multiplayer changes text-only until matching shots are reviewed.
+
 ## Running shot list
 
 Use the [English guide](../docs/GUIDE.md) for English frames and the [Chinese supplement](../docs/GUIDE.zh-CN.md) for Chinese frames. Keep matched pairs under one shot ID. For bilingual rows the destination points to the Chinese example, with the English topic linked from the case inventory. The English cut and fill pair is under [Survey slip](../docs/GUIDE.md#survey-slip).

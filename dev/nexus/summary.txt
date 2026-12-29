@@ -1,1 +1,1 @@
-Design crowned roads, widen one side and grade in Rough and Finished passes. Track a road or pad solo, or bake stakes for the crew. Choose the base game, staging4 or staging5 download. Multiplayer is experimental.
+Plan roads and pads, check cut and fill and grade with contour tracking. The hotfix improves dozer detection and lets hosts and guests track their own designs. Multiplayer is experimental. Separate staging4 and staging5 files.

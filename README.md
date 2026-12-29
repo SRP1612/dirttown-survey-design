@@ -21,7 +21,7 @@
 
 **Survey slip.** **Ctrl+Shift+Home** cycles [Full, Lite and Minimap only](docs/GUIDE.md#survey-slip). **Ctrl+Home** hides or restores the slip. Steam crews on the same build can try experimental [File > Auto sync](docs/GUIDE.md#automatic-sync-on-steam) in Game stakes. If the designs differ after reconnecting, please tell me what the host and guest each see for MATCH, revision and Original HOST.
 
-**Tracking hotfix.** S&D recognises more dozer blades and warns when a vehicle shares your tracking key. In multiplayer, [track your own roads and pads](docs/GUIDE.md#track-together-in-multiplayer) even if the host plays without S&D. Your project stays on your PC. Try a copy first. This hotfix targets Steam public 27535554. Nexus and staging downloads remain at 1.4.0.0.
+**Tracking hotfix.** S&D recognises more dozer blades and warns when a vehicle shares your tracking key. In multiplayer, [track your own roads and pads](docs/GUIDE.md#track-together-in-multiplayer) even if the host plays without S&D. Your project stays on your PC. Try a copy first. On Nexus choose the base files for Steam public 27535554 or the matching optional files for staging4 27634278 or staging5 27700264. For staging4, choose Complete or Plugin for this hotfix.
 
 **Road design in 1.4.** [Crown a road](docs/GUIDE.md#crown-a-road) for drainage or [widen just one side](docs/GUIDE.md#set-road-and-leg-widths) for a passing bay. Make the first pass in **Rough**, then switch to **Finished** and grade each lane. In solo play, select a road or pad and press **Ctrl+T** for experimental tracking. The blade can move immediately. Check the slip for your machine’s mode.
 

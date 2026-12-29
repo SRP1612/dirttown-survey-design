@@ -7,13 +7,13 @@
 [b]Match your Dirt Town {{game_version}} build first.[/b]
 [list]
 [*][b]Base game[/b] · Steam 27535554 ({{game_build}}). Choose a file without a staging label.[/*]
-[*][b]staging4[/b] · Steam 27634278 (778e4f870e24). Choose a {{version}} staging4 file under Optional Files.[/*]
+[*][b]staging4[/b] · Steam 27634278 (778e4f870e24). Choose [b]Complete or Plugin {{version}}[/b] under Optional Files. Standalone remains at 1.4.0.0.[/*]
 [*][b]staging5[/b] · Steam 27700264 (d92831bb5c11). Choose a {{version}} staging5 file under Optional Files.[/*]
 [/list]
 Back up before switching branches. Use a copy of your site on staging. The stock dozer’s full-down message is available on the base game only. On staging, watch the blade yourself.
 [b]Pick one download.[/b] Same S&D tools in every edition.
 [list]
-[*][b]Standalone[/b] — For S&D alone or with Workshop mods.[/*]
+[*][b]Standalone[/b] — For S&D alone or with Workshop mods on public or staging5.[/*]
 [*][b]Complete[/b] — Adds Dirt Town Mod Loader {{loader}}. Also supports Workshop.[/*]
 [*][url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#regular-plugin]Plugin only[/url] — Already have a compatible loader? Staging requires Mod Loader {{loader}}. Close Dirt Town and put the unopened ZIP in [b]mods[/b].[/*]
 [/list]
@@ -38,26 +38,17 @@ On Steam with the same S&D build, try [b]File > Auto sync[/b] in Game stakes. It
 [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#guest-experience]Guest editing[/url] is experimental. Ask the host to back up first and handle road splits. An interrupted move can duplicate a stake. Compare both PCs and reload before editing again.
 
 [size=4][b]What’s new in {{version}}[/b][/size]
-[b]Widen just one side.[/b] In solo S&D points, make a passing bay without moving the opposite edge. Open Properties > Segment and check the point numbers.
-[img]https://srp1612.github.io/dirttown-survey-design/media/start-sides.gif[/img]
-[i]The stretch from 5 to 6 ends up 10 ft wide on the left and 20 ft on the right.[/i]
+[b]Choose the matching hotfix for Steam public, staging4 or staging5.[/b] Back up your save and S&D data together and try a copy first.
 
-[b]Grade a crowned road.[/b] Set Crown under Properties > Road. Use Rough for the first wide pass. Switch to Finished and grade each lane separately. A straight blade across the centre can be on grade while the tips sit above the lanes.
-[img]https://srp1612.github.io/dirttown-survey-design/media/start-crown.gif[/img]
-[i]At 2° both edges of this road sit 6.2 inches below the survey line.[/i]
+[b]Dozer stuck in guidance mode?[/b] S&D now remembers loaded vehicle mods and finds the centre of multi-plate blades such as the Komatsu D575A. Try a flat test pad first. Check that manual input and float release tracking before you drive. The blade fix still needs a driving check.
 
-[b]Keep your work.[/b] Save a road for later passes on the same site. Missing a design? In S&D points, open [b]File > Import > Recovery[/b] to preview a draft or archive and add a copy.
+[b]Check your tracking key.[/b] If Ctrl+T also moves a machine control, S&D names the conflict. Rebind one of the controls first. Cat 24M v41 cannot track on the public game. A driving check for v42 is still open.
 
-[b]Try a road or pad without stakes.[/b] Select a point and position the whole blade over the design. On a stock dozer, leave Hold Grade off for your first pass. Press [b]Ctrl+T[/b] for [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#sd-contour-tracking-ctrlt]experimental solo tracking[/url]. The blade can move immediately. Graders, scrapers, modded excavators and attachments are works in progress. Check the slip for guidance-only setups.
-[img]https://srp1612.github.io/dirttown-survey-design/media/start-grader-on.gif[/img]
-[i]On this Cat 24M, ON means S&D controls blade height and tilt. You steer. The target is R01 at Finished grade.[/i]
+[b]Track your own work in multiplayer (experimental).[/b] Hosts and guests can press [b]Ctrl+F6[/b] to open their own S&D points. Select a road or pad and position the whole blade over it. With tracking enabled and Hold Grade off, press [b]Ctrl+T[/b]. The blade can move immediately. Leaving the seat or session stops tracking. Live multiplayer checks are still open.
+[img]https://srp1612.github.io/dirttown-survey-design/images/tracking_target.jpg[/img]
+[i]Check the slip before moving. This solo example shows target R01 with Game Hold off.[/i]
 
-[img]https://srp1612.github.io/dirttown-survey-design/media/start-scraper-lift.gif[/img]
-[i]On this 627F, LIFT controls bowl height. Watch it change to OFF as the driver takes over. GAME HOLD stays off throughout.[/i]
-[url=https://srp1612.github.io/dirttown-survey-design/#grader-scraper]Compare the Cat 24M grader and 627F scraper passes.[/url]
-
-[img]https://srp1612.github.io/dirttown-survey-design/images/dozer_tilt_limit.jpg[/img]
-[i]The K11 has reached TILT LIMIT with one tip still 0.95 ft high. Turn tracking off, reposition the tracks and try a shallower pass.[/i]
+[b]Your S&D points stay on your PC.[/b] Each guest gets a separate project per host and map. Other players cannot see or track your S&D points in this release. Use Game stakes for a common layout.
 
 [b]Working with friends?[/b] Bake the design into wooden stakes for Dirt Town’s Hold Grade. Only the designer needs S&D. Check colours and stake counts in the preview before you confirm.
 [img]https://srp1612.github.io/dirttown-survey-design/media/start-bake.gif[/img]
