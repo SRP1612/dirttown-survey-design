@@ -1741,6 +1741,33 @@ static void TestStickMenu() {
     CHECK(PressIn(r, Popup(), "Select entire road##cxRoad"));
     CHECK(Same(r.st.multi, {{0, 1}, {0, 2}, {0, 3}}) && !Popup());
     r.st.multi.clear();
+    // Panels and previews from a point, in View as well. None of them edits.
+    for (bool project : {false, true}) for (bool edit : {true, false}) {
+        r.in.independent = r.in.canBakeProject = project; r.st.edit = edit; r.st.panelOpen = false; r.Left();
+        auto open = [&] { r.Click(1, r.Px(20, 0)); r.Frame(2); r.Clear(); return Popup() != nullptr; };
+        CHECK(open() && PressIn(r, Popup(), "Open Properties##cxProp")); r.Frame(2);
+        CHECK(r.st.panelOpen && r.st.propTab == mapview::PropTab::Point && r.log.empty());
+        CHECK(open() && PressIn(r, Popup(), "Edit entire road##cxWhole")); r.Frame(2);
+        CHECK(r.st.propTab == mapview::PropTab::Road && r.log.empty());
+        CHECK(open() && PressIn(r, Popup(), "View profile here##cxProfile"));
+        CHECK(r.st.profileOpen && Near(r.st.profileX, 20) && r.log.empty());
+        r.st.profileOpen = false; r.Left();
+        const auto kind = project ? MapEvent::PreviewGameBake : MapEvent::BakeBank;
+        CHECK(open() && PressIn(r, Popup(), "Preview bake...##cxBake"));
+        CHECK(r.log.size() == 1 && r.Count(kind) == 1 && !r.log[0].roadSection);
+        const std::string lock = "Lock " + mapview::SlotLabel(r.in, 0) + " (stops edits)##cxL";
+        CHECK(open() && PressIn(r, Popup(), lock.c_str()) && r.Count(MapEvent::LockColour) == int(edit));
+        if (Popup()) r.Click(0, r.Px(20, 30));               // View: the row is off and the menu stays
+        r.Left();
+        r.st.multi = {{0, 2}, {0, 3}};
+        CHECK(open() && PressIn(r, Popup(), "Preview section bake...##cxBake"));
+        CHECK(r.log.size() == 1 && r.Count(kind) == 1 && r.log[0].roadSection && Same(r.log[0].refs, {{0, 2}, {0, 3}}));
+        r.st.multi = {{0, 2}, {1, 1}};                       // two roads have no section
+        CHECK(open() && !r.HoverIn(Popup(), "Preview section bake...##cxBake"));
+        CHECK(PressIn(r, Popup(), "Open Properties##cxProp") && r.st.multi.size() == 2);
+        r.st.multi.clear(); r.Frame(2);
+    }
+    r.in.independent = r.in.canBakeProject = false; r.st.edit = true; r.st.panelOpen = true; r.st.propTab = mapview::PropTab::Point;
     r.View(); r.Left();
     r.Click(1, r.Px(0, 0));
     r.in.selected = 1; r.Frame();
@@ -4877,8 +4904,11 @@ static void TestRoadMenu() {
         // Preview only. No menu row can confirm a bake.
         CHECK(open() && PressIn(r, Popup(), "Preview bake...") && r.log.size() == 1);
         CHECK(r.Count(project ? E::PreviewGameBake : E::BakeBank) == 1 && r.log.back().nativeBake == !project && !r.Count(E::ConfirmGameBake));
+        CHECK(open() && PressIn(r, Popup(), "Preview section bake...") && r.log.size() == 1);
+        CHECK(r.Count(project ? E::PreviewGameBake : E::BakeBank) == 1 && r.log.back().roadSection && Same(r.log.back().refs, {{0,1},{0,2}}));
         r.in.fromSticks = false;
-        CHECK(open() && PressIn(r, Popup(), "Preview bake...") && r.log.empty()); close();
+        CHECK(open() && PressIn(r, Popup(), "Preview bake...") && r.log.empty());
+        CHECK(PressIn(r, Popup(), "Preview section bake...") && r.log.empty()); close();
         r.in.fromSticks = true;
         CHECK(open() && PressIn(r, Popup(), "Save road to shelf...") && r.st.savedRoads.open && r.log.size() == r.Count(E::Select));
         r.st.savedRoads.open = false; r.Left();
@@ -5429,6 +5459,46 @@ static void TestProfileSection() {
     r.in.profileRoad = nullptr; r.in.profileSurface = nullptr; r.in.profileArea = -1; r.in.selected = size_t(-1); r.Frame(2);
     CHECK(!r.st.sectionShown);                           // nothing selected: nothing left on the map
 
+}
+// Profile and Bank diagram open together: one drawer, one set of stations, one marker.
+static void TestProfileBank() {
+    for (const bool loop : {false, true}) {
+        Rig r({1280, 800}); r.applySelect = true; r.st.edit = true;
+        auto& ft = r.d.f[0];
+        if (loop) { ft.pts = {{0, 0, 10, 1, 1}, {80, 0, 10, 2, 2}, {80, 80, 10, 3, 3}, {0, 80, 10, 4, 4}}; ft.closed = true; }
+        else ft.pts = {{0, 0, 10, 1, 1}, {80, 0, 10, 2, 2}, {160, 60, 11, 3, 3}, {240, 60, 12, 4, 4}};
+        const std::vector<align::Alignment> aligns{align::Build(ft, 0, [](const stake::P&) { return 20.0; }, 5.0)};
+        const std::vector<bank::Surface> banks{bank::Make(aligns[0], 12.0, 20.0, 1.0)};
+        const auto road = profile::Build(ft, {}, {}, 2, &banks[0]);
+        const double length = road.samples.back().chain;
+        CHECK(banks[0].Banked() && (road.start > 0) == loop);
+        r.in.aligns = &aligns; r.in.banks = &banks; r.in.selected = 1;
+        r.st.bankPanel = true; r.Frame(3);
+        CHECK(r.st.bankRect.z > r.st.bankRect.x);            // alone: over the map
+        r.st.profileOpen = true;
+        r.in.profileRoad = &road; r.in.profileSurface = &banks[0]; r.in.profileArea = 0; r.in.profileFeature = 0;
+        r.Frame(3); r.Clear();
+        CHECK(!(r.st.bankRect.z > r.st.bankRect.x));         // clear of the map
+        const ImVec2 a = r.st.profileBankMin, b = r.st.profileBankMax;
+        CHECK(a.x == r.st.profileChartMin.x && b.x == r.st.profileChartMax.x && a.y > r.st.profileChartMax.y && b.y > a.y + 40);
+        auto* slip = Named("profileSlip");
+        CHECK(slip && slip->InnerClipRect.Contains(ImRect(a, b)));
+        // Each curve's band starts at its PC on the profile's own chainage.
+        for (const auto& c : banks[0].cv) {
+            const double chain = loop ? std::fmod(c.sPC - road.start + 2 * length, length) : c.sPC;
+            const float x = a.x + (b.x - a.x) * float(chain / length);
+            bool found = false;
+            for (const auto& v : slip->DrawList->VtxBuffer) found |= v.col == IM_COL32(250, 210, 30, 60) && std::fabs(v.pos.x - x) < 1;
+            CHECK(found);
+        }
+        auto at = [&](double t) { return ImVec2(std::floor(a.x + (b.x - a.x) * float(t)), std::floor((a.y + b.y) / 2)); };
+        const double pixel = 2 * length / (b.x - a.x);
+        r.Drag(0, at(.75), at(.25));
+        CHECK(r.st.sectionOpen && r.st.sectionShown && Near(r.st.sectionAt, length * .25, pixel));
+        CHECK(r.log.empty() && r.in.selected == 1);          // scrubbing edits and selects nothing
+        r.st.profileOpen = false; r.Frame(2);
+        CHECK(r.st.bankRect.z > r.st.bankRect.x);
+    }
 }
 static void TestSmallSectionDrag() {
     // Opening a section can introduce a scrollbar. Neither the chart nor a
@@ -8476,6 +8546,7 @@ static const Case kCases[] = {
     CASE(TestProfilePanel),
     CASE(TestProfileSection),
     CASE(TestSmallSectionDrag),
+    CASE(TestProfileBank),
     CASE(TestReadoutUnits),
     CASE(TestSettingsSnapshot),
     {"TestRoadWidthControls(false)", [] { TestRoadWidthControls(false); }},

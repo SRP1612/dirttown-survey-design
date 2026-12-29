@@ -122,7 +122,7 @@ tests = ["mod/tests/playtest_integration.cpp"]
 [[case]]
 id = "edit.view"
 title = "Inspect a road without editing it"
-example = "Select a road point in View. Right-click between two points and try Edit segment, View profile here and Break link here. Open all four Properties tabs, then try a height change in Properties, dragging a Profile marker, the raise shortcut and Undo. Repeat for Game stakes and S&D points."
+example = "Select a road point in View. Right-click between two points and try Edit segment, View profile here and Break link here. Right-click a road point and a pad point and try Open Properties, then Edit entire road and View profile here on the road. Open all four Properties tabs, then try a height change in Properties, dragging a Profile marker, the raise shortcut and Undo. Repeat for Game stakes and S&D points."
 expect = "Selection and navigation work. The road, heights and history stay unchanged. In Edit, break the link and undo it. Return to View and verify Redo is disabled."
 ui = "Capture the View and Edit buttons with the current mode highlighted. At 1280 x 800 in en and zh-CN, check that the road menu fits, the four tabs stay readable and pointing at each tab marks its point, segment or whole road. In Edit, choose Select entire road from a road point and then from a segment. Show every point selected each time. In the Road tab show the stage note with and without a crown. Set the road to Rough and show its ROUGH tag on the map and in World, in both languages, then Finished with no tag."
 guide = "The toolbar"

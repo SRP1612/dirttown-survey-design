@@ -516,7 +516,7 @@ inline constexpr Message LayerStakesTip{{"Design contours (purple): the surface 
 inline constexpr Message LayerCurves{{"Curves", "\351\201\223\350\267\257\346\233\262\347\272\277"}};
 inline constexpr Message LayerCurvesTip{{"Road bends: PC / PT points and curve rings. Banked road edges show cut / fill like the game's grid: red = cut, blue = fill (darker = deeper), green = on grade.", "\346\230\276\347\244\272\345\274\257\351\201\223\350\265\267\347\202\271\345\222\214\347\273\210\347\202\271\357\274\210PC / PT\357\274\211\344\273\245\345\217\212\346\233\262\347\272\277\344\270\212\347\232\204\345\234\206\347\216\257\343\200\202\350\256\276\346\234\211\350\266\205\351\253\230\347\232\204\351\201\223\350\267\257\350\276\271\347\274\230\344\270\216\346\270\270\346\210\217\347\275\221\346\240\274\351\207\207\347\224\250\347\233\270\345\220\214\347\232\204\351\205\215\350\211\262\343\200\202\347\272\242\350\211\262\350\241\250\347\244\272\351\234\200\346\214\226\357\274\214\350\223\235\350\211\262\350\241\250\347\244\272\351\234\200\345\241\253\357\274\214\351\242\234\350\211\262\350\266\212\346\267\261\350\241\250\347\244\272\346\267\261\345\272\246\350\266\212\345\244\247\357\274\214\347\273\277\350\211\262\350\241\250\347\244\272\345\267\262\350\276\276\346\240\207\351\253\230\343\200\202"}};
 inline constexpr Message LayerBank{{"Bank diagram", "\350\266\205\351\253\230\345\233\276"}};
-inline constexpr Message LayerBankTip{{"Show bank angle along the selected road. Drag its header to move it, double-click to dock, or use Hide to fold it.", "\346\262\277\346\211\200\351\200\211\351\201\223\350\267\257\346\230\276\347\244\272\350\266\205\351\253\230\350\247\222\343\200\202\346\213\226\345\212\250\346\240\207\351\242\230\346\240\217\345\217\257\347\247\273\345\212\250\345\233\276\350\241\250\357\274\214\345\217\214\345\207\273\345\217\257\345\201\234\351\235\240\357\274\214\347\202\271\345\207\273 Hide \345\217\257\346\224\266\350\265\267\343\200\202"}};
+inline constexpr Message LayerBankTip{{"Show bank angle along the selected road. With Profile open it shares the same stations. On the map, drag its header to move it, double-click to dock, or use Hide to fold it.", "\346\262\277\346\211\200\351\200\211\351\201\223\350\267\257\346\230\276\347\244\272\350\266\205\351\253\230\350\247\222\343\200\202\346\211\223\345\274\200\347\272\265\346\226\255\351\235\242\346\227\266\357\274\214\344\270\244\345\233\276\345\205\261\347\224\250\345\220\214\344\270\200\351\207\214\347\250\213\343\200\202\345\234\250\345\234\260\345\233\276\344\270\212\346\213\226\345\212\250\346\240\207\351\242\230\346\240\217\345\217\257\347\247\273\345\212\250\345\233\276\350\241\250\357\274\214\345\217\214\345\207\273\345\217\257\345\201\234\351\235\240\357\274\214\347\202\271\345\207\273 Hide \345\217\257\346\224\266\350\265\267\343\200\202"}};
 inline constexpr Message LayerGrades{{"Grades", "\345\235\241\345\272\246"}};
 inline constexpr Message LayerGradesTip{{"Colour each road and pad leg by its grade: green works (up to {0} %), amber at your own risk (up to {1} %), red too steep. Set the limits in the settings (grade ok percent, grade max percent).", "\346\214\211\345\235\241\345\272\246\347\273\231\345\220\204\346\256\265\351\201\223\350\267\257\345\222\214\345\234\272\345\235\252\350\276\271\347\272\277\347\235\200\350\211\262\343\200\202\347\273\277\350\211\262\350\241\250\347\244\272\345\235\241\345\272\246\345\220\210\351\200\202\357\274\210\344\270\215\350\266\205\350\277\207 {0} %\357\274\211\357\274\214\351\273\204\350\211\262\350\241\250\347\244\272\351\234\200\350\260\250\346\205\216\357\274\210\344\270\215\350\266\205\350\277\207 {1} %\357\274\211\357\274\214\347\272\242\350\211\262\350\241\250\347\244\272\350\277\207\351\231\241\343\200\202\345\217\257\345\234\250\350\256\276\347\275\256\344\270\255\350\260\203\346\225\264\351\230\210\345\200\274\357\274\210grade ok percent\343\200\201grade max percent\357\274\211\343\200\202"}};
 inline constexpr Message LayerVehicleGroup{{"VEHICLE", "\350\275\246\350\276\206"}};
@@ -980,9 +980,7 @@ inline constexpr Message UiMapCreateSDPad{{"Create S&D surface strip", "\345\210
 inline constexpr Message UiMapKeepAReadOnlyStripIn{{"Keep a read-only strip in Elements. This does not plant game stakes.", "\345\234\250\350\246\201\347\264\240\344\270\255\344\277\235\347\225\231\345\217\252\350\257\273\345\270\246\347\212\266\345\234\272\345\235\252\343\200\202\344\270\215\344\274\232\346\224\276\347\275\256\346\270\270\346\210\217\346\240\207\346\241\251\343\200\202"}};
 inline constexpr Message UiMapSaveName{{"Save name", "\344\277\235\345\255\230\345\220\215\347\247\260"}};
 inline constexpr Message UiMapClearName{{"Clear name", "\346\270\205\351\231\244\345\220\215\347\247\260"}};
-inline constexpr Message UiMapUnlockTheElementBeforeBaking{{"Unlock the element before baking.", "\347\203\230\347\204\231\345\211\215\350\257\267\345\205\210\350\247\243\351\224\201\350\246\201\347\264\240\343\200\202"}};
 inline constexpr Message UiMapCopyingSDElementsToGame{{"Copying S&D elements to game stakes needs solo play.", "\344\273\205\345\215\225\344\272\272\346\250\241\345\274\217\345\217\257\345\260\206 S&D \350\246\201\347\264\240\345\244\215\345\210\266\344\270\272\346\270\270\346\210\217\346\240\207\346\241\251\343\200\202"}};
-inline constexpr Message UiMapChooseGameStakesAsYourConfiguredMore{{"Choose Game stakes as your configured design source.", "\350\257\267\345\260\206\350\256\276\350\256\241\346\235\245\346\272\220\350\256\276\344\270\272\346\270\270\346\210\217\346\240\207\346\241\251\343\200\202"}};
 inline constexpr Message UiMapAutomatic{{"Automatic", "\350\207\252\345\212\250"}};
 inline constexpr Message UiMapElementsV{{"Elements  v", "\350\246\201\347\264\240  v"}};
 inline constexpr Message UiMapRightClickForElementActions{{"Right-click for element actions.", "\345\217\263\351\224\256\346\237\245\347\234\213\350\246\201\347\264\240\346\223\215\344\275\234\343\200\202"}};
@@ -1115,6 +1113,7 @@ inline constexpr Message UiExtraZoomToSelection{{"Zoom to selection", "\347\274\
 inline constexpr Message UiExtraSelectNone{{"Select none", "\345\217\226\346\266\210\345\205\250\351\200\211"}};
 inline constexpr Message UiExtraApplyRampNow{{"Apply ramp now", "\347\253\213\345\215\263\345\272\224\347\224\250\345\235\241\351\201\223"}};
 inline constexpr Message UiExtraPreviewWholeRoad{{"Preview the whole roadway. Use Bake for sections and Auto subdivide.", "\351\242\204\350\247\210\346\225\264\346\235\241\351\201\223\350\267\257\343\200\202\345\217\257\345\234\250\342\200\234\347\203\230\347\204\231\342\200\235\350\217\234\345\215\225\344\270\255\351\200\211\346\213\251\350\267\257\346\256\265\346\210\226\350\207\252\345\212\250\347\273\206\345\210\206\343\200\202"}};
+inline constexpr Message UiExtraPreviewSection{{"Preview only this stretch of the road. Select points further apart for a longer one.", "\344\273\205\351\242\204\350\247\210\346\255\244\350\267\257\346\256\265\343\200\202\351\200\211\346\213\251\347\233\270\350\267\235\346\233\264\350\277\234\347\232\204\347\202\271\345\217\257\351\242\204\350\247\210\346\233\264\351\225\277\347\232\204\350\267\257\346\256\265\343\200\202"}};
 inline constexpr Message UiExtraRampNeedsInterior{{"Choose an end with at least one point between FROM and TO.", "\350\257\267\351\200\211\346\213\251\344\270\200\344\270\252\344\270\216\350\265\267\347\202\271\344\271\213\351\227\264\350\207\263\345\260\221\347\233\270\351\232\224\344\270\200\344\270\252\347\202\271\347\232\204\347\273\210\347\202\271\343\200\202"}};
 inline constexpr Message UiExtraInteriorDiamond{{"Interior (diamond)", "\345\206\205\351\203\250\347\202\271\357\274\210\350\217\261\345\275\242\357\274\211"}};
 inline constexpr Message UiExtraBoundaryCircle{{"Boundary (circle)", "\350\276\271\347\225\214\347\202\271\357\274\210\345\234\206\345\275\242\357\274\211"}};
@@ -1463,6 +1462,8 @@ inline constexpr Message UiPropsInsertPointHere{{"Insert point here", "\345\234\
 inline constexpr Message UiPropsSetWidth{{"Set width...", "\350\256\276\347\275\256\345\256\275\345\272\246..."}};
 inline constexpr Message UiPropsSetCrossfall{{"Set crossfall...", "\350\256\276\347\275\256\346\250\252\345\235\241..."}};
 inline constexpr Message UiPropsPreviewBake{{"Preview bake...", "\351\242\204\350\247\210\347\203\230\347\204\231..."}};
+inline constexpr Message UiPropsPreviewSectionBake{{"Preview section bake...", "\351\242\204\350\247\210\350\267\257\346\256\265\347\203\230\347\204\231..."}};
+inline constexpr Message UiPropsOpenProperties{{"Open Properties", "\346\211\223\345\274\200\345\261\236\346\200\247"}};
 inline constexpr Message UiPropsUnlockRoad{{"Unlock road", "\350\247\243\351\224\201\351\201\223\350\267\257"}};
 inline constexpr Message UiPropsSpotBetweenPoints{{"Choose a spot between two points.", "\350\257\267\351\200\211\346\213\251\344\270\244\347\202\271\344\271\213\351\227\264\347\232\204\344\275\215\347\275\256\343\200\202"}};
 inline constexpr Message UiPropsLevelToFirst{{"Level to first", "\344\270\216\351\246\226\347\202\271\347\255\211\351\253\230"}};
@@ -1697,6 +1698,7 @@ inline constexpr Message UiMenuRaise{{"Raise {0} {1}", "\345\215\207\351\253\230
 inline constexpr Message UiMenuLower{{"Lower {0} {1}", "\351\231\215\344\275\216 {0} {1}"}};
 inline constexpr Message UiMenuLevel{{"Level the selection to {0}", "\345\260\206\346\211\200\351\200\211\345\206\205\345\256\271\350\260\203\350\207\263\346\240\207\351\253\230 {0}"}};
 inline constexpr Message UiMenuColour{{"Level this colour to {0}", "\345\260\206\346\255\244\351\242\234\350\211\262\350\260\203\350\207\263\346\240\207\351\253\230 {0}"}};
+inline constexpr Message UiMenuElement{{"Level this element to {0}", "\345\260\206\346\255\244\345\205\203\347\264\240\350\260\203\350\207\263\346\240\207\351\253\230 {0}"}};
 inline constexpr Message UiMenuDeletePoints{{"Delete {0} points (click twice)", "\345\210\240\351\231\244 {0} \344\270\252\347\202\271\357\274\210\347\202\271\345\207\273\344\270\244\346\254\241\357\274\211"}};
 inline constexpr Message UiMenuDeleteStakes{{"Delete {0} sticks (click twice)", "\345\210\240\351\231\244 {0} \344\270\252\346\240\207\346\241\251\357\274\210\347\202\271\345\207\273\344\270\244\346\254\241\357\274\211"}};
 inline constexpr Message UiMenuConfirmPoints{{"Sure? delete {0} points", "\347\241\256\350\256\244\345\210\240\351\231\244 {0} \344\270\252\347\202\271\357\274\237"}};
@@ -3285,7 +3287,6 @@ inline constexpr Message captions[] = {
     UiOwnersCheckingOn,
     UiImportChooseEditToImportCopyOr,
     UiMapChooseGameStakesAsYourConfigured,
-    UiMapChooseGameStakesAsYourConfiguredMore,
     UiBakeChooseGameStakesInSoloPlay,
     UiBindingsMouse,
     UiOtherChooseOpenLoopBeforeBakingThis,
@@ -3838,6 +3839,7 @@ inline constexpr Message captions[] = {
     UiMapOnlyTheHostCanPlantChoose,
     UiNoticeGuestBakeOpenPads,
     UiMapOpenPadsToShareTheDesign,
+    UiPropsOpenProperties,
     UiImportOpenFolder,
     UiMapOpenLoop,
     UiSayOpenTheSDPadAgain,
@@ -3907,10 +3909,12 @@ inline constexpr Message captions[] = {
     UiMapPressAKey,
     UiMapPrev,
     UiPropsPreviewBake,
+    UiExtraPreviewSection,
     UiSavedRoadsTipRestoreProject,
     UiSavedRoadsTipRestoreNative,
     UiRejectPreviewSearchLimitReached,
     UiBakePreviewSearchLimitReachedTryA,
+    UiPropsPreviewSectionBake,
     UiRejectPreviewTheRoadContinuationAgain,
     UiExtraPreviewWholeRoad,
     UiMapPreviewThisRoadAsAGamePad,
@@ -4322,7 +4326,6 @@ inline constexpr Message captions[] = {
     UiPropsUnlockRoad,
     UiRejectUnlockTheAffectedElementFirst,
     UiBakeUnlockTheElementBeforeBakingIts,
-    UiMapUnlockTheElementBeforeBaking,
     UiRejectUnlockTheRoadFirst,
     UiMapUnlockTheSelectionFirst,
     UiRejectUnlockThisPadFirst,

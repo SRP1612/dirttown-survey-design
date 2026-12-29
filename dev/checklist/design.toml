@@ -111,9 +111,9 @@ tests = ["mod/tests/ramp_test.cpp", "mod/tests/stretches_test.cpp", "mod/tests/m
 [[case]]
 id = "road.profile"
 title = "Edit a crest in Profile"
-example = "On a surveyed site open Profile for a road with a crest. Lower the middle marker and inspect both neighbouring grades."
-expect = "The two grades and proposed line update. Original and current ground stay fixed. Undo restores the crest."
-ui = "Capture the adjacent Profile and Bank diagram buttons. Show the marker and both grades with the blue design, brown original and grey current lines. In zh-CN compare 纵断面 in View and Edit with a locked point. Check the selected elevation, chainage, units and edited stretch label against en."
+example = "On a surveyed site open Profile for a road with a crest. Lower the middle marker and inspect both neighbouring grades. Turn on Bank diagram, then drag along each chart. Repeat on a loop."
+expect = "The two grades and proposed line update. Original and current ground stay fixed. Undo restores the crest. The bank diagram sits below the profile with its curves at the same stations, and one dashed line crosses both. Dragging it changes nothing. Closing Profile returns the diagram to the map."
+ui = "Capture the adjacent Profile and Bank diagram buttons, then both charts open with the station line across them. Show the marker and both grades with the blue design, brown original and grey current lines. In zh-CN compare 纵断面 in View and Edit with a locked point. Check the selected elevation, chainage, units and edited stretch label against en."
 guide = "Road profile"
 events = ["SetHeight"]
 settings = []

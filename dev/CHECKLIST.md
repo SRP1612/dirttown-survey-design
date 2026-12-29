@@ -553,7 +553,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`edit.view`](checklist/editing.toml) · [The toolbar](../docs/GUIDE.md#the-toolbar) · [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** Select a road point in View. Right-click between two points and try Edit segment, View profile here and Break link here. Open all four Properties tabs, then try a height change in Properties, dragging a Profile marker, the raise shortcut and Undo. Repeat for Game stakes and S&D points.
+- **Try** Select a road point in View. Right-click between two points and try Edit segment, View profile here and Break link here. Right-click a road point and a pad point and try Open Properties, then Edit entire road and View profile here on the road. Open all four Properties tabs, then try a height change in Properties, dragging a Profile marker, the raise shortcut and Undo. Repeat for Game stakes and S&D points.
 - **Expect** Selection and navigation work. The road, heights and history stay unchanged. In Edit, break the link and undo it. Return to View and verify Redo is disabled.
 - **UI and guide capture** Capture the View and Edit buttons with the current mode highlighted. At 1280 x 800 in en and zh-CN, check that the road menu fits, the four tabs stay readable and pointing at each tab marks its point, segment or whole road. In Edit, choose Select entire road from a road point and then from a segment. Show every point selected each time. In the Road tab show the stage note with and without a crown. Set the road to Rough and show its ROUGH tag on the map and in World, in both languages, then Finished with no tag.
 - **Actions and defaults** `Select`, `PathBreak`, `Heights`, `SetHeight`, `Undo`, `Redo`, `raise stake = Numpad8`, `undo edit = Ctrl+Z`, `redo edit = Ctrl+Y`
@@ -1164,9 +1164,9 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`road.profile`](checklist/design.toml) · [Road profile](../docs/GUIDE.md#road-profile) · [profile_test](../mod/tests/profile_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
 
-- **Try** On a surveyed site open Profile for a road with a crest. Lower the middle marker and inspect both neighbouring grades.
-- **Expect** The two grades and proposed line update. Original and current ground stay fixed. Undo restores the crest.
-- **UI and guide capture** Capture the adjacent Profile and Bank diagram buttons. Show the marker and both grades with the blue design, brown original and grey current lines. In zh-CN compare 纵断面 in View and Edit with a locked point. Check the selected elevation, chainage, units and edited stretch label against en.
+- **Try** On a surveyed site open Profile for a road with a crest. Lower the middle marker and inspect both neighbouring grades. Turn on Bank diagram, then drag along each chart. Repeat on a loop.
+- **Expect** The two grades and proposed line update. Original and current ground stay fixed. Undo restores the crest. The bank diagram sits below the profile with its curves at the same stations, and one dashed line crosses both. Dragging it changes nothing. Closing Profile returns the diagram to the map.
+- **UI and guide capture** Capture the adjacent Profile and Bank diagram buttons, then both charts open with the station line across them. Show the marker and both grades with the blue design, brown original and grey current lines. In zh-CN compare 纵断面 in View and Edit with a locked point. Check the selected elevation, chainage, units and edited stretch label against en.
 - **Actions and defaults** `SetHeight`
 
 ### Ramp a marked stretch

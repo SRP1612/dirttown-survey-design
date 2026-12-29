@@ -535,7 +535,7 @@ LayerStakesTip = { source = "Design contours (purple): the surface the sticks ma
 LayerCurves = { source = "Curves", text = "道路曲线" }
 LayerCurvesTip = { source = "Road bends: PC / PT points and curve rings. Banked road edges show cut / fill like the game's grid: red = cut, blue = fill (darker = deeper), green = on grade.", text = "显示弯道起点和终点（PC / PT）以及曲线上的圆环。设有超高的道路边缘与游戏网格采用相同的配色。红色表示需挖，蓝色表示需填，颜色越深表示深度越大，绿色表示已达标高。" }
 LayerBank = { source = "Bank diagram", text = "超高图" }
-LayerBankTip = { source = "Show bank angle along the selected road. Drag its header to move it, double-click to dock, or use Hide to fold it.", text = "沿所选道路显示超高角。拖动标题栏可移动图表，双击可停靠，点击 Hide 可收起。" }
+LayerBankTip = { source = "Show bank angle along the selected road. With Profile open it shares the same stations. On the map, drag its header to move it, double-click to dock, or use Hide to fold it.", text = "沿所选道路显示超高角。打开纵断面时，两图共用同一里程。在地图上拖动标题栏可移动图表，双击可停靠，点击 Hide 可收起。" }
 LayerGrades = { source = "Grades", text = "坡度" }
 LayerGradesTip = { source = "Colour each road and pad leg by its grade: green works (up to {0} %), amber at your own risk (up to {1} %), red too steep. Set the limits in the settings (grade ok percent, grade max percent).", text = "按坡度给各段道路和场坪边线着色。绿色表示坡度合适（不超过 {0} %），黄色表示需谨慎（不超过 {1} %），红色表示过陡。可在设置中调整阈值（grade ok percent、grade max percent）。" }
 LayerVehicleGroup = { source = "VEHICLE", text = "车辆" }
@@ -1009,9 +1009,7 @@ UiMapCreateSDPad = { source = "Create S&D surface strip", text = "创建 S&D 表
 UiMapKeepAReadOnlyStripIn = { source = "Keep a read-only strip in Elements. This does not plant game stakes.", text = "在要素中保留只读带状场坪。不会放置游戏标桩。" }
 UiMapSaveName = { source = "Save name", text = "保存名称" }
 UiMapClearName = { source = "Clear name", text = "清除名称" }
-UiMapUnlockTheElementBeforeBaking = { source = "Unlock the element before baking.", text = "烘焙前请先解锁要素。" }
 UiMapCopyingSDElementsToGame = { source = "Copying S&D elements to game stakes needs solo play.", text = "仅单人模式可将 S&D 要素复制为游戏标桩。" }
-UiMapChooseGameStakesAsYourConfiguredMore = { source = "Choose Game stakes as your configured design source.", text = "请将设计来源设为游戏标桩。" }
 UiMapAutomatic = { source = "Automatic", text = "自动" }
 UiMapElementsV = { source = "Elements  v", text = "要素  v" }
 UiMapRightClickForElementActions = { source = "Right-click for element actions.", text = "右键查看要素操作。" }
@@ -1144,6 +1142,7 @@ UiExtraZoomToSelection = { source = "Zoom to selection", text = "缩放至所选
 UiExtraSelectNone = { source = "Select none", text = "取消全选" }
 UiExtraApplyRampNow = { source = "Apply ramp now", text = "立即应用坡道" }
 UiExtraPreviewWholeRoad = { source = "Preview the whole roadway. Use Bake for sections and Auto subdivide.", text = "预览整条道路。可在“烘焙”菜单中选择路段或自动细分。" }
+UiExtraPreviewSection = { source = "Preview only this stretch of the road. Select points further apart for a longer one.", text = "仅预览此路段。选择相距更远的点可预览更长的路段。" }
 UiExtraRampNeedsInterior = { source = "Choose an end with at least one point between FROM and TO.", text = "请选择一个与起点之间至少相隔一个点的终点。" }
 UiExtraInteriorDiamond = { source = "Interior (diamond)", text = "内部点（菱形）" }
 UiExtraBoundaryCircle = { source = "Boundary (circle)", text = "边界点（圆形）" }
@@ -1492,6 +1491,8 @@ UiPropsInsertPointHere = { source = "Insert point here", text = "在此插入点
 UiPropsSetWidth = { source = "Set width...", text = "设置宽度..." }
 UiPropsSetCrossfall = { source = "Set crossfall...", text = "设置横坡..." }
 UiPropsPreviewBake = { source = "Preview bake...", text = "预览烘焙..." }
+UiPropsPreviewSectionBake = { source = "Preview section bake...", text = "预览路段烘焙..." }
+UiPropsOpenProperties = { source = "Open Properties", text = "打开属性" }
 UiPropsUnlockRoad = { source = "Unlock road", text = "解锁道路" }
 UiPropsSpotBetweenPoints = { source = "Choose a spot between two points.", text = "请选择两点之间的位置。" }
 UiPropsLevelToFirst = { source = "Level to first", text = "与首点等高" }
@@ -1726,6 +1727,7 @@ UiMenuRaise = { source = "Raise {0} {1}", text = "升高 {0} {1}" }
 UiMenuLower = { source = "Lower {0} {1}", text = "降低 {0} {1}" }
 UiMenuLevel = { source = "Level the selection to {0}", text = "将所选内容调至标高 {0}" }
 UiMenuColour = { source = "Level this colour to {0}", text = "将此颜色调至标高 {0}" }
+UiMenuElement = { source = "Level this element to {0}", text = "将此元素调至标高 {0}" }
 UiMenuDeletePoints = { source = "Delete {0} points (click twice)", text = "删除 {0} 个点（点击两次）" }
 UiMenuDeleteStakes = { source = "Delete {0} sticks (click twice)", text = "删除 {0} 个标桩（点击两次）" }
 UiMenuConfirmPoints = { source = "Sure? delete {0} points", text = "确认删除 {0} 个点？" }

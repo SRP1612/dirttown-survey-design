@@ -401,7 +401,9 @@ The map remembers its size, its place, full screen and the folded legend between
 
 **Right-click empty ground** to clear one point or the whole selection. A right-drag pans. Right-clicking a point or road opens its menu. Cancelling a tool takes the first right-click. In View, a vehicle preview also takes priority until you release the pin and hide the preview.
 
-**Right-click a road between two points** to work on that stretch without picking its ends. **Edit segment**, **Edit entire road** and **View profile here** open the right place and change nothing. In **Edit**, **Select entire road** is available when you right-click a point or a segment. It picks every point on the road so you can move or edit them together. You can also insert a point, continue or branch the road, set its width or crossfall and save it to the shelf. **Preview bake** still needs **Confirm bake**. Rows that cut the road are at the bottom. If someone moves the road while the menu is open, right-click it again.
+**Right-click a road between two points** to work on that stretch without picking its ends. **Edit segment**, **Edit entire road** and **View profile here** open the right place and change nothing. In **Edit**, **Select entire road** is available when you right-click a point or a segment. It picks every point on the road so you can move or edit them together. You can also insert a point, continue or branch the road, set its width or crossfall and save it to the shelf. **Preview bake** shows the whole road and **Preview section bake** only that stretch. Both still need **Confirm bake**. Rows that cut the road are at the bottom. If someone moves the road while the menu is open, right-click it again.
+
+**Right-click a point** for the same places. **Open Properties** works on road and pad points. Road points also have **Edit entire road** and **View profile here**. **Preview bake** covers that road or S&D pad. With two or more points of one road selected, **Preview section bake** covers the stretch between the outermost ones.
 
 ![Right-clicking R08.7 near the bottom right opens the menu above the point. Select none stays clear of the game toolbar.](images/point_menu_corner.png)
 
@@ -469,7 +471,7 @@ To raise this road without moving the Blue pad, enter **Edit** and choose **Sele
 
 #### The selected-stick card (top right)
 
-Select one point to open **Properties**. Both Properties and **Bank diagram** have movable headers. Drag to move, double-click to dock or use **Hide** and **Show** to fold and reopen. Drag the diagram's top or left edge to resize it. Double-click the edge to reset its size.
+Select one point to open **Properties**. Both Properties and **Bank diagram** have movable headers. Drag to move, double-click to dock or use **Hide** and **Show** to fold and reopen. Drag the diagram's top or left edge to resize it. Double-click the edge to reset its size. While **Profile** is open, the diagram moves off the map and into the Profile drawer.
 
 A road point has four tabs. The line below them names what the controls change, and pointing at the panel marks it on the map.
 
@@ -990,7 +992,7 @@ Select a road and choose **Profile**. Switch to **Edit** before dragging a marke
 
 If the blue line climbs too sharply, [ease the steep leg](#ease-a-steep-leg). For an abrupt change between two grades, [smooth the crest or dip](#smooth-a-crest-or-dip).
 
-**See the road from edge to edge.** Choose **Cross-section** in **Profile**, or click the chart away from the markers. Drag along the chart to move the station, type a distance, or step it by 1 m or 1 ft with **-** and **+**. A dashed line on the chart and a blue line across the road on the map show where you are.
+**See the road from edge to edge.** Choose **Cross-section** in **Profile**, or click the chart away from the markers. Drag along the chart to move the station, type a distance, or step it by 1 m or 1 ft with **-** and **+**. A dashed line on the chart and a blue line across the road on the map show where you are. Turn on **Bank diagram** as well to plot both edges below the profile on the same stations. Click or drag either chart to move the station.
 
 The drawing runs from the left edge to the right one, as you look ahead from the first point. Below it are the distance from the survey line to each edge, how far that edge falls or rises, and its height. It is the road as drawn, so one-sided widths, crowns, banks and the rolls into a bend all show. Small falls are hard to see at true scale, so heights are drawn up to ten times taller. The scale is under the drawing.
 

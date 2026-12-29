@@ -920,6 +920,7 @@ struct MapState {
     int settleFrames = 0;
     map_perf::Key cacheKey{}; bool cacheKeyValid = false;
     bool bankPanel = false;                              // the superelevation diagram of the selected road
+    bool BankInProfile() const { return bankPanel && profileOpen; }   // plotted under Profile on its stations, not over the map
     float bankW = 0, bankH = 0;                          // custom size in screen pixels (0 = default; kept in map_window.txt)
     int bankResize = 0;                                  // active drag-resize edge mask: 1 = left, 2 = top, 3 = top-left corner
     float bankStartW = 0, bankStartH = 0;
@@ -1021,6 +1022,7 @@ struct MapState {
     bool profileDragging = false, profileMoved = false;
     StickRef profileDragRef; double profileDragY = 0, profileStartY = 0; float profileMouseY = 0, profileScaleY = 1;
     ImVec2 profileChartMin{}, profileChartMax{};
+    ImVec2 profileBankMin{}, profileBankMax{};           // the bank plot under it (empty when not shown)
     // Profile's cross-section. Follows the selected point until a station is picked on the chart. View only.
     bool sectionOpen = false, sectionDragging = false, sectionShown = false, sectionReveal = false;   // shown: section is this frame's
     StickRef sectionFor;                                 // the point the picked station belongs with
@@ -2007,61 +2009,25 @@ inline int BankPanelEdge(const ImVec2& mouse, const ImVec2& o, const ImVec2& e) 
     if (mouse.y <= o.y + inPad && mouse.x >= o.x && mouse.x <= e.x) mask |= 2;
     return mask;
 }
-inline void DrawBankPanel(ImDrawList* dl, const MapInput& in, bool hasSel, size_t selFeature, ImVec2 o, ImVec2 e,
-                          bool folded, int resizeHover) {
+// Whether the bank diagram has anything to plot for this road.
+inline bool HasBank(const bank::Surface& s) {
+    return (s.Banked() || s.Ridge() || s.rough || !s.falls.empty()) && s.total > 0.1;
+}
+// The cross-slope plot in p0..p1, with its labels just outside. start: the station at the left end (profile::Road::start).
+inline void DrawBankPlot(ImDrawList* dl, const MapInput& in, const bank::Surface& bs, ImVec2 p0, ImVec2 p1, double start = 0) {
     using namespace paper;
     const float k = S();
-    const float w = e.x - o.x;
-    dl->AddRectFilled(o, e, IM_COL32(246, 236, 196, 242), 3);
-    dl->AddRect(o, e, kInk, 3, 0, Px(1.5f));
-    {                                                         // top-left resize grip (and active edge highlight)
-        const ImU32 gc = resizeHover ? kRed : Col(kInk, 0.55f);
-        for (int i = 0; i < 3; i++) {
-            const float d = (5.0f + i * 3.5f) * k;
-            dl->AddLine(ImVec2(o.x + 3 * k, o.y + d), ImVec2(o.x + d, o.y + 3 * k), gc, Px(1.2f));
-        }
-        if (resizeHover & 1) dl->AddLine(ImVec2(o.x, o.y + 3 * k), ImVec2(o.x, e.y - 3 * k), kRed, Px(2.0f));
-        if (resizeHover & 2) dl->AddLine(ImVec2(o.x + 3 * k, o.y), ImVec2(e.x - 3 * k, o.y), kRed, Px(2.0f));
-    }
-    const bank::Surface* bs = nullptr; const align::Alignment* al = nullptr;
-    if (hasSel && in.banks && in.aligns)
-        for (size_t i = 0; i < in.aligns->size() && i < in.banks->size(); i++)
-            if ((*in.aligns)[i].feature == selFeature) { al = &(*in.aligns)[i]; bs = &(*in.banks)[i]; }
     char t[128];
-    dl->PushClipRect(ImVec2(o.x + 1, o.y + 1), ImVec2(e.x - 1, e.y - 1), true);
-    {
-        const auto title = l10n::Compose(fBold,[&](l10n::Sentence& tr) {
-            std::string tag;
-            if (bs && in.independent) tag = "  " + tr(bs->rough ? l10n::UiRoadRough : l10n::UiRoadFinished);
-            if (al) tag += "  " + al->name;
-            return tr(l10n::PlotBank,{tag});
-        });
-        Font f(title.font, kCaps);
-        dl->PushClipRect(o,ImVec2(e.x-66*k,e.y),true);
-        dl->AddText(ImVec2(o.x + 18 * k, o.y + 5 * k), kInk, title.text.c_str());
-        dl->PopClipRect();
-        dl->AddRect(ImVec2(e.x-62*k,o.y+4*k),ImVec2(e.x-5*k,o.y+25*k),kInk,2);
-        const auto toggle = l10n::Resolve(folded ? l10n::UiMapShow : l10n::UiMapHide,fBold);
-        Font button(toggle.font,kCaps);
-        dl->AddText(ImVec2(e.x-53*k,o.y+6*k),kInk,toggle.text);
-    }
-    if (folded) { dl->PopClipRect(); return; }
-    if (!bs || !(bs->Banked() || bs->Ridge() || bs->rough || !bs->falls.empty()) || !(bs->total > 0.1)) {
-        const auto message = l10n::Resolve(!al ? l10n::PlotBend : l10n::PlotRaise,fMono);
-        Font f(message.font,kSmall);
-        const char* why = message.text;
-        dl->AddText(nullptr, 0, ImVec2(o.x + 8 * k, o.y + 30 * k), kMuted, why, nullptr, std::max(40 * k, w - 16 * k));
-        dl->PopClipRect();
-        return;
-    }
-    // the plot
-    const ImVec2 p0(o.x + 44 * k, o.y + 54 * k), p1(e.x - 10 * k, e.y - 22 * k);
-    double maxSlope = std::max(bs->e, bs->rough ? 0. : bs->crown);
-    for (const auto& f : bs->falls)
-        if (!bs->rough || f.value.mode!=stake::FallMode::Crown) maxSlope = std::max(maxSlope, f.value.pct * 0.01);
+    double maxSlope = std::max(bs.e, bs.rough ? 0. : bs.crown);
+    for (const auto& f : bs.falls)
+        if (!bs.rough || f.value.mode!=stake::FallMode::Crown) maxSlope = std::max(maxSlope, f.value.pct * 0.01);
     const double ym = std::max(2.0, std::ceil(readout::Slope(maxSlope * 100)));
-    const double S0 = 0, S1 = bs->total;
-    auto X = [&](double st) { return float(p0.x + (st - S0) / (S1 - S0) * (p1.x - p0.x)); };
+    const double S0 = 0, S1 = bs.total;
+    // A loop's chart starts at its first point, not at the surface's station 0.
+    auto X = [&](double st) {
+        if (start > 0) { st = std::fmod(st - start, S1); if (st < 0) st += S1; }
+        return float(p0.x + (st - S0) / (S1 - S0) * (p1.x - p0.x));
+    };
     auto Y = [&](double deg) { return float(p0.y + (ym - deg) / (2 * ym) * (p1.y - p0.y)); };
     // Non-overlapping horizontal label slots on the top (PC/PT) and bottom (station / lvl / full) rows.
     std::vector<std::pair<float, float>> topSlots, botSlots;
@@ -2088,9 +2054,15 @@ inline void DrawBankPanel(ImDrawList* dl, const MapInput& in, bool hasSel, size_
         botSlots.push_back({ex, ex + ts1.x});
         dl->AddText(ImVec2(ex, p1.y + 2 * k), kMuted, t);
     }
-    for (auto& c : bs->cv) {                                 // each curve: PC..PT shaded, critical stations
+    for (auto& c : bs.cv) {                                 // each curve: PC..PT shaded, critical stations
         if (!(c.e > 0)) continue;
-        dl->AddRectFilled(ImVec2(X(c.sPC), p0.y), ImVec2(X(c.sPT), p1.y), IM_COL32(250, 210, 30, 60));
+        const float pc = X(c.sPC), pt = X(c.sPT);
+        const ImU32 band = IM_COL32(250, 210, 30, 60);
+        if (pc <= pt) dl->AddRectFilled(ImVec2(pc, p0.y), ImVec2(pt, p1.y), band);
+        else {                                               // round the chart's start
+            dl->AddRectFilled(ImVec2(pc, p0.y), p1, band);
+            dl->AddRectFilled(p0, ImVec2(pt, p1.y), band);
+        }
         auto vline = [&](double st, ImU32 col, const char* lab, bool top) {
             if (st < S0 - 1e-6 || st > S1 + 1e-6) return;
             const float x = X(st);
@@ -2129,26 +2101,33 @@ inline void DrawBankPanel(ImDrawList* dl, const MapInput& in, bool hasSel, size_
     const int n = std::clamp(int(p1.x - p0.x), 20, 2400);
     ImVec2 pl, pr;
     for (int i = 0; i <= n; i++) {
-        const double st = S0 + (S1 - S0) * i / n;
-        const auto lanes = bank::LanesAt(*bs, st);               // equal without a crown: the two lines mirror
+        const double chain = S0 + (S1 - S0) * i / n;
+        const double st = start > 0 ? std::fmod(start + chain, S1) : chain;
+        const float x = float(p0.x + (p1.x - p0.x) * i / n);
+        const auto lanes = bank::LanesAt(bs, st);               // equal without a crown: the two lines mirror
         auto deg = [](double q) { return readout::Slope(q * 100); };
-        const ImVec2 l(X(st), Y(deg(lanes.left))), r(X(st), Y(-deg(lanes.right)));
+        const ImVec2 l(x, Y(deg(lanes.left))), r(x, Y(-deg(lanes.right)));
         if (i) { dl->AddLine(pl, l, cl, Px(2)); dl->AddLine(pr, r, cr, Px(2)); }
         pl = l; pr = r;
     }
     if (in.have) {                                            // where you stand along it
         bank::Where wh;
-        if (bank::Locate(*bs, in.px, in.pz, &wh) && wh.d < std::max(in.roadHalf, in.roadWidth) && wh.s >= S0 && wh.s <= S1) {
+        if (bank::Locate(bs, in.px, in.pz, &wh) && wh.d < std::max(in.roadHalf, in.roadWidth) && wh.s >= S0 && wh.s <= S1) {
             const float x = X(wh.s);
             dl->AddLine(ImVec2(x, p0.y), ImVec2(x, p1.y), kInk, Px(2));
             const auto here = l10n::Format(readout::bankPercent ? l10n::PlotHerePct : l10n::PlotHere,fMonoBold,
-                {PreviewNumber(readout::Slope(std::fabs(bank::LanesAt(*bs, wh.s).On(wh.off)) * 100),"%.1f")});
+                {PreviewNumber(readout::Slope(std::fabs(bank::LanesAt(bs, wh.s).On(wh.off)) * 100),"%.1f")});
             Font f(here.font,11.0f);
             const ImVec2 ts = ImGui::CalcTextSize(here.text.c_str());
             const float tx = (x + 3 * k + ts.x <= p1.x) ? (x + 3 * k) : std::max(p0.x + 2 * k, x - 3 * k - ts.x);
             dl->AddText(ImVec2(tx, p0.y + 1 * k), kInk, here.text.c_str());
         }
     }
+}
+inline void DrawBankKey(ImDrawList* dl, const MapInput& in, const align::Alignment* al, ImVec2 at) {
+    using namespace paper;
+    const float k = S();
+    const ImU32 cl = IM_COL32(40, 80, 170, 255), cr = IM_COL32(178, 59, 40, 255);
     {                                                         // the key: which line is which
         const auto left = l10n::Compose(fMono,[&](l10n::Sentence& tr) {
             std::string from;
@@ -2160,15 +2139,63 @@ inline void DrawBankPanel(ImDrawList* dl, const MapInput& in, bool hasSel, size_
             return tr(l10n::PlotLeft,{from});
         });
         Font f(left.font,11.0f);
-        const float y = o.y + 22 * k;
-        dl->AddLine(ImVec2(o.x + 8 * k, y + 7 * k), ImVec2(o.x + 24 * k, y + 7 * k), cl, Px(2));
-        dl->AddText(ImVec2(o.x + 28 * k, y), kInk, left.text.c_str());
-        const float x2 = o.x + 36 * k + ImGui::CalcTextSize(left.text.c_str()).x;
-        dl->AddLine(ImVec2(x2, y + 7 * k), ImVec2(x2 + 16 * k, y + 7 * k), cr, Px(2));
+        dl->AddLine(ImVec2(at.x, at.y + 7 * k), ImVec2(at.x + 16 * k, at.y + 7 * k), cl, Px(2));
+        dl->AddText(ImVec2(at.x + 20 * k, at.y), kInk, left.text.c_str());
+        const float x2 = at.x + 28 * k + ImGui::CalcTextSize(left.text.c_str()).x;
+        dl->AddLine(ImVec2(x2, at.y + 7 * k), ImVec2(x2 + 16 * k, at.y + 7 * k), cr, Px(2));
         const auto right = l10n::Resolve(l10n::UiMapRightEdge,fMono);
         Font rightFont(right.font,11.0f);
-        dl->AddText(ImVec2(x2 + 20 * k, y), kInk, right.text);
+        dl->AddText(ImVec2(x2 + 20 * k, at.y), kInk, right.text);
     }
+}
+inline void DrawBankPanel(ImDrawList* dl, const MapInput& in, bool hasSel, size_t selFeature, ImVec2 o, ImVec2 e,
+                          bool folded, int resizeHover) {
+    using namespace paper;
+    const float k = S();
+    const float w = e.x - o.x;
+    dl->AddRectFilled(o, e, IM_COL32(246, 236, 196, 242), 3);
+    dl->AddRect(o, e, kInk, 3, 0, Px(1.5f));
+    {                                                         // top-left resize grip (and active edge highlight)
+        const ImU32 gc = resizeHover ? kRed : Col(kInk, 0.55f);
+        for (int i = 0; i < 3; i++) {
+            const float d = (5.0f + i * 3.5f) * k;
+            dl->AddLine(ImVec2(o.x + 3 * k, o.y + d), ImVec2(o.x + d, o.y + 3 * k), gc, Px(1.2f));
+        }
+        if (resizeHover & 1) dl->AddLine(ImVec2(o.x, o.y + 3 * k), ImVec2(o.x, e.y - 3 * k), kRed, Px(2.0f));
+        if (resizeHover & 2) dl->AddLine(ImVec2(o.x + 3 * k, o.y), ImVec2(e.x - 3 * k, o.y), kRed, Px(2.0f));
+    }
+    const bank::Surface* bs = nullptr; const align::Alignment* al = nullptr;
+    if (hasSel && in.banks && in.aligns)
+        for (size_t i = 0; i < in.aligns->size() && i < in.banks->size(); i++)
+            if ((*in.aligns)[i].feature == selFeature) { al = &(*in.aligns)[i]; bs = &(*in.banks)[i]; }
+    dl->PushClipRect(ImVec2(o.x + 1, o.y + 1), ImVec2(e.x - 1, e.y - 1), true);
+    {
+        const auto title = l10n::Compose(fBold,[&](l10n::Sentence& tr) {
+            std::string tag;
+            if (bs && in.independent) tag = "  " + tr(bs->rough ? l10n::UiRoadRough : l10n::UiRoadFinished);
+            if (al) tag += "  " + al->name;
+            return tr(l10n::PlotBank,{tag});
+        });
+        Font f(title.font, kCaps);
+        dl->PushClipRect(o,ImVec2(e.x-66*k,e.y),true);
+        dl->AddText(ImVec2(o.x + 18 * k, o.y + 5 * k), kInk, title.text.c_str());
+        dl->PopClipRect();
+        dl->AddRect(ImVec2(e.x-62*k,o.y+4*k),ImVec2(e.x-5*k,o.y+25*k),kInk,2);
+        const auto toggle = l10n::Resolve(folded ? l10n::UiMapShow : l10n::UiMapHide,fBold);
+        Font button(toggle.font,kCaps);
+        dl->AddText(ImVec2(e.x-53*k,o.y+6*k),kInk,toggle.text);
+    }
+    if (folded) { dl->PopClipRect(); return; }
+    if (!bs || !HasBank(*bs)) {
+        const auto message = l10n::Resolve(!al ? l10n::PlotBend : l10n::PlotRaise,fMono);
+        Font f(message.font,kSmall);
+        const char* why = message.text;
+        dl->AddText(nullptr, 0, ImVec2(o.x + 8 * k, o.y + 30 * k), kMuted, why, nullptr, std::max(40 * k, w - 16 * k));
+        dl->PopClipRect();
+        return;
+    }
+    DrawBankPlot(dl, in, *bs, ImVec2(o.x + 44 * k, o.y + 54 * k), ImVec2(e.x - 10 * k, e.y - 22 * k));
+    DrawBankKey(dl, in, al, ImVec2(o.x + 8 * k, o.y + 22 * k));
     dl->PopClipRect();
 }
 
@@ -6878,6 +6905,28 @@ inline MapEvent WholeGameBake(const MapInput& in, size_t feature) {
     return e;
 }
 
+// Why a menu cannot preview a bake of this element, or of the stretch between selected points. Null when it can.
+inline const char* BakePreviewBlock(const MapState& st, const MapInput& in, const stake::Feature& ft, bool section = false) {
+    if (in.Locked(ft.area)) return "Unlock the selection first.";
+    if (!in.independent && ft.pad) return "This is already a game pad. Select its colour for Hold Grade.";
+    if (in.independent)
+        if (const char* why = RoadBakeBlock(ft, in.project, in.settings.roadCurves)) return why;
+    if (section && ft.closed) return "Choose Open loop before baking this road.";
+    if (!in.fromSticks) return "Choose Game stakes as your configured design source to plant.";
+    if (in.independent && !in.canBakeProject) return "Copying S&D elements to game stakes needs solo play.";
+    if (st.gameBake) return "Confirm or cancel the current preview first.";
+    if (st.pen.kind) return "Finish or cancel drawing first.";
+    if (!in.Access().EditGameStakes() && (!in.guestBake || in.independent))
+        return "Guest bake unavailable. Check the live Game stakes and your session.";
+    return nullptr;
+}
+// refs: two or more points of one road, for the stretch between the outermost ones
+inline MapEvent SectionGameBake(const MapInput& in, size_t feature, std::vector<StickRef> refs) {
+    MapEvent e = WholeGameBake(in, feature);
+    e.roadSection = true; e.refs = std::move(refs);
+    return e;
+}
+
 inline void BakeToolsMenu(MapState& st, const MapInput& in, const std::vector<StickRef>& chosen, float width) {
     using namespace paper;
     using E = MapEvent;
@@ -7278,17 +7327,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 ImGui::CloseCurrentPopup();
                             }
                         }
-                        const char* block=RoadBakeBlock(*element,in.project,in.settings.roadCurves);
+                        const char* block=BakePreviewBlock(st,in,*element);
                         if (commands::Hit("element bake", item(element->pad ? "Bake design pad to game pad" : "Bake roadway to game pad",
-                                 !block && !lk && in.canBakeProject && in.fromSticks && !st.gameBake && !st.pen.kind))) {
+                                 !block))) {
                             const size_t fi = size_t(element - in.design->f.data());
                             st.events.push_back(WholeGameBake(in, fi));
                             closeElementsForBake=true;
                         }
                         if (block) Tip(block);
-                        else if (lk) Tip("Unlock the element before baking.");
-                        else if (!in.canBakeProject) Tip("Copying S&D elements to game stakes needs solo play.");
-                        else if (!in.fromSticks) Tip("Choose Game stakes as your configured design source.");
                         if (ImGui::BeginMenu(l10n::Display("Display colour", true).get(),st.edit && !lk)) {
                             static constexpr const char* names[]={"Teal","Orange","Indigo","Rose","Olive","Brown","Blue","Purple"};
                             for (int i=-1; i<8; ++i) {
@@ -8525,8 +8571,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 const float width = std::floor(ImGui::GetContentRegionAvail().x) - ImGui::GetStyle().ScrollbarSize;
                 ImGui::SetNextWindowContentSize(ImVec2(std::max(1.0f, width), 0));
             }
-            BeginSlip("##profileSlip", std::floor(sections && st.sectionOpen
-                ? std::max(280 * k, std::min(470 * k, ImGui::GetContentRegionAvail().y * 0.55f)) : 280 * k));
+            const bool bankStrip = sections && st.BankInProfile();
+            BeginSlip("##profileSlip", std::floor(sections && (st.sectionOpen || bankStrip)
+                ? std::max(280 * k, std::min((st.sectionOpen ? 470 : 330) * k, ImGui::GetContentRegionAvail().y * 0.55f)) : 280 * k));
             if (sections) {
                 if (commands::Hit("profile cross-section", MapButton("Cross-section##section", ImVec2(0, 0), st.sectionOpen, kCaps, std::floor(22 * k)))) {
                     st.sectionOpen = !st.sectionOpen;
@@ -8553,9 +8600,17 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 double margin = std::max(0.5, (hi-lo)*0.12); lo -= margin; hi += margin;
                 const double length = std::max(1.0, road->samples.back().chain);
                 ImVec2 origin = ImGui::GetCursorScreenPos();
-                float width = std::max(100.0f, ImGui::GetContentRegionAvail().x), height = 190*k;
+                float width = std::max(100.0f, ImGui::GetContentRegionAvail().x), height = (bankStrip ? 122 : 190)*k;
                 ImGui::InvisibleButton("##profileChart", ImVec2(width, height));
-                ImVec2 a(origin.x+35*k, origin.y+12*k), b(origin.x+width-12*k, origin.y+height-24*k);
+                const bool chartHovered = ImGui::IsItemHovered();
+                bool scrubHovered = chartHovered, scrubActive = ImGui::IsItemActive();
+                ImVec2 stripMin{}, stripMax{};
+                if (bankStrip) {                             // the bank diagram on the same stations
+                    ImGui::InvisibleButton("##profileBank", ImVec2(width, 116*k));
+                    stripMin = ImGui::GetItemRectMin(); stripMax = ImGui::GetItemRectMax();
+                    scrubHovered |= ImGui::IsItemHovered(); scrubActive |= ImGui::IsItemActive();
+                }
+                ImVec2 a(origin.x+35*k, origin.y+12*k), b(origin.x+width-12*k, origin.y+height-(bankStrip ? 6 : 24)*k);
                 st.profileChartMin = a; st.profileChartMax = b;
                 auto px = [&](double chain, double y) { return ImVec2(a.x+float(chain/length)*(b.x-a.x), b.y-float((y-lo)/(hi-lo))*(b.y-a.y)); };
                 ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -8596,7 +8651,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     bool selected=selRef == ref; double y=(st.profileDragging && st.profileDragRef == ref)?st.profileDragY:q.height;
                     ImVec2 pos=px(q.chain,y); dl->AddCircleFilled(pos, selected?6*k:4*k, selected?IM_COL32(20,65,160,255):IM_COL32(30,105,210,255));
                     if (i+1<road->sticks.size() && i<road->grades.size()) { char label[32]; snprintf(label,sizeof label,"%+.1f%%",road->grades[i]); ImVec2 mid=px((q.chain+road->sticks[i+1].chain)*0.5,(q.height+road->sticks[i+1].height)*0.5); dl->AddText(ImVec2(mid.x,mid.y-16*k),IM_COL32(40,55,80,255),label); }
-                    if (ImGui::IsItemHovered() && std::hypot(io.MousePos.x-pos.x,io.MousePos.y-pos.y)<=9*k &&
+                    if (chartHovered && std::hypot(io.MousePos.x-pos.x,io.MousePos.y-pos.y)<=9*k &&
                         !in.Locked(in.profileArea) && (ImGui::IsMouseClicked(0) || (hotkeys && commands::Take("profile pick")))) {
                         size_t index=stakeOf(ref); if (index!=size_t(-1)) { st.multi.clear(); stickEvent(MapEvent::Select,index); st.events.back().refs={ref}; }
                         st.profileDragging=st.edit && ImGui::IsMouseClicked(0); st.profileMoved=false; st.profileDragRef=ref; st.profileStartY=q.height; st.profileDragY=q.height; st.profileMouseY=io.MousePos.y; st.profileScaleY=float((hi-lo)/(b.y-a.y));
@@ -8604,12 +8659,33 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         break;
                     }
                 }
-                // Anywhere else on the chart picks the cross-section's station. It edits nothing, so locks don't matter.
-                if (sections && !onMarker && ImGui::IsItemHovered() && ImGui::IsMouseClicked(0)) {
+                st.profileBankMin = st.profileBankMax = {};
+                if (bankStrip) {
+                    const auto& bs = *in.profileSurface;
+                    const align::Alignment* al = nullptr;
+                    if (in.aligns) for (const auto& line : *in.aligns) if (line.feature == in.profileFeature) al = &line;
+                    const auto name = l10n::Resolve(l10n::LayerBank, fBold);
+                    float keyAt = a.x;
+                    { Font f(name.font, kCaps);
+                      dl->AddText(ImVec2(a.x, stripMin.y), kInk, name.text);
+                      keyAt += ImGui::CalcTextSize(name.text).x + 14*k; }
+                    st.profileBankMin = {a.x, stripMin.y + 34*k}; st.profileBankMax = {b.x, stripMax.y - 18*k};
+                    if (HasBank(bs)) {
+                        DrawBankKey(dl, in, al, ImVec2(keyAt, stripMin.y));
+                        dl->AddRectFilled(st.profileBankMin, st.profileBankMax, IM_COL32(255,252,235,255));
+                        DrawBankPlot(dl, in, bs, st.profileBankMin, st.profileBankMax, road->start);
+                    } else {
+                        const auto why = l10n::Resolve(l10n::PlotRaise, fMono);
+                        Font f(why.font, kSmall);
+                        dl->AddText(nullptr, 0, ImVec2(a.x, stripMin.y + 24*k), kMuted, why.text, nullptr, b.x - a.x);
+                    }
+                }
+                // Anywhere else on the chart, or on the bank strip, picks the cross-section's station. It edits nothing, so locks don't matter.
+                if (sections && !onMarker && scrubHovered && ImGui::IsMouseClicked(0)) {
                     if (!st.sectionOpen) st.sectionReveal = true;
                     st.sectionOpen = st.sectionDragging = true;
                 }
-                if (!sections || !ImGui::IsItemActive()) st.sectionDragging=false;
+                if (!sections || !scrubActive) st.sectionDragging=false;
                 if (st.sectionDragging) st.sectionAt=profile::ChainAt(io.MousePos.x,a.x,b.x,length);
                 double sectionChain=0;
                 if (sections && st.sectionOpen) {
@@ -8624,7 +8700,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         st.sectionShown=true;
                         sectionChain=surface.closed ? chain : st.section.station-road->start;
                         const float x=px(sectionChain,lo).x;
-                        Dashed(dl,ImVec2(x,a.y),ImVec2(x,b.y),kInk,Px(1.5f),6*k,4*k);
+                        Dashed(dl,ImVec2(x,a.y),ImVec2(x,bankStrip ? st.profileBankMax.y : b.y),kInk,Px(1.5f),6*k,4*k);
                     }
                 }
                 if (st.profileDragging) {
@@ -8671,10 +8747,20 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     const ImVec2 size(std::floor(std::min(ImGui::GetContentRegionAvail().x,460*k)),std::floor(96*k));
                     ImGui::Dummy(size);
                     DrawSection(dl,cut,at,ImVec2(at.x+size.x,at.y+size.y));
+                    // Beside the drawing when there is room. The drawer is short.
+                    ImGui::SameLine(0,14*k);
+                    const auto fits = [](const l10n::Line& line, float room) {
+                        return line.font->CalcTextSizeA(ImGui::GetFontSize(),FLT_MAX,0,line.text.c_str()).x <= room;
+                    };
+                    const float room = ImGui::GetContentRegionAvail().x;
+                    const bool beside = fits(SectionEdge(cut.left,true),room) && fits(SectionEdge(cut.right,false),room);
+                    if (!beside) ImGui::NewLine();
+                    ImGui::BeginGroup();
                     LocalWrappedText(SectionEdge(cut.left,true));
                     LocalWrappedText(SectionEdge(cut.right,false));
                     LocalWrappedText(l10n::Format(l10n::SectionCentre,ImGui::GetFont(),
                         {PreviewDistance(cut.line.y),PreviewDistance(cut.left.width+cut.right.width)}));
+                    ImGui::EndGroup();
                     if (st.sectionReveal && !st.sectionDragging) {
                         ImGui::SetScrollHereY(1);
                         st.sectionReveal = false;
@@ -9221,7 +9307,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         bool onBank = false;
         int bankEdge = 0;
         st.bankRect = {};
-        if (!st.focus && st.bankPanel) {
+        const bool bankOnMap = !st.focus && st.bankPanel && !st.BankInProfile();
+        if (!bankOnMap) { st.bankMoving = false; st.bankResize = 0; }
+        if (bankOnMap) {
             // Default dock leaves a column for Properties. A hand-placed diagram
             // keeps its position across selections, clamped to the current canvas.
             ImVec2 bankAnchor;
@@ -10895,16 +10983,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
                 {
                     // A preview only. Planting still needs Confirm bake, which checks the road again.
-                    const bool guest = !in.Access().EditGameStakes();
-                    const char* block = in.independent ? RoadBakeBlock(road, in.project, in.settings.roadCurves) : nullptr;
-                    if (!block && !in.fromSticks) block = "Choose Game stakes as your configured design source to plant.";
-                    if (!block && in.independent && !in.canBakeProject) block = "Copying S&D elements to game stakes needs solo play.";
-                    if (!block && st.gameBake) block = "Confirm or cancel the current preview first.";
-                    if (!block && st.pen.kind) block = "Finish or cancel drawing first.";
-                    if (row("Preview bake...", !block && !locked && !(guest && (!in.guestBake || in.independent))))
-                        st.events.push_back(WholeGameBake(in, leg.feature));
+                    const char* block = BakePreviewBlock(st, in, road);
+                    if (row("Preview bake...", !block)) st.events.push_back(WholeGameBake(in, leg.feature));
                     if (block) Tip(block);
                     else Tip(l10n::UiExtraPreviewWholeRoad);
+                    block = BakePreviewBlock(st, in, road, true);
+                    if (row("Preview section bake...", !block)) st.events.push_back(SectionGameBake(in, leg.feature, st.segment));
+                    if (block) Tip(block);
+                    else Tip(l10n::UiExtraPreviewSection);
                 }
                 // Rows that cut the road stay together at the end.
                 ImGui::Separator();
@@ -10974,11 +11060,29 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         };
                         char lab[96];
                         const bool locked = in.Locked(cft.area);
-                        snprintf(lab, sizeof lab, locked ? "Unlock %s##cxL" : "Lock %s (stops edits)##cxL", SlotLabel(in, cft.area).c_str());
-                        if (commands::Hit("point lock", item(lab, st.edit || localColours))) { MapEvent e{MapEvent::LockColour}; e.elementId = cft.elementId; e.area = cft.area; st.events.push_back(e); }
-                        if (!locked) {   // locked: nothing else (no edit, no ramp, no select)
-                        ImGui::BeginDisabled(!st.edit);
+                        auto lockRow = [&] {
+                            snprintf(lab, sizeof lab, locked ? "Unlock %s##cxL" : "Lock %s (stops edits)##cxL", SlotLabel(in, cft.area).c_str());
+                            if (commands::Hit("point lock", item(lab, st.edit || localColours))) { MapEvent e{MapEvent::LockColour}; e.elementId = cft.elementId; e.area = cft.area; st.events.push_back(e); }
+                        };
+                        if (locked) lockRow();
+                        else {           // locked: nothing else (no edit, no ramp, no select)
                         const bool road = !cft.pad && cq.id != 0;
+                        // These open a panel and change nothing, so they work in View too. The point is already selected.
+                        auto properties = [&](PropTab tab) {
+                            if (!inSel) st.propGoal = {st.ctx, tab, PropGoal::None, ImGui::GetTime() + 2};
+                            st.panelOpen = true; st.focus = false;
+                        };
+                        if (item("Open Properties##cxProp")) properties(PropTab::Point);
+                        if (road && !inSel && cft.pts.size() > 1) {
+                            if (item("Edit entire road##cxWhole")) properties(PropTab::Road);
+                            if (item("View profile here##cxProfile")) {
+                                st.profileGoal = {st.ctx, PropTab::Point, PropGoal::None, ImGui::GetTime() + 2};
+                                st.profileX = cq.x; st.profileZ = cq.z;
+                                st.profileOpen = true; st.focus = false;
+                            }
+                        }
+                        ImGui::Separator();
+                        ImGui::BeginDisabled(!st.edit);
                         if (road && cft.pts.size() > 1 && commands::Hit("point select road", item("Select entire road##cxRoad"))) {
                             st.multi.clear();
                             for (const auto& q : cft.pts) if (q.id) st.multi.push_back({cft.area, q.id});
@@ -11053,8 +11157,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             snprintf(lab, sizeof lab, "Level the selection to %.2f##cx5", readout::Length(cq.y));
                             if (commands::Hit("point level selection", MenuValue(lab, l10n::UiMenuLevel, {PreviewNumber(readout::Length(cq.y))}, item))) { MapEvent e{MapEvent::Level}; e.y = cq.y; e.refs = target; st.events.push_back(e); }
                         }
-                        snprintf(lab, sizeof lab, "Level this colour to %.2f##cx6", readout::Length(cq.y));
-                        if (commands::Hit("point level colour", MenuValue(lab, l10n::UiMenuColour, {PreviewNumber(readout::Length(cq.y))}, item))) {
+                        snprintf(lab, sizeof lab, in.independent ? "Level this element to %.2f##cx6" : "Level this colour to %.2f##cx6", readout::Length(cq.y));
+                        if (commands::Hit("point level colour", MenuValue(lab, in.independent ? l10n::UiMenuElement : l10n::UiMenuColour, {PreviewNumber(readout::Length(cq.y))}, item))) {
                             MapEvent e{MapEvent::Level}; e.y = cq.y;
                             for (auto& q : cft.pts) if (q.id) e.refs.push_back({cft.area, q.id});
                             st.events.push_back(e);
@@ -11073,6 +11177,19 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         } else if (commands::Hit("point delete", item(in.independent ? "Delete point##cx7" : "Delete stick##cx7"))) { MapEvent e{MapEvent::DeleteMany}; e.refs = target; st.events.push_back(e); }
                         ImGui::EndDisabled();
                         ImGui::Separator();
+                        // Previews only, as in the road menu. A selection bakes the stretch between its outermost points.
+                        const bool oneRoad = inSel && road && std::all_of(target.begin(), target.end(), [&](const StickRef& ref) {
+                            return ref.area == cft.area && std::any_of(cft.pts.begin(), cft.pts.end(), [&](const auto& q) { return q.id == ref.id; });
+                        });
+                        if (oneRoad || (!inSel && (in.independent || (road && cft.pts.size() > 1)))) {
+                            const char* block = BakePreviewBlock(st, in, cft, oneRoad);
+                            if (item(oneRoad ? "Preview section bake...##cxBake" : "Preview bake...##cxBake", !block))
+                                st.events.push_back(oneRoad ? SectionGameBake(in, cfi, target) : WholeGameBake(in, cfi));
+                            if (block) Tip(block);
+                            else if (oneRoad) Tip(l10n::UiExtraPreviewSection);
+                            else if (road) Tip(l10n::UiExtraPreviewWholeRoad);
+                        }
+                        lockRow();
                         if (commands::Hit("point zoom", item("Zoom to selection##cx8"))) zoomTo(target);
                         if (commands::Hit("point deselect", item("Select none##cx9"))) { st.multi.clear(); st.events.push_back(MapEvent{MapEvent::Select}); }
                         }
@@ -11091,7 +11208,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         st.panelRect = {};
         if (!st.focus && !chosen.empty() && in.design) {
             const std::vector<selection::Found> found = selection::Resolve(*in.design, chosen);
-            const float pw = std::floor(std::min((st.bankPanel && !st.bankFloating ? 276 : 310) * k, size.x - 16 * k));
+            const float pw = std::floor(std::min((bankOnMap && !st.bankFloating ? 276 : 310) * k, size.x - 16 * k));
             const float top = a.y + 66 * k;
             const float room = b.y - 12 * k - top;
             if (!found.empty() && room > 70 * k) {
@@ -11106,7 +11223,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 const float px = std::clamp(defX + st.panelOffset.x, a.x + 8 * k, std::max(a.x + 8 * k, b.x - pw - 8 * k));
                 const float py = std::clamp(top + st.panelOffset.y, a.y + 8 * k, std::max(a.y + 8 * k, b.y - 80 * k));
                 float bottom = b.y - 12*k;
-                if (st.bankPanel && !st.bankFloating && !st.panelOffset.x && !st.panelOffset.y &&
+                if (bankOnMap && !st.bankFloating && !st.panelOffset.x && !st.panelOffset.y &&
                     bankE.x > px && bankO.y > py + 78*k) bottom = std::min(bottom,bankO.y-8*k);
                 const float availH = std::max(70 * k, bottom - py);
                 ImGui::SetCursorScreenPos(ImVec2(px, py));
@@ -11886,7 +12003,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             dl->AddText(ImVec2(scaleX + scaleWidth - scaleTextWidth * 0.5f, scaleY - 16 * k), kInk, scaleText);
         }
         if (st.tint && st.shade != ShadeClassic) DrawRampLegend(dl, st, b);
-        if (!st.focus && st.bankPanel) DrawBankPanel(dl, in, hasSel, selFeature, bankO, bankE, st.bankFolded, st.bankResize ? st.bankResize : bankEdge);
+        if (bankOnMap) DrawBankPanel(dl, in, hasSel, selFeature, bankO, bankE, st.bankFolded, st.bankResize ? st.bankResize : bankEdge);
         if (st.edit && st.placeStick && st.addColour != kAddNone && hov && ImGui::IsMousePosValid()) {  // the crosshair, and where it points
             const float gap = 4 * k, arm = 16 * k;
             const ImVec2 m = addSnap ? P(addSnap->x, addSnap->z) : mouse;

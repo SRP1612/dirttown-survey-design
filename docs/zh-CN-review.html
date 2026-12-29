@@ -161,7 +161,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="LayerCurves"><td><a href="#LayerCurves">LayerCurves</a></td><td>道路曲线</td><td lang="en">Curves</td></tr>
 <tr id="LayerCurvesTip"><td><a href="#LayerCurvesTip">LayerCurvesTip</a></td><td>显示弯道起点和终点（PC / PT）以及曲线上的圆环。设有超高的道路边缘与游戏网格采用相同的配色。红色表示需挖，蓝色表示需填，颜色越深表示深度越大，绿色表示已达标高。</td><td lang="en">Road bends: PC / PT points and curve rings. Banked road edges show cut / fill like the game&#x27;s grid: red = cut, blue = fill (darker = deeper), green = on grade.</td></tr>
 <tr id="LayerBank"><td><a href="#LayerBank">LayerBank</a></td><td>超高图</td><td lang="en">Bank diagram</td></tr>
-<tr id="LayerBankTip"><td><a href="#LayerBankTip">LayerBankTip</a></td><td>沿所选道路显示超高角。拖动标题栏可移动图表，双击可停靠，点击 Hide 可收起。</td><td lang="en">Show bank angle along the selected road. Drag its header to move it, double-click to dock, or use Hide to fold it.</td></tr>
+<tr id="LayerBankTip"><td><a href="#LayerBankTip">LayerBankTip</a></td><td>沿所选道路显示超高角。打开纵断面时，两图共用同一里程。在地图上拖动标题栏可移动图表，双击可停靠，点击 Hide 可收起。</td><td lang="en">Show bank angle along the selected road. With Profile open it shares the same stations. On the map, drag its header to move it, double-click to dock, or use Hide to fold it.</td></tr>
 <tr id="LayerGrades"><td><a href="#LayerGrades">LayerGrades</a></td><td>坡度</td><td lang="en">Grades</td></tr>
 <tr id="LayerGradesTip"><td><a href="#LayerGradesTip">LayerGradesTip</a></td><td>按坡度给各段道路和场坪边线着色。绿色表示坡度合适（不超过 {0} %），黄色表示需谨慎（不超过 {1} %），红色表示过陡。可在设置中调整阈值（grade ok percent、grade max percent）。</td><td lang="en">Colour each road and pad leg by its grade: green works (up to {0} %), amber at your own risk (up to {1} %), red too steep. Set the limits in the settings (grade ok percent, grade max percent).</td></tr>
 <tr id="LayerVehicleGroup"><td><a href="#LayerVehicleGroup">LayerVehicleGroup</a></td><td>车辆</td><td lang="en">VEHICLE</td></tr>
@@ -870,6 +870,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiMenuLower"><td><a href="#UiMenuLower">UiMenuLower</a></td><td>降低 {0} {1}</td><td lang="en">Lower {0} {1}</td></tr>
 <tr id="UiMenuLevel"><td><a href="#UiMenuLevel">UiMenuLevel</a></td><td>将所选内容调至标高 {0}</td><td lang="en">Level the selection to {0}</td></tr>
 <tr id="UiMenuColour"><td><a href="#UiMenuColour">UiMenuColour</a></td><td>将此颜色调至标高 {0}</td><td lang="en">Level this colour to {0}</td></tr>
+<tr id="UiMenuElement"><td><a href="#UiMenuElement">UiMenuElement</a></td><td>将此元素调至标高 {0}</td><td lang="en">Level this element to {0}</td></tr>
 <tr id="UiMenuDeletePoints"><td><a href="#UiMenuDeletePoints">UiMenuDeletePoints</a></td><td>删除 {0} 个点（点击两次）</td><td lang="en">Delete {0} points (click twice)</td></tr>
 <tr id="UiMenuDeleteStakes"><td><a href="#UiMenuDeleteStakes">UiMenuDeleteStakes</a></td><td>删除 {0} 个标桩（点击两次）</td><td lang="en">Delete {0} sticks (click twice)</td></tr>
 <tr id="UiMenuConfirmPoints"><td><a href="#UiMenuConfirmPoints">UiMenuConfirmPoints</a></td><td>确认删除 {0} 个点？</td><td lang="en">Sure? delete {0} points</td></tr>
@@ -1522,9 +1523,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiMapKeepAReadOnlyStripIn"><td><a href="#UiMapKeepAReadOnlyStripIn">UiMapKeepAReadOnlyStripIn</a></td><td>在要素中保留只读带状场坪。不会放置游戏标桩。</td><td lang="en">Keep a read-only strip in Elements. This does not plant game stakes.</td></tr>
 <tr id="UiMapSaveName"><td><a href="#UiMapSaveName">UiMapSaveName</a></td><td>保存名称</td><td lang="en">Save name</td></tr>
 <tr id="UiMapClearName"><td><a href="#UiMapClearName">UiMapClearName</a></td><td>清除名称</td><td lang="en">Clear name</td></tr>
-<tr id="UiMapUnlockTheElementBeforeBaking"><td><a href="#UiMapUnlockTheElementBeforeBaking">UiMapUnlockTheElementBeforeBaking</a></td><td>烘焙前请先解锁要素。</td><td lang="en">Unlock the element before baking.</td></tr>
 <tr id="UiMapCopyingSDElementsToGame"><td><a href="#UiMapCopyingSDElementsToGame">UiMapCopyingSDElementsToGame</a></td><td>仅单人模式可将 S&amp;D 要素复制为游戏标桩。</td><td lang="en">Copying S&amp;D elements to game stakes needs solo play.</td></tr>
-<tr id="UiMapChooseGameStakesAsYourConfiguredMore"><td><a href="#UiMapChooseGameStakesAsYourConfiguredMore">UiMapChooseGameStakesAsYourConfiguredMore</a></td><td>请将设计来源设为游戏标桩。</td><td lang="en">Choose Game stakes as your configured design source.</td></tr>
 <tr id="UiMapAutomatic"><td><a href="#UiMapAutomatic">UiMapAutomatic</a></td><td>自动</td><td lang="en">Automatic</td></tr>
 <tr id="UiMapElementsV"><td><a href="#UiMapElementsV">UiMapElementsV</a></td><td>要素  v</td><td lang="en">Elements  v</td></tr>
 <tr id="UiMapRightClickForElementActions"><td><a href="#UiMapRightClickForElementActions">UiMapRightClickForElementActions</a></td><td>右键查看要素操作。</td><td lang="en">Right-click for element actions.</td></tr>
@@ -1657,6 +1656,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiExtraSelectNone"><td><a href="#UiExtraSelectNone">UiExtraSelectNone</a></td><td>取消全选</td><td lang="en">Select none</td></tr>
 <tr id="UiExtraApplyRampNow"><td><a href="#UiExtraApplyRampNow">UiExtraApplyRampNow</a></td><td>立即应用坡道</td><td lang="en">Apply ramp now</td></tr>
 <tr id="UiExtraPreviewWholeRoad"><td><a href="#UiExtraPreviewWholeRoad">UiExtraPreviewWholeRoad</a></td><td>预览整条道路。可在“烘焙”菜单中选择路段或自动细分。</td><td lang="en">Preview the whole roadway. Use Bake for sections and Auto subdivide.</td></tr>
+<tr id="UiExtraPreviewSection"><td><a href="#UiExtraPreviewSection">UiExtraPreviewSection</a></td><td>仅预览此路段。选择相距更远的点可预览更长的路段。</td><td lang="en">Preview only this stretch of the road. Select points further apart for a longer one.</td></tr>
 <tr id="UiExtraRampNeedsInterior"><td><a href="#UiExtraRampNeedsInterior">UiExtraRampNeedsInterior</a></td><td>请选择一个与起点之间至少相隔一个点的终点。</td><td lang="en">Choose an end with at least one point between FROM and TO.</td></tr>
 <tr id="UiExtraInteriorDiamond"><td><a href="#UiExtraInteriorDiamond">UiExtraInteriorDiamond</a></td><td>内部点（菱形）</td><td lang="en">Interior (diamond)</td></tr>
 <tr id="UiExtraBoundaryCircle"><td><a href="#UiExtraBoundaryCircle">UiExtraBoundaryCircle</a></td><td>边界点（圆形）</td><td lang="en">Boundary (circle)</td></tr>
@@ -1781,6 +1781,8 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiPropsSetWidth"><td><a href="#UiPropsSetWidth">UiPropsSetWidth</a></td><td>设置宽度...</td><td lang="en">Set width...</td></tr>
 <tr id="UiPropsSetCrossfall"><td><a href="#UiPropsSetCrossfall">UiPropsSetCrossfall</a></td><td>设置横坡...</td><td lang="en">Set crossfall...</td></tr>
 <tr id="UiPropsPreviewBake"><td><a href="#UiPropsPreviewBake">UiPropsPreviewBake</a></td><td>预览烘焙...</td><td lang="en">Preview bake...</td></tr>
+<tr id="UiPropsPreviewSectionBake"><td><a href="#UiPropsPreviewSectionBake">UiPropsPreviewSectionBake</a></td><td>预览路段烘焙...</td><td lang="en">Preview section bake...</td></tr>
+<tr id="UiPropsOpenProperties"><td><a href="#UiPropsOpenProperties">UiPropsOpenProperties</a></td><td>打开属性</td><td lang="en">Open Properties</td></tr>
 <tr id="UiPropsUnlockRoad"><td><a href="#UiPropsUnlockRoad">UiPropsUnlockRoad</a></td><td>解锁道路</td><td lang="en">Unlock road</td></tr>
 <tr id="UiPropsSpotBetweenPoints"><td><a href="#UiPropsSpotBetweenPoints">UiPropsSpotBetweenPoints</a></td><td>请选择两点之间的位置。</td><td lang="en">Choose a spot between two points.</td></tr>
 <tr id="UiPropsLevelToFirst"><td><a href="#UiPropsLevelToFirst">UiPropsLevelToFirst</a></td><td>与首点等高</td><td lang="en">Level to first</td></tr>
