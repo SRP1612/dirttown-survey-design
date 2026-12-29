@@ -327,8 +327,9 @@ struct Check {
 // raised (rough_bake.h): stakes moved up one 2 cm mark to clear the finish. A triangle with one may stand 3 cm high,
 // the usual rounding plus that mark. The limit below the design and every other triangle keep `tol`.
 constexpr double kRaised = 0.03;
+// wide: how far a stake may stand outside the road edge. A stake slid along a bend's inner edge chord stands a little outside the arc.
 inline Check Verify(const bank::Surface& s, const std::vector<Pt>& p, const Tin& t, double W, double tol = 0.02, double lo = 0, double hi = -1,
-                    const std::vector<bool>* raised = nullptr) {
+                    const std::vector<bool>* raised = nullptr, double wide = 0.01) {
     Check c;
     if (hi < 0) hi = s.total;
     for (auto& a : t.tri) {
@@ -341,7 +342,7 @@ inline Check Verify(const bank::Surface& s, const std::vector<Pt>& p, const Tin&
         if (pmax - pmin > 1) c.across++;
         for (int k = 0; k < 3; k++) {
             bank::Where v;
-            if (!bank::Locate(s, p[a[k]].x, p[a[k]].z, &v) || v.d > bank::HalfAt(s, v.s, W, v.off) + 0.01) { c.wide++; break; }
+            if (!bank::Locate(s, p[a[k]].x, p[a[k]].z, &v) || v.d > bank::HalfAt(s, v.s, W, v.off) + wide) { c.wide++; break; }
         }
         double h = 0;
         if (!bank::Height(s, cx, cz, &h)) { c.high++; continue; }

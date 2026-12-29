@@ -616,6 +616,8 @@ struct MapEvent {
     std::vector<size_t> extendedRows; // point indices in the proposed game pad
     bool rough = false; // road stage edit or the reviewed bake stage
     bool autoDivide = false;
+    struct Replaced { int colour; stake::Stick stake; };
+    std::vector<Replaced> replaced; // the road's own earlier bake, removed on confirmation
     std::vector<bake_sections::Part> parts; // confirmed in this exact order, one pad per colour
     stake::FallMode fallMode = stake::FallMode::Automatic;
     bool slopePercent = false; // unit at entry, independent of later preference changes
@@ -9259,6 +9261,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
                 if (copy.kind==MapEvent::PreviewGameBake && copy.elementId && !copy.nativeBake && copy.roadStagePreview)
                     ImGui::TextUnformatted(l10n::Display(copy.rough?"Rough road • two-edge pads":"Finished road").get());
+                if (!copy.replaced.empty()) {
+                    std::string old;
+                    for (size_t i=0;i<copy.replaced.size();++i)
+                        if (!i || copy.replaced[i].colour!=copy.replaced[i-1].colour)
+                            old+=(old.empty() ? "" : ", ")+std::string(stake::kStickCol[copy.replaced[i].colour]);
+                    l10n::ShowLine(l10n::UiBakeReplaces,{old,std::to_string(copy.replaced.size())},true);
+                }
                 if (copy.endExtension>0) {
                     l10n::ShowLine(l10n::UiBakeEnds,{PreviewDistance(copy.endExtension)},true);
                     if (in.independent && copy.canAdjustEnds && commands::Hit("bake adjust ends",

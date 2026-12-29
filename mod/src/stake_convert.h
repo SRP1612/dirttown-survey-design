@@ -48,8 +48,21 @@ inline std::string Spacing(const std::string& labels, double distance, double ga
 // first, sampling a baked strip down to edge pairs the game can join.
 constexpr const char* kNoSinglePad = "Game stakes cannot form a single pad from these points.";
 constexpr const char* kLegsBridge = "Game stakes would bridge or miss road sections. Bake shorter sections separately.";
+// An eased fit cuts bends a little. Hold the graded surface to 3 cm of the strip, the most bake::Verify allows.
+inline bool EasedFits(const stake::Feature& strip, const std::vector<bake::Pt>& points) {
+    const auto tin = bake::PadTin(points);
+    if (!road_strip::NativeStripFits(strip, points, tin)) return false;
+    for (const auto& t : tin.tri) {
+        const auto &a=points[t[0]], &b=points[t[1]], &c=points[t[2]];
+        double y;
+        if (std::max({a.pair,b.pair,c.pair})-std::min({a.pair,b.pair,c.pair})<=1 &&
+            stake::PadTop(strip,(a.x+b.x+c.x)/3,(a.z+b.z+c.z)/3,&y) && std::abs(y-(a.y+b.y+c.y)/3)>bake::kRaised) return false;
+    }
+    return true;
+}
 inline bool NativePadPoints(const stake::Feature& pad, double minGap, std::vector<bake::Pt>& points, std::string& why, std::string* warning = nullptr,
-                            std::vector<stake::P>* fault = nullptr, bool* bank = nullptr, bool dense = false) {
+                            std::vector<stake::P>* fault = nullptr, bool* bank = nullptr, bool dense = false,
+                            const std::vector<gap::Pt>* occupied = nullptr) {
     if (fault) fault->clear();
     if (bank) *bank = false;   // true: the road's bank blocked the fit, see BankLimit
     why.clear();
@@ -62,7 +75,22 @@ inline bool NativePadPoints(const stake::Feature& pad, double minGap, std::vecto
     }
     if (pad.shapedPad) {
         road_strip::FitFailure fit;
-        if (!road_strip::NativePairs(pad, minGap, points, &fit, kMaxSticks/2, dense)) {
+        bool fitted = road_strip::NativePairs(pad, minGap, points, &fit, kMaxSticks/2, dense, occupied);
+        if (fitted && !road_strip::NativeStripFits(pad, points, bake::PadTin(points))) {
+            // Closely sampled ends can make the game join the wrong stakes. A coarser copy may not.
+            for (size_t i=1; i<std::size(road_strip::kEase); ++i) {
+                std::vector<bake::Pt> eased;
+                if (!road_strip::NativePairs(pad, minGap, eased, nullptr, kMaxSticks/2, dense, occupied, road_strip::kEase[i]) ||
+                    !EasedFits(pad, eased)) continue;
+                points = std::move(eased);
+                break;
+            }
+        }
+        for (size_t i=1; !fitted && !fit.required && i<std::size(road_strip::kEase); ++i)
+            fitted = road_strip::NativePairs(pad, minGap, points, nullptr, kMaxSticks/2, dense, occupied, road_strip::kEase[i]) &&
+                     EasedFits(pad, points);
+        if (!fitted) {
+            points.clear();
             if (fit.required) {
                 why = "This fit needs " + std::to_string(fit.required) + " stakes. One colour holds 256.";
             } else if (!fit.close.empty()) {
@@ -106,9 +134,16 @@ inline bool NativePadPoints(const stake::Feature& pad, double minGap, std::vecto
 // The game stakes for one colour of an S&D road. Rough must also clear the finished design. The fewest stakes can
 // leave a triangle too flat for a rolling bank or a sag, so try closer ones before refusing. The bake preview and
 // SectionHint both use this, so a suggested section is one the preview accepts.
+// occupied: planted stakes the fit works around. When it cannot, the plain fit is returned and still conflicts.
 inline bool RoadPadPoints(const stake::Feature& strip, const bank::Surface& road, double width, double minGap,
                           std::vector<bake::Pt>& points, bake::Tin& tin, std::string& why, std::string* warning = nullptr,
-                          std::vector<stake::P>* fault = nullptr, bool* bank = nullptr) {
+                          std::vector<stake::P>* fault = nullptr, bool* bank = nullptr,
+                          const std::vector<gap::Pt>* occupied = nullptr) {
+    if (occupied && !occupied->empty()) for (const bool dense : {false, true}) {
+        if (!NativePadPoints(strip, minGap, points, why, warning, fault, bank, dense, occupied)) continue;
+        tin = bake::PadTin(points);
+        if (rough_bake::Protect(road, width, points, tin)) return true;
+    }
     if (!NativePadPoints(strip, minGap, points, why, warning, fault, bank)) return false;
     tin = bake::PadTin(points);
     if (rough_bake::Protect(road, width, points, tin)) return true;
@@ -125,6 +160,40 @@ inline bool RoadPadPoints(const stake::Feature& strip, const bank::Surface& road
     return false;
 }
 
+// True when a pad colour is an earlier bake of this same stretch: at least half its stakes
+// stand on the strip's own edges or centre line, and none is over 1 m from them. A point
+// or width edited since the bake moves some edges a little, and heights may differ.
+inline bool OwnBake(const stake::Feature& strip, const bank::Surface& road, const std::vector<gap::Pt>& stakes) {
+    constexpr double exact=.1, edited=1, past=1.1;   // chords leave the arc a little, blocked ends reach past the road
+    const size_t ring=strip.ring, n=ring/2;
+    if (!strip.shapedPad || n<2 || stakes.size()<4) return false;
+    auto edge=[&](size_t i,bool left) -> const stake::P& { return strip.pts[left ? ring-1-i : i]; };
+    const double hi=road.roadEnd>0 ? road.roadEnd : road.total;
+    size_t sides[2]={}, matched=0;
+    for (const auto& q:stakes) {
+        double best=1e9;
+        int side=0;
+        for (int left=0;left<2;++left) for (size_t i=0;i+1<n;++i) {
+            const auto &a=edge(i,left), &b=edge(i+1,left);
+            const double dx=b.x-a.x, dz=b.z-a.z, len=std::hypot(dx,dz);
+            if (!(len>0)) continue;
+            const double along=((q.x-a.x)*dx+(q.z-a.z)*dz)/len;
+            const double lo=i ? 0 : -past, end=i+2<n ? len : len+past, at=std::clamp(along,lo,end);
+            const double d=std::hypot(q.x-a.x-dx/len*at,q.z-a.z-dz/len*at);
+            if (d<best) { best=d; side=left; }
+        }
+        if (best<=edited) ++sides[side];
+        else {   // a crown row. An older crowned bake may lie under a road without one.
+            bank::Where w;
+            if (!bank::Locate(road,q.x,q.z,&w) || w.s<road.roadStart-past || w.s>hi+past ||
+                w.d>(road_strip::Crowned(strip) ? edited : exact)) return false;
+            best=w.d;
+        }
+        matched+=best<=exact;
+    }
+    return sides[0]>=2 && sides[1]>=2 && 2*matched>=stakes.size();
+}
+
 struct EndFit {
     double distance = 0;
     bool more = false;
@@ -133,7 +202,7 @@ struct EndFit {
 
 // Continue the existing edge chords (including their grades) past a blocked
 // end. Never shorten the section, move an interior row or edit a planted pad.
-// Try at most two game gaps, capped at just over one metre.
+// Try up to two game gaps, capped at just over one metre, in quarter gaps.
 inline EndFit FitRoadEnds(const stake::Feature& strip, const bank::Surface& road, double width,
                           double gapM, const std::vector<gap::Pt>& occupied,
                           std::vector<bake::Pt>& points, bake::Tin& tin, bool longer=false) {
@@ -150,9 +219,10 @@ inline EndFit FitRoadEnds(const stake::Feature& strip, const bank::Surface& road
     const auto original=points;
     const auto faces=tin.tri;
     EndFit fit;
-    for (int step=1;step<=4;++step) {
-        const double distance=step*.5*gapM+gap::kMargin;
+    for (int step=1;step<=8;++step) {
+        const double distance=step*.25*gapM+gap::kMargin;
         if (distance>1.05) break;
+        if (fit.distance && distance<fit.distance+.49*gapM) continue; // a longer option worth offering
         auto trial=original;
         auto extend=[&](size_t i,size_t j) {
             const auto &a=original[i], &b=original[j];
@@ -255,7 +325,7 @@ inline std::string SectionHint(const stake::Feature& road, const align::Alignmen
             std::string why;
             if (!road_strip::Section(alignment,part,road.pts[start].id,road.pts[end].id) ||
                 !road_strip::Build(part,width,&strip,&why) ||
-                !RoadPadPoints(strip,part,width,gap,points,tin,why)) continue;
+                !RoadPadPoints(strip,part,width,gap,points,tin,why,nullptr,nullptr,nullptr,&existing)) continue;
             auto fits=[&](const std::vector<gap::Pt>& occupied) {
                 return std::none_of(points.begin(),points.end(),[&](const auto& p){
                     return gap::TooClose(occupied,gap,p.x,p.z)>=0;
@@ -270,7 +340,7 @@ inline std::string SectionHint(const stake::Feature& road, const align::Alignmen
             part=surface;
             if (!road_strip::Section(alignment,part,road.pts[from].id,road.pts[to].id) ||
                 !road_strip::Build(part,width,&strip,&why) ||
-                !RoadPadPoints(strip,part,width,gap,points,tin,why) || !fits(occupied)) continue;
+                !RoadPadPoints(strip,part,width,gap,points,tin,why,nullptr,nullptr,nullptr,&occupied) || !fits(occupied)) continue;
             return " Try Bake > Bake roadway section from #"+std::to_string(start+1)+
                 " to #"+std::to_string(end+1)+" ("+std::to_string(count)+" stakes).";
         }
