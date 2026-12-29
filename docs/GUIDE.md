@@ -522,7 +522,7 @@ Choose **Survey** on the map toolbar. If the panels are hidden, leave **Focus** 
 
 ### On-foot radial menu
 
-[Try a two-point road](#quick-start-with-the-radial-menu) or edit an existing point. Close the map, get out of your machine and stow **Grade Sticks**. Tap **R** to select the gold target. Turquoise brackets mark the selection. **A gold target takes priority** over that selection. Aim at open ground to use the selected point.
+[Try a two-point road](#quick-start-with-the-radial-menu) or edit an existing point. Close the map, get out of your machine and stow **Grade Sticks**. Tap **R** to select the gold target. If several points share a spot, keep aiming there and tap again or release the wheel on **Select** to cycle through them. The center hint names the next point. Move to an edit wedge to work on the current gold target. Turquoise brackets mark the selection. **A gold target takes priority** over that selection. Aim at open ground to use the selected point.
 
 Hold **R** or the mouse button below to open the wheel. Check the point ID before you act.
 
@@ -668,6 +668,7 @@ A yellow crosshair and point ID mark your selection through terrain, trees and m
 #### What you see
 
 - **Lines at design height:** closed outlines for pads, and segments in stick order for roads, plus **cyan** vertical transition curves at smoothed grade breaks.
+- **Pad surfaces** use the road colours. Red means cut, blue means fill and green means the ground is within 3 cm of grade. Grey means no ground reading. Use **Focus** for the selected pad or **Everything** for all visible pads nearby. Trimmed gaps stay clear.
 - **The selected pad** has a yellow border around its coloured outline. Other visible pads keep a plain outline in their own colour.
 - **The pad you are tracking** has short white marks along the inside of its edge.
 - **Pad outlines over ground left to cut:** in depth view the outline lies on the ground, so dirt no longer buries it. Over fill it stays at design height. See-through always shows the design height. Beyond 250 m the outline is straight and ground can hide it.
@@ -1883,7 +1884,7 @@ After a switch, the chase camera reaches a nearby machine in about 0.3 seconds a
 - **Overlapping surfaces are your choice.** The slip names them. Select one and press **Ctrl+T** again.
 - **Nothing under the blade** leaves tracking off and names the nearest road or pad with its distance. An excavator can still start on your selection before the bucket reaches it.
 
-Tracking stays on that target until you turn it off. Driving over another road does not switch it. An active pass plan keeps its own road. Elements hidden on the map are never picked. To track only what you select, set **Settings > Tracking & Bucket Limiter > Track target** to **Selected only**.
+**Driving between S&D roads.** With **Under blade**, arm on the first road and drive across the shared endpoint. If exactly one visible road continues at matching height and cross slope, the blade follows it and **TARGET** changes to that road. Either drawing direction works. The roads stay separate in the project. Crossing another road or reaching a choice of branches does not switch targets. If the blade loses coverage, control waits for a stable return. An active pass plan keeps its own road. Elements hidden on the map are never picked. To track only what you select, set **Settings > Tracking & Bucket Limiter > Track target** to **Selected only**.
 
 **What is supported.**
 
@@ -2400,7 +2401,7 @@ usually apply without a restart. Restart after changing the vehicle ZIP folder. 
 | `coverage wait s` | `5` | 5 to 60 s | How long S&D tracking waits for the blade to return to the selected surface before turning off |
 | `hold grade handover cm` | `15` | `off` or 5–50 cm | Stock dozer with both controls on. How far the Hold Grade and S&D surfaces may be from the blade when one hands over to the other |
 | `off plane tolerance m` | `0.15` | 0.02–2.0 m | Maximum edge deviation before S&D tracking can show OFF PLANE |
-| `track target` | `under blade` | `under blade` / `selected` | What tracking starts on. `under blade` uses the road or pad below the blade unless the blade is on your selection. `selected` never changes the selection. |
+| `track target` | `under blade` | `under blade` / `selected` | `under blade` prefers your selection when covered and follows a unique matching S&D road at a shared end. `selected` never changes the selection. |
 | `excavator limiter` | `hard` | `off` / `soft` / `hard` | Choose the mode in **Tracking & Bucket Limiter** for the stock digging bucket or supported fixed buckets. Off never brakes. |
 | `excavator limiter resume` | `hard` | `hard` / `soft` | Braking mode that `toggle limiter` restores. Saved automatically. |
 | `blades follow curves` | `on` | `on` / `off` | Enables the experimental **S&D tracking** option in **Tracking & Bucket Limiter**. Tracking itself starts off on vehicle entry. |

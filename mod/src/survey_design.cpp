@@ -1934,6 +1934,9 @@ static void ToggleFollow(bool pick=true) {
     const auto boom = project ? profile.excavator : grade_profile::Boom::None;
     const bool swing = boom != grade_profile::Boom::None;
     if (project && !project->directPad && !swing && !loaderTest && !bucketGuide) project->tipAllowance = contour::BladeTipAllowance(edge.width);
+    // Preserve the arm-time pick and refusal rules. Extend only an already covered road.
+    if (byBlade && g_independent && project && !swing && !loaderTest && !bucketGuide && !teeth &&
+        trial::Sample(*project,edge,0,&errors)) ConnectTrackingRoads(*project,edge.width*.5);
     if (!swing && !teeth && !trial::Sample(*target,edge,0,&errors)) {
         double centre;
         const bool centreIn = trial::Target(*target,edge.x,edge.z,&centre);
@@ -7390,7 +7393,8 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
     }
     if (g_independent && g_follow && previousGeometry != g_geomRev &&
         (SoloSession() || !g_trial || TrackingElement() != g_trackingElement ||
-         (SurfaceSource(g_trial->Area()) != g_trackingSource && !SameStakeSurface(*g_trial)))) {
+         (g_trial->chain ? !SameTrackingChain(*g_trial) :
+          SurfaceSource(g_trial->Area()) != g_trackingSource && !SameStakeSurface(*g_trial)))) {
         StopContour();
         Say("S&D surface settings changed. Re-engage tracking when ready.");
     } else if (StakesArmed() && g_live && previousGeometry != g_geomRev && TrackingElement()==g_trackingElement && !SameStakeSurface(*g_trial)) {
@@ -7398,6 +7402,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
         Say("S&D off. The tracked stakes changed. Check them, then start tracking again.");
     }
     CheckSeat(site);
+    SyncTrackingRoad();
     if (auto s = contour::active.load(); s && s->stopped != contour::Stop::None) {
         const auto reason = s->stopped.load();
         const char* stop =
@@ -8109,6 +8114,27 @@ static void DrawPosts(ImDrawList* dl, const View& v, uintptr_t site, uint64_t no
             }
         }
 }
+// Road strips and pad triangles share near-plane clipping and depth tags.
+template<class Point, size_t N>
+static void DrawGradeFace(ImDrawList* dl, const View& v, const Point (&in)[N], ImU32 color) {
+    double depth[N];
+    for (size_t i=0;i<N;++i) { double cam[3]; v.Cam(in[i].x,in[i].y,in[i].z,cam); depth[i]=cam[2]; }
+    auto draw=[&](const Point* p, int n) {
+        ImVec2 q[cutfill::kClipMax];
+        for (int i=0;i<n;++i) { double cam[3]; v.Cam(p[i].x,p[i].y,p[i].z,cam); q[i]=v.Scr(cam); }
+        for (int i=1;i+1<n;i+=2) {
+            const int j=i+1, m=std::min(i+2,n-1);
+            if (g_worldDepthBuild) g_worldDepthBuild->Quad(p[0],p[i],p[j],p[m],q[0],q[i],q[j],q[m],color);
+            else dl->AddQuadFilled(q[0],q[i],q[j],q[m],color);
+        }
+    };
+    if constexpr (N==4) cutfill::ClipQuad(in,depth,0.3,draw);
+    else {
+        Point clipped[N+1];
+        const int n=cutfill::ClipNear(in,depth,0.3,clipped);
+        if (n>=3) draw(clipped,n);
+    }
+}
 // Banked curves in the world: the road's two edges at the design height (centre +- width / 2 with the cross-slope)
 // over each banked curve's runoff and arc, bars across every 3 m and a faint fill, coloured by cut / fill against the
 // ground as the game's grade grid (cutfill.h): green on grade, red shades cut, blue shades fill, grey no ground. The
@@ -8155,19 +8181,9 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
         }
         return ahead && !left && !right;
     };
-    auto quad = [&](const Edge& a, const Edge& b, const Edge& c, const Edge& d, ImU32 color) {   // cut at the near plane
-        const Edge in[4] = {a, b, c, d};
-        double depth[4];
-        for (int i = 0; i < 4; i++) { double cam[3]; v.Cam(in[i].x, in[i].y, in[i].z, cam); depth[i] = cam[2]; }
-        cutfill::ClipQuad(in, depth, 0.3, [&](const Edge* p, int n) {
-            ImVec2 q[cutfill::kClipMax];
-            for (int i = 0; i < n; i++) { double cam[3]; v.Cam(p[i].x, p[i].y, p[i].z, cam); q[i] = v.Scr(cam); }
-            for (int i = 1; i + 1 < n; i += 2) {
-                const int j = i + 1, m = std::min(i + 2, n - 1);
-                if (g_worldDepthBuild) g_worldDepthBuild->Quad(p[0], p[i], p[j], p[m], q[0], q[i], q[j], q[m], color);
-                else dl->AddQuadFilled(q[0], q[i], q[j], q[m], color);
-            }
-        });
+    auto quad = [&](const Edge& a, const Edge& b, const Edge& c, const Edge& d, ImU32 color) {
+        const Edge corners[]={a,b,c,d};
+        DrawGradeFace(dl,v,corners,color);
     };
     auto across = [&](const Edge& L, const Edge& R, float hw, float w) {
         const int split = g_worldDepthBuild ? 2 : 1;
@@ -8376,6 +8392,17 @@ static void DrawPadOutline(ImDrawList* dl, const View& v, uintptr_t site, const 
         }
         return ahead && !left && !right;
     };
+    if (g_detail==kFull || (g_detail==kFocus && selected)) {
+        const auto flags=dl->Flags;
+        dl->Flags &= ~ImDrawListFlags_AntiAliasedFill;
+        for (const auto& t : ft.tri)
+            padline::Tint(at(t[0]),at(t[1]),at(t[2]),eye,depth,visible,height,
+                [&](Point a,Point b,Point c,double delta) {
+                    const Point face[]={a,b,c};
+                    DrawGradeFace(dl,v,face,mapview::CutFillCol(delta,55));
+                });
+        dl->Flags=flags;
+    }
     for (const auto& leg : legs) {
         const Point a = at(leg.first), b = at(leg.second);
         if (depth) padline::Drape(a, b, eye, visible, height, [&](const Point& p, const Point& q) { line.push_back({p, q}); });
@@ -11645,7 +11672,8 @@ static void CapturePlaytest() {
             tracking.Add("lift_error_m", s->lift.load()).Add("tilt_error_m", s->tilt.load());
             CaptureBladeWarning(tracking,*s,s->bladeWarning.latest.load(),GetTickCount64());
         }
-        if (g_independent) tracking.Add(s->run->directPad ? "pad" : "road", mapview::SlotName(&g_design, s->run->Area()));
+        if (g_independent) tracking.Add(s->run->directPad ? "pad" : "road", mapview::SlotName(&g_design,
+            s->run->chain && SelectedFeature()<g_design.f.size() ? g_design.f[SelectedFeature()].area : s->run->Area()));
     }
     if (g_independent) snapshot.Add("project_status", ProjectStatus());
     snapshot.Add("solo", SoloSession()).Add("save_solo", g_saveSolo).Add("machine_detected", g_machine != 0).Add("restore_pending", g_restorePoints)
@@ -12069,6 +12097,25 @@ static void UpdateFirstPersonTarget(uintptr_t site, uint64_t now, const View& v,
     if (!g_fpOpen && g_fpTarget.area >= 0 && (movedAim || !(g_fpTarget == was))) g_fpLastForward = aim;
 }
 
+// Only explicit Select gestures advance a stack. Wedges always edit the gold target.
+static bool g_fpUsingSelection = false;
+static size_t RadialPoint(bool cycle) {
+    if (g_fpTarget.area < 0) return kNoStake;
+    const auto aimed = independent::Index(g_design,{g_fpTarget.area,g_fpTarget.id});
+    size_t fi, pi;
+    if (!cycle || g_fpUsingSelection || !g_design.At(aimed,&fi,&pi)) return aimed;
+    return selection::InStack(g_design,g_design.f[fi].pts[pi],aimed,g_stake,g_independent ? g_worldHide : slots::Mask{});
+}
+static bool ChooseRadialPoint(bool cycle) {
+    const auto index = RadialPoint(cycle);
+    if (index == kNoStake) return false;
+    const auto ref = independent::At(g_design,index);
+    g_stake = index;
+    g_fpTarget = {ref.area,ref.id};
+    if (!g_independent) { g_pickArea = ref.area; g_pickId = ref.id; }
+    return true;
+}
+
 static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     static bool tapSelect = false;
     if (held && !g_fpHold.down) tapSelect = keyboard || g_fpMouse != RadialMouse::Right;
@@ -12091,25 +12138,12 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     const bool visible = enabled && MakeView(site, io.DisplaySize.x, io.DisplaySize.y, &v);
     const uint64_t now = GetTickCount64();
     UpdateFirstPersonTarget(site, now, v, visible);
+    if (!g_fpOpen) g_fpUsingSelection = false;
     if (clear) g_fpClearLatch = true;
     // Releasing Ctrl before Mouse3 must not start a fresh select gesture.
     if (g_fpClearLatch && !held && !clear && !ShortcutHeld(clearKey)) g_fpClearLatch = false;
-    // select the target by (colour, id) as the design is now; false when there is none or it no longer exists
-    auto choose = [&]() -> bool {
-        if (g_fpTarget.area < 0) return false;                // none (a file design's sticks have area -1)
-        size_t i = 0;
-        for (const auto& ft : g_design.f) for (const auto& q : ft.pts) {
-            if (ft.area == g_fpTarget.area && q.id == g_fpTarget.id) {
-                g_stake = i;
-                if (!g_independent) { g_pickArea = ft.area; g_pickId = q.id; }
-                return true;
-            }
-            ++i;
-        }
-        return false;
-    };
     if (enabled && clear) ClearPointSelection();
-    if (enabled && !g_fpOpen && commands::Take("radial choose")) choose();
+    if (enabled && !g_fpOpen && commands::Take("radial choose")) ChooseRadialPoint(true);
     const ImVec2 centre(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f);
     const radial::Wheel wheel{ImGui::GetForegroundDrawList(), centre, radial::Wheel::Scale(io.DisplaySize, ImGui::GetFontSize())};
     const float dx = io.MousePos.x - centre.x, dy = io.MousePos.y - centre.y;
@@ -12175,9 +12209,12 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     } else {
         const auto gesture = g_fpHold.Update(held, GetTickCount64()/1000.0, 0.30, enabled && !g_fpClearLatch,
             sector, g_fpOpen ? wheelDelta : 0.0, canEdit);
-        if (gesture == fpselect::Gesture::Tap && tapSelect) choose();
+        if (gesture == fpselect::Gesture::Tap && tapSelect) ChooseRadialPoint(true);
         if (gesture == fpselect::Gesture::Open) {
-            if (g_fpTarget.area < 0 && selected.Ok()) g_fpTarget = {selected.area, selected.id};
+            if (g_fpTarget.area < 0 && selected.Ok()) {
+                g_fpUsingSelection = true;
+                g_fpTarget = {selected.area, selected.id};
+            }
             openMenu();
         }
         if (gesture == fpselect::Gesture::Page) g_fpPreviewed = false;
@@ -12187,7 +12224,7 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
             const int action = fpselect::EditAction(sector, steps < 0, fpselect::roadPage);
             size_t rf = 0, rp = 0;
             if (!action) {}
-            else if (!choose() || !g_design.At(g_stake, &rf, &rp)) {
+            else if (!ChooseRadialPoint(false) || !g_design.At(g_stake, &rf, &rp)) {
                 Say(g_independent ? "Aim at an S&D point first" : "Aim at a game stake first");
                 ResetRadial();
             } else if (sector == fpselect::roadWidthSector) RoadWidthStep(rf, rp, steps);
@@ -12205,7 +12242,7 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
                 else { g_fpPickColour = true; openMenu(); }
             } else if (sector == fpselect::moveSector && !wasPreviewed) {
                 Say("Hover Move to preview the destination first");
-            } else if (!choose()) {
+            } else if (!ChooseRadialPoint(sector == fpselect::selectSector)) {
                 Say(g_independent ? "Aim at an S&D point first" : "Aim at a game stake first");
                 ResetRadial();
             } else if (sector != fpselect::selectSector) {
@@ -12262,7 +12299,7 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
         return;
     }
 
-    const auto index = independent::Index(g_design,{g_fpTarget.area,g_fpTarget.id});
+    const auto index = RadialPoint(sector == fpselect::selectSector);
     size_t fi = 0, pi = 0;
     const bool target = g_fpTarget.area >= 0 && g_design.At(index,&fi,&pi);
     const bool editable = g_fpHold.editsAllowed;

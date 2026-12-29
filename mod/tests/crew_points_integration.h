@@ -173,6 +173,49 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
     RefreshGeometry();
     REQUIRE(!SameStakeSurface(run));
 
+    // Two players' roads meet end to end. Tracking spans them at each owner's width and stops if either road changes.
+    {
+        const auto single = [](independent::Project& p, std::initializer_list<stake::P> pts) {
+            auto& f = p.Create(independent::FirstFreeSlot(p.features), false);
+            for (auto q : pts) { q.id = p.nextId++; f.pts.push_back(q); }
+        };
+        independent::Project left, right;
+        single(left, {{0, 1600, 10}, {60, 1600, 10}});
+        single(right, {{120, 1600, 10}, {60, 1600, 10}});
+        receive(600, 6, left);
+        receive(500, 5, right, 12);
+        RefreshGeometry();
+        const auto first = ElementFeature(7 * crew::kIdSpan + 1), second = ElementFeature(6 * crew::kIdSpan + 1);
+        REQUIRE(first != SIZE_MAX && second != SIZE_MAX);
+        const auto span = [&] {
+            auto joined = ProjectRun(*ProjectRoad(first));
+            ConnectTrackingRoads(joined, 2);
+            return joined;
+        };
+        const auto joined = span();
+        REQUIRE(joined.chain && joined.chain->parts.size() == 2 && SameTrackingChain(joined));
+        const auto& other = joined.chain->parts[1];
+        REQUIRE(joined.chain->parts[0].road.halfWidth == 4.5 && other.road.halfWidth == 6);
+        REQUIRE(other.road.feature == second && other.element == g_design.f[second].elementId);
+        // A player listed earlier adds a road. Both roads move in the list and stay tracked.
+        road(three, 1800, 5);
+        receive(300, 3, three);
+        RefreshGeometry();
+        REQUIRE(ElementFeature(other.element) == second + 1 && SameTrackingChain(joined));
+        right.features[0].pts[0].y += 1;
+        receive(500, 5, right, 12);
+        RefreshGeometry();
+        REQUIRE(!SameTrackingChain(joined));
+        right.features[0].pts[0].y -= 1;
+        receive(500, 5, right, 14);
+        RefreshGeometry();
+        REQUIRE(!SameTrackingChain(joined));
+        std::erase_if(crewpoints::wire.peers, [](const auto& p) { return p.id == 500; });
+        crewpoints::Receive(crewpoints::Player());
+        RefreshGeometry();
+        REQUIRE(ElementFeature(other.element) == SIZE_MAX && !SameTrackingChain(joined));
+    }
+
     // A road joined to a pad, and one joined to another road, follow the same rule. So does a dig plan on either.
     for (bool fork : {false, true}) {
         independent::Project six;

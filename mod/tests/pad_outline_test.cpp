@@ -50,6 +50,28 @@ int main() {
     run({0, 10, 0}, {NAN, 10, 0}, all, mound);
     CHECK(out.empty());
 
+    // A sloped half-square over cut, fill and grade. Never paint the missing half.
+    for (bool depth : {false,true}) {
+        double area=0;
+        int counts[3]{};
+        bool valid=true;
+        auto ground=[](double x,double z) { return 10+z+(x<3 ? -.5 : x<6 ? 0. : .5); };
+        Tint({0,10,0},{12,10,0},{0,22,12},eye,depth,all,ground,[&](Point p,Point q,Point r,double delta) {
+            for (auto v : {p,q,r}) {
+                valid &= v.x>=0 && v.z>=0 && v.x+v.z<=12;
+                const double y=10+v.z;
+                valid &= std::abs(v.y-(depth ? cutfill::Drape(y,ground(v.x,v.z)) : y))<1e-8;
+            }
+            area+=((q.x-p.x)*(r.z-p.z)-(r.x-p.x)*(q.z-p.z))*.5;
+            ++counts[cutfill::Side(delta)+1];
+        });
+        CHECK(valid && area==72 && counts[0] && counts[1] && counts[2]);
+    }
+    reads=0;
+    for (double z : {0.,500.})
+        Tint({0,0,z},{12,0,z},{0,0,z+12},eye,true,[&](Point,Point){return z>0;},
+             [&](double,double){++reads; return 1.;},[](Point,Point,Point,double){});
+    CHECK(!reads);
     // Ticks point into the pad on either winding, on its surface, and only near the eye.
     for (const double side : {1., -1.}) {
         out.clear();

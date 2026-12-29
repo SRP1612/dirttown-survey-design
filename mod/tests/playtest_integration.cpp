@@ -5085,6 +5085,24 @@ key="I / K"
         AddRadialSnapshot(closed);
         REQUIRE(closed.Json().find("\"radial\":{\"open\":false}") != std::string::npos);
         g_fpPreviewed = false; g_fpHold = {}; g_fpTarget = {-1,0}; g_fpPlan = {};
+        const auto design = g_design;
+        const auto hidden = g_worldHide;
+        const bool independentMode = g_independent;
+        g_independent = true;
+        g_design.f = {road,road,road};
+        for (int i=0;i<3;++i) g_design.f[i].area=i;
+        g_worldHide = 0;
+        g_fpTarget = {1,4}; g_stake = kNoStake;
+        REQUIRE(ChooseRadialPoint(true) && g_stake == 7);   // aimed post first
+        REQUIRE(RadialPoint(true) == 11 && g_stake == 7); // hub preview
+        REQUIRE(ChooseRadialPoint(true) && g_stake == 11 && g_fpTarget.area == 2);
+        REQUIRE(ChooseRadialPoint(false) && g_stake == 11); // wheel edits stay here
+        g_worldHide.Set(0);
+        REQUIRE(ChooseRadialPoint(true) && g_stake == 7);
+        g_fpUsingSelection = true;
+        REQUIRE(ChooseRadialPoint(true) && g_stake == 7);  // opened on empty ground
+        g_fpUsingSelection = false; g_fpTarget = {-1,0};
+        g_design = design; g_worldHide = hidden; g_independent = independentMode;
         g_stake = originalSelection;
     }
     REQUIRE(MoveStick(0, 1, 1, 0, 5, 2));

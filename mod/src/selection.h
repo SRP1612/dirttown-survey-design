@@ -89,6 +89,26 @@ inline bool RefAt(const stake::Design& d, size_t i, StickRef* out) {
 
 // Points closer in plan than this count as one stack (metres).
 inline constexpr double stackGap = 0.05;
+// An explicit aim wins the first pick even when another post is directly above it.
+inline size_t InStack(const stake::Design& d, const stake::P& at, size_t aimed, size_t current, const slots::Mask& hidden) {
+    size_t first = size_t(-1), next = size_t(-1);
+    bool inStack = false;
+    size_t i = 0;
+    for (const auto& ft : d.f) {
+        if (hidden.Has(ft.area)) { i += ft.pts.size(); continue; }
+        for (const auto& q : ft.pts) {
+            if (std::hypot(q.x - at.x, q.z - at.z) <= stackGap) {
+                if (first == size_t(-1)) first = i;
+                if (i == current) inStack = true;
+                else if (inStack && next == size_t(-1)) next = i;
+            }
+            ++i;
+        }
+    }
+    if (!inStack) return aimed;
+    return next != size_t(-1) ? next : first;
+}
+
 // The design index of the point nearest (x, z), or size_t(-1) with none. Hidden slots are skipped.
 // When `current` is already in the nearest stack, the next point of that stack in design order, wrapping:
 // repeated presses reach every point of a shared corner.
@@ -106,22 +126,7 @@ inline size_t Nearest(const stake::Design& d, double x, double z, size_t current
         }
     }
     if (!at) return best;
-    size_t first = size_t(-1), next = size_t(-1);
-    bool inStack = false;
-    i = 0;
-    for (const auto& ft : d.f) {
-        if (!eligible(ft)) { i += ft.pts.size(); continue; }
-        for (const auto& q : ft.pts) {
-            if (std::hypot(q.x - at->x, q.z - at->z) <= stackGap) {
-                if (first == size_t(-1)) first = i;
-                if (i == current) inStack = true;
-                else if (inStack && next == size_t(-1)) next = i;
-            }
-            ++i;
-        }
-    }
-    if (!inStack) return best;
-    return next != size_t(-1) ? next : first;
+    return InStack(d, *at, best, current, hidden);
 }
 
 // Every selectable point in the box, skipping locked or hidden slots.

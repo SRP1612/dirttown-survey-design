@@ -316,9 +316,9 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`display.world`](checklist/controls.toml) · [World overlay](../docs/GUIDE.md#world-overlay) · [world_mesh_test](../mod/tests/world_mesh_test.cpp), [world_depth_test](../mod/tests/world_depth_test.cpp), [pad_outline_test](../mod/tests/pad_outline_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp)
 
-- **Try** Show two colours behind a parked machine. Toggle a legend swatch, change depth mode, cycle detail through Focus and restore. Repeat with two S&D pads partly below ground: select each in turn, then track one.
-- **Expect** The swatch affects its own colour. On supported builds depth hides occluded lines. In Focus the selected crosshair and ID remain visible through the machine until the element or overlay is hidden. Focus dims unrelated elements. With depth on, a pad outline stays on top of ground left to cut and hides behind machines and hills. The selected pad has a yellow border. The tracked pad has white marks inside its edge.
-- **UI and guide capture** Pair depth and see-through views from the same camera with the selected label visible. In zh-CN and en, compare the same view. Compare Survey and the bottom toolbar with depth and see-through active in turn. Show a selected, a tracked and an unselected pad outline over cut and fill.
+- **Try** Show two colours behind a parked machine. Toggle a legend swatch, change depth mode, cycle detail through Focus and restore. Repeat with two S&D pads partly below ground: select each in turn, then track one. Compare Focus and Everything over cut, fill and level ground with a trimmed gap.
+- **Expect** The swatch affects its own colour. On supported builds depth hides occluded lines. In Focus the selected crosshair and ID remain visible through the machine until the element or overlay is hidden. Focus dims unrelated elements. With depth on, a pad outline stays on top of ground left to cut and hides behind machines and hills. Focus shades the selected pad, Everything shades all visible pads. Red means cut, blue fill and green on grade. Trimmed gaps stay clear. The selected pad has a yellow border. The tracked pad has white marks inside its edge.
+- **UI and guide capture** Pair depth and see-through views from the same camera with the selected label visible. In zh-CN and en, compare the same view. Compare Survey and the bottom toolbar with depth and see-through active in turn. Show all three grade colours inside the outline, plus a selected, a tracked and an unselected pad.
 - **Actions and defaults** `World`, `ToggleWorld`, `ToggleWorldDepth`, `CycleWorldDetail`, `show in world = Ctrl+F3`, `world depth = on`, `world detail = Ctrl+F2`
 
 ## Draw
@@ -866,9 +866,9 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`machine.track_target`](checklist/field.toml) · [S&D Contour Tracking (`Ctrl+T`)](../docs/GUIDE.md#sd-contour-tracking-ctrlt) · [reviewed_tracking_integration](../mod/tests/reviewed_tracking_integration.cpp), [settings_spec_test](../mod/tests/settings_spec_test.cpp)
 
-- **Try** On a disposable solo site with Game Hold off, draw two separate S&D roads, a road crossing one of them and a pad with one joined road. Clear the selection, park a dozer on the first road and read TARGET before pressing Ctrl+T. Repeat with the other road selected, on the crossing, on the pad and on open ground. While armed, drive over the crossing road. Set Track target to Selected only and repeat with the other road selected.
-- **Expect** TARGET names the road before arming and one press selects and tracks it. A selection under the blade stays. The crossing refuses, names both roads and works once one is selected. The pad picks its joined road. Open ground refuses with the nearest name and distance. An armed target never switches. Selected only refuses away from the selected road. No refusal moves the blade or changes the selection.
-- **UI and guide capture** Show TARGET with tracking off, the message after arming, the overlap note and None under blade.
+- **Try** On a disposable solo site with Game Hold off, draw two separate S&D roads, a road crossing one of them and a pad with one joined road. Clear the selection, park a dozer on the first road and read TARGET before pressing Ctrl+T. Repeat with the other road selected, on the crossing, on the pad and on open ground. While armed, drive over the crossing road. Drive both ways over two S&D roads drawn toward the same endpoint at matching grade, then try a height mismatch and a three-way choice. Set Track target to Selected only and repeat with the other road selected.
+- **Expect** TARGET names the road before arming and one press selects and tracks it. A selection under the blade stays. The crossing refuses, names both roads and works once one is selected. The pad picks its joined road. Open ground refuses with the nearest name and distance. Under blade continues across the shared end without another keypress. TARGET and selection follow the blade. Crossings, ambiguous ends, mismatched grades, planned passes and Selected only never transfer control. Selected only refuses away from the selected road. No refusal moves the blade or changes the selection.
+- **UI and guide capture** Show TARGET before arming and through the shared end with tracking still on, the overlap note and None under blade.
 - **Actions and defaults** `ToggleFollowCurves`, `follow curves = Ctrl+T`, `track target = under blade`
 
 ### Arm and release tracking
@@ -1096,11 +1096,11 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Aim, select and clear
 
-[`radial.target`](checklist/controls.toml) · [On-foot radial menu](../docs/GUIDE.md#on-foot-radial-menu) · [fpselect_test](../mod/tests/fpselect_test.cpp)
+[`radial.target`](checklist/controls.toml) · [On-foot radial menu](../docs/GUIDE.md#on-foot-radial-menu) · [fpselect_test](../mod/tests/fpselect_test.cpp), [selection_test](../mod/tests/selection_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** On foot with sticks stowed, aim at one point while another is selected. Tap select and clear using the active mouse preset. Repeat for the alternate bindings.
-- **Expect** The aimed point takes priority and clearing removes the selection. Restore the initial preset.
-- **UI and guide capture** Capture the gold aim ring against the turquoise selection and the preset hint.
+- **Try** On foot with sticks stowed, aim at one point while another is selected. Tap select and clear using the active mouse preset. Repeat for the alternate bindings. At a shared corner, tap repeatedly and release the hub on Select. Hide one element and repeat. Try a height edit and cancel the wheel.
+- **Expect** The aimed point takes priority and clearing removes the selection. Select cycles visible stacked points and wraps. The hub names the next pick. Editing keeps the current target and Cancel leaves the selection unchanged. Restore the initial preset.
+- **UI and guide capture** Capture the gold aim ring, turquoise selection, successive point IDs in the hub hint and the preset hint.
 - **Actions and defaults** `radial mouse = right mouse`, `radial key = R`, `select target = Mouse4`, `clear target = Mouse5`, `select target alternate = Mouse3`, `clear target alternate = Ctrl+Mouse3`
 
 ## Road

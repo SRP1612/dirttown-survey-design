@@ -30,6 +30,73 @@ static bool CentreOver(const TrackingTarget& t, double x, double z) {
     bank::Where w;
     return bank::Locate(*t.road,x,z,&w) && junction::Road::ContainsAt(*t.road,ElementWidth(t.road->area),w,x,z,0);
 }
+// Snapshot both directions once at arming. Only a unique, level-matched continuation at
+// an open end qualifies. Separate crossings and explicit junction fits keep their own rules.
+static void ConnectTrackingRoads(trial::Run& run, double halfBlade) {
+    if (run.directPad || run.pad || run.fork || run.road.closed || g_pass.source ||
+        run.road.feature>=g_design.f.size() || g_design.f[run.road.feature].pts.size()<2) return;
+    const auto hidden=HiddenElements();
+    auto chain=std::make_shared<trial::RoadChain>();
+    chain->parts.push_back({run.road,0,1});
+    chain->parts.back().element=g_design.f[run.road.feature].elementId;
+    for (const bool forward : {true,false}) {
+        size_t index=0;
+        for (;;) {
+            const auto& part=chain->parts[index];
+            const auto& road=part.road;
+            const bool end=forward==(part.direction>0);
+            const auto& pts=g_design.f[road.feature].pts;
+            const auto& joint=end ? pts.back() : pts.front();
+            const bank::Surface* next=nullptr;
+            bool reverse=false;
+            for (const auto& candidate : g_bank) {
+                const auto fi=candidate.feature;
+                if (fi==road.feature || fi>=g_design.f.size() || g_design.f[fi].pts.size()<2 ||
+                    candidate.closed || candidate.total<=0 || hidden.Has(g_design.f[fi].area) ||
+                    LinkOf(g_proj.pads,fi) || LinkOf(g_proj.forks,fi) || g_joinErrors.count(fi)) continue;
+                const auto& other=g_design.f[fi].pts;
+                const auto matches=[&](const stake::P& p) {
+                    return std::hypot(p.x-joint.x,p.z-joint.z)<=selection::stackGap;
+                };
+                const bool front=matches(other.front()), back=matches(other.back());
+                if (!front && !back) continue;
+                if (next || (front && back)) { next=nullptr; break; }
+                next=&candidate; reverse=back;
+            }
+            if (!next || std::any_of(chain->parts.begin(),chain->parts.end(),[&](const auto& p) {
+                return p.road.feature==next->feature;
+            })) break;
+            const double a=end ? road.total : 0, b=reverse ? next->total : 0;
+            double ax,az,ay,tx,tz,bx,bz,by,ux,uz;
+            const double sign=end==reverse ? -1 : 1;
+            if (!bank::At(road,a,&ax,&az,&ay,&tx,&tz) || !bank::At(*next,b,&bx,&bz,&by,&ux,&uz) ||
+                std::hypot(ax-bx,az-bz)>selection::stackGap || sign*(tx*ux+tz*uz)<=0) break;
+            auto continuous=[&](double off) {
+                return std::abs(ay+bank::Rise(road,a,off)-by-bank::Rise(*next,b,sign*off))<=.05;
+            };
+            if (!continuous(0) || !continuous(halfBlade) || !continuous(-halfBlade)) break;
+            const double direction=part.direction*sign;
+            chain->parts.push_back({*next,part.origin+a*part.direction-b*direction,direction,index,reverse});
+            index=chain->parts.size()-1;
+            chain->parts.back().road.halfWidth=ElementWidth(next->area)/2;   // its owner's width
+            chain->parts.back().element=g_design.f[next->feature].elementId;
+        }
+    }
+    if (chain->parts.size()>1) run.chain=std::move(chain);
+}
+static size_t ElementFeature(uint32_t element) {
+    for (size_t i=0; element && i<g_design.f.size(); ++i) if (g_design.f[i].elementId==element) return i;
+    return SIZE_MAX;
+}
+// Any player can edit any road in the chain. Tracking holds a snapshot, so every road must still match it.
+static bool SameTrackingChain(const trial::Run& run) {
+    return std::all_of(run.chain->parts.begin(),run.chain->parts.end(),[&](const auto& part) {
+        const auto fi=ElementFeature(part.element);
+        if (fi==SIZE_MAX || g_joinErrors.count(fi)) return false;
+        const auto* road=ProjectRoad(fi);
+        return road && SameRoad(ProjectRun(*road),trial::Run{run.site,run.machine,part.road});
+    });
+}
 // Several surfaces can lie under one blade. Linked ones are a single design there, so choose within them.
 // Anything else stays the player's choice: the blade moves as soon as tracking starts.
 static TrackingPick PickTrackingTarget(const trial::Edge& e, bool teeth=false) {
@@ -136,6 +203,19 @@ static void SelectTrackingTarget(size_t feature, const trial::Edge& e) {
     const auto& pts=g_design.f[feature].pts;
     for (size_t i=0; i<pts.size(); ++i)
         if (const double d=std::hypot(pts[i].x-e.x,pts[i].z-e.z); d<best) { best=d; g_stake=start+i; }
+}
+// Called on the frame thread after CheckSeat validates the player's selection.
+static void SyncTrackingRoad() {
+    if (auto s=contour::active.load(); s && s->run->chain && s->HasSample()) {
+        const auto armed=s->chainFeature.load();
+        size_t feature=SIZE_MAX;
+        for (const auto& part : s->run->chain->parts) if (part.road.feature==armed) feature=ElementFeature(part.element);
+        trial::Edge e{};
+        if (feature<g_design.f.size() && feature!=SelectedFeature() && trial::Pose(g_machine,&e)) {
+            SelectTrackingTarget(feature,e);
+            g_trackingElement=TrackingElement();
+        }
+    }
 }
 // What Ctrl+T would track now, for the slip. Measuring every surface each frame is wasted work.
 struct TrackingPreview { TrackingPick pick; std::string name; bool edge=false; };

@@ -60,6 +60,34 @@ void Drape(const Point& a, const Point& b, const Point& eye, Visible visible, Gr
     if (distant) emit(from, b);
 }
 
+// Subdivide only retained pad triangles. Bisect the longest edge so long narrow
+// faces do not cost a square grid. Test visibility before reading any ground.
+template<class Visible, class Ground, class Emit>
+void Tint(Point a, Point b, Point c, const Point& eye, bool depth, Visible visible, Ground ground, Emit emit) {
+    auto length=[](Point p, Point q) { return std::hypot(p.x-q.x,p.z-q.z); };
+    auto draw=[&](auto& self, Point p, Point q, Point r, int levels) -> void {
+        const double dx=std::max({0.,std::min({p.x,q.x,r.x})-eye.x,eye.x-std::max({p.x,q.x,r.x})});
+        const double dz=std::max({0.,std::min({p.z,q.z,r.z})-eye.z,eye.z-std::max({p.z,q.z,r.z})});
+        const double away=std::hypot(dx,dz);
+        if (away>90 || (!visible(p,q) && !visible(q,r) && !visible(r,p))) return;
+        const double pq=length(p,q), qr=length(q,r), rp=length(r,p);
+        const double longest=std::max({pq,qr,rp});
+        if (levels && longest>(away<25 ? 1.5 : away<50 ? 3. : 6.)) {
+            if (qr==longest) { std::swap(p,q); std::swap(q,r); }
+            else if (rp==longest) { std::swap(q,r); std::swap(p,q); }
+            const Point mid=Mix(p,q,.5);
+            self(self,p,mid,r,levels-1);
+            self(self,mid,q,r,levels-1);
+            return;
+        }
+        const auto sample=Mix(Mix(p,q,.5),r,1./3);
+        const double delta=ground(sample.x,sample.z)-sample.y;
+        if (depth) for (auto* v : {&p,&q,&r}) v->y=cutfill::Drape(v->y,ground(v->x,v->z));
+        emit(p,q,r,delta);
+    };
+    draw(draw,a,b,c,20);
+}
+
 // Short marks on the inner side of an edge, on the pad's surface. c is the third corner of the triangle on that edge,
 // so they point inward on concave and trimmed pads too.
 inline constexpr double kTickEvery = 2, kTickLength = 0.7, kTickReach = 90;
