@@ -230,7 +230,7 @@ The editor checks for conflicts within S&D. When you take a seat with S&D points
 
 1. Open **Ctrl+M > Keys F1 > Controls & bindings**. Pick **follow curves** for S&D contour tracking.
 2. Choose **Joystick / controller**. Wait for **Press a button or a D-pad direction**, then press and release the button. Check the device and button under **New** and choose **Save**. To remove a button, choose **Clear** beside it in the **Joystick / controller** column. It saves at once. **Cancel** keeps the previous button. Scroll down if the buttons are below the list.
-3. Repeat for **nearest stake** to select a nearby point from the cab. Before using the tracking button, [check the selected road or pad and turn off Game Hold](#sd-contour-tracking-ctrlt). The blade can move as soon as you arm tracking.
+3. Repeat for **nearest stake** to select a nearby point from the cab. Before using the tracking button, [check **TARGET** and turn off Game Hold](#sd-contour-tracking-ctrlt). The blade can move as soon as you arm tracking.
 
 [![The D-pad appears as Hat 1 Down under New. Check the device and direction, then choose Save.](images/controller_binding.jpg)](media/controller.mp4)
 
@@ -339,7 +339,7 @@ Press **Num5** and look for **SET HEIGHT** on the slip. Dirt Town rounds wooden 
 
 | Key | Setting | What it does |
 |---|---|---|
-| **Ctrl+T** | `follow curves` | Toggle experimental tracking or the bucket limiter on the selected S&D road or pad, or the selected Game stakes road or pad in [multiplayer](#track-together-in-multiplayer). |
+| **Ctrl+T** | `follow curves` | Toggle experimental tracking or the bucket limiter on the S&D road or pad [under the blade](#sd-contour-tracking-ctrlt), or the Game stakes under it in [multiplayer](#track-together-in-multiplayer). |
 | **Alt+T** | `toggle limiter` | Switch the [bucket limiter](#excavator-buckets) between Off and your last braking mode. Tracking stays armed. |
 | **Alt+F5** | `cycle limiter` | Cycle the bucket limiter through Off, Soft and Hard. |
 | **Alt+I** | `machine inspector` | Inspect a solo machine. Use **Observe** and **F8** to sample a pose, then **Alt+I** to review. |
@@ -1872,9 +1872,18 @@ After a switch, the chase camera reaches a nearby machine in about 0.3 seconds a
 
 **Experimental, on public build `8bc760ee0dcf` only.** Try a disposable site first. The blade can move as soon as tracking starts. In multiplayer, always turn off Hold Grade first. See [Track together in multiplayer](#track-together-in-multiplayer).
 
-1. Enable **S&D tracking** in **Settings > Tracking & Bucket Limiter**. Choose **S&D points** and select a point on the road or pad you want to grade. Roads need at least two points and **Road curves** enabled under **Roads & Curves**.
-2. Stop and check **GAME HOLD** on the slip. It must be **OFF** unless you are playing solo in the stock dozer and want [both controls on](#hold-grade-and-sd-tracking-together). For a dozer, put the whole blade over the pad or the blade midpoint over the road. For an excavator, [check the bucket type](#excavator-buckets). Press **Ctrl+T** or click **Tracking** once. Check the slip for the mode your machine supports.
+1. Enable **S&D tracking** in **Settings > Tracking & Bucket Limiter**. Choose **S&D points**. Roads need at least two points and **Road curves** enabled under **Roads & Curves**.
+2. Stop and check **GAME HOLD** on the slip. It must be **OFF** unless you are playing solo in the stock dozer and want [both controls on](#hold-grade-and-sd-tracking-together). For a dozer, put the whole blade over the pad or the blade midpoint over the road. For an excavator, [check the bucket type](#excavator-buckets). Check that **TARGET** names the road or pad you want. Press **Ctrl+T** or click **Tracking** once. Check the slip for the mode your machine supports.
 3. While armed, press **Ctrl+T** again to disarm. Confirm **OFF** before repositioning, pausing or leaving the seat. Manual blade input, float, Game Hold Grade on any machine except the solo stock dozer, invalid tool position, a seat or target change, a surface change, a pause or an expired countdown releases tracking. Use **Ctrl+T** to rearm.
+
+**What Ctrl+T picks.** With tracking off, **TARGET** on the slip shows what the next press will track.
+
+- **Your selection comes first** while the blade is on it.
+- **Otherwise S&D selects and tracks the road or pad under the whole blade.** On a pad with one joined road it picks the road, so the approach is included. With several joined roads it picks the pad alone.
+- **Overlapping surfaces are your choice.** The slip names them. Select one and press **Ctrl+T** again.
+- **Nothing under the blade** leaves tracking off and names the nearest road or pad with its distance. An excavator can still start on your selection before the bucket reaches it.
+
+Tracking stays on that target until you turn it off. Driving over another road does not switch it. An active pass plan keeps its own road. Elements hidden on the map are never picked. To track only what you select, set **Settings > Tracking & Bucket Limiter > Track target** to **Selected only**.
 
 **What is supported.**
 
@@ -2097,7 +2106,7 @@ Every player with S&D can use **Ctrl+T**, as host or guest. Each copy of S&D mov
 
 1. Choose the design. **S&D points** covers your own roads and pads and [the ones other players share](#share-sd-points). **Game stakes** also works for players without S&D, who can use Hold Grade on the same stakes.
 2. Turn on **Road curves**. On **Game stakes**, if the host has S&D, use [auto sync](#automatic-sync-on-steam) or a [snapshot](#send-or-open-a-multiplayer-snapshot) so everyone tracks the same curves, widths and banks. Without it, each player follows their own settings and the finished surfaces can differ.
-3. Sit in your machine, turn off game **Hold Grade** and select a stake or S&D point on the road or pad. Put the blade over it and press **Ctrl+T**. **TARGET** on the slip names the road or pad.
+3. Sit in your machine, turn off game **Hold Grade** and put the blade over the road or pad. Check that **TARGET** on the slip names it, then press **Ctrl+T**. If surfaces overlap, [select the one you want](#sd-contour-tracking-ctrlt).
 
 Tracking lets go when that road or pad changes, you select another one, or you leave the seat or session. Check the design, then press **Ctrl+T** again. Edits to other roads leave it on. Tool calibration stays in solo play. Profiles you saved there still work.
 
@@ -2108,7 +2117,7 @@ Tracking lets go when that road or pad changes, you select another one, or you l
 For example, player 1 hosts without S&D, players 2 and 4 have it and player 3 does not. Players 2 and 4 see and track each other’s roads and pads. Players 1 and 3 need them [baked to game stakes](#plant-a-project-pad-as-game-stakes).
 
 1. **Open S&D points** with **Ctrl+F6** or on the map. A notice names each player who shares. Their elements carry their player number, such as **P4:R01** or **Host:R01**.
-2. **Track one.** Select a point on it and press **Ctrl+T** as you would on your own road. It keeps its owner’s widths, curves and banks. If its owner changes that road, tracking lets go. Edits to other roads leave it on.
+2. **Track one.** Put the blade over it, check its player number in **TARGET** and press **Ctrl+T**. If it overlaps another design, select the one you want first. It keeps its owner’s widths, curves and banks. If its owner changes that road, tracking lets go. Edits to other roads leave it on.
 3. **Edit only your own.** Another player’s elements are locked. Ask the owner to change them.
 4. **Bake for players without S&D.** Use **Bake** on any S&D road or pad, yours or shared. A guest’s bake goes to the host as stake requests, in an empty, unlocked colour agreed with the host. Compare stake counts and slopes on every PC before grading. Stop on any mismatch.
 
@@ -2391,6 +2400,7 @@ usually apply without a restart. Restart after changing the vehicle ZIP folder. 
 | `coverage wait s` | `5` | 5 to 60 s | How long S&D tracking waits for the blade to return to the selected surface before turning off |
 | `hold grade handover cm` | `15` | `off` or 5–50 cm | Stock dozer with both controls on. How far the Hold Grade and S&D surfaces may be from the blade when one hands over to the other |
 | `off plane tolerance m` | `0.15` | 0.02–2.0 m | Maximum edge deviation before S&D tracking can show OFF PLANE |
+| `track target` | `under blade` | `under blade` / `selected` | What tracking starts on. `under blade` uses the road or pad below the blade unless the blade is on your selection. `selected` never changes the selection. |
 | `excavator limiter` | `hard` | `off` / `soft` / `hard` | Choose the mode in **Tracking & Bucket Limiter** for the stock digging bucket or supported fixed buckets. Off never brakes. |
 | `excavator limiter resume` | `hard` | `hard` / `soft` | Braking mode that `toggle limiter` restores. Saved automatically. |
 | `blades follow curves` | `on` | `on` / `off` | Enables the experimental **S&D tracking** option in **Tracking & Bucket Limiter**. Tracking itself starts off on vehicle entry. |

@@ -2658,6 +2658,7 @@ inline SettingText SettingCaption(const settings_spec::SettingMeta& spec) {
         {SettingHalfWidth, SettingHalfWidthTip}, {SettingRoadCurves, SettingRoadCurvesTip},
         {SettingRadius, SettingRadiusTip}, {SettingSpacing, SettingSpacingTip},
         {SettingTracking, SettingTrackingTip}, {SettingLimiter, SettingLimiterTip},
+        {SettingTrackTarget, SettingTrackTargetTip},
         {SettingCoverageWait, SettingCoverageWaitTip}, {SettingOffPlane, SettingOffPlaneTip}, {SettingHandover, SettingHandoverTip}, {SettingBank, SettingBankTip},
         {SettingMaxBank, SettingMaxBankTip}, {SettingSpeed, SettingSpeedTip},
         {SettingGradeRadius, SettingGradeRadiusTip}, {SettingGradeLength, SettingGradeLengthTip},
@@ -4194,6 +4195,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "picker enter machine", "none", "Picker enter machine at pointer", false, KeyMousePreset::Any, false, ""},
     {"", "slip more", "none", "Show more or less on the slip", false, KeyMousePreset::Any, false, ""},
     {"SETTINGS", "cycle excavator limiter", "none", "Cycle excavator limiter", false, KeyMousePreset::Any, false, ""},
+    {"", "cycle track target", "none", "Cycle track target", false, KeyMousePreset::Any, false, ""},
     {"", "cycle hold grade handover cm", "none", "Cycle hold grade handover cm", false, KeyMousePreset::Any, false, ""},
     {"", "cycle bank units", "none", "Cycle crown and bank units", false, KeyMousePreset::Any, false, ""},
     {"", "cycle readout units", "none", "Cycle readout units", false, KeyMousePreset::Any, false, ""},
@@ -8689,6 +8691,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                     ? LocalWidget(ch.items[i], i ? l10n::SettingPercent : l10n::SettingDegrees, radio)
                                     : !strcmp(spec.name, "readout units")
                                     ? LocalWidget(ch.items[i], i ? l10n::MapStandard : l10n::MapMetric, radio)
+                                    : !strcmp(spec.name, "track target")
+                                    ? LocalWidget(ch.items[i], i ? l10n::SettingSelectedOnly : l10n::SettingUnderBlade, radio)
                                     : limiter
                                     ? LocalWidget(ch.items[i], i == 0 ? l10n::SettingOff : i == 1 ? l10n::SettingSoft : l10n::SettingHard, radio)
                                     : radio(ch.items[i]);

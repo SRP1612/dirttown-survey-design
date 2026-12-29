@@ -104,6 +104,19 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
     RefreshGeometry();
     REQUIRE(SelectedTrackingTarget().error.empty() && SelectedTrackingTarget().road && TrackingElement() == shared);
     REQUIRE(SelectedTrackingTarget().Snapshot().road.halfWidth == 4.5);
+    // Ctrl+T finds it under the blade by its owner's 9 m width, 4 m off the centreline, and names the owner.
+    {
+        trial::Edge under{};
+        under.x = 12.31; under.z = 209.46; under.y = 21; under.dx = .923f; under.dz = .385f; under.width = 2;
+        const auto keep = g_stake;
+        g_stake = kNoStake;
+        const auto pick = PickTrackingTarget(under);
+        REQUIRE(pick.state == TrackingPick::State::Found && pick.feature == 1 && !pick.selected);
+        REQUIRE(TrackingName(1).starts_with("P4:R01") && TrackingName(0) == g_design.f[0].Code());
+        SelectTrackingTarget(pick.feature, under);
+        REQUIRE(TrackingElement() == shared);
+        g_stake = keep;
+    }
     raise.refs = {{g_design.f[1].area, g_design.f[1].pts[1].id}};
     REQUIRE(!ProjectEdit(raise) && read(guestFile) == guestBytes);
     mapview::MapEvent gone{mapview::MapEvent::Clear};
