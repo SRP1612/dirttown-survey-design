@@ -198,6 +198,36 @@ MSVC/Windows SDK and loader checkout, Edge or Chrome for the PDF and authenticat
 for publication. With no arguments the command prints an offline plan. Nothing in planning,
 testing, building or previewing installs a mod, sends game input or publishes content.
 
+## Local release dashboard
+
+Open [Release downloads](../dist/Releases/index.html) locally. `release.bat organize`
+refreshes the current version offline. Preparation, build, preview, check and verify
+refresh it automatically. A standalone refresh exits nonzero if any selected download
+is missing or held. It never runs a scan, signs off a gate or publishes files.
+
+Use `dist/Releases/<version>/` to find the reviewed copies for a manual upload.
+Public contains Standalone and Complete (main) and Plugin (optional). Extras contains
+the tools and Chinese guide. Each selected staging build has its own optional folder.
+Pick one edition for the player's Steam build. The page links the original Nexus Media,
+Publishing and Verification files. Keep this whole workspace private.
+
+- Keep the original ZIPs, drafts and evidence in their existing locations. The gate,
+  automated uploads and verification still use those paths. Refreshing removes stale
+  generated copies, reuses unchanged files and stops on unrelated files or edits.
+- Public and Extras need the complete five-file set matching `SHA256SUMS` and
+  `gate-pass.json`. All copied ZIPs also need matching [scan evidence](#download-scan).
+  Status labels reflect saved receipts. A local pass cannot verify a Nexus scan.
+- Select staging builds anew for each release using the [game branch rules](#game-branches).
+  Put the reviewed files in `dist/release-V/staging/stagingN/`. List only selected ports
+  in `dev/releases/V-staging.md`, one lowercase SHA-256, two spaces and
+  `survey_design-EDITION-V-stagingN-STEAMBUILD.zip` per line. Use `standalone`,
+  `complete` or `plugin`. Omit blocked or retired files, including from the scan receipt.
+  Record any retained edition as in the [1.4.0.1 exception](releases/1.4.0.1-staging.md).
+  A staging folder or its checksum file alone never selects downloads.
+- Previous releases remain linked in place. Preserve older compatibility downloads
+  until a verified replacement supports that build. Changing live listings requires
+  separate publication scope.
+
 ## Decide the channel
 
 Fetch tags before planning. Compare the candidate with the highest local numeric release tag.
@@ -434,6 +464,15 @@ download ZIPs and their extracted contents in a clean staging folder. Scan that
 folder with current Microsoft Defender protection. Record the hashes, signature
 version, date and outcome with the private checks. Repeat for changed downloads.
 A clean local result applies to those bytes and that scanner at that time.
+
+For public releases, copy the generated `Verification/scan-record-template.json`
+to `dist/release-V/download-scan.json` alongside the private scan log. Keep it
+pending until the Defender scan of ZIPs and extracted contents passes and the
+post-scan digests match. Compare each filename and SHA-256 with the actual scan,
+remove unscanned entries, and record the signature version in `signature`, the
+scan date in `date` (YYYY-MM-DD) and `pass` in `result`. On a failed or superseded
+scan mark the receipt `failed` or `pending` and refresh with `release.bat organize`.
+Keep the original evidence. Never edit the generated template in place.
 
 If Windows blocks a DLL, stop the affected build or distribution. Check Protection
 History and the Defender Operational log for the file, detection and action.

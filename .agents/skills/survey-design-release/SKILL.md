@@ -12,6 +12,12 @@ candidate from the manifest and use its full number wherever `V` appears below.
 Keep an existing candidate through repeated preparations. Check for a published tag
 before starting a new candidate or resuming an interrupted release.
 
+For public release work use the [local dashboard](../../../dev/RELEASING.md#local-release-dashboard).
+Record the exact scanned ZIPs in the private [scan receipt](../../../dev/RELEASING.md#download-scan).
+Refresh with `release.bat organize` after a scan, a staging selection or new verification
+receipts. Link `dist/Releases/V/index.html` in the handoff. Keep staging opt-in for
+each release and preserve older compatibility files. Leave read-only requests unchanged.
+
 ## Choose the requested phase
 
 **Owner playtests and private betas.** Follow [Private volunteer betas](../../../dev/RELEASING.md#private-volunteer-betas).
