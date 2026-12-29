@@ -1525,6 +1525,10 @@ S&D [volume estimates](#volumes-ctrlb) follow the road and leg widths. For Game 
 
 The **−** and **+** buttons and the width wheel step by 0.5 m in metric or about 1 ft in standard units. S&D stores the width to the nearest centimetre. The minimum is 0.01 m. Below 1 m you'll see a warning. Anything over 25 m is limited to 25 m. [Check the turn with your design vehicle](#check-a-turn-before-widening-the-road) before digging.
 
+In **S&D points**, choose the wider leg in **Properties > Segment** and enter a **Taper** distance below the left and right widths. For a transition from 20 to 30 ft over 40 ft, enter **40** on the downstream leg in standard units. A positive value starts at the leg’s first point in road order. A negative value starts at its other end. The taper fits within the leg and leaves room for the next width change. Enter **0** to return to the usual 2 m ease on each side of the join. Setting a whole-road width clears custom tapers. Use **Bake** to carry the shaped roadway into game stakes.
+
+An S&D project with a custom taper saves as project format 16. Older S&D versions cannot open it. Keep a copy of a project before adding tapers if you still use an older version.
+
 #### Check a turn before widening the road
 
 1. Turn on **Road curves** in **Settings > Roads & Curves**. Leave **EDIT** off. Open **LAYERS v**, turn on **Vehicle** and click the button beside it to pick the machine you plan to drive.

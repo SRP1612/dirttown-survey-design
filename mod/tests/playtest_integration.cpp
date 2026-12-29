@@ -2639,6 +2639,8 @@ static int TestSplitSafety(const std::string& scratch) {
         REQUIRE(legSides(0,2)==bank::Sides(3,8) && g_undo.Size()==1);
         MapEdit(sides); REQUIRE(g_undo.Size()==1); // no change, no step
         sides.x=0; MapEdit(sides); REQUIRE(legSides(0,2)==bank::Sides(3,8) && g_undo.Size()==1);
+        mapview::MapEvent taper{mapview::MapEvent::SegmentTaper}; taper.refs=sides.refs; taper.x=12; // S&D points only
+        MapEdit(taper); REQUIRE(legSides(0,2)==bank::Sides(3,8) && g_design.f[0].tapers.empty() && g_undo.Size()==1);
         mapview::MapEvent full{mapview::MapEvent::SegmentWidth}; full.refs={{0,3},{0,4}}; full.value="12";
         MapEdit(full); REQUIRE(legSides(0,2)==bank::Sides(3.5,8.5));
         Undo(); REQUIRE(legSides(0,2)==bank::Sides(3,8));

@@ -173,7 +173,7 @@ inline std::vector<double> Stations(const bank::Surface& s, double W, double lo,
         const double runout = s.crown > 0 ? bank::CrownRunout(cv, s.crown) : 0;
         const double a = std::max(lo, banked ? std::min(cv.sLevelIn - runout, cv.sPC) : cv.sPC), b = std::min(hi, banked ? std::max(cv.sLevelOut + runout, cv.sPT) : cv.sPT);
         if (!(b > a)) continue;
-        const double width = std::max(bank::WidthAt(s, cv.sPC, W), bank::WidthAt(s, cv.sPT, W));
+        const double width = bank::Widest(s, cv.sPC, cv.sPT, [&](double at) { return bank::WidthAt(s, at, W); });
         const double base = std::min({width, std::sqrt(0.4 * std::max(cv.R, 0.1)), 5.0});
         std::vector<double> cut = {a};
         for (double x : crit) if (x > a + 1e-9 && x < b - 1e-9) cut.push_back(x);
@@ -235,9 +235,9 @@ inline Result Bake(const bank::Surface& s, const Options& o) {
     for (auto& cv : s.cv) {
         if (cv.sPT <= lo || cv.sPC >= hi) continue;
         const double from = std::max(lo, cv.sPC), to = std::min(hi, cv.sPT);
-        const double width = std::max(bank::WidthAt(s, from, W), bank::WidthAt(s, to, W));
+        const double width = bank::Widest(s, from, to, [&](double at) { return bank::WidthAt(s, at, W); });
         // only the side toward the centre can fold (the left of travel on a left turn)
-        const double inside = std::max(bank::HalfAt(s, from, W, cv.turn), bank::HalfAt(s, to, W, cv.turn));
+        const double inside = bank::Widest(s, from, to, [&](double at) { return bank::HalfAt(s, at, W, cv.turn); });
         if (cv.R < inside + 1) {
             char w[128]; snprintf(w, sizeof w, "a curve of R %.1f is too tight for a %.4g %s road (R %.4g or more)", readout::Length(cv.R), readout::Length(width), readout::Unit(), readout::Length(inside + 1));
             r.why = w; return r;

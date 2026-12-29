@@ -3029,6 +3029,10 @@ UiKeySlopeBankUnits = { source = "Cycle crown and bank units", text = "切换路
 UiKeySlopeDefaultBank = { source = "Edit default bank", text = "编辑默认超高" }
 UiKeySlopeMaxBank = { source = "Edit max auto bank", text = "编辑最大自动超高" }
 HistoryStepLegCrossfall = { source = "Leg crossfall", text = "路段横坡" }
+HistoryStepWidthTaper = { source = "Width taper", text = "宽度渐变" }
+UiPropsTaper = { source = "TAPER", text = "渐变" }
+UiPropsTaperTip = { source = "Distance over which both edges change from the previous segment's width to this one, measured along this segment from its first point in road order. A longer value stops where the segment does. Enter a negative value to taper back from the segment's far end into the next width. 0 keeps the usual 2 m ease. Press Enter to apply.", text = "两侧边缘从上一路段宽度过渡到本路段宽度的距离，按道路顺序从本路段的第一个点起沿路段量取。超出路段长度时在路段末端结束。输入负值则从本路段末端向回过渡到下一路段的宽度。0 保持默认的 2 m 过渡。按 Enter 应用。" }
+UiPropsTaperRange = { source = "Enter a taper of up to 1000 m (3280 ft), or 0 for the usual 2 m ease", text = "请输入不超过 1000 m（3280 ft）的渐变长度，或输入 0 使用默认的 2 m 过渡" }
 UiLegFall = { source = "CROSSFALL", text = "路段横坡" }
 UiFallCrown = { source = "Normal crown", text = "双向路拱" }
 PropFallLevel = { source = "Level", text = "水平" }

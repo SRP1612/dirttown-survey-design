@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-158 scenarios cover 93 map event names, 547 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+159 scenarios cover 94 map event names, 547 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -1221,6 +1221,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Expect** Rough starts at centre height and clears both straight edges by 12 cm. The two-edge preview clears the finished design after rounding or refuses. The bends, sag and level switchback bake with no stake more than 3 cm above rough grade. The climbing switchback refuses, or its pads leave the next leg uncut. A suggested section passes its own preview. The S-bend has no hump between the banks. ROAD STAGE follows the road under the blade. Switching stage cancels stale previews and plans. The finished crown returns without changing any authored heights or existing game stakes.
 - **UI and guide capture** Show the active road stage in Properties, Passes and both bake previews.
 - **Actions and defaults** `RoadStage`, `road curves = on`
+
+### Taper a road between two widths
+
+[`road.taper`](checklist/design.toml) · [Pads and roads with Game stakes](../docs/GUIDE.md#pads-and-roads-with-game-stakes) · [width_taper_test](../mod/tests/width_taper_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
+
+- **Try** On a straight S&D road with three 40 m legs, set the first to 20 ft and the other two to 30 ft. Open the second leg in Properties and set TAPER to 40 ft. Check the edges at the shared point, 20 ft in and 40 ft in. Try 1000 ft, a negative length on the first leg, 0, uneven LEFT and RIGHT widths, a bend and a closed loop. Reverse the road by joining another to it. Save, reload, Undo and Redo. Bake a copy and track along the edge.
+- **Expect** The first leg stays 20 ft wide to the point. The road is 25 ft wide 20 ft in and 30 ft wide from 40 ft on. A longer value ends where the leg ends or the next width change begins. A negative length runs back from the leg's end. 0 restores the 2 m ease. Each side runs to its own width. On a bend the taper starts at the middle of the arc. The map, world edges, cut and fill, tracking coverage, edge snapping and the bake agree. Game stakes show no TAPER field and keep the 2 m ease.
+- **UI and guide capture** Show the TAPER field under LEFT and RIGHT with both edges of the changed leg on the map.
+- **Actions and defaults** `SegmentTaper`
 
 ### Check the Tracking button on foot
 

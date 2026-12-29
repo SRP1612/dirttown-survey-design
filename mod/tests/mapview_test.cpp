@@ -5159,6 +5159,16 @@ static void TestRoadWidthControls(bool project) {
     ImGui::GetIO().AddInputCharactersUTF8("2"); r.Frame(2);
     r.Press(ImGuiKey_Enter);
     CHECK(r.Count(MapEvent::RoadCrown)==1 && r.log.back().slopePercent && Near(r.log.back().x,2));
+    // An S&D leg's width taper. Game stakes have no field for it.
+    r.Clear();
+    CHECK(clickSide(3, "##taper"));
+    CHECK(!strcmp(GImGui->InputTextState.GetText(), "0"));
+    ImGui::GetIO().AddInputCharactersUTF8("-7.5"); r.Frame(2);
+    r.Press(ImGuiKey_Enter);
+    CHECK(r.Count(MapEvent::SegmentTaper) == 1 && Near(r.log.back().x, -7.5) && Same(r.log.back().refs, {{0, 2}, {0, 3}}));
+    r.in.independent = false; r.Frame(2);
+    CHECK(!clickSide(3, "##taper"));
+    r.in.independent = true; r.Frame(2);
     stake::SetFall(r.d.f[0].falls,1,2,{stake::FallMode::Right,3});
     r.Frame(2); r.Clear();
     CHECK(clickSide(1,"##fallPercent"));

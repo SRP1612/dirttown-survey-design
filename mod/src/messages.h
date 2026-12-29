@@ -3000,6 +3000,10 @@ inline constexpr Message UiKeySlopeBankUnits{{"Cycle crown and bank units", "\34
 inline constexpr Message UiKeySlopeDefaultBank{{"Edit default bank", "\347\274\226\350\276\221\351\273\230\350\256\244\350\266\205\351\253\230"}};
 inline constexpr Message UiKeySlopeMaxBank{{"Edit max auto bank", "\347\274\226\350\276\221\346\234\200\345\244\247\350\207\252\345\212\250\350\266\205\351\253\230"}};
 inline constexpr Message HistoryStepLegCrossfall{{"Leg crossfall", "\350\267\257\346\256\265\346\250\252\345\235\241"}};
+inline constexpr Message HistoryStepWidthTaper{{"Width taper", "\345\256\275\345\272\246\346\270\220\345\217\230"}};
+inline constexpr Message UiPropsTaper{{"TAPER", "\346\270\220\345\217\230"}};
+inline constexpr Message UiPropsTaperTip{{"Distance over which both edges change from the previous segment's width to this one, measured along this segment from its first point in road order. A longer value stops where the segment does. Enter a negative value to taper back from the segment's far end into the next width. 0 keeps the usual 2 m ease. Press Enter to apply.", "\344\270\244\344\276\247\350\276\271\347\274\230\344\273\216\344\270\212\344\270\200\350\267\257\346\256\265\345\256\275\345\272\246\350\277\207\346\270\241\345\210\260\346\234\254\350\267\257\346\256\265\345\256\275\345\272\246\347\232\204\350\267\235\347\246\273\357\274\214\346\214\211\351\201\223\350\267\257\351\241\272\345\272\217\344\273\216\346\234\254\350\267\257\346\256\265\347\232\204\347\254\254\344\270\200\344\270\252\347\202\271\350\265\267\346\262\277\350\267\257\346\256\265\351\207\217\345\217\226\343\200\202\350\266\205\345\207\272\350\267\257\346\256\265\351\225\277\345\272\246\346\227\266\345\234\250\350\267\257\346\256\265\346\234\253\347\253\257\347\273\223\346\235\237\343\200\202\350\276\223\345\205\245\350\264\237\345\200\274\345\210\231\344\273\216\346\234\254\350\267\257\346\256\265\346\234\253\347\253\257\345\220\221\345\233\236\350\277\207\346\270\241\345\210\260\344\270\213\344\270\200\350\267\257\346\256\265\347\232\204\345\256\275\345\272\246\343\200\2020 \344\277\235\346\214\201\351\273\230\350\256\244\347\232\204 2 m \350\277\207\346\270\241\343\200\202\346\214\211 Enter \345\272\224\347\224\250\343\200\202"}};
+inline constexpr Message UiPropsTaperRange{{"Enter a taper of up to 1000 m (3280 ft), or 0 for the usual 2 m ease", "\350\257\267\350\276\223\345\205\245\344\270\215\350\266\205\350\277\207 1000 m\357\274\2103280 ft\357\274\211\347\232\204\346\270\220\345\217\230\351\225\277\345\272\246\357\274\214\346\210\226\350\276\223\345\205\245 0 \344\275\277\347\224\250\351\273\230\350\256\244\347\232\204 2 m \350\277\207\346\270\241"}};
 inline constexpr Message UiLegFall{{"CROSSFALL", "\350\267\257\346\256\265\346\250\252\345\235\241"}};
 inline constexpr Message UiFallCrown{{"Normal crown", "\345\217\214\345\220\221\350\267\257\346\213\261"}};
 inline constexpr Message PropFallLevel{{"Level", "\346\260\264\345\271\263"}};
@@ -3453,6 +3457,7 @@ inline constexpr Message captions[] = {
     UiMapDisableAutoSnapUnlinkThisStick,
     UiMapDismiss,
     UiActionsDisplayColour,
+    UiPropsTaperTip,
     UiRecoveryDraft,
     UiMapDragAnEdgeToResizeDouble,
     UiMapDragAnywhereOnTheMapTo,
@@ -3493,6 +3498,7 @@ inline constexpr Message captions[] = {
     UiNoticeEnterAMachineWithAGrading,
     UiFallLimit,
     UiRejectEnterARoadWidthOfAt,
+    UiPropsTaperRange,
     UiRejectSideWidths,
     UiOtherEnterEditModeToUse,
     UiMapEnterTheThroughRoadDirectly,
@@ -4234,6 +4240,7 @@ inline constexpr Message captions[] = {
     UiMapSwitchToEdit,
     UiMachineSwitchingEndsSDTracking,
     UiPropsTFork,
+    UiPropsTaper,
     UiTrackTarget,
     UiTrackTestRoad,
     UiSurveyTiltLimit,

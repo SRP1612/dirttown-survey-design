@@ -77,6 +77,20 @@ inline void SetFall(LegFalls& falls,uint32_t from,uint32_t to,Fall fall) {
     if (fall.mode==FallMode::Automatic) falls.erase(std::minmax(from,to));
     else falls[std::minmax(from,to)]=from<to ? fall : fall.Reversed();
 }
+// How far into a road leg its width takes over from the neighbour's, m (bank.h FitTapers). Positive runs from the leg's
+// start along increasing station, negative back from its end. Stored against the point pair like a crossfall, so the
+// taper stays on the same ground when a road is reversed. No entry: the usual 2 m ease at each side of the point.
+using LegTapers = std::map<std::pair<uint32_t,uint32_t>,double>;
+inline constexpr double kMaxTaper = 1000;
+inline bool ValidTaper(double m) { return std::isfinite(m) && std::fabs(m) <= kMaxTaper; }
+inline double LegTaper(const LegTapers& tapers,uint32_t from,uint32_t to) {
+    const auto it=tapers.find(std::minmax(from,to));
+    return it==tapers.end() ? 0 : from<to ? it->second : -it->second;
+}
+inline void SetTaper(LegTapers& tapers,uint32_t from,uint32_t to,double metres) {
+    if (metres==0) tapers.erase(std::minmax(from,to));
+    else tapers[std::minmax(from,to)]=from<to ? metres : -metres;
+}
 
 struct Feature {
     std::string name; bool pad = false; std::vector<P> pts; int area = -1;
@@ -99,6 +113,7 @@ struct Feature {
     int displayColour = -1; // S&D palette index, or the original slot-based default.
     double crown = 0; // an S&D road's fall from the survey line to each edge, percent (bank.h LanesAt)
     LegFalls falls;
+    LegTapers tapers; // an S&D road's own width transition lengths
     bool rough=false; // working stage, never a change to point heights
     std::string Code() const {
         if (!elementId) return {};

@@ -175,6 +175,17 @@ settings = []
 tests = ["mod/tests/road_sides_test.cpp", "mod/tests/mapview_test.cpp"]
 
 [[case]]
+id = "road.taper"
+title = "Taper a road between two widths"
+example = "On a straight S&D road with three 40 m legs, set the first to 20 ft and the other two to 30 ft. Open the second leg in Properties and set TAPER to 40 ft. Check the edges at the shared point, 20 ft in and 40 ft in. Try 1000 ft, a negative length on the first leg, 0, uneven LEFT and RIGHT widths, a bend and a closed loop. Reverse the road by joining another to it. Save, reload, Undo and Redo. Bake a copy and track along the edge."
+expect = "The first leg stays 20 ft wide to the point. The road is 25 ft wide 20 ft in and 30 ft wide from 40 ft on. A longer value ends where the leg ends or the next width change begins. A negative length runs back from the leg's end. 0 restores the 2 m ease. Each side runs to its own width. On a bend the taper starts at the middle of the arc. The map, world edges, cut and fill, tracking coverage, edge snapping and the bake agree. Game stakes show no TAPER field and keep the 2 m ease."
+ui = "Show the TAPER field under LEFT and RIGHT with both edges of the changed leg on the map."
+guide = "Pads and roads with Game stakes"
+events = ["SegmentTaper"]
+settings = []
+tests = ["mod/tests/width_taper_test.cpp", "mod/tests/mapview_test.cpp", "mod/tests/playtest_integration.cpp"]
+
+[[case]]
 id = "road.shelf"
 title = "Save, find and restore one finished road"
 example = "Save a Rough road with crown, asymmetric widths and a one-way crossfall. Find it, clear it, then restore to a new slot and Undo. Compare the last clear with the Recently cleared total after clearing matching roads across saves. Try Update with different saves sharing element 1, a reused save name and two versions. Confirm the named target twice, then change it between clicks. Repeat with a connected Game stakes road and an empty unlocked colour. Change the shelf, destination or permissions after preview."

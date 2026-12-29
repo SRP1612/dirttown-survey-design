@@ -576,6 +576,8 @@ struct MapEvent {
                 SegmentSides,
                 // An S&D road's fall from the survey line to both edges: refs = one of its points, x = degrees or percent per slopePercent (0 = level).
                 RoadCrown, LegCrossfall, RoadStage,
+                // An S&D leg's width taper: refs = its points in the direction of travel, x = metres (0 = the usual ease).
+                SegmentTaper,
                 SaveRoad, FindSavedRoad, PreviewSavedRoad, RestoreSavedRoad, DeleteSavedRoad };
     // Vehicle: the design vehicle picked, name = its rig::Key. No name: area = 1 for the next in the list, -1 the previous
     // Folder / Export: the FILES / EXPORT buttons. ImportScan: the IMPORT panel opened (list the folder again);
@@ -11518,6 +11520,23 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                         if (end != metres.c_str() && !*end) st.events.push_back(std::move(e));
                                     }
                                     Tip("Width from the survey line to this edge, looking ahead from the road's first point. The points and the other edge stay put. Press Enter to apply. Both sides together: maximum 25 m (82.02 ft).");
+                                }
+                                if (in.independent) {
+                                    const double taper = stake::LegTaper(pf.tapers, from, to);
+                                    CaptionDim("TAPER");
+                                    ImGui::SameLine(0, 4 * k);
+                                    snprintf(v, sizeof v, "%s", settings_spec::FormatNum(readout::Length(taper), 2).c_str());
+                                    ImGui::SetNextItemWidth(72 * k);
+                                    if (ImGui::InputText("##taper", v, sizeof v, ImGuiInputTextFlags_CharsDecimal |
+                                            ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll)) {
+                                        const std::string metres = MetricLengthInput(v, taper);
+                                        char* end = nullptr;
+                                        MapEvent e{MapEvent::SegmentTaper};
+                                        e.refs = {{pf.area, from}, {pf.area, to}};
+                                        e.x = std::strtod(metres.c_str(), &end);
+                                        if (end != metres.c_str() && !*end) st.events.push_back(std::move(e));
+                                    }
+                                    Tip(l10n::UiPropsTaperTip);
                                 }
                                 if (in.independent) {
                                     using Mode=stake::FallMode;

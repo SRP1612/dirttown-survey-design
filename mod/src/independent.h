@@ -234,6 +234,14 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
             });
             if (seen!=f.falls.size()) return fail("Invalid leg crossfall");
         }
+        if (!f.tapers.empty()) {
+            size_t seen=0;
+            if (!f.pad) ForLegs(f,[&](uint32_t a,uint32_t b) {
+                const double m=stake::LegTaper(f.tapers,a,b);
+                if (m!=0 && stake::ValidTaper(m)) ++seen;
+            });
+            if (seen!=f.tapers.size()) return fail("Invalid width taper");
+        }
         if (!bank::ValidCrown(f.crown) || (f.pad && f.crown != 0)) return fail("Invalid road crown");
         if (f.name.find_first_of("\r\n\0", 0, 3) != std::string::npos) return fail("Invalid feature name");
         if (f.pts.empty() || f.pts.size() > size_t((std::numeric_limits<int>::max)()) ||
@@ -323,6 +331,8 @@ inline bool Validate(const Project& project, std::string* error = nullptr) {
 // the same layout with extended slots. V5 adds pad transitions and V6 adds widths.
 // Keep writing the oldest compatible format after detaching or clearing.
 inline unsigned ProjectVersion(const Project& p) {
+    // V16 adds the authored length of a width change. The usual ease has no record.
+    for (const auto& f:p.features) if (!f.tapers.empty()) return 16;
     // V15 stores the reversible working stage independently of all heights.
     for (const auto& f:p.features) if (f.rough) return 15;
     // V14 adds only authored straight-leg crossfalls. Automatic has no record.
@@ -375,6 +385,10 @@ inline std::string Encode(const Project& project) {
             out << "falls " << f.falls.size() << '\n';
             for (const auto& [ids,v] : f.falls)
                 out << "fall " << ids.first << ' ' << ids.second << ' ' << int(v.mode) << ' ' << v.pct << '\n';
+        }
+        if (version >= 16) {
+            out << "tapers " << f.tapers.size() << '\n';
+            for (const auto& [ids,m] : f.tapers) out << "taper " << ids.first << ' ' << ids.second << ' ' << m << '\n';
         }
         for (const auto& t : f.tri) out << "t " << t[0] << ' ' << t[1] << ' ' << t[2] << '\n';
     }
@@ -455,7 +469,7 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
     std::string tag;
     size_t count = 0;
     unsigned version;
-    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || version < 1 || version > 15 ||
+    if (!(in >> tag) || tag != "SDPROJECT" || !Number(in,version) || version < 1 || version > 16 ||
         (version >= 3 && !Number(in, project.nextElementId)) ||
         !Number(in, project.nextId) || !Number(in, count) || (version < 4 && count > 8) ||
         count >= project.nextId || (version >= 3 && count >= project.nextElementId))
@@ -504,6 +518,16 @@ inline bool Decode(const std::string& text, Project* out, std::string* error = n
                     !Number(in,mode) || mode<1 || mode>unsigned(stake::FallMode::Right) || !Number(in,pct) ||
                     !f.falls.emplace(std::make_pair(a,b),stake::Fall{stake::FallMode(mode),pct}).second)
                     return fail("Invalid leg crossfall");
+            }
+        }
+        if (version >= 16) {
+            size_t records;
+            if (!(in>>tag) || tag!="tapers" || !Number(in,records) || records>n) return fail("Invalid width taper");
+            for (size_t j=0;j<records;++j) {
+                uint32_t a,b; double m;
+                if (!(in>>tag) || tag!="taper" || !Number(in,a) || !Number(in,b) || !a || a>=b || !Number(in,m) ||
+                    m==0 || !stake::ValidTaper(m) || !f.tapers.emplace(std::make_pair(a,b),m).second)
+                    return fail("Invalid width taper");
             }
         }
         for (size_t j = 0; j < faces; ++j) {

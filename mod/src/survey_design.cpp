@@ -1361,6 +1361,7 @@ static uint64_t GeomSig() {
         for (auto& t : ft.tri) mixb(t.data(), sizeof t);
         mixi(ft.cut.size()); mixi(ft.drawnOutline); mixd(ft.crown); if (ft.rough) mixi(1);
         for (const auto& [ab,v]:ft.falls) {mixi(ab.first);mixi(ab.second);mixi(int(v.mode));mixd(v.pct);}
+        for (const auto& [ab,m]:ft.tapers) {mixi(ab.first);mixi(ab.second);mixd(m);}
     }
     mixi(g_curves); mixd(g_curveSpacing); mixd(g_curveR);
     mixi(g_independent);
@@ -5601,7 +5602,7 @@ static void DebugAction(const char* event, const mapview::MapEvent& e) {
         "SegmentWidth", "WholeRoadWidth", "JoinFork", "DetachFork", "JoinPad", "DetachPad", "PadLength",
         "SwitchSource", "PlantProjectPad", "PreviewGameBake", "ConfirmGameBake", "PreviewSelectedBake", "ContinueRoad", "RecolourElement",
         "BindController", "CopyStakesToProject", "PlantProjectElements", "PadOutline", "SnapToRoad", "SnapToCentre", "DesignSync",
-        "ScanVehicles", "SegmentSides", "RoadCrown", "LegCrossfall", "RoadStage",
+        "ScanVehicles", "SegmentSides", "RoadCrown", "LegCrossfall", "RoadStage", "SegmentTaper",
         "SaveRoad", "FindSavedRoad", "PreviewSavedRoad", "RestoreSavedRoad", "DeleteSavedRoad",
     };
     static_assert(std::size(names) == mapview::MapEvent::DeleteSavedRoad + 1);
