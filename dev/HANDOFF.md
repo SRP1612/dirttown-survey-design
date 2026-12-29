@@ -4,17 +4,17 @@
 
 | Game branch | Beta | Source | State |
 | --- | --- | --- | --- |
-| public 27535554 | `B033.42-b5b957c6-27bb536168b1` | `main` | Complete installed for the owner |
+| public 27535554 | `B033.42-b5b957c6-27bb536168b1` | `main` | Replaced by 1.4.0.0 Complete |
 | staging4 27634278 | `B033.34-b9dc62be-4393f07df9d8` | `staging` | Private preview |
 | staging5 27700264 | `B033.35-f2190eb1-e015169daba5` | `staging5` | Private preview |
 
 B033.34 and B033.35 supersede the limited B033.32 and B033.33 previews. The staging ports include machine switching, tracking, calibration, zero-stake driving, Hold Grade sharing, group ownership and terrain depth. Keep each package with its exact game build. Complete includes Dirt Town Mod Loader 4.1.7. Use the same loader version for the separate plugin. Standalone supplies its own runtime.
 
-- **Owner check on public.** On a copied solo save, confirm B033.42 with Ctrl+End. With playtest mode off, enter stock and modded vehicles and verify the calibration window stays closed. The owner install is set to debug, which still shows the hint. Check the tracking and save cases below.
+- **Owner check on public.** On a copied solo save, confirm 1.4.0.0 Complete with Ctrl+End. With playtest mode off, enter stock and modded vehicles and verify the calibration window stays closed. The owner install is set to debug, which still shows the hint. Check the tracking and save cases below.
 - **Earlier fleet checks still open.** Park a 24M v39 over a level road with full blade coverage. Check neutral and manual lift with both holds off. Arm S&D and verify a manual raise releases tracking. Stop on unexpected movement or failed release. Design vehicle radius and crowned bake with Undo remain separate checks.
 - **Staging follow-up.** Keep powered controls and calibration for a player, and verify host and guest behavior separately. Keep all previews local pending owner testing and approval.
 - **staging5 port:** restarted from `staging` with offsets matched function by function against the staging4 code. The earlier inactive port stays in branch history at `8f9639a`.
-- The map renders last differed from the approved pictures in 6 of 12 views on this source and need a look before release.
+- Review the six previously differing map views against the twelve reference renders in the next full regression pass. Express did not repeat this check.
 
 ## B033.42 and B033.41 owner runs (28 December 2026)
 
@@ -166,6 +166,12 @@ Offline only: all three editions built. 81 native tests, both integration suites
 
 Guest changes need a second PC and stay open. The B033.9 baseline is pushed. B033.10 supersedes B033.9 on the owner machine. The owner ran the solo route. See DT-0322 for results and open checks. Sharing remains pending. The version number is still 1.3.0.0 until a release is authorized.
 
+## 1.4.0.0 published on 28 December 2026
+
+[GitHub](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.4.0.0), the [website](https://srp1612.github.io/dirttown-survey-design/) and [Nexus](https://www.nexusmods.com/dirttown/mods/397?tab=files) are live. All eleven GitHub SHA-256 digests matched the [five base archives](signoff/1.4.0.0.md) and [six staging archives](releases/1.4.0.0-staging.md). All eleven current Nexus files cleared scanning. Earlier quarantines on 1.0.0.0 files 1551 and 1552 remain untouched.
+
+Verified the descriptions, changelog, twenty gallery images in order, four inline examples and unchanged header and primary image. The site check matched 146 files, including the English PDF. The Express pass covered packaging and offline smoke tests. The earlier owner runs are separate evidence. Full regression, multiplayer and further localization remain open. The [Discord announcement](https://discord.com/channels/1583524194971426859/1583525717998706821/1587133218727927943) covers all three Steam branches.
+
 ## 1.3.0.0 published on 24 December 2026
 
 [GitHub Latest](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.3.0.0) and the [website](https://srp1612.github.io/dirttown-survey-design/) shipped from `59d209f`. Express passed with zero failures or warnings, including offline smoke tests in all three editions on Steam public 27535554. All five GitHub assets match the [reviewed SHA-256 hashes](signoff/1.3.0.0.md). Complete includes Mod Loader 4.1.1. Verified all 124 website files including the English PDF.
@@ -218,10 +224,10 @@ B019 and later include [Ground change beyond tolerance](TESTING.md#private-beta-
 
 | Scope | Verified state |
 | --- | --- |
-| Public | 1.3.0.0. [Nexus](https://www.nexusmods.com/dirttown/mods/397?tab=files) Standalone 2099 and Complete 2101 are main files. Plugin 2102, Tools 2103 and the Simplified Chinese guide 2104 are optional. Staging4 B033.6 (2097, 2098, 2100) stays separate. |
-| Candidate | 1.4.0.0 Express on main for public Dirt Town 27535554. See [release review](signoff/1.4.0.0.md). Local preparation only. Publication and Discord remain pending. |
-| Source | Last public tag `v1.3.0.0` points to `59d209f`. The published site includes the later GIF at `67e4ef4`. Preserve the live Nexus header and main image. |
-| Steam | Owner beta B033.42 Complete remains installed. The latest recorded review is above. Express skips a new gameplay cycle. Keep the [open cases](TESTING.md#release-1400-check) separate from package checks. |
+| Public | [1.4.0.0](#1400-published-on-28-december-2026) for Steam 27535554. Standalone and Complete are the main Nexus downloads. |
+| Staging | [Separate 1.4.0.0 downloads](releases/1.4.0.0-staging.md) for staging4 27634278 and staging5 27700264 are optional. |
+| Source | Tag `v1.4.0.0` and `site` point to `984c65c`. Staging sources are `32995ab` and `a0c4a3c`. |
+| Steam | Public 27535554 now has the published 1.4.0.0 Complete DLL with Mod Loader 4.1.7. The tagged rebuild passed offline Plugin, Standalone and Complete checks. The published DLL passed the offline host test and matched the installed SHA-256. No game launch after installation. Keep the [open cases](TESTING.md#release-1400-check) separate from package checks. |
 
 **Earlier evidence.** B010 (`B010-93eef89c-ade8ddfeabff`) added host save handling and F8 diagnostics. B009 (`B009-d9f80732-b5666b52f952`) combined the B008 fixes in `914fd56` with the Chinese pilot through `9a6bf54`. Clone DLL and key card confirmed B009 on Dirt Town `8bc760ee0dcf`. B008 and B009 archives verified. B009 passed 185 Python tests, 68 native executables (16,544 map checks), integration, migration, smoke and disposable installs. The separate clean `d9f8073` test run passed with AddressSanitizer. The full public gate remains outstanding for any new candidate.
 

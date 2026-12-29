@@ -36,7 +36,7 @@ figcaption {font-size:.9em; color:#554337}
 }
 </style>
 <main><h1>Survey and Design 简体中文入门指南</h1>
-<p><strong>部分译本 · 简体中文试行版</strong>　适用于 Dirt Town 0.2.0。本文介绍 Survey and Design 1.4.0.0 的常用操作。按 <strong>Ctrl+End</strong> 查看版本号。完整说明请参阅英文手册。</p>
+<p><strong>部分译本 · 简体中文试行版</strong>　适用于 Dirt Town 0.2.0。本文介绍 Survey and Design 1.4.0.1 的常用操作。按 <strong>Ctrl+End</strong> 查看版本号。完整说明请参阅英文手册。</p>
 <h2 id="安装与常用按键" class="chapter-heading">安装与常用按键</h2>
 <h3 id="安装一个版本">安装一个版本</h3>
 <p>只用 S&amp;D 可选 <strong>Standalone</strong>。其他模组需要 Dirt Town Mod Loader 时，选内置加载器的 <strong>Complete</strong>。每台电脑只装一个版本。</p>
@@ -48,6 +48,7 @@ figcaption {font-size:.9em; color:#554337}
 <p><a href="#联机与文件">联机与文件</a>　·　<a href="#绘制与编辑">绘制与编辑</a>　·　<a href="#测量与挖填">测量与挖填</a>　·　<a href="#工程量与完成度">工程量与完成度</a>　·　<a href="#工程量详情与设置">工程量详情与设置</a>　·　<a href="#道路区段">道路区段</a></p>
 <p>解压后打开 <strong>zh-CN-review.html</strong>，按 <strong>Ctrl+F</strong> 离线查找中英界面用语。</p>
 <h2 id="联机与文件" class="chapter-heading">联机与文件</h2>
+<p><strong>联机跟踪（实验功能）。</strong> 按 <strong>Ctrl+F6</strong> 选择自己的 S&amp;D 设计点。其他玩家看不到这些道路和场坪。访客的设计按主机和地图保存在自己的电脑上。主机无需安装 S&amp;D。需要共同作业时请选择游戏标桩。请先用存档副本测试，双人实测尚未完成。</p>
 <h3 id="访客放置木桩实验功能">访客放置木桩（实验功能）</h3>
 <p>即使主机没有安装 S&amp;D，访客也可以尝试放置木桩。目前只在模拟主机上验证过。先请主机备份存档并约定颜色。选择 <strong>游戏标桩</strong>，关闭自动同步和共享快照，再进入 <strong>编辑</strong>。先放一根木桩，请主机核对位置和高度。</p>
 <p><strong>移动中断可能导致木桩重复，拆分道路中断可能丢失木桩。</strong> 按 Esc 只会停止后续请求。结果不一致时请先核对两端的木桩和颜色，再重新加载。</p>
@@ -57,12 +58,12 @@ figcaption {font-size:.9em; color:#554337}
 <p>访客取得玩家编号后，可以在本地视图调整弯道半径、超高和路宽。这些调整只在本机本次会话中有效。如果正在跟随主机设计，请关闭 <strong>文件 &gt; 自动同步</strong> 或关闭手动打开的快照。仅收到颜色权限时，无需关闭自动同步。</p>
 <p><strong>手动同步（含公开版 1.1.0.0）</strong>　 主机选择 <strong>文件 &gt; 导出设计</strong>，打开 share 文件夹，将 <code>.sdsync</code> 文件发给其他玩家。访客选择 <strong>文件 &gt; 打开快照</strong>。即使 <strong>设计视图</strong> 显示 <strong>一致</strong>，也要与主机核对修订号。修改设计后重新发送并打开新快照。选择 <strong>关闭快照</strong> 可返回本地设计。</p>
 <p><strong>同一版本的 Steam 玩家</strong>　 在 <strong>文件</strong> 中确认 <strong>自动同步：开</strong>。访客检查 <strong>已同步</strong>、设计视图和修订号，再按 <strong>Ctrl+G</strong> 查看主机实时规则。手动打开或导出快照会暂停本机自动同步。需要时重新开启。</p>
-<p>多人模式下不能使用独立的 S&amp;D 设计点和轮廓跟踪。要让游戏的 <strong>Hold Grade</strong> 跟随横坡，需要先把道路烘焙为游戏场坪。建议由主机操作。双方选中新场坪的颜色，核对坡面网格后再施工。</p>
+<p>多人模式下可跟踪自己的道路和场坪，或选择游戏标桩。将 S&amp;D 设计点烘焙为游戏标桩仍需单人模式。要让游戏的 <strong>Hold Grade</strong> 跟随横坡，需要先把道路烘焙为游戏场坪。建议由主机操作。双方选中新场坪的颜色，核对坡面网格后再施工。</p>
 <h3 id="导出导入与恢复">导出、导入与恢复</h3>
 <ul><li>打开 <strong>文件 &gt; 如何分享</strong> 查看当前设计来源的步骤。选择 <strong>导出</strong>，点击 <strong>打开文件夹</strong>，在 <code>share</code> 中查找文件。收到的设计放在 <code>import</code> 中。</li><li>在 <strong>文件 &gt; 导入</strong> 中，<strong>添加</strong> 会追加 S&amp;D 要素，<strong>放置标桩</strong> 会替换文件所含颜色的游戏标桩。先核对地形和数量，再在 10 秒内确认。查看快照无需放置标桩。</li><li>在开发版中，导入文件或把 S&amp;D 要素转换为游戏标桩时，如果预览后目标标桩有变化，即使数量相同，也要重新预览。使用快捷键导入时同样如此。</li><li>删除单人存档后，如果新游戏使用了同一存档名，且日志能确认删除和首次保存，S&amp;D 会将原项目和设置移至 <code>retired/</code>，并关联新设计。</li><li>在 <strong>S&amp;D 设计点 &gt; 编辑 &gt; 文件 &gt; 导入 &gt; 恢复</strong> 中按日期查找草稿或归档。点击 <strong>添加</strong> 预览要素和点数。10 秒内点击 <strong>确认添加？</strong> 可导入副本。按 <strong>Ctrl+Z</strong> 撤销。</li><li>要恢复项目，选择 <strong>S&amp;D 设计点</strong>，打开 <strong>文件 &gt; 如何分享</strong>，向下滚动到 <strong>恢复项目</strong>。若草稿未关联存档，请先备份整个场地文件夹，同时保留草稿和已保存的项目。恢复备份前请关闭 Dirt Town。</li></ul>
 <h2 id="绘制与编辑" class="chapter-heading">绘制与编辑</h2>
 <h3 id="先选设计来源">先选设计来源</h3>
-<p>收起游戏自带的标桩工具。它始终修改木桩。<strong>游戏标桩</strong> 会改变存档里的木桩，<strong>设计文件</strong> 只供查看，<strong>S&amp;D 设计点</strong> 则单独保存，限单人使用。完成或取消当前操作后，单人模式下按 <strong>Ctrl+F6</strong> 可切换布局，已有的点不会自动复制过去。</p>
+<p>收起游戏自带的标桩工具。它始终修改木桩。<strong>游戏标桩</strong> 会改变存档里的木桩，<strong>设计文件</strong> 只供查看，<strong>S&amp;D 设计点</strong> 则单独保存。完成或取消当前操作后，按 <strong>Ctrl+F6</strong> 可切换布局，已有的点不会自动复制过去。</p>
 <h3 id="画一段路或一个场坪">画一段路或一个场坪</h3>
 <ol><li>选择 <strong>查看</strong> 检查地图。要绘图，打开 <strong>编辑 &gt; 绘制</strong>，选择 <strong>新建道路</strong> 或 <strong>新建场坪</strong>。<strong>自动</strong> 会分配空闲颜色或要素位置。要延长已有道路，选择 <strong>续接</strong> 并核对编号。右击选择器可恢复自动分配。</li><li>放下第一个点。在开发版中，可以直接预览并完成道路。要指定坡度，展开 <strong>精确控制</strong>，右击 <strong>锁定坡度</strong>，输入 <code>-2</code>，点击 <strong>锁定</strong>。水平距离 20 m 时，下一点降低 0.40 m。收起后，锁定值仍会显示并生效。点击数值解除锁定，右击可修改。<strong>等高</strong> 保持上一点的标高，<strong>反向</strong> 调换绘制方向。<strong>向左偏移</strong> 和 <strong>向右偏移</strong> 可在选中道路旁生成平行副本。</li><li>场坪预览显示各角点的最大挖填深度。看到 <strong>无法放置</strong> 时，查看原因，再移动鼠标或调整锁定值。矩形场坪点击对角即完成，道路和自由形状场坪选择 <strong>完成绘制</strong>。</li><li><strong>撤回上一点</strong> 只移除最后一个草图点。<strong>取消绘制</strong> 第一次清空草图，第二次退出。右击地图可一次清空并退出。</li></ol>
 <h3 id="先检查弯道能否通过">先检查弯道能否通过</h3>
@@ -114,9 +115,9 @@ figcaption {font-size:.9em; color:#554337}
 <p>步行时按数字小键盘减号 <strong>Num-</strong>。看到 <strong>未选择 S&amp;D 设计点</strong> 后，测量面板仍显示当前位置的读数。在工程量详情中按 <strong>Ctrl+Shift+B</strong> 返回摘要。</p>
 <figure class="cad-figure"><a href="images/slip_clear_zh.png" class="fig-link" data-fig="6" data-caption="清除选择后，面板上方显示“按 Shift+Ctrl+B 显示摘要”。"><img src="images/slip_clear_zh.png" alt="清除选择后，面板上方显示“按 Shift+Ctrl+B 显示摘要”。"></a><figcaption><span class="fig-tag">图 06</span> 清除选择后，面板上方显示“按 Shift+Ctrl+B 显示摘要”。</figcaption></figure>
 <h3 id="跟踪与铲斗限位">跟踪与铲斗限位</h3>
-<p>在 <strong>跟踪与铲斗限位</strong> 中，<strong>强制动</strong> 会更早介入，<strong>柔和制动</strong> 适合精细修整。<strong>偏离设计面警告阈值</strong> 只影响警告出现的时机。跟踪仅限单人使用，启用前请停车并关闭游戏自身的 <strong>Hold Grade</strong>，原版推土机除外。启用后铲刀可能立即移动。</p>
+<p>在 <strong>跟踪与铲斗限位</strong> 中，<strong>强制动</strong> 会更早介入，<strong>柔和制动</strong> 适合精细修整。<strong>偏离设计面警告阈值</strong> 只影响警告出现的时机。联机时可在自己驾驶的机械上跟踪自己的设计点或游戏标桩。启用前请停车并关闭游戏自身的 <strong>Hold Grade</strong>，仅单人模式的原版推土机例外。启用后铲刀可能立即移动。</p>
 <p><strong>支持范围。</strong> 原版推土机可自动升降和倾斜。原版挖掘机配原装挖斗时，S&amp;D 在接近设计面时制动。原版装载机仅提供引导。采用标准保持坡度脚本的模组推土机也可自动升降和倾斜，包括 Cat D6XE 全部八个版本和 JK K11 Giant。K11 和 D6XE LGP 已在道路上实际行驶验证。平地机、铲运机、模组挖掘机和模组附件的支持<strong>仍在开发中</strong>，信息卡和 <strong>Ctrl+F5</strong> 面板会注明。</p>
-<p><strong>模组平地机和铲运机（开发中）。</strong> 仅限公开版 <code>8bc760ee0dcf</code> 的单人模式。选择 S&amp;D 点和道路或场坪，关闭游戏的保持坡度功能，停车后按 <strong>Ctrl+T</strong>。Cat 24M 和百年纪念版 v39、无前铲的 GH MG140 v88 可跟踪高度和横坡。627F 型 v63 和 Caterpillar 657 v17 只跟踪高度。文件版本或刀刃结构不符时，以及带前铲的 MG140 上，仅提供引导。请核对面板上的模式。</p>
+<p><strong>模组平地机和铲运机（开发中）。</strong> 适用于公开版 <code>8bc760ee0dcf</code>。选择 S&amp;D 点和道路或场坪，关闭游戏的保持坡度功能，停车后按 <strong>Ctrl+T</strong>。Cat 24M 和百年纪念版 v39 和 v42（v42 尚待实测）、无前铲的 GH MG140 v88 可跟踪高度和横坡。627F 型 v63 和 Caterpillar 657 v17 只跟踪高度。文件版本或刀刃结构不符时，以及带前铲的 MG140 上，仅提供引导。请核对面板上的模式。</p>
 <p><strong>24M 双摇杆。</strong> 关闭跟踪后按 <strong>Ctrl+F5</strong> 检查冲突。用左杆控制行驶和转向，右杆控制铲刀高度和横坡。清除左右两端单独升降的摇杆绑定，再次打开面板检查。首次测试请将整条刃口置于宽阔的水平场坪范围内。</p>
 <p><strong>内置伺服控制的模组挖掘机。</strong> 在利勃海尔 R956 等机型上按 <strong>Ctrl+F5</strong> 检查标准挖斗。关闭游戏的保持坡度功能，将整条刃口置于选定设计面内，关闭面板后按 <strong>Ctrl+T</strong>。S&amp;D 仅显示最低净距，不会制动。任一端移出设计范围时读数消失，返回后恢复。更换机具后须重新检查并启动引导。</p>
 <p>可从任意高度启动，铲刀会立即移向设计面，启动前请确认下方无障碍物。平地机的铲刀回转、侧移、俯仰、铰接和前轮倾斜，以及铲运机的斗门和推土板仍由你操作，不会解除跟踪。手动升降或倾斜铲刀会解除跟踪。若 24M 提示行驶和铲刀共用按键，请检查游戏绑定。切深过大时跟踪保持开启，信息卡会建议分层浅切。平地机停车时若铲刀无法继续切入，会略微抬起，避免顶起前轮。继续前进即可恢复切削。铲运机按整条刃口相对当地设计面的最小净距调整高度。路面有横坡时，信息卡会显示另一侧高出多少，这属于正常现象。注意 627F 前倾时侧刀可能低于刃口，657 倾斜时参考点可能略高于底板。实际行驶效果尚待验证。</p>

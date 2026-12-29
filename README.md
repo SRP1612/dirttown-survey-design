@@ -6,7 +6,7 @@
 
 [Getting Started](https://srp1612.github.io/dirttown-survey-design/quick-start.html) · [Illustrated guide](docs/GUIDE.md) · [简体中文入门指南（部分译本）](https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.zh-CN.md) · [Website](https://srp1612.github.io/dirttown-survey-design/) · [Keys](docs/KEYS.md) · [Changes](CHANGELOG.md) · [Discord](https://discord.gg/euJyEn5FG)
 
-**Release build 1.4.0.0** · [GitHub downloads](https://github.com/SRP1612/dirttown-survey-design/releases) · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · [Illustrated guide online](https://srp1612.github.io/dirttown-survey-design/GUIDE.html).
+**Release build 1.4.0.1** · [GitHub downloads](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.4.0.1) · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · [Illustrated guide online](https://srp1612.github.io/dirttown-survey-design/GUIDE.html).
 
 [![Seven road points form a loop around a yard on the contour map. Watch three playtest examples.](docs/images/road_loop.jpg)](docs/media/worksite.mp4)
 
@@ -23,7 +23,9 @@
 
 **Survey slip.** **Ctrl+Shift+Home** cycles [Full, Lite and Minimap only](docs/GUIDE.md#survey-slip). **Ctrl+Home** hides or restores the slip. Steam crews on the same build can try experimental [File > Auto sync](docs/GUIDE.md#automatic-sync-on-steam) in Game stakes. If the designs differ after reconnecting, please tell me what the host and guest each see for MATCH, revision and Original HOST.
 
-**New in 1.4.0.0.** [Crown a road](docs/GUIDE.md#crown-a-road) for drainage or [widen just one side](docs/GUIDE.md#set-road-and-leg-widths) for a passing bay. Make the first pass in **Rough**, then switch to **Finished** and grade each lane. In solo play, select a road or pad and press **Ctrl+T** for experimental tracking. The blade can move immediately. Check the slip for your machine’s mode.
+**Tracking hotfix.** S&D recognises more dozer blades and warns when a vehicle shares your tracking key. In multiplayer, [track your own roads and pads](docs/GUIDE.md#track-together-in-multiplayer) even if the host plays without S&D. Your project stays on your PC. Try a copy first. This package targets Steam staging4 27634278. Use the matching download for your branch.
+
+**Road design in 1.4.** [Crown a road](docs/GUIDE.md#crown-a-road) for drainage or [widen just one side](docs/GUIDE.md#set-road-and-leg-widths) for a passing bay. Make the first pass in **Rough**, then switch to **Finished** and grade each lane. In solo play, select a road or pad and press **Ctrl+T** for experimental tracking. The blade can move immediately. Check the slip for your machine’s mode.
 
 **Before upgrading**, back up your save and S&D data together. Keep the originals for rollback. Older versions cannot read projects saved with uneven widths, a crown, custom crossfall or Rough grading. If a design goes missing, open **S&D points > File > Import > Recovery** and preview it before adding a copy.
 
@@ -58,7 +60,7 @@ Close Dirt Town. Back up the save, old mod, `mod_configs\survey_design.ini`, all
 Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check the highlighted **Design source** on the map or survey slip (**Ctrl+Home**).
 
 - **Game stakes** edits the wooden stakes in your save. Use it for Dirt Town’s Hold Grade or multiplayer.
-- **S&D points is experimental and solo only.** Try another route in a separate project. It starts blank and saves separately.
+- **S&D points is experimental.** Try another route in a separate project. It starts blank and saves separately.
 
 **Ctrl+F6** switches layouts without copying points. If your stakes seem to be missing, switch back to **Game stakes** before placing anything.
 
@@ -78,7 +80,7 @@ Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check 
 
 Open **Map > Keys F1 > Controls & bindings**. [First-run migration](docs/GUIDE.md#upgrade-from-0933) moves six old shortcuts off excavator controls when the new bindings are free. Older settings may keep **Numpad .** for the key card and **Numpad +** for tracking. The defaults are **Ctrl+End** and **Ctrl+T**.
 
-- Use Dirt Town’s **Hold Grade** for wooden stakes. For [experimental solo tracking](docs/GUIDE.md#sd-contour-tracking-ctrlt), select an S&D road or pad and release Hold Grade. The stock dozer can [keep both on](docs/GUIDE.md#hold-grade-and-sd-tracking-together). The blade can move immediately. A [pass plan](docs/GUIDE.md#deep-cuts-in-steps) sets a temporary target across the road and its joined surfaces.
+- Use Dirt Town’s **Hold Grade** for wooden stakes. For [experimental solo tracking](docs/GUIDE.md#sd-contour-tracking-ctrlt), select an S&D road or pad and release Hold Grade. In multiplayer, [track Game stakes or your own S&D points](docs/GUIDE.md#track-together-in-multiplayer) with Hold Grade off. In solo play the stock dozer can [keep both on](docs/GUIDE.md#hold-grade-and-sd-tracking-together). The blade can move immediately. A [pass plan](docs/GUIDE.md#deep-cuts-in-steps) sets a temporary target across the road and its joined surfaces.
 - The [stock digging bucket](docs/GUIDE.md#excavator-buckets) brakes cutting inputs near the target. If you swing back **BELOW GRADE**, raise the boom manually. Supported fixed buckets can also follow grade. [Tool calibration](docs/GUIDE.md#calibrate-a-vehicle-or-attachment) is optional.
 
 ## Report a bug

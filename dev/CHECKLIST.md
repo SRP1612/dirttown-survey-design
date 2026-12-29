@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-156 scenarios cover 93 map event names, 545 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+158 scenarios cover 93 map event names, 545 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -21,6 +21,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 [Owners](#owners)
 [Pad](#pad)
 [Path](#path)
+[Points](#points)
 [Project](#project)
 [Radial](#radial)
 [Road](#road)
@@ -28,6 +29,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 [Snap](#snap)
 [Source](#source)
 [Survey](#survey)
+[Tracking](#tracking)
 
 ## Bake
 
@@ -137,8 +139,8 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 [`bank.coop`](checklist/design.toml) · [Check a banked road with a guest](../docs/GUIDE.md#check-a-banked-road-with-a-guest) · [playtest_integration](../mod/tests/playtest_integration.cpp)
 
 - **Try** On a disposable co-op site, have the host bake a banked three-stick road into an empty colour. Compare that colour on both PCs before using Hold Grade. Try S&D tracking as a guest.
-- **Expect** Check whether both grade grids show the same high edge. Stop on any mismatch or incomplete bake and collect paired F8 reports. The guest stays in View and S&D tracking stays off.
-- **UI and guide capture** Capture the host's new pad colour and count, both game grids at the same bend and the solo-only tracking notice.
+- **Expect** Check whether both grade grids show the same high edge. Stop on any mismatch or incomplete bake and collect paired F8 reports. With Hold Grade off, the guest can track the selected Game stakes road in their own seat without changing the stakes.
+- **UI and guide capture** Capture the host's new pad colour and count, both game grids at the same bend and the guest TARGET with Hold Grade off.
 - **Actions and defaults** `BakeBank`, `ToggleFollowCurves`, `bake bank to pad = Ctrl+Numpad6`, `follow curves = Ctrl+T`
 
 ### Warn when a baked road changes
@@ -323,7 +325,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Start a new S&D element from Add to
 
-[`draw.add`](checklist/design.toml) · [Independent S&D elements (solo only)](../docs/GUIDE.md#independent-sd-elements-solo-only) · [mapview_test](../mod/tests/mapview_test.cpp)
+[`draw.add`](checklist/design.toml) · [Independent S&D elements](../docs/GUIDE.md#independent-sd-elements) · [mapview_test](../mod/tests/mapview_test.cpp)
 
 - **Try** In S&D points, use Edit > Add to > New road. Cancel after one point, then draw and finish a bend. Repeat with New pad and two corners. Compare both with Draw. Choose an existing road under Add to and place one point.
 - **Expect** Each new element uses the matching Draw preview and starts with a free destination, even after continuing a road. Cancel leaves the project unchanged. Undo removes a finished element in one step. An existing destination still adds one point per click.
@@ -441,7 +443,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Rename and recolour an element
 
-[`edit.identity`](checklist/editing.toml) · [Independent S&D elements (solo only)](../docs/GUIDE.md#independent-sd-elements-solo-only) · [design_names_test](../mod/tests/design_names_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
+[`edit.identity`](checklist/editing.toml) · [Independent S&D elements](../docs/GUIDE.md#independent-sd-elements) · [design_names_test](../mod/tests/design_names_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
 
 - **Try** In Edit, select one road. Search Elements for a different S&D road, right-click its row, rename it and commit. Find it by the new name, choose a swatch shared with a third road and reload after saving.
 - **Expect** Right-click keeps the filtered list and scroll position beside the actions. Only the targeted row changes. The new name survives reload and identical swatches keep distinct codes.
@@ -459,7 +461,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Protect an element
 
-[`edit.lock`](checklist/editing.toml) · [Independent S&D elements (solo only)](../docs/GUIDE.md#independent-sd-elements-solo-only) · [mapview_test](../mod/tests/mapview_test.cpp), [independent_test](../mod/tests/independent_test.cpp)
+[`edit.lock`](checklist/editing.toml) · [Independent S&D elements](../docs/GUIDE.md#independent-sd-elements) · [mapview_test](../mod/tests/mapview_test.cpp), [independent_test](../mod/tests/independent_test.cpp)
 
 - **Try** Lock an S&D element on the second page of Elements. Try to move one of its points, then unlock and repeat.
 - **Expect** The locked point stays fixed. Unlock permits the move and leaves neighbouring elements unchanged.
@@ -513,7 +515,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Choose between overlapping points
 
-[`edit.overlap`](checklist/editing.toml) · [Independent S&D elements (solo only)](../docs/GUIDE.md#independent-sd-elements-solo-only) · [mapview_test](../mod/tests/mapview_test.cpp)
+[`edit.overlap`](checklist/editing.toml) · [Independent S&D elements](../docs/GUIDE.md#independent-sd-elements) · [mapview_test](../mod/tests/mapview_test.cpp)
 
 - **Try** Shift-place an S&D point on a point of another element. Stop placement, click the shared location and hover each choice before selecting one.
 - **Expect** Both points retain distinct identities. Moving the chosen point in Edit leaves the other in place.
@@ -540,7 +542,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Target an element from either list
 
-[`edit.rows`](checklist/editing.toml) · [Independent S&D elements (solo only)](../docs/GUIDE.md#independent-sd-elements-solo-only) · [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
+[`edit.rows`](checklist/editing.toml) · [Independent S&D elements](../docs/GUIDE.md#independent-sd-elements) · [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
 - **Try** In S&D points Edit select a pad. Right-click a different unlocked road in Elements, choose Move entire element and drag the group by a visible offset. Undo. From the compact S&D Elements slip open Delete element... on that road and choose Keep element.
 - **Expect** The move selects and shifts only the road. Undo restores its points. Both menus target the chosen row. Keep element cancels without deleting anything or placing a point underneath.
@@ -1007,6 +1009,17 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **UI and guide capture** Capture the [M] indicator and numbered links before and after the break.
 - **Actions and defaults** `PathMode`, `PathBreak`, `PathConnect`
 
+## Points
+
+### Track your own project as host and guest
+
+[`points.coop`](checklist/design.toml) · [Your project in multiplayer](../docs/GUIDE.md#your-project-in-multiplayer) · [local_points_integration](../mod/tests/local_points_integration.h), [reviewed_tracking_integration](../mod/tests/reviewed_tracking_integration.cpp), [migration_integration](../mod/tests/migration_integration.cpp)
+
+- **Try** On a disposable save, host and guest each draw a different road and pad in S&D points. Select each in turn, turn Hold Grade off and press Ctrl+T in a stock dozer. Switch to Game stakes, rejoin and reopen S&D points. Repeat as guest with a plain host and Auto sync off, then join another host on the same map.
+- **Expect** Each driver tracks only their own design. The other layout never appears. No project bake is available and no wooden stakes change. Leaving the seat or session releases tracking. Guest points reopen for the same host and map only. The host save and solo projects are intact.
+- **UI and guide capture** Compare both maps and TARGET on each road and pad. Capture the guest layout after rejoining. Hide names and paths.
+- **Actions and defaults** `SwitchSource`, `ToggleFollowCurves`, `blades follow curves = on`
+
 ## Project
 
 ### Protect an unlinked draft
@@ -1020,7 +1033,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Link the first project to a save
 
-[`project.draft`](checklist/editing.toml) · [Independent S&D elements (solo only)](../docs/GUIDE.md#independent-sd-elements-solo-only) · [project_draft_test](../mod/tests/project_draft_test.cpp), [independent_test](../mod/tests/independent_test.cpp), [migration_integration](../mod/tests/migration_integration.cpp)
+[`project.draft`](checklist/editing.toml) · [Independent S&D elements](../docs/GUIDE.md#independent-sd-elements) · [project_draft_test](../mod/tests/project_draft_test.cpp), [independent_test](../mod/tests/independent_test.cpp), [migration_integration](../mod/tests/migration_integration.cpp)
 
 - **Try** On a new disposable solo site, place an S&D point before the first autosave. Wait for save confirmation and reopen the site. Delete that disposable save in game. Start again on the same site and draw a different road. Repeat across a restart and with the first save on leaving.
 - **Expect** The draft becomes a saved project and the point reappears once. A different save on the site does not inherit it. After confirmed slot reuse only the new road opens. Check the previous design in Recovery and verify a neighbouring save is unchanged.
@@ -1098,7 +1111,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 [`road.coop`](checklist/design.toml) · [The selected-stick card (top right)](../docs/GUIDE.md#the-selected-stick-card-top-right) · [mapview_test](../mod/tests/mapview_test.cpp), [fpselect_test](../mod/tests/fpselect_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
 - **Try** Use a disposable hosted save. After autosaves, change Blue width to 4 m, unlink an endpoint and Undo each. Allow Blue and reserve Red. On a guest compare a shared snapshot with a local view after turning off Auto sync. Try width, bank, branch, drawing, radial placement, typing a height, grading, moving, deleting, clearing and Undo. Import into an empty colour and try again once occupied. Interrupt a batch, switch player slots and rejoin.
-- **Expect** Host edits survive autosaves. Guest geometry stays local. With guest requests enabled, each permitted native change must be visible on both PCs before the next step. A move needs room for the replacement before the original is pulled. A protected colour, shared snapshot, occupied import or unassigned player blocks writes. Stop on conflict or lost permission. Compare any partial result before continuing. Reload after an unknown outcome. No guest data enters a host save file. Tracking stays off.
+- **Expect** Host edits survive autosaves. Guest geometry stays local. With guest requests enabled, each permitted native change must be visible on both PCs before the next step. A move needs room for the replacement before the original is pulled. A protected colour, shared snapshot, occupied import or unassigned player blocks writes. Stop on conflict or lost permission. Compare any partial result before continuing. Reload after an unknown outcome. No guest data enters a host save file.
 - **UI and guide capture** Capture paired F8s before and after host Undo, guest Edit and radial placement. Show the experimental move warning, the guest split refusal, local width, shared read-only view, colour denial, an interrupted request, and the disabled build. Compare road order and selected IDs after a move. Exclude names and paths.
 - **Actions and defaults** `WholeRoadWidth`, `PathAutoSnap`, `Undo`
 
@@ -1322,7 +1335,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Check To road at a sharp corner and open ends
 
-[`snap.corner`](checklist/design.toml) · [Independent S&D elements (solo only)](../docs/GUIDE.md#independent-sd-elements-solo-only) · [road_target_test](../mod/tests/road_target_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
+[`snap.corner`](checklist/design.toml) · [Independent S&D elements](../docs/GUIDE.md#independent-sd-elements) · [road_target_test](../mod/tests/road_target_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
 
 - **Try** Use an unbanked 8 m wide L-shaped road with straight legs and a 2 m high corner. Try To road on a separate S&D point 1 m beyond both legs on the outside of the corner. Undo and repeat 3 m beyond both, then just past each open end.
 - **Expect** The first point takes the 2 m corner height without moving sideways. The diagonal 3 m offsets are outside the 4 m radius. Neither they nor the points past open ends snap.
@@ -1349,7 +1362,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Compare To road and Road centre
 
-[`snap.surface`](checklist/design.toml) · [Independent S&D elements (solo only)](../docs/GUIDE.md#independent-sd-elements-solo-only) · [road_target_test](../mod/tests/road_target_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
+[`snap.surface`](checklist/design.toml) · [Independent S&D elements](../docs/GUIDE.md#independent-sd-elements) · [road_target_test](../mod/tests/road_target_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
 
 - **Try** Select an S&D point off centre inside a banked road. Use To road, undo and try Road centre. Repeat To road on the side slope.
 - **Expect** To road changes only elevation at the offset. Road centre moves the point to the centreline and takes its height. The side slope has no road height snap.
@@ -1466,3 +1479,14 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Expect** The report stays above the map during navigation. Moving and collapsing it leave the design and selection alone. A changed selection updates section availability and never leaves stale totals. Close dismisses only the report. Closing the map dismisses it too.
 - **UI and guide capture** Show the moved window over a panned map, its collapsed title and the restored section controls. Check the window stays reachable at low resolution.
 - **Actions and defaults** `Select`
+
+## Tracking
+
+### Track the same stakes as host and guest
+
+[`tracking.coop`](checklist/design.toml) · [Track together in multiplayer](../docs/GUIDE.md#track-together-in-multiplayer) · [reviewed_tracking_integration](../mod/tests/reviewed_tracking_integration.cpp), [fpselect_test](../mod/tests/fpselect_test.cpp)
+
+- **Try** Use the same build on two PCs and a disposable hosted save. Plant a banked three-stick road with Road curves on and Auto sync connected. Each player sits in a stock dozer, selects the road and presses Ctrl+T on a different stretch. Then have the host move a stake on another colour, then one on this road. Repeat with a supported modded dozer, on a pad, and with a host who has no S&D.
+- **Expect** Both blades follow the same surface and each PC moves only its own machine. Editing another colour leaves tracking on. Editing this road, selecting another one, turning on Hold Grade, leaving the seat or leaving the session releases it, and it never restarts by itself. The slip never says solo only.
+- **UI and guide capture** Capture paired F8s while both players track, and the S&D multiplayer tracking lines from both logs. Show the slip with TARGET, a release after a stake edit, and the note while joining. Hide identities.
+- **Actions and defaults** `ToggleFollowCurves`, `blades follow curves = on`

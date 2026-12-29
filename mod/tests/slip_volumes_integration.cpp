@@ -897,7 +897,7 @@ int main() {
         REQUIRE(labels.find(project ? "EDIT POINTS" : "EDIT STICKS") != std::string::npos);
         REQUIRE(labels.find(project ? "POINTS & PICKING" : "STAKEOUT & PICKING") != std::string::npos);
         REQUIRE(labels.find("RADIAL ON FOOT") != std::string::npos);
-        REQUIRE(labels.find("S&D (SOLO)") < labels.find("ROAD CURVES"));
+        REQUIRE(labels.find("S&D POINTS") < labels.find("ROAD CURVES"));
         REQUIRE(labels.find("RADIAL ON FOOT") < labels.find("ROAD CURVES"));
         for (const auto name : {"choose machine","return to machine","cycle machine forward","cycle machine backward",
                                 "machine inspector","radius up","radius down","debug bookmark","minimap zoom in","minimap zoom out"})

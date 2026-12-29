@@ -21,7 +21,7 @@ Start with **map**. Each row groups cases for one recording by screen or setup. 
 | `record` | Debug | Bookmark, dumps and timeline | `keys.card evidence.bookmark evidence.dump evidence.attachment evidence.timeline` |
 | `cab` | Player | Machine list, camera and attachments | `machine.choose machine.camera machine.inspect machine.calibrate machine.sweep machine.response machine.coupler machine.limiter machine.bucket` |
 | `profiles` | Player | Vehicle profiles and loader trials | `machine.discovery machine.register machine.loader machine.loader_height machine.loader_follow` |
-| `tracking` | Player | Tracking, Hold Grade and recovery | `road.tracking machine.tracking machine.pad_tracking machine.holdshare machine.coverage machine.interrupt machine.switchback machine.temporary` |
+| `tracking` | Player | Tracking, Hold Grade and recovery | `road.tracking machine.tracking machine.pad_tracking machine.holdshare machine.coverage machine.interrupt machine.switchback machine.temporary tracking.coop points.coop` |
 | `coop` | Two PCs | Permissions, road edits, baking and snapshots | `owners.permissions road.coop bake.toolbox bank.coop bake.guest bank.rebake design.auto design.sync design.sync.quantities evidence.coop` |
 | `loader` | Loader | Complete menu and live survey | `complete.spawner data.coordinates data.terrain` |
 | `offline` | Offline | CAD files and native fixtures | `share.preflight data.return pad.legacy` |
@@ -30,6 +30,6 @@ Use [the run sheet workflow](README.md#choose-cases-for-a-recording) to record r
 
 - **Solo** uses disposable fixtures. Start with viewing and inspection. Restrict edits, settings changes, planting and Undo to the approved cases. Leave missing equipment or fixtures blocked.
 - **Fixture** needs separate save copies and restarts. **Debug** combines a recording with its offline review. Reuse the map and world captures for the ZIP checks. The recording-off comparison needs its own session.
-- **Player** covers seats, machines and driving. Keep the temporary road on a separate empty fixture. Stop on unexpected movement.
+- **Player** covers seats, machines and driving. Keep the temporary road on a separate empty fixture. `tracking.coop` and `points.coop` need a second player. Leave them open in a solo run. Stop on unexpected movement.
 - **Two PCs** needs a host and guest. Keep the solo parts of the toolbox and rebake cases open until checked separately. Compare both perspectives before closing a case.
 - **Loader** needs Complete for the spawner and a compatible loader for terrain sampling. **Offline** uses disposable inputs with the game closed. Record command output or fixture results in place of gameplay footage.

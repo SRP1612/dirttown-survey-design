@@ -2581,7 +2581,7 @@ static void TestAutoDivide() {
     CHECK(PressIn(r,Popup(),"Auto subdivide road"));
     CHECK(r.Count(MapEvent::BakeBank)==1 && r.log.back().autoDivide && !r.log.back().roadSection);
     r.Clear();
-    r.in.independent=r.in.canSwitchSource=true;
+    r.in.independent=r.in.canBakeProject=r.in.canSwitchSource=true;
     r.st.multi={{0,1},{0,3}}; r.Frame(3);
     CHECK(r.Button("###pads") && PressIn(r,Popup(),"Auto subdivide section"));
     CHECK(r.Count(MapEvent::PreviewGameBake)==1 && r.log.back().autoDivide && r.log.back().refs.size()==2);
@@ -2649,8 +2649,10 @@ static void TestMultiplayerPads() {
         CHECK(guest.Hover("Edit") && bool(GImGui->HoveredIdIsDisabled)==!allowed);
         guest.Button(0,true); guest.Button(0,false);
         CHECK(guest.st.edit==allowed);
-        CHECK(PressBottom(guest, "Tracking##btfc") && GImGui->HoveredIdIsDisabled);
-        CHECK(!guest.Count(MapEvent::ToggleFollowCurves));
+        // A guest with a number tracks with their own machine. A player still joining cannot.
+        CHECK(PressBottom(guest, "Tracking##btfc") && bool(GImGui->HoveredIdIsDisabled)==(player<0));
+        CHECK(guest.Count(MapEvent::ToggleFollowCurves)==int(player>=0));
+        guest.Clear();
         CHECK(PressBottom(guest, "Next##btnxt") && guest.Count(MapEvent::SelectNext)==1);
         CHECK(guest.Button("###mfile"));
         CHECK(PressIn(guest,Popup(),"Import##imp"));
@@ -2662,8 +2664,11 @@ static void TestMultiplayerPads() {
         guest.Frame(2);
         CHECK(!guest.st.edit);
         CHECK(guest.Button("Edit") && guest.st.edit);
-        CHECK(PressBottom(guest, "Tracking##btfc") && GImGui->HoveredIdIsDisabled);
-        guest.in.followCurvesOn = true;
+        guest.Clear();
+        CHECK(PressBottom(guest, "Tracking##btfc") && guest.Count(MapEvent::ToggleFollowCurves)==1);
+        guest.Clear();
+        guest.in.syncPlayer = -1;
+        guest.in.followCurvesOn = true;                        // stopping always works
         CHECK(PressBottom(guest, "Tracking##btfc") && guest.Count(MapEvent::ToggleFollowCurves)==1);
     }
     Rig r;
@@ -2842,7 +2847,7 @@ static void TestDirectBake() {
     CHECK(!mapview::RoadBakeBlock(project.features[1],&project,true));
     project.pads.clear();
     CHECK(!block());
-    r.in.independent = r.in.canSwitchSource = r.in.fromSticks = true;
+    r.in.independent = r.in.canBakeProject = r.in.canSwitchSource = r.in.fromSticks = true;
     r.in.project = &project;
     r.d = independent::Design(project);
     r.in.selected=0;
@@ -2856,6 +2861,19 @@ static void TestDirectBake() {
     CHECK(!r.Count(MapEvent::PreviewGameBake));
     r.Click(0,r.Mid());
     r.d.f[0].closed=false;
+    // A multiplayer player can switch sources and edit their own project, without planting it.
+    r.in.canBakeProject = false;
+    r.Frame(2); r.Clear();
+    CHECK(r.Button("###pads"));
+    for (const auto* action : {"bake roadway", "bake selected"}) {
+        commands::Begin(action); r.Frame();
+        CHECK(!commands::pending.empty());
+        commands::Begin(); r.Frame();
+    }
+    CHECK(!r.Count(MapEvent::PreviewGameBake) && !r.Count(MapEvent::PreviewSelectedBake));
+    CHECK(PressIn(r,Popup(),"Create S&D pad") && r.Count(MapEvent::BakeBank)==1);
+
+    r.in.canBakeProject = true;
     r.st.bakeError="Edge samples too close";
     r.st.bakeFault={{7,12,0},{7.2,12,0}};
     r.Frame(2);
@@ -3757,6 +3775,7 @@ static void TestLocalization() {
         CHECK(mapview::PlayerNotice("The blade midpoint is 3.2 m outside the selected road. Move it onto the road or its linked surface.", nullptr).text == world(GradeOutside,{"3.2 m"}));
         CHECK(mapview::PlayerNotice("One end of the blade is 1.5 ft too far outside the road. Move toward the middle.", nullptr).text == world(GradeTipOutside,{"1.5 ft"}));
         CHECK(mapview::PlayerNotice("S&D armed. Stick 1 drives and also moves the blade, so using it turns tracking off. Check the game bindings.", nullptr).text == world(GradeInput,{"Stick 1"}));
+        CHECK(mapview::PlayerNotice("Ctrl+T also works \"Frame articulation\" on this vehicle. Rebind that in the game's controls, or S&D tracking in Map > Keys F1 > Controls & bindings.", nullptr).text == world(KeyClash,{"Ctrl+T","Frame articulation"}));
         CHECK(mapview::PlayerNotice(UiGradeReason3.text[0], nullptr).text == UiGradeReason3.text[zh]);
         CHECK(Format(PlotBank,font,{"  North {0} 50%"}).text == world(PlotBank,{"  North {0} 50%"}));
         CHECK(Format(PlotBank,font,{"  \xef\xbf\xbf"}).text == "SUPERELEVATION  \xef\xbf\xbf");
@@ -4262,7 +4281,7 @@ static void TestContinueAndRowActions() {
           loaded.features[0].displayColour==3 && loaded.features[1].displayColour==3);
     Rig r; r.st.edit = true;
     r.d=independent::Design(project);
-    r.in.independent=r.in.canSwitchSource=r.in.fromSticks=true;
+    r.in.independent=r.in.canBakeProject=r.in.canSwitchSource=r.in.fromSticks=true;
     r.in.project=&project;
     r.Left();
     r.in.selected=0;
@@ -4761,7 +4780,7 @@ static void TestSettingsSnapshot() {
 static void TestRoadMenu() {
     using E = MapEvent;
     for (bool project : {false, true}) {
-        Rig r; r.in.independent = project; r.in.canSwitchSource = true; r.st.edit = true; r.Left();
+        Rig r; r.in.independent = project; r.in.canBakeProject = r.in.canSwitchSource = true; r.st.edit = true; r.Left();
         r.in.selected = 4; r.Frame(2); r.Clear();
         auto spot = [&] { return r.Px(12, 0); };         // between points 1 (0, 0) and 2 (20, 0), nearer 2
         auto open = [&] { r.Clear(); r.Click(1, spot()); r.Frame(2); return Popup() != nullptr; };
@@ -6361,7 +6380,7 @@ static void TestLocalizedMapControls() {
         ImGui::Render();
         readout::standard = false;
     }
-    r.Left(); r.in.canSwitchSource = true; r.in.undoLabel = "Road 1"; r.in.redoLabel = "Pad 2"; r.Frame(3);
+    r.Left(); r.in.canBakeProject = r.in.canSwitchSource = true; r.in.undoLabel = "Road 1"; r.in.redoLabel = "Pad 2"; r.Frame(3);
     CHECK(r.Button("Edit") && r.st.edit);
     CHECK(r.Button("Undo##undo") && r.Count(MapEvent::Undo) == 1);
     CHECK(r.Button("Redo##redo") && r.Count(MapEvent::Redo) == 1);
@@ -6633,7 +6652,7 @@ static void TestActionBindings() {
     const auto first = text.find("PANELS & VIEW");
     CHECK(first != text.npos && first < text.find("zoom in on minimap"));
     CHECK(first == text.rfind("PANELS & VIEW"));
-    CHECK(text.find("S&D (SOLO)") == text.npos);
+    CHECK(text.find("S&D POINTS") == text.npos);
     strcpy_s(r.st.controlSearch,"Fit design to map");
     r.Frame(2,&text);
     CHECK(text.find("Fit design to map")!=std::string::npos);
@@ -6767,7 +6786,7 @@ static void TestKeybindsPanel() {
     CHECK(mapview::KeyLabel("", true) == "none" && mapview::KeyLabel("none", true) == "none");
     if (pointsSpec) {
         CHECK(mapview::ResolveKeySpec(*pointsSpec, in) == "Ctrl+F6");
-        CHECK(strcmp(pointsSpec->what, "switch design source (solo)") == 0);
+        CHECK(strcmp(pointsSpec->what, "switch design source") == 0);
         mapview::MapInput custom;
         custom.keyName = [](const char*) -> std::string { return "Alt+P"; };
         CHECK(mapview::ResolveKeySpec(*pointsSpec, custom) == "Alt+P");
@@ -6819,7 +6838,7 @@ static void TestKeybindsPanel() {
     std::string rows;
     r.Frame(2,&rows);
     CHECK(rows.find("PANELS & VIEW") < rows.find("survey slip"));
-    CHECK(rows.find("S&D (SOLO)") < rows.find("S&D contour tracking"));
+    CHECK(rows.find("S&D POINTS") < rows.find("S&D contour tracking"));
     const auto previousPreset = r.in.keyMouse;
     r.in.keyMouse = mapview::KeyMousePreset::Right;
     mapview::OpenControls(r.st, "right mouse mode");
@@ -7410,7 +7429,7 @@ static void TestProjectPaths() {
         r.Press(ImGuiKey_Escape); r.Frame(2);
     }
     {
-        Rig r; r.in.independent = true; r.in.canSwitchSource = true; r.in.fromSticks = true;
+        Rig r; r.in.independent = true; r.in.canBakeProject = r.in.canSwitchSource = true; r.in.fromSticks = true;
         r.d.f[1].pts[0].id = 4; r.d.f[1].pts[1].id = 5;
         r.Left(); r.st.edit = true; r.in.selected = 0; r.Frame(3);
         CHECK(r.Button("Game stakes##source") && r.Count(E::SwitchSource)==1);

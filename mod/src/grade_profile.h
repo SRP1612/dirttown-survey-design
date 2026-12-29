@@ -1,6 +1,7 @@
 // Read the simple, literal declarations used by Dirt Town format-2 vehicles.
 // Discovery runs on explicit engagement, never inside a physics callback.
 #pragma once
+#include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <string>
@@ -26,6 +27,9 @@ struct Profile {
     const char* curl=nullptr;
     bool leverOnly=false;
     Checks checks{};
+    // A toggle that must let go of the blade, such as float. Set when the script leaves that to the game,
+    // which only does it for its own Hold Grade. S&D then reads the toggle itself on every step.
+    std::string release{};
 };
 inline const char* Label(Mode mode) {
     if (mode == Mode::Limit) return "bucket limiter";
@@ -51,6 +55,10 @@ inline bool SimpleName(std::string_view name) {
     return !name.empty() && name.size() < 160 && name.front() != '.' &&
         name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.") == name.npos;
 }
+// The body names used for a dozer's or grader's blade. "lame" is French for blade.
+inline bool BladeBody(std::string_view body) {
+    return body == "blade" || body == "moldboard" || body == "lame";
+}
 // The game numbers repeat copies: a second "cat24m" on the site is "cat24m_2". This is the item such a name
 // may be a copy of, or nothing. "x_797" can also be a real item, so always look the full name up first.
 inline std::string_view CopyOf(std::string_view id) {
@@ -66,31 +74,43 @@ inline bool Is(std::string_view machine, std::string_view id) {
     return !id.empty() && (machine == id || CopyOf(machine) == id);
 }
 // The player's own mods as the game last read them, limited to directories immediately below this run's account.
-// The game writes one unbroken block of lines per read, and each read replaces the one before it. As a guest it reads
-// the host's mods instead: from remote-mods, or from the player's own copy. That set lasts for the session only, so
-// the player's own stays.
+// Each read replaces the one before it. The game lists loaded mods, then inactive ones, then refused ones, and other
+// threads can log in between. So only a line that says the mods or the site changed, a repeated folder or the first of a
+// host's files starts a new read. Losing a mod here silently drops its machines to guidance.
+// As a guest the game reads the host's mods instead: from remote-mods, or from the player's own copy. That set lasts for
+// the session only, so the player's own stays.
 inline std::vector<std::string> Loaded(std::string_view log, std::string account) {
-    std::vector<std::string> dirs, before;
-    bool reading = false, host = false;
+    std::vector<std::string> dirs, before, seen;
+    bool ended = true, host = false;
     for (char& c : account) if (c == '\\') c = '/';
     while (!log.empty()) {
         const auto line = Line(log);
-        const bool loaded = line.starts_with("mod: loaded '");
-        if (!loaded && !line.starts_with("mod: refused ") && !(line.starts_with("mod: '") && line.ends_with("switched off"))) {
-            if (reading && (host || line.starts_with("net: playing with the host's"))) dirs = before;
-            reading = host = false;
-            if (line.starts_with("main menu: mods read again")) dirs.clear();   // no block follows once the last mod is gone
+        constexpr std::string_view loaded = "mod: loaded '";
+        if (!line.starts_with(loaded)) {
+            if (!ended && (host || line.starts_with("net: playing with the host's")) &&
+                (line.starts_with("net: ") || line.starts_with("main menu") || line.starts_with("site '"))) {
+                dirs = before;
+                host = false;
+                ended = true;
+            }
+            if (line.starts_with("net: ") || line.starts_with("main menu") || line.starts_with("site '") ||
+                line.starts_with("mod: removed ")) ended = true;
+            if (line.starts_with("main menu: mods read again")) dirs.clear();   // no list follows once the last mod is gone
             continue;
         }
-        if (!reading) { reading = true; before = std::move(dirs); dirs.clear(); }
-        if (!loaded) continue;
         const auto from = line.find(" from ");
         if (from == line.npos) continue;
         std::string dir(line.substr(from+6));
         for (char& c : dir) if (c == '\\') c = '/';
-        if (!dir.starts_with(account)) continue;
-        const auto suffix = std::string_view(dir).substr(account.size());
-        if (suffix.starts_with("/remote-mods/")) host = true;
+        const auto suffix = dir.starts_with(account) ? std::string_view(dir).substr(account.size()) : std::string_view{};
+        const bool remote = suffix.starts_with("/remote-mods/");
+        if (ended || (remote && !host) || std::find(seen.begin(),seen.end(),dir) != seen.end()) {
+            if (!host) before = std::move(dirs);
+            dirs.clear(); seen.clear();
+            ended = host = false;
+        }
+        seen.push_back(dir);
+        if (remote) host = true;
         if (!suffix.starts_with("/mods/") && !suffix.starts_with("/workshop-mods/")) continue;
         auto folder=std::string(suffix.substr(suffix.find('/',1)+1));
         for (char& c:folder) if (c==' ') c='_';
@@ -136,6 +156,7 @@ inline std::string_view ItemFile(std::string_view manifest, std::string_view id,
 struct Spec {
     std::string_view step, hold, edge, release;
     bool tilt = false, servo = false;
+    bool toggle = false;    // the release control is declared as a toggle
     bool swing = false, arm = false;
     Boom boom = Boom::None;
     const char* stick=nullptr;
@@ -146,6 +167,7 @@ inline Spec Definition(std::string_view text) {
     std::string_view section;
     bool seen = false;
     std::string_view control;
+    std::vector<std::string_view> toggles;
     bool downUp=false, outIn=false, dumpCurl=false, axis=false;
     while (!text.empty()) {
         auto line = Line(text);
@@ -159,7 +181,10 @@ inline Spec Definition(std::string_view text) {
             }
         } else if (section == "[[control]]") {
             if (auto name=Literal(Field(line,"name")); !name.empty()) control=name;
-            if (auto kind=Literal(Field(line,"kind")); !kind.empty()) axis=kind=="axis";
+            if (auto kind=Literal(Field(line,"kind")); !kind.empty()) {
+                axis=kind=="axis";
+                if (kind=="toggle" && !control.empty()) toggles.push_back(control);
+            }
             if (auto ends=Field(line,"ends"); !ends.empty()) {
                 const auto comma=ends.find(',');
                 if (ends.starts_with("[") && ends.ends_with("]") && comma!=ends.npos) {
@@ -188,6 +213,7 @@ inline Spec Definition(std::string_view text) {
             if (!Field(line,"servo").empty()) spec.servo = true;
         }
     }
+    spec.toggle = std::find(toggles.begin(),toggles.end(),spec.release) != toggles.end();
     return spec;
 }
 // Some scripts hand the grade handle to a local function and read both errors there, through that function's own
@@ -223,7 +249,9 @@ inline Profile Classify(const Spec& spec, std::string_view script) {
     if (parsed.ec != std::errc{} || !(width > .1f && width <= 12) ||
         parsed.ptr == edge.data()+edge.size() || (*parsed.ptr != ',' && *parsed.ptr != '}'))
         return {Mode::Guidance,"invalid edge width"};
-    const bool blade = edge.starts_with("{body=\"blade\",") || edge.starts_with("{body=\"moldboard\",");
+    constexpr std::string_view body = "{body=\"";
+    const bool blade = edge.starts_with(body) &&
+        BladeBody(std::string_view(edge).substr(body.size(),edge.find('"',body.size())-body.size()));
     const bool bucket = edge.starts_with("{body=\"bucket\",");
     if (!blade && !bucket) return {Mode::Guidance,"unrecognized grading tool"};
     if (edge.find("across=[1.0,0.0,0.0]") == edge.npos && edge.find("across=[1,0,0]") == edge.npos)
@@ -287,6 +315,13 @@ inline Profile Classify(const Spec& spec, std::string_view script) {
     if (blade && spec.tilt && spec.release == "float" && calls("locked") && calls("cross_error") &&
         code.find("tune.hold_release") != code.npos)
         return {Mode::Full,"scripted blade",width};
+    // The same grade calls under other names. The script may not drop grade on float by itself, so S&D
+    // watches that toggle. Without a declared toggle there is nothing to watch and it stays guidance.
+    if (blade && spec.tilt && spec.toggle && SimpleName(spec.release) && calls("locked") && calls("cross_error")) {
+        Profile full{Mode::Full,"scripted blade, float watched",width};
+        full.release = spec.release;
+        return full;
+    }
     if (!spec.tilt && !calls("cross_error") && !calls("locked") &&
         (bucket || (blade && !spec.release.empty())))
         return {Mode::Elevation,"scripted height",width,bucket && spec.swing && spec.arm ? spec.boom : Boom::None,spec.stick,spec.curl};

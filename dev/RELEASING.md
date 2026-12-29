@@ -174,7 +174,11 @@ build. Owner decision, 24 December 2026.
 - **Releases and hotfixes.** Nexus files target public. Run the full gate with Steam on the
   public build before tagging. A staging pass never stands in for it. Back up saves before
   switching branches.
-- **Staging builds for players.** Share them only as numbered betas under the
+- **1.4.0.0 release exception (28 December 2026).** The owner selected separate versioned
+  downloads for public, staging4 and staging5. Follow the [three-build packet](releases/1.4.0.0-staging.md).
+  Keep the six staging files optional and verify them separately from the five base downloads.
+  All eleven downloads were published and verified on 28 December. This exception covers 1.4.0.0 only.
+- **Other staging builds for players.** Share them only as numbered betas under the
   [private beta rules](#private-volunteer-betas). Add staging files to Nexus only when
   the owner asks for that exact build, as with B033.6. Keep them optional and labelled.
 - **Building more than one beta.** Run the gates one after another. A number is claimed only when

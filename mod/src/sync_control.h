@@ -40,14 +40,15 @@ static void PollNetwork(uint64_t now) {
         sessionPlayer=player;
         if (keepPause) enabled=false;
     }
-    if (!enabled || player<0 || player>7 || !g_fromSticks || g_trial || g_independent) {
-        if (ready) Disconnect();
-        return;
-    }
-    if (now>=nextHints) {
+    // Guest projects need the host identity even with Game stakes sync paused.
+    // Reading the game's session log opens no connection and sends no project data.
+    const bool sync = enabled && player>=0 && player<=7 && g_fromSticks && !ZeroTrial() && !g_independent;
+    if (!sync && ready) Disconnect();
+    if ((sync || player>0) && now>=nextHints) {
         nextHints=now+500;
         syncsteam::RefreshHints(player);
     }
+    if (!sync) return;
     const auto oldHost=link.host;
     const bool available=link.Update(player,now);
     if (!available || (oldHost && link.host!=oldHost)) {

@@ -41,7 +41,7 @@ struct Mirror {
 
     void Publish() {
         const bool live = std::exchange(observed, false);
-        if (!live || !g_live || !g_fromSticks || g_trial || g_independent ||
+        if (!live || !g_live || !g_fromSticks || ZeroTrial() || g_independent ||
             site.empty() || site == "site" || !layout.signature || !g_projSig ||
             g_pruneAt || g_importBusy || g_clearBusy) {
             rejectedGeometry = 0;
