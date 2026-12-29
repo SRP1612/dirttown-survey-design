@@ -173,7 +173,7 @@ inline std::string SectionHint(const stake::Feature& road, const align::Alignmen
             if (std::any_of(points.begin(),points.end(),[&](const auto& p){
                     return gap::TooClose(existing,gap,p.x,p.z)>=0;
                 })) continue;
-            return " Try Pads > Bake roadway section from #"+std::to_string(start+1)+
+            return " Try Bake > Bake roadway section from #"+std::to_string(start+1)+
                 " to #"+std::to_string(end+1)+" ("+std::to_string(points.size())+" stakes).";
         }
         length=length>6 ? length/2 : length-1;

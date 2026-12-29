@@ -16,6 +16,7 @@ inline const char* SlopeUnit() { return bankPercent ? "%" : "\xC2\xB0"; }
 inline constexpr double metresPerFoot = 0.3048;
 inline double Length(double m) { return standard ? m / metresPerFoot : m; }
 inline double Metres(double value) { return standard ? value * metresPerFoot : value; }
+inline double WidthStepM() { return standard ? metresPerFoot : 0.5; }
 inline const char* Unit() { return standard ? "ft" : "m"; }
 inline double Area(double m2) { return standard ? m2 / (metresPerFoot * metresPerFoot) : m2; }
 inline const char* AreaUnit() { return standard ? "ft2" : "m2"; }

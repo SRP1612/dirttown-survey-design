@@ -5085,7 +5085,7 @@ static void BakeRoad(size_t fi, const mapview::MapEvent* request=nullptr, int co
             if (confirm<0) { g_map.PreviewBake(std::move(preview)); return; }
             if (request->guestBake != preview.guestBake ||
                 preview.parts.front().colour!=confirm || !SameBake(*request,preview)) {
-                Say("Road or destinations changed. Preview again in Pads."); return;
+                Say("Road or destinations changed. Preview again in Bake."); return;
             }
             if (guest>0) {
                 guest_edit::Action action;
@@ -5159,7 +5159,7 @@ static void BakeRoad(size_t fi, const mapview::MapEvent* request=nullptr, int co
         if (confirm<0 && guest < 0) { g_map.PreviewBake(std::move(preview)); return; }
         if (confirm >= 0 && (request->guestBake != preview.guestBake ||
             (guest > 0 && request->guestColour != t) || t!=confirm || !SameBake(*request,preview))) {
-            Say("Road or destination changed. Preview again in Pads."); return;
+            Say("Road or destination changed. Preview again in Bake."); return;
         }
     }
     if (guest > 0) {
@@ -5167,7 +5167,7 @@ static void BakeRoad(size_t fi, const mapview::MapEvent* request=nullptr, int co
         GuestBakeRun run{{}, {}, g_areas, g_atSite, g_atSave, guest, t, request->area};
         if (!AreasAt(g_areas, areas, true) || areas[t].b != areas[t].e ||
             !areas[run.road].mode || !ReadGuestBakeGroup(areas[run.road], run.source)) {
-            Say("Guest bake: stakes changed or unavailable. Preview again in Pads.");
+            Say("Guest bake: stakes changed or unavailable. Preview again in Bake.");
             return;
         }
         run.progress.initialPad = areas[t].mode == 0;
@@ -5189,7 +5189,7 @@ static void BakeRoad(size_t fi, const mapview::MapEvent* request=nullptr, int co
             reviewed->colour != run.colour || reviewed->road != run.road ||
             reviewed->source != run.source || reviewed->progress.initialPad != run.progress.initialPad ||
             reviewed->progress.plan != run.progress.plan) {
-            Say("Guest bake changed. Preview again in Pads");
+            Say("Guest bake changed. Preview again in Bake");
             return;
         }
         g_guestBake = std::move(run);
@@ -9944,7 +9944,7 @@ static void ConfirmNativeBake(uint32_t element, int colour) {
         if (!SoloSession() || !g_projectLoaded || !g_fromSticks || !CanEdit() || !ImportReady() ||
             !PrepareProjectBake(*copy,checked) || checked.parts.empty() ||
             checked.parts.front().colour!=colour || !SameBake(*copy,checked)) {
-            Say("Road or destinations changed. Preview again in Pads."); return;
+            Say("Road or destinations changed. Preview again in Bake."); return;
         }
         QueueDividedRoad(checked,{});
         return;
@@ -9955,14 +9955,14 @@ static void ConfirmNativeBake(uint32_t element, int colour) {
         mapview::MapEvent checked;
         if (!SoloSession() || !g_projectLoaded || it == features.end() || g_editor.project.locks.contains(element) ||
             !PrepareRoadPad(*it, size_t(it - features.begin()), *copy, checked) || !SameBake(*copy, checked)) {
-            Say("Road section changed. Preview again in Pads.");
+            Say("Road section changed. Preview again in Bake.");
             return;
         }
     } else if (!copy->refs.empty()) {
         mapview::MapEvent checked;
         std::string why;
         if (!PrepareSelectedBake(*copy, checked, why) || !SameBake(*copy, checked)) {
-            Say("Selection changed. Preview the current selection in Pads.");
+            Say("Selection changed. Preview the current selection in Bake.");
             return;
         }
     }
@@ -10325,7 +10325,7 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
                 E checked{E::PlantMany};
                 if (!PrepareProjectBake(*g_map.gameBake, checked) || !SameBake(*g_map.gameBake, checked)) {
                     g_map.gameBake.reset();
-                    Say("Bake changed. Preview the current design in Pads.");
+                    Say("Bake changed. Preview the current design in Bake.");
                     return;
                 }
                 g_confirmProjectBake = e.area;
@@ -11632,7 +11632,7 @@ static bool RoadWidthNow(size_t fi, double* width, bool* uniform) {
 static void RoadWidthStep(size_t fi, size_t pi, int steps) {
     double width; bool uniform;
     if (!RoadWidthNow(fi, &width, &uniform)) { Say("Road width: aim at a road point"); return; }
-    const double to = std::clamp(width + 0.5 * steps, settings_spec::kMinRoadWidthM, settings_spec::kMaxRoadWidthM);
+    const double to = std::clamp(width + readout::WidthStepM() * steps, settings_spec::kMinRoadWidthM, settings_spec::kMaxRoadWidthM);
     if (uniform && std::fabs(to - width) < 1e-9) { Say("Road width: already %.4g %s", readout::Length(width), readout::Unit()); return; }
     mapview::MapEvent e{mapview::MapEvent::WholeRoadWidth};
     e.refs = {{g_design.f[fi].area, g_design.f[fi].pts[pi].id}};
@@ -11655,7 +11655,7 @@ static void LegWidthStep(size_t fi, size_t pi, int steps) {
     if (!LegOf(fi, pi, &o)) { Say("Leg width: aim at a road point"); return; }
     const auto& road = g_design.f[fi];
     const double width = SegmentWidth(road.area, road.pts[pi].id, road.pts[o].id, DefaultWidth(road));
-    const double to = std::clamp(width + 0.5 * steps, settings_spec::kMinRoadWidthM, settings_spec::kMaxRoadWidthM);
+    const double to = std::clamp(width + readout::WidthStepM() * steps, settings_spec::kMinRoadWidthM, settings_spec::kMaxRoadWidthM);
     if (std::fabs(to - width) < 1e-9) { Say("Leg width: already %.4g %s", readout::Length(width), readout::Unit()); return; }
     mapview::MapEvent e{mapview::MapEvent::SegmentWidth};
     e.refs = {{road.area, road.pts[pi].id}, {road.area, road.pts[o].id}};
@@ -11696,7 +11696,7 @@ static bool RadialRoadValue(int sector, size_t fi, size_t pi, l10n::Line& value,
     }
     if (sector == fpselect::roadBakeSector) {
         if (f.pad) { *why = "Aim at a road point to bake"; return false; }
-        if (CurrentToolAccess().RequestStakes()) { *why = "Guests bake from Pads on the map"; return false; }
+        if (CurrentToolAccess().RequestStakes()) { *why = "Guests bake from Bake on the map"; return false; }
         value = l10n::Format(l10n::WheelBake, face, {f.name});
         return true;
     }

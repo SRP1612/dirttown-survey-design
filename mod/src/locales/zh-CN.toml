@@ -111,7 +111,7 @@ RoadReverseTip = { source = "Reverse the order of the road points.", text = "反
 RoadOffsetLeft = { source = "Offset left", text = "向左偏移" }
 RoadOffsetRight = { source = "Offset right", text = "向右偏移" }
 RoadOffsetTip = { source = "Plant a parallel copy of the selected road, this far to its left or right, in the next free colour.", text = "按设定距离在所选道路的左侧或右侧放置一条平行副本，使用下一个空闲颜色。" }
-RoadDistanceTip = { source = "Click to increase the offset distance. Right-click steps back.", text = "点击增大偏移距离。右键返回上一档。" }
+RoadDistanceTip = { source = "Enter the offset distance in {0}, up to {1} {0}. Press Enter to set it, then choose Offset left or Offset right.", text = "以 {0} 输入偏移距离，最大为 {1} {0}。按回车确认，然后选择向左或向右偏移。" }
 RoadPrecision = { source = "Precision", text = "精确控制" }
 RoadPrecisionTip = { source = "Show length, grade, height and bearing locks, Level, Reverse and parallel offsets. Active locks stay visible when closed.", text = "显示长度、坡度、标高和方位角锁定，以及等高、反向和平行偏移。收起后，已启用的锁定仍会显示。" }
 RoadPreviewFirst = { source = "Lock: point at the map first; the lock takes the value the preview shows there.", text = "锁定：请先将光标移到地图上，锁定时会采用该处预览显示的数值。" }
@@ -338,7 +338,7 @@ MapBottomLeft = { source = "bottom left", text = "左下角" }
 MapBottomRight = { source = "bottom right", text = "右下角" }
 MapAuto = { source = "auto ({0})", text = "自动（{0}）" }
 MapAutomatic = { source = "auto", text = "自动" }
-MapStepFeetTip = { source = "Enter the raise or lower step in feet. The mod stores 0.02 to 5 m in 0.02 m steps.", text = "请用英尺输入升降步长。模组按米保存，范围为 0.02 至 5 m，每档 0.02 m。" }
+MapStepFeetTip = { source = "Enter the raise or lower step in feet, from about 0.07 to 16.4 ft. Values snap to 0.02 m (about 0.07 ft).", text = "请用英尺输入升降步长，范围约为 0.07 至 16.4 英尺。数值以 0.02 米（约 0.07 英尺）为一档。" }
 MapEnterNumbers = { source = "Number fields: type a value and press Enter.", text = "数值栏：输入数值后按 Enter 键。" }
 
 # Survey slip. Shortcut labels, units, countdowns, compass bearings and names stay in code.
@@ -546,7 +546,7 @@ RigVehicles = { source = "Vehicles...", text = "车辆..." }
 RigPath = { source = "Swept path", text = "扫掠路径" }
 RigFlip = { source = "Flip route", text = "反向行驶" }
 RigDrag = { source = "Drag to steer off road, right-drag to pan", text = "在道路外拖动可改变车头朝向，按住右键拖动可平移地图" }
-RigHint = { source = "Swept path estimate  -  Shift+right-click pins/releases, Ctrl+wheel turns  -  Red bend rings use {0}", text = "扫掠路径估算  -  Shift+右键固定或解除固定，Ctrl+滚轮旋转  -  红色弯道圆环使用{0}" }
+RigHint = { source = "Swept path estimate  -  Right-click to exit, Shift+right-click to pin/release, Ctrl+wheel to turn  -  Red bend rings use {0}", text = "扫掠路径估算  -  右键退出，Shift+右键固定或解除固定，Ctrl+滚轮旋转  -  红色弯道圆环使用{0}" }
 UiRigScan = { source = "Rescan", text = "重新扫描" }
 UiRigCurrent = { source = "Use current", text = "使用当前车辆" }
 UiRigProblems = { source = "Not available", text = "不可用" }
@@ -642,8 +642,9 @@ SettingLimiterHint = { source = "Hard and Soft brake the stock digging bucket an
 SettingAutoHost = { source = "Following the host. Turn off File > Auto sync to edit your own settings.", text = "当前正在跟随主机。请在“文件”菜单中关闭“自动同步”，再修改自己的设置。" }
 SettingHost = { source = "Host snapshot. Choose File > Close snapshot to edit your own.", text = "当前正在查看主机快照。请选择“文件 > 关闭快照”，再修改自己的设置。" }
 SettingShortcut = { source = "{0} Shortcut: {1}", text = "{0}快捷键：{1}" }
-SettingFeet = { source = "Enter values in feet. The limits below are in metres. {0}", text = "请用英尺输入。下列范围以米为单位。{0}" }
-SettingMph = { source = "Enter speed in mph. The limit below is in km/h. {0}", text = "请用 mph 输入速度。下述上限以 km/h 为单位。{0}" }
+SettingFeet = { source = "Enter values from about {0} to {1} ft. {2}", text = "请输入约 {0} 至 {1} 英尺。{2}" }
+SettingMph = { source = "Enter speed up to about {0} mph. {1}", text = "请输入不超过约 {0} 英里/小时的速度。{1}" }
+SettingDefaultFeet = { source = "{0} Default is about {1} ft.", text = "{0} 默认值约为 {1} 英尺。" }
 ProfileButton = { source = "Profile", text = "纵断面" }
 ProfilePointsTip = { source = "Show the selected road profile and edit point heights.", text = "查看所选道路的纵断面并编辑设计点标高。" }
 ProfileStakesTip = { source = "Show the selected road profile and edit stick heights.", text = "查看所选道路的纵断面并编辑标桩标高。" }
@@ -986,7 +987,7 @@ UiMapEnterTheThroughRoadDirectly = { source = "Enter the through road directly."
 UiMapKeepBothRoadsAndLetThese = { source = "Keep both roads and let these points move independently again.", text = "保留两条道路，让这些点恢复独立移动。" }
 UiMapDetachFittedJoin = { source = "Detach fitted join", text = "断开拟合连接" }
 UiMapJunctionsSnapARoadEndTo = { source = "Junctions: snap a road end to a segment or interior point. Shift-drag to match a point.", text = "交叉口：将道路端点捕捉到路段或中间点。按住 Shift 拖动以匹配目标点。" }
-UiMapBakeBothRoadEdgesIntoA = { source = "Bake both road edges into a spare game colour. Everyone can use Hold Grade on that pad, even without S&D.", text = "将道路两侧边缘烘焙到空闲的游戏颜色。即使没有 S&D，所有人也可在该场坪上使用 Hold Grade。" }
+UiMapBakeBothRoadEdgesIntoA = { source = "Bake a road or pad for Dirt Town's Hold Grade. Check the preview for which game colours it will use.", text = "烘焙道路或场坪以使用 Dirt Town 的 Hold Grade。请在预览中确认将使用的游戏颜色。" }
 UiMapOnlyTheHostCanPlantChoose = { source = "Only the host can plant. Choose the host's pad colour and compare the grade grid before grading.", text = "只有主机可放置标桩。选择主机的场坪颜色，整平前核对坡度网格。" }
 UiMapConfirmOrCancelTheCurrentPreview = { source = "Confirm or cancel the current preview first.", text = "请先确认或取消当前预览。" }
 UiMapFinishOrCancelDrawingFirst = { source = "Finish or cancel drawing first.", text = "请先完成或取消绘制。" }
@@ -1004,7 +1005,7 @@ UiMapAutoSubdivideUsesEmptyUnlockedColours = { source = "Auto subdivide uses emp
 UiMapCtrlClickTwoEndsOnOne = { source = "Ctrl+click two ends on one open road. A section includes all points between them and ends midway around selected bends.", text = "按住 Ctrl 点击同一条开放道路上的两个端点。路段包含其间所有点，选中的弯道以中点为界。" }
 UiMapCopySelectedPointsToGameStakes = { source = "Copy selected points to game stakes", text = "将所选点复制为游戏标桩" }
 UiMapCopiesOnlyTheSelectedPointsRoad = { source = "Copies only the selected points. Road points make straight links without banking.", text = "仅复制选中点。道路点以直线连接，无弯道超高。" }
-UiMapCreateSDPad = { source = "Create S&D pad", text = "创建 S&D 场坪" }
+UiMapCreateSDPad = { source = "Create S&D surface strip", text = "创建 S&D 表面条带" }
 UiMapKeepAReadOnlyStripIn = { source = "Keep a read-only strip in Elements. This does not plant game stakes.", text = "在要素中保留只读带状场坪。不会放置游戏标桩。" }
 UiMapSaveName = { source = "Save name", text = "保存名称" }
 UiMapClearName = { source = "Clear name", text = "清除名称" }
@@ -1016,7 +1017,7 @@ UiMapElementsV = { source = "Elements  v", text = "要素  v" }
 UiMapRightClickForElementActions = { source = "Right-click for element actions.", text = "右键查看要素操作。" }
 UiMapDrawARoadOrPadTo = { source = "Draw a road or pad to get started.", text = "绘制道路或场坪即可开始。" }
 UiMapNoMatchingElements = { source = "No matching elements.", text = "没有匹配的要素。" }
-UiMapPadsV = { source = "Pads  v", text = "场坪  v" }
+UiMapPadsV = { source = "Bake  v", text = "烘焙  v" }
 UiMapPlacePoint = { source = "Place point", text = "放置点" }
 UiMapPlaceStick = { source = "Place stick", text = "放置标桩" }
 UiMapPlaceBetweenPointsToSplitA = { source = "Place between points to split a road leg. Place beyond an end to extend an open road. Shift+click another group's point to copy its position and height.", text = "在点之间放置可拆分路段，在端点外放置可延长开放道路。按住 Shift 点击其他组的点可复制位置和标高。" }
@@ -1087,7 +1088,7 @@ UiMapAPointInsideThePadIs = { source = "A point inside the pad is outside or on 
 UiMapPadMaxEdgeSettingsSlopesPad = { source = "Pad max edge (Settings > Slopes & Pad trimming) leaves out triangles with a longer edge. The dashed ones are out of the surface, contours and quantities.", text = "场坪最大边长（设置 > 边坡与场坪裁剪）会排除边长超限的三角形。虚线三角形不计入曲面、等高线和工程量。" }
 UiMapMostOfThisPadIsTrimmed = { source = "Most of this pad is trimmed. Outline: as drawn follows the points without long triangles.", text = "此场坪大部分已被裁剪。“按绘制顺序”沿各点生成轮廓，避免狭长三角形。" }
 UiMapATrimThatWouldLeaveNo = { source = "A trim that would leave no triangle keeps them all. Raise Pad max edge to at least this pad's shortest triangle edge, or set 0 for off.", text = "若裁剪会移除所有三角形，则全部保留。请将场坪最大边长增至至少等于此场坪最短的三角形边长，或设为 0 关闭裁剪。" }
-UiMapReadOnlyPadEditTheSource = { source = "Read-only pad. Edit the source road and create a new pad in Pads.", text = "只读场坪。请编辑源道路，再在“场坪”中创建新场坪。" }
+UiMapReadOnlyPadEditTheSource = { source = "Read-only pad. Edit the source road and create a new strip in Bake.", text = "只读场坪。请编辑源道路，再在“场坪”中创建新场坪。" }
 UiMapNumpadEnterSetsNumDelNum = { source = "Numpad: Enter sets, Num- del, Num* cancels", text = "小键盘：Enter 设置，Num- 删除，Num* 取消" }
 UiMapRaiseOrLowerByTheAmount = { source = "Raise or lower by the amount shown. The middle two buttons use the edit step setting. One step to undo.", text = "按所示数值升降。中间两个按钮使用编辑步长。可一次撤销。" }
 UiMapSetThisLegSFullWidth = { source = "Set this leg's full width. Press Enter to apply. Maximum 25 m (82.02 ft).", text = "设置此路段的全宽。按 Enter 应用。最大 25 m（82.02 ft）。" }
@@ -1141,6 +1142,9 @@ UiExtraDeletePoint = { source = "Delete point", text = "删除点" }
 UiExtraDeleteStick = { source = "Delete stick", text = "删除标桩" }
 UiExtraZoomToSelection = { source = "Zoom to selection", text = "缩放至所选内容" }
 UiExtraSelectNone = { source = "Select none", text = "取消全选" }
+UiExtraApplyRampNow = { source = "Apply ramp now", text = "立即应用坡道" }
+UiExtraPreviewWholeRoad = { source = "Preview the whole roadway. Use Bake for sections and Auto subdivide.", text = "预览整条道路。可在“烘焙”菜单中选择路段或自动细分。" }
+UiExtraRampNeedsInterior = { source = "Choose an end with at least one point between FROM and TO.", text = "请选择一个与起点之间至少相隔一个点的终点。" }
 UiExtraInteriorDiamond = { source = "Interior (diamond)", text = "内部点（菱形）" }
 UiExtraBoundaryCircle = { source = "Boundary (circle)", text = "边界点（圆形）" }
 UiExtraToPrev = { source = "TO PREV", text = "至前一点" }
@@ -1505,9 +1509,9 @@ UiPropsTFork = { source = "T fork", text = "丁字路口" }
 UiPropsDetachFork = { source = "Detach fork", text = "断开分支" }
 UiSayBakeNeedsLiveSticksAndThe = { source = "Bake: needs live sticks and the game's stick edit", text = "烘焙需要实时标桩和游戏标桩编辑功能" }
 UiSayBakeSelectAStickOfA = { source = "Bake: select a stick of a road with 3 or more sticks (road curves on)", text = "烘焙：请开启道路曲线，在至少有 3 个标桩的道路上选择一个标桩" }
-UiSayRoadOrDestinationsChangedPreviewAgain = { source = "Road or destinations changed. Preview again in Pads.", text = "道路或目标已变化。请在“场坪”中重新预览。" }
+UiSayRoadOrDestinationsChangedPreviewAgain = { source = "Road or destinations changed. Preview again in Bake.", text = "道路或目标已变化。请在“场坪”中重新预览。" }
 UiSayBakeNoUnlockedEmptyColourClear = { source = "Bake: no unlocked empty colour; clear or unlock one first (the bake needs an empty colour for its pad)", text = "烘焙场坪需要空闲颜色，请先清空或解锁一种颜色。" }
-UiSayRoadOrDestinationChangedPreviewAgain = { source = "Road or destination changed. Preview again in Pads.", text = "道路或目标已变化。请在“场坪”中重新预览。" }
+UiSayRoadOrDestinationChangedPreviewAgain = { source = "Road or destination changed. Preview again in Bake.", text = "道路或目标已变化。请在“场坪”中重新预览。" }
 UiSayImportOnlyTheHostCanPlant = { source = "Import: only the host can plant sticks in multiplayer", text = "导入：多人模式下只有主机可放置标桩" }
 UiSayImportNoElements = { source = "Import: no elements", text = "导入：没有要素" }
 UiSayImportInvalidSDProject = { source = "Import: invalid S&D project", text = "导入：S&D 项目无效" }
@@ -1522,8 +1526,8 @@ UiSayCopyToSDTheChosen = { source = "Copy to S&D: the chosen colours have no sta
 UiSayCopyToSDTheCopy = { source = "Copy to S&D: the copy is not a valid S&D project.", text = "复制到 S&D：副本不是有效的 S&D 项目。" }
 UiSayPlantInGameThePlanChanged = { source = "Plant in game: the plan changed. Review it again.", text = "放置到游戏：计划已变化，请重新检查。" }
 UiSayChooseAnUnlockedSDElement = { source = "Choose an unlocked S&D element.", text = "请选择未锁定的 S&D 要素。" }
-UiSayRoadSectionChangedPreviewAgainIn = { source = "Road section changed. Preview again in Pads.", text = "路段已变化。请在“场坪”中重新预览。" }
-UiSaySelectionChangedPreviewTheCurrentSelection = { source = "Selection changed. Preview the current selection in Pads.", text = "选择已变化。请在“场坪”中预览当前选择。" }
+UiSayRoadSectionChangedPreviewAgainIn = { source = "Road section changed. Preview again in Bake.", text = "路段已变化。请在“场坪”中重新预览。" }
+UiSaySelectionChangedPreviewTheCurrentSelection = { source = "Selection changed. Preview the current selection in Bake.", text = "选择已变化。请在“场坪”中预览当前选择。" }
 UiSayNoSDPointSelected = { source = "No S&D point selected", text = "未选择 S&D 设计点" }
 UiSayNoStakeSelected = { source = "No stake selected", text = "未选择标桩" }
 UiSayDeleteStickNeedsLiveSticksAnd = { source = "Delete stick: needs live sticks and the game's stick edit", text = "删除标桩需要实时标桩和游戏标桩编辑功能" }
@@ -1532,7 +1536,7 @@ UiSayRampSelectARoadStickFirst = { source = "Ramp: select a road stick first", t
 UiSaySettingRefusedNameOrValueToo = { source = "Setting refused: name or value too long", text = "设置被拒绝：名称或值过长" }
 UiSayCouldNotSaveTheRadialMouse = { source = "Could not save the radial mouse preset. Check that survey_design.ini is writable.", text = "无法保存轮盘鼠标预设。请检查 survey_design.ini 是否可写。" }
 UiSayUnknownRadialMousePreset = { source = "Unknown radial mouse preset", text = "未知轮盘鼠标预设" }
-UiSayBakeChangedPreviewTheCurrentDesign = { source = "Bake changed. Preview the current design in Pads.", text = "烘焙已变化。请在“场坪”中预览当前设计。" }
+UiSayBakeChangedPreviewTheCurrentDesign = { source = "Bake changed. Preview the current design in Bake.", text = "烘焙已变化。请在“场坪”中预览当前设计。" }
 UiSayWorldOverlayDepthTestedRequestedActive = { source = "World overlay: depth-tested requested (active on supported build; using see-through)", text = "世界叠加层：已请求深度测试（需支持的版本，当前使用透视）" }
 UiSayStartBranchNeedsLiveStickEditing = { source = "Start branch: needs live stick editing", text = "开始分支需要实时标桩编辑功能" }
 UiSayStartBranchRefusedByGameToo = { source = "Start branch refused by game (too close to another stick or colour full)", text = "游戏拒绝开始分支（距离其他标桩过近或颜色已满）" }
@@ -2044,7 +2048,7 @@ BakeOther = { source = "Bake point #{0} and the marked {1} game stake", text = "
 BakeSpacing = { source = "{0} are {1} apart. Game stakes need at least {2}.", text = "{0} 相距 {1}。游戏标桩间距至少为 {2}。" }
 BakeBankRate = { source = "The bank changes too fast between road points #{0} and #{1} for stakes {2} apart. Lower Bank at point #{3}.", text = "道路点 #{0} 和 #{1} 之间的超高变化过快，无法满足 {2} 的标桩间距。请降低点 #{3} 的超高。" }
 BakeNear = { source = " Nearest road point #{0}.", text = " 最近的道路点为 #{0}。" }
-BakeTry = { source = " Try Pads > Bake roadway section from #{0} to #{1} ({2} stakes).", text = " 请尝试在“场坪 > 烘焙路段”中选择 #{0} 至 #{1}（{2} 个标桩）。" }
+BakeTry = { source = " Try Bake > Bake roadway section from #{0} to #{1} ({2} stakes).", text = " 请尝试在“场坪 > 烘焙路段”中选择 #{0} 至 #{1}（{2} 个标桩）。" }
 BakeKept = { source = "Pad max edge ({0}) leaves {1} of {2} triangles in S&D. Set it to 0 to see the full game pad. Hold Grade uses the full pad.", text = "场坪最大边长（{0}）使 S&D 保留 {2} 个三角形中的 {1} 个。设为 0 可查看完整游戏场坪。Hold Grade 使用完整场坪。" }
 BakeOrange = { source = "Orange shows extra ground the game may grade inside bends ({0} of {1}). You can still confirm. A shorter section can reduce it.", text = "橙色表示游戏可能在弯道内侧额外整平的区域（共 {1}，其中 {0} 为额外区域）。仍可确认。缩短路段可减少该区域。" }
 BakeExtra = { source = "Orange shows extra ground the game may grade.", text = "橙色表示游戏可能额外整平的区域。" }
@@ -2880,7 +2884,7 @@ UiNoticeAddPointBaked = { source = "That colour is a baked pad. Select a road or
 UiRadialBakeRoad = { source = "Bake road", text = "烘焙道路" }
 UiRadialReleaseToPreviewBake = { source = "Road tools 2/2   Release to preview a bake", text = "道路工具 2/2   松开预览烘焙" }
 UiRadialAimAtRoadToBake = { source = "Aim at a road point to bake", text = "请对准要烘焙的道路点" }
-UiRadialGuestsBakeFromPads = { source = "Guests bake from Pads on the map", text = "访客请在地图的“场坪”中烘焙" }
+UiRadialGuestsBakeFromPads = { source = "Guests bake from Bake on the map", text = "访客请在地图的“烘焙”菜单中操作" }
 WheelBake = { source = "Preview a bake of {0}", text = "预览 {0} 的烘焙" }
 UiNoticeBakeSelectRoadPoint = { source = "Select a road point before baking.", text = "烘焙前请选择一个道路点。" }
 UiNoticeBakeThisIsAPad = { source = "This is a pad. Use Pads on the map to bake it.", text = "这是场坪。请在地图的“场坪”中烘焙。" }
@@ -2901,9 +2905,9 @@ UiMapBakeCardConfirm = { source = "Confirm bake plants these stakes in the empty
 UiNoticeGuestBakeNoColour = { source = "Guest bake: ask the host for an empty, unlocked colour.", text = "访客烘焙：请主机提供一个空闲且未锁定的颜色。" }
 UiNoticeGuestBakeNoStakes = { source = "Guest bake: live stakes unavailable. Check your session.", text = "访客烘焙：无法读取实时桩点。请检查当前会话。" }
 UiNoticeGuestBakeLimit = { source = "Guest bake needs an open road or section up to 40 m and 24 pad stakes", text = "访客烘焙需要不闭合的道路或路段，长度不超过 40 m，场坪桩不超过 24 个" }
-UiNoticeGuestBakeChangedStakes = { source = "Guest bake: stakes changed or unavailable. Preview again in Pads.", text = "访客烘焙：桩点已更改或不可用。请在“场坪”中重新预览。" }
+UiNoticeGuestBakeChangedStakes = { source = "Guest bake: stakes changed or unavailable. Preview again in Bake.", text = "访客烘焙：桩点已更改或不可用。请在“场坪”中重新预览。" }
 UiNoticeGuestBakeRange = { source = "Guest bake: a pad stake is outside the game's range.", text = "访客烘焙：有场坪桩超出游戏允许范围。" }
-UiNoticeGuestBakeChanged = { source = "Guest bake changed. Preview again in Pads", text = "访客烘焙内容已更改。请在“场坪”中重新预览" }
+UiNoticeGuestBakeChanged = { source = "Guest bake changed. Preview again in Bake", text = "访客烘焙内容已更改。请在“场坪”中重新预览" }
 UiNoticeGuestBakeOpenPads = { source = "Open Pads on the map to preview a guest bake and confirm the destination.", text = "请在地图中打开“场坪”，预览访客烘焙并确认目标颜色。" }
 GuestBakeProgress = { source = "Guest bake: {0}/{1} stakes observed", text = "访客烘焙：已确认 {0}/{1} 个桩" }
 GuestBakeWaiting = { source = "Guest bake: waiting to plant {0} stakes", text = "访客烘焙：等待放置 {0} 个桩" }

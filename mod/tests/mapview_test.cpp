@@ -697,7 +697,8 @@ static void TestSweptPath() {
     r.Shift(true); r.Click(1, r.Px(5, 10)); r.Shift(false);
     r.Move(r.Px(10, 1)); // pinned off the route
     CHECK(r.st.vPinned && Near(std::fabs(r.st.vShown), turn::kPi));
-    r.Click(1, r.Px(10, 1)); r.Frame();
+    r.Shift(true); r.Click(1, r.Px(10, 1)); r.Shift(false);
+    r.Frame();
     CHECK(!r.st.vPinned && Near(r.st.vShown, 0)); // road following resumes
     r.Shift(true); r.Click(1, r.Px(10, 1)); r.Shift(false);
     CHECK(r.st.vPinned && r.Button("Flip route##sweepflip"));
@@ -707,8 +708,13 @@ static void TestSweptPath() {
     CHECK(std::isfinite(r.st.vAngle));
     r.Click(1, r.Px(10, 1)); r.Ctrl(false);
     CHECK(std::isnan(r.st.vAngle) && r.st.vPinned);
-    r.Click(1, r.Px(10, 1)); CHECK(!r.st.vPinned && r.st.vehicle);   // right-click lets go, then hides
-    r.Click(1, r.Px(10, 1)); CHECK(!r.st.vehicle);
+    r.Click(1, r.Px(10, 1)); CHECK(!r.st.vPinned && !r.st.vehicle && !r.st.sweep);
+    r.st.edit = true;
+    CHECK(r.Button("Swept path##sweep"));
+    r.Clear();
+    r.Click(1, r.Px(0, 0));  // a bare right-click exits before the point menu can take it
+    CHECK(!r.st.vehicle && !r.st.sweep && r.st.edit && r.log.empty() && GImGui->OpenPopupStack.empty());
+    r.st.edit = false;
     CHECK(r.Button("Swept path##sweep") && r.st.vehicle && r.st.sweep);
     CHECK(r.Button("Vehicle##veh"));                     // over to the plain footprint, and back off
     CHECK(r.st.vehicle && !r.st.sweep && !r.st.vPinned);
@@ -1732,12 +1738,22 @@ static void TestStickMenu() {
     Rig r; r.st.edit = true; r.Left();
     r.Click(1, r.Px(20, 0));                             // right-click red 2: selects it, opens the menu
     CHECK(r.Count(MapEvent::Select) == 1 && r.log[0].stake == 1 && Popup());
+    CHECK(PressIn(r, Popup(), "Select entire road##cxRoad"));
+    CHECK(Same(r.st.multi, {{0, 1}, {0, 2}, {0, 3}}) && !Popup());
+    r.st.multi.clear();
+    r.View(); r.Left();
+    r.Click(1, r.Px(0, 0));
     r.in.selected = 1; r.Frame();
     CHECK(PressIn(r, Popup(), "Start a ramp from here##cx1"));
-    CHECK(r.st.ramp.area == 0 && r.st.ramp.from == 2 && !Popup());
+    CHECK(r.st.ramp.area == 0 && r.st.ramp.from == 1 && !Popup());
+    r.d.f[0].pts[1].y = 16;                             // a large change must still require confirmation
     r.Click(1, r.Px(40, 0)); r.in.selected = 2; r.Frame();
     CHECK(PressIn(r, Popup(), "End a ramp here##cx2"));
-    CHECK(ramp::Full(r.st.ramp) && r.st.ramp.to == 3);
+    CHECK(ramp::Full(r.st.ramp) && r.st.ramp.to == 3 && Popup());
+    CHECK(PressIn(r, Popup(), "Apply ramp##cxRamp") && r.Count(MapEvent::RampApply) == 1 && Popup());
+    r.in.rampArmed = true; r.Frame();
+    CHECK(PressIn(r, Popup(), "Apply ramp now##cxRamp") && r.Count(MapEvent::RampApply) == 2 && !Popup());
+    r.in.rampArmed = false;
     r.Clear();
     r.Click(1, r.Px(40, 0)); r.in.selected = 2; r.Frame();
     CHECK(PressIn(r, Popup(), "Raise 0.1 m##cx3"));
@@ -2080,6 +2096,7 @@ static void TestDraftHintGeometry() {
         }
     for (bool independent : {false, true}) {
         Rig r; r.st.full = true; r.st.edit = true; r.in.independent = independent; r.in.selected = 1;
+        r.in.canBakeProject = true;
         r.Frame(3);
         CHECK(r.Button("###mmore"));
         if (GImGui->OpenPopupStack.Size > 0 && r.HoverIn(GImGui->OpenPopupStack.back().Window, "Bake bank##sprb")) {
@@ -2707,12 +2724,16 @@ static void TestMultiplayerPads() {
     CHECK(text.find(ToolAccess::kGuestStakeRequests ? "Guest bake unavailable" : "Only the host")!=text.npos);
     CHECK(PressIn(r,Popup(),"Bake roadway to game pad") && GImGui->HoveredIdIsDisabled);
     CHECK(!r.Count(MapEvent::BakeBank));
+    ImGui::ClosePopupToLevel(0, true);
+    r.Frame(2);
+    CHECK(r.Button("###mfile"));
     CHECK(PressIn(r,Popup(),"Open snapshot"));
     CHECK(r.Count(MapEvent::DesignSync)==1 && r.log.back().name=="open");
     if (!ToolAccess::kGuestStakeRequests) return;
     r.in.guestBake=true; r.Clear();
-    r.Frame(2);
-    if (GImGui->OpenPopupStack.empty()) r.Button("###pads");
+    ImGui::ClosePopupToLevel(0, true);
+    r.Frame(25);
+    CHECK(r.Button("###pads"));
     CHECK(PressIn(r,Popup(),"Bake roadway to game pad") && r.Count(MapEvent::BakeBank)==1);
     CHECK(r.log.back().nativeBake && !r.log.back().roadSection && !r.log.back().autoDivide);
     preview.guestBake=true; preview.guestColour=4;
@@ -2737,13 +2758,13 @@ static void TestBakeRefusalNotice() {
     struct Case { const char* name; const char* why; const char* hint; };
     const Case captured[] = {
         {"R02", "The bank changes too fast between road points #6 and #7 for stakes 1.64 ft apart. Lower Bank at point #7.",
-         " Try Pads > Bake roadway section from #1 to #5 (34 stakes)."},
+         " Try Bake > Bake roadway section from #1 to #5 (34 stakes)."},
         {"R04", "Right edge samples #1 and #2 are 1.312 ft apart. Game stakes need at least 1.64 ft. Nearest road point #1.",
-         " Try Pads > Bake roadway section from #2 to #3 (4 stakes)."},
+         " Try Bake > Bake roadway section from #2 to #3 (4 stakes)."},
         {"R03", "Right edge samples #22 and #23 are 1.287 ft apart. Game stakes need at least 1.64 ft. Nearest road point #6.",
-         " Try Pads > Bake roadway section from #1 to #4 (6 stakes)."},
+         " Try Bake > Bake roadway section from #1 to #4 (6 stakes)."},
         {"R01", "This fit needs 262 stakes. One colour holds 256.",
-         " Try Pads > Bake roadway section from #1 to #64 (130 stakes)."},
+         " Try Bake > Bake roadway section from #1 to #64 (130 stakes)."},
     };
     for (const ImVec2 display : {ImVec2(2560,1440),ImVec2(800,600),ImVec2(480,360)}) {
         Rig r;
@@ -2871,7 +2892,7 @@ static void TestDirectBake() {
         commands::Begin(); r.Frame();
     }
     CHECK(!r.Count(MapEvent::PreviewGameBake) && !r.Count(MapEvent::PreviewSelectedBake));
-    CHECK(PressIn(r,Popup(),"Create S&D pad") && r.Count(MapEvent::BakeBank)==1);
+    CHECK(PressIn(r,Popup(),"Create S&D surface strip") && r.Count(MapEvent::BakeBank)==1);
 
     r.in.canBakeProject = true;
     r.st.bakeError="Edge samples too close";
@@ -3540,6 +3561,17 @@ static void TestFirstRoadTools() {
         CHECK(!Popup() && Near(pen.locks.gradePct, 3));
         CHECK(r.Button("+3 %##pl1") && !pen.locks.grade);
         CHECK(!r.Hover("Lock Grade##pl1") && !r.Hover("-##plm"));
+        CHECK(r.Button("Precision##ppr") && r.st.roadPrecision);
+        readout::standard = true;
+        CHECK(r.Button("##offsetDistance"));
+        ImGui::GetIO().AddInputCharactersUTF8("25"); r.Frame(2);
+        r.Press(ImGuiKey_Enter);
+        CHECK(Near(pen.offsetM, 7.62) && pen.draft.size() == 1);
+        CHECK(r.Button("##offsetDistance"));
+        ImGui::GetIO().AddInputCharactersUTF8("0"); r.Frame(2);
+        r.Press(ImGuiKey_Enter);
+        CHECK(Near(pen.offsetM, 7.62));
+        readout::standard = false;
         // Pads have no road locks to fold.
         CHECK(r.Button("Cancel##pcn") && r.Button("Cancel##pcn") && pen.kind == 0);
         CHECK(r.Button("New pad##pen2") && pen.kind == 2 && !r.Hover("Precision##ppr"));
@@ -4312,6 +4344,11 @@ static void TestContinueAndRowActions() {
     if (!list || list->DC.ChildWindows.empty()) return;
     const auto* rows=list->DC.ChildWindows.front();
     const ImVec2 second{rows->WorkRect.Min.x+30,rows->WorkRect.Min.y+rows->ContentSize.y*.75f};
+    r.Click(0,second);
+    CHECK(Popup()==list && r.log.size()==1 && r.log.back().kind==E::Select && r.log.back().stake!=0);
+    CHECK(!r.st.follow && Near(r.st.cx, r.d.f[1].pts.front().x) && Near(r.st.cz, r.d.f[1].pts.front().z));
+    r.Clear();
+    r.in.selected=0;
     r.Click(1,second);
     CHECK(GImGui->OpenPopupStack.Size==2);
     CHECK(PressIn(r,GImGui->OpenPopupStack.back().Window,"Bake roadway to game pad"));
@@ -6353,8 +6390,10 @@ static void TestLocalizedMapControls() {
             const auto& spec = *settings_spec::FindSpec(name);
             return mapview::SettingHelp(spec, mapview::SettingCaption(spec), key).text;
         };
-        CHECK(help("curve radius") == t(SettingFeet, {t(SettingRadiusTip)}));
-        CHECK(help("design speed kmh") == t(SettingMph, {t(SettingSpeedTip)}));
+        CHECK(help("curve radius") == t(SettingFeet, {"6.56", "3280.84", t(SettingRadiusTip)}));
+        CHECK(help("design speed kmh") == t(SettingMph, {"124.27", t(SettingSpeedTip)}));
+        CHECK(help("off plane tolerance m") == t(SettingDefaultFeet,
+            {t(SettingFeet, {"0.07", "6.56", t(SettingOffPlaneTip)}), "0.49"}));
         CHECK(help("bank angle deg") == t(SettingBankTip));
         readout::bankPercent=true;
         CHECK(help("bank angle deg")==t(SettingBankPctTip) && help("bank max deg")==t(SettingMaxBankPctTip));

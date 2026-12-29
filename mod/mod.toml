@@ -750,7 +750,7 @@ help = "Map / Menu elements."
 [[setting]]
 name = "menu pads"
 default = "none"
-help = "Map / Menu pads."
+help = "Map / Bake menu."
 
 [[setting]]
 name = "menu quantities"
@@ -2041,6 +2041,16 @@ help = "Point Menu / Point ramp from."
 name = "point ramp to"
 default = "none"
 help = "Point Menu / Point ramp to."
+
+[[setting]]
+name = "point ramp apply"
+default = "none"
+help = "Point Menu / Apply marked ramp from point menu."
+
+[[setting]]
+name = "point select road"
+default = "none"
+help = "Point Menu / Select entire road from point menu."
 
 [[setting]]
 name = "point auto snap"

@@ -153,7 +153,7 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 - **[Earthwork report](GUIDE.md#earthwork-report)** opens on **Road section** if you click one point and **Ctrl+click** another on the same open road in View. Pan and zoom with the report open. Drag its title to move it. Click the triangle or double-click the title to fold or restore it.
 - **[Ground change beyond tolerance](GUIDE.md#check-what-is-left-after-a-pass)** appears in **Quantities**. Read it before **Refresh quantities** starts a new comparison.
 - **[Measure](GUIDE.md#measure-a-distance-or-a-road)** works in View and Edit. Click two locations or an entire road. Right-click the map or press **Ctrl+D** to stop.
-- **Long roads.** Select one point or two section ends and choose **Pads > Auto subdivide road** or **Auto subdivide section**. Review the colours and counts. **Switch to Edit** keeps the preview open. **Confirm bake** plants, **Cancel** leaves stakes alone. [Check the joins](GUIDE.md#plant-a-project-pad-as-game-stakes).
+- **Long roads.** Select one point or two section ends and choose **Bake > Auto subdivide road** or **Auto subdivide section**. Review the colours and counts. **Switch to Edit** keeps the preview open. **Confirm bake** plants, **Cancel** leaves stakes alone. [Check the joins](GUIDE.md#plant-a-project-pad-as-game-stakes).
 - In **S&D points**, select the road and open [Passes](GUIDE.md#deep-cuts-in-steps) next to **Tracking**. Turn tracking off before choosing **Next pass**.
 - Drag a selection to move it. **Alt+drag** moves the whole design. Right-click to cancel. **Delete** removes selected points. Set **Max undo steps** under **Settings > Units & HUD**.
 - While drawing, **Alt** bypasses snapping, **Backspace** removes the last point, **Enter** finishes and right-click cancels. **Shift+click** a point with Snap on to [start an S&D branch](GUIDE.md#start-a-branch-at-a-trunk-point).
@@ -239,7 +239,7 @@ Assign these under **Map > Settings > Controls & bindings**. Use panel commands 
 | none | `menu file` | Menu file |
 | none | `menu measure` | Menu measure |
 | none | `menu elements` | Menu elements |
-| none | `menu pads` | Menu pads |
+| none | `menu pads` | Bake menu |
 | none | `menu quantities` | Menu quantities |
 | none | `menu layers` | Menu layers |
 | none | `menu draw` | Menu draw |
@@ -578,6 +578,8 @@ Assign these under **Map > Settings > Controls & bindings**. Use panel commands 
 | none | `point unlink` | Point unlink |
 | none | `point ramp from` | Point ramp from |
 | none | `point ramp to` | Point ramp to |
+| none | `point ramp apply` | Apply marked ramp from point menu |
+| none | `point select road` | Select entire road from point menu |
 | none | `point auto snap` | Point auto snap |
 | none | `point cap` | Cap or uncap endpoint |
 | none | `point detach junction` | Point detach junction |

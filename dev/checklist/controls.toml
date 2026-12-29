@@ -394,6 +394,8 @@ settings = [
     "point unlink",
     "point ramp from",
     "point ramp to",
+    "point ramp apply",
+    "point select road",
     "point auto snap",
     "point cap",
     "point detach junction",
@@ -654,7 +656,7 @@ id = "display.units"
 title = "Readout and volume units"
 example = "Compare a known road length and cut total in metric and standard units. Set a fixed volume unit, switch readouts back, then restore."
 expect = "Auto converts quantities with the readout. A fixed volume unit stays fixed and geometry does not change."
-ui = "Capture the settings and matching length and volume suffixes on the map and slip. In zh-CN check the Edit step hint in feet and the HUD corner choices. Compare both radius settings in 道路与曲线 and Design speed in 弯道超高. Check ft and mph entry hints against the metric limits."
+ui = "Capture the settings and matching length and volume suffixes on the map and slip. Check Edit step, Off-plane tolerance, radius and design speed tips against the converted bounds in en and zh-CN. Show a width and vertical transition length before and after a standard-unit step."
 guide = "Map settings"
 events = ["Setting"]
 settings = ["readout units","volume units"]
