@@ -51,7 +51,7 @@ struct Context {
     bool Current() const {
         const auto access = CurrentToolAccess();
         return access.RequestStakes() && player == access.player && areas == g_areas && site == g_site &&
-            name == g_atSite && save == g_atSave && !g_independent && !g_trial && !g_importBusy &&
+            name == g_atSite && save == g_atSave && !g_independent && !ZeroTrial() && !g_importBusy &&
             !g_clearBusy && g_live && g_fromSticks && gfn::g_edit && !g_guestBake &&
             !g_guestBakeUnresolved && !g_guestBakePreview && !g_map.gameBake;
     }

@@ -59,7 +59,7 @@ inline Rig DeclaredRig(const calibration::Model& m) {
     for (const auto& [key,mount]:m.joints) {
         if (mount.kind!="gimbal" || mount.keys.size()!=3 ||
             mount.vectors!=std::vector<std::string>{"0+0","00-","-00"} ||
-            !body(mount.child,2) || (mount.child!="blade" && mount.child!="moldboard")) continue;
+            !body(mount.child,2) || !grade_profile::BladeBody(mount.child)) continue;
         auto it=m.joints.find(mount.level);
         if (it==m.joints.end()) continue;
         const auto& hinge=it->second;

@@ -1,8 +1,7 @@
-Survey and Design 1.4.0.0 for Dirt Town 0.2.0 (Steam public 27535554). Back up first and play on a copy.
+S&D tracking hotfix for Dirt Town 0.2.0 (Steam public 27535554). Back up first and play on a copy.
 
-- Roads: a Rough road now carries a ROUGH tag on the map and in World. The stage and crown tooltips are plainer. Right-click a road and choose Select entire road to pick all its points.
-- Graders: watch for the blade easing up when a parked grader stays above target. Drive ahead to resume. Stop on unexpected motion.
-- Scrapers: check BLADE HIGH on a sloping road. The slip judges the low side and shows how much higher the other side sits.
-- Graders and scrapers follow from any height and are still work in progress. Ctrl+F5 opens calibration.
-
-Older builds cannot open projects with uneven road sides or crossfall.
+- Fixes "Cannot verify the cutting edge centre" on the Komatsu D575A, and the same problem on other dozers whose blade is built from several plates: D475A, John Deere 850P, Cat D11 Mining Dozer, itsfor D11, Big Dig D11 and D6XE U-blade. The Titan also keeps tracking at steep tilt.
+- The Titan SD-575 and RMC D11 have been driven with tracking. The rest have not: start on a flat pad and check that hand lift, tilt and float release tracking.
+- The itsfor Carrydozer cuts deep areas in passes and does not lower in reverse.
+- Ctrl+T may also trigger a machine's own T control. S&D shows a notice naming it.
+- Multiplayer tracking (experimental): use your own S&D roads and pads or Game stakes. Guest projects stay on your PC per host and map. Shared S&D points and baking them in multiplayer are deferred.

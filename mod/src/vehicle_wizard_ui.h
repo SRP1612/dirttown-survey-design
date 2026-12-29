@@ -246,10 +246,11 @@ static void Review() {
 }
 static void Frame(bool gui,bool escape) {
     // Report before Close, Enter or a seat reset can discard the notice.
-    const bool available=gui && g_machine && contour::Supported() && SoloSession();
+    // Tracking needs the profile in any session. Measuring and sweeps stay solo.
+    const bool solo=SoloSession(), available=gui && g_machine && contour::Supported() && SeatSession();
     if (ui.sweep.Running()) {
         const char* reason=nullptr;
-        if (!available || g_machine!=ui.machine) reason="Calibration stopped. Seat or solo session unavailable.";
+        if (!available || !solo || g_machine!=ui.machine) reason="Calibration stopped. Seat or solo session unavailable.";
         else if (escape) reason="Calibration cancelled. Existing ranges unchanged.";
         else if (g_mapOpen || mpown::PanelOpen()) reason="Calibration stopped. Another panel opened.";
         else if (g_follow || contour::active.load()) reason="Calibration stopped. S&D tracking interrupted the sweep.";
@@ -268,6 +269,17 @@ static void Frame(bool gui,bool escape) {
     }
     if (g_machine!=ui.machine || (!ui.sweep.Running() && ui.retryAt && GetTickCount64()>=ui.retryAt)) Enter();
     bool key=ShortcutPressed("calibrate vehicle") && !ImGuiWantsText();
+    if (!solo) {
+        if (key) Say("Calibrate vehicles in solo play. Saved profiles still work here.");
+        if (ui.open) ui.Close();
+        ui.promptUntil=0;
+        if (ui.eligible && ui.model.pinned && (ui.model.revision!="stock" || ui.model.id=="excavator") &&
+            GetTickCount64()>=ui.nextMountCheck) {
+            CheckMount();
+            ui.nextMountCheck=GetTickCount64()+500;
+        }
+        return;
+    }
     if (escape || g_mapOpen || mpown::PanelOpen() || g_follow || contour::Holding(g_machine)) {
         if (key) Say("Close other panels and turn off both grade controls before calibration.");
         if (ui.open) ui.Close();
@@ -385,6 +397,7 @@ static void Frame(bool gui,bool escape) {
                 const auto& clash=*ui.sharedInput;
                 l10n::ShowLine(l10n::GradeBindingConflict,{clash.input,clash.drive,clash.release},true);
             }
+            if (ui.keyClash) l10n::ShowLine(l10n::KeyClash,{ui.keyClash->shortcut,ui.keyClash->control},true);
             if (ServoCarrier()) l10n::ShowLine(l10n::ServoBucketGuide,{},true);
             if (ui.estimatedTeeth) l10n::ShowLine(l10n::EstimatedBucketGuide,{},true);
             else if (ui.width && !ui.automatic && !ui.guidance && !ui.limiter)

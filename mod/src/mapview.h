@@ -269,9 +269,11 @@ inline l10n::Line PlayerNotice(const char* text, ImFont* face) {
     if (language) {
         const std::string_view raw(text);
         if (raw.starts_with("The blade midpoint ") ||
-            raw.starts_with("One end of the blade ") || raw.starts_with("S&D armed. ")) {
+            raw.starts_with("One end of the blade ") || raw.starts_with("S&D armed. ") ||
+            raw.find(" also works \"") != raw.npos) {
             for (auto rule : {notice_fields::Rule{GradeOutside,"u"},
-                              notice_fields::Rule{GradeTipOutside,"u"}, notice_fields::Rule{GradeInput,"s"}}) {
+                              notice_fields::Rule{GradeTipOutside,"u"}, notice_fields::Rule{GradeInput,"s"},
+                              notice_fields::Rule{KeyClash,"ss"}}) {
                 std::string_view args[2]{};
                 if (notice_fields::Fields(raw,rule,args)) return Format(rule.msg,face,{args[0],args[1]});
             }
@@ -340,7 +342,7 @@ inline l10n::Line PlayerNotice(const char* text, ImFont* face) {
 }
 
 inline constexpr const char* kCoopTracking =
-    "S&D tracking is solo only. Use Dirt Town's Hold Grade on game stakes. For banked roads, select the host's baked pad colour.";
+    "Waiting for your player number. S&D tracking works once you have joined.";
 inline constexpr const char* kCoopBank =
     "Use File > Open snapshot to see the host's bank in S&D. For Dirt Town's Hold Grade the host must bake both edges into a spare colour.";
 
@@ -525,7 +527,7 @@ struct MapInput {
     SyncChecks syncChecks;
     bool followingHost = false;
     ToolAccess Access() const { return {isMultiplayer, syncPlayer, followingHost}; }
-    bool canSwitchSource = false, fromSticks = true;
+    bool canSwitchSource = false, canBakeProject = false, fromSticks = true;
     const char* projectWarning = nullptr;
     unsigned manualPaths = 0;                            // bitmask of road colours using roadpath.h manual topology
     bool independent = false;                            // S&D project points, no game stake spacing or capacity
@@ -3657,7 +3659,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "cycle slip", "Ctrl+Shift+Home", "Full / Lite / Minimap only"},
     {"", "minimap zoom in", "Ctrl+=", "zoom in on minimap"},
     {"", "minimap zoom out", "Ctrl+-", "zoom out on minimap"},
-    {"S&D (SOLO)", "independent design", "Ctrl+F6", "switch design source (solo)"},
+    {"S&D POINTS", "independent design", "Ctrl+F6", "switch design source"},
     {"", "follow curves", "Ctrl+T", "S&D contour tracking"},
     {"", "toggle limiter", "Alt+T", "bucket limiter on / off"},
     {"", "cycle limiter", "Alt+F5", "cycle bucket limiter mode"},
@@ -6909,7 +6911,7 @@ inline void PadToolsMenu(MapState& st, const MapInput& in, const std::vector<Sti
         if (block) PanelNote(block,width,kRed);
         if (!in.fromSticks) PanelNote("Choose Game stakes as your configured design source to plant.",width);
         else if (!in.independent && ft->pad) PanelNote("This is already a game pad. Select its colour for Hold Grade.",width);
-        else if (!in.independent || in.canSwitchSource) {
+        else if (!in.independent || in.canBakeProject) {
             ImGui::BeginDisabled(guest && (!in.guestBake || in.independent || ft->pad));
             if (ft->pad) action("Bake design pad to game pad",E::PreviewGameBake);
             else {
@@ -7249,13 +7251,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         }
                         const char* block=RoadBakeBlock(*element,in.project,in.settings.roadCurves);
                         if (commands::Hit("element bake", item(element->pad ? "Bake entire pad to game stakes" : "Bake roadway to game pad",
-                                 !block && !lk && in.canSwitchSource && in.fromSticks))) {
+                                 !block && !lk && in.canBakeProject && in.fromSticks))) {
                             st.events.push_back(editElement(MapEvent::PreviewGameBake));
                             closeElementsForBake=true;
                         }
                         if (block) Tip(block);
                         else if (lk) Tip("Unlock the element before baking.");
-                        else if (!in.canSwitchSource) Tip("Copying S&D elements to game stakes needs solo play.");
+                        else if (!in.canBakeProject) Tip("Copying S&D elements to game stakes needs solo play.");
                         else if (!in.fromSticks) Tip("Choose Game stakes as your configured design source.");
                         if (ImGui::BeginMenu(l10n::Display("Display colour", true).get(),st.edit && !lk)) {
                             static constexpr const char* names[]={"Teal","Orange","Indigo","Rose","Olive","Brown","Blue","Purple"};
@@ -8900,7 +8902,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             Rule();
             const auto& copy = *st.gameBake;
             const int colour = copy.guestBake ? copy.guestColour : in.padDestination;
-            const bool ready = copy.guestBake ? in.guestBake && in.fromSticks && colour >= 0 && colour < 8 : (copy.nativeBake ? in.Access().EditGameStakes() : in.canSwitchSource)
+            const bool ready = copy.guestBake ? in.guestBake && in.fromSticks && colour >= 0 && colour < 8 : (copy.nativeBake ? in.Access().EditGameStakes() : in.canBakeProject)
                 && in.fromSticks && colour >= 0 && colour < 8 && (!copy.autoDivide || !copy.parts.empty());
             if (ready && !copy.parts.empty() && colour!=copy.parts.front().colour) {
                 ImGui::TextWrapped("%s", l10n::Display("Empty colours changed. Cancel and preview again.").get());
@@ -10849,7 +10851,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     const bool guest = !in.Access().EditGameStakes();
                     const char* block = in.independent ? RoadBakeBlock(road, in.project, in.settings.roadCurves) : nullptr;
                     if (!block && !in.fromSticks) block = "Choose Game stakes as your configured design source to plant.";
-                    if (!block && in.independent && !in.canSwitchSource) block = "Copying S&D elements to game stakes needs solo play.";
+                    if (!block && in.independent && !in.canBakeProject) block = "Copying S&D elements to game stakes needs solo play.";
                     if (!block && st.gameBake) block = "Confirm or cancel the current preview first.";
                     if (!block && st.pen.kind) block = "Finish or cancel drawing first.";
                     if (row("Preview bake...", !block && !locked && !(guest && (!in.guestBake || in.independent)))) {

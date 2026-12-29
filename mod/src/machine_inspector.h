@@ -2,6 +2,7 @@
 #pragma once
 #include "calibration.h"
 #include "evidence.h"
+#include "keybind.h"
 
 namespace inspector {
 using namespace calibration;
@@ -101,6 +102,28 @@ inline std::optional<Shared> SharedInput(const Model& m,const Controls& override
         return found.has_value();
     });
     return found;
+}
+
+// A keyboard shortcut whose main key the seated vehicle also uses. The game answers a plain key even while Ctrl,
+// Alt or Shift is held, so Ctrl+T moves whatever is on T. Returns the control's label, or its name without one.
+struct KeyClash { string control, shortcut; };
+inline std::optional<KeyClash> SharedKey(const Model& m,const Controls& overrides,const std::vector<keybind::Choice>& shortcuts) {
+    auto check=[&](const string& name,const string& label) -> std::optional<KeyClash> {
+        for (auto input:Inputs(m,overrides,name,"key")) {
+            if (input.starts_with("keypad ")) input="numpad"+input.substr(7);
+            const auto used=keybind::Parse(input);
+            for (const auto& s:shortcuts)
+                if (!s.key.empty() && used.key==s.key && (!used.ctrl || s.ctrl) && (!used.alt || s.alt) && (!used.shift || s.shift))
+                    return KeyClash{label.empty()?name:label,s.Text()};
+        }
+        return {};
+    };
+    for (const auto& c:m.controls) if (auto clash=check(c.name,c.label)) return clash;
+    // A rebound control that the vehicle file does not list, as on the game's own machines.
+    for (const auto& [name,c]:overrides)
+        if (std::none_of(m.controls.begin(),m.controls.end(),[&](const auto& x){return x.name==name;}))
+            if (auto clash=check(name,{})) return clash;
+    return {};
 }
 
 struct Reading {

@@ -199,10 +199,10 @@ int main() {
           h.page==0 && h.Update(false,4.5,0.25,true,7)==Gesture::Pick, "turning back restores the first page");
     const ToolAccess guest{true,2,false};
     check(guest.EditPoints(false)==ToolAccess::kGuestStakeRequests && !guest.EditGameStakes() &&
-          !guest.StartTracking(), "guest requests are independent of host writes and tracking");
+          guest.StartTracking(), "guests request edits and track with their own machine, without host writes");
     for (ToolAccess access : {ToolAccess{true, 2, true}, ToolAccess{true, -1, false}, ToolAccess{true, 0, true}}) {
         const bool edit = access.EditPoints(false);
-        check(!edit && !access.StartTracking(), "guest, joining and snapshot views are read-only");
+        check(!edit && access.StartTracking()==(access.player>=0), "guest, joining and snapshot views are read-only. Joining cannot track");
         auto openView = [&]() {
             h.Update(true, 6, .25, true, -1, 0, edit);
             return h.Update(true, 6.3, .25, true, -1, 0, edit)==Gesture::Open && !h.editsAllowed;

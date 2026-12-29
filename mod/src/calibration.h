@@ -73,6 +73,7 @@ struct Model {
     bool scoop=false; // the edge rides a body hinged inside the bucket, so S&D may brake but never drive it
     float fixedWidth=0;
     bool fixedBlade=false, verifiedMount=false;
+    bool tracked=false; // runs on crawler tracks
     std::set<string> ambiguous;
     std::vector<Axis> axes;
     std::map<string,int> bodies;
@@ -186,7 +187,7 @@ inline void Definition(Model& model,string_view text,FileData* file=nullptr) {
         }
         model.scoop=Literal(fields["body"])=="scoop";
         model.fixedBucket=model.scoop || Literal(fields["body"])=="bucket";
-        model.fixedBlade=Literal(fields["body"])=="blade" || Literal(fields["body"])=="moldboard";
+        model.fixedBlade=grade_profile::BladeBody(Literal(fields["body"]));
         auto width=Number(fields["width"]);
         if (!spec.servo && SimpleName(spec.step) && spec.step.ends_with(".luau") &&
             SimpleName(spec.hold) && Vector(fields["across"])=="+00" && width && *width>.1 && *width<=12)
@@ -252,6 +253,7 @@ inline void Definition(Model& model,string_view text,FileData* file=nullptr) {
         auto line=Line(text); line=Trim(line.substr(0,line.find('#')));
         if (line.starts_with("[")) {
             flush();f.clear();section=line;
+            model.tracked|=section=="[[track_pair]]";
             if (file) {
                 file->hooks|=section=="[hooks]";
                 file->seat|=section=="[[seat]]";

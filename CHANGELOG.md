@@ -4,6 +4,15 @@ Public releases from 0.6.0 through 0.9.3.3 need Dirt Town Mod Loader 4.0.1 or la
 The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets only staging3 `6b14b4017d86` (2026-12-17, Steam `27489676`) with Dirt Town Mod Loader 4.0.6.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## 1.4.0.1 (2026-12-28)
+
+- **Dozer tracking.** Fixed two reasons a supported dozer could stay in guidance mode or refuse to start. S&D could lose track of loaded vehicle mods, and on blades made of several plates it could mistake the lowest plate for the centre. This addresses the “Cannot verify the cutting edge centre” error on the Komatsu D575A and similar blades.
+- **More dozers can lift and tilt.** Try the Komatsu D475A and D575A, John Deere 850 P-Tier, Titan SD-575, Cat D11 Mining Dozer and itsfor’s D11 Carrydozer. Start on a flat test pad and check that manual input and float release tracking. The blade fix still needs a driving check.
+- **Check your tracking key.** If **Ctrl+T** also moves a vehicle control, S&D names it. Rebind either control before tracking. S&D also tells you when a vehicle’s own script has stopped. Cat 24M v41 cannot track on the public game. Support for v42 still needs a drive.
+- **Multiplayer tracking (experimental).** As host or guest, press **Ctrl+F6** to open your own S&D points. Select a road or pad, turn off Hold Grade and press **Ctrl+T** in your machine. You can also track Game stakes. The blade can move immediately. Tracking stops when you leave the seat or session.
+- **Your designs stay on your PC.** Guests keep a separate project for each host and map, even when the host plays without S&D. Other players can’t see or track your S&D points. Use Game stakes for a common layout. Live multiplayer testing is still open.
+- **Steam public 27535554 only.** Back up your save and S&D data together and try a copy first. Keep the matching 1.4.0.0 download for staging4 or staging5.
+
 ## 1.4.0.0 (2026-12-28)
 
 - **Match your Steam build.** Use the base files for public Dirt Town 27535554. For staging4 (27634278) or staging5 (27700264), choose the matching branch and build number in the ZIP name. Each has Standalone, Complete and Plugin. The staging plugin requires Mod Loader 4.1.7. Test a copy of your save before switching branches.

@@ -144,6 +144,23 @@ key="wrong"
     assert(keys.size()==1 && keys.at("arm").bindings.at("key")=="J / K");
     assert(keys.at("arm").bindings.at("pad")=="Unbound");
     assert(Overrides("[loader.arm]\nkey='a'\n",m.id,false).size()==1);
+    {   // a vehicle control on the main key of a shortcut
+        Model v; v.id="grader";
+        v.controls.push_back({"frame_bend","Frame articulation","axis",{{"key","\"T / R\""}}});
+        v.controls.push_back({"tilt","","axis",{{"key","[\"Left / Right\", \"Keypad 7 / LMB\"]"}}});
+        auto clash=[&](string_view text,const char* shortcut){return SharedKey(v,Overrides(text,"grader",true),keybind::Alternatives(shortcut));};
+        auto c=clash("","Ctrl+T");
+        assert(c && c->control=="Frame articulation" && c->shortcut=="Ctrl+T");
+        assert(!clash("","Ctrl+G") && !clash("","none") && !clash("","Ctrl+F5"));
+        assert(clash("","Ctrl+G or Alt+R")->shortcut=="Alt+R");
+        assert(clash("","Ctrl+Num7")->control=="tilt" && clash("","Ctrl+Left"));
+        assert(!clash("[mod.grader.frame_bend]\nkey='G / H'\n","Ctrl+T") && clash("[mod.grader.frame_bend]\nkey='G / H'\n","Ctrl+G"));
+        assert(!clash("[mod.grader.frame_bend]\nkey=''\n","Ctrl+T"));
+        assert(clash("[mod.grader.frame_bend]\nkey_alt='B'\n","Ctrl+T") && clash("[mod.grader.frame_bend]\nkey_alt='B'\n","Ctrl+B"));
+        assert(clash("[mod.grader.frame_bend]\nstick='left x'\n","Ctrl+T"));                    // another device leaves the key alone
+        assert(clash("[mod.grader.horn]\nkey='J'\n","Ctrl+J")->control=="horn");
+        assert(!clash("[mod.other.horn]\nkey='J'\n","Ctrl+J"));
+    }
     Pose p;
     string sample=R"([machine 13 delivered_loader]
 seated 1

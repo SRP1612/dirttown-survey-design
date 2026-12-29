@@ -13,6 +13,7 @@ struct ToolAccess {
     bool RequestStakes() const { return kGuestStakeRequests && multiplayer && player > 0 && !followingHost; }
     bool EditPoints(bool independent) const { return independent || EditGameStakes() || RequestStakes(); }
     bool LocalColours() const { return multiplayer && player > 0; }
-    bool StartTracking() const { return !multiplayer && !followingHost; }
+    // Tracking never edits the design. Each player grades with their own seat, a shared view included.
+    bool StartTracking() const { return multiplayer ? player >= 0 : !followingHost; }
     static constexpr const char* hostHint = "Editing needs an active player slot and a local design.";
 };
