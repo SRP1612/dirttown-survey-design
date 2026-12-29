@@ -18,7 +18,7 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 - **Check your tracking key.** If **Ctrl+T** also moves a vehicle control, S&D names it. Rebind either control before tracking. S&D also tells you when a vehicle’s own script has stopped. Cat 24M v41 cannot track on the public game. Support for v42 still needs a drive.
 - **Multiplayer tracking (experimental).** As host or guest, press **Ctrl+F6** to open your own S&D points. Select a road or pad, turn off Hold Grade and press **Ctrl+T** in your machine. You can also track Game stakes. The blade can move immediately. Tracking stops when you leave the seat or session.
 - **Your designs stay on your PC.** Guests keep a separate project for each host and map, even when the host plays without S&D. Other players can’t see or track your S&D points. Use Game stakes for a common layout. Live multiplayer testing is still open.
-- **Steam public 27535554 only.** Back up your save and S&D data together and try a copy first. Keep the matching 1.4.0.0 download for staging4 or staging5.
+- **Match your Steam build.** Use the base files for public 27535554. Under Optional Files choose staging4 for 27634278 or staging5 for 27700264. For staging4, choose Complete or Plugin. Standalone stays at 1.4.0.0 on that branch. Staging5 has all three editions. The staging plugin needs Mod Loader 4.1.7. On staging, watch the stock blade directly. Back up your save and S&D data together and try a copy first.
 
 ## 1.4.0.0 (2026-12-28)
 

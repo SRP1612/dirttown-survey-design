@@ -1,5 +1,16 @@
 # In-game test checklist
 
+## Release 1.4.0.1 check
+
+Compare with 1.4.0.0 on public Dirt Town 0.2.0 (Steam 27535554). Use disposable copies. Record the build, edition, vehicle revision and bindings. Check shared paths on Plugin, Standalone and Complete. Stop on unexpected movement, failed release or a mismatched design.
+
+- [-] MAN-BLADE. Reproduce the D575A Extra Power refusal with a tilted blade. Check arming, centre height and both tips on a flat pad and a bank. Repeat on the Titan at steep tilt and a D6XE U-blade. Verify hand lift, tilt and float each stop control without restarting. waived: Owner accepted the remaining live-test uncertainty for 1.4.0.1 only on 2026-12-28. Offline evidence only for this candidate.
+- [-] MAN-VEHICLE. Reopen a save with several Workshop packs. Confirm D6XE and RMC D11 lift and tilt, stock dozer tracking and manual override. Check the Carrydozer in reverse and a deep cut. Compare the new dozer profiles on a flat pad. waived: Owner accepted the remaining live-test uncertainty for 1.4.0.1 only on 2026-12-28. Offline evidence only for this candidate.
+- [-] MAN-KEY. Check the one-time 24M articulation and D6XE ripper notices. Rebind tracking to an unused key and confirm the vehicle no longer reacts. Check the stopped-script message on v41 and lift, tilt and manual release on v42. waived: Owner accepted the remaining live-test uncertainty for 1.4.0.1 only on 2026-12-28. Offline evidence only for this candidate.
+- [-] MAN-POINTS. Run points.coop as host and guest. Track a private road and pad in each seat. Check the other PC sees neither layout, multiplayer project baking is unavailable and Game stakes stay unchanged. Repeat with a plain host and Auto sync off. waived: Owner accepted the remaining live-test uncertainty for 1.4.0.1 only on 2026-12-28. Offline evidence only for this candidate.
+- [-] MAN-STAKES. Run tracking.coop on a road and pad. Check only the local seat moves, unrelated edits leave tracking on and a target edit, Hold Grade, seat change or disconnect releases it. Repeat with a plain host. waived: Owner accepted the remaining live-test uncertainty for 1.4.0.1 only on 2026-12-28. Offline evidence only for this candidate.
+- [-] MAN-SAVES. Check a host Save As, guest rejoin and switching hosts on the same map. Confirm each player recovers their own layout, other projects stay private and the original save and solo projects remain unchanged. waived: Owner accepted the remaining live-test uncertainty for 1.4.0.1 only on 2026-12-28. Offline evidence only for this candidate.
+
 ## Release 1.4.0.0 check
 
 Express carries the open 1.3.1.0 freeze cases below forward. Gameplay is outside the Express gate. Leave each case open until verified on the named build.

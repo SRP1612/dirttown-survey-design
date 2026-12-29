@@ -65,6 +65,34 @@ what = "Review the GitHub draft against CHANGELOG and all five ZIP names before 
 # where it was ticked. Re-capturing it (and committing) or ticking it clears the flag.
 # ---------------------------------------------------------------------------------------------------------------
 [[image]]
+file  = "docs/images/walk_minimap.jpg"
+shows = ["minimap", "survey slip", "cut", "vehicle markers"]
+build = "8bc760ee0dcf"
+size  = "2048x1152"
+used  = "Nexus gallery, walking the route"
+
+[[image]]
+file  = "docs/images/choose_machine.jpg"
+shows = ["choose machine", "Alt+V", "switch machines"]
+build = "8bc760ee0dcf"
+size  = "1088x612"
+used  = "Nexus gallery, solo vehicle switching"
+
+[[image]]
+file  = "docs/images/satellite_crossing.jpg"
+shows = ["satellite", "contours", "machine markers"]
+build = "8bc760ee0dcf"
+size  = "1728x972"
+used  = "Nexus highlights and gallery, gravel approach"
+
+[[image]]
+file  = "docs/images/river_fill.jpg"
+shows = ["survey slip", "minimap", "world overlay", "fill"]
+build = "8bc760ee0dcf"
+size  = "1920x1080"
+used  = "Nexus gallery, fill at the river"
+
+[[image]]
 file  = "docs/images/site_pads.jpg"
 shows = ["S&D points", "pad", "freeform"]
 build = "8bc760ee0dcf"

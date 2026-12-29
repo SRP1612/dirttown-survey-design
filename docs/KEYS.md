@@ -10,13 +10,13 @@ By default, **Ctrl+End** shows your current bindings and **Ctrl+M** opens the ma
 
 To rebind a shortcut, open **Map > Keys F1 > Controls & bindings**. Choose the keyboard, mouse or joystick cell for an action, press and release the shortcut, then choose **Save**. **Esc** stops listening. The editor captures normal game input until you release the shortcut. Use **Pick from list** to avoid pressing a key. Use **Default** or **Clear** and save to reset or disable that action. The map always needs a shortcut. [Changing keys and using multiple shortcuts](GUIDE.md#change-keys)
 
-**Joystick or controller (experimental).** In **Controls & bindings**, select **follow curves** for contour tracking, choose **Joystick / controller**, press and release a spare button, then **Save**. Repeat for **nearest stake** to select a nearby point from the cab. Your keyboard shortcuts still work. Dirt Town can also react to the button, so use one that is free in the game. [Supported inputs and setup](GUIDE.md#joysticks-and-controllers)
+**Joystick or controller (experimental).** In **Controls & bindings**, select **follow curves** for contour tracking, choose **Joystick / controller**, press and release a spare button, then **Save**. Repeat for **nearest stake** to select a nearby point from the cab. Your keyboard shortcuts still work. Dirt Town can also react to the button, so use one that is free in the game. **Clear** beside a button in the list removes it at once. Shortcuts used by two S&D actions are red. [Find duplicates](GUIDE.md#duplicate-shortcuts). [Supported inputs and setup](GUIDE.md#joysticks-and-controllers)
 
 **[Machine Inspector](GUIDE.md#machine-inspector) (experimental, solo only).** Press **Alt+I** while seated. Choose **Observe**, sample with **F8**, then press **Alt+I** to review and export before closing.
 
 **[Switch machines in solo play](GUIDE.md#switch-machines-in-solo-play) (experimental).** Park, stow Grade Sticks and close panels. **Alt+V** opens the list. Switching ends S&D tracking. Distant switches can snap the chase camera to the new machine.
 
-Open **Map > Settings > Controls & bindings** for **Common & assigned**. Search all commands by action, shortcut or device, or choose **All actions**. Select the keyboard, mouse or joystick cell, press and release the input, then save. Other columns stay assigned. **Ctrl+Alt+PageDown** and **Ctrl+Alt+PageUp** page through Ctrl+End. With the main map closed, **Ctrl+=** and **Ctrl+-** zoom the visible minimap.
+Open **Map > Settings > Controls & bindings** for **Common & assigned**. Search by action, shortcut or device, or choose **All actions**. Rarely used actions appear only if you already assigned them. Select the keyboard, mouse or joystick cell, press and release the input, then save. Other columns stay assigned. **Ctrl+Alt+PageDown** and **Ctrl+Alt+PageUp** page through Ctrl+End. With the main map closed, **Ctrl+=** and **Ctrl+-** zoom the visible minimap.
 
 ## Radial quick start
 

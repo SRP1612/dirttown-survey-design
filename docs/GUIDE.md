@@ -1909,6 +1909,8 @@ After a switch, the chase camera reaches a nearby machine in about 0.3 seconds a
 
 [![627F on R01, Rough. LIFT controls bowl height only. Moving the bowl by hand changes LIFT to OFF.](media/scraper-lift.jpg)](media/scraper-lift.mp4)
 
+**Check for a shared key.** On the 24M, pressing **Ctrl+T** can also bend the frame. If S&D names a conflicting control, change it in Dirt Town or rebind tracking under **Map > Keys F1 > Controls & bindings**. If a vehicle’s script has stopped, check the game log. The 24M v41 script cannot run on this public build.
+
 **Two sticks on the 24M.** With tracking off, open **Ctrl+F5**. Check for a shared input before driving. For combined blade control, use left Y for travel, left X for steering, right Y for moldboard height and right X for cross slope. Clear the separate left and right moldboard lifts from both stick slots. An inverted axis still counts as the same input. Reopen the panel after saving the game bindings.
 
 **First pass.** Select an S&D point on a wide, flat pad, turn game Hold Grade off and position the entire cutting edge over the pad. Raise the blade first if there is anything under it. Park, close the panel and press **Ctrl+T**. The blade moves to grade from any height as soon as you arm it. Moving the blade height or tilt by hand, or the bowl height on a scraper, releases tracking. The controls you keep do not. If the cut is too deep, tracking stays on and the slip suggests a shallower pass. If a parked grader stays high, S&D tries easing the blade up slightly. Watch the front wheels and release tracking if they start to lift. Drive ahead and the cut resumes.

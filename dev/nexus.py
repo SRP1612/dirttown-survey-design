@@ -103,8 +103,22 @@ def normalize(bb: str) -> str:
     return "\n".join(line.rstrip() for line in bb.strip().split("\n")) + "\n"
 
 
+def curated_changelog(version: str) -> str | None:
+    """Render the optional, version-specific Nexus summary."""
+    policy.parts(version)
+    curated = REPO / "dev" / "nexus" / f"changelog-{version}.txt"
+    if curated.is_file():
+        rendered = render(curated.read_text(encoding="utf-8"), values(version)).strip()
+        if not rendered:
+            raise NexusError(f"{curated.relative_to(REPO)} is empty")
+        return plain_notes(rendered)
+    return None
+
+
 def changelog_text(version: str) -> str:
-    """All stable changes since the last Nexus main file, as plain bullets."""
+    """Use the reviewed summary or roll up stable releases since last_release."""
+    if summary := curated_changelog(version):
+        return summary
     text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
     try:
         body = policy.notes(text, version, load_cfg()["last_release"], policy.tags())
@@ -321,7 +335,7 @@ def cmd_check(cfg: dict, version: str) -> list[str]:
     for word in cfg.get("stale_words", []):
         if word.lower() in desc.lower():
             problems.append(f"page text still says '{word}' (listed as out of date in dev/nexus.toml stale_words)")
-    for tag in ("b", "i", "u", "url", "size", "list", "color", "quote", "spoiler", "code"):
+    for tag in ("b", "i", "u", "url", "size", "list", "color", "quote", "spoiler", "youtube", "code"):
         opened = len(re.findall(rf"\[{tag}(=[^\]]*)?\]", desc, re.I))
         closed = len(re.findall(rf"\[/{tag}\]", desc, re.I))
         if opened != closed:

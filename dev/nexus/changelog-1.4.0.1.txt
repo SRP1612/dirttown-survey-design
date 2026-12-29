@@ -1,0 +1,6 @@
+- Fixed two tracking problems that could stop a dozer from starting a pass. S&D now remembers loaded vehicle mods and finds the centre of multi-plate blades like the Komatsu D575A.
+- More dozers support lift and tilt, including the D475A, D575A, John Deere 850 P-Tier, Titan SD-575, D11 Mining Dozer and D11 Carrydozer.
+- S&D warns when Ctrl+T conflicts with a vehicle control or a vehicle script has stopped. The Cat 24M v41 cannot track on public.
+- Experimental multiplayer tracking lets hosts and guests follow their own roads and pads. Projects stay local to each host and map. Use Game stakes for a shared layout.
+- Choose S&D points with Ctrl+F6 and turn off Hold Grade before pressing Ctrl+T. The blade can move immediately.
+- Match Dirt Town {{game_version}} to your Steam build. Use public 27535554, staging5 27700264 or staging4 27634278. On staging4 only Complete and Plugin have this hotfix.

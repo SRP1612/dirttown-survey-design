@@ -1,0 +1,37 @@
+thumbnail = 1
+
+[[image]]
+file = "walk_grade.jpg"
+caption = "Walk the route before the first cut. Move dirt from the red strip on the left to the blue strip on the right."
+
+[[image]]
+file = "road_loop.jpg"
+caption = "Design curved, banked roads around a yard on the interactive contour map."
+
+[[image]]
+file = "yard_loop.jpg"
+caption = "Shape freeform pads and raise or lower interior points without changing the boundary."
+
+[[image]]
+file = "site_balance.jpg"
+caption = "Check cut and fill across the site. Move dirt from red areas to nearby blue areas."
+
+[[image]]
+file = "earthwork_project.jpg"
+caption = "Track earthwork volumes and see how much of each road and pad is already on grade."
+
+[[image]]
+file = "turn_guide.jpg"
+caption = "Check the trailer’s path inside a tight bend. Allow extra room in this experimental preview."
+
+[[image]]
+file = "wheel_select.jpg"
+caption = "Hold R on foot to move a point, change the bend radius or adjust the bank."
+
+[[image]]
+file = "bake_after.jpg"
+caption = "Bake an S&D road into standard wooden stakes for Dirt Town’s Hold Grade or multiplayer."
+
+[[image]]
+file = "grade_pass.jpg"
+caption = "Follow the cut and fill colours as you grade. Check the survey slip before the next pass."
