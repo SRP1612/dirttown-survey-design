@@ -13,6 +13,8 @@
 
 ## Released in 1.4.0.1 on 28 December 2026
 
+[Nexus downloads](https://www.nexusmods.com/dirttown/mods/397?tab=files) cover Steam public and staging5 in all three editions. For staging4 choose Complete or Plugin. Standalone remains at 1.4.0.0 on that branch. Check the [build numbers](releases/1.4.0.1-staging.md) before installing.
+
 The [GitHub hotfix](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.4.0.1) for Steam public 27535554 updates segmented dozer blade tracking, vehicle detection and tracking-key warnings. Hosts and guests can track Game stakes and their own S&D roads and pads. Guest projects stay local for each host and map. The [live driving and multiplayer checks](TESTING.md#release-1401-check) remain open. Automatic sharing of S&D points and guest baking from these projects are reserved for beta testing.
 
 ## Released in 1.4.0.0 on 28 December 2026

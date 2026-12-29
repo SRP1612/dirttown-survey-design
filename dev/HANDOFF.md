@@ -2,7 +2,7 @@
 
 ## 1.4.0.1 tracking hotfix
 
-[GitHub release](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.4.0.1) and [player guide](https://srp1612.github.io/dirttown-survey-design/GUIDE.html) published for Steam public 27535554. The annotated tag and site point to `edde000`. The full gate and pre-push check passed. All five GitHub downloads matched the [reviewed SHA-256 values](signoff/1.4.0.1.md). Verified the live page, guide and English PDF. Nexus and the staging downloads remain at 1.4.0.0.
+[GitHub release](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.4.0.1) and [player guide](https://srp1612.github.io/dirttown-survey-design/GUIDE.html) published for Steam public 27535554. The annotated tag and site point to `edde000`. The full gate and pre-push check passed. All five GitHub downloads matched the [reviewed SHA-256 values](signoff/1.4.0.1.md). Verified the live page, guide and English PDF. The [Nexus hotfix](https://www.nexusmods.com/dirttown/mods/397?tab=files) is live for all three builds. All ten files cleared Nexus scans. See the [edition list, staging hashes and verification](releases/1.4.0.1-staging.md). Keep staging4 Standalone at 1.4.0.0 pending a separate rebuild and review. The published website still lists the previous Nexus version.
 
 Host and guest can track Game stakes and their own privately saved S&D roads and pads. Shared S&D designs and guest baking of those designs remain a separate beta experiment. Keep the [six live checks](TESTING.md#release-1401-check) open. The owner waived them for this release only. Test a tilted D575A on a disposable pad and check release before travel. Use two PCs for seat control, save isolation and rejoining.
 
