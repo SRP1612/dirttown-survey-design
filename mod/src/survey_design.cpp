@@ -33,6 +33,7 @@
 #include "vehicle_presets.h"
 #include "machine_inspector.h"
 #include "world_mesh.h"
+#include "pad_outline.h"
 #ifdef SURVEY_DEPTH_PROBE
 #include "depth_probe.h"
 #endif
@@ -8212,6 +8213,74 @@ static void DrawRoughTag(ImDrawList* dl, const View& v, const std::vector<stake:
     paper::Font font(word.font, paper::kSmall);
     LabelAt(dl, at, best->x, best->y + yOff + 1, best->z, at, mapview::kRoughWorldInk, word.text, wlbl::Stage);
 }
+// The pad S&D tracking is armed on, by element rather than index: the design can be rebuilt meanwhile.
+static bool TrackedPad(const stake::Feature& ft) {
+    const auto s = contour::active.load();
+    if (!ft.pad || !g_follow || !s || s->stopped != contour::Stop::None || !s->run || !s->run->directPad) return false;
+    const auto& top = s->run->directPad->top;
+    return top.area == ft.area && top.elementId == ft.elementId;
+}
+// A pad's outline. Yellow casing: the selected pad, as its crosshair. White ticks on the inside: the tracked pad.
+// Behind ground and machines it hides like the rest of the overlay. Ground left to cut no longer buries it.
+static constexpr ImU32 kPadSelected = IM_COL32(255, 244, 114, 255), kPadTracked = IM_COL32(250, 250, 250, 255);
+static void DrawPadOutline(ImDrawList* dl, const View& v, uintptr_t site, const stake::Feature& ft,
+                           const std::vector<padtrim::Edge>& legs, bool selected, bool dim, ImU32 col, ImU32 edge, double yOff) {
+    using padline::Point;
+    const float k = paper::S();
+    static cutfill::GroundCache ground; static uintptr_t groundSite = 0;
+    if (site != groundSite) { ground.Clear(); groundSite = site; }
+    const uint64_t now = GetTickCount64();
+    static std::vector<padline::Segment> line, ticks;       // render thread only; kept to reuse their storage
+    line.clear(); ticks.clear();
+    const bool depth = g_worldDepthBuild != nullptr, tracked = TrackedPad(ft);
+    const Point eye{v.e[0], v.e[1], v.e[2]};
+    auto at = [&](int i) { const auto& q = ft.pts[i]; return Point{q.x, q.y + yOff, q.z}; };
+    auto height = [&](double x, double z) {
+        return ground.At(x, z, now, [site](float gx, float gz, float* y) { return DtGround(site, gx, gz, y); });
+    };
+    // Ground may lift a piece as far as eye level or so: keep it unless both heights are off the same side.
+    auto visible = [&](const Point& a, const Point& b) {
+        bool ahead = false, left = true, right = true;
+        for (const Point& p : {a, b}) for (const double y : {p.y, std::max(p.y, eye.y)}) {
+            double c[3];
+            ahead |= v.Cam(p.x, y, p.z, c);
+            const double side = c[2] * v.t * v.aspect;
+            left &= c[0] < -side - 2; right &= c[0] > side + 2;
+        }
+        return ahead && !left && !right;
+    };
+    for (const auto& leg : legs) {
+        const Point a = at(leg.first), b = at(leg.second);
+        if (depth) padline::Drape(a, b, eye, visible, height, [&](const Point& p, const Point& q) { line.push_back({p, q}); });
+        else line.push_back({a, b});                        // see-through shows the true design line, even below ground
+        const int c = tracked ? padline::Facing(ft.tri, leg.first, leg.second) : -1;
+        if (c >= 0) padline::Ticks(a, b, at(c), eye, [&](Point p, Point q) {
+            if (depth) {
+                if (!visible(p, q)) return;
+                p.y = cutfill::Drape(p.y, height(p.x, p.z)); q.y = cutfill::Drape(q.y, height(q.x, q.z));
+            }
+            ticks.push_back({p, q});
+        });
+    }
+    // One layer at a time, so a piece's dark edge never covers its neighbour's colour.
+    auto layer = [&](const std::vector<padline::Segment>& what, ImU32 c, float w) {
+        for (const auto& s : what) Line3(dl, v, {s.a.x, s.a.z, s.a.y}, s.a.y, {s.b.x, s.b.z, s.b.y}, s.b.y, c, w * k);
+    };
+    layer(ticks, IM_COL32(0, 0, 0, 170), 5);
+    if (selected) {
+        layer(line, IM_COL32(12, 16, 19, 240), 8.5f);
+        layer(line, kPadSelected, 6.5f);
+        layer(line, edge | IM_COL32_A_MASK, 4);
+        layer(line, col, 2.5f);
+    } else if (dim && !tracked) {
+        layer(line, paper::Col(edge, 0.7f), 4.5f);
+        layer(line, paper::Col(col, 0.95f), 2.5f);
+    } else {
+        layer(line, edge, 5);
+        layer(line, col, 2.5f);
+    }
+    layer(ticks, kPadTracked, 2.5f);
+}
 static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t selected, double yOff) {
     using namespace paper;
     const float k = S();
@@ -8273,7 +8342,8 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
         else for (size_t i = 0; i < nLegs; i++) legE.push_back({int(i), int((i + 1) % rn)});
         const size_t legs = legE.size();
         // the design line, then a label for each leg: length and slope (rise over run, + uphill in stick order)
-        for (size_t i = 0; i < legs; i++) {
+        if (ft.pad) DrawPadOutline(dl, v, site, ft, legE, fidx == selF, other, col, edge, yOff);
+        else for (size_t i = 0; i < legs; i++) {
             const auto& a = ft.pts[legE[i].first]; const auto& b = ft.pts[legE[i].second];
             if (other) { Line3(dl, v, a, a.y + yOff, b, b.y + yOff, Col(edge, 0.5f), 3 * k); Line3(dl, v, a, a.y + yOff, b, b.y + yOff, Col(col, 0.55f), 1.5f * k); continue; }
             Line3(dl, v, a, a.y + yOff, b, b.y + yOff, edge, 5 * k);

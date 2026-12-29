@@ -621,13 +621,13 @@ tests = ["mod/tests/slip_volumes_integration.cpp","mod/tests/minimap_test.cpp","
 [[case]]
 id = "display.world"
 title = "World overlay and depth"
-example = "Show two colours behind a parked machine. Toggle a legend swatch, change depth mode, cycle detail through Focus and restore."
-expect = "The swatch affects its own colour. On supported builds depth hides occluded lines. In Focus the selected crosshair and ID remain visible through the machine until the element or overlay is hidden. Focus dims unrelated elements."
-ui = "Pair depth and see-through views from the same camera with the selected label visible. In zh-CN and en, compare the same view. Compare Survey and the bottom toolbar with depth and see-through active in turn."
+example = "Show two colours behind a parked machine. Toggle a legend swatch, change depth mode, cycle detail through Focus and restore. Repeat with two S&D pads partly below ground: select each in turn, then track one."
+expect = "The swatch affects its own colour. On supported builds depth hides occluded lines. In Focus the selected crosshair and ID remain visible through the machine until the element or overlay is hidden. Focus dims unrelated elements. With depth on, a pad outline stays on top of ground left to cut and hides behind machines and hills. The selected pad has a yellow border. The tracked pad has white marks inside its edge."
+ui = "Pair depth and see-through views from the same camera with the selected label visible. In zh-CN and en, compare the same view. Compare Survey and the bottom toolbar with depth and see-through active in turn. Show a selected, a tracked and an unselected pad outline over cut and fill."
 guide = "World overlay"
 events = ["World","ToggleWorld","ToggleWorldDepth","CycleWorldDetail"]
 settings = ["show in world","world depth","world detail"]
-tests = ["mod/tests/world_mesh_test.cpp","mod/tests/world_depth_test.cpp","mod/tests/slip_volumes_integration.cpp"]
+tests = ["mod/tests/world_mesh_test.cpp","mod/tests/world_depth_test.cpp","mod/tests/pad_outline_test.cpp","mod/tests/slip_volumes_integration.cpp"]
 
 [[case]]
 id = "display.roads"

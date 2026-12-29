@@ -4,6 +4,10 @@
 
 - **DT-0499 / DT-0500 / DT-0501.** Check the first and second delivery of a reviewed grader and scraper. With full coverage and a matching profile, there should be no request to add the machine. Inspect and separate shared stick inputs, then verify parked manual release before travel. Check the native servo digging bucket in guidance and recheck after a mount swap. Check the calibrated PC7000 limiter separately. See [machine.tracking](CHECKLIST.md#arm-and-release-tracking).
 
+## World overlay
+
+- **DT-0521.** Pad outlines in the world. Stand by an S&D pad with ground left to cut and check its outline lies on the ground, then hides behind a machine and a hill. Switch to see-through and compare. Select another pad for the yellow border and track one for the white inner marks. Hide it with its swatch. Watch for flicker while driving. See [display.world](CHECKLIST.md#world-overlay-and-depth).
+
 ## Vehicle list and map markers
 
 - **DT-0330** Compare [Layers > Vehicles](CHECKLIST.md#read-a-swept-path-from-a-scanned-vehicle-prototype) as host and guest with one shared mod and a different enabled mod on each PC. Each list should match that player's setup. Remove one mod, restart and rescan. Only that player's list should change.

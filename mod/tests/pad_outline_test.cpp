@@ -1,0 +1,70 @@
+#include "../src/pad_outline.h"
+#include <cstdio>
+#include <cstdlib>
+using namespace padline;
+#define CHECK(x) do { if (!(x)) { printf("FAIL %d: %s\n", __LINE__, #x); return 1; } } while (0)
+
+int main() {
+    const Point eye{0, 12, 0};
+    int reads = 0;
+    std::vector<Segment> out;
+    auto all = [](const Point&, const Point&) { return true; };
+    auto emit = [&](const Point& a, const Point& b) { out.push_back({a, b}); };
+    auto run = [&](Point a, Point b, auto visible, auto height) {
+        out.clear(); reads = 0;
+        Drape(a, b, eye, visible, [&](double x, double z) { ++reads; return height(x, z); }, emit);
+    };
+    auto joined = [&](Point a, Point b) {
+        if (out.empty() || out.front().a.x != a.x || std::fabs(out.back().b.x - b.x) > 1e-9) return false;
+        for (size_t i = 1; i < out.size(); ++i)
+            if (std::fabs(out[i].a.x - out[i-1].b.x) > 1e-9 || std::fabs(out[i].a.y - out[i-1].b.y) > 1e-9) return false;
+        return true;
+    };
+    // A mound between two low corners buries a straight edge. The line goes over it and returns to design height.
+    const Point a{-20, 10, 5}, b{20, 10, 5};
+    auto mound = [](double x, double) { return 9 + 4 * std::exp(-x * x / 20); };
+    run(a, b, all, mound);
+    CHECK(joined(a, b));
+    double top = 0;
+    for (const auto& s : out) {
+        CHECK(s.a.y >= 10 && s.a.y >= mound(s.a.x, 0) + cutfill::kDrapeLift - 1e-9);
+        CHECK(std::hypot(s.b.x - s.a.x, s.b.z - s.a.z) <= 1 + 1e-9);
+        top = std::max(top, s.a.y);
+    }
+    CHECK(top > 12.9 && out.front().a.y == 10);
+    // Fill and unknown ground leave the design height alone.
+    run(a, b, all, [](double, double) { return 5.; });
+    for (const auto& s : out) CHECK(s.a.y == 10 && s.b.y == 10);
+    run(a, b, all, [](double, double) { return NAN; });
+    for (const auto& s : out) CHECK(s.a.y == 10 && s.b.y == 10);
+    // Off screen: no ground reads. Far away: one straight segment, no reads.
+    run(a, b, [](const Point&, const Point&) { return false; }, mound);
+    CHECK(out.empty() && !reads);
+    run({-200, 10, 400}, {200, 10, 400}, all, mound);
+    CHECK(out.size() == 1 && !reads);
+    // Detail falls with distance, with no gap where it changes or where draping stops.
+    run({0, 10, 5}, {1000, 10, 5}, all, [](double, double) { return 5.; });
+    CHECK(joined({0, 10, 5}, {1000, 10, 5}) && reads < 150 && std::fabs(out.back().b.x - out.back().a.x) > 700);
+    run({0, 10, 0}, {1e9, 10, 0}, all, mound);
+    CHECK(out.size() < 10000);
+    run({0, 10, 0}, {NAN, 10, 0}, all, mound);
+    CHECK(out.empty());
+
+    // Ticks point into the pad on either winding, on its surface, and only near the eye.
+    for (const double side : {1., -1.}) {
+        out.clear();
+        Ticks({-10, 10, 0}, {10, 10, 0}, {0, 12, side * 20}, eye, emit);
+        CHECK(out.size() == 10);
+        for (const auto& s : out) {
+            CHECK(s.a.z == 0 && std::fabs(s.b.z - side * kTickLength) < 1e-9);
+            CHECK(std::fabs(s.b.y - (10 + 0.1 * kTickLength)) < 1e-9);
+        }
+    }
+    out.clear();
+    Ticks({-10, 10, 500}, {10, 10, 500}, {0, 10, 520}, eye, emit);
+    Ticks({-10, 10, 0}, {10, 10, 0}, {0, 10, 0}, eye, emit);     // flat triangle
+    CHECK(out.empty());
+    const std::vector<std::array<int, 3>> tri{{0, 1, 2}, {0, 2, 3}};
+    CHECK(Facing(tri, 1, 0) == 2 && Facing(tri, 3, 0) == 2 && Facing(tri, 1, 3) == -1);
+    puts("pad_outline: ok");
+}

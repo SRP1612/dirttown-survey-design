@@ -648,6 +648,9 @@ A yellow crosshair and point ID mark your selection through terrain, trees and m
 #### What you see
 
 - **Lines at design height:** closed outlines for pads, and segments in stick order for roads, plus **cyan** vertical transition curves at smoothed grade breaks.
+- **The selected pad** has a yellow border around its coloured outline. Other visible pads keep a plain outline in their own colour.
+- **The pad you are tracking** has short white marks along the inside of its edge.
+- **Pad outlines over ground left to cut:** in depth view the outline lies on the ground, so dirt no longer buries it. Over fill it stays at design height. See-through always shows the design height. Beyond 250 m the outline is straight and ground can hide it.
 - **A post** from the ground to each stick, with the stick's tag and height. When a stake's base or mark is underground (a cut stake), the first-person targeting ring and selection circle stay visible above ground.
 - **CUT**, **FILL** or **ON GRADE** at the post.
 - **Leg length and slope** between sticks. `+` means it climbs in stick order. A leg steeper than `grade ok percent`
@@ -675,7 +678,7 @@ Press **Ctrl+F2** or click **Detail** on the map to cycle through the views in o
 
 Turn on **World** and cycle past **Lines only** to follow a bend in **Alignment only**. The yellow line follows the fitted curve. Press **Ctrl+F2** again for **Road only** to see where to cut or fill across the road. Both views hide the straight coloured lines between stakes, posts, rings, labels, pads and the cyan pass grid. The next press returns to **Focus**.
 
-In **Focus**, the rest of the design appears as faint lines. Press **Num1** to move to the next element or colour. Clear the selection with **Num-** to dim the entire design.
+In **Focus**, other roads appear as faint lines and other pads as plain outlines. Press **Num1** to move to the next element or colour. Clear the selection with **Num-** to dim the entire design.
 
 Compare the same stretch of road in **S&D points**. Watch the labels over the ruts and the line crossing the road ahead.
 
