@@ -615,6 +615,9 @@ struct MapEvent {
     bool guestBake = false;
     int guestColour = -1;
     bool roadStagePreview = false;
+    double endExtension = 0;
+    bool longerEnds = false, canAdjustEnds = false, recheckStakes = false;
+    std::vector<size_t> extendedRows; // point indices in the proposed game pad
     bool rough = false; // road stage edit or the reviewed bake stage
     bool autoDivide = false;
     std::vector<bake_sections::Part> parts; // confirmed in this exact order, one pad per colour
@@ -1035,9 +1038,10 @@ struct MapState {
     bool bakeHelp = false;                               // Pads: the How baking works steps are open
     double bakeArmAt = 0;                                // Confirm bake waits this long after Switch to Edit
     std::vector<stake::P> bakeFault;
+    bool bakeSpacingPairs = false;
     std::string bakeError;
     size_t bakeNameBytes = 0;
-    void ClearBakeFault() { bakeFault.clear(); bakeError.clear(); bakeNameBytes = 0; }
+    void ClearBakeFault() { bakeFault.clear(); bakeSpacingPairs=false; bakeError.clear(); bakeNameBytes = 0; }
     void PreviewBake(MapEvent copy) {
         ClearBakeFault();
         fitBake = true;
@@ -4079,6 +4083,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "more clear all", "none", "Clear all (confirm twice)", false, KeyMousePreset::Any, false, "##m_more"},
     {"BAKE", "bake help", "none", "Bake help", false, KeyMousePreset::Any, false, "##pads"},
     {"", "bake show fault", "none", "Bake show fault", false, KeyMousePreset::Any, false, ""},
+    {"", "bake adjust ends", "none", "Bake adjust ends", false, KeyMousePreset::Any, false, ""},
     {"", "bake dismiss fault", "none", "Bake dismiss fault", false, KeyMousePreset::Any, false, ""},
     {"", "bake switch edit", "none", "Bake switch edit", false, KeyMousePreset::Any, false, ""},
     {"", "bake confirm colour", "none", "Bake confirm colour at pointer", false, KeyMousePreset::Any, false, ""},
@@ -5978,7 +5983,7 @@ inline void DrawStakeConvert(MapState& st, const MapInput& in, float full) {
             st.convertConfirmUntil = now + 30;
         }
     }
-    if (st.convertPreview.empty()) Tip("Plant the chosen S&D elements as game stakes. Chosen colours are replaced and other colours stay. One Undo takes it back. Joins, widths, crowns, crossfall and ramps stay in S&D.");
+    if (st.convertPreview.empty()) Tip("Plant the chosen S&D elements as game stakes. Chosen colours are replaced and other colours stay. One Undo takes it back. Joins, widths, crowns, crossfall and ramps stay in S&D. Dirt Town needs game stakes at least 0.5 m (1.64 ft) apart, even in different colours.");
     ImGui::EndDisabled();
     if (st.convertConfirmUntil) {
         std::string replaced;
@@ -7135,7 +7140,7 @@ inline void BakeToolsMenu(MapState& st, const MapInput& in, const std::vector<St
     ImGui::Dummy(ImVec2(width,0));
     if (l10n::language) ImGui::TextUnformatted(l10n::Display("Grade with Dirt Town").get());
     else Sub("Grade with Dirt Town");
-    PanelNote("Bake a road or pad for Dirt Town's Hold Grade. Check the preview for which game colours it will use.",width);
+    PanelNote("Bake a road or pad for Dirt Town's Hold Grade. Check the preview for which game colours it will use. Dirt Town needs game stakes at least 0.5 m (1.64 ft) apart, even in different colours.",width);
     if (commands::Hit("bake help", MapButton("How baking works##bakeHelp",ImVec2(width,0),st.bakeHelp,kCaps,std::floor(25*S())))) {
         st.bakeHelp = !st.bakeHelp || ImGui::IsWindowAppearing();
         if (st.bakeHelp) commands::Keep();
@@ -8171,7 +8176,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         if (st.addColour == kAddNone) st.addColour = kAddSel;
                     }
                 }
-                Tip(in.independent ? "Place between points to split a road leg. Place beyond an end to extend an open road. Shift+click another group's point to copy its position and height." : "Left-click on open ground to place a stick of the chosen colour. Right-click or Ctrl+D exits Place stick back to Edit.");
+                Tip(in.independent ? "Place between points to split a road leg. Place beyond an end to extend an open road. Shift+click another group's point to copy its position and height." : "Left-click on open ground to place a stick of the chosen colour. Right-click or Ctrl+D exits Place stick back to Edit. Dirt Town needs game stakes at least 0.5 m (1.64 ft) apart, even in different colours.");
                 char lab[64];
                 if (st.addColour == kAddNone) snprintf(lab, sizeof lab, "Add to: none  v##add");
                 else if (st.addColour < 0) snprintf(lab, sizeof lab, "Add to: as selected  v##add");
@@ -8255,7 +8260,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         if (in.independent) Tip(l10n::RoadNewProjectTip);
                         else DrawTip(l10n::RoadNewStakesTip, undo);
                         if (commands::Hit("draw new pad", LocalTool("New pad##pen2", l10n::PadNew, pen.kind == 2, full, &used))) { PenStart(st, 2); ImGui::CloseCurrentPopup(); }
-                        DrawTip(l10n::PadNewTip, undo);
+                        DrawTip(in.independent ? l10n::PadNewTip : l10n::PadNewStakesTip, undo);
                         EndToolMenu();
                     }
                 }
@@ -8392,7 +8397,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             ImGui::CloseCurrentPopup();
                         }
                         ImGui::EndDisabled();
-                        Tip(block ? block : "Preview this road as a game pad. Nothing is planted until you confirm.");
+                        Tip(block ? block : "Preview this road as a game pad. Nothing is planted until you confirm. Dirt Town needs game stakes at least 0.5 m (1.64 ft) apart, even in different colours.");
                         ForkTools(st,in,selFeature,selPoint,full,used);
                         ImGui::Separator();
                         used = 0;
@@ -9225,6 +9230,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         if (!st.bakeError.empty() && !st.focus) {
             const auto error = l10n::bake_text::Preview(st.bakeError, fLabel, st.bakeNameBytes);
             PanelNote(error.text.c_str(),ImGui::GetContentRegionAvail().x,kRed,error.font,true);
+            if (st.bakeSpacingPairs && st.bakeFault.size()>2)
+                l10n::ShowLine(l10n::UiBakeConflicts,{std::to_string(st.bakeFault.size()/2)},true);
             if (!st.bakeFault.empty()) {
                 if (commands::Hit("bake show fault", CaptionButton("Show on map##bakeFault",ImVec2(0,0),false))) {
                     st.RememberView();
@@ -9268,6 +9275,18 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
                 if (copy.kind==MapEvent::PreviewGameBake && copy.elementId && !copy.nativeBake && copy.roadStagePreview)
                     ImGui::TextUnformatted(l10n::Display(copy.rough?"Rough road • two-edge pads":"Finished road").get());
+                if (copy.endExtension>0) {
+                    l10n::ShowLine(l10n::UiBakeEnds,{PreviewDistance(copy.endExtension)},true);
+                    if (in.independent && copy.canAdjustEnds && commands::Hit("bake adjust ends",
+                        CaptionButton(copy.longerEnds ? "Shorter overlap" : "Longer overlap",ImVec2(0,0),false))) {
+                        MapEvent e{MapEvent::PreviewGameBake};
+                        e.elementId=copy.elementId; e.roadSection=copy.roadSection; e.refs=copy.refs;
+                        e.autoDivide=copy.autoDivide;
+                        e.longerEnds=!copy.longerEnds;
+                        st.events.push_back(std::move(e));
+                        st.bakeArmAt=ImGui::GetTime()+.6;
+                    }
+                }
                 if (!copy.warning.empty()) {
                     const auto advice = l10n::bake_text::Preview(copy.warning, fLabel);
                     PanelNote(advice.text.c_str(),ImGui::GetContentRegionAvail().x,kInk,advice.font,true);
@@ -10590,6 +10609,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 dl->AddCircleFilled(point(i),4*k,kInk);
                 dl->AddCircleFilled(point(i),2*k,colour);
             }
+            for (size_t i:preview.extendedRows) if (i<preview.pts.size())
+                dl->AddCircle(point(i),8*k,kInk,20,Px(2));
             size_t start=0;
             for (const auto& pad : preview.parts) {
                 const auto p=point(start);
@@ -10598,10 +10619,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
         }
         if (!st.focus && !st.bakeFault.empty()) {
-            ImVec2 last=P(st.bakeFault.back().x,st.bakeFault.back().z);
-            for (auto& q : st.bakeFault) {
+            for (size_t i=0;i<st.bakeFault.size();++i) {
+                const auto& q=st.bakeFault[i];
                 ImVec2 p=P(q.x,q.z);
-                dl->AddLine(last,p,kRed,Px(4)); dl->AddCircle(p,10*k,kRed,20,Px(2)); last=p;
+                if (!st.bakeSpacingPairs || i%2) {
+                    const auto& prev=st.bakeFault[i ? i-1 : st.bakeFault.size()-1];
+                    dl->AddLine(P(prev.x,prev.z),p,kRed,Px(4));
+                }
+                dl->AddCircle(p,10*k,kRed,20,Px(2));
             }
         }
         // Input above can change multi in this frame. Share its current membership
@@ -12126,7 +12151,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             if (commands::Hit("properties north", Step("N##nn", sw, &first))) nudge(0, -0.5);
                             if (commands::Hit("properties south", Step("S##ns", sw, &first))) nudge(0, 0.5);
                             if (commands::Hit("properties east", Step("E##ne", sw, &first))) nudge(0.5, 0);
-                            Tip(in.independent ? "Move every selected point in this direction by the distance shown." : "Move every selected stick west / north / south / east by the distance shown. The game's minimum gap to the other sticks holds: a move that would break it is refused as a whole. In EDIT, dragging one of them moves them all.");
+                            Tip(in.independent ? "Move every selected point in this direction by the distance shown." : "Move every selected stick west / north / south / east by the distance shown. The game's minimum gap of 0.5 m (1.64 ft) to the other sticks holds: a move that would break it is refused as a whole. In EDIT, dragging one of them moves them all.");
                         }
                         if (!single) {
                             ImGui::Dummy(ImVec2(1, 2 * k));

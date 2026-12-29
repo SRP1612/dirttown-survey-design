@@ -82,9 +82,10 @@ DrawNextHint = { source = "Click the next point.", text = "点击下一个点。
 DrawReadyHint = { source = "Click the next point or Finish.", text = "点击下一个点或选择完成绘制。" }
 PadOppositeHint = { source = "Click the opposite corner.", text = "点击对角点。" }
 PadNewTip = { source = "Draw a new pad: left-click two opposite corners for a rectangle (or freeform: left-click outline, double-click / middle-click / Enter finishes, right-click cancels). The height is level from the first corner, sloped, or offset from the design under it.", text = "左键依次点击两个对角点绘制矩形场坪。自由轮廓模式下，左键逐点绘制边界，双击、点击中键或按 Enter 键完成，右键取消。场坪可与第一个角点等高，也可设置坡度或相对设计标高的偏移量。" }
+PadNewStakesTip = { source = "Draw a new pad: left-click two opposite corners for a rectangle (or freeform: left-click outline, double-click / middle-click / Enter finishes, right-click cancels). The height is level from the first corner, sloped, or offset from the design under it. Dirt Town needs game stakes at least 0.5 m (1.64 ft) apart, even in different colours.", text = "左键依次点击两个对角点绘制矩形场坪。自由轮廓模式下，左键逐点绘制边界，双击、点击中键或按 Enter 键完成，右键取消。场坪可与第一个角点等高，也可设置坡度或相对设计标高的偏移量。Dirt Town 要求游戏标桩至少相距 0.5 m（1.64 ft），不同颜色之间也一样。" }
 DrawUndoSuffix = { source = "undoes this.", text = "可撤销此次放置。" }
 RoadNewProjectTip = { source = "Click points, Enter finishes, right-click or Ctrl+D cancels. With Snap on, Shift+click a point to start a separate road at its height. Away from points, Shift+click a segment to insert into that road.", text = "点击添加点，按 Enter 键完成，右键或 Ctrl+D 取消。开启捕捉后，按住 Shift 点击已有点，可按该点标高另建道路。避开已有点，按住 Shift 点击路段可在该道路上插入点。" }
-RoadNewStakesTip = { source = "Draw a new road: left-click points (next free colour is picked), double-click / middle-click / Enter finishes, right-click or Ctrl+D cancels. Snaps to ends, sticks, centrelines, road edges and curve rings; Tab cycles snaps, hold Alt for free placement.", text = "左键点击添加道路点，自动选用下一个空闲颜色。双击、点击中键或按 Enter 键完成，右键或 Ctrl+D 取消。可捕捉端点、标桩、中心线、路缘和弯道圆环。按 Tab 切换捕捉目标，按住 Alt 自由放置。" }
+RoadNewStakesTip = { source = "Draw a new road: left-click points (next free colour is picked), double-click / middle-click / Enter finishes, right-click or Ctrl+D cancels. Snaps to ends, sticks, centrelines, road edges and curve rings; Tab cycles snaps, hold Alt for free placement. Dirt Town needs game stakes at least 0.5 m (1.64 ft) apart, even in different colours.", text = "左键点击添加道路点，自动选用下一个空闲颜色。双击、点击中键或按 Enter 键完成，右键或 Ctrl+D 取消。可捕捉端点、标桩、中心线、路缘和弯道圆环。按 Tab 切换捕捉目标，按住 Alt 自由放置。Dirt Town 要求游戏标桩至少相距 0.5 m（1.64 ft），不同颜色之间也一样。" }
 
 # Road locks, direction and parallel offsets. Locked values and units on the buttons stay in code.
 RoadLockLength = { source = "Lock Length", text = "锁定长度" }
@@ -695,7 +696,7 @@ CheckCapacityTip = { source = "Reduce the number of sticks in this colour before
 CheckColoursFull = { source = "All 8 colours are in use: a new road or pad has nowhere to go.", text = "8 种颜色均已占用，无法新建道路或场坪。" }
 CheckColoursTip = { source = "A new game road or pad needs an unused colour.", text = "新建游戏道路或场坪需要一种空闲颜色。" }
 CheckGap = { source = "{0} and {1} are {2} apart; the game needs at least {3}.", text = "{0} 与 {1} 相距 {2}，游戏要求间距至少为 {3}。" }
-CheckGapTip = { source = "Move the sticks farther apart. The minimum spacing applies across colours too.", text = "请增大两根标桩的间距。不同颜色的标桩也要满足最小间距要求。" }
+CheckGapTip = { source = "Move the sticks farther apart. Dirt Town needs at least 0.5 m (1.64 ft) between them, even in different colours.", text = "请增大两根标桩的间距。Dirt Town 要求至少相距 0.5 m（1.64 ft），不同颜色之间也一样。" }
 CheckPadOne = { source = "{0} ({1} pad) has {2} stick; a pad needs at least 3.", text = "场坪 {0}（{1}）只有 {2} 个点，至少需要 3 个点。" }
 CheckPadFew = { source = "{0} ({1} pad) has {2} sticks; a pad needs at least 3.", text = "场坪 {0}（{1}）只有 {2} 个点，至少需要 3 个点。" }
 CheckPadTip = { source = "Add points to form a boundary with at least three corners.", text = "请添加边界点，使场坪至少有 3 个角点。" }
@@ -922,7 +923,7 @@ UiMapAddTheChosenColoursToYour = { source = "Add the chosen colours to your S&D 
 UiMapClickAgainWithin10STo = { source = "Click again within 10 s to copy.", text = "10 秒内再次点击即可复制。" }
 UiMapSDPointsToGameStakes = { source = "S&D POINTS TO GAME STAKES", text = "将 S&D 点放置为游戏标桩" }
 UiMapTheGameHas8StakeColours = { source = "The game has 8 stake colours. Clear another element first.", text = "游戏只有 8 种标桩颜色。请先取消选择其他要素。" }
-UiMapPlantTheChosenSDElements = { source = "Plant the chosen S&D elements as game stakes. Chosen colours are replaced and other colours stay. One Undo takes it back. Joins, widths, crowns, crossfall and ramps stay in S&D.", text = "将所选 S&D 要素放置为游戏标桩。只替换所选颜色，可一次撤销。连接、宽度、路拱、横坡和坡道保留在 S&D 中。" }
+UiMapPlantTheChosenSDElements = { source = "Plant the chosen S&D elements as game stakes. Chosen colours are replaced and other colours stay. One Undo takes it back. Joins, widths, crowns, crossfall and ramps stay in S&D. Dirt Town needs game stakes at least 0.5 m (1.64 ft) apart, even in different colours.", text = "将所选 S&D 要素放置为游戏标桩。只替换所选颜色，可一次撤销。连接、宽度、路拱、横坡和坡道保留在 S&D 中。Dirt Town 要求游戏标桩至少相距 0.5 m（1.64 ft），不同颜色之间也一样。" }
 UiMapConfirmWithin30SToPlant = { source = "Confirm within 30 s to plant into empty colours.", text = "请在 30 秒内确认，将标桩放入空闲颜色。" }
 UiMapDeselectThisPointThePointStays = { source = "Deselect this point. The point stays in the design.", text = "取消选择此点。设计中仍保留该点。" }
 UiMapSetAll = { source = "Set all", text = "全部设置" }
@@ -989,7 +990,7 @@ UiMapEnterTheThroughRoadDirectly = { source = "Enter the through road directly."
 UiMapKeepBothRoadsAndLetThese = { source = "Keep both roads and let these points move independently again.", text = "保留两条道路，让这些点恢复独立移动。" }
 UiMapDetachFittedJoin = { source = "Detach fitted join", text = "断开拟合连接" }
 UiMapJunctionsSnapARoadEndTo = { source = "Junctions: snap a road end to a segment or interior point. Shift-drag to match a point.", text = "交叉口：将道路端点捕捉到路段或中间点。按住 Shift 拖动以匹配目标点。" }
-UiMapBakeBothRoadEdgesIntoA = { source = "Bake a road or pad for Dirt Town's Hold Grade. Check the preview for which game colours it will use.", text = "烘焙道路或场坪以使用 Dirt Town 的 Hold Grade。请在预览中确认将使用的游戏颜色。" }
+UiMapBakeBothRoadEdgesIntoA = { source = "Bake a road or pad for Dirt Town's Hold Grade. Check the preview for which game colours it will use. Dirt Town needs game stakes at least 0.5 m (1.64 ft) apart, even in different colours.", text = "烘焙道路或场坪以使用 Dirt Town 的 Hold Grade。请在预览中确认将使用的游戏颜色。Dirt Town 要求游戏标桩至少相距 0.5 m（1.64 ft），不同颜色之间也一样。" }
 UiMapOnlyTheHostCanPlantChoose = { source = "Only the host can plant. Choose the host's pad colour and compare the grade grid before grading.", text = "只有主机可放置标桩。选择主机的场坪颜色，整平前核对坡度网格。" }
 UiMapConfirmOrCancelTheCurrentPreview = { source = "Confirm or cancel the current preview first.", text = "请先确认或取消当前预览。" }
 UiMapFinishOrCancelDrawingFirst = { source = "Finish or cancel drawing first.", text = "请先完成或取消绘制。" }
@@ -1021,7 +1022,7 @@ UiMapPadsV = { source = "Bake  v", text = "烘焙  v" }
 UiMapPlacePoint = { source = "Place point", text = "放置点" }
 UiMapPlaceStick = { source = "Place stick", text = "放置标桩" }
 UiMapPlaceBetweenPointsToSplitA = { source = "Place between points to split a road leg. Place beyond an end to extend an open road. Shift+click another group's point to copy its position and height.", text = "在点之间放置可拆分路段，在端点外放置可延长开放道路。按住 Shift 点击其他组的点可复制位置和标高。" }
-UiMapLeftClickOnOpenGroundTo = { source = "Left-click on open ground to place a stick of the chosen colour. Right-click or Ctrl+D exits Place stick back to Edit.", text = "左键点击空地放置所选颜色的标桩。右键或 Ctrl+D 返回编辑模式。" }
+UiMapLeftClickOnOpenGroundTo = { source = "Left-click on open ground to place a stick of the chosen colour. Right-click or Ctrl+D exits Place stick back to Edit. Dirt Town needs game stakes at least 0.5 m (1.64 ft) apart, even in different colours.", text = "左键点击空地放置所选颜色的标桩。右键或 Ctrl+D 返回编辑模式。Dirt Town 要求游戏标桩至少相距 0.5 m（1.64 ft），不同颜色之间也一样。" }
 UiMapAddToAsSelectedV = { source = "Add to: as selected  v", text = "添加到：所选要素  v" }
 UiMapChooseTheElementToAddPoints = { source = "Choose the element to add points to, or start a new pad or road.", text = "选择要添加点的要素，或新建场坪或道路。" }
 UiMapTheColourPlaceStickAddsTo = { source = "The colour Place stick adds to. Pick an empty colour to start a new pad or road.", text = "选择放置标桩的颜色。选择空闲颜色可新建场坪或道路。" }
@@ -1044,7 +1045,7 @@ UiMapCreateASeparateSDRoad = { source = "Create a separate S&D road with a point
 UiMapSwapNext = { source = "Swap next", text = "与下一点交换" }
 UiMapSwapTheSelectedPointWithThe = { source = "Swap the selected point with the next point on the loop.", text = "将选中点与环路上的下一点交换。" }
 UiMapBakeBank = { source = "Bake bank", text = "烘焙超高" }
-UiMapPreviewThisRoadAsAGamePad = { source = "Preview this road as a game pad. Nothing is planted until you confirm.", text = "将此道路预览为游戏场坪。确认之前不会放置任何桩。" }
+UiMapPreviewThisRoadAsAGamePad = { source = "Preview this road as a game pad. Nothing is planted until you confirm. Dirt Town needs game stakes at least 0.5 m (1.64 ft) apart, even in different colours.", text = "将此道路预览为游戏场坪。确认之前不会放置任何桩。Dirt Town 要求游戏标桩至少相距 0.5 m（1.64 ft），不同颜色之间也一样。" }
 UiMapCurveSticks = { source = "Curve sticks", text = "曲线标桩" }
 UiMapTidyUnloop = { source = "Tidy / unloop", text = "整理 / 断开环路" }
 UiMapManualPathIsOnUseConnect = { source = "Manual path is on. Use Connect to close a manual road.", text = "手动路径已开启。请用“连接”闭合手动道路。" }
@@ -1113,7 +1114,7 @@ UiMapVerticalRFt = { source = "Vertical R (ft)", text = "竖曲线半径 (ft)" }
 UiMapVerticalRM = { source = "Vertical R (m)", text = "竖曲线半径 (m)" }
 UiMapClearThisStickSVerticalR = { source = "Clear this stick's Vertical R / Length override and recalculate from the global Grade radius setting.", text = "清除此标桩的竖曲线半径或长度覆盖值，按全局竖曲线半径重新计算。" }
 UiMapMoveEverySelectedPointInThis = { source = "Move every selected point in this direction by the distance shown.", text = "将所有选中点沿此方向移动所示距离。" }
-UiMapMoveEverySelectedStickWestNorth = { source = "Move every selected stick west / north / south / east by the distance shown. The game's minimum gap to the other sticks holds: a move that would break it is refused as a whole. In EDIT, dragging one of them moves them all.", text = "将所选标桩向西、北、南或东移动所示距离。如违反游戏最小间距限制，将拒绝整次移动。在编辑模式下拖动任一选中标桩即可全部移动。" }
+UiMapMoveEverySelectedStickWestNorth = { source = "Move every selected stick west / north / south / east by the distance shown. The game's minimum gap of 0.5 m (1.64 ft) to the other sticks holds: a move that would break it is refused as a whole. In EDIT, dragging one of them moves them all.", text = "将所选标桩向西、北、南或东移动所示距离。如违反游戏最小间距限制（0.5 m，即 1.64 ft），将拒绝整次移动。在编辑模式下拖动任一选中标桩即可全部移动。" }
 UiMapMatchTheFirstPointYouPicked = { source = "Match the first point you picked that is still selected. A box or Select all starts in design order.", text = "匹配最先选中且仍在选择中的点。框选或全选时按设计顺序。" }
 UiMapLevelTheSelectionToItsAverage = { source = "Level the selection to its average height.", text = "将选中点调至平均标高。" }
 UiMapApplyGrade = { source = "Apply grade", text = "应用坡度" }
@@ -1390,7 +1391,7 @@ UiRadialAimAtAnSDPoint = { source = "Aim at an S&D point or use Place", text = "
 UiRadialAimAtAGameStakeOr = { source = "Aim at a game stake or use Place", text = "对准游戏标桩或使用“放置”" }
 UiRadialReleaseToCancelScrollHereFor = { source = "Release to cancel   Scroll here for Road tools", text = "松开取消，在此滚动查看道路工具" }
 UiRadialMoveUnavailableHere = { source = "Move unavailable here", text = "此处无法移动" }
-UiRadialNoRoomForThisStakeHere = { source = "No room for this stake here", text = "此处空间不足，无法放置标桩" }
+UiRadialNoRoomForThisStakeHere = { source = "No room here. Stakes need 0.5 m (1.64 ft) between them", text = "此处空间不足。标桩之间至少需要 0.5 m（1.64 ft）" }
 UiRadialChooseARoadBendToChange = { source = "Choose a road bend to change radius or bank.", text = "请选择道路弯道以更改半径或超高。" }
 UiKeysMovePointOrPanAlwaysPan = { source = "move point or pan / always pan", text = "移动点或平移 / 始终平移" }
 UiKeysMovePointSnapToPointOr = { source = "move point / snap to point or ring", text = "移动点 / 捕捉点或圆环" }
@@ -1711,6 +1712,10 @@ LegendFoldStakes = { source = "COLOURS ({0})  {1} stake{2}  +", text = "颜色�
 LegendPoints = { source = "Total  {0} point{1}", text = "共 {0} 个点{1}" }
 LegendStakes = { source = "Total  {0} stake{1}", text = "共 {0} 个标桩{1}" }
 UiBakeParts = { source = "{0}   /   {1} game stakes in road order", text = "{0}   /   按道路顺序放置 {1} 个游戏标桩" }
+UiBakeEnds = { source = "Circled stakes extend the pad by {0} to clear existing stakes. Check the extra grading area before confirming.", text = "为避开现有标桩，圈出的标桩将场坪延长了 {0}。确认前请检查新增的整平区域。" }
+UiBakeLonger = { source = "Longer overlap", text = "加长重叠段" }
+UiBakeShorter = { source = "Shorter overlap", text = "缩短重叠段" }
+UiBakeConflicts = { source = "The map marks all {0} spacing conflicts. The first is described above.", text = "地图已标出全部 {0} 处间距冲突。上方显示第一处冲突的详情。" }
 UiBakeOne = { source = "Bake {0} to {1}   /   {2} game stakes as a {3}.", text = "将 {0} 烘焙到 {1}   /   用 {2} 个游戏标桩组成{3}。" }
 UiRampStart = { source = "Mark the selected road stick as the start of the ramp (or Ctrl+Shift+click a stick). {0} then grades only the sticks between FROM and TO.", text = "将所选道路标桩标记为坡道起点（或按住 Ctrl+Shift 点击标桩）。{0} 将仅调整起点和终点之间的标桩。" }
 UiRampApply = { source = "Grade the sticks between FROM and TO now ({0}). A ramp that would move a stick more than {1} {2} shows its plan first: press again to apply.", text = "调整起点与终点之间的标桩（{0}）。若任一标桩移动超过 {1} {2}，将先显示计划，再按一次应用。" }
@@ -2026,7 +2031,7 @@ UiBakeChooseGameStakesInSoloPlay = { source = "Choose Game stakes in solo play w
 UiBakeTheLiveStakesAreNotReadable = { source = "The live stakes are not readable just now.", text = "暂时无法读取实时标桩。" }
 UiBakeTheLiveStakesChangedTryAgain = { source = "The live stakes changed. Try again.", text = "实时标桩已更改，请重试。" }
 UiBakeDetachTheJunctionBeforeBakingThis = { source = "Detach the junction before baking this road.", text = "烘焙此道路前请断开交叉口。" }
-UiBakeRoadWidthTooSmallForThe = { source = "road width too small for the game's 0.5 m stick gap", text = "道路过窄，无法满足游戏的 0.5 m 标桩间距要求" }
+UiBakeRoadWidthTooSmallForThe = { source = "road width too small for the game's 0.5 m (1.64 ft) stick gap", text = "道路过窄，无法满足游戏的 0.5 m（1.64 ft）标桩间距要求" }
 UiBakeTooShortToBake = { source = "too short to bake", text = "路段过短，无法烘焙" }
 UiBakeThePadSOutlineWouldNot = { source = "the pad's outline would not be one loop (the game would clear it)", text = "场坪轮廓无法形成单个环路（游戏会将其清空）" }
 UiBakeNoTriangleOnTheRoad = { source = "no triangle on the road", text = "道路上没有三角形" }
@@ -2585,7 +2590,7 @@ UiRejectThisPadTransitionHasChanged = { source = "This pad transition has change
 UiRejectChooseADisplayColourForThis = { source = "Choose a display colour for this element", text = "请为此元素选择显示颜色" }
 UiRejectPreviewTheRoadContinuationAgain = { source = "Preview the road continuation again", text = "请重新预览道路续接" }
 UiRejectRoadGeometryChangedPreviewTheJoin = { source = "Road geometry changed. Preview the join again", text = "道路几何形状已变化。请重新预览连接" }
-UiRejectPlaceTheNextPointAtLeast = { source = "Place the next point at least 0.5 m from the start", text = "下一点距起点至少 0.5 m" }
+UiRejectPlaceTheNextPointAtLeast = { source = "Place the next point at least 0.5 m (1.64 ft) from the start", text = "下一点距起点至少 0.5 m（1.64 ft）" }
 UiRejectChooseTheRoadAgain = { source = "Choose the road again", text = "请重新选择道路" }
 UiRejectSelectAnOrdinaryPad = { source = "Select an ordinary pad", text = "请选择普通场坪" }
 UiRejectUnlockThisPadFirst = { source = "Unlock this pad first", text = "请先解锁此场坪" }
@@ -2784,7 +2789,7 @@ PropCurveStake = { source = "Snap this stick onto the nearest curve ring of anot
 PropEdgePoint = { source = "Snap a pad point or road end to another road edge ({0}).", text = "将场坪点或道路端点吸附到另一条道路的边缘（{0}）。" }
 PropEdgeStake = { source = "Snap this pad stick or road end onto the nearest edge of another colour's road ({0}).", text = "将此场坪桩点或道路端点吸附到其他颜色道路最近的边缘（{0}）。" }
 PropRingsPoint = { source = "Create a new S&D road with a point at every ring ({0}).", text = "新建一条 S&D 道路，在每个圆环处添加一个点（{0}）。" }
-PropRingsStake = { source = "Plant a stick on every ring of this road's curves in a free colour ({0}).", text = "使用空闲颜色在此道路的每个曲线圆环处放置一个桩点（{0}）。" }
+PropRingsStake = { source = "Plant a stick on every ring of this road's curves in a free colour ({0}). Dirt Town needs game stakes at least 0.5 m (1.64 ft) apart, even in different colours.", text = "使用空闲颜色在此道路的每个曲线圆环处放置一个桩点（{0}）。Dirt Town 要求游戏标桩至少相距 0.5 m（1.64 ft），不同颜色之间也一样。" }
 PropLoopPoint = { source = "Close or open this road loop ({0}).", text = "闭合或打开此道路（{0}）。" }
 PropLoopStake = { source = "Make this road a closed loop, or tidy/unloop an existing loop ({0}).", text = "将此道路闭合，或整理、打开已有闭合道路（{0}）。" }
 PropSwapPoint = { source = "Swap the selected point with the next point on the loop ({0}).", text = "将所选点与闭合道路的下一点互换（{0}）。" }
@@ -2833,7 +2838,7 @@ PropSavedName = { source = "{0}: {1}{2}", text = "{0}：{1}{2}" }
 PropSavedGrade = { source = "{0}: {1} ({2}%){3}", text = "{0}：{1}（{2}%）{3}" }
 PropEdited = { source = " [edited]", text = "［已编辑］" }
 PropRampName = { source = "ramp", text = "坡道" }
-PropBakeHint = { source = "Preview this road's curves and banks as a game pad in a free colour ({0}). Nothing is planted until you confirm.", text = "使用空闲颜色，将此道路的曲线和超高预览为游戏场坪（{0}）。确认之前不会放置任何桩。" }
+PropBakeHint = { source = "Preview this road's curves and banks as a game pad in a free colour ({0}). Nothing is planted until you confirm. Dirt Town needs game stakes at least 0.5 m (1.64 ft) apart, even in different colours.", text = "使用空闲颜色，将此道路的曲线和超高预览为游戏场坪（{0}）。确认之前不会放置任何桩。Dirt Town 要求游戏标桩至少相距 0.5 m（1.64 ft），不同颜色之间也一样。" }
 PropOlder = { source = "{0} older file{1} hidden (ALL FILES lists them)", text = "已隐藏 {0} 个较早的文件（点击“全部文件”查看）{1}" }
 PropNewRoad = { source = "New {0} road", text = "新建 {0} 道路" }
 PropSelectedPoints = { source = "{0} selected points", text = "已选 {0} 个点" }

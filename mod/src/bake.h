@@ -231,7 +231,7 @@ inline Result Bake(const bank::Surface& s, const Options& o) {
     double minWidth = std::min(bank::WidthAt(s, lo, W), bank::WidthAt(s, hi, W));
     for (const auto& w : s.widths)
         if (w.first > lo && w.first < hi) minWidth = std::min(minWidth, w.second);
-    if (!(minWidth >= 2 * o.gap + 0.1) || !std::isfinite(minWidth)) { r.why = "road width too small for the game's 0.5 m stick gap"; return r; }
+    if (!(minWidth >= 2 * o.gap + 0.1) || !std::isfinite(minWidth)) { r.why = "road width too small for the game's 0.5 m (1.64 ft) stick gap"; return r; }
     for (auto& cv : s.cv) {
         if (cv.sPT <= lo || cv.sPC >= hi) continue;
         const double from = std::max(lo, cv.sPC), to = std::min(hi, cv.sPT);

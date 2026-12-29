@@ -1,9 +1,9 @@
-Track what is under the blade + experimental shared S&D points
+Bake beside planted stakes + track across joined roads
 
 Back up first. Joining can share existing designs automatically, even in Game stakes with Auto sync off. Use a disposable site without private designs.
 
-Ctrl+T now tracks the road or pad under the blade. Your selection wins while the blade is on it. Check TARGET on the slip before you press: with Hold Grade off, the blade can move immediately. Where designs overlap, select one first. Track target > Selected only restores the old behavior.
+Bake a road section, then the next one. If game stakes block an end, the preview extends it slightly and leaves your design points alone. Compare Longer overlap and Shorter overlap when offered. Undo removes only the new pad.
 
-The second page of the wheel now shapes legs: road and leg width, each lane, leg grade and crossfall.
+Ctrl+T now follows one S&D road onto the next where their ends meet at matching heights. With Hold Grade off, the blade can move immediately. If another player edits either road, tracking stops.
 
-Also check identical joysticks, Num3 at shared corners and width tapers (format 16). Send paired F8 dumps privately.
+Also check: Num3 and Select cycle stacked points, pad cut/fill shading in the world, and the 0.5 m (1.64 ft) stake spacing in tooltips.

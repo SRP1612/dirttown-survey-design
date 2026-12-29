@@ -544,7 +544,7 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         const auto& to=e.pts.back();
         if (e.road!=plan.branch || std::hypot(start.x-plan.start.x,start.z-plan.start.z)>kTolerance ||
             std::abs(start.y-plan.start.y)>kTolerance) return fail("Road geometry changed. Preview the join again");
-        if (std::hypot(to.x-start.x,to.z-start.z)<.5) return fail("Place the next point at least 0.5 m from the start");
+        if (std::hypot(to.x-start.x,to.z-start.z)<.5) return fail("Place the next point at least 0.5 m (1.64 ft) from the start");
         auto* f=Group(p,area);
         if (!f || f->elementId!=e.elementId) return fail("Choose the road again");
         if (plan.branch) {

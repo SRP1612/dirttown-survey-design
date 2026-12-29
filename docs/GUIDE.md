@@ -119,11 +119,9 @@ With [S&D Contour Tracking](#sd-contour-tracking-ctrlt), you steer the stock doz
 
 Two **S&D points** can share a spot. When you bake a road, S&D works out where the wooden stakes would go along **both edges** and checks the game’s spacing rule. Even when the road ends look far enough apart, an edge stake can land too close to a neighbour.
 
-1. Choose **Show on map** in the warning. The red rings mark the pair. **Bake point #7** means the seventh proposed stake. **Nearest road point #3** tells you where to edit the centreline.
-2. In **S&D points**, move the new road end a little along the road and preview again. Leave some room above the minimum. If two points overlap, use **Choose a point** and check the road code before dragging. Moving the original design leaves its previously planted stakes in place.
-3. If the gap is still too small, try the suggested endpoints under **Bake > Bake roadway section**. After planting, check both colours’ grade grids at the join.
-
-[![A proposed stake was only 0.061 m from Red. After adjusting the road ends and baking eight Blue stakes, the closest Red–Blue pair was 0.63 m apart.](media/start-spacing.jpg)](media/start-spacing.gif)
+1. Preview the whole S&D road first. If an end would hit a game stake, S&D tries extending the generated pad a short distance along the road edges. Check the circled stakes and the extra ground the game may grade. Your design and the existing stakes stay in place.
+2. If the preview still fails, choose **Show on map**. Red rings mark the conflicts with existing stakes. **Bake point #7** means the seventh proposed stake. **Nearest road point #3** identifies the nearby design point.
+3. If S&D suggests a shorter section, use **Bake > Bake roadway section**. To continue from a planted section, select its last design point and the next section’s end. Check both colours’ grade grids at the join before using Hold Grade.
 
 ### Your first level pad
 
@@ -1331,9 +1329,9 @@ Baking copies a road or pad into an empty game colour. Dirt Town can autosave th
 
 **Bake a section.** Select the first point and Ctrl+click the last on the same open road. Choose **Bake > Bake roadway section**. The outermost selected points define the range in road order. It includes the intervening points and keeps the fitted widths, banking and grade. A selected bend ends the section halfway around its curve. If the edges fold, look for the red marks on the S&D map. Ease the bend, narrow the roadway or choose a shorter section.
 
-**Try the suggested endpoints.** When a bank changes too quickly, lower **Bank** at the named point or preview the shorter range in the message. In this example, select point 1, Ctrl+click point 5 and choose **Bake > Bake roadway section**.
+**Continue a planted section.** If you baked points 1 through 5, return to **S&D points**, select point 5, Ctrl+click point 6 and choose **Bake > Bake roadway section**. The preview checks both ends against all game colours. When two extensions fit, use **Longer overlap** or **Shorter overlap** to compare them. **Cancel** leaves both sources untouched. To replace the last bake, check the **Undo** label in **Game stakes**, undo that bake and preview the replacement from **S&D points**.
 
-![The bank changes too quickly between points 6 and 7. S&D suggests ending the section at point 5.](images/bank_section_advice.png)
+**Try the suggested endpoints.** S&D checks that the rest of the requested road can also fit with the suggested section in place. Keep two colours free. If a bank changes too quickly, lower **Bank** at the named point and preview again.
 
 ![Selecting points 1 and 5 on this road gives a preview of 34 Red stakes.](images/bank_section_count.png)
 
@@ -1349,7 +1347,7 @@ Baking copies a road or pad into an empty game colour. Dirt Town can autosave th
 
 **If the preview cannot fit**, check the eight game colours. Each section needs its own empty, unlocked colour. Each colour holds up to 256 stakes. The usual minimum spacing is 0.5 m. S&D fits short bank transitions within that spacing where it can and leaves the road unchanged.
 
-**Find a spacing problem.** [See the half-metre rule and a worked example](#why-stakes-need-half-a-metre). Compare the gap with the minimum in the warning. Choose **Show on map** to find the pair. The sample numbers identify proposed stakes along the edge. Use the road point numbers in the suggested section when you try again.
+**Find a spacing problem.** [See the half-metre rule and a worked example](#why-stakes-need-half-a-metre). Compare the gap with the minimum in the warning. Choose **Show on map** to find the marked pairs. The sample numbers identify proposed stakes along the edge. Use the road point numbers in the suggested section when you try again.
 
 ![On this whole-road preview, samples 22 and 23 are 1.287 ft apart. The minimum is 1.64 ft.](images/spacing_warning.png)
 
@@ -1547,6 +1545,8 @@ S&D [volume estimates](#volumes-ctrlb) follow the road and leg widths. For Game 
 The **−** and **+** buttons and the width wheel step by 0.5 m in metric or 1 ft in standard units. Start at 20 ft and press **+** ten times for 30 ft. The minimum is 0.01 m. Below 1 m you'll see a warning. Anything over 25 m is limited to 25 m. [Check the turn with your design vehicle](#check-a-turn-before-widening-the-road) before digging.
 
 In **S&D points**, choose the wider leg in **Properties > Segment** and enter a **Taper** distance below the left and right widths. For a transition from 20 to 30 ft over 40 ft, enter **40** on the downstream leg in standard units. A positive value starts at the leg’s first point in road order. A negative value starts at its other end. The taper fits within the leg and leaves room for the next width change. Enter **0** to return to the usual 2 m ease on each side of the join. Setting a whole-road width clears custom tapers. Use **Bake** to carry the shaped roadway into game stakes.
+
+![In S&D points, Segment shows Left 9.84 ft, Right 20 ft and Taper 30 for the leg from #4 to #5. On the map, the right edge moves out gradually from the bend at #4 while the left edge stays parallel to the road.](images/road_leg_taper.jpg)
 
 An S&D project with a custom taper saves as project format 16. Older S&D versions cannot open it. Keep a copy of a project before adding tapers if you still use an older version.
 
