@@ -1751,9 +1751,13 @@ static void TestStickMenu() {
     CHECK(PressIn(r, Popup(), "End a ramp here##cx2"));
     CHECK(ramp::Full(r.st.ramp) && r.st.ramp.to == 3 && Popup());
     CHECK(PressIn(r, Popup(), "Apply ramp##cxRamp") && r.Count(MapEvent::RampApply) == 1 && Popup());
-    r.in.rampArmed = true; r.Frame();
+    r.in.rampConfirmation = ramp::Gate{true, 0, 1, 3, 1, 700};  // an older preview for different point heights
+    r.Frame();
+    CHECK(!r.HoverIn(Popup(), "Apply ramp now##cxRamp"));
+    r.in.rampConfirmation->maxCm = 500;
+    r.Frame();
     CHECK(PressIn(r, Popup(), "Apply ramp now##cxRamp") && r.Count(MapEvent::RampApply) == 2 && !Popup());
-    r.in.rampArmed = false;
+    r.in.rampConfirmation.reset();
     r.Clear();
     r.Click(1, r.Px(40, 0)); r.in.selected = 2; r.Frame();
     CHECK(PressIn(r, Popup(), "Raise 0.1 m##cx3"));
@@ -3383,17 +3387,18 @@ static void TestRampPreview() {
     r.Frame(2);
     r.Clear(); r.Button("Sure? apply##rampa"); CHECK(r.Count(MapEvent::RampApply) == 0);   // not armed: the plain label
     CHECK(r.Button("Apply ramp##rampa") && r.Count(MapEvent::RampApply) == 1);
-    r.in.rampArmed = true; r.Frame(2); r.Clear();        // the main thread says the plan was shown
+    r.in.rampConfirmation = ramp::Gate{true, 0, 1, 3, 1, 800}; r.Frame(2); r.Clear();
     CHECK(r.Button("Sure? apply##rampa") && r.Count(MapEvent::RampApply) == 1);
     // the panel has the same button; a stick within 1 cm of the line counts as applied
-    r.d.f[0].pts[1].y = 11.009; r.in.rampArmed = false; r.Frame(2); r.Clear();
+    r.d.f[0].pts[1].y = 11.009; r.in.rampConfirmation.reset(); r.Frame(2); r.Clear();
     r.Button("Apply ramp##rampa"); CHECK(r.Count(MapEvent::RampApply) == 0);
     r.d.f[0].pts[1].y = 11.012; r.Frame(2);
     r.Button("Apply ramp##rampa"); CHECK(r.Count(MapEvent::RampApply) == 1);
     // no marks, but armed with a big change: the whole road is the plan
-    ramp::Clear(r.st.ramp); r.d.f[0].pts[1].y = 3.0; r.in.rampArmed = true; r.Frame(2); r.Clear();
+    ramp::Clear(r.st.ramp); r.d.f[0].pts[1].y = 3.0;
+    r.in.rampConfirmation = ramp::Gate{true, 0, 0, 0, 1, 800}; r.Frame(2); r.Clear();
     CHECK(r.Button("Sure? apply##rampa") && r.Count(MapEvent::RampApply) == 1);
-    r.in.rampArmed = false; r.Frame(2);
+    r.in.rampConfirmation.reset(); r.Frame(2);
     r.Clear(); r.Button("Apply ramp##rampa"); CHECK(r.Count(MapEvent::RampApply) == 0);   // not armed, no marks: only the key applies the whole road
 }
 
@@ -3594,7 +3599,10 @@ static void TestFoldedRoadCommands() {
         r.in.typing = true; press("draw offset distance");
         CHECK(!r.st.roadPrecision && r.st.pen.offsetM == before);
         r.in.typing = false; CHECK(press("draw offset distance"));
-        CHECK(r.st.roadPrecision && r.st.pen.offsetM == (before >= 20 ? 3 : before + 1));
+        CHECK(r.st.roadPrecision && r.st.pen.offsetM == before);
+        ImGui::GetIO().AddInputCharactersUTF8("7"); r.Frame(2);
+        r.Press(ImGuiKey_Enter);
+        CHECK(Near(r.st.pen.offsetM, 7));
         CHECK(press("draw precision")); CHECK(!r.st.roadPrecision);
         press("draw type lock"); CHECK(!r.st.roadPrecision);
         CHECK(!Popup());

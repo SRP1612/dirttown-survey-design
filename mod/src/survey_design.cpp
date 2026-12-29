@@ -11158,7 +11158,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         if (!g_redo.Empty()) { redoLab = g_redo.TopLabel(); in.redoLabel = redoLab.c_str(); }
         in.editStep = std::clamp(std::round(SettingNum("edit step", 0.1) / 0.02) * 0.02, 0.02, 5.0);
         in.stretches = &g_stretches;
-        in.rampArmed = ramp::Armed(g_rampGate, NowSec());  // a big ramp was shown: the second press applies it
+        if (ramp::Armed(g_rampGate, NowSec())) in.rampConfirmation = g_rampGate;
         in.locked = g_lockedColours;
         in.manualPaths = 0;
         for (int a = 0; a < 8; a++) if (g_roadPaths.col[a].manual) in.manualPaths |= 1u << a;

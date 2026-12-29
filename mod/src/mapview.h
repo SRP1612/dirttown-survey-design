@@ -82,7 +82,7 @@
 // RAMP: a marked range is drawn dashed until its heights are on the line, with "press <key> to ramp" and an APPLY RAMP
 // button; applied (every stick between the ends within 1 cm of the line, read back from the game's sticks) it is
 // solid with a check mark and its grade. The sticks a ramp would move are labelled with their change; when any would
-// move more than 3 m the first key press / APPLY only shows the plan (MapInput::rampArmed) and the second applies.
+// move more than 3 m the first key press / APPLY only shows the plan and the second applies that same plan.
 //
 // Cost: ground is read only inside Draw, at most st.groundPerFrame calls per frame while a grid fills, then
 // st.refreshPerFrame per frame so that digging shows up, plus up to two calls for the readout (cursor, hovered
@@ -457,7 +457,7 @@ struct MapInput {
         bool smoothingOff = false;
     };
     std::function<bool(size_t feature, size_t point, Bend* out)> bend;
-    bool rampArmed = false;                              // the ramp key / APPLY was pressed once for a big change: the plan is shown, press again
+    std::optional<ramp::Gate> rampConfirmation;          // the exact large move already previewed
     slots::Mask projectLocks;
     bool Locked(int slot) const { return independent ? projectLocks.Has(slot) : slots::NativeFlag(locked, slot); }
     slots::Mask LockedSlots() const { return independent ? projectLocks : slots::Mask(locked); }
@@ -7115,11 +7115,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         rvRoad = RampRoad(in, st.ramp);
         const long i0 = rvRoad ? ramp::Find(rvRoad->pts, st.ramp.from) : -1, i1 = rvRoad ? ramp::Find(rvRoad->pts, st.ramp.to) : -1;
         if (i0 >= 0 && i1 >= 0) rv = ramp::Make2(rvRoad->pts, size_t(i0), size_t(i1));
-    } else if (!ramp::Any(st.ramp) && in.rampArmed && hasSel && !in.design->f[selFeature].pad) {
+    } else if (!ramp::Any(st.ramp) && in.rampConfirmation && hasSel && !in.design->f[selFeature].pad) {
         rvRoad = &in.design->f[selFeature]; rv = ramp::MakeWhole(rvRoad->pts); rvWhole = true;   // armed with no marks: the whole road
     }
     if (in.independent && rv.ok) rv.applied = rv.maxErr < 1e-8;
     const bool rampBig = rv.ok && rv.maxMove > ramp::kConfirmMove;
+    const bool rampArmed = rampBig && in.rampConfirmation && rvRoad && ramp::Same(*in.rampConfirmation,
+        rvRoad->area, rvWhole ? 0 : st.ramp.from, rvWhole ? 0 : st.ramp.to, rv.between, rv.maxMove);
     // A level stretch can still be saved for continuation and Profile.
     const bool saveRampRange = in.independent && ramp::Full(st.ramp) && in.stretches &&
         std::none_of(in.stretches->begin(), in.stretches->end(), [&](const auto& s) {
@@ -7131,7 +7133,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     };
     const auto applyMarks = [&] {
         st.events.push_back(MapEvent{MapEvent::RampApply});
-        if (rampBig && !in.rampArmed) commands::Keep();
+        if (rampBig && !rampArmed) commands::Keep();
     };
     auto mapOff = [&](int area) { return st.mapHide.Has(area); };   // hidden on the map (design manager)
     // A display slot may be sparse, even after all other elements are deleted.
@@ -8006,7 +8008,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     }
                 }
             }
-            if (st.edit || (!pen.kind && (ramp::Any(st.ramp) || in.rampArmed))) {
+            if (st.edit || (!pen.kind && (ramp::Any(st.ramp) || rampArmed))) {
                 if (!st.edit) used = 0;
                 const bool can = hasSel && !in.design->f[selFeature].pad && in.design->f[selFeature].area >= 0 &&
                                  in.design->f[selFeature].pts[selPoint].id != 0;
@@ -8048,7 +8050,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     ImGui::EndDisabled();
                     Tip(l10n::UiActionsMarkTheSelectedRoadStickAs);
                     ImGui::BeginDisabled(!canApplyRamp());
-                    if (commands::Hit("ramp apply", Tool(rampBig && in.rampArmed ? "Sure? apply##rampa" : "Apply ramp##rampa", rampBig && in.rampArmed, full, &used, "Sure? apply"))) applyMarks();
+                    if (commands::Hit("ramp apply", Tool(rampArmed ? "Sure? apply##rampa" : "Apply ramp##rampa", rampArmed, full, &used, "Sure? apply"))) applyMarks();
                     ImGui::EndDisabled();
                     rampTip(l10n::UiRampApply);
                     ImGui::BeginDisabled(!ramp::Any(st.ramp));
@@ -10250,7 +10252,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     const auto grade = PreviewNumber(rv.markedGrade * 100, "%+.1f");
                     const auto change = PreviewNumber(readout::Length(rv.maxMove));
                     if (applied) return tr(l10n::UiRampApplied, {grade});
-                    if (rampBig && in.rampArmed) return tr(l10n::UiRampAgain, {change, readout::Unit(), action});
+                    if (rampArmed) return tr(l10n::UiRampAgain, {change, readout::Unit(), action});
                     if (rampBig) return tr(l10n::UiRampPreview, {grade, change, readout::Unit(), action});
                     return tr(l10n::UiRampMarked, {grade, action});
                 });
@@ -11034,7 +11036,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             }
                         }
                         if (road && ramp::Full(st.ramp) && st.ramp.area == cft.area && canApplyRamp()) {
-                            const bool confirm = rampBig && in.rampArmed;
+                            const bool confirm = rampArmed;
                             if (commands::Hit("point ramp apply", MapButton(confirm ? "Apply ramp now##cxRamp" : "Apply ramp##cxRamp",
                                     ImVec2(rowW, 0), true, kCaps, std::floor(26 * k)))) {
                                 applyMarks();
@@ -11840,12 +11842,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                     PreviewNumber(readout::Small(rv.maxErr * 100),"%.1f"),readout::SmallUnit()});
                                 return tr(rv.moves.size() == 1 ? l10n::PropRampOne : l10n::PropRampMany,
                                     {grade,length,readout::Unit(),std::to_string(rv.moves.size()),PreviewNumber(readout::Length(rv.maxMove)),
-                                     readout::Unit(),rampBig ? tr(in.rampArmed ? l10n::PropRampAgain : l10n::PropRampPlan) : ""});
+                                     readout::Unit(),rampBig ? tr(rampArmed ? l10n::PropRampAgain : l10n::PropRampPlan) : ""});
                             });
                             PanelNote(summary.text.c_str(),inner,kMuted,summary.font,true);
                             first = true;
                             ImGui::BeginDisabled(rv.applied);
-                            char al[48]; snprintf(al, sizeof al, rampBig && in.rampArmed ? "Sure? apply ramp##ra" : "Apply ramp##ra");
+                            char al[48]; snprintf(al, sizeof al, rampArmed ? "Sure? apply ramp##ra" : "Apply ramp##ra");
                             if (commands::Hit("properties apply ramp", Step(al, inner, &first))) st.events.push_back(MapEvent{MapEvent::RampApply});
                             ImGui::EndDisabled();
                             if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) {
@@ -12252,7 +12254,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     auto from = RampName(rf, st.ramp.from), to = RampName(rf, st.ramp.to);
                     if (!ramp::Full(st.ramp)) state = st.ramp.from ? tr(FootStart, {from}) : tr(FootEnd, {to});
                     else if (rv.ok && rv.applied) state = tr(FootApplied, {from, to, PreviewNumber(rv.markedGrade * 100, "%+.1f")});
-                    else if (rv.ok && rampBig) state = tr(FootBig, {from, to, length(rv.maxMove), unit, tr(in.rampArmed ? FootConfirm : FootPlan)});
+                    else if (rv.ok && rampBig) state = tr(FootBig, {from, to, length(rv.maxMove), unit, tr(rampArmed ? FootConfirm : FootPlan)});
                     else state = tr(FootMarked, {from, to, ShortcutSuffix(in, "grade road")});
                 } else if (!in.ground) state = tr(FootMissing);
                 else if (st.groundNext.w) state = tr(FootScan, {std::to_string(int(100 - 100 * st.groundNext.left / std::max<size_t>(st.groundNext.Size(), 1)))});
