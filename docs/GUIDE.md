@@ -2,7 +2,7 @@
 
 **New to S&D?** Start with a solo road. Draw a bend, walk the route and check where to cut or fill before planting any stakes.
 
-**Playing with friends?** Use **Game stakes** for a shared site. [Editing as a guest](#guest-experience) is experimental.
+**Playing with friends?** Use **Game stakes** for a common layout or [track your own roads and pads](#track-together-in-multiplayer) with S&D points. Multiplayer tracking and [guest edits](#guest-experience) are experimental.
 
 ## Table of contents
 
@@ -25,7 +25,7 @@
 > [!WARNING]
 > **Back up an existing site before editing.** Dirt Town can autosave wooden stakes. [Keep the save and S&D project together](#updating-or-switching-editions).
 
-**Survey and Design** (version `1.4.0.0`) appears on Nexus as **Survey To Design (STD)**. Check **Ctrl+End** for your build.
+**Survey and Design** (version `1.4.0.1`) appears on Nexus as **Survey To Design (STD)**. Check **Ctrl+End** for your build.
 
 ## Installation
 
@@ -65,7 +65,7 @@ Already have a compatible loader? Close Dirt Town and put the **unopened** plugi
 
 ### Your first road on the map
 
-**Why use S&D points?** Bank a bend, widen just one stretch or join a road to a yard. This experimental solo mode saves your layout separately. Plan more than eight roads and pads without touching the game’s stakes.
+**Why use S&D points?** Bank a bend, widen just one stretch or join a road to a yard. This experimental mode saves your layout separately. Plan more than eight roads and pads without touching the game’s stakes.
 
 1. **Open the map.** On a new solo site, stow **Grade Sticks**. Press **Ctrl+M** and choose **S&D points > Edit > Add to > New road**. Check that **Element** says **Auto (new)**.
 2. **Draw the route.** Click the start, a bend and the end. Press **Enter** to finish or right-click to discard the draft.
@@ -154,10 +154,10 @@ Next, [try a short road on foot](#quick-start-with-the-radial-menu) or [adjust o
 
 Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check the highlighted **Design source** on the map or survey slip (**Ctrl+Home**).
 
-- Choose **Game stakes** for Hold Grade or [multiplayer](#host-and-client-permissions). Edits change wooden stakes in the game save.
-- Choose **S&D points (experimental, solo only)** for [custom road and yard layouts](#plan-a-solo-road-and-yard-in-sd-points) and [contour tracking](#sd-contour-tracking-ctrlt). New projects start blank.
+- Choose **Game stakes** for Hold Grade and to work with [players who do not have S&D](#host-and-client-permissions). Edits change wooden stakes in the game save.
+- Choose **S&D points (experimental)** for [custom road and yard layouts](#plan-a-solo-road-and-yard-in-sd-points) and [contour tracking](#sd-contour-tracking-ctrlt). New projects start blank.
 
-In solo play, **Ctrl+F6** switches layouts without copying points. Switch back to see your stakes. To transfer a design, use [Copy between game stakes and S&D points](#copy-between-game-stakes-and-sd-points).
+**Ctrl+F6** switches layouts without copying points. In multiplayer, [your S&D points stay local](#your-project-in-multiplayer). Switch back to see your stakes. To transfer a design, use [Copy between game stakes and S&D points](#copy-between-game-stakes-and-sd-points).
 
 ## Keys
 
@@ -178,7 +178,7 @@ These are the defaults. On the map, press **F1** and choose [Controls & bindings
 | Show or hide the [survey slip](#survey-slip) | **Ctrl+Home** |
 | Measure [cut and fill](#volumes-ctrlb) | **Ctrl+B** |
 | Switch between summary and detail with quantities on | **Ctrl+Shift+B** |
-| Switch layouts in solo play | **Ctrl+F6** |
+| Switch layouts | **Ctrl+F6** |
 | Undo or redo in **Edit** or with the map closed | **Ctrl+Z** to undo, **Ctrl+Y** to redo. |
 | Check multiplayer colour permissions | **Ctrl+G** |
 
@@ -216,7 +216,7 @@ Open the map (**Ctrl+M** by default), press **F1** and select **Controls & bindi
 
 For keyboard and mouse shortcuts, **Default** restores the original shortcut and **Clear** removes it. Choose **Save** to apply either change or **Cancel** to discard it. The editor keeps a shortcut assigned to the map so you can reopen it. Built-in gestures and height entry keys still work alongside extra bindings.
 
-The editor checks for conflicts within S&D. Check Dirt Town and other mods separately. To use several, edit the INI directly, for example `show map = Ctrl+M or Alt+M`. Numpad keys need **Num Lock on**.
+The editor checks for conflicts within S&D. When you take a seat with S&D points on, a notice names any vehicle control that shares a key with S&D tracking, such as **T** for frame articulation. Rebind either one. Check other Dirt Town and mod keys separately. To use several, edit the INI directly, for example `show map = Ctrl+M or Alt+M`. Numpad keys need **Num Lock on**.
 
 **Upgrading from 0.9.0?** The one-time undo migration changes **Numpad 0** to **Ctrl+Z**. You can reassign undo after the first run.
 
@@ -249,7 +249,7 @@ S&D reads Windows DirectInput buttons and the four main directions of a D-pad or
 | **Ctrl+End** | `show keys` | Show / hide the key card |
 | **Ctrl+F3** | `show in world` | Show or hide the world overlay. Add Shift (**Ctrl+Shift+F3**) to toggle see-through lines. |
 | **Ctrl+F2** | `world detail` | Cycle [detail modes](#detail-modes-ctrlf2). Continue to Alignment only and Road only after Lines only. |
-| **Ctrl+F6** | `independent design` | Switch between the configured source and S&D points in solo play |
+| **Ctrl+F6** | `independent design` | Switch between the configured source and S&D points |
 | **Ctrl+F1** | `zero stake road` | Experimental temporary road at the blade. Use a solo test site with all game groups empty on staging5 build `d92831bb5c11`. Sit in a dozer, close the map and turn off S&D points and game Hold Grade. |
 | **Ctrl+M** | `show map` | Open / close the map |
 | **Ctrl+F4** | `area survey` | Capture original ground; twice within 4 s re-takes it; during a capture, stops it |
@@ -331,7 +331,7 @@ Press **Num5** and look for **SET HEIGHT** on the slip. Dirt Town rounds wooden 
 
 | Key | Setting | What it does |
 |---|---|---|
-| **Ctrl+T** | `follow curves` | Toggle experimental tracking or the bucket limiter on the selected S&D road or pad in solo play. |
+| **Ctrl+T** | `follow curves` | Toggle experimental tracking or the bucket limiter on the selected S&D road or pad, or the selected Game stakes road or pad in [multiplayer](#track-together-in-multiplayer). |
 | **Alt+T** | `toggle limiter` | Switch the [bucket limiter](#excavator-buckets) between Off and your last braking mode. Tracking stays armed. |
 | **Alt+F5** | `cycle limiter` | Cycle the bucket limiter through Off, Soft and Hard. |
 | **Alt+I** | `machine inspector` | Inspect a solo machine. Use **Observe** and **F8** to sample a pose, then **Alt+I** to review. |
@@ -417,7 +417,7 @@ Choose [Controls & bindings](#change-keys) to edit a shortcut. With **Place stic
 | SETTINGS | [Change units and display settings](#map-settings). Press Enter to apply a typed value. |
 | Keys F1 | Open map controls or [change your shortcuts](#change-keys) |
 | GAME STAKES / S&D POINTS | [Choose the layout](#choose-a-design-source) you want to view or edit |
-| COLOURS / ELEMENTS | Find a group of wooden stakes by colour or [a project road or pad](#independent-sd-elements-solo-only) by name or code |
+| COLOURS / ELEMENTS | Find a group of wooden stakes by colour or [a project road or pad](#independent-sd-elements) by name or code |
 | PADS | [Preview a game pad](#plant-a-project-pad-as-game-stakes), bake a roadway section or share a multiplayer snapshot |
 | PROFILE / CHECK DESIGN | Inspect the [road profile](#road-profile) or [design findings](#check-design) |
 | SURVEY | Check [original ground, the selected bend and volumes](#survey-panel) |
@@ -723,9 +723,9 @@ Choose your [design source](#choose-a-design-source) before editing. Then pick t
 
 ### Choose a design source
 
-Before editing, check **Design source** on the map or slip (**Ctrl+Home**). In solo play, finish or cancel active tools and remove any temporary test road before switching with **Ctrl+F6**.
+Before editing, check **Design source** on the map or slip (**Ctrl+Home**). Finish or cancel active tools and remove any temporary test road before switching with **Ctrl+F6**.
 
-| Task | Game stakes | S&D points (experimental, solo) |
+| Task | Game stakes | S&D points (experimental) |
 |---|---|---|
 | Start a layout | Choose one of eight game colours | Start a named road or pad under **Elements** |
 | Join roads | [Manual path and Connect](#connect-a-branch-in-the-same-colour) change the mod's links | [T fork or Via](#start-a-branch-at-a-trunk-point) fits a branch. **Connect** joins ends and **Unlink** separates a point. [Join pad](#join-a-road-to-a-pad) fits a yard entrance. |
@@ -744,7 +744,7 @@ Before editing, check **Design source** on the map or slip (**Ctrl+Home**). In s
 
 ### Editing on the map
 
-Click **EDIT**. The table below covers **Game stakes**. Edits go through Dirt Town's stick tool and update the game's ghost lines. In **S&D points**, use **Place point** and pick an element instead of a colour. See [project controls](#independent-sd-elements-solo-only) for placement, selection and snapping. **Design file** is view only.
+Click **EDIT**. The table below covers **Game stakes**. Edits go through Dirt Town's stick tool and update the game's ghost lines. In **S&D points**, use **Place point** and pick an element instead of a colour. See [project controls](#independent-sd-elements) for placement, selection and snapping. **Design file** is view only.
 
 | To do this | Do this |
 |---|---|
@@ -805,7 +805,7 @@ Use **Ctrl+Z** to undo and **Ctrl+Y** to redo in the active source. After changi
 | **Partial Undo** or **Partial Redo** | Only some changes applied. Compare the reported count with the branch, links and widths on the map. The opposite command can reverse only the changes that succeeded. |
 | **Too close to a stick** | The game refused to replant a stake. Check the coordinates and blocking colour in the message. Clear the obstruction and retry the indicated command. A new mod edit clears redo. |
 
-### Independent S&D elements (solo only)
+### Independent S&D elements
 
 Use **Ctrl+F6** to [switch layouts](#choose-a-design-source). Each solo save remembers your choice. Switching stops tracking and clears the selection and quantities display.
 
@@ -1533,7 +1533,7 @@ The **−** and **+** buttons change a displayed width by 0.5 m. The minimum is 
 
 ### Plan a solo road and yard in S&D points
 
-Stow Grade Sticks. Press **Ctrl+M** and choose **S&D points**. This experimental mode is solo only. Use a test site.
+Stow Grade Sticks. Press **Ctrl+M** and choose **S&D points**. Use a solo test site for this example. In multiplayer, [your project stays on your PC](#your-project-in-multiplayer).
 
 1. **Draw a yard.** Choose **Edit > Draw > New pad**, a new element, **2 corners** and **Level**. Click the corner that sets the height, then the opposite corner.
 2. **Draw the approach.** Choose **New road** and a new element. Click two or three points in order, ending just inside the pad. Press **Enter**.
@@ -1812,7 +1812,7 @@ Follow the [after-pass checklist](#check-what-is-left-after-a-pass) to find patc
 
 ## Machines and tracking
 
-In multiplayer, use Dirt Town's **Hold Grade** on [Game stakes](#check-a-banked-road-with-a-guest). The tools below are for solo play. You can [inspect the controls](#machine-inspector), [change machines](#switch-machines-in-solo-play) or [follow a project road or pad](#sd-contour-tracking-ctrlt).
+In multiplayer, use [S&D tracking](#track-together-in-multiplayer) on your own points or Game stakes. You can also use Dirt Town's **Hold Grade** on [Game stakes](#check-a-banked-road-with-a-guest). The other tools below are for solo play. You can [inspect the controls](#machine-inspector), [change machines](#switch-machines-in-solo-play) or [follow a project road or pad](#sd-contour-tracking-ctrlt).
 
 ### Machine Inspector
 
@@ -1837,11 +1837,11 @@ After a switch, the chase camera reaches a nearby machine in about 0.3 seconds a
 
 ### S&D Contour Tracking (`Ctrl+T`)
 
-**Experimental, solo only on staging5 build `d92831bb5c11`.** Try a disposable site first. The blade can move as soon as tracking starts.
+**Experimental, on staging5 build `d92831bb5c11` only.** Try a disposable site first. The blade can move as soon as tracking starts. In multiplayer, always turn off Hold Grade first. See [Track together in multiplayer](#track-together-in-multiplayer).
 
 1. Enable **S&D tracking** in **Settings > Tracking & Bucket Limiter**. Choose **S&D points** and select a point on the road or pad you want to grade. Roads need at least two points and **Road curves** enabled under **Roads & Curves**.
-2. Stop and check **GAME HOLD** on the slip. It must be **OFF** unless you are in the stock dozer and want [both controls on](#hold-grade-and-sd-tracking-together). For a dozer, put the whole blade over the pad or the blade midpoint over the road. For an excavator, [check the bucket type](#excavator-buckets). Press **Ctrl+T** or click **Tracking** once. Check the slip for the mode your machine supports.
-3. While armed, press **Ctrl+T** again to disarm. Confirm **OFF** before repositioning, pausing or leaving the seat. Manual blade input, float, Game Hold Grade on any machine except the stock dozer, invalid tool position, a seat or target change, a surface change, a pause or an expired countdown releases tracking. Use **Ctrl+T** to rearm.
+2. Stop and check **GAME HOLD** on the slip. It must be **OFF** unless you are playing solo in the stock dozer and want [both controls on](#hold-grade-and-sd-tracking-together). For a dozer, put the whole blade over the pad or the blade midpoint over the road. For an excavator, [check the bucket type](#excavator-buckets). Press **Ctrl+T** or click **Tracking** once. Check the slip for the mode your machine supports.
+3. While armed, press **Ctrl+T** again to disarm. Confirm **OFF** before repositioning, pausing or leaving the seat. Manual blade input, float, Game Hold Grade on any machine except the solo stock dozer, invalid tool position, a seat or target change, a surface change, a pause or an expired countdown releases tracking. Use **Ctrl+T** to rearm.
 
 **What is supported.**
 
@@ -1850,15 +1850,23 @@ After a switch, the chase camera reaches a nearby machine in about 0.3 seconds a
 | Stock dozer | Automatic lift and tilt |
 | Stock excavator with its own digging bucket | Bucket limiter. You dig, S&D brakes near grade. |
 | Stock loader | Guidance. You move the bucket. |
-| Modded dozers with a standard Hold Grade blade script | Automatic lift and tilt. The Cat D6XE pack (all eight versions) and the JK K11 Giant qualify. The K11 and the D6XE LGP have been driven on a road. |
+| Modded dozers with a standard Hold Grade blade script | Automatic lift and tilt. The Cat D6XE pack (all eight versions) and the JK K11 Giant qualify. The K11, D6XE LGP, RMC D11 and Titan SD-575 have been driven on a road. The Komatsu D475A, both Komatsu D575As, John Deere 850 P-Tier, Cat D11 Mining Dozer pack and itsfor's Cat D11 Carrydozer also qualify, but have not been driven with S&D yet. Try those on a disposable site. The Carrydozer cuts deep areas in several passes and does not lower while reversing. |
 | Graders, scrapers, modded excavators and modded attachments | **Work in progress.** Some move by themselves and others give guidance only. The slip and **Ctrl+F5** say so. |
 
-**Workshop graders and scrapers (work in progress).** On this staging5 build, both Cat 24M variants (v39) and the GH MG140 (v88 without the front blade) can follow height and cross-slope. The DRM 140H does too. The 627F-style v63 and Caterpillar 657 v17 follow height only. S&D checks the exact files and cutting edge. A different revision or the front-blade MG140 gets guidance only. Keep control of the machine and check the mode on the slip.
+**Workshop graders and scrapers (work in progress).** On this staging5 build, both Cat 24M variants (v39 and v42) and the GH MG140 (v88 without the front blade) can follow height and cross-slope. The DRM 140H does too. The 627F-style v63 and Caterpillar 657 v17 follow height only. S&D checks the exact files and cutting edge. The 24M v42 has not been driven with S&D yet. A different revision or the front-blade MG140 gets guidance only. Keep control of the machine and check the mode on the slip.
 
 | Machine | S&D moves | You keep |
 |---|---|---|
 | Cat 24M, MG140, DRM 140H | Blade height and cross slope | Driving, steering, articulation, wheel lean, circle rotation, sideshift and blade pitch |
 | 627F, Cat 657 | Bowl height | Driving, steering, apron and ejector. The bowl cannot tilt on its own. |
+
+**Read the tracking row.** Find **S&D Contour Tracking** on the slip. **GAME HOLD** can say **OFF** while S&D is moving the tool. Check **TARGET** for the road and **ROAD STAGE** for the [surface you chose](#rough-and-finished).
+
+[![Cat 24M on R01, Finished. ON means S&D controls blade height and tilt. You steer.](media/grader-on.jpg)](media/grader-on.mp4)
+
+[![627F on R01, Rough. LIFT controls bowl height only. Moving the bowl by hand changes LIFT to OFF.](media/scraper-lift.jpg)](media/scraper-lift.mp4)
+
+**Check for a shared key.** On the 24M, pressing **Ctrl+T** can also bend the frame. If S&D names a conflicting control, change it in Dirt Town or rebind tracking under **Map > Keys F1 > Controls & bindings**. If a vehicle’s script has stopped, check the game log. The 24M v41 script needs a staging build. Check your vehicle version before tracking.
 
 **Two sticks on the 24M.** With tracking off, open **Ctrl+F5**. Check for a shared input before driving. For combined blade control, use left Y for travel, left X for steering, right Y for moldboard height and right X for cross slope. Clear the separate left and right moldboard lifts from both stick slots. An inverted axis still counts as the same input. Reopen the panel after saving the game bindings.
 
@@ -1878,7 +1886,7 @@ To select a nearby point and toggle tracking from the cab, [bind two joystick or
 |---|---|
 | **READY** | Armed and waiting for machine updates. On an excavator, check the limiter and clearance rows below. |
 | **ON** | Automatic lift and tilt, as on the stock dozer. Leave tilt control on automatic. |
-| **LIFT** | S&D holds elevation. You control tilt. |
+| **LIFT** | S&D controls height only. Use manual tilt if fitted. On a scraper, watch both ends of the lip because the bowl cannot tilt independently. |
 | **HOLD GRADE** | Stock dozer with both controls on. The game's Hold Grade is moving the blade and S&D is waiting for the road. |
 | **GUIDE** | Move the tool yourself. **Manual** gives the height correction. Use this reading when a vehicle mod or attachment lacks automatic control. |
 | **WAIT 5.0 s** | Automatic blade control is idle. Steer back over the same local stretch. The centre and both tips must regain stable coverage before the countdown ends. Change the wait from 5 to 60 seconds with **Coverage wait** in **Settings > Tracking & Bucket Limiter**. Tracking resumes by itself, so choose a short wait if people work nearby. At a tight switchback, a tip over the neighbouring leg can trigger this wait. |
@@ -1890,7 +1898,9 @@ To select a nearby point and toggle tracking from the cab, [bind two joystick or
 
 **When the blade is all the way down.** On staging5, watch the stock dozer blade yourself. Its full-down message is available on the public build only. A dozer blade reaches only a limited depth below the tracks, with S&D or with game Hold Grade. If the slip says **Blade is all the way down**, leave tracking on and drive ahead. The tracks follow the blade into the cut and it works down to grade over the next few metres. If it says **Blade still high at full down**, S&D has been asking the blade to lower fully without getting closer to grade. Tracking stays on. Disarm with **Ctrl+T** and try a shallower pass before returning to finished grade.
 
-**On a bank**, check the tool position as well as the road width. In **ON**, you still control dozer blade angle and pitch. If the tool reaches its travel limit, turn tracking off, reposition and try a shallower pass.
+**On a bank**, check how the tracks sit across the slope. In **ON**, you still control dozer blade angle and pitch. If the blade reaches **TILT LIMIT**, turn tracking off, reposition the tracks and try a shallower pass.
+
+![The K11 has reached TILT LIMIT on a bank. BLADE HIGH shows that one tip is still 0.95 ft above the target.](images/dozer_tilt_limit.jpg)
 
 #### Hold Grade and S&D tracking together
 
@@ -2011,7 +2021,9 @@ S&D stores the profile and JSON report under `vehicle_profiles` in the output fo
 
 ## Multiplayer
 
-**To grade together**, use **Game stakes**. Dirt Town shares the wooden stakes with everyone. The [host](#check-a-banked-road-with-a-guest) can bake a road into a pad for **Hold Grade**. [Guest baking](#guest-experience) is experimental. If you edit the road later, the pad keeps its old shape.
+**For your own layout**, use [S&D points](#your-project-in-multiplayer). You can draw and track your own roads and pads even if the host plays without S&D.
+
+**To grade with everyone**, use **Game stakes**. Dirt Town shares the wooden stakes with everyone. The [host](#check-a-banked-road-with-a-guest) can bake a road into a pad for **Hold Grade**. [Guest baking](#guest-experience) is experimental. If you edit the road later, the pad keeps its old shape.
 
 **To see the host’s curves and banking in S&D**, each viewer needs the mod. Use a [snapshot](#send-or-open-a-multiplayer-snapshot) or [Steam auto sync](#automatic-sync-on-steam). Both give guests a read-only view.
 
@@ -2041,9 +2053,30 @@ The player who starts the session is the **host**. Everyone who joins is a **cli
 |---|---|---|
 | Inspect a road in S&D | Select stakes and measure | Select and measure in **View** |
 | Change wooden stakes | Edit any colour | Use Grade Sticks or [experimental guest placement](#guest-experience) on permitted colours |
-| Edit in S&D, import or bake a pad | Use **Edit**, **File** or **Pads** | Use a local Game stakes view. Guests can bake a Game stakes road. |
+| Bake a Game stakes road | Use **Pads** | Use a local Game stakes view and ask the host before planting. |
 | Set colour permissions | Assign players with **Ctrl+G** | Check your number and rules with **Ctrl+G** |
-| Use S&D points or contour tracking | Solo only | Solo only |
+| Use [S&D contour tracking](#track-together-in-multiplayer) | On S&D points or Game stakes, in your own machine | On S&D points or Game stakes, in your own machine |
+| Use [S&D points](#your-project-in-multiplayer) | Edit your own project, linked to your save. | Edit your own project, saved on your PC for this host and map. |
+
+### Track together in multiplayer
+
+**Experimental and not yet checked with a second player.** Try a disposable site first. The blade can move as soon as tracking starts.
+
+Every player with S&D can use **Ctrl+T**, as host or guest. Each copy of S&D moves only the machine its own player is driving. The host can run plain Dirt Town.
+
+1. Choose **S&D points** for your own road or pad. For a layout everyone can see, choose **Game stakes**. Players without S&D can use Hold Grade on the same stakes.
+2. Turn on **Road curves**. On **Game stakes**, if the host has S&D, use [auto sync](#automatic-sync-on-steam) or a [snapshot](#send-or-open-a-multiplayer-snapshot) so everyone tracks the same curves, widths and banks. Without it, each player follows their own settings and the finished surfaces can differ.
+3. Sit in your machine, turn off game **Hold Grade** and select a stake or S&D point on the road or pad. Put the blade over it and press **Ctrl+T**. **TARGET** on the slip names the road or pad.
+
+Tracking lets go when that road or pad changes, you select another one, or you leave the seat or session. Check the design, then press **Ctrl+T** again. An edit on another Game stakes colour leaves it on. After any project edit, check the slip before driving. Tool calibration stays in solo play. Profiles you saved there still work.
+
+### Your project in multiplayer
+
+Press **Ctrl+F6** or select **S&D points** on the map. Choose **Edit > Add to** and start a road or pad. Select one of its points before you [start tracking](#track-together-in-multiplayer). Other players can see the earth you move, but your project stays on your PC.
+
+The host’s project follows the save. As a guest, wait for the game to identify the host. Your points reopen for that host and map, even if you rejoin in a different player slot. A different host on the same map gets a separate layout.
+
+To grade together, use **Game stakes**. Auto sync and snapshots apply to that layout only. Baking S&D points, copying between layouts, recovery and saved roads still need solo play.
 
 ### Send or open a multiplayer snapshot
 
@@ -2107,7 +2140,7 @@ With either sharing method, open **Quantities** or press **Ctrl+B**. Compare the
 A shared design shows the bank in S&D. Dirt Town’s **Hold Grade** needs a baked pad to follow the bank. Try this on a disposable site.
 
 1. As host, select a banked bend in **Game stakes** with **Road curves** on. Leave one unlocked colour empty. Choose **Pads > Bake roadway to game pad**, review the coverage and confirm. Wait for the new pad colour and count. Stop if the bake is incomplete or the pad cannot be verified.
-2. Both players select the **new pad colour** in Dirt Town. Compare the grade grid across the same bend, including which edge is higher. If the grids agree, try Dirt Town’s **Hold Grade** on that colour. **Ctrl+T** stays solo only.
+2. Both players select the **new pad colour** in Dirt Town. Compare the grade grid across the same bend, including which edge is higher. If the grids agree, try Dirt Town’s **Hold Grade** on that colour. To follow the banked road itself instead of the baked pad, [use **Ctrl+T**](#track-together-in-multiplayer).
 3. If the pad is missing or the grids differ, stop before grading. Take matching screenshots and press **F8** on both PCs before undoing or changing the road. Include both game builds, S&D editions and versions, the pad colour and the host’s reported count in your [private report](#f8-debug-dumps-and-bug-reporting).
 
 Once you agree on the design and colour, use the [common keys](#common-keys) to inspect the work or [check what is left after a pass](#check-what-is-left-after-a-pass).

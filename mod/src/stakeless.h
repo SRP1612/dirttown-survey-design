@@ -305,6 +305,94 @@ inline bool Confirm(uintptr_t machine,const Edge& edge) {
 }
 } // namespace scraper_lip
 
+// Some dozer blades are a row of separate boxes: a middle plate, swept segments and side plates. The game
+// reports the middle of whichever box is lowest, so the least roll moves its answer metres to one side.
+// Use the bottom of the middle plate instead, once the game's own answer has been repeated from the same boxes.
+// Only the dozer the player sits in is named here. A single plate across the whole blade is left alone.
+namespace blade_row {
+using blade_midpoint::Vec;
+using blade_midpoint::Frame;
+using scraper_lip::Box;
+inline constexpr size_t kMax=64;
+inline std::atomic<uintptr_t> machine{0};
+inline std::atomic<int> body{-1};
+inline void Use(uintptr_t m,int index) {
+    machine=0;
+    body=index;
+    machine=index>=0 && index<128 ? m : 0;
+}
+inline double Lowest(const Box& b,Vec& at) {
+    at=b.Corner(0);
+    for (int k=1;k<4;++k) if (const auto p=b.Corner(k); p.y<at.y) at=p;
+    return at.y;
+}
+// The middle of the cutting edge in body coordinates.
+inline bool Find(const Box* boxes,size_t count,Vec& line) {
+    if (count<2 || count>kMax) return false;
+    double middle=std::numeric_limits<double>::infinity(),lowest=middle;
+    bool row=false;
+    for (size_t i=0;i<count;++i) {
+        const auto& b=boxes[i];
+        for (float v:b.centre) if (!std::isfinite(v)) return false;
+        for (float v:b.half) if (!std::isfinite(v) || v<=0) return false;
+        const double n=double(b.q[0])*b.q[0]+double(b.q[1])*b.q[1]+double(b.q[2])*b.q[2]+double(b.q[3])*b.q[3];
+        if (!(std::abs(n-1)<.001)) return false;
+        Vec p{};
+        const double low=Lowest(b,p);
+        lowest=std::min(lowest,low);
+        row|=std::abs(b.centre[0])>.005f;
+        if (std::abs(b.centre[0])<=.06f && b.half[0]>=.5f && std::abs(b.q[1])<.0005f && std::abs(b.q[2])<.0005f && low<middle) {
+            middle=low;
+            line={0,p.y,p.z};
+        }
+    }
+    // A middle plate well above its neighbours is not the edge that cuts.
+    return row && middle-lowest<=.025;
+}
+inline bool Resolve(const Frame& f,const Box* boxes,size_t count,Edge& edge) {
+    Vec line{};
+    if (!f.Orthonormal() || !Valid(edge) || !(f.across.Dot({edge.dx,edge.dy,edge.dz})>.999) ||
+        !blade_row::Find(boxes,count,line)) return false;
+    double lowest=std::numeric_limits<double>::infinity();
+    bool matched=false;
+    for (size_t i=0;i<count;++i) for (int k=0;k<4;++k) {
+        const auto p=scraper_lip::World(f,boxes[i].Corner(k));
+        lowest=std::min(lowest,p.y);
+        matched|=std::hypot(p.x-edge.x,p.y-edge.y,p.z-edge.z)<.005;
+    }
+    if (!matched || !(std::abs(edge.y-lowest)<.003)) return false;
+    const auto p=scraper_lip::World(f,line);
+    auto out=edge;
+    out.x=p.x;out.y=p.y;out.z=p.z;
+    if (!Valid(out)) return false;
+    edge=out;
+    return true;
+}
+// Leaves the game's reading alone on any mismatch. The centre check then keeps tracking off.
+inline void Correct(uintptr_t m,Edge& edge) {
+    if (!m || machine!=m) return;
+    static const bool layout=blade_midpoint::Layout() &&
+        dtg::Is(0x1C2A9A,"4d69c0d00100004c0346204d8b5858498b405049c1e307") &&
+        dtg::Is(0x1C2AE0,"c57a106818c57a105014") && dtg::Is(0x1C2AFA,"c578104030");
+    uintptr_t def=0,bodies=0,parts=0,shapes=0;
+    size_t count=0;
+    int index=-1;
+    uint8_t attached=0;
+    if (!layout || !dtg::Rd(m+0x1D70,&def) || !def || !dtg::Rd(def+0x1188,&attached) || attached ||
+        !dtg::Rd(def+0x1184,&index) || index<0 || index!=body || !dtg::Rd(m+0x1D80,&bodies) || !bodies ||
+        !dtg::Rd(def+0x20,&parts) || !parts || !dtg::Rd(parts+index*0x1D0+0x50,&shapes) || !shapes ||
+        !dtg::Rd(parts+index*0x1D0+0x58,&count) || count<2 || count>kMax) return;
+    const uintptr_t at=bodies+index*0x100;
+    struct Column { float x,y,z; } x,y,z;
+    Frame f{};
+    if (!dtg::Rd(at+0x20,&x) || !dtg::Rd(at+0x30,&y) || !dtg::Rd(at+0x40,&z) || !dtg::Rd(at+0x60,&f.origin)) return;
+    f.across={x.x,x.y,x.z};f.up={y.x,y.y,y.z};f.forward={z.x,z.y,z.z};
+    Box boxes[kMax];
+    for (size_t i=0;i<count;++i) if (!dtg::Rd(shapes+i*0x80,&boxes[i])) return;
+    blade_row::Resolve(f,boxes,count,edge);
+}
+} // namespace blade_row
+
 inline bool Pose(uintptr_t machine, Edge* edge, Edge* raw=nullptr) {
     using Accessor = bool (*)(uintptr_t, Edge*);
     uintptr_t table = 0;
@@ -315,7 +403,10 @@ inline bool Pose(uintptr_t machine, Edge* edge, Edge* raw=nullptr) {
         if (!get(machine, edge) || !Valid(*edge)) return false;
         if (raw) *raw=*edge;
         if (!blade_midpoint::Correct(machine,table,uintptr_t(get),*edge)) return false;
-        if (dtg::g_b==&dtg::kStaging && uintptr_t(get)==uintptr_t(dtg::g_ib)+0x1C2DE0) scraper_lip::Correct(machine,*edge);
+        if (dtg::g_b==&dtg::kStaging && uintptr_t(get)==uintptr_t(dtg::g_ib)+0x1C2DE0) {
+            scraper_lip::Correct(machine,*edge);
+            blade_row::Correct(machine,*edge);
+        }
         return true;
     }
     __except (EXCEPTION_EXECUTE_HANDLER) { return false; }

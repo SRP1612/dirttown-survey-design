@@ -545,6 +545,7 @@ static void D6XEProbeReplay() {
         }
         Engaged(lua,0);
         assert(!flag && p->cancelled && p->FirstStop().reason && !p->Finish());
+        if (kind=="stale actuator") assert(std::string_view(p->FirstStop().key)=="blade_lift");
         assert(!active.load());
     }
     Clear();axis="lift";fixtureClock=clock;

@@ -123,6 +123,17 @@ inline constexpr Grade grades[]{
         {true,false,1},"reviewed grader v39","pedal front_steer",kCat24Release},
     {"cat24m_centennial","39-7290672477772999054","moldboard",kCat24Links,7.3152f,grade_profile::Mode::Full,
         {true,false,1},"reviewed grader v39","pedal front_steer",kCat24Release},
+    // v41 adds automatic parking after coasting to rest. Blade control, linkage and edge match v39. It calls
+    // machine.signal, which public 27535554 lacks, so its script stops there and only staging can track it.
+    {"cat24m","41-12024347702267257081","moldboard",kCat24Links,7.3152f,grade_profile::Mode::Full,
+        {true,false,1},"reviewed grader v41","pedal front_steer",kCat24Release},
+    {"cat24m_centennial","41-11718039380236216805","moldboard",kCat24Links,7.3152f,grade_profile::Mode::Full,
+        {true,false,1},"reviewed grader v41","pedal front_steer",kCat24Release},
+    // v42 changes only the automatic parking and no longer calls machine.signal, so it can run on 27535554.
+    {"cat24m","42-16004812992599436230","moldboard",kCat24Links,7.3152f,grade_profile::Mode::Full,
+        {true,false,1},"reviewed grader v42","pedal front_steer",kCat24Release},
+    {"cat24m_centennial","42-9693043373497339922","moldboard",kCat24Links,7.3152f,grade_profile::Mode::Full,
+        {true,false,1},"reviewed grader v42","pedal front_steer",kCat24Release},
     // This script skips steps until 30 ms have passed.
     {"gh_140h_gewicht","88-17479925857716848312","blade",
         "front/drawbar_mount:gimbal/drawbar/circle:hinge/circle/tip:hinge/carrier/shift:slider/blade",3.658f,
@@ -194,7 +205,7 @@ inline std::optional<grade_profile::Profile> Withhold(const string& machine,floa
 inline bool WorkInProgress(const Model& m,grade_profile::Mode mode) {
     if (m.id.empty() || m.revision.empty()) return false;
     if (m.revision=="stock") return m.attachment.find('@')!=string::npos; // only a modded tool has a version
-    return mode!=grade_profile::Mode::Full || !m.fixedBlade || m.bodies.contains("moldboard") || ReviewedPack(m.id);
+    return mode!=grade_profile::Mode::Full || !m.fixedBlade || (m.bodies.contains("moldboard") && !m.tracked) || ReviewedPack(m.id);
 }
 inline bool NeedsLip(const Model& m) {
     const auto* g=MatchGrade(m,m.fixedWidth).grade;
@@ -208,7 +219,7 @@ inline grade_profile::Profile Tracking(const Grade& g,float width) {
 inline int CuttingBody(const Model& m) {
     if (const auto* g=MatchGrade(m,m.fixedWidth).grade) return m.bodies.at(string(g->body));
     if (m.pinned || !m.fixedWidth || (!m.fixedBlade && !m.fixedBucket)) return -1;
-    const auto key=m.scoop?"scoop":m.fixedBucket?"bucket":m.bodies.contains("blade")?"blade":"moldboard";
+    const auto key=m.scoop?"scoop":m.fixedBucket?"bucket":m.bodies.contains("blade")?"blade":m.bodies.contains("lame")?"lame":"moldboard";
     const auto it=m.bodies.find(key);
     return it!=m.bodies.end() && !m.ambiguous.contains(key)?it->second:-1;
 }

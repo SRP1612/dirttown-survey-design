@@ -1,6 +1,6 @@
-# Survey and Design 1.4.0.0: keys
+# Survey and Design 1.4.0.1: keys
 
-Survey and Design 1.4.0.0 requires Dirt Town 0.2.0 staging5 build d92831bb5c11 (Steam 27700264). Complete includes Mod Loader 4.1.7 with its F10 machine menu enabled on fresh installs. Standalone uses the in-game station.
+Survey and Design 1.4.0.1 requires Dirt Town 0.2.0 staging5 build d92831bb5c11 (Steam 27700264). Complete includes Mod Loader 4.1.7 with its F10 machine menu enabled on fresh installs. Standalone uses the in-game station.
 
 **Guest placement (experimental).** With the host’s permission, open **Ctrl+M > Game stakes**, turn off **File > Auto sync**, close any snapshot and choose **Edit**. [Check one stake together](GUIDE.md#guest-experience). **Esc** stops pending work. Interrupted moves can leave a duplicate stake. Check both PCs and reload before editing again. Ask the host to split roads.
 
@@ -22,7 +22,7 @@ Open **Map > Settings > Controls & bindings** for **Common & assigned**. Search 
 
 **Test a copy of an old save.** [Back up the save and project together](GUIDE.md#upgrade-from-0933). Restoring the game save alone leaves the latest project in place.
 
-Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes real stakes and supports Hold Grade and multiplayer. **S&D points is experimental and solo only.** It starts blank and saves separately. **Ctrl+F6** switches layouts without copying points. Check the slip with **Ctrl+Home**.
+Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes real stakes and supports Hold Grade and multiplayer. **S&D points is experimental.** In multiplayer, [track your own project](GUIDE.md#track-together-in-multiplayer). Guest projects save locally for each host and map. **Ctrl+F6** switches layouts without copying points. Check the slip with **Ctrl+Home**.
 
 **Start on the map.** In **S&D points**, choose **Edit > Add to > New road**. Click three points and press **Enter**. Switch to **View > Layers > Vehicle** to [check the turn](GUIDE.md#check-a-turn-before-widening-the-road). Try a larger radius if the bend is too tight. [First road walkthrough](GUIDE.md#your-first-road-on-the-map)
 
@@ -48,7 +48,7 @@ Upgrading from 0.9.0 also moves the original **Numpad 0** undo shortcut to **Ctr
 
 | If you want to | Use |
 |---|---|
-| Check the active layout | Show the slip with **Ctrl+Home** if hidden. In solo play use the map buttons or **Ctrl+F6** to change source. |
+| Check the active layout | Show the slip with **Ctrl+Home** if hidden. Use the map buttons or **Ctrl+F6** to change source. |
 | Find a point behind another | Turn placement off and click the shared position again in S&D points. |
 | Leave a tool | **Ctrl+D** in the map. On foot, return from a wedge to **Cancel** and release. Use **Ctrl+Z** for changes already made by scrolling. |
 | Clear the next placement | **Num-** clears the selection and S&D destination. During height entry it deletes a digit. |
@@ -71,7 +71,7 @@ Upgrading from 0.9.0 also moves the original **Numpad 0** undo shortcut to **Ctr
 | Ctrl+F3 | `show in world` | Show or hide the design drawn in the world |
 | Ctrl+Shift+F3 | Shift with `show in world` | Find **Overlay type** under **Survey & world**. Hold Shift with the current world shortcut to switch between depth-tested and see-through. Assign an extra button on this row if desired. The selected target stays visible in both modes. |
 | Ctrl+F2 | `world detail` | Cycle [Focus, Everything, Points or Stakes only and Lines only](GUIDE.md#detail-modes-ctrlf2). Continue to Alignment only (yellow centreline) and Road only (centreline and cut/fill ribbon). |
-| Ctrl+F6 | `independent design` | In solo play with the map open or closed, switch between S&D points and the configured source (usually Game stakes). Switching clears selection and stops S&D tracking. The slip highlights the saved choice. |
+| Ctrl+F6 | `independent design` | With the map open or closed, switch between S&D points and the configured source (usually Game stakes). Switching clears selection and stops S&D tracking. The slip highlights the saved choice. |
 | Ctrl+F1 | `zero stake road` | Experimental temporary road at the blade. Use a solo test site with all game groups empty on staging5 build `d92831bb5c11`. Sit in a dozer, close the map and turn off S&D points and game Hold Grade. |
 | Ctrl+M | `show map` | Open or close the map. With the map focused, F1 shows the map controls. |
 | Ctrl+B | `volumes` | Measure cut and fill. Press again to hide current totals or remeasure stale ones. With quantities on, **Ctrl+Shift+B** toggles the slip between summary and detail (Shift plus your volumes key). Use detail for warning counts. A short Full slip shows the shortcut to hide current quantities or return to summary. If unavailable, it points to the map. Use **Quantities > [Earthwork report](GUIDE.md#earthwork-report)** for the whole project or a road section. |
@@ -126,7 +126,7 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 | Ctrl+Numpad 6 | `bake bank to pad` | Open the map and preview the selected road as a game pad in both point sources. Nothing is planted until you choose **Confirm bake**. See [how baking works](GUIDE.md#baking-a-banked-road-to-pad-sticks-ctrlnum6). |
 | Ctrl+Numpad 7 | `loop road` | Close a road with at least three points. On an S&D loop, press once to reopen. On a Game stakes loop, press once to tidy or twice within 4 seconds to reopen. |
 | Ctrl+Numpad 1 | `loop stick later` | Swap the selected point or stick with the next one on its loop. |
-| Ctrl+T | `follow curves` | Toggle experimental tracking or bucket limiting on an S&D road or pad in solo play. Check the slip and [cab controls](#in-the-cab). |
+| Ctrl+T | `follow curves` | Toggle experimental tracking or bucket limiting on an S&D road or pad, or a Game stakes road or pad in multiplayer. Check the slip and [cab controls](#in-the-cab). |
 | Alt+T | `toggle limiter` | Switch the [bucket limiter](GUIDE.md#excavator-buckets) between Off and your last braking mode. Tracking stays armed. |
 | Alt+F5 | `cycle limiter` | Cycle the bucket limiter through Off, Soft and Hard. |
 | **Alt+I** | `machine inspector` | Inspect a solo machine. Use **Observe** and **F8** to sample a pose, then **Alt+I** to review. |
@@ -163,7 +163,7 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 
 ## In the cab
 
-For [experimental solo tracking](GUIDE.md#sd-contour-tracking-ctrlt), enable **S&D tracking** in **Tracking & Bucket Limiter**. In **S&D points**, select a pad point and keep the whole blade inside the pad. Roads also need **Road curves** enabled. To track a [joined approach and pad](GUIDE.md#join-a-road-to-a-pad) together, select the road in Properties with **Select R01 (joined)**. Release game Hold Grade before pressing **Ctrl+T**, except in the stock dozer, where [both can stay on](GUIDE.md#hold-grade-and-sd-tracking-together). Press again to disarm and check **OFF** before pausing or leaving the seat.
+For [experimental solo tracking](GUIDE.md#sd-contour-tracking-ctrlt), enable **S&D tracking** in **Tracking & Bucket Limiter**. In **S&D points**, select a pad point and keep the whole blade inside the pad. Roads also need **Road curves** enabled. To track a [joined approach and pad](GUIDE.md#join-a-road-to-a-pad) together, select the road in Properties with **Select R01 (joined)**. Release game Hold Grade before pressing **Ctrl+T**, except in the stock dozer in solo play, where [both can stay on](GUIDE.md#hold-grade-and-sd-tracking-together). Press again to disarm and check **OFF** before pausing or leaving the seat.
 
 - **Blade.** Stop with the midpoint on the surface before arming. The blade can move immediately. **ON** controls lift and tilt. **LIFT** controls elevation only. **GUIDE** leaves you in manual control.
 - **Passes.** The cyan grid shows the active target for tracking and bucket braking. The map and quantities use finished grade. Disarm before changing passes.

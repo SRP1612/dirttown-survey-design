@@ -1365,9 +1365,14 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
         api.Session = guest;
         const bool oldTick = g_haveSeatTick;
         g_haveSeatTick = true;
+        // A joined guest passes the session checks and stops at this fixture's unsupported build.
         ToggleFollow();
+        REQUIRE(!g_follow && strstr(g_hud.msg,"unavailable on this game build"));
+        api.Session = [](int* p) { *p = -1; return 1; };
+        ToggleFollow();
+        REQUIRE(!g_follow && strstr(g_hud.msg,"Waiting for your player number"));
+        api.Session = guest;
         g_haveSeatTick = oldTick;
-        REQUIRE(!g_follow && strstr(g_hud.msg,"Hold Grade"));
         BakeRoad(0);
         REQUIRE(!g_importBusy && !StickCount(1));
         api.Session = host;
@@ -2768,6 +2773,7 @@ static int TestTrackingNoTickGuard() {
 }
 
 #include "crew_save_isolation.h"
+#include "local_points_integration.h"
 
 // Commands assigned in the INI during play start working without a restart or another save in game.
 static int TestLiveCommandBindings() {
@@ -3008,7 +3014,7 @@ int wmain(int argc, wchar_t** argv) {
         *reinterpret_cast<int*>(base+0x11A50) = 2;
         auto saved = api;
         api.Controlled = [](uintptr_t s) { return dtg::MachineAt(s, *reinterpret_cast<int*>(s+0x11A4C)); };
-        api.Session = [](int*) { return 0; };
+        api.version = 5; api.Session = [](int*) { return 0; };
         auto run = std::make_shared<trial::Run>();
         run->site = base; run->machine = rows[0];
         auto session = std::make_shared<contour::Session>(run,contour::Driver::Dozer,GetTickCount64());
@@ -5262,7 +5268,7 @@ key="I / K"
     g_sourceClick = Choice::Points; ProjectKey(0);
     REQUIRE(g_independent && project_draft::WantsPoints(source));
     g_mapOpen = false;
-    online = true; ProjectKey(0);
+    online = true; sessionPlayer = -1; ProjectKey(0);            // joining: no number yet
     REQUIRE(!g_independent && project_draft::WantsPoints(source));
     load("first");
     REQUIRE(!g_independent && !g_projectLoaded);
@@ -5299,6 +5305,7 @@ key="I / K"
     std::ofstream(W(g_logPath), std::ios::app) << "site 'Sample' loaded in 2 ms\n";
     FollowSave(); ProjectKey(0);
     REQUIRE(!g_saveSolo && !g_independent && !g_projectLoaded);
+    sessionPlayer = 0;
     puts("delayed solo confirmation, partial log, different save and load boundary: ok");
     load("other");
     REQUIRE(!g_independent && !g_projectLoaded);
@@ -5336,6 +5343,7 @@ key="I / K"
     REQUIRE(!g_independent && !g_projectLoaded && !g_follow && !g_restorePoints);
     puts("design source restore, legacy saves, multiplayer, Save As and invalid project: ok");
     REQUIRE(TestCrewSaveIsolation(fixtureRoot, load, online, sessionPlayer) == 0);
+    REQUIRE(TestLocalPoints(load, online, sessionPlayer) == 0);
 
     load("first");
     REQUIRE(g_independent && independent::Encode(p) == bytes);
@@ -5528,10 +5536,10 @@ key="I / K"
         LogCoopStakes(report);
         REQUIRE(report.find("last=partial-log save_solo=1 named=1") != report.npos && report.find("hostroad") == report.npos);
         append("\nsave: wrote x/saves/otherroad.save at tick 50\nsave: wrote x/saves/hostroad.save at tick 60\n");
-        REQUIRE(!PrepareNativeMutation());
+        REQUIRE(PrepareNativeMutation() && g_atSave == "hostroad");     // a host follows Save As in order, as solo does
         report.clear();
         LogCoopStakes(report);
-        REQUIRE(report.find("last=pending-save-as") != report.npos);
+        REQUIRE(report.find("last=ready") != report.npos);
         load("hostroad");
         sessionCheck(g_roadWidths.size() == 3 && g_roadWidths.at(bank::RoadWidthKey(1,1,1)) == 4 &&
                      roadpath::HasId(g_roadPaths.col[1].unlinked, 1), "host edits survive undo, redo and reload");
@@ -5541,11 +5549,11 @@ key="I / K"
     load("first", true);
     REQUIRE(g_saveSolo && g_restorePoints && !g_independent);
     const auto firstSource = W(SaveFile(project_draft::SourceSuffix));
-    online = true;
+    online = true; sessionPlayer = -1;
     g_mapOpen = false;
     ProjectKey(0);
     REQUIRE(!g_independent && !g_follow && project_draft::WantsPoints(firstSource));
-    online = false;
+    online = false; sessionPlayer = 0;
     FollowSave(); ProjectKey(0);
     sessionCheck(g_independent && g_projectLoaded && !g_follow && independent::Encode(p) == bytes,
                  "pending project restores after a transient online report");
@@ -5554,13 +5562,13 @@ key="I / K"
     REQUIRE(g_saveSolo && g_independent && project_draft::WantsPoints(firstSource));
     g_follow = true;
     append("save: wrote x/saves/brief_online.save at tick 45\n");
-    online = true;
+    online = true; sessionPlayer = -1;
     g_followAt = 0;
     FollowSave(); ProjectKey(0);
     REQUIRE(!g_independent && !g_follow && g_atSave == "first");
     REQUIRE(project_draft::WantsPoints(firstSource));
     sessionCheck(!PrepareNativeMutation(), "a pending solo Save As also blocks native writes during the online report");
-    online = false;
+    online = false; sessionPlayer = 0;
     g_followAt = 0;
     FollowSave(); ProjectKey(0);
     sessionCheck(g_atSave == "brief_online" && g_independent && !g_follow &&
@@ -5570,7 +5578,7 @@ key="I / K"
                  "a transient online report cannot drop Save As or lock later edits");
     REQUIRE(project_draft::WantsPoints(firstSource) && FileHashRaw(firstProject) == firstHash);
 
-    online = true;
+    online = true; sessionPlayer = -1;
     load("first");
     REQUIRE(!g_saveSolo);
     const auto firstGeneration = g_saveLogGeneration;
@@ -5580,7 +5588,7 @@ key="I / K"
     PutFile(g_logPath, "save: loaded from x/saves/first.save\nsite 'Sample' loaded in 9 ms\n", false);
     std::filesystem::last_write_time(W(g_logPath), logTime);
     REQUIRE(std::filesystem::last_write_time(W(g_logPath)) == logTime);
-    online = false;
+    online = false; sessionPlayer = 0;
     g_followAt = 0;
     FollowSave(); ProjectKey(0);
     sessionCheck(g_saveLogGeneration != firstGeneration && g_saveSolo && g_independent &&
@@ -5590,7 +5598,7 @@ key="I / K"
 
     // The loader can still report online when the first Save As finishes.
     // Retain the initial slot and writes observed after that exact load.
-    online = true;
+    online = true; sessionPlayer = -1;
     load("first");
     REQUIRE(!g_saveSolo && !g_independent);
     const auto earlyFile = [&](const char* slot, const char* suffix) {
@@ -5599,23 +5607,23 @@ key="I / K"
     const auto preSoloProject = earlyFile("before_solo", "_points.sdpoints");
     const auto preSoloSource = earlyFile("before_solo", project_draft::SourceSuffix);
     append("save: wrote x/saves/before_solo.save at tick 46");
-    online = false;
+    online = false; sessionPlayer = 0;
     g_followAt = 0;
     FollowSave(); ProjectKey(0);
     REQUIRE(!g_saveSolo && !g_independent && !Exists(preSoloProject) && !Exists(preSoloSource));
-    online = true;
+    online = true; sessionPlayer = -1;
     append("\n");
     g_followAt = 0; FollowSave(); ProjectKey(0);
     REQUIRE(g_atSave == "before_solo" && !g_saveSolo && !g_independent);
     REQUIRE(!Exists(preSoloProject) && !Exists(preSoloSource));
-    online = false;
+    online = false; sessionPlayer = 0;
     g_nextSoloCheck = 0; g_followAt = 0; FollowSave(); ProjectKey(0);
     sessionCheck(g_saveSolo && g_independent && !g_follow && g_atSave == "before_solo" &&
                  FileHashRaw(preSoloProject) == firstHash && project_draft::WantsPoints(W(preSoloSource)),
                  "a startup Save As receives the project only after solo confirmation");
     REQUIRE(FileHashRaw(firstProject) == firstHash && project_draft::WantsPoints(firstSource));
 
-    online = true;
+    online = true; sessionPlayer = -1;
     load("first");
     REQUIRE(!g_saveSolo && !g_independent);
     const auto occupiedProject = earlyFile("existing_project", "_points.sdpoints");
@@ -5629,7 +5637,7 @@ key="I / K"
            "save: wrote x/saves/after_both.save at tick 49\n");
     g_followAt = 0; FollowSave(); ProjectKey(0);
     REQUIRE(g_atSave == "after_both" && !g_independent && !Exists(earlyFile("after_both", "_points.sdpoints")));
-    online = false;
+    online = false; sessionPlayer = 0;
     g_nextSoloCheck = 0; g_followAt = 0; FollowSave(); ProjectKey(0);
     REQUIRE(FileHashRaw(occupiedProject) == protectedProjectHash &&
             FileHashRaw(occupiedSource) == protectedSourceHash &&
@@ -5640,12 +5648,12 @@ key="I / K"
                  project_draft::WantsPoints(W(earlyFile("after_both", project_draft::SourceSuffix))),
                  "startup recovery keeps occupied destinations and copies the next free slot");
 
-    online = true;
+    online = true; sessionPlayer = -1;
     load("first");
     append("save: wrote x/saves/before_boundary.save at tick 50\n"
            "save: loaded from x/saves/after_boundary.save\n"
            "site 'Sample' loaded in 2 ms\n");
-    online = false;
+    online = false; sessionPlayer = 0;
     g_nextSoloCheck = 0; g_followAt = 0; FollowSave(); ProjectKey(0);
     sessionCheck(g_atSave == "after_boundary" && !g_independent &&
                  !Exists(earlyFile("before_boundary", "_points.sdpoints")) &&

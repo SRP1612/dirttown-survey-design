@@ -376,6 +376,12 @@ build = "8bc760ee0dcf"
 size  = "855x253"
 
 [[image]]
+file  = "docs/images/dozer_tilt_limit.jpg"
+shows = ["tracking", "K11", "TILT LIMIT", "OFF PLANE", "BLADE HIGH"]
+build = "8bc760ee0dcf"
+size  = "1344x504"
+
+[[image]]
 file  = "docs/images/tracking_target.jpg"
 shows = ["S&D points", "tracking", "GAME HOLD", "target"]
 build = "8bc760ee0dcf"

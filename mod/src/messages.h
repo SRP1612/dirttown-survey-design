@@ -270,7 +270,7 @@ inline constexpr Message MapViewTip{{"View is read-only. Select and inspect poin
 inline constexpr Message MapEditPoints{{"Edit points or draw a road or pad. Finish or cancel an unfinished drawing first.", "\347\274\226\350\276\221\347\202\271\357\274\214\346\210\226\347\273\230\345\210\266\351\201\223\350\267\257\345\222\214\345\234\272\345\235\252\343\200\202\350\257\267\345\205\210\345\256\214\346\210\220\346\210\226\345\217\226\346\266\210\345\275\223\345\211\215\347\273\230\345\210\266\343\200\202"}};
 inline constexpr Message MapEditStakes{{"Edit sticks, draw a road or pad, or mark a ramp. Finish or cancel an unfinished drawing first.", "\347\274\226\350\276\221\346\240\207\346\241\251\357\274\214\347\273\230\345\210\266\351\201\223\350\267\257\346\210\226\345\234\272\345\235\252\357\274\214\346\210\226\346\240\207\350\256\260\345\235\241\351\201\223\343\200\202\350\257\267\345\205\210\345\256\214\346\210\220\346\210\226\345\217\226\346\266\210\345\275\223\345\211\215\347\273\230\345\210\266\343\200\202"}};
 inline constexpr Message SourceBackTip{{"Switch back to the configured layout. Finish or cancel any drawing first.", "\345\210\207\346\215\242\345\233\236\345\267\262\351\205\215\347\275\256\347\232\204\350\256\276\350\256\241\345\270\203\345\261\200\343\200\202\350\257\267\345\205\210\345\256\214\346\210\220\346\210\226\345\217\226\346\266\210\345\275\223\345\211\215\347\273\230\345\210\266\343\200\202"}};
-inline constexpr Message SourceProjectTip{{"Edit the S&D project for this save. Game stakes stay in place.", "\347\274\226\350\276\221\346\255\244\345\255\230\346\241\243\347\232\204 S&D \351\241\271\347\233\256\343\200\202\346\270\270\346\210\217\346\240\207\346\241\251\344\277\235\346\214\201\344\270\215\345\217\230\343\200\202"}};
+inline constexpr Message SourceProjectTip{{"Edit your own S&D points. Game stakes stay in place.", "\347\274\226\350\276\221\350\207\252\345\267\261\347\232\204 S&D \347\202\271\343\200\202\346\270\270\346\210\217\346\240\207\346\241\251\344\277\235\346\214\201\345\216\237\344\275\215\343\200\202"}};
 inline constexpr Message MapRestore{{"Back to the window as it was (the map remembers its size and place).", "\346\201\242\345\244\215\344\270\272\345\216\237\346\235\245\347\232\204\347\252\227\345\217\243\357\274\214\345\234\260\345\233\276\344\274\232\350\256\260\344\275\217\345\205\266\345\244\247\345\260\217\345\222\214\344\275\215\347\275\256\343\200\202"}};
 inline constexpr Message MapFull{{"Full screen: the map fills the screen. Again to go back.", "\345\205\250\345\261\217\357\274\232\345\234\260\345\233\276\351\223\272\346\273\241\346\225\264\344\270\252\345\261\217\345\271\225\343\200\202\345\206\215\346\254\241\347\202\271\345\207\273\345\217\257\346\201\242\345\244\215\347\252\227\345\217\243\343\200\202"}};
 inline constexpr Message MapFitStakes{{"Fit design: zoom to show every stick.", "\345\205\250\350\247\210\350\256\276\350\256\241\357\274\232\347\274\251\346\224\276\345\234\260\345\233\276\344\273\245\346\230\276\347\244\272\346\211\200\346\234\211\346\240\207\346\241\251\343\200\202"}};
@@ -302,7 +302,7 @@ inline constexpr Message SourcePoints{{"S&D points", "S&D \350\256\276\350\256\2
 inline constexpr Message SourceStakesTip{{"Work with Dirt Town's grade stakes.", "\344\275\277\347\224\250 Dirt Town \346\270\270\346\210\217\344\270\255\347\232\204\346\240\207\351\253\230\346\240\207\346\241\251\343\200\202"}};
 inline constexpr Message SourceFileTip{{"View your configured design file.", "\346\237\245\347\234\213\345\267\262\351\205\215\347\275\256\347\232\204\350\256\276\350\256\241\346\226\207\344\273\266\343\200\202"}};
 inline constexpr Message SourcePointsTip{{"Plan roads and pads without changing game stakes.", "\350\247\204\345\210\222\351\201\223\350\267\257\345\222\214\345\234\272\345\235\252\357\274\214\344\270\215\346\224\271\345\212\250\346\270\270\346\210\217\346\240\207\346\241\251\343\200\202"}};
-inline constexpr Message SourceSolo{{"S&D points require solo play.", "S&D \350\256\276\350\256\241\347\202\271\344\273\205\345\217\257\345\234\250\345\215\225\344\272\272\346\270\270\346\210\217\344\270\255\344\275\277\347\224\250\343\200\202"}};
+inline constexpr Message SourceSolo{{"Wait for your player number.", "\350\257\267\347\255\211\345\276\205\345\210\206\351\205\215\347\216\251\345\256\266\347\274\226\345\217\267\343\200\202"}};
 inline constexpr Message SourceFinish{{"Finish or cancel any drawing before switching.", "\345\210\207\346\215\242\345\211\215\350\257\267\345\205\210\345\256\214\346\210\220\346\210\226\345\217\226\346\266\210\345\275\223\345\211\215\347\273\230\345\210\266\343\200\202"}};
 inline constexpr Message SourceRemember{{"This save remembers your choice.", "\346\255\244\345\255\230\346\241\243\344\274\232\350\256\260\344\275\217\346\202\250\347\232\204\351\200\211\346\213\251\343\200\202"}};
 inline constexpr Message SourceUnlinked{{"Unlinked draft - may not reopen", "\346\234\252\345\205\263\350\201\224\345\255\230\346\241\243\347\232\204\350\215\211\347\250\277\357\274\214\345\217\257\350\203\275\346\227\240\346\263\225\351\207\215\346\226\260\346\211\223\345\274\200"}};
@@ -708,7 +708,7 @@ inline constexpr Message FileHelpTitle{{"HOW TO SHARE A DESIGN", "\345\246\202\3
 inline constexpr Message FileClose{{"Close", "\345\205\263\351\227\255"}};
 inline constexpr Message FileShare{{"Share design", "\345\210\206\344\272\253\350\256\276\350\256\241"}};
 inline constexpr Message FileMultiNote{{"Compatible Steam players receive the host's Game stakes design automatically. Guests check Design view MATCH and the host's revision. Use a manual snapshot if automatic sync is unavailable.", "\344\275\277\347\224\250\345\205\274\345\256\271\347\211\210\346\234\254\347\232\204 Steam \347\216\251\345\256\266\344\274\232\350\207\252\345\212\250\346\224\266\345\210\260\344\270\273\346\234\272\347\232\204\346\270\270\346\210\217\346\240\207\346\241\251\350\256\276\350\256\241\343\200\202\345\212\240\345\205\245\347\232\204\347\216\251\345\256\266\345\272\224\347\241\256\350\256\244\342\200\234\350\256\276\350\256\241\350\247\206\345\233\276\342\200\235\346\230\276\347\244\272\342\200\234\344\270\200\350\207\264\342\200\235\357\274\214\345\271\266\344\270\216\344\270\273\346\234\272\346\240\270\345\257\271\344\277\256\350\256\242\345\217\267\343\200\202\346\227\240\346\263\225\350\207\252\345\212\250\345\220\214\346\255\245\346\227\266\345\217\257\344\275\277\347\224\250\346\211\213\345\212\250\345\277\253\347\205\247\343\200\202"}};
-inline constexpr Message FileSoloNote{{"Snapshot controls are available in multiplayer. S&D projects stay in solo play.", "\345\277\253\347\205\247\345\212\237\350\203\275\344\273\205\345\234\250\345\244\232\344\272\272\346\270\270\346\210\217\344\270\255\345\217\257\347\224\250\343\200\202S&D \351\241\271\347\233\256\344\273\205\347\224\250\344\272\216\345\215\225\344\272\272\346\270\270\346\210\217\343\200\202"}};
+inline constexpr Message FileSoloNote{{"Snapshot controls are available in multiplayer. Your S&D points stay on this PC.", "\345\277\253\347\205\247\345\212\237\350\203\275\344\273\205\345\234\250\345\244\232\344\272\272\346\270\270\346\210\217\344\270\255\345\217\257\347\224\250\343\200\202\344\275\240\347\232\204 S&D \347\202\271\344\277\235\345\255\230\345\234\250\346\234\254\346\234\272\343\200\202"}};
 inline constexpr Message FileMultiplayer{{"Multiplayer (Game stakes)", "\345\244\232\344\272\272\346\270\270\346\210\217\357\274\210\346\270\270\346\210\217\346\240\207\346\241\251\357\274\211"}};
 inline constexpr Message FileAutoOn{{"Auto sync: on", "\350\207\252\345\212\250\345\220\214\346\255\245\357\274\232\345\274\200"}};
 inline constexpr Message FileAutoOff{{"Auto sync: off", "\350\207\252\345\212\250\345\220\214\346\255\245\357\274\232\345\205\263"}};
@@ -1180,7 +1180,6 @@ inline constexpr Message UiKeysHudKeyCard{{"HUD key card", "HUD \345\277\253\346
 inline constexpr Message UiKeysFullLiteMinimapOnly{{"Full / Lite / Minimap only", "\345\256\214\346\225\264 / \347\262\276\347\256\200 / \344\273\205\345\260\217\345\234\260\345\233\276"}};
 inline constexpr Message UiKeysMinimapZoomIn{{"zoom in on minimap", "\346\224\276\345\244\247\345\260\217\345\234\260\345\233\276"}};
 inline constexpr Message UiKeysMinimapZoomOut{{"zoom out on minimap", "\347\274\251\345\260\217\345\260\217\345\234\260\345\233\276"}};
-inline constexpr Message UiKeysSwitchDesignSourceSolo{{"switch design source (solo)", "\345\210\207\346\215\242\350\256\276\350\256\241\346\235\245\346\272\220\357\274\210\345\215\225\344\272\272\357\274\211"}};
 inline constexpr Message UiKeysSDContourTracking{{"S&D contour tracking", "S&D \347\255\211\351\253\230\347\272\277\350\267\237\350\270\252"}};
 inline constexpr Message UiKeysToggleLimiter{{"bucket limiter on / off", "\345\274\200\345\205\263\351\223\262\346\226\227\351\231\220\344\275\215"}};
 inline constexpr Message UiKeysCycleLimiter{{"cycle bucket limiter mode", "\345\210\207\346\215\242\351\223\262\346\226\227\351\231\220\344\275\215\346\250\241\345\274\217"}};
@@ -1260,7 +1259,7 @@ inline constexpr Message UiTrackNoPreviousMachineOnThisSite{{"No previous machin
 inline constexpr Message UiTrackNoOtherMachinesAvailable{{"No other machines available.", "\346\262\241\346\234\211\345\205\266\344\273\226\345\217\257\347\224\250\346\234\272\345\231\250\343\200\202"}};
 inline constexpr Message UiTrackMachineSwitchingDisabledAfterAGame{{"Machine switching disabled after a game call failed.", "\346\270\270\346\210\217\350\260\203\347\224\250\345\244\261\350\264\245\357\274\214\345\267\262\347\246\201\347\224\250\346\234\272\345\231\250\345\210\207\346\215\242\343\200\202"}};
 inline constexpr Message UiTrackCouldNotEnterThatMachine{{"Could not enter that machine.", "\346\227\240\346\263\225\350\277\233\345\205\245\350\257\245\346\234\272\345\231\250\343\200\202"}};
-inline constexpr Message UiTrackSoloOnly{{"SOLO ONLY", "\344\273\205\345\215\225\344\272\272"}};
+inline constexpr Message UiTrackJoining{{"JOINING", "\345\212\240\345\205\245\344\270\255"}};
 inline constexpr Message UiTrackOff{{"OFF", "\345\205\263\351\227\255"}};
 inline constexpr Message UiTrackGuide{{"GUIDE", "\345\274\225\345\257\274"}};
 inline constexpr Message UiTrackReady{{"READY", "\345\260\261\347\273\252"}};
@@ -1547,7 +1546,13 @@ inline constexpr Message UiHintCycleWorldOverlayDetailNow0{{"Choose what the wor
 inline constexpr Message UiHintShowOrHideTheSurveySlip{{"Show or hide the survey slip HUD ({0}).", "\346\230\276\347\244\272\346\210\226\351\232\220\350\227\217\346\265\213\351\207\217\345\215\225 HUD\357\274\210{0}\357\274\211\343\200\202"}};
 inline constexpr Message UiHintOpenMultiplayerGroupOwnersPanel0{{"Open multiplayer group owners panel ({0}).", "\346\211\223\345\274\200\345\244\232\344\272\272\347\273\204\346\211\200\346\234\211\350\200\205\351\235\242\346\235\277\357\274\210{0}\357\274\211\343\200\202"}};
 inline constexpr Message UiHintStartOrStopSDTracking{{"Start or stop S&D tracking ({0}) on the selected project road or pad. The blade can move immediately. On the stock dozer, game Hold Grade can stay on.", "\345\234\250\346\211\200\351\200\211\351\241\271\347\233\256\351\201\223\350\267\257\346\210\226\345\234\272\345\235\252\344\270\212\345\220\257\345\212\250\346\210\226\345\201\234\346\255\242 S&D \350\267\237\350\270\252\357\274\210{0}\357\274\211\343\200\202\351\223\262\345\210\200\345\217\257\350\203\275\347\253\213\345\215\263\347\247\273\345\212\250\343\200\202\345\216\237\347\211\210\346\216\250\345\234\237\346\234\272\345\217\257\345\220\214\346\227\266\344\277\235\346\214\201\346\270\270\346\210\217 Hold Grade \345\274\200\345\220\257\343\200\202"}};
-inline constexpr Message UiCoopSDTrackingIsSoloOnly{{"S&D tracking is solo only. Use Dirt Town's Hold Grade on game stakes. For banked roads, select the host's baked pad colour.", "S&D \350\267\237\350\270\252\344\273\205\351\231\220\345\215\225\344\272\272\343\200\202\350\257\267\345\257\271\346\270\270\346\210\217\346\240\207\346\241\251\344\275\277\347\224\250 Hold Grade\343\200\202\345\257\271\344\272\216\350\266\205\351\253\230\351\201\223\350\267\257\357\274\214\350\257\267\351\200\211\346\213\251\344\270\273\346\234\272\347\203\230\347\204\231\347\232\204\345\234\272\345\235\252\351\242\234\350\211\262\343\200\202"}};
+inline constexpr Message UiCoopTrackingJoining{{"Waiting for your player number. S&D tracking works once you have joined.", "\346\255\243\345\234\250\347\255\211\345\276\205\347\216\251\345\256\266\347\274\226\345\217\267\343\200\202\345\212\240\345\205\245\345\256\214\346\210\220\345\220\216\345\215\263\345\217\257\344\275\277\347\224\250 S&D \350\267\237\350\270\252\343\200\202"}};
+inline constexpr Message UiSayTrackChooseStakes{{"In multiplayer, S&D tracks S&D points or live Game stakes. Choose either as the source, then select a road or pad.", "\345\244\232\344\272\272\346\270\270\346\210\217\344\270\255\357\274\214S&D \345\217\257\350\267\237\350\270\252 S&D \347\202\271\346\210\226\345\256\236\346\227\266\346\270\270\346\210\217\346\240\207\346\241\251\343\200\202\350\257\267\351\200\211\346\213\251\345\205\266\344\270\255\344\270\200\347\247\215\344\275\234\344\270\272\350\256\276\350\256\241\346\235\245\346\272\220\357\274\214\347\204\266\345\220\216\351\200\211\346\213\251\351\201\223\350\267\257\346\210\226\345\234\272\345\235\252\343\200\202"}};
+inline constexpr Message UiSayTrackNotYourMachine{{"Your game does not control this machine yet. Wait a moment, then start tracking again.", "\346\202\250\347\232\204\346\270\270\346\210\217\345\260\232\346\234\252\346\216\247\345\210\266\346\255\244\346\234\272\346\242\260\343\200\202\350\257\267\347\250\215\345\200\231\357\274\214\347\204\266\345\220\216\351\207\215\346\226\260\345\274\200\345\247\213\350\267\237\350\270\252\343\200\202"}};
+inline constexpr Message UiSayTrackStakesChanged{{"S&D off. The tracked stakes changed. Check them, then start tracking again.", "S&D \345\267\262\345\205\263\351\227\255\343\200\202\346\211\200\350\267\237\350\270\252\347\232\204\346\240\207\346\241\251\345\267\262\346\233\264\346\224\271\343\200\202\350\257\267\346\243\200\346\237\245\345\220\216\351\207\215\346\226\260\345\274\200\345\247\213\350\267\237\350\270\252\343\200\202"}};
+inline constexpr Message UiSayTrackSelectStake{{"Select a stake on the road or pad to track.", "\350\257\267\345\234\250\350\246\201\350\267\237\350\270\252\347\232\204\351\201\223\350\267\257\346\210\226\345\234\272\345\235\252\344\270\212\351\200\211\346\213\251\344\270\200\344\270\252\346\240\207\346\241\251\343\200\202"}};
+inline constexpr Message UiSayTrackLinkedStakes{{"Select a road with at least two linked stakes.", "\350\257\267\351\200\211\346\213\251\350\207\263\345\260\221\346\234\211\344\270\244\344\270\252\347\233\270\350\277\236\346\240\207\346\241\251\347\232\204\351\201\223\350\267\257\343\200\202"}};
+inline constexpr Message UiSayCalibrateSolo{{"Calibrate vehicles in solo play. Saved profiles still work here.", "\350\257\267\345\234\250\345\215\225\344\272\272\346\270\270\346\210\217\344\270\255\346\240\241\345\207\206\350\275\246\350\276\206\343\200\202\345\267\262\344\277\235\345\255\230\347\232\204\351\205\215\347\275\256\345\234\250\346\255\244\344\273\215\347\204\266\346\234\211\346\225\210\343\200\202"}};
 inline constexpr Message UiCoopUseFileOpenSnapshotToSee{{"Use File > Open snapshot to see the host's bank in S&D. For Dirt Town's Hold Grade the host must bake both edges into a spare colour.", "\351\200\232\350\277\207\342\200\234\346\226\207\344\273\266 > \346\211\223\345\274\200\345\277\253\347\205\247\342\200\235\346\237\245\347\234\213\344\270\273\346\234\272\350\256\276\347\275\256\347\232\204\350\266\205\351\253\230\343\200\202\344\275\277\347\224\250\346\270\270\346\210\217 Hold Grade \346\227\266\357\274\214\344\270\273\346\234\272\351\241\273\345\260\206\344\270\244\344\276\247\350\276\271\347\274\230\347\203\230\347\204\231\345\210\260\347\251\272\351\227\262\351\242\234\350\211\262\343\200\202"}};
 inline constexpr Message UiCoopOnlyTheHostCanEditGame{{"Editing needs a player number and a local view. Turn off Auto sync or close the snapshot.", "\347\274\226\350\276\221\351\234\200\350\246\201\347\216\251\345\256\266\347\274\226\345\217\267\345\222\214\346\234\254\345\234\260\350\247\206\345\233\276\343\200\202\350\257\267\345\205\263\351\227\255\342\200\234\350\207\252\345\212\250\345\220\214\346\255\245\342\200\235\346\210\226\345\277\253\347\205\247\343\200\202"}};
 inline constexpr Message UiCoop3Button{{"3 button", "\344\270\211\351\224\256"}};
@@ -1707,7 +1712,7 @@ inline constexpr Message UiCardWorldOverlay{{"world overlay", "\344\270\226\347\
 inline constexpr Message UiCardOverlayDepth{{"overlay depth", "\345\217\240\345\212\240\345\261\202\346\267\261\345\272\246"}};
 inline constexpr Message UiCardCutFill{{"cut / fill", "\346\214\226\345\241\253\346\226\271"}};
 inline constexpr Message UiCardCutFillDetail{{"cut / fill detail", "\346\214\226\345\241\253\346\226\271\350\257\246\346\203\205"}};
-inline constexpr Message UiCardSDSolo{{"S&D (SOLO)", "S&D\357\274\210\345\215\225\344\272\272\357\274\211"}};
+inline constexpr Message UiCardSDPoints{{"S&D POINTS", "S&D \350\256\276\350\256\241\347\202\271"}};
 inline constexpr Message UiCardSwitchDesignSource{{"switch design source", "\345\210\207\346\215\242\350\256\276\350\256\241\346\235\245\346\272\220"}};
 inline constexpr Message UiCardImportASharedDesign{{"import a shared design", "\345\257\274\345\205\245\345\210\206\344\272\253\347\232\204\350\256\276\350\256\241"}};
 inline constexpr Message UiCardGroupOwnersMultiplayer{{"group owners (multiplayer)", "\347\273\204\346\211\200\346\234\211\350\200\205\357\274\210\345\244\232\344\272\272\357\274\211"}};
@@ -2106,11 +2111,12 @@ inline constexpr Message UiNoticeRampAMarkedStickIsGone{{"Ramp: a marked stick i
 inline constexpr Message UiNoticeReleaseGameHoldGradeBeforeStarting{{"Release game Hold Grade before starting S&D tracking", "\345\220\257\345\212\250 S&D \350\267\237\350\270\252\345\211\215\350\257\267\345\205\210\350\247\243\351\231\244\346\270\270\346\210\217\347\232\204 Hold Grade"}};
 inline constexpr Message UiNoticeResumePlayBeforeStartingSD{{"Resume play before starting S&D tracking", "\350\257\267\345\205\210\346\201\242\345\244\215\346\270\270\346\210\217\357\274\214\345\206\215\345\220\257\345\212\250 S&D \350\267\237\350\270\252"}};
 inline constexpr Message UiNoticeRoadChangedOrUnavailableSelectThe{{"Road changed or unavailable. Select the live sticks again.", "\351\201\223\350\267\257\345\267\262\345\217\230\345\214\226\346\210\226\344\270\215\345\217\257\347\224\250\343\200\202\350\257\267\351\207\215\346\226\260\351\200\211\346\213\251\345\275\223\345\211\215\346\241\251\347\202\271\343\200\202"}};
+inline constexpr Message UiNoticeThisVehicleModSOwn{{"This vehicle mod's own script stopped, so S&D cannot track it. The game log says why.", "\346\255\244\350\275\246\350\276\206\346\250\241\347\273\204\350\207\252\350\272\253\347\232\204\350\204\232\346\234\254\345\267\262\345\201\234\346\255\242\357\274\214S&D \346\227\240\346\263\225\350\267\237\350\270\252\343\200\202\345\216\237\345\233\240\350\247\201\346\270\270\346\210\217\346\227\245\345\277\227\343\200\202"}};
 inline constexpr Message UiNoticeSDCannotReadAGrading{{"S&D cannot read a grading edge on this machine or attachment", "S&D \346\227\240\346\263\225\350\257\273\345\217\226\346\255\244\346\234\272\346\242\260\346\210\226\345\261\236\345\205\267\347\232\204\346\225\264\345\271\263\345\210\203"}};
 inline constexpr Message UiNoticeSDContourTrackingIsUnavailable{{"S&D contour tracking is unavailable on this game build", "\346\255\244\346\270\270\346\210\217\347\211\210\346\234\254\346\227\240\346\263\225\344\275\277\347\224\250 S&D \347\255\211\351\253\230\347\272\277\350\267\237\350\270\252"}};
 inline constexpr Message UiNoticeSDContourTrackingOff{{"S&D contour tracking off", "\345\267\262\345\205\263\351\227\255 S&D \347\255\211\351\253\230\347\272\277\350\267\237\350\270\252"}};
 inline constexpr Message UiNoticeSDCouldNotConnectTo{{"S&D could not connect to the grading controls. Check the loader log.", "S&D \346\227\240\346\263\225\350\277\236\346\216\245\346\225\264\345\271\263\346\216\247\345\210\266\343\200\202\350\257\267\346\243\200\346\237\245\345\212\240\350\275\275\345\231\250\346\227\245\345\277\227\343\200\202"}};
-inline constexpr Message UiNoticeSDPointsCurrentlyRequireSolo{{"S&D points currently require solo play", "S&D \347\202\271\347\233\256\345\211\215\344\273\205\351\231\220\345\215\225\344\272\272\346\270\270\346\210\217"}};
+inline constexpr Message UiNoticeSDPointsCurrentlyRequireSolo{{"Waiting for your player number. Try again in a moment.", "\346\255\243\345\234\250\347\255\211\345\276\205\345\210\206\351\205\215\347\216\251\345\256\266\347\274\226\345\217\267\343\200\202\350\257\267\347\250\215\345\220\216\351\207\215\350\257\225\343\200\202"}};
 inline constexpr Message UiNoticeSDSurfaceSettingsChangedRe{{"S&D surface settings changed. Re-engage tracking when ready.", "S&D \346\233\262\351\235\242\350\256\276\347\275\256\345\267\262\345\217\230\345\214\226\343\200\202\345\207\206\345\244\207\345\245\275\345\220\216\350\257\267\351\207\215\346\226\260\345\220\257\345\212\250\350\267\237\350\270\252\343\200\202"}};
 inline constexpr Message UiNoticeSDTrackingRequiresSimulationTicks{{"S&D tracking requires simulation ticks. Check the mod loader.", "S&D \350\267\237\350\270\252\351\234\200\350\246\201\346\250\241\346\213\237\346\233\264\346\226\260\343\200\202\350\257\267\346\243\200\346\237\245\346\250\241\347\273\204\345\212\240\350\275\275\345\231\250\343\200\202"}};
 inline constexpr Message UiNoticeSelectAPadPointOrOpen{{"Select a pad point or open road end", "\350\257\267\351\200\211\346\213\251\345\234\272\345\235\252\347\202\271\346\210\226\351\235\236\351\227\255\345\220\210\351\201\223\350\267\257\347\232\204\347\253\257\347\202\271"}};
@@ -2851,6 +2857,10 @@ inline constexpr Message UiNoticeBakeSelectRoadPoint{{"Select a road point befor
 inline constexpr Message UiNoticeBakeThisIsAPad{{"This is a pad. Use Pads on the map to bake it.", "\350\277\231\346\230\257\345\234\272\345\235\252\343\200\202\350\257\267\345\234\250\345\234\260\345\233\276\347\232\204\342\200\234\345\234\272\345\235\252\342\200\235\344\270\255\347\203\230\347\204\231\343\200\202"}};
 inline constexpr Message UiNoticeBakeWaitStakeChanges{{"Wait for the current stake changes to finish.", "\350\257\267\347\255\211\345\276\205\345\275\223\345\211\215\347\232\204\346\241\251\347\202\271\346\233\264\346\224\271\345\256\214\346\210\220\343\200\202"}};
 inline constexpr Message UiNoticeBakeSoloOnly{{"Baking S&D points to game stakes is solo only.", "\344\273\205\345\215\225\344\272\272\346\250\241\345\274\217\345\217\257\345\260\206 S&D \347\202\271\347\203\230\347\204\231\344\270\272\346\270\270\346\210\217\346\241\251\343\200\202"}};
+inline constexpr Message UiNoticeGuestSession{{"Waiting for the game to identify this session. Try again in a moment.", "\346\255\243\345\234\250\347\255\211\345\276\205\346\270\270\346\210\217\350\257\206\345\210\253\346\234\254\346\254\241\344\274\232\350\257\235\343\200\202\350\257\267\347\250\215\345\220\216\351\207\215\350\257\225\343\200\202"}};
+inline constexpr Message UiNoticeCrewOwnSave{{"S&D points from your own save are open. Rejoin the session to use S&D points here.", "\345\275\223\345\211\215\346\211\223\345\274\200\347\232\204\346\230\257\344\275\240\350\207\252\345\267\261\345\255\230\346\241\243\344\270\255\347\232\204 S&D \347\202\271\343\200\202\350\257\267\351\207\215\346\226\260\345\212\240\345\205\245\344\274\232\350\257\235\345\220\216\345\206\215\344\275\277\347\224\250\343\200\202"}};
+inline constexpr Message UiNoticeCrewGuestSource{{"Using S&D points. Yours save on this PC for this host.", "\346\255\243\345\234\250\344\275\277\347\224\250 S&D \347\202\271\343\200\202\344\275\240\347\232\204\350\256\276\350\256\241\347\202\271\344\274\232\346\214\211\346\255\244\344\270\273\346\234\272\344\277\235\345\255\230\345\234\250\346\234\254\346\234\272\343\200\202"}};
+inline constexpr Message UiNoticeCrewRestored{{"Restored S&D points.", "\345\267\262\346\201\242\345\244\215 S&D \347\202\271\343\200\202"}};
 inline constexpr Message UiNoticeBakeWaitProject{{"Wait for the S&D project to load before baking.", "\350\257\267\347\255\211\345\276\205 S&D \351\241\271\347\233\256\345\212\240\350\275\275\345\256\214\346\210\220\345\220\216\345\206\215\347\203\230\347\204\231\343\200\202"}};
 inline constexpr Message UiMapHowBakingWorks{{"How baking works", "\347\203\230\347\204\231\350\257\264\346\230\216"}};
 inline constexpr Message UiMapBakeHelpPreview{{"1. Preview. Check the shaded area, colour and stake count. Nothing is planted yet.", "1. \351\242\204\350\247\210\343\200\202\346\243\200\346\237\245\347\235\200\350\211\262\345\214\272\345\237\237\343\200\201\351\242\234\350\211\262\345\222\214\346\241\251\346\225\260\343\200\202\346\255\244\346\227\266\345\260\232\346\234\252\346\224\276\347\275\256\344\273\273\344\275\225\346\241\251\343\200\202"}};
@@ -3086,6 +3096,7 @@ inline constexpr Message UiGradeLip{{"S&D height armed. The lowest point of the 
 inline constexpr Message UiGradeTilt{{"S&D lift and tilt armed. Manual override releases tracking.", "S&D \345\215\207\351\231\215\345\222\214\345\200\276\346\226\234\346\216\247\345\210\266\345\267\262\345\274\200\345\220\257\343\200\202\346\211\213\345\212\250\346\223\215\344\275\234\345\260\206\350\247\243\351\231\244\350\267\237\350\270\252\343\200\202"}};
 inline constexpr Message GradeInput{{"S&D armed. {0} drives and also moves the blade, so using it turns tracking off. Check the game bindings.", "S&D \345\267\262\345\274\200\345\220\257\343\200\202{0} \345\220\214\346\227\266\346\216\247\345\210\266\350\241\214\351\251\266\345\222\214\351\223\262\345\210\200\357\274\214\344\275\277\347\224\250\346\227\266\344\274\232\350\247\243\351\231\244\350\267\237\350\270\252\343\200\202\350\257\267\346\243\200\346\237\245\346\270\270\346\210\217\347\273\221\345\256\232\343\200\202"}};
 inline constexpr Message GradeBindingConflict{{"{0} controls both travel ({1}) and the implement ({2}). Separate them in the game bindings to avoid releasing tracking while driving.", "{0} \345\220\214\346\227\266\346\216\247\345\210\266\350\241\214\351\251\266\357\274\210{1}\357\274\211\345\222\214\346\234\272\345\205\267\357\274\210{2}\357\274\211\343\200\202\350\257\267\345\234\250\346\270\270\346\210\217\344\270\255\345\210\206\345\210\253\347\273\221\345\256\232\357\274\214\344\273\245\345\205\215\350\241\214\351\251\266\346\227\266\350\247\243\351\231\244\350\267\237\350\270\252\343\200\202"}};
+inline constexpr Message KeyClash{{"{0} also works \042{1}\042 on this vehicle. Rebind that in the game's controls, or S&D tracking in Map > Keys F1 > Controls & bindings.", "\345\234\250\346\255\244\350\275\246\350\276\206\344\270\212\357\274\214{0} \350\277\230\344\274\232\350\247\246\345\217\221\342\200\234{1}\342\200\235\343\200\202\350\257\267\345\234\250\346\270\270\346\210\217\346\216\247\345\210\266\350\256\276\347\275\256\344\270\255\351\207\215\346\226\260\347\273\221\345\256\232\350\257\245\346\216\247\345\210\266\357\274\214\346\210\226\345\234\250\342\200\234\345\234\260\345\233\276 > \346\214\211\351\224\256 F1 > \346\216\247\345\210\266\344\270\216\346\214\211\351\224\256\347\273\221\345\256\232\342\200\235\344\270\255\346\233\264\346\224\271 S&D \350\267\237\350\270\252\345\277\253\346\215\267\351\224\256\343\200\202"}};
 inline constexpr Message StockShallowPass{{"Blade still high at full down. Try a shallower pass.", "\351\223\262\345\210\200\345\267\262\345\205\250\345\212\233\344\270\213\345\216\213\344\275\206\344\273\215\345\201\217\351\253\230\343\200\202\350\257\267\345\260\235\350\257\225\345\210\206\345\261\202\346\265\205\345\210\207\343\200\202"}};
 inline constexpr Message StockFullDown{{"Blade is all the way down. Drive ahead to work down to grade.", "\351\223\262\345\210\200\345\267\262\351\231\215\345\210\260\346\234\200\344\275\216\344\275\215\347\275\256\343\200\202\347\273\247\347\273\255\345\211\215\350\277\233\357\274\214\351\200\220\346\255\245\346\216\250\350\207\263\350\256\276\350\256\241\351\253\230\347\250\213\343\200\202"}};
 inline constexpr Message GraderEased{{"Blade eased up so it does not lift the front wheels. Drive ahead to keep cutting.", "\351\223\262\345\210\200\345\267\262\347\225\245\345\276\256\346\212\254\350\265\267\357\274\214\351\201\277\345\205\215\351\241\266\350\265\267\345\211\215\350\275\256\343\200\202\347\273\247\347\273\255\345\211\215\350\277\233\345\215\263\345\217\257\347\273\247\347\273\255\345\210\207\345\211\212\343\200\202"}};
@@ -3239,6 +3250,7 @@ inline constexpr Message captions[] = {
     UiPropsCrown,
     UiSurveyCurves,
     UiKeysCalibrateVehicleTool,
+    UiSayCalibrateSolo,
     UiRejectCancel,
     UiMapCancelTheActiveEditToolOr,
     UiBakeCannotReadGameStakes,
@@ -3591,6 +3603,7 @@ inline constexpr Message captions[] = {
     UiSayImportTheFileIsGonePress,
     UiOwnersImportedSnapshotCheckingOff,
     UiOwnersImportedSnapshotCheckingOn,
+    UiSayTrackChooseStakes,
     UiTrackInactive,
     UiTrackEstimatedInactive,
     UiRejectIncompleteGameCoverage,
@@ -3627,6 +3640,7 @@ inline constexpr Message captions[] = {
     UiReaderInvalidSavedRamps,
     UiBakeInvalidVerticalCurve,
     UiReaderInvalidWidthCount,
+    UiTrackJoining,
     UiBindingsSectionJoins,
     UiPropsJoin,
     UiMapJoinToInsertAPointAt,
@@ -3969,6 +3983,7 @@ inline constexpr Message captions[] = {
     UiSavedRoadsRestoreBtn,
     UiSavedRoadsRestoreCopyBtn,
     UiSavedRoadsDestColour,
+    UiNoticeCrewRestored,
     UiNoticeResumePlayBeforeStartingSD,
     UiTrackReturnToTheSameStretchAutomatic,
     UiRecoveryHint,
@@ -4018,9 +4033,9 @@ inline constexpr Message captions[] = {
     UiOwnersRulesUpdateAutomaticallyForTheGame,
     UiMachineSDChooseMachine,
     UiInspectorSDMachineInspector,
-    UiCardSDSolo,
     UiTrackSDContourTracking,
     UiPassSDDigPasses,
+    UiCardSDPoints,
     UiMapSDPointsToGameStakes,
     UiNoticeHoldArmed,
     UiNoticeSDCannotReadAGrading,
@@ -4041,13 +4056,13 @@ inline constexpr Message captions[] = {
     UiGradeTilt,
     UiNoticeCoverageDidNotReturn,
     UiNoticeHoldHasControl,
-    UiNoticeSDPointsCurrentlyRequireSolo,
+    UiSayTrackStakesChanged,
+    UiNoticeCrewOwnSave,
     UiCardSDPointsSelectedGameStake,
     UiImportSDProjectClickAddTo,
     UiTrackHoldKeeps,
     UiNoticeSDSurfaceSettingsChangedRe,
     UiTrackBladeSD,
-    UiCoopSDTrackingIsSoloOnly,
     UiNoticeSDTrackingRequiresSimulationTicks,
     UiSavedRoadsTitle,
     UiSurveySelectedBend,
@@ -4060,7 +4075,6 @@ inline constexpr Message captions[] = {
     UiMapShow,
     UiStatusSnap,
     UiTrackSoft,
-    UiTrackSoloOnly,
     UiHelpStakeoutPicking,
     UiSurveySurfaceReady,
     UiBindingsSectionSurveyWorld,
@@ -4093,8 +4107,10 @@ inline constexpr Message captions[] = {
     UiMapSelectARoadOrPadOn,
     UiNoticeBakeSelectRoadPoint,
     UiRejectSelectARoadToBake,
+    UiSayTrackLinkedStakes,
     UiRejectSelectARoadWithRingsAnd,
     UiNoticeSelectAStakeFirstNextNearest,
+    UiSayTrackSelectStake,
     UiNoticeSelectAnSDPointFirst,
     UiPassSelectAnSDRoadWith,
     UiBakeSelectAnOpenRoadForThe,
@@ -4260,6 +4276,7 @@ inline constexpr Message captions[] = {
     UiRejectThisRoadAlreadyJoinsThePad,
     UiStageSame,
     UiRejectThisToolIsUnavailableInThe,
+    UiNoticeThisVehicleModSOwn,
     UiMapTidyUnloop,
     UiBakeGuestTimeout,
     UiTrackTipOutCentreTheBucket,
@@ -4306,6 +4323,7 @@ inline constexpr Message captions[] = {
     UiRigCurrent,
     UiPropsUseRoadWidth,
     UiNoticeUseTheSDMapEditor,
+    UiNoticeCrewGuestSource,
     UiBindingsSectionVehicles,
     UiStatusView,
     UiPropsVaries,
@@ -4321,7 +4339,10 @@ inline constexpr Message captions[] = {
     UiNoticeBakeWaitStakeChanges,
     UiSavedRoadsWaitSite,
     UiMapWaitingForLiveGameStakes,
+    UiNoticeGuestSession,
     UiOwnersWaitingForYourPlayerNumber,
+    UiCoopTrackingJoining,
+    UiNoticeSDPointsCurrentlyRequireSolo,
     UiPropsSideWidthTip,
     UiMapWorld,
     UiNoticeWorldOverlayDepthTestedHiddenBehind,
@@ -4329,6 +4350,7 @@ inline constexpr Message captions[] = {
     UiNoticeWorldOverlaySeeThrough,
     UiMapYouAreInViewSwitchTo,
     UiOwnersYouHostGuestsStickEditsAre,
+    UiSayTrackNotYourMachine,
     UiNoticeZeroStakesNeedALevelBlade,
     UiNoticeZeroStakesSitInADozer,
     UiNoticeZeroStakesSoloPlayOnPublic,
@@ -4517,7 +4539,6 @@ inline constexpr Message captions[] = {
     UiKeysSwapLoopPoints,
     UiCardSwapLoopSticks,
     UiCardSwitchDesignSource,
-    UiKeysSwitchDesignSourceSolo,
     UiKeysTemporaryTestRoadSolo,
     UiWheelTheNearestRoadIsHiddenOn,
     UiBakeThePadSOutlineWouldNot,
