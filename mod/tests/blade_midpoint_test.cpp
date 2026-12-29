@@ -5,6 +5,12 @@
 
 using namespace trial;
 
+// Read the completed transform separately from the in-place update. With
+// MSVC /O2 + ASan, an inlined calculation reused the pre-Corner plate x.
+__declspec(noinline) static double CentreError(const Edge& measured, const Edge& expected) {
+    return std::hypot(measured.x-expected.x, measured.y-expected.y, measured.z-expected.z);
+}
+
 int main() {
     // A 7.4 m edge on a 7.32 m road. Roll around the direction of travel.
     stake::Feature road;
@@ -41,8 +47,9 @@ int main() {
         unrelated.x+=.01;
         assert(!ref.Corner(shiftedFrame,unrelated));
         assert(!ref.Corner(shiftedFrame,centred));
+        assert(CentreError(plate,main)>3.0);
         assert(ref.Corner(shiftedFrame,plate));
-        assert(std::hypot(plate.x-main.x,plate.y-main.y,plate.z-main.z)<.001);
+        assert(CentreError(plate,main)<.001);
         // K11 v11 places the blade origin 4.99 m ahead of the body.
         // The level reading includes sub-millimetre measurement error.
         initial.origin={4.99,8.247,0};
@@ -53,8 +60,9 @@ int main() {
         }
         shiftedFrame.origin={4.99,8+.247*level,-.247*tilt};
         plate=edgeAt(sign*3.615,-.703,end);
+        assert(CentreError(plate,main)>3.0);
         assert(ref.Corner(shiftedFrame,plate));
-        assert(std::hypot(plate.x-main.x,plate.y-main.y,plate.z-main.z)<.001);
+        assert(CentreError(plate,main)<.001);
         initial.origin.x+=.01;
         assert(!ref.Learn(initial,start));
         initial.origin={4.99,8.257,0};

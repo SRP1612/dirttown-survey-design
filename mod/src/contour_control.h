@@ -859,7 +859,7 @@ inline std::shared_ptr<Probe> BladeProbe(void* L) {
     if (!p->Safe(now) || !ProbeRelease(*p,step)) return {};
     const auto read=p->read.load();
     if (!read || now>read+250) {
-        const std::string_view actuator=p->d6xeControl ? (p->blade==1?"blade_lift":"blade_tilt") : p->key;
+        const std::string_view actuator=p->d6xeControl ? (p->blade==1?"blade_lift":"blade_tilt") : std::string_view(p->key);
         p->Cancel("actuator read expired",actuator);
     }
     if (p->d6xeControl && !p->cancelled) {
