@@ -1,1 +1,1 @@
-Plan roads and pads, check cut and fill and grade with contour tracking. The hotfix improves dozer detection and lets hosts and guests track their own designs. Multiplayer is experimental. Separate staging4 and staging5 files.
+Design curved, banked and crowned roads and pads in Dirt Town, check cut/fill and earthwork volumes, bake to Game stakes for Hold Grade or co-op, and try experimental blade tracking.

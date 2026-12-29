@@ -22,7 +22,7 @@ category           = "main"
 archive_previous   = false
 update_mod_version = false
 allow_mod_manager_download = false
-description        = 'For S&D alone or native mods. Dozer fixes and experimental co-op tracking. Back up before upgrading. Dirt Town {{game_version}} ({{game_build}}). Extract and copy only version.dll next to dirttown.exe. Never share or overwrite it. See README.txt. PDF online.'
+description        = 'Public Dirt Town {{game_version}} ({{game_build}}). For S&D alone or Workshop mods. Extract and copy only version.dll next to dirttown.exe. Back up before upgrading.'
 
 [[file]]
 zip                = "survey_design-complete-{{version}}.zip"
@@ -32,7 +32,7 @@ category           = "main"
 archive_previous   = false
 update_mod_version = true
 allow_mod_manager_download = false
-description        = 'Includes Dirt Town Mod Loader {{loader}}. Dozer fixes and experimental co-op tracking. Back up before upgrading. Dirt Town {{game_version}} ({{game_build}}). Extract and copy only version.dll next to dirttown.exe. Never share or overwrite it. See README.txt. PDF online.'
+description        = 'Public Dirt Town {{game_version}} ({{game_build}}). Includes Mod Loader {{loader}}. Extract and copy only version.dll next to dirttown.exe. Back up before upgrading.'
 
 [[file]]
 zip                = "survey_design-{{version}}.zip"
@@ -41,7 +41,7 @@ name               = "Survey Design Plugin {{version}}"
 category           = "optional"
 archive_previous   = false                # false: the old version shows under "Old versions", as with 0.7.0
 update_mod_version = false
-description        = 'Plugin only. Skip for Standalone or Complete. Requires a compatible loader such as Dirt Town Mod Loader {{loader}} for Dirt Town {{game_version}} ({{game_build}}). Put the unopened ZIP in mods. Dozer fixes and experimental co-op tracking. Back up before upgrading.'
+description        = 'Plugin only for public Dirt Town {{game_version}} ({{game_build}}). Skip if using Standalone or Complete. Requires Mod Loader {{loader}}. Drop the unopened ZIP in mods.'
 
 [[file]]
 zip                = "survey_design-tools-{{version}}.zip"

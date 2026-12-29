@@ -117,7 +117,13 @@ scope changes. Preserve independent site edits and corrections made on `site`.
 
 Keep the existing public links at the top of the [Nexus description](../../../dev/nexus/description.bbcode).
 Do not include or promote Dropbox links anywhere on Nexus.
-Immediately below the public links, before screenshots and feature highlights, include the following in order.
+Keep the crash course and **What S&D Does** near the top. Show one demo and
+collapse the other GIFs. Refresh **What’s New** with a few benefits and a
+relevant image each release. Follow with the sections below, then the guides
+and bug reporting. Keep file descriptions focused on choosing and installing
+one edition. Check the public version names separately from the API file names.
+Use the [short Nexus changelog](../../../dev/RELEASING.md#decide-the-channel)
+for release highlights and keep full details in CHANGELOG.md.
 
 1. **Installation** — Give short, step-by-step instructions for each edition.
 2. **Multiplayer is experimental** — Lead the sync instructions with a prominent

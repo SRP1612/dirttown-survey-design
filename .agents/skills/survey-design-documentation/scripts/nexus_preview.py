@@ -40,8 +40,20 @@ img{{display:block;max-width:100%;max-height:580px;margin:1.8em auto 0;border-ra
 a:has(img)+p{{margin:.45em 0 2em;color:#c1c3c5;font-size:.94em;text-align:center}}li{{padding-bottom:10px}}
 </style><header>LOCAL NEXUS DRAFT · {escape(version)}</header><main>"""]
     listing = None
+    spoiler = False
     for line in map(str.strip, source.splitlines()):
         if not line:
+            continue
+        if line == "[spoiler]" and not spoiler and not listing:
+            rows.append("<details><summary>Show demos</summary>")
+            spoiler = True
+            continue
+        if line == "[/spoiler]" and spoiler and not listing:
+            rows.append("</details>")
+            spoiler = False
+            continue
+        if video := re.fullmatch(r"\[youtube\]([A-Za-z0-9_-]{11})\[/youtube\]", line):
+            rows.append(f'<p><a href="https://www.youtube.com/watch?v={video[1]}">Watch on YouTube</a></p>')
             continue
         if line in ("[list]", "[list=1]") and not listing:
             listing = "ol" if line == "[list=1]" else "ul"
@@ -70,6 +82,8 @@ a:has(img)+p{{margin:.45em 0 2em;color:#c1c3c5;font-size:.94em;text-align:center
         rows.append(f"<{tag}>{body}</{tag}>")
     if listing:
         raise ValueError("Unclosed list")
+    if spoiler:
+        raise ValueError("Unclosed spoiler")
     return "\n".join(rows + ["</main></html>"])
 
 

@@ -266,7 +266,11 @@ def main():
         print(plan.folder / "testing" / "short" / "START.md")
         return 0
     if cmd in ("discord", "preview"):
-        message = packet.publishing(plan, announcement=cmd == "discord")
+        if cmd == "preview" and plan.nexus_base == plan.version and plan.version in policy.tags():
+            packet.nexus_drafts(plan, notes=None)
+            message = "Refreshed Nexus drafts for the published version."
+        else:
+            message = packet.publishing(plan, announcement=cmd == "discord")
         if cmd == "preview" and plan.nexus_base:
             run(sys.executable, "-I", ".agents/skills/survey-design-documentation/scripts/nexus_preview.py", "--stage")
         if cmd == "preview":

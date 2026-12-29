@@ -198,6 +198,22 @@ def discord(plan, cfg, notes):
     return "\n".join([title, "", *selected, "", footer])
 
 
+def nexus_drafts(plan, notes):
+    import nexus
+    folder = plan.folder / "publishing"
+    nc = nexus.load_cfg()
+    description, summary = nexus.page_text(nc, plan.version)
+    vals = nexus.values(plan.version)
+    details = [f"{f['category']} · {nexus.render(f['name'], vals)} · {nexus.render(f['zip'], vals)}\n"
+               + nexus.render(f["description"], vals) for f in nc["file"]]
+    curated = nexus.curated_changelog(plan.version)
+    # After closeout, preserve the published rollup if there's no new summary.
+    if curated or notes:
+        save(folder, "nexus-changelog.txt", curated or nexus.plain_notes(notes))
+    save(folder, "nexus-description.bbcode", description)
+    save(folder, "nexus-files.txt", "\n\n".join(([summary] if summary else []) + details))
+
+
 def publishing(plan, cfg=None, *, announcement=False):
     cfg = cfg or tomllib.loads(gate.read("dev/release_gate.toml"))
     log = gate.read("CHANGELOG.md")
@@ -229,16 +245,8 @@ Press **F8** when it happens, then **Esc > OPEN DUMPS FOLDER**. [Review the ZIP]
 [Open an issue]({GITHUB}/issues) with your edition, steps and dump date and time. Keep the ZIP and full filename out of public posts."""
     save(folder, "github-release.md", body + "\n\n" + downloads)
     if plan.nexus_base:
-        import nexus
-        nc = nexus.load_cfg()
         body = policy.notes(log, plan.version, plan.nexus_base, policy.tags())
-        save(folder, "nexus-changelog.txt", nexus.plain_notes(body))
-        description, summary = nexus.page_text(nc, plan.version)
-        save(folder, "nexus-description.bbcode", description)
-        vals = nexus.values(plan.version)
-        details = [f"{f['category']} · {nexus.render(f['name'], vals)} · {nexus.render(f['zip'], vals)}\n"
-                   + nexus.render(f["description"], vals) for f in nc["file"]]
-        save(folder, "nexus-files.txt", "\n\n".join(([summary] if summary else []) + details))
+        nexus_drafts(plan, body)
     else:
         for name in ("nexus-changelog.txt", "nexus-description.bbcode", "nexus-files.txt"):
             (folder / name).unlink(missing_ok=True)

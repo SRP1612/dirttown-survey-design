@@ -253,6 +253,11 @@ and all existing file histories and categories before uploading. Keep `last_rele
 unchanged until release verification. A new hotfix still goes through normal Nexus scanning.
 Each public release has its own GitHub notes. The Nexus changelog rolls up all dated stable sections
 after `last_release` in [nexus.toml](nexus.toml). Its Discord highlights use that same range.
+For shorter Nexus notes, summarize that range in `dev/nexus/changelog-<version>.txt`
+with one bullet per change. Preview and upload use the same summary. GitHub and Discord
+still use the detailed changelog. After closeout, `release.bat preview` refreshes only
+the Nexus drafts and local dashboard. Editing a published changelog requires the Nexus
+editor. The upload command skips versions already listed.
 Do not advance this baseline for a GitHub-only release. Keep staging support and its actual file
 version separate in the [Nexus page](nexus/description.bbcode).
 

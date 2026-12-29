@@ -1,63 +1,78 @@
 [size=5][b]Every work site needs STD.[/b][/size]
 [b]Survey To Design · {{version}}[/b]
-[url=https://srp1612.github.io/dirttown-survey-design/]Website[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/quick-start.html]Draw your first road[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/#install]Install[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html]Full guide[/url]
-[url=https://www.youtube.com/watch?v=nxn1pbhEuHc][b]Watch the crash course on YouTube · 3:23[/b][/url] — Lay out your first road, grade it with a dozer and bake it into game stakes.
+[url=https://srp1612.github.io/dirttown-survey-design/]Website[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/quick-start.html]Quick Start[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html]Full Guide[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/Survey-and-Design-{{version}}.pdf]English PDF[/url]  |  [url=https://discord.gg/euJyEn5FG]Discord[/url]
+[youtube]nxn1pbhEuHc[/youtube]
+[i]3:23 crash course — Lay out a road, grade it with a dozer, and bake it into game stakes.[/i]
+
+[size=4][b]What S&D Does[/b][/size]
+[list]
+[*][b]Design roads & pads[/b] — Draw curved, banked, and crowned roads or freeform pads on an interactive contour map ([b]Ctrl+M[/b]).[/*]
+[*][b]Live cut/fill & quantities[/b] — See colour-coded cut/fill overlays in-world, check earthwork volumes, and preview vehicle turning circles.[/*]
+[*][b]Bake to Game stakes[/b] — In solo play, turn a design into wooden stakes for Hold Grade. Then host the site so friends can use the stakes without S&D.[/*]
+[*][b]Machine tracking (experimental)[/b] — Optional [b]Ctrl+T[/b] blade tracking for stock and supported modded dozers, plus a bucket limiter.[/*]
+[/list]
+[img]https://srp1612.github.io/dirttown-survey-design/media/start-bake.gif[/img]
+[i]Bake an S&D road into game stakes for Hold Grade. Orange marks extra ground the game may grade inside a bend.[/i]
+
+[b]More quick demos (GIFs)[/b]
+[spoiler]
+[b]Draw a curved road on the contour map[/b]
+[img]https://srp1612.github.io/dirttown-survey-design/media/start-road.gif[/img]
+
+[b]Crown a road for drainage[/b]
+[img]https://srp1612.github.io/dirttown-survey-design/media/start-crown.gif[/img]
+
+[b]Widen one side for a passing bay[/b]
+[img]https://srp1612.github.io/dirttown-survey-design/media/start-sides.gif[/img]
+
+[b]Check a vehicle & trailer turning circle[/b]
+[img]https://srp1612.github.io/dirttown-survey-design/media/start-turn.gif[/img]
+[/spoiler]
+
+[size=4][b]What’s New in {{version}}[/b][/size]
+[list]
+[*][b]Dozer tracking fixes[/b] — Fixed loaded vehicle mods losing tracking and multi-plate blades (like the Komatsu D575A) misreading the cutting-edge centre. More modded dozers can now lift and tilt.[/*]
+[*][b]Key-conflict warnings[/b] — S&D now warns if [b]Ctrl+T[/b] conflicts with a vehicle control so you can rebind before tracking.[/*]
+[*][b]Multiplayer self-tracking (experimental)[/b] — Hosts and guests can press [b]Ctrl+F6[/b] to track their own local S&D roads and pads with [b]Ctrl+T[/b] (Hold Grade off). Projects stay local per host and map; use Game stakes for a shared layout.[/*]
+[/list]
+[img]https://srp1612.github.io/dirttown-survey-design/images/tracking_target.jpg[/img]
+[i]Check the slip before moving (example showing target R01 with Game Hold off).[/i]
 
 [size=4][b]Installation[/b][/size]
-[b]Match your Dirt Town {{game_version}} build first.[/b]
+[b]1. Pick one edition[/b] (all include the exact same S&D tools):
 [list]
-[*][b]Base game[/b] · Steam 27535554 ({{game_build}}). Choose a file without a staging label.[/*]
-[*][b]staging4[/b] · Steam 27634278 (778e4f870e24). Choose [b]Complete or Plugin {{version}}[/b] under Optional Files. Standalone remains at 1.4.0.0.[/*]
-[*][b]staging5[/b] · Steam 27700264 (d92831bb5c11). Choose a {{version}} staging5 file under Optional Files.[/*]
-[/list]
-Back up before switching branches. Use a copy of your site on staging. The stock dozer’s full-down message is available on the base game only. On staging, watch the blade yourself.
-[b]Pick one download.[/b] Same S&D tools in every edition.
-[list]
-[*][b]Standalone[/b] — For S&D alone or with Workshop mods on public or staging5.[/*]
-[*][b]Complete[/b] — Adds Dirt Town Mod Loader {{loader}}. Also supports Workshop.[/*]
-[*][url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#regular-plugin]Plugin only[/url] — Already have a compatible loader? Staging requires Mod Loader {{loader}}. Close Dirt Town and put the unopened ZIP in [b]mods[/b].[/*]
+[*][b]Standalone[/b] — S&D alone or with Steam Workshop mods.[/*]
+[*][b]Complete[/b] — Includes Dirt Town Mod Loader {{loader}} for other loader-based mods.[/*]
+[*][url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#regular-plugin]Plugin only[/url] — Already have Mod Loader {{loader}}? Drop the unopened ZIP into [b]mods[/b].[/*]
 [/list]
 
-[b]Standalone or Complete[/b]
+[b]2. Install Standalone or Complete[/b]
 [list=1]
-[*]Close Dirt Town. Right-click the ZIP and choose [b]Extract All[/b].[/*]
-[*]In Steam, right-click [b]Dirt Town > Manage > Browse local files[/b].[/*]
-[*]Already have S&D or version.dll? [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#updating-or-switching-editions]Stop and back up first.[/url] Otherwise copy only [b]version.dll[/b] next to [b]dirttown.exe[/b]. Never overwrite or share it.[/*]
+[*]Close Dirt Town and [b]Extract All[/b] from the ZIP.[/*]
+[*]In Steam, open [b]Dirt Town > Manage > Browse local files[/b].[/*]
+[*]Copy only [b]version.dll[/b] next to [b]dirttown.exe[/b] (never share it; if one is already there, [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#updating-or-switching-editions]read the update steps first[/url]).[/*]
+[*]Load a solo site and press [b]Ctrl+M[/b].[/*]
 [/list]
-Keep an untouched backup of your save and S&D data together. Older releases cannot open projects saved with uneven widths, crowns, custom crossfall or Rough grading.
-Load a solo site and press [b]Ctrl+M[/b] to [url=https://srp1612.github.io/dirttown-survey-design/quick-start.html]draw your first road[/url].
 
-[size=4][b]Multiplayer is experimental[/b][/size]
-[b]Multiplayer is still experimental.[/b] I’m still working on sync and I’d love your feedback. What worked, what went wrong or felt confusing? Please tell me what the host and each guest saw.
+[b]3. Match your Dirt Town {{game_version}} Steam branch[/b]
+[list]
+[*][b]Public[/b] (Steam 27535554 · {{game_build}}) — Standalone and Complete are in Main Files. Plugin is in Optional Files.[/*]
+[*][b]staging5[/b] (Steam 27700264 · d92831bb5c11) — Choose the staging5 edition in Optional Files.[/*]
+[*][b]staging4[/b] (Steam 27634278 · 778e4f870e24) — Legacy downloads in Optional Files. Complete and Plugin remain at 1.4.0.1, Standalone at 1.4.0.0.[/*]
+[/list]
+[i]Always keep a backup of your save and S&D data together before upgrading or switching branches. Older versions cannot open projects saved with crowns, uneven widths, custom crossfall, or Rough grading.[/i]
 
-[b]Manual sync (WIP)[/b]
-On the same site, choose [b]Game stakes[/b]. The host opens [b]Ctrl+M > File > Export design[/b] and sends the .sdsync file to the crew. Each guest chooses [b]File > Open snapshot[/b] and opens that file. Compare MATCH, the revision and the road shape with the host. This view is read-only. Send a fresh snapshot after changes.
+[size=4][b]Experimental Features & Multiplayer[/b][/size]
+[b]Multiplayer is still experimental.[/b] I’d love to hear what worked, what went wrong and what the host and guests each saw.
+[list]
+[*][b]Manual sync (WIP)[/b] — In Game stakes, the host uses [b]File > Export design[/b] and sends the .sdsync file. Guests use [b]File > Open snapshot[/b] on the same site and check for [b]Design view MATCH[/b].[/*]
+[*][b]Auto sync (very WIP)[/b] — On Steam, use the same S&D build and check [b]File > Auto sync[/b]. If views differ, use a fresh manual snapshot.[/*]
+[*][b]Guest editing:[/b] Experimental—have the host back up first and handle road splits. See the [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#guest-experience]Multiplayer Guide[/url] for full steps.[/*]
+[/list]
 
-[b]Auto sync (very WIP)[/b]
-On Steam with the same S&D build, try [b]File > Auto sync[/b] in Game stakes. It can fail, especially after reconnecting. Compare MATCH and the revision. If the views differ, turn it off and use the manual steps above.
-[url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#guest-experience]Guest editing[/url] is experimental. Ask the host to back up first and handle road splits. An interrupted move can duplicate a stake. Compare both PCs and reload before editing again.
+[size=4][b]中文指南 · Bug Reports[/b][/size]
+[b]简体中文入门指南（部分译本）：[/b]在 Optional Files 下载 [b]Survey Design Simplified Chinese Guide[/b]，解压后即可离线阅读（无需放入游戏目录）。[url=https://srp1612.github.io/dirttown-survey-design/zh-CN-review.html]校对简体中文[/url]
 
-[size=4][b]What’s new in {{version}}[/b][/size]
-[b]Choose the matching hotfix for Steam public, staging4 or staging5.[/b] Back up your save and S&D data together and try a copy first.
-
-[b]Dozer stuck in guidance mode?[/b] S&D now remembers loaded vehicle mods and finds the centre of multi-plate blades such as the Komatsu D575A. Try a flat test pad first. Check that manual input and float release tracking before you drive. The blade fix still needs a driving check.
-
-[b]Check your tracking key.[/b] If Ctrl+T also moves a machine control, S&D names the conflict. Rebind one of the controls first. Cat 24M v41 cannot track on the public game. A driving check for v42 is still open.
-
-[b]Track your own work in multiplayer (experimental).[/b] Hosts and guests can press [b]Ctrl+F6[/b] to open their own S&D points. Select a road or pad and position the whole blade over it. With tracking enabled and Hold Grade off, press [b]Ctrl+T[/b]. The blade can move immediately. Leaving the seat or session stops tracking. Live multiplayer checks are still open.
-[img]https://srp1612.github.io/dirttown-survey-design/images/tracking_target.jpg[/img]
-[i]Check the slip before moving. This solo example shows target R01 with Game Hold off.[/i]
-
-[b]Your S&D points stay on your PC.[/b] Each guest gets a separate project per host and map. Other players cannot see or track your S&D points in this release. Use Game stakes for a common layout.
-
-[b]Working with friends?[/b] Bake the design into wooden stakes for Dirt Town’s Hold Grade. Only the designer needs S&D. Check colours and stake counts in the preview before you confirm.
-[img]https://srp1612.github.io/dirttown-survey-design/media/start-bake.gif[/img]
-[i]Six points become 60 stakes here. Orange marks extra ground the game may grade inside the bend.[/i]
-
-[url=https://srp1612.github.io/dirttown-survey-design/]Website[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/Survey-and-Design-{{version}}.pdf]English PDF[/url]  |  [url=https://discord.gg/euJyEn5FG]Discord[/url]
-[b]简体中文入门指南（部分译本）[/b] 在 Optional Files 中下载 Survey Design Simplified Chinese Guide。解压后可离线阅读，无需放入游戏目录。[url=https://srp1612.github.io/dirttown-survey-design/zh-CN-review.html]校对简体中文[/url]
-
-[size=4][b]Found a bug?[/b][/size]
-On the [b]Bugs[/b] tab, include your edition and what you did. For [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#f8-debug-dumps-and-bug-reporting]private F8 reports[/url], press [b]F8[/b], then [b]Esc > OPEN DUMPS FOLDER[/b]. Check the ZIP for personal information first, then send it in a private Discord DM to Stickypow2821 (username: stickypow_2821). Never post the ZIP or full filename publicly.
+Found a bug? Post on the [b]Bugs[/b] tab with your edition and steps. For [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#f8-debug-dumps-and-bug-reporting]private F8 dumps[/url], press [b]F8[/b] → [b]Esc > OPEN DUMPS FOLDER[/b], check for personal info, and DM the ZIP on Discord to [b]stickypow_2821[/b] (never post dumps publicly).
 
 By Stickypow · [url=https://github.com/SRP1612/dirttown-survey-design]Source[/url] · [url=https://github.com/veilednet/DirtTownModLoader]Dirt Town Mod Loader by veilednet[/url] · MIT
