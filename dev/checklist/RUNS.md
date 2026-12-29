@@ -4,8 +4,8 @@ Start with **map**. Each row groups cases for one recording by screen or setup. 
 
 | Batch | Setup | Focus | Case IDs in run order |
 |---|---|---|---|
-| `map` | Solo | Map, layers and display | `map.navigate map.focus map.layers map.legend map.measure display.units display.language display.slip display.world display.labels` |
-| `keys` | Solo | Keys and the on-foot wheel | `keys.rebind keys.commands keys.radial keys.controller radial.target radial.actions radial.road radial.edit` |
+| `map` | Solo | Map, layers and display | `map.navigate map.focus map.layers map.satellite map.legend map.measure display.units display.slip display.world display.labels` |
+| `keys` | Solo | Keys, language and the on-foot wheel | `keys.rebind keys.commands display.language keys.radial keys.controller radial.target radial.actions radial.road radial.edit` |
 | `select` | Solo | Select and inspect points | `edit.navigate edit.view edit.overlap edit.multiselect edit.pointmenu edit.identity edit.lock edit.rows` |
 | `move` | Solo | Placement, movement and Undo | `edit.place edit.drag edit.movehere edit.addhere edit.moveall edit.deletegroup edit.clear edit.history` |
 | `height` | Solo | Elevations and snapping to roads | `edit.height edit.offset edit.level edit.ground snap.surface snap.corner` |

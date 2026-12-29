@@ -1693,6 +1693,11 @@ default = "none"
 help = "Layers / Layer contours."
 
 [[setting]]
+name = "layer satellite"
+default = "none"
+help = "Layers / Layer satellite."
+
+[[setting]]
 name = "layer interval"
 default = "none"
 help = "Layers / Next contour interval."

@@ -140,6 +140,31 @@ static void MapContours(const Run& run) {                                       
     r.site.fleet.seated = r.site.fleet.directed = true; r.site.fleet.fx = .6f; r.site.fleet.fz = -.8f;
     run(r.Frame()); r.Check();
 }
+// An unmarked gravel road, a paved one and a sand flat in grass, as the game's cells would give them.
+static void MapSatellite(const Run& run) {
+    Rig r(Standard); r.View(15, 12, 5); r.in.selected = 3; r.st.satellite = true; r.st.photoRows = 1 << 20;
+    r.in.photo = {1200, 1200, -150, -150, .25,
+        [](ground_photo::Material* m) {
+            const ground_photo::Material all[] = {{"sand", {.88f, .78f, .51f}}, {"gravel", {.56f, .56f, .55f}}, {"asphalt", {.36f, .35f, .34f}}, {"dirt", {.59f, .38f, .28f}}, {"duff", {.36f, .25f, .17f}}};
+            std::copy(std::begin(all), std::end(all), m);
+            return int(std::size(all));
+        },
+        [](int row, int stride, int count, ground_photo::Cell* out) {
+            const float z = -150 + (row + .5f) * .25f;
+            for (int i = 0; i < count; i++) {
+                const float x = -150 + (i * stride + .5f) * .25f;
+                auto& c = out[i]; c = {0, 3, 3};
+                Ground(x, z, &c.y);
+                if (std::sin(x * .05f) + std::cos(z * .06f) > .6f) c.material = 4;
+                if (std::fabs(z - 48 - 10 * std::sin(x * .04f)) < 4) c = {c.y, 1, 1};
+                if (std::fabs(x + 62 + .15f * z) < 5) c = {c.y, 2, 0};
+                if (std::hypot(x - 85, z + 40) < 22) c = {c.y, 0, 1};
+            }
+            return true;
+        }};
+    run(r.Frame()); r.Check();
+    Settled(r.st.photo.whole, "the satellite picture did not finish");
+}
 static void Minimap(const Run& run) {                                            // every zoom, then the states without a position, heading or design
     Site s; Standard(s);
     run([&] {
@@ -180,6 +205,7 @@ static const Case kCases[] = {
     BOTH("map-clustered", 0, MapClustered),
     BOTH("map-wide", 0, MapWide),
     BOTH("map-contours", 0, MapContours),
+    BOTH("map-satellite", 0, MapSatellite),
     BOTH("map-zh", 1, Map),
     {"minimap-1080", 1152, 740, 1, 0, Minimap},                                   // a contact sheet at each UI scale
     {"minimap-1440", 1536, 987, 4 / 3.f, 0, Minimap},

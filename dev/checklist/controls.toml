@@ -54,6 +54,17 @@ settings = []
 tests = ["mod/tests/contours_test.cpp","mod/tests/mapview_test.cpp"]
 
 [[case]]
+id = "map.satellite"
+title = "Satellite ground view"
+example = "On a site with an unmarked gravel road, open Layers > Satellite. Pan, zoom right in and fit the site. Dump gravel on grass and dig a strip through it with the map open. Turn on Cut/Fill, fade Ground opacity, enter Edit, then turn Satellite off. Load another site and turn it on again. Restart the game with it on, then with it off."
+expect = "Gravel, sand, pavement and bare soil stand apart from grass and line up with the contours and the world. The new gravel and the cut appear within a few seconds. Contours, points, labels and cut/fill stay readable on top. Off restores the plain sheet. The second site never shows the first one's ground. Each restart keeps the last choice. Frame rate holds steady."
+ui = "Pair the same gravel road with Satellite off and on, then the full site at the fitted zoom."
+guide = "Site map"
+events = []
+settings = []
+tests = ["mod/tests/ground_photo_test.cpp","mod/tests/mapview_test.cpp"]
+
+[[case]]
 id = "map.legend"
 title = "Map visibility and picking"
 example = "Hide one of two nearby colours on the map. Try picking the hidden road, compare quantities, then restore it."
@@ -324,6 +335,7 @@ settings = [
     "quantities report",
     "quantities previous tolerance",
     "layer contours",
+    "layer satellite",
     "layer interval",
     "layer detail",
     "layer proposed",

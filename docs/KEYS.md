@@ -483,6 +483,7 @@ Assign these under **Map > Settings > Controls & bindings**. Use panel commands 
 | Default | Setting | Action |
 |---|---|---|
 | none | `layer contours` | Layer contours |
+| none | `layer satellite` | Layer satellite |
 | none | `layer interval` | Next contour interval |
 | none | `layer detail` | Layer detail |
 | none | `layer proposed` | Layer proposed |

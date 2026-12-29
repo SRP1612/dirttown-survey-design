@@ -4,6 +4,7 @@
 #include "keybind.h"
 #include "commands.h"
 #include "map_perf.h"
+#include "ground_photo.h"
 #include "map_window.h"
 #include "design_names.h"
 #include "independent.h"
@@ -415,6 +416,7 @@ struct MapInput {
     uint64_t site = 0;                                   // any value that changes with the site: drops the caches
     bool rect = false; double rx0 = 0, rz0 = 0, rx1 = 0, rz1 = 0;   // the map's rectangle (game x, z) when known: MOVE ALL stays inside
     std::function<bool(float x, float z, float* y)> ground;
+    ground_photo::Source photo;                          // optional: the ground's materials, for Satellite
     // #55: what To road / Road centre would do to point (feature, point): ok and the target ("R01 Road  30.98 m
     // (+1.48)"), else why not. Null: the tools are not offered.
     struct RoadSnap {
@@ -874,6 +876,34 @@ struct PropGoal {
     double fraction = 0.5;
 };
 
+// The satellite picture on the GPU. The game's ImGui renderer uploads any registered texture. It stays registered for the
+// life of the ImGui context, since frames in flight may still be using it.
+struct PhotoTexture {
+    ImTextureData* tex = nullptr;
+    ImGuiContext* owner = nullptr;
+
+    // rows: the picture changed there. False: nothing to draw yet
+    bool Sync(const ground_photo::Picture& p, bool rows) {
+        if (!p.whole || !(ImGui::GetIO().BackendFlags & ImGuiBackendFlags_RendererHasTextures)) return false;
+        if (owner != ImGui::GetCurrentContext()) { owner = ImGui::GetCurrentContext(); tex = nullptr; }
+        if (!tex) { tex = IM_NEW(ImTextureData)(); ImGui::RegisterUserTexture(tex); }
+        if (tex->Status == ImTextureStatus_Destroyed) {
+            tex->WantDestroyNextFrame = false;
+            tex->Create(ImTextureFormat_RGBA32, p.w, p.h);
+            tex->UseColors = true;
+            memcpy(tex->Pixels, p.rgba.data(), size_t(tex->GetSizeInBytes()));
+            return true;
+        }
+        if (tex->Width != p.w || tex->Height != p.h) { tex->WantDestroyNextFrame = true; return false; }   // another site: made again once freed
+        if (tex->WantDestroyNextFrame) return false;
+        if (rows) {
+            memcpy(tex->GetPixelsAt(0, p.dirty0), p.rgba.data() + size_t(p.dirty0) * p.w, size_t(p.dirty1 - p.dirty0) * tex->GetPitch());
+            ImTextureDataQueueUpload(tex, 0, p.dirty0, p.w, p.dirty1 - p.dirty0);
+        }
+        return true;
+    }
+};
+
 struct MapState {
     Ruler ruler;
     LayerTimer timer;
@@ -942,6 +972,7 @@ struct MapState {
     ImVec2 vSteerFrom{};
     bool lines = true;                                   // LINES: the straight links between points
     bool grades = false;                                 // GRADES: each road / pad leg tinted works / at your own risk / too steep   // tintOrig: cut / fill vs the original ground
+    bool satellite = false;                              // SATELLITE: the ground painted in its material colours (map_window.txt keeps it)
     int shade = 0;                                       // cut / fill style: 0 classic, 1 smooth (per-vertex), 2 bands
     int bandStep = 1;                                    // band / cut-fill contour step: 0 = 0.1, 1 = 0.25, 2 = 0.5 m
     bool cfContours = false;                             // cut / fill contour lines (with 0 / daylight line emphasised)
@@ -1079,6 +1110,9 @@ struct MapState {
     vol::Surface surf; uint64_t surfHash = 0;            // the proposed surface the design grid is sampled from
     vol::Surface::Row designRow; uint64_t designRowSurf = 0;   // the fill's current row (kept across frames: its vectors keep their capacity, and a row cut off by the frame budget carries on); valid while designRowSurf == surfHash
     GroundLines groundLines;
+    ground_photo::Picture photo;
+    int photoRows = 64;                                  // rows read a frame for the first look (a 1056-row site: 17 frames), a quarter of it to follow digging
+    PhotoTexture photoTexture;
     uint64_t groundGen = 0;                              // bumped when the ground grid changes (side slopes follow it)
     std::vector<contour::Seg> egSegs, fgSegs, cfSegs;    // existing, finished, and cut / fill contours
     double egWant = 0, fgWant = 0, egStep = 0, fgStep = 0;   // interval asked for, and used
@@ -1092,6 +1126,7 @@ struct MapState {
         keyEditor = {};
         ground = groundNext = design = designNext = Grid();
         groundLines.ready = false;
+        photo.Clear();
         egSegs.clear(); fgSegs.clear(); cfSegs.clear();
         designHash = designNextHash = 0; surfHash = 0; designRowSurf = 0; groundGen++; egWant = fgWant = egStep = fgStep = cfWant = cfStep = 0;
         egDirty = fgDirty = cfDirty = cfWasOrig = changed = false; refreshAt = 0; sincePartial = 0;
@@ -3981,6 +4016,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "quantities report", "none", "Quantities report", false, KeyMousePreset::Any, false, "##m_qty"},
     {"", "quantities previous tolerance", "none", "Quantities previous tolerance", false, KeyMousePreset::Any, false, "##m_qty"},
     {"LAYERS", "layer contours", "none", "Layer contours", false, KeyMousePreset::Any, false, "##m_layers"},
+    {"", "layer satellite", "none", "Layer satellite", false, KeyMousePreset::Any, false, "##m_layers"},
     {"", "layer interval", "none", "Next contour interval", false, KeyMousePreset::Any, false, "##m_layers"},
     {"", "layer detail", "none", "Layer detail", false, KeyMousePreset::Any, false, "##m_layers"},
     {"", "layer proposed", "none", "Layer proposed", false, KeyMousePreset::Any, false, "##m_layers"},
@@ -7835,6 +7871,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 };
                 group(LayerGround);
                 if (commands::Hit("layer contours", LocalTool("Contours", LayerContours, st.contours, full, &used))) st.contours = !st.contours; Tip(LayerContoursTip);
+                ImGui::BeginDisabled(!in.photo);
+                if (commands::Hit("layer satellite", LocalTool("Satellite", LayerSatellite, st.satellite && in.photo, full, &used))) st.satellite = !st.satellite;
+                ImGui::EndDisabled();
+                Tip(LayerSatelliteTip);
                 static constexpr double intervals[] = {0, 0.5, 1, 2, 5};
                 st.step = std::clamp(st.step, 0, 4);
                 // Keep the requested and drawn intervals in display units, including the original button ID.
@@ -10001,6 +10041,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         g_labelAlpha = annA;                               // until the tool feedback below (see Fade)
         std::vector<ImVec4> taken;                         // where labels already are
         started = st.timer.Start();
+        if (st.satellite && in.photo) {
+            const bool changed = st.photo.Step(in.photo, st.photo.whole ? std::max(1, st.photoRows / 4) : st.photoRows);
+            if (st.photoTexture.Sync(st.photo, changed)) {
+                Fade fd(dl, terrainA);
+                dl->AddImage(st.photoTexture.tex->GetTexRef(), P(st.photo.x0, st.photo.z0), P(st.photo.x1, st.photo.z1), {0, 0}, {1, 1}, IM_COL32(255, 255, 255, 205));
+            }
+        }
         const int tintFirst = dl->VtxBuffer.Size;
         if (st.tint && !interacting) DrawTint(dl, st, in, P, a, b, tintCap, bigLists);
         if (st.unfinished && !interacting) {

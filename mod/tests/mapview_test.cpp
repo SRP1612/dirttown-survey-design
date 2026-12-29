@@ -8512,10 +8512,66 @@ static void TestSavedRoadsPanel() {
     CHECK(!r.st.savedRoads.open && !r.st.savedRoads.preview.active);
 }
 
+// Layers > Satellite reads the site only while it is on, keeps one texture and follows digging and a change of site.
+static void TestSatelliteLayer() {
+    Rig r;
+    int reads = 0; uint8_t top = 1;
+    auto site = [&](int w, int h) {
+        r.in.photo = {w, h, -20, -30, .5,
+            [](ground_photo::Material* m) { m[0] = {"gravel", {.56f, .56f, .55f}}; m[1] = {"dirt", {.59f, .38f, .28f}}; return 2; },
+            [&](int row, int, int count, ground_photo::Cell* out) {
+                reads++;
+                for (int i = 0; i < count; i++) out[i] = {5, uint8_t(row == 10 ? 0 : top), 1};
+                return true;
+            }};
+    };
+    auto press = [&](const char* name) {
+        const auto* spec = mapview::BindingSpec(name);
+        CHECK(spec && spec->menu);
+        if (!spec || !spec->menu) return;
+        commands::Begin(spec->setting,spec->menu); r.Frame();
+        commands::Begin(); r.Frame();
+    };
+    auto images = [&] {
+        int n = 0;
+        for (const ImDrawList* dl : ImGui::GetDrawData()->CmdLists) for (const auto& c : dl->CmdBuffer)
+            if (r.st.photoTexture.tex && c.TexRef._TexData == r.st.photoTexture.tex && c.ElemCount) n++;
+        return n;
+    };
+    // the renderer's side of the contract, as the game's backend does it after each frame
+    auto backend = [&] {
+        auto* t = r.st.photoTexture.tex;
+        if (!t) return;
+        if (t->Status == ImTextureStatus_WantDestroy) { t->SetTexID(ImTextureID_Invalid); t->SetStatus(ImTextureStatus_Destroyed); }
+        else if (t->Status == ImTextureStatus_WantCreate) { t->SetTexID(ImTextureID(77)); t->SetStatus(ImTextureStatus_OK); }
+        else if (t->Status == ImTextureStatus_WantUpdates) t->SetStatus(ImTextureStatus_OK);
+    };
+    r.st.photoRows = 50;
+    press("layer satellite"); CHECK(!r.st.satellite);      // no ground materials on this game: stays off
+    site(120, 100);
+    r.Frame(4); CHECK(!reads && !r.st.photoTexture.tex);
+    press("layer satellite"); CHECK(r.st.satellite);
+    r.Frame(4); backend();
+    auto* tex = r.st.photoTexture.tex;
+    CHECK(tex && tex->Width == 120 && tex->Height == 100 && images() == 1);
+    CHECK(ImGui::GetPlatformIO().Textures.contains(tex));
+    r.Frame(4); CHECK(tex->Status == ImTextureStatus_OK);   // nothing dug, nothing uploaded
+    top = 0; bool sent = false;
+    for (int i = 0; i < 20; i++) { r.Frame(); sent |= tex->Status == ImTextureStatus_WantUpdates; backend(); }
+    CHECK(sent && images() == 1);
+    CHECK(!memcmp(tex->Pixels, r.st.photo.rgba.data(), size_t(tex->GetSizeInBytes())));
+    r.in.site = 8; site(60, 80);                            // another site: the same texture object at its new size
+    for (int i = 0; i < 12; i++) { r.Frame(); backend(); }
+    CHECK(r.st.photoTexture.tex == tex && tex->Width == 60 && tex->Height == 80 && images() == 1);
+    press("layer satellite"); reads = 0;
+    r.Frame(3); CHECK(!r.st.satellite && !reads && !images());
+}
+
 #define CASE(f) {#f, f}
 // Every case builds its own Rig, so native_tests.py can run them in separate processes.
 static const Case kCases[] = {
     CASE(TestFleetMarkers),
+    CASE(TestSatelliteLayer),
     CASE(TestRadialLayout),
     CASE(TestNearestProjectEnd),
     CASE(TestInsertOnClosingLeg),

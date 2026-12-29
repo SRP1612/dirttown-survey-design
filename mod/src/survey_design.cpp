@@ -1952,11 +1952,11 @@ static mapview::MapState g_map; static bool g_mapFree = false;
 static keybind::BindingCapture g_bindingCapture;
 static bool MapInView() { return g_mapOpen && !g_map.edit && !g_map.pen.kind; }
 static bool CapturingBinding() { return g_mapOpen && g_map.keyEditor.Capturing(); }
-// the map window's place, full screen and the folded legend, kept in <output folder>\map_window.txt (map_window.h);
+// the map window's place, full screen, the folded legend and Satellite, kept in <output folder>\map_window.txt (map_window.h);
 // read once, before the map is first drawn; written when they change, never mid-drag. One file per PC, guests too.
 static map_window::State g_mapWinSaved; static bool g_mapWinLoaded = false; static uint64_t g_mapWinCheck = 0;
 static map_window::State MapWindowNow() {
-    map_window::State s; s.full = g_map.full; s.legendFolded = g_map.legendFolded;
+    map_window::State s; s.full = g_map.full; s.legendFolded = g_map.legendFolded; s.satellite = g_map.satellite;
     s.win = g_map.full ? g_map.winBack : g_map.win;      // full screen: the place to go back to
     s.bankW = g_map.bankW; s.bankH = g_map.bankH;
     return s;
@@ -3549,7 +3549,7 @@ static void LoadMapWindow() {
     std::string data;
     if (FILE* f = stake::Open(MapWindowFile(), "rb")) { char buf[1024]; size_t n; while ((n = fread(buf, 1, sizeof buf, f))) data.append(buf, n); fclose(f); }
     const map_window::State s = map_window::Parse(data);
-    g_map.winSet = g_map.winBack = s.win; g_map.full = s.full; g_map.legendFolded = s.legendFolded;
+    g_map.winSet = g_map.winBack = s.win; g_map.full = s.full; g_map.legendFolded = s.legendFolded; g_map.satellite = s.satellite;
     g_map.bankW = s.bankW; g_map.bankH = s.bankH;
     g_mapWinSaved = s;
 }
@@ -11213,6 +11213,22 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         else if (!g_egOn && g_eg.Result().Valid() && !g_eg.Result().Empty())
             in.original = [](float x, float z, float* y) { return g_eg.Result().Height(x, z, y); };
         in.roadSnap = RoadSnapPreview;
+        if (rect && dtg::g_cells) {
+            in.photo = {int(m.w), int(m.h), m.x0, m.z0, m.cell,
+                [site](ground_photo::Material* out) {
+                    DtMaterial t[ground_photo::kMaterials];
+                    const int n = DtMaterials(site, t, ground_photo::kMaterials);
+                    for (int i = 0; i < n; i++) { memcpy(out[i].name, t[i].name, sizeof out[i].name); memcpy(out[i].rgb, t[i].rgb, sizeof out[i].rgb); }
+                    return n;
+                },
+                [site](int row, int stride, int count, ground_photo::Cell* out) {
+                    static std::vector<DtGroundCell> line;
+                    line.resize(size_t(count));
+                    if (!DtGroundCells(site, uint32_t(row), uint32_t(stride), uint32_t(count), line.data())) return false;
+                    for (int i = 0; i < count; i++) out[i] = {line[i].y, line[i].material, line[i].grass};
+                    return true;
+                }};
+        }
         in.ground = [site, rect, m](float x, float z, float* y) {
             if (rect && (x < m.x0 || x > m.x1 || z < m.z0 || z > m.z1)) return false;
             return DtGround(site, x, z, y);

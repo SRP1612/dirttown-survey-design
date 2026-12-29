@@ -383,6 +383,10 @@ The line under the map reads out position and ground height at the cursor, plus 
 
 The red outline marks your current machine and points along its heading. If the direction is unavailable, an upright red vehicle symbol marks it instead. Blue-green markers show other machines when the game supplies their locations, with a name beside each one. Machines that arrive after you load the site appear without a rescan, and markers follow machines as they move. Mod machines show the ID from their mod, and a machine without a readable name says **machine**. Machines close together share one marker, so **dozer +2** means a dozer and two more. Zoom in to separate them. Names give way to survey points and labels, and disappear when you zoom far out. Attached stock buckets and loose pipes are left out. These symbols show positions only. Use the design vehicle preview to check clearance.
 
+#### See gravel and tracks from above
+
+Choose **Layers > Satellite** to colour the ground by what lies on it. Gravel, sand, pavement and bare tracks stand out from grass, so you can find a road that has no S&D points. New gravel and digging show up within a few seconds. Fade it with **Ground** in the **Opacity** row if it competes with your design. The map remembers whether you left it on.
+
 On level ground, the map hides brown contour rings around isolated dips shallower than 5 mm when the surrounding surface lies exactly at the contour elevation. The height readout, proposed contours and cut/fill calculations still use the original samples.
 
 The right end of that line is a status bar:
@@ -426,7 +430,7 @@ Choose [Controls & bindings](#change-keys) to edit a shortcut. With **Place stic
 | PROFILE / CHECK DESIGN | Inspect the [road profile](#road-profile) or [design findings](#check-design) |
 | SURVEY | Check [original ground, the selected bend and volumes](#survey-panel) |
 | CUT/FILL | Toggle the red cut and blue fill shading |
-| LAYERS | Contours, Step and Detail; Proposed, Curves, Bank diagram and Grades; Cut / fill, vs now / vs original, Shade, Band and C/F lines; Vehicle, the design vehicle and **Follow road** (after manual `Ctrl+wheel` rotation) |
+| LAYERS | Contours, [Satellite](#see-gravel-and-tracks-from-above), Step and Detail; Proposed, Curves, Bank diagram and Grades; Cut / fill, vs now / vs original, Shade, Band and C/F lines; Vehicle, the design vehicle and **Follow road** (after manual `Ctrl+wheel` rotation) |
 | QUANTITIES | [Check remaining work](#check-what-is-left-after-a-pass), set tolerance or highlight unfinished areas. Open the [Earthwork report](#earthwork-report). |
 | EDIT | PLACE STICK, ADD TO, **NONE** (placement off), pad / road type, DRAW, RAMP, MOVE ALL, DELETE, CANCEL and MORE |
 | DRAW | [New road and New pad](#drawing-roads-and-pads) |
@@ -3143,6 +3147,7 @@ Assign these under **Map > Settings > Controls & bindings**. Use panel commands 
 | Default | Setting | Action |
 |---|---|---|
 | none | `layer contours` | Layer contours |
+| none | `layer satellite` | Layer satellite |
 | none | `layer interval` | Next contour interval |
 | none | `layer detail` | Layer detail |
 | none | `layer proposed` | Layer proposed |

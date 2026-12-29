@@ -521,6 +521,8 @@ SlipFull = { source = "FULL", text = "完整" }
 LayerGround = { source = "GROUND", text = "地面" }
 LayerContours = { source = "Contours", text = "等高线" }
 LayerContoursTip = { source = "Ground contours (brown). The step button sets the interval.", text = "棕色线表示地面等高线。点击“等高距”设置相邻等高线的高差。" }
+LayerSatellite = { source = "Satellite", text = "卫星图" }
+LayerSatelliteTip = { source = "The ground from above in its own colours. Gravel, sand, pavement and bare tracks stand out from grass. Digging shows within a few seconds.", text = "按材质颜色显示地面俯视图。砾石、沙地、铺装路面和裸土车道与草地区分明显。开挖后几秒内更新。" }
 LayerStep = { source = "Step ", text = "等高距 " }
 LayerAuto = { source = "Step auto", text = "等高距 自动" }
 LayerStepTip = { source = "Auto picks a contour interval from the zoom. A second value shows the coarser interval in use until you zoom in.", text = "自动模式会根据缩放比例选择等高距。若出现第二个数值，表示当前实际使用的较大等高距。放大地图可查看更多细节。" }
