@@ -91,7 +91,7 @@ minor or major feature release. The first series starts at `B033`, cut after
 
 ### Prepare and verify a private beta
 
-1. **Prepare a new beta.** Check current thread outcomes, other worktrees and the
+1. **Prepare a new beta.** Use the [beta branch](#point-sharing-stays-in-betas). Check current thread outcomes, other worktrees and the
    actual working files, including untracked sources. Report anything missing.
    Only work present in the selected checkout enters the snapshot. Compare
    `source.zip` with current inputs before claiming an existing beta is up to date.
@@ -155,6 +155,23 @@ stay unpublished until `release.bat publish` moves `site` to the release commit.
 between releases. The next version bump is decided at release time, and every pending change
 ships together.
 
+### Point sharing stays in betas
+
+Owner decision, 29 December 2026. Sharing S&D points between players stays out of public
+releases until the owner asks for it. Every numbered beta for Steam public includes it.
+
+| Build | Branch | Checkout in DT |
+| --- | --- | --- |
+| Release and its candidate | `main` | `survey_design` |
+| Numbered beta | `feature/points-multiplayer` | `sd-points-multiplayer` |
+
+- Commit shared fixes to `main` first, then merge `main` into the beta branch and run
+  `release.bat beta` there. Never merge the beta branch into `main` without the owner's request.
+- Check merged fixes against other players' designs. Elements can move in the list and
+  each owner has their own road width. Keep the beta's sharing warnings in the guides.
+- A beta pass does not cover the release build. Before each release the owner plays a
+  candidate from `main`, including a multiplayer join that confirms nothing is shared.
+
 ## Game branches
 
 **Support Steam public and at most one staging build, always the newest.**
@@ -172,8 +189,8 @@ Owner decision, 28 December 2026. This supersedes the earlier multi-branch workf
   describe staging support as pending. Each edition must reject unknown executables.
 - **Daily work.** Put shared fixes on `main`, then merge directly into the current
   staging branch. Keep port changes on that branch. If a shared fix lands there
-  first, bring only that fix to `main` and test it before merging back. Cut owner
-  betas from the branch matching the exact Steam build under test.
+  first, bring only that fix to `main` and test it before merging back. Cut public
+  betas from the [beta branch](#point-sharing-stays-in-betas) and staging betas from the staging branch.
 - **Releases and hotfixes.** Nexus files target public. Run the full gate with Steam on the
   public build before tagging. A staging pass never stands in for it. Back up saves before
   switching branches.
