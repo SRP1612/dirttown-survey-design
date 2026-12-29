@@ -4,6 +4,18 @@ Public releases from 0.6.0 through 0.9.3.3 need Dirt Town Mod Loader 4.0.1 or la
 The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets only staging3 `6b14b4017d86` (2026-12-17, Steam `27489676`) with Dirt Town Mod Loader 4.0.6.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## 1.5.0.0 (Unreleased)
+
+- **Fit a bake beside existing stakes.** Start on a solo site. S&D can adjust the proposed edge stakes or extend the pad to leave the required 0.5 m (1.64 ft) between stakes. Your design stays put. Compare **Longer overlap** and **Shorter overlap** when both fit. Check the orange area and both colours’ grade grids before using Hold Grade.
+- **Rebake a road in solo play.** If there’s no room beside its previous bake, the preview can offer to replace that pad. Check the colour and removal count before confirming. Leave a spare colour empty. Lock any colour you want to keep. One Undo in Game stakes restores the previous pad. Multiplayer baking cannot replace planted stakes.
+- **Find a gravel track.** Turn on **Layers > Satellite** to see the ground materials beneath the contour lines. Adjust Ground opacity to bring the road edges forward. Open Profile and Bank diagram together and drag either chart to check both edges at the same station.
+- **Ease into a wider leg.** Enter a **Taper** distance in Properties > Segment. Use a negative distance to start from the far end. On foot, use Road tools on the wheel to change each lane, width, grade and crossfall. The snap actions remain on the map and keys.
+- **Edit the right point.** Cycle stacked points with Num3 or the wheel’s Select action. Right-click a road to inspect it, preview a bake or change a section. The Elements list keeps your search. Ramp confirmation follows the previewed endpoints. Offset and width edits respect your units.
+- **See the pad through a cut.** Follow its outline above high ground, check the cut and fill colours and distinguish the selected pad from the one being tracked.
+- **Check TARGET before pressing Ctrl+T.** Experimental tracking keeps your selection when it covers the blade. Otherwise it can pick the single road or pad under the whole blade and continue across one matching road end. Choose **Selected only** to restrict it. The blade can move immediately. Driving and multiplayer checks remain open. S&D points stay private. Use Game stakes for a common layout.
+- **Find duplicate shortcuts.** Controls & bindings names conflicting actions in red. Clear a single controller button without losing the others. Two identical controllers keep separate assignments when Windows reorders them.
+- **Back up before upgrading.** Keep your save and S&D data together. A custom taper uses project format 16, which older versions cannot open. Targeting Dirt Town 0.2.0 on Steam public 27535554 with Mod Loader 4.1.7 in Complete. No new staging package is included.
+
 ## 1.4.0.1 (2026-12-28)
 
 - **Dozer tracking.** Fixed two reasons a supported dozer could stay in guidance mode or refuse to start. S&D could lose track of loaded vehicle mods, and on blades made of several plates it could mistake the lowest plate for the centre. This addresses the “Cannot verify the cutting edge centre” error on the Komatsu D575A and similar blades.

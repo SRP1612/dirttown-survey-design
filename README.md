@@ -4,7 +4,7 @@
 
 [Getting Started](https://srp1612.github.io/dirttown-survey-design/quick-start.html) · [Illustrated guide](docs/GUIDE.md) · [简体中文入门指南（部分译本）](https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.zh-CN.md) · [Website](https://srp1612.github.io/dirttown-survey-design/) · [Keys](docs/KEYS.md) · [Changes](CHANGELOG.md) · [Discord](https://discord.gg/euJyEn5FG)
 
-**Release build 1.4.0.1** · [GitHub downloads](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.4.0.1) · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · [Illustrated guide online](https://srp1612.github.io/dirttown-survey-design/GUIDE.html).
+**Release build 1.5.0.0 (preview)** · Latest public release **1.4.0.1** · [GitHub downloads](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.4.0.1) · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · [Illustrated guide online](https://srp1612.github.io/dirttown-survey-design/GUIDE.html).
 
 [![Seven road points form a loop around a yard on the contour map. Watch three playtest examples.](docs/images/road_loop.jpg)](docs/media/worksite.mp4)
 
@@ -21,11 +21,13 @@
 
 **Survey slip.** **Ctrl+Shift+Home** cycles [Full, Lite and Minimap only](docs/GUIDE.md#survey-slip). **Ctrl+Home** hides or restores the slip. Steam crews on the same build can try experimental [File > Auto sync](docs/GUIDE.md#automatic-sync-on-steam) in Game stakes. If the designs differ after reconnecting, please tell me what the host and guest each see for MATCH, revision and Original HOST.
 
-**Tracking hotfix.** S&D recognises more dozer blades and warns when a vehicle shares your tracking key. In multiplayer, [track your own roads and pads](docs/GUIDE.md#track-together-in-multiplayer) even if the host plays without S&D. Your project stays on your PC. Try a copy first. On Nexus choose the base files for Steam public 27535554 or the matching optional files for staging4 27634278 or staging5 27700264. For staging4, choose Complete or Plugin for this hotfix.
+**Plan a road in 1.5.** Use **Layers > Satellite** to trace existing gravel. [Widen one side](docs/GUIDE.md#set-road-and-leg-widths) and set a taper distance for the approach. Check both edges in Profile with Bank diagram open.
 
-**Road design in 1.4.** [Crown a road](docs/GUIDE.md#crown-a-road) for drainage or [widen just one side](docs/GUIDE.md#set-road-and-leg-widths) for a passing bay. Make the first pass in **Rough**, then switch to **Finished** and grade each lane. In solo play, select a road or pad and press **Ctrl+T** for experimental tracking. The blade can move immediately. Check the slip for your machine’s mode.
+**Bake for Hold Grade.** On a solo site, [preview the road](docs/GUIDE.md#plant-a-project-pad-as-game-stakes). Check the orange area and any overlap or replacement before planting. Lock colours you want to keep. Compare the game grids at the join. Your S&D points stay private when you host.
 
-**Before upgrading**, back up your save and S&D data together. Keep the originals for rollback. Older versions cannot read projects saved with uneven widths, a crown, custom crossfall or Rough grading. If a design goes missing, open **S&D points > File > Import > Recovery** and preview it before adding a copy.
+**Experimental tracking.** Check **TARGET** on the slip with the blade over the design and Hold Grade off. **Ctrl+T** can move the blade immediately. Tracking can continue across a single matching road end. Choose **Selected only** to stay on one design. In multiplayer you can [track your own roads and pads](docs/GUIDE.md#track-together-in-multiplayer) even if the host plays without S&D.
+
+**Before upgrading**, back up your save and S&D data together. Keep the originals for rollback. Custom tapers use format 16 and need 1.5.0.0 or later. Earlier formats also have limits for uneven widths, crowns, custom crossfall and Rough grading. If a design goes missing, open **S&D points > File > Import > Recovery** and preview it before adding a copy.
 
 **Experimental guest placement.** Join a host running plain Dirt Town and [try placing one Game stake](docs/GUIDE.md#guest-experience). Agree on a colour, work on a copy and ask the host to check the result. Live replication is unverified. Interrupted moves can leave a duplicate stake. Check both PCs and reload before editing again. Ask the host to split roads.
 
@@ -45,7 +47,7 @@
 
 **Downloaded the [plugin only](docs/GUIDE.md#regular-plugin)?** With a compatible loader, put the **unopened plugin ZIP** in the game's `mods` folder. Skip this if you chose Standalone or Complete.
 
-This base download requires Dirt Town 0.2.0 public build `8bc760ee0dcf` (Steam 27535554). Steam staging4 (27634278) and staging5 (27700264) have separate downloads labeled by branch and build. Use Mod Loader 4.1.7 with either staging plugin. Back up before switching game branches. [Civil 3D tools](tools/README.md) are optional.
+This base download requires Dirt Town 0.2.0 public build `8bc760ee0dcf` (Steam 27535554). Earlier versions for Steam staging4 (27634278) and staging5 (27700264) have separate downloads labeled by branch and build. Use Mod Loader 4.1.7 with either staging plugin. Back up before switching game branches. [Civil 3D tools](tools/README.md) are optional.
 
 ## Before opening an old save
 

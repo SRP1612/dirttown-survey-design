@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Survey and Design for Dirt Town · 1.4.0.1</title>
+<title>Survey and Design for Dirt Town · 1.5.0.0 preview</title>
 <meta name="description" content="Choose Game stakes or S&amp;D points in Dirt Town. Lay out your first pad, draw a road and bake it into wooden stakes for Hold Grade.">
 <link rel="canonical" href="https://srp1612.github.io/dirttown-survey-design/">
 <meta property="og:type" content="website">
@@ -156,7 +156,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 
 <header class="hero band" id="points-guide">
   <div class="wrap mast">
-    <strong>Survey and Design 1.4.0.1</strong>
+    <strong>Survey and Design 1.5.0.0</strong> <span>Preview</span>
     <nav aria-label="Resources">
       <a href="#highlights">What’s new</a>
       <a href="GUIDE.html">Guide</a>
@@ -169,7 +169,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
     <div>
       <div class="eyebrow">Dirt Town &nbsp; / &nbsp; Getting started</div>
       <h1>Shape a road one lane at a time</h1>
-      <p>Widen a tight approach, raise the centre for drainage and grade the road in two passes. <a href="#highlights">See the tracking fixes in 1.4.0.1</a>.</p>
+      <p>Widen a tight approach, raise the centre for drainage and grade the road in two passes. <a href="#highlights">See what’s coming in 1.5.0.0</a>.</p>
       <p>Start with <strong>Game stakes</strong> for Hold Grade or multiplayer. You edit the wooden stakes in your save. You can <a href="#start">make a level pad</a> or build and bake a whole road here.</p>
       <p>Use <strong>S&amp;D points</strong> to <a href="#radial">try another route</a> without moving a single stake. Your project stays on your PC, including in multiplayer.</p>
       <p>Happy with the route? Bake it into wooden stakes for Hold Grade. Still tweaking the bends? Try S&amp;D tracking directly on the design.</p>
@@ -177,7 +177,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
         <a class="btn main" href="quick-start.html">Draw your first road</a>
         <a class="btn" href="https://www.youtube.com/watch?v=nxn1pbhEuHc">▶ Watch the crash course · 3:23</a>
         <a class="btn" href="#bake">Bake a road</a>
-        <a class="btn" href="Survey-and-Design-1.4.0.1.pdf" download>Download PDF guide</a>
+        <a class="btn" href="Survey-and-Design-1.4.0.1.pdf" download>PDF guide · 1.4.0.1</a>
       </div>
       <p class="hint">Using an old save? <a href="#upgrade">Back up both layouts</a> and test a copy first.</p>
     </div>
@@ -227,7 +227,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <p>Baking plants wooden stakes along both edges of your road to make a game pad. Anyone on site can use Hold Grade on it, even without the mod. If you change the road later, the stakes keep their old heights.</p>
       <ol class="pts">
         <li><b>Pick a road</b>On a solo site, open the map with <kbd>Ctrl+M</kbd>. Turn on <strong>Road curves</strong> and leave one game colour empty and unlocked. In <strong>S&amp;D points</strong>, select a point on an open road with no joins. In <strong>Game stakes</strong>, select a road with at least three sticks.</li>
-        <li><b>Preview the pad</b>Choose <strong>Pads → Bake roadway to game pad</strong>. Check the colour and stake count. <a href="images/bake_orange_bend.png" data-still="A different bend. Orange marks extra ground inside the curve that Hold Grade may cut or fill.">Orange shading</a> marks extra ground the game may grade. If it crosses ground you want to keep, cancel and try a shorter section.</li>
+        <li><b>Preview the pad</b>Choose <strong>Bake → Bake roadway to game pad</strong>. Check the colour and stake count. <a href="images/bake_orange_bend.png" data-still="A different bend. Orange marks extra ground inside the curve that Hold Grade may cut or fill.">Orange shading</a> marks extra ground the game may grade. If it crosses ground you want to keep, cancel and try a shorter section.</li>
         <li><b>Plant and check</b>In View, choose <strong>Switch to Edit</strong>. Choose <strong>Confirm bake</strong> to plant the stakes. Dirt Town can autosave them. Check the grid inside the bend, then select the baked colour for Hold Grade. <kbd>Ctrl+Z</kbd> in Game stakes undoes a fresh bake.</li>
       </ol>
       <p><a href="GUIDE.html#plant-a-project-pad-as-game-stakes">Bake a section or pad</a> · <a href="GUIDE.html#bake-a-game-stakes-road">Rebake a Game stakes road</a></p>
@@ -249,7 +249,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <div class="alternative" id="tracking">
         <h3>Track the road without baking</h3>
         <p>Still adjusting the bank? Try <a href="GUIDE.html#sd-contour-tracking-ctrlt">S&amp;D Contour Tracking</a> on a practice site. This experimental tool follows your own design. <a href="GUIDE.html#track-together-in-multiplayer">Playing with friends?</a></p>
-        <p>Enable <strong>Road curves</strong> and <strong>S&amp;D tracking</strong> in Settings. Select a road point in <strong>S&amp;D points</strong>. Stop the dozer with the entire blade over the road and check <strong>GAME HOLD OFF</strong>.</p>
+        <p>Enable <strong>Road curves</strong> and <strong>S&amp;D tracking</strong> in Settings. In <strong>S&amp;D points</strong>, check <strong>TARGET</strong> on the slip. Stop the dozer with the entire blade over the road and check <strong>GAME HOLD OFF</strong>.</p>
         <p><strong>The blade can move immediately.</strong> Press <kbd>Ctrl+T</kbd> and <a href="#dig">check the mode on the slip</a>. Press again and confirm <strong>OFF</strong> before repositioning.</p>
       </div>
     </div>
@@ -299,20 +299,24 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 <section class="feat alt band" id="highlights">
   <div class="wrap">
     <div class="txt">
-      <div class="num">Tracking hotfix · 28 December 2026</div>
-      <h2>What’s new in 1.4.0.1</h2>
-      <h3>Get a dozer back on grade</h3>
-      <p>A supported dozer could stay in guidance mode after loading several mods. S&amp;D now keeps the vehicle list and finds the centre of blades built from several plates, including the Komatsu D575A.</p>
-      <p>If <kbd>Ctrl+T</kbd> also moves a vehicle control, S&amp;D names it. <a href="GUIDE.html#sd-contour-tracking-ctrlt">Check your machine</a> and rebind one control before arming. Try a flat pad first.</p>
+      <div class="num">Steam public · Preview</div>
+      <h2>What’s new in 1.5.0.0</h2>
+      <h3>Pick up where the gravel ends</h3>
+      <p>Turn on <strong>Layers → Satellite</strong> to trace an existing track beneath the contours. Open <strong>Profile</strong> and <strong>Bank diagram</strong> together. Drag along either chart to compare the two edges at the same point on the road.</p>
+      <p>Need a wider entrance? Set <strong>Taper</strong> in Properties → Segment. <a href="GUIDE.html#set-road-and-leg-widths">Choose how far the edge takes to widen</a>.</p>
+    </div>
+    <figure><img src="images/satellite_crossing.jpg" alt="Blue road edges cross gravel and grass beside the dozer marker on the Satellite layer." loading="lazy"><figcaption class="cap">The gravel ends near the dozer. The blue edges show where to keep building.</figcaption></figure>
+  </div>
+  <div class="wrap">
+    <div class="txt">
+      <h3>Meet an existing line of stakes</h3>
+      <p>In solo play, <a href="#bake">preview the next road</a>. Circled stakes show where the pad extends to clear its neighbour. Compare <strong>Longer overlap</strong> and <strong>Shorter overlap</strong> when both fit. Check both grade grids at the join before using Hold Grade.</p>
+      <p>Rebaking the same road? Check which colour the preview would replace and how many stakes it would remove. Lock any colour you want to keep. Leave a spare colour empty.</p>
     </div>
     <div class="txt">
-      <div class="num">Experimental multiplayer</div>
-      <h3>Track your own road or pad</h3>
-      <ol class="pts">
-        <li><b>Choose your layout</b>Press <kbd>Ctrl+F6</kbd> for S&amp;D points. Draw your own road or pad. It stays on your PC even if the host plays without S&amp;D.</li>
-        <li><b>Check your target</b>Turn on Road curves, select a point and turn off Hold Grade. With the blade over the design, press <kbd>Ctrl+T</kbd>. The blade can move immediately.</li>
-        <li><b>Working together?</b>Use Game stakes for a common layout. <a href="GUIDE.html#your-project-in-multiplayer">Guest projects</a> save separately for each host and map. Baking S&amp;D points still needs solo play.</li>
-      </ol>
+      <h3>Check what the blade will follow</h3>
+      <p>With Hold Grade off, read <strong>TARGET</strong> before pressing <kbd>Ctrl+T</kbd>. Experimental tracking can pick the road or pad under the whole blade and continue across a matching road end. The blade can move immediately.</p>
+      <p>To stay on one design, choose <strong>Selected only</strong> in <a href="GUIDE.html#sd-contour-tracking-ctrlt">tracking settings</a>. Check Controls &amp; bindings for duplicate shortcuts in red.</p>
     </div>
   </div>
   <div class="wrap">
@@ -344,7 +348,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
         <li><b>Lite</b>Keep elevation and heading in sight. With a design loaded, read <strong>HERE</strong> to see how much to cut or fill under you.</li>
         <li><b>Minimap only</b>Clear the readings for a taller view of nearby roads and pads. Press the shortcut again to return to Full.</li>
       </ul>
-      <p><kbd>Ctrl+Home</kbd> hides and restores your current view. <a href="https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.4.0.1">GitHub release notes</a>.</p>
+      <p><kbd>Ctrl+Home</kbd> hides and restores your current view. <a href="https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.4.0.1">GitHub notes for 1.4.0.1</a>.</p>
     </div>
     <figure class="replay">
       <video controls muted loop playsinline preload="none" poster="media/survey-slip.jpg" width="1152" height="768" aria-label="Survey slip cycling through Full, Lite and Minimap only beside a bulldozer" aria-describedby="slip-film">
@@ -359,7 +363,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
       <h2>How much fill for this bend?</h2>
       <p>Click the first point on an open road, then <kbd>Ctrl+click</kbd> the last one you want to include. Open <a href="GUIDE.html#earthwork-report">Quantities → Earthwork report</a> for the volume and estimated tonnes between them. Switch to Whole project to compare progress across roads and pads.</p>
       <ul class="pts">
-        <li><b>Bake longer roads</b>Under Pads, preview how <a href="images/bake_colour_counts.png" data-still="266 stakes split across two colours before planting.">Auto subdivide</a> splits 266 stakes across two spare colours. One Undo removes the batch.</li>
+        <li><b>Bake longer roads</b>Under Bake, preview how <a href="images/bake_colour_counts.png" data-still="266 stakes split across two colours before planting.">Auto subdivide</a> splits 266 stakes across two spare colours. One Undo removes the batch.</li>
         <li><b>Measure a route</b>Use <a href="GUIDE.html#measure-a-distance-or-a-road">Measure</a> to follow the centreline, even around a loop.</li>
         <li><b>Keep the bend in sight</b>Press <kbd>Ctrl+F2</kbd> past Lines only for the centreline, then again to add the cut and fill ribbon.</li>
         <li><b>Choose your language</b>Try the Simplified Chinese preview under Settings → Units &amp; HUD → Language (pilot). <a href="GUIDE.zh-CN.html" lang="zh-CN">简体中文入门指南（部分译本）</a> · <a href="zh-CN-review.html" lang="zh-CN">反馈翻译问题</a></li>
@@ -650,6 +654,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
     </div>
     <ul class="pts">
       <li><b>Open a copy of a familiar site</b>Compare your wooden stakes and road heights first. Press <kbd>Ctrl+F6</kbd> to compare layouts. The game’s Grade Sticks tool can still change wooden stakes in either view.</li>
+      <li><b>Keep a backup before adding tapers</b>Custom tapers use project format 16. Older versions cannot open those projects. Keep the original save and S&amp;D data together.</li>
       <li><b>Check the old shortcuts</b>Your INI may still use Numpad . for the key card and Numpad + for <code>follow curves</code>. That second key now controls experimental tracking and can move the blade immediately. The new defaults are <kbd>Ctrl+End</kbd> and <kbd>Ctrl+T</kbd>.</li>
       <li><b>Check excavator controls</b>On first run, S&amp;D moves six <a href="GUIDE.html#upgrade-from-0933">older shortcuts</a> if they still match and the new bindings are free. Check for conflicts with the game and other mods.</li>
       <li><b>Check project status</b>Dirt Town controls autosaves. S&amp;D writes edits separately. If the slip reads Unlinked draft, <a href="GUIDE.html#recover-a-project">check the project files</a>.</li>
@@ -661,7 +666,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
 <section class="band" id="testing" style="background:var(--soil2)">
   <div class="wrap">
     <h2>What’s still in testing?</h2>
-    <p>Tracking your own project or Game stakes in multiplayer is experimental and still needs a live two-player check. Tool calibration stays in solo play, as do <a href="GUIDE.html#switch-machines-in-solo-play">machine switching</a> and <a href="GUIDE.html#machine-inspector">Machine Inspector</a>. The road loop, wheel and lakeside ride are separate solo playtest examples. Follow the current <a href="GUIDE.html">guide</a> for button names and shortcuts.</p>
+    <p>The new bake fit, replacement and tracking across road ends still need live checks on this candidate. Tracking your own project or Game stakes in multiplayer is experimental and still needs a live two-player check. Tool calibration stays in solo play, as do <a href="GUIDE.html#switch-machines-in-solo-play">machine switching</a> and <a href="GUIDE.html#machine-inspector">Machine Inspector</a>. The road loop, wheel and lakeside ride are separate solo playtest examples. Follow the current <a href="GUIDE.html">guide</a> for button names and shortcuts.</p>
     <p>To share a solo layout with players who use the game’s Hold Grade, <a href="GUIDE.html#plant-a-project-pad-as-game-stakes">plant an S&amp;D pad or baked road as wooden stakes</a>.</p>
     <p>Graders, scrapers, modded excavators and attachments are works in progress. Check the slip before a pass. In guidance mode you control the tool yourself.</p>
     <p>Use Game stakes for a layout everyone can see. <a href="GUIDE.html#guest-experience">Guest edits</a> still need live verification. Only the host can split roads. After an interrupted move, check for duplicate stakes together and reload before editing again. The English PDF is a <a href="Survey-and-Design-1.4.0.1.pdf" download>separate download</a>.</p>
@@ -673,7 +678,7 @@ footer{padding-block:28px;font-size:14px;color:var(--mute)}
   <div class="wrap">
     <div class="num">Every work site needs STD.</div>
     <h2>Which edition do I need?</h2>
-    <p>Choose the <strong>1.4.0.1 hotfix</strong> for your Steam build. Nexus offers all three builds. The GitHub downloads are for Steam public.</p>
+    <p><strong>1.5.0.0 is in testing for Dirt Town 0.2.0 on Steam public.</strong> The downloads and English PDF below are for 1.4.0.1 unless marked otherwise. GitHub downloads target Steam public.</p>
     <ul>
       <li><strong>Base game · Steam 27535554</strong> (<code>8bc760ee0dcf</code>) — choose a file without a staging label.</li>
       <li><strong>staging4 · Steam 27634278</strong> — choose <strong>staging4 Complete or Plugin</strong> under Optional Files. Standalone remains at 1.4.0.0 on staging4.</li>

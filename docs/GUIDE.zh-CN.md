@@ -1,6 +1,6 @@
 # Survey and Design 简体中文入门指南
 
-**部分译本 · 简体中文试行版**　适用于 Dirt Town 0.2.0。本文介绍 Survey and Design 1.4.0.1 的常用操作。按 **Ctrl+End** 查看版本号。完整说明请参阅英文手册。
+**部分译本 · 简体中文试行版**　适用于 Dirt Town 0.2.0。本文介绍 Survey and Design 1.5.0.0 的常用操作。按 **Ctrl+End** 查看版本号。完整说明请参阅英文手册。
 
 ## 安装与常用按键
 

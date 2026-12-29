@@ -1,0 +1,25 @@
+thumbnail = 1
+
+[[image]]
+file = "walk_minimap.jpg"
+caption = "Follow the bend on the minimap. Cut the red stretch underfoot and carry the dirt to the blue stretch ahead."
+
+[[image]]
+file = "road_loop.jpg"
+caption = "Lay out a loop around the yard. Check how much space the inside of each bend leaves for the pad."
+
+[[image]]
+file = "choose_machine.jpg"
+caption = "Park first, then press Alt+V to choose a machine across the site. Vehicle switching is experimental and solo only."
+
+[[image]]
+file = "satellite_crossing.jpg"
+caption = "Turn on Layers > Satellite to see where the gravel runs out. Look for the dozer between the blue road edges."
+
+[[image]]
+file = "river_fill.jpg"
+caption = "At the river, the blue strip shows where to add material. The survey slip reads FILL 0.43 ft here."
+
+[[image]]
+file = "bake_after.jpg"
+caption = "Bake a road into wooden Game stakes in solo play. Friends can use the stakes with Hold Grade when you host."

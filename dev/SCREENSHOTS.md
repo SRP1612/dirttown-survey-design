@@ -4,7 +4,7 @@ Use the [documentation skill](../.agents/skills/survey-design-documentation/SKIL
 
 The [1.4.0.1 gallery](nexus/gallery-1.4.0.1.toml) has nine images. The first walking shot doubles as the primary image. The solo R01 slip illustrates the target check.
 
-For the next Nexus release, copy the [six-image draft](nexus/gallery-next.toml) to the candidate’s versioned gallery. Keep the loop and planted stakes. The minimap walk, machine list, Satellite view and river pass replace the other seven shots. For Express, keep the live primary in slot 1 with its existing caption. Recheck the [draft highlights](nexus/description.bbcode) against the final scope and confirm the website serves the Satellite image before publication.
+The [1.5.0.0 gallery](nexus/gallery-1.5.0.0.toml) starts with the minimap walk as its proposed thumbnail, followed by the loop, machine list, Satellite crossing, river fill and wooden stakes. Keep the main artwork and wide header separate. Check that the Satellite image is live before publishing the [Nexus highlights](nexus/description.bbcode).
 
 ## Running shot list
 
@@ -41,6 +41,7 @@ Keep one row per useful view or matched comparison, in capture priority order wi
 | start-ramp | Done | Map | road.ramp | Smooth an S&D approach | `start-ramp.gif` shows the 28.9% leg, overlapping ends, Ramp and the +3.4% result. | [Ramping](../docs/GUIDE.md#ramping-part-of-a-road-ramp) |
 | start-soil | Done | Map | survey.quantities | Read remaining soil | `start-soil.jpg` shows the remaining net shortfall for two roads and a pad. | [Volumes](../docs/GUIDE.md#volumes-ctrlb) |
 | start-bake | Done | Map | bake.restore | From design to game grid | `start-bake.gif` follows one six-point bend from Elements through the orange preview to 60 planted Red stakes. | [Wooden stakes](../docs/GUIDE.md#how-do-i-turn-the-lines-into-wooden-stakes) |
+| bake-replacement | Capture | Map | bake.section | Replacement before confirmation | Show the old colour and removal count beside the proposed new colour on the same solo road. Verify Cancel and Undo separately. | [Rebake](../docs/GUIDE.md#plant-a-project-pad-as-game-stakes) |
 | start-spacing | Replace | Map | bake.section | Conflict with a planted colour | Show a whole road clearing another colour with a circled pad extension. Keep the centreline fixed and check the grade grid after baking. | [Half-metre rule](../docs/GUIDE.md#why-stakes-need-half-a-metre) |
 | bottom-controls | Done | Map | map.navigate | Toolbar with Passes | `map_passes_depth.png` shows Tracking, Passes, World, Depth, Detail and HUD. | [The toolbar](../docs/GUIDE.md#the-toolbar) |
 | import-language | Capture | Map | share.preflight | Chinese file preview | Compare 添加 and 放置标桩 with the same counts, mismatch and confirmation window. Show the line number for an invalid colour and the replacement count beside a trim difference. | [zh-CN · 联机与文件](../docs/GUIDE.zh-CN.md#联机与文件) |

@@ -147,6 +147,12 @@ build = "8bc760ee0dcf"
 size  = "2544x1088"
 
 [[image]]
+file  = "docs/images/road_leg_taper.jpg"
+shows = ["taper", "width", "road", "properties"]
+build = "8bc760ee0dcf"
+size  = "1635x770"
+
+[[image]]
 file  = "docs/images/road_leg_width.jpg"
 shows = ["width","road","properties","taper"]
 build = "25c710534b58"
@@ -574,6 +580,7 @@ file  = "docs/images/pads_road_actions.png"
 shows = ["pads", "auto subdivide road"]
 build = "8bc760ee0dcf"
 size  = "539x551"
+used  = "Previous Pads menu retained for comparison with the Bake menu."
 
 [[image]]
 file  = "docs/images/bake_coverage_notice.png"
@@ -616,6 +623,7 @@ file  = "docs/images/bank_section_advice.png"
 shows = ["bank", "bake roadway section"]
 build = "8bc760ee0dcf"
 size  = "1262x74"
+used  = "Earlier section advice retained for comparing spacing warnings."
 
 [[image]]
 file  = "docs/images/bank_section_count.png"
@@ -735,7 +743,7 @@ file  = "docs/images/bake_pads.jpg"
 shows = ["pads", "bake roadway to game pad"]
 build = "8bc760ee0dcf"
 size  = "1440x1024"
-used  = "Earlier Pads menu retained for reference. The guide uses pads_road_actions.png."
+used  = "Earlier Pads menu retained for reference."
 
 [[image]]
 file  = "docs/images/bank_wheel.jpg"

@@ -1,5 +1,25 @@
 # In-game test checklist
 
+## Release 1.5.0.0 check
+
+Compare main with 1.4.0.1 on public 27535554. Use disposable copies. Record the exact build, edition, starting layout, controls and result. Repeat shared actions in Plugin and Standalone and check Complete integration. Keep beta evidence separate. Stop on an unexpected edit, movement, wrong target or failed release.
+
+- [ ] BAKE-FIT. Preview a bend from Road tools and the map. Check orange coverage, stake count and colour. Preview a neighbouring straight, compare both overlap lengths and cancel. Verify the points and existing pad stay fixed. Try a blocked section and inspect the marked spacing conflicts and suggested endpoints.
+- [ ] BAKE-SPLIT. Preview the whole road and a two-end section. Compare proposed colours for Auto subdivide, including insufficient colours, a locked colour and a tight switchback. Cancel with the old grid intact.
+- [ ] MAP-GROUND. Toggle Layers > Satellite over gravel and grass, adjust Ground opacity and reopen the map. Compare contours and the road against the terrain. Check that the road stays aligned as you pan and zoom.
+- [ ] MAP-EDIT. Search Elements, switch rows, inspect a segment and confirm the list keeps its search. Move and dock Properties. Compare Profile and Bank diagram at the same station. Check View and Edit menus and right-click exit from Swept path.
+- [ ] ROAD-TAPER. Widen one lane from 20 to 30 ft over 40 ft. Check the opposite edge, both taper directions, zero reset and Undo. Compare Profile, quantities and the stake preview. Recheck repeated width steps and offset entry in feet and metres.
+- [ ] ROAD-WHEEL. Cycle stacked corners with Num3 and radial Select. Change each lane, grade and crossfall, then Undo. Check map snap actions. Change a ramp endpoint between preview and confirmation and verify the old ramp cannot apply.
+- [ ] PAD-VIEW. Walk a pad above and below grade in Focus and Everything. Check boundary visibility, red cut and blue fill, selection and hidden elements.
+- [ ] MAN-KEYS. Back up your bindings. Bind a duplicate, filter duplicates, clear one binding and reopen. Check the other action survives, the conflict clears and previously bound hidden actions still work. Restore your bindings.
+- [ ] MAN-BAKE. On a solo copy plant a bend and a neighbouring straight. Check 0.5 m horizontal separation, both native grids and Hold Grade at the join. Compare a whole road and sections 1–5 then 5–6. Undo and verify only the last batch goes away.
+- [ ] MAN-REPLACE. Revisit a road with a prior bake. Verify the replacement colour and count, Cancel, confirm with a free colour, Undo and reload. Reject locked, mixed and longer pads. Check unrelated stakes and the source survive each step.
+- [ ] MAN-UPGRADE. Back up a 1.4.0.1 save and project together. Check a legacy road, crown, pad and controller bindings. Save a custom taper, reopen format 16, verify the original and recovery copy remain usable.
+- [ ] MAN-TARGET. On a flat test site compare TARGET with Under blade and Selected only, an overlap, bare ground and a hidden pad. Cross one matching end and a fork. Verify manual lift, tilt, float, seat exit and Hold Grade release. Check the tracked pad marking and the excavator limiter.
+- [ ] MAN-COOP. Owner joins a real host on the main candidate. Confirm each player sees only their own S&D points, including after rejoin. Check a plain host, Game stakes, manual and auto sync, guest permissions and refused replacement. Compare both grids and verify no existing pad is removed.
+- [ ] MAN-INPUT. Reconnect two identical controllers in reverse order. Check independent buttons, one-action presses, Clear, restart and retained shortcuts.
+- [ ] MAN-PERF. Compare matched passes with Satellite off and on. Check material updates after digging, map reopen, texture clearing after a site change, frame pacing and memory. Compare base dozer tracking and release against 1.4.0.1.
+
 ## Release 1.4.0.1 check
 
 Compare with 1.4.0.0 on public Dirt Town 0.2.0 (Steam 27535554). Use disposable copies. Record the build, edition, vehicle revision and bindings. Check shared paths on Plugin, Standalone and Complete. Stop on unexpected movement, failed release or a mismatched design.
