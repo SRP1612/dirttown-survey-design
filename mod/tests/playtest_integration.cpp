@@ -1912,6 +1912,16 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
             REQUIRE(PrepareProjectBake(whole,again));
             REQUIRE(int(again.replaced.size())==planted && again.replaced.front().colour==1 && g_map.bakeFault.empty());
             REQUIRE(StickCount(1)==planted && g_undo.Size()==1);          // a preview changes nothing
+            for (int player : {0,2}) {                                    // host or guest: never remove shared stakes
+                static int seat; seat=player;
+                const auto session=api.Session;
+                api.Session=[](int* id) { if (id) *id=seat; return 1; };
+                mapview::MapEvent shared;
+                PrepareProjectBake(whole,shared);
+                REQUIRE(shared.replaced.empty() && StickCount(1)==planted);
+                api.Session=session;
+                g_map.ClearBakeFault();
+            }
             g_lockedColours=2;                                            // a locked bake is never replaced
             mapview::MapEvent locked;
             REQUIRE(!PrepareProjectBake(whole,locked) && locked.replaced.empty() && !g_map.bakeError.empty());

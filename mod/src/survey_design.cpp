@@ -10002,6 +10002,7 @@ static bool PrepareSelectedBake(const mapview::MapEvent& request, mapview::MapEv
 
 // Try again without the road's own earlier bakes: one colour if that is enough, else all of them. Only
 // unlocked pads whose every stake stands on the stretch being baked qualify. Confirm removes them.
+// Solo only: in a session the older bake may be another player's, and a guest's request only plants.
 static bool PrepareRoadPad(const stake::Feature& feature, size_t fi, const mapview::MapEvent& request,
                            mapview::MapEvent& copy, unsigned replace=0);
 static bool ReplaceOwnBake(const stake::Feature& feature, size_t fi, const mapview::MapEvent& request,
@@ -10009,7 +10010,7 @@ static bool ReplaceOwnBake(const stake::Feature& feature, size_t fi, const mapvi
     stake::Feature strip;
     std::string why;
     Area areas[8]{};
-    if (ProjectBakeDestination()<0 || !road_strip::Build(surface,width,&strip,&why) || !AreasAt(g_areas,areas,true)) return false;
+    if (!SoloSession() || ProjectBakeDestination()<0 || !road_strip::Build(surface,width,&strip,&why) || !AreasAt(g_areas,areas,true)) return false;
     std::vector<mapview::MapEvent::Replaced> own;
     std::vector<unsigned> masks;
     unsigned all=0;
