@@ -56,8 +56,8 @@ tests = ["mod/tests/save_io_test.cpp", "mod/tests/colour_locks_test.cpp"]
 [[case]]
 id = "edit.navigate"
 title = "Find and clear a stake"
-example = "On foot beside a known stake in a two-colour layout, select nearest, cycle next and previous across the end of a colour, advance a colour and clear selection. Repeat the clear with an S&D point. Try both sources in en and zh-CN."
-expect = "Cycling wraps within the colour. Next colour picks its first stake. Clearing removes the target and leaves the player position visible. The slip names the cleared source in the selected language. Clearing again with nothing selected shows no new notice."
+example = "On foot beside a known stake in a two-colour layout, select nearest, cycle next and previous across the end of a colour, advance a colour and clear selection. Where two elements share a point, press select nearest repeatedly. Repeat the clear with an S&D point. Try both sources in en and zh-CN."
+expect = "Cycling wraps within the colour. Repeated nearest presses step through every point at the shared place, then wrap. Next colour picks its first stake. Clearing removes the target and leaves the player position visible. The slip names the cleared source in the selected language. Clearing again with nothing selected shows no new notice."
 ui = "Compare map rings and slip point numbers, then capture the empty STAKE readout and both brief slip notices in each language."
 guide = "Default shortcuts"
 events = ["SelectNearest", "SelectNext", "SelectPrev", "SelectNextColour"]

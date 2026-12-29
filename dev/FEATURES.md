@@ -4,6 +4,10 @@
 
 - **DT-0499 / DT-0500 / DT-0501.** Check the first and second delivery of a reviewed grader and scraper. With full coverage and a matching profile, there should be no request to add the machine. Inspect and separate shared stick inputs, then verify parked manual release before travel. Check the native servo digging bucket in guidance and recheck after a mount swap. Check the calibrated PC7000 limiter separately. See [machine.tracking](CHECKLIST.md#arm-and-release-tracking).
 
+## On-foot wheel
+
+- **Road tools page.** Leg grade, left and right lanes and Cross fall replace the four road snaps. Follow [radial.road](CHECKLIST.md#road-wheel) in S&D points and Game stakes. Check that the gold edge and ring match what moves, on a bend and at a road's last point. Offline tests only so far.
+
 ## Satellite map layer
 
 - **DT-0523.** Ground colours under the Survey Map, from **Layers > Satellite**. Find an unmarked gravel road with it, then dump and dig with the map open and watch the picture follow. Check that it lines up with the world, survives a change of site and holds the frame rate. See [map.satellite](CHECKLIST.md#satellite-ground-view).

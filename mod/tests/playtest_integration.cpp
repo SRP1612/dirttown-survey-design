@@ -558,6 +558,22 @@ static int TestRoadGrade(const std::string& scratch) {
     Undo(); REQUIRE(restored());
     Redo(); REQUIRE(road[0].steps == -45 && road[1].steps == -85);
     Undo(); REQUIRE(restored());
+    {   // Radial Leg grade: half a percent a notch, holding the first point. The last point uses the leg behind it.
+        const size_t end = g_design.f[0].pts.size()-1;
+        double before, after, run;
+        REQUIRE(LegGradeNow(RadialLeg(0,0),&before,&run));
+        const float first = road[2].mark;
+        LegGradeStep(0,0,1);
+        REQUIRE(g_undo.Size()==1 && refresh() && LegGradeNow(RadialLeg(0,0),&after,&run) && after>before);
+        REQUIRE(std::abs(after-(std::round(before/.5+1)*.5)) <= 1/run+1e-3 && road[2].mark==first);
+        Undo(); REQUIRE(refresh() && restored());
+        const auto last = RadialLeg(0,end);
+        REQUIRE(last && last.to==end && last.from+1==last.to);
+        REQUIRE(LegGradeNow(last,&before,&run));
+        LegGradeStep(0,end,-1);
+        REQUIRE(refresh() && LegGradeNow(RadialLeg(0,end),&after,&run) && after<before);
+        Undo(); REQUIRE(refresh() && restored());
+    }
     grade.refs = {{0,4},{0,5}}; grade.y = -2;
     MapEdit(grade);
     REQUIRE(g_undo.Size() == 1 && g_undo.At(0).size() == 1 && std::abs(road[3].mark - 13.025) < 1e-5);
@@ -2628,6 +2644,41 @@ static int TestSplitSafety(const std::string& scratch) {
     memcpy(pool[0],initial.data(),sizeof pool[0]); areas[0].e=uintptr_t(pool[0]+4); areas[0].next=5;
     areas[1].e=areas[1].b; areas[1].next=1; g_undo.Clear(); g_redo.Clear(); splitCalls=0;
     g_roadWidths.clear(); g_liveSig=0; REQUIRE(LiveSticks(&g_design,&g_liveSig));
+    {   // Standard-unit map input and both radial controls use the full converted width on Game stakes.
+        const bool wasStandard = readout::standard;
+        readout::standard = true;
+        mapview::MapEvent whole{mapview::MapEvent::WholeRoadWidth};
+        whole.refs = {{0,1}}; whole.value = mapview::MetricLengthInput("20",6);
+        MapEdit(whole);
+        auto leg = [](uint32_t id) { return SegmentWidth(0,id,id+1,DefaultWidth(g_design.f[0])); };
+        REQUIRE(std::abs(leg(1) - 6.096) < 1e-9);
+        for (int step = 0; step < 10; ++step) RoadWidthStep(0,0,1);
+        REQUIRE(std::abs(leg(1) - 9.144) < 1e-9);
+        for (int step = 0; step < 10; ++step) LegWidthStep(0,0,-1);
+        REQUIRE(std::abs(leg(1) - 6.096) < 1e-9 && std::abs(leg(2) - 9.144) < 1e-9);
+        Undo();
+        REQUIRE(std::abs(leg(1) - 6.4008) < 1e-9);
+        readout::standard = wasStandard;
+        g_roadWidths.clear(); g_undo.Clear(); g_redo.Clear();
+        // Radial lanes: one side of the leg ahead, or of the one behind at the road's end. x = seen left.
+        auto lanes = [](size_t i) { const auto& r=g_design.f[0]; return SegmentSides(0,r.pts[i].id,r.pts[i+1].id,DefaultWidth(r)); };
+        const auto whole0 = lanes(0), whole2 = lanes(2);
+        const double stepM = readout::WidthStepM();
+        LaneWidthStep(0,0,2,true);
+        REQUIRE(std::abs(lanes(0).Right()-whole0.Right()-2*stepM)<1e-9 && std::abs(lanes(0).Left()-whole0.Left())<1e-9);
+        REQUIRE(g_undo.Size()==1 && lanes(2)==whole2);
+        LaneWidthStep(0,3,-1,false);
+        REQUIRE(std::abs(lanes(2).Left()-whole2.Left()+stepM)<1e-9 && std::abs(lanes(2).Right()-whole2.Right())<1e-9);
+        LaneWidthStep(0,0,-1000,true);
+        REQUIRE(std::abs(lanes(0).Right()-settings_spec::kMinRoadWidthM)<1e-9);
+        LaneWidthStep(0,0,1000,true);
+        REQUIRE(std::abs(lanes(0).total-settings_spec::kMaxRoadWidthM)<1e-9);
+        const size_t laneUndo = g_undo.Size();
+        LaneWidthStep(0,0,1,true); REQUIRE(g_undo.Size()==laneUndo); // at the limit
+        Undo(); Undo(); Undo(); Undo(); REQUIRE(lanes(0)==whole0 && lanes(2)==whole2);
+        CrossfallStep(0,0,1); REQUIRE(g_undo.Empty()); // S&D points only
+        g_roadWidths.clear(); g_undo.Clear(); g_redo.Clear(); SaveBank();
+    }
     {   // One-sided legs: the same edges survive undo, a replaced stick and both directions of a split.
         auto legSides = [](size_t f, size_t i) {
             const auto& r=g_design.f[f];
@@ -5342,6 +5393,42 @@ key="I / K"
     REQUIRE(ProjectEdit(add));
     REQUIRE(FileHashRaw(firstProject) == firstHash);
     REQUIRE(g_atSave == "immediate_edit" && g_design.Stakes() == 3);
+    {   // Radial Leg grade, lanes and Crossfall on an S&D road, each its own undo step
+        const auto kept = independent::Encode(p);
+        size_t fi = 0;
+        while (fi < g_design.f.size() && (g_design.f[fi].pad || g_design.f[fi].pts.size() < 2)) ++fi;
+        REQUIRE(fi < g_design.f.size());
+        auto fall = [&]() { const auto leg = RadialLeg(fi,0); return stake::LegFall(leg.road->falls,leg.From().id,leg.To().id); };
+        CrossfallStep(fi,0,2);
+        REQUIRE(fall().mode==stake::FallMode::Right && std::abs(bank::PctToDeg(fall().pct)-1)<1e-9);
+        CrossfallStep(fi,0,-2); REQUIRE(fall().mode==stake::FallMode::Level && fall().pct==0);
+        CrossfallStep(fi,0,-1); REQUIRE(fall().mode==stake::FallMode::Left && std::abs(bank::PctToDeg(fall().pct)-.5)<1e-9);
+        CrossfallStep(fi,0,-100); REQUIRE(std::abs(bank::PctToDeg(fall().pct)-bank::kMaxCrownDeg)<1e-9);
+        for (int i=0; i<4; ++i) MapEdit(mapview::MapEvent{mapview::MapEvent::Undo});
+        REQUIRE(fall().mode==stake::FallMode::Automatic);
+        double before, after, run;
+        REQUIRE(LegGradeNow(RadialLeg(fi,0),&before,&run));
+        const double y = g_design.f[fi].pts[0].y;
+        LegGradeStep(fi,0,2);
+        REQUIRE(LegGradeNow(RadialLeg(fi,0),&after,&run) && std::abs(after-std::round(before/.5+2)*.5)<1e-6 && g_design.f[fi].pts[0].y==y);
+        MapEdit(mapview::MapEvent{mapview::MapEvent::Undo});
+        const auto was = LegLanes(RadialLeg(fi,0));
+        LaneWidthStep(fi,0,1,false);
+        REQUIRE(std::abs(LegLanes(RadialLeg(fi,0)).Left()-was.Left()-readout::WidthStepM())<1e-9 && LegLanes(RadialLeg(fi,0)).Right()==was.Right());
+        // the highlighted edge is on that side: looking along the road, right is (-tz, tx) from the centreline
+        const auto leg = RadialLeg(fi,0);
+        const auto &a = leg.road->pts[leg.from], &b = leg.road->pts[leg.to];
+        const double len = std::hypot(b.x-a.x,b.z-a.z);
+        for (const bool left : {true,false}) {
+            const auto edge = LaneEdge(leg,left);
+            REQUIRE(edge.size() >= 2);
+            const auto& e = edge[edge.size()/2];
+            const double right = ((e.x-a.x)*-(b.z-a.z) + (e.z-a.z)*(b.x-a.x))/len;
+            REQUIRE(left ? right < 0 : right > 0);
+        }
+        MapEdit(mapview::MapEvent{mapview::MapEvent::Undo});
+        REQUIRE(independent::Encode(p) == kept);
+    }
     const auto editedProject = SaveFile("_points.sdpoints");
     const auto editedHash = FileHashRaw(editedProject);
     const auto editedChoice = W(SaveFile(project_draft::SourceSuffix));

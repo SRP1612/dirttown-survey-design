@@ -1102,7 +1102,7 @@ UiMapTheMostRadiusThisBendS = { source = "The most radius this bend's legs allow
 UiMapAtTheMostThisBendS = { source = "At the most this bend's legs allow. Move a neighbouring stick further away for a bigger curve.", text = "已达两侧路段允许的最大半径。请将相邻标桩移远以增大半径。" }
 UiMapEnterABankAngleFrom0 = { source = "Enter a bank angle from 0 to 45 degrees and press Enter. At 0, step down again to restore auto or default.", text = "输入 0 至 45 度的超高角并按 Enter。到 0 后再减一步即可恢复自动或默认值。" }
 UiMapAdjustTheBankByHalfA = { source = "Adjust the bank by half a degree, up to 45 degrees.", text = "每次调整半度，最大 45 度。" }
-UiMapOpenPadsToShareTheDesign = { source = "Open Pads to share the design or grade with friends.", text = "打开“场坪”分享设计或与好友一起整平。" }
+UiMapOpenPadsToShareTheDesign = { source = "Open Bake to preview a game pad for your crew.", text = "打开“烘焙”，为队友预览游戏场坪。" }
 UiMapSmoothBankEntryOn = { source = "Smooth bank entry: ON", text = "超高渐变：开" }
 UiMapSmoothBankEntryOff = { source = "Smooth bank entry: OFF", text = "超高渐变：关" }
 UiMapAutoAdjustFlatRoadIntoBanked = { source = "Auto-adjust flat road into banked curves: ON smoothly ramps cross-slope from level to full bank over the runoff distance so there is no abrupt jump; OFF starts the bank abruptly at the curve.", text = "自动调整平直道路与超高弯道的衔接。开启时横坡在过渡距离内从水平逐渐达到完整超高，关闭时在弯道起点突变。" }
@@ -1383,7 +1383,6 @@ UiRadialReleaseToCancel = { source = "Release to cancel", text = "松开取消" 
 UiRadialRoadTools22ReleaseTo = { source = "Road tools 2/2   Release to cancel", text = "道路工具 2/2   松开取消" }
 UiRadialRoadTools22ScrollUp = { source = "Road tools 2/2   Scroll up to widen, down to narrow", text = "道路工具 2/2   向上滚动加宽，向下滚动收窄" }
 UiRadialRoadTools22ReleaseToMore = { source = "Road tools 2/2   Release to level", text = "道路工具 2/2   松开设为等高" }
-UiRadialRoadTools22ReleaseToMoreMore = { source = "Road tools 2/2   Release to snap", text = "道路工具 2/2   松开捕捉" }
 UiRadialReleaseToClose = { source = "Release to close", text = "松开关闭" }
 UiRadialReleaseToChooseAnElement = { source = "Release to choose an element", text = "松开选择要素" }
 UiRadialReleaseToChooseAColour = { source = "Release to choose a colour", text = "松开选择颜色" }
@@ -1967,12 +1966,9 @@ WheelRadius = { source = "Radius  {0} {1}", text = "半径  {0} {1}" }
 WheelBank = { source = "Bank  {0}°{1}", text = "超高  {0}°{1}" }
 WheelLegPoint = { source = "Leg to point {0}  width {1} {2}", text = "至点 {0} 的路段  宽 {1} {2}" }
 WheelLegStake = { source = "Leg to stick {0}  width {1} {2}", text = "至标桩 {0} 的路段  宽 {1} {2}" }
-WheelRing = { source = "Ring {0}{1}: {2} {3} away, height {4} {5}", text = "圆环 {0}{1}：距离 {2} {3}，标高 {4} {5}" }
 WheelLevel = { source = "Level {0} ({1} points) to {2} {3}", text = "将 {0}（{1} 个点）调至标高 {2} {3}" }
 WheelWidth = { source = "Whole road width  {0} {1}", text = "整条道路宽度  {0} {1}" }
 WheelVaries = { source = "Whole road width  varies (from {0} {1})", text = "整条道路宽度不一（从 {0} {1} 开始）" }
-WheelLeft = { source = "{0} left edge: {1} {2} away, height {3} {4}", text = "{0} 左边缘：距离 {1} {2}，标高 {3} {4}" }
-WheelRight = { source = "{0} right edge: {1} {2} away, height {3} {4}", text = "{0} 右边缘：距离 {1} {2}，标高 {3} {4}" }
 WheelCentre = { source = "{0} centre: {1} {2} away, height {3} {4}", text = "{0} 中心线：距离 {1} {2}，标高 {3} {4}" }
 WheelSurface = { source = "{0} surface: {1} {2} ({3}){4}", text = "{0} 路面：标高 {1} {2}（{3}）{4}" }
 WheelOverlap = { source = "  - roads overlap here: this one owns the spot", text = "  - 此处道路重叠，以这条道路为准" }
@@ -1981,11 +1977,7 @@ WheelNoCentre = { source = "no other road centre within {0}", text = "{0} 内没
 WheelSurfaceTip = { source = "Keep the selected point's position and take the height of the visible road under it, banks and curves included.", text = "保持所选点的位置，采用下方可见道路的标高，计入超高和曲线。" }
 WheelCentreTip = { source = "Move the selected point onto the nearest visible road's centreline, at its height there.", text = "将所选点移到最近的可见道路中心线上，并采用该处的标高。" }
 UiWheelLegWidthNeedsARoadPoint = { source = "Leg width needs a road point", text = "路段宽度需要道路点" }
-UiWheelNoOtherVisibleRoadUnderThis = { source = "No other visible road under this point", text = "此点下方没有其他可见道路" }
-UiWheelNoCurveRingOnAnotherVisible = { source = "No curve ring on another visible road within 30 m", text = "30 m 内其他可见道路上没有曲线环" }
 UiWheelRoadWidthNeedsARoadPoint = { source = "Road width needs a road point", text = "道路宽度需要道路点" }
-UiWheelRoadEdgeNeedsAPadPoint = { source = "Road edge needs a pad point or an open road end", text = "捕捉道路边缘需要场坪点或开放道路端点" }
-UiWheelNoOtherVisibleRoadEdgeWithin = { source = "No other visible road edge within 30 m", text = "30 m 内没有其他可见道路边缘" }
 UiWheelSelectAPointFirst = { source = "select a point first", text = "请先选择一个点" }
 UiWheelTheNearestRoadIsHiddenOn = { source = "the nearest road is hidden on the map", text = "最近的道路已在地图上隐藏" }
 UiWheelTheRoadUnderThisPointIs = { source = "the road under this point is hidden on the map", text = "此点下方的道路已在地图上隐藏" }
@@ -2895,7 +2887,7 @@ UiRadialAimAtRoadToBake = { source = "Aim at a road point to bake", text = "请�
 UiRadialGuestsBakeFromPads = { source = "Guests bake from Bake on the map", text = "访客请在地图的“烘焙”菜单中操作" }
 WheelBake = { source = "Preview a bake of {0}", text = "预览 {0} 的烘焙" }
 UiNoticeBakeSelectRoadPoint = { source = "Select a road point before baking.", text = "烘焙前请选择一个道路点。" }
-UiNoticeBakeThisIsAPad = { source = "This is a pad. Use Pads on the map to bake it.", text = "这是场坪。请在地图的“场坪”中烘焙。" }
+UiNoticeBakeThisIsAPad = { source = "This is a pad. Use Bake on the map to copy it to game stakes.", text = "这是场坪。请在地图中打开“烘焙”，复制为游戏桩。" }
 UiNoticeBakeWaitStakeChanges = { source = "Wait for the current stake changes to finish.", text = "请等待当前的桩点更改完成。" }
 UiNoticeBakeSoloOnly = { source = "Baking S&D points to game stakes is solo only.", text = "仅单人模式可将 S&D 点烘焙为游戏桩。" }
 UiNoticeGuestSession = { source = "Waiting for the game to identify this session. Try again in a moment.", text = "正在等待游戏识别本次会话。请稍后重试。" }
@@ -2916,7 +2908,7 @@ UiNoticeGuestBakeLimit = { source = "Guest bake needs an open road or section up
 UiNoticeGuestBakeChangedStakes = { source = "Guest bake: stakes changed or unavailable. Preview again in Bake.", text = "访客烘焙：桩点已更改或不可用。请在“场坪”中重新预览。" }
 UiNoticeGuestBakeRange = { source = "Guest bake: a pad stake is outside the game's range.", text = "访客烘焙：有场坪桩超出游戏允许范围。" }
 UiNoticeGuestBakeChanged = { source = "Guest bake changed. Preview again in Bake", text = "访客烘焙内容已更改。请在“场坪”中重新预览" }
-UiNoticeGuestBakeOpenPads = { source = "Open Pads on the map to preview a guest bake and confirm the destination.", text = "请在地图中打开“场坪”，预览访客烘焙并确认目标颜色。" }
+UiNoticeGuestBakeOpenPads = { source = "Open Bake on the map to preview a guest bake and confirm the destination.", text = "请在地图中打开“烘焙”，预览访客烘焙并确认目标颜色。" }
 GuestBakeProgress = { source = "Guest bake: {0}/{1} stakes observed", text = "访客烘焙：已确认 {0}/{1} 个桩" }
 GuestBakeWaiting = { source = "Guest bake: waiting to plant {0} stakes", text = "访客烘焙：等待放置 {0} 个桩" }
 GuestBakeStopped = { source = "Guest bake: {0} ({1}/{2} stakes observed)", text = "访客烘焙：{0}（已确认 {1}/{2} 个桩）" }
@@ -3162,3 +3154,18 @@ UiGradeReason4 = { source = "S&D guidance only: this version of the vehicle is n
 UiGradeReason5 = { source = "S&D guidance only: an attachment is mounted or unconfirmed. Move the tool manually.", text = "S&D 仅提供引导。已安装附件或无法确认附件状态。请手动操作机具。" }
 UiGradeReason6 = { source = "S&D guidance only: blade linkage differs from the reviewed vehicle. Move the tool manually.", text = "S&D 仅提供引导。铲刀连杆与已审核车辆不符。请手动操作机具。" }
 UiGradeReason7 = { source = "S&D guidance only: edge width differs from the reviewed vehicle. Move the tool manually.", text = "S&D 仅提供引导。刃口宽度与已审核车辆不符。请手动操作机具。" }
+UiRadialLegGrade = { source = "Leg grade", text = "路段坡度" }
+UiRadialRightLane = { source = "Right lane", text = "右侧车道" }
+UiRadialLeftLane = { source = "Left lane", text = "左侧车道" }
+UiRadialCrossfall = { source = "Cross fall", text = "横坡" }
+UiRadialScrollRoadWidth = { source = "Road tools 2/2   Scroll to resize   Replaces leg and lane widths", text = "道路工具 2/2   滚动调整宽度，将覆盖路段和车道宽度" }
+UiRadialScrollLegGrade = { source = "Road tools 2/2   Scroll to raise or lower the ringed point", text = "道路工具 2/2   滚动升高或降低圈出的点" }
+UiRadialScrollCrossfall = { source = "Road tools 2/2   Scroll up to fall right, down to fall left", text = "道路工具 2/2   向上滚动向右下降，向下滚动向左下降" }
+UiWheelLegNeedsRoadPoint = { source = "Aim at a road point to change this leg", text = "对准道路点以更改此路段" }
+UiWheelGradeNeedsOpenRoad = { source = "Leg grade needs an open road", text = "路段坡度需要开放道路" }
+UiWheelCrossfallProjectOnly = { source = "Crossfall is for S&D roads", text = "横坡仅适用于 S&D 道路" }
+WheelLeg = { source = "Leg {0} to {1}  {2}", text = "路段 {0} 至 {1}  {2}" }
+WheelGrade = { source = "grade {0}%", text = "坡度 {0}%" }
+WheelLaneLeft = { source = "left lane {0} {1}", text = "左侧车道 {0} {1}" }
+WheelLaneRight = { source = "right lane {0} {1}", text = "右侧车道 {0} {1}" }
+WheelFallNoRoom = { source = "{0} (no room between bends)", text = "{0}（弯道之间空间不足）" }

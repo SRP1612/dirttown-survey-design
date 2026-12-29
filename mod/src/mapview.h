@@ -7333,12 +7333,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     const bool many = st.multi.size() >= 2;
     std::vector<StickRef> chosen;                        // what the panel and the batch buttons act on
     if (many) chosen = st.multi; else if (selRef.Ok()) chosen.push_back(selRef);
-    // the ramp range: dropped when the selection goes to another colour, an end when its stick is gone
+    // Marks belong to one linked road. A colour can contain several separate chains.
     if (!st.importOpen || !in.canConvert) { st.copyConfirmUntil = 0; st.CancelPlantPreview(); }
-    if (hasSel) ramp::Follow(st.ramp, in.design->f[selFeature].area);
     if (ramp::Any(st.ramp)) {
         const stake::Feature* rf = RampRoad(in, st.ramp);
-        ramp::Prune(st.ramp, [&](uint32_t id) { return rf && ramp::Find(rf->pts, id) >= 0; });
+        if (hasSel && rf != &in.design->f[selFeature]) ramp::Clear(st.ramp);
+        else ramp::Prune(st.ramp, [&](uint32_t id) { return rf && ramp::Find(rf->pts, id) >= 0; });
     }
     // the ramp as the key would apply it, and whether it already is: the heights are read back from the game's sticks
     // (in.design), so "applied" is what the game holds, not what the mod asked for
@@ -7347,13 +7347,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         rvRoad = RampRoad(in, st.ramp);
         const long i0 = rvRoad ? ramp::Find(rvRoad->pts, st.ramp.from) : -1, i1 = rvRoad ? ramp::Find(rvRoad->pts, st.ramp.to) : -1;
         if (i0 >= 0 && i1 >= 0) rv = ramp::Make2(rvRoad->pts, size_t(i0), size_t(i1));
-    } else if (!ramp::Any(st.ramp) && in.rampConfirmation && hasSel && !in.design->f[selFeature].pad) {
+    } else if (!ramp::Any(st.ramp) && in.rampConfirmation && hasSel && !in.design->f[selFeature].pad && !in.design->f[selFeature].unlinked) {
         rvRoad = &in.design->f[selFeature]; rv = ramp::MakeWhole(rvRoad->pts); rvWhole = true;   // armed with no marks: the whole road
     }
     if (in.independent && rv.ok) rv.applied = rv.maxErr < 1e-8;
     const bool rampBig = rv.ok && rv.maxMove > ramp::kConfirmMove;
     const bool rampArmed = rampBig && in.rampConfirmation && rvRoad && ramp::Same(*in.rampConfirmation,
-        rvRoad->area, rvWhole ? 0 : st.ramp.from, rvWhole ? 0 : st.ramp.to, rv.between, rv.maxMove);
+        rvRoad->area, rvWhole ? 0 : st.ramp.from, rvWhole ? 0 : st.ramp.to, rvRoad->pts, rv);
+    if (rvWhole && !rampArmed) { rv = {}; rvRoad = nullptr; rvWhole = false; }
     // A level stretch can still be saved for continuation and Profile.
     const bool saveRampRange = in.independent && ramp::Full(st.ramp) && in.stretches &&
         std::none_of(in.stretches->begin(), in.stretches->end(), [&](const auto& s) {
@@ -11261,13 +11262,14 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         if (locked) lockRow();
                         else {           // locked: nothing else (no edit, no ramp, no select)
                         const bool road = !cft.pad && cq.id != 0;
+                        const bool linkedRoad = road && !cft.unlinked;
                         // These open a panel and change nothing, so they work in View too. The point is already selected.
                         auto properties = [&](PropTab tab) {
                             if (!inSel) st.propGoal = {st.ctx, tab, PropGoal::None, ImGui::GetTime() + 2};
                             st.panelOpen = true; st.focus = false;
                         };
                         if (item("Open Properties##cxProp")) properties(PropTab::Point);
-                        if (road && !inSel && cft.pts.size() > 1) {
+                        if (linkedRoad && !inSel && cft.pts.size() > 1) {
                             if (item("Edit entire road##cxWhole")) properties(PropTab::Road);
                             if (item("View profile here##cxProfile")) {
                                 st.profileGoal = {st.ctx, PropTab::Point, PropGoal::None, ImGui::GetTime() + 2};
@@ -11277,7 +11279,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         }
                         ImGui::Separator();
                         ImGui::BeginDisabled(!st.edit);
-                        if (road && cft.pts.size() > 1 && commands::Hit("point select road", item("Select entire road##cxRoad"))) {
+                        if (linkedRoad && cft.pts.size() > 1 && commands::Hit("point select road", item("Select entire road##cxRoad"))) {
                             st.multi.clear();
                             for (const auto& q : cft.pts) if (q.id) st.multi.push_back({cft.area, q.id});
                             if (st.multi.size() < 2) st.multi.clear();
@@ -11296,7 +11298,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             }
                         }
                         if (!inSel && (!in.independent || road)) {
-                            if (road && !cft.unlinked) {
+                            if (linkedRoad) {
                                 if (commands::Hit("point ramp from", item("Start a ramp from here##cx1")))
                                     ramp::Put(st.ramp, cft.area, cq.id, false);
                                 const uint32_t from = st.ramp.area == cft.area && st.ramp.from ? st.ramp.from
@@ -11333,7 +11335,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 }
                             }
                         }
-                        if (road && ramp::Full(st.ramp) && st.ramp.area == cft.area && canApplyRamp()) {
+                        if (linkedRoad && rvRoad == &cft && ramp::Full(st.ramp) && canApplyRamp()) {
                             const bool confirm = rampArmed;
                             if (commands::Hit("point ramp apply", MapButton(confirm ? "Apply ramp now##cxRamp" : "Apply ramp##cxRamp",
                                     ImVec2(rowW, 0), true, kCaps, std::floor(26 * k)))) {
@@ -11372,10 +11374,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         ImGui::EndDisabled();
                         ImGui::Separator();
                         // Previews only, as in the road menu. A selection bakes the stretch between its outermost points.
-                        const bool oneRoad = inSel && road && std::all_of(target.begin(), target.end(), [&](const StickRef& ref) {
+                        const bool oneRoad = inSel && linkedRoad && std::all_of(target.begin(), target.end(), [&](const StickRef& ref) {
                             return ref.area == cft.area && std::any_of(cft.pts.begin(), cft.pts.end(), [&](const auto& q) { return q.id == ref.id; });
                         });
-                        if (oneRoad || (!inSel && (in.independent || (road && cft.pts.size() > 1)))) {
+                        if (oneRoad || (!inSel && (in.independent || (linkedRoad && cft.pts.size() > 1)))) {
                             const char* block = BakePreviewBlock(st, in, cft, oneRoad);
                             if (item(oneRoad ? "Preview section bake...##cxBake" : "Preview bake...##cxBake", !block))
                                 st.events.push_back(oneRoad ? SectionGameBake(in, cfi, target) : WholeGameBake(in, cfi));
@@ -11729,12 +11731,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 ImGui::SameLine();
                                 ImGui::BeginDisabled(!uniform || width <= settings_spec::kMinRoadWidthM);
                                 if (commands::Target("properties narrow", ImGui::Button("-##width")))
-                                    setWidth(settings_spec::FormatNum(std::max(width - widthStep, settings_spec::kMinRoadWidthM), 2).c_str());
+                                    setWidth(settings_spec::WidthValue(std::max(width - widthStep, settings_spec::kMinRoadWidthM)).c_str());
                                 ImGui::EndDisabled();
                                 ImGui::SameLine();
                                 ImGui::BeginDisabled(!uniform || width >= settings_spec::kMaxRoadWidthM);
                                 if (commands::Target("properties widen", ImGui::Button("+##width")))
-                                    setWidth(settings_spec::FormatNum(std::min(width + widthStep, settings_spec::kMaxRoadWidthM), 2).c_str());
+                                    setWidth(settings_spec::WidthValue(std::min(width + widthStep, settings_spec::kMaxRoadWidthM)).c_str());
                                 ImGui::EndDisabled();
                                 if (const char* warning = settings_spec::RoadWidthWarning(width)) {
                                     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kRed));
@@ -11994,7 +11996,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                     if (Step("Auto radius##radauto", inner, &first)) { e = MapEvent{MapEvent::Radius}; e.value = "auto"; e.refs = chosen; st.events.push_back(e); }
                                     Tip("Remove this bend's own radius and use the default again.");
                                 }
-                                if (in.isMultiplayer) PanelNote("Open Pads to share the design or grade with friends.",inner);
+                                if (in.isMultiplayer) PanelNote("Open Bake to preview a game pad for your crew.",inner);
                                 }
                                 if (onTransitions) {
                                 if (tabbed) ImGui::SetNextItemOpen(true, ImGuiCond_FirstUseEver);

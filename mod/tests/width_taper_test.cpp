@@ -2,6 +2,7 @@
 // The one station profile feeds the drawing, footprint, snapping, quantities, tracking and bakes, so all are checked.
 #include "../src/independent_edit.h"
 #include "../src/edgesnap.h"
+#include "../src/readout.h"
 #include "../src/road_target.h"
 #include "../src/proj.h"
 #include "../src/volumes.h"
@@ -46,6 +47,36 @@ int main() {
     road.pts = {{0,0,10,1,7},{40,0,10,2,2},{80,0,10,3,9},{120,0,10,4,4}};
     bank::RoadWidths widths;
     bank::SetLegWidth(widths,0,7,2,k20); bank::SetLegWidth(widths,0,2,9,k30); bank::SetLegWidth(widths,0,9,4,k30);
+    {   // Width controls send metric text to the same validator in both editors.
+        using E = independent::Event;
+        readout::standard = true;
+        independent::Editor ed;
+        auto& p = ed.project;
+        p.Create(0,false).pts = road.pts; p.nextId = 10;
+        independent::Ref selected{0,2}; independent::Options opt; std::string error;
+        auto change = [&](E e, double metres) {
+            e.value = settings_spec::WidthValue(metres);
+            return ed.Apply(independent::Design(p),e,selected,opt,40,[](const auto&,auto&) { return true; },error);
+        };
+        E whole{E::WholeRoadWidth}; whole.refs = {{0,2}};
+        E leg{E::SegmentWidth}; leg.refs = {{0,2},{0,9}};
+        True("enter 20 ft", change(whole,readout::Metres(20)));
+        const auto base = bank::RoadWidthKey(0,0,0);
+        Near("no centimetre rounding", p.widths.at(base).total, k20, 1e-9);
+        for (int i = 0; i < 10; ++i)
+            True("widen one foot",change(whole,p.widths.at(base).total + readout::WidthStepM()));
+        Near("ten steps from 20 ft reach 30 ft", p.widths.at(base).total, k30, 1e-9);
+        double w = p.widths.at(base).total;
+        for (int i = 0; i < 10; ++i) {
+            True("narrow one leg a foot",change(leg,w - readout::WidthStepM()));
+            w = bank::LegSides(p.widths,0,2,9,0).total;
+        }
+        independent::Project back;
+        True("widths survive reload", independent::Decode(independent::Encode(p),&back) && back.widths == p.widths);
+        Near("leg back at 20 ft", w, k20, 1e-9);
+        readout::standard = false;
+        Near("metric step", readout::WidthStepM(), 0.5);
+    }
     const auto usual = Surface(road,widths);
     Near("no taper: the ease starts 2 m before the point", At(usual,38), k20);
     Near("no taper: and ends 2 m after it", At(usual,42), k30);

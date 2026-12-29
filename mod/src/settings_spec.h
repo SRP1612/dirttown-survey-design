@@ -198,6 +198,8 @@ inline std::string FormatNum(double v, int maxDecimals = 4) {
     if (s == "-0" || s.empty()) s = "0";
     return s;
 }
+// Widths travel as metric text. A foot is 0.3048 m, so rounding each edit to centimetres accumulates drift.
+inline std::string WidthValue(double metres) { return FormatNum(metres, 9); }
 
 inline bool ParseNumber(const std::string& raw, double* out) {
     const std::string s = TrimLower(raw);
@@ -242,7 +244,7 @@ inline std::string CurrentValueString(const std::string& name, const Values& cur
     if (key == "edit step") return FormatNum(cur.editStep, 2);
     if (key == "undo steps") return std::to_string(cur.undoSteps);
     if (key == "road half width") return FormatNum(cur.roadHalfWidth, 2);
-    if (key == "road width m") return FormatNum(cur.roadWidthM, 2);
+    if (key == "road width m") return WidthValue(cur.roadWidthM);
     if (key == "road curves") return cur.roadCurves ? "on" : "off";
     if (key == "curve radius") return FormatNum(cur.curveRadius, 2);
     if (key == "curve stick spacing") return FormatNum(cur.curveStickSpacing, 2);
@@ -358,8 +360,7 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
             res.message = "Roadway width limited to " + res.normalizedValue + " m.";
             return res;
         }
-        width = std::round(width * 100) / 100;
-        res.normalizedValue = FormatNum(width, 2);
+        res.normalizedValue = WidthValue(width);
         if (const char* warning = RoadWidthWarning(width))
             res.message = "Roadway width set to " + res.normalizedValue + " m. " + warning;
         return res;

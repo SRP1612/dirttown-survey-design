@@ -499,8 +499,8 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`edit.navigate`](checklist/editing.toml) · [Default shortcuts](../docs/GUIDE.md#default-shortcuts) · [mapview_test](../mod/tests/mapview_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp)
 
-- **Try** On foot beside a known stake in a two-colour layout, select nearest, cycle next and previous across the end of a colour, advance a colour and clear selection. Repeat the clear with an S&D point. Try both sources in en and zh-CN.
-- **Expect** Cycling wraps within the colour. Next colour picks its first stake. Clearing removes the target and leaves the player position visible. The slip names the cleared source in the selected language. Clearing again with nothing selected shows no new notice.
+- **Try** On foot beside a known stake in a two-colour layout, select nearest, cycle next and previous across the end of a colour, advance a colour and clear selection. Where two elements share a point, press select nearest repeatedly. Repeat the clear with an S&D point. Try both sources in en and zh-CN.
+- **Expect** Cycling wraps within the colour. Repeated nearest presses step through every point at the shared place, then wrap. Next colour picks its first stake. Clearing removes the target and leaves the player position visible. The slip names the cleared source in the selected language. Clearing again with nothing selected shows no new notice.
 - **UI and guide capture** Compare map rings and slip point numbers, then capture the empty STAKE readout and both brief slip notices in each language.
 - **Actions and defaults** `SelectNearest`, `SelectNext`, `SelectPrev`, `SelectNextColour`, `nearest stake = Numpad3`, `next stake = Numpad9`, `previous stake = Numpad7`, `next colour = Numpad1`, `clear selection = NumpadMinus`
 
@@ -1078,12 +1078,12 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Road wheel
 
-[`radial.road`](checklist/controls.toml) · [On-foot radial menu](../docs/GUIDE.md#on-foot-radial-menu) · [fpselect_test](../mod/tests/fpselect_test.cpp)
+[`radial.road`](checklist/controls.toml) · [On-foot radial menu](../docs/GUIDE.md#on-foot-radial-menu) · [fpselect_test](../mod/tests/fpselect_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** Open the road tools page over a middle road point. Compare road and leg width hints, then centre and cancel without scrolling.
-- **Expect** The active wedge describes the intended scope. Cancelling leaves both widths unchanged.
-- **UI and guide capture** Show both width choices and the road snapping options legibly.
-- **Actions and defaults** `Road width`, `Road centre`, `Road edge`, `Leg width`, `To road`, `Curve ring`, `Level`, `Bake road`
+- **Try** Open the road tools page over a middle road point. Compare the road and leg width hints, hover each lane, Leg grade and Cross fall, then centre and cancel without scrolling. On a disposable S&D road scroll each one a notch and undo. Repeat at the last point, on a loop, on a pad and on a Game stakes road.
+- **Expect** The hint names both ends of the leg. Cancelling changes nothing. Each lane moves only the highlighted edge. Leg grade moves only the ringed point. Cross fall passes through Level between right and left. One Undo reverses each notch. Leg grade is disabled on loops, Cross fall on Game stakes and all leg tools on pads.
+- **UI and guide capture** Show the lane wedge with its gold edge in the world, the ringed point for Leg grade and the Cross fall value. Compare en and zh-CN labels.
+- **Actions and defaults** `Road width`, `Leg grade`, `Right lane`, `Leg width`, `Cross fall`, `Level`, `Left lane`, `Bake road`
 
 ### Aim, select and clear
 
@@ -1182,7 +1182,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 [`road.ramp`](checklist/design.toml) · [Ramping part of a road (RAMP)](../docs/GUIDE.md#ramping-part-of-a-road-ramp) · [ramp_test](../mod/tests/ramp_test.cpp), [stretches_test](../mod/tests/stretches_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
 
 - **Try** On a five-stick Game stakes road right-click stick 2 and choose Start a ramp from here. Right-click stick 4 and choose End a ramp here. Apply from the point menu and undo. Repeat with a middle point that moves more than 3 m, then try Ctrl+Shift+click and the Ramp toolbar.
-- **Expect** End keeps the point menu open with Apply ramp. A large change shows the plan and Apply ramp now. Only stick 3 moves onto the slope by distance. Undo restores its height. With only a start marked the shortcut requests the end.
+- **Expect** End keeps the point menu open with Apply ramp. A large change shows the plan and Apply ramp now. Only stick 3 moves onto the slope by distance. Undo restores its height. With only a start marked the shortcut requests the end. Changing a second height while keeping the same maximum move requires a fresh preview. A different road of the same colour clears the marks. Unlinked stakes have no Select entire road action.
 - **UI and guide capture** Compare the dashed FROM and TO preview with the solid stretch and its grade in Profile. In zh-CN and en, show both endpoints and the large-change confirmation.
 - **Actions and defaults** `RampApply`, `grade road = NumpadSlash`
 
@@ -1272,7 +1272,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** Give a three-leg road an 8 m whole width, then set its last leg to 5 m. Replace Varies with 6 m and undo.
 - **Expect** Only the entrance narrows at first. After undo the other legs and new legs retain 8 m while the entrance returns to 5 m.
-- **UI and guide capture** Show the taper and both Width to fields at the transition, including Varies and New legs.
+- **UI and guide capture** Show the taper and both Width to fields at the transition, including Varies and New legs. In feet, widen 20 ft ten times to 30 ft and reverse on one leg. Check after reload.
 - **Actions and defaults** `SegmentWidth`, `WholeRoadWidth`
 
 ## Share

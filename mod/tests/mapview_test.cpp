@@ -1778,10 +1778,12 @@ static void TestStickMenu() {
     CHECK(PressIn(r, Popup(), "End a ramp here##cx2"));
     CHECK(ramp::Full(r.st.ramp) && r.st.ramp.to == 3 && Popup());
     CHECK(PressIn(r, Popup(), "Apply ramp##cxRamp") && r.Count(MapEvent::RampApply) == 1 && Popup());
-    r.in.rampConfirmation = ramp::Gate{true, 0, 1, 3, 1, 700};  // an older preview for different point heights
+    auto old = r.d.f[0].pts;
+    old[1].y = 6;                                      // same maximum movement, opposite direction
+    CHECK(!ramp::Allow(r.in.rampConfirmation.emplace(), 0, 1, 3, old, ramp::MakeWhole(old), 0));
     r.Frame();
     CHECK(!r.HoverIn(Popup(), "Apply ramp now##cxRamp"));
-    r.in.rampConfirmation->maxCm = 500;
+    CHECK(!ramp::Allow(*r.in.rampConfirmation, 0, 1, 3, r.d.f[0].pts, ramp::MakeWhole(r.d.f[0].pts), 1));
     r.Frame();
     CHECK(PressIn(r, Popup(), "Apply ramp now##cxRamp") && r.Count(MapEvent::RampApply) == 2 && !Popup());
     r.in.rampConfirmation.reset();
@@ -3401,6 +3403,35 @@ static void TestUndoRedo() {
     CHECK(r.Count(MapEvent::Redo) == 1 && r.Count(MapEvent::Undo) == 0);
 }
 
+static void TestRoadMenuScope() {
+    for (bool unlinked : {false, true}) {
+        Rig r;
+        r.st.edit = true; r.in.manualPaths = 1;
+        r.d.f[0].pts[1].y = 12;
+        auto& f = r.d.f[1];
+        f.area = 0; f.chain = unlinked ? -1 : 1; f.unlinked = unlinked;
+        f.name = unlinked ? "Red unlinked" : "Second road";
+        f.pts = {{0,20,10,1,4},{20,20,11,2,5},{40,20,10,3,6}};
+        r.al[1].area = f.area;
+        r.Left();
+        r.Click(1,r.Px(0,0)); r.Frame(2);
+        CHECK(PressIn(r,Popup(),"Start a ramp from here##cx1"));
+        r.Click(1,r.Px(40,0)); r.Frame(2);
+        CHECK(PressIn(r,Popup(),"End a ramp here##cx2") && ramp::Full(r.st.ramp));
+        r.Click(0,r.Px(-18,-10)); r.Frame(3);
+        r.Clear();
+        r.Click(1,r.Px(20,20)); r.Frame(3);
+        CHECK(Popup() && r.in.selected == 4 && r.st.ctx.id == 5);
+        CHECK(!ramp::Any(r.st.ramp) && !r.HoverIn(Popup(),"Apply ramp##cxRamp"));
+        CHECK(!r.Count(MapEvent::RampApply));
+        CHECK(r.HoverIn(Popup(),"Select entire road##cxRoad") == !unlinked);
+        if (unlinked) {
+            CHECK(!r.HoverIn(Popup(),"Edit entire road##cxWhole") && !r.HoverIn(Popup(),"Preview bake...##cxBake"));
+            CHECK(r.HoverIn(Popup(),"Re-enable auto-snap##cxPA"));
+        }
+    }
+}
+
 static void TestRampPreview() {
     Rig r; r.st.edit = true; r.Left();                                               // red: heights 10, 11, 12 at 0, 20, 40 m: already on the line
     r.in.selected = 0; r.Frame();
@@ -3414,7 +3445,8 @@ static void TestRampPreview() {
     r.Frame(2);
     r.Clear(); r.Button("Sure? apply##rampa"); CHECK(r.Count(MapEvent::RampApply) == 0);   // not armed: the plain label
     CHECK(r.Button("Apply ramp##rampa") && r.Count(MapEvent::RampApply) == 1);
-    r.in.rampConfirmation = ramp::Gate{true, 0, 1, 3, 1, 800}; r.Frame(2); r.Clear();
+    CHECK(!ramp::Allow(r.in.rampConfirmation.emplace(), 0, 1, 3, r.d.f[0].pts, ramp::MakeWhole(r.d.f[0].pts), 0));
+    r.Frame(2); r.Clear();
     CHECK(r.Button("Sure? apply##rampa") && r.Count(MapEvent::RampApply) == 1);
     // the panel has the same button; a stick within 1 cm of the line counts as applied
     r.d.f[0].pts[1].y = 11.009; r.in.rampConfirmation.reset(); r.Frame(2); r.Clear();
@@ -3423,7 +3455,8 @@ static void TestRampPreview() {
     r.Button("Apply ramp##rampa"); CHECK(r.Count(MapEvent::RampApply) == 1);
     // no marks, but armed with a big change: the whole road is the plan
     ramp::Clear(r.st.ramp); r.d.f[0].pts[1].y = 3.0;
-    r.in.rampConfirmation = ramp::Gate{true, 0, 0, 0, 1, 800}; r.Frame(2); r.Clear();
+    CHECK(!ramp::Allow(r.in.rampConfirmation.emplace(), 0, 0, 0, r.d.f[0].pts, ramp::MakeWhole(r.d.f[0].pts), 0));
+    r.Frame(2); r.Clear();
     CHECK(r.Button("Sure? apply##rampa") && r.Count(MapEvent::RampApply) == 1);
     r.in.rampConfirmation.reset(); r.Frame(2);
     r.Clear(); r.Button("Apply ramp##rampa"); CHECK(r.Count(MapEvent::RampApply) == 0);   // not armed, no marks: only the key applies the whole road
@@ -5137,6 +5170,12 @@ static void TestRoadWidthControls(bool project) {
     ImGui::GetIO().AddInputCharactersUTF8("10"); r.Frame(2);
     r.Press(ImGuiKey_Enter);
     CHECK(r.Count(MapEvent::WholeRoadWidth) == 1 && r.log.back().value == "3.048");
+    r.Clear();
+    CHECK(clickWidth(3, "+##width"));
+    CHECK(r.Count(MapEvent::SegmentWidth) == 1 && r.log.back().value == "8.3048");
+    r.Clear();
+    CHECK(clickWidth(1, "-##width"));
+    CHECK(r.Count(MapEvent::SegmentWidth) == 1 && r.log.back().value == "5.6952");
     readout::standard = false;
     // One side of a leg. Both neighbours report left and right along the road, whichever end is selected.
     r.in.segmentSides = [](int, uint32_t a, uint32_t b, double fallback) {
@@ -8419,9 +8458,9 @@ static void TestRadialLayout() {
         const float scale = radial::Wheel::Scale(screen,screen.y / 55.f);
         auto dl = ImGui::GetForegroundDrawList();
         radial::Wheel wheel{dl,{screen.x/2,screen.y/2},scale};
-        for (int i=0; i<8; ++i) {
+        for (const auto* labels : {radial::labels, radial::roadLabels}) for (int i=0; i<8; ++i) {
             const int start = dl->VtxBuffer.Size;
-            wheel.Wedge(i,radial::labels[i],i==5,true);
+            wheel.Wedge(i,labels[i],i==5,true);
             // Textured glyph vertices must stay in their own wedge.
             for (int j=start; j<dl->VtxBuffer.Size; ++j) {
                 const auto& v = dl->VtxBuffer[j];
@@ -8793,6 +8832,7 @@ static const Case kCases[] = {
     CASE(TestDmHide),
     CASE(TestDmWorldLock),
     CASE(TestUndoRedo),
+    CASE(TestRoadMenuScope),
     CASE(TestRampPreview),
     CASE(TestIndependentPages),
     CASE(TestIndependentOverlap),

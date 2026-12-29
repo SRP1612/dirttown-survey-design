@@ -87,6 +87,43 @@ inline bool RefAt(const stake::Design& d, size_t i, StickRef* out) {
     return Selectable(d.f[fi]) && out->Ok();
 }
 
+// Points closer in plan than this count as one stack (metres).
+inline constexpr double stackGap = 0.05;
+// The design index of the point nearest (x, z), or size_t(-1) with none. Hidden slots are skipped.
+// When `current` is already in the nearest stack, the next point of that stack in design order, wrapping:
+// repeated presses reach every point of a shared corner.
+inline size_t Nearest(const stake::Design& d, double x, double z, size_t current, const slots::Mask& hidden = {}) {
+    auto eligible = [&](const stake::Feature& ft) { return ft.area < 0 || !hidden.Has(ft.area); };
+    size_t best = size_t(-1), i = 0;
+    const stake::P* at = nullptr;
+    double bestDistance = INFINITY;
+    for (const auto& ft : d.f) {
+        if (!eligible(ft)) { i += ft.pts.size(); continue; }
+        for (const auto& q : ft.pts) {
+            const double distance = std::hypot(q.x - x, q.z - z);
+            if (distance < bestDistance) { bestDistance = distance; best = i; at = &q; }
+            ++i;
+        }
+    }
+    if (!at) return best;
+    size_t first = size_t(-1), next = size_t(-1);
+    bool inStack = false;
+    i = 0;
+    for (const auto& ft : d.f) {
+        if (!eligible(ft)) { i += ft.pts.size(); continue; }
+        for (const auto& q : ft.pts) {
+            if (std::hypot(q.x - at->x, q.z - at->z) <= stackGap) {
+                if (first == size_t(-1)) first = i;
+                if (i == current) inStack = true;
+                else if (inStack && next == size_t(-1)) next = i;
+            }
+            ++i;
+        }
+    }
+    if (!inStack) return best;
+    return next != size_t(-1) ? next : first;
+}
+
 // Every selectable point in the box, skipping locked or hidden slots.
 inline size_t Pick(const stake::Design& d, double x0, double z0, double x1, double z1, std::vector<StickRef>* out, const slots::Mask& locked = {}) {
     if (x0 > x1) std::swap(x0, x1);

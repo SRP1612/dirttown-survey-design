@@ -232,7 +232,7 @@ The editor checks for conflicts within S&D. When you take a seat with S&D points
 
 [![The D-pad appears as Hat 1 Down under New. Check the device and direction, then choose Save.](images/controller_binding.jpg)](media/controller.mp4)
 
-S&D reads Windows DirectInput buttons and the four main directions of a D-pad or hat. Analogue axes, including triggers exposed only as axes, cannot be assigned. Two sticks can use the same button number for different actions. If Windows identifies a reconnected device as a new one, record its buttons again. A button already assigned to another S&D action must be cleared there first. [Find duplicate shortcuts](#duplicate-shortcuts). If you reconnect a device or return to the game with a button held, release it before pressing again. All editions save assignments in `mod_configs\survey_design\controllers.ini`.
+S&D reads Windows DirectInput buttons and the four main directions of a D-pad or hat. Analogue axes, including triggers exposed only as axes, cannot be assigned. Two sticks can use the same button number for different actions. Two identical sticks keep their own buttons when Windows lists them in a different order. If Windows identifies a reconnected device as a new one, record its buttons again. A button already assigned to another S&D action must be cleared there first. [Find duplicate shortcuts](#duplicate-shortcuts). If you reconnect a device or return to the game with a button held, release it before pressing again. All editions save assignments in `mod_configs\survey_design\controllers.ini`.
 
 ### Duplicate shortcuts
 
@@ -277,7 +277,7 @@ Aim at a stake or S&D point and tap **R** to select it. With the three- or five-
 | **Mouse5** | `clear target` | 5-button preset: deselect |
 | **Num7** | `previous stake` | Previous stake in this colour |
 | **Num1** | `next colour` | First stake of the next colour or point of the next S&D element |
-| **Num3** | `nearest stake` | Stake nearest to you |
+| **Num3** | `nearest stake` | Stake or point nearest to you. Press again to step through points stacked at the same place. |
 | **Num-** | `clear selection` | Clear selection and the S&D placement destination. During height entry, delete a digit. |
 
 With nothing selected the slip has no distance or bearing to a stake (STAKE reads `none`), the world overlay
@@ -546,11 +546,19 @@ Hold **R** or the mouse button below to open the wheel. Check the point ID befor
 1. Stand on foot with the map closed and Grade Sticks stowed. Aim at a road point and hold **R**. Check the point ID.
 2. Scroll over the centre to open **Road tools**. Scroll there again to return. Changing pages leaves the road alone.
 3. Hover over **Leg width**. Check the point number below the wheel. It identifies the leg ahead, or the previous leg at the last point of an open road. Scroll down to narrow or up to widen. Each notch takes effect immediately.
-4. Release to close. Use **Ctrl+Z** to undo an edit. **Road width** adjusts the whole road in 0.5 m steps and replaces any individual widths.
+4. Release to close. Use **Ctrl+Z** to undo an edit. **Road width** adjusts the whole road in steps of 0.5 m or 1 ft and replaces any leg and lane widths.
 
 [![The leg to point 4 narrows from 24.02 ft to 15.81 ft. Road width at the top would reset the widths along the entire road.](media/road-tools.jpg)](media/road-tools.mp4)
 
-**Other Road tools.** Check the gold ring and hint before releasing over **Road centre**, **Road edge**, **To road**, **Curve ring** or **Bake road**. **Bake road** opens the [bake preview](#baking-a-banked-road-to-pad-sticks-ctrlnum6) on the map without planting. **Road edge** takes a pad point or an open road end. **To road** keeps the position and takes the height of the road underneath. **Level** sets the entire element to the target’s height.
+**Other Road tools.** These change the same leg as **Leg width**. The hint names both ends, such as `Leg 2 to 3`.
+
+- **Left lane** and **Right lane** move one edge by 0.5 m or 1 ft per notch, measured from the survey line. The gold line shows which edge moves. Left and right follow the point numbers, not the way you are facing.
+- **Leg grade** changes the slope by 0.5% per notch. The first point keeps its height and the ringed point moves. It needs an open road.
+- **Cross fall** tilts the leg by half a degree per notch in **S&D points**. Scroll up to fall right or down to fall left, passing through **Level**. Bends keep their own bank. To return to the road's crown, choose **Automatic crossfall** in **Properties**.
+- **Level** sets the entire element to the target's height when you release.
+- **Bake road** opens the [bake preview](#baking-a-banked-road-to-pad-sticks-ctrlnum6) on the map without planting.
+
+To snap a point to another road, use **Ctrl+Num4** for its edge or **Num6** for a curve ring. **To road** and **Road centre** are on the map. You can also give them keys in **Controls & bindings**.
 
 **Alt+Insert** adds a point at ground height under your feet to the road or pad you edited last. If you have not edited one, it uses the selected element. It skips baked pads and locked elements.
 
@@ -716,7 +724,7 @@ See the [settings reference](#settings-reference) for defaults, ranges and the I
 
 Open the map with **Ctrl+M** and go to **Settings > Units & HUD > Readout units**. Choose **metric** for metres, centimetres, square metres and km/h, or **standard** for decimal feet, inches, square feet and mph. This choice applies across saves, including both Game stakes and S&D points.
 
-Enter heights, distances and speeds in the units shown in game. Numeric values in the INI file and exported coordinates stay metric. Switching units leaves your design, physical edit increments, slopes and angles unchanged. Most examples in this guide use metric units.
+Enter heights, distances and speeds in the units shown in game. Numeric values in the INI file and exported coordinates stay metric. Switching units leaves your design, slopes and angles unchanged. Road width buttons use the selected units. Most examples in this guide use metric units.
 
 **Volume units** set to **auto** shows cubic metres in metric and cubic yards in standard. If you upgraded with an existing `m3` or `yd3` setting, choose **auto** to make volumes follow the global choice.
 
@@ -745,9 +753,9 @@ Before editing, check **Design source** on the map or slip (**Ctrl+Home**). Fini
 | Start a layout | Choose one of eight game colours | Start a named road or pad under **Elements** |
 | Join roads | [Manual path and Connect](#connect-a-branch-in-the-same-colour) change the mod's links | [T fork or Via](#start-a-branch-at-a-trunk-point) fits a branch. **Connect** joins ends and **Unlink** separates a point. [Join pad](#join-a-road-to-a-pad) fits a yard entrance. |
 | Set a width | [Whole road or one leg](#set-road-and-leg-widths) | [Whole road or one leg](#set-road-and-leg-widths) in Properties |
-| Bake a road | Create a pad of wooden stakes in a spare colour | In **Pads**, choose a game pad or a read-only project strip |
+| Bake a road | Create a pad of wooden stakes in a spare colour | In **Bake**, choose a game pad or a read-only project strip |
 | Grade from the cab | Dirt Town's Hold Grade uses the game layout | [Experimental tracking](#sd-contour-tracking-ctrlt) follows a selected project road or pad. Available controls depend on the machine. |
-| Keep or share the work | Sticks live in the game save. Export a [share file](#folders-export-and-import). | S&D saves edits to a [project file](#per-save-files). Use **Ctrl+E** to share a copy. [Bake one road or pad](#plant-a-project-pad-as-game-stakes) from **Pads**. |
+| Keep or share the work | Sticks live in the game save. Export a [share file](#folders-export-and-import). | S&D saves edits to a [project file](#per-save-files). Use **Ctrl+E** to share a copy. [Bake one road or pad](#plant-a-project-pad-as-game-stakes) from **Bake**. |
 
 **Switching does not copy a layout.** A blank first project is expected. Switch back to see your existing sticks. If you set `stakeout from = design`, the other source is **Design file**, a read-only view. To edit wooden stakes, close the game and set `stakeout from = sticks`.
 
@@ -961,7 +969,7 @@ ends on the map first:
    rest of the road keep their heights. The slip says e.g. `Blue B2 to B6 ramped 10.00 to 12.40 (+4.8%): 3 stick(s)
    changed`.
 
-You can also right-click the start point and choose **Start a ramp from here**, then right-click the end point and choose **End a ramp here**. Choose **Apply ramp** in that menu. For a large change, check the preview and choose **Apply ramp now** to confirm.
+You can also right-click the start point and choose **Start a ramp from here**, then right-click the end point and choose **End a ramp here**. Choose **Apply ramp** in that menu. For a large change, check the preview and choose **Apply ramp now** to confirm. If a point in the range changes, check the new preview. Selecting a different road clears the marks, even when both roads use the same colour.
 
 - "Between" follows the road's order (the way the game links its sticks), so FROM and TO can be marked either way
   round. There must be at least one stick between them. Read the grade **FROM to TO**. A positive grade climbs towards TO. If R2 to R5 climbs at +1.2%, R5 to R2 descends at -1.2%. The stick heights stay the same.
@@ -1274,7 +1282,7 @@ In solo play, switch to **Game stakes**, choose **Edit** and open **File > Impor
 3. **Check, then grade.** Close the map, select the new colour in Dirt Town and compare its grade grid with the road before using **Hold Grade**.
 4. **Redo after changes.** A bake does not follow later edits. Undo it, adjust the road and bake again. Guests should ask the host to check the pad first.
 
-Choose **How baking works** in the **Pads** menu to see these steps in the game.
+Choose **How baking works** in the **Bake** menu to see these steps in the game.
 
 #### Plant a project pad as game stakes
 
@@ -1533,7 +1541,7 @@ Baking a crowned road plants three stakes at each station: both edges and the cr
 
 S&D [volume estimates](#volumes-ctrlb) follow the road and leg widths. For Game stakes, check the separate `road half width` setting. It defaults to 4 m on each side of the centreline. **In the development build**, if widths differ, Quantities, the earthwork report and the Game stakes bake preview show both. For example, an 8 m measurement strip can include ground beyond a 6 m road. A range means the drawing uses more than one width.
 
-The **−** and **+** buttons and the width wheel step by 0.5 m in metric or about 1 ft in standard units. S&D stores the width to the nearest centimetre. The minimum is 0.01 m. Below 1 m you'll see a warning. Anything over 25 m is limited to 25 m. [Check the turn with your design vehicle](#check-a-turn-before-widening-the-road) before digging.
+The **−** and **+** buttons and the width wheel step by 0.5 m in metric or 1 ft in standard units. Start at 20 ft and press **+** ten times for 30 ft. The minimum is 0.01 m. Below 1 m you'll see a warning. Anything over 25 m is limited to 25 m. [Check the turn with your design vehicle](#check-a-turn-before-widening-the-road) before digging.
 
 In **S&D points**, choose the wider leg in **Properties > Segment** and enter a **Taper** distance below the left and right widths. For a transition from 20 to 30 ft over 40 ft, enter **40** on the downstream leg in standard units. A positive value starts at the leg’s first point in road order. A negative value starts at its other end. The taper fits within the leg and leaves room for the next width change. Enter **0** to return to the usual 2 m ease on each side of the join. Setting a whole-road width clears custom tapers. Use **Bake** to carry the shaped roadway into game stakes.
 
@@ -2076,7 +2084,7 @@ The player who starts the session is the **host**. Everyone who joins is a **cli
 |---|---|---|
 | Inspect a road in S&D | Select stakes and measure | Select and measure in **View** |
 | Change wooden stakes | Edit any colour | Use Grade Sticks or [experimental guest placement](#guest-experience) on permitted colours |
-| Bake a Game stakes road | Use **Pads** | Use a local Game stakes view and ask the host before planting. |
+| Bake a Game stakes road | Use **Bake** | Use a local Game stakes view and ask the host before planting. |
 | Set colour permissions | Assign players with **Ctrl+G** | Check your number and rules with **Ctrl+G** |
 | Use [S&D contour tracking](#track-together-in-multiplayer) | On S&D points or Game stakes, in your own machine | On S&D points or Game stakes, in your own machine |
 | Use [S&D points](#your-project-in-multiplayer) | Edit your own project, linked to your save. | Edit your own project, saved on your PC for this host and map. |

@@ -12,7 +12,7 @@ inline constexpr const char* labels[fpselect::sectorCount] = {
 };
 // #56: the road tools page (fpselect::roadPage)
 inline constexpr const char* roadLabels[fpselect::sectorCount] = {
-    "Road\nwidth","Road\ncentre","Road\nedge","Leg\nwidth","To\nroad","Curve\nring","Level","Bake\nroad"
+    "Road\nwidth","Leg\ngrade","Right\nlane","Leg\nwidth","Cross\nfall","Level","Left\nlane","Bake\nroad"
 };
 struct Wheel {
     ImDrawList* dl;
