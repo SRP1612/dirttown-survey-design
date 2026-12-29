@@ -1126,7 +1126,11 @@ int main() {
         const auto heldGround = dtg::g_ground;
         const bool heldFollow = g_follow;
         g_independent = true; g_pass = {};
-        dtg::g_ground = [](uintptr_t, float, float) { return 22.f; };     // 2 m left to cut
+        dtg::g_ground = [](uintptr_t, float x, float z) {
+            // High around the outline, with a strip at grade and a low strip inside.
+            if (z>21 && z<27 && std::abs(x)<3) return x<0 ? -4.f : -5.f;
+            return 22.f;
+        };
         stake::Feature a{"A", true, {{-4,20,-4,1,1},{4,20,-4,2,2},{4,28,-4,3,3},{-4,28,-4,4,4}}, 0}, b = a;
         a.elementId = 1; b.elementId = 2; b.area = 1;
         for (auto& q : b.pts) q.x += 12;
@@ -1134,7 +1138,7 @@ int main() {
         REQUIRE(a.tri.size() == 2 && b.tri.size() == 2);
         g_design.f = {a, b};
         const auto before = g_design.f;
-        struct Edge { int core[2]{}, casing = 0, ticks = 0; double low = 1e9; };
+        struct Edge { int core[2]{}, casing = 0, ticks = 0, cut = 0, fill = 0, grade = 0; double low = 1e9; };
         auto pads = [&](int mode, size_t selected, bool depth) {
             g_detail = mode; g_postGround.Clear();
             ImGui::NewFrame();
@@ -1149,6 +1153,9 @@ int main() {
                     const ImU32 rgb = vtx[i].col & ~IM_COL32_A_MASK;
                     for (int f = 0; f < 2; ++f) out.core[f] += rgb == (mapview::ProjectColour(f) & ~IM_COL32_A_MASK);
                     out.ticks += vtx[i].col == kPadTracked;
+                    out.cut += vtx[i].col == mapview::CutFillCol(1,55);
+                    out.fill += vtx[i].col == mapview::CutFillCol(-1,55);
+                    out.grade += vtx[i].col == mapview::CutFillCol(0,55);
                     if (vtx[i].col != kPadSelected) continue;
                     ++out.casing;
                     if (depth && size_t(i) < builder.tagged.size())
@@ -1161,6 +1168,11 @@ int main() {
         const auto low = pads(kFocus, 0, true);
         // Only the selected pad has the casing. With depth on, all of it lies above the ground left to cut.
         REQUIRE(low.casing && low.core[0] && low.core[1] && !low.ticks);
+        REQUIRE(low.cut && low.fill && low.grade);
+        const auto seeThrough = pads(kFull, SIZE_MAX, false);
+        REQUIRE(seeThrough.cut && seeThrough.fill && seeThrough.grade);
+        REQUIRE(!pads(kFocus, SIZE_MAX, true).cut && !pads(kLines, 0, true).cut);
+        REQUIRE(!pads(kFocus, 4, true).fill);
         REQUIRE(std::fabs(low.low - (22 + cutfill::kDrapeLift)) < 1e-4);
         REQUIRE(pads(kFocus, 0, false).casing && !pads(kFocus, SIZE_MAX, true).casing);
         for (int mode : {kFull, kStakes, kLines}) REQUIRE(pads(mode, 4, true).casing);

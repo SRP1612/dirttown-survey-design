@@ -785,6 +785,73 @@ static void UnderBlade() {
         CHECK(s && s->run->Feature() == from / 3 && g_stake == from);
     }
 
+    scenario = "under blade, stacked ends";
+    // Both roads were drawn toward the seam. A skewed blade straddles it before the centre crosses.
+    const auto next = element(7, {{140,80,13,1,21},{110,80,11.5,2,22},{80,80,10,3,23}});
+    const auto savedEdge = edge;
+    auto spans = [&](bool pick = true) {
+        g_stake = 0;
+        auto armed = start(pick);
+        CHECK(armed);
+        trial::Errors err{};
+        auto crossing = edge;
+        crossing.x = 80; crossing.dx = .2f; crossing.dz = .9797959f;
+        if (!armed || !trial::Sample(*armed->run,crossing,0,&err)) return false;
+        CHECK(err.plus < err.minus);
+        const auto left = trial::CentreLocation(*armed->run,crossing);
+        crossing.x = 82;
+        const auto right = trial::CentreLocation(*armed->run,crossing);
+        CHECK(left.SameStretch(right) && right.road && right.road->feature == 1);
+        CHECK(trial::Sample(*armed->run,crossing,0,&err) && std::abs(err.centre-(edge.y-10.1)) < .001);
+        return true;
+    };
+    use({here,next});
+    CHECK(spans());
+    {
+        auto session=contour::active.load();
+        contour::Demand cmd{};
+        for (double x : {79.,80.,81.,82.,81.,80.,79.}) {
+            edge.x=x;
+            Put(bodies,2*0x100+0x60,x);
+            CheckSeatTick(g_site);
+            CHECK(session && contour::Measure(*session,cmd));
+            SyncTrackingRoad();
+            CHECK(SelectedFeature()==(x>80 ? 1u : 0u));
+            CHECK(session && !session->coverageDeadlineMs && session->stopped==contour::Stop::None);
+        }
+        g_stake=3; CheckTrackingTarget(); SyncTrackingRoad();
+        CHECK(session && session->stopped==contour::Stop::Target && SelectedFeature()==1);
+        edge=savedEdge; Put(bodies,2*0x100+0x60,edge.x);
+    }
+    CHECK(!spans(false));
+    g_trackUnderBlade = false; CHECK(!spans()); g_trackUnderBlade = true;
+    g_map.mapHide.Set(7); CHECK(!spans()); g_map.mapHide = 0;
+    use({here,next,element(8,{{80,80,10,1,24},{110,100,10,2,25}})});
+    CHECK(!spans());
+    auto high = next; high.pts.back().y += 1;
+    use({here,high}); CHECK(!spans());
+    // Slightly angled end planes leave a narrow wedge at one tip. Sweep across it both ways.
+    const auto approach=element(1,{{54,100,13,1,1},{50,87,10.5,2,2},{46,74,8,3,3}});
+    const auto departure=element(2,{{37,40,12,1,4},{42,59,9.8,2,5},{46,74,8,3,6}});
+    use({approach,departure});
+    g_roadWidth=6;
+    for (size_t from : {0u,1u}) {
+        auto run=ProjectRun(*ProjectRoad(from));
+        run.tipAllowance=contour::BladeTipAllowance(4.08f);
+        ConnectTrackingRoads(run,2.04);
+        trial::Location prev;
+        for (int step=-100;step<=100;++step) {
+            const double dz=.02*step;
+            const trial::Edge e{45.45+.27*dz,8,74+dz,0,-.916f,0,.401f,0,4.08f};
+            trial::Errors err{};
+            const auto here=trial::CentreLocation(run,e);
+            CHECK(trial::Sample(run,e,0,&err) && here.road);
+            if (step>-100) CHECK(here.SameStretch(prev));
+            prev=here;
+        }
+    }
+    g_roadWidth=10;
+    edge = savedEdge;
     scenario = "under blade, pass plan";
     use({here, away});
     g_pass.source = std::make_shared<trial::Run>(ProjectRun(*ProjectRoad(1)));

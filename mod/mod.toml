@@ -393,7 +393,7 @@ help = "Allow S&D grading on compatible machines. Tracking starts off on vehicle
 [[setting]]
 name = "track target"
 default = "under blade"
-help = "What S&D tracking starts on. under blade uses the road or pad below the blade and keeps your selection if the blade is on it. selected never changes the selection."
+help = "under blade prefers your selection when covered and follows a unique matching S&D road at a shared end. selected stays on your selection."
 
 [[setting]]
 name = "excavator limiter"

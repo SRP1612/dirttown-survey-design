@@ -3170,7 +3170,7 @@ WheelLaneLeft = { source = "left lane {0} {1}", text = "左侧车道 {0} {1}" }
 WheelLaneRight = { source = "right lane {0} {1}", text = "右侧车道 {0} {1}" }
 WheelFallNoRoom = { source = "{0} (no room between bends)", text = "{0}（弯道之间空间不足）" }
 SettingTrackTarget = { source = "Track target", text = "跟踪目标" }
-SettingTrackTargetTip = { source = "What Tracking starts on. Under blade uses the road or pad below the blade and keeps your selection if the blade is on it. Selected only never changes the selection.", text = "决定启动跟踪时使用的目标。“铲刀下方”使用铲刀下方的道路或场坪；若铲刀已在所选对象上，则保持该选择。“仅所选”从不更改选择。" }
+SettingTrackTargetTip = { source = "Under blade prefers your selection while on it and follows the only matching S&D road at a shared end. Selected only stays on your selection.", text = "“铲刀下方”优先跟踪铲刀下已选中的对象。经过共用端点时，若只有一条匹配的 S&D 道路，则自动跟踪该道路。“仅所选”始终跟踪所选对象。" }
 SettingUnderBlade = { source = "Under blade", text = "铲刀下方" }
 SettingSelectedOnly = { source = "Selected only", text = "仅所选" }
 TrackTargetOverlap = { source = "Surfaces overlap here. Select one to track.", text = "此处设计面重叠。请选择要跟踪的对象。" }

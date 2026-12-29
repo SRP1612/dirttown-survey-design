@@ -577,13 +577,13 @@ tests = ["mod/tests/controller_test.cpp","mod/tests/controller_input_test.cpp","
 [[case]]
 id = "radial.target"
 title = "Aim, select and clear"
-example = "On foot with sticks stowed, aim at one point while another is selected. Tap select and clear using the active mouse preset. Repeat for the alternate bindings."
-expect = "The aimed point takes priority and clearing removes the selection. Restore the initial preset."
-ui = "Capture the gold aim ring against the turquoise selection and the preset hint."
+example = "On foot with sticks stowed, aim at one point while another is selected. Tap select and clear using the active mouse preset. Repeat for the alternate bindings. At a shared corner, tap repeatedly and release the hub on Select. Hide one element and repeat. Try a height edit and cancel the wheel."
+expect = "The aimed point takes priority and clearing removes the selection. Select cycles visible stacked points and wraps. The hub names the next pick. Editing keeps the current target and Cancel leaves the selection unchanged. Restore the initial preset."
+ui = "Capture the gold aim ring, turquoise selection, successive point IDs in the hub hint and the preset hint."
 guide = "On-foot radial menu"
 events = []
 settings = ["radial mouse","radial key","select target","clear target","select target alternate","clear target alternate"]
-tests = ["mod/tests/fpselect_test.cpp"]
+tests = ["mod/tests/fpselect_test.cpp","mod/tests/selection_test.cpp","mod/tests/playtest_integration.cpp"]
 
 [[case]]
 id = "radial.actions"
@@ -634,9 +634,9 @@ tests = ["mod/tests/slip_volumes_integration.cpp","mod/tests/minimap_test.cpp","
 [[case]]
 id = "display.world"
 title = "World overlay and depth"
-example = "Show two colours behind a parked machine. Toggle a legend swatch, change depth mode, cycle detail through Focus and restore. Repeat with two S&D pads partly below ground: select each in turn, then track one."
-expect = "The swatch affects its own colour. On supported builds depth hides occluded lines. In Focus the selected crosshair and ID remain visible through the machine until the element or overlay is hidden. Focus dims unrelated elements. With depth on, a pad outline stays on top of ground left to cut and hides behind machines and hills. The selected pad has a yellow border. The tracked pad has white marks inside its edge."
-ui = "Pair depth and see-through views from the same camera with the selected label visible. In zh-CN and en, compare the same view. Compare Survey and the bottom toolbar with depth and see-through active in turn. Show a selected, a tracked and an unselected pad outline over cut and fill."
+example = "Show two colours behind a parked machine. Toggle a legend swatch, change depth mode, cycle detail through Focus and restore. Repeat with two S&D pads partly below ground: select each in turn, then track one. Compare Focus and Everything over cut, fill and level ground with a trimmed gap."
+expect = "The swatch affects its own colour. On supported builds depth hides occluded lines. In Focus the selected crosshair and ID remain visible through the machine until the element or overlay is hidden. Focus dims unrelated elements. With depth on, a pad outline stays on top of ground left to cut and hides behind machines and hills. Focus shades the selected pad, Everything shades all visible pads. Red means cut, blue fill and green on grade. Trimmed gaps stay clear. The selected pad has a yellow border. The tracked pad has white marks inside its edge."
+ui = "Pair depth and see-through views from the same camera with the selected label visible. In zh-CN and en, compare the same view. Compare Survey and the bottom toolbar with depth and see-through active in turn. Show all three grade colours inside the outline, plus a selected, a tracked and an unselected pad."
 guide = "World overlay"
 events = ["World","ToggleWorld","ToggleWorldDepth","CycleWorldDetail"]
 settings = ["show in world","world depth","world detail"]
