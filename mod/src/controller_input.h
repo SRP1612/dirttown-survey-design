@@ -221,6 +221,8 @@ public:
         for (const auto& [id,button] : bindings.For(action)) {
             const auto it = devices.find(id);
             if (it == devices.end()) continue;
+            // One press never starts two actions. The first by name keeps a button that a file gives to both.
+            if (const auto other = bindings.Conflict(action,button); !other.empty() && other < std::string_view(action)) continue;
             const auto& state = it->second.state;
             if ((held ? state.held : state.pressed)[button.index]) return true;
         }

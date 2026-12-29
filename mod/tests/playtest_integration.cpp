@@ -2785,6 +2785,14 @@ static int TestLiveCommandBindings() {
     ini["to ground"] = "none";
     pass();
     REQUIRE(commands::pending.empty() && g_commandKeys.size() == 1);
+    // A duplicate from the INI must not lock this action's other shortcuts, or stop the player clearing it.
+    api.SetSetting = [](const char*, const char* name, const char* value) { ini[name] = value; return 1; };
+    ini = {{"map fit","Alt+J or Mouse4"},{"map edit","Alt+J"}};
+    REQUIRE(SaveBinding("map fit","Alt+J").empty() && ini["map fit"] == "Alt+J");
+    REQUIRE(!SaveBinding("to ground","Alt+J").empty());
+    REQUIRE(SaveBinding("map fit","none").empty() && ini["map fit"] == "none");
+    REQUIRE(!SaveBinding("map fit","Alt+J").empty());
+    ini.clear(); ini["map fit"] = "Alt+J";
     // A joystick button keeps its action when the keyboard key goes.
     REQUIRE(g_controllers.bindings.Assign("map fit",controller::Button{"00112233445566778899AABBCCDDEEFF",3}.Encode()).empty());
     ini.clear();

@@ -6795,6 +6795,125 @@ static void TestActionBindings() {
     r.in.controllers = nullptr;
 }
 
+static void TestDuplicateShortcuts() {
+    Rig r(ImVec2(2560,1440));
+    r.st.full = true;
+    const char* note = "Some shortcuts are used by more than one action.";
+    std::string list;
+    // The shipped defaults never overlap.
+    mapview::OpenControls(r.st);
+    r.Frame(3,&list);
+    CHECK(list.find(note) == list.npos && list.find("Also used by") == list.npos);
+
+    static std::string fit;
+    fit = "Alt+P or Mouse4";
+    r.in.bindingValue = [](const char* name) -> std::string {
+        if (!strcmp(name,"map fit")) return fit;
+        if (!strcmp(name,"to ground")) return "Alt+Shift+P";   // the loader also fires Alt+P with Shift held
+        if (!strcmp(name,"map edit")) return "Alt+J";
+        // These presets are never active together.
+        if (!strcmp(name,"select target") || !strcmp(name,"select target alternate")) return "Mouse5";
+        return "none";
+    };
+    const controller::Button a{"00112233445566778899AABBCCDDEEFF",0}, b{"00112233445566778899AABBCCDDEE00",0};
+    controller::Bindings sticks;
+    // The same number on another stick is a different button.
+    sticks.Load("map edit=" + b.Encode() + "\nmap fit=" + a.Encode() + "\nnearest stake=" + a.Encode() + "\n",mapview::BindingSpec);
+    r.in.controllers = &sticks;
+    mapview::AssignedKeys all;
+    mapview::Refresh(all,r.in);
+    const auto shared = mapview::FindDuplicates(all,&sticks);
+    const auto *fitSpec = mapview::BindingSpec("map fit"), *ground = mapview::BindingSpec("to ground"),
+               *nearest = mapview::BindingSpec("nearest stake");
+    CHECK(shared.size() == 3);
+    CHECK((shared.at(fitSpec) == mapview::Duplicates{ground,nullptr,nearest}));
+    CHECK((shared.at(ground) == mapview::Duplicates{fitSpec,nullptr,nullptr}));
+    CHECK((shared.at(nearest) == mapview::Duplicates{nullptr,nullptr,fitSpec}));
+
+    r.Frame(2,&list);
+    CHECK(list.find(note) != list.npos);
+    r.st.controlCategory = "!";
+    r.st.resetControlScroll = true;
+    r.Frame(3,&list);
+    CHECK(list.find("Fit design to map") != list.npos && list.find("Snap selected point to ground") != list.npos);
+    CHECK(list.find("Also used by Snap selected point to ground") != list.npos);
+    CHECK(list.find("Also used by nearest stake") != list.npos);
+    CHECK(list.find("Map edit") == list.npos);
+
+    // Clear in the row removes only this action's button, without opening the editor.
+    mapview::OpenControls(r.st,"Fit design to map");
+    r.Frame(3);
+    auto* window = ImGui::FindWindowByName("##survey_design_map");
+    auto* table = ImGui::TableFindByID(window->GetID("##controls"));
+    CHECK(table);
+    if (!table) return;
+    r.Clear();
+    const float top = table->RowPosY1 + table->RowCellPaddingY + ImGui::GetFontSize()*.5f;
+    r.Click(0,ImVec2(table->Columns[3].WorkMaxX-8,top));
+    CHECK(r.Count(MapEvent::BindController) == 1 && r.log.back().name == "map fit" && r.log.back().value == "-" + a.Encode());
+    CHECK(r.st.keyEditor.setting.empty());
+    CHECK(sticks.Clear("map fit",a));
+    r.Frame(2,&list);
+    CHECK(list.find("Also used by nearest stake") == list.npos);
+    CHECK(list.find("Also used by Snap selected point to ground") != list.npos);
+    fit = "Mouse4";
+    mapview::OpenControls(r.st);
+    r.Frame(3,&list);
+    CHECK(list.find(note) == list.npos);
+
+    // The editor names the other action before Save.
+    mapview::EditBinding(r.st.keyEditor,r.in,"map fit");
+    r.st.keyEditor.slot = 1;
+    r.st.keyEditor.input = keybind::Editor::Ready;
+    r.st.keyEditor.Select(keybind::Parse("Alt+J"));
+    r.Frame(2,&list);
+    CHECK(list.find("Already used by Map edit.") != list.npos);
+    CHECK(r.HoverIn(Named("##bindingEditor"),"Save##binding") && GImGui->HoveredIdIsDisabled);
+    r.st.keyEditor.Select(keybind::Parse("Alt+K"));
+    r.Frame(2,&list);
+    CHECK(list.find("Already used by") == list.npos);
+    CHECK(r.HoverIn(Named("##bindingEditor"),"Save##binding") && !GImGui->HoveredIdIsDisabled);
+}
+
+static void TestOfferedActions() {
+    for (const auto name : mapview::kOffered) CHECK(mapview::BindingSpec(std::string(name)) != nullptr);
+    int offered = 0;
+    for (const auto& spec : mapview::kKeySpecs)
+        if (mapview::EditableKey(spec)) {
+            offered += mapview::Offered(spec);
+            // Nothing with a default shortcut or on the short list can disappear.
+            if (strcmp(spec.defaultKey,"none") || mapview::CommonControl(spec)) CHECK(mapview::Offered(spec));
+        }
+    CHECK(offered > 100 && offered < 140);
+
+    Rig r(ImVec2(2560,1440));
+    r.st.full = true;
+    static std::string key;
+    key = "none";
+    r.in.bindingValue = [](const char* name) { return !strcmp(name,"cycle bank units") ? key : std::string("none"); };
+    controller::Bindings sticks;
+    r.in.controllers = &sticks;
+    std::string list;
+    auto find = [&](const char* setting, const char* label) {
+        mapview::OpenControls(r.st,setting);
+        r.Frame(3,&list);
+        return list.find(label) != list.npos;
+    };
+    const auto* units = mapview::BindingSpec("cycle bank units");
+    CHECK(units && !find("cycle bank units",units->what) && list.find("No matching actions") != list.npos);
+    key = "Alt+U";   // assigned before the list was shortened
+    CHECK(find("cycle bank units",units->what) && list.find("Alt+U") != list.npos);
+    r.st.controlSearch[0] = 0;
+    r.Frame(2,&list);
+    CHECK(list.find(units->what) != list.npos);   // Common & assigned
+    key = "none";
+    const controller::Button a{"00112233445566778899AABBCCDDEEFF",0};
+    CHECK(sticks.Assign("cycle bank units",a.Encode()).empty());
+    CHECK(find("cycle bank units",units->what));
+    CHECK(sticks.Clear("cycle bank units",a));
+    CHECK(!find("cycle bank units",units->what));
+}
+
 static void TestOverlayControllerCell() {
     const int oldLanguage = l10n::language;
     const int zh = settings_spec::LanguageIndex("zh-CN");
@@ -6834,8 +6953,12 @@ static void TestOverlayControllerCell() {
                     CHECK(table->InnerWindow->ScrollMax.x > 0);
                     ImGui::SetScrollX(table->InnerWindow,table->InnerWindow->ScrollMax.x);
                 }
-                std::string rendered;
+                // Each device has its own row, so a long list can need scrolling to reach the last one.
+                std::string rendered, below;
                 r.Frame(2,&rendered);
+                ImGui::SetScrollY(table->InnerWindow,table->InnerWindow->ScrollMax.y);
+                r.Frame(3,&below);
+                rendered += below;
                 const auto directText = mapview::DeviceButton(r.in,direct);
                 if (language && GetFileAttributesA("C:/Windows/Fonts/msyh.ttc") != INVALID_FILE_ATTRIBUTES)
                     CHECK(l10n::Supports(mapview::ControllerFont(directText),directText.c_str()));
@@ -8713,6 +8836,8 @@ static const Case kCases[] = {
     CASE(TestSourceSelector),
     CASE(TestActionBindings),
     CASE(TestOverlayControllerCell),
+    CASE(TestDuplicateShortcuts),
+    CASE(TestOfferedActions),
     CASE(TestCommandMenus),
     CASE(TestKeybindsPanel),
     CASE(TestMapUpdateTrack),

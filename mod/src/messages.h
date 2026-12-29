@@ -1573,6 +1573,10 @@ inline constexpr Message UiCoopImportWorksOnTheGameS{{"Import works on the game'
 inline constexpr Message UiBindControllerReplace{{"A new button replaces the direct shortcut for that controller.", "\346\226\260\346\214\211\351\222\256\344\274\232\346\233\277\346\215\242\350\257\245\346\216\247\345\210\266\345\231\250\345\234\250\346\255\244\346\223\215\344\275\234\344\270\212\347\232\204\347\233\264\346\216\245\345\277\253\346\215\267\351\224\256\343\200\202"}};
 inline constexpr Message UiBindControllerClear{{"Clear this controller", "\346\270\205\351\231\244\350\257\245\346\216\247\345\210\266\345\231\250\347\232\204\347\273\221\345\256\232"}};
 inline constexpr Message UiBindControllerDirect{{"Direct controller shortcuts", "\347\233\264\346\216\245\347\273\221\345\256\232\347\232\204\346\216\247\345\210\266\345\231\250\345\277\253\346\215\267\351\224\256"}};
+inline constexpr Message UiBindDuplicate{{"Also used by {0}", "\345\220\214\346\227\266\347\224\250\344\272\216\343\200\214{0}\343\200\215"}};
+inline constexpr Message UiBindTaken{{"Already used by {0}. Change or clear that shortcut first.", "\345\267\262\347\273\221\345\256\232\345\210\260\343\200\214{0}\343\200\215\343\200\202\350\257\267\345\205\210\346\233\264\346\224\271\346\210\226\346\270\205\351\231\244\350\257\245\345\277\253\346\215\267\351\224\256\343\200\202"}};
+inline constexpr Message UiBindingsDuplicates{{"Duplicate shortcuts", "\351\207\215\345\244\215\347\232\204\345\277\253\346\215\267\351\224\256"}};
+inline constexpr Message UiBindingsDuplicateNote{{"Some shortcuts are used by more than one action. Choose Duplicate shortcuts in the list to review them.", "\351\203\250\345\210\206\345\277\253\346\215\267\351\224\256\347\224\250\344\272\216\345\244\232\344\270\252\346\223\215\344\275\234\343\200\202\350\257\267\345\234\250\345\210\227\350\241\250\344\270\255\351\200\211\346\213\251\343\200\214\351\207\215\345\244\215\347\232\204\345\277\253\346\215\267\351\224\256\343\200\215\346\237\245\347\234\213\343\200\202"}};
 inline constexpr Message UiBindControllerConflict{{"Already used by {0}. Clear that button first.", "\346\255\244\346\214\211\351\222\256\345\267\262\347\273\221\345\256\232\345\210\260\343\200\214{0}\343\200\215\343\200\202\350\257\267\345\205\210\346\270\205\351\231\244\345\216\237\347\273\221\345\256\232\343\200\202"}};
 inline constexpr Message UiBindControllerChanged{{"This controller shortcut has changed. Select it again.", "\346\255\244\346\216\247\345\210\266\345\231\250\345\277\253\346\215\267\351\224\256\345\267\262\346\233\264\346\224\271\343\200\202\350\257\267\351\207\215\346\226\260\351\200\211\346\213\251\343\200\202"}};
 inline constexpr Message UiBindCurrent{{"Current: {0}     New: {1}", "\345\275\223\345\211\215\357\274\232{0}     \346\226\260\347\273\221\345\256\232\357\274\232{1}"}};
@@ -3467,6 +3471,7 @@ inline constexpr Message captions[] = {
     UiMapDrawARoadOrPadTo,
     UiKeySlopePrecision,
     UiRigFlipTip,
+    UiBindingsDuplicates,
     UiSurveyEdge,
     UiStatusEdit,
     UiKeysEditPoints,
@@ -4197,6 +4202,7 @@ inline constexpr Message captions[] = {
     UiNoticeSnapToGroundNoGroundUnder,
     UiNoticeSnapToGroundNoGroundUnderMore,
     UiExtraSnapToTheGround,
+    UiBindingsDuplicateNote,
     UiRejectSplit,
     UiNoticeSplitInterruptedCheckBothColoursAnd,
     UiRejectSplitIntoTwoChainsInThe,

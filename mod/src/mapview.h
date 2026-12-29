@@ -129,6 +129,7 @@
 #include "vehicle_library.h"
 #include "selection.h"
 #include "slot_mask.h"
+#include <array>
 #include <map>
 #include "road_tools.h"
 #include "design_tools.h"
@@ -904,6 +905,13 @@ struct PhotoTexture {
     }
 };
 
+struct KeySpec;
+// Every shortcut in the settings. Text is parsed again only after it changes.
+struct AssignedKeys {
+    struct Row { const KeySpec* spec; std::string raw; std::vector<keybind::Choice> keys; };
+    std::vector<Row> rows;
+};
+
 struct MapState {
     Ruler ruler;
     LayerTimer timer;
@@ -1063,6 +1071,7 @@ struct MapState {
     bool surveyOpen = false;                             // the SURVEY status panel (secondary HUD details)
     bool helpOpen = false;                               // the HOW TO SHARE slip
     keybind::Editor keyEditor;
+    AssignedKeys assignedKeys;
     bool controlsOpen = false;
     char controlSearch[96]{};
     bool resetControlScroll = false;
@@ -4326,6 +4335,34 @@ inline const ShiftBinding* ShiftLink(const KeySpec& spec) {
             if (!strcmp(spec.setting, spec.shift ? link.base : link.direct)) return &link;
     return nullptr;
 }
+// Additional actions the list offers. The others repeat one of these, change a set-once option or
+// press a button in a panel that needs the mouse anyway. They still work, and stay listed, once assigned.
+// dev/action_bindings.py reads this for the guide.
+inline constexpr std::string_view kOffered[] = {
+    // Field
+    "world depth toggle", "volume detail", "grade transition up", "grade transition down",
+    "to ground", "to road surface", "to road centre", "road width increase", "road width decrease",
+    "leg width increase", "leg width decrease", "key card next", "key card previous", "open controls",
+    // Map view and pointer
+    "map zoom in", "map zoom out", "map pan west", "map pan east", "map pan north", "map pan south",
+    "map fit", "map follow me", "map previous view", "map next view", "map fullscreen", "map focus mode",
+    "map settings", "map key reference", "map primary", "map secondary", "map middle", "map add selection",
+    "map ramp mark", "map drag point", "map box select", "vehicle turn left", "vehicle turn right",
+    // Map modes and drawing
+    "map view", "map edit", "map place point", "map move all", "map snap cycle", "map finish",
+    "map undo point", "map cancel", "draw new road", "draw new pad", "measure points",
+    // Panels and menus
+    "map profile", "map check design", "map survey", "menu draw", "menu pads", "menu layers",
+    // Layers and passes
+    "layer contours", "layer satellite", "layer proposed", "layer grades", "layer cut fill", "layer vehicles",
+    "pass previous", "pass next",
+    // Radial
+    "radial choose", "radial clear", "radial cancel", "radial place", "radial wheel up", "radial wheel down",
+    "radial confirm colour",
+};
+inline bool Offered(const KeySpec& spec) {
+    return !spec.menu || std::find(std::begin(kOffered),std::end(kOffered),spec.setting) != std::end(kOffered);
+}
 inline bool CommonControl(const KeySpec& spec) {
     if (!spec.menu || strcmp(spec.defaultKey,"none")) return true;
     const std::string_view name = spec.setting;
@@ -4390,6 +4427,63 @@ inline bool SettingNotice(std::string_view raw, ImFont* face, l10n::Line& out) {
     return false;
 }
 
+template<class Lookup>
+inline void Refresh(AssignedKeys& all, Lookup value) {
+    if (all.rows.empty())
+        for (const auto& spec : kKeySpecs)
+            if (EditableKey(spec)) all.rows.push_back({&spec,{},{}});
+    for (auto& row : all.rows) {
+        std::string raw = value(*row.spec);
+        if (raw == row.raw) continue;
+        row.keys = keybind::Alternatives(raw);
+        std::erase_if(row.keys,[](const auto& key) { return key.key.empty(); });
+        row.raw = std::move(raw);
+    }
+}
+inline void Refresh(AssignedKeys& all, const MapInput& in) {
+    Refresh(all,[&](const KeySpec& spec) {
+        return in.bindingValue ? in.bindingValue(spec.setting) : std::string(spec.defaultKey);
+    });
+}
+// The first other action on the same shortcut. The editor refuses these, but an INI edit
+// or a new default in an update can still create one.
+inline const KeySpec* Taken(const AssignedKeys& all, const KeySpec& spec, const keybind::Choice& choice) {
+    // HandleSlipKeys separates both the current Home pair and the older End pair.
+    auto panel = [](std::string_view key) { return key == "show hud" || key == "show keys"; };
+    const std::string_view name = spec.setting;
+    for (const auto& row : all.rows) {
+        const auto& other = *row.spec;
+        if (name == other.setting) continue;
+        // 3-button and 5-button controls are never active together.
+        if (spec.mousePreset != KeyMousePreset::Any && other.mousePreset != KeyMousePreset::Any &&
+            spec.mousePreset != other.mousePreset) continue;
+        for (const auto& key : row.keys) {
+            if (choice.shift != key.shift && ((panel(name) && !strcmp(other.setting,"cycle slip")) ||
+                                              (name == "cycle slip" && panel(other.setting)))) continue;
+            if (keybind::Overlap(choice,key)) return &other;
+        }
+    }
+    return nullptr;
+}
+// Other actions sharing this action's keyboard, mouse and controller inputs.
+using Duplicates = std::array<const KeySpec*,3>;
+inline std::map<const KeySpec*,Duplicates> FindDuplicates(const AssignedKeys& all, const controller::Bindings* controllers) {
+    std::map<const KeySpec*,Duplicates> found;
+    for (const auto& row : all.rows)
+        for (const auto& key : row.keys)
+            if (const auto* other = Taken(all,*row.spec,key)) {
+                auto& slot = found[row.spec][key.key.starts_with("Mouse")];
+                if (!slot) slot = other;
+            }
+    if (controllers)
+        for (const auto& [name,buttons] : controllers->byAction)
+            for (const auto& [id,button] : buttons) {
+                const auto other = controllers->Conflict(name,button);
+                const auto* spec = other.empty() ? nullptr : BindingSpec(name);
+                if (spec) found[spec][2] = BindingSpec(std::string(other));
+            }
+    return found;
+}
 inline void EditBinding(keybind::Editor& edit, const MapInput& in, const char* setting, bool gamepad = false) {
     edit = {};
     edit.setting = setting;
@@ -4442,10 +4536,10 @@ inline ImFont* ControllerFont(const std::string& text) {
     return current;
 }
 // Reserve one selectable for the entire wrapped controller cell.
-inline bool ControllerBindingCell(const std::string& text) {
+inline bool ControllerBindingCell(const std::string& text, float reserve = 0) {
     const char* begin = text.c_str();
     const char* end = begin + text.size();
-    const float width = std::max(1.f, ImGui::GetContentRegionAvail().x);
+    const float width = std::max(1.f, ImGui::GetContentRegionAvail().x - reserve);
     const float height = ImGui::CalcTextSize(begin,end,false,width).y;
     const auto pos = ImGui::GetCursorScreenPos();
     const bool pressed = ImGui::Selectable("##controllerBinding",false,0,ImVec2(width,height));
@@ -4484,7 +4578,16 @@ inline void Controls(MapState& st, const MapInput& in) {
     const auto query = keybind::Compact(st.controlSearch);
     auto category = [&](const char* id) {
         if (!*id) return "Common & assigned";
+        if (!strcmp(id,"!")) return "Duplicate shortcuts";
         return !strcmp(id,"*") ? "All actions" : KeySpecGroup(id,in);
+    };
+    Refresh(st.assignedKeys,in);
+    const auto duplicates = FindDuplicates(st.assignedKeys,in.controllers);
+    auto listed = [&](const KeySpec& spec) {
+        if (Offered(spec) || (in.controllers && !in.controllers->For(spec.setting).empty())) return true;
+        for (const auto& row : st.assignedKeys.rows)
+            if (row.spec == &spec) return !row.keys.empty();
+        return false;
     };
     if (ImGui::BeginCombo("##actionGroup",l10n::Display(category(st.controlCategory.c_str())).get())) {
         auto option = [&](const char* id) {
@@ -4495,10 +4598,20 @@ inline void Controls(MapState& st, const MapInput& in) {
         };
         option("");
         option("*");
+        if (!duplicates.empty() || st.controlCategory == "!") option("!");
         ImGui::Separator();
-        for (const auto& spec : kKeySpecs)
-            if (*spec.group && EditableKey(spec)) option(spec.group);
+        const char* section = "";
+        bool added = false;
+        for (const auto& spec : kKeySpecs) {
+            if (*spec.group) { section = spec.group; added = false; }
+            if (!added && EditableKey(spec) && listed(spec)) { option(section); added = true; }
+        }
         ImGui::EndCombo();
+    }
+    if (!duplicates.empty()) {
+        ImGui::PushStyleColor(ImGuiCol_Text, kRed);
+        ImGui::TextWrapped("%s",l10n::Display("Some shortcuts are used by more than one action. Choose Duplicate shortcuts in the list to review them.").get());
+        ImGui::PopStyleColor();
     }
     ImGui::PushStyleColor(ImGuiCol_TableHeaderBg, IM_COL32(218, 197, 134, 255));
     ImGui::PushStyleColor(ImGuiCol_TableRowBg, IM_COL32(249, 238, 197, 255));
@@ -4521,7 +4634,7 @@ inline void Controls(MapState& st, const MapInput& in) {
         ImGui::TableSetupColumn(l10n::Display("Joystick / controller").get(),ImGuiTableColumnFlags_WidthStretch,2.7f);
         ImGui::TableHeadersRow();
         const bool common = st.controlCategory.empty() && query.empty();
-        const bool filtered = !st.controlCategory.empty() && st.controlCategory != "*";
+        const bool filtered = !st.controlCategory.empty() && st.controlCategory != "*" && st.controlCategory != "!";
         const char* group = "";
         bool heading = false, any = false;
         for (const auto& row : kKeySpecs) {
@@ -4531,12 +4644,14 @@ inline void Controls(MapState& st, const MapInput& in) {
             }
             if (filtered && st.controlCategory != group) continue;
             const auto* link = ShiftLink(row);
-            if (link ? !row.shift : !EditableKey(row)) continue;
+            if (link ? !row.shift : !EditableKey(row) || !listed(row)) continue;
             const auto& spec = link ? *BindingSpec(link->direct) : row;
             const auto raw = in.bindingValue ? in.bindingValue(spec.setting) : std::string(spec.defaultKey);
+            const auto shared = duplicates.find(&spec);
+            if (st.controlCategory == "!" && shared == duplicates.end()) continue;
             if (common && !CommonControl(row) && (!in.controllers || in.controllers->For(spec.setting).empty()) &&
                 (raw.empty() || SameKey(raw.c_str(),"none"))) continue;
-            std::string keyboard, mouse, joystick;
+            std::string keyboard, mouse, joystick, linkedStick;
             auto append = [](std::string& cell, const std::string& value) {
                 if (!cell.empty()) cell += " / ";
                 cell += value;
@@ -4552,8 +4667,9 @@ inline void Controls(MapState& st, const MapInput& in) {
                 if (!in.controllers) return;
                 for (const auto& [id,button] : in.controllers->For(setting)) {
                     if (!joystick.empty()) joystick += '\n';
-                    if (linked) joystick += "Shift+";
-                    joystick += DeviceButton(in,button);
+                    const auto line = (linked ? "Shift+" : "") + DeviceButton(in,button);
+                    joystick += line;
+                    if (linked) linkedStick += (linkedStick.empty() ? "" : "\n") + line;
                 }
             };
             shortcuts(raw,false);
@@ -4598,9 +4714,35 @@ inline void Controls(MapState& st, const MapInput& in) {
                 ImGui::PushID(column);
                 const bool controllerCell = column == 3 && !joystick.empty();
                 if (controllerCell) ImGui::PushFont(ControllerFont(visible),0);
-                const bool pressed = controllerCell
-                    ? ControllerBindingCell(visible)
-                    : ImGui::Selectable(l10n::Display(visible.c_str(),true).get());
+                const auto* other = shared == duplicates.end() ? nullptr : shared->second[column-1];
+                if (other) ImGui::PushStyleColor(ImGuiCol_Text, kRed);
+                bool pressed = false;
+                if (controllerCell) {
+                    if (in.controllers) for (const auto& [id,button] : in.controllers->For(spec.setting)) {
+                        ImGui::PushID(id.c_str());
+                        const float right = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
+                        const float clearWidth = ImGui::CalcTextSize(l10n::Display("Clear").get()).x + 2*ImGui::GetStyle().FramePadding.x;
+                        pressed |= ControllerBindingCell(DeviceButton(in,button),clearWidth + ImGui::GetStyle().ItemSpacing.x);
+                        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s",visible.c_str());
+                        ImGui::SameLine();
+                        ImGui::SetCursorPosX(right - clearWidth);
+                        ImGui::PushStyleColor(ImGuiCol_Text, kInk);
+                        if (ImGui::SmallButton((std::string(l10n::Display("Clear").get()) + "###clear").c_str())) {
+                            MapEvent e{MapEvent::BindController};
+                            e.name = spec.setting;
+                            e.value = "-" + button.Encode();
+                            st.events.push_back(std::move(e));
+                        }
+                        ImGui::PopStyleColor();
+                        ImGui::PopID();
+                    }
+                    if (!linkedStick.empty()) pressed |= ControllerBindingCell(linkedStick);
+                } else pressed = ImGui::Selectable(l10n::Display(visible.c_str(),true).get());
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s",visible.c_str());
+                if (other) {
+                    l10n::ShowLine(l10n::UiBindDuplicate,{l10n::Display(BindingAction(*other,in)).get()},true);
+                    ImGui::PopStyleColor();
+                }
                 if (pressed) {
                     auto& edit = st.keyEditor;
                     EditBinding(edit,in,spec.setting,column==3);
@@ -4611,7 +4753,6 @@ inline void Controls(MapState& st, const MapInput& in) {
                         if (old.key.starts_with("Mouse") == (edit.slot == 2)) { edit.Select(old); break; }
                     if (edit.slot == 2) edit.group = keybind::Choice{"Mouse3"}.Category();
                 }
-                if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s",visible.c_str());
                 if (controllerCell) ImGui::PopFont();
                 ImGui::PopID();
             }
@@ -4769,9 +4910,15 @@ inline void DrawBindingEditor(MapState& st, const MapInput& in) {
     if (edit.slot && !c.key.empty() && c.key.starts_with("Mouse") != (edit.slot==2))
         problem = edit.slot == 2 ? "Choose Mouse3, Mouse4 or Mouse5." : "Choose a keyboard shortcut.";
     if (keybind::Alternatives(updated).size() > 4) problem = "This action already has four shortcuts.";
-    const bool invalid = !problem.empty();
+    Refresh(st.assignedKeys,in);
+    const auto* taken = problem.empty() && !c.key.empty() ? Taken(st.assignedKeys,spec,c) : nullptr;
+    const bool invalid = !problem.empty() || taken;
     if (problem.empty()) problem = edit.error;
-    if (!problem.empty()) {
+    if (taken) {
+        ImGui::PushStyleColor(ImGuiCol_Text, kRed);
+        l10n::ShowLine(l10n::UiBindTaken,{l10n::Display(BindingAction(*taken,in)).get()},true);
+        ImGui::PopStyleColor();
+    } else if (!problem.empty()) {
         ImGui::PushStyleColor(ImGuiCol_Text, kRed);
         ImGui::TextWrapped("%s", l10n::Display(problem.c_str()).get());
         ImGui::PopStyleColor();

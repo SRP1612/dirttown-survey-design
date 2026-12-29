@@ -50,6 +50,12 @@ int main() {
     assert(restored.Clear("follow curves",left));
     assert(restored.For("follow curves").empty() && restored.Get("nearest stake",right.device)==right);
 
+    // A hand-edited duplicate loads so the map can show it. Clearing either one resolves it.
+    Bindings shared;
+    shared.Load("map fit=" + left.Encode() + "\nnearest stake=" + left.Encode() + "\n",[](const auto&) { return true; });
+    assert(shared.Conflict("map fit",left)=="nearest stake" && shared.Conflict("nearest stake",left)=="map fit");
+    assert(shared.Clear("map fit",left) && shared.Conflict("nearest stake",left).empty());
+
     const auto action = "world depth toggle";
     const Button left8{left.device,7}, right12{right.device,11}, right15{right.device,14};
     const Button xbox{"00112233445566778899AABBCCDDEE01",0};

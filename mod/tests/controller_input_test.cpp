@@ -81,6 +81,15 @@ int main() {
         stick.down = none; frame();
         stick.down = fire; frame();
         assert(input.Active("follow curves") && input.Active("follow curves",true));
+        {   // A file that gives this button to a second action never starts both.
+            const auto saved = input.bindings;
+            input.bindings.Load(saved.Encode() + "nearest stake=" + Button{left,3}.Encode(),[](const auto&) { return true; });
+            assert(input.bindings.For("nearest stake").size()==1);
+            assert(input.Active("follow curves") && !input.Active("nearest stake") && !input.Active("nearest stake",true));
+            input.bindings.Clear("follow curves",Button{left,3});
+            assert(input.Active("nearest stake"));
+            input.bindings = saved;
+        }
         frame();
         assert(!input.Active("follow curves") && input.Active("follow curves",true));
 

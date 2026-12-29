@@ -10103,23 +10103,13 @@ static std::string BindingError(const std::string& name, const std::string& valu
     const auto choice = keybind::Parse(value);
     if (choice.Text(true) != value) return "Choose a key from the list.";
     if (auto problem = keybind::Check(name, choice); !problem.empty()) return problem;
-    if (!choice.key.empty()) {
-        for (const auto& other : mapview::kKeySpecs) {
-            if (!mapview::EditableKey(other) || name == other.setting) continue;
-            // 3-button and 5-button controls are never active together.
-            if (spec->mousePreset != mapview::KeyMousePreset::Any && other.mousePreset != mapview::KeyMousePreset::Any &&
-                spec->mousePreset != other.mousePreset) continue;
-            for (const auto& assigned : keybind::Alternatives(SettingStr(other.setting))) {
-                // HandleSlipKeys separates both the current Home pair and the older End pair.
-                auto panel = [](std::string_view key) { return key == "show hud" || key == "show keys"; };
-                if (choice.shift != assigned.shift &&
-                    ((panel(name) && !strcmp(other.setting, "cycle slip")) ||
-                     (name == "cycle slip" && panel(other.setting)))) continue;
-                if (keybind::Overlap(choice, assigned))
-                    return std::string("Already used by ") + other.setting + ". Change or clear that shortcut first.";
-            }
-        }
-    }
+    // A duplicate already in the INI must not block a change to this action's other shortcuts.
+    const auto kept = keybind::Alternatives(SettingStr(name.c_str()));
+    if (choice.key.empty() || std::any_of(kept.begin(),kept.end(),[&](const auto& key) { return key.Text(true) == value; })) return {};
+    static mapview::AssignedKeys assigned;
+    mapview::Refresh(assigned,[](const mapview::KeySpec& other) { return SettingStr(other.setting); });
+    if (const auto* other = mapview::Taken(assigned,*spec,choice))
+        return std::string("Already used by ") + other->setting + ". Change or clear that shortcut first.";
     return {};
 }
 
@@ -10330,7 +10320,9 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
     if (e.kind == mapview::MapEvent::ScanVehicles) { ScanVehicles(e.area == 1); return; }
     if (e.kind == mapview::MapEvent::BindController) {
         auto& edit = g_map.keyEditor;
+        const bool row = edit.setting.empty();   // Clear in the list has no editor to show a problem
         edit.error = SaveController(e.name,e.value);
+        if (row && !edit.error.empty()) { Say("%s",edit.error.c_str()); edit = {}; return; }
         if (edit.error.empty()) {
             edit = {};
             const auto& bindings = g_controllers.bindings;

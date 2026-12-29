@@ -1602,6 +1602,10 @@ UiCoopImportWorksOnTheGameS = { source = "Import works on the game's sticks: set
 UiBindControllerReplace = { source = "A new button replaces the direct shortcut for that controller.", text = "新按钮会替换该控制器在此操作上的直接快捷键。" }
 UiBindControllerClear = { source = "Clear this controller", text = "清除该控制器的绑定" }
 UiBindControllerDirect = { source = "Direct controller shortcuts", text = "直接绑定的控制器快捷键" }
+UiBindDuplicate = { source = "Also used by {0}", text = "同时用于「{0}」" }
+UiBindTaken = { source = "Already used by {0}. Change or clear that shortcut first.", text = "已绑定到「{0}」。请先更改或清除该快捷键。" }
+UiBindingsDuplicates = { source = "Duplicate shortcuts", text = "重复的快捷键" }
+UiBindingsDuplicateNote = { source = "Some shortcuts are used by more than one action. Choose Duplicate shortcuts in the list to review them.", text = "部分快捷键用于多个操作。请在列表中选择「重复的快捷键」查看。" }
 UiBindControllerConflict = { source = "Already used by {0}. Clear that button first.", text = "此按钮已绑定到「{0}」。请先清除原绑定。" }
 UiBindControllerChanged = { source = "This controller shortcut has changed. Select it again.", text = "此控制器快捷键已更改。请重新选择。" }
 UiBindCurrent = { source = "Current: {0}     New: {1}", text = "当前：{0}     新绑定：{1}" }

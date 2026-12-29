@@ -106,7 +106,9 @@ struct Bindings {
                 if (editable(name)) {
                     const auto token = line.substr(split+1);
                     if (token.empty()) byAction.erase(name); // legacy explicit unbind
-                    else Assign(name,token);
+                    // Keep a button that a hand-edited file gives to two actions, so the map can show it.
+                    else if (auto button = Button::Parse(token); !button.device.empty())
+                        byAction[name].insert_or_assign(button.device,button);
                 }
             }
             if (end == text.npos) break;
