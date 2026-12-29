@@ -376,6 +376,7 @@ settings = [
     "more clear all",
     "bake help",
     "bake show fault",
+    "bake adjust ends",
     "bake dismiss fault",
     "bake switch edit",
     "bake confirm colour",

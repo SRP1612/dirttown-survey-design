@@ -1841,6 +1841,50 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
         REQUIRE(!g_map.gameBake && StickCount(1)==4 && g_undo.Size()==1);
         Undo();
         REQUIRE(!StickCount(1) && StickCount(0)==3 && independent::Encode(g_editor.project)==sourceBefore);
+        {
+            // Simulated adjoining bake. Red occupies both ends of the join
+            // and one edge at the far end. Never change Red or the design.
+            const auto saved=pad;
+            const auto oldWidth=g_roadWidth;
+            g_roadWidth=6;
+            pad.pad=false; pad.pts.resize(3);
+            for (int i=0;i<3;++i) {
+                auto& q=pad.pts[i]; q.x=20.*i; q.z=40; q.y=10;
+            }
+            const auto snapshot=independent::Encode(g_editor.project);
+            stake::Stick red[3];
+            std::copy_n(pool[0],3,red);
+            pool[0][0].x=20; pool[0][0].z=37;
+            pool[0][1].x=20; pool[0][1].z=43;
+            pool[0][2].x=40; pool[0][2].z=37;
+            mapview::MapEvent section{mapview::MapEvent::PreviewGameBake}, proposed;
+            section.elementId=pad.elementId; section.roadSection=true;
+            section.refs={{pad.area,pad.pts[1].id},{pad.area,pad.pts[2].id}};
+            REQUIRE(PrepareProjectBake(section,proposed) && proposed.canAdjustEnds && proposed.extendedRows.size()==4);
+            REQUIRE(proposed.endExtension>0 && !StickCount(1) && g_undo.Empty());
+            auto divide=section;
+            divide.autoDivide=true;
+            mapview::MapEvent recovered;
+            REQUIRE(PrepareProjectBake(divide,recovered) && SameBake(proposed,recovered));
+            auto blocked=proposed;
+            blocked.pts={{20,37,10},{20,43,10},{40,37,10}};
+            std::string reason;
+            REQUIRE(!BakeSpacing(blocked,{{20,37},{20,43},{40,37}},{0,0,0},.5,reason));
+            REQUIRE(g_map.bakeSpacingPairs && g_map.bakeFault.size()==6);
+            g_map.ClearBakeFault();
+            g_map.gameBake=proposed;
+            pool[0][2].x=50; // confirmation must reject a changed fit
+            MapEdit(confirm);
+            REQUIRE(!g_map.gameBake && !StickCount(1) && g_undo.Empty());
+            pool[0][2].x=40;
+            g_map.gameBake=proposed;
+            MapEdit(confirm);
+            REQUIRE(StickCount(1)==4 && g_undo.Size()==1 && StickCount(0)==3);
+            Undo();
+            REQUIRE(!StickCount(1) && pool[0][2].x==40 && independent::Encode(g_editor.project)==snapshot);
+            std::copy_n(red,3,pool[0]);
+            pad=saved; g_roadWidth=oldWidth;
+        }
         pad.shapedPad=true;
         // Issue #45: chosen S&D elements to chosen game colours through the native import.
         {

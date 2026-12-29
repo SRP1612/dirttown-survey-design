@@ -2962,6 +2962,20 @@ static void TestDirectBake() {
         orange |= v.col==IM_COL32(247,115,23,115);
     }
     CHECK(teal && orange);
+    r.st.gameBake->endExtension=.52;
+    r.st.gameBake->canAdjustEnds=true;
+    r.st.gameBake->extendedRows={0,1};
+    r.st.gameBake->roadSection=true;
+    r.st.gameBake->refs={{68,1},{68,2}};
+    r.Frame(2); r.Clear();
+    CHECK(r.Button("Longer overlap"));
+    CHECK(r.Count(MapEvent::PreviewGameBake)==1 && r.log.back().longerEnds &&
+          r.log.back().roadSection && r.log.back().refs.size()==2 && r.log.back().elementId==1);
+    CHECK(!r.Count(MapEvent::ConfirmGameBake));
+    r.st.gameBake->longerEnds=true;
+    r.Frame(2);
+    CHECK(r.Button("Shorter overlap") && !r.log.back().longerEnds);
+    r.Frame(45);
     CHECK(r.Button("Confirm bake##confirmGameBake3"));
     CHECK(r.Count(MapEvent::ConfirmGameBake)==1 && r.Count(MapEvent::SwitchSource)==0);
     CHECK(r.Button("Cancel##cancelGameBake") && !r.st.gameBake && r.Count(MapEvent::SwitchSource)==0);

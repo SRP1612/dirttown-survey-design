@@ -125,6 +125,92 @@ inline bool RoadPadPoints(const stake::Feature& strip, const bank::Surface& road
     return false;
 }
 
+struct EndFit {
+    double distance = 0;
+    bool more = false;
+    bool start = false, end = false;
+};
+
+// Continue the existing edge chords (including their grades) past a blocked
+// end. Never shorten the section, move an interior row or edit a planted pad.
+// Try at most two game gaps, capped at just over one metre.
+inline EndFit FitRoadEnds(const stake::Feature& strip, const bank::Surface& road, double width,
+                          double gapM, const std::vector<gap::Pt>& occupied,
+                          std::vector<bake::Pt>& points, bake::Tin& tin, bool longer=false) {
+    const size_t rows=bake::Rows(points), n=points.size();
+    if (occupied.empty() || n<2*rows || n%rows || !(gapM>0)) return {};
+    bool start=false, end=false;
+    for (size_t i=0;i<n;++i) {
+        if (gap::TooClose(occupied,gapM,points[i].x,points[i].z)<0) continue;
+        if (i<rows) start=true;
+        else if (i>=n-rows) end=true;
+        else return {};
+    }
+    if (!start && !end) return {};
+    const auto original=points;
+    const auto faces=tin.tri;
+    EndFit fit;
+    for (int step=1;step<=4;++step) {
+        const double distance=step*.5*gapM+gap::kMargin;
+        if (distance>1.05) break;
+        auto trial=original;
+        auto extend=[&](size_t i,size_t j) {
+            const auto &a=original[i], &b=original[j];
+            const double len=std::hypot(a.x-b.x,a.z-b.z);
+            if (len<gapM) return false;
+            auto& q=trial[i];
+            q.x=float(a.x+(a.x-b.x)*distance/len);
+            q.z=float(a.z+(a.z-b.z)*distance/len);
+            q.y=dtools::NativeMark(a.y+(a.y-b.y)*distance/len);
+            if (!dtools::NativePointInRange(q.x,q.z,q.y) || gap::TooClose(occupied,gapM,q.x,q.z)>=0) return false;
+            return true;
+        };
+        bool clear=true;
+        for (size_t i=0;i<rows && clear;++i)
+            clear=(!start || extend(i,i+rows)) && (!end || extend(n-1-i,n-1-i-rows));
+        if (!clear) continue;
+        for (size_t i=0;i<n && clear;++i) {
+            if (!(start && i<rows) && !(end && i>=n-rows)) continue;
+            for (size_t j=0;j<n;++j) if (i!=j && std::hypot(trial[i].x-trial[j].x,trial[i].z-trial[j].z)<gapM) {
+                clear=false; break;
+            }
+        }
+        if (!clear) continue;
+        auto mesh=bake::PadTin(trial);
+        if (!road_strip::NativeStripFits(strip,trial,mesh) || !rough_bake::Protect(road,width,trial,mesh)) continue;
+        // Re-triangulation can flip a diagonal on a bank. Check the original
+        // road rows and face centres against the game's 2 cm height grid.
+        stake::Feature pad;
+        pad.tri=mesh.tri;
+        for (const auto& p:trial) pad.pts.push_back({p.x,p.z,dtools::NativeMark(p.y)});
+        auto matches=[&](double x,double z,double y) {
+            double top;
+            return stake::PadTop(pad,x,z,&top) && std::abs(top-y)<=.02001;
+        };
+        for (const auto& p:original)
+            if (!matches(p.x,p.z,dtools::NativeMark(p.y))) { clear=false; break; }
+        if (!clear) continue;
+        for (const auto& t:faces) {
+            const auto &a=original[t[0]], &b=original[t[1]], &c=original[t[2]];
+            if (std::max({a.pair,b.pair,c.pair})-std::min({a.pair,b.pair,c.pair})>1) continue;
+            if (!matches((a.x+b.x+c.x)/3,(a.z+b.z+c.z)/3,
+                         (dtools::NativeMark(a.y)+dtools::NativeMark(b.y)+dtools::NativeMark(c.y))/3)) {
+                clear=false; break;
+            }
+        }
+        if (!clear) continue;
+        if (fit.distance) {
+            fit.more=true;
+            if (!longer) break;
+        }
+        points=std::move(trial);
+        tin=std::move(mesh);
+        fit={distance,fit.more,start,end};
+        if (fit.more) break;
+    }
+    return fit;
+}
+
 // The generated samples can sit near a level point while the next bend's bank
 // causes the problem. Name the leg and the bend whose Bank control helps.
 // `surface` is the whole road, before a section is clipped.
@@ -170,11 +256,23 @@ inline std::string SectionHint(const stake::Feature& road, const align::Alignmen
             if (!road_strip::Section(alignment,part,road.pts[start].id,road.pts[end].id) ||
                 !road_strip::Build(part,width,&strip,&why) ||
                 !RoadPadPoints(strip,part,width,gap,points,tin,why)) continue;
-            if (std::any_of(points.begin(),points.end(),[&](const auto& p){
-                    return gap::TooClose(existing,gap,p.x,p.z)>=0;
-                })) continue;
+            auto fits=[&](const std::vector<gap::Pt>& occupied) {
+                return std::none_of(points.begin(),points.end(),[&](const auto& p){
+                    return gap::TooClose(occupied,gap,p.x,p.z)>=0;
+                }) || FitRoadEnds(strip,part,width,gap,occupied,points,tin).distance>0;
+            };
+            if (!fits(existing)) continue;
+            const auto count=points.size();
+            // Check the remainder with this exact first pad already planted.
+            auto occupied=existing;
+            for (const auto& p:points) occupied.push_back({p.x,p.z});
+            const auto from=start==first ? end : first, to=start==first ? last : start;
+            part=surface;
+            if (!road_strip::Section(alignment,part,road.pts[from].id,road.pts[to].id) ||
+                !road_strip::Build(part,width,&strip,&why) ||
+                !RoadPadPoints(strip,part,width,gap,points,tin,why) || !fits(occupied)) continue;
             return " Try Bake > Bake roadway section from #"+std::to_string(start+1)+
-                " to #"+std::to_string(end+1)+" ("+std::to_string(points.size())+" stakes).";
+                " to #"+std::to_string(end+1)+" ("+std::to_string(count)+" stakes).";
         }
         length=length>6 ? length/2 : length-1;
     }

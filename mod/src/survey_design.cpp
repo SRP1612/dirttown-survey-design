@@ -4861,7 +4861,8 @@ static void SetBakeCoverage(mapview::MapEvent& copy, const std::vector<bake::Pt>
     }
 }
 static bool SameBake(const mapview::MapEvent& a, const mapview::MapEvent& b) {
-    return a.roadStagePreview==b.roadStagePreview && a.rough==b.rough && a.autoDivide==b.autoDivide && a.parts==b.parts &&
+    return a.endExtension==b.endExtension && a.extendedRows==b.extendedRows &&
+        a.roadStagePreview==b.roadStagePreview && a.rough==b.rough && a.autoDivide==b.autoDivide && a.parts==b.parts &&
         a.road==b.road && a.warning==b.warning && std::equal(a.pts.begin(),a.pts.end(),
         b.pts.begin(),b.pts.end(),[](const auto& p,const auto& q) {
             return p.x==q.x && p.z==q.z && p.y==q.y;
@@ -4887,7 +4888,7 @@ static const char* SplitColours(std::vector<int>& free, std::vector<gap::Pt>& ex
 
 // error: receives a refusal in place of the notice, for a caller with more to add.
 static bool DivideRoad(const bank::Surface& surface, double width, mapview::MapEvent& preview, int guest = -1,
-                       std::string* error = nullptr) {
+                       std::string* error = nullptr, bool* spacingConflict = nullptr) {
     auto fail=[&](const std::string& why){
         if (!error) return BakeError(preview.name,why);
         *error=why;
@@ -4933,6 +4934,7 @@ static bool DivideRoad(const bank::Surface& surface, double width, mapview::MapE
         bake_sections::DivideFewest(surface,width,std::move(points),dense,spacing,existing,free.size());
     if (plan.pads.empty()) {
         if (plan.conflict.size()==2) {
+            if (spacingConflict) *spacingConflict=true;
             const auto &a=plan.conflict[0], &b=plan.conflict[1];
             g_map.bakeFault={{a.x,a.z,0},{b.x,b.z,0}};
             return fail(stake_convert::Spacing(plan.error,std::hypot(a.x-b.x,a.z-b.z),spacing));
@@ -9159,24 +9161,35 @@ static bool BakeError(const std::string& name, const std::string& why, const std
 // repeats this check just before planting in case game stakes changed.
 static bool BakeSpacing(const mapview::MapEvent& copy, const std::vector<gap::Pt>& existing,
                         const std::vector<int>& colours, double minGap, std::string& why) {
+    g_map.bakeFault.clear();
+    g_map.bakeSpacingPairs=true;
     for (size_t i=0; i<copy.pts.size(); ++i) {
         const auto& p=copy.pts[i];
-        double distance=0;
-        const int hit=gap::TooClose(existing,minGap,p.x,p.z,&distance);
-        if (hit<0) continue;
-        why=stake_convert::Spacing("Bake point #"+std::to_string(i+1)+" and the marked "+
-            stake::kStickCol[colours[hit]]+" game stake",distance,minGap);
-        g_map.bakeFault={{p.x,p.z,p.y},{existing[hit].x,existing[hit].z,p.y}};
-        return false;
+        for (size_t hit=0;hit<existing.size();++hit) {
+            const double distance=std::hypot(existing[hit].x-p.x,existing[hit].z-p.z);
+            if (distance>=minGap) continue;
+            if (g_map.bakeFault.empty())
+                why=stake_convert::Spacing("Bake point #"+std::to_string(i+1)+" and the marked "+
+                    stake::kStickCol[colours[hit]]+" game stake",distance,minGap);
+            g_map.bakeFault.push_back({p.x,p.z,p.y});
+            g_map.bakeFault.push_back({existing[hit].x,existing[hit].z,p.y});
+        }
     }
-    return true;
+    return g_map.bakeFault.empty();
 }
 
-static bool GamePadPoints(const stake::Feature& pad, mapview::MapEvent& copy, double minGap, std::string& why, bool* bank=nullptr, const bank::Surface* source=nullptr) {
+static bool GamePadPoints(const stake::Feature& pad, mapview::MapEvent& copy, double minGap, std::string& why,
+                          const std::vector<gap::Pt>& existing, bool* bank=nullptr, const bank::Surface* source=nullptr) {
     std::vector<bake::Pt> points;
     bake::Tin tin;
     if (source) {
         if (!stake_convert::RoadPadPoints(pad,*source,source->designWidth,minGap,points,tin,why,&copy.warning,&g_map.bakeFault,bank)) return false;
+        const auto fit=stake_convert::FitRoadEnds(pad,*source,source->designWidth,minGap,existing,points,tin,copy.longerEnds);
+        copy.endExtension=fit.distance;
+        copy.canAdjustEnds=fit.more;
+        const auto rows=bake::Rows(points);
+        for (size_t i=0;i<points.size();++i)
+            if ((fit.start && i<rows) || (fit.end && i>=points.size()-rows)) copy.extendedRows.push_back(i);
     } else {
         if (!stake_convert::NativePadPoints(pad,minGap,points,why,&copy.warning,&g_map.bakeFault,bank)) return false;
         tin=bake::PadTin(points);
@@ -9191,7 +9204,7 @@ static bool PrepareGamePad(const stake::Feature& pad, mapview::MapEvent& copy) {
     std::vector<int> colours;
     const auto existing=OtherSticks(-1,0,&colours);
     const double gap=MinGap();
-    if (!GamePadPoints(pad,copy,gap,why) || !BakeSpacing(copy,existing,colours,gap,why))
+    if (!GamePadPoints(pad,copy,gap,why,existing) || !BakeSpacing(copy,existing,colours,gap,why))
         return BakeError(copy.name,why);
     return true;
 }
@@ -9985,26 +9998,33 @@ static bool PrepareRoadPad(const stake::Feature& feature, size_t fi, const mapvi
     copy.elementId=feature.elementId; copy.name=feature.Code();
     copy.roadStagePreview=true; copy.rough=surface.rough;
     copy.roadSection=request.roadSection; copy.refs=request.refs;
+    copy.longerEnds=request.longerEnds;
     const auto whole=surface;
     std::pair<size_t,size_t> span;
     if (!ClipBakeRoad(feature,alignment,surface,copy,&span)) return false;
-    if (request.autoDivide) return DivideRoad(surface,settings.width,copy);
     stake::Feature strip;
     std::string why;
+    if (request.autoDivide) {
+        bool conflict=false;
+        if (DivideRoad(surface,settings.width,copy,-1,&why,&conflict)) return true;
+        // The split planner cannot avoid an existing stake at the outer
+        // boundary. Try the same single-pad recovery as Bake roadway section.
+        if (!conflict) return BakeError(copy.name,why);
+    }
     std::vector<int> colours;
     const auto existing=OtherSticks(-1,0,&colours);
     const double gap=MinGap();
     bool bankLimit=false;
     if (road_strip::Build(surface,settings.width,&strip,&why,&g_map.bakeFault) &&
-        GamePadPoints(strip,copy,gap,why,&bankLimit,&surface) && BakeSpacing(copy,existing,colours,gap,why)) return true;
+        GamePadPoints(strip,copy,gap,why,existing,&bankLimit,&surface) && BakeSpacing(copy,existing,colours,gap,why)) return true;
     // One colour would join the legs of a switchback. Split it only as far as needed.
-    if (why==stake_convert::kLegsBridge || why==stake_convert::kNoSinglePad) {
+    if (!request.autoDivide && (why==stake_convert::kLegsBridge || why==stake_convert::kNoSinglePad)) {
         if (ProjectBakeDestination()==-2) { copy.autoDivide=true; return true; }
         if (DivideRoad(surface,settings.width,copy,-1,&why)) return true;
     }
     if (auto limit=bankLimit ? stake_convert::BankLimit(alignment,whole,g_map.bakeFault,gap) : std::string{}; !limit.empty()) {
         why=std::move(limit);
-    } else if (g_map.bakeFault.size()==2) {
+    } else if (g_map.bakeFault.size()==2 || (g_map.bakeSpacingPairs && g_map.bakeFault.size()>2)) {
         const auto &a=g_map.bakeFault[0], &b=g_map.bakeFault[1];
         auto distance=[&](size_t i) {
             const auto& p=feature.pts[i];
@@ -10014,7 +10034,11 @@ static bool PrepareRoadPad(const stake::Feature& feature, size_t fi, const mapvi
         for (size_t i=span.first+1; i<=span.second; ++i) if (distance(i)<distance(nearPoint)) nearPoint=i;
         why+=" Nearest road point #"+std::to_string(nearPoint+1)+".";
     }
-    const auto hint=stake_convert::SectionHint(feature,alignment,surface,settings.width,gap,span.first,span.second,existing);
+    std::string hint;
+    std::vector<int> free;
+    std::vector<gap::Pt> occupied;
+    if (!SplitColours(free,occupied) && free.size()>=2)
+        hint=stake_convert::SectionHint(feature,alignment,surface,settings.width,gap,span.first,span.second,occupied);
     return BakeError(copy.name,why,hint);
 }
 
@@ -10052,6 +10076,9 @@ static void PreviewGameBake(const mapview::MapEvent& e) {
     // while a preview is pending. A request without parts cannot be confirmed.
     if (e.autoDivide && ProjectBakeDestination()==-2) { g_map.PreviewBake(e); return; }
     mapview::MapEvent copy{mapview::MapEvent::PlantMany};
+    // Validate the selection immediately. Refit the visible preview once
+    // native stakes become readable, before offering Confirm.
+    copy.recheckStakes=ProjectBakeDestination()==-2;
     if (PrepareProjectBake(e, copy)) g_map.PreviewBake(std::move(copy));
 }
 
@@ -11138,7 +11165,8 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         if (!g_map.gameBake) g_guestBakePreview.reset();
         if (g_map.gameBake) {
             in.padDestination = g_independent ? ProjectBakeDestination() : g_live ? FreeColour() : -2;
-            if (g_independent && g_map.gameBake->autoDivide && g_map.gameBake->parts.empty() && in.padDestination!=-2) {
+            if (g_independent && in.padDestination!=-2 && (g_map.gameBake->recheckStakes ||
+                (g_map.gameBake->autoDivide && g_map.gameBake->parts.empty()))) {
                 const auto pending=*g_map.gameBake;
                 PreviewGameBake(pending);
             }
@@ -12274,7 +12302,7 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
             if (!g_independent) {
                 const auto others = OtherSticks(f.area,q.id,nullptr);
                 if (gap::Keep(others,MinGap(),true,&x,&z) == gap::Refused) {
-                    wheel.Hint("No room for this stake here"); return;
+                    wheel.Hint("No room here. Stakes need 0.5 m (1.64 ft) between them"); return;
                 }
                 x = float(x); z = float(z);
             }

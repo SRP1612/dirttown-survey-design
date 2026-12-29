@@ -224,8 +224,9 @@ static void BakeLimits() {
         return stake_convert::SectionHint(road,alignment,surface,6,.5,0,2,fixed);
     };
     assert(hint({}).find("#1 to #2")!=std::string::npos);
-    assert(hint({{0,-3}}).find("#2 to #3")!=std::string::npos);
-    assert(hint({{20,-3}}).empty());
+    // Never recommend the other half if the remaining end cannot be planted.
+    assert(hint({{0,-3},{-.5,-3},{-1,-3}}).empty());
+    assert(hint({{20,-3},{19.5,-3},{19,-3},{20.5,-3},{21,-3}}).empty());
 
     // DT-0442. A Rough hint has to pass the check the preview runs next.
     road.pts={{0,0,10,1,1},{40,0,10,2,2},{80,0,10,3,3},{80,80,12,4,4}};
@@ -447,7 +448,72 @@ static void CrossfallLoss() {
     assert(!span(0,3) && why.find("Rough grade")!=std::string::npos);
 }
 
+static void AdjoiningSections() {
+    stake::Feature road;
+    road.pts={{0,0,10,1,1},{20,0,11,2,2},{40,0,12,3,3}};
+    const auto line=align::Build(road,0,[](const auto&){return 10.;},5);
+    auto surface=bank::Make(line,0,0);
+    assert(road_strip::Section(line,surface,2,3));
+    stake::Feature strip;
+    std::vector<bake::Pt> pts;
+    bake::Tin tin;
+    std::string why;
+    assert(road_strip::Build(surface,6,&strip,&why));
+    assert(stake_convert::RoadPadPoints(strip,surface,6,.5,pts,tin,why));
+    const auto original=pts;
+    // Both previous end stakes coincide. A different pad also blocks the far end.
+    std::vector<gap::Pt> occupied={{20,-3},{20,3},{40.25,3}};
+    assert(gap::TooClose(occupied,.5,pts[0].x,pts[0].z)>=0);
+    auto fit=[&](int option) {
+        return stake_convert::FitRoadEnds(strip,surface,6,.5,occupied,pts,tin,option);
+    };
+    auto result=fit(0);
+    assert(result.distance>0 && result.more && pts.front().x<20 && pts.back().x>40);
+    for (const auto& q:pts) {
+        assert(gap::TooClose(occupied,.5,q.x,q.z)<0);
+        assert(std::abs(q.y-(10+.05*q.x))<.011);
+    }
+    pts=original; tin=bake::PadTin(pts);
+    assert(fit(1).distance>result.distance);
+    pts=original; tin=bake::PadTin(pts);
+    occupied.push_back({19.5,-3}); occupied.push_back({19,-3});
+    assert(!fit(0).distance && pts.front().x==20 && pts.back().x==40);
+    occupied.clear();
+    assert(!fit(0).distance && pts.front().x==20 && pts.back().x==40);
+
+    // A shared bend with a wider outside lane. Use the actual first pad
+    // as the obstruction, then check both edge rows on the adjoining fit.
+    road.area=0;
+    road.pts={{0,0,10,1,1},{30,0,10,2,2},{60,15,10,3,3}};
+    road.pts[1].r=22;
+    bank::RoadWidths widths;
+    bank::SetLegWidth(widths,0,2,3,bank::Sides(3,6));
+    const auto curve=independent::RoadAlignment(road,0,{});
+    const auto whole=independent::RoadSurface(curve,{},widths);
+    auto section=[&](int first) {
+        surface=whole;
+        assert(road_strip::Section(curve,surface,first,first+1));
+        assert(road_strip::Build(surface,6,&strip,&why));
+        assert(stake_convert::RoadPadPoints(strip,surface,6,.5,pts,tin,why));
+    };
+    section(1);
+    for (const auto& q:pts) occupied.push_back({q.x,q.z});
+    section(2);
+    assert(pts.size()>4 && gap::TooClose(occupied,.5,pts.front().x,pts.front().z)>=0);
+    const auto raw=pts;
+    occupied.push_back({pts.back().x,pts.back().z});
+    assert(fit(0).distance>0);
+    for (size_t i=0;i<pts.size();++i) {
+        assert(gap::TooClose(occupied,.5,pts[i].x,pts[i].z)<0);
+        if (i>=2 && i+2<pts.size()) assert(pts[i].x==raw[i].x && pts[i].z==raw[i].z);
+    }
+    section(2);
+    occupied.push_back({pts[2].x,pts[2].z});
+    assert(!fit(0).distance && pts.front().x==raw.front().x);
+}
+
 int main() {
+    AdjoiningSections();
     CrossfallLoss();
     RoadAndPad();
     Refusals();
