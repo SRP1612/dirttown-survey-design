@@ -11,6 +11,10 @@
 
 - **DT-0475** Pick a loaded wheeled mod vehicle in [Layers > Vehicle](CHECKLIST.md#check-clearance-for-a-design-vehicle). Check its outline and R min against the machine, restart to see it kept. In a separate test, switch its mod off and look for the haul truck note. Try **Use current** in a stock and a mod vehicle, on Plugin and Standalone.
 
+## Released in 1.4.0.1 on 28 December 2026
+
+The [GitHub hotfix](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.4.0.1) for Steam public 27535554 updates segmented dozer blade tracking, vehicle detection and tracking-key warnings. Hosts and guests can track Game stakes and their own S&D roads and pads. Guest projects stay local for each host and map. The [live driving and multiplayer checks](TESTING.md#release-1401-check) remain open. Automatic sharing of S&D points and guest baking from these projects are reserved for beta testing.
+
 ## Released in 1.4.0.0 on 28 December 2026
 
 [Public, staging4 and staging5](releases/1.4.0.0-staging.md) include one-sided road widths, crowns and crossfall, Rough and Finished passes, and recovery previews. The stock dozer full-down indicator applies only to the public build. Solo tracking and multiplayer remain experimental. Keep the machine checks above and the [owner follow-ups](HANDOFF.md#current-owner-betas) open. New translations were deferred.
