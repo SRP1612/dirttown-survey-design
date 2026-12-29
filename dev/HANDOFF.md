@@ -2,7 +2,9 @@
 
 ## 1.4.0.1 tracking hotfix
 
-[GitHub release](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.4.0.1) and [player guide](https://srp1612.github.io/dirttown-survey-design/GUIDE.html) published for Steam public 27535554. The annotated tag and site point to `edde000`. The full gate and pre-push check passed. All five GitHub downloads matched the [reviewed SHA-256 values](signoff/1.4.0.1.md). Verified the live page, guide and English PDF. The [Nexus hotfix](https://www.nexusmods.com/dirttown/mods/397?tab=files) is live for all three builds. All ten files cleared Nexus scans. See the [edition list, staging hashes and verification](releases/1.4.0.1-staging.md). Keep staging4 Standalone at 1.4.0.0 pending a separate rebuild and review. The published website still lists the previous Nexus version.
+[GitHub release](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.4.0.1) and [player guide](https://srp1612.github.io/dirttown-survey-design/GUIDE.html) published for Steam public 27535554. The annotated tag and site point to `edde000`. The full gate and pre-push check passed. All five GitHub downloads matched the [reviewed SHA-256 values](signoff/1.4.0.1.md). Verified the live page, guide and English PDF. The [Nexus hotfix](https://www.nexusmods.com/dirttown/mods/397?tab=files) is live for all three builds. All ten files cleared Nexus scans. See the [edition list, staging hashes and verification](releases/1.4.0.1-staging.md). Staging4 Standalone remains at 1.4.0.0. The published website still lists the previous Nexus version.
+
+**Support going forward.** Maintain public and [only the newest Steam staging build](RELEASING.md#game-branches). As of 28 December that is staging5 (27700264). Staging4 is retired. Keep its published downloads available and skip further fixes, rebuilds and tests.
 
 Host and guest can track Game stakes and their own privately saved S&D roads and pads. Shared S&D designs and guest baking of those designs remain a separate beta experiment. Keep the [six live checks](TESTING.md#release-1401-check) open. The owner waived them for this release only. Test a tilted D575A on a disposable pad and check release before travel. Use two PCs for seat control, save isolation and rejoining.
 
@@ -11,7 +13,7 @@ Host and guest can track Game stakes and their own privately saved S&D roads and
 | Game branch | Beta | Source | State |
 | --- | --- | --- | --- |
 | public 27535554 | `B033.42-b5b957c6-27bb536168b1` | `main` | Replaced by 1.4.0.0 Complete |
-| staging4 27634278 | `B033.34-b9dc62be-4393f07df9d8` | `staging` | Private preview |
+| staging4 27634278 | `B033.34-b9dc62be-4393f07df9d8` | `staging` | Retired |
 | staging5 27700264 | `B033.35-f2190eb1-e015169daba5` | `staging5` | Private preview |
 
 B033.34 and B033.35 supersede the limited B033.32 and B033.33 previews. The staging ports include machine switching, tracking, calibration, zero-stake driving, Hold Grade sharing, group ownership and terrain depth. Keep each package with its exact game build. Complete includes Dirt Town Mod Loader 4.1.7. Use the same loader version for the separate plugin. Standalone supplies its own runtime.

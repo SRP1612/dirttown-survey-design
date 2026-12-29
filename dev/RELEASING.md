@@ -155,22 +155,23 @@ ships together.
 
 ## Game branches
 
-`main` is the public release line. `staging` carries the port for the game's current staging
-build. Owner decision, 24 December 2026.
+**Support Steam public and at most one staging build, always the newest.**
+Owner decision, 28 December 2026. This supersedes the earlier multi-branch workflow.
 
-- **One branch per game build.** `main` supports public, `staging` supports staging4 and `staging5` supports staging5.
-  Each selects its game by exact executable ID and stays inactive on any other build. Merging
-  both into one source is deferred. Revisit it when staging goes public or keeping the branches
-  in step becomes a burden.
-- **Daily work.** Shared fixes and features go to `main`, then merge `main` into `staging`
-  and `staging` into `staging5`. The preview build is `kStaging` in both, so `staging5` mostly
-  changes numbers. All three pin the same Mod Loader. Commit only port work directly to `staging`, and do not merge `staging` into `main`
-  while it supports staging alone. Cut each owner beta from the branch for the game build under
-  test. Port a new staging build when it looks settled or adds something S&D needs. Skipping one
-  is fine.
-- **Fixes made on `staging` by mistake.** If a shared fix lands on `staging` first, copy only that
-  fix to `main` with `git cherry-pick -x`, or by hand if it is mixed with port work. Test it
-  on `main`, then merge `main` back into `staging`.
+- **Before staging work**, check the current Steam branches and build IDs
+  ([SteamDB](https://steamdb.info/app/5275590/depots/)). When a newer staging build
+  appears, stop updating the previous one immediately. Keep its downloads, source
+  and evidence available as history. No more merges, backports, betas or release
+  checks for that build. Never wait for its tests to advance the new port.
+- **Current example.** On 28 December, staging5 (27700264) replaced staging4
+  (27634278) as the sole staging target. The old `staging` branch is frozen.
+  Apply the same rule at each change, including a new build under the same name.
+  Until the new port passes [compatibility checks](LOADER_UPDATES.md#when-steam-updates),
+  describe staging support as pending. Each edition must reject unknown executables.
+- **Daily work.** Put shared fixes on `main`, then merge directly into the current
+  staging branch. Keep port changes on that branch. If a shared fix lands there
+  first, bring only that fix to `main` and test it before merging back. Cut owner
+  betas from the branch matching the exact Steam build under test.
 - **Releases and hotfixes.** Nexus files target public. Run the full gate with Steam on the
   public build before tagging. A staging pass never stands in for it. Back up saves before
   switching branches.
@@ -178,7 +179,9 @@ build. Owner decision, 24 December 2026.
   downloads for public, staging4 and staging5. Follow the [three-build packet](releases/1.4.0.0-staging.md).
   Keep the six staging files optional and verify them separately from the five base downloads.
   All eleven downloads were published and verified on 28 December. This exception covers 1.4.0.0 only.
-- **1.4.0.1 hotfix exception.** The owner requested the [same three Steam builds](releases/1.4.0.1-staging.md) on Nexus after the GitHub release. Keep the existing tag and five public archives unchanged. Check and scan staging files separately. Keep staging4 Standalone at 1.4.0.0.
+- **1.4.0.1 hotfix exception.** The [ten published files](releases/1.4.0.1-staging.md)
+  predate the new policy. Keep the existing tag and files unchanged. The final
+  staging4 versions are Complete and Plugin 1.4.0.1 and Standalone 1.4.0.0.
 - **Other staging builds for players.** Share them only as numbered betas under the
   [private beta rules](#private-volunteer-betas). Add staging files to Nexus only when
   the owner asks for that exact build, as with B033.6. Keep them optional and labelled.
@@ -217,7 +220,7 @@ Publishing and Verification files. Keep this whole workspace private.
 - Public and Extras need the complete five-file set matching `SHA256SUMS` and
   `gate-pass.json`. All copied ZIPs also need matching [scan evidence](#download-scan).
   Status labels reflect saved receipts. A local pass cannot verify a Nexus scan.
-- Select staging builds anew for each release using the [game branch rules](#game-branches).
+- Select only the newest staging build when requested using the [game branch rules](#game-branches).
   Put the reviewed files in `dist/release-V/staging/stagingN/`. List only selected ports
   in `dev/releases/V-staging.md`, one lowercase SHA-256, two spaces and
   `survey_design-EDITION-V-stagingN-STEAMBUILD.zip` per line. Use `standalone`,

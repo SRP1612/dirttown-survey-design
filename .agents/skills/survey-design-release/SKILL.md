@@ -15,8 +15,11 @@ before starting a new candidate or resuming an interrupted release.
 For public release work use the [local dashboard](../../../dev/RELEASING.md#local-release-dashboard).
 Record the exact scanned ZIPs in the private [scan receipt](../../../dev/RELEASING.md#download-scan).
 Refresh with `release.bat organize` after a scan, a staging selection or new verification
-receipts. Link `dist/Releases/V/index.html` in the handoff. Keep staging opt-in for
-each release and preserve older compatibility files. Leave read-only requests unchanged.
+receipts. Link `dist/Releases/V/index.html` in the handoff. Follow the
+[game branch rules](../../../dev/RELEASING.md#game-branches) for all new work.
+Maintain public plus only the newest Steam staging build. Check which build is
+newest before porting. Stop updating its predecessor and preserve existing files.
+Staging publication remains opt-in. Leave read-only requests unchanged.
 
 ## Choose the requested phase
 
