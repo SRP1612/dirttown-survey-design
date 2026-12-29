@@ -2,7 +2,9 @@
 
 Use the [documentation skill](../.agents/skills/survey-design-documentation/SKILL.md) and the [case inventory](CHECKLIST.md). The [1.3 gallery](nexus/gallery-1.3.0.0.toml) keeps the live thumbnail and brings Game stakes, the Place wheel, trailer turns and bake coverage to the front. The first two show controls only. Keep the paired guest result open until both players confirm it. The [1.2 gallery order and captions](nexus/gallery-1.2.0.0.toml) retain the [1.1 examples](nexus/B004-highlights-draft.md) and add the section, project, measurement and subdivision previews. Review stills at print size as well as on screen. Keep raw evidence and the WIP reference in private storage.
 
-The [1.4.0.1 gallery](nexus/gallery-1.4.0.1.toml) keeps the live walking thumbnail and 19 other images. The solo R01 slip illustrates the target check. Keep the D575A blade fix, shared-key warning and multiplayer changes text-only until matching shots are reviewed.
+The [1.4.0.1 gallery](nexus/gallery-1.4.0.1.toml) has nine images. The first walking shot doubles as the primary image. The solo R01 slip illustrates the target check.
+
+For the next Nexus release, copy the [six-image draft](nexus/gallery-next.toml) to the candidate’s versioned gallery. Keep the loop and planted stakes. The minimap walk, machine list, Satellite view and river pass replace the other seven shots. For Express, keep the live primary in slot 1 with its existing caption. Recheck the [draft highlights](nexus/description.bbcode) against the final scope and confirm the website serves the Satellite image before publication.
 
 ## Running shot list
 
@@ -16,6 +18,10 @@ Keep one row per useful view or matched comparison, in capture priority order wi
 
 | Shot ID | Status | Screen | Case | Change or gap | Setup and visible proof | Destination |
 |---|---|---|---|---|---|---|
+| nexus-minimap | Done | Field | display.slip | Follow a bend on foot | `walk_minimap.jpg` shows the player arrow, nearby machines and red cut ahead of blue fill. | [Next gallery](nexus/gallery-next.toml) |
+| nexus-machine | Done | Player | machine.choose | Choose a machine in solo play | `choose_machine.jpg` shows the list with a dozer highlighted. It does not show a seat change. | [Next gallery](nexus/gallery-next.toml) |
+| nexus-satellite | Done | Map | map.satellite | Read the ground beneath a design | `satellite_crossing.jpg` shows gravel, contours, road edges and a dozer marker. Keep the guide’s matched off/on pair open. | [Nexus highlights](nexus/description.bbcode) |
+| nexus-river | Done | Field | display.world | Read fill at the river | `river_fill.jpg` shows a blue road and FILL 0.43 ft with tracking off. | [Next gallery](nexus/gallery-next.toml) |
 | duplicate-shortcuts | Capture | Map | keys.commands | Red duplicate shortcuts and a Clear button beside each controller button | Give two actions the same key in the INI. Choose Duplicate shortcuts and show both rows with Also used by, and one controller button with Clear. | [Duplicate shortcuts](../docs/GUIDE.md#duplicate-shortcuts) |
 | language-pilot | Capture | Field | display.language | Simplified Chinese pilot | Review the earlier pad capture for clipping and retake with both slip views. Show the translated language setting with en and zh-CN visible and both shape tooltips with punctuation and Enter visible. Compare ELEV, DESIGN, expanded coordinates and HERE in both languages on the same sloped pad. Include cut and fill. | [zh-CN · 安装与常用按键](../docs/GUIDE.zh-CN.md#安装与常用按键) |
 | hold-share | Capture | Field | machine.holdshare | New slip rows with both controls on | In the stock dozer with Hold Grade and tracking on, show BLADE CONTROL as S&D tracking on the road and as Hold Grade beside it, with the blade in view. | [Both controls](../docs/GUIDE.md#hold-grade-and-sd-tracking-together) |

@@ -1,1 +1,1 @@
-Design curved, banked and crowned roads and pads in Dirt Town, check cut/fill and earthwork volumes, bake to Game stakes for Hold Grade or co-op, and try experimental blade tracking.
+Plan roads and pads with the satellite overlay. Follow the minimap, see where to cut or fill, and bake Game stakes for Hold Grade or co-op. Try experimental blade tracking and solo vehicle switching.
