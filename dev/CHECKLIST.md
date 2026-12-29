@@ -1078,12 +1078,12 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Road wheel
 
-[`radial.road`](checklist/controls.toml) · [On-foot radial menu](../docs/GUIDE.md#on-foot-radial-menu) · [fpselect_test](../mod/tests/fpselect_test.cpp)
+[`radial.road`](checklist/controls.toml) · [On-foot radial menu](../docs/GUIDE.md#on-foot-radial-menu) · [fpselect_test](../mod/tests/fpselect_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** Open the road tools page over a middle road point. Compare road and leg width hints, then centre and cancel without scrolling.
-- **Expect** The active wedge describes the intended scope. Cancelling leaves both widths unchanged.
-- **UI and guide capture** Show both width choices and the road snapping options legibly.
-- **Actions and defaults** `Road width`, `Road centre`, `Road edge`, `Leg width`, `To road`, `Curve ring`, `Level`, `Bake road`
+- **Try** Open the road tools page over a middle road point. Compare the road and leg width hints, hover each lane, Leg grade and Cross fall, then centre and cancel without scrolling. On a disposable S&D road scroll each one a notch and undo. Repeat at the last point, on a loop, on a pad and on a Game stakes road.
+- **Expect** The hint names both ends of the leg. Cancelling changes nothing. Each lane moves only the highlighted edge. Leg grade moves only the ringed point. Cross fall passes through Level between right and left. One Undo reverses each notch. Leg grade is disabled on loops, Cross fall on Game stakes and all leg tools on pads.
+- **UI and guide capture** Show the lane wedge with its gold edge in the world, the ringed point for Leg grade and the Cross fall value. Compare en and zh-CN labels.
+- **Actions and defaults** `Road width`, `Leg grade`, `Right lane`, `Leg width`, `Cross fall`, `Level`, `Left lane`, `Bake road`
 
 ### Aim, select and clear
 

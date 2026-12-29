@@ -548,11 +548,19 @@ Hold **R** or the mouse button below to open the wheel. Check the point ID befor
 1. Stand on foot with the map closed and Grade Sticks stowed. Aim at a road point and hold **R**. Check the point ID.
 2. Scroll over the centre to open **Road tools**. Scroll there again to return. Changing pages leaves the road alone.
 3. Hover over **Leg width**. Check the point number below the wheel. It identifies the leg ahead, or the previous leg at the last point of an open road. Scroll down to narrow or up to widen. Each notch takes effect immediately.
-4. Release to close. Use **Ctrl+Z** to undo an edit. **Road width** adjusts the whole road in steps of 0.5 m or 1 ft and replaces any individual widths.
+4. Release to close. Use **Ctrl+Z** to undo an edit. **Road width** adjusts the whole road in steps of 0.5 m or 1 ft and replaces any leg and lane widths.
 
 [![The leg to point 4 narrows from 24.02 ft to 15.81 ft. Road width at the top would reset the widths along the entire road.](media/road-tools.jpg)](media/road-tools.mp4)
 
-**Other Road tools.** Check the gold ring and hint before releasing over **Road centre**, **Road edge**, **To road**, **Curve ring** or **Bake road**. **Bake road** opens the [bake preview](#baking-a-banked-road-to-pad-sticks-ctrlnum6) on the map without planting. **Road edge** takes a pad point or an open road end. **To road** keeps the position and takes the height of the road underneath. **Level** sets the entire element to the target’s height.
+**Other Road tools.** These change the same leg as **Leg width**. The hint names both ends, such as `Leg 2 to 3`.
+
+- **Left lane** and **Right lane** move one edge by 0.5 m or 1 ft per notch, measured from the survey line. The gold line shows which edge moves. Left and right follow the point numbers, not the way you are facing.
+- **Leg grade** changes the slope by 0.5% per notch. The first point keeps its height and the ringed point moves. It needs an open road.
+- **Cross fall** tilts the leg by half a degree per notch in **S&D points**. Scroll up to fall right or down to fall left, passing through **Level**. Bends keep their own bank. To return to the road's crown, choose **Automatic crossfall** in **Properties**.
+- **Level** sets the entire element to the target's height when you release.
+- **Bake road** opens the [bake preview](#baking-a-banked-road-to-pad-sticks-ctrlnum6) on the map without planting.
+
+To snap a point to another road, use **Ctrl+Num4** for its edge or **Num6** for a curve ring. **To road** and **Road centre** are on the map. You can also give them keys in **Controls & bindings**.
 
 **Alt+Insert** adds a point at ground height under your feet to the road or pad you edited last. If you have not edited one, it uses the selected element. It skips baked pads and locked elements.
 

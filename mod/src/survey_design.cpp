@@ -11855,9 +11855,98 @@ static void LegWidthStep(size_t fi, size_t pi, int steps) {
     e.value = settings_spec::WidthValue(to);
     MapEdit(e);
 }
-static mapview::SnapTo RadialRing(size_t fi, size_t pi) {
-    const auto& q = g_design.f[fi].pts[pi];
-    return mapview::NearestRing(&g_align, fi, q.x, q.z, 30, g_independent ? g_map.mapHide : slots::Mask{});
+// The same leg in road order, which the lanes, the grade and the crossfall follow.
+static roadtools::Leg RadialLeg(size_t fi, size_t pi) {
+    size_t o;
+    return LegOf(fi, pi, &o) ? roadtools::LegAt(g_design, fi, pi, {}) : roadtools::Leg{};
+}
+static bank::Width LegLanes(const roadtools::Leg& leg) {
+    return SegmentSides(leg.road->area, leg.From().id, leg.To().id, DefaultWidth(*leg.road));
+}
+// One side only. Left and right are as seen looking along the road (bank::SeenSides).
+static void LaneWidthStep(size_t fi, size_t pi, int steps, bool left) {
+    const auto leg = RadialLeg(fi, pi);
+    if (!leg) { Say("Lane width: aim at a road point"); return; }
+    const auto lanes = LegLanes(leg);
+    const double seenLeft = lanes.Right(), seenRight = lanes.Left();
+    const double now = left ? seenLeft : seenRight, other = left ? seenRight : seenLeft;
+    const double to = std::clamp(now + readout::WidthStepM() * steps, settings_spec::kMinRoadWidthM,
+        std::max(settings_spec::kMinRoadWidthM, settings_spec::kMaxRoadWidthM - other));
+    if (std::fabs(to - now) < 1e-9) { Say("Lane width: already %.4g %s", readout::Length(now), readout::Unit()); return; }
+    mapview::MapEvent e{mapview::MapEvent::SegmentSides};
+    e.refs = {leg.From(), leg.To()};
+    e.x = left ? to : other; e.z = left ? other : to;
+    MapEdit(e);
+}
+// Point to point, in percent. Game stakes are read live, as the design catches up a little later.
+static bool LegGradeNow(const roadtools::Leg& leg, double* pct, double* run) {
+    const auto &a = leg.road->pts[leg.from], &b = leg.road->pts[leg.to];
+    double ya = a.y, yb = b.y;
+    if (!g_independent && (!LiveStakeHeight(leg.road->area, a, &ya) || !LiveStakeHeight(leg.road->area, b, &yb))) return false;
+    *run = std::hypot(b.x - a.x, b.z - a.z);
+    if (!(*run > 0)) return false;
+    *pct = 100 * (yb - ya) / *run;
+    return std::isfinite(*pct);
+}
+static void LegGradeStep(size_t fi, size_t pi, int steps) {
+    const auto leg = RadialLeg(fi, pi);
+    double now, run;
+    if (!leg || leg.road->closed || !LegGradeNow(leg, &now, &run)) { Say("Leg grade: aim at a point on an open road"); return; }
+    mapview::MapEvent e{mapview::MapEvent::RoadGrade};
+    e.refs = {leg.From(), leg.To()};
+    // Even half percents. Stakes move in 0.02 m steps, so a very short leg goes one of those at a time instead.
+    e.y = !g_independent && run < 5 ? now + steps * 2 / run : std::round(now / 0.5 + steps) * 0.5;
+    MapEdit(e);
+}
+// Half a degree a notch, as for Bank: right of level is a fall to the right, left of it a fall to the left.
+static void CrossfallStep(size_t fi, size_t pi, int steps) {
+    using Mode = stake::FallMode;
+    const auto leg = RadialLeg(fi, pi);
+    if (!g_independent || !leg) { Say("Crossfall: aim at an S&D road point"); return; }
+    const auto fall = stake::LegFall(leg.road->falls, leg.From().id, leg.To().id);
+    const double sign = fall.mode == Mode::Right ? 1 : fall.mode == Mode::Left ? -1 : 0;
+    const double now = sign * bank::PctToDeg(fall.pct);
+    double to = std::clamp(now + 0.5 * steps, -bank::kMaxCrownDeg, bank::kMaxCrownDeg);
+    if (std::fabs(to) < 1e-6) to = 0;
+    if (sign != 0 && std::fabs(to - now) < 1e-9) { Say("Crossfall: already at the limit of 10 degrees"); return; }
+    mapview::MapEvent e{mapview::MapEvent::LegCrossfall};
+    e.refs = {leg.From(), leg.To()};
+    e.fallMode = to > 0 ? Mode::Right : to < 0 ? Mode::Left : Mode::Level;
+    e.x = bank::DegToPct(std::fabs(to)); e.slopePercent = true;
+    MapEdit(e);
+}
+// Points along one edge of a leg, for the highlight in the world. Empty when the road has no fitted surface.
+static std::vector<bank::Edge> LaneEdge(const roadtools::Leg& leg, bool left) {
+    std::vector<bank::Edge> out;
+    for (size_t k = 0; leg && k < g_align.size() && k < g_bank.size(); ++k) {
+        if (g_align[k].feature != leg.feature) continue;
+        const auto& s = g_bank[k];
+        const auto &a = leg.road->pts[leg.from], &b = leg.road->pts[leg.to];
+        bank::Where from, to;
+        if (!bank::Locate(s, a.x, a.z, &from) || !bank::Locate(s, b.x, b.z, &to)) return out;
+        double length = to.s - from.s;
+        if (length <= 0 && s.closed) length += s.total;       // the leg across a loop's seam
+        if (!(length > 0)) return out;
+        const int n = std::clamp(int(std::ceil(length / 2)), 1, 200);
+        for (int i = 0; i <= n; ++i) {
+            double st = from.s + length * i / n;
+            if (s.closed && s.total > 0 && st > s.total) st -= s.total;
+            bank::Edge L, R;
+            if (bank::Edges(s, st, bank::SidesAt(s, st, DefaultWidth(*leg.road)).total / 2, &L, &R))
+                out.push_back(left ? R : L);                  // bank.h's left is the player's right
+        }
+        return out;
+    }
+    return out;
+}
+// whether a Road tools wedge can act on this point
+static bool RadialRoadOffered(int sector, size_t fi, size_t pi) {
+    const auto& f = g_design.f[fi];
+    if (sector == fpselect::levelSector) return true;
+    if (sector == fpselect::roadBakeSector) return !f.pad && !CurrentToolAccess().RequestStakes();
+    size_t o;
+    return LegOf(fi, pi, &o) && (sector != fpselect::crossfallSector || g_independent) &&
+           (sector != fpselect::legGradeSector || !f.closed);
 }
 static bool RadialRoadValue(int sector, size_t fi, size_t pi, l10n::Line& value, const char** why) {
     auto face = ImGui::GetFont();
@@ -11872,19 +11961,35 @@ static bool RadialRoadValue(int sector, size_t fi, size_t pi, l10n::Line& value,
             {std::to_string(f.pts[o].n ? f.pts[o].n : int(o + 1)), length(width), unit});
         return true;
     }
-    if (sector == fpselect::roadSurfaceSector) {
-        const auto preview = RoadSnapPreview(fi, pi, false);
-        if (!preview.ok) { *why = "No other visible road under this point"; return false; }
-        value = l10n::Compose(face, [&](l10n::Sentence& tr) { return preview.Read(tr); });
-        return true;
-    }
-    if (sector == fpselect::curveRingSector) {
-        const auto hit = RadialRing(fi, pi);
-        if (!hit.ring) { *why = "No curve ring on another visible road within 30 m"; return false; }
-        const auto& q = f.pts[pi];
-        value = l10n::Format(l10n::WheelRing, face, {std::to_string(hit.ring->num),
-            hit.ring->tag.empty() ? "" : " " + hit.ring->tag,
-            length(std::hypot(hit.ring->p.x - q.x, hit.ring->p.z - q.z)), unit, length(hit.ring->p.y), unit});
+    if (sector == fpselect::leftLaneSector || sector == fpselect::rightLaneSector ||
+        sector == fpselect::legGradeSector || sector == fpselect::crossfallSector) {
+        const auto leg = RadialLeg(fi, pi);
+        if (!leg) { *why = "Aim at a road point to change this leg"; return false; }
+        double pct = 0, run = 0;
+        if (sector == fpselect::legGradeSector) {
+            if (f.closed) { *why = "Leg grade needs an open road"; return false; }
+            if (!LegGradeNow(leg, &pct, &run)) return false;
+        }
+        if (sector == fpselect::crossfallSector && !g_independent) { *why = "Crossfall is for S&D roads"; return false; }
+        auto number = [&](size_t i) { return std::to_string(f.pts[i].n ? f.pts[i].n : int(i) + 1); };
+        value = l10n::Compose(face, [&](l10n::Sentence& tr) {
+            std::string detail;
+            if (sector == fpselect::legGradeSector) detail = tr(l10n::WheelGrade, {mapview::PreviewNumber(pct, "%+.2f")});
+            else if (sector == fpselect::crossfallSector) {
+                static constexpr l10n::Message names[] = {l10n::UiMapAutomatic, l10n::UiFallCrown, l10n::PropFallLevel, l10n::UiFallLeft, l10n::UiFallRight};
+                const auto fall = stake::LegFall(f.falls, leg.From().id, leg.To().id);
+                detail = tr(names[int(fall.mode)]);
+                if (fall.pct > 0) detail += " " + mapview::PreviewNumber(readout::Slope(fall.pct), "%.1f") + readout::SlopeUnit();
+                for (const auto& s : g_bank) if (s.area == f.area && s.FallSkipped(leg.From().id, leg.To().id)) {
+                    detail = tr(l10n::WheelFallNoRoom, {detail}); break;
+                }
+            } else {
+                const auto lanes = LegLanes(leg);
+                const bool left = sector == fpselect::leftLaneSector;
+                detail = tr(left ? l10n::WheelLaneLeft : l10n::WheelLaneRight, {length(left ? lanes.Right() : lanes.Left()), unit});
+            }
+            return tr(l10n::WheelLeg, {number(leg.from), number(leg.to), detail});
+        });
         return true;
     }
     if (sector == fpselect::roadBakeSector) {
@@ -11903,20 +12008,7 @@ static bool RadialRoadValue(int sector, size_t fi, size_t pi, l10n::Line& value,
         value = l10n::Format(uniform ? l10n::WheelWidth : l10n::WheelVaries, face, {length(width), unit});
         return true;
     }
-    if (sector == fpselect::roadCentreSector) {
-        const auto preview = RoadSnapPreview(fi, pi, true);
-        value = l10n::Compose(face, [&](l10n::Sentence& tr) { return preview.Read(tr); });
-        return preview.ok;
-    }
-    if (!edgesnap::CanSnapStick(f, pi)) { *why = "Road edge needs a pad point or an open road end"; return false; }
-    auto roads = edgesnap::Roads(g_proj, fi);
-    std::erase_if(roads, [](const auto& s) { return g_map.mapHide.Has(s.area); });
-    const auto& q = f.pts[pi];
-    const auto hit = edgesnap::Nearest(roads, g_independent ? TargetHalf() : g_roadHalf, q.x, q.z, 30, g_independent);
-    if (!hit.ok) { *why = "No other visible road edge within 30 m"; return false; }
-    value = l10n::Format(hit.side > 0 ? l10n::WheelLeft : l10n::WheelRight, face,
-        {g_design.f[hit.feature].name, length(hit.d), unit, length(hit.y), unit});
-    return true;
+    return false;
 }
 static double PostVisibleY(uintptr_t site, uint64_t now, size_t idx, const stake::P& q) {
     return fpselect::VisibleHeight(q.y, g_postGround.At(site, now, idx, float(q.x), float(q.z), DtGround));
@@ -12065,6 +12157,10 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
                 ResetRadial();
             } else if (sector == fpselect::roadWidthSector) RoadWidthStep(rf, rp, steps);
             else if (sector == fpselect::legWidthSector) LegWidthStep(rf, rp, steps);
+            else if (sector == fpselect::leftLaneSector || sector == fpselect::rightLaneSector)
+                LaneWidthStep(rf, rp, steps, sector == fpselect::leftLaneSector);
+            else if (sector == fpselect::legGradeSector) LegGradeStep(rf, rp, steps);
+            else if (sector == fpselect::crossfallSector) CrossfallStep(rf, rp, steps);
             else EditKeys(false, nullptr, action);
         } else if (gesture == fpselect::Gesture::Pick || gesture == fpselect::Gesture::Step) {
             const int steps = gesture == fpselect::Gesture::Step ? g_fpHold.TakeSteps() : 1;
@@ -12137,9 +12233,30 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     const bool editable = g_fpHold.editsAllowed;
     const bool bendTarget=editable && target && RadialBendTarget(fi,pi);
     const bool roadPage = g_fpHold.page == fpselect::roadPage;
+    if (roadPage && editable && target && RadialRoadOffered(sector,fi,pi)) {   // what the scroll moves, under the wheel
+        if (sector == fpselect::leftLaneSector || sector == fpselect::rightLaneSector) {
+            ImVec2 last; bool drawn = false;
+            for (const auto& p : LaneEdge(RadialLeg(fi,pi), sector == fpselect::leftLaneSector)) {
+                ImVec2 pt;
+                const bool seen = v.Point(p.x, p.y, p.z, &pt);
+                if (seen && drawn) {
+                    wheel.dl->AddLine(last, pt, radial::ink, 8*wheel.k);
+                    wheel.dl->AddLine(last, pt, radial::gold, 4*wheel.k);
+                }
+                last = pt; drawn = seen;
+            }
+        } else if (sector == fpselect::legGradeSector) {
+            const auto leg = RadialLeg(fi,pi);
+            const auto& q = leg.road->pts[leg.to];
+            ImVec2 pt;
+            if (v.Point(q.x, q.y, q.z, &pt)) {
+                wheel.dl->AddCircle(pt, 12*wheel.k, radial::ink, 24, 6*wheel.k);
+                wheel.dl->AddCircle(pt, 12*wheel.k, radial::gold, 24, 2.5f*wheel.k);
+            }
+        }
+    }
     for (int i=0; i<fpselect::sectorCount; ++i) {
-        if (roadPage) wheel.Wedge(i,radial::roadLabels[i],i==sector,editable && target &&
-            (i!=fpselect::roadBakeSector || (!g_design.f[fi].pad && !CurrentToolAccess().RequestStakes())),0,false,false);
+        if (roadPage) wheel.Wedge(i,radial::roadLabels[i],i==sector,editable && target && RadialRoadOffered(i,fi,pi),0,false,false);
         else wheel.Wedge(i,radial::labels[i],i==sector,
             editable && ((i==1 || i==2) ? bendTarget : target || i==fpselect::placeSector));
     }
@@ -12155,38 +12272,18 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
             wheel.Hint("Road tools 2/2   Scroll in the centre for the main page");
             return;
         }
-        const auto& q = g_design.f[fi].pts[pi];
         l10n::Line value{}; const char* why = "Unavailable here";
         if (!RadialRoadValue(sector, fi, pi, value, &why)) {
             if (value.text.empty()) wheel.Hint("Road tools 2/2   Release to cancel", why);
             else wheel.Hint("Road tools 2/2   Release to cancel", value);
             return;
         }
-        const bool scroll = fpselect::Adjustable(sector, fpselect::roadPage);
-        if (!scroll && sector != fpselect::levelSector && sector != fpselect::roadBakeSector) {      // the destination, as for Move
-            roadtarget::Hit h; std::string none;
-            double tx = 0, tz = 0, ty = 0; bool have = false;
-            if ((sector == fpselect::roadCentreSector || sector == fpselect::roadSurfaceSector) &&
-                RoadTarget(fi, pi, sector == fpselect::roadCentreSector, &h, &none)) { tx = h.x; tz = h.z; ty = h.y; have = true; }
-            else if (sector == fpselect::curveRingSector) {
-                const auto hit = RadialRing(fi, pi);
-                if (hit.ring) { tx = hit.ring->p.x; tz = hit.ring->p.z; ty = hit.ring->p.y; have = true; }
-            }
-            else if (sector == fpselect::roadEdgeSector) {
-                auto roads = edgesnap::Roads(g_proj, fi);
-                std::erase_if(roads, [](const auto& s) { return g_map.mapHide.Has(s.area); });
-                const auto e = edgesnap::Nearest(roads, g_independent ? TargetHalf() : g_roadHalf, q.x, q.z, 30, g_independent);
-                if (e.ok) { tx = e.x; tz = e.z; ty = e.y; have = true; }
-            }
-            ImVec2 pt;
-            if (have && v.Point(tx, ty, tz, &pt)) {
-                wheel.dl->AddCircle(pt, 12*wheel.k, radial::ink, 24, 6*wheel.k);
-                wheel.dl->AddCircle(pt, 12*wheel.k, radial::gold, 24, 2.5f*wheel.k);
-            }
-        }
-        wheel.Hint(scroll ? "Road tools 2/2   Scroll up to widen, down to narrow" :
+        wheel.Hint(sector == fpselect::roadWidthSector ? "Road tools 2/2   Scroll to resize   Replaces leg and lane widths" :
+                   sector == fpselect::legGradeSector ? "Road tools 2/2   Scroll to raise or lower the ringed point" :
+                   sector == fpselect::crossfallSector ? "Road tools 2/2   Scroll up to fall right, down to fall left" :
                    sector == fpselect::levelSector ? "Road tools 2/2   Release to level" :
-                   sector == fpselect::roadBakeSector ? "Road tools 2/2   Release to preview a bake" : "Road tools 2/2   Release to snap", value);
+                   sector == fpselect::roadBakeSector ? "Road tools 2/2   Release to preview a bake" :
+                   "Road tools 2/2   Scroll up to widen, down to narrow", value);
         return;
     }
     if (g_fpHold.scrolled && !fpselect::Adjustable(sector)) {

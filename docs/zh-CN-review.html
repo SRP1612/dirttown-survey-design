@@ -684,12 +684,9 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="WheelBank"><td><a href="#WheelBank">WheelBank</a></td><td>超高  {0}°{1}</td><td lang="en">Bank  {0}°{1}</td></tr>
 <tr id="WheelLegPoint"><td><a href="#WheelLegPoint">WheelLegPoint</a></td><td>至点 {0} 的路段  宽 {1} {2}</td><td lang="en">Leg to point {0}  width {1} {2}</td></tr>
 <tr id="WheelLegStake"><td><a href="#WheelLegStake">WheelLegStake</a></td><td>至标桩 {0} 的路段  宽 {1} {2}</td><td lang="en">Leg to stick {0}  width {1} {2}</td></tr>
-<tr id="WheelRing"><td><a href="#WheelRing">WheelRing</a></td><td>圆环 {0}{1}：距离 {2} {3}，标高 {4} {5}</td><td lang="en">Ring {0}{1}: {2} {3} away, height {4} {5}</td></tr>
 <tr id="WheelLevel"><td><a href="#WheelLevel">WheelLevel</a></td><td>将 {0}（{1} 个点）调至标高 {2} {3}</td><td lang="en">Level {0} ({1} points) to {2} {3}</td></tr>
 <tr id="WheelWidth"><td><a href="#WheelWidth">WheelWidth</a></td><td>整条道路宽度  {0} {1}</td><td lang="en">Whole road width  {0} {1}</td></tr>
 <tr id="WheelVaries"><td><a href="#WheelVaries">WheelVaries</a></td><td>整条道路宽度不一（从 {0} {1} 开始）</td><td lang="en">Whole road width  varies (from {0} {1})</td></tr>
-<tr id="WheelLeft"><td><a href="#WheelLeft">WheelLeft</a></td><td>{0} 左边缘：距离 {1} {2}，标高 {3} {4}</td><td lang="en">{0} left edge: {1} {2} away, height {3} {4}</td></tr>
-<tr id="WheelRight"><td><a href="#WheelRight">WheelRight</a></td><td>{0} 右边缘：距离 {1} {2}，标高 {3} {4}</td><td lang="en">{0} right edge: {1} {2} away, height {3} {4}</td></tr>
 <tr id="WheelCentre"><td><a href="#WheelCentre">WheelCentre</a></td><td>{0} 中心线：距离 {1} {2}，标高 {3} {4}</td><td lang="en">{0} centre: {1} {2} away, height {3} {4}</td></tr>
 <tr id="WheelSurface"><td><a href="#WheelSurface">WheelSurface</a></td><td>{0} 路面：标高 {1} {2}（{3}）{4}</td><td lang="en">{0} surface: {1} {2} ({3}){4}</td></tr>
 <tr id="WheelOverlap"><td><a href="#WheelOverlap">WheelOverlap</a></td><td>  - 此处道路重叠，以这条道路为准</td><td lang="en">  - roads overlap here: this one owns the spot</td></tr>
@@ -699,6 +696,11 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="WheelCentreTip"><td><a href="#WheelCentreTip">WheelCentreTip</a></td><td>将所选点移到最近的可见道路中心线上，并采用该处的标高。</td><td lang="en">Move the selected point onto the nearest visible road&#x27;s centreline, at its height there.</td></tr>
 <tr id="WheelBake"><td><a href="#WheelBake">WheelBake</a></td><td>预览 {0} 的烘焙</td><td lang="en">Preview a bake of {0}</td></tr>
 <tr id="WheelBankPct"><td><a href="#WheelBankPct">WheelBankPct</a></td><td>超高  {0}%{1}</td><td lang="en">Bank  {0}%{1}</td></tr>
+<tr id="WheelLeg"><td><a href="#WheelLeg">WheelLeg</a></td><td>路段 {0} 至 {1}  {2}</td><td lang="en">Leg {0} to {1}  {2}</td></tr>
+<tr id="WheelGrade"><td><a href="#WheelGrade">WheelGrade</a></td><td>坡度 {0}%</td><td lang="en">grade {0}%</td></tr>
+<tr id="WheelLaneLeft"><td><a href="#WheelLaneLeft">WheelLaneLeft</a></td><td>左侧车道 {0} {1}</td><td lang="en">left lane {0} {1}</td></tr>
+<tr id="WheelLaneRight"><td><a href="#WheelLaneRight">WheelLaneRight</a></td><td>右侧车道 {0} {1}</td><td lang="en">right lane {0} {1}</td></tr>
+<tr id="WheelFallNoRoom"><td><a href="#WheelFallNoRoom">WheelFallNoRoom</a></td><td>{0}（弯道之间空间不足）</td><td lang="en">{0} (no room between bends)</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-Foot">地图操作提示 · Map prompts</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="FootType"><td><a href="#FootType">FootType</a></td><td>{0}：{1}  -  用小键盘 0-9 和 . 输入，Num+ 负号，Num- 删除，Enter 设置，Ctrl+D 或 Num* 取消</td><td lang="en">{0}: {1}  -  Numpad 0-9 . to type, Num+ negative, Num- delete, Enter set, Ctrl+D or Num* cancel</td></tr>
@@ -1235,15 +1237,14 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiWheelDelete"><td><a href="#UiWheelDelete">UiWheelDelete</a></td><td>松开删除 {0}</td><td lang="en">Release to delete {0}</td></tr>
 <tr id="UiWheelSelect"><td><a href="#UiWheelSelect">UiWheelSelect</a></td><td>松开选择 {0}   Esc 取消   在此滚动打开道路工具</td><td lang="en">Release to select {0}   Esc cancels   Scroll here for Road tools</td></tr>
 <tr id="UiWheelLegWidthNeedsARoadPoint"><td><a href="#UiWheelLegWidthNeedsARoadPoint">UiWheelLegWidthNeedsARoadPoint</a></td><td>路段宽度需要道路点</td><td lang="en">Leg width needs a road point</td></tr>
-<tr id="UiWheelNoOtherVisibleRoadUnderThis"><td><a href="#UiWheelNoOtherVisibleRoadUnderThis">UiWheelNoOtherVisibleRoadUnderThis</a></td><td>此点下方没有其他可见道路</td><td lang="en">No other visible road under this point</td></tr>
-<tr id="UiWheelNoCurveRingOnAnotherVisible"><td><a href="#UiWheelNoCurveRingOnAnotherVisible">UiWheelNoCurveRingOnAnotherVisible</a></td><td>30 m 内其他可见道路上没有曲线环</td><td lang="en">No curve ring on another visible road within 30 m</td></tr>
 <tr id="UiWheelRoadWidthNeedsARoadPoint"><td><a href="#UiWheelRoadWidthNeedsARoadPoint">UiWheelRoadWidthNeedsARoadPoint</a></td><td>道路宽度需要道路点</td><td lang="en">Road width needs a road point</td></tr>
-<tr id="UiWheelRoadEdgeNeedsAPadPoint"><td><a href="#UiWheelRoadEdgeNeedsAPadPoint">UiWheelRoadEdgeNeedsAPadPoint</a></td><td>捕捉道路边缘需要场坪点或开放道路端点</td><td lang="en">Road edge needs a pad point or an open road end</td></tr>
-<tr id="UiWheelNoOtherVisibleRoadEdgeWithin"><td><a href="#UiWheelNoOtherVisibleRoadEdgeWithin">UiWheelNoOtherVisibleRoadEdgeWithin</a></td><td>30 m 内没有其他可见道路边缘</td><td lang="en">No other visible road edge within 30 m</td></tr>
 <tr id="UiWheelSelectAPointFirst"><td><a href="#UiWheelSelectAPointFirst">UiWheelSelectAPointFirst</a></td><td>请先选择一个点</td><td lang="en">select a point first</td></tr>
 <tr id="UiWheelTheNearestRoadIsHiddenOn"><td><a href="#UiWheelTheNearestRoadIsHiddenOn">UiWheelTheNearestRoadIsHiddenOn</a></td><td>最近的道路已在地图上隐藏</td><td lang="en">the nearest road is hidden on the map</td></tr>
 <tr id="UiWheelTheRoadUnderThisPointIs"><td><a href="#UiWheelTheRoadUnderThisPointIs">UiWheelTheRoadUnderThisPointIs</a></td><td>此点下方的道路已在地图上隐藏</td><td lang="en">the road under this point is hidden on the map</td></tr>
 <tr id="UiWheelNoOtherRoadUnderThisPoint"><td><a href="#UiWheelNoOtherRoadUnderThisPoint">UiWheelNoOtherRoadUnderThisPoint</a></td><td>此点下方没有其他道路（仅计路宽范围，不含边坡）</td><td lang="en">no other road under this point (inside its width, not its side slopes)</td></tr>
+<tr id="UiWheelLegNeedsRoadPoint"><td><a href="#UiWheelLegNeedsRoadPoint">UiWheelLegNeedsRoadPoint</a></td><td>对准道路点以更改此路段</td><td lang="en">Aim at a road point to change this leg</td></tr>
+<tr id="UiWheelGradeNeedsOpenRoad"><td><a href="#UiWheelGradeNeedsOpenRoad">UiWheelGradeNeedsOpenRoad</a></td><td>路段坡度需要开放道路</td><td lang="en">Leg grade needs an open road</td></tr>
+<tr id="UiWheelCrossfallProjectOnly"><td><a href="#UiWheelCrossfallProjectOnly">UiWheelCrossfallProjectOnly</a></td><td>横坡仅适用于 S&amp;D 道路</td><td lang="en">Crossfall is for S&amp;D roads</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-UiRadial">轮盘 · Radial menus</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="UiRadialHeight"><td><a href="#UiRadialHeight">UiRadialHeight</a></td><td>标高</td><td lang="en">Height</td></tr>
@@ -1266,7 +1267,6 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiRadialRoadTools22ReleaseTo"><td><a href="#UiRadialRoadTools22ReleaseTo">UiRadialRoadTools22ReleaseTo</a></td><td>道路工具 2/2   松开取消</td><td lang="en">Road tools 2/2   Release to cancel</td></tr>
 <tr id="UiRadialRoadTools22ScrollUp"><td><a href="#UiRadialRoadTools22ScrollUp">UiRadialRoadTools22ScrollUp</a></td><td>道路工具 2/2   向上滚动加宽，向下滚动收窄</td><td lang="en">Road tools 2/2   Scroll up to widen, down to narrow</td></tr>
 <tr id="UiRadialRoadTools22ReleaseToMore"><td><a href="#UiRadialRoadTools22ReleaseToMore">UiRadialRoadTools22ReleaseToMore</a></td><td>道路工具 2/2   松开设为等高</td><td lang="en">Road tools 2/2   Release to level</td></tr>
-<tr id="UiRadialRoadTools22ReleaseToMoreMore"><td><a href="#UiRadialRoadTools22ReleaseToMoreMore">UiRadialRoadTools22ReleaseToMoreMore</a></td><td>道路工具 2/2   松开捕捉</td><td lang="en">Road tools 2/2   Release to snap</td></tr>
 <tr id="UiRadialReleaseToClose"><td><a href="#UiRadialReleaseToClose">UiRadialReleaseToClose</a></td><td>松开关闭</td><td lang="en">Release to close</td></tr>
 <tr id="UiRadialReleaseToChooseAnElement"><td><a href="#UiRadialReleaseToChooseAnElement">UiRadialReleaseToChooseAnElement</a></td><td>松开选择要素</td><td lang="en">Release to choose an element</td></tr>
 <tr id="UiRadialReleaseToChooseAColour"><td><a href="#UiRadialReleaseToChooseAColour">UiRadialReleaseToChooseAColour</a></td><td>松开选择颜色</td><td lang="en">Release to choose a colour</td></tr>
@@ -1280,6 +1280,13 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiRadialReleaseToPreviewBake"><td><a href="#UiRadialReleaseToPreviewBake">UiRadialReleaseToPreviewBake</a></td><td>道路工具 2/2   松开预览烘焙</td><td lang="en">Road tools 2/2   Release to preview a bake</td></tr>
 <tr id="UiRadialAimAtRoadToBake"><td><a href="#UiRadialAimAtRoadToBake">UiRadialAimAtRoadToBake</a></td><td>请对准要烘焙的道路点</td><td lang="en">Aim at a road point to bake</td></tr>
 <tr id="UiRadialGuestsBakeFromPads"><td><a href="#UiRadialGuestsBakeFromPads">UiRadialGuestsBakeFromPads</a></td><td>访客请在地图的“烘焙”菜单中操作</td><td lang="en">Guests bake from Bake on the map</td></tr>
+<tr id="UiRadialLegGrade"><td><a href="#UiRadialLegGrade">UiRadialLegGrade</a></td><td>路段坡度</td><td lang="en">Leg grade</td></tr>
+<tr id="UiRadialRightLane"><td><a href="#UiRadialRightLane">UiRadialRightLane</a></td><td>右侧车道</td><td lang="en">Right lane</td></tr>
+<tr id="UiRadialLeftLane"><td><a href="#UiRadialLeftLane">UiRadialLeftLane</a></td><td>左侧车道</td><td lang="en">Left lane</td></tr>
+<tr id="UiRadialCrossfall"><td><a href="#UiRadialCrossfall">UiRadialCrossfall</a></td><td>横坡</td><td lang="en">Cross fall</td></tr>
+<tr id="UiRadialScrollRoadWidth"><td><a href="#UiRadialScrollRoadWidth">UiRadialScrollRoadWidth</a></td><td>道路工具 2/2   滚动调整宽度，将覆盖路段和车道宽度</td><td lang="en">Road tools 2/2   Scroll to resize   Replaces leg and lane widths</td></tr>
+<tr id="UiRadialScrollLegGrade"><td><a href="#UiRadialScrollLegGrade">UiRadialScrollLegGrade</a></td><td>道路工具 2/2   滚动升高或降低圈出的点</td><td lang="en">Road tools 2/2   Scroll to raise or lower the ringed point</td></tr>
+<tr id="UiRadialScrollCrossfall"><td><a href="#UiRadialScrollCrossfall">UiRadialScrollCrossfall</a></td><td>道路工具 2/2   向上滚动向右下降，向下滚动向左下降</td><td lang="en">Road tools 2/2   Scroll up to fall right, down to fall left</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-UiKeys">快捷键 · Keys</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="UiKeysSurveySlip"><td><a href="#UiKeysSurveySlip">UiKeysSurveySlip</a></td><td>测量单</td><td lang="en">survey slip</td></tr>

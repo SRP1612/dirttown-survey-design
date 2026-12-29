@@ -1383,7 +1383,6 @@ UiRadialReleaseToCancel = { source = "Release to cancel", text = "松开取消" 
 UiRadialRoadTools22ReleaseTo = { source = "Road tools 2/2   Release to cancel", text = "道路工具 2/2   松开取消" }
 UiRadialRoadTools22ScrollUp = { source = "Road tools 2/2   Scroll up to widen, down to narrow", text = "道路工具 2/2   向上滚动加宽，向下滚动收窄" }
 UiRadialRoadTools22ReleaseToMore = { source = "Road tools 2/2   Release to level", text = "道路工具 2/2   松开设为等高" }
-UiRadialRoadTools22ReleaseToMoreMore = { source = "Road tools 2/2   Release to snap", text = "道路工具 2/2   松开捕捉" }
 UiRadialReleaseToClose = { source = "Release to close", text = "松开关闭" }
 UiRadialReleaseToChooseAnElement = { source = "Release to choose an element", text = "松开选择要素" }
 UiRadialReleaseToChooseAColour = { source = "Release to choose a colour", text = "松开选择颜色" }
@@ -1967,12 +1966,9 @@ WheelRadius = { source = "Radius  {0} {1}", text = "半径  {0} {1}" }
 WheelBank = { source = "Bank  {0}°{1}", text = "超高  {0}°{1}" }
 WheelLegPoint = { source = "Leg to point {0}  width {1} {2}", text = "至点 {0} 的路段  宽 {1} {2}" }
 WheelLegStake = { source = "Leg to stick {0}  width {1} {2}", text = "至标桩 {0} 的路段  宽 {1} {2}" }
-WheelRing = { source = "Ring {0}{1}: {2} {3} away, height {4} {5}", text = "圆环 {0}{1}：距离 {2} {3}，标高 {4} {5}" }
 WheelLevel = { source = "Level {0} ({1} points) to {2} {3}", text = "将 {0}（{1} 个点）调至标高 {2} {3}" }
 WheelWidth = { source = "Whole road width  {0} {1}", text = "整条道路宽度  {0} {1}" }
 WheelVaries = { source = "Whole road width  varies (from {0} {1})", text = "整条道路宽度不一（从 {0} {1} 开始）" }
-WheelLeft = { source = "{0} left edge: {1} {2} away, height {3} {4}", text = "{0} 左边缘：距离 {1} {2}，标高 {3} {4}" }
-WheelRight = { source = "{0} right edge: {1} {2} away, height {3} {4}", text = "{0} 右边缘：距离 {1} {2}，标高 {3} {4}" }
 WheelCentre = { source = "{0} centre: {1} {2} away, height {3} {4}", text = "{0} 中心线：距离 {1} {2}，标高 {3} {4}" }
 WheelSurface = { source = "{0} surface: {1} {2} ({3}){4}", text = "{0} 路面：标高 {1} {2}（{3}）{4}" }
 WheelOverlap = { source = "  - roads overlap here: this one owns the spot", text = "  - 此处道路重叠，以这条道路为准" }
@@ -1981,11 +1977,7 @@ WheelNoCentre = { source = "no other road centre within {0}", text = "{0} 内没
 WheelSurfaceTip = { source = "Keep the selected point's position and take the height of the visible road under it, banks and curves included.", text = "保持所选点的位置，采用下方可见道路的标高，计入超高和曲线。" }
 WheelCentreTip = { source = "Move the selected point onto the nearest visible road's centreline, at its height there.", text = "将所选点移到最近的可见道路中心线上，并采用该处的标高。" }
 UiWheelLegWidthNeedsARoadPoint = { source = "Leg width needs a road point", text = "路段宽度需要道路点" }
-UiWheelNoOtherVisibleRoadUnderThis = { source = "No other visible road under this point", text = "此点下方没有其他可见道路" }
-UiWheelNoCurveRingOnAnotherVisible = { source = "No curve ring on another visible road within 30 m", text = "30 m 内其他可见道路上没有曲线环" }
 UiWheelRoadWidthNeedsARoadPoint = { source = "Road width needs a road point", text = "道路宽度需要道路点" }
-UiWheelRoadEdgeNeedsAPadPoint = { source = "Road edge needs a pad point or an open road end", text = "捕捉道路边缘需要场坪点或开放道路端点" }
-UiWheelNoOtherVisibleRoadEdgeWithin = { source = "No other visible road edge within 30 m", text = "30 m 内没有其他可见道路边缘" }
 UiWheelSelectAPointFirst = { source = "select a point first", text = "请先选择一个点" }
 UiWheelTheNearestRoadIsHiddenOn = { source = "the nearest road is hidden on the map", text = "最近的道路已在地图上隐藏" }
 UiWheelTheRoadUnderThisPointIs = { source = "the road under this point is hidden on the map", text = "此点下方的道路已在地图上隐藏" }
@@ -3166,3 +3158,18 @@ UiGradeReason4 = { source = "S&D guidance only: this version of the vehicle is n
 UiGradeReason5 = { source = "S&D guidance only: an attachment is mounted or unconfirmed. Move the tool manually.", text = "S&D 仅提供引导。已安装附件或无法确认附件状态。请手动操作机具。" }
 UiGradeReason6 = { source = "S&D guidance only: blade linkage differs from the reviewed vehicle. Move the tool manually.", text = "S&D 仅提供引导。铲刀连杆与已审核车辆不符。请手动操作机具。" }
 UiGradeReason7 = { source = "S&D guidance only: edge width differs from the reviewed vehicle. Move the tool manually.", text = "S&D 仅提供引导。刃口宽度与已审核车辆不符。请手动操作机具。" }
+UiRadialLegGrade = { source = "Leg grade", text = "路段坡度" }
+UiRadialRightLane = { source = "Right lane", text = "右侧车道" }
+UiRadialLeftLane = { source = "Left lane", text = "左侧车道" }
+UiRadialCrossfall = { source = "Cross fall", text = "横坡" }
+UiRadialScrollRoadWidth = { source = "Road tools 2/2   Scroll to resize   Replaces leg and lane widths", text = "道路工具 2/2   滚动调整宽度，将覆盖路段和车道宽度" }
+UiRadialScrollLegGrade = { source = "Road tools 2/2   Scroll to raise or lower the ringed point", text = "道路工具 2/2   滚动升高或降低圈出的点" }
+UiRadialScrollCrossfall = { source = "Road tools 2/2   Scroll up to fall right, down to fall left", text = "道路工具 2/2   向上滚动向右下降，向下滚动向左下降" }
+UiWheelLegNeedsRoadPoint = { source = "Aim at a road point to change this leg", text = "对准道路点以更改此路段" }
+UiWheelGradeNeedsOpenRoad = { source = "Leg grade needs an open road", text = "路段坡度需要开放道路" }
+UiWheelCrossfallProjectOnly = { source = "Crossfall is for S&D roads", text = "横坡仅适用于 S&D 道路" }
+WheelLeg = { source = "Leg {0} to {1}  {2}", text = "路段 {0} 至 {1}  {2}" }
+WheelGrade = { source = "grade {0}%", text = "坡度 {0}%" }
+WheelLaneLeft = { source = "left lane {0} {1}", text = "左侧车道 {0} {1}" }
+WheelLaneRight = { source = "right lane {0} {1}", text = "右侧车道 {0} {1}" }
+WheelFallNoRoom = { source = "{0} (no room between bends)", text = "{0}（弯道之间空间不足）" }

@@ -1354,7 +1354,6 @@ inline constexpr Message UiRadialReleaseToCancel{{"Release to cancel", "\346\235
 inline constexpr Message UiRadialRoadTools22ReleaseTo{{"Road tools 2/2   Release to cancel", "\351\201\223\350\267\257\345\267\245\345\205\267 2/2   \346\235\276\345\274\200\345\217\226\346\266\210"}};
 inline constexpr Message UiRadialRoadTools22ScrollUp{{"Road tools 2/2   Scroll up to widen, down to narrow", "\351\201\223\350\267\257\345\267\245\345\205\267 2/2   \345\220\221\344\270\212\346\273\232\345\212\250\345\212\240\345\256\275\357\274\214\345\220\221\344\270\213\346\273\232\345\212\250\346\224\266\347\252\204"}};
 inline constexpr Message UiRadialRoadTools22ReleaseToMore{{"Road tools 2/2   Release to level", "\351\201\223\350\267\257\345\267\245\345\205\267 2/2   \346\235\276\345\274\200\350\256\276\344\270\272\347\255\211\351\253\230"}};
-inline constexpr Message UiRadialRoadTools22ReleaseToMoreMore{{"Road tools 2/2   Release to snap", "\351\201\223\350\267\257\345\267\245\345\205\267 2/2   \346\235\276\345\274\200\346\215\225\346\215\211"}};
 inline constexpr Message UiRadialReleaseToClose{{"Release to close", "\346\235\276\345\274\200\345\205\263\351\227\255"}};
 inline constexpr Message UiRadialReleaseToChooseAnElement{{"Release to choose an element", "\346\235\276\345\274\200\351\200\211\346\213\251\350\246\201\347\264\240"}};
 inline constexpr Message UiRadialReleaseToChooseAColour{{"Release to choose a colour", "\346\235\276\345\274\200\351\200\211\346\213\251\351\242\234\350\211\262"}};
@@ -1938,12 +1937,9 @@ inline constexpr Message WheelRadius{{"Radius  {0} {1}", "\345\215\212\345\276\2
 inline constexpr Message WheelBank{{"Bank  {0}\302\260{1}", "\350\266\205\351\253\230  {0}\302\260{1}"}};
 inline constexpr Message WheelLegPoint{{"Leg to point {0}  width {1} {2}", "\350\207\263\347\202\271 {0} \347\232\204\350\267\257\346\256\265  \345\256\275 {1} {2}"}};
 inline constexpr Message WheelLegStake{{"Leg to stick {0}  width {1} {2}", "\350\207\263\346\240\207\346\241\251 {0} \347\232\204\350\267\257\346\256\265  \345\256\275 {1} {2}"}};
-inline constexpr Message WheelRing{{"Ring {0}{1}: {2} {3} away, height {4} {5}", "\345\234\206\347\216\257 {0}{1}\357\274\232\350\267\235\347\246\273 {2} {3}\357\274\214\346\240\207\351\253\230 {4} {5}"}};
 inline constexpr Message WheelLevel{{"Level {0} ({1} points) to {2} {3}", "\345\260\206 {0}\357\274\210{1} \344\270\252\347\202\271\357\274\211\350\260\203\350\207\263\346\240\207\351\253\230 {2} {3}"}};
 inline constexpr Message WheelWidth{{"Whole road width  {0} {1}", "\346\225\264\346\235\241\351\201\223\350\267\257\345\256\275\345\272\246  {0} {1}"}};
 inline constexpr Message WheelVaries{{"Whole road width  varies (from {0} {1})", "\346\225\264\346\235\241\351\201\223\350\267\257\345\256\275\345\272\246\344\270\215\344\270\200\357\274\210\344\273\216 {0} {1} \345\274\200\345\247\213\357\274\211"}};
-inline constexpr Message WheelLeft{{"{0} left edge: {1} {2} away, height {3} {4}", "{0} \345\267\246\350\276\271\347\274\230\357\274\232\350\267\235\347\246\273 {1} {2}\357\274\214\346\240\207\351\253\230 {3} {4}"}};
-inline constexpr Message WheelRight{{"{0} right edge: {1} {2} away, height {3} {4}", "{0} \345\217\263\350\276\271\347\274\230\357\274\232\350\267\235\347\246\273 {1} {2}\357\274\214\346\240\207\351\253\230 {3} {4}"}};
 inline constexpr Message WheelCentre{{"{0} centre: {1} {2} away, height {3} {4}", "{0} \344\270\255\345\277\203\347\272\277\357\274\232\350\267\235\347\246\273 {1} {2}\357\274\214\346\240\207\351\253\230 {3} {4}"}};
 inline constexpr Message WheelSurface{{"{0} surface: {1} {2} ({3}){4}", "{0} \350\267\257\351\235\242\357\274\232\346\240\207\351\253\230 {1} {2}\357\274\210{3}\357\274\211{4}"}};
 inline constexpr Message WheelOverlap{{"  - roads overlap here: this one owns the spot", "  - \346\255\244\345\244\204\351\201\223\350\267\257\351\207\215\345\217\240\357\274\214\344\273\245\350\277\231\346\235\241\351\201\223\350\267\257\344\270\272\345\207\206"}};
@@ -1952,11 +1948,7 @@ inline constexpr Message WheelNoCentre{{"no other road centre within {0}", "{0} 
 inline constexpr Message WheelSurfaceTip{{"Keep the selected point's position and take the height of the visible road under it, banks and curves included.", "\344\277\235\346\214\201\346\211\200\351\200\211\347\202\271\347\232\204\344\275\215\347\275\256\357\274\214\351\207\207\347\224\250\344\270\213\346\226\271\345\217\257\350\247\201\351\201\223\350\267\257\347\232\204\346\240\207\351\253\230\357\274\214\350\256\241\345\205\245\350\266\205\351\253\230\345\222\214\346\233\262\347\272\277\343\200\202"}};
 inline constexpr Message WheelCentreTip{{"Move the selected point onto the nearest visible road's centreline, at its height there.", "\345\260\206\346\211\200\351\200\211\347\202\271\347\247\273\345\210\260\346\234\200\350\277\221\347\232\204\345\217\257\350\247\201\351\201\223\350\267\257\344\270\255\345\277\203\347\272\277\344\270\212\357\274\214\345\271\266\351\207\207\347\224\250\350\257\245\345\244\204\347\232\204\346\240\207\351\253\230\343\200\202"}};
 inline constexpr Message UiWheelLegWidthNeedsARoadPoint{{"Leg width needs a road point", "\350\267\257\346\256\265\345\256\275\345\272\246\351\234\200\350\246\201\351\201\223\350\267\257\347\202\271"}};
-inline constexpr Message UiWheelNoOtherVisibleRoadUnderThis{{"No other visible road under this point", "\346\255\244\347\202\271\344\270\213\346\226\271\346\262\241\346\234\211\345\205\266\344\273\226\345\217\257\350\247\201\351\201\223\350\267\257"}};
-inline constexpr Message UiWheelNoCurveRingOnAnotherVisible{{"No curve ring on another visible road within 30 m", "30 m \345\206\205\345\205\266\344\273\226\345\217\257\350\247\201\351\201\223\350\267\257\344\270\212\346\262\241\346\234\211\346\233\262\347\272\277\347\216\257"}};
 inline constexpr Message UiWheelRoadWidthNeedsARoadPoint{{"Road width needs a road point", "\351\201\223\350\267\257\345\256\275\345\272\246\351\234\200\350\246\201\351\201\223\350\267\257\347\202\271"}};
-inline constexpr Message UiWheelRoadEdgeNeedsAPadPoint{{"Road edge needs a pad point or an open road end", "\346\215\225\346\215\211\351\201\223\350\267\257\350\276\271\347\274\230\351\234\200\350\246\201\345\234\272\345\235\252\347\202\271\346\210\226\345\274\200\346\224\276\351\201\223\350\267\257\347\253\257\347\202\271"}};
-inline constexpr Message UiWheelNoOtherVisibleRoadEdgeWithin{{"No other visible road edge within 30 m", "30 m \345\206\205\346\262\241\346\234\211\345\205\266\344\273\226\345\217\257\350\247\201\351\201\223\350\267\257\350\276\271\347\274\230"}};
 inline constexpr Message UiWheelSelectAPointFirst{{"select a point first", "\350\257\267\345\205\210\351\200\211\346\213\251\344\270\200\344\270\252\347\202\271"}};
 inline constexpr Message UiWheelTheNearestRoadIsHiddenOn{{"the nearest road is hidden on the map", "\346\234\200\350\277\221\347\232\204\351\201\223\350\267\257\345\267\262\345\234\250\345\234\260\345\233\276\344\270\212\351\232\220\350\227\217"}};
 inline constexpr Message UiWheelTheRoadUnderThisPointIs{{"the road under this point is hidden on the map", "\346\255\244\347\202\271\344\270\213\346\226\271\347\232\204\351\201\223\350\267\257\345\267\262\345\234\250\345\234\260\345\233\276\344\270\212\351\232\220\350\227\217"}};
@@ -3135,6 +3127,21 @@ inline constexpr Message UiGradeReason4{{"S&D guidance only: this version of the
 inline constexpr Message UiGradeReason5{{"S&D guidance only: an attachment is mounted or unconfirmed. Move the tool manually.", "S&D \344\273\205\346\217\220\344\276\233\345\274\225\345\257\274\343\200\202\345\267\262\345\256\211\350\243\205\351\231\204\344\273\266\346\210\226\346\227\240\346\263\225\347\241\256\350\256\244\351\231\204\344\273\266\347\212\266\346\200\201\343\200\202\350\257\267\346\211\213\345\212\250\346\223\215\344\275\234\346\234\272\345\205\267\343\200\202"}};
 inline constexpr Message UiGradeReason6{{"S&D guidance only: blade linkage differs from the reviewed vehicle. Move the tool manually.", "S&D \344\273\205\346\217\220\344\276\233\345\274\225\345\257\274\343\200\202\351\223\262\345\210\200\350\277\236\346\235\206\344\270\216\345\267\262\345\256\241\346\240\270\350\275\246\350\276\206\344\270\215\347\254\246\343\200\202\350\257\267\346\211\213\345\212\250\346\223\215\344\275\234\346\234\272\345\205\267\343\200\202"}};
 inline constexpr Message UiGradeReason7{{"S&D guidance only: edge width differs from the reviewed vehicle. Move the tool manually.", "S&D \344\273\205\346\217\220\344\276\233\345\274\225\345\257\274\343\200\202\345\210\203\345\217\243\345\256\275\345\272\246\344\270\216\345\267\262\345\256\241\346\240\270\350\275\246\350\276\206\344\270\215\347\254\246\343\200\202\350\257\267\346\211\213\345\212\250\346\223\215\344\275\234\346\234\272\345\205\267\343\200\202"}};
+inline constexpr Message UiRadialLegGrade{{"Leg grade", "\350\267\257\346\256\265\345\235\241\345\272\246"}};
+inline constexpr Message UiRadialRightLane{{"Right lane", "\345\217\263\344\276\247\350\275\246\351\201\223"}};
+inline constexpr Message UiRadialLeftLane{{"Left lane", "\345\267\246\344\276\247\350\275\246\351\201\223"}};
+inline constexpr Message UiRadialCrossfall{{"Cross fall", "\346\250\252\345\235\241"}};
+inline constexpr Message UiRadialScrollRoadWidth{{"Road tools 2/2   Scroll to resize   Replaces leg and lane widths", "\351\201\223\350\267\257\345\267\245\345\205\267 2/2   \346\273\232\345\212\250\350\260\203\346\225\264\345\256\275\345\272\246\357\274\214\345\260\206\350\246\206\347\233\226\350\267\257\346\256\265\345\222\214\350\275\246\351\201\223\345\256\275\345\272\246"}};
+inline constexpr Message UiRadialScrollLegGrade{{"Road tools 2/2   Scroll to raise or lower the ringed point", "\351\201\223\350\267\257\345\267\245\345\205\267 2/2   \346\273\232\345\212\250\345\215\207\351\253\230\346\210\226\351\231\215\344\275\216\345\234\210\345\207\272\347\232\204\347\202\271"}};
+inline constexpr Message UiRadialScrollCrossfall{{"Road tools 2/2   Scroll up to fall right, down to fall left", "\351\201\223\350\267\257\345\267\245\345\205\267 2/2   \345\220\221\344\270\212\346\273\232\345\212\250\345\220\221\345\217\263\344\270\213\351\231\215\357\274\214\345\220\221\344\270\213\346\273\232\345\212\250\345\220\221\345\267\246\344\270\213\351\231\215"}};
+inline constexpr Message UiWheelLegNeedsRoadPoint{{"Aim at a road point to change this leg", "\345\257\271\345\207\206\351\201\223\350\267\257\347\202\271\344\273\245\346\233\264\346\224\271\346\255\244\350\267\257\346\256\265"}};
+inline constexpr Message UiWheelGradeNeedsOpenRoad{{"Leg grade needs an open road", "\350\267\257\346\256\265\345\235\241\345\272\246\351\234\200\350\246\201\345\274\200\346\224\276\351\201\223\350\267\257"}};
+inline constexpr Message UiWheelCrossfallProjectOnly{{"Crossfall is for S&D roads", "\346\250\252\345\235\241\344\273\205\351\200\202\347\224\250\344\272\216 S&D \351\201\223\350\267\257"}};
+inline constexpr Message WheelLeg{{"Leg {0} to {1}  {2}", "\350\267\257\346\256\265 {0} \350\207\263 {1}  {2}"}};
+inline constexpr Message WheelGrade{{"grade {0}%", "\345\235\241\345\272\246 {0}%"}};
+inline constexpr Message WheelLaneLeft{{"left lane {0} {1}", "\345\267\246\344\276\247\350\275\246\351\201\223 {0} {1}"}};
+inline constexpr Message WheelLaneRight{{"right lane {0} {1}", "\345\217\263\344\276\247\350\275\246\351\201\223 {0} {1}"}};
+inline constexpr Message WheelFallNoRoom{{"{0} (no room between bends)", "{0}\357\274\210\345\274\257\351\201\223\344\271\213\351\227\264\347\251\272\351\227\264\344\270\215\350\266\263\357\274\211"}};
 inline constexpr Message captions[] = {
     UiHelpAuto,
     UiHelpFixedLength,
@@ -3183,6 +3190,7 @@ inline constexpr Message captions[] = {
     UiWheelAimAtAGameStakeFirst,
     UiRadialAimAtAGameStakeOr,
     UiRadialAimAtRoadToBake,
+    UiWheelLegNeedsRoadPoint,
     UiWheelAimAtAnSDPoint,
     UiRadialAimAtAnSDPoint,
     UiOwnersAll,
@@ -3407,7 +3415,9 @@ inline constexpr Message captions[] = {
     UiOwnersCouldNotSaveRules,
     UiMapCreateSDPad,
     UiMapCreateASeparateSDRoad,
+    UiRadialCrossfall,
     UiProfileSection,
+    UiWheelCrossfallProjectOnly,
     UiNoticeSlopeDegrees,
     UiNoticeSlopePercent,
     UiRejectCrownPct,
@@ -3700,8 +3710,11 @@ inline constexpr Message captions[] = {
     UiInspectorLastF8,
     UiRejectLeaveAtLeastTwoSticksOn,
     UiNoticeAddPointLeaveMachine,
+    UiRadialLeftLane,
     UiMapLeftClickOnOpenGroundTo,
     UiFallStrip,
+    UiRadialLegGrade,
+    UiWheelGradeNeedsOpenRoad,
     UiRadialLegWidth,
     UiWheelLegWidthNeedsARoadPoint,
     UiSayLegWidthAimAtARoad,
@@ -3792,7 +3805,6 @@ inline constexpr Message captions[] = {
     UiSayNoSDPointSelected,
     UiRejectNoChange,
     UiExtraNoControllerDetectedConnectOneOr,
-    UiWheelNoCurveRingOnAnotherVisible,
     UiRecoveryNone,
     UiSavedRoadsNoEmptyColour,
     UiMapNoEmptyUnlockedGameColourAll,
@@ -3808,8 +3820,6 @@ inline constexpr Message captions[] = {
     UiMapNoMatchingElements,
     UiRejectNoMoreHistory,
     UiTrackNoOtherMachinesAvailable,
-    UiWheelNoOtherVisibleRoadEdgeWithin,
-    UiWheelNoOtherVisibleRoadUnderThis,
     UiTrackNoPreviousMachineOnThisSite,
     UiSavedRoadsEmptyRecent,
     UiRejectNoRoomForOverlappingEndStakes,
@@ -4013,13 +4023,13 @@ inline constexpr Message captions[] = {
     UiNoticeResumePlayBeforeStartingSD,
     UiTrackReturnToTheSameStretchAutomatic,
     UiRecoveryHint,
+    UiRadialRightLane,
     UiExtraRightMouse,
     UiMapRightClickForElementActions,
     UiActionsRoad,
     UiMapRoadCentre,
     UiNoticeRoadChangedOrUnavailableSelectThe,
     UiRadialRoadEdge,
-    UiWheelRoadEdgeNeedsAPadPoint,
     UiBakeRoadEdgesFoldOrCollapseNarrow,
     UiRejectRoadGeometryChangedPreviewTheJoin,
     UiSavedRoadsNameHint,
@@ -4037,8 +4047,10 @@ inline constexpr Message captions[] = {
     UiRadialRoadTools22ReleaseTo,
     UiRadialRoadTools22ReleaseToMore,
     UiRadialReleaseToPreviewBake,
-    UiRadialRoadTools22ReleaseToMoreMore,
     UiRadialRoadTools22ScrollIn,
+    UiRadialScrollLegGrade,
+    UiRadialScrollRoadWidth,
+    UiRadialScrollCrossfall,
     UiRadialRoadTools22ScrollUp,
     UiOtherRoadUnavailable,
     UiRadialRoadWidth,

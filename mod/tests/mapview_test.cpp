@@ -8505,9 +8505,9 @@ static void TestRadialLayout() {
         const float scale = radial::Wheel::Scale(screen,screen.y / 55.f);
         auto dl = ImGui::GetForegroundDrawList();
         radial::Wheel wheel{dl,{screen.x/2,screen.y/2},scale};
-        for (int i=0; i<8; ++i) {
+        for (const auto* labels : {radial::labels, radial::roadLabels}) for (int i=0; i<8; ++i) {
             const int start = dl->VtxBuffer.Size;
-            wheel.Wedge(i,radial::labels[i],i==5,true);
+            wheel.Wedge(i,labels[i],i==5,true);
             // Textured glyph vertices must stay in their own wedge.
             for (int j=start; j<dl->VtxBuffer.Size; ++j) {
                 const auto& v = dl->VtxBuffer[j];
