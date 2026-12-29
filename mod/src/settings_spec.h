@@ -45,6 +45,7 @@ struct Values {
     bool roadCurves = true;
     double curveRadius = 15.0;
     double curveStickSpacing = 5.0;
+    std::string trackTarget = "under blade"; // or the selection alone
     bool bladesFollowCurves = true;      // experimental; on by default since loop roads (Wave 5)
     std::string excavatorLimiter = "hard";
     double coverageWaitS = 5;            // seconds tracking waits for lost blade coverage (5..60)
@@ -120,7 +121,8 @@ inline constexpr SettingMeta kSettings[] = {
     {"road curves", "Road curves", "Roads & Curves", "", "Show circular curve alignments and rings on 3+ stick roads (on / off).", false},
     {"curve radius", "Default curve radius", "Roads & Curves", "m", "Starting radius for new road bends (2..1000 m).", false, nullptr, {2, 1000, 0, 2}},
     {"curve stick spacing", "Curve stick spacing", "Roads & Curves", "m", "Spacing between numbered curve rings (1..100 m).", false, nullptr, {1, 100, 0, 2}},
-    {"blades follow curves", "S&D tracking", "Tracking & Bucket Limiter", "", "Allow independent S&D blade control. Select an S&D road or pad and use Tracking to start. On the stock dozer, game Hold Grade can stay on.", true, "follow curves"},
+    {"blades follow curves", "S&D tracking", "Tracking & Bucket Limiter", "", "Allow independent S&D blade control. Use Tracking to start on the road or pad that Track target chooses. On the stock dozer, game Hold Grade can stay on.", true, "follow curves"},
+    {"track target", "Track target", "Tracking & Bucket Limiter", "", "What Tracking starts on. Under blade uses the road or pad below the blade and keeps your selection if the blade is on it. Selected only never changes the selection.", false},
     {"excavator limiter", "Bucket limiter", "Tracking & Bucket Limiter", "", "Hard brakes earlier for bulk digging. Soft allows more travel for feathering. Off shows clearance without braking. Arm S&D tracking with the stock digging bucket or a supported fixed bucket.", true, "cycle limiter"},
     {"coverage wait s", "Coverage wait", "Tracking & Bucket Limiter", "s", "Seconds S&D tracking waits for the blade to return to the design (5 to 60, default 5). Tracking then resumes by itself, so keep it short unless you need time to turn.", false},
     {"off plane tolerance m", "Off-plane tolerance", "Tracking & Bucket Limiter", "m", "Warning threshold for OFF PLANE (0.02..2.0 m, default 0.15). This does not change bucket braking.", false, nullptr, {0.02, 2, 0.01, 2}},
@@ -151,11 +153,13 @@ struct Choices {
     int count = 0;
     bool isBool = false;
 };
+inline constexpr const char* kTrackTargets[] = {"under blade","selected"};
 inline constexpr const char* kExcavatorLimiters[] = {"off","soft","hard"};
 inline constexpr const char* kHandovers[] = {"off","5","10","15","20","25","30","35","40","45","50"};
 inline constexpr const char* kOnOff[2] = {"on", "off"};
 
 inline Choices ChoicesFor(const char* name) {
+    if (!strcmp(name, "track target")) return {kTrackTargets,2,false};
     if (!strcmp(name, "excavator limiter")) return {kExcavatorLimiters,3,false};
     if (!strcmp(name, "hold grade handover cm")) return {kHandovers,11,false};
     if (!strcmp(name, "bank units")) return {kBankUnits, 2, false};
@@ -200,6 +204,9 @@ inline std::string FormatNum(double v, int maxDecimals = 4) {
 }
 // Widths travel as metric text. A foot is 0.3048 m, so rounding each edit to centimetres accumulates drift.
 inline std::string WidthValue(double metres) { return FormatNum(metres, 9); }
+
+// Anything but an explicit "selected" keeps the default.
+inline bool TrackUnderBlade(const std::string& value) { return TrimLower(value) != "selected"; }
 
 inline bool ParseNumber(const std::string& raw, double* out) {
     const std::string s = TrimLower(raw);
@@ -249,6 +256,7 @@ inline std::string CurrentValueString(const std::string& name, const Values& cur
     if (key == "curve radius") return FormatNum(cur.curveRadius, 2);
     if (key == "curve stick spacing") return FormatNum(cur.curveStickSpacing, 2);
     if (key == "blades follow curves") return cur.bladesFollowCurves ? "on" : "off";
+    if (key == "track target") return cur.trackTarget;
     if (key == "excavator limiter") return cur.excavatorLimiter;
     if (key == "coverage wait s") return FormatNum(cur.coverageWaitS);
     if (key == "off plane tolerance m") return FormatNum(cur.offPlaneToleranceM, 2);
@@ -369,6 +377,10 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
         bool b = false;
         if (!parseBool(&b)) return reject("expected on or off");
         res.ok = true; res.normalizedValue = b ? "on" : "off"; return res;
+    }
+    if (key == "track target") {
+        if (val!="under blade" && val!="selected") return reject("expected under blade or selected");
+        res.ok=true; res.normalizedValue=val; return res;
     }
     if (key == "excavator limiter") {
         if (val!="hard" && val!="soft" && val!="off") return reject("expected off, soft or hard");

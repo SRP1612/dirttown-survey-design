@@ -492,6 +492,7 @@ settings = [
     "picker enter machine",
     "slip more",
     "cycle excavator limiter",
+    "cycle track target",
     "cycle hold grade handover cm",
     "cycle bank units",
     "cycle readout units",

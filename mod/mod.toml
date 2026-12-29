@@ -373,7 +373,7 @@ help = "Open solo tool calibration while seated. Attachment checks are automatic
 [[setting]]
 name = "follow curves"
 default = "Ctrl+T"
-help = "Start or stop S&D tracking on the selected road or pad. ON controls lift and tilt, LIFT controls elevation, and GUIDE shows manual corrections. On the stock dozer, game Hold Grade can stay on."
+help = "Start or stop S&D tracking on the road or pad under the blade, or the selected one (see track target). ON controls lift and tilt, LIFT controls elevation, and GUIDE shows manual corrections. On the stock dozer, game Hold Grade can stay on."
 
 [[setting]]
 name = "toggle limiter"
@@ -388,7 +388,12 @@ help = "Cycle the bucket limiter through Off, Soft and Hard. Tracking stays as i
 [[setting]]
 name = "blades follow curves"
 default = "on"
-help = "Allow S&D grading on compatible machines. Tracking starts off on vehicle entry. Use the follow curves shortcut to start on a selected S&D road or pad."
+help = "Allow S&D grading on compatible machines. Tracking starts off on vehicle entry. Use the follow curves shortcut to start."
+
+[[setting]]
+name = "track target"
+default = "under blade"
+help = "What S&D tracking starts on. under blade uses the road or pad below the blade and keeps your selection if the blade is on it. selected never changes the selection."
 
 [[setting]]
 name = "excavator limiter"
@@ -2476,6 +2481,11 @@ help = "Machines / Show more or less on the slip."
 name = "cycle excavator limiter"
 default = "none"
 help = "Settings / Cycle excavator limiter."
+
+[[setting]]
+name = "cycle track target"
+default = "none"
+help = "Settings / Cycle track target."
 
 [[setting]]
 name = "cycle hold grade handover cm"

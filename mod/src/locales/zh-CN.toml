@@ -596,7 +596,7 @@ SettingRadiusTip = { source = "Starting radius for new road bends (2..1000 m).",
 SettingSpacing = { source = "Curve stick spacing", text = "曲线桩间距" }
 SettingSpacingTip = { source = "Spacing between numbered curve rings (1..100 m).", text = "曲线上相邻编号圆环之间的距离（1 至 100 m）。" }
 SettingTracking = { source = "S&D tracking", text = "S&D 跟踪" }
-SettingTrackingTip = { source = "Allow independent S&D blade control. Select an S&D road or pad and use Tracking to start. On the stock dozer, game Hold Grade can stay on.", text = "允许 S&D 独立控制铲刀。选择 S&D 道路或场坪，再使用 Tracking 启动跟踪。原版推土机可同时保持游戏 Hold Grade 开启。" }
+SettingTrackingTip = { source = "Allow independent S&D blade control. Use Tracking to start on the road or pad that Track target chooses. On the stock dozer, game Hold Grade can stay on.", text = "允许 S&D 独立控制铲刀。使用 Tracking，在“跟踪目标”确定的道路或场坪上启动跟踪。原版推土机可同时保持游戏 Hold Grade 开启。" }
 SettingLimiter = { source = "Bucket limiter", text = "铲斗限位" }
 SettingLimiterTip = { source = "Hard brakes earlier for bulk digging. Soft allows more travel for feathering. Off shows clearance without braking. Arm S&D tracking with the stock digging bucket or a supported fixed bucket.", text = "强制动较早介入，适合大量开挖。柔和制动允许铲斗多移动一段距离，便于精细修整。关闭时只显示余量，不制动。请使用原版挖掘铲斗或受支持的固定式铲斗启用 S&D 跟踪。" }
 SettingOffPlane = { source = "Off-plane tolerance", text = "偏离设计面警告阈值" }
@@ -3169,3 +3169,11 @@ WheelGrade = { source = "grade {0}%", text = "坡度 {0}%" }
 WheelLaneLeft = { source = "left lane {0} {1}", text = "左侧车道 {0} {1}" }
 WheelLaneRight = { source = "right lane {0} {1}", text = "右侧车道 {0} {1}" }
 WheelFallNoRoom = { source = "{0} (no room between bends)", text = "{0}（弯道之间空间不足）" }
+SettingTrackTarget = { source = "Track target", text = "跟踪目标" }
+SettingTrackTargetTip = { source = "What Tracking starts on. Under blade uses the road or pad below the blade and keeps your selection if the blade is on it. Selected only never changes the selection.", text = "决定启动跟踪时使用的目标。“铲刀下方”使用铲刀下方的道路或场坪；若铲刀已在所选对象上，则保持该选择。“仅所选”从不更改选择。" }
+SettingUnderBlade = { source = "Under blade", text = "铲刀下方" }
+SettingSelectedOnly = { source = "Selected only", text = "仅所选" }
+TrackTargetOverlap = { source = "Surfaces overlap here. Select one to track.", text = "此处设计面重叠。请选择要跟踪的对象。" }
+TrackTargetNone = { source = "None under blade", text = "铲刀下方无目标" }
+TrackTargetUnselected = { source = "None selected", text = "未选择" }
+TrackUnderBladeTip = { source = "{0} to follow the road or pad under the blade. The slip shows it as TARGET.", text = "{0} 跟踪铲刀下方的道路或场坪。测量单上的“目标”会显示它。" }

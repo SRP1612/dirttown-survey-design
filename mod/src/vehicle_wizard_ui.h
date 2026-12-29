@@ -67,7 +67,7 @@ static void EdgePreview() {
         if (!commands::Hit("calibration start boom", ImGui::Button("Start tested boom height control"))) return;
         if (!CurrentSetup()) {ui.notice="Check the vehicle and attachment again.";return;}
         ui.Close();ui.limiter=false;ui.height=true;
-        ToggleFollow();
+        ToggleFollow(false);
         ui.height=false;
     }
 }

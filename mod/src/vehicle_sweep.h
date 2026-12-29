@@ -36,7 +36,7 @@ static uint32_t SweepTarget() {
 static void ApplyTracking(bool limiter) {
     if (!Save()) return;
     ui.limiter=limiter;
-    ToggleFollow();
+    ToggleFollow(false);
 }
 static void StartSweep(uint32_t target=0,bool response=false) {
     auto& b=ui.sweep;

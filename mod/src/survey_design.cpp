@@ -1566,7 +1566,7 @@ static void ReportHeldBlade() {
             now[0],now[1],now[2],s->holdGap.load(),contour::holdHandover.load());
 }
 static fpselect::PostGround g_postGround;
-static const bank::Surface* ProjectRoad();
+static const bank::Surface* ProjectRoad(size_t feature);
 static std::string TrackingMachine() {
     char name[224]{};
     if (g_machine && ml->MachineName) ml->MachineName(g_machine,name,sizeof name);
@@ -1680,17 +1680,15 @@ static const bank::Surface* StraightStakeRoad(size_t feature) {
     road=StakeRoadSurface(align::Build(f,feature,[](const stake::P&) { return g_curveR; },g_curveSpacing));
     return road.total>0 ? &road : nullptr;
 }
-static TrackingTarget SelectedTrackingTarget() {
+static TrackingTarget TargetFor(size_t feature) {
     TrackingTarget t;
-    size_t point;
-    if (!g_design.At(g_stake,&t.feature,&point))
-        t.error=g_independent ? "Select a point on an S&D road or pad." : "Select a stake on the road or pad to track.";
-    else if (const auto& f=g_design.f[t.feature]; f.pad) {
+    t.feature=feature;
+    if (const auto& f=g_design.f[feature]; f.pad) {
         if (!f.shapedPad || f.tri.empty())
             t.error="This pad has no surface. Place at least three points in a triangle.";
     } else if (!g_curves)
         t.error="Enable Road curves in Roads & Curves to track a road";
-    else if (!(t.road=ProjectRoad()) && !(t.road=StraightStakeRoad(t.feature)))
+    else if (!(t.road=ProjectRoad(feature)) && !(t.road=StraightStakeRoad(t.feature)))
         t.error=g_independent ? "Select a point on an S&D road with at least two points." :
                                 "Select a road with at least two linked stakes.";
     else if (auto err=g_joinErrors.find(t.feature); err!=g_joinErrors.end())
@@ -1699,6 +1697,14 @@ static TrackingTarget SelectedTrackingTarget() {
         t.error="Check Passes. Select the planned road and wait for the scan, or clear the plan.";
     return t;
 }
+static TrackingTarget SelectedTrackingTarget() {
+    TrackingTarget t;
+    size_t point;
+    if (g_design.At(g_stake,&t.feature,&point)) return TargetFor(t.feature);
+    t.error=g_independent ? "Select a point on an S&D road or pad." : "Select a stake on the road or pad to track.";
+    return t;
+}
+#include "tracking_pick.h"
 // Anyone can edit another colour while a player grades. Only a change to the armed surface itself matters.
 static bool SameStakeSurface(const trial::Run& run) {
     const auto now=SelectedTrackingTarget();
@@ -1715,7 +1721,8 @@ static bool SameStakeSurface(const trial::Run& run) {
         a.widths==b.widths && a.falls==b.falls && a.crown==b.crown && a.closed==b.closed && a.total==b.total &&
         a.runoff==b.runoff && a.onTan==b.onTan && a.roadStart==b.roadStart && a.roadEnd==b.roadEnd;
 }
-static void ToggleFollow() {
+// The calibration panel starts on the selection it has just checked, so it passes pick = false.
+static void ToggleFollow(bool pick=true) {
     if (g_follow) {
         // A hold out of reach is released on the next frame, which shows its own warning.
         if (StopContour()) Say("S&D off. Game Hold Grade has control.");
@@ -1755,8 +1762,22 @@ static void ToggleFollow() {
     double gameOffset = 0;
     auto target = g_trial;
     std::shared_ptr<trial::Run> project;
+    trial::Edge under{};
+    size_t picked = SIZE_MAX;                                  // chosen by the blade instead of the selection
+    const bool byBlade = pick && g_trackUnderBlade && (g_independent || stakes) && vehicle_wizard::SeatEdge(under);
     if (g_independent || stakes) {
-        const auto selected=SelectedTrackingTarget();
+        auto selected=SelectedTrackingTarget();
+        if (byBlade) {
+            const auto found=PickTrackingTarget(under,vehicle_wizard::ui.machine==g_machine && vehicle_wizard::ui.estimatedTeeth);
+            if (found.state==TrackingPick::State::Overlap) {
+                Say("%s overlap under the blade. Select the one to track.",found.names.c_str());
+                return;
+            }
+            if (found.state==TrackingPick::State::Found && !found.selected) {
+                picked=found.feature;
+                selected=TargetFor(picked);
+            } else if (found.state==TrackingPick::State::None && SelectedFeature()==SIZE_MAX && SayNearestTarget(under)) return;
+        }
         if (!selected.error.empty()) { Say("%s",selected.error.c_str()); return; }
         project = std::make_shared<trial::Run>(selected.Snapshot());
         // A pass already sets the target. Never add the game's grade offset to it.
@@ -1852,6 +1873,7 @@ static void ToggleFollow() {
         const bool centreIn = trial::Target(*target,edge.x,edge.z,&centre);
         ml->Log(MOD,"S&D refused: machine=%s reason=%s %s",name.c_str(),centreIn ? "tip out" : "centre out",
                 trial::Explain(*target,edge).c_str());
+        if (byBlade && !centreIn && SayNearestTarget(edge,target->Feature())) return;
         if (target->directPad)
             Say("Keep the whole blade inside the selected pad. Avoid gaps and trimmed edges.");
         else if (const auto off=trial::OutsideRoad(*target,edge); off.centre>=.05 || off.tip>=.05)
@@ -1902,6 +1924,10 @@ static void ToggleFollow() {
         session->returning.anchor=trial::CentreLocation(*target,edge);
         session->returning.haveAnchor=true;
     }
+    if (picked!=SIZE_MAX) {
+        SelectTrackingTarget(picked,under);
+        ml->Log(MOD,"S&D target: %s, under the blade",TrackingName(picked).c_str());
+    }
     g_trackingElement=TrackingElement();
     g_trackingPlayer=player;
     contour::active.store(std::move(session));
@@ -1923,6 +1949,9 @@ static void ToggleFollow() {
         profile.checks.lowestPoint ? "S&D height armed. The lowest point of the lip follows grade. You steer and work the rest." :
         profile.mode == contour::Mode::Elevation ? "S&D elevation armed. Control tilt manually." :
         "S&D lift and tilt armed. Manual override releases tracking.",profile.reason);
+    if (picked!=SIZE_MAX && !withHold && !loaderTest && !swing &&
+        (profile.mode==contour::Mode::Full || profile.mode==contour::Mode::Elevation))
+        Say("Tracking %s, under the blade. Manual input releases it.",TrackingName(picked).c_str());
     if (reviewed) {
         vehicle_wizard::RefreshBindings();
         if (const auto& shared=wizard.sharedInput) {
@@ -1949,6 +1978,7 @@ static double g_e0 = 0, g_n0 = 0; static float g_spacing = 0.5f; static int g_ra
 static std::vector<stretches::Stretch> g_stretches; static bool g_stretchesDirty = true;
 static void SaveStretches(const std::string& scratch = {});
 static mapview::MapState g_map; static bool g_mapFree = false;
+static slots::Mask HiddenElements() { return g_independent ? g_map.mapHide : slots::Mask{}; }
 static keybind::BindingCapture g_bindingCapture;
 static bool MapInView() { return g_mapOpen && !g_map.edit && !g_map.pen.kind; }
 static bool CapturingBinding() { return g_mapOpen && g_map.keyEditor.Capturing(); }
@@ -5580,11 +5610,13 @@ static bool BindImGui(MLImGui* g) {
 }
 // an ImGui text box has the keyboard (false with no context bound)
 static bool ImGuiWantsText() { return ImGui::GetCurrentContext() && ImGui::GetIO().WantTextInput; }
+static const bank::Surface* ProjectRoad(size_t feature) {
+    for (const auto& road : g_bank) if (road.feature == feature && road.total > 0) return &road;
+    return nullptr;
+}
 static const bank::Surface* ProjectRoad() {
     size_t fi, pi;
-    if (!g_design.At(g_stake, &fi, &pi)) return nullptr;
-    for (const auto& road : g_bank) if (road.feature == fi && road.total > 0) return &road;
-    return nullptr;
+    return g_design.At(g_stake, &fi, &pi) ? ProjectRoad(fi) : nullptr;
 }
 static ramp::Gate g_rampGate;                                 // a big ramp shown once, applied the second time (ramp.h)
 static void DebugAction(const char* event, const mapview::MapEvent& e) {
@@ -7042,6 +7074,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
                 if (!g_contourEnabled && g_follow && StopContour()) Say("S&D off. Game Hold Grade has control.");
             }
             contour::limiter=contour::ParseLimiter(settings_spec::TrimLower(SettingStr("excavator limiter")));
+            g_trackUnderBlade = settings_spec::TrackUnderBlade(SettingStr("track target"));
             contour::coverageWaitMs = uint64_t(1000 * std::clamp(SettingNum("coverage wait s", settings_spec::Values{}.coverageWaitS),
                 contour::kMinCoverageWaitS, contour::kMaxCoverageWaitS));
             g_offPlaneTol = std::clamp(SettingNum("off plane tolerance m", settings_spec::Values{}.offPlaneToleranceM), 0.02, 2.0);
@@ -10082,6 +10115,7 @@ static settings_spec::Values SettingsSnapshot() {
     v.undoSteps = int(g_undo.Cap()); v.roadHalfWidth = g_roadHalf; v.roadWidthM = g_roadWidth;
     v.roadCurves = g_curves; v.curveRadius = g_curveR; v.curveStickSpacing = g_curveSpacing;
     v.excavatorLimiter=contour::LimiterName();
+    v.trackTarget = settings_spec::kTrackTargets[g_trackUnderBlade ? 0 : 1];
     v.bladesFollowCurves = g_contourEnabled; v.coverageWaitS = contour::coverageWaitMs / 1000.; v.offPlaneToleranceM = g_offPlaneTol; v.holdHandoverCm = std::round(contour::holdHandover * 100); v.bankAngleDeg = bank::PctToDeg(g_bankPct); v.bankMaxDeg = bank::PctToDeg(g_eMax);
     v.gradeRadius = g_gradeRadius; v.gradeLength = g_gradeLength;
     v.designSpeedKmh = g_speed; v.bankRunoffM = g_bankRunoff; v.bankRunoffOnTangent = g_bankTan; v.bankAutoTransition = g_bankAutoTrans;
@@ -11417,6 +11451,7 @@ static void CapturePlaytest() {
     using evidence::Object;
     Object settings, bindings, snapshot;
     settings.Add("pad max edge m", g_padMaxEdge).Add("blades follow curves", g_contourEnabled)
+        .Add("track target", settings_spec::kTrackTargets[g_trackUnderBlade ? 0 : 1])
         .Add("excavator limiter",contour::LimiterName()).Add("coverage wait s", contour::coverageWaitMs / 1000.).Add("off plane tolerance m", g_offPlaneTol)
         .Add("hold grade handover cm", std::round(contour::holdHandover * 100))
         .Add("bank percent", g_bankPct).Add("bank max percent", g_eMax).Add("design speed kmh", g_speed)
@@ -13178,7 +13213,7 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                         return tr(UiTrackSteady, {mapview::PreviewNumber(readout::Length(contour::kBreakawayM)), readout::Unit(),
                             mapview::PreviewNumber(readout::Length(contour::kCaptureM)), readout::Unit()}) +
                             "\n" + tr(UiTrackHardSoft) + "\n" + tr(UiTrackMomentum) + "\n" + tr(UiTrackRelease, {action});
-                    return tr(UiTrackFollow, {action}) + "\n" + tr(UiTrackMidpoint) + "\n" +
+                    return tr(g_trackUnderBlade ? TrackUnderBladeTip : UiTrackFollow, {action}) + "\n" + tr(UiTrackMidpoint) + "\n" +
                            tr(UiTrackTolerance, {mapview::PreviewNumber(readout::Length(g_offPlaneTol)), readout::Unit()});
                 });
                 ImGui::PushFont(tip.font, 0);
@@ -13268,6 +13303,17 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                 Row(dl, tracking->mode == contour::Mode::Guidance ? "MANUAL" : "LIFT ERROR",
                     correction.text.c_str(), kInk, fBold, correction.font);
             }
+            const bool idle = !g_follow && g_machine && g_contourEnabled && SeatSession() && (g_independent || TrackStakes());
+            const auto* preview = idle ? &PreviewTrackingTarget() : nullptr;
+            if (preview && !preview->edge) preview = nullptr;
+            auto targetRow = [&] {
+                using State = TrackingPick::State;
+                if (preview->pick.state == State::Found) Row(dl, "TARGET", preview->name.c_str());
+                else if (preview->pick.state == State::Overlap) {
+                    Row(dl, "TARGET", preview->pick.names.c_str());
+                    SlipNote(l10n::TrackTargetOverlap);
+                } else statusRow("TARGET", g_trackUnderBlade ? "None under blade" : "None selected");
+            };
             if (g_independent) {
                 if (g_pass.Ready()) {
                     char line[96];
@@ -13278,12 +13324,16 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                     if (!g_follow) {
                         const auto* selectedRoad = ProjectRoad();
                         if (selectedRoad && g_pass.Matches(*selectedRoad)) PassButtons();
+                        else if (g_trackUnderBlade && preview && preview->pick.state == TrackingPick::State::Found) targetRow();
                         else SlipNote("Select the planned road to track.");
                     }
                 } else if (g_pass.source) {
                     SlipNote(g_pass.Current() && !g_pass.scan.failed ? "Scanning for passes..." : "Check Passes on the map.");
                 } else if (g_trial && g_follow && g_trial->Feature() < g_design.f.size())
                     Row(dl, "TARGET", g_design.f[g_trial->Feature()].name.c_str());
+                else if (preview) targetRow();
+            } else if (preview) {
+                targetRow();
             } else if (StakesArmed()) {
                 if (g_trial->Feature() < g_design.f.size()) Row(dl, "TARGET", g_design.f[g_trial->Feature()].name.c_str());
             } else if (ZeroTrial()) {
