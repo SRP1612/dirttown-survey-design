@@ -2,7 +2,11 @@
 
 ## 1.5.0.0 and the next owner beta
 
-Use the frozen 1.5.0.0 main release plus shared S&D points for the next numbered beta. Bring main into the points branch first. Keep sharing out of the public build. Repeat the host and guest privacy check with sharing off before testing opt-in, reconnect and separate ownership.
+[GitHub](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.5.0.0), the [website and guide](https://srp1612.github.io/dirttown-survey-design/) and [Nexus](https://www.nexusmods.com/dirttown/mods/397?tab=files) carry 1.5.0.0 for Steam public 27535554. Tag `v1.5.0.0` and site point to `41082a7`. Both release checks passed. All five GitHub downloads matched the [signed-off SHA-256 values](signoff/1.5.0.0.md). Nexus files 2914 through 2918 cleared scans in the expected slots. Verified the changelog, 15 gallery images and captions, guide, PDF and tutorial links before announcing in Discord.
+
+The owner tested the earlier tutorial build. Complete was rebuilt from `613b220` with the translated Bake hints and installed from the scanned archive (DLL SHA-256 `2aa93d299e49293dcc12acb2a521bb4978a17e8db0d2c2f4ce032f61f5a2c6df`). Release sign-off used recorded gameplay and offline checks. The staging5 stable release stays on 1.4.0.1.
+
+Use the published 1.5.0.0 release as the baseline for shared S&D point betas. Bring main into the points branch first. Keep sharing out of the public build. Repeat the host and guest privacy check with sharing off before testing opt-in, reconnect and separate ownership.
 
 The owner tested most of the tutorial checklist and deferred the rest. Carry forward incomplete [release checks](TESTING.md#release-1500-check) and captures. Start with the two [deferred findings](releases/1.5.0.0.toml). Check both grading grids at the section join before Undo and compare the warm map preview against 1.4.0.1. The [sign-off](signoff/1.5.0.0.md) separates recorded results from deferred checks. Use a fresh beta number and owner test before sharing.
 

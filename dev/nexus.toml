@@ -1,7 +1,7 @@
 # Nexus Mods settings, read by dev/nexus.py (see dev/RELEASING.md). No secrets here: the API key lives outside
 # the repo (NEXUSMODS_API_KEY or ~/.nexusmods_api_key).
-# Verified on 2026-12-28. Five base and five staging downloads cleared Nexus scans. Staging4 Standalone stays at 1.4.0.0.
-last_release = "1.4.0.1"
+# Verified on 2026-12-30. All five public downloads cleared Nexus scans. Staging downloads unchanged.
+last_release = "1.5.0.0"
 game = "dirttown"
 mod  = 397                                # nexusmods.com/dirttown/mods/397
 

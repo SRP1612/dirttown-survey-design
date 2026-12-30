@@ -23,6 +23,12 @@
 
 - **DT-0475** Pick a loaded wheeled mod vehicle in [Layers > Vehicle](CHECKLIST.md#check-clearance-for-a-design-vehicle). Check its outline and R min against the machine, restart to see it kept. In a separate test, switch its mod off and look for the haul truck note. Try **Use current** in a stock and a mod vehicle, on Plugin and Standalone.
 
+## Released in 1.5.0.0 on 30 December 2026
+
+[Survey and Design 1.5.0.0](HANDOFF.md#1500-and-the-next-owner-beta) for Steam public 27535554 adds overlap choices beside planted stakes, solo pad replacement, Satellite, lane tapers and Road tools on the wheel. S&D points stay private. Use Game stakes for a shared layout.
+
+The owner tested most tutorial cases. Carry unfinished parts of the [15 scenarios](TESTING.md#release-1500-check) into shared points beta testing. Check both grids at the join before Undo, compare warm map performance with 1.4.0.1 and repeat multiplayer privacy and ownership tests.
+
 ## Released in 1.4.0.1 on 28 December 2026
 
 [Nexus downloads](https://www.nexusmods.com/dirttown/mods/397?tab=files) cover Steam public and staging5 in all three editions. For staging4 choose Complete or Plugin. Standalone remains at 1.4.0.0 on that branch. Check the [build numbers](releases/1.4.0.1-staging.md) before installing.
