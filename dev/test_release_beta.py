@@ -91,7 +91,7 @@ class BetaTests(unittest.TestCase):
     def test_road_test_instructions_cover_solo_and_paired_controls(self):
         for discord in (True, False):
             text = beta.welcome("B033.60", discord=discord)
-            for phrase in ("Flower Hill", "NEW", "HOST NEW", "Ctrl+Shift+F9", "Solo Rehearsal",
+            for phrase in ("Steam public build 27535554", "Flower Hill", "NEW", "HOST NEW", "Ctrl+Shift+F9", "Solo Rehearsal",
                            "Arm paired test", "Share my project this session", "sharing starts off", "real stakes", "solo-*.jsonl", "pair-*.jsonl"):
                 self.assertIn(phrase, text)
 

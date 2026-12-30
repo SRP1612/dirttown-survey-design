@@ -11,7 +11,9 @@ import sys
 import tempfile
 import tomllib
 
-game = Path(sys.argv[1] if len(sys.argv) > 1 else r"C:\Program Files (x86)\Steam\steamapps\common\Dirt Town\dirttown.exe").resolve()
+# Beta builds may read a saved public executable while Steam is on staging.
+# Always enforce the exact public digest below, regardless of the source.
+game = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("SD_GAME_EXE") or r"C:\Program Files (x86)\Steam\steamapps\common\Dirt Town\dirttown.exe").resolve()
 image = game.read_bytes()
 digest = hashlib.sha256(image).hexdigest()
 ids = sorted(set(re.findall(rb"([0-9a-f]{12})\x00(\d+\.\d+\.\d+)\x00", image)))

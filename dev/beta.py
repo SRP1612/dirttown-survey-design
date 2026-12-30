@@ -135,6 +135,8 @@ def welcome(number, *, discord=False):
                  "Please keep this beta in the group. Report issues in #beta-bugs.")
     return f"""Survey and Design | {title} {number}
 
+Requires Dirt Town Steam public build 27535554 (8bc760ee0dcf).
+Do not install on staging. Back up saves before changing game branches.
 S&D can draw and edit a road for you. Try it solo or with a friend.
 {caution}S&D project sharing starts off. Game stakes Auto sync is separate.
 Opting in sends your roads, pads and edits to connected beta players,
