@@ -4,6 +4,31 @@ Public releases from 0.6.0 through 0.9.3.3 need Dirt Town Mod Loader 4.0.1 or la
 The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets only staging3 `6b14b4017d86` (2026-12-17, Steam `27489676`) with Dirt Town Mod Loader 4.0.6.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## Shared S&D points beta · staging5 27700264 only (unreleased)
+
+- **Optional driver labels.** On both PCs open the map, press Ctrl+Shift+F9 and tick Share driver labels this session. Zoom in to see player numbers beside matching machines. No test run or bake is needed. These labels never control a machine.
+- **Before joining**, back up and use a disposable site without personal designs. S&D projects start private. In S&D points, press Ctrl+Shift+F9 on the map to share roads, pads and edits with connected beta players for this session. Driver labels and Game stakes Auto sync are separate.
+- **Slow connections.** Shared Points eases off large transfers to a player who falls behind. Other players keep receiving updates. A new Steam connection requires a fresh exchange even if the player number stays the same. Adapted with permission from [smallloopworks](https://github.com/RaresKeY/dirt-town-mods/tree/af492dea406ed40c526b6dff4f880315b0585434/mods/multiplayer-optimizations).
+- **Track together.** Use Ctrl+F6 to see who owns each road or pad. Track yours or a teammate’s with Hold Grade off. Only the owner edits it. Check the target again after edits or a disconnect. S&D removes shared designs when it detects a disconnect. A replacement in the same slot cannot inherit the selection or preview.
+- **Bake your own road as a guest.** The road wheel and Ctrl+Num6 now open the S&D preview even when the matching game colour is locked. Check the permitted destination. You stay in Game stakes while the requests finish. If the host changes or the shared source disappears, remaining requests stop.
+- **Guest baking is experimental.** With host permission, bake to an empty, unlocked Game stakes colour. Compare every PC before grading. Direct Steam connections may be needed between guests. Live testing is pending.
+- **Shared roads show their owner’s width.** Map edges, cross-sections and vehicle clearance now match the road in the world when your default road width differs. Tracking and dig plans on a joined road stay on when someone edits a different road. Another player’s road no longer offers Lock, Unlock or Save road to shelf.
+
+## 1.5.0.0 (2026-12-30)
+
+- **Fit a bake beside existing stakes.** Start on a solo site. S&D can adjust the proposed edge stakes or extend the pad to leave the required 0.5 m (1.64 ft) between stakes. At a shared road point, the new row can move into the next section if there is no room to overlap. Your design stays put. Compare **Longer overlap** and **Shorter overlap** when both fit. Check the orange area and both colours’ grade grids before using Hold Grade.
+- **Rebake a road in solo play.** If there’s no room beside its previous bake, the preview can offer to replace that pad. Check the colour and removal count before confirming. Leave a spare colour empty. Lock any colour you want to keep. One Undo in Game stakes restores the previous pad. Multiplayer baking cannot replace planted stakes.
+- **Find a gravel track.** Turn on **Layers > Satellite** to see the ground materials beneath the contour lines. Adjust Ground opacity to bring the road edges forward. Open Profile and Bank diagram together and drag either chart to check both edges at the same station.
+- **Ease into a wider leg.** Enter a **Taper** distance in Properties > Segment. Use a negative distance to start from the far end. On foot, use Road tools on the wheel to change each lane, width, grade and crossfall. The snap actions remain on the map and keys.
+- **Edit the right point.** Cycle stacked points with Num3 or the wheel’s Select action. Right-click a road to inspect it, preview a bake or change a section. The Elements list keeps your search. Ramp confirmation follows the previewed endpoints. Offset and width edits respect your units.
+- **See the pad through a cut.** Follow its outline above high ground, check the cut and fill colours and distinguish the selected pad from the one being tracked.
+- **Check TARGET before pressing Ctrl+T.** Experimental tracking keeps your selection when it covers the blade. Otherwise it can pick the single road or pad under the whole blade and continue across one matching road end. Choose **Selected only** to restrict it. The blade can move immediately. Driving and multiplayer checks remain open. S&D points stay private. Use Game stakes for a common layout.
+- **See the radius step in English.** The bend's radius buttons now show the amount, such as **+16.4 ft**. Version 1.4 still said Smaller and Bigger unless the game ran in Chinese.
+- **Switch between View and Edit with one key.** Assign **Toggle View / Edit** in Controls & bindings. It has no default key. An existing Map edit shortcut now works both ways.
+- **Find Cut / fill in Layers.** The toolbar has one fewer button, and the estimated autosave countdown is gone. The Unlinked draft warning still appears if a project cannot be linked to its save. Simplified Chinese hints now point to the Bake menu (烘焙).
+- **Find duplicate shortcuts.** Controls & bindings names conflicting actions in red. Clear a single controller button without losing the others. Two identical controllers keep separate assignments when Windows reorders them.
+- **Back up before upgrading.** Keep your save and S&D data together. A custom taper uses project format 16, which older versions cannot open. Targeting Dirt Town 0.2.0 on Steam public 27535554 with Mod Loader 4.1.7 in Complete. No new staging package is included.
+
 ## 1.4.0.1 (2026-12-28)
 
 - **Dozer tracking.** Fixed two reasons a supported dozer could stay in guidance mode or refuse to start. S&D could lose track of loaded vehicle mods, and on blades made of several plates it could mistake the lowest plate for the centre. This addresses the “Cannot verify the cutting edge centre” error on the Komatsu D575A and similar blades.
@@ -11,7 +36,7 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 - **Check your tracking key.** If **Ctrl+T** also moves a vehicle control, S&D names it. Rebind either control before tracking. S&D also tells you when a vehicle’s own script has stopped. Cat 24M v41 cannot track on the public game. Support for v42 still needs a drive.
 - **Multiplayer tracking (experimental).** As host or guest, press **Ctrl+F6** to open your own S&D points. Select a road or pad, turn off Hold Grade and press **Ctrl+T** in your machine. You can also track Game stakes. The blade can move immediately. Tracking stops when you leave the seat or session.
 - **Your designs stay on your PC.** Guests keep a separate project for each host and map, even when the host plays without S&D. Other players can’t see or track your S&D points. Use Game stakes for a common layout. Live multiplayer testing is still open.
-- **Steam staging5 27700264 only.** Back up your save and S&D data together and try a copy first. On staging, watch the stock blade directly.
+- **Match your Steam build.** Use the base files for public 27535554. Under Optional Files choose staging4 for 27634278 or staging5 for 27700264. For staging4, choose Complete or Plugin. Standalone stays at 1.4.0.0 on that branch. Staging5 has all three editions. The staging plugin needs Mod Loader 4.1.7. On staging, watch the stock blade directly. Back up your save and S&D data together and try a copy first.
 
 ## 1.4.0.0 (2026-12-28)
 

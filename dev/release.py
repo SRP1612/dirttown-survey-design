@@ -16,6 +16,7 @@ sys.path.insert(0, str(REPO / "dev"))
 import release_gate as gate
 import release_packet as packet
 import release_policy as policy
+import release_organizer as organizer
 
 
 def run(*args):
@@ -201,9 +202,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, epilog=(
         "quick (alias simple) selects a focused review for the current untagged candidate and runs local "
         "preflight. express selects GitHub + Nexus with smoke tests and public page review only. "
-        "preview stages promotional images. Only publish ships files."))
+        "preview stages promotional images. organize refreshes the private download dashboard. "
+        "Only publish ships files."))
     ap.add_argument("command", nargs="?", default="plan",
-                    choices=["plan", "playtest", "beta", "prepare", "quick", "simple", "express", "build", "preview", "check", "publish", "verify", "discord", "tidy"])
+                    choices=["plan", "playtest", "beta", "prepare", "quick", "simple", "express", "build", "preview", "check", "publish", "verify", "discord", "tidy", "organize"])
     ap.add_argument("kind", nargs="?", choices=policy.KINDS, help="plan only: suggest a version without editing files")
     ap.add_argument("--feature", help="playtest only: match a case ID or text")
     modes = ap.add_mutually_exclusive_group()
@@ -241,6 +243,8 @@ def main():
     if plan.quick:
         print("Quick review: reuse matching evidence, check changed workflows. Full automated gate still required.")
     print(f"{plan.version} {plan.kind} | GitHub" + (f" + Nexus since {plan.nexus_base}" if plan.nexus_base else " only"))
+    if cmd == "organize":
+        return organizer.refresh(plan)
     if cmd == "build":
         if policy.git("tag", "--list", "v" + plan.version):
             raise ValueError("Refusing to replace archives for a tagged version")
@@ -249,10 +253,12 @@ def main():
         run("cmd", "/d", "/c", r"mod\tests\complete_smoke.bat")
         run("cmd", "/d", "/c", r".\package.bat")
         packet.generate(plan)
+        organizer.refresh(plan)
         print(f"Built {len(plan.archives)} ZIPs. Test these exact files before sign-off.", plan.folder)
         return 0
     if cmd == "verify":
         verify(plan)
+        organizer.refresh(plan)
         return 0
     if cmd == "playtest":
         packet.generate(plan, args.mode or "playtest", args.feature, testing_only=True)
@@ -260,9 +266,15 @@ def main():
         print(plan.folder / "testing" / "short" / "START.md")
         return 0
     if cmd in ("discord", "preview"):
-        message = packet.publishing(plan, announcement=cmd == "discord")
+        if cmd == "preview" and plan.nexus_base == plan.version and plan.version in policy.tags():
+            packet.nexus_drafts(plan, notes=None)
+            message = "Refreshed Nexus drafts for the published version."
+        else:
+            message = packet.publishing(plan, announcement=cmd == "discord")
         if cmd == "preview" and plan.nexus_base:
             run(sys.executable, "-I", ".agents/skills/survey-design-documentation/scripts/nexus_preview.py", "--stage")
+        if cmd == "preview":
+            organizer.refresh(plan)
         print(plan.folder / "publishing", "\n\n" + message)
         return send_discord(plan, message) if args.send else 0
     packet.generate(plan)
@@ -271,6 +283,8 @@ def main():
         print("Release gate already passed for this commit and these ZIPs. The tag push runs it once more.", flush=True)
         return publish(plan, args)
     result = check(plan, partial=cmd == "prepare")
+    if cmd in ("prepare", "check"):
+        organizer.refresh(plan)
     if result or cmd != "publish":
         return result
     return publish(plan, args)

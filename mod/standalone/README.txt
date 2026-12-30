@@ -1,7 +1,7 @@
 Survey and Design Standalone | Dirt Town 0.2.0 (Steam staging5 only, 27700264, Windows x64)
 If another mod needs Dirt Town Mod Loader, use Complete instead.
 
-Use only on staging5 (d92831bb5c11). The shared PDF covers the public game.
+Use only on staging5 (d92831bb5c11). The online guide covers the public game.
 Watch the stock dozer blade yourself on staging5. Its full-down message
 is limited to the public game build. Back up your save and S&D data together.
 
@@ -20,10 +20,12 @@ For a manual snapshot, the host uses Ctrl+M > File > Export design.
 Send only the .sdsync file. Guests use File > Open snapshot on the same
 site. Compare Design view MATCH and the revision. Resend after edits.
 
-Survey and Design 1.4.0.1
+Survey and Design 1.5.0.0
 Press Ctrl+End to check your version and shortcuts.
-In multiplayer, Ctrl+F6 opens your own S&D points. Guests keep a local
-project per host and map. Use Game stakes for a common layout.
+Shared points beta. S&D project sharing starts off. Open S&D points,
+then Ctrl+Shift+F9 to share all roads, pads and edits for this session.
+Game stakes Auto sync is separate. Back up before joining.
+Use a disposable project without private designs. Read BETA.txt first.
 Tracking is experimental. Turn off Hold Grade before using Ctrl+T
 in multiplayer. The blade can move immediately. Try a copy first.
 Ctrl+Shift+Home cycles Full, Lite and Minimap only. Ctrl+Home hides or

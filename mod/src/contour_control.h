@@ -187,6 +187,7 @@ struct Session {
     std::atomic<bool> loweringStalled{false};
     std::atomic<blade_warning::StockLift> stockLift{blade_warning::StockLift{}};
     std::shared_ptr<const trial::Run> run;
+    std::atomic<size_t> chainFeature{SIZE_MAX}; // last fully covered centre, published to the frame thread
     Driver driver;
     Mode mode;
     float edgeWidth;
@@ -619,7 +620,7 @@ inline bool Measure(Session& s, Demand& cmd) {
         s.observedBladeTick=step;
         const auto here=trial::CentreLocation(*s.run,edge);
         bool full=Calculate(*s.run,edge,cmd,err,&line) && (s.coverageDeadlineMs || !s.returning.haveAnchor ||
-            here.road!=s.returning.anchor.road || s.returning.anchor.SameStretch(here));
+            (!here.chain && here.road!=s.returning.anchor.road) || s.returning.anchor.SameStretch(here));
         // Height alone cannot level a blade that rolls with its machine. Hold the point of the lip that
         // stands lowest over its own design, so neither end nor a crown between them is cut below grade.
         if (full && s.checks.lowestPoint) cmd={-trial::LipClearance(*s.run,edge,err),0};
@@ -655,6 +656,7 @@ inline bool Measure(Session& s, Demand& cmd) {
             if (holding && !was) ++s.eased;
             s.easing=s.ease.phase;
         }
+        if (here.chain && here.road) s.chainFeature=here.road->feature;
         s.returning.anchor=here;
         s.returning.haveAnchor=true;
     }

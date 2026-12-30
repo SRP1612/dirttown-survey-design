@@ -254,6 +254,57 @@ class Publication(unittest.TestCase):
         self.assertIn("Simplified Chinese guide", draft.split("### Optional downloads")[1])
         self.assertFalse(list(folder.glob("nexus*")))
 
+    def test_nexus_summary_matches_upload_without_replacing_other_notes(self):
+        with patch.object(gate, "read", return_value=LOG):
+            packet.publishing(MAJOR, CFG)
+            folder = MAJOR.folder / "publishing"
+            notes = folder / "nexus-changelog.txt"
+            self.assertEqual(notes.read_text().strip(), "- New controls\n- Intermediate")
+            drafts = [folder / f for f in ("github-release.md", "discord-announcement.md")]
+            original = [p.read_bytes() for p in drafts]
+            with patch.object(nexus, "curated_changelog", return_value="- Short version"):
+                packet.publishing(MAJOR, CFG)
+                self.assertEqual(notes.read_text().strip(), nexus.changelog_text(MAJOR.version))
+            self.assertEqual(original, [p.read_bytes() for p in drafts])
+
+    def test_curated_nexus_changelog_renders_and_rejects_bad_drafts(self):
+        folder = self.root / "dev/nexus"
+        folder.mkdir()
+        (folder.parent / "release_gate.toml").write_text('game_version="0.2"\ngame_build="abcd"\nloader="4"\n')
+        draft = folder / f"changelog-{MAJOR.version}.txt"
+        with patch.object(nexus, "REPO", self.root):
+            self.assertIsNone(nexus.curated_changelog(MAJOR.version))
+            draft.write_text("- **Fixed** in {{version}}\n  for {{game_version}}")
+            expected = f"- Fixed in {MAJOR.version} for 0.2"
+            self.assertEqual(nexus.changelog_text(MAJOR.version), expected)
+            for invalid in ("  ", "- {{typo}}"):
+                draft.write_text(invalid)
+                with self.assertRaises(nexus.NexusError):
+                    nexus.changelog_text(MAJOR.version)
+
+    def test_published_nexus_preview_keeps_recorded_notes(self):
+        plan = policy.Plan("1.0.0.0", "0.9.4.0", "major", "1.0.0.0", [])
+        folder = plan.folder / "publishing"
+        packet.save(folder, "nexus-changelog.txt", "Published rollup")
+        with patch.object(sys, "argv", ["release.py", "preview"]), \
+             patch.object(policy, "load", return_value=plan), patch.object(policy, "tags", return_value=[plan.version]), \
+             patch.object(release, "run"), patch.object(release.organizer, "refresh"):
+            self.assertEqual(release.main(), 0)
+        self.assertEqual((folder / "nexus-changelog.txt").read_text().strip(), "Published rollup")
+        self.assertTrue((folder / "nexus-description.bbcode").exists())
+        self.assertFalse((folder / "discord-announcement.md").exists())
+
+    def test_nexus_preview_demos(self):
+        import runpy
+        render = runpy.run_path(str(release.REPO / ".agents/skills/survey-design-documentation/scripts/nexus_preview.py"))["render"]
+        page = render("[youtube]nxn1pbhEuHc[/youtube]\n[spoiler]\nDemo\n[/spoiler]", MAJOR.version)
+        self.assertIn("https://www.youtube.com/watch?v=nxn1pbhEuHc", page)
+        self.assertIn("<details>", page)
+        self.assertIn("</details>", page)
+        for invalid in ("[spoiler]", "[/spoiler]", "[youtube]bad link[/youtube]"):
+            with self.assertRaises(ValueError):
+                render(invalid, MAJOR.version)
+
     def test_private_dump_link_in_release_drafts(self):
         with patch.object(gate, "read", return_value=LOG):
             packet.publishing(MAJOR, CFG)

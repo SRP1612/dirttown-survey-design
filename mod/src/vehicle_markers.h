@@ -21,6 +21,7 @@ struct Machine {
     double x = 0, z = 0;
     Kind kind = Kind::Unknown;
     char name[28] = "";     // Named only: the ID with spaces, shortened to fit a label
+    int driver = -1;        // reported player number, never a simulator or owner
 };
 
 inline Kind Stock(std::string_view id) {

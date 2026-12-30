@@ -206,7 +206,7 @@ int wmain(int argc, wchar_t** argv) {
     // call its code. Use synthetic site and stake objects for the data paths.
     CHECK(dtg::g_b == &dtg::kStaging);
     {
-        CHECK(dtg::g_gameCam && dtg::g_autosaveHz && dtg::g_grid && dtg::g_ground && dtg::g_rot);
+        CHECK(dtg::g_gameCam && dtg::g_cells && dtg::g_grid && dtg::g_ground && dtg::g_rot);
         CHECK(gfn::g_ok && gfn::g_edit && gfn::g_share);
         CHECK(g_posSlot==31 && g_site.seat==dtg::g_b->seat && g_site.player==dtg::g_b->player);
         std::vector<uint8_t> state(0x26000), stakes(0x500);
@@ -216,8 +216,17 @@ int wmain(int argc, wchar_t** argv) {
         put(base+0x1C64, .25f); put(base+0x1C74, -200); put(base+0x1C78, -100);
         DtMap rect{};
         CHECK(DtMapRect(base,&rect) && rect.x0==-50 && rect.z1==25 && rect.x1==50);
-        put(base+0x1174,1.f); put(base+0x129E4,600);
-        CHECK(DtFirstAutosaveSeconds(base)==50);
+        // Material lookup is data-only. Do not execute the mapped game image.
+        std::vector<uint8_t> materials(2*0x178);
+        put(base+0x13E8,uintptr_t(materials.data())); put(base+0x13F0,uint64_t(2));
+        put(uintptr_t(materials.data()),uintptr_t(""));
+        put(uintptr_t(materials.data())+0x178,uintptr_t("soil"));
+        put(uintptr_t(materials.data())+0x180,uint64_t(4));
+        put(uintptr_t(materials.data())+0x178+0x150,.625f);
+        DtMaterial out[2]{};
+        CHECK(DtMaterials(base,out,2)==2 && !strcmp(out[1].name,"soil") && out[1].rgb[0]==.625f);
+        put(base+0x13F0,uint64_t(33));
+        CHECK(!DtMaterials(base,out,2));
         put(base+0x23D08,60.f); put(base+0x23D10,.1f);
         DtCam cam{};
         CHECK(DtCamera(base,&cam) && cam.fwd[2]==-1 && cam.fov==60);
@@ -239,7 +248,7 @@ int wmain(int argc, wchar_t** argv) {
             g_game[addr]^=1;
             CHECK(gfn::Init(&api,"survey_design") && gfn::g_edit && gfn::g_share);
         }
-        puts("PASS staging5 terrain, camera, autosave, stake identity, and host flags");
+        puts("PASS staging5 terrain, materials, camera, stake identity, and host flags");
     }
     // Verify the D6XE native value reader signature against the actual game image.
     CHECK(contour::D6XEControlLayout());
@@ -247,7 +256,7 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(!contour::D6XEControlLayout());
     g_game[0x1B2B1D]^=1;
     // Exercise lazy game bindings on the same non-executable image.
-    CHECK(dtg::g_gameCam && dtg::g_autosaveHz);
+    CHECK(dtg::g_gameCam && dtg::g_cells);
     // The image above is data only. All transitions below use test doubles.
     CHECK(vehicle_switch::Supported());
     for (auto address : {0x91775Au,0x917768u,vehicle_switch::kEligible,vehicle_switch::kEnter,0xCA5BE3u}) {
@@ -488,5 +497,5 @@ int wmain(int argc, wchar_t** argv) {
             puts("PASS excavator boom binding after scripted blade activation");
         }
     }
-    puts("PASS camera, autosave, grade, multiplayer, stock and scripted machine bindings");
+    puts("PASS camera, grade, multiplayer, stock and scripted machine bindings");
 }

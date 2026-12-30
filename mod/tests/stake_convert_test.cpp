@@ -224,8 +224,9 @@ static void BakeLimits() {
         return stake_convert::SectionHint(road,alignment,surface,6,.5,0,2,fixed);
     };
     assert(hint({}).find("#1 to #2")!=std::string::npos);
-    assert(hint({{0,-3}}).find("#2 to #3")!=std::string::npos);
-    assert(hint({{20,-3}}).empty());
+    // Never recommend the other half if the remaining end cannot be planted.
+    assert(hint({{0,-3},{-.5,-3},{-1,-3}}).empty());
+    assert(hint({{20,-3},{19.5,-3},{19,-3},{20.5,-3},{21,-3}}).empty());
 
     // DT-0442. A Rough hint has to pass the check the preview runs next.
     road.pts={{0,0,10,1,1},{40,0,10,2,2},{80,0,10,3,3},{80,80,12,4,4}};
@@ -447,7 +448,199 @@ static void CrossfallLoss() {
     assert(!span(0,3) && why.find("Rough grade")!=std::string::npos);
 }
 
+static void AdjoiningSections() {
+    stake::Feature road;
+    road.pts={{0,0,10,1,1},{20,0,11,2,2},{40,0,12,3,3}};
+    const auto line=align::Build(road,0,[](const auto&){return 10.;},5);
+    auto surface=bank::Make(line,0,0);
+    assert(road_strip::Section(line,surface,2,3));
+    stake::Feature strip;
+    std::vector<bake::Pt> pts;
+    bake::Tin tin;
+    std::string why;
+    assert(road_strip::Build(surface,6,&strip,&why));
+    assert(stake_convert::RoadPadPoints(strip,surface,6,.5,pts,tin,why));
+    const auto original=pts;
+    // Both previous end stakes coincide. A different pad also blocks the far end.
+    std::vector<gap::Pt> occupied={{20,-3},{20,3},{40.25,3}};
+    assert(gap::TooClose(occupied,.5,pts[0].x,pts[0].z)>=0);
+    auto fit=[&](int option) {
+        return stake_convert::FitRoadEnds(strip,surface,6,.5,occupied,pts,tin,option);
+    };
+    auto result=fit(0);
+    assert(result.distance>0 && result.more && pts.front().x<20 && pts.back().x>40);
+    for (const auto& q:pts) {
+        assert(gap::TooClose(occupied,.5,q.x,q.z)<0);
+        assert(std::abs(q.y-(10+.05*q.x))<.011);
+    }
+    pts=original; tin=bake::PadTin(pts);
+    assert(fit(1).distance>result.distance);
+    pts=original; tin=bake::PadTin(pts);
+    occupied.push_back({19.5,-3}); occupied.push_back({19,-3});
+    assert(!fit(0).distance && pts.front().x==20 && pts.back().x==40);
+    occupied.clear();
+    assert(!fit(0).distance && pts.front().x==20 && pts.back().x==40);
+
+    // A shared bend with a wider outside lane. Use the actual first pad
+    // as the obstruction, then check both edge rows on the adjoining fit.
+    road.area=0;
+    road.pts={{0,0,10,1,1},{30,0,10,2,2},{60,15,10,3,3}};
+    road.pts[1].r=22;
+    bank::RoadWidths widths;
+    bank::SetLegWidth(widths,0,2,3,bank::Sides(3,6));
+    const auto curve=independent::RoadAlignment(road,0,{});
+    const auto whole=independent::RoadSurface(curve,{},widths);
+    auto section=[&](int first) {
+        surface=whole;
+        assert(road_strip::Section(curve,surface,first,first+1));
+        assert(road_strip::Build(surface,6,&strip,&why));
+        assert(stake_convert::RoadPadPoints(strip,surface,6,.5,pts,tin,why));
+    };
+    section(1);
+    for (const auto& q:pts) occupied.push_back({q.x,q.z});
+    section(2);
+    assert(pts.size()>4 && gap::TooClose(occupied,.5,pts.front().x,pts.front().z)>=0);
+    const auto raw=pts;
+    occupied.push_back({pts.back().x,pts.back().z});
+    assert(fit(0).distance>0);
+    for (size_t i=0;i<pts.size();++i) {
+        assert(gap::TooClose(occupied,.5,pts[i].x,pts[i].z)<0);
+        if (i>=2 && i+2<pts.size()) assert(pts[i].x==raw[i].x && pts[i].z==raw[i].z);
+    }
+    section(2);
+    occupied.push_back({pts[2].x,pts[2].z});
+    assert(!fit(0).distance && pts.front().x==raw.front().x);
+}
+
+// A road already baked to Green from #1 to #5, then baked again as #1 to #6 (F8 dump, 2026-12-29).
+// The second fit used to pick the same stations, 0.000 m from the Green stakes.
+static void AroundPlantedStakes() {
+    stake::Feature road;
+    road.area=4;
+    road.pts={{26.892160233927779,-32.233590364610478,9.9721946716308594,0,1},{39.488219981832785,-16.251552893444838,10.41121251416774,0,2},
+              {55.460060707409909,16.905359451058022,11.205217361450195,0,3},{44.283818560667044,62.327921398120864,3.6106672286987305,0,4},
+              {41.39382890072811,76.260150747056855,3.137052059173584,22,5},{48.603157740445454,103.61431903495554,-.30519568920135498,0,6}};
+    bank::RoadWidths widths;
+    bank::SetLegWidth(widths,4,5,6,{9.096,-1.548});
+    const auto line=independent::RoadAlignment(road,0,{});
+    const auto whole=independent::RoadSurface(line,{},widths);
+    std::vector<bake::Pt> pts;
+    auto bakeRoad=[&](uint32_t from,uint32_t to,const std::vector<gap::Pt>& occupied) {
+        auto part=whole;
+        stake::Feature strip;
+        bake::Tin tin;
+        std::string why;
+        assert(road_strip::Section(line,part,from,to) && road_strip::Build(part,6,&strip,&why));
+        assert(stake_convert::RoadPadPoints(strip,part,6,.5,pts,tin,why,nullptr,nullptr,nullptr,&occupied));
+        const auto fit=stake_convert::FitRoadEnds(strip,part,6,.5,occupied,pts,tin);
+        for (const auto& q:pts) assert(gap::TooClose(occupied,.5,q.x,q.z)<0);
+        for (size_t i=0;i<pts.size();++i) for (size_t j=0;j<i;++j) assert(std::hypot(pts[i].x-pts[j].x,pts[i].z-pts[j].z)>=.5);
+        for (const auto& t:tin.tri) {   // the graded surface still follows the design
+            double y;
+            const auto &a=pts[t[0]],&b=pts[t[1]],&c=pts[t[2]];
+            if (std::max({a.pair,b.pair,c.pair})-std::min({a.pair,b.pair,c.pair})>1) continue;
+            if (stake::PadTop(strip,(a.x+b.x+c.x)/3,(a.z+b.z+c.z)/3,&y)) assert(std::abs(y-(a.y+b.y+c.y)/3)<=.0301);
+        }
+        return fit;
+    };
+    assert(!bakeRoad(1,5,{}).distance);
+    const std::vector<gap::Pt> green={   // as planted
+        {29.2483,-34.0906}, {24.5360,-30.3766}, {40.8266,-19.3999}, {36.1140,-15.6863}, {41.9565,-17.7928},
+        {36.8672,-14.6149}, {42.9058,-16.0696}, {37.5002,-13.4657}, {55.5140,10.1045}, {50.1084,12.7083},
+        {55.8228,10.7457}, {50.4173,13.3496}, {56.4901,12.3175}, {50.8621,14.3974}, {57.1426,14.4984},
+        {51.2972,15.8514}, {57.5147,16.7444}, {51.5452,17.3487}, {57.6003,19.0193}, {51.6023,18.8653},
+        {57.3981,21.2868}, {51.4674,20.3770}, {57.0849,22.8579}, {51.2587,21.4244}, {56.9254,23.5063},
+        {51.0991,22.0728}, {47.2021,63.0247}, {41.3662,61.6313}, {45.1428,71.9196}, {39.2974,70.5665},
+        {45.6019,74.5673}, {38.7556,73.9464}, {46.2034,76.4681}, {38.6562,76.5822}};
+    for (uint32_t from=1;from<6;++from) for (uint32_t to=from+1;to<=6;++to) bakeRoad(from,to,green);
+    assert(bakeRoad(1,6,green).start);
+    // Its own edge samples are .22 m apart where the road widens at #4. Leave some out instead of refusing.
+    bakeRoad(1,4,{});
+    // Only a colour standing wholly on this stretch counts as its earlier bake.
+    {
+        stake::Feature full, half;
+        std::string error;
+        auto five=whole, two=whole;
+        assert(road_strip::Section(line,five,1,5) && road_strip::Build(five,6,&full,&error));
+        assert(road_strip::Section(line,two,1,2) && road_strip::Build(two,6,&half,&error));
+        assert(stake_convert::OwnBake(full,five,green) && !stake_convert::OwnBake(half,two,green));
+        auto other=green;
+        other[7].x+=3;   // a stake well off the edges: someone's own work
+        assert(!stake_convert::OwnBake(full,five,other));
+        other=green;
+        other.push_back({50,60});
+        assert(!stake_convert::OwnBake(full,five,other));
+        assert(!stake_convert::OwnBake(full,five,{}));
+        other=green;
+        for (auto& q:other) q.x+=.5;   // close to every edge, on none: a neighbour, not this road
+        assert(!stake_convert::OwnBake(full,five,other));
+        // Red-to-Blue: a bake whose ends were continued past a neighbour still counts.
+        bakeRoad(1,6,green);
+        std::vector<gap::Pt> second;
+        for (const auto& q:pts) second.push_back({q.x,q.z});
+        auto six=whole;
+        assert(road_strip::Build(six,6,&full,&error) && stake_convert::OwnBake(full,six,second));
+    }
+    // A solid row of stakes across the road still has no legal fit, and the plain fit reports it.
+    stake::Feature strip;
+    std::string why;
+    auto part=whole;
+    assert(road_strip::Section(line,part,1,5) && road_strip::Build(part,6,&strip,&why));
+    std::vector<gap::Pt> wall;
+    for (const auto& q:strip.pts) wall.push_back({q.x,q.z});
+    bake::Tin tin;
+    assert(stake_convert::RoadPadPoints(strip,part,6,.5,pts,tin,why,nullptr,nullptr,nullptr,&wall));
+    assert(gap::TooClose(wall,.5,pts[0].x,pts[0].z)>=0);
+}
+
+// R07, 30 December. The penultimate row of the first pad is less than
+// two game gaps from the join. There is no room to extend into that pad.
+static void DenseSectionJoin() {
+    stake::Feature road;
+    road.area=6;
+    road.pts={{22.94754,67.802677,3.561125,0,1},{79.213019,35.256959,2.671573,0,2},
+              {104.324647,70.161434,-2.475011,0,3},{116.708120,21.806921,6.190624,0,4},
+              {116.536179,.511426,4.479134,0,5},{118.729074,-34.774250,9.554969,0,6},
+              {95.404644,-47.931621,8.042150,0,7}};
+    const auto line=independent::RoadAlignment(road,0,{});
+    const auto whole=independent::RoadSurface(line,{});
+    auto section=[&](int from,int to,const std::vector<gap::Pt>& occupied,bool reserve=true,bool inset=false) {
+        auto part=whole;
+        stake::Feature strip;
+        std::vector<bake::Pt> pts;
+        bake::Tin tin;
+        std::string why;
+        assert(road_strip::Section(line,part,from,to) && road_strip::Build(part,6,&strip,&why));
+        assert(stake_convert::RoadPadPoints(strip,part,6,.5,pts,tin,why,nullptr,nullptr,nullptr,&occupied,reserve));
+        auto fit=stake_convert::FitRoadEnds(strip,part,6,.5,occupied,pts,tin,false,true);
+        if (!occupied.empty()) {
+            assert(fit.distance>=.5 && fit.inset==inset);
+            assert(fit.start==(to>from) && fit.end==(from>to));
+            if (inset) {
+                bank::Edge l,r;
+                assert(bake::EdgePair(part,part.roadStart+fit.distance,3,&l,&r));
+                assert(pts[0].x==float(r.x) && pts[0].z==float(r.z) && std::abs(pts[0].y-r.y)<.001);
+                assert(pts[1].x==float(l.x) && pts[1].z==float(l.z) && std::abs(pts[1].y-l.y)<.001);
+            }
+        }
+        std::vector<gap::Pt> planted;
+        for (const auto& p:pts) {
+            assert(gap::TooClose(occupied,.5,p.x,p.z)<0 && gap::TooClose(planted,.5,p.x,p.z)<0);
+            planted.push_back({p.x,p.z});
+        }
+        return planted;
+    };
+    const auto blue=section(1,4,{},false);
+    assert(blue.size()==70);
+    section(4,7,blue,true,true);
+    section(4,7,section(1,4,{}));
+    section(4,1,section(7,4,{}));
+}
+
 int main() {
+    DenseSectionJoin();
+    AroundPlantedStakes();
+    AdjoiningSections();
     CrossfallLoss();
     RoadAndPad();
     Refusals();

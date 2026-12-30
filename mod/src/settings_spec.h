@@ -45,6 +45,7 @@ struct Values {
     bool roadCurves = true;
     double curveRadius = 15.0;
     double curveStickSpacing = 5.0;
+    std::string trackTarget = "under blade"; // or the selection alone
     bool bladesFollowCurves = true;      // experimental; on by default since loop roads (Wave 5)
     std::string excavatorLimiter = "hard";
     double coverageWaitS = 5;            // seconds tracking waits for lost blade coverage (5..60)
@@ -78,6 +79,11 @@ struct ValidationResult {
     std::string message;
 };
 
+struct NumericRange {
+    double low = 0, high = 0, step = 0;
+    int decimals = 0;
+};
+
 struct SettingMeta {
     const char* name;
     const char* label;
@@ -86,6 +92,7 @@ struct SettingMeta {
     const char* help;
     bool experimental;
     const char* shortcut = nullptr;
+    NumericRange range{};
 };
 
 inline constexpr const char* kHudCorners[4] = {"top left", "top right", "bottom left", "bottom right"};
@@ -103,35 +110,36 @@ inline constexpr SettingMeta kSettings[] = {
     {"bank units", "Crown & bank units", "Units & HUD", "", "Choose degrees or percent rise for crown and banking. Switching units leaves the road unchanged.", false},
     {"readout units", "Readout units", "Units & HUD", "", "Metric (m, cm, m2, km/h) or standard (ft, in, ft2, mph) across all saves. Files stay metric.", false},
     {"volume units", "Volume units", "Units & HUD", "", "Auto follows readout units (metric m3, standard yd3). Choose m3 or yd3 to override.", false},
-    {"language", "Language (pilot)", "Units & HUD", "", "en = English. zh-CN = Simplified Chinese preview for map tools, layers, earthwork and survey readings. Missing text or glyphs use English.", false},
+    {"language", "Language (pilot)", "Units & HUD", "", "en = English. zh-CN = Simplified Chinese and fr = French previews for map tools, layers, earthwork and survey readings. Missing text or glyphs use English.", false},
     {"minimap lines", "Minimap lines", "Units & HUD", "", "Show road lines and pad outlines on the survey slip. Hidden map elements stay hidden.", false},
     {"hud corner", "HUD corner", "Units & HUD", "", "Corner of the screen for the survey slip.", false},
-    {"edit step", "Edit step", "Units & HUD", "m", "Raise / lower step in metres (0.02..5.0, snapped to 0.02 m).", false},
+    {"edit step", "Edit step", "Units & HUD", "m", "Raise / lower step in metres (0.02..5.0, snapped to 0.02 m).", false, nullptr, {0.02, 5, 0.02, 2}},
     {"undo steps", "Max undo steps (1-500)", "Units & HUD", "", "Press Enter to apply. Lowering this limit drops the oldest undo and redo steps for both sources.", false},
 
-    {"road half width", "Grading half-width", "Roads & Curves", "m", "Distance either side of road centreline counted as on-road for cut / fill grading (0.5..50 m).", false},
-    {"road width m", "Roadway width (m)", "Roads & Curves", "m", "Full width for the drawn road edges, automatic bank runoff and Bake bank. Maximum 25 m.", false},
+    {"road half width", "Grading half-width", "Roads & Curves", "m", "Distance either side of road centreline counted as on-road for cut / fill grading (0.5..50 m).", false, nullptr, {0.5, 50, 0, 2}},
+    {"road width m", "Roadway width (m)", "Roads & Curves", "m", "Full width for the drawn road edges, automatic bank runoff and Bake bank. Maximum 25 m.", false, nullptr, {kMinRoadWidthM, kMaxRoadWidthM, 0.01, 2}},
     {"road curves", "Road curves", "Roads & Curves", "", "Show circular curve alignments and rings on 3+ stick roads (on / off).", false},
-    {"curve radius", "Default curve radius", "Roads & Curves", "m", "Starting radius for new road bends (2..1000 m).", false},
-    {"curve stick spacing", "Curve stick spacing", "Roads & Curves", "m", "Spacing between numbered curve rings (1..100 m).", false},
-    {"blades follow curves", "S&D tracking", "Tracking & Bucket Limiter", "", "Allow independent S&D blade control. Select an S&D road or pad and use Tracking to start. On the stock dozer, game Hold Grade can stay on.", true, "follow curves"},
+    {"curve radius", "Default curve radius", "Roads & Curves", "m", "Starting radius for new road bends (2..1000 m).", false, nullptr, {2, 1000, 0, 2}},
+    {"curve stick spacing", "Curve stick spacing", "Roads & Curves", "m", "Spacing between numbered curve rings (1..100 m).", false, nullptr, {1, 100, 0, 2}},
+    {"blades follow curves", "S&D tracking", "Tracking & Bucket Limiter", "", "Allow independent S&D blade control. Use Tracking to start on the road or pad that Track target chooses. On the stock dozer, game Hold Grade can stay on.", true, "follow curves"},
+    {"track target", "Track target", "Tracking & Bucket Limiter", "", "Under blade prefers your selection while on it and follows the only matching S&D road at a shared end. Selected only stays on your selection.", false},
     {"excavator limiter", "Bucket limiter", "Tracking & Bucket Limiter", "", "Hard brakes earlier for bulk digging. Soft allows more travel for feathering. Off shows clearance without braking. Arm S&D tracking with the stock digging bucket or a supported fixed bucket.", true, "cycle limiter"},
     {"coverage wait s", "Coverage wait", "Tracking & Bucket Limiter", "s", "Seconds S&D tracking waits for the blade to return to the design (5 to 60, default 5). Tracking then resumes by itself, so keep it short unless you need time to turn.", false},
-    {"off plane tolerance m", "Off-plane tolerance", "Tracking & Bucket Limiter", "m", "Warning threshold for OFF PLANE (0.02..2.0 m, default 0.15). This does not change bucket braking.", false},
+    {"off plane tolerance m", "Off-plane tolerance", "Tracking & Bucket Limiter", "m", "Warning threshold for OFF PLANE (0.02..2.0 m, default 0.15). This does not change bucket braking.", false, nullptr, {0.02, 2, 0.01, 2}},
     {"hold grade handover cm", "Hold Grade handover", "Tracking & Bucket Limiter", "", "Stock dozer with S&D tracking and game Hold Grade both on. When the blade leaves the S&D surface or you turn tracking off, Hold Grade takes over only if its surface is this close. S&D takes the blade back the same way. Otherwise, or with Off, Hold Grade is released. Separate from off-plane tolerance.", true},
     {"bank angle deg", "Default bank (deg)", "Banking", "deg", "Bank angle with design speed off. Enter 0 to 45 degrees.", false},
     {"bank max deg", "Max auto bank (deg)", "Banking", "deg", "Maximum bank from design speed. Enter 0 to 45 degrees.", false},
-    {"design speed kmh", "Design speed", "Banking", "km/h", "Target speed for automatic bend banking (0 = off, up to 200 km/h).", false},
-    {"grade radius m", "Grade radius", "Roads & Curves", "m", "Approximate vertical radius for S&D surfaces. Larger values soften crests and dips. 0 to 200 m, 0 disables smoothing.", false},
-    {"grade length m", "Max grade length", "Roads & Curves", "m", "Maximum total transition length. Short segments reduce it automatically. 0 to 30 m, 0 disables smoothing.", false},
+    {"design speed kmh", "Design speed", "Banking", "km/h", "Target speed for automatic bend banking (0 = off, up to 200 km/h).", false, nullptr, {0, 200, 0, 1}},
+    {"grade radius m", "Grade radius", "Roads & Curves", "m", "Approximate vertical radius for S&D surfaces. Larger values soften crests and dips. 0 to 200 m, 0 disables smoothing.", false, nullptr, {0, 200, 0, 1}},
+    {"grade length m", "Max grade length", "Roads & Curves", "m", "Maximum total transition length. Short segments reduce it automatically. 0 to 30 m, 0 disables smoothing.", false, nullptr, {0, 30, 0, 1}},
     {"bank auto transition", "Smooth bank entry", "Banking", "", "Automatically ramp flat road smoothly into banked curves (on) or start bank abruptly at the curve (off).", false},
-    {"bank runoff m", "Bank runoff", "Banking", "m", "Minimum transition length from level to full bank (0 = auto from bank & width, up to 500 m).", false},
+    {"bank runoff m", "Bank runoff", "Banking", "m", "Minimum transition length from level to full bank (0 = auto from bank & width, up to 500 m).", false, nullptr, {0, 500, 0, 1}},
     {"bank runoff on tangent", "Runoff on tangent", "Banking", "", "Share of bank runoff placed on the straight before PC / after PT (0..1).", false},
 
     {"cut slope", "Cut slope", "Slopes & Pad trimming", "run:rise", "Side slope up to ground in cut (0 = off, 0..20).", false},
     {"fill slope", "Fill slope", "Slopes & Pad trimming", "run:rise", "Side slope down to ground in fill (0 = off, 0..20).", false},
-    {"slope reach m", "Slope reach", "Slopes & Pad trimming", "m", "Maximum horizontal distance side slopes extend past edges (0..100 m).", false},
-    {"pad max edge m", "Pad max edge", "Slopes & Pad trimming", "m", "Drop pad triangles with any plan edge longer than this (0 = off, or 2..1000 m). A pad that follows its drawn outline is not trimmed.", false},
+    {"slope reach m", "Slope reach", "Slopes & Pad trimming", "m", "Maximum horizontal distance side slopes extend past edges (0..100 m).", false, nullptr, {0, 100, 0, 1}},
+    {"pad max edge m", "Pad max edge", "Slopes & Pad trimming", "m", "Drop pad triangles with any plan edge longer than this (0 = off, or 2..1000 m). A pad that follows its drawn outline is not trimmed.", false, nullptr, {2, 1000, 0, 1}},
 
     {"grade ok percent", "Grade OK limit", "Grades & Vehicle", "%", "Grades up to this % show green (0.5..100 %).", false},
     {"grade max percent", "Grade max limit", "Grades & Vehicle", "%", "Grades up to this % show amber; steeper show red (0.5..100 %, >= Grade OK).", false},
@@ -145,11 +153,13 @@ struct Choices {
     int count = 0;
     bool isBool = false;
 };
+inline constexpr const char* kTrackTargets[] = {"under blade","selected"};
 inline constexpr const char* kExcavatorLimiters[] = {"off","soft","hard"};
 inline constexpr const char* kHandovers[] = {"off","5","10","15","20","25","30","35","40","45","50"};
 inline constexpr const char* kOnOff[2] = {"on", "off"};
 
 inline Choices ChoicesFor(const char* name) {
+    if (!strcmp(name, "track target")) return {kTrackTargets,2,false};
     if (!strcmp(name, "excavator limiter")) return {kExcavatorLimiters,3,false};
     if (!strcmp(name, "hold grade handover cm")) return {kHandovers,11,false};
     if (!strcmp(name, "bank units")) return {kBankUnits, 2, false};
@@ -192,6 +202,11 @@ inline std::string FormatNum(double v, int maxDecimals = 4) {
     if (s == "-0" || s.empty()) s = "0";
     return s;
 }
+// Widths travel as metric text. A foot is 0.3048 m, so rounding each edit to centimetres accumulates drift.
+inline std::string WidthValue(double metres) { return FormatNum(metres, 9); }
+
+// Anything but an explicit "selected" keeps the default.
+inline bool TrackUnderBlade(const std::string& value) { return TrimLower(value) != "selected"; }
 
 inline bool ParseNumber(const std::string& raw, double* out) {
     const std::string s = TrimLower(raw);
@@ -236,11 +251,12 @@ inline std::string CurrentValueString(const std::string& name, const Values& cur
     if (key == "edit step") return FormatNum(cur.editStep, 2);
     if (key == "undo steps") return std::to_string(cur.undoSteps);
     if (key == "road half width") return FormatNum(cur.roadHalfWidth, 2);
-    if (key == "road width m") return FormatNum(cur.roadWidthM, 2);
+    if (key == "road width m") return WidthValue(cur.roadWidthM);
     if (key == "road curves") return cur.roadCurves ? "on" : "off";
     if (key == "curve radius") return FormatNum(cur.curveRadius, 2);
     if (key == "curve stick spacing") return FormatNum(cur.curveStickSpacing, 2);
     if (key == "blades follow curves") return cur.bladesFollowCurves ? "on" : "off";
+    if (key == "track target") return cur.trackTarget;
     if (key == "excavator limiter") return cur.excavatorLimiter;
     if (key == "coverage wait s") return FormatNum(cur.coverageWaitS);
     if (key == "off plane tolerance m") return FormatNum(cur.offPlaneToleranceM, 2);
@@ -338,11 +354,9 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
             if (val == c) { res.ok = true; res.normalizedValue = c; return res; }
         return reject("expected top left, top right, bottom left or bottom right");
     }
-    if (key == "edit step") return numericRange(0.02, 5.0, 0.02, 2);
     if (key == "undo steps") return numericRange(1.0, 500.0, 1.0, 0);
 
     // Roads & banking
-    if (key == "road half width") return numericRange(0.5, 50.0, 0.0, 2);
     if (key == "road width m") {
         double width = 0;
         if (!ParseNumber(val, &width)) return reject("expected a number");
@@ -354,8 +368,7 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
             res.message = "Roadway width limited to " + res.normalizedValue + " m.";
             return res;
         }
-        width = std::round(width * 100) / 100;
-        res.normalizedValue = FormatNum(width, 2);
+        res.normalizedValue = WidthValue(width);
         if (const char* warning = RoadWidthWarning(width))
             res.message = "Roadway width set to " + res.normalizedValue + " m. " + warning;
         return res;
@@ -365,42 +378,42 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
         if (!parseBool(&b)) return reject("expected on or off");
         res.ok = true; res.normalizedValue = b ? "on" : "off"; return res;
     }
-    if (key == "curve radius") return numericRange(2.0, 1000.0, 0.0, 2);
-    if (key == "curve stick spacing") return numericRange(1.0, 100.0, 0.0, 2);
+    if (key == "track target") {
+        if (val!="under blade" && val!="selected") return reject("expected under blade or selected");
+        res.ok=true; res.normalizedValue=val; return res;
+    }
     if (key == "excavator limiter") {
         if (val!="hard" && val!="soft" && val!="off") return reject("expected off, soft or hard");
         res.ok=true; res.normalizedValue=val; return res;
     }
     if (key == "coverage wait s") return numericRange(5, 60, 1, 0);
-    if (key == "off plane tolerance m") return numericRange(0.02, 2.0, 0.01, 2);
     if (key == "hold grade handover cm") {
         double cm = 0;
         if (val == "off" || (ParseNumber(val, &cm) && cm == 0)) { res.ok = true; res.normalizedValue = "off"; return res; }
         return numericRange(5, 50, 1, 0);
     }
     if (key == "bank angle deg" || key == "bank max deg") return numericRange(0.0, 45.0, 0.0, 4);
-    if (key == "design speed kmh") return numericRange(0.0, 200.0, 0.0, 1);
-    if (key == "grade radius m") return numericRange(0.0, 200.0, 0.0, 1);
-    if (key == "grade length m") return numericRange(0.0, 30.0, 0.0, 1);
-    if (key == "bank runoff m") return numericRange(0.0, 500.0, 0.0, 1);
     if (key == "bank runoff on tangent") return numericRange(0.0, 1.0, 0.0, 2);
 
     // Slopes & pad trimming
     if (key == "cut slope") return numericRange(0.0, 20.0, 0.0, 2);
     if (key == "fill slope") return numericRange(0.0, 20.0, 0.0, 2);
-    if (key == "slope reach m") return numericRange(0.0, 100.0, 0.0, 1);
     if (key == "pad max edge m") {
         double v = 0;
         if (!ParseNumber(val, &v)) return reject("expected 0 or 2..1000");
         bool wasClamped = false;
         if (v < 0.0) { v = 0.0; wasClamped = true; }
-        else if (v > 0.0 && v < 2.0) { v = 2.0; wasClamped = true; }
-        else if (v > 1000.0) { v = 1000.0; wasClamped = true; }
+        else if (v > 0.0 && v < meta->range.low) { v = meta->range.low; wasClamped = true; }
+        else if (v > meta->range.high) { v = meta->range.high; wasClamped = true; }
         res.ok = true;
         res.clamped = wasClamped;
         res.normalizedValue = FormatNum(v, 1);
         if (wasClamped) res.message = "pad max edge m clamped to " + res.normalizedValue + " (allowed 0 or 2..1000)";
         return res;
+    }
+    if (meta->range.high > 0) {
+        const auto& range = meta->range;
+        return numericRange(range.low, range.high, range.step, range.decimals);
     }
 
     // Grades & vehicle

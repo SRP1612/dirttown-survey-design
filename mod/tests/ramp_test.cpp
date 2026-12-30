@@ -123,17 +123,37 @@ int main() {
     }
     {   // the gate: a move over 3 m is shown first, applied the second time; anything else applies at once
         Gate g; const double t0 = 100;
-        CHECK(Allow(g, 1, 11, 15, 3, 2.9, t0) && !g.armed);                        // small: at once
-        CHECK(!Allow(g, 1, 11, 15, 3, 12.9, t0) && Armed(g, t0 + 1));              // 12.9 m: plan only
-        CHECK(Allow(g, 1, 11, 15, 3, 12.9, t0 + 5) && !g.armed);                  // again: applies, disarms
-        CHECK(!Allow(g, 1, 11, 15, 3, 12.9, t0 + 6));                              // a third press arms again
-        CHECK(!Allow(g, 1, 11, 14, 3, 12.9, t0 + 7) && g.to == 14);               // another range: arms again, not applied
-        CHECK(!Allow(g, 1, 11, 14, 4, 12.9, t0 + 8));                              // another plan (stick count): arms again
-        CHECK(!Allow(g, 1, 11, 14, 4, 13.5, t0 + 9));                              // another biggest move: likewise
-        CHECK(!Allow(g, 1, 11, 14, 4, 13.5, t0 + 40));                             // expired (20 s): arms again, not applied
-        CHECK(Allow(g, 1, 11, 14, 4, 13.5, t0 + 41));
-        CHECK(Allow(g, 1, 0, 0, 5, 3.0, t0) && !g.armed);                         // exactly 3 m is not "more than"
-        CHECK(!Allow(g, 1, 0, 0, 5, 3.01, t0) && g.from == 0);                    // the whole road, no marks
+        std::vector<P> pts{{0,0,10,11},{10,0,12.9,12},{20,0,9,13},{30,0,10,14},{40,0,10,15}};
+        auto ask = [&](double t, uint32_t to = 15) {
+            return Allow(g,1,11,to,pts,Make2(pts,0,Find(pts,to)),t);
+        };
+        CHECK(ask(t0) && !g.armed);
+        pts[1].y = 22.9;
+        CHECK(!ask(t0) && Armed(g,t0+1));
+        CHECK(ask(t0+5) && !g.armed);
+        CHECK(!ask(t0+6));
+        CHECK(!ask(t0+7,14) && g.to == 14);                            // different range
+        pts.insert(pts.begin()+2, P{15,0,10,16});
+        CHECK(!ask(t0+8,14));                                         // point count
+        pts[1].y = 23.5;
+        CHECK(!ask(t0+9,14));                                         // maximum movement
+        pts[3].y = 11;
+        CHECK(!ask(t0+10,14));                                        // same maximum, another stick moves the other way
+        pts[3].x = 21;
+        CHECK(!ask(t0+11,14));                                        // different chainage
+        pts[3].id = 17;
+        CHECK(!ask(t0+12,14));                                        // replacement at the same coordinates
+        CHECK(!ask(t0+40,14));                                        // expired
+        pts.back().y = 7;                                             // outside the range
+        CHECK(ask(t0+41,14));
+        pts.back().y = 10;
+        pts[1].y = 13;
+        CHECK(Allow(g,1,0,0,pts,MakeWhole(pts),t0) && !g.armed);        // exactly 3 m
+        pts[1].y = 13.01;
+        CHECK(!Allow(g,1,0,0,pts,MakeWhole(pts),t0) && g.from == 0);
+        for (auto& q : pts) q.id += 100;
+        CHECK(!Allow(g,1,0,0,pts,MakeWhole(pts),t0+1));                // another whole road of this colour
+        CHECK(Allow(g,1,0,0,pts,MakeWhole(pts),t0+2));
     }
     printf(g_fail ? "ramp_test: %d FAILED\n" : "ramp_test: all passed\n", g_fail);
     return g_fail ? 1 : 0;

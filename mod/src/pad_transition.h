@@ -300,4 +300,14 @@ inline bool BuildPad(Road road,stake::Feature pad,Options options,PadTransition*
     return true;
 }
 
+inline bool SameShape(const PadTransition& a, const PadTransition& b) {
+    const auto& p=a.pad; const auto& q=b.pad;
+    return a.atEnd==b.atEnd && a.exit==b.exit && a.finish==b.finish && a.grade==b.grade && SameShape(a.road,b.road) &&
+        p.area==q.area && p.ring==q.ring && p.tri==q.tri && p.trimmedTop.tri==q.trimmedTop.tri &&
+        std::equal(p.pts.begin(),p.pts.end(),q.pts.begin(),q.pts.end(),
+            [](const stake::P& u,const stake::P& v) { return u.x==v.x && u.z==v.z && u.y==v.y; }) &&
+        std::equal(p.trimmedTop.v.begin(),p.trimmedTop.v.end(),q.trimmedTop.v.begin(),q.trimmedTop.v.end(),
+            [](const auto& u,const auto& v) { return u.x==v.x && u.z==v.z && u.y==v.y; });
+}
+
 } // namespace junction

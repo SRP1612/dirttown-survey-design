@@ -171,19 +171,23 @@ int main() {
     // #56: the road tools page, turned by scrolling in the hub within the same hold
     check(EditAction(roadWidthSector,false,roadPage)==30 && EditAction(roadWidthSector,true,roadPage)==31 &&
           Adjustable(roadWidthSector,roadPage), "road width scrolls up and down");
-    check(EditAction(roadCentreSector,false,roadPage)==29 && !Adjustable(roadCentreSector,roadPage), "road centre one-shot");
-    check(EditAction(roadEdgeSector,false,roadPage)==22 && !Adjustable(roadEdgeSector,roadPage), "road edge one-shot");
-    check(EditAction(legWidthSector,false,roadPage)==32 && EditAction(legWidthSector,true,roadPage)==33 &&
-          Adjustable(legWidthSector,roadPage), "leg width scrolls up and down");
-    check(EditAction(roadSurfaceSector,true,roadPage)==28 && EditAction(curveRingSector,true,roadPage)==21 &&
-          EditAction(levelSector,true,roadPage)==6, "to road, curve ring and level are one-shot");
-    for (int sector : {roadSurfaceSector,curveRingSector,levelSector})
-        check(!Adjustable(sector,roadPage), "release tools do not scroll");
+    check(EditAction(legWidthSector,false,roadPage)==32 && EditAction(legWidthSector,true,roadPage)==33, "leg width scrolls up and down");
+    check(EditAction(leftLaneSector,false,roadPage)==34 && EditAction(leftLaneSector,true,roadPage)==35, "left lane scrolls up and down");
+    check(EditAction(rightLaneSector,false,roadPage)==36 && EditAction(rightLaneSector,true,roadPage)==37, "right lane scrolls up and down");
+    check(EditAction(legGradeSector,false,roadPage)==38 && EditAction(legGradeSector,true,roadPage)==39, "leg grade scrolls up and down");
+    check(EditAction(crossfallSector,false,roadPage)==40 && EditAction(crossfallSector,true,roadPage)==41, "crossfall scrolls up and down");
+    for (int sector : {roadWidthSector,legGradeSector,rightLaneSector,legWidthSector,crossfallSector,leftLaneSector}) {
+        check(Adjustable(sector,roadPage), "shape tools scroll");
+        check(openMenu() && h.Update(true,4.4,.25,true,selectSector,1)==Gesture::Page &&
+              h.Update(false,4.5,.25,true,sector)==Gesture::Cancel, "release alone does not change the road's shape");
+    }
+    check(EditAction(levelSector,true,roadPage)==6 && !Adjustable(levelSector,roadPage), "level is one-shot");
+    check(Sector(-105,0)==leftLaneSector && Sector(105,0)==rightLaneSector, "each lane sits on its own side");
     check(roadTools==sectorCount && EditAction(selectSector,false,roadPage)==0, "the hub never edits on the road page");
     check(openMenu() && h.page==0 && h.Update(true,4.4,0.25,true,selectSector,1)==Gesture::Page && h.page==roadPage,
           "hub scroll turns to road tools");
-    check(h.Update(true,4.5,0.25,true,roadCentreSector)==Gesture::None &&
-          h.Update(false,4.6,0.25,true,roadCentreSector)==Gesture::Pick && h.page==roadPage, "release on road centre applies once");
+    check(h.Update(true,4.5,0.25,true,levelSector)==Gesture::None &&
+          h.Update(false,4.6,0.25,true,levelSector)==Gesture::Pick && h.page==roadPage, "release on level applies once");
     check(openMenu() && h.page==0, "every hold opens on the first page");
     check(h.Update(true,4.4,0.25,true,-1,-1)==Gesture::Page && h.page==roadPage &&
           h.Update(true,4.45,0.25,true,-1,0.5)==Gesture::None && h.page==roadPage, "half a notch does not turn");

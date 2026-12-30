@@ -3,6 +3,7 @@
 // Only adjacent cross-sections share triangles. Do not pass this pad through ShapePad.
 #pragma once
 #include "bake.h"
+#include "gap.h"
 #include <limits>
 
 namespace road_strip {
@@ -195,6 +196,28 @@ struct FitFailure {
 constexpr double kTwist = .09;      // 1 cm: the normal limit
 constexpr double kMaxTwist = .18;   // 2 cm: bake::Verify's tolerance
 
+// How far a stake-to-stake chord may leave the design edge, in plan and in height (m).
+// The first is the normal fit. A caller steps through the rest only when stake spacing
+// blocks it, so a bend gets a slightly coarser copy instead of a refusal.
+struct Ease { double plan, height; };
+constexpr Ease kEase[] = {{.05,.01},{.1,.02},{.2,.02},{.3,.03}};
+
+// Planted stakes in x order, for many short-range checks.
+struct Planted {
+    std::vector<gap::Pt> pts;
+    double gap = 0;
+    Planted(const std::vector<gap::Pt>* occupied, double minGap) : gap(minGap) {
+        if (occupied) pts=*occupied;
+        std::sort(pts.begin(),pts.end(),[](const auto& a,const auto& b){ return a.x<b.x; });
+    }
+    bool Blocks(double x, double z) const {
+        x=float(x); z=float(z);
+        auto it=std::lower_bound(pts.begin(),pts.end(),x-gap,[](const auto& p,double v){ return p.x<v; });
+        for (; it!=pts.end() && it->x<=x+gap; ++it) if (std::hypot(it->x-x,it->z-z)<gap) return true;
+        return false;
+    }
+};
+
 // First try the exact project stations. If spacing blocks the fit, try
 // intermediate pairs along the existing edges too. A short bank transition can
 // still turn past kTwist within the game's minimum gap. Only then allow more
@@ -202,8 +225,12 @@ constexpr double kMaxTwist = .18;   // 2 cm: bake::Verify's tolerance
 // changes. Every original control still has to pass both edge error tests.
 // A crowned strip gets a third stake on the crown at every pair and the same
 // tests along that row, so a colour holds 85 stations instead of 128.
+// occupied: planted stakes. Stations that land on one are left out or slid along
+// the edges, under the same tests. The two ends stay put (see FitRoadEnds).
+// An eased fit may slide each edge on its own, so the caller must check its surface.
 inline bool NativePairs(const stake::Feature& strip, double gap, std::vector<bake::Pt>& out,
-                        FitFailure* failure = nullptr, size_t maxPairs = 128, bool dense = false) {
+                        FitFailure* failure = nullptr, size_t maxPairs = 128, bool dense = false,
+                        const std::vector<gap::Pt>* occupied = nullptr, Ease ease = kEase[0]) {
     if (failure) *failure = {};
     out.clear();
     const auto& p = strip.pts;
@@ -217,6 +244,8 @@ inline bool NativePairs(const stake::Feature& strip, double gap, std::vector<bak
         size_t index;  // original station at or immediately before the pair
         bool inserted;
         bake::Pt side[3];
+        double at[3];   // each row's place along the strip, in stations
+        double level[3]; // the edge heights before a row was slid, for the twist test
     };
     std::vector<Pair> pairs;
     auto distance = [](const auto& a, const auto& b) {
@@ -224,10 +253,10 @@ inline bool NativePairs(const stake::Feature& strip, double gap, std::vector<bak
     };
     auto twist = [&](const Pair& a, const Pair& b) {
         if (crowned) {                                        // each lane is its own quad
-            auto rise = [](const Pair& q, int from, int to) { return q.side[to].y-q.side[from].y; };
+            auto rise = [](const Pair& q, int from, int to) { return q.level[to]-q.level[from]; };
             return std::max(std::abs(rise(b,0,2)-rise(a,0,2)),std::abs(rise(b,2,1)-rise(a,2,1)));
         }
-        return std::abs((b.side[1].y-b.side[0].y)-(a.side[1].y-a.side[0].y));
+        return std::abs((b.level[1]-b.level[0])-(a.level[1]-a.level[0]));
     };
     auto fits = [&](const Pair& a, const Pair& b, double limit) {
         const size_t end = b.index + b.inserted;
@@ -235,43 +264,91 @@ inline bool NativePairs(const stake::Feature& strip, double gap, std::vector<bak
         if (end>a.index+1 && twist(a,b) > limit) return false;
         for (size_t row=0; row<rows; ++row) {
             const auto &u=a.side[row], &v=b.side[row];
-            if (distance(u,v) < gap) return false;
+            if (b.at[row]<=a.at[row] || distance(u,v) < gap) return false;
             const double dx=v.x-u.x, dz=v.z-u.z, len2=dx*dx+dz*dz;
             if (!len2) return false;
-            for (size_t i=a.index+1; i<end; ++i) {
+            for (size_t i=size_t(a.at[row])+1; i<b.at[row]; ++i) {
                 const auto& q=edge(i,row);
                 const double t=std::clamp(((q.x-u.x)*dx+(q.z-u.z)*dz)/len2,0.,1.);
-                if (std::hypot(q.x-u.x-t*dx,q.z-u.z-t*dz) > .05 ||
-                    std::abs(q.y-u.y-t*(v.y-u.y)) > .01) return false;
+                if (std::hypot(q.x-u.x-t*dx,q.z-u.z-t*dz) > ease.plan ||
+                    std::abs(q.y-u.y-t*(v.y-u.y)) > ease.height) return false;
             }
         }
         return true;
     };
+    const Planted planted(occupied,gap);
+    auto blocked = [&](const Pair& q) {
+        for (size_t row=0; row<rows; ++row) if (planted.Blocks(q.side[row].x,q.side[row].z)) return true;
+        return false;
+    };
+    auto place = [&](Pair& q, size_t row, double at) {
+        const size_t i=std::min(size_t(at),n-2);
+        const double t=at-i;
+        const auto &u=edge(i,row), &v=edge(i+1,row);
+        q.at[row]=at;
+        q.side[row]=t>0 ? bake::Pt{u.x+t*(v.x-u.x),u.z+t*(v.z-u.z),u.y+t*(v.y-u.y)} : bake::Pt{u.x,u.z,u.y};
+    };
+    auto pairAt = [&](size_t i, double t) {
+        Pair q{i,t>0,{},{},{}};
+        for (size_t row=0; row<rows; ++row) { place(q,row,i+t); q.level[row]=q.side[row].y; }
+        return q;
+    };
+    // Slide each blocked row to the nearest clear spot on its own edge.
+    auto slide = [&](Pair& q) {
+        constexpr double reach=.75, step=.05;
+        for (size_t row=0; row<rows; ++row) {
+            if (!planted.Blocks(q.side[row].x,q.side[row].z)) continue;
+            double at[2]={q.at[row],q.at[row]};   // back, forward
+            bool found=false;
+            for (double moved=step; moved<=reach && !found; moved+=step) for (int way=0; way<2 && !found; ++way) {
+                double left=step;
+                while (left>0) {
+                    const double from=at[way];
+                    const size_t i=way ? std::min(size_t(from),n-2) : size_t(std::max(0.,std::ceil(from)-1));
+                    const double len=std::max(1e-9,distance(edge(i,row),edge(i+1,row)));
+                    const double room=(way ? i+1-from : from-i)*len, go=std::min(room,left);
+                    at[way]=go<room ? from+(way ? go : -go)/len : double(way ? i+1 : i);
+                    left-=std::max(go,1e-9);
+                    if (at[way]<=0 || at[way]>=n-1) break;
+                }
+                if (at[way]<=0 || at[way]>=n-1) continue;
+                place(q,row,at[way]);
+                found=!planted.Blocks(q.side[row].x,q.side[row].z);
+            }
+            if (!found) return false;
+        }
+        return true;
+    };
+    const bool eased=ease.plan>kEase[0].plan;
+    std::vector<char> taken(n);
+    for (size_t i=0; occupied && i<n; ++i) taken[i]=blocked(pairAt(i,0));
     struct Pass { bool retry; double limit; };
     const Pass passes[] = {{false,kTwist},{true,kTwist},{true,.12},{true,.15},{true,kMaxTwist},{true,1e9}};
     for (const auto& [retry,limit] : passes) {
         const bool probe = limit>kMaxTwist;   // never planted: asks whether the bank alone blocked the fit
         pairs.clear();
         for (size_t i=0; i<n; ++i) {
-            const auto &r=edge(i,false), &l=edge(i,true);
-            pairs.push_back({i,false,{{r.x,r.z,r.y},{l.x,l.z,l.y}}});
-            if (crowned) { const auto& m=edge(i,2); pairs.back().side[2]={m.x,m.z,m.y}; }
-            if (!retry || i+1==n) continue;
-            auto between = [&](size_t row, double t) {
-                const auto &u=edge(i,row), &v=edge(i+1,row);
-                return bake::Pt{u.x+t*(v.x-u.x),u.z+t*(v.z-u.z),u.y+t*(v.y-u.y)};
+            auto add = [&](double t) {
+                pairs.push_back(pairAt(i,t));
+                // The ends stay where the road ends.
+                if (!eased || !occupied || !(t>0 || (i && i+1<n)) || !blocked(pairs.back())) return;
+                auto moved=pairs.back();
+                if (slide(moved)) pairs.back()=moved;
             };
+            add(0);
+            if (!retry || i+1==n) continue;
             // Keep alternatives local even on a very long tangent.
             const double len=std::min(distance(edge(i,0),edge(i+1,0)),distance(edge(i,1),edge(i+1,1)));
             const double step=len>2*gap ? gap/len : .5;
-            auto add = [&](double t) {
-                pairs.push_back({i,true,{between(0,t),between(1,t)}});
-                if (crowned) pairs.back().side[2]=between(2,t);
-            };
-            add(step*.5);
-            add(step);
-            if (step<.5) add(1-step);
-            add(1-step*.5);
+            std::vector<double> at{step*.5,step,1-step,1-step*.5};
+            // Beside a planted stake, offer more places to slide to.
+            if (len>0 && (taken[i] || taken[i+1])) for (int k=1; k<=8; ++k) {
+                const double t=(k*.25*gap+gap::kMargin)/len;
+                if (t<1) { at.push_back(t); at.push_back(1-t); }
+            }
+            std::sort(at.begin(),at.end());
+            at.erase(std::unique(at.begin(),at.end()),at.end());
+            for (double t : at) add(t);
         }
         const size_t m=pairs.size();
         const size_t extra=m, none=m*m+m;   // one quad past kTwist outweighs any number of stakes
@@ -280,6 +357,7 @@ inline bool NativePairs(const stake::Feature& strip, double gap, std::vector<bak
         size_t last=0, reachable=0;
         for (size_t b=1; b<m; ++b) {
             if (pairs[b].index-reachable>16) break;
+            if (b+1<m && blocked(pairs[b])) continue;
             // Bound work in original stations, regardless of retry density.
             for (size_t a=b; a-- > 0 && pairs[b].index-pairs[a].index <= 16;) {
                 if (cost[a]+1 >= cost[b] || !fits(pairs[a],pairs[b],limit)) continue;
@@ -329,6 +407,21 @@ inline bool NativePairs(const stake::Feature& strip, double gap, std::vector<bak
         }
         return true;
     }
+    return false;
+}
+
+// For a split, whose sections are each verified against the design afterwards. Work
+// around planted stakes, easing the fit when needed. Otherwise return the plain fit,
+// so the caller can mark what is in the way.
+inline bool SplitPairs(const stake::Feature& strip, double gap, std::vector<bake::Pt>& out, FitFailure* failure,
+                       size_t maxPairs, bool dense, const std::vector<gap::Pt>& occupied) {
+    if (!occupied.empty()) for (const auto& ease : kEase)
+        if (NativePairs(strip,gap,out,nullptr,maxPairs,dense,&occupied,ease)) return true;
+    FitFailure fit;
+    if (!failure) failure=&fit;
+    if (NativePairs(strip,gap,out,failure,maxPairs,dense)) return true;
+    for (size_t i=1; !failure->required && i<std::size(kEase); ++i)
+        if (NativePairs(strip,gap,out,nullptr,maxPairs,dense,nullptr,kEase[i])) return true;
     return false;
 }
 

@@ -79,6 +79,22 @@ class BetaTests(unittest.TestCase):
                 if failure == "run":
                     self.assertEqual(sum(c[-1] == "--beta" for c in calls), 2)
 
+    def test_shared_points_discord_instructions(self):
+        text = beta.welcome("B033.49", discord=True)
+        for part in ("B033.49", "Auto sync off", "disposable project", "Hold Grade off",
+                     "#help-and-install", "#bug-reports", "private Discord DM"):
+            self.assertIn(part, text)
+        for part in ("#beta-", "keep the build in this group", "dropbox.com"):
+            self.assertNotIn(part, text)
+        self.assertIn("#beta-bugs", beta.welcome("B033.49"))
+
+    def test_road_test_instructions_cover_solo_and_paired_controls(self):
+        for discord in (True, False):
+            text = beta.welcome("B033.60", discord=discord)
+            for phrase in ("Steam staging5 build 27700264", "Flower Hill", "NEW", "HOST NEW", "Ctrl+Shift+F9", "Solo Rehearsal",
+                           "Arm paired test", "Share my project this session", "sharing starts off", "real stakes", "solo-*.jsonl", "pair-*.jsonl"):
+                self.assertIn(phrase, text)
+
     def test_failing_python_suite_stops_before_a_number_is_used(self):
         failed = beta.subprocess.CalledProcessError(1, "unittest")
         with patch.object(beta, "BETA", self.private), patch.object(beta.subprocess, "run", side_effect=failed), \

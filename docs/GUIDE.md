@@ -1,8 +1,12 @@
 # Survey and Design — Guide
 
+**Survey and Design** (beta based on `1.5.0.0`) appears on Nexus as **Survey To Design (STD)**. Check **Ctrl+End** for your build.
+
 **New to S&D?** Start with a solo road. Draw a bend, walk the route and check where to cut or fill before planting any stakes.
 
-**Playing with friends?** Use **Game stakes** for a common layout or [track your own roads and pads](#track-together-in-multiplayer) with S&D points. Multiplayer tracking and [guest edits](#guest-experience) are experimental.
+**Shared points beta.** Your S&D project starts private. Open **Ctrl+M > S&D points**, then **Ctrl+Shift+F9** to share it. **Game stakes** Auto sync works separately. Back up first and use a disposable project.
+
+**Playing with friends?** Use **Game stakes** for everyone, or [share S&D points](#share-sd-points) with players who have S&D. [Editing as a guest](#guest-experience) is experimental.
 
 ## Table of contents
 
@@ -24,8 +28,6 @@
 
 > [!WARNING]
 > **Back up an existing site before editing.** Dirt Town can autosave wooden stakes. [Keep the save and S&D project together](#updating-or-switching-editions).
-
-**Survey and Design** (version `1.4.0.1`) appears on Nexus as **Survey To Design (STD)**. Check **Ctrl+End** for your build.
 
 ## Installation
 
@@ -69,7 +71,7 @@ Already have a compatible loader? Close Dirt Town and put the **unopened** plugi
 
 1. **Open the map.** On a new solo site, stow **Grade Sticks**. Press **Ctrl+M** and choose **S&D points > Edit > Add to > New road**. Check that **Element** says **Auto (new)**.
 2. **Draw the route.** Click the start, a bend and the end. Press **Enter** to finish or right-click to discard the draft.
-3. **Walk it.** Turn on **Cut/Fill** and close the map with **Ctrl+M**. Dig where it’s red and add soil where it’s blue. If the lines are hidden, press **Ctrl+F3**.
+3. **Walk it.** Turn on **Layers > Cut / fill** and close the map with **Ctrl+M**. Dig where it’s red and add soil where it’s blue. If the lines are hidden, press **Ctrl+F3**.
 
 **Ready to grade?** [Follow your design with a dozer](#track-the-road-without-stakes) or [bake a copy for Hold Grade](#how-do-i-turn-the-lines-into-wooden-stakes).
 
@@ -87,9 +89,7 @@ Watch the slope to the next point too. Here, lowering the end to **3.52 m** leav
 
 Hold **R** over a bend. **Bank** tilts the road across the turn. If **Bank** and **Radius** are grey, check whether you aimed at an end point. A bend needs a point on either side.
 
-Keep holding **R** and scroll in the **centre** to open **Road tools**. Hover over **Leg width**, check the point named below the wheel and scroll to change just that stretch. **Road width** resets every stretch. [Check the turn](#check-a-turn-before-widening-the-road) with the vehicle you plan to use.
-
-[![The second wheel shows Road width at the top and Leg width at the lower right. Only the stretch to point 6 changes here.](media/start-width.jpg)](media/start-width.gif)
+Keep holding **R** and scroll in the **centre** to open **Road tools**. Hover over **Leg width**, check the point named below the wheel and scroll to change just that stretch. To widen just one lane, hover over **Left lane** or **Right lane** and check the gold edge before scrolling. **Road width** resets every stretch. [Check the turn](#check-a-turn-before-widening-the-road) with the vehicle you plan to use.
 
 #### Track the road without stakes
 
@@ -115,11 +115,9 @@ With [S&D Contour Tracking](#sd-contour-tracking-ctrlt), you steer the stock doz
 
 Two **S&D points** can share a spot. When you bake a road, S&D works out where the wooden stakes would go along **both edges** and checks the game’s spacing rule. Even when the road ends look far enough apart, an edge stake can land too close to a neighbour.
 
-1. Choose **Show on map** in the warning. The red rings mark the pair. **Bake point #7** means the seventh proposed stake. **Nearest road point #3** tells you where to edit the centreline.
-2. In **S&D points**, move the new road end a little along the road and preview again. Leave some room above the minimum. If two points overlap, use **Choose a point** and check the road code before dragging. Moving the original design leaves its previously planted stakes in place.
-3. If the gap is still too small, try the suggested endpoints under **Pads > Bake roadway section**. After planting, check both colours’ grade grids at the join.
-
-[![A proposed stake was only 0.061 m from Red. After adjusting the road ends and baking eight Blue stakes, the closest Red–Blue pair was 0.63 m apart.](media/start-spacing.jpg)](media/start-spacing.gif)
+1. Preview the whole S&D road first. If an end would hit a game stake, S&D tries extending the generated pad a short distance along the road edges. Check the circled stakes and the extra ground the game may grade. Your design and the existing stakes stay in place.
+2. If the preview still fails, choose **Show on map**. Red rings mark the conflicts with existing stakes. **Bake point #7** means the seventh proposed stake. **Nearest road point #3** identifies the nearby design point.
+3. If S&D suggests a shorter section, use **Bake > Bake roadway section**. To continue from a planted section, select its last design point and the next section’s end. Check both colours’ grade grids at the join before using Hold Grade.
 
 ### Your first level pad
 
@@ -157,7 +155,7 @@ Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check 
 - Choose **Game stakes** for Hold Grade and to work with [players who do not have S&D](#host-and-client-permissions). Edits change wooden stakes in the game save.
 - Choose **S&D points (experimental)** for [custom road and yard layouts](#plan-a-solo-road-and-yard-in-sd-points) and [contour tracking](#sd-contour-tracking-ctrlt). New projects start blank.
 
-**Ctrl+F6** switches layouts without copying points. In multiplayer, [your S&D points stay local](#your-project-in-multiplayer). Switch back to see your stakes. To transfer a design, use [Copy between game stakes and S&D points](#copy-between-game-stakes-and-sd-points).
+**Ctrl+F6** switches layouts without copying points. In multiplayer, S&D points also shows [what other players share](#share-sd-points). Switch back to see your stakes. To transfer a design, use [Copy between game stakes and S&D points](#copy-between-game-stakes-and-sd-points).
 
 ## Keys
 
@@ -194,7 +192,7 @@ Under **EDIT POINTS** or **EDIT STICKS**, look for **Ctrl+Z** to undo and **Ctrl
 
 ### Change keys
 
-Open **Map > Settings > Controls & bindings** or **F1 > Controls & bindings**. The **Common & assigned** list shows everyday controls and any shortcuts you have assigned. Search across all actions by name, shortcut or device. Choose **All actions** or a specific category to browse less common tools.
+Open **Map > Settings > Controls & bindings** or **F1 > Controls & bindings**. The **Common & assigned** list shows everyday controls and any shortcuts you have assigned. Search the list by name, shortcut or device. Choose **All actions** or a specific category to browse less common tools. Rarely used panel buttons and settings are no longer offered. If you assigned one earlier, it still works and stays in the list until you clear it.
 
 Under **Survey & world**, **Overlay type (depth / see-through)** shows **Ctrl+Shift+F3** by default. It follows **design in world** with Shift held. Choose a cell on the overlay row to add a separate shortcut, such as a joystick button. Clearing that extra shortcut leaves the Shift combination active. Cut / fill detail follows the volumes shortcut the same way.
 
@@ -225,12 +223,16 @@ The editor checks for conflicts within S&D. When you take a seat with S&D points
 **Experimental.** Each action in **Controls & bindings** can have one button on each controller. Check the device ID when two sticks have the same name. Changing the button on one stick leaves the other assignments alone. Your keyboard and mouse shortcuts keep working. Set this up while parked and use spare buttons. Dirt Town and other mods can still respond while you record or use a button.
 
 1. Open **Ctrl+M > Keys F1 > Controls & bindings**. Pick **follow curves** for S&D contour tracking.
-2. Choose **Joystick / controller**. Wait for **Press a button or a D-pad direction**, then press and release the button. Check the device and button under **New** and choose **Save**. To remove one assignment, choose **Clear** beside that device and then **Save**. **Cancel** keeps the previous button. Scroll down if the buttons are below the list.
-3. Repeat for **nearest stake** to select a nearby point from the cab. Before using the tracking button, [check the selected road or pad and turn off Game Hold](#sd-contour-tracking-ctrlt). The blade can move as soon as you arm tracking.
+2. Choose **Joystick / controller**. Wait for **Press a button or a D-pad direction**, then press and release the button. Check the device and button under **New** and choose **Save**. To remove a button, choose **Clear** beside it in the **Joystick / controller** column. It saves at once. **Cancel** keeps the previous button. Scroll down if the buttons are below the list.
+3. Repeat for **nearest stake** to select a nearby point from the cab. Before using the tracking button, [check **TARGET** and turn off Game Hold](#sd-contour-tracking-ctrlt). The blade can move as soon as you arm tracking.
 
 [![The D-pad appears as Hat 1 Down under New. Check the device and direction, then choose Save.](images/controller_binding.jpg)](media/controller.mp4)
 
-S&D reads Windows DirectInput buttons and the four main directions of a D-pad or hat. Analogue axes, including triggers exposed only as axes, cannot be assigned. Two sticks can use the same button number for different actions. If Windows identifies a reconnected device as a new one, record its buttons again. A button already assigned to another S&D action must be cleared there first. If you reconnect a device or return to the game with a button held, release it before pressing again. All editions save assignments in `mod_configs\survey_design\controllers.ini`.
+S&D reads Windows DirectInput buttons and the four main directions of a D-pad or hat. Analogue axes, including triggers exposed only as axes, cannot be assigned. Two sticks can use the same button number for different actions. Two identical sticks keep their own buttons when Windows lists them in a different order. If Windows identifies a reconnected device as a new one, record its buttons again. A button already assigned to another S&D action must be cleared there first. [Find duplicate shortcuts](#duplicate-shortcuts). If you reconnect a device or return to the game with a button held, release it before pressing again. All editions save assignments in `mod_configs\survey_design\controllers.ini`.
+
+### Duplicate shortcuts
+
+**Controls & bindings** shows a shortcut in red with **Also used by** when another S&D action has the same key, mouse button or controller button. The editor refuses new duplicates. An edited INI or a new default after an update can still create one. Choose **Duplicate shortcuts** in the list beside the search box to see only those actions, then change or clear one of them. A controller button shared by two actions starts only one of them. S&D does not check the game's own controls here.
 
 ### Default shortcuts
 
@@ -271,7 +273,7 @@ Aim at a stake or S&D point and tap **R** to select it. With the three- or five-
 | **Mouse5** | `clear target` | 5-button preset: deselect |
 | **Num7** | `previous stake` | Previous stake in this colour |
 | **Num1** | `next colour` | First stake of the next colour or point of the next S&D element |
-| **Num3** | `nearest stake` | Stake nearest to you |
+| **Num3** | `nearest stake` | Stake or point nearest to you. Press again to step through points stacked at the same place. |
 | **Num-** | `clear selection` | Clear selection and the S&D placement destination. During height entry, delete a digit. |
 
 With nothing selected the slip has no distance or bearing to a stake (STAKE reads `none`), the world overlay
@@ -331,7 +333,7 @@ Press **Num5** and look for **SET HEIGHT** on the slip. Dirt Town rounds wooden 
 
 | Key | Setting | What it does |
 |---|---|---|
-| **Ctrl+T** | `follow curves` | Toggle experimental tracking or the bucket limiter on the selected S&D road or pad, or the selected Game stakes road or pad in [multiplayer](#track-together-in-multiplayer). |
+| **Ctrl+T** | `follow curves` | Toggle experimental tracking or the bucket limiter on the S&D road or pad [under the blade](#sd-contour-tracking-ctrlt), or the Game stakes under it in [multiplayer](#track-together-in-multiplayer). |
 | **Alt+T** | `toggle limiter` | Switch the [bucket limiter](#excavator-buckets) between Off and your last braking mode. Tracking stays armed. |
 | **Alt+F5** | `cycle limiter` | Cycle the bucket limiter through Off, Soft and Hard. |
 | **Alt+I** | `machine inspector` | Inspect a solo machine. Use **Observe** and **F8** to sample a pose, then **Alt+I** to review. |
@@ -381,6 +383,10 @@ The line under the map reads out position and ground height at the cursor, plus 
 
 The red outline marks your current machine and points along its heading. If the direction is unavailable, an upright red vehicle symbol marks it instead. Blue-green markers show other machines when the game supplies their locations, with a name beside each one. Machines that arrive after you load the site appear without a rescan, and markers follow machines as they move. Mod machines show the ID from their mod, and a machine without a readable name says **machine**. Machines close together share one marker, so **dozer +2** means a dozer and two more. Zoom in to separate them. Names give way to survey points and labels, and disappear when you zoom far out. Attached stock buckets and loose pipes are left out. These symbols show positions only. Use the design vehicle preview to check clearance.
 
+#### See gravel and tracks from above
+
+Choose **Layers > Satellite** to colour the ground by what lies on it. Gravel, sand, pavement and bare tracks stand out from grass, so you can find a road that has no S&D points. New gravel and digging show up within a few seconds. Fade it with **Ground** in the **Opacity** row if it competes with your design. The map remembers whether you left it on.
+
 On level ground, the map hides brown contour rings around isolated dips shallower than 5 mm when the surrounding surface lies exactly at the contour elevation. The height readout, proposed contours and cut/fill calculations still use the original samples.
 
 The right end of that line is a status bar:
@@ -393,15 +399,15 @@ The map remembers its size, its place, full screen and the folded legend between
 
 #### The toolbar
 
-**View** is read-only for Game stakes and S&D points. You can select points, inspect Properties and Profile, and preview a bake. Choose **Edit** before changing a design, importing, confirming a bake or using Undo and Redo. Closing the map restores on-foot editing shortcuts.
-
-![View is active on R01.3. Zoom to selection and Select none are available. Switch to Edit to change the road.](images/view_point.jpg)
+**View** is read-only for Game stakes and S&D points. You can select points, inspect Properties and Profile, and preview a bake. To switch modes with one key, assign **Toggle View / Edit** in [Controls & bindings](#change-keys). Choose **Edit** before changing a design, importing, confirming a bake or using Undo and Redo. Closing the map restores on-foot editing shortcuts.
 
 **Right-click empty ground** to clear one point or the whole selection. A right-drag pans. Right-clicking a point or road opens its menu. Cancelling a tool takes the first right-click. In View, a vehicle preview also takes priority until you release the pin and hide the preview.
 
-**Right-click a road between two points** to work on that stretch without picking its ends. **Edit segment**, **Edit entire road** and **View profile here** open the right place and change nothing. In **Edit**, **Select entire road** picks every point on it so you can move or edit them together. You can also insert a point, continue or branch the road, set its width or crossfall and save it to the shelf. **Preview bake** still needs **Confirm bake**. Rows that cut the road are at the bottom. If someone moves the road while the menu is open, right-click it again.
+**Right-click a road between two points** to work on that stretch without picking its ends. **Edit segment**, **Edit entire road** and **View profile here** open the right place and change nothing. In **Edit**, **Select entire road** is available when you right-click a point or a segment. It picks every point on the road so you can move or edit them together. You can also insert a point, continue or branch the road, set its width or crossfall and save it to the shelf. **Preview bake** shows the whole road and **Preview section bake** only that stretch. Both still need **Confirm bake**. Rows that cut the road are at the bottom. If someone moves the road while the menu is open, right-click it again.
 
-![Right-clicking R08.7 near the bottom right opens the menu above the point. Select none stays clear of the game toolbar.](images/point_menu_corner.png)
+**Right-click a point** for the same places. **Open Properties** works on road and pad points. Road points also have **Edit entire road** and **View profile here**. **Preview bake** covers that road or S&D pad. With two or more points of one road selected, **Preview section bake** covers the stretch between the outermost ones.
+
+![Right-click the first point on R02 in Edit. Open Properties and View profile here are at the top. Preview bake is near the bottom.](images/road_point_menu.jpg)
 
 Press **F1** or **?** for map controls. Hover **Keys F1** for help. **Tab** toggles Focus except while drawing, when it cycles snaps. **Ctrl+D** cancels a tool or clears selection.
 
@@ -421,8 +427,7 @@ Choose [Controls & bindings](#change-keys) to edit a shortcut. With **Place stic
 | PADS | [Preview a game pad](#plant-a-project-pad-as-game-stakes), bake a roadway section or share a multiplayer snapshot |
 | PROFILE / CHECK DESIGN | Inspect the [road profile](#road-profile) or [design findings](#check-design) |
 | SURVEY | Check [original ground, the selected bend and volumes](#survey-panel) |
-| CUT/FILL | Toggle the red cut and blue fill shading |
-| LAYERS | Contours, Step and Detail; Proposed, Curves, Bank diagram and Grades; Cut / fill, vs now / vs original, Shade, Band and C/F lines; Vehicle, the design vehicle and **Follow road** (after manual `Ctrl+wheel` rotation) |
+| LAYERS | Contours, [Satellite](#see-gravel-and-tracks-from-above), Step and Detail; Proposed, Curves, Bank diagram and Grades; Cut / fill, vs now / vs original, Shade, Band and C/F lines; Vehicle, the design vehicle and **Follow road** (after manual `Ctrl+wheel` rotation) |
 | QUANTITIES | [Check remaining work](#check-what-is-left-after-a-pass), set tolerance or highlight unfinished areas. Open the [Earthwork report](#earthwork-report). |
 | EDIT | PLACE STICK, ADD TO, **NONE** (placement off), pad / road type, DRAW, RAMP, MOVE ALL, DELETE, CANCEL and MORE |
 | DRAW | [New road and New pad](#drawing-roads-and-pads) |
@@ -467,7 +472,7 @@ To raise this road without moving the Blue pad, enter **Edit** and choose **Sele
 
 #### The selected-stick card (top right)
 
-Select one point to open **Properties**. Both Properties and **Layers > Bank diagram** have movable headers. Drag to move, double-click to dock or use **Hide** and **Show** to fold and reopen. Drag the diagram's top or left edge to resize it. Double-click the edge to reset its size.
+Select one point to open **Properties**. Both Properties and **Bank diagram** have movable headers. Drag to move, double-click to dock or use **Hide** and **Show** to fold and reopen. Drag the diagram's top or left edge to resize it. Double-click the edge to reset its size. While **Profile** is open, the diagram moves off the map and into the Profile drawer.
 
 A road point has four tabs. The line below them names what the controls change, and pointing at the panel marks it on the map.
 
@@ -508,7 +513,7 @@ Choose **Survey** on the map toolbar. If the panels are hidden, leave **Focus** 
 
 ### On-foot radial menu
 
-[Try a two-point road](#quick-start-with-the-radial-menu) or edit an existing point. Close the map, get out of your machine and stow **Grade Sticks**. Tap **R** to select the gold target. Turquoise brackets mark the selection. **A gold target takes priority** over that selection. Aim at open ground to use the selected point.
+[Try a two-point road](#quick-start-with-the-radial-menu) or edit an existing point. Close the map, get out of your machine and stow **Grade Sticks**. Tap **R** to select the gold target. If several points share a spot, keep aiming there and tap again or release the wheel on **Select** to cycle through them. The center hint names the next point. Move to an edit wedge to work on the current gold target. Turquoise brackets mark the selection. **A gold target takes priority** over that selection. Aim at open ground to use the selected point.
 
 Hold **R** or the mouse button below to open the wheel. Check the point ID before you act.
 
@@ -534,11 +539,17 @@ Hold **R** or the mouse button below to open the wheel. Check the point ID befor
 1. Stand on foot with the map closed and Grade Sticks stowed. Aim at a road point and hold **R**. Check the point ID.
 2. Scroll over the centre to open **Road tools**. Scroll there again to return. Changing pages leaves the road alone.
 3. Hover over **Leg width**. Check the point number below the wheel. It identifies the leg ahead, or the previous leg at the last point of an open road. Scroll down to narrow or up to widen. Each notch takes effect immediately.
-4. Release to close. Use **Ctrl+Z** to undo an edit. **Road width** adjusts the whole road in 0.5 m steps and replaces any individual widths.
+4. Release to close. Use **Ctrl+Z** to undo an edit. **Road width** adjusts the whole road in steps of 0.5 m or 1 ft and replaces any leg and lane widths.
 
-[![The leg to point 4 narrows from 24.02 ft to 15.81 ft. Road width at the top would reset the widths along the entire road.](media/road-tools.jpg)](media/road-tools.mp4)
+**Other Road tools.** These change the same leg as **Leg width**. The hint names both ends, such as `Leg 2 to 3`.
 
-**Other Road tools.** Check the gold ring and hint before releasing over **Road centre**, **Road edge**, **To road**, **Curve ring** or **Bake road**. **Bake road** opens the [bake preview](#baking-a-banked-road-to-pad-sticks-ctrlnum6) on the map without planting. **Road edge** takes a pad point or an open road end. **To road** keeps the position and takes the height of the road underneath. **Level** sets the entire element to the target’s height.
+- **Left lane** and **Right lane** move one edge by 0.5 m or 1 ft per notch, measured from the survey line. The gold line shows which edge moves. Left and right follow the point numbers, not the way you are facing.
+- **Leg grade** changes the slope by 0.5% per notch. The first point keeps its height and the ringed point moves. It needs an open road.
+- **Cross fall** tilts the leg by half a degree per notch in **S&D points**. Scroll up to fall right or down to fall left, passing through **Level**. Bends keep their own bank. To return to the road's crown, choose **Automatic crossfall** in **Properties**.
+- **Level** sets the entire element to the target's height when you release.
+- **Bake road** opens the [bake preview](#baking-a-banked-road-to-pad-sticks-ctrlnum6) on the map without planting.
+
+To snap a point to another road, use **Ctrl+Num4** for its edge or **Num6** for a curve ring. **To road** and **Road centre** are on the map. You can also give them keys in **Controls & bindings**.
 
 **Alt+Insert** adds a point at ground height under your feet to the road or pad you edited last. If you have not edited one, it uses the selected element. It skips baked pads and locked elements.
 
@@ -646,6 +657,11 @@ A yellow crosshair and point ID mark your selection through terrain, trees and m
 #### What you see
 
 - **Lines at design height:** closed outlines for pads, and segments in stick order for roads, plus **cyan** vertical transition curves at smoothed grade breaks.
+- **Pad surfaces** use the road colours. Red means cut, blue means fill and green means the ground is within 3 cm of grade. Grey means no ground reading. **Focus** and **Everything** shade all visible pads nearby. Trimmed gaps stay clear.
+- **The selected pad** has a yellow border around its coloured outline. Other visible pads keep a plain outline in their own colour.
+- **The pad you are tracking** has short white marks along the inside of its edge.
+- **Pads in grass:** in depth view the outline and colours show over the grass on the pad. Hills and machines still hide them, apart from the lowest part of a machine parked in that grass.
+- **Pad outlines over ground left to cut:** in depth view the outline lies on the ground, so dirt no longer buries it. Over fill it stays at design height. See-through always shows the design height. Beyond 250 m the outline is straight and ground can hide it.
 - **A post** from the ground to each stick, with the stick's tag and height. When a stake's base or mark is underground (a cut stake), the first-person targeting ring and selection circle stay visible above ground.
 - **CUT**, **FILL** or **ON GRADE** at the post.
 - **Leg length and slope** between sticks. `+` means it climbs in stick order. A leg steeper than `grade ok percent`
@@ -673,7 +689,7 @@ Press **Ctrl+F2** or click **Detail** on the map to cycle through the views in o
 
 Turn on **World** and cycle past **Lines only** to follow a bend in **Alignment only**. The yellow line follows the fitted curve. Press **Ctrl+F2** again for **Road only** to see where to cut or fill across the road. Both views hide the straight coloured lines between stakes, posts, rings, labels, pads and the cyan pass grid. The next press returns to **Focus**.
 
-In **Focus**, the rest of the design appears as faint lines. Press **Num1** to move to the next element or colour. Clear the selection with **Num-** to dim the entire design.
+In **Focus**, other roads appear as faint lines. Other pads keep a plain outline and their cut and fill colours. Press **Num1** to move to the next element or colour. Clear the selection with **Num-** to dim the entire design.
 
 Compare the same stretch of road in **S&D points**. Watch the labels over the ruts and the line crossing the road ahead.
 
@@ -695,13 +711,13 @@ Open **Tracking & Bucket Limiter** for S&D tracking, Hard or Soft bucket braking
 
 See the [settings reference](#settings-reference) for defaults, ranges and the INI file.
 
-**Language.** Open **Settings > Units & HUD > Language (pilot)**. Choose `zh-CN` for the Simplified Chinese preview or `en` for English. Switching keeps your designs, units and bindings. Some labels and warnings still appear in English. For a partial translation and bilingual reference, look for **Simplified Chinese Guide** in the GitHub release assets or Nexus Optional Files. Extract it anywhere outside the game folder.
+**Language.** Open **Settings > Units & HUD > Language (pilot)**. Choose `zh-CN` for the Simplified Chinese preview, `fr` for the French preview or `en` for English. Switching keeps your designs, units and bindings. Some labels and warnings still appear in English. For a partial translation and bilingual reference, look for **Simplified Chinese Guide** in the GitHub release assets or Nexus Optional Files. Extract it anywhere outside the game folder.
 
 #### Choose metric or standard units
 
 Open the map with **Ctrl+M** and go to **Settings > Units & HUD > Readout units**. Choose **metric** for metres, centimetres, square metres and km/h, or **standard** for decimal feet, inches, square feet and mph. This choice applies across saves, including both Game stakes and S&D points.
 
-Enter heights, distances and speeds in the units shown in game. Numeric values in the INI file and exported coordinates stay metric. Switching units leaves your design, physical edit increments, slopes and angles unchanged. Most examples in this guide use metric units.
+Enter heights, distances and speeds in the units shown in game. Numeric values in the INI file and exported coordinates stay metric. Switching units leaves your design, slopes and angles unchanged. Road width buttons use the selected units. Most examples in this guide use metric units.
 
 **Volume units** set to **auto** shows cubic metres in metric and cubic yards in standard. If you upgraded with an existing `m3` or `yd3` setting, choose **auto** to make volumes follow the global choice.
 
@@ -730,9 +746,9 @@ Before editing, check **Design source** on the map or slip (**Ctrl+Home**). Fini
 | Start a layout | Choose one of eight game colours | Start a named road or pad under **Elements** |
 | Join roads | [Manual path and Connect](#connect-a-branch-in-the-same-colour) change the mod's links | [T fork or Via](#start-a-branch-at-a-trunk-point) fits a branch. **Connect** joins ends and **Unlink** separates a point. [Join pad](#join-a-road-to-a-pad) fits a yard entrance. |
 | Set a width | [Whole road or one leg](#set-road-and-leg-widths) | [Whole road or one leg](#set-road-and-leg-widths) in Properties |
-| Bake a road | Create a pad of wooden stakes in a spare colour | In **Pads**, choose a game pad or a read-only project strip |
+| Bake a road | Create a pad of wooden stakes in a spare colour | In **Bake**, choose a game pad or a read-only project strip |
 | Grade from the cab | Dirt Town's Hold Grade uses the game layout | [Experimental tracking](#sd-contour-tracking-ctrlt) follows a selected project road or pad. Available controls depend on the machine. |
-| Keep or share the work | Sticks live in the game save. Export a [share file](#folders-export-and-import). | S&D saves edits to a [project file](#per-save-files). Use **Ctrl+E** to share a copy. [Bake one road or pad](#plant-a-project-pad-as-game-stakes) from **Pads**. |
+| Keep or share the work | Sticks live in the game save. Export a [share file](#folders-export-and-import). | S&D saves edits to a [project file](#per-save-files). Use **Ctrl+E** to share a copy. [Bake one road or pad](#plant-a-project-pad-as-game-stakes) from **Bake**. |
 
 **Switching does not copy a layout.** A blank first project is expected. Switch back to see your existing sticks. If you set `stakeout from = design`, the other source is **Design file**, a read-only view. To edit wooden stakes, close the game and set `stakeout from = sticks`.
 
@@ -813,8 +829,7 @@ Dirt Town controls when the game saves. S&D writes successful edits separately.
 
 - **New project** appears until your first edit creates a project.
 - **Saved project** means S&D has linked a file in `site_data/<site>/<save>_points.sdpoints`.
-- **Autosave in 4:59** shows how much simulation time remains until Dirt Town's first scheduled save. The countdown pauses when the simulation stops. S&D keeps your edits in a draft until the game confirms a save.
-- **Awaiting autosave** appears when the timer is unavailable or the save is due but unconfirmed. S&D can finish linking the draft when you reopen the site.
+- **Draft** means S&D is keeping your edits until the game confirms a save. S&D can finish linking the draft when you reopen the site.
 - **Unlinked draft** means S&D could not link the project to this slot. If the slot already has a project or source choice and S&D cannot verify that the game deleted the old save, it protects both and keeps your draft in `pending/`. Further autosaves to that slot won’t resolve the conflict. [Check the files before editing further](#recover-a-project).
 
 **Starting a new element.** In **S&D points**, open **Edit > Add to**. Choose **New road** or **New pad** to start the same draft as **Draw**. Choosing an existing road or pad saves each point as you place it.
@@ -839,11 +854,9 @@ Select a road point in Edit and use the bottom toolbar.
 
 **How many roads and pads?** S&D has no fixed gameplay limit on the number of elements. The list shows eight at a time and reuses swatches. The game's eight-colour and 256-stake limits apply when you [bake to game stakes](#plant-a-project-pad-as-game-stakes). Large projects can slow the map and use more memory for Undo.
 
-**Finding a road.** Use **Elements** to search by name, code or type. **R01.6** means point 6 on road R01. Inserting a point can change its number. Right-click a row in **Elements** or the compact **S&D Elements** slip for the same actions. The Elements list stays open beside the actions and keeps your search and scroll position. Move the entire element, confirm deletion, bake the whole road or pad, rename, choose a display colour, zoom, select its points, hide it on the map or in the world, or lock it. The actions use that row even if another element is selected. Click a slip swatch to toggle world visibility.
+**Finding a road.** Use **Elements** to search by name, code or type. **R01.6** means point 6 on road R01. Inserting a point can change its number. Click a row to focus the road or pad and keep the list open. Right-click a row in **Elements** or the compact **S&D Elements** slip for the same actions. The Elements list keeps your search and scroll position. Move the entire element, confirm deletion, bake the whole road or pad, rename, choose a display colour, zoom, select its points, hide it on the map or in the world, or lock it. The actions use that row even if another element is selected. Click a slip swatch to toggle world visibility.
 
-**Two roads the same colour?** Check their codes. In **Edit**, open **Elements** and right-click an unlocked row. Choose a swatch under **Display colour**. **Automatic** restores its assigned colour. Scroll over the expanded **S&D Elements** list to see the next eight entries.
-
-![R01 is highlighted, but the menu belongs to R08. Check the code at the top of the menu before choosing a colour.](images/element_colours.jpg)
+**Two roads the same colour?** Check their codes. In **Edit**, open **Elements** and right-click an unlocked row. Check the code at the top of the menu, especially if another row is highlighted. Choose a swatch under **Display colour**. **Automatic** restores its assigned colour. Scroll over the expanded **S&D Elements** list to see the next eight entries.
 
 When points overlap, click to open the point chooser. It shows the element code, point number, height, and any baked or locked status. Hover a choice to locate it on the map. To move a point, choose it and then drag it in Edit. Shift-drag still draws a selection box on empty ground, and Ctrl-click still toggles points in a group. Display colours can repeat.
 
@@ -896,7 +909,7 @@ For example, right-click **Lock Grade**, enter `-2` and choose **Lock**. A 20 m 
 - **Shift+click** before the first point inserts a stick on a nearby unlocked game road. In S&D, [snapping to a visible point](#start-a-branch-at-a-trunk-point) starts the branch draft there. Use a segment away from points for an insertion.
 - **Level** locks the next point's height to the last point's (or to the end of the road you are continuing).
 - **Reverse** turns the drawing round, so the last point becomes the first. It needs two points. In **Game stakes**, automatic links depend on position. Reversing the drawing changes which end you draw from and leaves those links unchanged.
-- **Offset left** and **Offset right** plant a parallel copy of the selected road, in the next free colour. The button beside them sets the distance: click to step it from 3 m to 20 m (6 m to start with). They stay grey until a road stick is selected.
+- **Offset left** and **Offset right** plant a parallel copy of the selected road in the next free colour. Type a positive distance in the field beside them and press Enter before choosing a side. The starting distance is 6 m (19.69 ft) and the maximum is 20 m (65.62 ft). Select a road point to enable both buttons.
 
 ### How pads take their shape
 
@@ -946,6 +959,8 @@ ends on the map first:
    rest of the road keep their heights. The slip says e.g. `Blue B2 to B6 ramped 10.00 to 12.40 (+4.8%): 3 stick(s)
    changed`.
 
+You can also right-click the start point and choose **Start a ramp from here**, then right-click the end point and choose **End a ramp here**. Choose **Apply ramp** in that menu. For a large change, check the preview and choose **Apply ramp now** to confirm. If a point in the range changes, check the new preview. Selecting a different road clears the marks, even when both roads use the same colour.
+
 - "Between" follows the road's order (the way the game links its sticks), so FROM and TO can be marked either way
   round. There must be at least one stick between them. Read the grade **FROM to TO**. A positive grade climbs towards TO. If R2 to R5 climbs at +1.2%, R5 to R2 descends at -1.2%. The stick heights stay the same.
 - If any stick would move more than 3 m, the first press shows the plan. Press again within 20 seconds to apply it.
@@ -983,7 +998,7 @@ Select a road and choose **Profile**. Switch to **Edit** before dragging a marke
 
 If the blue line climbs too sharply, [ease the steep leg](#ease-a-steep-leg). For an abrupt change between two grades, [smooth the crest or dip](#smooth-a-crest-or-dip).
 
-**See the road from edge to edge.** Choose **Cross-section** in **Profile**, or click the chart away from the markers. Drag along the chart to move the station, type a distance, or step it by 1 m or 1 ft with **-** and **+**. A dashed line on the chart and a blue line across the road on the map show where you are.
+**See the road from edge to edge.** Choose **Cross-section** in **Profile**, or click the chart away from the markers. Drag along the chart to move the station, type a distance, or step it by 1 m or 1 ft with **-** and **+**. A dashed line on the chart and a blue line across the road on the map show where you are. Turn on **Bank diagram** as well to plot both edges below the profile on the same stations. Click or drag either chart to move the station.
 
 The drawing runs from the left edge to the right one, as you look ahead from the first point. Below it are the distance from the survey line to each edge, how far that edge falls or rises, and its height. It is the road as drawn, so one-sided widths, crowns, banks and the rolls into a bend all show. Small falls are hard to see at true scale, so heights are drawn up to ten times taller. The scale is under the drawing.
 
@@ -1021,7 +1036,7 @@ Use the selected finding to [fix a missed join](#fix-a-missed-join) or [check a 
 
 **Layers > Vehicle** draws a machine at the cursor. The arrow marks the front. The dashed turning circle and **R min** show how much space it needs.
 
-- **Shift+right-click** pins or releases the preview. In Edit, leave placement with **Ctrl+D** first. Outside Edit, right-click releases a pin or hides the preview.
+- **Shift+right-click** pins or releases the preview. In Edit, leave placement with **Ctrl+D** first. A plain right-click on the map exits **Swept path** in either mode. For the plain Vehicle preview in View, right-click releases a pin or hides the preview.
 - **Ctrl+wheel** turns it by 15° per notch. **Ctrl+right-click** realigns it with the nearest road.
 - Click the button beside **Vehicle** to open the list, right-click it for the previous machine. The list holds the stock machines and the vehicle mods your game has loaded. **Use current** picks the vehicle you are sitting in. **Settings > Grades & Vehicle** has the same list.
 - Your choice is saved. If its mod is switched off or removed, S&D says so and uses the haul truck until the mod is back.
@@ -1121,6 +1136,10 @@ To reopen a loop in **S&D points**, select the road in **Edit** and click **Open
 
 The radius steps through a fixed list: **3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200 m**.
 
+In **Edit**, select a bend and open **Properties > Point**. The buttons below **Radius** show how much one click will change it. The step gets smaller near the limit.
+
+![This bend has a radius of 78.74 ft. One click adds or removes 3.28 ft.](images/radius_step.jpg)
+
 For a value between steps, select one bend on the map, type a horizontal radius in **RADIUS m** (3 to 200 m) and press Enter. The box keeps your request. If the bend has less room, **Fits** shows the radius the road actually uses.
 A new bend starts at `curve radius` (default 15 m). The selected stick must be a road stick with a stick on each
 side. The slip confirms it, e.g. `B2 curve radius 20 m`.
@@ -1173,7 +1192,7 @@ Enable **Settings > Roads & Curves > Road curves**. Start with **Auto**, then ch
 | Problem | What to change | How to check |
 |---|---|---|
 | The road crests sharply or bottoms out | Select the middle point and adjust [Grade break](#smooth-a-crest-or-dip). | Read the teal transition length and inspect the vertical curve in **Profile**. |
-| The road rolls sideways too fast | Turn on [Smooth bank entry](#runoff-how-the-bank-comes-in-and-out) and increase runoff. | **Layers > Bank Diagram** shows how fast the high edge rises. |
+| The road rolls sideways too fast | Turn on [Smooth bank entry](#runoff-how-the-bank-comes-in-and-out) and increase runoff. | **Bank Diagram** shows how fast the high edge rises. |
 | A side road meets the through road abruptly | Fit a [T fork or Via](#start-a-branch-at-a-trunk-point). | Check which way traffic enters, then lengthen the fork if needed. |
 | A road ends at the wrong yard height | Select a road point and choose [Join](#join-a-road-to-a-pad) in Properties. | Check the approach in **Profile** and the cut/fill at the pad edge. |
 
@@ -1209,7 +1228,7 @@ Choose a **Design speed** above zero in **Banking**. Tighter bends get more bank
 1. Select a banked bend. Open **Properties > Transitions > Banking**. Turn **Smooth bank entry** on. With it off, the road tips abruptly at the curve.
 2. In **Banking**, set **Bank runoff**. Use `0` for the automatic distance based on width, bank and speed. A positive value sets a minimum. Increase it if the vehicle rolls too quickly.
 3. Set **Runoff on tangent**. With 20 m of runoff and a share of `1`, the road starts tilting 20 m before **PC** (curve start). With `0.67`, it starts about 13 m before PC and reaches full bank 7 m into the turn.
-4. Check **Layers > Bank Diagram**. If the curve ends before the road reaches full bank, move more of the transition onto the straight or give the bend more room.
+4. Check **Bank Diagram**. If the curve ends before the road reaches full bank, move more of the transition onto the straight or give the bend more room.
 
 #### Curves close together: reverse vs compound
 
@@ -1221,7 +1240,7 @@ The ribbon samples live ground in strips about 1 m wide, up to 12 across the roa
 
 #### What you see on the map (Ctrl+M)
 
-Enable **Curves** to see edge shading and the high-side arrow. Turn off **Layers > Lines** to hide the straight links between points and see the curve and grades alone. Points and labels stay. **Layers > Bank Diagram** plots the left edge in blue and the right in red, looking ahead from the first point. Positive means above the centreline. Yellow spans run from PC to PT. The dashed lines mark the transitions.
+Enable **Curves** to see edge shading and the high-side arrow. Turn off **Layers > Lines** to hide the straight links between points and see the curve and grades alone. Points and labels stay. **Bank Diagram** plots the left edge in blue and the right in red, looking ahead from the first point. Positive means above the centreline. Yellow spans run from PC to PT. The dashed lines mark the transitions.
 
 ![The Bank Diagram traces three bends on R01. Follow the red edge up through each yellow band and back towards level.](images/loop_bank.jpg)
 
@@ -1245,35 +1264,37 @@ In solo play, switch to **Game stakes**, choose **Edit** and open **File > Impor
 - A point shared by two chosen roads, such as a fork, is planted once. If points at the same position differ in height by more than 1 mm, the copy stops. Move one point or match their heights before trying again.
 - Baked strips are sampled to edge pairs, plus a stake on the crown of a [crowned road](#set-road-and-leg-widths), as in [Bake to game stakes](#plant-a-project-pad-as-game-stakes). Pads need 3 to 256 points.
 - Closed roads become loop roads. If Dirt Town would link a road's stakes in a different order, the copy keeps the S&D order as a manual road path. Game Hold Grade still follows the game's own order.
-- A road's crown and leg crossfall are lost, because the copy plants its points only. The preview starts with a warning for each road affected. To keep the shape, cancel and use **Pads > Bake roadway to game pad**.
+- A road's crown and leg crossfall are lost, because the copy plants its points only. The preview starts with a warning for each road affected. To keep the shape, cancel and use **Bake > Bake roadway to game pad**.
 - Fitted forks, pad transitions, per-leg widths, ramps and locks stay in S&D. The game stakes are a snapshot. Later S&D edits do not move them.
 
 ### Baking a banked road to pad sticks (`Ctrl+Num6`)
 
 **How baking works.** S&D points and road curves are a plan that only S&D can read. A bake copies that shape into Dirt Town's own wooden stakes so the game can grade it.
 
-1. **Preview.** Press **Ctrl+Num6**, release over **Bake road** on the wheel's Road tools page, or open **Pads** on the map. S&D shades the area and names the empty colour and stake count. Nothing is planted yet.
+1. **Preview.** Press **Ctrl+Num6**, release over **Bake road** on the wheel's Road tools page, or open **Bake** on the map. S&D shades the area and names the empty colour and stake count. Nothing is planted yet.
 2. **Confirm bake.** S&D plants stakes along both road edges in that colour. The road you drew stays unchanged.
 3. **Check, then grade.** Close the map, select the new colour in Dirt Town and compare its grade grid with the road before using **Hold Grade**.
-4. **Redo after changes.** A bake does not follow later edits. Undo it, adjust the road and bake again. Guests should ask the host to check the pad first.
+4. **Redo after changes.** A bake does not follow later edits. In solo play, check the preview for a replacement colour and count. If you need to keep the old pad, lock its colour first. Guests should ask the host to check the pad first.
 
-Choose **How baking works** in the **Pads** menu to see these steps in the game.
+Choose **How baking works** in the **Bake** menu to see these steps in the game.
 
 #### Plant a project pad as game stakes
 
 Baking copies a road or pad into an empty game colour. Dirt Town can autosave the wooden stakes. Anyone on the site can use **Hold Grade** on the new pad, even without S&D.
 
-**Start with the design.** In solo play, open **S&D points** and leave one game colour empty and unlocked. For a road, turn on **Road curves**. If the road is closed, choose **Open loop**. Bake before joining it to another road or pad, or detach the fork or pad transition first.
+**Start with the design.** Open **S&D points** and leave one game colour empty and unlocked. For a road, turn on **Road curves**. If the road is closed, choose **Open loop**. Bake before joining it to another road or pad, or detach the fork or pad transition first.
 
-**Choose the road.** Select a point on the map and open **Pads**, or right-click the road in **Elements**. Choose **Bake roadway to game pad** in either menu. For a pad, use **Pads > Bake design pad to game pad**.
+**Choose the road.** Select a point on the map and open **Bake**, or right-click the road in **Elements**. Choose **Bake roadway to game pad** in either menu. For a pad, use **Bake > Bake design pad to game pad**.
 
-![In View, preview R02 as one game pad or choose Auto subdivide road. Create S&D pad requires Edit.](images/pads_road_actions.png)
+![In View, right-click R02 in Elements and choose Bake roadway to game pad to see the preview.](images/bake_elements.jpg)
 
-![For a different road, right-click R01 in Elements and choose Bake roadway to game pad.](images/bake_elements.jpg)
+**Bake**, **Elements** and the road’s right-click menu use the same whole-road preview. It usually fits in one colour. When one pad would bridge separate legs, the preview can split the road across spare colours. Read the colour list before confirming. **Auto subdivide** in **Bake** fits a whole road or selected section across as many spare colours as needed. **Draw > New pad** authors a pad in the current source. **Bake > Create S&D surface strip** keeps a read-only copy of a road surface in the project.
 
 **Read the preview.** Check the road or pad name, destination colour and stake count. The shaded triangles estimate where Dirt Town will grade. Orange marks extra ground the game may also grade inside a bend. This is advice, so you can still confirm. Compare the extra area with the total in the message. If the pad cuts across ground you want to leave alone, choose **Cancel** and try a shorter section. Cancelling keeps the current source and plants nothing.
 
-**Check the full pad.** If **Pad max edge** hides triangles in S&D, set it to **0** to see the whole pad. Hold Grade uses the full game pad even when S&D hides part of it.
+![R02 would plant 38 Red stakes. The orange wedge cuts across the inside of the bend. Cancel and try a shorter section if you need to keep that ground clear.](images/bake_inside.jpg)
+
+**Check the full pad.** On a different bend below, the preview calls for 42 stakes. If **Pad max edge** hides triangles in S&D, set it to **0** to see the whole pad. Hold Grade uses the full game pad even when S&D hides part of it.
 
 ![R02 previews 42 Red stakes. With Pad max edge at 9.84 ft (3 m), S&D shows only 3 of 60 triangles. Hold Grade uses all 60.](images/bake_coverage_notice.png)
 
@@ -1291,9 +1312,9 @@ Baking copies a road or pad into an empty game colour. Dirt Town can autosave th
 
 ![On the 42-stake bend, Switch to Edit revealed these two choices. Cancel left the road unchanged.](images/bake_confirm.png)
 
-**Check the result.** On a separate job, six design points became 90 stakes. Look above the new stakes for the count and the Undo shortcut.
+**Check the result.** Read the planting notice for the colour, stake count and Undo shortcut. Check both rows along the road edges. If the pad crosses ground you meant to leave alone, undo it before making another edit.
 
-![The planted Red pad contains 90 stakes. The two rows follow the road edges.](images/bake_result.jpg)
+![Back on the 38-stake bend, Game stakes shows both Red rows. The notice confirms the count and gives the Undo shortcut.](images/bake_result.jpg)
 
 **Walk the bend.** Close the map and compare the game grade grid with the intended road before using **Hold Grade**. These views show the same spot. Use the orange truck as a landmark.
 
@@ -1301,17 +1322,23 @@ Baking copies a road or pad into an empty game colour. Dirt Town can autosave th
 
 ![After baking, red-topped stakes mark the edges. Check where the game grid crosses the grass inside the bend.](images/bake_after.jpg)
 
-**Bake a section.** Select the first point and Ctrl+click the last on the same open road. Choose **Pads > Bake roadway section**. The outermost selected points define the range in road order. It includes the intervening points and keeps the fitted widths, banking and grade. A selected bend ends the section halfway around its curve. If the edges fold, look for the red marks on the S&D map. Ease the bend, narrow the roadway or choose a shorter section.
+**Bake a section.** Select the first point and Ctrl+click the last on the same open road. Choose **Bake > Bake roadway section**. The outermost selected points define the range in road order. It includes the intervening points and keeps the fitted widths, banking and grade. A selected bend ends the section halfway around its curve. If the edges fold, look for the red marks on the S&D map. Ease the bend, narrow the roadway or choose a shorter section.
 
-**Try the suggested endpoints.** When a bank changes too quickly, lower **Bank** at the named point or preview the shorter range in the message. In this example, select point 1, Ctrl+click point 5 and choose **Pads > Bake roadway section**.
+**Continue a planted section.** Start at the last point you baked. For example, after points 1 through 4, return to **S&D points**, select point 4, Ctrl+click point 7 and choose **Bake > Bake roadway section**.
 
-![The bank changes too quickly between points 6 and 7. S&D suggests ending the section at point 5.](images/bank_section_advice.png)
+- **Check the circled row.** S&D tries to overlap the pads. Compare **Longer overlap** and **Shorter overlap** when both fit. Beside tightly spaced stakes, the row can move into the new section instead. Read the distance and check both grade grids for a gap before using **Hold Grade**.
+- **Check both edges.** S&D can slide or skip new stakes to clear any game colour. This can cut across a bend by up to 0.3 m (1 ft). Your design and existing stakes stay put. If there’s no room, the preview marks the conflicts.
+- **Cancel** leaves both layouts alone. After planting, use **Ctrl+Z** in **Game stakes** to undo the last section.
+
+**Bake the same road again.** After editing a road, preview its bake again. If there is no room beside the road's own earlier bake, the preview says which colour it replaces and how many stakes that removes. Nothing changes until you confirm. The new bake uses an empty colour, so keep one free. One **Undo** in **Game stakes** brings the old stakes back. S&D replaces a colour only when the whole pad lies along the stretch you are baking. In multiplayer it leaves every planted stake alone. It never replaces a locked colour. Lock a colour to keep it.
+
+**Try the suggested endpoints.** S&D checks that the rest of the requested road can also fit with the suggested section in place. Keep two colours free. If a bank changes too quickly, lower **Bank** at the named point and preview again.
 
 ![Selecting points 1 and 5 on this road gives a preview of 34 Red stakes.](images/bank_section_count.png)
 
 ![The shorter section fits. Check the orange area inside the bend before deciding whether to plant.](images/bank_section_preview.png)
 
-**Split a long road across colours.** In **Game stakes** or **S&D points**, select one point on an open road and choose **Pads > Auto subdivide road**. To split just part of the road, select its two ends and choose **Pads > Auto subdivide section**. The preview lists each empty, unlocked colour in road order with its stake count. A short road can fit in one colour. If the whole selection cannot fit safely, nothing is planted. Try a shorter section or free another colour.
+**Split a long road across colours.** In **Game stakes** or **S&D points**, select one point on an open road and choose **Bake > Auto subdivide road**. To split just part of the road, select its two ends and choose **Bake > Auto subdivide section**. The preview lists each empty, unlocked colour in road order with its stake count. A short road can fit in one colour. If the whole selection cannot fit safely, nothing is planted. Try a shorter section or free another colour.
 
 ![This 266-stake preview uses Red for the first 256 and Blue for the last 10. Select each colour separately for Hold Grade.](images/bake_colour_counts.png)
 
@@ -1321,7 +1348,7 @@ Baking copies a road or pad into an empty game colour. Dirt Town can autosave th
 
 **If the preview cannot fit**, check the eight game colours. Each section needs its own empty, unlocked colour. Each colour holds up to 256 stakes. The usual minimum spacing is 0.5 m. S&D fits short bank transitions within that spacing where it can and leaves the road unchanged.
 
-**Find a spacing problem.** [See the half-metre rule and a worked example](#why-stakes-need-half-a-metre). Compare the gap with the minimum in the warning. Choose **Show on map** to find the pair. The sample numbers identify proposed stakes along the edge. Use the road point numbers in the suggested section when you try again.
+**Find a spacing problem.** [See the half-metre rule and a worked example](#why-stakes-need-half-a-metre). Compare the gap with the minimum in the warning. Choose **Show on map** to find the marked pairs. The sample numbers identify proposed stakes along the edge. Use the road point numbers in the suggested section when you try again.
 
 ![On this whole-road preview, samples 22 and 23 are 1.287 ft apart. The minimum is 1.64 ft.](images/spacing_warning.png)
 
@@ -1329,7 +1356,7 @@ Baking copies a road or pad into an empty game colour. Dirt Town can autosave th
 
 **After an edit**, the wooden stakes still show the old design. The bake is a snapshot. Return to **S&D points** with **Ctrl+F6** to continue designing.
 
-**Keep a strip in S&D.** Use **Pads > Create S&D pad** to create a read-only pad in **Elements**. To plant it later, use **Bake entire pad to game stakes** on the strip, or switch to **Game stakes** and plant it with [Copy between game stakes and S&D points](#copy-between-game-stakes-and-sd-points). No external file is needed.
+**Keep a strip in S&D.** Use **Bake > Create S&D surface strip** to create a read-only pad in **Elements**. To plant it later, use **Bake design pad to game pad** on the strip, or switch to **Game stakes** and plant it with [Copy between game stakes and S&D points](#copy-between-game-stakes-and-sd-points). No external file is needed.
 
 For a road already drawn in **Game stakes**, **Ctrl+Num6** opens the same preview.
 
@@ -1340,7 +1367,7 @@ For a road already drawn in **Game stakes**, **Ctrl+Num6** opens the same previe
 
 #### Bake selected points
 
-Select points from one S&D element and choose **Pads > Copy selected points to game stakes**. The preview lists the selected point numbers, destination colour, stake count and native road or pad mode. Keep the preview open while S&D checks the available game colours. Confirm to switch to Game stakes and plant in the empty colour. One Game stakes Undo removes the planted group. S&D keeps the source points.
+Select points from one S&D element and choose **Bake > Copy selected points to game stakes**. The preview lists the selected point numbers, destination colour, stake count and native road or pad mode. Keep the preview open while S&D checks the available game colours. Confirm to switch to Game stakes and plant in the empty colour. One Game stakes Undo removes the planted group. S&D keeps the source points.
 
 - Select at least two consecutive road points. A gap or a whole closed loop is refused. If the game would link the points out of order, as on a tight switchback, the copy uses several colours. Each cut adds two stakes on a straight leg, so the colours overlap there. The game uses straight links at the selected heights rounded to its 2 cm steps.
 - Select every pad boundary point. Interior points are optional. The game forms its own surface from the chosen points. A notched outline needs the whole-pad preview so you can review the extra coverage.
@@ -1348,7 +1375,7 @@ Select points from one S&D element and choose **Pads > Copy selected points to g
 
 #### Bake a Game stakes road
 
-1. Select a road with at least three sticks. Choose **Pads > Bake roadway to game pad** or select the ends and use **Bake roadway section**. Review the coverage. Choose **Confirm bake** in **Edit**. You can also choose **Switch to Edit** in a **View** preview. **Cancel** leaves the stakes unchanged. **Ctrl+Num6** opens the preview for the whole road and never plants by itself.
+1. Select a road with at least three sticks. Choose **Bake > Bake roadway to game pad** or select the ends and use **Bake roadway section**. Review the coverage. Choose **Confirm bake** in **Edit**. You can also choose **Switch to Edit** in a **View** preview. **Cancel** leaves the stakes unchanged. **Ctrl+Num6** opens the preview for the whole road and never plants by itself.
 2. Select that colour for Hold Grade. Compare the grid, contours and slip heights, especially at crests, dips and any skipped pairs.
 3. To redo a fresh bake, press **Ctrl+Z** once, adjust the road and bake again.
 
@@ -1484,7 +1511,7 @@ Use **Find** for a live road. For a changed road, **Restore copy** keeps both ve
 
 Select an S&D road point in Edit and open **Properties > Road**. **Finished** is the default. Use **Rough** for an initial pass with a straight blade. It keeps the grade, bank and one-way fall. At every station the plane rises just enough to clear the finished road at both edges and the centre. Between two close bends it rolls straight from one bank to the next, as the finished road does. On a centred 8 m road with a 3% crown, Rough runs at centre height, 12 cm above both edges. In World, Finished slopes down to both edges and Rough is flat across, so the cut and fill colours near the edges can change. A Rough road also carries a **ROUGH** tag on the map and in World. World shows it for the selected road in the focus view, and for every road in the everything, points only and road only views. The rest of the plan view looks the same. Without a crown the two stages match, and the Road tab says so. Changing stage leaves the authored road intact. Switch back to Finished to restore both lanes, or use Undo. Projects saved in Rough use format 15.
 
-Check the cross-section, tracking stage and Passes before moving. At a junction, **ROAD STAGE** on the slip shows the road under the blade. Rescan after changing stages. Offsets and pass depth still apply. A negative offset can cut below the finish. For Hold Grade, use **Pads > Bake roadway to game pad** directly. Rough uses two edge stakes per station. The preview checks rounded marks and the triangles between them against the finished design. Where a triangle would cut it, S&D raises stakes by one 2 cm mark and tries closer stakes if that is not enough. A raised stake can sit up to 3 cm above rough grade. If the pad would still cut the finish, the preview refuses. On a climbing switchback the ground the game fills between the legs can cut into the next leg, so that is checked too. Try a shorter section or track the S&D road directly. Creating a detached S&D pad from Rough would lose the finished reference. Existing game pads stay as planted when the stage changes. Preview and bake again for the finish pass. Terrain resolution, blade position and vehicle movement can still affect the result.
+Check the cross-section, tracking stage and Passes before moving. At a junction, **ROAD STAGE** on the slip shows the road under the blade. Rescan after changing stages. Offsets and pass depth still apply. A negative offset can cut below the finish. For Hold Grade, use **Bake > Bake roadway to game pad** directly. Rough uses two edge stakes per station. The preview checks rounded marks and the triangles between them against the finished design. Where a triangle would cut it, S&D raises stakes by one 2 cm mark and tries closer stakes if that is not enough. A raised stake can sit up to 3 cm above rough grade. If the pad would still cut the finish, the preview refuses. On a climbing switchback the ground the game fills between the legs can cut into the next leg, so that is checked too. Try a shorter section or track the S&D road directly. Creating a detached S&D pad from Rough would lose the finished reference. Existing game pads stay as planted when the stage changes. Preview and bake again for the finish pass. Terrain resolution, blade position and vehicle movement can still affect the result.
 
 #### Change the crossfall on one straight
 
@@ -1516,7 +1543,13 @@ Baking a crowned road plants three stakes at each station: both edges and the cr
 
 S&D [volume estimates](#volumes-ctrlb) follow the road and leg widths. For Game stakes, check the separate `road half width` setting. It defaults to 4 m on each side of the centreline. **In the development build**, if widths differ, Quantities, the earthwork report and the Game stakes bake preview show both. For example, an 8 m measurement strip can include ground beyond a 6 m road. A range means the drawing uses more than one width.
 
-The **−** and **+** buttons change a displayed width by 0.5 m. The minimum is 0.01 m. Below 1 m you'll see a warning. Anything over 25 m is limited to 25 m. [Check the turn with your design vehicle](#check-a-turn-before-widening-the-road) before digging.
+The **−** and **+** buttons and the width wheel step by 0.5 m in metric or 1 ft in standard units. Start at 20 ft and press **+** ten times for 30 ft. The minimum is 0.01 m. Below 1 m you'll see a warning. Anything over 25 m is limited to 25 m. [Check the turn with your design vehicle](#check-a-turn-before-widening-the-road) before digging.
+
+In **S&D points**, choose the wider leg in **Properties > Segment** and enter a **Taper** distance below the left and right widths. For a transition from 20 to 30 ft over 40 ft, enter **40** on the downstream leg in standard units. A positive value starts at the leg’s first point in road order. A negative value starts at its other end. The taper fits within the leg and leaves room for the next width change. Enter **0** to return to the usual 2 m ease on each side of the join. Setting a whole-road width clears custom tapers. Use **Bake** to carry the shaped roadway into game stakes.
+
+![In S&D points, Segment shows Left 9.84 ft, Right 20 ft and Taper 30 for the leg from #4 to #5. On the map, the right edge moves out gradually from the bend at #4 while the left edge stays parallel to the road.](images/road_leg_taper.jpg)
+
+An S&D project with a custom taper saves as project format 16. Older S&D versions cannot open it. Keep a copy of a project before adding tapers if you still use an older version.
 
 #### Check a turn before widening the road
 
@@ -1533,12 +1566,12 @@ The **−** and **+** buttons change a displayed width by 0.5 m. The minimum is 
 
 ### Plan a solo road and yard in S&D points
 
-Stow Grade Sticks. Press **Ctrl+M** and choose **S&D points**. Use a solo test site for this example. In multiplayer, [your project stays on your PC](#your-project-in-multiplayer).
+Stow Grade Sticks. Press **Ctrl+M** and choose **S&D points**. Use a solo test site for this exercise. See [sharing in multiplayer](#share-sd-points) before joining friends.
 
 1. **Draw a yard.** Choose **Edit > Draw > New pad**, a new element, **2 corners** and **Level**. Click the corner that sets the height, then the opposite corner.
 2. **Draw the approach.** Choose **New road** and a new element. Click two or three points in order, ending just inside the pad. Press **Enter**.
 3. **Fit the entrance.** With **Road curves** on, select any road or pad point. Choose [Join](#join-a-road-to-a-pad) in **Properties** and check **Profile**.
-4. **Check the work.** Turn on **Cut/fill**. Red means cut, blue means fill. Close the map, walk onto the pad and read **HERE**. **Ctrl+B** measures quantities.
+4. **Check the work.** Turn on **Layers > Cut / fill**. Red means cut, blue means fill. Close the map, walk onto the pad and read **HERE**. **Ctrl+B** measures quantities.
 5. Press **Ctrl+F6** to see your original stakes. Press again to return to the project.
 
 [![Here the road came first. With Pad Rot at 15°, the yard lines up with the approach. The first corner fixes the height at 4.71 m. Move the opposite corner to compare cut and fill, then click to place P05.](media/yard.jpg)](media/yard.mp4)
@@ -1604,12 +1637,10 @@ In **S&D points**, right-click the exact road point or segment and choose **Cont
 In **Game stakes**, use **Manual path** to keep a switchback in order or join a side road without using another colour. Manual path and Connect change the links in the S&D map and world overlay. Dirt Town's grade grid and Hold Grade use the native road order. Start in **EDIT** on an unlocked road.
 
 1. **Keep the current links.** Select a road stick and click **Manual path** below the map. Look for **[M]** in **COLOURS**. Drag a stick past a neighbour and check that the same two sticks still connect to it. Undo the move if you were just checking.
-2. **Make a separate branch.** If you already have one, skip this step. Otherwise right-click a straight segment and choose **Start same-colour branch here**. This plants a starting stick. Choose that colour under **Add to**, left-click nearby to extend the branch and press **Ctrl+D** to finish placing sticks. To separate an existing stretch, right-click the unwanted leg and choose **Break link here (same colour)**.
+2. **Make a separate branch.** If you already have one, skip this step. Otherwise right-click a straight segment and choose **Start same-colour branch here**. This plants a starting stick. Choose that colour under **Add to**, left-click nearby to extend the branch and press **Ctrl+D** to finish placing sticks. To separate an existing stretch, right-click the unwanted leg and choose **Break link here (same colour)** near the bottom of the menu.
 3. **Join the roads.** Select the branch end, click **Connect** and click an interior stick on the main road. Check that the main road continues through the junction. **Ctrl+D** cancels before the second click. **Ctrl+Z** undoes a completed connection.
 
-![Right-click the straight section between Red 2 and 3. Choose Start same-colour branch here to keep the branch red.](images/road_branch_menu.jpg)
-
-![A completed blue example. The branch runs from B2 towards B2.1 while the main road continues to B3. Click the stick marker at B2 to connect.](images/road_connect.jpg)
+![The branch runs from B2 towards B2.1 while the main road continues to B3. Click the stick marker at B2 to connect.](images/road_connect.jpg)
 
 **Which stick you click matters.** Two ends of separate paths join into one road. Connecting the two ends of one road with at least three sticks closes a loop. To make a T, use an end on one path and a middle stick on another.
 
@@ -1648,7 +1679,7 @@ For a branch in a different colour, use **Start branch here** and see [Forks and
 ![HERE reads ON GRADE at the dozer, but the red strip still needs cutting farther along the road.](images/grade_pass.jpg)
 
 1. Open the map and choose **Quantities**. If you see point counts without cut and fill totals, choose **Refresh quantities** and wait for the measurement to finish.
-2. Read the site totals. In **Game stakes**, select a stick to check its colour separately. **Original** tells you what the job called for. **Remaining** tells you how much to cut and fill now.
+2. Read the site totals. In **Game stakes**, select a stick to check its colour separately. **Original** tells you what the job called for. **Remaining** tells you how much to cut and fill now. **Refresh quantities** keeps the original survey. To start over from today’s ground, [retake the completed survey](#manual-capture-with-ctrlf4) with **Ctrl+F4** twice within four seconds.
 3. Set **Tolerance** to the finish you want. It starts at 3 cm. Each click adds 1 cm up to 50 cm, then wraps to 1 cm. With volumes on, changing it remeasures. With volumes off, use **Refresh quantities** to start.
 4. Turn on **UNFINISHED**. Use **LAYERS v > Cut / fill > vs now** to find cut and fill outside tolerance. Check **HERE** before digging.
 5. Read **Ground change beyond tolerance** before refreshing. After every pass, choose **Refresh quantities** even if the count is zero. Keep the same tolerance.
@@ -1782,7 +1813,9 @@ For example, a section needs 50 m³ of fill and has 15 m³ of usable cut. Reuse 
 
 #### Seeing cut and fill on the map
 
-Click **CUT/FILL** on the map toolbar to toggle the tint. Open **LAYERS v** for shading and comparison options. The **vs now / vs original** button changes what the map compares against. It does not change the **Ctrl+B** totals.
+Open **Layers** on the map and click **Cut / fill** to toggle the tint. The shading and comparison options are in the same row. The **vs now / vs original** button changes what the map compares against. It does not change the **Ctrl+B** totals.
+
+![Layers with Cut / fill on. Cut the red stretch and use that soil to fill the blue area at point 5.](images/layers_cut_fill.jpg)
 
 | Shade | Look |
 |---|---|
@@ -1793,6 +1826,8 @@ Click **CUT/FILL** on the map toolbar to toggle the tint. Open **LAYERS v** for 
 **C/F lines** draws contours of equal depth (red = cut, blue = fill) every `0.1`, `0.25` or `0.5 m`. The **bold 0 line** is the daylight line, where the ground meets the design and cut turns to fill.
 
 Move the pointer from the road across the lighter band beside it. **DESIGN** gives the road surface height. **SLOPE** gives the height where the side slope runs out towards the terrain. Beyond the band, the footer shows ground alone. Use the label to tell which surface you are checking.
+
+**Settings > Slopes & Pad trimming** sets one cut ratio, fill ratio and reach for the site calculation. A slope stops at the first ground contact or the reach limit. The calculated slope contributes to cut and fill. Tracking and road bakes use the designed road or pad surface.
 
 ![On the side slope the target is 7.88 m. The ground is 7.70 m, so the cursor shows 0.18 m of fill.](images/slope_readout.png)
 
@@ -1839,9 +1874,20 @@ After a switch, the chase camera reaches a nearby machine in about 0.3 seconds a
 
 **Experimental, on staging5 build `d92831bb5c11` only.** Try a disposable site first. The blade can move as soon as tracking starts. In multiplayer, always turn off Hold Grade first. See [Track together in multiplayer](#track-together-in-multiplayer).
 
-1. Enable **S&D tracking** in **Settings > Tracking & Bucket Limiter**. Choose **S&D points** and select a point on the road or pad you want to grade. Roads need at least two points and **Road curves** enabled under **Roads & Curves**.
-2. Stop and check **GAME HOLD** on the slip. It must be **OFF** unless you are playing solo in the stock dozer and want [both controls on](#hold-grade-and-sd-tracking-together). For a dozer, put the whole blade over the pad or the blade midpoint over the road. For an excavator, [check the bucket type](#excavator-buckets). Press **Ctrl+T** or click **Tracking** once. Check the slip for the mode your machine supports.
+1. Enable **S&D tracking** in **Settings > Tracking & Bucket Limiter**. Choose **S&D points**. Roads need at least two points and **Road curves** enabled under **Roads & Curves**.
+2. Stop and check **GAME HOLD** on the slip. It must be **OFF** unless you are playing solo in the stock dozer and want [both controls on](#hold-grade-and-sd-tracking-together). For a dozer, put the whole blade over the pad or the blade midpoint over the road. For an excavator, [check the bucket type](#excavator-buckets). Check that **TARGET** names the road or pad you want. Press **Ctrl+T** or click **Tracking** once. Check the slip for the mode your machine supports.
 3. While armed, press **Ctrl+T** again to disarm. Confirm **OFF** before repositioning, pausing or leaving the seat. Manual blade input, float, Game Hold Grade on any machine except the solo stock dozer, invalid tool position, a seat or target change, a surface change, a pause or an expired countdown releases tracking. Use **Ctrl+T** to rearm.
+
+**What Ctrl+T picks.** With tracking off, **TARGET** on the slip shows what the next press will track.
+
+![At this junction the dozer is already tracking R02 Road. The slip shows S&D Contour Tracking ON and GAME HOLD OFF.](images/tracking_junction.jpg)
+
+- **Your selection comes first** while the blade is on it.
+- **Otherwise S&D selects and tracks the road or pad under the whole blade.** On a pad with one joined road it picks the road, so the approach is included. With several joined roads it picks the pad alone.
+- **Overlapping surfaces are your choice.** The slip names them. Select one and press **Ctrl+T** again.
+- **Nothing under the blade** leaves tracking off and names the nearest road or pad with its distance. An excavator can still start on your selection before the bucket reaches it.
+
+**Driving between S&D roads.** With **Under blade**, arm on the first road and drive across the shared endpoint. If exactly one visible road continues at matching height and cross slope, the blade follows it and **TARGET** changes to that road. Either drawing direction works. The roads stay separate in the project. Crossing another road or reaching a choice of branches does not switch targets. If the blade loses coverage, control waits for a stable return. An active pass plan keeps its own road. Elements hidden on the map are never picked. To track only what you select, set **Settings > Tracking & Bucket Limiter > Track target** to **Selected only**.
 
 **What is supported.**
 
@@ -2021,7 +2067,7 @@ S&D stores the profile and JSON report under `vehicle_profiles` in the output fo
 
 ## Multiplayer
 
-**For your own layout**, use [S&D points](#your-project-in-multiplayer). You can draw and track your own roads and pads even if the host plays without S&D.
+**If you and a friend both have S&D**, use **S&D points**. You see and [track each other’s roads and pads](#share-sd-points), even if the host plays without S&D.
 
 **To grade with everyone**, use **Game stakes**. Dirt Town shares the wooden stakes with everyone. The [host](#check-a-banked-road-with-a-guest) can bake a road into a pad for **Hold Grade**. [Guest baking](#guest-experience) is experimental. If you edit the road later, the pad keeps its old shape.
 
@@ -2036,8 +2082,10 @@ S&D stores the profile and JSON report under `vehicle_profiles` in the output fo
 
 1. **Set up your view.** Agree on a road colour and stow **Grade Sticks**. Open **Ctrl+M > Game stakes**. In **File**, turn off **Auto sync** and close any snapshot.
 2. **Test one stake.** Place one point on the agreed colour in **Edit** or use **R > Place** on foot. Wait for **Guest edit observed** and ask the host to check the position and height.
-3. **Preview a short road.** Once the host confirms the first stake, finish an open road with at least three stakes. Turn on **Road curves** and select a road point. Choose **Pads > Bake roadway to game pad**. Check the empty pad colour, count and coverage with the host. Orange shows extra ground the game may grade.
+3. **Preview a short road.** Once the host confirms the first stake, finish an open road with at least three stakes. Turn on **Road curves** and select a road point. Choose **Bake > Bake roadway to game pad**. Check the empty pad colour, count and coverage with the host. Orange shows extra ground the game may grade.
 4. **Plant and compare.** With the host’s agreement, choose **Confirm bake**. Keep the map open until it finishes. Both of you select the new pad colour in Dirt Town and compare the grade grid. Use **Hold Grade** only if the grids match.
+
+**Starting with your own S&D road?** In this beta, select an open road in **S&D points**. Use **Bake > Bake roadway to game pad**, the road wheel’s **Bake** action or **Ctrl+Num6**. A locked game colour cannot receive the pad. Check the proposed colour before confirming. Keep the map open in Game stakes while requests are pending. If the host changes or the shared source vanishes, check for partial stakes with the host before trying again.
 
 **Too long?** A single guest bake allows up to **40 m** and **24 pad stakes**. Try **Bake roadway section** or **Auto subdivide road**. Agree on every destination colour first.
 
@@ -2053,10 +2101,10 @@ The player who starts the session is the **host**. Everyone who joins is a **cli
 |---|---|---|
 | Inspect a road in S&D | Select stakes and measure | Select and measure in **View** |
 | Change wooden stakes | Edit any colour | Use Grade Sticks or [experimental guest placement](#guest-experience) on permitted colours |
-| Bake a Game stakes road | Use **Pads** | Use a local Game stakes view and ask the host before planting. |
+| Edit in S&D, import or bake a pad | Use **Edit**, **File** or **Bake** | Use a local view. Guests can request a bake from Game stakes or [S&D points](#share-sd-points). |
 | Set colour permissions | Assign players with **Ctrl+G** | Check your number and rules with **Ctrl+G** |
 | Use [S&D contour tracking](#track-together-in-multiplayer) | On S&D points or Game stakes, in your own machine | On S&D points or Game stakes, in your own machine |
-| Use [S&D points](#your-project-in-multiplayer) | Edit your own project, linked to your save. | Edit your own project, saved on your PC for this host and map. |
+| Use [S&D points](#share-sd-points) | Edit your own, saved with your save. See and track everyone else’s. | Edit your own, saved on your PC for this host. See and track everyone else’s. |
 
 ### Track together in multiplayer
 
@@ -2064,23 +2112,62 @@ The player who starts the session is the **host**. Everyone who joins is a **cli
 
 Every player with S&D can use **Ctrl+T**, as host or guest. Each copy of S&D moves only the machine its own player is driving. The host can run plain Dirt Town.
 
-1. Choose **S&D points** for your own road or pad. For a layout everyone can see, choose **Game stakes**. Players without S&D can use Hold Grade on the same stakes.
+1. Choose the design. **S&D points** covers your own roads and pads and [the ones other players share](#share-sd-points). **Game stakes** also works for players without S&D, who can use Hold Grade on the same stakes.
 2. Turn on **Road curves**. On **Game stakes**, if the host has S&D, use [auto sync](#automatic-sync-on-steam) or a [snapshot](#send-or-open-a-multiplayer-snapshot) so everyone tracks the same curves, widths and banks. Without it, each player follows their own settings and the finished surfaces can differ.
-3. Sit in your machine, turn off game **Hold Grade** and select a stake or S&D point on the road or pad. Put the blade over it and press **Ctrl+T**. **TARGET** on the slip names the road or pad.
+3. Sit in your machine, turn off game **Hold Grade** and put the blade over the road or pad. Check that **TARGET** on the slip names it, then press **Ctrl+T**. If surfaces overlap, [select the one you want](#sd-contour-tracking-ctrlt).
 
-Tracking lets go when that road or pad changes, you select another one, or you leave the seat or session. Check the design, then press **Ctrl+T** again. An edit on another Game stakes colour leaves it on. After any project edit, check the slip before driving. Tool calibration stays in solo play. Profiles you saved there still work.
+Tracking lets go when that road or pad changes, you select another one, or you leave the seat or session. Check the design, then press **Ctrl+T** again. Edits to other roads leave it on. Tool calibration stays in solo play. Profiles you saved there still work.
 
-### Your project in multiplayer
+### Share S&D points
 
-Press **Ctrl+F6** or select **S&D points** on the map. Choose **Edit > Add to** and start a road or pad. Select one of its points before you [start tracking](#track-together-in-multiplayer). Other players can see the earth you move, but your project stays on your PC.
+**Shared points beta.** Your S&D project starts private. Open **Ctrl+M > S&D points**, then **Ctrl+Shift+F9** to share it. **Game stakes** Auto sync works separately. Back up first and use a disposable project. Use the same numbered beta. Players without S&D see only the Game stakes you plant.
 
-The host’s project follows the save. As a guest, wait for the game to identify the host. Your points reopen for that host and map, even if you rejoin in a different player slot. A different host on the same map gets a separate layout.
+Review your own project first. Tick **Share my project this session** to send all your roads, pads and subsequent edits to connected beta players, including anyone joining later. You can see shared projects without sending yours. Closing the panel or switching to Game stakes keeps sharing on. Untick the box to stop updates and withdraw the live copy. This cannot recall data already sent or undo planted stakes. Opt in again after rejoining or changing saves.
 
-To grade together, use **Game stakes**. Auto sync and snapshots apply to that layout only. Baking S&D points, copying between layouts, recovery and saved roads still need solo play.
+For example, player 1 hosts without S&D, players 2 and 4 opt in and player 3 does not. Players 2 and 4 see and track each other’s roads and pads. Players 1 and 3 need them [baked to game stakes](#plant-a-project-pad-as-game-stakes).
+
+1. **Open S&D points** with **Ctrl+F6** or on the map. A notice names each player who shares. Their elements carry their player number, such as **P4:R01** or **Host:R01**.
+2. **Track one.** Put the blade over it, check its player number in **TARGET** and press **Ctrl+T**. If it overlaps another design, select the one you want first. It keeps its owner’s widths, curves and banks. If its owner changes that road, tracking lets go. Edits to other roads leave it on.
+3. **Edit only your own.** Another player’s elements are locked. Ask the owner to change them.
+4. **Bake for players without S&D.** Use **Bake** on any S&D road or pad, yours or shared. A guest’s bake goes to the host as stake requests, in an empty, unlocked colour agreed with the host. Compare stake counts and slopes on every PC before grading. Stop on any mismatch.
+
+**If someone reconnects during a bake**, check the live stakes together before trying again. A new connection invalidates the old guest preview even if the player number stays the same. A bake that has already started can leave some stakes behind. Check the colour is still empty and permitted before making a new preview.
+
+As host, your points stay with your save. As a guest, yours save on your own PC for that host and map and reopen when you rejoin them. They never enter the host’s save. When S&D detects a disconnect, their roads and pads disappear and tracking on those targets stops. If two players claim the same number, neither design appears until the number is unique. After reconnecting, wait for the road to return, check its owner and select it again before restarting tracking. Saved roads, recovery and copying Game stakes into S&D points still need solo play. If Steam relays a player through the host instead of linking you directly, you cannot share points with them.
+
+### Driver labels
+
+**Private beta, off by default.** On both PCs open **Ctrl+M**, then **Ctrl+Shift+F9**. Tick **Share driver labels this session**. Leave **Arm paired test** and **Bake once** alone. You can close the panel and drive. Reopen it to stop sharing. Check the box again after a reconnect.
+
+Zoom in on the site map or minimap. **P2  dozer** means player 2 reported driving that dozer. **P0** is the host. Your own marker stays red. Groups show a count until you zoom in. Missing labels can mean a player opted out, a report expired, or the PCs disagree about the machine. Never assume a machine is empty from the map.
+
+The panel shows your player number, machine index and game ID. **SIM** identifies the PC the loader reports as simulating the machine. **?** means unavailable, including in Standalone. An empty vehicle can still be simulated by the host. Labels grant no control or ownership.
+
+Opted-in players exchange player numbers, a site identifier, a machine index and a fingerprint of the machine ID over the Shared Points link. Labels expire after 1.5 seconds without a fresh answer. You can leave **Share my project this session** off while using driver labels. Use a disposable site with no private designs.
+
+### Solo rehearsal
+
+**Private beta only.** Back up first. Choose **Flower Hill > New** in solo play. Wait for a named save you can discard. Leave the site untouched. Start with no S&D points or game stakes. Stay on foot, stow Grade Sticks and turn Road curves on.
+
+Open **Ctrl+M > S&D points > Edit** and press **Ctrl+Shift+F9**. Look for **SOLO / RED**. To plant real stakes, unlock Red and check **Bake once**. Leave it unchecked for road edits alone. Click **Solo Rehearsal** and leave the map and panel open.
+
+Watch S&D draw one 24 m road, insert a midpoint, raise it 2 cm and restore its height. If you chose Bake, S&D switches to Game stakes, plants Red and checks the pad against the preview. **Stop test** or **Esc** cancels future steps. Edits save as you go. Start the next run on a fresh save.
+
+The panel shows the result. Look for `solo-*.jsonl` in the output folder under `evidence`. This local run checks the editing and baking tools. Sharing, guest permissions and synchronized changes need two PCs.
+
+### Paired multiplayer test
+
+**Private beta only, two PCs.** Back up first. Use the same numbered beta on the same public game build. Synchronize both PC clocks. Choose **Flower Hill > Host New**. Leave the new site untouched. Wait for a named save and invite one guest. Earlier guest projects for the same host and site can reopen. If either project has points, stop and use a fresh pairing. Never clear existing work for a test. Stay on foot with Grade Sticks stowed. Leave automatic Game stakes sync off and Road curves on. Keep both S&D projects and every stake colour empty. The checks cannot prove the whole terrain is untouched.
+
+On both PCs open **Ctrl+M > S&D points > Edit**, then **Ctrl+Shift+F9**. Both players must tick **Share my project this session**. Choose the same Bake option and click **Arm paired test**. Turning project sharing off stops the local test. Keep the map open. The host can wait up to 24 hours, the guest up to five minutes. Once paired, the test has two minutes. Each PC draws a 24 m road, inserts a midpoint, raises it 2 cm and restores its height. Each edit saves. The test waits for both copies between steps.
+
+**Bake once on BOTH PCs** starts unchecked. With both players opted in, the test switches to Game stakes and plants real pads. Unlock Red and Blue and allow the guest to use Blue in **Ctrl+G**. The host plants Red and the guest requests Blue. Both PCs check the resulting pad positions, heights and counts. The test never drives or arms tracking.
+
+**Stop test** or **Esc** cancels further work. Changes remain and late placements are possible. Check both PCs before leaving. Keep each PC's `pair-*.jsonl` in the [output folder](#folders-export-and-import) under `evidence`. Compare the run number, stage and UTC time. A missing or stopped log leaves the result open. Review files before sharing privately. Full **F8** dumps are optional and manual.
 
 ### Send or open a multiplayer snapshot
 
-**Experimental.** Use **File** or **Pads > Share design**. Opening or exporting a snapshot pauses auto sync on that PC. A `.sdsync` file shows banks, curves, grades, widths, paths, loops, slopes and pad trim without changing stakes or saved settings.
+**Experimental.** Use **File**. Opening or exporting a snapshot pauses auto sync on that PC. A `.sdsync` file shows banks, curves, grades, widths, paths, loops, slopes and pad trim without changing stakes or saved settings.
 
 1. **Host** — Open **Ctrl+M > File > Export design**. When **Exported** appears, click **Open share folder**. Send guests only the listed `.sdsync` file.
 2. **Guest** — Save the file anywhere. On the same site, choose **Ctrl+M > File > Open snapshot**. Check **Design view MATCH** and compare revisions. **Close snapshot** restores your local view.
@@ -2139,7 +2226,7 @@ With either sharing method, open **Quantities** or press **Ctrl+B**. Compare the
 
 A shared design shows the bank in S&D. Dirt Town’s **Hold Grade** needs a baked pad to follow the bank. Try this on a disposable site.
 
-1. As host, select a banked bend in **Game stakes** with **Road curves** on. Leave one unlocked colour empty. Choose **Pads > Bake roadway to game pad**, review the coverage and confirm. Wait for the new pad colour and count. Stop if the bake is incomplete or the pad cannot be verified.
+1. As host, select a banked bend in **Game stakes** with **Road curves** on. Leave one unlocked colour empty. Choose **Bake > Bake roadway to game pad**, review the coverage and confirm. Wait for the new pad colour and count. Stop if the bake is incomplete or the pad cannot be verified.
 2. Both players select the **new pad colour** in Dirt Town. Compare the grade grid across the same bend, including which edge is higher. If the grids agree, try Dirt Town’s **Hold Grade** on that colour. To follow the banked road itself instead of the baked pad, [use **Ctrl+T**](#track-together-in-multiplayer).
 3. If the pad is missing or the grids differ, stop before grading. Take matching screenshots and press **F8** on both PCs before undoing or changing the road. Include both game builds, S&D editions and versions, the pad colour and the host’s reported count in your [private report](#f8-debug-dumps-and-bug-reporting).
 
@@ -2281,7 +2368,7 @@ Use `--help` for options, including `--origin` and `--keep`. `--save` reads exis
 
 If **Ctrl+M** does nothing, check your edition below, then see [Troubleshooting and FAQ](#troubleshooting-and-faq). For a fresh install, start with [Installation](#installation).
 
-**Public downloads.** Standalone and Complete put `GUIDE.pdf` and `KEYS.txt` beside `README.txt`. The regular plugin keeps both in `mods\survey_design\docs\` inside its ZIP.
+**Offline help.** Download the [English PDF](https://srp1612.github.io/dirttown-survey-design/Survey-and-Design-1.5.0.0.pdf) separately. Standalone and Complete include `KEYS.txt` beside `README.txt`. For the plugin, look in `mods\survey_design\docs\` inside the ZIP.
 
 #### S&D Complete
 
@@ -2343,7 +2430,7 @@ usually apply without a restart. Restart after changing the vehicle ZIP folder. 
 | `minimap lines` | `on` | `on` / `off` | Show roads and pads on the [slip minimap](#survey-slip) |
 | `world depth` | `on` | `on` / `off` | Depth-tested 3D world overlay hidden behind terrain and machines (`Ctrl+Shift+F3` toggles depth-tested vs. see-through while playing) |
 | `readout units` | `metric` | `metric`, `standard` | Global units for the map, survey slip, world overlay and in-game entry |
-| `language` | `en` | `en`, `zh-CN` | Simplified Chinese preview for map tools, layers, measurements, earthwork and survey readings |
+| `language` | `en` | `en`, `zh-CN`, `fr` | Simplified Chinese and French previews for map tools, layers, measurements, earthwork and survey readings |
 | `volume units` | `auto` | `auto`, `m3`, `yd3` | Follow readout units or choose fixed units for cut and fill |
 | `edit step` | `0.1` | 0.02–5 m | Height step for Num8 / Num2 (rounded to 0.02 m) |
 | `stakeout from` | `sticks` | `sticks`, `design` | `sticks` reads the game's live sticks (needed for game stick editing, import and bake); `design` stakes out from `design file`, view only |
@@ -2355,6 +2442,7 @@ usually apply without a restart. Restart after changing the vehicle ZIP folder. 
 | `coverage wait s` | `5` | 5 to 60 s | How long S&D tracking waits for the blade to return to the selected surface before turning off |
 | `hold grade handover cm` | `15` | `off` or 5–50 cm | Stock dozer with both controls on. How far the Hold Grade and S&D surfaces may be from the blade when one hands over to the other |
 | `off plane tolerance m` | `0.15` | 0.02–2.0 m | Maximum edge deviation before S&D tracking can show OFF PLANE |
+| `track target` | `under blade` | `under blade` / `selected` | `under blade` prefers your selection when covered and follows a unique matching S&D road at a shared end. `selected` never changes the selection. |
 | `excavator limiter` | `hard` | `off` / `soft` / `hard` | Choose the mode in **Tracking & Bucket Limiter** for the stock digging bucket or supported fixed buckets. Off never brakes. |
 | `excavator limiter resume` | `hard` | `hard` / `soft` | Braking mode that `toggle limiter` restores. Saved automatically. |
 | `blades follow curves` | `on` | `on` / `off` | Enables the experimental **S&D tracking** option in **Tracking & Bucket Limiter**. Tracking itself starts off on vehicle entry. |
@@ -2876,445 +2964,49 @@ Assign these under **Map > Settings > Controls & bindings**. Use panel commands 
 | none | `map cancel` | Map cancel |
 | none | `map finish` | Map finish |
 | none | `map undo point` | Map undo point |
-| none | `map legend fold` | Map legend fold |
-| none | `map legend next` | Map legend next |
-| none | `map legend previous` | Map legend previous |
 | none | `map focus mode` | Map focus mode |
 | none | `map key reference` | Map key reference |
-| none | `menu file` | Menu file |
-| none | `menu measure` | Menu measure |
-| none | `menu elements` | Menu elements |
-| none | `menu pads` | Menu pads |
-| none | `menu quantities` | Menu quantities |
+| none | `menu pads` | Bake menu |
 | none | `menu layers` | Menu layers |
 | none | `menu draw` | Menu draw |
-| none | `menu ramp` | Menu ramp |
-| none | `menu more` | Menu more |
 | none | `map fullscreen` | Toggle full screen |
 | none | `map settings` | Map settings |
 | none | `map previous view` | Map previous view |
 | none | `map next view` | Map next view |
 | none | `map follow me` | Centre on me |
 | none | `map fit` | Fit design to map |
-| none | `map undo` | Map undo |
-| none | `map redo` | Map redo |
-| none | `map view` | Map view |
-| none | `map edit` | Map edit |
-| none | `map game stakes` | Switch to configured source |
-| none | `map design points` | Switch to S&D points |
+| none | `map edit` | Toggle View / Edit |
 | none | `map profile` | Map profile |
 | none | `map check design` | Map check design |
 | none | `map survey` | Map survey |
-| none | `map cut fill` | Map cut fill |
 | none | `map place point` | Map place point |
-| none | `map add target` | Map add target |
-| none | `map road or pad` | Map road or pad |
 | none | `map move all` | Map move all |
-| none | `map delete` | Map delete |
-| none | `map cancel edit` | Map cancel edit |
-| none | `profile lower` | Profile lower |
-| none | `profile raise` | Profile raise |
-| none | `survey close` | Survey close |
-| none | `help close` | Help close |
-| none | `keys close` | Keys close |
-| none | `vehicle pin` | Vehicle pin |
-| none | `vehicle align` | Vehicle align |
-| none | `vehicles fallback` | Vehicles fallback at pointer |
-| none | `plant colour` | Plant colour at pointer |
-| none | `element pick` | Element pick at pointer |
-| none | `map add colour` | Map add colour at pointer |
-| none | `map add element` | Map add element at pointer |
-| none | `check show finding` | Check show finding at pointer |
-| none | `map overlap pick` | Map overlap pick at pointer |
-| none | `bank fold` | Bank fold |
-| none | `bank dock` | Bank dock |
-| none | `bank reset size` | Bank reset size |
-| none | `properties dock` | Properties dock |
-| none | `profile cross-section` | Toggle road cross-section |
-| none | `profile previous station` | Previous cross-section station |
-| none | `profile next station` | Next cross-section station |
-| none | `profile pick` | Profile pick |
-| none | `legend zoom` | Legend zoom |
-| none | `legend select` | Legend select |
-| none | `legend world` | Legend world |
-| none | `legend menu` | Legend menu |
 | none | `map drag point` | Move point or selection in two presses |
-| none | `map drag and snap` | Move and snap in two presses |
-| none | `map drag design` | Move design in two presses |
 | none | `map box select` | Box selection in two presses |
-| none | `map box add` | Add a box in two presses |
-
-#### Report
-
-| Default | Setting | Action |
-|---|---|---|
-| none | `report whole project` | Report whole project |
-| none | `report road section` | Report road section |
-| none | `report refresh` | Report refresh |
-| none | `report close` | Report close |
-
-#### Vehicles
-
-| Default | Setting | Action |
-|---|---|---|
-| none | `vehicles rescan` | Vehicles rescan |
-| none | `vehicles use current` | Vehicles use current |
-| none | `vehicles close` | Vehicles close |
-| none | `vehicles select row` | Vehicles select row at pointer |
-
-#### Transfer
-
-| Default | Setting | Action |
-|---|---|---|
-| none | `copy toggle colour` | Copy toggle colour at pointer |
-| none | `copy to design` | Copy to design |
-| none | `plant toggle element` | Plant toggle element at pointer |
-| none | `plant in game` | Plant in game |
-| none | `selection remove row` | Selection remove row at pointer |
-| none | `selection set all` | Selection set all |
-| none | `selection offset` | Selection offset |
-
-#### Selection
-
-| Default | Setting | Action |
-|---|---|---|
-| none | `properties more tools` | Properties more tools |
-| none | `properties move here` | Properties move here |
-| none | `properties snap curve` | Properties snap curve |
-| none | `properties snap edge` | Properties snap edge |
-| none | `properties place curve points` | Properties place curve points |
-| none | `properties loop` | Properties loop |
-| none | `properties swap next` | Properties swap next |
-| none | `selection previous` | Selection previous |
-| none | `selection next` | Selection next |
-| none | `selection nearest` | Selection nearest |
-| none | `selection ground` | Selection ground |
-| none | `selection snap curve` | Selection snap curve |
-| none | `selection snap edge` | Selection snap edge |
-| none | `selection to road` | Selection to road |
-| none | `selection centre` | Selection centre |
-| none | `selection level` | Selection level |
-| none | `selection move here` | Selection move here |
-| none | `selection ramp` | Selection ramp |
-| none | `selection loop` | Selection loop |
-| none | `selection manual path` | Selection manual path |
-| none | `selection connect` | Selection connect |
-| none | `selection unlink` | Selection unlink |
-| none | `selection tracking` | Selection tracking |
-| none | `selection dig passes` | Selection dig passes |
-| none | `selection world` | Selection world |
-| none | `selection depth` | Selection depth |
-| none | `selection detail` | Selection detail |
-| none | `selection hud` | Selection hud |
-| none | `selection owners` | Selection owners |
 
 #### Drawing
 
 | Default | Setting | Action |
 |---|---|---|
-| none | `draw colour` | Draw colour |
-| none | `draw select colour` | Draw select colour at pointer |
-| none | `draw snap` | Draw snap |
-| none | `draw grid` | Draw grid |
-| none | `pad decrease dimension` | Pad decrease dimension at pointer |
-| none | `pad edit dimension` | Pad edit dimension at pointer |
-| none | `pad apply dimension` | Pad apply dimension |
-| none | `pad increase dimension` | Pad increase dimension at pointer |
-| none | `pad rotate left` | Pad rotate left |
-| none | `pad angle` | Pad angle |
-| none | `pad apply rotation` | Pad apply rotation |
-| none | `pad rotate right` | Pad rotate right |
-| none | `pad freeform` | Pad freeform |
-| none | `pad height mode` | Pad height mode |
-| none | `draw undo` | Draw undo |
-| none | `draw finish` | Draw finish |
-| none | `draw cancel` | Draw cancel |
-| none | `draw precision` | Draw precision |
-| none | `lock length` | Lock length |
-| none | `lock grade` | Lock grade |
-| none | `lock elevation` | Lock elevation |
-| none | `lock bearing` | Lock bearing |
-| none | `draw apply lock` | Draw apply lock |
-| none | `draw decrease` | Decrease active precision lock |
-| none | `draw increase` | Increase active precision lock |
-| none | `draw level` | Draw level |
-| none | `draw reverse` | Draw reverse |
-| none | `draw offset left` | Draw offset left |
-| none | `draw offset right` | Draw offset right |
-| none | `draw offset distance` | Draw offset distance |
 | none | `draw new road` | Draw new road |
 | none | `draw new pad` | Draw new pad |
-| none | `draw colour auto` | Draw colour auto |
-| none | `draw previous grid` | Draw previous grid |
-| none | `pad reset dimension` | Pad reset dimension at pointer |
-| none | `pad reset angle` | Pad reset angle |
-| none | `map stop placing` | Map stop placing |
-| none | `pad previous height` | Pad previous height |
-| none | `draw type lock` | Draw type lock at pointer |
-| none | `draw previous offset` | Draw previous offset |
-
-#### Joins
-
-| Default | Setting | Action |
-|---|---|---|
-| none | `pad auto length` | Pad auto length |
-| none | `pad shorter` | Pad shorter |
-| none | `pad longer` | Pad longer |
-| none | `pad detach` | Pad detach |
-| none | `pad join target` | Pad join target at pointer |
-| none | `pad show joined road` | Pad show joined road at pointer |
-| none | `pad fit join` | Pad fit join at pointer |
-| none | `junction type` | Junction type at pointer |
-| none | `detach fitted join` | Detach fitted join at pointer |
-| none | `fork auto` | Fork auto at pointer |
-| none | `fork shorter` | Fork shorter at pointer |
-| none | `fork longer` | Fork longer at pointer |
-| none | `fork detach` | Fork detach at pointer |
-
-#### File
-
-| Default | Setting | Action |
-|---|---|---|
-| none | `sync automatic` | Sync automatic |
-| none | `sync export design` | Sync export design |
-| none | `sync export survey` | Sync export survey |
-| none | `sync share folder` | Sync share folder |
-| none | `sync open snapshot` | Sync open snapshot |
-| none | `sync close snapshot` | Sync close snapshot |
-| none | `file export` | File export |
-| none | `file import` | File import |
-| none | `file folder` | File folder |
-| none | `file help` | File help |
-
-#### Element Menu
-
-| Default | Setting | Action |
-|---|---|---|
-| none | `element rename` | Element rename |
-| none | `element save name` | Element save name |
-| none | `element clear name` | Element clear name |
-| none | `element select all` | Element select all |
-| none | `element move` | Element move |
-| none | `element bake` | Element bake |
-| none | `element display colour` | Element display colour at pointer |
-| none | `element delete` | Element delete |
-| none | `element keep` | Element keep |
-| none | `element zoom` | Element zoom |
-| none | `element map visibility` | Element map visibility |
-| none | `element world visibility` | Element world visibility |
-| none | `element lock` | Element lock |
-| none | `element path mode` | Element path mode |
 
 #### Measure
 
 | Default | Setting | Action |
 |---|---|---|
 | none | `measure points` | Measure points |
-| none | `measure road` | Measure road |
-| none | `measure stop` | Measure stop |
-
-#### Quantities
-
-| Default | Setting | Action |
-|---|---|---|
-| none | `quantities unfinished` | Quantities unfinished |
-| none | `quantities tolerance` | Quantities tolerance |
-| none | `quantities refresh` | Quantities refresh |
-| none | `quantities report` | Quantities report |
-| none | `quantities previous tolerance` | Quantities previous tolerance |
 
 #### Layers
 
 | Default | Setting | Action |
 |---|---|---|
 | none | `layer contours` | Layer contours |
-| none | `layer interval` | Next contour interval |
-| none | `layer detail` | Layer detail |
+| none | `layer satellite` | Layer satellite |
 | none | `layer proposed` | Layer proposed |
-| none | `layer lines` | Layer lines |
-| none | `layer curves` | Layer curves |
-| none | `layer bank diagram` | Layer bank diagram |
 | none | `layer grades` | Layer grades |
 | none | `layer cut fill` | Layer cut fill |
-| none | `layer reference surface` | Layer reference surface |
-| none | `layer shade` | Layer shade |
-| none | `layer band` | Layer band |
-| none | `layer cut fill lines` | Layer cut fill lines |
-| none | `layer vehicle` | Layer vehicle |
-| none | `layer vehicle type` | Layer vehicle type |
-| none | `layer swept path` | Layer swept path |
 | none | `layer vehicles` | Layer vehicles |
-| none | `layer flip route` | Layer flip route |
-| none | `layer follow road` | Layer follow road |
-| none | `layer terrain opacity` | Layer terrain opacity |
-| none | `layer design opacity` | Layer design opacity |
-| none | `layer label opacity` | Layer label opacity |
-| none | `layer previous interval` | Layer previous interval |
-| none | `layer previous detail` | Layer previous detail |
-| none | `layer previous shade` | Layer previous shade |
-| none | `layer previous band` | Layer previous band |
-| none | `layer previous vehicle` | Layer previous vehicle |
-| none | `layer previous opacity` | Layer previous opacity at pointer |
-
-#### Ramp
-
-| Default | Setting | Action |
-|---|---|---|
-| none | `ramp from` | Ramp from |
-| none | `ramp to` | Ramp to |
-| none | `ramp apply` | Ramp apply |
-| none | `ramp clear` | Ramp clear |
-| none | `ramp saved row` | Ramp saved row at pointer |
-
-#### More
-
-| Default | Setting | Action |
-|---|---|---|
-| none | `more curve points` | More curve points |
-| none | `more swap next` | More swap next |
-| none | `more bake bank` | More bake bank |
-| none | `more loop road` | More loop road |
-| none | `more clear colour` | Clear colour (confirm twice) |
-| none | `more clear all` | Clear all (confirm twice) |
-
-#### Bake
-
-| Default | Setting | Action |
-|---|---|---|
-| none | `bake help` | Bake help |
-| none | `bake show fault` | Bake show fault |
-| none | `bake dismiss fault` | Bake dismiss fault |
-| none | `bake switch edit` | Bake switch edit |
-| none | `bake confirm colour` | Bake confirm colour at pointer |
-| none | `bake cancel` | Bake cancel |
-| none | `bake subdivide` | Bake subdivide |
-| none | `bake section` | Bake section |
-| none | `bake selected` | Bake selected |
-| none | `bake design pad` | Bake design pad |
-| none | `bake game pad` | Bake game pad |
-| none | `bake roadway` | Bake roadway |
-
-#### Import
-
-| Default | Setting | Action |
-|---|---|---|
-| none | `import local` | Import local |
-| none | `import share` | Import share |
-| none | `import recent` | Import recent |
-| none | `import all` | Import all |
-| none | `import refresh` | Import refresh |
-| none | `import folder` | Import folder |
-| none | `import close` | Import close |
-| none | `import apply all pads` | Import apply all pads |
-| none | `import selected file` | Import selected file at pointer |
-
-#### Point Menu
-
-| Default | Setting | Action |
-|---|---|---|
-| none | `point continue` | Point continue |
-| none | `point break link` | Point break link |
-| none | `point break same colour` | Point break same colour |
-| none | `point branch same colour` | Point branch same colour |
-| none | `point split road` | Point split road |
-| none | `point start branch` | Point start branch |
-| none | `point lock` | Point lock |
-| none | `point connect` | Point connect |
-| none | `point unlink` | Point unlink |
-| none | `point ramp from` | Point ramp from |
-| none | `point ramp to` | Point ramp to |
-| none | `point auto snap` | Point auto snap |
-| none | `point cap` | Cap or uncap endpoint |
-| none | `point detach junction` | Point detach junction |
-| none | `point raise` | Point raise |
-| none | `point lower` | Point lower |
-| none | `point ground` | Point ground |
-| none | `point level selection` | Point level selection |
-| none | `point level colour` | Point level colour |
-| none | `point delete` | Point delete |
-| none | `point zoom` | Point zoom |
-| none | `point deselect` | Point deselect |
-
-#### Properties
-
-| Default | Setting | Action |
-|---|---|---|
-| none | `properties fold` | Properties fold |
-| none | `properties pad outline` | Properties pad outline |
-| none | `properties lower metre` | Properties lower metre |
-| none | `properties lower` | Properties lower |
-| none | `properties raise` | Properties raise |
-| none | `properties raise metre` | Properties raise metre |
-| none | `properties narrow` | Properties narrow at pointer |
-| none | `properties widen` | Properties widen at pointer |
-| none | `properties smaller bend` | Properties smaller bend |
-| none | `properties bigger bend` | Properties bigger bend |
-| none | `properties bank down` | Properties bank down |
-| none | `properties bank up` | Properties bank up |
-| none | `properties smooth bank` | Properties smooth bank |
-| none | `properties grade down` | Properties grade down |
-| none | `properties grade up` | Properties grade up |
-| none | `properties auto grade` | Properties auto grade |
-| none | `properties west` | Properties west |
-| none | `properties north` | Properties north |
-| none | `properties south` | Properties south |
-| none | `properties east` | Properties east |
-| none | `properties level first` | Properties level first |
-| none | `properties level mean` | Properties level mean |
-| none | `properties apply grade` | Properties apply grade |
-| none | `properties ground` | Properties ground |
-| none | `properties remove` | Properties remove |
-| none | `properties apply ramp` | Properties apply ramp |
-
-#### Calibration
-
-| Default | Setting | Action |
-|---|---|---|
-| none | `calibration test boom` | Calibration test boom |
-| none | `calibration start boom` | Calibration start boom |
-| none | `calibration automatic` | Calibration automatic |
-| none | `calibration record extents` | Calibration record extents |
-| none | `calibration back` | Calibration back |
-| none | `calibration sweep and track` | Calibration sweep and track |
-| none | `calibration record ends` | Calibration record ends |
-| none | `calibration record positions` | Calibration record positions |
-| none | `calibration record row` | Calibration record row at pointer |
-| none | `calibration zero row` | Calibration zero row at pointer |
-| none | `calibration midpoint` | Calibration midpoint |
-| none | `calibration previous` | Calibration previous |
-| none | `calibration next` | Next axis, skip or review |
-| none | `calibration review` | Calibration review |
-| none | `calibration edit axis` | Calibration edit axis at pointer |
-| none | `calibration save` | Calibration save |
-| none | `calibration apply and track` | Calibration apply and track |
-| none | `calibration check mount` | Calibration check mount |
-| none | `calibration add vehicle` | Calibration add vehicle |
-| none | `calibration read joints` | Calibration read joints |
-| none | `calibration guidance` | Calibration guidance |
-| none | `calibration close` | Calibration close |
-
-#### Inspector
-
-| Default | Setting | Action |
-|---|---|---|
-| none | `inspector observe` | Inspector observe |
-| none | `inspector reset` | Inspector reset |
-| none | `inspector export` | Inspector export |
-| none | `inspector close` | Inspector close |
-| none | `inspector joints` | Inspector joints |
-| none | `inspector controls` | Inspector controls |
-| none | `inspector inputs` | Inspector inputs |
-
-#### Owners
-
-| Default | Setting | Action |
-|---|---|---|
-| none | `owners close` | Owners close |
-| none | `owners checking` | Owners checking |
-| none | `owners all` | Owners all at pointer |
-| none | `owners host` | Owners host at pointer |
-| none | `owners player` | Owners player at pointer |
-| none | `owners reload` | Owners reload |
 
 #### Passes
 
@@ -3322,84 +3014,6 @@ Assign these under **Map > Settings > Controls & bindings**. Use panel commands 
 |---|---|---|
 | none | `pass previous` | Pass previous |
 | none | `pass next` | Pass next |
-| none | `pass scan` | Pass scan |
-| none | `pass clear` | Pass clear |
-| none | `pass finished grade` | Pass finished grade |
-| none | `pass starting offset` | Pass starting offset |
-| none | `pass show working` | Pass show working |
-| none | `pass show finished` | Pass show finished |
-
-#### Machines
-
-| Default | Setting | Action |
-|---|---|---|
-| none | `picker close` | Picker close |
-| none | `picker enter machine` | Picker enter machine at pointer |
-| none | `slip more` | Show more or less on the slip |
-
-#### Settings
-
-| Default | Setting | Action |
-|---|---|---|
-| none | `cycle excavator limiter` | Cycle excavator limiter |
-| none | `cycle hold grade handover cm` | Cycle hold grade handover cm |
-| none | `cycle bank units` | Cycle crown and bank units |
-| none | `cycle readout units` | Cycle readout units |
-| none | `cycle language` | Cycle language |
-| none | `cycle volume units` | Cycle volume units |
-| none | `cycle hud corner` | Cycle hud corner |
-| none | `cycle design vehicle` | Cycle design vehicle |
-| none | `cycle minimap lines` | Cycle minimap lines |
-| none | `cycle road curves` | Cycle road curves |
-| none | `cycle blades follow curves` | Allow or disable S&D tracking |
-| none | `cycle bank auto transition` | Cycle bank auto transition |
-| none | `edit setting edit step` | Edit edit step |
-| none | `edit setting undo steps` | Edit max undo steps (1-500) |
-| none | `edit setting road half width` | Edit grading half-width |
-| none | `edit setting curve radius` | Edit default curve radius |
-| none | `edit setting curve stick spacing` | Edit curve stick spacing |
-| none | `edit setting coverage wait s` | Edit coverage wait |
-| none | `edit setting off plane tolerance m` | Edit off-plane tolerance |
-| none | `edit setting bank angle deg` | Edit default bank |
-| none | `edit setting bank max deg` | Edit max auto bank |
-| none | `edit setting design speed kmh` | Edit design speed |
-| none | `edit setting grade radius m` | Edit grade radius |
-| none | `edit setting grade length m` | Edit max grade length |
-| none | `edit setting bank runoff m` | Edit bank runoff |
-| none | `edit setting bank runoff on tangent` | Edit runoff on tangent |
-| none | `edit setting cut slope` | Edit cut slope |
-| none | `edit setting fill slope` | Edit fill slope |
-| none | `edit setting slope reach m` | Edit slope reach |
-| none | `edit setting pad max edge m` | Edit pad max edge |
-| none | `edit setting grade ok percent` | Edit grade ok limit |
-| none | `edit setting grade max percent` | Edit grade max limit |
-
-#### Guided Test
-
-| Default | Setting | Action |
-|---|---|---|
-| none | `guide skip` | Skip guide step |
-| none | `guide next` | Next guide step |
-
-#### Height Entry
-
-| Default | Setting | Action |
-|---|---|---|
-| none | `height digit 0` | Height digit 0 |
-| none | `height digit 1` | Height digit 1 |
-| none | `height digit 2` | Height digit 2 |
-| none | `height digit 3` | Height digit 3 |
-| none | `height digit 4` | Height digit 4 |
-| none | `height digit 5` | Height digit 5 |
-| none | `height digit 6` | Height digit 6 |
-| none | `height digit 7` | Height digit 7 |
-| none | `height digit 8` | Height digit 8 |
-| none | `height digit 9` | Height digit 9 |
-| none | `height decimal` | Height decimal |
-| none | `height sign` | Height sign |
-| none | `height delete` | Height delete |
-| none | `height cancel` | Height cancel |
-| none | `height accept` | Height accept |
 
 #### Radial
 
@@ -3412,4 +3026,388 @@ Assign these under **Map > Settings > Controls & bindings**. Use panel commands 
 | none | `radial wheel up` | Radial increase or next page |
 | none | `radial wheel down` | Radial decrease or previous page |
 | none | `radial confirm colour` | Radial confirm colour |
+
+<details><summary>Commands shown only when assigned</summary>
+
+If your setup already uses one of these shortcuts, it still works. Clearing its last binding removes the row from Controls & bindings.
+
+| Default | Setting | Action |
+|---|---|---|
+| none | `map legend fold` | Map / Map legend fold |
+| none | `map legend next` | Map / Map legend next |
+| none | `map legend previous` | Map / Map legend previous |
+| none | `menu file` | Map / Menu file |
+| none | `menu measure` | Map / Menu measure |
+| none | `menu elements` | Map / Menu elements |
+| none | `menu quantities` | Map / Menu quantities |
+| none | `menu ramp` | Map / Menu ramp |
+| none | `menu more` | Map / Menu more |
+| none | `map undo` | Map / Map undo |
+| none | `map redo` | Map / Map redo |
+| none | `map view` | Map / Map view |
+| none | `map game stakes` | Map / Switch to configured source |
+| none | `map design points` | Map / Switch to S&D points |
+| none | `map cut fill` | Map / Map cut fill |
+| none | `map add target` | Map / Map add target |
+| none | `map road or pad` | Map / Map road or pad |
+| none | `map delete` | Map / Map delete |
+| none | `map cancel edit` | Map / Map cancel edit |
+| none | `profile lower` | Map / Profile lower |
+| none | `profile raise` | Map / Profile raise |
+| none | `survey close` | Map / Survey close |
+| none | `help close` | Map / Help close |
+| none | `keys close` | Map / Keys close |
+| none | `vehicle pin` | Map / Vehicle pin |
+| none | `vehicle align` | Map / Vehicle align |
+| none | `vehicles fallback` | Map / Vehicles fallback at pointer |
+| none | `plant colour` | Map / Plant colour at pointer |
+| none | `element pick` | Map / Element pick at pointer |
+| none | `map add colour` | Map / Map add colour at pointer |
+| none | `map add element` | Map / Map add element at pointer |
+| none | `check show finding` | Map / Check show finding at pointer |
+| none | `map overlap pick` | Map / Map overlap pick at pointer |
+| none | `bank fold` | Map / Bank fold |
+| none | `bank dock` | Map / Bank dock |
+| none | `bank reset size` | Map / Bank reset size |
+| none | `properties dock` | Map / Properties dock |
+| none | `profile cross-section` | Map / Toggle road cross-section |
+| none | `profile previous station` | Map / Previous cross-section station |
+| none | `profile next station` | Map / Next cross-section station |
+| none | `profile pick` | Map / Profile pick |
+| none | `legend zoom` | Map / Legend zoom |
+| none | `legend select` | Map / Legend select |
+| none | `legend world` | Map / Legend world |
+| none | `legend menu` | Map / Legend menu |
+| none | `map drag and snap` | Map / Move and snap in two presses |
+| none | `map drag design` | Map / Move design in two presses |
+| none | `map box add` | Map / Add a box in two presses |
+| none | `report whole project` | Report / Report whole project |
+| none | `report road section` | Report / Report road section |
+| none | `report refresh` | Report / Report refresh |
+| none | `report close` | Report / Report close |
+| none | `vehicles rescan` | Vehicles / Vehicles rescan |
+| none | `vehicles use current` | Vehicles / Vehicles use current |
+| none | `vehicles close` | Vehicles / Vehicles close |
+| none | `vehicles select row` | Vehicles / Vehicles select row at pointer |
+| none | `copy toggle colour` | Transfer / Copy toggle colour at pointer |
+| none | `copy to design` | Transfer / Copy to design |
+| none | `plant toggle element` | Transfer / Plant toggle element at pointer |
+| none | `plant in game` | Transfer / Plant in game |
+| none | `selection remove row` | Transfer / Selection remove row at pointer |
+| none | `selection set all` | Transfer / Selection set all |
+| none | `selection offset` | Transfer / Selection offset |
+| none | `properties more tools` | Selection / Properties more tools |
+| none | `properties move here` | Selection / Properties move here |
+| none | `properties snap curve` | Selection / Properties snap curve |
+| none | `properties snap edge` | Selection / Properties snap edge |
+| none | `properties place curve points` | Selection / Properties place curve points |
+| none | `properties loop` | Selection / Properties loop |
+| none | `properties swap next` | Selection / Properties swap next |
+| none | `selection previous` | Selection / Selection previous |
+| none | `selection next` | Selection / Selection next |
+| none | `selection nearest` | Selection / Selection nearest |
+| none | `selection ground` | Selection / Selection ground |
+| none | `selection snap curve` | Selection / Selection snap curve |
+| none | `selection snap edge` | Selection / Selection snap edge |
+| none | `selection to road` | Selection / Selection to road |
+| none | `selection centre` | Selection / Selection centre |
+| none | `selection level` | Selection / Selection level |
+| none | `selection move here` | Selection / Selection move here |
+| none | `selection ramp` | Selection / Selection ramp |
+| none | `selection loop` | Selection / Selection loop |
+| none | `selection manual path` | Selection / Selection manual path |
+| none | `selection connect` | Selection / Selection connect |
+| none | `selection unlink` | Selection / Selection unlink |
+| none | `selection tracking` | Selection / Selection tracking |
+| none | `selection dig passes` | Selection / Selection dig passes |
+| none | `selection world` | Selection / Selection world |
+| none | `selection depth` | Selection / Selection depth |
+| none | `selection detail` | Selection / Selection detail |
+| none | `selection hud` | Selection / Selection hud |
+| none | `selection owners` | Selection / Selection owners |
+| none | `draw colour` | Drawing / Draw colour |
+| none | `draw select colour` | Drawing / Draw select colour at pointer |
+| none | `draw snap` | Drawing / Draw snap |
+| none | `draw grid` | Drawing / Draw grid |
+| none | `pad decrease dimension` | Drawing / Pad decrease dimension at pointer |
+| none | `pad edit dimension` | Drawing / Pad edit dimension at pointer |
+| none | `pad apply dimension` | Drawing / Pad apply dimension |
+| none | `pad increase dimension` | Drawing / Pad increase dimension at pointer |
+| none | `pad rotate left` | Drawing / Pad rotate left |
+| none | `pad angle` | Drawing / Pad angle |
+| none | `pad apply rotation` | Drawing / Pad apply rotation |
+| none | `pad rotate right` | Drawing / Pad rotate right |
+| none | `pad freeform` | Drawing / Pad freeform |
+| none | `pad height mode` | Drawing / Pad height mode |
+| none | `draw undo` | Drawing / Draw undo |
+| none | `draw finish` | Drawing / Draw finish |
+| none | `draw cancel` | Drawing / Draw cancel |
+| none | `draw precision` | Drawing / Draw precision |
+| none | `lock length` | Drawing / Lock length |
+| none | `lock grade` | Drawing / Lock grade |
+| none | `lock elevation` | Drawing / Lock elevation |
+| none | `lock bearing` | Drawing / Lock bearing |
+| none | `draw apply lock` | Drawing / Draw apply lock |
+| none | `draw decrease` | Drawing / Decrease active precision lock |
+| none | `draw increase` | Drawing / Increase active precision lock |
+| none | `draw level` | Drawing / Draw level |
+| none | `draw reverse` | Drawing / Draw reverse |
+| none | `draw offset left` | Drawing / Draw offset left |
+| none | `draw offset right` | Drawing / Draw offset right |
+| none | `draw offset distance` | Drawing / Draw offset distance |
+| none | `draw colour auto` | Drawing / Draw colour auto |
+| none | `draw previous grid` | Drawing / Draw previous grid |
+| none | `pad reset dimension` | Drawing / Pad reset dimension at pointer |
+| none | `pad reset angle` | Drawing / Pad reset angle |
+| none | `map stop placing` | Drawing / Map stop placing |
+| none | `pad previous height` | Drawing / Pad previous height |
+| none | `draw type lock` | Drawing / Draw type lock at pointer |
+| none | `draw previous offset` | Drawing / Draw previous offset |
+| none | `pad auto length` | Joins / Pad auto length |
+| none | `pad shorter` | Joins / Pad shorter |
+| none | `pad longer` | Joins / Pad longer |
+| none | `pad detach` | Joins / Pad detach |
+| none | `pad join target` | Joins / Pad join target at pointer |
+| none | `pad show joined road` | Joins / Pad show joined road at pointer |
+| none | `pad fit join` | Joins / Pad fit join at pointer |
+| none | `junction type` | Joins / Junction type at pointer |
+| none | `detach fitted join` | Joins / Detach fitted join at pointer |
+| none | `fork auto` | Joins / Fork auto at pointer |
+| none | `fork shorter` | Joins / Fork shorter at pointer |
+| none | `fork longer` | Joins / Fork longer at pointer |
+| none | `fork detach` | Joins / Fork detach at pointer |
+| none | `sync automatic` | File / Sync automatic |
+| none | `sync export design` | File / Sync export design |
+| none | `sync export survey` | File / Sync export survey |
+| none | `sync share folder` | File / Sync share folder |
+| none | `sync open snapshot` | File / Sync open snapshot |
+| none | `sync close snapshot` | File / Sync close snapshot |
+| none | `file export` | File / File export |
+| none | `file import` | File / File import |
+| none | `file folder` | File / File folder |
+| none | `file help` | File / File help |
+| none | `element rename` | Element Menu / Element rename |
+| none | `element save name` | Element Menu / Element save name |
+| none | `element clear name` | Element Menu / Element clear name |
+| none | `element select all` | Element Menu / Element select all |
+| none | `element move` | Element Menu / Element move |
+| none | `element bake` | Element Menu / Element bake |
+| none | `element display colour` | Element Menu / Element display colour at pointer |
+| none | `element delete` | Element Menu / Element delete |
+| none | `element keep` | Element Menu / Element keep |
+| none | `element zoom` | Element Menu / Element zoom |
+| none | `element map visibility` | Element Menu / Element map visibility |
+| none | `element world visibility` | Element Menu / Element world visibility |
+| none | `element lock` | Element Menu / Element lock |
+| none | `element path mode` | Element Menu / Element path mode |
+| none | `measure road` | Measure / Measure road |
+| none | `measure stop` | Measure / Measure stop |
+| none | `quantities unfinished` | Quantities / Quantities unfinished |
+| none | `quantities tolerance` | Quantities / Quantities tolerance |
+| none | `quantities refresh` | Quantities / Quantities refresh |
+| none | `quantities report` | Quantities / Quantities report |
+| none | `quantities previous tolerance` | Quantities / Quantities previous tolerance |
+| none | `layer interval` | Layers / Next contour interval |
+| none | `layer detail` | Layers / Layer detail |
+| none | `layer lines` | Layers / Layer lines |
+| none | `layer curves` | Layers / Layer curves |
+| none | `layer bank diagram` | Layers / Layer bank diagram |
+| none | `layer reference surface` | Layers / Layer reference surface |
+| none | `layer shade` | Layers / Layer shade |
+| none | `layer band` | Layers / Layer band |
+| none | `layer cut fill lines` | Layers / Layer cut fill lines |
+| none | `layer vehicle` | Layers / Layer vehicle |
+| none | `layer vehicle type` | Layers / Layer vehicle type |
+| none | `layer swept path` | Layers / Layer swept path |
+| none | `layer flip route` | Layers / Layer flip route |
+| none | `layer follow road` | Layers / Layer follow road |
+| none | `layer terrain opacity` | Layers / Layer terrain opacity |
+| none | `layer design opacity` | Layers / Layer design opacity |
+| none | `layer label opacity` | Layers / Layer label opacity |
+| none | `layer previous interval` | Layers / Layer previous interval |
+| none | `layer previous detail` | Layers / Layer previous detail |
+| none | `layer previous shade` | Layers / Layer previous shade |
+| none | `layer previous band` | Layers / Layer previous band |
+| none | `layer previous vehicle` | Layers / Layer previous vehicle |
+| none | `layer previous opacity` | Layers / Layer previous opacity at pointer |
+| none | `ramp from` | Ramp / Ramp from |
+| none | `ramp to` | Ramp / Ramp to |
+| none | `ramp apply` | Ramp / Ramp apply |
+| none | `ramp clear` | Ramp / Ramp clear |
+| none | `ramp saved row` | Ramp / Ramp saved row at pointer |
+| none | `more curve points` | More / More curve points |
+| none | `more swap next` | More / More swap next |
+| none | `more bake bank` | More / More bake bank |
+| none | `more loop road` | More / More loop road |
+| none | `more clear colour` | More / Clear colour (confirm twice) |
+| none | `more clear all` | More / Clear all (confirm twice) |
+| none | `bake help` | Bake / Bake help |
+| none | `bake show fault` | Bake / Bake show fault |
+| none | `bake adjust ends` | Bake / Bake adjust ends |
+| none | `bake dismiss fault` | Bake / Bake dismiss fault |
+| none | `bake switch edit` | Bake / Bake switch edit |
+| none | `bake confirm colour` | Bake / Bake confirm colour at pointer |
+| none | `bake cancel` | Bake / Bake cancel |
+| none | `bake subdivide` | Bake / Bake subdivide |
+| none | `bake section` | Bake / Bake section |
+| none | `bake selected` | Bake / Bake selected |
+| none | `bake design pad` | Bake / Bake design pad |
+| none | `bake game pad` | Bake / Bake game pad |
+| none | `bake roadway` | Bake / Bake roadway |
+| none | `import local` | Import / Import local |
+| none | `import share` | Import / Import share |
+| none | `import recent` | Import / Import recent |
+| none | `import all` | Import / Import all |
+| none | `import refresh` | Import / Import refresh |
+| none | `import folder` | Import / Import folder |
+| none | `import close` | Import / Import close |
+| none | `import apply all pads` | Import / Import apply all pads |
+| none | `import selected file` | Import / Import selected file at pointer |
+| none | `point continue` | Point Menu / Point continue |
+| none | `point break link` | Point Menu / Point break link |
+| none | `point break same colour` | Point Menu / Point break same colour |
+| none | `point branch same colour` | Point Menu / Point branch same colour |
+| none | `point split road` | Point Menu / Point split road |
+| none | `point start branch` | Point Menu / Point start branch |
+| none | `point lock` | Point Menu / Point lock |
+| none | `point connect` | Point Menu / Point connect |
+| none | `point unlink` | Point Menu / Point unlink |
+| none | `point ramp from` | Point Menu / Point ramp from |
+| none | `point ramp to` | Point Menu / Point ramp to |
+| none | `point ramp apply` | Point Menu / Apply marked ramp from point menu |
+| none | `point select road` | Point Menu / Select entire road from point menu |
+| none | `point auto snap` | Point Menu / Point auto snap |
+| none | `point cap` | Point Menu / Cap or uncap endpoint |
+| none | `point detach junction` | Point Menu / Point detach junction |
+| none | `point raise` | Point Menu / Point raise |
+| none | `point lower` | Point Menu / Point lower |
+| none | `point ground` | Point Menu / Point ground |
+| none | `point level selection` | Point Menu / Point level selection |
+| none | `point level colour` | Point Menu / Point level colour |
+| none | `point delete` | Point Menu / Point delete |
+| none | `point zoom` | Point Menu / Point zoom |
+| none | `point deselect` | Point Menu / Point deselect |
+| none | `properties fold` | Properties / Properties fold |
+| none | `properties pad outline` | Properties / Properties pad outline |
+| none | `properties lower metre` | Properties / Properties lower metre |
+| none | `properties lower` | Properties / Properties lower |
+| none | `properties raise` | Properties / Properties raise |
+| none | `properties raise metre` | Properties / Properties raise metre |
+| none | `properties narrow` | Properties / Properties narrow at pointer |
+| none | `properties widen` | Properties / Properties widen at pointer |
+| none | `properties smaller bend` | Properties / Properties smaller bend |
+| none | `properties bigger bend` | Properties / Properties bigger bend |
+| none | `properties bank down` | Properties / Properties bank down |
+| none | `properties bank up` | Properties / Properties bank up |
+| none | `properties smooth bank` | Properties / Properties smooth bank |
+| none | `properties grade down` | Properties / Properties grade down |
+| none | `properties grade up` | Properties / Properties grade up |
+| none | `properties auto grade` | Properties / Properties auto grade |
+| none | `properties west` | Properties / Properties west |
+| none | `properties north` | Properties / Properties north |
+| none | `properties south` | Properties / Properties south |
+| none | `properties east` | Properties / Properties east |
+| none | `properties level first` | Properties / Properties level first |
+| none | `properties level mean` | Properties / Properties level mean |
+| none | `properties apply grade` | Properties / Properties apply grade |
+| none | `properties ground` | Properties / Properties ground |
+| none | `properties remove` | Properties / Properties remove |
+| none | `properties apply ramp` | Properties / Properties apply ramp |
+| none | `calibration test boom` | Calibration / Calibration test boom |
+| none | `calibration start boom` | Calibration / Calibration start boom |
+| none | `calibration automatic` | Calibration / Calibration automatic |
+| none | `calibration record extents` | Calibration / Calibration record extents |
+| none | `calibration back` | Calibration / Calibration back |
+| none | `calibration sweep and track` | Calibration / Calibration sweep and track |
+| none | `calibration record ends` | Calibration / Calibration record ends |
+| none | `calibration record positions` | Calibration / Calibration record positions |
+| none | `calibration record row` | Calibration / Calibration record row at pointer |
+| none | `calibration zero row` | Calibration / Calibration zero row at pointer |
+| none | `calibration midpoint` | Calibration / Calibration midpoint |
+| none | `calibration previous` | Calibration / Calibration previous |
+| none | `calibration next` | Calibration / Next axis, skip or review |
+| none | `calibration review` | Calibration / Calibration review |
+| none | `calibration edit axis` | Calibration / Calibration edit axis at pointer |
+| none | `calibration save` | Calibration / Calibration save |
+| none | `calibration apply and track` | Calibration / Calibration apply and track |
+| none | `calibration check mount` | Calibration / Calibration check mount |
+| none | `calibration add vehicle` | Calibration / Calibration add vehicle |
+| none | `calibration read joints` | Calibration / Calibration read joints |
+| none | `calibration guidance` | Calibration / Calibration guidance |
+| none | `calibration close` | Calibration / Calibration close |
+| none | `inspector observe` | Inspector / Inspector observe |
+| none | `inspector reset` | Inspector / Inspector reset |
+| none | `inspector export` | Inspector / Inspector export |
+| none | `inspector close` | Inspector / Inspector close |
+| none | `inspector joints` | Inspector / Inspector joints |
+| none | `inspector controls` | Inspector / Inspector controls |
+| none | `inspector inputs` | Inspector / Inspector inputs |
+| none | `owners close` | Owners / Owners close |
+| none | `owners checking` | Owners / Owners checking |
+| none | `owners all` | Owners / Owners all at pointer |
+| none | `owners host` | Owners / Owners host at pointer |
+| none | `owners player` | Owners / Owners player at pointer |
+| none | `owners reload` | Owners / Owners reload |
+| none | `pass scan` | Passes / Pass scan |
+| none | `pass clear` | Passes / Pass clear |
+| none | `pass finished grade` | Passes / Pass finished grade |
+| none | `pass starting offset` | Passes / Pass starting offset |
+| none | `pass show working` | Passes / Pass show working |
+| none | `pass show finished` | Passes / Pass show finished |
+| none | `picker close` | Machines / Picker close |
+| none | `picker enter machine` | Machines / Picker enter machine at pointer |
+| none | `slip more` | Machines / Show more or less on the slip |
+| none | `cycle excavator limiter` | Settings / Cycle excavator limiter |
+| none | `cycle track target` | Settings / Cycle track target |
+| none | `cycle hold grade handover cm` | Settings / Cycle hold grade handover cm |
+| none | `cycle bank units` | Settings / Cycle crown and bank units |
+| none | `cycle readout units` | Settings / Cycle readout units |
+| none | `cycle language` | Settings / Cycle language |
+| none | `cycle volume units` | Settings / Cycle volume units |
+| none | `cycle hud corner` | Settings / Cycle hud corner |
+| none | `cycle design vehicle` | Settings / Cycle design vehicle |
+| none | `cycle minimap lines` | Settings / Cycle minimap lines |
+| none | `cycle road curves` | Settings / Cycle road curves |
+| none | `cycle blades follow curves` | Settings / Allow or disable S&D tracking |
+| none | `cycle bank auto transition` | Settings / Cycle bank auto transition |
+| none | `edit setting edit step` | Settings / Edit edit step |
+| none | `edit setting undo steps` | Settings / Edit max undo steps (1-500) |
+| none | `edit setting road half width` | Settings / Edit grading half-width |
+| none | `edit setting curve radius` | Settings / Edit default curve radius |
+| none | `edit setting curve stick spacing` | Settings / Edit curve stick spacing |
+| none | `edit setting coverage wait s` | Settings / Edit coverage wait |
+| none | `edit setting off plane tolerance m` | Settings / Edit off-plane tolerance |
+| none | `edit setting bank angle deg` | Settings / Edit default bank |
+| none | `edit setting bank max deg` | Settings / Edit max auto bank |
+| none | `edit setting design speed kmh` | Settings / Edit design speed |
+| none | `edit setting grade radius m` | Settings / Edit grade radius |
+| none | `edit setting grade length m` | Settings / Edit max grade length |
+| none | `edit setting bank runoff m` | Settings / Edit bank runoff |
+| none | `edit setting bank runoff on tangent` | Settings / Edit runoff on tangent |
+| none | `edit setting cut slope` | Settings / Edit cut slope |
+| none | `edit setting fill slope` | Settings / Edit fill slope |
+| none | `edit setting slope reach m` | Settings / Edit slope reach |
+| none | `edit setting pad max edge m` | Settings / Edit pad max edge |
+| none | `edit setting grade ok percent` | Settings / Edit grade ok limit |
+| none | `edit setting grade max percent` | Settings / Edit grade max limit |
+| none | `guide skip` | Guided Test / Skip guide step |
+| none | `guide next` | Guided Test / Next guide step |
+| none | `height digit 0` | Height Entry / Height digit 0 |
+| none | `height digit 1` | Height Entry / Height digit 1 |
+| none | `height digit 2` | Height Entry / Height digit 2 |
+| none | `height digit 3` | Height Entry / Height digit 3 |
+| none | `height digit 4` | Height Entry / Height digit 4 |
+| none | `height digit 5` | Height Entry / Height digit 5 |
+| none | `height digit 6` | Height Entry / Height digit 6 |
+| none | `height digit 7` | Height Entry / Height digit 7 |
+| none | `height digit 8` | Height Entry / Height digit 8 |
+| none | `height digit 9` | Height Entry / Height digit 9 |
+| none | `height decimal` | Height Entry / Height decimal |
+| none | `height sign` | Height Entry / Height sign |
+| none | `height delete` | Height Entry / Height delete |
+| none | `height cancel` | Height Entry / Height cancel |
+| none | `height accept` | Height Entry / Height accept |
+
+</details>
+
 <!-- END generated action bindings -->

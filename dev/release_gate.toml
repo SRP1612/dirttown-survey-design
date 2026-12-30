@@ -65,6 +65,34 @@ what = "Review the GitHub draft against CHANGELOG and all five ZIP names before 
 # where it was ticked. Re-capturing it (and committing) or ticking it clears the flag.
 # ---------------------------------------------------------------------------------------------------------------
 [[image]]
+file  = "docs/images/walk_minimap.jpg"
+shows = ["minimap", "survey slip", "cut", "vehicle markers"]
+build = "8bc760ee0dcf"
+size  = "2048x1152"
+used  = "Nexus gallery, walking the route"
+
+[[image]]
+file  = "docs/images/choose_machine.jpg"
+shows = ["choose machine", "Alt+V", "switch machines"]
+build = "8bc760ee0dcf"
+size  = "1088x612"
+used  = "Nexus gallery, solo vehicle switching"
+
+[[image]]
+file  = "docs/images/satellite_crossing.jpg"
+shows = ["satellite", "contours", "machine markers"]
+build = "8bc760ee0dcf"
+size  = "1728x972"
+used  = "Nexus highlights and gallery, gravel approach"
+
+[[image]]
+file  = "docs/images/river_fill.jpg"
+shows = ["survey slip", "minimap", "world overlay", "fill"]
+build = "8bc760ee0dcf"
+size  = "1920x1080"
+used  = "Nexus gallery, fill at the river"
+
+[[image]]
 file  = "docs/images/site_pads.jpg"
 shows = ["S&D points", "pad", "freeform"]
 build = "8bc760ee0dcf"
@@ -119,6 +147,12 @@ build = "8bc760ee0dcf"
 size  = "2544x1088"
 
 [[image]]
+file  = "docs/images/road_leg_taper.jpg"
+shows = ["taper", "width", "road", "properties"]
+build = "8bc760ee0dcf"
+size  = "1635x770"
+
+[[image]]
 file  = "docs/images/road_leg_width.jpg"
 shows = ["width","road","properties","taper"]
 build = "25c710534b58"
@@ -137,7 +171,7 @@ file  = "docs/images/road_branch_menu.jpg"
 shows = ["branch","menu","split"]
 build = "25c710534b58"
 size  = "880x406"
-used  = "Guide same-colour branch"
+used  = "Historical branch menu before segment actions were added. See branch-menu."
 
 [[image]]
 file  = "docs/images/sd_join_pad.jpg"
@@ -420,14 +454,14 @@ file  = "docs/images/view_point.jpg"
 shows = ["view", "edit", "point menu"]
 build = "8bc760ee0dcf"
 size  = "1120x900"
-used  = "Guide toolbar, gallery and Nexus"
+used  = "Historical Pads toolbar only. Removed from current instructions pending view-edit."
 
 [[image]]
 file  = "docs/images/element_colours.jpg"
 shows = ["display colour", "elements"]
 build = "8bc760ee0dcf"
 size  = "1340x620"
-used  = "Guide and gallery"
+used  = "Historical Pads toolbar only. Removed from current instructions pending shared-colour."
 
 [[image]]
 file  = "docs/images/road_loop.jpg"
@@ -546,6 +580,7 @@ file  = "docs/images/pads_road_actions.png"
 shows = ["pads", "auto subdivide road"]
 build = "8bc760ee0dcf"
 size  = "539x551"
+used  = "Previous Pads menu retained for comparison with the Bake menu."
 
 [[image]]
 file  = "docs/images/bake_coverage_notice.png"
@@ -588,6 +623,7 @@ file  = "docs/images/bank_section_advice.png"
 shows = ["bank", "bake roadway section"]
 build = "8bc760ee0dcf"
 size  = "1262x74"
+used  = "Earlier section advice retained for comparing spacing warnings."
 
 [[image]]
 file  = "docs/images/bank_section_count.png"
@@ -633,6 +669,7 @@ size  = "470x49"
 
 [[image]]
 file  = "docs/images/point_menu_corner.png"
+used  = "Historical point menu before the Properties and Profile actions. See point-menu."
 shows = ["select none", "point menu"]
 build = "8bc760ee0dcf"
 size  = "1468x875"
@@ -671,15 +708,15 @@ size  = "757x179"
 file  = "docs/images/bake_elements.jpg"
 shows = ["elements", "bake roadway to game pad"]
 build = "8bc760ee0dcf"
-size  = "1360x880"
-used  = "Guide, start from Elements"
+size  = "1600x780"
+used  = "Guide, R02 road menu in View"
 
 [[image]]
 file  = "docs/images/bake_result.jpg"
 shows = ["game stakes", "pad", "undo"]
 build = "8bc760ee0dcf"
-size  = "1664x1152"
-used  = "Guide, confirmation and numbered stakes"
+size  = "1810x1212"
+used  = "Guide, the same R02 bend after planting"
 
 [[image]]
 file  = "docs/images/bake_before.jpg"
@@ -707,7 +744,7 @@ file  = "docs/images/bake_pads.jpg"
 shows = ["pads", "bake roadway to game pad"]
 build = "8bc760ee0dcf"
 size  = "1440x1024"
-used  = "Earlier Pads menu retained for reference. The guide uses pads_road_actions.png."
+used  = "Earlier Pads menu retained for reference."
 
 [[image]]
 file  = "docs/images/bank_wheel.jpg"
@@ -729,3 +766,38 @@ shows = ["bake", "coverage", "orange"]
 build = "8bc760ee0dcf"
 size = "800x462"
 used = "Nexus solo road bake preview and gallery"
+
+[[image]]
+file  = "docs/images/bake_inside.jpg"
+shows = ["bake", "orange", "bend"]
+build = "8bc760ee0dcf"
+size  = "1820x1220"
+used  = "Guide and website, R02 preview in View"
+
+[[image]]
+file  = "docs/images/radius_step.jpg"
+shows = ["radius", "bend"]
+build = "8bc760ee0dcf"
+size  = "404x148"
+used  = "Guide, Properties in feet"
+
+[[image]]
+file  = "docs/images/layers_cut_fill.jpg"
+shows = ["cut / fill", "layers"]
+build = "8bc760ee0dcf"
+size  = "1456x780"
+used  = "Guide, approach to the last point"
+
+[[image]]
+file  = "docs/images/road_point_menu.jpg"
+shows = ["point menu", "properties", "profile"]
+build = "8bc760ee0dcf"
+size  = "846x622"
+used  = "Guide, road point in Edit"
+
+[[image]]
+file  = "docs/images/tracking_junction.jpg"
+shows = ["tracking", "target", "dozer"]
+build = "8bc760ee0dcf"
+size  = "2240x1224"
+used  = "Guide, website, Nexus listing and gallery"

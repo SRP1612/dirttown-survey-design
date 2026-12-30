@@ -127,56 +127,57 @@ def compile_and_test(work):
     batch(r"mod\tests\run_tests.bat", "run")
 
 
-def welcome(number):
-    return f"""Survey and Design | Private beta {number}
+def welcome(number, *, discord=False):
+    title = "Discord beta" if discord else "Private beta"
+    caution = ("Read WHATS-NEW for sharing limits. Leave Hold Grade off during the test.\n"
+               if discord else "")
+    help_text = ("For setup help, try #help-and-install. Report issues in #bug-reports." if discord else
+                 "Please keep this beta in the group. Report issues in #beta-bugs.")
+    return f"""Survey and Design | {title} {number}
 
-For Steam staging5 build 27700264 only (d92831bb5c11). Start on a disposable
-solo site. It has the same features as the public beta. See WHATS-NEW.txt.
-Tell us what you built or what felt off in #beta-chat.
-Even a quick "I made a haul road with a friend and it worked" helps.
-There are no assignments or deadlines. Please keep the build in this group.
+Requires Dirt Town Steam staging5 build 27700264 (d92831bb5c11).
+Use only on staging5. Back up saves before changing game branches.
+S&D can draw and edit a road for you. Try it solo or with a friend.
+{caution}S&D project sharing starts off. Game stakes Auto sync is separate.
+Opting in sends your roads, pads and edits to connected beta players,
+including later arrivals. Untick to stop. Rejoin with sharing off.
+Use a disposable project with no private work.
 
-Before playing
-Close Dirt Town. Back up the previous mod, saves, mod_configs and any custom
-survey folder together. Play on a copy. Restore the whole set to roll back.
-Each player installs one edition on their own PC. Never share version.dll.
-For Steam auto sync, use the same beta ({number}) on the host and guests.
-For manual sharing, send only the exported .sdsync file.
+Setup
+Close Dirt Town. Back up the mod, saves, mod_configs and any custom survey
+folder. Restore them together to roll back. Install one edition per PC.
 
-Standalone or Complete
-Extract the ZIP to Downloads. Copy only version.dll next to dirttown.exe.
-Never overwrite it. See README.txt for updates.
+Complete or Standalone
+Extract the ZIP. Copy only version.dll beside dirttown.exe. If it's already
+there, follow README.txt before updating.
 
 Plugin only
 With Dirt Town Mod Loader 4.1.7, put the unopened plugin ZIP in mods.
 
-Illustrated guide online
-https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.md
-Ctrl+End opens the key card by default. Look for BETA {number} in its heading.
+Start fresh on Flower Hill
+Solo? Choose NEW. With a friend? Choose HOST NEW and invite one guest.
+Use the same game build, sync both clocks and check Ctrl+End for BETA {number}.
 
-If something goes wrong
-Use #beta-bugs. One issue per post. What did you do, what did you expect,
-and what happened? Include {number}, edition, game build and solo, host or guest.
-If you have a clip, a short one around the problem is plenty.
+Wait for a named save. Leave the site untouched. If you see points or
+stakes, stop. Don't clear them.
 
-Optional evidence
-Press F8 at the time, wait a few seconds, then Esc > Open Dumps Folder.
-Review the ZIP and journal, then send them in a private Discord DM to
-Stickypow2821 (username: stickypow_2821). Ask for help if a DM does not work.
-Include the local capture time and time zone in your report.
-For multiplayer, matching host and guest captures can help.
+Run the test
+1. Stay on foot and stow Grade Sticks. Turn Road curves on and Game stakes
+   Auto sync off.
+2. Open Ctrl+M > S&D points > Edit, then press Ctrl+Shift+F9.
+3. Want real stakes? Unlock Red and check Bake. With a friend, both of you
+   need to check it. The host also unlocks Blue and grants it to the guest
+   in Ctrl+G. For roads only, leave Bake off everywhere.
+4. Solo? Click Solo Rehearsal. For a paired test, on BOTH PCs tick
+   Share my project this session, then click Arm paired test.
+   Leave the map and panel open until you see the result.
 
-Optional recorder
-Before launching, set playtest mode = debug in mod_configs\\survey_design.ini.
-Tap Alt+End and release both keys to bookmark an issue and request an F8
-dump with screenshots. Keep playing for five more seconds. If the dump is
-unconfirmed, check Open Dumps Folder before pressing F8 manually.
-The journal is a separate .jsonl file under your output folder's evidence
-directory. Set playtest mode = off when done. Recording stays local.
+Esc stops the test. Edits stay saved and late stakes can still appear.
 
-Keep raw files and dump names out of public channels. Check for account IDs, save
-names, paths, screenshots, voices, coordinates and controls before sharing.
-A description on its own is always welcome.
+{help_text}
+Want to send logs? Look in mod_configs\\survey_design\\evidence for
+solo-*.jsonl or both pair-*.jsonl files. Review them first, then send
+a private Discord DM to stickypow_2821. Keep raw files out of public channels.
 """
 
 
@@ -197,9 +198,13 @@ def inspect_archive(path, edition, revision):
         return digest(payload)
 
 
-def package(work, out, info, notes):
+def package(work, out, info, notes, *, discord=False):
     number = info["beta"]
-    instructions = welcome(number)
+    instructions = welcome(number, discord=discord)
+    title = "Discord beta" if discord else "Private beta"
+    feedback = ("Use #bug-reports for issues and #help-and-install for setup. " if discord else
+                "Play at your own pace. Tell us what you did in #beta-chat, even if everything worked. "
+                "Use #beta-bugs for issues. ")
     writers = runpy.run_path(str(work / "dev/release_archives.py"))
     downloads = out / "Downloads"
     downloads.mkdir()
@@ -216,17 +221,16 @@ def package(work, out, info, notes):
             writers["check_contents"](z.namelist(), edition.lower(), beta=True)
         info["dll_sha256"][edition] = inspect_archive(path, edition, info["revision"])
     (downloads / "START-HERE.txt").write_text(instructions, encoding="utf-8")
-    (downloads / "WHATS-NEW.txt").write_text(f"S&D private beta {number}\n\n{notes}\n", encoding="utf-8")
+    (downloads / "WHATS-NEW.txt").write_text(f"S&D {title} {number}\n\n{notes}\n", encoding="utf-8")
     sums = "\n".join(policy.checksums(sorted(downloads.iterdir()))) + "\n"
     (out / "SHA256SUMS").write_bytes(sums.encode())
     info["sums_sha256"] = digest(sums.encode())
     (out / "manifest.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
     (out / "discord-draft.md").write_text(
-        f"**Survey and Design · Private beta {number}**\n\n{notes}\n\n"
+        f"**Survey and Design · {title} {number}**\n\n{notes}\n\n"
         "Pick one attached ZIP and read START-HERE before installing. Back up your mod, saves, "
         "settings and survey data together and play on a copy.\n\n"
-        "Play at your own pace. Tell us what you did in #beta-chat, even if everything worked. "
-        "Use #beta-bugs for issues. Your build number is on the key card (Ctrl+End by default). "
+        f"{feedback}Your build number is on the key card (Ctrl+End by default). "
         "Keep raw files private and review them before uploading. Thanks for helping!\n\n"
         "Optional private evidence — DM Stickypow2821 (stickypow_2821) on Discord.\n", encoding="utf-8")
 
@@ -321,6 +325,7 @@ def main(argv):
     options.add_argument("--verify", metavar="B001", help="recheck a saved local beta")
     options.add_argument("--dropbox", metavar="B001", help="copy verified player files to Beta Downloads")
     options.add_argument("--inbox", action="store_true", help="index private evidence locally")
+    parser.add_argument("--discord", action="store_true", help="prepare shared-points Discord instructions locally")
     parser.add_argument("--notes", type=Path, help="player-facing changes for this build")
     options.add_argument("--new-series", action="store_true",
                          help="advance the main number for the next minor or major feature release")
@@ -356,7 +361,7 @@ def main(argv):
             info = snapshot(work, out, number)
             print("Snapshot", info["revision"], flush=True)
             compile_and_test(work)
-            package(work, out, info, notes)
+            package(work, out, info, notes, discord=args.discord)
         verify(out)
         destination = BETA / number
         if destination.exists():

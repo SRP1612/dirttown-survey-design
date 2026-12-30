@@ -238,6 +238,26 @@ int main() {
         first = FirstPicked(found, {{32, 12}, {0, 11}});
         CHECK(first && first->ref == StickRef{32, 12} && first->y == 5);
     }
+    {   // Nearest: a repeat press walks the points stacked at the nearest place, skipping hidden slots.
+        const size_t none = size_t(-1);
+        auto s = d;                                       // red 0..3, blue 4..5, file (area -1) 6
+        s.f[1].pts[0].x = 3; s.f[1].pts[0].z = 0;         // blue's first point on red's last, at another height
+        s.f[2].pts[0].x = 3.02; s.f[2].pts[0].z = 0;      // and one a hair away
+        s.f.push_back({"GreenRoad", false, {{3.02, 0, 5, 1, 30}}, 3}); // green point at index 7 (x=3.02, z=0, y=5)
+        CHECK(Nearest(s, 2.9, 0, none) == 3);
+        CHECK(Nearest(s, 2.9, 0, 3) == 4);
+        CHECK(Nearest(s, 2.9, 0, 4) == 6);
+        CHECK(Nearest(s, 2.9, 0, 6) == 7);
+        CHECK(Nearest(s, 2.9, 0, 7) == 3);
+        slots::Mask hideBlue; hideBlue.Set(1);
+        CHECK(Nearest(s, 2.9, 0, 3, hideBlue) == 6);      // skips hidden blue slot
+        CHECK(Nearest(s, 3.5, 0, 7) == 3);                // whichever of the stack is closest, the cycle holds
+        CHECK(Nearest(s, 2.9, 0, 0) == 3);                // selected elsewhere: the nearest first
+        CHECK(Nearest(s, 0.1, 0, 4) == 0);                // driven away from the stack
+        CHECK(Nearest(s, 0.1, 0, 0) == 0);                // a lone point stays selected
+        CHECK(Nearest(s, 2.9, 0, 99) == 3);               // a stale index
+        CHECK(Nearest(stake::Design{}, 0, 0, none) == none);
+    }
     CheckLargeSelection(256);
     CheckLargeSelection(2048);
     printf(g_fail ? "selection_test: %d FAILED\n" : "selection_test: all passed\n", g_fail);

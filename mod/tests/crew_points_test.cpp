@@ -1,0 +1,412 @@
+// Shared S&D points: format, the direct exchange between every pair of S&D players, and the merged view.
+#include "../src/crew_points.h"
+#include "../src/paired_test.h"
+#include <cassert>
+#include <cstdio>
+#include <deque>
+#include <map>
+
+using namespace crew;
+struct Network {
+    std::map<uint64_t,std::deque<std::pair<uint64_t,std::string>>> inbox;
+    std::set<uint64_t> online;
+    std::set<uint64_t> modded;
+    uint64_t drop = 0;              // lose every Nth packet
+    uint64_t packets = 0, bytes = 0;
+    std::map<uint64_t,uint32_t> routes;
+};
+struct Link {
+    Network& net;
+    uint64_t self;
+    std::vector<uint64_t> peers;
+    uint32_t RouteHandle(uint64_t id) const { return net.routes.contains(id) ? net.routes.at(id) : uint32_t(id); }
+    void Update() {
+        peers.clear();
+        if (net.online.count(self)) for (auto id : net.online) if (id != self) peers.push_back(id);
+    }
+    bool Send(uint64_t to, const std::string& b) {
+        assert(b.size() <= 65536);
+        if (++net.packets, net.drop && net.packets % net.drop == 0) return true;
+        net.bytes += b.size();
+        if (net.online.count(to) && net.modded.count(to)) net.inbox[to].push_back({self,b});
+        return true;
+    }
+    bool Receive(uint64_t& from, std::string& b) {
+        auto& q = net.inbox[self];
+        if (q.empty()) return false;
+        from = q.front().first; b = std::move(q.front().second);
+        q.pop_front();
+        return true;
+    }
+};
+struct Player {
+    Link link;
+    Wire wire;
+    const Wire::Peer* Of(uint64_t id) const {
+        for (const auto& p : wire.peers) if (p.id == id) return &p;
+        return nullptr;
+    }
+};
+static Wire::Bytes Text(std::string s) { return std::make_shared<const std::string>(std::move(s)); }
+static independent::Project Road(double z, int extra = 0) {
+    independent::Project p;
+    auto& f = p.Create(0,false);
+    f.name = "Haul road";
+    for (int i = 0; i < 4+extra; ++i) f.pts.push_back({i*40.,z+(i&1)*10,5.+i*.5,0,p.nextId++});
+    return p;
+}
+static Shared Make(int player, double z) {
+    Shared s;
+    s.player = player; s.site = 99; s.trim = .25; s.settings.width = 9+player;
+    s.project = Road(z);
+    s.project.widths[bank::RoadWidthKey(0,1,2)] = 11;
+    s.project.locks = {1};
+    auto& pad = s.project.Create(1,true);
+    for (auto [x,y] : {std::pair{0.,100.},{30.,100.},{30.,130.},{0.,130.}}) pad.pts.push_back({x,z+y,4,0,s.project.nextId++});
+    return s;
+}
+
+static void Format() {
+    const auto s = Make(3,200);
+    const auto text = Pack(s);
+    Shared q;
+    assert(!text.empty() && Unpack(text,q) && Pack(q) == text);
+    assert(q.player == 3 && q.site == 99 && q.trim == .25 && q.settings.width == 12 && q.project.locks.empty());
+    const auto bad = [](std::string t) { Shared x; x.player = 77; return !Unpack(t,x) && x.player == 77; };
+    for (size_t n = 0; n+1 < text.size(); n += 7) assert(bad(text.substr(0,n)));
+    auto with = [&](std::string a, std::string b) { auto t = text; const auto at = t.find(a); assert(at < t.size()); return t.replace(at,a.size(),b); };
+    assert(bad(with("SDCREW 1 3","SDCREW 1 8")) && bad(with("SDCREW 1 3","SDCREW 1 -1")) && bad(with("SDCREW 1","SDCREW 2")));
+    assert(bad(with(" 99 0.25 "," 99 nan ")) && bad(with(" 99 0.25 "," 99 -1 ")) && bad(with(" 12 "," 1e9 ")));
+    assert(bad(std::string(kMaxBytes+1,'x')));
+    auto big = s;
+    big.project.features[1].area = kSlotSpan;
+    assert(bad(Pack(big)));
+    big = s;
+    big.project.nextId = kIdSpan;
+    assert(bad(Pack(big)));
+    big = s;
+    for (size_t i = 0; i <= kMaxPoints; ++i) big.project.features[0].pts.push_back({double(i%5000),500.+double(i/5000)*20,5,0,big.project.nextId++});
+    assert(bad(Pack(big)));
+}
+
+static void Merged() {
+    auto mine = Road(0);
+    const auto own = independent::Encode(mine);
+    auto view = mine;
+    const auto host = Make(0,200), four = Make(3,600);
+    assert(Append(view,host) && Append(view,four) && view.features.size() == 5);
+    // My own road is untouched and still first.
+    for (size_t i = 0; i < mine.features.size(); ++i)
+        assert(view.features[i].elementId == mine.features[i].elementId && view.features[i].area == mine.features[i].area);
+    assert(independent::Encode(mine) == own);
+    const auto& h = view.features[1];
+    const auto& f = view.features[3];
+    assert(Owner(view.features[0].area) == -1 && Owner(h.area) == 0 && Owner(f.area) == 3);
+    assert(view.features[0].Code() == "R01" && h.Code() == "Host:R01" && f.Code() == "P3:R01" && view.features[4].Code() == "P3:P02");
+    assert(Foreign(f.elementId) && !Foreign(view.features[0].elementId));
+    assert(view.widths.count(bank::RoadWidthKey(f.area,f.pts[0].id,f.pts[1].id)));
+    // A road keeps its identity whoever else adds, removes or leaves.
+    auto later = Road(0,3);
+    later.Create(1,true).pts = {{0,-90,0,0,later.nextId++}};
+    assert(Append(later,four));
+    assert(later.features[2].elementId == f.elementId && later.features[2].area == f.area && later.features[2].pts[0].id == f.pts[0].id);
+    // The same player number twice is refused and changes nothing.
+    const auto before = independent::Encode(view);
+    assert(!Append(view,four) && independent::Encode(view) == before);
+}
+
+static void SharedTaper() {
+    auto host = Make(0,200);
+    auto& road = host.project.features[0];
+    for (auto& q : road.pts) q.z = 200;
+    bank::SetLegWidth(host.project.widths,0,1,2,6.096);
+    bank::SetLegWidth(host.project.widths,0,2,3,9.144);
+    stake::SetTaper(road.tapers,2,3,12.192);
+    Shared copy;
+    assert(independent::ProjectVersion(host.project) == 16 && Unpack(Pack(host),copy));
+    auto mine = Road(0);
+    assert(Append(mine,copy));
+    const auto& remote = mine.features[1];
+    assert(mine.features[0].tapers.empty() && remote.tapers.size() == 1);
+    assert(stake::LegTaper(remote.tapers,kIdSpan+2,kIdSpan+3) == 12.192);
+    assert(stake::LegTaper(remote.tapers,kIdSpan+3,kIdSpan+2) == -12.192);
+    auto surface = [](const auto& f, const auto& widths) {
+        independent::RoadSettings opt;
+        return independent::RoadSurface(independent::RoadAlignment(f,0,opt),opt,widths);
+    };
+    const auto shown = surface(remote,mine.widths);
+    assert(shown.widths == surface(road,host.project.widths).widths);
+    assert(std::abs(bank::WidthAt(shown,46.096,6) - 7.62) < 1e-8);
+}
+
+static void Exchange(uint64_t drop) {
+    // 1 hosts plain Dirt Town. 2 and 4 have S&D. 3 does not.
+    Network net;
+    net.online = {1,2,3,4};
+    net.modded = {2,4};
+    net.drop = drop;
+    std::map<uint64_t,Player> players;
+    uint64_t now = 1000;
+    auto add = [&](uint64_t id) { players.erase(id); players.emplace(id,Player{Link{net,id},{}}); };
+    auto run = [&](uint64_t ms) {
+        for (const auto end = now+ms; now < end; now += 16)
+            for (auto& [id,p] : players) if (net.online.count(id)) { p.link.Update(); p.wire.Tick(p.link,now); }
+    };
+    auto has = [&](uint64_t who, uint64_t from, const Wire::Bytes& b) {
+        const auto* p = players.at(who).Of(from);
+        return p && p->live && p->design && *p->design == *b;
+    };
+    add(2); add(4);
+    const auto two = Text(Pack(Make(1,0))), four = Text(std::string(400*1024,'q'));
+    players.at(2).wire.Publish(two);
+    players.at(4).wire.Publish(four);
+    const uint64_t wait = drop ? 120000 : 3000;
+    run(wait);
+    assert(has(2,4,four) && has(4,2,two));
+    assert(!players.at(2).Of(1)->live && !players.at(2).Of(1)->design && !players.at(4).Of(3)->design);
+    if (!drop) {                                            // idle players only exchange a pulse
+        const auto before = net.bytes;
+        run(10000);
+        assert(net.bytes-before < 4096);
+    }
+    // An edit replaces the design in one step. Until then the previous complete design stays.
+    const auto edited = Text(std::string(300*1024,'z'));
+    players.at(4).wire.Publish(edited);
+    for (int i = 0; i < int(wait/16) && !has(2,4,edited); ++i) { assert(has(2,4,four)); run(16); }
+    assert(has(2,4,edited));
+    // Stop sharing, then share again.
+    players.at(4).wire.Publish(nullptr);
+    run(wait);
+    assert(players.at(2).Of(4)->live && !players.at(2).Of(4)->design);
+    players.at(4).wire.Publish(four);
+    run(wait);
+    assert(has(2,4,four));
+    // A stale state packet from the old session cannot revive a disconnected player's road.
+    net.inbox[2].clear();
+    players.at(4).wire.Tick(players.at(4).link,now+2000);
+    auto delayed = net.inbox[2];
+    net.inbox[2].clear();
+    net.online.erase(4);
+    run(200);
+    assert(!players.at(2).Of(4)->live && !players.at(2).Of(4)->design);
+    net.inbox[4].clear();
+    add(4);
+    players.at(4).wire.Publish(edited);
+    net.online.insert(4);
+    if (!drop) {
+        assert(!delayed.empty());
+        net.inbox[2] = delayed;
+        run(16);
+        assert(!players.at(2).Of(4)->live && !players.at(2).Of(4)->design);
+    }
+    run(wait);
+    assert(has(2,4,edited) && has(4,2,two));
+    if (!drop) {
+        net.inbox[2] = delayed;
+        run(16);
+        assert(has(2,4,edited));
+        // The Steam route remains present while one game stops answering.
+        auto& local = players.at(2);
+        const auto prior = local.Of(4)->Connection();
+        now += 11000;
+        local.wire.Tick(local.link,now);
+        assert(!local.Of(4)->live && !local.Of(4)->design && prior != local.Of(4)->Connection());
+        run(wait);
+        assert(has(2,4,edited) && has(4,2,two));
+        local.wire.Disconnect();
+        assert(!local.Of(4));
+        run(wait);
+        assert(has(2,4,edited) && has(4,2,two));
+        // A damaged update retires the previous target until a fresh transfer succeeds.
+        players.at(4).wire.Publish(four);
+        bool damaged=false;
+        for (int i=0; i<100 && !damaged; ++i) {
+            run(16);
+            for (auto& [from,msg] : net.inbox[2]) if (from==4 && msg.size()>5 && msg[4]==2) {
+                msg.back() ^= 1;
+                damaged=true;
+                break;
+            }
+        }
+        assert(damaged);
+        for (int i=0;i<100 && local.Of(4)->design;++i) run(16);
+        assert(!local.Of(4)->design);
+        run(wait);
+        assert(has(2,4,four));
+        players.at(4).wire.Publish(edited);
+        run(wait);
+        assert(has(2,4,edited));
+    }
+    // Player 3 installs S&D and joins late with nothing to share.
+    net.modded.insert(3);
+    add(3);
+    run(wait);
+    assert(has(3,2,two) && has(3,4,edited) && players.at(2).Of(3)->live && !players.at(2).Of(3)->design);
+}
+
+static void SlowGuest() {
+    Network net;
+    net.online = net.modded = {1,2,3};
+    Player host{Link{net,1}}, slow{Link{net,2}}, fast{Link{net,3}};
+    const auto big = Text(std::string(kMaxBytes,'b'));
+    host.wire.Publish(big);
+    slow.wire.Publish(Text("guest"));
+    auto tick = [&](Player& p, uint64_t now) { p.link.Update(); p.wire.Tick(p.link,now); };
+    auto queued = [&](int id) {
+        return std::count_if(net.inbox[id].begin(),net.inbox[id].end(),
+            [](const auto& msg) { return msg.first==1 && msg.second.at(4)==2; });
+    };
+    for (uint64_t t=0;t<1000;t+=16) {
+        tick(host,t); tick(fast,t);
+        if (!queued(2)) tick(slow,t);
+        else break;
+    }
+    assert(queued(2)==4);
+    tick(host,64);
+    assert(queued(2)==6); // reduce the next burst on a growing queue
+    tick(host,200);
+    assert(queued(2)==8);
+    tick(host,400);
+    assert(queued(2)==9); // trickle when acknowledgements take longer
+    for (uint64_t t=600;t<1800;t+=16) { tick(host,t); tick(fast,t); }
+    assert(queued(2)==9 && fast.Of(1)->design && *fast.Of(1)->design==*big);
+    // State messages keep flowing. A stalled transfer can retry even if the entire burst was lost.
+    assert(std::any_of(net.inbox[2].begin(),net.inbox[2].end(),
+        [](const auto& msg) { return msg.first==1 && msg.second.at(4)==1; }));
+    net.inbox[2].clear();
+    for (uint64_t t=1800;t<5000;t+=16) { tick(host,t); tick(slow,t); tick(fast,t); }
+    assert(slow.Of(1)->design && *slow.Of(1)->design==*big && host.Of(2)->design);
+    // A replacement Steam route can appear between polls without a visible absence.
+    const auto slowEpoch=host.Of(2)->Connection(), fastEpoch=host.Of(3)->Connection();
+    tick(slow,6100);
+    assert(!net.inbox[1].empty());
+    net.routes[2]=82;
+    tick(host,6110);
+    assert(!host.Of(2)->live && !host.Of(2)->design && host.Of(2)->Connection()!=slowEpoch);
+    assert(host.Of(3)->live && host.Of(3)->Connection()==fastEpoch);
+    for (uint64_t t=6120;t<8000;t+=16) { tick(host,t); tick(slow,t); tick(fast,t); }
+    assert(host.Of(2)->design && *host.Of(2)->design=="guest" && slow.Of(1)->design && *slow.Of(1)->design==*big);
+}
+
+static void SeatExchange() {
+    Network net;
+    net.online=net.modded={1,2};
+    Player a{Link{net,1}},b{Link{net,2}};
+    a.link.Update(); b.link.Update();
+    driver_seats::Report host{99,0,driver_seats::Identify(4,"dozer_2")},guest{99,1,{}};
+    auto tick=[&](uint64_t t,bool h=true,bool g=true) {
+        a.wire.Tick(a.link,t,h ? &host : nullptr);
+        b.wire.Tick(b.link,t,g ? &guest : nullptr);
+    };
+    for (int t=100;t<2000;t+=20) tick(t,false,true);
+    assert(a.Of(2)->live && !a.Of(2)->Seat(2000) && !b.Of(1)->Seat(2000));
+    for (int t=2000;t<4000;t+=20) tick(t);
+    const auto* seen=b.Of(1)->Seat(4000);
+    assert(seen && seen->player==0 && seen->machine==host.machine && !b.Of(1)->design);
+    assert(a.Of(2)->Seat(4000) && !a.Of(2)->Seat(4000)->machine.Valid());
+    // On foot, swap, then suppress stale replies even though the wire stays live.
+    guest.machine=host.machine; host.machine={};
+    for (int t=4000;t<5000;t+=20) tick(t);
+    assert(!b.Of(1)->Seat(5000)->machine.Valid() && a.Of(2)->Seat(5000)->machine==guest.machine);
+    for (int t=5000;t<7000;t+=20) tick(t,true,false);
+    assert(!a.Of(2)->Seat(7000) && !b.Of(1)->Seat(7000) && a.Of(2)->live);
+    guest.site=88;
+    for (int t=7000;t<9000;t+=20) tick(t);
+    assert(!a.Of(2)->Seat(9000) && !b.Of(1)->Seat(9000));
+    guest.site=99;
+    for (int t=9000;t<11000;t+=20) tick(t);
+    assert(a.Of(2)->Seat(11000));
+    std::string delayed;
+    for (int t=11000;t<12000 && delayed.empty();t+=20) {
+        tick(t);
+        for (auto& [from,msg]:net.inbox[1]) if (msg.at(4)==4) delayed=msg;
+    }
+    assert(!delayed.empty());
+    a.wire.Tick(a.link,14000,&host);
+    assert(!a.Of(2)->Seat(14000));
+    net.routes[2]=82;
+    net.inbox[1].push_back({2,delayed});
+    tick(14020);
+    assert(!a.Of(2)->Seat(14020));
+    for (int t=14040;t<16000;t+=20) tick(t);
+    assert(a.Of(2)->Seat(16000));
+    a.wire.ClearSeats();
+    assert(!a.Of(2)->Seat(16000) && a.Of(2)->live);
+}
+
+static void Hostile() {
+    Network net;
+    net.online = {2,4};
+    net.modded = {2,4};
+    Player a{Link{net,2},{}};
+    const auto mine = Text("mine");
+    a.wire.Publish(mine);
+    uint32_t seed = 7;
+    for (int i = 0; i < 20000; ++i) {
+        std::string b = i & 1 ? "SDP1" : "";
+        if (i & 1) b += char(1+(i>>1&1));
+        for (int n = int((seed = seed*1664525+1013904223) >> 25); n-- > 0;) b += char((seed = seed*1664525+1013904223) >> 24);
+        net.inbox[2].push_back({i%3 ? 4u : 9u,b});
+        a.link.Update();
+        a.wire.Tick(a.link,1000+i);
+    }
+    assert(a.wire.peers.size() == 1 && !a.Of(9) && !a.Of(4)->design);
+    // Different accounts coming and going never fill the list for good.
+    for (uint64_t id = 100; id < 130; ++id) {
+        net.online = {2,id};
+        a.link.Update();
+        a.wire.Tick(a.link,30000+id);
+        assert(a.Of(id) && a.wire.peers.size() < size_t(kPlayers));
+    }
+}
+
+static void PairedCheck() {
+    using namespace paired;
+    for (U bake:{0,1}) for (U skew:{0,250,800}) {
+        Pair h,g;
+        h.me={1,2,0,bake,13};
+        g.me={1,2,3,bake,17};
+        h.me.mine=g.me.seen=71;
+        g.me.mine=h.me.seen=72;
+        for (U t=10000;t<60000 && (h.me.phase!=Finish || g.me.phase!=Finish);t+=100) {
+            auto host=h.me, guest=g.me;
+            host.stamp=t; guest.stamp=t+skew;
+            h.Read(guest,t,t);
+            if (host.echo) g.Read(host,t+skew,t);
+            for (auto* p:{&h,&g}) {
+                p->me.check=1;
+                if (p->me.phase!=Finish && p->Tick(t+(p==&g?skew:0),t)) {
+                    assert(p->Match() || p->other.phase==p->Next());
+                    p->Advance();
+                }
+                if (p->error) fprintf(stderr,"phase %llu, bake %llu, skew %llu: %s\n",p->me.phase,bake,skew,p->error);
+                assert(!p->error);
+            }
+        }
+        assert(h.me.phase==Finish && g.me.phase==Finish);
+    }
+    Packet msg{1,2,1,1,13,17,10000},copy;
+    assert(copy.Decode(msg.Encode()) && copy.token==13 && !copy.Decode(msg.Encode()+"x"));
+    Pair p; p.me={1,2,0,0,17};
+    p.Read(msg,10000,10000);
+    assert(p.error && !p.Tick(10001,10001)); // local consent required
+    p.error=nullptr; msg.bake=0;
+    msg.echo=99; p.Read(msg,10000,10000); assert(!p.heard);
+    msg.echo=17; msg.site=9; p.Read(msg,10000,10000); assert(!p.heard);
+    msg.site=2; p.Read(msg,10000,10000); assert(p.heard);
+    assert(!p.Tick(10000,10000) && !p.me.due); // unknown copies
+    assert(!p.Tick(13000,13000) && p.error);
+}
+
+int main() {
+    PairedCheck();
+    Format();
+    Merged();
+    SharedTaper();
+    Exchange(0);
+    Exchange(7);
+    SlowGuest();
+    SeatExchange();
+    Hostile();
+    puts("Shared S&D points checks passed");
+}

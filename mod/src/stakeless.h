@@ -531,6 +531,80 @@ struct PadSurface {
     }
 };
 
+// Shared endpoints form a single tracking path, without refitting either road.
+// Station increases along the path even when adjacent roads were drawn in opposite directions.
+struct RoadChain {
+    struct Section {
+        bank::Surface road;
+        double origin, direction;
+        size_t parent=SIZE_MAX;
+        bool enterAtEnd=false;
+        uint32_t element=0;      // list positions can change while tracking. IDs do not.
+        // The two end planes diverge on the outside of a small bend. Measure only
+        // within each road's side limits, on the short wedge between those planes.
+        bool Past(bool end,double x,double z,double allowance,double arm,double& distance,double& y) const {
+            const double st=end ? road.total : 0.;
+            double px,pz,tx,tz;
+            if (!bank::At(road,st,&px,&pz,&y,&tx,&tz)) return false;
+            distance=((x-px)*tx+(z-pz)*tz)*(end ? 1 : -1);
+            if (!(distance>=0 && distance<=.35)) return false;
+            const double off=(z-pz)*tx-(x-px)*tz;
+            const double half=bank::HalfAt(road,st,2*road.halfWidth,off);
+            if (std::abs(off)>half+junction::Road::TipMargin(allowance,arm,half)) return false;
+            y+=bank::Rise(road,st,off);
+            return std::isfinite(y);
+        }
+    };
+    std::vector<Section> parts;
+    const Section* At(double x,double z,double allowance,double arm,double& station,double& y) const {
+        const Section* found=nullptr;
+        for (const auto& part : parts) {
+            const auto& s=part.road;
+            bank::Where w;
+            if (!bank::Locate(s,x,z,&w)) continue;
+            const double margin=junction::Road::TipMargin(allowance,arm,bank::HalfAt(s,w.s,2*s.halfWidth,w.off));
+            if (!junction::Road::ContainsAt(s,2*s.halfWidth,w,x,z,margin)) continue;
+            const double at=part.origin+part.direction*w.s;
+            const double height=w.base+bank::Rise(s,w.s,w.off);
+            if (!std::isfinite(height)) return nullptr;
+            // Slight bends overlap at the end planes. Refuse a folded-back stretch or conflicting heights.
+            if (found) {
+                if (std::abs(at-station)>junction::Road::LocalReach(arm) || std::abs(height-y)>.05) return nullptr;
+                continue;
+            }
+            found=&part; station=at; y=height;
+        }
+        if (found) return found;
+        for (const auto& b : parts) {
+            if (b.parent==SIZE_MAX) continue;
+            const auto& a=parts[b.parent];
+            const bool end=a.direction==b.direction ? !b.enterAtEnd : b.enterAtEnd;
+            double da,db,ya,yb;
+            if (!a.Past(end,x,z,allowance,arm,da,ya) || !b.Past(b.enterAtEnd,x,z,allowance,arm,db,yb) ||
+                !(da+db>0 && da+db<=.35) || std::abs(ya-yb)>.05) continue;
+            if (found) return nullptr;
+            station=a.origin+(end ? a.direction*a.road.total : 0);
+            y=std::lerp(ya,yb,da/(da+db));
+            found=da<db ? &a : &b;
+        }
+        return found;
+    }
+    bool SampleBlade(const Edge& e, double allowance, junction::Fork::Blade& b) const {
+        const double arm=e.width*.5, dx=arm*e.dx, dz=arm*e.dz;
+        double centre, plus, minus;
+        const auto* mid=At(e.x,e.z,0,0,centre,b.centre);
+        const auto* a=At(e.x+dx,e.z+dz,allowance,arm,plus,b.plus);
+        const auto* c=At(e.x-dx,e.z-dz,allowance,arm,minus,b.minus);
+        const double reach=junction::Road::LocalReach(std::hypot(dx,dz));
+        if (!mid || !a || !c || std::abs(plus-centre)>reach || std::abs(minus-centre)>reach) return false;
+        auto local=[&](const Section* part) {
+            const auto& s=part->road;
+            return junction::Road::LocalBlade(s,2*s.halfWidth,e.x,e.z,dx,dz,allowance,arm);
+        };
+        return local(mid) && (a==mid || local(a)) && (c==mid || c==a || local(c));
+    }
+};
+
 struct Run {
     uintptr_t site, machine;
     bank::Surface road;
@@ -540,6 +614,7 @@ struct Run {
     std::shared_ptr<const junction::PadTransition> pad;
     double workingOffset = 0; // immutable vertical translation for this armed pass
     std::shared_ptr<const PadSurface> directPad;
+    std::shared_ptr<const RoadChain> chain;
     size_t Feature() const { return directPad ? directPad->feature : road.feature; }
     int Area() const { return directPad ? directPad->top.area : road.area; }
     bool Ready() const { return SiteReady(site,project); }
@@ -551,7 +626,10 @@ struct Location {
     const bank::Surface* road = nullptr;
     double station = 0, x = 0, z = 0;
     const PadSurface* pad = nullptr;
+    const RoadChain* chain = nullptr;
     bool SameStretch(const Location& next, double padding=0) const {
+        if (chain || next.chain) return chain==next.chain && road && next.road &&
+            std::abs(station-next.station)<=junction::Road::LocalReach(std::hypot(x-next.x,z-next.z))+padding;
         if (pad || next.pad) return pad==next.pad && pad->Continuous(x,z,next.x-x,next.z-z);
         return road==next.road && (!road || bank::StationGap(*road,station,next.station) <=
             junction::Road::LocalReach(std::hypot(x-next.x,z-next.z))+padding);
@@ -560,6 +638,12 @@ struct Location {
 inline Location CentreLocation(const Run& run, const Edge& edge) {
     Location here{nullptr,0,edge.x,edge.z};
     if (run.directPad) { here.pad=run.directPad.get(); return here; }
+    if (run.chain) {
+        here.chain=run.chain.get();
+        double y;
+        if (auto part=run.chain->At(edge.x,edge.z,0,0,here.station,y)) here.road=&part->road;
+        return here;
+    }
     const bank::Surface* road=&run.road;
     bank::Where w;
     if (run.pad) {
@@ -580,7 +664,9 @@ inline Location CentreLocation(const Run& run, const Edge& edge) {
 }
 inline bool Target(const Run& run, double x, double z, double* y) {
     if (!y) return false;
-    const bool ok = run.directPad ? run.directPad->Height(x,z,y) :
+    double station;
+    const bool ok = run.chain ? run.chain->At(x,z,0,0,station,*y)!=nullptr :
+        run.directPad ? run.directPad->Height(x,z,y) :
         run.pad ? run.pad->Height(x,z,y) :
         run.fork ? run.fork->Height(x,z,y) : Target(run.road,x,z,y);
     if (ok) *y += run.workingOffset;
@@ -588,7 +674,10 @@ inline bool Target(const Run& run, double x, double z, double* y) {
 }
 inline bool Gradient(const Run& run, double x, double z, double* y, double* dx, double* dz) {
     if (!y) return false;
-    const bool ok = run.directPad ? run.directPad->Height(x,z,y,dx,dz) :
+    double station;
+    const auto* part=run.chain ? run.chain->At(x,z,0,0,station,*y) : nullptr;
+    const bool ok = run.chain ? part && bank::HeightGrad(part->road,x,z,y,dx,dz) :
+        run.directPad ? run.directPad->Height(x,z,y,dx,dz) :
         run.pad ? run.pad->HeightGrad(x,z,y,dx,dz) :
         run.fork ? run.fork->HeightGrad(x,z,y,dx,dz) :
         Target(run.road,x,z,y) && bank::HeightGrad(run.road,x,z,y,dx,dz);
@@ -632,7 +721,8 @@ inline void Crowns(const Run& run, const Edge& e, Visit visit) {
         });
     };
     if (run.directPad) return;
-    if (run.pad) on(run.pad->road.surface);
+    if (run.chain) for (const auto& part : run.chain->parts) on(part.road);
+    else if (run.pad) on(run.pad->road.surface);
     else if (run.fork) for (const auto* road : run.fork->roads) on(road->surface);
     else on(run.road);
 }
@@ -671,7 +761,9 @@ inline double LipClearance(const Run& run, const Edge& e, const Errors& err) {
         const double x=e.x+arm*e.dx, z=e.z+arm*e.dz;
         double y;
         const bool plain=!run.fork && !run.pad && !run.directPad;
-        const bool ok=plain ? Target(run.road,x,z,&y,run.tipAllowance,half) : Target(run,x,z,&y);
+        double station;
+        const bool ok=run.chain ? run.chain->At(x,z,run.tipAllowance,half,station,y)!=nullptr :
+            plain ? Target(run.road,x,z,&y,run.tipAllowance,half) : Target(run,x,z,&y);
         if (!ok) return std::numeric_limits<double>::infinity();
         return e.y+arm*e.dy-y-(plain ? run.workingOffset : 0);
     };
@@ -701,11 +793,13 @@ inline bool RoughUnder(const Run& run, const Edge& e) {
 inline bool Sample(const Run& run, const Edge& e, float offset, Errors* out) {
     if (!out) return false;
     offset += float(run.workingOffset);
-    if (!run.fork && !run.pad && !run.directPad) return Sample(run.road,e,offset,out,run.tipAllowance);
+    if (!run.chain && !run.fork && !run.pad && !run.directPad) return Sample(run.road,e,offset,out,run.tipAllowance);
     if (!Valid(e) || !std::isfinite(offset)) return false;
     junction::Fork::Blade blade;
     const float arm = e.width/2;
-    if (run.directPad) {
+    if (run.chain) {
+        if (!run.chain->SampleBlade(e,run.tipAllowance,blade)) return false;
+    } else if (run.directPad) {
         const auto& pad=*run.directPad;
         const double dx=arm*e.dx, dz=arm*e.dz;
         if (!pad.Height(e.x,e.z,&blade.centre) || !pad.Height(e.x+dx,e.z+dz,&blade.plus) ||

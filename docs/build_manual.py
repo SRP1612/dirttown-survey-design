@@ -135,6 +135,17 @@ def render_markdown(md_text: str) -> tuple[str, list[tuple[int, str, str]]]:
             i += 1
             continue
 
+        # Keep the long reference for existing bindings folded in the web guide.
+        if line in {"<!-- BEGIN generated action bindings -->", "<!-- END generated action bindings -->"}:
+            i += 1
+            continue
+        summary = re.fullmatch(r"<details><summary>([^<]+)</summary>", line)
+        if summary or line == "</details>":
+            out.append(f'<details class="reference"><summary>{html.escape(summary[1])}</summary>'
+                       if summary else "</details>")
+            i += 1
+            continue
+
         # Horizontal rule
         if re.fullmatch(r"-{3,}|\*{3,}", line.strip()):
             out.append('<hr class="section-rule">')
@@ -866,11 +877,12 @@ def build_html(md_text: str) -> str:
     #table-of-contents + .table-wrap thead {{ display: none; }}
     #table-of-contents + .table-wrap td:first-child {{ padding-bottom: 0; border: none; }}
   }}
+  .reference summary {{ cursor: pointer; font-weight: 600; padding: .75em 0; }}
   /* Print / PDF */
   @media print {{
     @page {{ size: letter; margin: 0.6in 0.55in; }}
     body {{ background: #fff; font-size: 11pt; line-height: 1.48; }}
-    .sidebar, .lightbox, .guide-links {{ display: none !important; }}
+    .sidebar, .lightbox, .guide-links, details.reference {{ display: none !important; }}
     .main {{ margin: 0; padding: 0; }}
     .layout {{ display: block; }}
     .table-wrap {{ overflow: visible; }}

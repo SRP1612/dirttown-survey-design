@@ -4,12 +4,30 @@
 
 - **DT-0499 / DT-0500 / DT-0501.** Check the first and second delivery of a reviewed grader and scraper. With full coverage and a matching profile, there should be no request to add the machine. Inspect and separate shared stick inputs, then verify parked manual release before travel. Check the native servo digging bucket in guidance and recheck after a mount swap. Check the calibrated PC7000 limiter separately. See [machine.tracking](CHECKLIST.md#arm-and-release-tracking).
 
+## On-foot wheel
+
+- **Road tools page.** Leg grade, left and right lanes and Cross fall replace the four road snaps. Follow [radial.road](CHECKLIST.md#road-wheel) in S&D points and Game stakes. Check that the gold edge and ring match what moves, on a bend and at a road's last point. Offline tests only so far.
+
+## Satellite map layer
+
+- **DT-0523.** Ground colours under the Survey Map, from **Layers > Satellite**. Find an unmarked gravel road with it, then dump and dig with the map open and watch the picture follow. Check that it lines up with the world, survives a change of site and holds the frame rate. See [map.satellite](CHECKLIST.md#satellite-ground-view).
+
+## World overlay
+
+- **DT-0521.** Pad outlines in the world. Stand by an S&D pad with ground left to cut and check its outline lies on the ground, then hides behind a machine and a hill. Switch to see-through and compare. Select another pad for the yellow border and track one for the white inner marks. Hide it with its swatch. Watch for flicker while driving. See [display.world](CHECKLIST.md#world-overlay-and-depth).
+
 ## Vehicle list and map markers
 
 - **DT-0330** Compare [Layers > Vehicles](CHECKLIST.md#read-a-swept-path-from-a-scanned-vehicle-prototype) as host and guest with one shared mod and a different enabled mod on each PC. Each list should match that player's setup. Remove one mod, restart and rescan. Only that player's list should change.
 - **DT-0331** Spawn a second stock vehicle beside the player and check [both maps](CHECKLIST.md#find-the-work-site) at near and far zoom. Verify the seated heading through a turn, move both vehicles and reopen the map. Check that host and guest each see the other's vehicles move.
 
 - **DT-0475** Pick a loaded wheeled mod vehicle in [Layers > Vehicle](CHECKLIST.md#check-clearance-for-a-design-vehicle). Check its outline and R min against the machine, restart to see it kept. In a separate test, switch its mod off and look for the haul truck note. Try **Use current** in a stock and a mod vehicle, on Plugin and Standalone.
+
+## Released in 1.4.0.1 on 28 December 2026
+
+[Nexus downloads](https://www.nexusmods.com/dirttown/mods/397?tab=files) cover Steam public and staging5 in all three editions. For staging4 choose Complete or Plugin. Standalone remains at 1.4.0.0 on that branch. Check the [build numbers](releases/1.4.0.1-staging.md) before installing.
+
+The [GitHub hotfix](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.4.0.1) for Steam public 27535554 updates segmented dozer blade tracking, vehicle detection and tracking-key warnings. Hosts and guests can track Game stakes and their own S&D roads and pads. Guest projects stay local for each host and map. The [live driving and multiplayer checks](TESTING.md#release-1401-check) remain open. Automatic sharing of S&D points and guest baking from these projects are reserved for beta testing.
 
 ## Released in 1.4.0.0 on 28 December 2026
 

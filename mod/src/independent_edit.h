@@ -155,6 +155,12 @@ inline void InsertPoint(Project& p,stake::Feature& f,size_t at,const stake::P& q
             stake::SetFall(f.falls,a,q.id,fall);
             stake::SetFall(f.falls,q.id,b,fall);
         }
+        // A taper stays with the end it runs from. The new leg beyond it has the same width, so it has no change to ease.
+        if (const double m=stake::LegTaper(f.tapers,a,b); m!=0) {
+            stake::SetTaper(f.tapers,a,b,0);
+            if (m>0) stake::SetTaper(f.tapers,a,q.id,m);
+            else stake::SetTaper(f.tapers,q.id,b,m);
+        }
         if (p.widths.contains(bank::RoadWidthKey(f.area,a,b))) {
             const auto w = bank::LegSides(p.widths,f.area,a,b,0); // the new ID can sort differently
             bank::SetLegWidth(p.widths,f.area,a,q.id,w);
@@ -173,6 +179,11 @@ inline void RetainWidths(Project& p) {
         stake::LegFalls keep;
         ForLegs(f,[&](auto a,auto b){stake::SetFall(keep,a,b,stake::LegFall(f.falls,a,b));});
         f.falls.swap(keep);
+    }
+    for (auto& f:p.features) if (!f.tapers.empty()) {
+        stake::LegTapers keep;
+        ForLegs(f,[&](auto a,auto b){stake::SetTaper(keep,a,b,stake::LegTaper(f.tapers,a,b));});
+        f.tapers.swap(keep);
     }
     if (p.widths.empty()) return;
     bank::RoadWidths keep;
@@ -195,7 +206,8 @@ inline double CleanCrownInputPct(double value, bool slopePercent) {
 inline bool PathEdit(Project& p, const Event& e, Ref& selected, const Options& opt, std::string& error) {
     auto fail = [&](const char* why){ error = why; return false; };
     const bool pair = e.kind == Event::PathConnect || e.kind == Event::PathBreak ||
-                      e.kind == Event::SegmentWidth || e.kind == Event::SegmentSides || e.kind == Event::LegCrossfall;
+                      e.kind == Event::SegmentWidth || e.kind == Event::SegmentSides || e.kind == Event::LegCrossfall ||
+                      e.kind == Event::SegmentTaper;
     if (e.refs.size() != (pair ? 2 : 1)) return fail("Select road points first");
     const Ref a = e.refs.front(), b = e.refs.back();
     auto *f = Group(p,a.area), *g = Group(p,b.area);
@@ -237,6 +249,12 @@ inline bool PathEdit(Project& p, const Event& e, Ref& selected, const Options& o
         bank::SetLegWidth(p.widths,a.area,a.id,b.id,bank::SeenSides(e.x,e.z));
         return true;
     }
+    if (e.kind == Event::SegmentTaper) {
+        if (!adjacent) return fail("Select two adjacent road points");
+        if (!stake::ValidTaper(e.x)) return fail("Enter a taper of up to 1000 m (3280 ft), or 0 for the usual 2 m ease");
+        stake::SetTaper(f->tapers,a.id,b.id,e.x);        // the refs name the direction of travel
+        return true;
+    }
     if (e.kind == Event::WholeRoadWidth || e.kind == Event::SegmentWidth) {
         if (pair && !adjacent) return fail("Select two adjacent road points");
         if (pair && e.value == "auto") {                 // back to the road's own width
@@ -246,6 +264,7 @@ inline bool PathEdit(Project& p, const Event& e, Ref& selected, const Options& o
         const auto value = settings_spec::ValidateSetting("road width m",e.value,{});
         if (!value.ok) return fail("Enter a road width of at least 0.01 m");
         if (!pair) std::erase_if(p.widths,[&](const auto& item){ return std::get<0>(item.first)==a.area; });
+        if (!pair) f->tapers.clear();                    // one width leaves nothing to taper
         const double width = std::stod(value.normalizedValue);
         if (pair) bank::SetLegWidth(p.widths,a.area,a.id,b.id,
             bank::Resized(bank::LegSides(p.widths,a.area,a.id,b.id,width),width)); // keep a wider side
@@ -287,6 +306,7 @@ inline bool PathEdit(Project& p, const Event& e, Ref& selected, const Options& o
                     bank::SetLegWidth(p.widths,a.area,u,v,w);
             });
             f->falls.insert(g->falls.begin(),g->falls.end());
+            f->tapers.insert(g->tapers.begin(),g->tapers.end());
             f->pts.insert(i ? f->pts.end() : f->pts.begin(),g->pts.begin(),g->pts.end());
             std::erase_if(p.features,[&](const auto& road){return road.area == b.area;});
         } else {
@@ -326,6 +346,7 @@ inline bool PathEdit(Project& p, const Event& e, Ref& selected, const Options& o
     const auto name = f->name;
     const double crown = f->crown;
     const auto falls = f->falls;
+    const auto tapers = f->tapers;
     const bool rough = f->rough;
     bool first = true;
     auto part = [&](size_t lo, size_t hi) {
@@ -336,8 +357,10 @@ inline bool PathEdit(Project& p, const Event& e, Ref& selected, const Options& o
         road.crown = crown;
         road.rough = rough;
         road.falls.clear();
+        road.tapers.clear();
         road.pts.assign(pts.begin()+lo,pts.begin()+hi);
         if (!falls.empty()) ForLegs(road,[&](auto u,auto v){stake::SetFall(road.falls,u,v,stake::LegFall(falls,u,v));});
+        if (!tapers.empty()) ForLegs(road,[&](auto u,auto v){stake::SetTaper(road.tapers,u,v,stake::LegTaper(tapers,u,v));});
         if (road.area != a.area) {
             auto copy = [&](uint32_t u,uint32_t v){
                 auto it = p.widths.find(bank::RoadWidthKey(a.area,u,v));
@@ -377,7 +400,8 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
     } else if (e.kind == Event::PathConnect || e.kind == Event::PathBreak || e.kind == Event::PathAutoSnap ||
         e.kind == Event::LoopRoad || e.kind == Event::LoopStickLater ||
         e.kind == Event::WholeRoadWidth || e.kind == Event::SegmentWidth || e.kind == Event::SegmentSides ||
-        e.kind == Event::RoadCrown || e.kind == Event::LegCrossfall || e.kind == Event::RoadStage) {
+        e.kind == Event::RoadCrown || e.kind == Event::LegCrossfall || e.kind == Event::RoadStage ||
+        e.kind == Event::SegmentTaper) {
         if (!PathEdit(p,e,selected,opt,error)) return false;
     } else if (e.kind == Event::PlaceCurveSticks) {
         // Use the displayed alignment, including fork tangents and the loop seam.
@@ -520,7 +544,7 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         const auto& to=e.pts.back();
         if (e.road!=plan.branch || std::hypot(start.x-plan.start.x,start.z-plan.start.z)>kTolerance ||
             std::abs(start.y-plan.start.y)>kTolerance) return fail("Road geometry changed. Preview the join again");
-        if (std::hypot(to.x-start.x,to.z-start.z)<.5) return fail("Place the next point at least 0.5 m from the start");
+        if (std::hypot(to.x-start.x,to.z-start.z)<.5) return fail("Place the next point at least 0.5 m (1.64 ft) from the start");
         auto* f=Group(p,area);
         if (!f || f->elementId!=e.elementId) return fail("Choose the road again");
         if (plan.branch) {
@@ -758,7 +782,7 @@ inline bool LocksPreserved(const Project& before, const Project& after) {
         auto it = std::find_if(after.features.begin(),after.features.end(),
                                [&](const auto& g){ return g.elementId == f.elementId; });
         if (it == after.features.end() || it->area != f.area || it->closed != f.closed ||
-            it->name != f.name || it->displayColour != f.displayColour || it->crown != f.crown || it->falls != f.falls || it->rough != f.rough || it->tri != f.tri || it->pad != f.pad ||
+            it->name != f.name || it->displayColour != f.displayColour || it->crown != f.crown || it->falls != f.falls || it->tapers != f.tapers || it->rough != f.rough || it->tri != f.tri || it->pad != f.pad ||
             it->drawnOutline != f.drawnOutline || it->ring != f.ring ||
             !std::equal(f.pts.begin(),f.pts.end(),it->pts.begin(),it->pts.end(),
                         [&](const auto& a,const auto& b){ return coords(a)==coords(b); })) return false;
@@ -818,6 +842,7 @@ inline const char* EditLabel(const Event& e, const Project& before) {
     case Event::PathAutoSnap: return "Unlink point";
     case Event::SegmentWidth: case Event::SegmentSides: return "Segment width";
     case Event::WholeRoadWidth: return "Road width";
+    case Event::SegmentTaper: return "Width taper";
     case Event::RoadCrown: return "Road crown";
     case Event::RoadStage: return "Road stage";
     case Event::LegCrossfall: return "Leg crossfall";

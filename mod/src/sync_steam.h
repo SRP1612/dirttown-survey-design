@@ -81,7 +81,8 @@ struct Api {
 } // namespace detail
 
 class Link {
-    static constexpr int kChannel = 0x53444e31; // SDN1
+    int kChannel = 0x53444e31; // SDN1
+    bool mesh = false;
     static constexpr int kReliableRestart = 8 | 32;
     static constexpr int kMaxPacket = 64 * 1024;
     detail::Api api;
@@ -112,6 +113,27 @@ class Link {
     }
 
 public:
+    Link() = default;
+    static Link PairedTest() {
+        Link l;
+        l.kChannel = 0x53445431; // SDT1, separate from designs and point sharing
+        return l;
+    }
+    // Dirt Town also links every pair of guests. A mesh link uses those connections, on a channel of its own, so
+    // players with S&D reach each other whether or not the host has it.
+    static Link Mesh() {
+        Link l;
+        l.kChannel = 0x53445031; // SDP1
+        l.mesh = true;
+        return l;
+    }
+    // Connection hints are ordered oldest to newest. Remember only the
+    // latest verified route for continuity across membership refreshes.
+    uint32_t RouteHandle(uint64_t id) const {
+        for (auto it = routes.rbegin(); it != routes.rend(); ++it)
+            if (it->id == id) return it->handle;
+        return 0;
+    }
     uint64_t lobby = 0, self = 0, host = 0; // lobby is a host key, never a membership assertion
     std::vector<uint64_t> peers;
     std::string status;
@@ -140,13 +162,13 @@ public:
         for (uint32_t handle : ConnectionHints()) {
             detail::ConnectionInfo info{};
             const uint64_t remote = Connected(handle, info);
-            if (!remote || remote == self || (player && remote != host)) continue;
+            if (!remote || remote == self || (player && !mesh && remote != host)) continue;
             routes.push_back({remote, handle});
             if (std::find(peers.begin(), peers.end(), remote) != peers.end()) continue;
             peers.push_back(remote);
             // Guest wire traffic initiates the message session. Accept pending
             // sessions only for verified game peers. Never send unsolicited designs.
-            if (!player) api.accept(messages, &info.remote);
+            if (!player || mesh) api.accept(messages, &info.remote);
         }
         if (player && peers.empty()) return Wait("Waiting for host connection");
         status.clear();

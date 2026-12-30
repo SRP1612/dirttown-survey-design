@@ -34,9 +34,9 @@ tests = ["mod/tests/mapview_test.cpp"]
 [[case]]
 id = "draw.offset"
 title = "Offset a road"
-example = "Select a straight Game stakes road with a spare colour. Open Draw > New road > Precision and choose Offset left at 6 m. Undo and try Offset right."
-expect = "Each copy is parallel, 6 m from the original on the chosen side. Clearing selection disables the offset tools."
-ui = "Compare Offset left and Offset right in en and zh-CN. Show the selected road, offset distance, both colour labels and the disabled controls after deselection."
+example = "Select a straight Game stakes road with a spare colour. Open Draw > New road > Precision. Enter 6 m and choose Offset left. Undo, switch to standard units and enter 25 ft before choosing Offset right. Try entering zero."
+expect = "Each copy is parallel at the typed distance on the chosen side. Zero keeps the previous distance. Clearing selection disables the offset tools."
+ui = "Show the editable distance and unit beside Offset left and Offset right in en and zh-CN. Show the selected road and both colour labels."
 guide = "Drawing roads and pads"
 events = ["PlantMany"]
 settings = []
@@ -100,9 +100,9 @@ tests = ["mod/tests/road_tools_test.cpp", "mod/tests/mapview_test.cpp"]
 [[case]]
 id = "road.ramp"
 title = "Ramp a marked stretch"
-example = "On a five-stick Game stakes road mark 2 and 4 as ramp ends. Give them different heights, apply the ramp and undo."
-expect = "Only stick 3 moves onto the slope by distance. Undo restores its height. With only a start marked the shortcut requests the end."
-ui = "Compare the dashed FROM and TO preview with the solid stretch and its grade in Profile. In zh-CN and en, compare the same view. Capture both endpoints and the large-change preview before pressing Apply again."
+example = "On a five-stick Game stakes road right-click stick 2 and choose Start a ramp from here. Right-click stick 4 and choose End a ramp here. Apply from the point menu and undo. Repeat with a middle point that moves more than 3 m, then try Ctrl+Shift+click and the Ramp toolbar."
+expect = "End keeps the point menu open with Apply ramp. A large change shows the plan and Apply ramp now. Only stick 3 moves onto the slope by distance. Undo restores its height. With only a start marked the shortcut requests the end. Changing a second height while keeping the same maximum move requires a fresh preview. A different road of the same colour clears the marks. Unlinked stakes have no Select entire road action."
+ui = "Compare the dashed FROM and TO preview with the solid stretch and its grade in Profile. In zh-CN and en, show both endpoints and the large-change confirmation."
 guide = "Ramping part of a road (RAMP)"
 events = ["RampApply"]
 settings = ["grade road"]
@@ -111,9 +111,9 @@ tests = ["mod/tests/ramp_test.cpp", "mod/tests/stretches_test.cpp", "mod/tests/m
 [[case]]
 id = "road.profile"
 title = "Edit a crest in Profile"
-example = "On a surveyed site open Profile for a road with a crest. Lower the middle marker and inspect both neighbouring grades."
-expect = "The two grades and proposed line update. Original and current ground stay fixed. Undo restores the crest."
-ui = "Capture the marker and both grades with the blue design, brown original and grey current lines identifiable. In zh-CN compare 纵断面 in View and Edit with a locked point. Check the selected elevation, chainage, units and edited stretch label against en."
+example = "On a surveyed site open Profile for a road with a crest. Lower the middle marker and inspect both neighbouring grades. Turn on Bank diagram, then drag along each chart. Repeat on a loop."
+expect = "The two grades and proposed line update. Original and current ground stay fixed. Undo restores the crest. The bank diagram sits below the profile with its curves at the same stations, and one dashed line crosses both. Dragging it changes nothing. Closing Profile returns the diagram to the map."
+ui = "Capture the adjacent Profile and Bank diagram buttons, then both charts open with the station line across them. Show the marker and both grades with the blue design, brown original and grey current lines. In zh-CN compare 纵断面 in View and Edit with a locked point. Check the selected elevation, chainage, units and edited stretch label against en."
 guide = "Road profile"
 events = ["SetHeight"]
 settings = []
@@ -157,7 +157,7 @@ id = "road.width"
 title = "Taper the entrance to a yard"
 example = "Give a three-leg road an 8 m whole width, then set its last leg to 5 m. Replace Varies with 6 m and undo."
 expect = "Only the entrance narrows at first. After undo the other legs and new legs retain 8 m while the entrance returns to 5 m."
-ui = "Show the taper and both Width to fields at the transition, including Varies and New legs."
+ui = "Show the taper and both Width to fields at the transition, including Varies and New legs. In feet, widen 20 ft ten times to 30 ft and reverse on one leg. Check after reload."
 guide = "Pads and roads with Game stakes"
 events = ["SegmentWidth", "WholeRoadWidth"]
 settings = []
@@ -173,6 +173,17 @@ guide = "Pads and roads with Game stakes"
 events = ["SegmentSides"]
 settings = []
 tests = ["mod/tests/road_sides_test.cpp", "mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "road.taper"
+title = "Taper a road between two widths"
+example = "On a straight S&D road with three 40 m legs, set the first to 20 ft and the other two to 30 ft. Open the second leg in Properties and set TAPER to 40 ft. Check the edges at the shared point, 20 ft in and 40 ft in. Try 1000 ft, a negative length on the first leg, 0, uneven LEFT and RIGHT widths, a bend and a closed loop. Reverse the road by joining another to it. Save, reload, Undo and Redo. Bake a copy and track along the edge."
+expect = "The first leg stays 20 ft wide to the point. The road is 25 ft wide 20 ft in and 30 ft wide from 40 ft on. A longer value ends where the leg ends or the next width change begins. A negative length runs back from the leg's end. 0 restores the 2 m ease. Each side runs to its own width. On a bend the taper starts at the middle of the arc. The map, world edges, cut and fill, tracking coverage, edge snapping and the bake agree. Game stakes show no TAPER field and keep the 2 m ease."
+ui = "Show the TAPER field under LEFT and RIGHT with both edges of the changed leg on the map."
+guide = "Pads and roads with Game stakes"
+events = ["SegmentTaper"]
+settings = []
+tests = ["mod/tests/width_taper_test.cpp", "mod/tests/mapview_test.cpp", "mod/tests/playtest_integration.cpp"]
 
 [[case]]
 id = "road.shelf"
@@ -222,7 +233,7 @@ tests = ["mod/tests/road_crown_test.cpp", "mod/tests/mapview_test.cpp"]
 id = "road.lowboy"
 title = "Read a swept path from a scanned vehicle (prototype)"
 example = "In Layers > Vehicles, rescan and pick a tractor and matching trailer from the dropdowns. Expand Not available. On a narrow window in View, left-drag across open ground, then approach a 20 m radius bend on a road narrower than the turn needs. Pin, flip the route, rotate and realign. Pick a vehicle with no hitch, sit in one and choose Use current. Restart without the trailer mod and rescan. Hide the drawing with right-click. In multiplayer give both players one shared mod and each a different mod of their own, then compare both lists. Remove one mod on one PC, restart, rejoin and rescan."
-expect = "Layers closes to reveal the selector. Only matching trailers are offered. Losing a hitch or a mod drops that choice with a note. Vehicles without usable sizes give a reason. Each player sees stock, the shared mod and only their own other mod. The removed mod leaves that player's list and the other list is unchanged. Machines from any mod keep their map markers. The free rig faces the drag direction. Within 6 m of a road it follows the route. The trailer cuts inside the bend, the band turns red past the road edge and the labels agree. The road and undo history never change. The vehicle picked here is the design vehicle for the footprint and bend warnings too."
+expect = "Layers closes to reveal the selector. Only matching trailers are offered. Losing a hitch or a mod drops that choice with a note. Vehicles without usable sizes give a reason. Each player sees stock, the shared mod and only their own other mod. The removed mod leaves that player's list and the other list is unchanged. Machines from any mod keep their map markers. The free rig faces the drag direction. Within 6 m of a road it follows the route. The trailer cuts inside the bend, the band turns red past the road edge and the labels agree. Right-click on the map exits the swept path in View and in Edit, even while pinned. It leaves selection and undo history alone. The vehicle picked here is the design vehicle for the footprint and bend warnings too."
 ui = "Show both selectors with the trailer list open and an unavailable entry expanded below. Capture the pinned combination with its band, tyre tracks, hitch angle and clearance, then the same location after flipping."
 guide = "Design vehicle and grades"
 events = ["ScanVehicles"]
@@ -419,7 +430,7 @@ tests = ["mod/tests/bank_test.cpp", "mod/tests/mapview_test.cpp"]
 [[case]]
 id = "bank.bake"
 title = "Bake a banked road to game stakes"
-example = "On a disposable solo Game stakes site with curves enabled, select a three-stick banked bend in Edit. Choose Pads > Bake roadway to game pad. Check the preview, confirm into an empty unlocked colour and undo. Repeat with Ctrl+Num6 and with Bake road on the second wheel page, in Game stakes and S&D points. Open How baking works in Pads. Repeat the preview with no spare colour. Compare a 6 m Game stakes road with a 4 m grading half-width."
+example = "On a disposable solo Game stakes site with curves enabled, select a three-stick banked bend in Edit. Choose Bake > Bake roadway to game pad. Check the preview, confirm into an empty unlocked colour and undo. Repeat with Ctrl+Num6 and with Bake road on the second wheel page, in Game stakes and S&D points. Open How baking works in Bake. Repeat the preview with no spare colour. Compare a 6 m Game stakes road with a 4 m grading half-width."
 expect = "Every entry opens the same map preview in Edit and plants nothing until Confirm bake. Pressing the shortcut again never confirms. The help lists four steps and the original road stays unchanged. Paired edge heights follow local width and bank. One undo clears the baked pad. With no spare colour the bake refuses without planting."
 ui = "Show the new pad colour, reported count and edge pairs at the bend. Capture the refusal separately. Show 8 m measured and 6 m drawn with the preview and confirmation controls."
 guide = "Bake a Game stakes road"
@@ -461,15 +472,59 @@ settings = ["blades follow curves"]
 tests = ["mod/tests/reviewed_tracking_integration.cpp","mod/tests/fpselect_test.cpp"]
 
 [[case]]
+id = "points.rehearsal"
+title = "Rehearse road edits and optional Red bake alone"
+example = "Choose Flower Hill > New in solo play. Wait for a named disposable save. With no stakes or points, stow Grade Sticks, enable Road curves, then open S&D points > Edit and press Ctrl+Shift+F9. Click Solo Rehearsal. On separate fresh saves try Bake, stop mid-countdown and check a locked Red colour."
+expect = "Without a partner, one 24 m road gets a midpoint, rises 2 cm there and returns to grade. No stakes by default. Opting in plants only Red and checks the native pad. A private solo log records the outcome without claiming a peer match. Existing stakes or points, a locked bake destination and session changes block further writes. Esc stops future actions and leaves completed edits."
+ui = "Show SOLO / RED, the unchecked bake option, Solo Rehearsal, countdown, Stop test and completion beside the Red pad. Keep raw logs private."
+guide = "Solo rehearsal"
+events = ["PlantMany","Add","SetHeight","SwitchSource","PreviewGameBake"]
+settings = []
+tests = ["mod/tests/crew_points_integration.h","mod/tests/playtest_integration.cpp"]
+
+[[case]]
+id = "points.paired"
+title = "Run a paired road edit and optional live bake"
+example = "Choose Flower Hill > Host New and join on a second PC. Use a fresh named save with empty S&D projects and no Game stakes. In S&D points > Edit press Ctrl+Shift+F9. Try arming with sharing off. Tick Share my project this session on both PCs. Try different bake choices, then agree and arm. On fresh sites repeat without baking, with Blue locked and with a disconnect."
+expect = "Arming never enables sharing. With sharing off the paired run cannot start. Different choices never start edits. Both logs pair each road creation, midpoint insert, 2 cm lift and restore. Only dual consent permits a Red host pad and Blue guest requests. Compare both copies. Stop on conflicts or disconnect and inspect partial work. Existing points or stakes prevent a fresh start."
+ui = "Capture each role, the default unchecked box, countdown and results beside each finished pad. Keep paired logs private."
+guide = "Paired multiplayer test"
+events = ["PlantMany","Add","SetHeight","SwitchSource","PreviewGameBake"]
+settings = []
+tests = ["mod/tests/crew_points_test.cpp","mod/tests/crew_points_integration.h","mod/tests/playtest_integration.cpp"]
+
+[[case]]
+id = "points.privacy"
+title = "Choose when to share your project"
+example = "Join with distinct disposable projects. Try Game stakes and S&D points with Auto sync on and off. Open Ctrl+M > S&D points then Ctrl+Shift+F9. Tick Share my project this session on one PC. Edit a road, switch to Game stakes and untick while the other player tracks it. Try a late join, reconnect and a new save."
+expect = "Both start private. Only the opted-in project and its changes appear on other connected beta PCs, even after switching views. Withdrawal removes the live copy and releases tracking. Both local files remain intact. Rejoining or changing save starts private. Driver labels and Bake stay independent."
+ui = "Capture both maps before, during and after sharing. Show each checkbox and the F8 sharing state without names or paths."
+guide = "Share S&D points"
+events = []
+settings = []
+tests = ["mod/tests/crew_points_integration.h","mod/tests/crew_points_test.cpp","mod/tests/sync_log_test.cpp"]
+
+[[case]]
+id = "points.drivers"
+title = "Identify drivers on the map without operating a machine"
+example = "On a disposable site with two parked dozers, open Ctrl+M then Ctrl+Shift+F9. Leave the road test and Bake alone. Enable driver labels on one PC, then both. Sit in different dozers, get out, swap drivers, then disable one checkbox. Try a quick rejoin and a replacement player. Compare Plugin or Complete with Standalone."
+expect = "Labels start off. Both PCs must opt in. The local marker stays red. Each peer sees P0 for the host or the guest number beside the correct machine. Group markers show only a count. Leaving the seat, a conflicting simulator, a lost link or an expired report clears the driver. Standalone has an unknown simulator. A fresh session starts off. The checkbox never arms the test, edits a project, moves a machine or requests stakes."
+ui = "Capture each local seat and SIM reading, the empty-seat interval and the new driver on both maps. Compare private F8 readouts. Check the panel in English, French and zh-CN. Exclude names and paths."
+guide = "Driver labels"
+events = []
+settings = []
+tests = ["mod/tests/crew_points_test.cpp","mod/tests/live_vehicles_test.cpp","mod/tests/crew_points_integration.h","mod/tests/mapview_test.cpp"]
+
+[[case]]
 id = "points.coop"
-title = "Track your own project as host and guest"
-example = "On a disposable save, host and guest each draw a different road and pad in S&D points. Select each in turn, turn Hold Grade off and press Ctrl+T in a stock dozer. Switch to Game stakes, rejoin and reopen S&D points. Repeat as guest with a plain host and Auto sync off, then join another host on the same map."
-expect = "Each driver tracks only their own design. The other layout never appears. No project bake is available and no wooden stakes change. Leaving the seat or session releases tracking. Guest points reopen for the same host and map only. The host save and solo projects are intact."
-ui = "Compare both maps and TARGET on each road and pad. Capture the guest layout after rejoining. Hide names and paths."
-guide = "Your project in multiplayer"
+title = "Share and track S&D points between S&D players"
+example = "Use the same build on two PCs that join a third player hosting without S&D. Each S&D player opens S&D points and draws a banked road and flat pad. Check privacy first. Both opt in again after any rejoin. Track each locally with Hold Grade off, then swap targets. Select and track the other player's road from a stock dozer, then have its owner edit another road, then this one. As a guest with host permission, lock Red and preview your own R01 from Bake, the road wheel and Ctrl+Num6. Confirm to permitted Blue. Try switching sources while waiting. Separately preview a shared road, disconnect its owner and reuse their number. Rejoin and repeat with an S&D host. Reconnect in the same slot before Confirm. In a separate run have the host occupy Blue during preview. Interrupt a host bake of a shared road spanning two colours by disconnecting its owner."
+expect = "Each S&D player sees the other's road with the owner's player number and the same widths and banks. Pads match too. Each PC controls only its own seat. Shared targets are read-only. An edit to the tracked surface stops tracking. Edits elsewhere do not. Only a confirmed bake requests stakes. Compare Blue on both PCs and after host reload. A pending batch keeps Game stakes open. A lost owner clears the shared target and preview. A replacement cannot inherit either. A reconnect invalidates the preview. Occupied Blue must stay untouched. A lost source or host change stops remaining requests. Check partial stakes before retrying. Rejoining the same host reopens the guest's own points. Only the agreed bake changes Game stakes. Guests’ points never replace the host’s project or a guest’s solo work. Players without S&D notice nothing until the bake."
+ui = "Capture paired F8s with the shared roads visible, the slip tracking a shared road, the refusal to edit it and the finished bake. Show any partial stakes after a disconnect. Include the S&D points sharing line from both logs. Hide identities."
+guide = "Share S&D points"
 events = ["SwitchSource","ToggleFollowCurves"]
 settings = ["blades follow curves"]
-tests = ["mod/tests/local_points_integration.h","mod/tests/reviewed_tracking_integration.cpp","mod/tests/migration_integration.cpp"]
+tests = ["mod/tests/crew_points_test.cpp","mod/tests/crew_points_integration.h","mod/tests/sync_steam_test.cpp","mod/tests/playtest_integration.cpp","mod/tests/mapview_test.cpp"]
 
 [[case]]
 id = "design.auto"
@@ -518,7 +573,7 @@ tests = ["mod/tests/playtest_integration.cpp"]
 [[case]]
 id = "bake.guest"
 title = "Try one guest bake with an unmodded host"
-example = "On an authorized disposable copy, agree on an empty colour. Only the guest runs S&D. Use a build with guest requests enabled and Road curves on. Check that no guest bake switch appears in Settings. Select a short open three-stick Game stakes road in View. In Pads choose Bake roadway to game pad. Cancel once, then preview again and confirm with host consent."
+example = "On an authorized disposable copy, agree on an empty colour. Only the guest runs S&D. Use a build with guest requests enabled and Road curves on. Check that no guest bake switch appears in Settings. Select a short open three-stick Game stakes road in View. In Bake choose Bake roadway to game pad. Cancel once, then preview again and confirm with host consent."
 expect = "For a short road or section check the guest preview. Try Auto subdivide and verify each permitted empty destination with the host. A build with guest requests disabled must block the bake even with an old On setting. Cancel sends nothing. Stop on refusal, conflict, timeout or partial placement. After an untouched minute compare the previewed pad mode, count and marks on both PCs with F8. If they agree, raise and restore one stake in the game, compare F8 again, check Hold Grade and repeat F8 after rejoin. A local observation alone cannot verify the other PC."
 ui = "Capture the guest build without a Settings switch, disabled Pads action in a build with guest requests off, preview with colour, count and consent, progress and final result. Compare the same colour on the host before any height change. Keep F8 data private and omit player details."
 guide = "Guest experience"
@@ -529,7 +584,7 @@ tests = ["mod/tests/mapview_test.cpp", "mod/tests/playtest_integration.cpp", "de
 [[case]]
 id = "bank.strip"
 title = "Keep a baked road in the project"
-example = "In S&D points, select a banked road with curves enabled. In Edit choose Pads > Create S&D pad. Find the new strip in Elements and try to edit one point."
+example = "In S&D points, select a banked road with curves enabled. In Edit choose Bake > Create S&D surface strip. Find the new strip in Elements and try to edit one point."
 expect = "The strip is a separate read-only pad. Its source road remains editable and no game stakes are planted."
 ui = "Capture the strip and source road codes with the read-only state visible."
 guide = "Plant a project pad as game stakes"

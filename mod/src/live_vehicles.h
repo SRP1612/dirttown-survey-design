@@ -3,10 +3,11 @@
 #pragma once
 #include "dt_game.h"
 #include "vehicle_markers.h"
+#include "driver_seats.h"
 #include <limits>
 
 namespace vehicle_markers {
-// Same public-build position method as standalone/site.h MachPos. Never call
+// Same build-specific position method as standalone/site.h MachPos. Never call
 // it on a walker (its machine origin need not be where the player stands).
 inline bool Position(uintptr_t machine, Point& out) {
     if (!machine || (dtg::g_b != &dtg::kPublic && dtg::g_b != &dtg::kStaging)) return false;
@@ -28,13 +29,46 @@ inline bool Facing(uintptr_t machine, Snapshot& frame) {
     return dtg::MachineForward(machine,f) && frame.Direction(f[0],f[2]);
 }
 
+struct LocalSeat {
+    driver_seats::Machine machine;
+    int simulator = -1;
+    bool walking = false;
+    char name[224]{};
+};
+// Controlled also returns a walker on foot. Check the local slot, seat mode
+// and machine table independently. A simulator alone never identifies a driver.
+inline LocalSeat ReadSeat(uintptr_t site, const MLApi* api, int player) {
+    const auto& b=dtg::kStaging;
+    int local=-1, index=-1, mode=0;
+    uint64_t first=0;
+    if (!site || dtg::g_b!=&b || !api || !api->Controlled || player<0 || player>=driver_seats::slots ||
+        !dtg::Rd(site+b.player,&local) || local!=player || !dtg::Rd(site+b.seat,&index) || index<0 ||
+        !dtg::Rd(site+b.seat+4,&mode) || mode!=2 || !dtg::Rd(site+b.walkers,&first) || first>=4096) return {};
+    const auto walker=dtg::MachineAt(site,first+local), current=dtg::MachineAt(site,index);
+    if (!walker || !current || current!=api->Controlled(site)) return {};
+    LocalSeat seat;
+    if (walker==current) { seat.walking=true; return seat; }
+    uintptr_t wt=0,mt=0;
+    if (!dtg::Rd(walker,&wt) || !wt || !dtg::Rd(current,&mt) || !mt || wt==mt ||
+        !api->MachineName || api->MachineName(current,seat.name,sizeof seat.name)<=0) return {};
+    Machine type;
+    Identify(seat.name,type);
+    if (type.kind==Kind::Unknown || type.kind==Kind::Tool) return {};
+    seat.machine=driver_seats::Identify(index,seat.name);
+    if (!seat.machine.Valid()) return {};
+    if (api->version>=5 && api->Simulator) seat.simulator=api->Simulator(site,current);
+    return seat;
+}
+
 struct MapFleet {
     Snapshot frame;
     uintptr_t site = 0, list = 0, control = 0; // compare identities only
     uint64_t count = 0, sampled = 0;
+    driver_seats::Roster drivers;
 
-    const Snapshot* Read(uintptr_t s, const MLApi* api, Point player, uint64_t now) {
-        const auto& b = dtg::g_b == &dtg::kStaging ? dtg::kStaging : dtg::kPublic;
+    const Snapshot* Read(uintptr_t s, const MLApi* api, Point player, uint64_t now,
+                         const driver_seats::Roster& reports = {}) {
+        const auto& b = dtg::kStaging;
         uint64_t n = 0, first = 0;
         int local = -1, seat = -1, mode = 0;
         uintptr_t data = 0, walker = 0, walkerTable = 0, current = 0;
@@ -56,9 +90,11 @@ struct MapFleet {
         frame.directed = frame.seated && Facing(current,frame);
 
         // Refresh the surrounding fleet at 8 Hz, the controlled seat each frame.
-        if (site != s || list != data || count != n || control != current || now - sampled >= 125) {
+        if (site != s || list != data || count != n || control != current || drivers!=reports || now - sampled >= 125) {
+            drivers=reports;
             site = s; list = data; count = n; control = current; sampled = now;
             frame.others.clear();
+            const bool labels=std::any_of(drivers.seats.begin(),drivers.seats.end(),[](auto m){ return m.Valid(); });
             for (uint64_t i = 0; i < n; ++i) {
                 const auto m = dtg::MachineAt(s,i);
                 uintptr_t table = 0;
@@ -68,6 +104,13 @@ struct MapFleet {
                 char id[224]{};
                 if (api->MachineName && api->MachineName(m,id,sizeof id) > 0) Identify(id,found);
                 if (found.kind == Kind::Tool || !Position(m,pos)) continue;
+                if (labels && found.kind!=Kind::Unknown) {
+                    const int driver=drivers.Driver(driver_seats::Identify(uint32_t(i),id));
+                    if (driver>=0 && driver!=local) {
+                        const int sim=api->version>=5 && api->Simulator ? api->Simulator(s,m) : -1;
+                        if (sim==-1 || sim==driver) found.driver=driver;
+                    }
+                }
                 found.x = pos.x; found.z = pos.z;
                 frame.others.push_back(found);
             }

@@ -1,11 +1,26 @@
-# Survey and Design handoff · 28 December 2026
+# Survey and Design handoff · 30 December 2026
+
+## 1.5.0.0 and the next owner beta
+
+Use the frozen 1.5.0.0 main release plus shared S&D points for the next numbered beta. Bring main into the points branch first. Keep sharing out of the public build. Repeat the host and guest privacy check with sharing off before testing opt-in, reconnect and separate ownership.
+
+The owner tested most of the tutorial checklist and deferred the rest. Carry forward incomplete [release checks](TESTING.md#release-1500-check) and captures. Start with the two [deferred findings](releases/1.5.0.0.toml). Check both grading grids at the section join before Undo and compare the warm map preview against 1.4.0.1. The [sign-off](signoff/1.5.0.0.md) separates recorded results from deferred checks. Use a fresh beta number and owner test before sharing.
+
+
+## 1.4.0.1 tracking hotfix
+
+[GitHub release](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.4.0.1) and [player guide](https://srp1612.github.io/dirttown-survey-design/GUIDE.html) published for Steam public 27535554. The annotated tag and site point to `edde000`. The full gate and pre-push check passed. All five GitHub downloads matched the [reviewed SHA-256 values](signoff/1.4.0.1.md). Verified the live page, guide and English PDF. The [Nexus hotfix](https://www.nexusmods.com/dirttown/mods/397?tab=files) is live for all three builds. All ten files cleared Nexus scans. See the [edition list, staging hashes and verification](releases/1.4.0.1-staging.md). Staging4 Standalone remains at 1.4.0.0. The published website still lists the previous Nexus version.
+
+**Support going forward.** Maintain public and [only the newest Steam staging build](RELEASING.md#game-branches). As of 28 December that is staging5 (27700264). Staging4 is retired. Keep its published downloads available and skip further fixes, rebuilds and tests.
+
+Host and guest can track Game stakes and their own privately saved S&D roads and pads. Shared S&D designs and guest baking of those designs remain a separate beta experiment. Keep the [six live checks](TESTING.md#release-1401-check) open. The owner waived them for this release only. Test a tilted D575A on a disposable pad and check release before travel. Use two PCs for seat control, save isolation and rejoining.
 
 ## Current owner betas
 
 | Game branch | Beta | Source | State |
 | --- | --- | --- | --- |
 | public 27535554 | `B033.42-b5b957c6-27bb536168b1` | `main` | Replaced by 1.4.0.0 Complete |
-| staging4 27634278 | `B033.34-b9dc62be-4393f07df9d8` | `staging` | Private preview |
+| staging4 27634278 | `B033.34-b9dc62be-4393f07df9d8` | `staging` | Retired |
 | staging5 27700264 | `B033.35-f2190eb1-e015169daba5` | `staging5` | Private preview |
 
 B033.34 and B033.35 supersede the limited B033.32 and B033.33 previews. The staging ports include machine switching, tracking, calibration, zero-stake driving, Hold Grade sharing, group ownership and terrain depth. Keep each package with its exact game build. Complete includes Dirt Town Mod Loader 4.1.7. Use the same loader version for the separate plugin. Standalone supplies its own runtime.
@@ -210,7 +225,7 @@ Posted on the S&D Discord without mentions. [Downloads and links](https://discor
 
 **B022 vehicle prototype only. Superseded by B024.** `B022-ba238125-e2204bb691f0` on `beta/vehicle-symbols` includes the 1.2.0.0 candidate at `3e5078f` and `prototype/tractor-lowboy` at `6a8751b`. B021 is superseded by the key reference correction. The vehicle code is unchanged between these betas. All 399 archived inputs match. The three packages verified, including 73 native tests and the swept path suite. Use the numbered archive for any requested installation. In Layers > Vehicles choose a rig, then verify pinning, Flip route, rescan and clearance against a driven bend. Some controls are English only. No live result or sharing approval.
 
-**1.2.0.0 Complete installed for release testing.** The owner deferred [ten gameplay checks](TESTING.md#release-1200-check) and the [Chinese detail view unit wrap](releases/1.2.0.0.toml) for this release. Follow up under DT-0005 through DT-0014 and DT-0003. Keep B022 separate. Multiplayer remains experimental. Ask hosts and guests to report what each sees after reconnecting, including MATCH, revision and Original HOST. See the [report](../docs/GUIDE.md#earthwork-report) and [Add to](../docs/GUIDE.md#independent-sd-elements-solo-only) instructions.
+**1.2.0.0 Complete installed for release testing.** The owner deferred [ten gameplay checks](TESTING.md#release-1200-check) and the [Chinese detail view unit wrap](releases/1.2.0.0.toml) for this release. Follow up under DT-0005 through DT-0014 and DT-0003. Keep B022 separate. Multiplayer remains experimental. Ask hosts and guests to report what each sees after reconnecting, including MATCH, revision and Original HOST. See the [report](../docs/GUIDE.md#earthwork-report) and [Add to](../docs/GUIDE.md#independent-sd-elements) instructions.
 
 B019 and later include [Ground change beyond tolerance](TESTING.md#private-beta-b019) and the latest Simplified Chinese preview through `0cbf278`. The comparison uses fixed locations even with design layers off. The [guide example](../docs/GUIDE.md#check-what-is-left-after-a-pass) shows unchanged ground. Capture a positive count before refresh, the new baseline afterward and an unavailable sample separately. Follow the [download scan and detection procedure](RELEASING.md#download-scan) for each new candidate.
 

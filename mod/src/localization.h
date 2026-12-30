@@ -12,6 +12,7 @@ inline int language = 0;
 struct Label {
     const char* text;
     ImFont* font;
+    bool always = false;   // a button's override is live text, such as an amount: English draws it too, not the id
 };
 
 inline bool Supports(ImFont* font, const char* text) {

@@ -40,6 +40,7 @@ real renderer in the game.
 | `map-clustered` | Close sticks, tight bends and parked machines competing for label space |
 | `map-wide` | The furthest zoom the map allows |
 | `map-contours` | Existing, proposed and cut / fill contours with banded tint, seated vehicle |
+| `map-satellite` | Gravel, asphalt, sand and grass under contours and a design |
 | `map-zh` | `map` in Simplified Chinese |
 | `minimap` | Every zoom in metres or feet, no heading, a hidden colour, lines off, no position |
 

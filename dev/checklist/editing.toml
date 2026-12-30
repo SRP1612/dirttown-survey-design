@@ -3,7 +3,7 @@ id = "source.switch"
 title = "Switch between layouts"
 example = "On a solo save with distinct layouts, stow Grade Sticks, finish any drafts and switch from Game stakes to S&D points. Reload, then switch back."
 expect = "The save remembers the source. Selection and quantities clear on switch. Neither layout receives a copy of the other."
-ui = "Compare the highlighted source on the map and survey slip before and after switching in en and zh-CN. Check the draft countdown and the unavailable S&D choice in multiplayer."
+ui = "Compare the highlighted source on the map and survey slip before and after switching in en and zh-CN. Check the unavailable S&D choice in multiplayer."
 guide = "Choose a design source"
 events = ["SwitchSource"]
 settings = ["independent design"]
@@ -56,8 +56,8 @@ tests = ["mod/tests/save_io_test.cpp", "mod/tests/colour_locks_test.cpp"]
 [[case]]
 id = "edit.navigate"
 title = "Find and clear a stake"
-example = "On foot beside a known stake in a two-colour layout, select nearest, cycle next and previous across the end of a colour, advance a colour and clear selection. Repeat the clear with an S&D point. Try both sources in en and zh-CN."
-expect = "Cycling wraps within the colour. Next colour picks its first stake. Clearing removes the target and leaves the player position visible. The slip names the cleared source in the selected language. Clearing again with nothing selected shows no new notice."
+example = "On foot beside a known stake in a two-colour layout, select nearest, cycle next and previous across the end of a colour, advance a colour and clear selection. Where two elements share a point, press select nearest repeatedly. Repeat the clear with an S&D point. Try both sources in en and zh-CN."
+expect = "Cycling wraps within the colour. Repeated nearest presses step through every point at the shared place, then wrap. Next colour picks its first stake. Clearing removes the target and leaves the player position visible. The slip names the cleared source in the selected language. Clearing again with nothing selected shows no new notice."
 ui = "Compare map rings and slip point numbers, then capture the empty STAKE readout and both brief slip notices in each language."
 guide = "Default shortcuts"
 events = ["SelectNearest", "SelectNext", "SelectPrev", "SelectNextColour"]
@@ -122,12 +122,12 @@ tests = ["mod/tests/playtest_integration.cpp"]
 [[case]]
 id = "edit.view"
 title = "Inspect a road without editing it"
-example = "Select a road point in View. Right-click between two points and try Edit segment, View profile here and Break link here. Open all four Properties tabs, then try a height change in Properties, dragging a Profile marker, the raise shortcut and Undo. Repeat for Game stakes and S&D points."
-expect = "Selection and navigation work. The road, heights and history stay unchanged. In Edit, break the link and undo it. Return to View and verify Redo is disabled."
-ui = "Capture View highlighted with the disabled road menu and selected point visible. At 1280 x 800 in en and zh-CN, check that the road menu fits, the four tabs stay readable and pointing at each tab marks its point, segment or whole road. Compare the same menu in Edit. Choose Select entire road there and show every point selected. In the Road tab show the stage note with and without a crown. Set the road to Rough and show its ROUGH tag on the map and in World, in both languages, then Finished with no tag."
+example = "Select a road point in View. Right-click between two points and try Edit segment, View profile here and Break link here. Right-click a road point and a pad point and try Open Properties, then Edit entire road and View profile here on the road. Open all four Properties tabs, then try a height change in Properties, dragging a Profile marker, the raise shortcut and Undo. Repeat for Game stakes and S&D points."
+expect = "Selection and navigation work. The road, heights and history stay unchanged. In Edit, break the link and undo it. Return to View and verify Redo is disabled. An assigned Toggle View / Edit key switches both ways and does nothing while a drawing has points."
+ui = "Capture the View and Edit buttons with the current mode highlighted. At 1280 x 800 in en and zh-CN, check that the road menu fits, the four tabs stay readable and pointing at each tab marks its point, segment or whole road. In Edit, choose Select entire road from a road point and then from a segment. Show every point selected each time. In the Road tab show the stage note with and without a crown. Set the road to Rough and show its ROUGH tag on the map and in World, in both languages, then Finished with no tag."
 guide = "The toolbar"
 events = ["Select", "PathBreak", "Heights", "SetHeight", "Undo", "Redo"]
-settings = ["raise stake", "undo edit", "redo edit"]
+settings = ["raise stake", "undo edit", "redo edit", "map edit"]
 tests = ["mod/tests/mapview_test.cpp", "mod/tests/playtest_integration.cpp"]
 
 [[case]]
@@ -342,7 +342,7 @@ tests = ["mod/tests/mapview_test.cpp", "mod/tests/playtest_integration.cpp", "mo
 [[case]]
 id = "bake.whole"
 title = "Preview and plant a whole element"
-example = "On a solo copy with a spare unlocked colour, right-click a notched pad in Elements and choose Bake entire pad to game stakes in View. Double-click Switch to Edit, check nothing was planted, then cancel. In Edit compare Pads > Bake design pad to game pad, confirm and undo in Game stakes."
+example = "On a solo copy with a spare unlocked colour, right-click a notched pad in Elements and choose Bake design pad to game pad in View. Double-click Switch to Edit, check nothing was planted, then cancel. In Edit compare Bake > Bake design pad to game pad, confirm and undo in Game stakes."
 expect = "Both previews warn that the game fills the notch. View offers Switch to Edit in place of Confirm bake. Switching keeps the preview and plants nothing until Confirm bake is clicked separately. Cancel keeps S&D points active. Confirmation plants the previewed pad. One Undo removes it and the source notch survives."
 ui = "Capture the source outline, warning and destination with Switch to Edit in View, then Confirm bake in Edit. Compare the game grid across the notch and the restored source."
 guide = "Plant a project pad as game stakes"
@@ -353,7 +353,7 @@ tests = ["mod/tests/mapview_test.cpp","mod/tests/playtest_integration.cpp","mod/
 [[case]]
 id = "bake.selected"
 title = "Bake selected points only"
-example = "Select four corners of a rectangular S&D pad with a raised centre. Preview Pads > Copy selected points to game stakes and cancel. Include the centre, preview again and cancel. Repeat without one corner."
+example = "Select four corners of a rectangular S&D pad with a raised centre. Preview Bake > Copy selected points to game stakes and cancel. Include the centre, preview again and cancel. Repeat without one corner."
 expect = "The first preview lists four pad stakes, the second five. Cancelling preserves the source and native layout. A missing corner blocks the copy even with the centre selected."
 ui = "Record the map from opening the preview through cancellation to check responsiveness. Capture the numbered points, pad mode and count, then the refusal."
 guide = "Bake selected points"
@@ -375,18 +375,18 @@ tests = ["mod/tests/owners_test.cpp","mod/tests/playtest_integration.cpp"]
 [[case]]
 id = "bake.section"
 title = "Preview a fitted roadway section"
-example = "On an open banked S&D road pick a bend, then Ctrl+click an earlier point with intervening points. Choose Pads > Bake roadway section. Cancel, then try a tight return where the edges fold. Check a closed loop and a fork in Elements and Pads. On an open road try a steep grade change and a dense banked bend. Preview a road whose bank rolls in over about 5 m to 10 degrees, then raise that bank to 20 degrees."
-expect = "Coverage follows both edges in road order, includes intervening points and ends halfway around the selected bend. Cancel leaves game stakes untouched. A fold highlights the bad edge in red without planting. Loop and junction actions explain why they are disabled. If no accurate fit clears the game gap, Show on map locates the red pair. The 10 degree road fits with stakes at least 0.5 m apart and the project bank unchanged. At 20 degrees the refusal names the leg and the point whose Bank to lower. A capacity failure shows the fitted count. Preview any suggested section to check the count."
-ui = "Capture Pads, the shaded section with colour and count, the disabled command, the red pair with measured spacing and the suggested section preview."
+example = "On an open banked S&D road pick a bend, then Ctrl+click an earlier point with intervening points. Choose Bake > Bake roadway section. Cancel, then try a tight return where the edges fold. Check a closed loop and a fork in Elements and Bake. On an open road try a steep grade change and a dense banked bend. Preview a road whose bank rolls in over about 5 m to 10 degrees, then raise that bank to 20 degrees. Bake points 1 through 5, then preview 5 through 6 with a different colour near point 6. Compare both overlap options when offered. Bake 1 through 4 and then 4 through 7 in both orders. Repeat beside an older pad with rows 0.8 m apart at the join. Cancel, preview again, confirm and undo. Block both ends and repeat. Bake a tight S&D bend, change its grade and bake the same stretch again. Repeat with the first colour locked."
+expect = "Coverage follows both edges in road order, includes intervening points and ends halfway around the selected bend. Cancel leaves game stakes untouched. A fold highlights the bad edge in red without planting. Loop and junction actions explain why they are disabled. If no accurate fit clears the game gap, Show on map locates the red pair. The 10 degree road fits with stakes at least 0.5 m apart and the project bank unchanged. At 20 degrees the refusal names the leg and the point whose Bank to lower. A capacity failure shows the fitted count. Preview any suggested section to check the count. The circled row clears existing stakes by at least 0.5 m without moving design points. If there is no room for overlap at a shared point, check the inward distance and inspect the gap between grids. Undo removes only the new pad. Show on map marks each conflict separately. A suggestion needs room for both sections. A repeat bake fits beside the first or names the colour it replaces and the stake count. Cancel keeps both. Confirm removes only that bake and one Undo restores it. A locked bake is never replaced, and in multiplayer none is."
+ui = "Capture Bake, the shaded section with colour and count, the disabled command, the red pair with measured spacing and the suggested section preview. Show the adjusted end stakes, extension or inward distance, overlap control and multiple red pairs."
 guide = "Plant a project pad as game stakes"
 events = ["PreviewGameBake"]
 settings = []
-tests = ["mod/tests/road_strip_test.cpp", "mod/tests/stake_convert_test.cpp", "mod/tests/mapview_test.cpp"]
+tests = ["mod/tests/road_strip_test.cpp", "mod/tests/stake_convert_test.cpp", "mod/tests/mapview_test.cpp", "mod/tests/playtest_integration.cpp"]
 
 [[case]]
 id = "bake.divide"
 title = "Bake a long road across colours"
-example = "Use an open road with enough bends or grade changes to need over 256 stakes. Leave two empty colours. Select one point and choose Pads > Auto subdivide road. Cancel, lock the second colour and retry. Unlock it, select the two end points in reverse order and use Auto subdivide section. Confirm and check both game grids at the join. Undo. Repeat from S&D points."
+example = "Use an open road with enough bends or grade changes to need over 256 stakes. Leave two empty colours. Select one point and choose Bake > Auto subdivide road. Cancel, lock the second colour and retry. Unlock it, select the two end points in reverse order and use Auto subdivide section. Confirm and check both game grids at the join. Undo. Repeat from S&D points."
 expect = "The preview lists colours and counts in road order, with no more than 256 stakes per pad. Cancel and insufficient colours leave all stakes untouched. The two grids overlap at the join without duplicate stakes, a gap or a step in grade. Hold Grade works on each colour. One Undo removes the batch and preserves the source road."
 ui = "Capture the ordered colour counts and join markers, the refusal with one spare colour and both grade grids at the same join. In zh-CN and en, compare the same view. Show the proposed colour order and confirm button, then a refusal with no free colours. Compare spacing and nearest-point advice, the selected point list and multiline planting notes. Check that a language switch leaves the reviewed plan unchanged."
 guide = "Plant a project pad as game stakes"
@@ -397,7 +397,7 @@ tests = ["mod/tests/bake_sections_test.cpp", "mod/tests/mapview_test.cpp", "mod/
 [[case]]
 id = "bake.switchback"
 title = "Bake a switchback without shortcuts"
-example = "On a disposable solo site draw an S&D road of four 120 m legs, 14 m apart, with a point at each end and the middle of every leg. Leave four colours empty. Select every point and choose Pads > Copy selected points to game stakes. Cancel, lock one colour and retry. Unlock it, preview and confirm. Undo. Then use Bake roadway to game pad with four and five empty colours. Repeat the copy with six legs, and with one gentle bend. On the four-leg road set a 2% crown. Preview the pad, lock the destinations and retry, then unlock, confirm and Undo."
+example = "On a disposable solo site draw an S&D road of four 120 m legs, 14 m apart, with a point at each end and the middle of every leg. Leave four colours empty. Select every point and choose Bake > Copy selected points to game stakes. Cancel, lock one colour and retry. Unlock it, preview and confirm. Undo. Then use Bake roadway to game pad with four and five empty colours. Repeat the copy with six legs, and with one gentle bend. On the four-leg road set a 2% crown. Preview the pad, lock the destinations and retry, then unlock, confirm and Undo."
 expect = "The copy previews four colours in road order. In the game each colour follows its own leg, with no link between legs, and the colours overlap in the middle of a leg. With three free colours the message says four are needed. The pad needs five colours and is refused with four. Six legs exceed the limit of five and give both counts. Every refusal leaves the design and stakes unchanged. The gentle bend stays on one colour. One Undo removes each batch. A crowned pad keeps both lanes and the middle row in each colour. Rejected plans plant nothing and preserve the source."
 ui = "Capture the four colour labels, their separate lines and the ordered counts, the refusal with both counts and the game's own links along every leg after planting. Compare both lanes of the pad grids across a hairpin, including the crown row and all split warnings."
 guide = "Plant a project pad as game stakes"
@@ -407,10 +407,10 @@ tests = ["mod/tests/bake_sections_test.cpp", "mod/tests/stake_convert_test.cpp",
 
 [[case]]
 id = "bake.toolbox"
-title = "Find grading and sharing controls in Pads"
-example = "Select one road, a pad and a mixed group at two UI scales. Create an S&D pad. In co-op open Pads as host and guest after a host bake."
+title = "Find grading and sharing controls in Bake"
+example = "Select one road, a pad and a mixed group at two UI scales. Create an S&D pad. In co-op open Bake as host and guest after a host bake."
 expect = "Properties has no bake button and notes wrap between words. A project strip stays local. In a build with guest requests disabled, guests see grey bake actions and can still open the snapshot and check MATCH and revision. Only the host plants."
-ui = "Capture Properties, the Pads actions and both snapshot panels with revision visible."
+ui = "Capture Properties, the Bake actions and both snapshot panels with revision visible."
 guide = "Check a banked road with a guest"
 events = ["BakeBank", "DesignSync"]
 settings = []
@@ -419,9 +419,9 @@ tests = ["mod/tests/mapview_test.cpp", "mod/tests/playtest_integration.cpp"]
 [[case]]
 id = "edit.rows"
 title = "Target an element from either list"
-example = "In S&D points Edit select a pad. Right-click a different unlocked road in Elements, choose Move entire element and drag the group by a visible offset. Undo. From the compact S&D Elements slip open Delete element... on that road and choose Keep element."
-expect = "The move selects and shifts only the road. Undo restores its points. Both menus target the chosen row. Keep element cancels without deleting anything or placing a point underneath."
-ui = "Show both codes, the move selection count, before and after positions and the confirmation with Keep element."
+example = "In S&D points Edit select a pad. Open Elements, type a search and click a road row. With the list still open, right-click a different unlocked road, choose Move entire element and drag the group by a visible offset. Undo. From the compact S&D Elements slip open Delete element... on that road and choose Keep element."
+expect = "Left-click focuses the road and keeps the Elements list and search open. The move selects and shifts only the right-clicked road. Undo restores its points. Keep element cancels without deleting anything or placing a point underneath."
+ui = "Show the list still open after a selection, both codes, the move selection count and the confirmation with Keep element."
 guide = "Independent S&D elements"
 events = ["Select","MoveMany","Undo","Clear"]
 settings = []
@@ -441,7 +441,7 @@ tests = ["mod/tests/stake_convert_test.cpp","mod/tests/mapview_test.cpp","mod/te
 [[case]]
 id = "bake.span"
 title = "Copy consecutive road points as straight links"
-example = "In S&D points select #3 then #2 on a banked open road. Preview Pads > Copy selected points to game stakes and cancel. Try #1 and #3, then two roads with identical display colours and finally a whole closed loop. Try two consecutive points 25 cm apart."
+example = "In S&D points select #3 then #2 on a banked open road. Preview Bake > Copy selected points to game stakes and cancel. Try #1 and #3, then two roads with identical display colours and finally a whole closed loop. Try two consecutive points 25 cm apart."
 expect = "Only the consecutive pair previews as a road. A gap, mixed elements and an entire loop cannot plant. A valid copy uses straight links and 2 cm height steps. Native numbering may reverse without changing the path. A spacing refusal identifies both selected point numbers and the minimum gap."
 ui = "Show the selected numbers, road mode, height and banking note, then each disabled action or refusal. Flag any text promising identical numbering."
 guide = "Bake selected points"
@@ -452,7 +452,7 @@ tests = ["mod/tests/stake_convert_test.cpp","mod/tests/mapview_test.cpp","mod/te
 [[case]]
 id = "bake.restore"
 title = "Verify a plant and Undo against existing stakes"
-example = "Use a disposable named solo save with an unrelated native stake group and an empty unlocked colour. Take F8 before planting. In S&D points Edit use a 6 m road with a banked turn and Pad max edge at 3 m. Preview the whole road from Elements, cancel and repeat via Pads > Bake roadway to game pad. Verify the spare colour, confirm, capture F8, undo once in Game stakes and capture again."
+example = "Use a disposable named solo save with an unrelated native stake group and an empty unlocked colour. Take F8 before planting. In S&D points Edit use a 6 m road with a banked turn and Pad max edge at 3 m. Preview the whole road from Elements, cancel and repeat via Bake > Bake roadway to game pad. Verify the spare colour, confirm, capture F8, undo once in Game stakes and capture again."
 expect = "Elements closes for the preview. Orange marks extra game coverage across the bend. The message reads as advice, is not red and says you can still confirm. It reports the area and how many triangles S&D keeps when trimmed. HERE distinguishes trimmed faces from ground outside the pad. Both edges and the count match the plan. The unrelated group survives. Compare native records before and after Undo with dev/compare_stakes.py. Missing sticks.toml leaves restoration unverified. Check the source road again in S&D points."
 ui = "Show the uncovered controls, orange and teal coverage, trim warning, game grid, HERE on a removed face, colour counts and post-Undo view. At 1600 × 1000 with the default right-hand map, capture the full bake and Undo notices while the toolbar stays in place. Keep dumps private."
 guide = "Plant a project pad as game stakes"

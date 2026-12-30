@@ -235,6 +235,11 @@ inline uint64_t GeometryHash(const stake::Feature& f, const bank::RoadWidths& wi
         const auto fall = (a && b) ? stake::LegFall(f.falls, a, b) : stake::Fall{};
         detail::HashU64(h, static_cast<uint64_t>(fall.mode));
         detail::HashQuant(h, fall.pct);
+        // Only a chosen taper counts, so roads saved before tapers keep their hash.
+        if (const double m = (a && b) ? stake::LegTaper(f.tapers, a, b) : 0; m != 0) {
+            detail::HashU64(h, 0x5441504552ull); // "TAPER"
+            detail::HashQuant(h, m);
+        }
     }
     // Saved ramps attached to this road (coordinates & grade, independent of IDs)
     detail::HashU64(h, ramps.size());
@@ -342,6 +347,10 @@ inline bool CaptureFromProject(const independent::Project& project, uint32_t ele
             }
         });
     }
+
+    if (!src->tapers.empty()) independent::ForLegs(*src, [&](uint32_t a, uint32_t b) {
+        stake::SetTaper(dst.tapers, idMap.at(a), idMap.at(b), stake::LegTaper(src->tapers, a, b));
+    });
 
     // Remap whole-road default width and per-leg widths (preserving asymmetric shift direction).
     if (!project.widths.empty()) {
@@ -976,6 +985,7 @@ inline bool SameNativeGeometry(const stake::Feature& saved, const bank::RoadWidt
                                const stake::Feature& live, const bank::RoadWidths& liveWidths) {
     if (saved.pts.size() != live.pts.size() || saved.closed != live.closed) return false;
     if (saved.crown > 0 || !saved.falls.empty()) return false; // Game stakes cannot carry crown/crossfall
+    if (!saved.tapers.empty()) return false; // nor a chosen width taper
     const size_t n = saved.pts.size();
     const double sw = bank::LegWidth(savedWidths, saved.area, 0, 0, 0.0);
     const double lw = bank::RoadDefaultWidth(liveWidths, live, 0.0);
@@ -1374,6 +1384,8 @@ inline bool PlanNativeRestore(const SavedRoad& entry, bool fromRecent,
         plan.notes.push_back("Fitted junctions were detached when saved.");
     if (plan.roadDefaultWidth > 0 || !plan.legWidths.empty())
         plan.notes.push_back("Custom road widths are restored per save after planting.");
+    if (!f.tapers.empty())
+        plan.notes.push_back("Width tapers stay in S&D. Game stakes use the usual 2 m ease.");
     return true;
 }
 

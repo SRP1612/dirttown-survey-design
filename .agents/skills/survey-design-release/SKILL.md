@@ -12,6 +12,15 @@ candidate from the manifest and use its full number wherever `V` appears below.
 Keep an existing candidate through repeated preparations. Check for a published tag
 before starting a new candidate or resuming an interrupted release.
 
+For public release work use the [local dashboard](../../../dev/RELEASING.md#local-release-dashboard).
+Record the exact scanned ZIPs in the private [scan receipt](../../../dev/RELEASING.md#download-scan).
+Refresh with `release.bat organize` after a scan, a staging selection or new verification
+receipts. Link `dist/Releases/V/index.html` in the handoff. Follow the
+[game branch rules](../../../dev/RELEASING.md#game-branches) for all new work.
+Maintain public plus only the newest Steam staging build. Check which build is
+newest before porting. Stop updating its predecessor and preserve existing files.
+Staging publication remains opt-in. Leave read-only requests unchanged.
+
 ## Choose the requested phase
 
 **Owner playtests and private betas.** Follow [Private volunteer betas](../../../dev/RELEASING.md#private-volunteer-betas).
@@ -108,7 +117,13 @@ scope changes. Preserve independent site edits and corrections made on `site`.
 
 Keep the existing public links at the top of the [Nexus description](../../../dev/nexus/description.bbcode).
 Do not include or promote Dropbox links anywhere on Nexus.
-Immediately below the public links, before screenshots and feature highlights, include the following in order.
+Keep the crash course and **What S&D Does** near the top. Show one demo and
+collapse the other GIFs. Refresh **What’s New** with a few benefits and a
+relevant image each release. Follow with the sections below, then the guides
+and bug reporting. Keep file descriptions focused on choosing and installing
+one edition. Check the public version names separately from the API file names.
+Use the [short Nexus changelog](../../../dev/RELEASING.md#decide-the-channel)
+for release highlights and keep full details in CHANGELOG.md.
 
 1. **Installation** — Give short, step-by-step instructions for each edition.
 2. **Multiplayer is experimental** — Lead the sync instructions with a prominent

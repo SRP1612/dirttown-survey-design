@@ -1,9 +1,9 @@
-Survey and Design 1.4.0.0 for Dirt Town staging5 only (Steam 27700264, d92831bb5c11). Use the base download on public Dirt Town.
+Steam staging5 27700264 only · Shared Points and driver labels
 
-Back up your save, settings and S&D data together. Use a disposable solo site. Complete includes Mod Loader 4.1.7. The plugin requires that loader separately.
+Back up first. Use disposable projects and the same numbered beta. Your S&D points start private. Game stakes Auto sync is separate.
 
-- Fixes "Cannot verify the cutting edge centre" on the Komatsu D575A, and the same problem on other dozers whose blade is built from several plates: D475A, John Deere 850P, Cat D11 Mining Dozer, itsfor D11, Big Dig D11 and D6XE U-blade. The Titan also keeps tracking at steep tilt.
-- The Titan SD-575 and RMC D11 have been driven with tracking. The rest have not: start on a flat pad and check that hand lift, tilt and float release tracking.
-- The itsfor Carrydozer cuts deep areas in passes and does not lower in reverse.
-- Ctrl+T may also trigger a machine's own T control. S&D shows a notice naming it.
-- Multiplayer tracking (experimental): use your own S&D roads and pads or Game stakes. Guest projects stay on your PC per host and map. Shared S&D points and baking them in multiplayer are deferred.
+Open Ctrl+M > S&D points, then Ctrl+Shift+F9. Share my project this session sends all your roads, pads and edits to connected beta players, including later arrivals. It stays on in Game stakes. Untick to withdraw your live copy. Earlier transfers and planted stakes cannot be recalled. Check again after rejoining.
+
+Watch blade travel directly. Try Solo Rehearsal first. See START-HERE for the paired test. Driver labels need a separate tick on both PCs and grant no control.
+
+Guests can preview R01 with Ctrl+Num6. Confirm only with host permission. Compare both grids. A lost connection can leave partial stakes. Check before retrying. Leave Hold Grade off for multiplayer tracking.

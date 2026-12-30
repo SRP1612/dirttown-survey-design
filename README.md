@@ -1,12 +1,12 @@
 # Survey and Design for Dirt Town · staging5 only
 
-**Steam 27700264 · d92831bb5c11.** Use Mod Loader 4.1.7 with the plugin. The shared PDF describes the public release. On staging5, watch the stock dozer blade yourself. Its full-down message is limited to the public game build.
+**Steam 27700264 · d92831bb5c11.** Use Mod Loader 4.1.7 with the plugin. The online guide describes the public release. On staging5, watch the stock dozer blade yourself. Its full-down message is limited to the public game build.
 
 **Every work site needs STD.** Find **Survey To Design** on Nexus and **Survey and Design** in Dirt Town. Fit a haul road around the yard, check whether your truck can make the turn and see how much fill the low corner needs. After a pass, refresh Quantities to find the work that’s left.
 
 [Getting Started](https://srp1612.github.io/dirttown-survey-design/quick-start.html) · [Illustrated guide](docs/GUIDE.md) · [简体中文入门指南（部分译本）](https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.zh-CN.md) · [Website](https://srp1612.github.io/dirttown-survey-design/) · [Keys](docs/KEYS.md) · [Changes](CHANGELOG.md) · [Discord](https://discord.gg/euJyEn5FG)
 
-**Release build 1.4.0.1** · [GitHub downloads](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.4.0.1) · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · [Illustrated guide online](https://srp1612.github.io/dirttown-survey-design/GUIDE.html).
+**Shared points beta based on 1.5.0.0** · [GitHub downloads](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.5.0.0) · [Nexus Mods](https://www.nexusmods.com/dirttown/mods/397?tab=files) · [Illustrated guide online](https://srp1612.github.io/dirttown-survey-design/GUIDE.html).
 
 [![Seven road points form a loop around a yard on the contour map. Watch three playtest examples.](docs/images/road_loop.jpg)](docs/media/worksite.mp4)
 
@@ -23,11 +23,15 @@
 
 **Survey slip.** **Ctrl+Shift+Home** cycles [Full, Lite and Minimap only](docs/GUIDE.md#survey-slip). **Ctrl+Home** hides or restores the slip. Steam crews on the same build can try experimental [File > Auto sync](docs/GUIDE.md#automatic-sync-on-steam) in Game stakes. If the designs differ after reconnecting, please tell me what the host and guest each see for MATCH, revision and Original HOST.
 
-**Tracking hotfix.** S&D recognises more dozer blades and warns when a vehicle shares your tracking key. In multiplayer, [track your own roads and pads](docs/GUIDE.md#track-together-in-multiplayer) even if the host plays without S&D. Your project stays on your PC. Try a copy first. This package targets Steam staging5 27700264. Use the matching download for your branch.
+**Shared points beta.** Your S&D project starts private. Open **Ctrl+M > S&D points**, then **Ctrl+Shift+F9** to share it. **Game stakes** Auto sync works separately. Back up first and use a disposable project. Read **BETA.txt** in this ZIP for the two-player test. The online guide covers the public release.
 
-**Road design in 1.4.** [Crown a road](docs/GUIDE.md#crown-a-road) for drainage or [widen just one side](docs/GUIDE.md#set-road-and-leg-widths) for a passing bay. Make the first pass in **Rough**, then switch to **Finished** and grade each lane. In solo play, select a road or pad and press **Ctrl+T** for experimental tracking. The blade can move immediately. Check the slip for your machine’s mode.
+**Plan a road in 1.5.** Use **Layers > Satellite** to trace existing gravel. [Widen one side](docs/GUIDE.md#set-road-and-leg-widths) and set a taper distance for the approach. Check both edges in Profile with Bank diagram open.
 
-**Before upgrading**, back up your save and S&D data together. Keep the originals for rollback. Older versions cannot read projects saved with uneven widths, a crown, custom crossfall or Rough grading. If a design goes missing, open **S&D points > File > Import > Recovery** and preview it before adding a copy.
+**Bake for Hold Grade.** On a solo site, [preview the road](docs/GUIDE.md#plant-a-project-pad-as-game-stakes). Check the orange area and any overlap or replacement before planting. Lock colours you want to keep. Compare the game grids at the join. Your S&D points stay private unless you opt in.
+
+**Experimental tracking.** Check **TARGET** on the slip with the blade over the design and Hold Grade off. **Ctrl+T** can move the blade immediately. Tracking can continue across a single matching road end. Choose **Selected only** to stay on one design. In multiplayer you can [track your own roads and pads](docs/GUIDE.md#track-together-in-multiplayer) even if the host plays without S&D.
+
+**Before upgrading**, back up your save and S&D data together. Keep the originals for rollback. Custom tapers use format 16 and need 1.5.0.0 or later. Earlier formats also have limits for uneven widths, crowns, custom crossfall and Rough grading. If a design goes missing, open **S&D points > File > Import > Recovery** and preview it before adding a copy.
 
 **Experimental guest placement.** Join a host running plain Dirt Town and [try placing one Game stake](docs/GUIDE.md#guest-experience). Agree on a colour, work on a copy and ask the host to check the result. Live replication is unverified. Interrupted moves can leave a duplicate stake. Check both PCs and reload before editing again. Ask the host to split roads.
 
@@ -80,7 +84,7 @@ Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check 
 
 Open **Map > Keys F1 > Controls & bindings**. [First-run migration](docs/GUIDE.md#upgrade-from-0933) moves six old shortcuts off excavator controls when the new bindings are free. Older settings may keep **Numpad .** for the key card and **Numpad +** for tracking. The defaults are **Ctrl+End** and **Ctrl+T**.
 
-- Use Dirt Town’s **Hold Grade** for wooden stakes. For [experimental solo tracking](docs/GUIDE.md#sd-contour-tracking-ctrlt), select an S&D road or pad and release Hold Grade. In multiplayer, [track Game stakes or your own S&D points](docs/GUIDE.md#track-together-in-multiplayer) with Hold Grade off. In solo play the stock dozer can [keep both on](docs/GUIDE.md#hold-grade-and-sd-tracking-together). The blade can move immediately. A [pass plan](docs/GUIDE.md#deep-cuts-in-steps) sets a temporary target across the road and its joined surfaces.
+- Use Dirt Town’s **Hold Grade** for wooden stakes. For [experimental solo tracking](docs/GUIDE.md#sd-contour-tracking-ctrlt), select an S&D road or pad and release Hold Grade. In multiplayer, [track Game stakes or your own and shared S&D points](docs/GUIDE.md#track-together-in-multiplayer) with Hold Grade off. In solo play the stock dozer can [keep both on](docs/GUIDE.md#hold-grade-and-sd-tracking-together). The blade can move immediately. A [pass plan](docs/GUIDE.md#deep-cuts-in-steps) sets a temporary target across the road and its joined surfaces.
 - The [stock digging bucket](docs/GUIDE.md#excavator-buckets) brakes cutting inputs near the target. If you swing back **BELOW GRADE**, raise the boom manually. Supported fixed buckets can also follow grade. [Tool calibration](docs/GUIDE.md#calibrate-a-vehicle-or-attachment) is optional.
 
 ## Report a bug
@@ -124,6 +128,8 @@ Omit `--html-only` to rebuild the release PDF too.
 `dev\` holds the current state (`HANDOFF.md`), roadmap (`ROADMAP.md`), in-game test checklist (`TESTING.md`), release process (`RELEASING.md`) and research on the game's internals (`research\`). Finished plans and reviews are in `dev\archive\`.
 
 ## Credits
+
+Shared Points adapts two multiplayer techniques with permission from **smallloopworks (Small Loop Works)**, author of [Dirt Town Multiplayer Optimizations 0.2.8](https://github.com/RaresKeY/dirt-town-mods/tree/af492dea406ed40c526b6dff4f880315b0585434/mods/multiplayer-optimizations). The sender adjusts each player's transfer rate using the [terrain sync budget](https://github.com/RaresKeY/dirt-town-mods/blob/af492dea406ed40c526b6dff4f880315b0585434/mods/multiplayer-optimizations/src/mp_terrain_opt.h#L157-L167) and clears a replaced connection's state following the [slot cleanup logic](https://github.com/RaresKeY/dirt-town-mods/blob/af492dea406ed40c526b6dff4f880315b0585434/mods/multiplayer-optimizations/src/mp_cap_16p.h#L603-L613). S&D uses its own Steam messages. Neither their SDK nor their mod is required.
 
 Complete builds S&D into [Dirt Town Mod Loader 4.1.7](https://github.com/veilednet/DirtTownModLoader/tree/f60fa7cb5d05145b75dde9f7ba62a5d00a8ec115) by veilednet (MIT licence). The download includes the original licence notices. Thank you to veilednet for the loader, SDK and F10 spawner.
 `mod\src\dt_game.h` reuses its ground-height and camera lookups. The standalone runtime adapts the event, input, settings, player, ImGui and Windows forwarding code from [v4.0.6](https://github.com/veilednet/DirtTownModLoader/tree/54050090540446b4ae940fe5c09e8b56c46ae1fd). It does not scan for plugins or include the loader's spawner or script extensions. The same source supplies the SDK, Dear ImGui 1.92.9 docking and Visual Studio setup helper.

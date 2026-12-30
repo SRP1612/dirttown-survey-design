@@ -2,7 +2,7 @@
 # Survey and Design: survey, design, stake out and check earthworks in Dirt Town.
 # Installed as <game>\mods\survey_design\ with survey_design.dll next to this file.
 name = "Survey and Design"
-version = "1.4.0.1"
+version = "1.5.0.0"
 author = "Stickypow"
 description = "Survey slip, live grade-stick editing, road curves, a site map you can edit on, original ground, cut / fill volumes and LandXML export."
 loader = "4.1.7"
@@ -188,7 +188,7 @@ help = "Lower the bank by 0.5 degrees. Step down again at zero to restore automa
 [[setting]]
 name = "place curve sticks"
 default = "Ctrl+Numpad5"
-help = "Road curves: plants a stick on every ring of the selected road's curves, in the first unlocked colour with no sticks (locked colours are skipped; through the game's own stick tool). Undo removes them."
+help = "Road curves: plants a stick on every ring of the selected road's curves, in the first unlocked colour with no sticks (locked colours are skipped; through the game's own stick tool). Dirt Town needs game stakes at least 0.5 m (1.64 ft) apart, even in different colours. Undo removes them."
 
 [[setting]]
 name = "loop road"
@@ -203,7 +203,7 @@ help = "Loop roads: swaps the selected stick with the next one round its loop, t
 [[setting]]
 name = "bake bank to pad"
 default = "Ctrl+Numpad6"
-help = "Banked curves: bakes the selected road (curves, banks, run-offs, at road width m) into a PAD of grade sticks in the first unlocked colour with no sticks (locked colours are skipped): pairs of sticks along both edges, so the game itself (its grade grid, contours and grade hold, the save, players without this mod) has the banked road. Refused past 256 sticks (it says how many it needed) or where two legs of the road come too close. Undo removes them all."
+help = "Banked curves: bakes the selected road (curves, banks, run-offs, at road width m) into a PAD of grade sticks in the first unlocked colour with no sticks (locked colours are skipped): pairs of sticks along both edges, so the game itself (its grade grid, contours and grade hold, the save, players without this mod) has the banked road. Refused past 256 sticks (it says how many it needed) or where two legs of the road come too close. Dirt Town needs game stakes at least 0.5 m (1.64 ft) apart, even in different colours. Undo removes them all."
 
 [[setting]]
 name = "export design"
@@ -238,7 +238,7 @@ help = "Global readouts: metric (m, cm, m2, km/h) or standard (ft, in, ft2, mph)
 [[setting]]
 name = "language"
 default = "en"
-help = "Language pilot. en = English, zh-CN = Simplified Chinese preview for map tools, layers, earthwork and survey readings. Missing text or glyphs use English."
+help = "Language pilot. en = English, zh-CN = Simplified Chinese and fr = French previews for map tools, layers, earthwork and survey readings. Missing text or glyphs use English."
 
 [[setting]]
 name = "volume units"
@@ -373,7 +373,7 @@ help = "Open solo tool calibration while seated. Attachment checks are automatic
 [[setting]]
 name = "follow curves"
 default = "Ctrl+T"
-help = "Start or stop S&D tracking on the selected road or pad. ON controls lift and tilt, LIFT controls elevation, and GUIDE shows manual corrections. On the stock dozer, game Hold Grade can stay on."
+help = "Start or stop S&D tracking on the road or pad under the blade, or the selected one (see track target). ON controls lift and tilt, LIFT controls elevation, and GUIDE shows manual corrections. On the stock dozer, game Hold Grade can stay on."
 
 [[setting]]
 name = "toggle limiter"
@@ -388,7 +388,12 @@ help = "Cycle the bucket limiter through Off, Soft and Hard. Tracking stays as i
 [[setting]]
 name = "blades follow curves"
 default = "on"
-help = "Allow S&D grading on compatible machines. Tracking starts off on vehicle entry. Use the follow curves shortcut to start on a selected S&D road or pad."
+help = "Allow S&D grading on compatible machines. Tracking starts off on vehicle entry. Use the follow curves shortcut to start."
+
+[[setting]]
+name = "track target"
+default = "under blade"
+help = "under blade prefers your selection when covered and follows a unique matching S&D road at a shared end. selected stays on your selection."
 
 [[setting]]
 name = "excavator limiter"
@@ -750,7 +755,7 @@ help = "Map / Menu elements."
 [[setting]]
 name = "menu pads"
 default = "none"
-help = "Map / Menu pads."
+help = "Map / Bake menu."
 
 [[setting]]
 name = "menu quantities"
@@ -825,7 +830,7 @@ help = "Map / Map view."
 [[setting]]
 name = "map edit"
 default = "none"
-help = "Map / Map edit."
+help = "Map / Toggle View / Edit."
 
 [[setting]]
 name = "map game stakes"
@@ -1693,6 +1698,11 @@ default = "none"
 help = "Layers / Layer contours."
 
 [[setting]]
+name = "layer satellite"
+default = "none"
+help = "Layers / Layer satellite."
+
+[[setting]]
 name = "layer interval"
 default = "none"
 help = "Layers / Next contour interval."
@@ -1893,6 +1903,11 @@ default = "none"
 help = "Bake / Bake show fault."
 
 [[setting]]
+name = "bake adjust ends"
+default = "none"
+help = "Bake / Bake adjust ends."
+
+[[setting]]
 name = "bake dismiss fault"
 default = "none"
 help = "Bake / Bake dismiss fault."
@@ -2041,6 +2056,16 @@ help = "Point Menu / Point ramp from."
 name = "point ramp to"
 default = "none"
 help = "Point Menu / Point ramp to."
+
+[[setting]]
+name = "point ramp apply"
+default = "none"
+help = "Point Menu / Apply marked ramp from point menu."
+
+[[setting]]
+name = "point select road"
+default = "none"
+help = "Point Menu / Select entire road from point menu."
 
 [[setting]]
 name = "point auto snap"
@@ -2461,6 +2486,11 @@ help = "Machines / Show more or less on the slip."
 name = "cycle excavator limiter"
 default = "none"
 help = "Settings / Cycle excavator limiter."
+
+[[setting]]
+name = "cycle track target"
+default = "none"
+help = "Settings / Cycle track target."
 
 [[setting]]
 name = "cycle hold grade handover cm"

@@ -50,13 +50,15 @@ inline uint8_t* g_ib = nullptr;          // the game's image base: ml->game (sdk
 inline const Build* g_b = nullptr;
 inline GroundFn g_ground = nullptr;
 inline RotFn g_rot = nullptr;
-inline uintptr_t g_autosaveHz = 0;      // address of the simulation rate used by the verified autosave check
 inline bool g_grid = false;              // DtMapRect verified (5c25, 25c7, 6b14)
 inline uint32_t g_gridOff = 0x3990;      // site + this: terrain grid (5c25/25c7 0x3990, 6b14 0x39F0)
 inline uint32_t g_gridShift = 0;         // grid fields +0x18 on 25c7 (ground routine reads grid+0xC4 for the cell, not +0xAC)
 inline uint32_t g_renderCam = 0x35BA0;   // site + this: the render camera (5c25 0x35BA0, 25c7 0x34EC0, 6b14 0x356A0)
 inline uint32_t g_areasOff = 0x1610;     // stick object g -> areas offset (5c25/25c7 0x1610, 6b14 0x1650)
+inline bool g_cells = false;             // DtGroundCells verified: the terrain cells and the material table
 inline uint32_t g_machShift = 0;         // machine grade-hold fields shift from 25c7 (6b14: +0x30)
+
+inline constexpr uint32_t kCellAt = 0x8B6410;   // const GroundCell* (grid, index)
 
 // kit_bring.cpp:163-170: the bytes at rva are `hex`
 inline bool Is(uint32_t rva, const char* hex) {
@@ -213,8 +215,7 @@ inline bool GameCam(uintptr_t site, DtCam* c) {
 
 inline bool DtGameInit(const MLApi* ml, const char* mod) {
     using namespace dtg;
-    g_autosaveHz = 0;
-    g_b = nullptr; g_ground = nullptr; g_rot = nullptr; g_grid = g_gameCam = false;
+    g_b = nullptr; g_ground = nullptr; g_rot = nullptr; g_grid = g_gameCam = g_cells = false;
     g_ml = ml; g_mod = mod ? mod : "";
     if (!ml) return false;
     if (ml->version < 3) { ml->Log(g_mod, "dt_game: loader API %d has no game_id (needs 3): no ground height", ml->version); return false; }
@@ -240,25 +241,17 @@ inline bool DtGameInit(const MLApi* ml, const char* mod) {
     g_gridOff = 0x1BB8; g_gridShift = 0;
     g_areasOff = 0x1650; g_machShift = 0x30;
     g_gameCam = Is(0x91AB6B, "498986103d0200") && Is(0x91AB72, "c4c1781186003d0200"); g_renderCam = 0x23CE0;
-    if (Is(0x928BE4, "c5fa108774110000") && Is(0x92BD8F, "c5fa590551a329018b9fe4290100") &&
-        Is(0x92BD9D, "c5fa5905fbef2201"))
-        g_autosaveHz = uintptr_t(g_ib + 0x1B5ADA0);
+    // Staging5 dump writer calls the grid lookup, indexes 32-byte cells,
+    // extracts grass bits, then selects a material from the site's table.
+    g_cells = g_grid && Is(kCellAt,"4883ec2889d04189d131d24989c8f7b19c000000") &&
+              Is(0x8B6459,"4489c848c1e005490380f0000000") &&
+              Is(0x105A475,"e896bf85ffc5fa10401c") && Is(0x105A974,"c1e80d83e007") &&
+              Is(0x105FC3A,"498b86f0130000") && Is(0x105FC7C,"4d69c0780100004d0386e8130000") &&
+              Is(0xF448B3,"0fb6460f83e01f4869c078010000");
+    ml->Log(g_mod,"dt_game: staging5 ground materials %s",g_cells ? "on" : "off");
     ml->Log(g_mod, "dt_game: game %s: ground height %s (game+0x%X), machine rotation %s, map rectangle %s, camera %s",
             g_b->id, g_ground ? "on" : "OFF (routine bytes differ)", g_b->ground, g_rot ? "on" : "off", g_grid ? "on" : "off", g_gameCam ? "the game's render camera" : "by search (on foot only)");
     return g_ground != nullptr;
-}
-
-// New sites start at tick zero. Mirror the game's lroundf threshold, but never
-// infer a successful save from it. Zero means unavailable or already due.
-inline int DtFirstAutosaveSeconds(uintptr_t site) {
-    using namespace dtg;
-    float minutes, hz;
-    int tick;
-    if (!site || !g_autosaveHz || !Rd(g_autosaveHz, &hz) || !Rd(site + (g_b == &kStaging ? 0x1174 : 0x2C94), &minutes) ||
-        !Rd(site + (g_b == &kStaging ? 0x129E4 : 0x174BC), &tick) || tick < 0 || !(hz >= 1 && hz <= 1000) ||
-        !(minutes > 0 && minutes <= 1440)) return 0;
-    const int due = std::max(1L, std::lround(minutes * 60.f * hz));
-    return tick < due ? int(std::ceil((due - tick) / double(hz))) : 0;
 }
 
 // The game's ground height at (x, z): the routine kit_cmd "ground x z" calls (kit_bring.cpp:466), (site, x, z) -> y.
@@ -318,6 +311,62 @@ inline bool DtMapRect(uintptr_t site, DtMap* out) {
     d.x1 = d.x0 + (double)d.w * d.cell; d.z1 = d.z0 + (double)d.h * d.cell;
     *out = d;
     return true;
+}
+
+// What the ground is made of. The game keeps 32 bytes a cell: a base height and up to four layers of soil on it, each
+// with a thickness and a material number. The highest layer with any thickness is what you see. Layout from the
+// writer of the game's own dump ("cell %.3f %.3f top %s ...") and checked against a live site: base + layers gives the
+// ground height of every cell. The lookup also asks for a fresh copy of ground the GPU has changed, as DtGround does.
+struct DtGroundCell { float y; uint8_t material, grass; };      // material 255: no layer on the base
+struct DtMaterial { char name[24]; float rgb[3]; };
+namespace dtg { struct GroundCell { float base; uint32_t misc[2]; uint32_t bits; float layer[4]; }; static_assert(sizeof(GroundCell) == 32); }
+
+// Every stride-th cell of one row of the DtMapRect grid. ML_FRAME only, like DtGround.
+inline bool DtGroundCells(uintptr_t site, uint32_t row, uint32_t stride, uint32_t count, DtGroundCell* out) {
+    using namespace dtg;
+    if (!g_cells || !site || !out || !stride || !count) return false;
+    const uintptr_t g = site + g_gridOff;
+    uint32_t w = 0, h = 0;
+    if (!Rd(g + 0x9C, &w) || !Rd(g + 0xA0, &h) || w > 16384 || h > 16384 || row >= h || uint64_t(count - 1) * stride >= w) return false;
+    const auto at = (const GroundCell* (*)(uintptr_t, uint32_t))(g_ib + kCellAt);
+    __try {
+        for (uint32_t i = 0; i < count; i++) {
+            const GroundCell& c = *at(g, row * w + i * stride);
+            DtGroundCell& o = out[i];
+            o = {c.base, 255, uint8_t(c.bits >> 13 & 7)};
+            for (int k = 0; k < 4; k++) if (c.layer[k] > 0) { o.y += c.layer[k]; o.material = uint8_t(c.bits >> (8 * k) & 31); }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    return true;
+}
+// Whether grass grows on the cell at (x, z). ML_FRAME only, like DtGround.
+inline bool DtGrass(uintptr_t site, float x, float z) {
+    DtMap m;
+    if (!dtg::g_cells || !DtMapRect(site, &m) || !(x >= m.x0 && x < m.x1 && z >= m.z0 && z < m.z1)) return false;
+    const auto col = uint32_t((x - m.x0) / m.cell), row = uint32_t((z - m.z0) / m.cell);
+    // A row read starts at its first cell. Two cells, a stride apart, reach any other one.
+    DtGroundCell pair[2];
+    if (!DtGroundCells(site, row, std::max(col, 1u), col ? 2 : 1, pair)) return false;
+    return pair[col ? 1 : 0].grass != 0;
+}
+// The site's materials by number, with the colours the game paints them. 0: not available.
+inline int DtMaterials(uintptr_t site, DtMaterial* out, int max) {
+    using namespace dtg;
+    uintptr_t table = 0; uint64_t n = 0;
+    if (!g_cells || !site || !Rd(site + 0x13E8, &table) || !Rd(site + 0x13F0, &n) || !table || !n || n > 32) return 0;
+    const int count = std::min(int(n), max);
+    for (int i = 0; i < count; i++) {
+        const uintptr_t m = table + uintptr_t(i) * 0x178;
+        DtMaterial& o = out[i]; o = {};
+        __try {
+            const char* s = *(const char* const*)m;
+            const uint64_t len = *(const uint64_t*)(m + 8);
+            if (len < sizeof o.name) memcpy(o.name, s, size_t(len));
+            memcpy(o.rgb, (const void*)(m + 0x150), sizeof o.rgb);
+        } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
+        for (float& c : o.rgb) if (!(c >= 0 && c <= 1)) c = .5f;
+    }
+    return count;
 }
 
 // The game's camera this frame: eye (world x, y, z), unit forward, vertical FOV in degrees, roll in radians.

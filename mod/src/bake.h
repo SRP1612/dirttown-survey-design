@@ -173,7 +173,7 @@ inline std::vector<double> Stations(const bank::Surface& s, double W, double lo,
         const double runout = s.crown > 0 ? bank::CrownRunout(cv, s.crown) : 0;
         const double a = std::max(lo, banked ? std::min(cv.sLevelIn - runout, cv.sPC) : cv.sPC), b = std::min(hi, banked ? std::max(cv.sLevelOut + runout, cv.sPT) : cv.sPT);
         if (!(b > a)) continue;
-        const double width = std::max(bank::WidthAt(s, cv.sPC, W), bank::WidthAt(s, cv.sPT, W));
+        const double width = bank::Widest(s, cv.sPC, cv.sPT, [&](double at) { return bank::WidthAt(s, at, W); });
         const double base = std::min({width, std::sqrt(0.4 * std::max(cv.R, 0.1)), 5.0});
         std::vector<double> cut = {a};
         for (double x : crit) if (x > a + 1e-9 && x < b - 1e-9) cut.push_back(x);
@@ -231,13 +231,13 @@ inline Result Bake(const bank::Surface& s, const Options& o) {
     double minWidth = std::min(bank::WidthAt(s, lo, W), bank::WidthAt(s, hi, W));
     for (const auto& w : s.widths)
         if (w.first > lo && w.first < hi) minWidth = std::min(minWidth, w.second);
-    if (!(minWidth >= 2 * o.gap + 0.1) || !std::isfinite(minWidth)) { r.why = "road width too small for the game's 0.5 m stick gap"; return r; }
+    if (!(minWidth >= 2 * o.gap + 0.1) || !std::isfinite(minWidth)) { r.why = "road width too small for the game's 0.5 m (1.64 ft) stick gap"; return r; }
     for (auto& cv : s.cv) {
         if (cv.sPT <= lo || cv.sPC >= hi) continue;
         const double from = std::max(lo, cv.sPC), to = std::min(hi, cv.sPT);
-        const double width = std::max(bank::WidthAt(s, from, W), bank::WidthAt(s, to, W));
+        const double width = bank::Widest(s, from, to, [&](double at) { return bank::WidthAt(s, at, W); });
         // only the side toward the centre can fold (the left of travel on a left turn)
-        const double inside = std::max(bank::HalfAt(s, from, W, cv.turn), bank::HalfAt(s, to, W, cv.turn));
+        const double inside = bank::Widest(s, from, to, [&](double at) { return bank::HalfAt(s, at, W, cv.turn); });
         if (cv.R < inside + 1) {
             char w[128]; snprintf(w, sizeof w, "a curve of R %.1f is too tight for a %.4g %s road (R %.4g or more)", readout::Length(cv.R), readout::Length(width), readout::Unit(), readout::Length(inside + 1));
             r.why = w; return r;
@@ -327,8 +327,9 @@ struct Check {
 // raised (rough_bake.h): stakes moved up one 2 cm mark to clear the finish. A triangle with one may stand 3 cm high,
 // the usual rounding plus that mark. The limit below the design and every other triangle keep `tol`.
 constexpr double kRaised = 0.03;
+// wide: how far a stake may stand outside the road edge. A stake slid along a bend's inner edge chord stands a little outside the arc.
 inline Check Verify(const bank::Surface& s, const std::vector<Pt>& p, const Tin& t, double W, double tol = 0.02, double lo = 0, double hi = -1,
-                    const std::vector<bool>* raised = nullptr) {
+                    const std::vector<bool>* raised = nullptr, double wide = 0.01) {
     Check c;
     if (hi < 0) hi = s.total;
     for (auto& a : t.tri) {
@@ -341,7 +342,7 @@ inline Check Verify(const bank::Surface& s, const std::vector<Pt>& p, const Tin&
         if (pmax - pmin > 1) c.across++;
         for (int k = 0; k < 3; k++) {
             bank::Where v;
-            if (!bank::Locate(s, p[a[k]].x, p[a[k]].z, &v) || v.d > bank::HalfAt(s, v.s, W, v.off) + 0.01) { c.wide++; break; }
+            if (!bank::Locate(s, p[a[k]].x, p[a[k]].z, &v) || v.d > bank::HalfAt(s, v.s, W, v.off) + wide) { c.wide++; break; }
         }
         double h = 0;
         if (!bank::Height(s, cx, cz, &h)) { c.high++; continue; }

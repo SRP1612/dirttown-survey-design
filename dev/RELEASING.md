@@ -60,6 +60,8 @@ check to automate next. Leave unknown time unknown. No extra owner log.
 
 Server members may access an owner-approved beta in [#beta-downloads](https://discord.com/channels/1583524194971426859/1585327829040631870). This member-facing channel is separate from the existing private beta channels and their history. Do not expose old private posts, evidence links, or a prior beta merely by changing channel permissions. The owner still tests each numbered beta first and approves that exact number for this wider audience; approval for a private tester group does not by itself approve member-wide distribution.
 
+For the shared points experiment, run `release.bat beta --discord` to prepare the numbered packages locally with the project sharing instructions and instructions for server members. Use the shared points notes with this option. It leaves the game and Discord untouched. The ordinary private group template remains the default.
+
 Before a member-facing post, verify and scan the exact packages, and review all attachments and instructions for private links and audience-specific language. If the archived package contains private material, do not modify it in place: prepare a new numbered beta and repeat owner testing and approval. Include installation, backup and rollback guidance, known issues and a beta warning. Direct public feedback to #bug-reports and #help-and-install, and raw diagnostic files to the public guide's private upload route. Update the channel's current-build notice when a build is posted.
 
 The owner plays each numbered build locally before volunteers get it. Keep
@@ -89,7 +91,7 @@ minor or major feature release. The first series starts at `B033`, cut after
 
 ### Prepare and verify a private beta
 
-1. **Prepare a new beta.** Check current thread outcomes, other worktrees and the
+1. **Prepare a new beta.** Use the [beta branch](#point-sharing-stays-in-betas). Check current thread outcomes, other worktrees and the
    actual working files, including untracked sources. Report anything missing.
    Only work present in the selected checkout enters the snapshot. Compare
    `source.zip` with current inputs before claiming an existing beta is up to date.
@@ -153,24 +155,42 @@ stay unpublished until `release.bat publish` moves `site` to the release commit.
 between releases. The next version bump is decided at release time, and every pending change
 ships together.
 
+### Point sharing stays in betas
+
+Owner decision, 29 December 2026. Sharing S&D points between players stays out of public
+releases until the owner asks for it. Every numbered beta for Steam public includes it.
+
+| Build | Branch | Checkout in DT |
+| --- | --- | --- |
+| Release and its candidate | `main` | `survey_design` |
+| Numbered beta | `feature/points-multiplayer` | `sd-points-multiplayer` |
+
+- Commit shared fixes to `main` first, then merge `main` into the beta branch and run
+  `release.bat beta` there. Never merge the beta branch into `main` without the owner's request.
+- Check merged fixes against other players' designs. Elements can move in the list and
+  each owner has their own road width. Keep the beta's sharing warnings in the guides.
+- A beta pass does not cover the release build. Before each release the owner plays a
+  candidate from `main`, including a multiplayer join that confirms nothing is shared.
+
 ## Game branches
 
-`main` is the public release line. `staging` carries the port for the game's current staging
-build. Owner decision, 24 December 2026.
+**Support Steam public and at most one staging build, always the newest.**
+Owner decision, 28 December 2026. This supersedes the earlier multi-branch workflow.
 
-- **One branch per game build.** `main` supports public, `staging` supports staging4 and `staging5` supports staging5.
-  Each selects its game by exact executable ID and stays inactive on any other build. Merging
-  both into one source is deferred. Revisit it when staging goes public or keeping the branches
-  in step becomes a burden.
-- **Daily work.** Shared fixes and features go to `main`, then merge `main` into `staging`
-  and `staging` into `staging5`. The preview build is `kStaging` in both, so `staging5` mostly
-  changes numbers. All three pin the same Mod Loader. Commit only port work directly to `staging`, and do not merge `staging` into `main`
-  while it supports staging alone. Cut each owner beta from the branch for the game build under
-  test. Port a new staging build when it looks settled or adds something S&D needs. Skipping one
-  is fine.
-- **Fixes made on `staging` by mistake.** If a shared fix lands on `staging` first, copy only that
-  fix to `main` with `git cherry-pick -x`, or by hand if it is mixed with port work. Test it
-  on `main`, then merge `main` back into `staging`.
+- **Before staging work**, check the current Steam branches and build IDs
+  ([SteamDB](https://steamdb.info/app/5275590/depots/)). When a newer staging build
+  appears, stop updating the previous one immediately. Keep its downloads, source
+  and evidence available as history. No more merges, backports, betas or release
+  checks for that build. Never wait for its tests to advance the new port.
+- **Current example.** On 28 December, staging5 (27700264) replaced staging4
+  (27634278) as the sole staging target. The old `staging` branch is frozen.
+  Apply the same rule at each change, including a new build under the same name.
+  Until the new port passes [compatibility checks](LOADER_UPDATES.md#when-steam-updates),
+  describe staging support as pending. Each edition must reject unknown executables.
+- **Daily work.** Put shared fixes on `main`, then merge directly into the current
+  staging branch. Keep port changes on that branch. If a shared fix lands there
+  first, bring only that fix to `main` and test it before merging back. Cut public
+  betas from the [beta branch](#point-sharing-stays-in-betas) and staging betas from the staging branch.
 - **Releases and hotfixes.** Nexus files target public. Run the full gate with Steam on the
   public build before tagging. A staging pass never stands in for it. Back up saves before
   switching branches.
@@ -178,6 +198,9 @@ build. Owner decision, 24 December 2026.
   downloads for public, staging4 and staging5. Follow the [three-build packet](releases/1.4.0.0-staging.md).
   Keep the six staging files optional and verify them separately from the five base downloads.
   All eleven downloads were published and verified on 28 December. This exception covers 1.4.0.0 only.
+- **1.4.0.1 hotfix exception.** The [ten published files](releases/1.4.0.1-staging.md)
+  predate the new policy. Keep the existing tag and files unchanged. The final
+  staging4 versions are Complete and Plugin 1.4.0.1 and Standalone 1.4.0.0.
 - **Other staging builds for players.** Share them only as numbered betas under the
   [private beta rules](#private-volunteer-betas). Add staging files to Nexus only when
   the owner asks for that exact build, as with B033.6. Keep them optional and labelled.
@@ -196,6 +219,36 @@ Use `release.bat` from the repository root on Windows with Python 3.11+, Git, th
 MSVC/Windows SDK and loader checkout, Edge or Chrome for the PDF and authenticated GitHub CLI
 for publication. With no arguments the command prints an offline plan. Nothing in planning,
 testing, building or previewing installs a mod, sends game input or publishes content.
+
+## Local release dashboard
+
+Open [Release downloads](../dist/Releases/index.html) locally. `release.bat organize`
+refreshes the current version offline. Preparation, build, preview, check and verify
+refresh it automatically. A standalone refresh exits nonzero if any selected download
+is missing or held. It never runs a scan, signs off a gate or publishes files.
+
+Use `dist/Releases/<version>/` to find the reviewed copies for a manual upload.
+Public contains Standalone and Complete (main) and Plugin (optional). Extras contains
+the tools and Chinese guide. Each selected staging build has its own optional folder.
+Pick one edition for the player's Steam build. The page links the original Nexus Media,
+Publishing and Verification files. Keep this whole workspace private.
+
+- Keep the original ZIPs, drafts and evidence in their existing locations. The gate,
+  automated uploads and verification still use those paths. Refreshing removes stale
+  generated copies, reuses unchanged files and stops on unrelated files or edits.
+- Public and Extras need the complete five-file set matching `SHA256SUMS` and
+  `gate-pass.json`. All copied ZIPs also need matching [scan evidence](#download-scan).
+  Status labels reflect saved receipts. A local pass cannot verify a Nexus scan.
+- Select only the newest staging build when requested using the [game branch rules](#game-branches).
+  Put the reviewed files in `dist/release-V/staging/stagingN/`. List only selected ports
+  in `dev/releases/V-staging.md`, one lowercase SHA-256, two spaces and
+  `survey_design-EDITION-V-stagingN-STEAMBUILD.zip` per line. Use `standalone`,
+  `complete` or `plugin`. Omit blocked or retired files, including from the scan receipt.
+  Record any retained edition as in the [1.4.0.1 exception](releases/1.4.0.1-staging.md).
+  A staging folder or its checksum file alone never selects downloads.
+- Previous releases remain linked in place. Preserve older compatibility downloads
+  until a verified replacement supports that build. Changing live listings requires
+  separate publication scope.
 
 ## Decide the channel
 
@@ -219,6 +272,11 @@ and all existing file histories and categories before uploading. Keep `last_rele
 unchanged until release verification. A new hotfix still goes through normal Nexus scanning.
 Each public release has its own GitHub notes. The Nexus changelog rolls up all dated stable sections
 after `last_release` in [nexus.toml](nexus.toml). Its Discord highlights use that same range.
+For shorter Nexus notes, summarize that range in `dev/nexus/changelog-<version>.txt`
+with one bullet per change. Preview and upload use the same summary. GitHub and Discord
+still use the detailed changelog. After closeout, `release.bat preview` refreshes only
+the Nexus drafts and local dashboard. Editing a published changelog requires the Nexus
+editor. The upload command skips versions already listed.
 Do not advance this baseline for a GitHub-only release. Keep staging support and its actual file
 version separate in the [Nexus page](nexus/description.bbcode).
 
@@ -433,6 +491,15 @@ download ZIPs and their extracted contents in a clean staging folder. Scan that
 folder with current Microsoft Defender protection. Record the hashes, signature
 version, date and outcome with the private checks. Repeat for changed downloads.
 A clean local result applies to those bytes and that scanner at that time.
+
+For public releases, copy the generated `Verification/scan-record-template.json`
+to `dist/release-V/download-scan.json` alongside the private scan log. Keep it
+pending until the Defender scan of ZIPs and extracted contents passes and the
+post-scan digests match. Compare each filename and SHA-256 with the actual scan,
+remove unscanned entries, and record the signature version in `signature`, the
+scan date in `date` (YYYY-MM-DD) and `pass` in `result`. On a failed or superseded
+scan mark the receipt `failed` or `pending` and refresh with `release.bat organize`.
+Keep the original evidence. Never edit the generated template in place.
 
 If Windows blocks a DLL, stop the affected build or distribution. Check Protection
 History and the Defender Operational log for the file, detection and action.

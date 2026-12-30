@@ -14,12 +14,14 @@ static FARPROC FakeProc(HMODULE, const char*);
 using namespace syncsteam::detail;
 static uint64_t local = 4, owner = 1;
 static uint64_t syncsteam::HostHint() { return owner; }
-static std::vector<uint32_t> syncsteam::ConnectionHints() { return {41,42,43,44,45}; }
+static std::vector<uint32_t> handles{41,42,43,44,45};
+static std::vector<uint32_t> syncsteam::ConnectionHints() { return handles; }
 static bool loaded, available;
 static int accepted, sent, released;
 static uint64_t remote = 1;
 static Message pending{};
 static int repeats=0;
+static int expected = 0x53444e31;
 static Identity SteamId(uint64_t value) {
     Identity result{};
     result.bytes[0] = 16;
@@ -34,7 +36,7 @@ static uint64_t Id(const Identity* i) {
 }
 static bool Info(void*, uint32_t h, ConnectionInfo* info) {
     if (h == 45) return false;
-    info->remote = SteamId(h == 41 ? remote : h);
+    info->remote = SteamId(h == 41 || h == 46 ? remote : h);
     info->state = h == 43 ? 4 : 3;
     info->flags = h == 44 ? 1 : 16;
     return true;
@@ -45,13 +47,13 @@ static bool Accept(void*, const Identity* id) {
     return true;
 }
 static int Send(void*, const Identity* id, const void* p, uint32_t size, int flags, int channel) {
-    assert(Id(id) == remote && flags == 40 && channel == 0x53444e31);
+    assert(Id(id) == remote && flags == 40 && channel == expected);
     assert(size == 3 && !std::memcmp(p,"a\0b",3));
     ++sent;
     return 1;
 }
 static int Receive(void*, int channel, Message** out, int count) {
-    assert(channel == 0x53444e31 && count == 1);
+    assert(channel == expected && count == 1);
     if (!pending.data) return 0;
     *out = &pending;
     return 1;
@@ -116,5 +118,19 @@ int main() {
     assert(queue(99) && sender==0 && data.empty() && released==14);
     assert(!link.Receive(sender,data));
     assert(!link.Update(-1,1102) && !link.Send(9,bytes) && link.peers.empty());
+    // The shared points link: a guest reaches every other linked player, on its own channel.
+    auto mesh = syncsteam::Link::Mesh();
+    local = 4; owner = 1; remote = 9; accepted = 0; expected = 0x53445031;
+    assert(mesh.Update(3,2000) && accepted == 2 && (mesh.peers == std::vector<uint64_t>{9,42}));
+    assert(mesh.Send(9,bytes) && !mesh.Send(43,bytes) && !mesh.Send(1,bytes));
+    pending = {bytes.data(),3,0,SteamId(42)};
+    assert(mesh.Receive(sender,data) && sender == 42 && data == bytes);
+    assert(mesh.RouteHandle(9)==41 && !mesh.RouteHandle(43));
+    handles.push_back(46);
+    assert(mesh.Update(3,2500) && mesh.RouteHandle(9)==46 && mesh.RouteHandle(42)==42);
+    handles.erase(handles.begin());
+    assert(mesh.Update(3,3000) && mesh.RouteHandle(9)==46);
+    mesh.Reset();
+    assert(!mesh.RouteHandle(9));
     puts("Steam sync adapter checks passed");
 }

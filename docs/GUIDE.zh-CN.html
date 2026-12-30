@@ -36,7 +36,7 @@ figcaption {font-size:.9em; color:#554337}
 }
 </style>
 <main><h1>Survey and Design 简体中文入门指南</h1>
-<p><strong>部分译本 · 简体中文试行版</strong>　适用于 Dirt Town 0.2.0。本文介绍 Survey and Design 1.4.0.1 的常用操作。按 <strong>Ctrl+End</strong> 查看版本号。完整说明请参阅英文手册。</p>
+<p><strong>部分译本 · 简体中文试行版</strong>　适用于 Dirt Town 0.2.0。本文介绍 Survey and Design 1.5.0.0 的常用操作。按 <strong>Ctrl+End</strong> 查看版本号。完整说明请参阅英文手册。</p>
 <h2 id="安装与常用按键" class="chapter-heading">安装与常用按键</h2>
 <h3 id="安装一个版本">安装一个版本</h3>
 <p>只用 S&amp;D 可选 <strong>Standalone</strong>。其他模组需要 Dirt Town Mod Loader 时，选内置加载器的 <strong>Complete</strong>。每台电脑只装一个版本。</p>
@@ -48,7 +48,7 @@ figcaption {font-size:.9em; color:#554337}
 <p><a href="#联机与文件">联机与文件</a>　·　<a href="#绘制与编辑">绘制与编辑</a>　·　<a href="#测量与挖填">测量与挖填</a>　·　<a href="#工程量与完成度">工程量与完成度</a>　·　<a href="#工程量详情与设置">工程量详情与设置</a>　·　<a href="#道路区段">道路区段</a></p>
 <p>解压后打开 <strong>zh-CN-review.html</strong>，按 <strong>Ctrl+F</strong> 离线查找中英界面用语。</p>
 <h2 id="联机与文件" class="chapter-heading">联机与文件</h2>
-<p><strong>联机跟踪（实验功能）。</strong> 按 <strong>Ctrl+F6</strong> 选择自己的 S&amp;D 设计点。其他玩家看不到这些道路和场坪。访客的设计按主机和地图保存在自己的电脑上。主机无需安装 S&amp;D。需要共同作业时请选择游戏标桩。请先用存档副本测试，双人实测尚未完成。</p>
+<p><strong>联机跟踪（实验功能）。</strong> <strong>本测试版会自动共享设计。</strong> 通过 Steam 联机后，即使选择游戏标桩并关闭自动同步，其他测试版玩家也能看到并跟踪你的道路和场坪，但只有你能编辑。请先备份，并使用不含私人设计的测试存档。按 <strong>Ctrl+F6</strong> 选择 S&amp;D 设计点。访客的设计按主机和地图保存在自己的电脑上。主机无需安装 S&amp;D。需要共同作业时请选择游戏标桩。请先用存档副本测试，双人实测尚未完成。</p>
 <h3 id="访客放置木桩实验功能">访客放置木桩（实验功能）</h3>
 <p>即使主机没有安装 S&amp;D，访客也可以尝试放置木桩。目前只在模拟主机上验证过。先请主机备份存档并约定颜色。选择 <strong>游戏标桩</strong>，关闭自动同步和共享快照，再进入 <strong>编辑</strong>。先放一根木桩，请主机核对位置和高度。</p>
 <p><strong>移动中断可能导致木桩重复，拆分道路中断可能丢失木桩。</strong> 按 Esc 只会停止后续请求。结果不一致时请先核对两端的木桩和颜色，再重新加载。</p>
@@ -58,7 +58,7 @@ figcaption {font-size:.9em; color:#554337}
 <p>访客取得玩家编号后，可以在本地视图调整弯道半径、超高和路宽。这些调整只在本机本次会话中有效。如果正在跟随主机设计，请关闭 <strong>文件 &gt; 自动同步</strong> 或关闭手动打开的快照。仅收到颜色权限时，无需关闭自动同步。</p>
 <p><strong>手动同步（含公开版 1.1.0.0）</strong>　 主机选择 <strong>文件 &gt; 导出设计</strong>，打开 share 文件夹，将 <code>.sdsync</code> 文件发给其他玩家。访客选择 <strong>文件 &gt; 打开快照</strong>。即使 <strong>设计视图</strong> 显示 <strong>一致</strong>，也要与主机核对修订号。修改设计后重新发送并打开新快照。选择 <strong>关闭快照</strong> 可返回本地设计。</p>
 <p><strong>同一版本的 Steam 玩家</strong>　 在 <strong>文件</strong> 中确认 <strong>自动同步：开</strong>。访客检查 <strong>已同步</strong>、设计视图和修订号，再按 <strong>Ctrl+G</strong> 查看主机实时规则。手动打开或导出快照会暂停本机自动同步。需要时重新开启。</p>
-<p>多人模式下可跟踪自己的道路和场坪，或选择游戏标桩。将 S&amp;D 设计点烘焙为游戏标桩仍需单人模式。要让游戏的 <strong>Hold Grade</strong> 跟随横坡，需要先把道路烘焙为游戏场坪。建议由主机操作。双方选中新场坪的颜色，核对坡面网格后再施工。</p>
+<p>多人模式下可跟踪自己和其他玩家共享的道路和场坪，或选择游戏标桩。访客经主机允许后，可将 S&amp;D 设计点烘焙到空的未锁定颜色（实验功能）。要让游戏的 <strong>Hold Grade</strong> 跟随横坡，需要先把道路烘焙为游戏场坪。建议由主机操作。双方选中新场坪的颜色，核对坡面网格后再施工。</p>
 <h3 id="导出导入与恢复">导出、导入与恢复</h3>
 <ul><li>打开 <strong>文件 &gt; 如何分享</strong> 查看当前设计来源的步骤。选择 <strong>导出</strong>，点击 <strong>打开文件夹</strong>，在 <code>share</code> 中查找文件。收到的设计放在 <code>import</code> 中。</li><li>在 <strong>文件 &gt; 导入</strong> 中，<strong>添加</strong> 会追加 S&amp;D 要素，<strong>放置标桩</strong> 会替换文件所含颜色的游戏标桩。先核对地形和数量，再在 10 秒内确认。查看快照无需放置标桩。</li><li>在开发版中，导入文件或把 S&amp;D 要素转换为游戏标桩时，如果预览后目标标桩有变化，即使数量相同，也要重新预览。使用快捷键导入时同样如此。</li><li>删除单人存档后，如果新游戏使用了同一存档名，且日志能确认删除和首次保存，S&amp;D 会将原项目和设置移至 <code>retired/</code>，并关联新设计。</li><li>在 <strong>S&amp;D 设计点 &gt; 编辑 &gt; 文件 &gt; 导入 &gt; 恢复</strong> 中按日期查找草稿或归档。点击 <strong>添加</strong> 预览要素和点数。10 秒内点击 <strong>确认添加？</strong> 可导入副本。按 <strong>Ctrl+Z</strong> 撤销。</li><li>要恢复项目，选择 <strong>S&amp;D 设计点</strong>，打开 <strong>文件 &gt; 如何分享</strong>，向下滚动到 <strong>恢复项目</strong>。若草稿未关联存档，请先备份整个场地文件夹，同时保留草稿和已保存的项目。恢复备份前请关闭 Dirt Town。</li></ul>
 <h2 id="绘制与编辑" class="chapter-heading">绘制与编辑</h2>
@@ -74,7 +74,7 @@ figcaption {font-size:.9em; color:#554337}
 <h3 id="把道路烘焙为游戏场坪">把道路烘焙为游戏场坪</h3>
 <p>S&amp;D 设计点和道路曲线只是设计，只有 S&amp;D 能读取。烘焙会把道路形状复制为 Dirt Town 自带的木桩，让游戏可以按此整平。没有安装 S&amp;D 的玩家也能使用。</p>
 <ol><li><strong>预览。</strong> 选中道路上的一点，按 <strong>Ctrl+Num6</strong>，或在地图中打开 <strong>场坪</strong>。S&amp;D 会显示着色区域、空闲颜色和桩数。此时尚未放置任何桩。</li><li><strong>确认烘焙。</strong> S&amp;D 用该颜色沿道路两侧边缘放置桩。原道路保持不变。</li><li><strong>检查后再整平。</strong> 关闭地图，在 Dirt Town 中选择新颜色，先核对坡度网格，再使用 <strong>Hold Grade</strong>。橙色区域表示游戏可能会额外整平的范围。</li><li><strong>更改后重做。</strong> 烘焙后的场坪不会随道路更改。请按 <strong>Ctrl+Z</strong> 撤销烘焙，调整道路后重新烘焙。</li></ol>
-<p>访客请从 <strong>场坪</strong> 菜单预览，并在整平前请主机确认该场坪。访客烘焙仍为实验功能。</p>
+<p>访客请从 <strong>烘焙</strong> 菜单预览，并在整平前请主机确认该场坪。访客烘焙仍为实验功能。</p>
 <h2 id="测量与挖填" class="chapter-heading">测量与挖填</h2>
 <h3 id="从地图读出距离和坡度">从地图读出距离和坡度</h3>
 <p>打开 <strong>测量 &gt; 两点测量</strong>，依次点击起点和终点。<strong>高差</strong> 是终点标高减去起点标高，交换两点会改变正负号。选择 <strong>整条道路</strong> 可沿中心线量距。右击地图或按 <strong>Ctrl+D</strong> 结束测量。</p>
@@ -93,7 +93,7 @@ figcaption {font-size:.9em; color:#554337}
 <p><strong>直线路段横坡</strong>　在 S&amp;D 点的编辑模式下选择道路点，按另一端的点号找到相应路段。属性中的“路段横坡”可选自动、双向路拱、水平、向左下降或向右下降。左右以道路点顺序为准。新坡度沿用整条路的路拱，若没有则为 2%。输入正值并按回车，上限 10 度（约 17.6327%）。居中且宽 6 米的直路向右下降 2% 时，左边升高 6 厘米，右边降低 6 厘米，中线不动。</p>
 <p>两个点就可以设置横坡。每个已编辑路段内最多用 5 米平顺过渡，短路段自动缩短。拟合弯道及其超高过渡优先。如果占满直线，该路段保持原有超高，属性和设计检查会给出提示。请查看横断面，烘焙前开启道路曲线。选择自动取消覆盖。含横坡覆盖的工程使用格式 14，旧版用户请保留备份。</p>
 <p>路拱默认关闭。在 <strong>S&amp;D 点</strong> 中开启道路曲线，选中道路上的点。在 <strong>路拱 %</strong> 输入 2 并按回车，表示两侧各下降 2%。道路宽 6 米时，两边各低 6 厘米。输入 0 可取消路拱。上限为 10 度（约 17.6327%）。烘焙时，每个断面包括两侧和中间的三个标桩。回头弯可能需要多个空闲颜色。如果颜色不足，预览会拒绝放置。</p>
-<p><strong>在游戏中放置</strong> 只复制点，路拱和路段横坡会丢失，预览会先列出警告。要保留路面形状，请使用 <strong>场坪 &gt; 将路面烘焙为游戏场坪</strong>。首尾连接两条道路前，请将路拱和施工阶段设为相同。单个点会沿用所连接道路的路拱和施工阶段。跟踪时如果铲刀跨过路拱，S&amp;D 会略微抬高铲刀以免切掉路拱，铲刀警告和从 Hold Grade 接回控制时都会计入这一高度。请分车道完成两侧。</p>
+<p><strong>在游戏中放置</strong> 只复制点，路拱和路段横坡会丢失，预览会先列出警告。要保留路面形状，请使用 <strong>烘焙 &gt; 将路面烘焙为游戏场坪</strong>。首尾连接两条道路前，请将路拱和施工阶段设为相同。单个点会沿用所连接道路的路拱和施工阶段。跟踪时如果铲刀跨过路拱，S&amp;D 会略微抬高铲刀以免切掉路拱，铲刀警告和从 Hold Grade 接回控制时都会计入这一高度。请分车道完成两侧。</p>
 <p>在 <strong>超高 %</strong> 输入 6 表示 6%（约 3.43 度）。上限为 100%（45 度）。快捷键仍以半度为步长。手动设为 0 时保留路拱，再减一次恢复自动或默认超高。</p>
 <p>选中弯道上的控制点，在 <strong>属性</strong> 中展开 <strong>弯道超高</strong> 调整横坡。选中变坡点，展开 <strong>变坡过渡</strong> 设置竖曲线半径或过渡长度。收起后仍能看到手动设置的数值。</p>
 <p>选择道路上的点，打开 <strong>纵断面</strong>。<strong>标高</strong> 表示高度，<strong>里程</strong> 表示沿道路的距离。看到 <strong>已锁定</strong> 或 <strong>仅可查看</strong> 时，无法直接拖动该点。</p>

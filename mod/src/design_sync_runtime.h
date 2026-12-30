@@ -70,10 +70,11 @@ struct Session {
 };
 static Session state;
 static saveio::Queue io;
+static bool holdView = false;   // a guest's S&D bake is planting: stake requests need the local design
 
 static bool Active() { return state.player >= 0; }
 static void Stop() {
-    if (state.automatic.enabled && !state.player) Network().Publish({}, {}, {});
+    if (state.automatic.enabled && !state.player && !g_independent) Network().Publish({}, {}, {});
     state = {};
 }
 static void AutoReset() { if (state.automatic.enabled) Stop(); }
@@ -336,6 +337,7 @@ inline void Frame::Live(const std::vector<stake::Stick> (&groups)[8], unsigned r
         s.note = "Stakes differ. Local view.";
         return;
     }
+    if (holdView) { s.note = "Baking. Local view."; return; }
     applied = s.accepted;
     verify = changed || received;
     Exchange(applied->view);

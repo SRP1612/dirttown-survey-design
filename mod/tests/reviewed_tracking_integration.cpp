@@ -362,7 +362,10 @@ static void Multiplayer() {
         playerNumber = 2;
     }
     g_independent = false; hooks = 0; g_live = false; CHECK(!start() && !hooks);
-    g_live = true; g_stake = kNoStake; CHECK(!start() && !hooks);
+    g_live = true; g_trackUnderBlade = false;
+    g_stake = kNoStake; CHECK(!start() && !hooks);
+    g_trackUnderBlade = true;                                          // guests get the stakes under the blade too
+    { auto t = start(); CHECK(t && g_stake == 1 && StakesArmed() && t->run->Feature() == 0); }
     g_stake = 0; online = 0; CHECK(!start() && !hooks);                // solo Game stakes keep Hold Grade, as before
     online = 1;
     scenario = "multiplayer straight road";
@@ -381,10 +384,10 @@ static void Multiplayer() {
     CHECK(s && s->run->directPad && SameStakeSurface(*s->run));
     g_design.f[0].pts[2].y = 10.2; RefreshGeometry();
     CHECK(s && !SameStakeSurface(*s->run));
-    // A private project needs no network snapshot or native stake source.
+    // A local project needs no network snapshot or native stake source.
     stop(); g_independent = true; g_live = false;
     for (int who : {0, 2}) for (bool isPad : {false, true}) {
-        scenario = "private project player " + std::to_string(who) + (isPad ? " pad" : " road");
+        scenario = "local project player " + std::to_string(who) + (isPad ? " pad" : " road");
         playerNumber = simulator = who;
         stakes();
         if (isPad) g_design.f = {pad};
@@ -715,6 +718,185 @@ static void BucketStarts(const fs::path& mods) {
     Put(site,0x11BE8,uintptr_t(0));Put(site,0x11BF0,size_t(0));
 }
 
+// Ctrl+T starts on the surface under the blade. The selection wins while the blade is on it.
+static void UnderBlade() {
+    using State = TrackingPick::State;
+    const auto design = g_design; const auto banks = g_bank; const auto stake = g_stake;
+    const auto width = g_roadWidth;
+    auto stop = [] { contour::Clear(); g_follow = false; g_trial.reset(); };
+    auto start = [&](bool pick = true) { stop(); hooks = 0; g_hud.msg[0] = 0; ToggleFollow(pick); return contour::active.load(); };
+    auto said = [](const char* text) { return strstr(g_hud.msg, text) != nullptr; };
+    auto element = [](uint32_t id, std::vector<stake::P> pts, bool pad = false) {
+        stake::Feature f;
+        f.elementId = id; f.pts = std::move(pts); f.pad = pad; f.area = int(id); f.name = "Element " + std::to_string(id);
+        if (pad) stake::ShapePad(f);
+        return f;
+    };
+    auto use = [&](std::vector<stake::Feature> f) { stop(); g_design.f = std::move(f); g_proj = {}; RefreshGeometry(); };
+    auto preview = [] { fixtureClock += 1000; return PreviewTrackingTarget(); };
+    scenario = "under blade";
+    Reset(vehicles[0]);
+    g_independent = true; g_live = g_fromSticks = false; g_roadWidth = 10;
+    const auto here = element(1, {{20, 80, 10, 1, 1}, {50, 80, 10, 2, 2}, {80, 80, 10, 3, 3}});
+    const auto away = element(2, {{20, 200, 10, 1, 4}, {50, 200, 10, 2, 5}, {80, 200, 10, 3, 6}});
+    use({here, away});
+    for (size_t from : {kNoStake, size_t(3), size_t(0)}) {
+        g_stake = from;
+        const auto seen = preview();
+        CHECK(seen.pick.state == State::Found && seen.name == "Element 1" && g_stake == from);  // looking selects nothing
+        const auto s = start();
+        CHECK(s && s->run->Feature() == 0 && g_trackingElement == 1);
+        CHECK(g_stake == (from == 0 ? 0u : 1u));                       // the nearest point, or the selection as it was
+        CHECK(said("Tracking") == (from != 0));
+        // Once armed, another surface under the blade changes nothing.
+        edge.z = 200; CheckSeatTick(g_site);
+        CHECK(s && s->run->Feature() == 0 && g_trackingElement == 1);
+        edge.z = 80;
+    }
+    g_stake = 3;
+    CHECK(!start(false) && g_stake == 3);                              // the panel starts what it checked
+    g_trackUnderBlade = false;
+    CHECK(preview().name == "Element 2");
+    CHECK(!start() && g_stake == 3 && said("selected road"));
+    g_stake = kNoStake; CHECK(preview().pick.state == State::None && !start() && said("Select a point"));
+    g_trackUnderBlade = true;
+    g_map.mapHide.Set(1, true);
+    CHECK(!start() && said("nearest"));                                // hidden on the map: never picked
+    g_map.mapHide = 0;
+    scenario = "under blade, nothing there";
+    auto move = [](double z) { Put(bodies, 2 * 0x100 + 0x70, z); edge.z = z; };   // the body carries its edge
+    move(100);
+    for (size_t from : {kNoStake, size_t(3)}) {
+        g_stake = from;
+        CHECK(preview().pick.state == State::None);
+        CHECK(!start() && !hooks && g_stake == from && said("nearest") && said("15.0"));
+    }
+    g_stake = 0; CHECK(!start() && said("outside the selected road"));
+    move(80);
+
+    scenario = "under blade, overlap";
+    use({here, element(3, {{50, 40, 10, 1, 7}, {50, 80, 10, 2, 8}, {50, 120, 10, 3, 9}})});
+    g_stake = kNoStake;
+    CHECK(preview().pick.state == State::Overlap);
+    CHECK(!start() && !hooks && g_stake == kNoStake && said("overlap"));
+    for (size_t from : {size_t(0), size_t(3)}) {
+        g_stake = from;
+        const auto s = start();
+        CHECK(s && s->run->Feature() == from / 3 && g_stake == from);
+    }
+
+    scenario = "under blade, stacked ends";
+    // Both roads were drawn toward the seam. A skewed blade straddles it before the centre crosses.
+    const auto next = element(7, {{140,80,13,1,21},{110,80,11.5,2,22},{80,80,10,3,23}});
+    const auto savedEdge = edge;
+    auto spans = [&](bool pick = true) {
+        g_stake = 0;
+        auto armed = start(pick);
+        CHECK(armed);
+        trial::Errors err{};
+        auto crossing = edge;
+        crossing.x = 80; crossing.dx = .2f; crossing.dz = .9797959f;
+        if (!armed || !trial::Sample(*armed->run,crossing,0,&err)) return false;
+        CHECK(err.plus < err.minus);
+        const auto left = trial::CentreLocation(*armed->run,crossing);
+        crossing.x = 82;
+        const auto right = trial::CentreLocation(*armed->run,crossing);
+        CHECK(left.SameStretch(right) && right.road && right.road->feature == 1);
+        CHECK(trial::Sample(*armed->run,crossing,0,&err) && std::abs(err.centre-(edge.y-10.1)) < .001);
+        return true;
+    };
+    use({here,next});
+    CHECK(spans());
+    {
+        auto session=contour::active.load();
+        contour::Demand cmd{};
+        for (double x : {79.,80.,81.,82.,81.,80.,79.}) {
+            edge.x=x;
+            Put(bodies,2*0x100+0x60,x);
+            CheckSeatTick(g_site);
+            CHECK(session && contour::Measure(*session,cmd));
+            SyncTrackingRoad();
+            CHECK(SelectedFeature()==(x>80 ? 1u : 0u));
+            CHECK(session && !session->coverageDeadlineMs && session->stopped==contour::Stop::None);
+        }
+        g_stake=3; CheckTrackingTarget(); SyncTrackingRoad();
+        CHECK(session && session->stopped==contour::Stop::Target && SelectedFeature()==1);
+        edge=savedEdge; Put(bodies,2*0x100+0x60,edge.x);
+    }
+    CHECK(!spans(false));
+    g_trackUnderBlade = false; CHECK(!spans()); g_trackUnderBlade = true;
+    g_map.mapHide.Set(7); CHECK(!spans()); g_map.mapHide = 0;
+    use({here,next,element(8,{{80,80,10,1,24},{110,100,10,2,25}})});
+    CHECK(!spans());
+    auto high = next; high.pts.back().y += 1;
+    use({here,high}); CHECK(!spans());
+    // Slightly angled end planes leave a narrow wedge at one tip. Sweep across it both ways.
+    const auto approach=element(1,{{54,100,13,1,1},{50,87,10.5,2,2},{46,74,8,3,3}});
+    const auto departure=element(2,{{37,40,12,1,4},{42,59,9.8,2,5},{46,74,8,3,6}});
+    use({approach,departure});
+    g_roadWidth=6;
+    for (size_t from : {0u,1u}) {
+        auto run=ProjectRun(*ProjectRoad(from));
+        run.tipAllowance=contour::BladeTipAllowance(4.08f);
+        ConnectTrackingRoads(run,2.04);
+        trial::Location prev;
+        for (int step=-100;step<=100;++step) {
+            const double dz=.02*step;
+            const trial::Edge e{45.45+.27*dz,8,74+dz,0,-.916f,0,.401f,0,4.08f};
+            trial::Errors err{};
+            const auto here=trial::CentreLocation(run,e);
+            CHECK(trial::Sample(run,e,0,&err) && here.road);
+            if (step>-100) CHECK(here.SameStretch(prev));
+            prev=here;
+        }
+    }
+    g_roadWidth=10;
+    edge = savedEdge;
+    scenario = "under blade, pass plan";
+    use({here, away});
+    g_pass.source = std::make_shared<trial::Run>(ProjectRun(*ProjectRoad(1)));
+    g_pass.revision = g_geomRev; g_pass.element = 2;
+    g_stake = 3; CHECK(!start() && g_stake == 3);                      // the plan belongs to the other road
+    g_stake = kNoStake; CHECK(!start() && g_stake == kNoStake);
+    g_pass = {};
+
+    scenario = "under blade, joined pad";
+    const auto pad = element(4, {{30, 70, 10, 1, 10}, {60, 70, 10, 2, 11}, {60, 90, 10, 3, 12}, {30, 90, 10, 4, 13}}, true);
+    const auto lane = element(5, {{60, 80, 10, 1, 14}, {90, 80, 10, 2, 15}, {140, 80, 10, 3, 16}});
+    const auto other = element(6, {{30, 80, 10, 1, 17}, {0, 80, 10, 2, 18}, {-40, 80, 10, 3, 19}});
+    auto join = [&](size_t road) {
+        auto link = std::make_shared<junction::PadTransition>();
+        string why;
+        CHECK(junction::BuildPad({*ProjectRoad(road), g_roadWidth}, pad, {false, 0, .2}, link.get(), &why));
+        g_proj.pads.resize(g_design.f.size());
+        g_proj.pads[road] = link;
+    };
+    use({pad, lane, other});
+    g_stake = kNoStake;
+    CHECK(PickTrackingTarget(edge).feature == 0);                      // no join: the pad alone
+    join(1);
+    CHECK(PickTrackingTarget(edge).feature == 1);                      // one joined road brings its approach
+    g_stake = 0;
+    auto s = start();
+    CHECK(s && s->run->directPad && g_stake == 0);                     // a selected pad stays the target
+    g_stake = kNoStake; s = start();
+    CHECK(s && s->run->pad && g_trackingElement == 5);
+    join(2); g_stake = kNoStake;
+    CHECK(PickTrackingTarget(edge).feature == 0);                      // two approaches: neither is obvious
+    stop(); edge.x = 100;
+    CHECK(PickTrackingTarget(edge).feature == 1);
+    edge.x = 50;
+    // A road that only crosses the pad is no link.
+    g_proj.pads.clear();
+    use({pad, here});
+    g_stake = kNoStake;
+    CHECK(PickTrackingTarget(edge).state == State::Overlap);
+    stop();
+    g_proj = {}; g_projSig = 0;
+    g_independent = false; g_roadWidth = width;
+    g_design = design; g_bank = banks; g_stake = stake;
+}
+
 int main(int argc, char** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
     root = fs::temp_directory_path() / ("sd-reviewed-" + std::to_string(GetCurrentProcessId()));
@@ -738,6 +920,7 @@ int main(int argc, char** argv) {
     StoppedScript();
     copy = "";
     Multiplayer();
+    UnderBlade();
     Sweeps();
     const bool installed = argc == 3 && string(argv[1]) == "--installed";
     const bool field = argc == 3 && string(argv[1]) == "--field";

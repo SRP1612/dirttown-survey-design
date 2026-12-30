@@ -48,7 +48,8 @@ inline l10n::Line Name(const Visible::Mark& mark, ImFont* preferred) {
     return Compose(preferred,[&](Sentence& tr) {
         const auto& m = *mark.machine;
         std::string text = m.kind < Kind::Named ? tr(names[int(m.kind)]) : m.kind == Kind::Named ? std::string(m.name) : tr(FleetMachine);
-        return mark.more ? tr(FleetMore,{text,std::to_string(mark.more)}) : text;
+        if (mark.more) return tr(FleetMore,{text,std::to_string(mark.more)});
+        return m.driver < 0 ? text : "P"+std::to_string(m.driver)+"  "+text;
     });
 }
 

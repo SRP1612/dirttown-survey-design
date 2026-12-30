@@ -362,6 +362,36 @@ static int CrownedSwitchbacks() {
     return 0;
 }
 
+// A road longer than one colour, baked a second time beside its first bake.
+static int BesidePlantedBake() {
+    using namespace bake_sections;
+    stake::Feature f;
+    for (int i=0;i<150;++i) f.pts.push_back({12.*i,0,10+.1*(i%2),i+1,uint32_t(i+1)});
+    f.pts.push_back({1860,30,12,151,151});
+    const auto s=bank::Make(align::Build(f,0,[](const auto&){return 25.;},5),0,20);
+    stake::Feature strip;
+    std::string why;
+    CHECK(road_strip::Build(s,6,&strip,&why));
+    std::vector<bake::Pt> points;
+    CHECK(road_strip::SplitPairs(strip,.5,points,nullptr,1024,false,{}));
+    const auto first=Divide(s,6,points,.5,{},8);
+    CHECK(first.pads.size()==2 && !first.extension);
+    std::vector<gap::Pt> planted;
+    for (const auto& pad:first.pads) for (const auto& p:pad.points) planted.push_back({p.x,p.z});
+    CHECK(road_strip::SplitPairs(strip,.5,points,nullptr,1024,false,planted));
+    CHECK(Divide(s,6,points,.5,planted,6).conflict.size()==2);   // the ends still coincide
+    const auto second=Divide(s,6,points,.5,planted,6,false,true);
+    if (!second.error.empty()) puts(second.error.c_str());
+    CHECK(!second.pads.empty() && second.start && second.end && second.extension>0 && second.extension<=1.05);
+    for (const auto& pad:second.pads) for (const auto& p:pad.points) {
+        CHECK(gap::TooClose(planted,.5,p.x,p.z)<0);
+        planted.push_back({p.x,p.z});
+    }
+    CHECK(second.pads.front().points.front().x<0);
+    CHECK(WorstHeight(s,6,second.pads)<.05);
+    return 0;
+}
+
 int main() {
     auto road=[](int count, double step) {
         stake::Feature f;
@@ -438,6 +468,6 @@ int main() {
     for (const auto& pad : banked.pads) CHECK(bake::Verify(curved,pad.points,pad.tin,6).ok);
     s.closed=true;
     CHECK(bake_sections::Divide(s,6,p,.5,{},8).pads.empty());
-    if (Switchbacks() || CrownedSwitchbacks()) return 1;
+    if (Switchbacks() || CrownedSwitchbacks() || BesidePlantedBake()) return 1;
     puts("PASS automatic road pad partitions, spacing, coverage and capacity");
 }
