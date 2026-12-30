@@ -333,6 +333,48 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
     REQUIRE(!g_independent);
     choose(Choice::Points);
     REQUIRE(g_independent && g_projectPath != guestFile && g_editor.project.features.empty() && read(guestFile) == kept);
+    // New guest project, real point editor and persistence. No actual session.
+    mapview::MapEvent red,blue;
+    const DtMap site{512,512,0,0,.25f,0,0,128,128};
+    auto ground=[](float,float,float* y){*y=30;return true;};
+    const auto layout=paired::Layout(site,false,ground,red);
+    REQUIRE(layout && paired::Layout(site,true,ground,blue)==layout);
+    REQUIRE(red.pts[0].x==52 && red.pts[0].z==52 && blue.pts[1].x==76 && blue.pts[1].z==76);
+    REQUIRE(paired::Separate(red,blue,20) && paired::Blank(g_editor.project));
+    REQUIRE(ProjectEdit(blue) && !paired::Blank(g_editor.project));
+    REQUIRE(paired::SeedRoad(g_editor.project));
+    REQUIRE(paired::Edit(paired::Insert,30) && !paired::Edit(paired::Insert,30));
+    REQUIRE(paired::Edit(paired::Raise,30) && g_editor.project.features[0].pts[1].y==30.02);
+    REQUIRE(paired::Edit(paired::Restore,30) && g_editor.project.features[0].pts[1].y==30);
+    REQUIRE(read(guestFile)==kept && read(saved)==hostBytes);
+    // Bake a fresh host road through the ordinary editor into simulated game buffers.
+    choose(Choice::Configured);
+    online=false; player=0; load("paired_empty"); choose(Choice::Points);
+    online=true;
+    REQUIRE(ProjectEdit(red) && paired::Edit(paired::Insert,30));
+    choose(Choice::Configured);
+    REQUIRE(!g_independent && g_projectLoaded);
+    {
+        Area groups[kGameAreas]{};
+        stake::Stick pool[8][64]{};
+        for (int i=0;i<8;i++) groups[i]={1,1,uintptr_t(pool[i]),uintptr_t(pool[i]),uintptr_t(pool[i]+64)};
+        splitAreas=groups; g_areas=uintptr_t(groups); gfn::g_edit=FixtureSplitEdit;
+        *reinterpret_cast<float*>(g_areas+0x448)=.5f;
+        *reinterpret_cast<float*>(g_areas+0x42c)=.02f;
+        const bool wasOpen=g_mapOpen, wasSticks=g_fromSticks;
+        g_live=g_fromSticks=g_mapOpen=true;
+        guest_edit::Copy live;
+        REQUIRE(live.Read() && paired::NoStakes(live));
+        mapview::MapEvent plan;
+        REQUIRE(paired::Plan(g_editor.project.features[0].elementId,plan));
+        REQUIRE(paired::PlantPad(plan,0) && live.Read() && !paired::NoStakes(live));
+        REQUIRE(paired::MatchesPad(live.groups[0],plan) && !paired::PlantPad(plan,0));
+        live.groups[0].points[0].mark+=.02f;
+        REQUIRE(!paired::MatchesPad(live.groups[0],plan));
+        g_live=false; g_mapOpen=wasOpen; g_fromSticks=wasSticks;
+        g_areas=0; splitAreas=nullptr; gfn::g_edit=nullptr;
+        puts("PASS paired test from blank site, host pad, occupied colour and changed height");
+    }
     choose(Choice::Configured);
     syncsteam::hints = {}; syncsteam::hintPlayer = -1;
     online = false; player = 0;

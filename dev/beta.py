@@ -169,6 +169,31 @@ Never overwrite it. See README.txt for updates.
 Plugin only
 With a compatible loader, put the unopened plugin ZIP in mods.
 
+Optional paired test for two PCs
+Back up first. Joining can share existing S&D projects even with Auto sync off.
+Use the same beta and public game build. Sync both PC clocks. The host uses
+More options > New site (flat dirt, 128 m). Give it a new name such as mp_test1.
+Leave the editor untouched. Save, play and host a fresh named game on that site.
+One guest joins normally. Stay on foot. Do not drive, grade or plant anything.
+
+Both PCs: stow Grade Sticks. Keep Road curves on and automatic Game stakes
+sync off. Open Ctrl+M > S&D points > Edit. Leave both projects empty. Press
+Ctrl+Shift+F9. Pick the same option on both PCs and click Arm paired test.
+Leave the map and panel open. The host can arm first and wait for the guest.
+The test draws two 24 m roads and edits their midpoints. Edits save locally.
+
+Bake is off by default. With both boxes checked, the test also switches to
+Game stakes and plants real pads. Leave all colours empty and unlock Red
+and Blue. The host uses Red. Allow the guest to use Blue in Ctrl+G.
+The test compares both pads on both PCs. Stop test or Esc cancels remaining
+work. Sent requests can arrive late. Changes are not rolled back. Inspect
+both PCs after a stop. Use another fresh site name for each attempt.
+
+The panel shows the outcome. Each PC writes a short pair-*.jsonl file in
+the output folder's evidence directory, normally mod_configs\\survey_design\\evidence.
+Keep both files together. These are timed checkpoints. Full F8 dumps are
+manual and optional. Share reviewed logs privately using the steps below.
+
 Illustrated guide online
 https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.md
 Ctrl+End opens the key card by default. Look for BETA {number} in its heading.

@@ -114,6 +114,11 @@ class Link {
 
 public:
     Link() = default;
+    static Link PairedTest() {
+        Link l;
+        l.kChannel = 0x53445431; // SDT1, separate from designs and point sharing
+        return l;
+    }
     // Dirt Town also links every pair of guests. A mesh link uses those connections, on a channel of its own, so
     // players with S&D reach each other whether or not the host has it.
     static Link Mesh() {

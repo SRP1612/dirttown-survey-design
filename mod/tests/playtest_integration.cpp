@@ -429,6 +429,24 @@ static int TestGuestBakeNative(MLApi& api) {
         stake::Stick planted[256]{};
         for (int i=0;i<8;++i) areas[i]={1,1,0,0,0};
         areas[1]={1,1,uintptr_t(planted),uintptr_t(planted),uintptr_t(planted+256)};
+        {
+            auto& mine=g_editor.project.Create(0,false);
+            for (double x:{20.,35.,50.}) mine.pts.push_back({x,30.,10.,0,g_editor.project.nextId++});
+            paired::Run trial;
+            trial.pair.me.slot=player;
+            REQUIRE(trial.Prepare(crewpoints::peers[0]) && trial.planId);
+            const auto& blue=trial.pads[1];
+            REQUIRE(!paired::Separate(blue,blue,.5));
+            g_lockedColours=2;
+            REQUIRE(!paired::PlantPad(blue,player) && !guest_edit::run && calls.empty());
+            g_lockedColours=0;
+            REQUIRE(paired::PlantPad(blue,player) && guest_edit::run && calls.empty());
+            REQUIRE(guest_edit::run->mask==2);
+            guest_edit::Stop("fixture cancelled before first request");
+            REQUIRE(!g_guestBakeUnresolved && calls.empty());
+            g_editor={};
+            puts("PASS paired road plans, Blue permission, guest queue and cancellation");
+        }
         g_lockedColours = 1;                                   // the first empty colour is locked, so the second is used
         const uint32_t element = 5*crew::kIdSpan+1;
         auto preview = [&] {

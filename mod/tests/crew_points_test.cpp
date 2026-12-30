@@ -1,5 +1,6 @@
 // Shared S&D points: format, the direct exchange between every pair of S&D players, and the merged view.
 #include "../src/crew_points.h"
+#include "../src/paired_test.h"
 #include <cassert>
 #include <cstdio>
 #include <deque>
@@ -221,7 +222,46 @@ static void Hostile() {
     }
 }
 
+static void PairedCheck() {
+    using namespace paired;
+    for (U bake:{0,1}) for (U skew:{0,250,800}) {
+        Pair h,g;
+        h.me={1,2,0,bake,13};
+        g.me={1,2,3,bake,17};
+        h.me.mine=g.me.seen=71;
+        g.me.mine=h.me.seen=72;
+        for (U t=10000;t<60000 && (h.me.phase!=Finish || g.me.phase!=Finish);t+=100) {
+            auto host=h.me, guest=g.me;
+            host.stamp=t; guest.stamp=t+skew;
+            h.Read(guest,t,t);
+            if (host.echo) g.Read(host,t+skew,t);
+            for (auto* p:{&h,&g}) {
+                p->me.check=1;
+                if (p->me.phase!=Finish && p->Tick(t+(p==&g?skew:0),t)) {
+                    assert(p->Match() || p->other.phase==p->Next());
+                    p->Advance();
+                }
+                if (p->error) fprintf(stderr,"phase %llu, bake %llu, skew %llu: %s\n",p->me.phase,bake,skew,p->error);
+                assert(!p->error);
+            }
+        }
+        assert(h.me.phase==Finish && g.me.phase==Finish);
+    }
+    Packet msg{1,2,1,1,13,17,10000},copy;
+    assert(copy.Decode(msg.Encode()) && copy.token==13 && !copy.Decode(msg.Encode()+"x"));
+    Pair p; p.me={1,2,0,0,17};
+    p.Read(msg,10000,10000);
+    assert(p.error && !p.Tick(10001,10001)); // local consent required
+    p.error=nullptr; msg.bake=0;
+    msg.echo=99; p.Read(msg,10000,10000); assert(!p.heard);
+    msg.echo=17; msg.site=9; p.Read(msg,10000,10000); assert(!p.heard);
+    msg.site=2; p.Read(msg,10000,10000); assert(p.heard);
+    assert(!p.Tick(10000,10000) && !p.me.due); // unknown copies
+    assert(!p.Tick(13000,13000) && p.error);
+}
+
 int main() {
+    PairedCheck();
     Format();
     Merged();
     SharedTaper();

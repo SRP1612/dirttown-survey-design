@@ -2128,6 +2128,16 @@ For example, player 1 hosts without S&D, players 2 and 4 have it and player 3 do
 
 As host, your points stay with your save. As a guest, yours save on your own PC for that host and map and reopen when you rejoin them. They never enter the host’s save. If a player leaves, their last design stays until your session ends. Saved roads, recovery and copying Game stakes into S&D points still need solo play. If Steam relays a player through the host instead of linking you directly, you cannot share points with them.
 
+### Paired multiplayer test
+
+**Private beta only, two PCs.** Back up first. Use the same numbered beta on the same public game build. Synchronize both PC clocks. Choose **More options > New site** (flat dirt, 128 m) and a new name each time. Save without making any changes in the editor. Start a named game, host it and invite one guest. Stay on foot with Grade Sticks stowed. Leave automatic Game stakes sync off and Road curves on. Keep both S&D projects and every stake colour empty. The checks cannot prove the whole terrain is untouched.
+
+On both PCs open **Ctrl+M > S&D points > Edit**, then **Ctrl+Shift+F9**. Choose the same option and click **Arm paired test**. Keep the map open. The host can wait up to 24 hours, the guest up to five minutes. Once paired, the test has two minutes. Each PC draws a 24 m road, inserts a midpoint, raises it 2 cm and restores its height. Each edit saves. The test waits for both copies between steps.
+
+**Bake once on BOTH PCs** starts unchecked. With both players opted in, the test switches to Game stakes and plants real pads. Unlock Red and Blue and allow the guest to use Blue in **Ctrl+G**. The host plants Red and the guest requests Blue. Both PCs check the resulting pad positions, heights and counts. The test never drives or arms tracking.
+
+**Stop test** or **Esc** cancels further work. Changes remain and late placements are possible. Check both PCs before leaving. Keep each PC's `pair-*.jsonl` in the [output folder](#folders-export-and-import) under `evidence`. Compare the run number, stage and UTC time. A missing or stopped log leaves the result open. Review files before sharing privately. Full **F8** dumps are optional and manual.
+
 ### Send or open a multiplayer snapshot
 
 **Experimental.** Use **File**. Opening or exporting a snapshot pauses auto sync on that PC. A `.sdsync` file shows banks, curves, grades, widths, paths, loops, slopes and pad trim without changing stakes or saved settings.

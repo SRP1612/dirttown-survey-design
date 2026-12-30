@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-161 scenarios cover 94 map event names, 551 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+162 scenarios cover 94 map event names, 551 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -1036,6 +1036,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Expect** Each S&D player sees the other's road with the owner's player number and the same widths and banks. Pads match too. Each PC controls only its own seat. Shared targets are read-only. An edit to the tracked surface stops tracking. Edits elsewhere do not. The bake reaches every player's stakes. Rejoining the same host reopens the guest's own points. Only the agreed bake changes Game stakes. Guests’ points never replace the host’s project or a guest’s solo work. Players without S&D notice nothing until the bake.
 - **UI and guide capture** Capture paired F8s with the shared roads visible, the slip tracking a shared road, the refusal to edit it and the finished bake. Include the S&D points sharing line from both logs. Hide identities.
 - **Actions and defaults** `SwitchSource`, `ToggleFollowCurves`, `blades follow curves = on`
+
+### Run a paired road edit and optional live bake
+
+[`points.paired`](checklist/design.toml) · [Paired multiplayer test](../docs/GUIDE.md#paired-multiplayer-test) · [crew_points_test](../mod/tests/crew_points_test.cpp), [crew_points_integration](../mod/tests/crew_points_integration.h), [playtest_integration](../mod/tests/playtest_integration.cpp)
+
+- **Try** On two PCs use a new untouched 128 m flat site with empty S&D projects and no Game stakes. In S&D points > Edit press Ctrl+Shift+F9. Try different bake choices, then opt in on both and arm. On fresh sites repeat without baking, with Blue locked and with a disconnect.
+- **Expect** Different choices never start edits. Both logs pair each road creation, midpoint insert, 2 cm lift and restore. Only dual consent permits a Red host pad and Blue guest requests. Compare both copies. Stop on conflicts or disconnect and inspect partial work. Existing points or stakes prevent a fresh start.
+- **UI and guide capture** Capture each role, the default unchecked box, countdown and results beside each finished pad. Keep paired logs private.
+- **Actions and defaults** `PlantMany`, `Add`, `SetHeight`, `SwitchSource`, `PreviewGameBake`
 
 ## Project
 

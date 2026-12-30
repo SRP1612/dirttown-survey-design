@@ -13015,6 +13015,9 @@ static void FinishDump() {
     dump_log::Submit(W(g_dump.completed),std::move(excerpt),std::move(machine));
     g_dump.completed.clear();
 }
+#if defined(SURVEY_BETA_BUILD) || defined(SD_PANEL_FIXTURE)
+#include "paired_runtime.h"
+#endif
 static void DrawSurveySlip(uintptr_t site, const Hud& h, bool cursorFree);
 
 static void OnFrameBody(uintptr_t site, double* drawStart) {
@@ -13057,6 +13060,9 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         g_mapWantOwners = false;
         mpown::Frame(ml, MOD, site, openOwners);   // multiplayer: who may edit which group
     }
+#if defined(SURVEY_BETA_BUILD) || defined(SD_PANEL_FIXTURE)
+    paired::Frame(gui,escape || vehicle_wizard::ui.open,site);
+#endif
     guest_edit::Step(!site || !gui || escape || vehicle_wizard::ui.open);
     StepGuestBake(!site || !gui || escape || ImGuiWantsText() || vehicle_wizard::ui.open);
     MachineShortcuts(site,gui,escape);

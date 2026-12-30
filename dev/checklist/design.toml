@@ -472,6 +472,17 @@ settings = ["blades follow curves"]
 tests = ["mod/tests/reviewed_tracking_integration.cpp","mod/tests/fpselect_test.cpp"]
 
 [[case]]
+id = "points.paired"
+title = "Run a paired road edit and optional live bake"
+example = "On two PCs use a new untouched 128 m flat site with empty S&D projects and no Game stakes. In S&D points > Edit press Ctrl+Shift+F9. Try different bake choices, then opt in on both and arm. On fresh sites repeat without baking, with Blue locked and with a disconnect."
+expect = "Different choices never start edits. Both logs pair each road creation, midpoint insert, 2 cm lift and restore. Only dual consent permits a Red host pad and Blue guest requests. Compare both copies. Stop on conflicts or disconnect and inspect partial work. Existing points or stakes prevent a fresh start."
+ui = "Capture each role, the default unchecked box, countdown and results beside each finished pad. Keep paired logs private."
+guide = "Paired multiplayer test"
+events = ["PlantMany","Add","SetHeight","SwitchSource","PreviewGameBake"]
+settings = []
+tests = ["mod/tests/crew_points_test.cpp","mod/tests/crew_points_integration.h","mod/tests/playtest_integration.cpp"]
+
+[[case]]
 id = "points.coop"
 title = "Share and track S&D points between S&D players"
 example = "Use the same build on two PCs that join a third player hosting without S&D. Each S&D player opens S&D points and draws a banked road and flat pad. Track each locally with Hold Grade off, then swap targets. Select and track the other player's road from a stock dozer, then have its owner edit another road, then this one. With host permission, bake the shared road from Pads as a guest into an empty, unlocked colour. Rejoin, and repeat with an S&D host."
