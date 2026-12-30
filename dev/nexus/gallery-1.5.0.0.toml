@@ -1,8 +1,8 @@
 thumbnail = 1
 
 [[image]]
-file = "walk_minimap.jpg"
-caption = "Follow the bend on the minimap. Cut the red stretch underfoot and carry the dirt to the blue stretch ahead."
+file = "walk_grade.jpg"
+caption = "Walk the route before the first cut. Move dirt from the red strip on the left to the blue strip on the right."
 
 [[image]]
 file = "road_loop.jpg"
@@ -17,8 +17,8 @@ file = "satellite_crossing.jpg"
 caption = "Turn on Layers > Satellite to see where the gravel runs out. Look for the dozer between the blue road edges."
 
 [[image]]
-file = "river_fill.jpg"
-caption = "At the river, the blue strip shows where to add material. The survey slip reads FILL 0.43 ft here."
+file = "tracking_junction.jpg"
+caption = "Check TARGET at a junction. This dozer is tracking R02 Road with Game Hold off. Blade tracking is experimental."
 
 [[image]]
 file = "bake_after.jpg"

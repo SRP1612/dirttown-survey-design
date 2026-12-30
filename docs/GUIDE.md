@@ -407,6 +407,8 @@ The map remembers its size, its place, full screen and the folded legend between
 
 **Right-click a point** for the same places. **Open Properties** works on road and pad points. Road points also have **Edit entire road** and **View profile here**. **Preview bake** covers that road or S&D pad. With two or more points of one road selected, **Preview section bake** covers the stretch between the outermost ones.
 
+![Right-click the first point on R02 in Edit. Open Properties and View profile here are at the top. Preview bake is near the bottom.](images/road_point_menu.jpg)
+
 Press **F1** or **?** for map controls. Hover **Keys F1** for help. **Tab** toggles Focus except while drawing, when it cycles snaps. **Ctrl+D** cancels a tool or clears selection.
 
 Choose [Controls & bindings](#change-keys) to edit a shortcut. With **Place stick** or **Place point** active, left-click open ground to place and right-click to stop.
@@ -1133,7 +1135,9 @@ To reopen a loop in **S&D points**, select the road in **Edit** and click **Open
 
 The radius steps through a fixed list: **3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200 m**.
 
-The radius buttons in Properties show the change in your current units. A shorter step means the bend has reached its limit.
+In **Edit**, select a bend and open **Properties > Point**. The buttons below **Radius** show how much one click will change it. The step gets smaller near the limit.
+
+![This bend has a radius of 78.74 ft. One click adds or removes 3.28 ft.](images/radius_step.jpg)
 
 For a value between steps, select one bend on the map, type a horizontal radius in **RADIUS m** (3 to 200 m) and press Enter. The box keeps your request. If the bend has less room, **Fits** shows the radius the road actually uses.
 A new bend starts at `curve radius` (default 15 m). The selected stick must be a road stick with a stick on each
@@ -1281,11 +1285,15 @@ Baking copies a road or pad into an empty game colour. Dirt Town can autosave th
 
 **Choose the road.** Select a point on the map and open **Bake**, or right-click the road in **Elements**. Choose **Bake roadway to game pad** in either menu. For a pad, use **Bake > Bake design pad to game pad**.
 
+![In View, right-click R02 in Elements and choose Bake roadway to game pad to see the preview.](images/bake_elements.jpg)
+
 **Bake**, **Elements** and the road’s right-click menu use the same whole-road preview. It usually fits in one colour. When one pad would bridge separate legs, the preview can split the road across spare colours. Read the colour list before confirming. **Auto subdivide** in **Bake** fits a whole road or selected section across as many spare colours as needed. **Draw > New pad** authors a pad in the current source. **Bake > Create S&D surface strip** keeps a read-only copy of a road surface in the project.
 
 **Read the preview.** Check the road or pad name, destination colour and stake count. The shaded triangles estimate where Dirt Town will grade. Orange marks extra ground the game may also grade inside a bend. This is advice, so you can still confirm. Compare the extra area with the total in the message. If the pad cuts across ground you want to leave alone, choose **Cancel** and try a shorter section. Cancelling keeps the current source and plants nothing.
 
-**Check the full pad.** If **Pad max edge** hides triangles in S&D, set it to **0** to see the whole pad. Hold Grade uses the full game pad even when S&D hides part of it.
+![R02 would plant 38 Red stakes. The orange wedge cuts across the inside of the bend. Cancel and try a shorter section if you need to keep that ground clear.](images/bake_inside.jpg)
+
+**Check the full pad.** On a different bend below, the preview calls for 42 stakes. If **Pad max edge** hides triangles in S&D, set it to **0** to see the whole pad. Hold Grade uses the full game pad even when S&D hides part of it.
 
 ![R02 previews 42 Red stakes. With Pad max edge at 9.84 ft (3 m), S&D shows only 3 of 60 triangles. Hold Grade uses all 60.](images/bake_coverage_notice.png)
 
@@ -1305,6 +1313,8 @@ Baking copies a road or pad into an empty game colour. Dirt Town can autosave th
 
 **Check the result.** Read the planting notice for the colour, stake count and Undo shortcut. Check both rows along the road edges. If the pad crosses ground you meant to leave alone, undo it before making another edit.
 
+![Back on the 38-stake bend, Game stakes shows both Red rows. The notice confirms the count and gives the Undo shortcut.](images/bake_result.jpg)
+
 **Walk the bend.** Close the map and compare the game grade grid with the intended road before using **Hold Grade**. These views show the same spot. Use the orange truck as a landmark.
 
 ![Before baking, the blue S&D road bends past the orange truck.](images/bake_before.jpg)
@@ -1313,7 +1323,11 @@ Baking copies a road or pad into an empty game colour. Dirt Town can autosave th
 
 **Bake a section.** Select the first point and Ctrl+click the last on the same open road. Choose **Bake > Bake roadway section**. The outermost selected points define the range in road order. It includes the intervening points and keeps the fitted widths, banking and grade. A selected bend ends the section halfway around its curve. If the edges fold, look for the red marks on the S&D map. Ease the bend, narrow the roadway or choose a shorter section.
 
-**Continue a planted section.** If you baked points 1 through 5, return to **S&D points**, select point 5, Ctrl+click point 6 and choose **Bake > Bake roadway section**. The preview checks both ends against all game colours. At a shared point, S&D tries to overlap the two pads. If the previous stakes are too tightly spaced, the circled row can move into the new section along the centreline. Check the distance in the preview and look for a narrow gap between the two grading grids before using **Hold Grade**. Where stakes are already planted along the road, S&D leaves out or slides its own edge stakes to stay clear of them and may cut a bend by up to 0.3 m (1 ft). Your points and the planted stakes stay put. If other stakes leave no room, the preview marks them. When two extensions fit, use **Longer overlap** or **Shorter overlap** to compare them. **Cancel** leaves both sources untouched.
+**Continue a planted section.** Start at the last point you baked. For example, after points 1 through 4, return to **S&D points**, select point 4, Ctrl+click point 7 and choose **Bake > Bake roadway section**.
+
+- **Check the circled row.** S&D tries to overlap the pads. Compare **Longer overlap** and **Shorter overlap** when both fit. Beside tightly spaced stakes, the row can move into the new section instead. Read the distance and check both grade grids for a gap before using **Hold Grade**.
+- **Check both edges.** S&D can slide or skip new stakes to clear any game colour. This can cut across a bend by up to 0.3 m (1 ft). Your design and existing stakes stay put. If there’s no room, the preview marks the conflicts.
+- **Cancel** leaves both layouts alone. After planting, use **Ctrl+Z** in **Game stakes** to undo the last section.
 
 **Bake the same road again.** After editing a road, preview its bake again. If there is no room beside the road's own earlier bake, the preview says which colour it replaces and how many stakes that removes. Nothing changes until you confirm. The new bake uses an empty colour, so keep one free. One **Undo** in **Game stakes** brings the old stakes back. S&D replaces a colour only when the whole pad lies along the stretch you are baking. In multiplayer it leaves every planted stake alone. It never replaces a locked colour. Lock a colour to keep it.
 
@@ -1666,7 +1680,7 @@ For a branch in a different colour, use **Start branch here** and see [Forks and
 ![HERE reads ON GRADE at the dozer, but the red strip still needs cutting farther along the road.](images/grade_pass.jpg)
 
 1. Open the map and choose **Quantities**. If you see point counts without cut and fill totals, choose **Refresh quantities** and wait for the measurement to finish.
-2. Read the site totals. In **Game stakes**, select a stick to check its colour separately. **Original** tells you what the job called for. **Remaining** tells you how much to cut and fill now.
+2. Read the site totals. In **Game stakes**, select a stick to check its colour separately. **Original** tells you what the job called for. **Remaining** tells you how much to cut and fill now. **Refresh quantities** keeps the original survey. To start over from today’s ground, [retake the completed survey](#manual-capture-with-ctrlf4) with **Ctrl+F4** twice within four seconds.
 3. Set **Tolerance** to the finish you want. It starts at 3 cm. Each click adds 1 cm up to 50 cm, then wraps to 1 cm. With volumes on, changing it remeasures. With volumes off, use **Refresh quantities** to start.
 4. Turn on **UNFINISHED**. Use **LAYERS v > Cut / fill > vs now** to find cut and fill outside tolerance. Check **HERE** before digging.
 5. Read **Ground change beyond tolerance** before refreshing. After every pass, choose **Refresh quantities** even if the count is zero. Keep the same tolerance.
@@ -1802,6 +1816,8 @@ For example, a section needs 50 m³ of fill and has 15 m³ of usable cut. Reuse 
 
 Open **Layers** on the map and click **Cut / fill** to toggle the tint. The shading and comparison options are in the same row. The **vs now / vs original** button changes what the map compares against. It does not change the **Ctrl+B** totals.
 
+![Layers with Cut / fill on. Cut the red stretch and use that soil to fill the blue area at point 5.](images/layers_cut_fill.jpg)
+
 | Shade | Look |
 |---|---|
 | **classic** (default) | Flat tint: green on grade, then three strengths of red or blue (under 0.5 m, under 1.5 m, 1.5 m and over) |
@@ -1864,6 +1880,8 @@ After a switch, the chase camera reaches a nearby machine in about 0.3 seconds a
 3. While armed, press **Ctrl+T** again to disarm. Confirm **OFF** before repositioning, pausing or leaving the seat. Manual blade input, float, Game Hold Grade on any machine except the solo stock dozer, invalid tool position, a seat or target change, a surface change, a pause or an expired countdown releases tracking. Use **Ctrl+T** to rearm.
 
 **What Ctrl+T picks.** With tracking off, **TARGET** on the slip shows what the next press will track.
+
+![At this junction the dozer is already tracking R02 Road. The slip shows S&D Contour Tracking ON and GAME HOLD OFF.](images/tracking_junction.jpg)
 
 - **Your selection comes first** while the blade is on it.
 - **Otherwise S&D selects and tracks the road or pad under the whole blade.** On a pad with one joined road it picks the road, so the approach is included. With several joined roads it picks the pad alone.

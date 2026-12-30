@@ -454,14 +454,14 @@ file  = "docs/images/view_point.jpg"
 shows = ["view", "edit", "point menu"]
 build = "8bc760ee0dcf"
 size  = "1120x900"
-used  = "Guide toolbar, gallery and Nexus"
+used  = "Historical Pads toolbar only. Removed from current instructions pending view-edit."
 
 [[image]]
 file  = "docs/images/element_colours.jpg"
 shows = ["display colour", "elements"]
 build = "8bc760ee0dcf"
 size  = "1340x620"
-used  = "Guide and gallery"
+used  = "Historical Pads toolbar only. Removed from current instructions pending shared-colour."
 
 [[image]]
 file  = "docs/images/road_loop.jpg"
@@ -669,6 +669,7 @@ size  = "470x49"
 
 [[image]]
 file  = "docs/images/point_menu_corner.png"
+used  = "Historical point menu before the Properties and Profile actions. See point-menu."
 shows = ["select none", "point menu"]
 build = "8bc760ee0dcf"
 size  = "1468x875"
@@ -707,15 +708,15 @@ size  = "757x179"
 file  = "docs/images/bake_elements.jpg"
 shows = ["elements", "bake roadway to game pad"]
 build = "8bc760ee0dcf"
-size  = "1360x880"
-used  = "Guide, start from Elements"
+size  = "1600x780"
+used  = "Guide, R02 road menu in View"
 
 [[image]]
 file  = "docs/images/bake_result.jpg"
 shows = ["game stakes", "pad", "undo"]
 build = "8bc760ee0dcf"
-size  = "1664x1152"
-used  = "Guide, confirmation and numbered stakes"
+size  = "1810x1212"
+used  = "Guide, the same R02 bend after planting"
 
 [[image]]
 file  = "docs/images/bake_before.jpg"
@@ -765,3 +766,38 @@ shows = ["bake", "coverage", "orange"]
 build = "8bc760ee0dcf"
 size = "800x462"
 used = "Nexus solo road bake preview and gallery"
+
+[[image]]
+file  = "docs/images/bake_inside.jpg"
+shows = ["bake", "orange", "bend"]
+build = "8bc760ee0dcf"
+size  = "1820x1220"
+used  = "Guide and website, R02 preview in View"
+
+[[image]]
+file  = "docs/images/radius_step.jpg"
+shows = ["radius", "bend"]
+build = "8bc760ee0dcf"
+size  = "404x148"
+used  = "Guide, Properties in feet"
+
+[[image]]
+file  = "docs/images/layers_cut_fill.jpg"
+shows = ["cut / fill", "layers"]
+build = "8bc760ee0dcf"
+size  = "1456x780"
+used  = "Guide, approach to the last point"
+
+[[image]]
+file  = "docs/images/road_point_menu.jpg"
+shows = ["point menu", "properties", "profile"]
+build = "8bc760ee0dcf"
+size  = "846x622"
+used  = "Guide, road point in Edit"
+
+[[image]]
+file  = "docs/images/tracking_junction.jpg"
+shows = ["tracking", "target", "dozer"]
+build = "8bc760ee0dcf"
+size  = "2240x1224"
+used  = "Guide, website, Nexus listing and gallery"
