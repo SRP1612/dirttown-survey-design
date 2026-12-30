@@ -1,6 +1,6 @@
 # Survey and Design — Guide
 
-**Development preview.** **Survey and Design** (version `1.5.0.0`) appears on Nexus as **Survey To Design (STD)**. Check **Ctrl+End** for your build. Public downloads are still at 1.4.0.1.
+**Survey and Design** (version `1.5.0.0`) appears on Nexus as **Survey To Design (STD)**. Check **Ctrl+End** for your build.
 
 **New to S&D?** Start with a solo road. Draw a bend, walk the route and check where to cut or fill before planting any stakes.
 
