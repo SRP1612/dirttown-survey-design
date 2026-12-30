@@ -98,7 +98,7 @@ for kind in ["standalone", "plugin"]:
         assert log.count("ready: frame 1, ground yes") == (2 if kind == "plugin" else 1)
         assert "S&D F8 excerpt | Standalone |" in log and "map Alt+M" in log
         assert ("S&D F8 excerpt | Plugin |" in log) == (kind == "plugin")
-        assert log.count("Loaded 3 controller shortcuts for 2 actions") == 1, log[-1500:]
+        assert log.count("Loaded 4 controller shortcuts for 3 actions") == 1, log[-1500:]
         assert log.count("machine switch: verified game routines") == (2 if kind == "plugin" else 1)
         assert "stick edit found" in log and "world depth: hooks installed" in log
 
