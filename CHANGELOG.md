@@ -7,6 +7,7 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 ## Shared S&D points beta (unreleased)
 
 - **Before joining**, back up and use a disposable site without personal designs. This beta automatically shares S&D projects with connected beta players over Steam, even with Game stakes selected and Auto sync off.
+- **Slow connections.** Shared Points eases off large transfers to a player who falls behind. Other players keep receiving updates. A new Steam connection requires a fresh exchange even if the player number stays the same. Adapted with permission from [smallloopworks](https://github.com/RaresKeY/dirt-town-mods/tree/af492dea406ed40c526b6dff4f880315b0585434/mods/multiplayer-optimizations).
 - **Track together.** Use Ctrl+F6 to see who owns each road or pad. Track yours or a teammate’s with Hold Grade off. Only the owner edits it. Check the target again after edits or a disconnect. S&D removes shared designs when it detects a disconnect. A replacement in the same slot cannot inherit the selection or preview.
 - **Bake your own road as a guest.** The road wheel and Ctrl+Num6 now open the S&D preview even when the matching game colour is locked. Check the permitted destination. You stay in Game stakes while the requests finish. If the host changes or the shared source disappears, remaining requests stop.
 - **Guest baking is experimental.** With host permission, bake to an empty, unlocked Game stakes colour. Compare every PC before grading. Direct Steam connections may be needed between guests. Live testing is pending.

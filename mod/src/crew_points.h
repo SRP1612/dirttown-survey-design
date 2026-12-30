@@ -121,6 +121,15 @@ inline bool Append(independent::Project& dest, const Shared& s) {
 class Wire {
     static constexpr uint32_t chunk = 16*1024, window = 16*chunk;
     static constexpr uint64_t pulse = 1000, hello = 5000, stall = 3000, timeout = 10000;
+    // Adapted with permission from smallloopworks, dirt-town-mods v0.7.8,
+    // mp_terrain_opt.h (terrain_diff_budget_kib). Use unacknowledged project
+    // bytes and time without progress. SDP1 requires whole 16 KiB chunks.
+    static constexpr unsigned Burst(uint32_t pending, uint64_t waitingMs) {
+        if (pending >= window || waitingMs >= 500) return 0;
+        const unsigned queue = pending < 64*1024 ? 4 : pending < 192*1024 ? 2 : 1;
+        const unsigned delay = waitingMs < 150 ? 4 : waitingMs < 300 ? 2 : 1;
+        return (std::min)(queue,delay);
+    }
     enum Kind : uint8_t { State = 1, Data };
     template<class T> static void put(std::string& b, T v) { b.append(reinterpret_cast<const char*>(&v),sizeof v); }
     template<class T> static bool take(std::string_view& b, T& v) {
@@ -147,6 +156,7 @@ public:
         uint64_t Connection() const { return localEpoch; }
     private:
         friend class Wire;
+        uint32_t route = 0;
         uint64_t localEpoch = serial();
         uint64_t epoch = 0, version = 0, sum = 0, heard = 0, nextState = 0, nextAck = 0;
         uint32_t size = 0;
@@ -156,8 +166,10 @@ public:
         uint64_t progress = 0;
         void Restart() {
             const auto account = id;
+            const auto handle = route;
             *this = Peer{};
             id = account;
+            route = handle;
         }
     };
     std::vector<Peer> peers;
@@ -189,8 +201,14 @@ public:
         }
         // Expire before reading queued traffic. A returning account must acknowledge a
         // fresh challenge even when its slot and design version have not changed.
-        for (auto& p : peers)
-            if (p.epoch && (!present(p.id) || now-p.heard >= timeout)) p.Restart();
+        for (auto& p : peers) {
+            // As in smallloopworks' mp_cap_16p.h clear_slot, discard all
+            // transfer state for just the affected peer. A fast reconnect
+            // can replace its Steam handle between two membership polls.
+            const auto route = present(p.id) ? link.RouteHandle(p.id) : 0;
+            if ((p.route && p.route != route) || (p.epoch && now-p.heard >= timeout)) p.Restart();
+            p.route = route;
+        }
         uint64_t from = 0;
         std::string message;
         for (int n = 0; n < 64 && link.Receive(from,message); ++n)
@@ -203,7 +221,8 @@ public:
             }
             if (!p.live || !p.knowsVersion || !content) continue;
             if (p.sent > p.ack && now-p.progress >= stall) p.sent = p.ack;
-            for (int n = 0; n < 4 && p.sent < content->size() && p.sent-p.ack < window; ++n) {
+            const auto limit = Burst(p.sent-p.ack,p.sent == p.ack ? 0 : now-p.progress);
+            for (unsigned n = 0; n < limit && p.sent < content->size() && p.sent-p.ack < window; ++n) {
                 const auto bytes = std::min<size_t>(chunk,content->size()-p.sent);
                 auto msg = Header(Data,p.localEpoch);
                 put(msg,p.epoch); put(msg,version); put(msg,p.sent);

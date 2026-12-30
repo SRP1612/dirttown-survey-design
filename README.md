@@ -127,6 +127,8 @@ Omit `--html-only` to rebuild the release PDF too.
 
 ## Credits
 
+Shared Points adapts two multiplayer techniques with permission from **smallloopworks (Small Loop Works)**, author of [Dirt Town Multiplayer Optimizations 0.2.8](https://github.com/RaresKeY/dirt-town-mods/tree/af492dea406ed40c526b6dff4f880315b0585434/mods/multiplayer-optimizations). The sender adjusts each player's transfer rate using the [terrain sync budget](https://github.com/RaresKeY/dirt-town-mods/blob/af492dea406ed40c526b6dff4f880315b0585434/mods/multiplayer-optimizations/src/mp_terrain_opt.h#L157-L167) and clears a replaced connection's state following the [slot cleanup logic](https://github.com/RaresKeY/dirt-town-mods/blob/af492dea406ed40c526b6dff4f880315b0585434/mods/multiplayer-optimizations/src/mp_cap_16p.h#L603-L613). S&D uses its own Steam messages. Neither their SDK nor their mod is required.
+
 Complete builds S&D into [Dirt Town Mod Loader 4.1.7](https://github.com/veilednet/DirtTownModLoader/tree/f60fa7cb5d05145b75dde9f7ba62a5d00a8ec115) by veilednet (MIT licence). The download includes the original licence notices. Thank you to veilednet for the loader, SDK and F10 spawner.
 `mod\src\dt_game.h` reuses its ground-height and camera lookups. The standalone runtime adapts the event, input, settings, player, ImGui and Windows forwarding code from [v4.0.6](https://github.com/veilednet/DirtTownModLoader/tree/54050090540446b4ae940fe5c09e8b56c46ae1fd). It does not scan for plugins or include the loader's spawner or script extensions. The same source supplies the SDK, Dear ImGui 1.92.9 docking and Visual Studio setup helper.
 

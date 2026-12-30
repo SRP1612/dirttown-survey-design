@@ -13,11 +13,13 @@ struct Network {
     std::set<uint64_t> modded;
     uint64_t drop = 0;              // lose every Nth packet
     uint64_t packets = 0, bytes = 0;
+    std::map<uint64_t,uint32_t> routes;
 };
 struct Link {
     Network& net;
     uint64_t self;
     std::vector<uint64_t> peers;
+    uint32_t RouteHandle(uint64_t id) const { return net.routes.contains(id) ? net.routes.at(id) : uint32_t(id); }
     void Update() {
         peers.clear();
         if (net.online.count(self)) for (auto id : net.online) if (id != self) peers.push_back(id);
@@ -242,6 +244,50 @@ static void Exchange(uint64_t drop) {
     assert(has(3,2,two) && has(3,4,edited) && players.at(2).Of(3)->live && !players.at(2).Of(3)->design);
 }
 
+static void SlowGuest() {
+    Network net;
+    net.online = net.modded = {1,2,3};
+    Player host{Link{net,1}}, slow{Link{net,2}}, fast{Link{net,3}};
+    const auto big = Text(std::string(kMaxBytes,'b'));
+    host.wire.Publish(big);
+    slow.wire.Publish(Text("guest"));
+    auto tick = [&](Player& p, uint64_t now) { p.link.Update(); p.wire.Tick(p.link,now); };
+    auto queued = [&](int id) {
+        return std::count_if(net.inbox[id].begin(),net.inbox[id].end(),
+            [](const auto& msg) { return msg.first==1 && msg.second.at(4)==2; });
+    };
+    for (uint64_t t=0;t<1000;t+=16) {
+        tick(host,t); tick(fast,t);
+        if (!queued(2)) tick(slow,t);
+        else break;
+    }
+    assert(queued(2)==4);
+    tick(host,64);
+    assert(queued(2)==6); // reduce the next burst on a growing queue
+    tick(host,200);
+    assert(queued(2)==8);
+    tick(host,400);
+    assert(queued(2)==9); // trickle when acknowledgements take longer
+    for (uint64_t t=600;t<1800;t+=16) { tick(host,t); tick(fast,t); }
+    assert(queued(2)==9 && fast.Of(1)->design && *fast.Of(1)->design==*big);
+    // State messages keep flowing. A stalled transfer can retry even if the entire burst was lost.
+    assert(std::any_of(net.inbox[2].begin(),net.inbox[2].end(),
+        [](const auto& msg) { return msg.first==1 && msg.second.at(4)==1; }));
+    net.inbox[2].clear();
+    for (uint64_t t=1800;t<5000;t+=16) { tick(host,t); tick(slow,t); tick(fast,t); }
+    assert(slow.Of(1)->design && *slow.Of(1)->design==*big && host.Of(2)->design);
+    // A replacement Steam route can appear between polls without a visible absence.
+    const auto slowEpoch=host.Of(2)->Connection(), fastEpoch=host.Of(3)->Connection();
+    tick(slow,6100);
+    assert(!net.inbox[1].empty());
+    net.routes[2]=82;
+    tick(host,6110);
+    assert(!host.Of(2)->live && !host.Of(2)->design && host.Of(2)->Connection()!=slowEpoch);
+    assert(host.Of(3)->live && host.Of(3)->Connection()==fastEpoch);
+    for (uint64_t t=6120;t<8000;t+=16) { tick(host,t); tick(slow,t); tick(fast,t); }
+    assert(host.Of(2)->design && *host.Of(2)->design=="guest" && slow.Of(1)->design && *slow.Of(1)->design==*big);
+}
+
 static void Hostile() {
     Network net;
     net.online = {2,4};
@@ -313,6 +359,7 @@ int main() {
     SharedTaper();
     Exchange(0);
     Exchange(7);
+    SlowGuest();
     Hostile();
     puts("Shared S&D points checks passed");
 }

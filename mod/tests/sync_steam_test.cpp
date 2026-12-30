@@ -14,7 +14,8 @@ static FARPROC FakeProc(HMODULE, const char*);
 using namespace syncsteam::detail;
 static uint64_t local = 4, owner = 1;
 static uint64_t syncsteam::HostHint() { return owner; }
-static std::vector<uint32_t> syncsteam::ConnectionHints() { return {41,42,43,44,45}; }
+static std::vector<uint32_t> handles{41,42,43,44,45};
+static std::vector<uint32_t> syncsteam::ConnectionHints() { return handles; }
 static bool loaded, available;
 static int accepted, sent, released;
 static uint64_t remote = 1;
@@ -35,7 +36,7 @@ static uint64_t Id(const Identity* i) {
 }
 static bool Info(void*, uint32_t h, ConnectionInfo* info) {
     if (h == 45) return false;
-    info->remote = SteamId(h == 41 ? remote : h);
+    info->remote = SteamId(h == 41 || h == 46 ? remote : h);
     info->state = h == 43 ? 4 : 3;
     info->flags = h == 44 ? 1 : 16;
     return true;
@@ -124,5 +125,12 @@ int main() {
     assert(mesh.Send(9,bytes) && !mesh.Send(43,bytes) && !mesh.Send(1,bytes));
     pending = {bytes.data(),3,0,SteamId(42)};
     assert(mesh.Receive(sender,data) && sender == 42 && data == bytes);
+    assert(mesh.RouteHandle(9)==41 && !mesh.RouteHandle(43));
+    handles.push_back(46);
+    assert(mesh.Update(3,2500) && mesh.RouteHandle(9)==46 && mesh.RouteHandle(42)==42);
+    handles.erase(handles.begin());
+    assert(mesh.Update(3,3000) && mesh.RouteHandle(9)==46);
+    mesh.Reset();
+    assert(!mesh.RouteHandle(9));
     puts("Steam sync adapter checks passed");
 }

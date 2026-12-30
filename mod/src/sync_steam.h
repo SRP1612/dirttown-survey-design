@@ -127,6 +127,13 @@ public:
         l.mesh = true;
         return l;
     }
+    // Connection hints are ordered oldest to newest. Remember only the
+    // latest verified route for continuity across membership refreshes.
+    uint32_t RouteHandle(uint64_t id) const {
+        for (auto it = routes.rbegin(); it != routes.rend(); ++it)
+            if (it->id == id) return it->handle;
+        return 0;
+    }
     uint64_t lobby = 0, self = 0, host = 0; // lobby is a host key, never a membership assertion
     std::vector<uint64_t> peers;
     std::string status;
