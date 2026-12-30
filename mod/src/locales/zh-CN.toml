@@ -1086,7 +1086,7 @@ UiMapAPointInsideThePadIs = { source = "A point inside the pad is outside or on 
 UiMapPadMaxEdgeSettingsSlopesPad = { source = "Pad max edge (Settings > Slopes & Pad trimming) leaves out triangles with a longer edge. The dashed ones are out of the surface, contours and quantities.", text = "场坪最大边长（设置 > 边坡与场坪裁剪）会排除边长超限的三角形。虚线三角形不计入曲面、等高线和工程量。" }
 UiMapMostOfThisPadIsTrimmed = { source = "Most of this pad is trimmed. Outline: as drawn follows the points without long triangles.", text = "此场坪大部分已被裁剪。“按绘制顺序”沿各点生成轮廓，避免狭长三角形。" }
 UiMapATrimThatWouldLeaveNo = { source = "A trim that would leave no triangle keeps them all. Raise Pad max edge to at least this pad's shortest triangle edge, or set 0 for off.", text = "若裁剪会移除所有三角形，则全部保留。请将场坪最大边长增至至少等于此场坪最短的三角形边长，或设为 0 关闭裁剪。" }
-UiMapReadOnlyPadEditTheSource = { source = "Read-only pad. Edit the source road and create a new strip in Bake.", text = "只读场坪。请编辑源道路，再在“场坪”中创建新场坪。" }
+UiMapReadOnlyPadEditTheSource = { source = "Read-only pad. Edit the source road and create a new strip in Bake.", text = "只读场坪。请编辑源道路，再在“烘焙”中创建新的表面条带。" }
 UiMapNumpadEnterSetsNumDelNum = { source = "Numpad: Enter sets, Num- del, Num* cancels", text = "小键盘：Enter 设置，Num- 删除，Num* 取消" }
 UiMapRaiseOrLowerByTheAmount = { source = "Raise or lower by the amount shown. The middle two buttons use the edit step setting. One step to undo.", text = "按所示数值升降。中间两个按钮使用编辑步长。可一次撤销。" }
 UiMapSetThisLegSFullWidth = { source = "Set this leg's full width. Press Enter to apply. Maximum 25 m (82.02 ft).", text = "设置此路段的全宽。按 Enter 应用。最大 25 m（82.02 ft）。" }
@@ -1509,9 +1509,9 @@ UiPropsTFork = { source = "T fork", text = "丁字路口" }
 UiPropsDetachFork = { source = "Detach fork", text = "断开分支" }
 UiSayBakeNeedsLiveSticksAndThe = { source = "Bake: needs live sticks and the game's stick edit", text = "烘焙需要实时标桩和游戏标桩编辑功能" }
 UiSayBakeSelectAStickOfA = { source = "Bake: select a stick of a road with 3 or more sticks (road curves on)", text = "烘焙：请开启道路曲线，在至少有 3 个标桩的道路上选择一个标桩" }
-UiSayRoadOrDestinationsChangedPreviewAgain = { source = "Road or destinations changed. Preview again in Bake.", text = "道路或目标已变化。请在“场坪”中重新预览。" }
+UiSayRoadOrDestinationsChangedPreviewAgain = { source = "Road or destinations changed. Preview again in Bake.", text = "道路或目标已变化。请在“烘焙”中重新预览。" }
 UiSayBakeNoUnlockedEmptyColourClear = { source = "Bake: no unlocked empty colour; clear or unlock one first (the bake needs an empty colour for its pad)", text = "烘焙场坪需要空闲颜色，请先清空或解锁一种颜色。" }
-UiSayRoadOrDestinationChangedPreviewAgain = { source = "Road or destination changed. Preview again in Bake.", text = "道路或目标已变化。请在“场坪”中重新预览。" }
+UiSayRoadOrDestinationChangedPreviewAgain = { source = "Road or destination changed. Preview again in Bake.", text = "道路或目标已变化。请在“烘焙”中重新预览。" }
 UiSayImportOnlyTheHostCanPlant = { source = "Import: only the host can plant sticks in multiplayer", text = "导入：多人模式下只有主机可放置标桩" }
 UiSayImportNoElements = { source = "Import: no elements", text = "导入：没有要素" }
 UiSayImportInvalidSDProject = { source = "Import: invalid S&D project", text = "导入：S&D 项目无效" }
@@ -1526,8 +1526,8 @@ UiSayCopyToSDTheChosen = { source = "Copy to S&D: the chosen colours have no sta
 UiSayCopyToSDTheCopy = { source = "Copy to S&D: the copy is not a valid S&D project.", text = "复制到 S&D：副本不是有效的 S&D 项目。" }
 UiSayPlantInGameThePlanChanged = { source = "Plant in game: the plan changed. Review it again.", text = "放置到游戏：计划已变化，请重新检查。" }
 UiSayChooseAnUnlockedSDElement = { source = "Choose an unlocked S&D element.", text = "请选择未锁定的 S&D 要素。" }
-UiSayRoadSectionChangedPreviewAgainIn = { source = "Road section changed. Preview again in Bake.", text = "路段已变化。请在“场坪”中重新预览。" }
-UiSaySelectionChangedPreviewTheCurrentSelection = { source = "Selection changed. Preview the current selection in Bake.", text = "选择已变化。请在“场坪”中预览当前选择。" }
+UiSayRoadSectionChangedPreviewAgainIn = { source = "Road section changed. Preview again in Bake.", text = "路段已变化。请在“烘焙”中重新预览。" }
+UiSaySelectionChangedPreviewTheCurrentSelection = { source = "Selection changed. Preview the current selection in Bake.", text = "选择已变化。请在“烘焙”中预览当前选择。" }
 UiSayNoSDPointSelected = { source = "No S&D point selected", text = "未选择 S&D 设计点" }
 UiSayNoStakeSelected = { source = "No stake selected", text = "未选择标桩" }
 UiSayDeleteStickNeedsLiveSticksAnd = { source = "Delete stick: needs live sticks and the game's stick edit", text = "删除标桩需要实时标桩和游戏标桩编辑功能" }
@@ -1536,7 +1536,7 @@ UiSayRampSelectARoadStickFirst = { source = "Ramp: select a road stick first", t
 UiSaySettingRefusedNameOrValueToo = { source = "Setting refused: name or value too long", text = "设置被拒绝：名称或值过长" }
 UiSayCouldNotSaveTheRadialMouse = { source = "Could not save the radial mouse preset. Check that survey_design.ini is writable.", text = "无法保存轮盘鼠标预设。请检查 survey_design.ini 是否可写。" }
 UiSayUnknownRadialMousePreset = { source = "Unknown radial mouse preset", text = "未知轮盘鼠标预设" }
-UiSayBakeChangedPreviewTheCurrentDesign = { source = "Bake changed. Preview the current design in Bake.", text = "烘焙已变化。请在“场坪”中预览当前设计。" }
+UiSayBakeChangedPreviewTheCurrentDesign = { source = "Bake changed. Preview the current design in Bake.", text = "烘焙已变化。请在“烘焙”中预览当前设计。" }
 UiSayWorldOverlayDepthTestedRequestedActive = { source = "World overlay: depth-tested requested (active on supported build; using see-through)", text = "世界叠加层：已请求深度测试（需支持的版本，当前使用透视）" }
 UiSayStartBranchNeedsLiveStickEditing = { source = "Start branch: needs live stick editing", text = "开始分支需要实时标桩编辑功能" }
 UiSayStartBranchRefusedByGameToo = { source = "Start branch refused by game (too close to another stick or colour full)", text = "游戏拒绝开始分支（距离其他标桩过近或颜色已满）" }
@@ -2052,7 +2052,7 @@ BakeOther = { source = "Bake point #{0} and the marked {1} game stake", text = "
 BakeSpacing = { source = "{0} are {1} apart. Game stakes need at least {2}.", text = "{0} 相距 {1}。游戏标桩间距至少为 {2}。" }
 BakeBankRate = { source = "The bank changes too fast between road points #{0} and #{1} for stakes {2} apart. Lower Bank at point #{3}.", text = "道路点 #{0} 和 #{1} 之间的超高变化过快，无法满足 {2} 的标桩间距。请降低点 #{3} 的超高。" }
 BakeNear = { source = " Nearest road point #{0}.", text = " 最近的道路点为 #{0}。" }
-BakeTry = { source = " Try Bake > Bake roadway section from #{0} to #{1} ({2} stakes).", text = " 请尝试在“场坪 > 烘焙路段”中选择 #{0} 至 #{1}（{2} 个标桩）。" }
+BakeTry = { source = " Try Bake > Bake roadway section from #{0} to #{1} ({2} stakes).", text = " 请尝试在“烘焙 > 烘焙路段”中选择 #{0} 至 #{1}（{2} 个标桩）。" }
 BakeKept = { source = "Pad max edge ({0}) leaves {1} of {2} triangles in S&D. Set it to 0 to see the full game pad. Hold Grade uses the full pad.", text = "场坪最大边长（{0}）使 S&D 保留 {2} 个三角形中的 {1} 个。设为 0 可查看完整游戏场坪。Hold Grade 使用完整场坪。" }
 BakeOrange = { source = "Orange shows extra ground the game may grade inside bends ({0} of {1}). You can still confirm. A shorter section can reduce it.", text = "橙色表示游戏可能在弯道内侧额外整平的区域（共 {1}，其中 {0} 为额外区域）。仍可确认。缩短路段可减少该区域。" }
 BakeExtra = { source = "Orange shows extra ground the game may grade.", text = "橙色表示游戏可能额外整平的区域。" }
@@ -2910,9 +2910,9 @@ UiMapBakeCardConfirm = { source = "Confirm bake plants these stakes in the empty
 UiNoticeGuestBakeNoColour = { source = "Guest bake: ask the host for an empty, unlocked colour.", text = "访客烘焙：请主机提供一个空闲且未锁定的颜色。" }
 UiNoticeGuestBakeNoStakes = { source = "Guest bake: live stakes unavailable. Check your session.", text = "访客烘焙：无法读取实时桩点。请检查当前会话。" }
 UiNoticeGuestBakeLimit = { source = "Guest bake needs an open road or section up to 40 m and 24 pad stakes", text = "访客烘焙需要不闭合的道路或路段，长度不超过 40 m，场坪桩不超过 24 个" }
-UiNoticeGuestBakeChangedStakes = { source = "Guest bake: stakes changed or unavailable. Preview again in Bake.", text = "访客烘焙：桩点已更改或不可用。请在“场坪”中重新预览。" }
+UiNoticeGuestBakeChangedStakes = { source = "Guest bake: stakes changed or unavailable. Preview again in Bake.", text = "访客烘焙：桩点已更改或不可用。请在“烘焙”中重新预览。" }
 UiNoticeGuestBakeRange = { source = "Guest bake: a pad stake is outside the game's range.", text = "访客烘焙：有场坪桩超出游戏允许范围。" }
-UiNoticeGuestBakeChanged = { source = "Guest bake changed. Preview again in Bake", text = "访客烘焙内容已更改。请在“场坪”中重新预览" }
+UiNoticeGuestBakeChanged = { source = "Guest bake changed. Preview again in Bake", text = "访客烘焙内容已更改。请在“烘焙”中重新预览" }
 UiNoticeGuestBakeOpenPads = { source = "Open Bake on the map to preview a guest bake and confirm the destination.", text = "请在地图中打开“烘焙”，预览访客烘焙并确认目标颜色。" }
 GuestBakeProgress = { source = "Guest bake: {0}/{1} stakes observed", text = "访客烘焙：已确认 {0}/{1} 个桩" }
 GuestBakeWaiting = { source = "Guest bake: waiting to plant {0} stakes", text = "访客烘焙：等待放置 {0} 个桩" }

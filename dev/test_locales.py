@@ -10,6 +10,17 @@ import locales
 
 
 class CatalogTests(unittest.TestCase):
+    def test_bake_hints_name_the_current_chinese_menu(self):
+        path = Path(__file__).resolve().parents[1] / "mod/src/locales/zh-CN.toml"
+        messages = tomllib.loads(path.read_text("utf-8"))
+        menu = messages["UiMapPadsV"]["text"].removesuffix("  v")
+        section = messages["UiMapBakeRoadwaySection"]["text"]
+        for key, row in messages.items():
+            if "in Bake" in row["source"]:
+                with self.subTest(key=key):
+                    self.assertIn(f"“{menu}”", row["text"])
+        self.assertIn(f"{menu} > {section}", messages["BakeTry"]["text"])
+
     def test_caption_index_is_exact_unique_and_excludes_patterns(self):
         source = {"UiZoom": "Zoom", "UiAdd": "Add", "UiCount": "All files ({0})", "Other": "Add"}
         header, _ = locales.generate(source, {"zh-CN": {}})
