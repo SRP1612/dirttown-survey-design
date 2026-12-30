@@ -7,7 +7,8 @@
 It fails (exit 1) when anything a player sees is out of step with the release:
   versions      mod.toml, kModVersion, README, GUIDE, CHANGELOG all name the same version; the CHANGELOG
                 section is a release heading, not "GitHub main only"
-  game / loader README, GUIDE and the showcase page name the game build and loader in dev/release_gate.toml
+  game / loader README, GUIDE and the showcase page name the game build and loader in dev/release_gate.toml;
+                the "Match your game build" tables in README and GUIDE agree and list this version as latest
   keys          every key in mod.toml is in docs/KEYS.md and the GUIDE key tables with the same default
   settings      every other setting is in the GUIDE settings table with the same default; the code reads no
                 setting mod.toml lacks
@@ -310,6 +311,26 @@ def check_versions(rep: Report, want: str | None) -> tuple[str, list]:
     return v, secs
 
 
+BUILD_TABLE = re.compile(r"^### Match your game build\n(.*?)(?=^#{1,3} |\Z)", re.M | re.S)
+
+
+def check_build_table(items: list, cfg: dict) -> None:
+    """README and GUIDE share one table; its latest row names this release, game build and loader."""
+    version = tomllib.loads(read("mod/mod.toml"))["version"]
+    tables = {}
+    for doc in ("README.md", "docs/GUIDE.md"):
+        m = BUILD_TABLE.search(read(doc))
+        rows = [l.strip() for l in m[1].splitlines() if l.startswith("|")] if m else []
+        tables[doc] = rows
+        latest = [[c.strip(" *`") for c in r.strip("|").split("|")] for r in rows if "(latest)" in r]
+        if len(latest) != 1 or latest[0][0] != f"{version} (latest)" \
+                or cfg["game_build"] not in latest[0] or cfg["loader"] not in latest[0]:
+            fail(items, f"{doc} 'Match your game build': the one (latest) row must name {version}, "
+                        f"{cfg['game_build']} and loader {cfg['loader']}")
+    if tables["README.md"] != tables["docs/GUIDE.md"]:
+        fail(items, "The 'Match your game build' tables in README.md and docs/GUIDE.md differ")
+
+
 def check_game_loader(rep: Report, cfg: dict) -> None:
     items = rep.section("Game build and loader named in the docs")
     build, loader, gv = cfg["game_build"], cfg["loader"], cfg["game_version"]
@@ -318,10 +339,12 @@ def check_game_loader(rep: Report, cfg: dict) -> None:
         for label, s in (("game build", build), ("loader", loader), ("game version", gv)):
             if s not in t:
                 fail(items, f"{doc} does not name the {label} {s}")
+    check_build_table(items, cfg)
     for doc in cfg["player_docs"]:
         if doc == "CHANGELOG.md":
             continue
-        for other in sorted(set(re.findall(r"\b[0-9a-f]{12}\b", read(doc))) - {build}):
+        # The version table lists older game builds on purpose.
+        for other in sorted(set(re.findall(r"\b[0-9a-f]{12}\b", BUILD_TABLE.sub("", read(doc)))) - {build}):
             if re.search(r"[a-f]", other) and re.search(r"\d", other):
                 warn(items, f"{doc} also names game build {other}: still meant?")
     ok(items)
