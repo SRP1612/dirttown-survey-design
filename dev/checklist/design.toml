@@ -496,13 +496,13 @@ tests = ["mod/tests/crew_points_test.cpp","mod/tests/crew_points_integration.h",
 [[case]]
 id = "points.coop"
 title = "Share and track S&D points between S&D players"
-example = "Use the same build on two PCs that join a third player hosting without S&D. Each S&D player opens S&D points and draws a banked road and flat pad. Track each locally with Hold Grade off, then swap targets. Select and track the other player's road from a stock dozer, then have its owner edit another road, then this one. With host permission, bake the shared road from Pads as a guest into an empty, unlocked colour. Rejoin, and repeat with an S&D host."
-expect = "Each S&D player sees the other's road with the owner's player number and the same widths and banks. Pads match too. Each PC controls only its own seat. Shared targets are read-only. An edit to the tracked surface stops tracking. Edits elsewhere do not. The bake reaches every player's stakes. Rejoining the same host reopens the guest's own points. Only the agreed bake changes Game stakes. Guests’ points never replace the host’s project or a guest’s solo work. Players without S&D notice nothing until the bake."
+example = "Use the same build on two PCs that join a third player hosting without S&D. Each S&D player opens S&D points and draws a banked road and flat pad. Track each locally with Hold Grade off, then swap targets. Select and track the other player's road from a stock dozer, then have its owner edit another road, then this one. As a guest with host permission, lock Red and preview your own R01 from Bake, the road wheel and Ctrl+Num6. Confirm to permitted Blue. Try switching sources while waiting. Separately preview a shared road, disconnect its owner and reuse their number. Rejoin and repeat with an S&D host."
+expect = "Each S&D player sees the other's road with the owner's player number and the same widths and banks. Pads match too. Each PC controls only its own seat. Shared targets are read-only. An edit to the tracked surface stops tracking. Edits elsewhere do not. Only a confirmed bake requests stakes. Compare Blue on both PCs and after host reload. A pending batch keeps Game stakes open. A lost owner clears the shared target and preview. A replacement cannot inherit either. A host change stops remaining requests. Check partial stakes before retrying. Rejoining the same host reopens the guest's own points. Only the agreed bake changes Game stakes. Guests’ points never replace the host’s project or a guest’s solo work. Players without S&D notice nothing until the bake."
 ui = "Capture paired F8s with the shared roads visible, the slip tracking a shared road, the refusal to edit it and the finished bake. Include the S&D points sharing line from both logs. Hide identities."
 guide = "Share S&D points"
 events = ["SwitchSource","ToggleFollowCurves"]
 settings = ["blades follow curves"]
-tests = ["mod/tests/crew_points_test.cpp","mod/tests/crew_points_integration.h","mod/tests/sync_steam_test.cpp"]
+tests = ["mod/tests/crew_points_test.cpp","mod/tests/crew_points_integration.h","mod/tests/sync_steam_test.cpp","mod/tests/playtest_integration.cpp","mod/tests/mapview_test.cpp"]
 
 [[case]]
 id = "design.auto"

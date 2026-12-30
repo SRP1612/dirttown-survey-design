@@ -48,8 +48,19 @@ struct Context {
     int player;
     uintptr_t areas = g_areas, site = g_site;
     std::string name = g_atSite, save = g_atSave;
+    syncsteam::GuestSession session;
+    crew::Wire::Bytes sharedSource;
+    void BindSource(uint32_t element) {
+        if (!crew::Foreign(element)) return;
+        for (const auto& p : crewpoints::peers)
+            if (p.usable && p.data.player == int(element/crew::kIdSpan)-1) { sharedSource = p.bytes; return; }
+        player = -1; // the owner left before the batch was queued
+    }
     bool Current() const {
         const auto access = CurrentToolAccess();
+        if (session != syncsteam::GuestSession{}) return false;
+        if (sharedSource && std::none_of(crewpoints::peers.begin(),crewpoints::peers.end(),
+            [&](const auto& p) { return p.live && p.bytes == sharedSource; })) return false;
         return access.RequestStakes() && player == access.player && areas == g_areas && site == g_site &&
             name == g_atSite && save == g_atSave && !g_independent && !ZeroTrial() && !g_importBusy &&
             !g_clearBusy && g_live && g_fromSticks && gfn::g_edit && !g_guestBake &&

@@ -18,11 +18,11 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
     const auto receive = [](uint64_t id, int who, const independent::Project& p, double width = 9) {
         crew::Shared s;
         s.player = who; s.site = crewpoints::SiteDigest(); s.settings = ProjectSettings(); s.settings.width = width; s.project = p;
-        crew::Wire::Peer w;
+        auto& peers = crewpoints::wire.peers;
+        auto old = std::find_if(peers.begin(),peers.end(),[&](const auto& w){ return w.id == id; });
+        auto& w = old == peers.end() ? peers.emplace_back() : *old;
         w.id = id; w.live = true;
         w.design = std::make_shared<const std::string>(crew::Pack(s));
-        std::erase_if(crewpoints::wire.peers, [&](const auto& old) { return old.id == id; });
-        crewpoints::wire.peers.push_back(std::move(w));
         crewpoints::Receive(crewpoints::Player());
     };
     const auto width = [](uint32_t element) {
@@ -294,8 +294,27 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
         REQUIRE(!crewpoints::merged);
         g_fromSticks = from;
     }
-    // Losing the number leaves the view, and it returns with the number.
+    // Even identical geometry cannot transfer an active selection or preview to a replacement player.
     choose(Choice::Points);
+    REQUIRE(g_independent && crewpoints::merged);
+    const auto fi4 = ElementFeature(shared);
+    REQUIRE(fi4 != SIZE_MAX);
+    auto ref4 = independent::At(g_design,independent::Index(g_design,{g_design.f[fi4].area,g_design.f[fi4].pts.front().id}));
+    g_stake = independent::Index(g_design,ref4);
+    g_map.multi = {ref4};
+    g_map.gameBake.emplace(mapview::MapEvent::PlantMany);
+    g_map.gameBake->elementId = shared;
+    for (auto& p : crewpoints::wire.peers) if (p.id==400) p.live=false;
+    receive(401,4,four);
+    REQUIRE(ElementFeature(shared)!=SIZE_MAX && g_stake==kNoStake && g_map.multi.empty() && !g_map.gameBake);
+    receive(402,4,four);
+    REQUIRE(ElementFeature(shared)==SIZE_MAX); // two live accounts claiming one slot
+    receive(402,5,four);
+    REQUIRE(ElementFeature(shared)!=SIZE_MAX && ElementFeature(6*crew::kIdSpan+theirs)!=SIZE_MAX);
+    crewpoints::Disconnect();
+    REQUIRE(!crewpoints::merged && ElementFeature(shared)==SIZE_MAX && read(saved)==hostBytes);
+    receive(400,4,four);
+    // Losing the number leaves the view, and it returns with the number.
     REQUIRE(g_independent && crewpoints::merged);
     player = -1;
     ProjectKey(0);
@@ -324,6 +343,13 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
     crewpoints::hostNow = syncsteam::hints.host;
     receive(400, 4, four);
     REQUIRE(!crewpoints::peers.empty());
+    crewpoints::guestSession.emplace();
+    g_map.gameBake.emplace(mapview::MapEvent::PlantMany);
+    ++syncsteam::hints.guestJoin;
+    crewpoints::nextHints = 2000;
+    crewpoints::Poll(1000);
+    REQUIRE(!g_map.gameBake && crewpoints::peers.empty() && crewpoints::RoleMatches());
+    receive(400, 4, four);
     syncsteam::hints.host = 76561190000000002ull;
     REQUIRE(!PrepareProjectMutation() && !crewpoints::RoleMatches());
     crewpoints::nextHints = 2000;

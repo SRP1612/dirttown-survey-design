@@ -20,7 +20,12 @@ static Role CurrentRole() {
 static bool projectGuest = false;                          // the open project is a guest's own file
 static uint64_t projectRevision = 1;                       // every load, save and reset of g_editor.project
 
-struct Peer { uint64_t id = 0; crew::Wire::Bytes bytes; crew::Shared data; bool live = false, usable = false; };
+struct Peer {
+    uint64_t id = 0, connection = 0;
+    crew::Wire::Bytes bytes;
+    crew::Shared data;
+    bool live = false, usable = false;
+};
 static std::vector<Peer> peers;
 static independent::Project view;
 static bool merged = false;

@@ -142,20 +142,28 @@ public:
     using Bytes = std::shared_ptr<const std::string>;
     struct Peer {
         uint64_t id = 0;
-        bool live = false;          // answering now. A design from a player who left stays until the session ends.
+        bool live = false;          // has echoed this connection's challenge
         Bytes design;               // the last complete one, null = shares nothing
+        uint64_t Connection() const { return localEpoch; }
     private:
         friend class Wire;
+        uint64_t localEpoch = serial();
         uint64_t epoch = 0, version = 0, sum = 0, heard = 0, nextState = 0, nextAck = 0;
         uint32_t size = 0;
         std::string partial;
-        bool complete = false, knowsMe = false, knowsVersion = false;
+        bool complete = false, knowsVersion = false;
         uint32_t sent = 0, ack = 0;
         uint64_t progress = 0;
+        void Restart() {
+            const auto account = id;
+            *this = Peer{};
+            id = account;
+        }
     };
     std::vector<Peer> peers;
 
     void Reset() { *this = Wire{}; }
+    void Disconnect() { peers.clear(); }
     void Publish(Bytes data) {
         if (data && (data->empty() || data->size() > kMaxBytes)) data.reset();
         if (content == data || (content && data && *content == *data)) return;
@@ -179,22 +187,25 @@ public:
             p.id = id;
             peers.push_back(std::move(p));
         }
+        // Expire before reading queued traffic. A returning account must acknowledge a
+        // fresh challenge even when its slot and design version have not changed.
+        for (auto& p : peers)
+            if (p.epoch && (!present(p.id) || now-p.heard >= timeout)) p.Restart();
         uint64_t from = 0;
         std::string message;
         for (int n = 0; n < 64 && link.Receive(from,message); ++n)
             for (auto& p : peers) if (p.id == from && present(from)) Read(p,message,now);
         for (auto& p : peers) {
-            if (p.live && (!present(p.id) || now-p.heard >= timeout)) p.live = p.knowsMe = p.knowsVersion = false;
             if (!present(p.id)) continue;
             if (now >= std::min(p.nextState,p.nextAck) && link.Send(p.id,StateFor(p))) {
                 p.nextState = now+(p.live ? pulse : hello);
                 p.nextAck = UINT64_MAX;
             }
-            if (!p.live || !p.knowsMe || !p.knowsVersion || !content) continue;
+            if (!p.live || !p.knowsVersion || !content) continue;
             if (p.sent > p.ack && now-p.progress >= stall) p.sent = p.ack;
             for (int n = 0; n < 4 && p.sent < content->size() && p.sent-p.ack < window; ++n) {
                 const auto bytes = std::min<size_t>(chunk,content->size()-p.sent);
-                auto msg = Header(Data);
+                auto msg = Header(Data,p.localEpoch);
                 put(msg,p.epoch); put(msg,version); put(msg,p.sent);
                 msg.append(*content,p.sent,bytes);
                 if (!link.Send(p.id,msg)) break;
@@ -204,16 +215,16 @@ public:
         }
     }
 private:
-    uint64_t epoch = serial(), version = 1, sum = 0;
+    uint64_t version = 1, sum = 0;
     Bytes content;
 
-    std::string Header(Kind kind) const {
+    std::string Header(Kind kind, uint64_t epoch) const {
         std::string b("SDP1");
         put(b,uint8_t(kind)); put(b,epoch);
         return b;
     }
     std::string StateFor(const Peer& p) const {
-        auto b = Header(State);
+        auto b = Header(State,p.localEpoch);
         put(b,version); put(b,uint32_t(content ? content->size() : 0)); put(b,sum);
         put(b,p.epoch); put(b,p.version); put(b,p.complete ? p.size : uint32_t(p.partial.size()));
         return b;
@@ -229,12 +240,16 @@ private:
             uint64_t check, seen;
             if (!take(b,v) || !take(b,size) || !take(b,check) || !take(b,mine) || !take(b,seen) || !take(b,have) ||
                 !b.empty() || !v || size > kMaxBytes) return;
+            if (mine && mine != p.localEpoch) return;
             if (p.epoch != theirs) {                       // a new game or a rejoin: start both directions again
+                if (p.live) p.Restart();
                 p.epoch = theirs;
+                p.heard = now;
                 p.version = 0;
                 p.sent = p.ack = 0;
                 p.nextState = 0;
             } else if (v < p.version) return;
+            if (mine != p.localEpoch) return;             // hello only, send our challenge first
             p.heard = now;
             if (!p.live) { p.live = true; p.nextState = 0; }
             if (v != p.version) {
@@ -244,12 +259,11 @@ private:
                 if (!size) p.design.reset();
                 p.nextAck = 0;
             }
-            p.knowsMe = mine == epoch;
-            p.knowsVersion = p.knowsMe && seen == version;
+            p.knowsVersion = seen == version;
             if (p.knowsVersion && have <= p.sent && have > p.ack) { p.ack = have; p.progress = now; }
         } else if (kind == Data) {
             uint32_t offset;
-            if (!take(b,mine) || !take(b,v) || !take(b,offset) || theirs != p.epoch || mine != epoch ||
+            if (!take(b,mine) || !take(b,v) || !take(b,offset) || theirs != p.epoch || mine != p.localEpoch ||
                 v != p.version || p.complete || offset != p.partial.size() || b.empty() ||
                 b.size() != std::min<size_t>(chunk,p.size-offset)) return;
             p.heard = now;
@@ -257,8 +271,13 @@ private:
             p.nextAck = std::min(p.nextAck,now+50);
             if (p.partial.size() < p.size) return;
             p.nextAck = 0;
-            if (hash(p.partial) == p.sum) p.design = std::make_shared<const std::string>(std::move(p.partial));
-            p.complete = true;                              // damaged: keep the last good one until the next version
+            if (hash(p.partial) != p.sum) {
+                // A bad copy must not leave an earlier road eligible for tracking or baking.
+                p.Restart();
+                return;
+            }
+            p.design = std::make_shared<const std::string>(std::move(p.partial));
+            p.complete = true;
             p.partial.clear();
         }
     }

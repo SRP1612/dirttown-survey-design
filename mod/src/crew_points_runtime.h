@@ -5,6 +5,7 @@ namespace crewpoints {
 static syncsteam::Link link = syncsteam::Link::Mesh();
 static crew::Wire wire;
 static uint64_t nextHints = 0, published = 0, siteNow = 0, hostNow = 0;
+static std::optional<syncsteam::GuestSession> guestSession;
 static std::string triedLoad;                              // the file last opened for sharing: a broken one is reported once
 static std::vector<Peer> known;                           // everything received, also what cannot be shown here
 static std::set<uint64_t> announced;                       // Steam IDs
@@ -45,16 +46,40 @@ static void Rebuild() {
     std::erase_if(g_map.multi,[](auto r) { return independent::Index(g_design,r) == kNoStake; });
     g_postGround.Clear();
 }
+// A player number is a display label. Do not carry a selection, preview or
+// armed road across a handover, even when the new geometry is identical.
+static void Retire(int player) {
+    auto theirs = [player](uint32_t element) { return element / crew::kIdSpan == uint32_t(player+1); };
+    if (g_independent) {
+        if (theirs(TrackingElement())) g_stake = kNoStake;
+        std::erase_if(g_map.multi,[&](auto ref) { return crew::Owner(ref.area) == player; });
+        if (theirs(g_pass.element)) g_pass = {};
+        if (g_follow && (theirs(g_trackingElement) || (g_trial && g_trial->chain &&
+            std::any_of(g_trial->chain->parts.begin(),g_trial->chain->parts.end(),
+                [&](const auto& part) { return theirs(part.element); })))) StopContour();
+    }
+    if (g_map.gameBake && !g_map.gameBake->nativeBake && theirs(g_map.gameBake->elementId)) {
+        g_map.gameBake.reset();
+        g_map.fitBake = false;
+        g_confirmProjectBake = -1;
+    }
+}
+static void Disconnect() {
+    wire.Disconnect();
+    known.clear();
+    if (peers.empty()) return;
+    for (const auto& p : peers) Retire(p.data.player);
+    peers.clear();
+    Rebuild();
+}
 static void Reset() {
     link.Reset();
     wire.Reset();
     nextHints = published = siteNow = hostNow = 0;
+    guestSession.reset();
     triedLoad.clear();
     announced.clear();
-    known.clear();
-    if (peers.empty()) return;
-    peers.clear();
-    Rebuild();
+    Disconnect();
 }
 // Sharing needs the project open, but not the view: a host who works in Game stakes still shares their S&D roads.
 static void OpenForSharing() {
@@ -88,7 +113,7 @@ static void Publish(int player) {
 }
 static void Receive(int player) {
     const bool same = std::equal(wire.peers.begin(),wire.peers.end(),known.begin(),known.end(),
-        [](const auto& w,const Peer& p) { return w.id == p.id && w.design == p.bytes && w.live == p.live; });
+        [](const auto& w,const Peer& p) { return w.id == p.id && w.Connection() == p.connection && w.design == p.bytes && w.live == p.live; });
     if (same) return;
     std::vector<Peer> next;
     for (const auto& w : wire.peers) {
@@ -101,20 +126,27 @@ static void Receive(int player) {
             if (!w.design || !crew::Unpack(*w.design,p.data)) p.data.player = -1;
         }
         p.live = w.live;
+        p.connection = w.Connection();
         next.push_back(std::move(p));
     }
     known = next;
-    // Only the host's own account may speak as the host. A slot reused after somebody left goes to whoever is here.
+    // Only the host's own account may speak as the host. Withhold a disputed slot.
+    std::array<int,crew::kPlayers> claims{};
     std::erase_if(next,[&](const Peer& p) {
-        return p.data.player < 0 || p.data.player == player || p.data.site != siteNow || (p.data.player == 0) != (p.id == link.host);
+        if (!p.live || p.data.player < 0 || p.data.player == player || p.data.site != siteNow ||
+            (p.data.player == 0) != (p.id == link.host)) return true;
+        ++claims[p.data.player];
+        return false;
     });
-    std::stable_sort(next.begin(),next.end(),[](const Peer& a,const Peer& b) {
-        return a.data.player != b.data.player ? a.data.player < b.data.player : a.live > b.live;
-    });
-    next.erase(std::unique(next.begin(),next.end(),[](const Peer& a,const Peer& b) { return a.data.player == b.data.player; }),next.end());
+    std::erase_if(next,[&](const Peer& p) { return claims[p.data.player] != 1; });
+    std::sort(next.begin(),next.end(),[](const Peer& a,const Peer& b) { return a.data.player < b.data.player; });
     const bool changed = !std::equal(next.begin(),next.end(),peers.begin(),peers.end(),
-        [](const Peer& a,const Peer& b) { return a.id == b.id && a.bytes == b.bytes; });
-    if (!changed) { for (size_t i=0;i<next.size();++i) peers[i].live = next[i].live; return; }
+        [](const Peer& a,const Peer& b) { return a.id == b.id && a.connection == b.connection && a.bytes == b.bytes; });
+    if (!changed) return;
+    for (const auto& p : peers)
+        if (std::none_of(next.begin(),next.end(),[&](const Peer& n) {
+                return n.id == p.id && n.connection == p.connection && n.data.player == p.data.player;
+            })) Retire(p.data.player);
     peers = std::move(next);
     Rebuild();
     for (const auto& p : peers) if (announced.insert(p.id).second) {
@@ -137,15 +169,24 @@ static void Poll(uint64_t now) {
     }
     // Refresh identity before queuing a design. A different host can use the same map.
     const auto host = syncsteam::HostHint();
-    if (!host || syncsteam::hintPlayer != player) return;
+    if (guestSession && (!player || *guestSession != syncsteam::GuestSession{})) {
+        // Do not confirm a preview created before a guest rejoined, even on the same map.
+        g_map.gameBake.reset();
+        g_map.fitBake = false;
+        g_confirmProjectBake = -1;
+        Reset();
+        siteNow = site;
+    }
+    if (!host || syncsteam::hintPlayer != player) { link.Reset(); Disconnect(); return; }
     if (hostNow && hostNow != host) { Reset(); siteNow = site; }
+    if (player) guestSession.emplace();
     hostNow = host;
     OpenForSharing();
     Publish(player);
-    // A short gap keeps the shared points. The messages resume where they stopped.
+    // A missing transport cannot vouch for the last session's targets.
     if (link.Update(player,now)) {
         wire.Tick(link,now);
         Receive(player);
-    }
+    } else Disconnect();
 }
 }

@@ -1283,7 +1283,7 @@ Choose **How baking works** in the **Bake** menu to see these steps in the game.
 
 Baking copies a road or pad into an empty game colour. Dirt Town can autosave the wooden stakes. Anyone on the site can use **Hold Grade** on the new pad, even without S&D.
 
-**Start with the design.** In solo play, open **S&D points** and leave one game colour empty and unlocked. For a road, turn on **Road curves**. If the road is closed, choose **Open loop**. Bake before joining it to another road or pad, or detach the fork or pad transition first.
+**Start with the design.** Open **S&D points** and leave one game colour empty and unlocked. For a road, turn on **Road curves**. If the road is closed, choose **Open loop**. Bake before joining it to another road or pad, or detach the fork or pad transition first.
 
 **Choose the road.** Select a point on the map and open **Bake**, or right-click the road in **Elements**. Choose **Bake roadway to game pad** in either menu. For a pad, use **Bake > Bake design pad to game pad**.
 
@@ -2086,6 +2086,8 @@ S&D stores the profile and JSON report under `vehicle_profiles` in the output fo
 3. **Preview a short road.** Once the host confirms the first stake, finish an open road with at least three stakes. Turn on **Road curves** and select a road point. Choose **Bake > Bake roadway to game pad**. Check the empty pad colour, count and coverage with the host. Orange shows extra ground the game may grade.
 4. **Plant and compare.** With the host’s agreement, choose **Confirm bake**. Keep the map open until it finishes. Both of you select the new pad colour in Dirt Town and compare the grade grid. Use **Hold Grade** only if the grids match.
 
+**Starting with your own S&D road?** In this beta, select an open road in **S&D points**. Use **Bake > Bake roadway to game pad**, the road wheel’s **Bake** action or **Ctrl+Num6**. A locked game colour cannot receive the pad. Check the proposed colour before confirming. Keep the map open in Game stakes while requests are pending. If the host changes or the shared source vanishes, check for partial stakes with the host before trying again.
+
 **Too long?** A single guest bake allows up to **40 m** and **24 pad stakes**. Try **Bake roadway section** or **Auto subdivide road**. Agree on every destination colour first.
 
 **If an edit stops**, check both PCs for partial changes and reload before retrying. **Esc** stops remaining requests. Accepted changes can stay. Avoid simultaneous edits on the same road.
@@ -2100,7 +2102,7 @@ The player who starts the session is the **host**. Everyone who joins is a **cli
 |---|---|---|
 | Inspect a road in S&D | Select stakes and measure | Select and measure in **View** |
 | Change wooden stakes | Edit any colour | Use Grade Sticks or [experimental guest placement](#guest-experience) on permitted colours |
-| Edit in S&D, import or bake a pad | Use **Edit**, **File** or **Bake** | Use a local Game stakes view. Guests can bake a Game stakes road. |
+| Edit in S&D, import or bake a pad | Use **Edit**, **File** or **Bake** | Use a local view. Guests can request a bake from Game stakes or [S&D points](#share-sd-points). |
 | Set colour permissions | Assign players with **Ctrl+G** | Check your number and rules with **Ctrl+G** |
 | Use [S&D contour tracking](#track-together-in-multiplayer) | On S&D points or Game stakes, in your own machine | On S&D points or Game stakes, in your own machine |
 | Use [S&D points](#share-sd-points) | Edit your own, saved with your save. See and track everyone else’s. | Edit your own, saved on your PC for this host. See and track everyone else’s. |
@@ -2128,7 +2130,7 @@ For example, player 1 hosts without S&D, players 2 and 4 have it and player 3 do
 3. **Edit only your own.** Another player’s elements are locked. Ask the owner to change them.
 4. **Bake for players without S&D.** Use **Bake** on any S&D road or pad, yours or shared. A guest’s bake goes to the host as stake requests, in an empty, unlocked colour agreed with the host. Compare stake counts and slopes on every PC before grading. Stop on any mismatch.
 
-As host, your points stay with your save. As a guest, yours save on your own PC for that host and map and reopen when you rejoin them. They never enter the host’s save. If a player leaves, their last design stays until your session ends. Saved roads, recovery and copying Game stakes into S&D points still need solo play. If Steam relays a player through the host instead of linking you directly, you cannot share points with them.
+As host, your points stay with your save. As a guest, yours save on your own PC for that host and map and reopen when you rejoin them. They never enter the host’s save. When S&D detects a disconnect, their roads and pads disappear and tracking on those targets stops. If two players claim the same number, neither design appears until the number is unique. After reconnecting, wait for the road to return, check its owner and select it again before restarting tracking. Saved roads, recovery and copying Game stakes into S&D points still need solo play. If Steam relays a player through the host instead of linking you directly, you cannot share points with them.
 
 ### Solo rehearsal
 

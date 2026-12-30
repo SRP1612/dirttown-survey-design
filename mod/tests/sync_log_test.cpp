@@ -27,6 +27,10 @@ int main(int argc,char** argv) {
           "net: back with the host as player 2 after 3.1 s and 1 attempt(s), 0 block(s) asked for again\n";
     s.Advance(text,1);
     CHECK(s.host==23 && s.player==2 && s.Eligible().back()==9);
+    const auto before=s.guestJoin;
+    text+="net: back with the host as player 2 after 1.2 s\n";
+    s.Advance(text,1); s.Advance(text,1);
+    CHECK(s.host==23 && s.player==2 && s.guestJoin==before+1);
     text+="site 'start' loaded in 580 ms\n";
     s.Advance(text,1);
     CHECK(!s.host && s.Eligible().empty());

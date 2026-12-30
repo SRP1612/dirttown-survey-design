@@ -179,16 +179,62 @@ static void Exchange(uint64_t drop) {
     players.at(4).wire.Publish(four);
     run(wait);
     assert(has(2,4,four));
-    // Player 4 leaves: the last design stays. A new game under the same account replaces it.
+    // A stale state packet from the old session cannot revive a disconnected player's road.
+    net.inbox[2].clear();
+    players.at(4).wire.Tick(players.at(4).link,now+2000);
+    auto delayed = net.inbox[2];
+    net.inbox[2].clear();
     net.online.erase(4);
     run(200);
-    assert(!players.at(2).Of(4)->live && *players.at(2).Of(4)->design == *four);
+    assert(!players.at(2).Of(4)->live && !players.at(2).Of(4)->design);
     net.inbox[4].clear();
     add(4);
     players.at(4).wire.Publish(edited);
     net.online.insert(4);
+    if (!drop) {
+        assert(!delayed.empty());
+        net.inbox[2] = delayed;
+        run(16);
+        assert(!players.at(2).Of(4)->live && !players.at(2).Of(4)->design);
+    }
     run(wait);
     assert(has(2,4,edited) && has(4,2,two));
+    if (!drop) {
+        net.inbox[2] = delayed;
+        run(16);
+        assert(has(2,4,edited));
+        // The Steam route remains present while one game stops answering.
+        auto& local = players.at(2);
+        const auto prior = local.Of(4)->Connection();
+        now += 11000;
+        local.wire.Tick(local.link,now);
+        assert(!local.Of(4)->live && !local.Of(4)->design && prior != local.Of(4)->Connection());
+        run(wait);
+        assert(has(2,4,edited) && has(4,2,two));
+        local.wire.Disconnect();
+        assert(!local.Of(4));
+        run(wait);
+        assert(has(2,4,edited) && has(4,2,two));
+        // A damaged update retires the previous target until a fresh transfer succeeds.
+        players.at(4).wire.Publish(four);
+        bool damaged=false;
+        for (int i=0; i<100 && !damaged; ++i) {
+            run(16);
+            for (auto& [from,msg] : net.inbox[2]) if (from==4 && msg.size()>5 && msg[4]==2) {
+                msg.back() ^= 1;
+                damaged=true;
+                break;
+            }
+        }
+        assert(damaged);
+        for (int i=0;i<100 && local.Of(4)->design;++i) run(16);
+        assert(!local.Of(4)->design);
+        run(wait);
+        assert(has(2,4,four));
+        players.at(4).wire.Publish(edited);
+        run(wait);
+        assert(has(2,4,edited));
+    }
     // Player 3 installs S&D and joins late with nothing to share.
     net.modded.insert(3);
     add(3);

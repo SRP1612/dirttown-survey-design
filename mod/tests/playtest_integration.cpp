@@ -280,6 +280,7 @@ static int TestGuestBakeNative(MLApi& api) {
     static bool refuse;
     static int player;
     const auto old = api;
+    api.KeyPressed = [](const char*,const char*) { return 0; };
     api.version = 5;
     api.Setting = [](const char*, const char* key, char* out, int n) {
         return setting && !strcmp(key, "experimental guest bake") ? snprintf(out,n,"%s",setting) : 0;
@@ -420,6 +421,7 @@ static int TestGuestBakeNative(MLApi& api) {
         crewpoints::projectGuest = true;
         REQUIRE(crewpoints::RoleMatches());
         crewpoints::Peer four;
+        four.live = true;
         four.data.player = 4; four.data.settings = ProjectSettings(); four.data.settings.width = 9;
         auto& theirs = four.data.project.Create(0,false);
         for (auto [x,z] : {std::pair{100.,100.},{130.,100.},{150.,115.}})
@@ -449,6 +451,40 @@ static int TestGuestBakeNative(MLApi& api) {
         }
         g_lockedColours = 1;                                   // the first empty colour is locked, so the second is used
         const uint32_t element = 5*crew::kIdSpan+1;
+        // A locked Red game colour cannot block the guest's own S&D road in slot zero.
+        {
+            auto& own = g_editor.project.Create(0,false);
+            for (double x : {20.,35.,50.}) own.pts.push_back({x,30.,10.,0,g_editor.project.nextId++});
+            g_independent=true;
+            crewpoints::Merge(); g_design=ShownDesign(); g_stake=0; RefreshGeometry();
+            REQUIRE(RadialRoadOffered(fpselect::roadBakeSector,0,0));
+            EditKeys(false,nullptr,24);
+            REQUIRE(g_map.gameBake && g_map.gameBake->elementId==own.elementId && calls.empty());
+            REQUIRE(ProjectBakeDestination()==1);
+            mapview::MapEvent confirm{mapview::MapEvent::ConfirmGameBake};
+            confirm.elementId=own.elementId; confirm.area=1;
+            MapEdit(confirm);
+            REQUIRE(g_confirmProjectBake==1 && calls.empty());
+            const auto destination=std::exchange(g_confirmProjectBake,-1);
+            ProjectKey(g_site,true);
+            REQUIRE(!g_independent && g_map.gameBake);
+            g_live=true; // the fixture exposes the native areas again after the source switch
+            ConfirmNativeBake(confirm.elementId,destination);
+            REQUIRE(guest_edit::run && guest_edit::run->mask==2 && calls.empty());
+            guest_edit::Step(false);
+            REQUIRE(calls.size()==1 && calls[0].area==1 && calls[0].kind==gfn::kPlant);
+            g_sourceClick=mapview::SourceChoice::Points;
+            ProjectKey(g_site);
+            REQUIRE(!g_independent && guest_edit::run);
+            ++syncsteam::hints.host;
+            guest_edit::Step(false);
+            REQUIRE(!guest_edit::run && g_guestBakeUnresolved && calls.size()==1);
+            --syncsteam::hints.host;
+            guest_edit::Reset(); g_guestBakeUnresolved=false;
+            calls.clear(); g_map.edit=true;
+            g_editor={};
+            puts("PASS guest road preview, locked Red, Blue request, source switch and host change after sending");
+        }
         auto preview = [&] {
             g_independent = true;
             crewpoints::Merge(); g_design = ShownDesign(); g_stake = 0;
@@ -474,6 +510,20 @@ static int TestGuestBakeNative(MLApi& api) {
         ConfirmNativeBake(element,1);
         REQUIRE(!guest_edit::run && calls.empty());
         REQUIRE(preview()==0);
+        ConfirmNativeBake(element,1);
+        REQUIRE(guest_edit::run && calls.empty());
+        ++syncsteam::hints.host;
+        guest_edit::Step(false);
+        REQUIRE(!guest_edit::run && !g_guestBakeUnresolved && calls.empty());
+        --syncsteam::hints.host;
+        REQUIRE(preview()==0);
+        ConfirmNativeBake(element,1);
+        REQUIRE(guest_edit::run && calls.empty());
+        crewpoints::peers.clear();
+        guest_edit::Step(false);
+        REQUIRE(!guest_edit::run && !g_guestBakeUnresolved && calls.empty());
+        crewpoints::peers = {four};
+        REQUIRE(preview()==0);
         const auto expected = g_map.gameBake->pts;
         // Across the road the stakes span the owner's 9 m, not this player's default.
         double nearest = 1e9, farthest = -1e9;
@@ -481,6 +531,9 @@ static int TestGuestBakeNative(MLApi& api) {
         REQUIRE(std::abs(farthest-nearest-9) < .1);
         ConfirmNativeBake(element,1);
         REQUIRE(guest_edit::run && calls.empty() && !crewpoints::merged && g_undo.Empty());
+        g_sourceClick = mapview::SourceChoice::Points;
+        ProjectKey(g_site);
+        REQUIRE(!g_independent && guest_edit::run && !g_guestBakeUnresolved);
         size_t n = 0;
         for (int i=0; i<2000 && guest_edit::run; ++i) {
             const auto before = calls.size();
@@ -556,7 +609,7 @@ static int TestGuestBakeNative(MLApi& api) {
         }
         REQUIRE(!g_guestBake && strstr(g_hud.msg,"Pad observed"));
     }
-    for (int fault=0;fault<8;++fault) {
+    for (int fault=0;fault<9;++fault) {
         begin(false);
         if (fault==0) refuse=true;
         StepGuestBake(false);
@@ -568,7 +621,9 @@ static int TestGuestBakeNative(MLApi& api) {
         if (fault==4) g_guestBake->progress.submitted = GetTickCount64()-8000;
         if (fault==5) g_mapOpen=false;
         if (fault==6) player=-1;
+        if (fault==8) ++syncsteam::hints.guestJoin; // same host, same slot, new connection
         if (fault!=0) StepGuestBake(fault==7);
+        if (fault==8) --syncsteam::hints.guestJoin;
         REQUIRE(!g_guestBake && calls.size()==1 && !strstr(g_hud.msg,"Pad observed"));
         g_atSave=save;
         player=2;

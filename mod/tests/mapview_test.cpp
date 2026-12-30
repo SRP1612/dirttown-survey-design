@@ -2795,6 +2795,19 @@ static void TestMultiplayerPads() {
     CHECK(r.Count(MapEvent::DesignSync)==1 && r.log.back().name=="open");
     if (!ToolAccess::kGuestStakeRequests) return;
     r.in.guestBake=true; r.Clear();
+    {
+        auto in=r.in;
+        in.independent=true;
+        in.canSwitchSource=true;
+        in.settings.roadCurves=true;
+        in.guestBakeUnresolved=true;
+        CHECK(BakePreviewBlock(r.st,in,in.design->f[0]) && GuestBakeBlock(in));
+        in.guestBakeUnresolved=false;
+        in.guestEditing=true;
+        CHECK(GuestBakeBlock(in));
+        in.guestEditing=false;
+        CHECK(!GuestBakeBlock(in));
+    }
     ImGui::ClosePopupToLevel(0, true);
     r.Frame(25);
     CHECK(r.Button("###pads"));

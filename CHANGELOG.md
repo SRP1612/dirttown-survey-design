@@ -7,7 +7,8 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 ## Shared S&D points beta (unreleased)
 
 - **Before joining**, back up and use a disposable site without personal designs. This beta automatically shares S&D projects with connected beta players over Steam, even with Game stakes selected and Auto sync off.
-- **Track together.** Use Ctrl+F6 to see who owns each road or pad. Track yours or a teammate’s with Hold Grade off. Only the owner edits it. Check the target again after edits or a disconnect. The last layout can stay visible until the session ends.
+- **Track together.** Use Ctrl+F6 to see who owns each road or pad. Track yours or a teammate’s with Hold Grade off. Only the owner edits it. Check the target again after edits or a disconnect. S&D removes shared designs when it detects a disconnect. A replacement in the same slot cannot inherit the selection or preview.
+- **Bake your own road as a guest.** The road wheel and Ctrl+Num6 now open the S&D preview even when the matching game colour is locked. Check the permitted destination. You stay in Game stakes while the requests finish. If the host changes or the shared source disappears, remaining requests stop.
 - **Guest baking is experimental.** With host permission, bake to an empty, unlocked Game stakes colour. Compare every PC before grading. Direct Steam connections may be needed between guests. Live testing is pending.
 - **Shared roads show their owner’s width.** Map edges, cross-sections and vehicle clearance now match the road in the world when your default road width differs. Tracking and dig plans on a joined road stay on when someone edits a different road. Another player’s road no longer offers Lock, Unlock or Save road to shelf.
 

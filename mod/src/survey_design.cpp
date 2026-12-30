@@ -5089,6 +5089,7 @@ struct GuestBakeRun {
     uintptr_t areas;
     std::string site, save;
     int player, colour, road;
+    syncsteam::GuestSession session;
 };
 static std::optional<GuestBakeRun> g_guestBake, g_guestBakePreview;
 static std::string g_guestBakeLog;
@@ -5135,7 +5136,7 @@ static void StopGuestBake(const char* reason) {
 static void StepGuestBake(bool interrupted) {
     if (!g_guestBake) return;
     auto& run = *g_guestBake;
-    if (interrupted || GuestBakePlayer() != run.player || g_areas != run.areas ||
+    if (interrupted || GuestBakePlayer() != run.player || run.session != syncsteam::GuestSession{} || g_areas != run.areas ||
         g_atSite != run.site || g_atSave != run.save ||
         !GuestColourAllowed(run.colour, run.player) || Locked(run.road))
         return StopGuestBake("Interrupted. Check for partial or late placements");
@@ -5305,7 +5306,7 @@ static void BakeRoad(size_t fi, const mapview::MapEvent* request=nullptr, int co
             return;
         }
         auto reviewed = std::exchange(g_guestBakePreview, std::nullopt);
-        if (!reviewed || reviewed->areas != run.areas || reviewed->site != run.site ||
+        if (!reviewed || reviewed->session != run.session || reviewed->areas != run.areas || reviewed->site != run.site ||
             reviewed->save != run.save || reviewed->player != run.player ||
             reviewed->colour != run.colour || reviewed->road != run.road ||
             reviewed->source != run.source || reviewed->progress.initialPad != run.progress.initialPad ||
@@ -6241,7 +6242,7 @@ static void PreviewRoadBake() {
     if (!g_design.At(g_stake, &fi, &pi)) { Say("Select a road point before baking."); return; }
     const auto& road = g_design.f[fi];
     if (road.pad) { Say(g_independent ? "This is a pad. Use Bake on the map to copy it to game stakes." : "Bake: select a stick of a road (this is a pad)"); return; }
-    if (Locked(road.area)) { RefuseLocked(road.area, "Bake"); return; }
+    if (!g_independent && Locked(road.area)) { RefuseLocked(road.area, "Bake"); return; }
     if (!g_fromSticks) { Say("Choose Game stakes as your configured design source to plant."); return; }
     if (g_map.gameBake) { Say("Confirm or cancel the current preview first."); return; }
     if (g_map.pen.kind) { Say("Finish or cancel drawing first."); return; }
@@ -6997,6 +6998,10 @@ static void ProjectKey(uintptr_t site, bool confirmingBake = false) {
     }
     if (choice == Choice::None) return;
     const bool usePoints = choice == Choice::Points;
+    if (ready && usePoints && !g_independent && (guest_edit::run || g_guestBake)) {
+        if (!restoring) Say("Wait for the current stake changes to finish.");
+        return;
+    }
     const bool editing = !g_map.pen.draft.empty() || g_map.pendingPen || g_map.drag.on || g_map.all.on || g_map.box.on;
     if (ready && (editing || g_clearBusy || g_importBusy || (!g_independent && g_trial))) {
         if (!restoring) Say("Finish or cancel pending edits and remove any temporary test road first");
@@ -9330,6 +9335,7 @@ static void PlantGameCopy(mapview::MapEvent copy, int expectedColour) {
     if (!g_projectLoaded || !g_fromSticks || !g_areas) return;
     guest_edit::Action action;                             // the host plants a guest's stakes on request
     if (!action.Begin() || !CanEdit() || !ImportReady()) return;
+    if (action.context) action.context->BindSource(copy.elementId);
     const int colour = FreeColour();
     if (colour < 0 || colour != expectedColour) { Say("Empty colours changed. Check the pad destination again."); return; }
     copy.area = colour;
@@ -10248,6 +10254,7 @@ static bool PrepareProjectBake(const mapview::MapEvent& e, mapview::MapEvent& co
 
 static void PreviewGameBake(const mapview::MapEvent& e) {
     if (!g_independent || !g_projectLoaded || !g_fromSticks || crewpoints::CurrentRole() == crewpoints::Role::None || !e.elementId || !g_mapOpen) return;
+    if (Guest() && g_guestBakeUnresolved) { Say("Check the last change with the host and reload before editing."); return; }
     g_map.ClearBakeFault();
     g_map.gameBake.reset();
     g_map.fitBake = false;
@@ -10297,7 +10304,10 @@ static void ConfirmNativeBake(uint32_t element, int colour) {
             checked.parts.front().colour!=colour || !SameBake(*copy,checked)) {
             Say("Road or destinations changed. Preview again in Bake."); return;
         }
-        if (action.context) PlanGuestParts(action,checked,"Bake "+checked.name);
+        if (action.context) {
+            action.context->BindSource(element);
+            PlanGuestParts(action,checked,"Bake "+checked.name);
+        }
         else QueueDividedRoad(checked,{});
         return;
     }
@@ -12116,7 +12126,7 @@ static std::vector<bank::Edge> LaneEdge(const roadtools::Leg& leg, bool left) {
 static bool RadialRoadOffered(int sector, size_t fi, size_t pi) {
     const auto& f = g_design.f[fi];
     if (sector == fpselect::levelSector) return true;
-    if (sector == fpselect::roadBakeSector) return !f.pad && !CurrentToolAccess().RequestStakes();
+    if (sector == fpselect::roadBakeSector) return !f.pad && (g_independent || !CurrentToolAccess().RequestStakes());
     size_t o;
     return LegOf(fi, pi, &o) && (sector != fpselect::crossfallSector || g_independent) &&
            (sector != fpselect::legGradeSector || !f.closed);
@@ -12167,7 +12177,7 @@ static bool RadialRoadValue(int sector, size_t fi, size_t pi, l10n::Line& value,
     }
     if (sector == fpselect::roadBakeSector) {
         if (f.pad) { *why = "Aim at a road point to bake"; return false; }
-        if (CurrentToolAccess().RequestStakes()) { *why = "Guests bake from Bake on the map"; return false; }
+        if (!RadialRoadOffered(sector,fi,pi)) { *why = "Guests bake from Bake on the map"; return false; }
         value = l10n::Format(l10n::WheelBake, face, {f.name});
         return true;
     }

@@ -345,8 +345,6 @@ inline l10n::Line PlayerNotice(const char* text, ImFont* face) {
 
 inline constexpr const char* kCoopTracking =
     "Waiting for your player number. S&D tracking works once you have joined.";
-inline constexpr const char* kCoopBank =
-    "Use File > Open snapshot to see the host's bank in S&D. For Dirt Town's Hold Grade the host must bake both edges into a spare colour.";
 
 enum class KeyMousePreset { Any, Three, Five, Right, Off };
 struct RadialChoice { KeyMousePreset preset; const char* value; const char* label; };
@@ -7107,8 +7105,16 @@ inline MapEvent WholeGameBake(const MapInput& in, size_t feature) {
     return e;
 }
 
+inline const char* GuestBakeBlock(const MapInput& in) {
+    if (in.Access().EditGameStakes()) return nullptr;
+    if (in.guestBakeUnresolved) return "Stake change unresolved. Check with the host and reload the site before editing.";
+    if (in.guestEditing) return "Waiting for the host copy. Esc stops remaining requests.";
+    if (in.guestBakeRunning) return "Guest bake in progress. Keep the map open.";
+    return nullptr;
+}
 // Why a menu cannot preview a bake of this element, or of the stretch between selected points. Null when it can.
 inline const char* BakePreviewBlock(const MapState& st, const MapInput& in, const stake::Feature& ft, bool section = false) {
+    if (auto why = GuestBakeBlock(in)) return why;
     if (in.Locked(ft.area) && !in.Shared(ft)) return "Unlock the selection first.";
     if (!in.independent && ft.pad) return "This is already a game pad. Select its colour for Hold Grade.";
     if (in.independent)
@@ -7152,11 +7158,10 @@ inline void BakeToolsMenu(MapState& st, const MapInput& in, const std::vector<St
         PanelNote(guest ? "4. Compare. Ask the host to confirm the pad before anyone grades." :
                           "4. Redo. A bake does not follow later road changes. Undo it, adjust the road and bake again.",width);
     }
-    if (guest && in.independent) PanelNote("The host plants your bake in a colour open to you. Keep the map open. Esc stops remaining requests.",width);
+    const auto* waiting = GuestBakeBlock(in);
+    if (waiting) PanelNote(waiting,width);
+    else if (guest && in.independent) PanelNote("The host plants your bake in a colour open to you. Keep the map open. Esc stops remaining requests.",width);
     else if (guest && in.guestBake) PanelNote("Get host agreement. For more than 40 m or 24 stakes, use Auto subdivide.",width);
-    else if (guest && in.guestEditing) PanelNote("Waiting for the host copy. Esc stops remaining requests.",width);
-    else if (guest && in.guestBakeRunning) PanelNote("Guest bake in progress. Keep the map open.",width);
-    else if (guest && in.guestBakeUnresolved) PanelNote("Stake change unresolved. Check with the host and reload the site before editing.",width);
     else if (guest && ToolAccess::kGuestStakeRequests && in.followingHost) PanelNote("Turn off Auto sync and close the shared design before baking.",width);
     else if (guest && ToolAccess::kGuestStakeRequests) PanelNote("Guest bake unavailable. Check the live Game stakes and your session.",width);
     else if (guest) PanelNote("Only the host can plant. Choose the host's pad colour and compare the grade grid before grading.",width);
@@ -7184,7 +7189,7 @@ inline void BakeToolsMenu(MapState& st, const MapInput& in, const std::vector<St
         if (!in.fromSticks) PanelNote("Choose Game stakes as your configured design source to plant.",width);
         else if (!in.independent && ft->pad) PanelNote("This is already a game pad. Select its colour for Hold Grade.",width);
         else if (!in.independent || in.canSwitchSource) {
-            ImGui::BeginDisabled(guest && !in.independent && (!in.guestBake || ft->pad));
+            ImGui::BeginDisabled(waiting || (guest && !in.independent && (!in.guestBake || ft->pad)));
             if (ft->pad) action("Bake design pad to game pad",E::PreviewGameBake);
             else {
                 const auto kind=in.independent ? E::PreviewGameBake : E::BakeBank;
@@ -8394,8 +8399,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             if (commands::Hit("more swap next", Tool("Swap next##sprs", false, full, &used))) st.events.push_back(MapEvent{MapEvent::LoopStickLater});
                             Tip("Swap the selected point with the next point on the loop.");
                         }
-                        const char* block=RoadBakeBlock(in.design->f[selFeature],in.project,in.settings.roadCurves);
-                        ImGui::BeginDisabled(block || !in.canSwitchSource || !in.fromSticks || st.gameBake || st.pen.kind);
+                        const char* block=BakePreviewBlock(st,in,in.design->f[selFeature]);
+                        ImGui::BeginDisabled(block != nullptr);
                         if (commands::Hit("more bake bank", LocalTool("Bake bank##sprb", l10n::UiMapBakeRoadwayToGamePad, false, full, &used))) {
                             st.events.push_back(WholeGameBake(in, selFeature));
                             ImGui::CloseCurrentPopup();
@@ -8412,11 +8417,15 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             ImGui::CloseCurrentPopup();
                         }
                         ValueTip(l10n::PropRingsStake,{KeyHint(in,"place curve sticks")});
+                        const auto* block=BakePreviewBlock(st,in,rft);
+                        ImGui::BeginDisabled(block != nullptr);
                         if (commands::Hit("more bake bank", Tool("Bake bank##sprb", false, full, &used))) {
-                            st.events.push_back(MapEvent{MapEvent::BakeBank});
+                            st.events.push_back(WholeGameBake(in, selFeature));
                             ImGui::CloseCurrentPopup();
                         }
-                        if (in.isMultiplayer) Tip(kCoopBank);
+                        ImGui::EndDisabled();
+                        if (block) Tip(block);
+                        else if (in.Access().RequestStakes()) Tip("Get host agreement. For more than 40 m or 24 stakes, use Auto subdivide.");
                         else ValueTip(l10n::PropBakeHint,{KeyHint(in,"bake bank to pad")});
                         const bool manual = slots::NativeFlag(in.manualPaths, rft.area);
                         ImGui::BeginDisabled(manual);
