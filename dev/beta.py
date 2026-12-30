@@ -129,100 +129,47 @@ def compile_and_test(work):
 
 def welcome(number, *, discord=False):
     title = "Discord beta" if discord else "Private beta"
-    reports = "#bug-reports" if discord else "#beta-bugs"
-    intro = ("""Read WHATS-NEW before joining a game. Use #help-and-install for setup.
-This build shares existing S&D designs automatically, even in Game stakes
-with Auto sync off. Use a disposable project with no private designs.
-The online guide describes the public release. This beta changes sharing.
-If a player leaves, their last design can stay until the session ends.
-Check every target before grading. A relayed Steam connection can prevent
-two guests from seeing each other's designs.
-
-For a two-player check, start with a stock dozer on a flat test site.
-Ctrl+F6 opens S&D points. In Edit, use Add to for a road or pad. Try
-matching road numbers on both PCs. Check the player prefix, width and
-high edge. Only the owner should be able to edit a shared design.
-Enable S&D tracking and Road curves. With Hold Grade off, select a point,
-position the blade over the road or fully inside the pad and press Ctrl+T.
-The blade can move immediately. Check TARGET. Test hand lift and float.
-Stop on unexpected movement, a wrong target, failure to release or any
-save discrepancy. Do not grade until both players agree on the layout.
-Rejoin the same host and map and check that your project comes back.
-Try a different host and confirm that your earlier project stays separate.""" if discord else """Play as you normally would. Tell us what you built or what felt off in #beta-chat.
-Even a quick "I made a haul road with a friend and it worked" helps.
-There are no assignments or deadlines. Please keep the build in this group.""")
+    caution = ("Read WHATS-NEW for sharing limits. Leave Hold Grade off during the test.\n"
+               if discord else "")
+    help_text = ("For setup help, try #help-and-install. Report issues in #bug-reports." if discord else
+                 "Please keep this beta in the group. Report issues in #beta-bugs.")
     return f"""Survey and Design | {title} {number}
 
-{intro}
+Grab a friend. S&D will draw and edit one road on each PC.
+{caution}Joining can share old designs even with Auto sync off.
+Use a disposable project with no private work.
 
-Before playing
-Close Dirt Town. Back up the previous mod, saves, mod_configs and any custom
-survey folder together. Play on a copy. Restore the whole set to roll back.
-Each player installs one edition on their own PC. Never share version.dll.
-For Steam auto sync, use the same beta ({number}) on the host and guests.
-For manual sharing, send only the exported .sdsync file.
+Setup
+Close Dirt Town. Back up the mod, saves, mod_configs and any custom survey
+folder. Restore them together to roll back. Install one edition per PC.
 
-Standalone or Complete
-Extract the ZIP to Downloads. Copy only version.dll next to dirttown.exe.
-Never overwrite it. See README.txt for updates.
+Complete or Standalone
+Extract the ZIP. Copy only version.dll beside dirttown.exe. If it's already
+there, follow README.txt before updating.
 
-Plugin only
-With a compatible loader, put the unopened plugin ZIP in mods.
+Plugin
+Put the unopened ZIP in mods with a compatible loader.
 
-Optional paired test for two PCs
-Back up first. Joining can share existing S&D projects even with Auto sync off.
-Use the same beta and public game build. Sync both PC clocks. On Flower Hill,
-choose HOST NEW. Use a fresh disposable save and wait for the game to save
-under a name. Never use Continue or an existing job. One guest joins normally.
-Stay on foot. Do not drive, grade or plant anything. A guest can reopen earlier
-points for that host and site. If either project has points, stop. Never clear
-an existing project for this test. Use a fresh host and guest pairing instead.
+Ready to play?
+Sync both clocks. Use the same game build and check Ctrl+End for BETA {number}.
 
-Both PCs: stow Grade Sticks. Keep Road curves on and automatic Game stakes
-sync off. Open Ctrl+M > S&D points > Edit. Leave both projects empty. Press
-Ctrl+Shift+F9. Pick the same option on both PCs and click Arm paired test.
-Leave the map and panel open. The host can arm first and wait for the guest.
-The test draws two 24 m roads and edits their midpoints. Edits save locally.
+1. Host a fresh Flower Hill game with HOST NEW. Once the save has a name,
+   invite one friend. Leave the site untouched. If either PC shows points
+   or stakes, stop. Don't clear them.
+2. Stay on foot. Stow Grade Sticks. Turn Road curves on and Game stakes
+   Auto sync off.
+3. Want real stakes too? Unlock Red and Blue. The host uses Red and grants
+   the guest Blue in Ctrl+G.
+4. Both open Ctrl+M > S&D points > Edit and press Ctrl+Shift+F9.
+   For stakes, check Bake on both PCs. Otherwise, leave it off on both.
+   Click Arm paired test on each PC. Leave the map and panel open.
 
-Bake is off by default. With both boxes checked, the test also switches to
-Game stakes and plants real pads. Leave all colours empty and unlock Red
-and Blue. The host uses Red. Allow the guest to use Blue in Ctrl+G.
-The test compares both pads on both PCs. Stop test or Esc cancels remaining
-work. Sent requests can arrive late. Changes are not rolled back. Inspect
-both PCs after a stop. Repeat only with empty projects and a fresh save.
+Esc stops the test. Edits stay saved and late stakes can still appear.
 
-The panel shows the outcome. Each PC writes a short pair-*.jsonl file in
-the output folder's evidence directory, normally mod_configs\\survey_design\\evidence.
-Keep both files together. These are timed checkpoints. Full F8 dumps are
-manual and optional. Share reviewed logs privately using the steps below.
-
-Illustrated guide online
-https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.md
-Ctrl+End opens the key card by default. Look for BETA {number} in its heading.
-
-If something goes wrong
-Use {reports}. One issue per post. What did you do, what did you expect,
-and what happened? Include {number}, edition, game build and solo, host or guest.
-If you have a clip, a short one around the problem is plenty.
-
-Optional evidence
-Press F8 at the time, wait a few seconds, then Esc > Open Dumps Folder.
-Review the ZIP and journal, then send them in a private Discord DM to
-Stickypow2821 (username: stickypow_2821). Ask for help if a DM does not work.
-Include the local capture time and time zone in your report.
-For multiplayer, matching host and guest captures can help.
-
-Optional recorder
-Before launching, set playtest mode = debug in mod_configs\\survey_design.ini.
-Tap Alt+End and release both keys to bookmark an issue and request an F8
-dump with screenshots. Keep playing for five more seconds. If the dump is
-unconfirmed, check Open Dumps Folder before pressing F8 manually.
-The journal is a separate .jsonl file under your output folder's evidence
-directory. Set playtest mode = off when done. Recording stays local.
-
-Keep raw files and dump names out of public channels. Check for account IDs, save
-names, paths, screenshots, voices, coordinates and controls before sharing.
-A description on its own is always welcome.
+{help_text}
+Want to send logs? Look in mod_configs\\survey_design\\evidence on each PC.
+Review both pair-*.jsonl files and send them by private Discord DM to
+stickypow_2821. Please keep them out of public channels.
 """
 
 
