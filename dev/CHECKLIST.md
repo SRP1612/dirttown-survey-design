@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-161 scenarios cover 94 map event names, 551 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+162 scenarios cover 94 map event names, 552 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -46,10 +46,10 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`bake.guest`](checklist/design.toml) · [Guest experience](../docs/GUIDE.md#guest-experience) · [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp), [test_compare_stakes](../dev/test_compare_stakes.py)
 
-- **Try** On an authorized disposable copy, agree on an empty colour. Only the guest runs S&D. Use a build with guest requests enabled and Road curves on. Check that no guest bake switch appears in Settings. Select a short open three-stick Game stakes road in View. In Bake choose Bake roadway to game pad. Cancel once, then preview again and confirm with host consent.
-- **Expect** For a short road or section check the guest preview. Try Auto subdivide and verify each permitted empty destination with the host. A build with guest requests disabled must block the bake even with an old On setting. Cancel sends nothing. Stop on refusal, conflict, timeout or partial placement. After an untouched minute compare the previewed pad mode, count and marks on both PCs with F8. If they agree, raise and restore one stake in the game, compare F8 again, check Hold Grade and repeat F8 after rejoin. A local observation alone cannot verify the other PC.
+- **Try** On an authorized disposable copy, agree on an empty colour. Only the guest runs S&D. Use a build with guest requests enabled and Road curves on. Check that no guest bake switch appears in Settings. Select a short open three-stick Game stakes road in View. In Bake choose Bake roadway to game pad. Cancel once, then preview again and confirm with host consent. Repeat as guest and host from private S&D points using Elements on R01, a pad and selected points. Lock Red, check the next permitted destination and retry after a reconnect.
+- **Expect** For a short road or section check the guest preview. Try Auto subdivide and verify each permitted empty destination with the host. A build with guest requests disabled must block the bake even with an old On setting. Cancel sends nothing. A stale preview cannot plant after rejoin. The private layout stays local. Only confirmed stakes appear in empty permitted colours. Stop on refusal, conflict, timeout or partial placement. After an untouched minute compare the previewed pad mode, count and marks on both PCs with F8. If they agree, raise and restore one stake in the game, compare F8 again, check Hold Grade and repeat F8 after rejoin. A local observation alone cannot verify the other PC.
 - **UI and guide capture** Capture the guest build without a Settings switch, disabled Pads action in a build with guest requests off, preview with colour, count and consent, progress and final result. Compare the same colour on the host before any height change. Keep F8 data private and omit player details.
-- **Actions and defaults** `BakeBank`, `road curves = on`
+- **Actions and defaults** `BakeBank`, `PreviewGameBake`, `PreviewSelectedBake`, `ConfirmGameBake`, `road curves = on`
 
 ### Verify a plant and Undo against existing stakes
 
@@ -596,6 +596,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **UI and guide capture** Pair the world target with the map selection card and toolbar in shot_ui.jpg. Keep identifiers private.
 - **Actions and defaults** `playtest mode = off`
 
+### Request a bookmark from a local test host helper
+
+[`evidence.external`](checklist/field.toml) · [Debug recorder](../docs/GUIDE.md#debug-recorder) · [external_diagnostics_test](../mod/tests/external_diagnostics_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
+
+- **Try** Use a private output folder. Check a fresh profile with external diagnostics off. Enable it on a multiplayer host, first without debug recording and then in debug mode. With the game focused, have a local helper copy the current request_id from status.json into bookmark.request. Play for five seconds, check the result and replay the same ID. Try an old ID after reloading and check a guest session. Restore both settings.
+- **Expect** Off produces no updates. Check the role, host save identifier, game and mod builds and heartbeat. Only a debug host accepts a fresh ID. Match the result to the journal bookmark and check the finished F8 ZIP separately. Duplicate and stale IDs produce no extra dump. A helper must treat status as unavailable after ten seconds without a heartbeat.
+- **UI and guide capture** Compare the host view with shot_ui.jpg and a redacted result. Keep the request ID, save name, account and paths private. Record a missing ZIP separately from a queued bookmark.
+- **Actions and defaults** `external diagnostics = off`, `playtest mode = off`
+
 ### Match a bookmark to the recorded action
 
 [`evidence.timeline`](checklist/field.toml) · [Debug recorder](../docs/GUIDE.md#debug-recorder) · [debug_recorder_test](../mod/tests/debug_recorder_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp), [test_evidence](../dev/test_evidence.py)
@@ -1033,7 +1042,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 [`points.coop`](checklist/design.toml) · [Your project in multiplayer](../docs/GUIDE.md#your-project-in-multiplayer) · [local_points_integration](../mod/tests/local_points_integration.h), [reviewed_tracking_integration](../mod/tests/reviewed_tracking_integration.cpp), [migration_integration](../mod/tests/migration_integration.cpp)
 
 - **Try** On a disposable save, host and guest each draw a different road and pad in S&D points. Select each in turn, turn Hold Grade off and press Ctrl+T in a stock dozer. Switch to Game stakes, rejoin and reopen S&D points. Repeat as guest with a plain host and Auto sync off, then join another host on the same map.
-- **Expect** Each driver tracks only their own design. The other layout never appears. No project bake is available and no wooden stakes change. Leaving the seat or session releases tracking. Guest points reopen for the same host and map only. The host save and solo projects are intact.
+- **Expect** Each driver tracks only their own design. The other layout never appears. Tracking and switching sources leave all wooden stakes unchanged. Leaving the seat or session releases tracking. Guest points reopen for the same host and map only. The host save and solo projects are intact.
 - **UI and guide capture** Compare both maps and TARGET on each road and pad. Capture the guest layout after rejoining. Hide names and paths.
 - **Actions and defaults** `SwitchSource`, `ToggleFollowCurves`, `blades follow curves = on`
 

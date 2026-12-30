@@ -48,7 +48,10 @@ struct Context {
     int player;
     uintptr_t areas = g_areas, site = g_site;
     std::string name = g_atSite, save = g_atSave;
+    syncsteam::GuestSession session;
+    bool projectBake = false;
     bool Current() const {
+        if (session != syncsteam::GuestSession{}) return false;
         const auto access = CurrentToolAccess();
         return access.RequestStakes() && player == access.player && areas == g_areas && site == g_site &&
             name == g_atSite && save == g_atSave && !g_independent && !ZeroTrial() && !g_importBusy &&

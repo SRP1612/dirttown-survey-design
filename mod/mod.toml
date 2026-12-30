@@ -536,6 +536,11 @@ default = "off"
 help = "Local testing only. off, benchmark (timings only), record (events and F8 snapshots), guided (also show the test panel), or debug (automatic recorder, map clicks, machine telemetry and bookmarks). Files go under the output folder in evidence. Captures can include save names, bindings and design coordinates."
 
 [[setting]]
+name = "external diagnostics"
+default = "off"
+help = "Local test hosts only. On writes private session status under diagnostics in the output folder. In debug mode a local helper can also request bookmarks and F8 dumps with screenshots while hosting. Keep the folder private."
+
+[[setting]]
 name = "debug bookmark"
 default = "Alt+End"
 help = "In debug mode, bookmark up to 30 seconds before and five seconds after a problem. Release the keys to request an F8 game dump with screenshots."

@@ -3,6 +3,7 @@
 // the queue reports completion. Stop discards even a late result from a prior site.
 #pragma once
 namespace coop {
+static bool holdView = false; // Keep local stake geometry during a guest request batch.
 using namespace design_sync;
 struct Checks {
     bool operator==(const Checks&) const = default;
@@ -336,6 +337,7 @@ inline void Frame::Live(const std::vector<stake::Stick> (&groups)[8], unsigned r
         s.note = "Stakes differ. Local view.";
         return;
     }
+    if (holdView) { s.note = "Editing. Local view."; return; }
     applied = s.accepted;
     verify = changed || received;
     Exchange(applied->view);

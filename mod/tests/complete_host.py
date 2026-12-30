@@ -52,6 +52,7 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
         assert all(keys.count(item["name"]) == 1 for item in manifest["setting"]), settings
         assert "show hud = F8" in settings
         assert "async save io = off" in settings.splitlines()
+        assert "external diagnostics = off" in settings.splitlines()
         for binding in ("debug bookmark = Alt+End", f"playtest mode = {recorder}", "debug sample hz = 5", "debug limit mb = 64",
                         "show keys = Ctrl+End", "cycle slip = Ctrl+Shift+Home", "world detail = Ctrl+F2", "show in world = Ctrl+F3",
                         "add point here = Alt+Insert", "cycle limiter = Alt+F5", "zero stake road = Ctrl+F1",

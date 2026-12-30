@@ -351,6 +351,17 @@ settings = ["playtest mode","debug bookmark","debug sample hz","debug limit mb"]
 tests = ["mod/tests/debug_recorder_test.cpp","mod/tests/playtest_integration.cpp","dev/test_evidence.py"]
 
 [[case]]
+id = "evidence.external"
+title = "Request a bookmark from a local test host helper"
+example = "Use a private output folder. Check a fresh profile with external diagnostics off. Enable it on a multiplayer host, first without debug recording and then in debug mode. With the game focused, have a local helper copy the current request_id from status.json into bookmark.request. Play for five seconds, check the result and replay the same ID. Try an old ID after reloading and check a guest session. Restore both settings."
+expect = "Off produces no updates. Check the role, host save identifier, game and mod builds and heartbeat. Only a debug host accepts a fresh ID. Match the result to the journal bookmark and check the finished F8 ZIP separately. Duplicate and stale IDs produce no extra dump. A helper must treat status as unavailable after ten seconds without a heartbeat."
+ui = "Compare the host view with shot_ui.jpg and a redacted result. Keep the request ID, save name, account and paths private. Record a missing ZIP separately from a queued bookmark."
+guide = "Debug recorder"
+events = []
+settings = ["external diagnostics","playtest mode"]
+tests = ["mod/tests/external_diagnostics_test.cpp","mod/tests/playtest_integration.cpp"]
+
+[[case]]
 id = "evidence.dump"
 title = "Capture an F8 report"
 example = "With recording enabled select a point. Take F8 with the map closed and again with it open more than five seconds later. Dismiss search or rename focus first. Pair each game ZIP with its S&D snapshot and journal entry."

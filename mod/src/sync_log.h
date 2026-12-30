@@ -13,7 +13,7 @@ struct SessionLog {
     using View = std::string_view;
     unsigned generation = 0;
     size_t offset = 0;
-    uint64_t host = 0;
+    uint64_t host = 0, guestJoin = 0;
     int player = -1;
     uint32_t joined = 0;
     std::vector<uint32_t> handles; // every connection opened, newest last. Many are already closed.
@@ -55,10 +55,10 @@ struct SessionLog {
             if (Number(l,id) && l.empty()) { host=id; player=0; }
         } else if (Eat(l,"joined ")) {
             if (Number(l,id) && Eat(l," as player ") && Number(l,p) && p>0 && p<32 && Eat(l," in ")) {
-                host=id; player=p;
+                host=id; player=p; ++guestJoin;
             }
         } else if (player>0 && Eat(l,"back with the host as player ")) {
-            if (Number(l,p) && p>0 && p<32) player=p; // a reconnect may take another slot
+            if (Number(l,p) && p>0 && p<32) { player=p; ++guestJoin; } // a reconnect may take another slot
         } else if (Eat(l,"Steam connection ") && Number(l,h) && h) {
             if (Eat(l," sends at up to ")) {
                 std::erase(handles,h);

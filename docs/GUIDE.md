@@ -1302,7 +1302,7 @@ Choose **How baking works** in the **Bake** menu to see these steps in the game.
 
 Baking copies a road or pad into an empty game colour. Dirt Town can autosave the wooden stakes. Anyone on the site can use **Hold Grade** on the new pad, even without S&D.
 
-**Start with the design.** In solo play, open **S&D points** and leave one game colour empty and unlocked. For a road, turn on **Road curves**. If the road is closed, choose **Open loop**. Bake before joining it to another road or pad, or detach the fork or pad transition first.
+**Start with the design.** Open **S&D points** and leave one game colour empty and unlocked. For a road, turn on **Road curves**. If the road is closed, choose **Open loop**. Bake before joining it to another road or pad, or detach the fork or pad transition first.
 
 **Choose the road.** Select a point on the map and open **Bake**, or right-click the road in **Elements**. Choose **Bake roadway to game pad** in either menu. For a pad, use **Bake > Bake design pad to game pad**.
 
@@ -2142,7 +2142,11 @@ Press **Ctrl+F6** or select **S&D points** on the map. Choose **Edit > Add to** 
 
 The host’s project follows the save. As a guest, wait for the game to identify the host. Your points reopen for that host and map, even if you rejoin in a different player slot. A different host on the same map gets a separate layout.
 
-To grade together, use **Game stakes**. Auto sync and snapshots apply to that layout only. Baking S&D points, copying between layouts, recovery and saved roads still need solo play.
+To grade together, use **Game stakes**. Auto sync and snapshots apply to that layout only. The bulk copy tools and recovery still need solo play.
+
+**Bake a private design for the crew (experimental).** Ask the host to back up the site and agree on empty, unlocked colours. In **S&D points**, open **Elements**, right-click your road or pad and choose **Bake roadway to game pad** or **Bake design pad to game pad**. For individual points, use **Bake > Copy selected points to game stakes**. Review every colour and count. Cancel leaves the stakes alone.
+
+Choose **Edit** and **Confirm bake** to switch to Game stakes. Only the resulting stakes are shared. Guests send requests through Dirt Town. Keep the map open until they finish. **Esc** stops remaining requests. A partial bake can leave stakes behind. If interrupted, check both PCs and reload before retrying. Compare the pad colour, heights and grade grid with the host before using Hold Grade.
 
 ### Send or open a multiplayer snapshot
 
@@ -2227,6 +2231,7 @@ At game startup, Survey and Design creates `share\`, `import\`, `civil3d\`, `sit
 | `site_data\` | Original-ground snapshots, S&D projects and source choices, plus each save's bend radii, banks, loops, ramps, colour locks and multiplayer group owners ([per-save files](#per-save-files)) |
 | `map_window.txt` | Where the map window sits, its size, full screen and the folded legend |
 | `evidence\` | Test records (`playtest mode`) and the hitch log; only when that setting is on |
+| `diagnostics\` | Private status and bookmark files for an optional [test host helper](#debug-recorder) |
 | `<game folder>\mod_configs\survey_design.ini` | Settings and key bindings (written on the first run) |
 
 On first launch, S&D moves data from the old mod folder (0.6.0–0.8.0) or copies it from `Documents\Dirt Town Surveys` (through 0.5.0). Keep the output folder with your backups even if you remove the mod.
@@ -2448,6 +2453,7 @@ usually apply without a restart. Restart after changing the vehicle ZIP folder. 
 | `grade max percent` | `25` | 0.5–100 % | Legs up to this show amber (at your own risk); steeper show red. It is never set below `grade ok percent` |
 | `undo steps` | `50` | 1–500 | **Settings > Units & HUD > Max undo steps**. History clears on loading another save or site. |
 | `playtest mode` | `off` | off, benchmark, record, guided, debug | Benchmark logs timings. Record adds events and F8 snapshots. Guided also shows the test panel. [Debug](#debug-recorder) adds automatic recording and bookmarks. |
+| `external diagnostics` | `off` | on, off | Write local [session status](#debug-recorder). A multiplayer host in debug mode can also accept bookmark requests. |
 | `debug sample hz` | `5` | 1 to 10 | Samples per second around bookmarks and alerts. |
 | `debug limit mb` | `64` | 1 to 512 | Budget in MiB for extra debug data per session. Regular events, timings and F8 captures are separate. |
 | `async save io` | `off` | off / on | Background file writes and log polling. Let saves finish before quitting. Forcing the game closed can leave the previous file on disk. |
@@ -2459,7 +2465,7 @@ usually apply without a restart. Restart after changing the vehicle ZIP folder. 
 
 The vehicle overrides apply to whichever `design vehicle` preset is picked. A value of `0` keeps the preset's own size.
 
-**INI only.** Edit `stakeout from`, `design file`, custom vehicle dimensions and steering, `survey spacing`, origins, `vehicle zip folder`, `output folder`, `playtest mode`, `debug sample hz`, `debug limit mb` and `async save io` in `survey_design.ini`.
+**INI only.** Edit `stakeout from`, `design file`, custom vehicle dimensions and steering, `survey spacing`, origins, `vehicle zip folder`, `output folder`, `playtest mode`, `external diagnostics`, `debug sample hz`, `debug limit mb` and `async save io` in `survey_design.ini`.
 
 **Hitch log.** All active playtest modes log the first 600 frames over 100 ms in `<output folder>\evidence\`. Each record breaks down game and mod time by layer and hook. Later hitches are counted only.
 
@@ -2532,6 +2538,14 @@ When something looks wrong, **tap Alt+End and release both keys**. The bookmark 
 Finish typing or changing a key before you use the shortcut. Switching windows or holding Alt for two seconds cancels the pending F8 request. If S&D cannot confirm the dump, check **Esc > Open Dumps Folder**. Press **F8** yourself if the ZIP is missing. Automatic alerts for failed saves, tracking stops and sustained off-plane readings only mark the journal.
 
 Turn recording off when done. Keep dumps and journals private. Journals in `<output folder>\evidence\` can include save names, coordinates and inputs.
+
+**Optional helper for multiplayer test hosts.** Set `external diagnostics = on` in the same INI to let a trusted program on the host PC read `<output folder>\diagnostics\status.json`. While a site is loaded, S&D reports the session role and game and mod builds. Treat a missing status or a heartbeat at least 10 seconds old as unavailable. The host's save identifier can reveal the save name. Use a nickname in chat and keep this folder private.
+
+To accept bookmarks, also set `playtest mode = debug` and host a multiplayer session. Keep the game focused, finish typing and release modifier keys. Ask the affected guest to take their own F8 when the problem occurs.
+
+When `request_id` in the status file has a value, the helper can write that single-use ID as one line in `bookmark.request`. Check the matching ID in `bookmark.result.json`. A queued journal bookmark and a completed F8 dump are separate results. Check the ZIP before trying again, especially on Proton.
+
+This feature uses local files only. The helper handles chat and keeps the tester's note separately. See `docs/EXTERNAL_DIAGNOSTICS.md` in the source repository for the file format. Turn both settings off after testing. **Alt+End** works in debug mode without the helper.
 
 ### F8 debug dumps and bug reporting
 

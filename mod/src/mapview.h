@@ -610,6 +610,10 @@ struct MapEvent {
     bool nativeBake = false, roadSection = false;
     bool guestBake = false;
     int guestColour = -1;
+    // A private preview belongs to the session where it was reviewed.
+    int projectPlayer = -1;
+    uint64_t projectHost = 0, projectJoin = 0;
+    unsigned projectLog = 0;
     bool roadStagePreview = false;
     double endExtension = 0;
     bool insetEnds = false;
@@ -7103,10 +7107,10 @@ inline const char* BakePreviewBlock(const MapState& st, const MapInput& in, cons
         if (const char* why = RoadBakeBlock(ft, in.project, in.settings.roadCurves)) return why;
     if (section && ft.closed) return "Choose Open loop before baking this road.";
     if (!in.fromSticks) return "Choose Game stakes as your configured design source to plant.";
-    if (in.independent && !in.canBakeProject) return "Copying S&D elements to game stakes needs solo play.";
+    if (in.independent && !in.canBakeProject) return "Guest bake unavailable. Check the live Game stakes and your session.";
     if (st.gameBake) return "Confirm or cancel the current preview first.";
     if (st.pen.kind) return "Finish or cancel drawing first.";
-    if (!in.Access().EditGameStakes() && (!in.guestBake || in.independent))
+    if (!in.independent && !in.Access().EditGameStakes() && !in.guestBake)
         return "Guest bake unavailable. Check the live Game stakes and your session.";
     return nullptr;
 }
@@ -7140,7 +7144,8 @@ inline void BakeToolsMenu(MapState& st, const MapInput& in, const std::vector<St
         PanelNote(guest ? "4. Compare. Ask the host to confirm the pad before anyone grades." :
                           "4. Redo. A bake does not follow later road changes. Undo it, adjust the road and bake again.",width);
     }
-    if (guest && in.guestBake) PanelNote("Get host agreement. For more than 40 m or 24 stakes, use Auto subdivide.",width);
+    if (guest && in.independent && in.canBakeProject) PanelNote("Get host approval for all listed colours. Keep the map open until baking finishes.",width);
+    else if (guest && in.guestBake) PanelNote("Get host agreement. For more than 40 m or 24 stakes, use Auto subdivide.",width);
     else if (guest && in.guestEditing) PanelNote("Waiting for the host copy. Esc stops remaining requests.",width);
     else if (guest && in.guestBakeRunning) PanelNote("Guest bake in progress. Keep the map open.",width);
     else if (guest && in.guestBakeUnresolved) PanelNote("Stake change unresolved. Check with the host and reload the site before editing.",width);
@@ -7171,7 +7176,7 @@ inline void BakeToolsMenu(MapState& st, const MapInput& in, const std::vector<St
         if (!in.fromSticks) PanelNote("Choose Game stakes as your configured design source to plant.",width);
         else if (!in.independent && ft->pad) PanelNote("This is already a game pad. Select its colour for Hold Grade.",width);
         else if (!in.independent || in.canBakeProject) {
-            ImGui::BeginDisabled(guest && (!in.guestBake || in.independent || ft->pad));
+            ImGui::BeginDisabled(guest && !in.independent && (!in.guestBake || ft->pad));
             if (ft->pad) action("Bake design pad to game pad",E::PreviewGameBake);
             else {
                 const auto kind=in.independent ? E::PreviewGameBake : E::BakeBank;
@@ -9287,7 +9292,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     PanelNote(advice.text.c_str(),ImGui::GetContentRegionAvail().x,kInk,advice.font,true);
                 }
                 if (!copy.road) PanelNote("Shading estimates game coverage. Check the grade grid after planting before using Hold Grade.",ImGui::GetContentRegionAvail().x);
-                if (copy.guestBake) PanelNote("Get host approval for all listed colours. Keep the map open until baking finishes.",ImGui::GetContentRegionAvail().x);
+                if (copy.guestBake || copy.projectPlayer > 0) PanelNote("Get host approval for all listed colours. Keep the map open until baking finishes.",ImGui::GetContentRegionAvail().x);
                 PanelNote("Confirm bake plants these stakes in the empty colour. Your design stays unchanged. Then select that colour for Hold Grade.",ImGui::GetContentRegionAvail().x);
                 if (!st.edit && !copy.guestBake) PanelNote("You are in View. Switch to Edit, then confirm the bake.",ImGui::GetContentRegionAvail().x);
                 else if (in.independent) PanelNote("Confirm to switch to Game stakes and plant.",ImGui::GetContentRegionAvail().x);

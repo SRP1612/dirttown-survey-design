@@ -64,6 +64,7 @@
 #include "loader_diagnostic.h"
 #include "loader_height.h"
 #include "dump_log.h"
+#include "external_diagnostics.h"
 #include "save_io.h"
 #include "test_guide.h"
 #include "label_place.h"
@@ -113,6 +114,8 @@ static controller::Input g_controllers;
 // Mirror only selected diagnostics. The full host log also contains paths,
 // save names and (with a loader) messages from unrelated plugins.
 static dump_log::Watch g_dump;
+static external_diagnostics::Mailbox g_diagnostics;
+static const char* g_diagnosticEdition = "unknown";
 static session::CaptureKey g_f8Key;
 static std::string g_startLog, g_f8Log;
 static ULONGLONG g_f8Time = 0;
@@ -506,6 +509,7 @@ static unsigned SiteLoads() {
         const bool replay = restarting && (file.empty() || file == g_logTextFile);
         if (restarting) {
             pos = 0;
+            g_diagnostics.Reset();
             g_dump = {};
             g_logSticks = false;
             file = g_logTextFile;
@@ -3111,11 +3115,17 @@ static int FreeColour() {
         if (!used[a] && !Locked(a) && (guest<0 || GuestColourAllowed(a,guest))) return a;
     return -1;
 }
+static int ProjectBakeGuest() {
+    const auto access = CurrentToolAccess();
+    return access.RequestStakes() ? access.player : -1;
+}
 static int ProjectBakeDestination() {
+    const int guest = ProjectBakeGuest();
     Area native[8]{};
     if (!g_areas || !EditAreas(g_areas, native, true)) return -2;
     for (int colour = 0; colour < 8; ++colour)
-        if (native[colour].b == native[colour].e && !Locked(colour)) return colour;
+        if (native[colour].b == native[colour].e && !Locked(colour) &&
+            (guest < 0 || GuestColourAllowed(colour, guest))) return colour;
     return -1;
 }
 
@@ -4247,6 +4257,7 @@ struct RoadBake {
     }
 };
 static RoadBake g_pendingBake;
+static bool g_dividedHostProject = false;
 static std::vector<bake_sections::Part> g_dividedParts;
 static bool g_dividedRoad = false;   // the parts are roads of copied points, not pads
 static std::array<RoadBake,8> g_roadBakes;
@@ -4776,7 +4787,11 @@ static void StepImport() {
     if (!g_importBusy || (!guest_edit::planning && !NativeSlotReady())) return;
     if (!g_live || !gfn::g_edit || !g_areas || (!guest_edit::planning && Guest())) { EndImport(true); return; }
     const bool divided=!g_dividedParts.empty();
-    if (divided && (!DividedPadsCurrent() || (g_pendingBake.road.area<0 && !SoloSession()))) { EndImport(true); return; }
+    if (divided) {
+        const bool roleChanged = g_pendingBake.road.area < 0 &&
+            (g_dividedHostProject ? !CurrentToolAccess().multiplayer : !SoloSession());
+        if (roleChanged || !DividedPadsCurrent()) { EndImport(true); return; }
+    }
     for (int n = 0; n < 64 && g_impAt < g_impOps.size(); n++, g_impAt++) {
         const ImpOp& o = g_impOps[g_impAt];
         if (o.pull) {
@@ -4904,6 +4919,7 @@ static bool DivideRoad(const bank::Surface& surface, double width, mapview::MapE
     if (surface.closed) return fail("Open the loop before subdividing.");
     std::vector<int> free;
     std::vector<gap::Pt> existing;
+    if (!preview.nativeBake) guest=ProjectBakeGuest();
     if (const char* why=SplitColours(free,existing,guest,replace)) return fail(why);
     const double spacing=MinGap();
     std::vector<bake::Pt> points;
@@ -4980,7 +4996,7 @@ static bool DivideRoad(const bank::Surface& surface, double width, mapview::MapE
 static bool DivideSelectedRoad(const stake::Feature& road, mapview::MapEvent& preview, std::string& why) {
     std::vector<int> free;
     std::vector<gap::Pt> existing;
-    if (const char* wait=SplitColours(free,existing)) { why=wait; return false; }
+    if (const char* wait=SplitColours(free,existing,ProjectBakeGuest())) { why=wait; return false; }
     auto plan=bake_sections::DivideChain(road.pts,MinGap(),std::move(existing),free.size());
     if (!plan.error.empty()) { why=std::move(plan.error); return false; }
     preview.autoDivide=true;
@@ -5005,6 +5021,7 @@ static void QueueDividedRoad(const mapview::MapEvent& plan, RoadBake source) {
         }
     }
     g_dividedRoad=plan.road;
+    g_dividedHostProject = source.road.area < 0 && CurrentToolAccess().multiplayer;
     g_pendingBake=std::move(source);
     g_dividedParts=plan.parts;
     g_impBake=plan.name.empty() ? "Road" : plan.name;
@@ -5111,6 +5128,27 @@ static void StepGuestBake(bool interrupted) {
     progress.Submitted(now);
 }
 
+// Validate all parts in the guest draft before the first network request.
+static void PlanGuestParts(guest_edit::Action& action, const mapview::MapEvent& plan, const std::string& label) {
+    undo::Step added;
+    for (const auto& part : plan.parts) {
+        if (part.colour < 0 || part.colour >= 8 || part.end <= added.size() || part.end > plan.pts.size() ||
+            !action.plan.draft.groups[part.colour].points.empty()) { action.plan.invalid=true; return; }
+        while (added.size()<part.end) {
+            const auto& p = plan.pts[added.size()];
+            Was w{};
+            if (PlantStick(part.colour,p.x,p.z,p.y,w)!=PlantResult::Tracked) {
+                action.plan.invalid=true; return;
+            }
+            added.push_back(w);
+        }
+        gfn::StickOp mode;
+        mode.kind=gfn::kMode; mode.area=uint8_t(part.colour); mode.road=plan.road ? 1 : 0;
+        if (!EditOperation(mode)) { action.plan.invalid=true; return; }
+    }
+    if (added.size()!=plan.pts.size()) { action.plan.invalid=true; return; }
+    PushUndo(std::move(added),label);
+}
 static void BakeRoad(size_t fi, const mapview::MapEvent* request=nullptr, int confirm=-1) {
     const int guest = request && request->nativeBake
         ? GuestBakePlayer() : -1;
@@ -5143,22 +5181,7 @@ static void BakeRoad(size_t fi, const mapview::MapEvent* request=nullptr, int co
                 guest_edit::Action action;
                 if (!action.Begin() || !action.context || action.context->player!=guest) return;
                 action.plan.watch |= 1u<<request->area;
-                undo::Step added;
-                for (const auto& part : preview.parts) {
-                    if (!action.plan.before.groups[part.colour].points.empty()) { action.plan.invalid=true; return; }
-                    while (added.size()<part.end) {
-                        const auto& p = preview.pts[added.size()];
-                        Was w{};
-                        if (PlantStick(part.colour,p.x,p.z,p.y,w)!=PlantResult::Tracked) {
-                            action.plan.invalid=true; return;
-                        }
-                        added.push_back(w);
-                    }
-                    gfn::StickOp mode;
-                    mode.kind=gfn::kMode; mode.area=uint8_t(part.colour); mode.road=0;
-                    if (!EditOperation(mode)) { action.plan.invalid=true; return; }
-                }
-                PushUndo(std::move(added),"Bake road sections");
+                PlanGuestParts(action,preview,"Bake road sections");
                 return;
             }
             QueueDividedRoad(preview,{g_bank[ai],g_design.f[fi].chain,g_roadWidth});
@@ -6145,12 +6168,28 @@ static mapview::MapInput::RoadSnap RoadSnapPreview(size_t fi, size_t pi, bool ce
 static void PreviewGameBake(const mapview::MapEvent& e);
 // Ctrl+Num6, the radial and Properties share the Pads preview in both point
 // sources. This opens the map in Edit and never plants.
+// Keep a private bake bound to the role and connection that reviewed it.
+static bool ProjectBakeAllowed() {
+    const auto access = CurrentToolAccess();
+    if (localpoints::CurrentRole()==localpoints::Role::None || access.followingHost ||
+        g_guestBake || guest_edit::run || g_guestBakeUnresolved || g_importBusy || g_clearBusy || ZeroTrial()) return false;
+    if (access.EditGameStakes()) return !localpoints::projectGuest;
+    return access.RequestStakes() && localpoints::projectGuest && !g_projectPath.empty() &&
+        g_projectPath==localpoints::GuestPath();
+}
+static bool ProjectBakeCurrent(const mapview::MapEvent& preview) {
+    const auto access = CurrentToolAccess();
+    if (!ProjectBakeAllowed() || preview.projectPlayer != (access.multiplayer ? access.player : -1)) return false;
+    const syncsteam::GuestSession now;
+    return preview.projectPlayer <= 0 || (preview.projectHost == now.host &&
+        preview.projectJoin == now.join && preview.projectLog == now.log);
+}
 static void PreviewRoadBake() {
     size_t fi, pi;
     if (!g_design.At(g_stake, &fi, &pi)) { Say("Select a road point before baking."); return; }
     const auto& road = g_design.f[fi];
     if (road.pad) { Say(g_independent ? "This is a pad. Use Bake on the map to copy it to game stakes." : "Bake: select a stick of a road (this is a pad)"); return; }
-    if (Locked(road.area)) { RefuseLocked(road.area, "Bake"); return; }
+    if (!g_independent && Locked(road.area)) { RefuseLocked(road.area, "Bake"); return; }
     if (!g_fromSticks) { Say("Choose Game stakes as your configured design source to plant."); return; }
     if (g_map.gameBake) { Say("Confirm or cancel the current preview first."); return; }
     if (g_map.pen.kind) { Say("Finish or cancel drawing first."); return; }
@@ -6159,7 +6198,7 @@ static void PreviewRoadBake() {
     e.area = road.area; e.stake = fi; e.elementId = road.elementId;
     e.nativeBake = !g_independent;
     if (g_independent) {
-        if (!SoloSession()) { Say("Baking S&D points to game stakes is solo only."); return; }
+        if (!ProjectBakeAllowed()) { Say("Guest bake unavailable. Check the live Game stakes and your session."); return; }
         if (!g_projectLoaded) { Say("Wait for the S&D project to load before baking."); return; }
         if (const char* why = mapview::RoadBakeBlock(road, &g_editor.project, g_curves)) { Say("%s", why); return; }
     } else if (!CanEdit()) return;
@@ -6681,6 +6720,7 @@ static bool EgToSurvey(const std::string& dir, const std::string& name, Grid* ou
 }
 
 static void ResetDesign() {
+    g_diagnostics.Reset();
     guest_edit::Reset();
     g_pendingBake = {};
     g_dividedParts.clear();
@@ -6761,6 +6801,8 @@ static void ResetDesign() {
     recorder::debug.ResetContext();
 }
 static void PlaytestSettings() {
+    const bool external = settings_spec::TrimLower(SettingStr("external diagnostics")) == "on";
+    g_diagnostics.Configure(external ? W(OutputRoot()+"\\diagnostics") : std::wstring{});
     std::string mode = datadir::Trim(SettingStr("playtest mode"));
     for (auto& c : mode) c = char(tolower((unsigned char)c));
     const bool debug = mode == "debug";
@@ -6773,6 +6815,7 @@ static void PlaytestSettings() {
     const auto root = active ? OutputRoot() : std::string{};
     const bool changed = (debug && debugRoot != root) || debug != trace.Enabled() || trace.budget != budget || (debug && trace.interval != 1000/hz);
     if (changed || guided != session::guided || record != session::record || active != evidence::Enabled()) {
+        g_diagnostics.Reset();
         trace.ResetContext();
         debugRoot = debug ? root : std::string{};
         trace.budget = budget;
@@ -6904,6 +6947,10 @@ static void ProjectKey(uintptr_t site, bool confirmingBake = false) {
     }
     if (choice == Choice::None) return;
     const bool usePoints = choice == Choice::Points;
+    if (usePoints && !g_independent && (guest_edit::run || g_guestBake)) {
+        Say("Waiting for the previous guest edit. Esc stops remaining requests.");
+        return;
+    }
     const bool editing = !g_map.pen.draft.empty() || g_map.pendingPen || g_map.drag.on || g_map.all.on || g_map.box.on;
     if (ready && (editing || g_clearBusy || g_importBusy || (!g_independent && g_trial))) {
         if (!restoring) Say("Finish or cancel pending edits and remove any temporary test road first");
@@ -7171,11 +7218,14 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             evidence::Event("map", evidence::Object{}.Add("open", mapOpen).Add("edit", g_map.edit));
         }
         if (lastSite != g_atSite || lastSave != g_atSave) {
+            g_diagnostics.Reset();
             recorder::debug.ResetContext();
             lastSite = g_atSite; lastSave = g_atSave;
             evidence::Event("save", evidence::Object{}.Add("site", lastSite).Add("save", lastSave));
         }
     }
+    coop::holdView = (guest_edit::run && guest_edit::run->context.projectBake) ||
+        (confirmedBakeColour >= 0 && ProjectBakeGuest() > 0);
     if (sync) coop::PollNetwork(now);
     if (g_fromSticks && !ZeroTrial() && !g_independent) {                       // live sticks: what you see, as you change it
         bool was = g_live;
@@ -7196,8 +7246,12 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             ReadLiveAreas(native, reinterpret_cast<uintptr_t>(_AddressOfReturnAddress()) + 8);
         }
     }
-    if (confirmedBakeColour >= 0 && !g_independent && g_live && g_map.gameBake && !g_map.gameBake->nativeBake) {
-        ConfirmNativeBake(g_map.gameBake->elementId, confirmedBakeColour);
+    if (confirmedBakeColour >= 0 && !g_independent && g_map.gameBake && !g_map.gameBake->nativeBake) {
+        if (g_live) ConfirmNativeBake(g_map.gameBake->elementId, confirmedBakeColour);
+        else {
+            g_map.gameBake.reset();
+            Say("Waiting for live game stakes.");
+        }
     }
     if (!g_live) coop::Stop();
     if (g_live && !g_pruneAt && !coop::viewing) {
@@ -10145,7 +10199,7 @@ static bool PrepareProjectBake(const mapview::MapEvent& e, mapview::MapEvent& co
 }
 
 static void PreviewGameBake(const mapview::MapEvent& e) {
-    if (!g_independent || !g_projectLoaded || !g_fromSticks || !SoloSession() || !e.elementId || !g_mapOpen) return;
+    if (!g_independent || !g_projectLoaded || !g_fromSticks || !ProjectBakeAllowed() || !e.elementId || !g_mapOpen) return;
     g_map.ClearBakeFault();
     g_map.gameBake.reset();
     g_map.fitBake = false;
@@ -10156,7 +10210,14 @@ static void PreviewGameBake(const mapview::MapEvent& e) {
     // Validate the selection immediately. Refit the visible preview once
     // native stakes become readable, before offering Confirm.
     copy.recheckStakes=ProjectBakeDestination()==-2;
-    if (PrepareProjectBake(e, copy)) g_map.PreviewBake(std::move(copy));
+    if (!PrepareProjectBake(e, copy)) return;
+    const auto access = CurrentToolAccess();
+    copy.projectPlayer = access.multiplayer ? access.player : -1;
+    if (copy.projectPlayer > 0) {
+        const syncsteam::GuestSession session;
+        copy.projectHost=session.host; copy.projectJoin=session.join; copy.projectLog=session.log;
+    }
+    g_map.PreviewBake(std::move(copy));
 }
 
 static void ConfirmNativeBake(uint32_t element, int colour) {
@@ -10165,6 +10226,36 @@ static void ConfirmNativeBake(uint32_t element, int colour) {
     g_map.fitBake = false;
     if (copy->nativeBake) {
         if (colour >= 0 && colour < 8 && g_fromSticks) BakeRoad(copy->stake, &*copy, colour);
+        return;
+    }
+    if (!ProjectBakeCurrent(*copy)) {
+        Say("Bake changed. Preview the current design in Bake.");
+        return;
+    }
+    if (copy->projectPlayer >= 0) {
+        // Switching sources can expose a different live layout. Recompute even
+        // simple pads, and never remove an existing stake in multiplayer.
+        mapview::MapEvent checked{mapview::MapEvent::PlantMany};
+        if (!g_projectLoaded || !g_fromSticks || !ImportReady() || colour < 0 ||
+            ProjectBakeDestination()!=colour || !PrepareProjectBake(*copy,checked) ||
+            !SameBake(*copy,checked) || !checked.replaced.empty() || checked.pts.empty() ||
+            (checked.autoDivide && (checked.parts.empty() || checked.parts.front().colour!=colour))) {
+            Say("Road or destinations changed. Preview again in Bake.");
+            return;
+        }
+        if (copy->projectPlayer > 0) {
+            guest_edit::Action action;
+            if (!action.Begin() || !action.context || action.context->player!=copy->projectPlayer) return;
+            action.context->projectBake=true;
+            if (!checked.autoDivide) checked.parts={{colour,checked.pts.size()}};
+            PlanGuestParts(action,checked,"Bake "+checked.name);
+        } else if (CanEdit()) {
+            if (checked.autoDivide) QueueDividedRoad(checked,{});
+            else {
+                checked.area=colour;
+                PlantMany(checked);
+            }
+        }
         return;
     }
     if (copy->autoDivide) {
@@ -10550,8 +10641,13 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
         case E::Export: case E::ImportScan: case E::ImportFolder: case E::Import: break;
         case E::PreviewGameBake: case E::PreviewSelectedBake: PreviewGameBake(e); return;
         case E::ConfirmGameBake:
-            if (g_mapOpen && g_projectLoaded && g_fromSticks && SoloSession() && g_map.gameBake &&
+            if (g_mapOpen && g_projectLoaded && g_fromSticks && g_map.gameBake &&
                 g_map.gameBake->elementId == e.elementId && !g_map.gameBake->nativeBake) {
+                if (!ProjectBakeCurrent(*g_map.gameBake)) {
+                    g_map.gameBake.reset();
+                    Say("Bake changed. Preview the current design in Bake.");
+                    return;
+                }
                 if (e.area < 0 || e.area != ProjectBakeDestination()) {
                     Say("Empty colours changed. Check the pad destination again.");
                     return;
@@ -11157,7 +11253,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         const auto access = CurrentToolAccess();
         in.isMultiplayer = access.multiplayer;
         in.canSwitchSource = localpoints::CurrentRole() != localpoints::Role::None;
-        in.canBakeProject = SoloSession();
+        in.canBakeProject = ProjectBakeAllowed();
         in.fromSticks = g_fromSticks;
         if (g_independent && g_projectPath.empty() && !g_atSave.empty())
             in.projectWarning = l10n::SourceUnlinked.text[0];
@@ -11993,7 +12089,7 @@ static std::vector<bank::Edge> LaneEdge(const roadtools::Leg& leg, bool left) {
 static bool RadialRoadOffered(int sector, size_t fi, size_t pi) {
     const auto& f = g_design.f[fi];
     if (sector == fpselect::levelSector) return true;
-    if (sector == fpselect::roadBakeSector) return !f.pad && !CurrentToolAccess().RequestStakes();
+    if (sector == fpselect::roadBakeSector) return !f.pad && (g_independent ? ProjectBakeAllowed() : !CurrentToolAccess().RequestStakes());
     size_t o;
     return LegOf(fi, pi, &o) && (sector != fpselect::crossfallSector || g_independent) &&
            (sector != fpselect::legGradeSector || !f.closed);
@@ -12044,7 +12140,7 @@ static bool RadialRoadValue(int sector, size_t fi, size_t pi, l10n::Line& value,
     }
     if (sector == fpselect::roadBakeSector) {
         if (f.pad) { *why = "Aim at a road point to bake"; return false; }
-        if (CurrentToolAccess().RequestStakes()) { *why = "Guests bake from Bake on the map"; return false; }
+        if (!g_independent && CurrentToolAccess().RequestStakes()) { *why = "Guests bake from Bake on the map"; return false; }
         value = l10n::Format(l10n::WheelBake, face, {f.name});
         return true;
     }
@@ -12432,6 +12528,11 @@ static bool PostGameF8(HWND window) {
            PostMessageW(window, WM_KEYUP, VK_F8, key | 0xc0000000u);
 }
 
+static bool BookmarkModifiersHeld() {
+    for (int vk : {VK_MENU, VK_CONTROL, VK_SHIFT, VK_LWIN, VK_RWIN})
+        if (GetAsyncKeyState(vk) & 0x8000) return true;
+    return ImGui::GetCurrentContext() && ImGui::GetIO().KeyMods;
+}
 static void BookmarkF8(uint64_t now, bool mark) {
     auto& dump = recorder::debug.dump;
     if (dump.sent) {
@@ -12458,12 +12559,53 @@ static void BookmarkF8(uint64_t now, bool mark) {
     }
     if (!dump.window) dump = {window, now + 2000};
     // The bookmark can be rebound. Do not turn it into Alt+F8, Ctrl+F8, etc.
-    for (int vk : {VK_MENU, VK_CONTROL, VK_SHIFT, VK_LWIN, VK_RWIN})
-        if (GetAsyncKeyState(vk) & 0x8000) return;
-    if (ImGui::GetCurrentContext() && ImGui::GetIO().KeyMods) return;
+    if (BookmarkModifiersHeld()) return;
     dump = {};
     if (PostGameF8(window)) dump.sent = now;
     else RecorderNotice("F8 request failed. Press F8 manually.");
+}
+
+static void ExternalDiagnostics(uint64_t now) {
+    auto& box=g_diagnostics;
+    if (box.dir.empty() || now<box.nextPoll) return;
+    int player=-1;
+    const bool known=ml->version>=5 && ml->Session;
+    const bool online=known && ml->Session(&player);
+    const bool host=online && player==0;
+    const char* role=!known ? "unknown" : !online ? "solo" : host ? "host" : player>0 ? "guest" : "joining";
+    auto& trace=recorder::debug;
+    evidence::Object status;
+    status.Add("role",role).Add("debug_recording",trace.Enabled())
+          .Add("save",host && !g_atSave.empty() ? g_atSave.c_str() : nullptr)
+          .Add("game_version",ml->version>=3 ? ml->game_version : nullptr)
+          .Add("game_build",ml->version>=3 ? ml->game_id : nullptr)
+          .Add("mod_version",kModVersion).Add("revision",SURVEY_COMMIT).Add("edition",g_diagnosticEdition);
+    if (host && coop::ready && coop::sessionPlayer==0 && coop::link.host && coop::link.host==coop::link.self)
+        status.Add("sync_peers",coop::link.peers.size());
+    else status.Raw("sync_peers","null");
+    const auto identity=evidence::Object{}.Add("role",role).Add("site",g_atSite).Add("save",g_atSave)
+        .Add("debug",trace.Enabled()).Json();
+    if (!box.Poll(now,identity,host && trace.Enabled(),std::move(status))) return;
+    auto& request=box.active;
+    request.queued=trace.Mark(now,"debug_bookmark","external",request.id);
+    auto& dump=trace.dump;
+    if (dump.window || dump.sent || g_f8Key.held || now<g_f8Key.next ||
+        (!g_dump.pending.empty() && now-g_dump.marked<60000)) {
+        box.Finish("busy");
+        return;
+    }
+    // Use the player's focus and input checks. Never wait for a later
+    // foreground window or send input to the desktop on the bridge's behalf.
+    if (BookmarkModifiersHeld() || !RadialWindow() || g_typing || ImGuiWantsText() || CapturingBinding()) {
+        box.Finish("input_blocked");
+        return;
+    }
+    BookmarkF8(now,true);
+    if (dump.sent) request.sequence=g_dump.sequence+1;
+    else {
+        dump={};
+        box.Finish("not_sent");
+    }
 }
 
 // Observe after UI dispatch, including frames that skipped the HUD. Never
@@ -12614,6 +12756,7 @@ static void OnFrame(uintptr_t site) {
     OnFrameBody(site, &t1);
     commands::Begin(); // Discard unavailable commands even on an early return.
     if (recorder::debug.Enabled()) DebugFrame();
+    if (!g_diagnostics.dir.empty()) ExternalDiagnostics(GetTickCount64());
     // Arm on the click frame, before the next game input pump. Keep routing
     // through key-up so repeats and the release cannot trigger game actions.
     if (CapturingBinding()) {
@@ -12882,7 +13025,9 @@ static void FinishDump() {
             excerpt+="Calibration report too large. Use the local vehicle_profiles JSON.\n";
         }
     }
-    dump_log::Submit(W(g_dump.completed),std::move(excerpt),std::move(machine));
+    auto receipt=g_diagnostics.Completed(g_dump,GetTickCount64());
+    if (receipt) SupportLog(excerpt,"External bookmark: %s",g_diagnostics.active.id.c_str());
+    dump_log::Submit(W(g_dump.completed),std::move(excerpt),std::move(machine),std::move(receipt));
     g_dump.completed.clear();
 }
 static void DrawSurveySlip(uintptr_t site, const Hud& h, bool cursorFree);
@@ -13532,6 +13677,7 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID reserved) {
 #else
     const char* edition = "Plugin";
 #endif
+    g_diagnosticEdition=edition;
     g_startLog.clear();
     SupportLog(g_startLog,"S&D F8 excerpt | %s | revision %s | host %s",edition,SURVEY_COMMIT,
                ml->loader_version ? ml->loader_version : "unknown");

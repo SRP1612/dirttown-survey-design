@@ -281,6 +281,7 @@ static int TestGuestBakeNative(MLApi& api) {
     static int player;
     const auto old = api;
     api.version = 5;
+    api.KeyPressed = [](const char*,const char*) { return 0; };
     api.Setting = [](const char*, const char* key, char* out, int n) {
         return setting && !strcmp(key, "experimental guest bake") ? snprintf(out,n,"%s",setting) : 0;
     };
@@ -404,6 +405,87 @@ static int TestGuestBakeNative(MLApi& api) {
         g_live = oldLive; g_mapOpen = oldMap; g_fromSticks = oldFrom;
         puts("disabled guest policy rejects legacy On: ok");
         return 0;
+    }
+    {   // Private R01 on a guest. Simulate the game returning one observed edit at a time.
+        auto savedDesign = g_design; auto savedEditor = g_editor;
+        const bool loaded = g_projectLoaded, curves = g_curves, edit = g_map.edit;
+        const auto selected = g_stake;
+        g_editor = {}; g_projectLoaded = g_curves = g_map.edit = true;
+        const auto oldSite = g_atSite, oldPath = g_projectPath;
+        const auto oldHints = syncsteam::hints;
+        const auto oldPlayer = syncsteam::hintPlayer;
+        g_atSite = "guest_bake";
+        syncsteam::hintPlayer = syncsteam::hints.player = player;
+        syncsteam::hints.host = 76561190000000001ull;
+        g_projectPath = localpoints::GuestPath();
+        localpoints::projectGuest = true;
+        stake::Stick planted[256]{};
+        for (int i=0;i<8;++i) areas[i]={1,1,0,0,0};
+        areas[1]={1,1,uintptr_t(planted),uintptr_t(planted),uintptr_t(planted+256)};
+        g_lockedColours=1;
+        auto& own = g_editor.project.Create(0,false);
+        for (double x : {20.,35.,50.}) own.pts.push_back({x,30.,10.,0,g_editor.project.nextId++});
+        g_independent=true;
+        g_design=independent::Design(g_editor.project); g_stake=0; RefreshGeometry();
+        REQUIRE(RadialRoadOffered(fpselect::roadBakeSector,0,0));
+        EditKeys(false,nullptr,24);
+        REQUIRE(g_map.gameBake && g_map.gameBake->elementId==own.elementId && calls.empty());
+        REQUIRE(ProjectBakeDestination()==1);
+        mapview::MapEvent confirm{mapview::MapEvent::ConfirmGameBake};
+        confirm.elementId=own.elementId; confirm.area=1;
+        syncsteam::hints.Line("net: back with the host as player 2 after 1.2 s");
+        MapEdit(confirm);
+        REQUIRE(!g_map.gameBake && g_confirmProjectBake<0 && calls.empty());
+        EditKeys(false,nullptr,24);
+        REQUIRE(g_map.gameBake && !g_map.gameBake->pts.empty());
+        const auto expected=g_map.gameBake->pts;
+        g_lockedColours=3;
+        MapEdit(confirm);
+        REQUIRE(g_confirmProjectBake<0 && calls.empty());
+        g_lockedColours=1;
+        MapEdit(confirm);
+        REQUIRE(g_confirmProjectBake==1 && calls.empty());
+        ProjectKey(g_site,true);
+        REQUIRE(!g_independent && g_map.gameBake);
+        g_live=true;
+        // Lose permission after confirmation but before the first frame sends.
+        const auto reviewed = *g_map.gameBake;
+        ConfirmNativeBake(confirm.elementId,std::exchange(g_confirmProjectBake,-1));
+        REQUIRE(guest_edit::run && guest_edit::run->context.projectBake && calls.empty());
+        g_lockedColours=3;
+        guest_edit::Step(false);
+        REQUIRE(!guest_edit::run && calls.empty() && g_undo.Empty() && !g_guestBakeUnresolved);
+        g_lockedColours=1;
+        g_map.gameBake=reviewed;
+        ConfirmNativeBake(confirm.elementId,1);
+        REQUIRE(guest_edit::run && guest_edit::run->mask==2 && calls.empty());
+        g_sourceClick=mapview::SourceChoice::Points;
+        ProjectKey(g_site);
+        REQUIRE(!g_independent && guest_edit::run);
+        size_t n = 0;
+        for (int i=0; i<2000 && guest_edit::run; ++i) {
+            const auto before = calls.size();
+            guest_edit::Step(false);
+            if (calls.size()==before) continue;
+            const auto op = calls.back();                      // the host's copy arrives
+            REQUIRE(op.area==1);
+            if (op.kind==gfn::kPlant) {
+                planted[n] = {op.x,op.z,op.y,op.y,0,uint32_t(n+1)};
+                ++n; areas[1].next=uint32_t(n+1); areas[1].e=uintptr_t(planted+n);
+            } else if (op.kind==gfn::kMode) areas[1].mode=op.road;
+        }
+        REQUIRE(!guest_edit::run && !g_guestBakeUnresolved && n==expected.size() && areas[1].mode==0 && g_undo.Size()==1);
+        for (size_t i=0;i<n;++i) REQUIRE(std::abs(planted[i].x-expected[i].x)<1e-3 && std::abs(planted[i].mark-expected[i].y)<.02);
+        REQUIRE(g_editor.project.features.size()==1 && g_editor.project.features.front().pts.size()==3);
+        localpoints::projectGuest = false;
+        g_atSite = oldSite; g_projectPath = oldPath;
+        syncsteam::hints = oldHints; syncsteam::hintPlayer = oldPlayer;
+        g_undo.Clear(); g_redo.Clear(); guest_edit::Reset();
+        calls.clear(); g_lockedColours = 0; g_map.gameBake.reset();
+        g_design = std::move(savedDesign); g_editor = std::move(savedEditor); g_stake = selected;
+        g_projectLoaded = loaded; g_curves = curves; g_map.edit = edit;
+        RefreshGeometry();
+        puts("PASS private guest road to unlocked game pad, stale rejoin and destination lock refused");
     }
     // Legacy settings cannot override the build policy.
     REQUIRE(GuestBakePlayer() == (ToolAccess::kGuestStakeRequests ? 2 : -1) && !CanEdit());
@@ -1828,6 +1910,31 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
             g_sourceClick = savedSource;
             g_independent = false;
             g_live = live;
+        }
+        // Host selected points use the same reviewed geometry. A solo transition cannot consume it.
+        {
+            const auto solo = api.Session;
+            const auto original = independent::Encode(g_editor.project);
+            api.Session=host;
+            g_independent=true;
+            MapEdit(request);
+            REQUIRE(g_map.gameBake && g_map.gameBake->projectPlayer==0);
+            MapEdit(confirm);
+            REQUIRE(g_confirmProjectBake==1 && !StickCount(1));
+            g_sourceClick=mapview::SourceChoice::None;
+            g_confirmProjectBake=-1;
+            g_independent=false;
+            auto preview=*g_map.gameBake;
+            api.Session=solo;
+            ConfirmNativeBake(pad.elementId,1);
+            REQUIRE(!StickCount(1) && g_undo.Empty());
+            api.Session=host;
+            g_map.gameBake=preview;
+            ConfirmNativeBake(pad.elementId,1);
+            REQUIRE(StickCount(1)==4 && g_undo.Size()==1);
+            Undo();
+            REQUIRE(!StickCount(1) && independent::Encode(g_editor.project)==original);
+            api.Session=solo;
         }
         auto stale=selectedCopy;
         stale.pts.front().y+=1;
@@ -5952,7 +6059,9 @@ key="I / K"
     {
         ResetDesign();
         static const char* mode = "debug";
+        static bool external = false;
         api.Setting = [](const char*, const char* key, char* out, int n) {
+            if (!strcmp(key,"external diagnostics")) return snprintf(out,n,"%s",external ? "on" : "off");
             if (!strcmp(key,"output folder")) return snprintf(out,n,"%s",fixtureRoot.c_str());
             if (!strcmp(key,"playtest mode")) return snprintf(out,n,"%s",mode);
             if (!strcmp(key,"debug sample hz")) return snprintf(out,n,"99");
@@ -6050,9 +6159,60 @@ key="I / K"
         ResetDesign();
         fixtureHeld = 0;
         REQUIRE(recorder::debug.history.empty() && !dump.window && !dump.sent && !tap());
+        // A helper gets only the current host's offer. A background request
+        // still marks the journal but cannot leave delayed input behind.
+        auto& box=g_diagnostics;
+        REQUIRE(box.dir.empty());
+        external=true;
+        PlaytestSettings();
+        const auto base=GetTickCount64();
+        ExternalDiagnostics(base);
+        REQUIRE(!box.dir.empty() && box.offers.empty()); // solo, player zero
+        online=true;
+        sessionPlayer=1;
+        ExternalDiagnostics(base+500);
+        REQUIRE(box.offers.empty());
+        sessionPlayer=0;
+        g_atSave="test-host";
+        ExternalDiagnostics(base+1000);
+        REQUIRE(!box.offers.empty());
+        auto send=[&] { std::ofstream(box.dir/L"bookmark.request")<<box.offers.back().id<<"\n"; };
+        send();
+        fixtureFocus=nullptr;
+        g_f8Key={};
+        ExternalDiagnostics(base+1500);
+        REQUIRE(!tap() && !dump.window && !dump.sent && box.pendingResult.find("input_blocked")!=std::string::npos);
+        fixtureFocus=game;
+        ExternalDiagnostics(base+12000);
+        REQUIRE(!box.offers.empty() && !tap());
+        const auto incident=box.offers.back().id;
+        std::filesystem::copy_file(box.dir/L"status.json",box.dir/L"fixture-status.json");
+        send();
+        ExternalDiagnostics(base+12500);
+        REQUIRE(box.active.queued && box.active.id==incident && dump.sent && !dump.window);
+        REQUIRE(tap() && msg.message==WM_KEYDOWN && msg.wParam==VK_F8);
+        REQUIRE(tap() && msg.message==WM_KEYUP && msg.wParam==VK_F8 && !tap());
+        const auto capturedAt=dump.sent+100;
+        const auto local=fixtureRoot+"\\external\\123";
+        const auto log=local+"\\log\\run."+std::to_string(GetCurrentProcessId())+".log";
+        const auto zip=local+"/dumps/mark_123-20261221-170115_t988";
+        g_dump.Line(log,"mark tick 988 -> "+zip,GetCurrentProcessId(),capturedAt);
+        g_dump.Line(log,"debug dump done in 0.1 s -> "+zip+".zip",GetCurrentProcessId(),capturedAt);
+        REQUIRE(CapturePressed(false,capturedAt) && !dump.sent);
+        FinishDump();
+        REQUIRE(box.active.receipt);
+        for (int i=0;i<500 && !box.active.receipt->load();i++) Sleep(10);
+        REQUIRE(box.active.receipt->load()==1);
+        ExternalDiagnostics(base+13000);
+        REQUIRE(box.active.id.empty() && box.pendingResult.empty());
+        mode="off";
+        PlaytestSettings();
+        ExternalDiagnostics(base+24000);
+        REQUIRE(box.offers.empty() && !tap()); // status only, even while hosting
+        external=false;
+        online=false;
         fixtureFocus = nullptr;
         REQUIRE(DestroyWindow(game));
-        mode = "off";
         PlaytestSettings();
         REQUIRE(!recorder::debug.Enabled() && !session::record && !evidence::Enabled() && evidence::Flush());
         size_t files = 0, snapshots = 0;
@@ -6064,6 +6224,7 @@ key="I / K"
             std::string journal(std::istreambuf_iterator<char>{in}, {});
             REQUIRE(journal.find("debug_start") != std::string::npos && journal.find("debug_bookmark") != std::string::npos);
             REQUIRE(journal.find("\"history\":[{") != std::string::npos && journal.find("\"action\":\"Delete\"") != std::string::npos);
+            REQUIRE(journal.find(incident)!=std::string::npos);
             const std::string capture = "\"event\":\"capture\"";
             const auto at = journal.find(capture);
             REQUIRE(at != std::string::npos && journal.find(capture,at+1) == std::string::npos);
