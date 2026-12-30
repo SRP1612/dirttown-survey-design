@@ -463,6 +463,11 @@ static int TestGuestBakeNative(MLApi& api) {
             REQUIRE(ProjectBakeDestination()==1);
             mapview::MapEvent confirm{mapview::MapEvent::ConfirmGameBake};
             confirm.elementId=own.elementId; confirm.area=1;
+            syncsteam::hints.Line("net: back with the host as player 2 after 1.2 s");
+            MapEdit(confirm);
+            REQUIRE(!g_map.gameBake && g_confirmProjectBake<0 && calls.empty());
+            EditKeys(false,nullptr,24);
+            REQUIRE(g_map.gameBake && !g_map.gameBake->pts.empty());
             MapEdit(confirm);
             REQUIRE(g_confirmProjectBake==1 && calls.empty());
             const auto destination=std::exchange(g_confirmProjectBake,-1);
@@ -498,6 +503,17 @@ static int TestGuestBakeNative(MLApi& api) {
             crewpoints::Merge(); g_design = {}; g_stake = kNoStake; RefreshGeometry();
             return 0;
         };
+        REQUIRE(preview()==0);
+        // The same account and same slot can reconnect during the switch to Game stakes.
+        ++syncsteam::hints.guestJoin;
+        ConfirmNativeBake(element,1);
+        REQUIRE(!guest_edit::run && calls.empty() && !g_map.gameBake);
+        REQUIRE(preview()==0);
+        // Blue became occupied before the game exposed live areas. The map view still looks empty.
+        areas[1].e=uintptr_t(planted+1);
+        ConfirmNativeBake(element,1);
+        REQUIRE(!guest_edit::run && calls.empty() && !g_map.gameBake);
+        areas[1].e=uintptr_t(planted);
         REQUIRE(preview()==0);
         // A different host on the same map must not receive the pending bake.
         ++syncsteam::hints.host;
@@ -1714,6 +1730,26 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
             Undo();
             REQUIRE(!StickCount(1) && !StickCount(2) && StickCount(0)==3 && g_undo.Empty());
             g_roadBakes[1]={}; g_roadBakes[2]={};
+            // A host copying a guest road must stop even if the replacement
+            // publishes identical bytes in the same player slot.
+            {
+                auto shared=plan;
+                shared.elementId=3*crew::kIdSpan+1;
+                crewpoints::Peer source;
+                source.data.player=2;
+                source.live=source.usable=true;
+                source.bytes=std::make_shared<const std::string>("guest revision");
+                crewpoints::peers={source};
+                QueueDividedRoad(shared,{});
+                StepImport();
+                REQUIRE(g_importBusy && StickCount(1)==64);
+                crewpoints::peers[0].bytes=std::make_shared<const std::string>(*source.bytes);
+                StepImport();
+                REQUIRE(!g_importBusy && StickCount(1)==64 && !StickCount(2) && g_undo.Size()==1);
+                crewpoints::peers.clear();
+                Undo();
+                REQUIRE(!StickCount(1) && !StickCount(2) && g_undo.Empty());
+            }
             api.Session = [](int*) { return 0; };
             const auto savedPad=pad;
             pad=road; pad.elementId=savedPad.elementId; pad.area=savedPad.area;
@@ -1984,6 +2020,31 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
             g_sourceClick = savedSource;
             g_independent = false;
             g_live = live;
+        }
+        // A host preview cannot carry over to solo, even on the same site.
+        {
+            const auto solo = api.Session;
+            const auto original = independent::Encode(g_editor.project);
+            api.Session=host;
+            g_independent=true;
+            MapEdit(request);
+            REQUIRE(g_map.gameBake && g_map.gameBake->projectPlayer==0);
+            MapEdit(confirm);
+            REQUIRE(g_confirmProjectBake==1 && !StickCount(1));
+            g_sourceClick=mapview::SourceChoice::None;
+            g_confirmProjectBake=-1;
+            g_independent=false;
+            auto preview=*g_map.gameBake;
+            api.Session=solo;
+            ConfirmNativeBake(pad.elementId,1);
+            REQUIRE(!StickCount(1) && g_undo.Empty());
+            api.Session=host;
+            g_map.gameBake=preview;
+            ConfirmNativeBake(pad.elementId,1);
+            REQUIRE(StickCount(1)==4 && g_undo.Size()==1);
+            Undo();
+            REQUIRE(!StickCount(1) && independent::Encode(g_editor.project)==original);
+            api.Session=solo;
         }
         auto stale=selectedCopy;
         stale.pts.front().y+=1;

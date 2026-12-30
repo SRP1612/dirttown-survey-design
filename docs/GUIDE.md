@@ -2131,6 +2131,8 @@ For example, player 1 hosts without S&D, players 2 and 4 have it and player 3 do
 3. **Edit only your own.** Another player’s elements are locked. Ask the owner to change them.
 4. **Bake for players without S&D.** Use **Bake** on any S&D road or pad, yours or shared. A guest’s bake goes to the host as stake requests, in an empty, unlocked colour agreed with the host. Compare stake counts and slopes on every PC before grading. Stop on any mismatch.
 
+**If someone reconnects during a bake**, check the live stakes together before trying again. A new connection invalidates the old guest preview even if the player number stays the same. A bake that has already started can leave some stakes behind. Check the colour is still empty and permitted before making a new preview.
+
 As host, your points stay with your save. As a guest, yours save on your own PC for that host and map and reopen when you rejoin them. They never enter the host’s save. When S&D detects a disconnect, their roads and pads disappear and tracking on those targets stops. If two players claim the same number, neither design appears until the number is unique. After reconnecting, wait for the road to return, check its owner and select it again before restarting tracking. Saved roads, recovery and copying Game stakes into S&D points still need solo play. If Steam relays a player through the host instead of linking you directly, you cannot share points with them.
 
 ### Solo rehearsal

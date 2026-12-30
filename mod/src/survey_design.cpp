@@ -4316,6 +4316,8 @@ struct RoadBake {
 static RoadBake g_pendingBake;
 static std::vector<bake_sections::Part> g_dividedParts;
 static bool g_dividedRoad = false;   // the parts are roads of copied points, not pads
+static bool g_dividedHostProject = false;
+static crew::Wire::Bytes g_dividedSource;
 static std::array<RoadBake,8> g_roadBakes;
 static std::string g_bakeWarning;
 static uint64_t g_bakesChecked = 0;
@@ -4631,6 +4633,7 @@ static bool DividedPadsCurrent() {
 }
 static void EndImport(bool stopped, int untrackedArea = -1) {
     g_importBusy = false;
+    g_dividedSource.reset();
     if (guest_edit::planning && (stopped || untrackedArea>=0)) guest_edit::planning->invalid = true;
     RoadBake baked = std::exchange(g_pendingBake, RoadBake{});
     if (!g_dividedParts.empty()) {
@@ -4746,6 +4749,7 @@ static void EndImport(bool stopped, int untrackedArea = -1) {
 }
 static void ResetPlantQueue() {
     g_impBake.clear();
+    g_dividedSource.reset();
     g_dividedParts.clear();
     g_dividedRoad=false;
     g_impOps.clear(); g_impAdded.clear(); g_impRemoved.clear(); g_impLoopBefore.clear(); g_impAt = 0; g_impPulled = 0;
@@ -4844,7 +4848,11 @@ static void StepImport() {
     if (!g_importBusy || (!guest_edit::planning && !NativeSlotReady())) return;
     if (!g_live || !gfn::g_edit || !g_areas || (!guest_edit::planning && Guest())) { EndImport(true); return; }
     const bool divided=!g_dividedParts.empty();
-    if (divided && (!DividedPadsCurrent() || (g_pendingBake.road.area<0 && !crewpoints::OwnsSave()))) { EndImport(true); return; }
+    if (divided) {
+        const bool roleChanged = g_pendingBake.road.area < 0 &&
+            (g_dividedHostProject ? !CurrentToolAccess().multiplayer : !SoloSession());
+        if (roleChanged || !crewpoints::SourceCurrent(g_dividedSource) || !DividedPadsCurrent()) { EndImport(true); return; }
+    }
     for (int n = 0; n < 64 && g_impAt < g_impOps.size(); n++, g_impAt++) {
         const ImpOp& o = g_impOps[g_impAt];
         if (o.pull) {
@@ -5065,6 +5073,11 @@ static bool DivideSelectedRoad(const stake::Feature& road, mapview::MapEvent& pr
 // preview. Use one import queue and one Undo step across all its colours.
 static void QueueDividedRoad(const mapview::MapEvent& plan, RoadBake source) {
     ResetPlantQueue();
+    g_dividedHostProject = source.road.area < 0 && CurrentToolAccess().multiplayer;
+    if (g_dividedHostProject && crew::Foreign(plan.elementId)) {
+        g_dividedSource = crewpoints::SourceFor(plan.elementId);
+        if (!g_dividedSource) { Say("Bake changed. Preview the current design in Bake."); return; }
+    }
     for (const auto& old : plan.replaced) g_impOps.push_back({old.colour,true,old.stake,0,0,0,false});
     size_t at=0;
     for (const auto& part : plan.parts) {
@@ -6776,6 +6789,7 @@ static void ResetDesign() {
     guest_edit::Reset();
     g_pendingBake = {};
     g_dividedParts.clear();
+    g_dividedSource.reset();
     g_roadBakes = {};
     g_bakeWarning.clear();
     coop::ResetSession();
@@ -7297,8 +7311,12 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             ReadLiveAreas(native, reinterpret_cast<uintptr_t>(_AddressOfReturnAddress()) + 8);
         }
     }
-    if (confirmedBakeColour >= 0 && !g_independent && g_live && g_map.gameBake && !g_map.gameBake->nativeBake) {
-        ConfirmNativeBake(g_map.gameBake->elementId, confirmedBakeColour);
+    if (confirmedBakeColour >= 0 && !g_independent && g_map.gameBake && !g_map.gameBake->nativeBake) {
+        if (g_live) ConfirmNativeBake(g_map.gameBake->elementId, confirmedBakeColour);
+        else {
+            g_map.gameBake.reset();
+            Say("Waiting for live game stakes.");
+        }
     }
     if (!g_live) coop::Stop();
     if (g_live && !g_pruneAt && !coop::viewing) {
@@ -9342,10 +9360,7 @@ static bool PrepareGamePad(const stake::Feature& pad, mapview::MapEvent& copy) {
 }
 
 static void PlantGameCopy(mapview::MapEvent copy, int expectedColour) {
-    if (!g_projectLoaded || !g_fromSticks || !g_areas) return;
-    guest_edit::Action action;                             // the host plants a guest's stakes on request
-    if (!action.Begin() || !CanEdit() || !ImportReady()) return;
-    if (action.context) action.context->BindSource(copy.elementId);
+    if (!g_projectLoaded || !g_fromSticks || !g_areas || !CanEdit() || !ImportReady()) return;
     const int colour = FreeColour();
     if (colour < 0 || colour != expectedColour) { Say("Empty colours changed. Check the pad destination again."); return; }
     copy.area = colour;
@@ -10262,6 +10277,16 @@ static bool PrepareProjectBake(const mapview::MapEvent& e, mapview::MapEvent& co
     return true;
 }
 
+static bool ProjectBakeCurrent(const mapview::MapEvent& preview) {
+    const auto access = CurrentToolAccess();
+    if (preview.projectPlayer != (access.multiplayer ? access.player : -1) ||
+        !crewpoints::RoleMatches() || access.followingHost) return false;
+    if (preview.projectPlayer <= 0) return access.EditGameStakes();
+    const syncsteam::GuestSession now;
+    return access.RequestStakes() && preview.projectHost == now.host &&
+        preview.projectJoin == now.join && preview.projectLog == now.log;
+}
+
 static void PreviewGameBake(const mapview::MapEvent& e) {
     if (!g_independent || !g_projectLoaded || !g_fromSticks || crewpoints::CurrentRole() == crewpoints::Role::None || !e.elementId || !g_mapOpen) return;
     if (Guest() && g_guestBakeUnresolved) { Say("Check the last change with the host and reload before editing."); return; }
@@ -10275,14 +10300,22 @@ static void PreviewGameBake(const mapview::MapEvent& e) {
     // Validate the selection immediately. Refit the visible preview once
     // native stakes become readable, before offering Confirm.
     copy.recheckStakes=ProjectBakeDestination()==-2;
-    if (PrepareProjectBake(e, copy)) g_map.PreviewBake(std::move(copy));
+    if (!PrepareProjectBake(e, copy)) return;
+    const auto access = CurrentToolAccess();
+    copy.projectPlayer = access.multiplayer ? access.player : -1;
+    if (copy.projectPlayer > 0) {
+        const syncsteam::GuestSession session;
+        copy.projectHost=session.host; copy.projectJoin=session.join; copy.projectLog=session.log;
+    }
+    g_map.PreviewBake(std::move(copy));
 }
 
 // Every part gets its own empty colour. Any refusal cancels the whole request before the host sees it.
 static void PlanGuestParts(guest_edit::Action& action, const mapview::MapEvent& plan, const std::string& label) {
     undo::Step added;
     for (const auto& part : plan.parts) {
-        if (!action.plan.before.groups[part.colour].points.empty()) { action.plan.invalid=true; return; }
+        if (part.colour < 0 || part.colour >= 8 || part.end <= added.size() || part.end > plan.pts.size() ||
+            !action.plan.draft.groups[part.colour].points.empty()) { action.plan.invalid=true; return; }
         while (added.size()<part.end) {
             const auto& p = plan.pts[added.size()];
             Was w{};
@@ -10293,6 +10326,7 @@ static void PlanGuestParts(guest_edit::Action& action, const mapview::MapEvent& 
         mode.kind=gfn::kMode; mode.area=uint8_t(part.colour); mode.road=plan.road ? 1 : 0;
         if (!EditOperation(mode)) { action.plan.invalid=true; return; }
     }
+    if (added.size()!=plan.pts.size()) { action.plan.invalid=true; return; }
     PushUndo(std::move(added),label);
 }
 
@@ -10304,21 +10338,45 @@ static void ConfirmNativeBake(uint32_t element, int colour) {
         if (colour >= 0 && colour < 8 && g_fromSticks) BakeRoad(copy->stake, &*copy, colour);
         return;
     }
+    if (!ProjectBakeCurrent(*copy)) {
+        Say("Bake changed. Preview the current design in Bake.");
+        return;
+    }
     const crewpoints::Scope shared;
+    if (copy->projectPlayer >= 0) {
+        // Switching to Game stakes can reveal a different live layout.
+        // Refit all multiplayer copies, including plain pads, before any write.
+        mapview::MapEvent checked{mapview::MapEvent::PlantMany};
+        if (!g_fromSticks || !ImportReady() || colour < 0 || ProjectBakeDestination()!=colour ||
+            !PrepareProjectBake(*copy,checked) || !SameBake(*copy,checked) ||
+            !checked.replaced.empty() || checked.pts.empty() ||
+            (checked.autoDivide && (checked.parts.empty() || checked.parts.front().colour!=colour))) {
+            Say("Road or destinations changed. Preview again in Bake.");
+            return;
+        }
+        if (copy->projectPlayer > 0) {
+            guest_edit::Action action;
+            if (!action.Begin() || !action.context || action.context->player!=copy->projectPlayer) return;
+            action.context->BindSource(element);
+            if (!checked.autoDivide) checked.parts={{colour,checked.pts.size()}};
+            PlanGuestParts(action,checked,"Bake "+checked.name);
+        } else if (CanEdit()) {
+            if (checked.autoDivide) QueueDividedRoad(checked,{});
+            else {
+                checked.area=colour;
+                PlantMany(checked);
+            }
+        }
+        return;
+    }
     if (copy->autoDivide) {
         mapview::MapEvent checked{mapview::MapEvent::PlantMany};
-        guest_edit::Action action;
-        if (!action.Begin()) return;
         if (!g_projectLoaded || !g_fromSticks || !CanEdit() || !ImportReady() ||
             !PrepareProjectBake(*copy,checked) || checked.parts.empty() ||
             checked.parts.front().colour!=colour || !SameBake(*copy,checked)) {
             Say("Road or destinations changed. Preview again in Bake."); return;
         }
-        if (action.context) {
-            action.context->BindSource(element);
-            PlanGuestParts(action,checked,"Bake "+checked.name);
-        }
-        else QueueDividedRoad(checked,{});
+        QueueDividedRoad(checked,{});
         return;
     }
     if (copy->roadSection || copy->roadStagePreview) {
@@ -10696,6 +10754,11 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
         case E::ConfirmGameBake:
             if (g_mapOpen && g_projectLoaded && g_fromSticks && crewpoints::CurrentRole() != crewpoints::Role::None && g_map.gameBake &&
                 g_map.gameBake->elementId == e.elementId && !g_map.gameBake->nativeBake) {
+                if (!ProjectBakeCurrent(*g_map.gameBake)) {
+                    g_map.gameBake.reset();
+                    Say("Bake changed. Preview the current design in Bake.");
+                    return;
+                }
                 if (e.area < 0 || e.area != ProjectBakeDestination()) {
                     Say("Empty colours changed. Check the pad destination again.");
                     return;

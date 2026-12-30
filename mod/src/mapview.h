@@ -612,6 +612,10 @@ struct MapEvent {
     bool nativeBake = false, roadSection = false;
     bool guestBake = false;
     int guestColour = -1;
+    // A project preview belongs to the session where it was reviewed.
+    int projectPlayer = -1;
+    uint64_t projectHost = 0, projectJoin = 0;
+    unsigned projectLog = 0;
     bool roadStagePreview = false;
     double endExtension = 0;
     bool insetEnds = false;

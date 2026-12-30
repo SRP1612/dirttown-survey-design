@@ -27,6 +27,17 @@ struct Peer {
     bool live = false, usable = false;
 };
 static std::vector<Peer> peers;
+// A received snapshot is unique to one transfer, even if a new owner
+// publishes the same bytes. Keep this identity through multi-frame bakes.
+static crew::Wire::Bytes SourceFor(uint32_t element) {
+    for (const auto& p : peers)
+        if (p.live && p.usable && p.data.player == int(element/crew::kIdSpan)-1) return p.bytes;
+    return {};
+}
+static bool SourceCurrent(const crew::Wire::Bytes& source) {
+    return !source || std::any_of(peers.begin(),peers.end(),
+        [&](const auto& p) { return p.live && p.bytes == source; });
+}
 static independent::Project view;
 static bool merged = false;
 
