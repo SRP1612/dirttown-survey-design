@@ -92,7 +92,7 @@ class BetaTests(unittest.TestCase):
         for discord in (True, False):
             text = beta.welcome("B033.60", discord=discord)
             for phrase in ("Flower Hill", "NEW", "HOST NEW", "Ctrl+Shift+F9", "Solo Rehearsal",
-                           "Arm paired test", "real stakes", "solo-*.jsonl", "pair-*.jsonl"):
+                           "Arm paired test", "Share my project this session", "sharing starts off", "real stakes", "solo-*.jsonl", "pair-*.jsonl"):
                 self.assertIn(phrase, text)
 
     def test_failing_python_suite_stops_before_a_number_is_used(self):

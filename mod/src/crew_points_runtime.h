@@ -13,7 +13,6 @@ static void SetShareSeats(bool enabled) {
 }
 static uint64_t nextHints = 0, published = 0, siteNow = 0, hostNow = 0;
 static std::optional<syncsteam::GuestSession> guestSession;
-static std::string triedLoad;                              // the file last opened for sharing: a broken one is reported once
 static std::vector<Peer> known;                           // everything received, also what cannot be shown here
 static std::set<uint64_t> announced;                       // Steam IDs
 
@@ -71,7 +70,35 @@ static void Retire(int player) {
         g_confirmProjectBake = -1;
     }
 }
+// Consent applies to this open project and its edits, never to the next save
+// or connection. Receiving someone else's design does not publish ours.
+struct ProjectConsent {
+    int player;
+    std::string path;
+    syncsteam::GuestSession session;
+    uint64_t hosting;
+    uint32_t route;
+};
+static std::optional<ProjectConsent> sharing;
+static bool ReadyToShare(int player) {
+    return player >= 0 && player < crew::kPlayers && player == syncsteam::hintPlayer &&
+           siteNow && siteNow == SiteDigest() && hostNow && hostNow == syncsteam::HostHint() &&
+           link.host == hostNow && link.self && (!player || link.RouteHandle(hostNow)) &&
+           !g_projectPath.empty() && RoleMatches();
+}
+static void StopSharing() {
+    sharing.reset();
+    published = 0;
+    wire.Publish({}); // withdraw the last revision and cancel any unsent chunks
+}
+static void SetShareProject(bool enabled) {
+    StopSharing();
+    const int player = Player();
+    if (enabled && g_independent && ReadyToShare(player))
+        sharing = ProjectConsent{player,g_projectPath,{},syncsteam::hints.hostStart,link.RouteHandle(hostNow)};
+}
 static void Disconnect() {
+    StopSharing();
     drivers={};
     wire.Disconnect();
     known.clear();
@@ -86,27 +113,22 @@ static void Reset() {
     wire.Reset();
     nextHints = published = siteNow = hostNow = 0;
     guestSession.reset();
-    triedLoad.clear();
     announced.clear();
     Disconnect();
 }
-// Sharing needs the project open, but not the view: a host who works in Game stakes still shares their S&D roads.
-static void OpenForSharing() {
-    const auto role = CurrentRole();
-    if (projectGuest && !g_independent && role != Role::None &&
-        (role != Role::Guest || (!GuestPath().empty() && GuestPath() != g_projectPath))) Unload();
-    if (g_projectLoaded || g_dormantConflict || (role == Role::Save && (!g_saveSolo || g_atSave.empty()))) return;
-    const auto path = role == Role::Guest ? GuestPath() : persave::File(SitesDir(),g_atSite,g_atSave,"_points.sdpoints");
-    if (path.empty() || path == triedLoad) return;
-    triedLoad = path;
-    if (!MissingProject(path)) LoadProject();
-}
 static void Publish(int player) {
+    if (!sharing) return;
+    if (sharing->player != player || sharing->session != syncsteam::GuestSession{} ||
+        sharing->hosting != syncsteam::hints.hostStart || sharing->path != g_projectPath ||
+        sharing->route != link.RouteHandle(hostNow) || !ReadyToShare(player)) {
+        StopSharing();
+        return;
+    }
     crew::Shared mine{player,siteNow,ProjectSettings(),stake::g_padMaxEdge,{}};
     uint64_t h = 1469598103934665603ull;
     auto mix = [&](double v) { unsigned char b[8]; memcpy(b,&v,8); for (auto c : b) { h ^= c; h *= 1099511628211ull; } };
     for (const auto& f : crew::Fields(mine.settings)) mix(*f.value);
-    const bool share = RoleMatches() && !g_editor.project.features.empty();
+    const bool share = !g_editor.project.features.empty();
     mix(mine.settings.autoTransition); mix(mine.trim); mix(player); mix(double(projectRevision)); mix(share);
     if (h == published) return;
     published = h;
@@ -204,10 +226,10 @@ static void Poll(uint64_t now) {
     if (hostNow && hostNow != host) { Reset(); siteNow = site; }
     if (player) guestSession.emplace();
     hostNow = host;
-    OpenForSharing();
-    Publish(player);
+    if (projectGuest && !g_independent && (!player || g_projectPath != GuestPath())) Unload();
     // A missing transport cannot vouch for the last session's targets.
     if (link.Update(player,now)) {
+        Publish(player);
         const driver_seats::Report local{site,player};
         wire.Tick(link,now,shareSeats ? &local : nullptr,[](int who) {
             const auto seat=vehicle_markers::ReadSeat(g_site,ml,who);

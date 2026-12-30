@@ -13007,7 +13007,7 @@ static void LogCoopStakes(std::string& log, const vol::Ground& readGround = {}) 
     SupportLog(log,"Game stake save check: last=%s save_solo=%d named=%d", g_lastNativeSlotCheck,
                int(g_saveSolo), int(!g_atSave.empty()));
     SupportLog(log,"S&D points sharing: %s own=%d players=%zu shown=%zu view=%d",
-               crewpoints::link.status.empty() ? "on" : crewpoints::link.status.c_str(), int(crewpoints::RoleMatches()),
+               crewpoints::sharing ? "on" : "off", int(crewpoints::RoleMatches()),
                size_t(std::count_if(crewpoints::wire.peers.begin(),crewpoints::wire.peers.end(),[](const auto& p) { return p.live; })),
                crewpoints::peers.size(), int(crewpoints::merged));
     SupportLog(log,"Design sync: %s overlay=%d", coop::Active() ? coop::Status(false).c_str() : "off", int(coop::viewing));

@@ -1,11 +1,9 @@
-Shared Points road test
+Shared Points and driver labels
 
-Back up first. Use a fresh Flower Hill save with no points or stakes. Joining can share old designs even with Auto sync off. Stop if earlier work reappears.
+Back up first. Use disposable projects and the same numbered beta. Your S&D points start private. Game stakes Auto sync is separate.
 
-Solo? Choose NEW. With a friend? Choose HOST NEW and invite one guest. Wait for a named save. Stow Grade Sticks and turn Road curves on.
+Open Ctrl+M > S&D points, then Ctrl+Shift+F9. Share my project this session sends all your roads, pads and edits to connected beta players, including later arrivals. It stays on in Game stakes. Untick to withdraw your live copy. Earlier transfers and planted stakes cannot be recalled. Check again after rejoining.
 
-Open Ctrl+M > S&D points > Edit and press Ctrl+Shift+F9. Click Solo Rehearsal or arm the paired test on both PCs. Leave the map open while S&D draws and edits a road per player.
+Try Solo Rehearsal first. See START-HERE for the paired test. Driver labels need a separate tick on both PCs and grant no control.
 
-Want real stakes? Check Bake before starting. Solo and host use Red. Guests need Blue access. Both players must opt in. Changes stay saved. See START-HERE for setup and private logs.
-
-Guests can preview their own S&D road with Ctrl+Num6. Confirm only with host permission. Compare both grade grids. If a player leaves, recheck the target and look for partial stakes before continuing.
+Guests can preview R01 with Ctrl+Num6. Confirm only with host permission. Compare both grids. A lost connection can leave partial stakes. Check before retrying. Leave Hold Grade off for multiplayer tracking.

@@ -14,6 +14,7 @@ struct SessionLog {
     unsigned generation = 0;
     size_t offset = 0;
     uint64_t host = 0;
+    uint64_t hostStart = 0; // restarting a lobby can reuse the same host and save
     uint64_t guestJoin = 0; // increments even when a reconnect reuses both host and player number
     int player = -1;
     uint32_t joined = 0;
@@ -53,7 +54,7 @@ struct SessionLog {
         int p=0;
         if (Eat(l,"hosting on Steam as ")) {
             Clear();
-            if (Number(l,id) && l.empty()) { host=id; player=0; }
+            if (Number(l,id) && l.empty()) { host=id; player=0; ++hostStart; }
         } else if (Eat(l,"joined ")) {
             if (Number(l,id) && Eat(l," as player ") && Number(l,p) && p>0 && p<32 && Eat(l," in ")) {
                 host=id; player=p; ++guestJoin;

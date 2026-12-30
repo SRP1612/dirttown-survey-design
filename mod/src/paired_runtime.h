@@ -242,7 +242,8 @@ struct Run {
         auto& m=pair.me;
         const bool sameSession=solo ? SoloSession() && g_saveSolo && !g_attachedOnline :
             crewpoints::Player()==Player() && host==syncsteam::HostHint();
-        if (!sameSession || since!=g_siteSince || save!=g_atSave ||
+        if (!solo && !crewpoints::sharing) return "Project sharing stopped";
+    if (!sameSession || since!=g_siteSince || save!=g_atSave ||
             path!=g_projectPath || !crewpoints::RoleMatches() || m.site!=crewpoints::SiteDigest() ||
             revision!=crewpoints::projectRevision || g_follow || contour::active.load() || g_trial ||
             !g_fromSticks || (m.phase<Preview && !g_map.edit) ||
@@ -351,6 +352,7 @@ static void Stop(const char* why) {
 }
 static void Arm(bool solo) {
     if (solo!=SoloSession() || run) return;
+    if (!solo && !crewpoints::sharing) { status="Enable project sharing on both PCs first."; return; }
     const int player=solo ? 0 : crewpoints::Player();
     if (player<0 || player>=8 || !crewpoints::RoleMatches() || !g_independent || !crewpoints::SiteDigest() ||
         !g_map.edit || g_map.pen.kind || g_map.placeStick ||
@@ -411,6 +413,16 @@ static void Frame(bool gui,bool escape,uintptr_t site) {
             ImGui::TextWrapped("%s",solo ?
                 "Flower Hill > New. Start with no points or stakes. This edits one 24 m road locally. Changes save automatically." :
                 "Flower Hill > Host New. No points or stakes. Stay in Edit. Each PC draws a 24 m road. Changes save automatically.");
+            if (!solo) {
+                bool share=crewpoints::sharing.has_value();
+                ImGui::BeginDisabled(!share && (!g_independent || !crewpoints::ReadyToShare(crewpoints::Player())));
+                if (ImGui::Checkbox(l10n::Display("Share my project this session",true).get(),&share)) {
+                    crewpoints::SetShareProject(share);
+                    status.clear();
+                }
+                ImGui::EndDisabled();
+                ImGui::TextWrapped("%s",l10n::Display("Open S&D points first. Sends all your roads, pads and edits to connected beta players, including later arrivals. Stays on in Game stakes.").get());
+            }
             if (run) {
                 auto& p=run->pair;
                 ImGui::Text("Stage: %s",Label(p.me.phase));

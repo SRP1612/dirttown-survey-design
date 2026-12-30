@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-164 scenarios cover 94 map event names, 551 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+165 scenarios cover 94 map event names, 551 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -1032,7 +1032,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`points.coop`](checklist/design.toml) · [Share S&D points](../docs/GUIDE.md#share-sd-points) · [crew_points_test](../mod/tests/crew_points_test.cpp), [crew_points_integration](../mod/tests/crew_points_integration.h), [sync_steam_test](../mod/tests/sync_steam_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
 
-- **Try** Use the same build on two PCs that join a third player hosting without S&D. Each S&D player opens S&D points and draws a banked road and flat pad. Track each locally with Hold Grade off, then swap targets. Select and track the other player's road from a stock dozer, then have its owner edit another road, then this one. As a guest with host permission, lock Red and preview your own R01 from Bake, the road wheel and Ctrl+Num6. Confirm to permitted Blue. Try switching sources while waiting. Separately preview a shared road, disconnect its owner and reuse their number. Rejoin and repeat with an S&D host. Reconnect in the same slot before Confirm. In a separate run have the host occupy Blue during preview. Interrupt a host bake of a shared road spanning two colours by disconnecting its owner.
+- **Try** Use the same build on two PCs that join a third player hosting without S&D. Each S&D player opens S&D points and draws a banked road and flat pad. Check privacy first. Both opt in again after any rejoin. Track each locally with Hold Grade off, then swap targets. Select and track the other player's road from a stock dozer, then have its owner edit another road, then this one. As a guest with host permission, lock Red and preview your own R01 from Bake, the road wheel and Ctrl+Num6. Confirm to permitted Blue. Try switching sources while waiting. Separately preview a shared road, disconnect its owner and reuse their number. Rejoin and repeat with an S&D host. Reconnect in the same slot before Confirm. In a separate run have the host occupy Blue during preview. Interrupt a host bake of a shared road spanning two colours by disconnecting its owner.
 - **Expect** Each S&D player sees the other's road with the owner's player number and the same widths and banks. Pads match too. Each PC controls only its own seat. Shared targets are read-only. An edit to the tracked surface stops tracking. Edits elsewhere do not. Only a confirmed bake requests stakes. Compare Blue on both PCs and after host reload. A pending batch keeps Game stakes open. A lost owner clears the shared target and preview. A replacement cannot inherit either. A reconnect invalidates the preview. Occupied Blue must stay untouched. A lost source or host change stops remaining requests. Check partial stakes before retrying. Rejoining the same host reopens the guest's own points. Only the agreed bake changes Game stakes. Guests’ points never replace the host’s project or a guest’s solo work. Players without S&D notice nothing until the bake.
 - **UI and guide capture** Capture paired F8s with the shared roads visible, the slip tracking a shared road, the refusal to edit it and the finished bake. Show any partial stakes after a disconnect. Include the S&D points sharing line from both logs. Hide identities.
 - **Actions and defaults** `SwitchSource`, `ToggleFollowCurves`, `blades follow curves = on`
@@ -1049,10 +1049,18 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`points.paired`](checklist/design.toml) · [Paired multiplayer test](../docs/GUIDE.md#paired-multiplayer-test) · [crew_points_test](../mod/tests/crew_points_test.cpp), [crew_points_integration](../mod/tests/crew_points_integration.h), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** Choose Flower Hill > Host New and join on a second PC. Use a fresh named save with empty S&D projects and no Game stakes. In S&D points > Edit press Ctrl+Shift+F9. Try different bake choices, then opt in on both and arm. On fresh sites repeat without baking, with Blue locked and with a disconnect.
-- **Expect** Different choices never start edits. Both logs pair each road creation, midpoint insert, 2 cm lift and restore. Only dual consent permits a Red host pad and Blue guest requests. Compare both copies. Stop on conflicts or disconnect and inspect partial work. Existing points or stakes prevent a fresh start.
+- **Try** Choose Flower Hill > Host New and join on a second PC. Use a fresh named save with empty S&D projects and no Game stakes. In S&D points > Edit press Ctrl+Shift+F9. Try arming with sharing off. Tick Share my project this session on both PCs. Try different bake choices, then agree and arm. On fresh sites repeat without baking, with Blue locked and with a disconnect.
+- **Expect** Arming never enables sharing. With sharing off the paired run cannot start. Different choices never start edits. Both logs pair each road creation, midpoint insert, 2 cm lift and restore. Only dual consent permits a Red host pad and Blue guest requests. Compare both copies. Stop on conflicts or disconnect and inspect partial work. Existing points or stakes prevent a fresh start.
 - **UI and guide capture** Capture each role, the default unchecked box, countdown and results beside each finished pad. Keep paired logs private.
 - **Actions and defaults** `PlantMany`, `Add`, `SetHeight`, `SwitchSource`, `PreviewGameBake`
+
+### Choose when to share your project
+
+[`points.privacy`](checklist/design.toml) · [Share S&D points](../docs/GUIDE.md#share-sd-points) · [crew_points_integration](../mod/tests/crew_points_integration.h), [crew_points_test](../mod/tests/crew_points_test.cpp), [sync_log_test](../mod/tests/sync_log_test.cpp)
+
+- **Try** Join with distinct disposable projects. Try Game stakes and S&D points with Auto sync on and off. Open Ctrl+M > S&D points then Ctrl+Shift+F9. Tick Share my project this session on one PC. Edit a road, switch to Game stakes and untick while the other player tracks it. Try a late join, reconnect and a new save.
+- **Expect** Both start private. Only the opted-in project and its changes appear on other connected beta PCs, even after switching views. Withdrawal removes the live copy and releases tracking. Both local files remain intact. Rejoining or changing save starts private. Driver labels and Bake stay independent.
+- **UI and guide capture** Capture both maps before, during and after sharing. Show each checkbox and the F8 sharing state without names or paths.
 
 ### Rehearse road edits and optional Red bake alone
 

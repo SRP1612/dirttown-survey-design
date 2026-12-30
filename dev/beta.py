@@ -136,7 +136,9 @@ def welcome(number, *, discord=False):
     return f"""Survey and Design | {title} {number}
 
 S&D can draw and edit a road for you. Try it solo or with a friend.
-{caution}Joining can share old designs even with Auto sync off.
+{caution}S&D project sharing starts off. Game stakes Auto sync is separate.
+Opting in sends your roads, pads and edits to connected beta players,
+including later arrivals. Untick to stop. Rejoin with sharing off.
 Use a disposable project with no private work.
 
 Setup
@@ -164,7 +166,8 @@ Run the test
 3. Want real stakes? Unlock Red and check Bake. With a friend, both of you
    need to check it. The host also unlocks Blue and grants it to the guest
    in Ctrl+G. For roads only, leave Bake off everywhere.
-4. Click Solo Rehearsal, or click Arm paired test on both PCs.
+4. Solo? Click Solo Rehearsal. For a paired test, on BOTH PCs tick
+   Share my project this session, then click Arm paired test.
    Leave the map and panel open until you see the result.
 
 Esc stops the test. Edits stay saved and late stakes can still appear.

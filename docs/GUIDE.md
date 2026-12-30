@@ -4,7 +4,7 @@
 
 **New to S&D?** Start with a solo road. Draw a bend, walk the route and check where to cut or fill before planting any stakes.
 
-**Shared points beta.** Joining over Steam can automatically share existing roads and pads with other beta players, even in **Game stakes** with Auto sync off. Use a disposable project with no private designs. Back up first.
+**Shared points beta.** Your S&D project starts private. Open **Ctrl+M > S&D points**, then **Ctrl+Shift+F9** to share it. **Game stakes** Auto sync works separately. Back up first and use a disposable project.
 
 **Playing with friends?** Use **Game stakes** for everyone, or [share S&D points](#share-sd-points) with players who have S&D. [Editing as a guest](#guest-experience) is experimental.
 
@@ -2122,9 +2122,11 @@ Tracking lets go when that road or pad changes, you select another one, or you l
 
 ### Share S&D points
 
-**Shared points beta.** Joining over Steam can automatically share existing roads and pads with other beta players, even in **Game stakes** with Auto sync off. Use a disposable project with no private designs. Back up first. Use the same numbered beta. Players without S&D see only the Game stakes you plant.
+**Shared points beta.** Your S&D project starts private. Open **Ctrl+M > S&D points**, then **Ctrl+Shift+F9** to share it. **Game stakes** Auto sync works separately. Back up first and use a disposable project. Use the same numbered beta. Players without S&D see only the Game stakes you plant.
 
-For example, player 1 hosts without S&D, players 2 and 4 have it and player 3 does not. Players 2 and 4 see and track each other’s roads and pads. Players 1 and 3 need them [baked to game stakes](#plant-a-project-pad-as-game-stakes).
+Review your own project first. Tick **Share my project this session** to send all your roads, pads and subsequent edits to connected beta players, including anyone joining later. You can see shared projects without sending yours. Closing the panel or switching to Game stakes keeps sharing on. Untick the box to stop updates and withdraw the live copy. This cannot recall data already sent or undo planted stakes. Opt in again after rejoining or changing saves.
+
+For example, player 1 hosts without S&D, players 2 and 4 opt in and player 3 does not. Players 2 and 4 see and track each other’s roads and pads. Players 1 and 3 need them [baked to game stakes](#plant-a-project-pad-as-game-stakes).
 
 1. **Open S&D points** with **Ctrl+F6** or on the map. A notice names each player who shares. Their elements carry their player number, such as **P4:R01** or **Host:R01**.
 2. **Track one.** Put the blade over it, check its player number in **TARGET** and press **Ctrl+T**. If it overlaps another design, select the one you want first. It keeps its owner’s widths, curves and banks. If its owner changes that road, tracking lets go. Edits to other roads leave it on.
@@ -2143,7 +2145,7 @@ Zoom in on the site map or minimap. **P2  dozer** means player 2 reported drivin
 
 The panel shows your player number, machine index and game ID. **SIM** identifies the PC the loader reports as simulating the machine. **?** means unavailable, including in Standalone. An empty vehicle can still be simulated by the host. Labels grant no control or ownership.
 
-Opted-in players exchange player numbers, a site identifier, a machine index and a fingerprint of the machine ID over the Shared Points link. Labels expire after 1.5 seconds without a fresh answer. This setting is independent of automatic project sharing. Use a disposable site with no private designs.
+Opted-in players exchange player numbers, a site identifier, a machine index and a fingerprint of the machine ID over the Shared Points link. Labels expire after 1.5 seconds without a fresh answer. You can leave **Share my project this session** off while using driver labels. Use a disposable site with no private designs.
 
 ### Solo rehearsal
 
@@ -2159,7 +2161,7 @@ The panel shows the result. Look for `solo-*.jsonl` in the output folder under `
 
 **Private beta only, two PCs.** Back up first. Use the same numbered beta on the same public game build. Synchronize both PC clocks. Choose **Flower Hill > Host New**. Leave the new site untouched. Wait for a named save and invite one guest. Earlier guest projects for the same host and site can reopen. If either project has points, stop and use a fresh pairing. Never clear existing work for a test. Stay on foot with Grade Sticks stowed. Leave automatic Game stakes sync off and Road curves on. Keep both S&D projects and every stake colour empty. The checks cannot prove the whole terrain is untouched.
 
-On both PCs open **Ctrl+M > S&D points > Edit**, then **Ctrl+Shift+F9**. Choose the same option and click **Arm paired test**. Keep the map open. The host can wait up to 24 hours, the guest up to five minutes. Once paired, the test has two minutes. Each PC draws a 24 m road, inserts a midpoint, raises it 2 cm and restores its height. Each edit saves. The test waits for both copies between steps.
+On both PCs open **Ctrl+M > S&D points > Edit**, then **Ctrl+Shift+F9**. Both players must tick **Share my project this session**. Choose the same Bake option and click **Arm paired test**. Turning project sharing off stops the local test. Keep the map open. The host can wait up to 24 hours, the guest up to five minutes. Once paired, the test has two minutes. Each PC draws a 24 m road, inserts a midpoint, raises it 2 cm and restores its height. Each edit saves. The test waits for both copies between steps.
 
 **Bake once on BOTH PCs** starts unchecked. With both players opted in, the test switches to Game stakes and plants real pads. Unlock Red and Blue and allow the guest to use Blue in **Ctrl+G**. The host plants Red and the guest requests Blue. Both PCs check the resulting pad positions, heights and counts. The test never drives or arms tracking.
 

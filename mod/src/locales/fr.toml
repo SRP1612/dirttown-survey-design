@@ -723,7 +723,7 @@ FileHelpTitle = { source = "HOW TO SHARE A DESIGN", text = "COMMENT PARTAGER UN 
 FileClose = { source = "Close", text = "Fermer" }
 FileShare = { source = "Share design", text = "Partager le projet" }
 FileMultiNote = { source = "Compatible Steam players receive the host's Game stakes design automatically. Guests check Design view MATCH and the host's revision. Use a manual snapshot if automatic sync is unavailable.", text = "Les joueurs Steam compatibles reçoivent automatiquement le projet de l'hôte (Piquets du jeu). Les invités vérifient que Vue du projet indique IDENTIQUE et la révision de l'hôte. Utilisez un instantané manuel si la synchro auto est indisponible." }
-FileSoloNote = { source = "Snapshot controls are available in multiplayer. Players who have S&D share S&D points automatically.", text = "Les commandes d'instantané sont disponibles en multijoueur. Les joueurs équipés de S&D partagent automatiquement leurs points S&D." }
+FileSoloNote = { source = "Your project starts private. In multiplayer press Ctrl+Shift+F9 on the map to share it for this session.", text = "Votre projet reste privé par défaut. En multijoueur, appuyez sur Ctrl+Shift+F9 sur la carte pour le partager pour cette session." }
 FileMultiplayer = { source = "Multiplayer (Game stakes)", text = "Multijoueur (Piquets du jeu)" }
 FileAutoOn = { source = "Auto sync: on", text = "Synchro auto : oui" }
 FileAutoOff = { source = "Auto sync: off", text = "Synchro auto : non" }
@@ -3176,3 +3176,5 @@ UiShareDriverLabels = { source = "Share driver labels this session", text = "Par
 UiShareDriverHelp = { source = "Both players must opt in. Shares your player number and machine ID for map labels. No road test needed.", text = "Les deux joueurs doivent accepter. Votre numéro et l’identifiant de votre engin servent à annoter la carte. Aucun essai de route requis." }
 UiDriverOnFoot = { source = "On foot", text = "À pied" }
 UiDriverUnknown = { source = "Seat unknown", text = "Siège inconnu" }
+UiShareMyProject = { source = "Share my project this session", text = "Partager mon projet pour cette session" }
+UiShareMyProjectHelp = { source = "Open S&D points first. Sends all your roads, pads and edits to connected beta players, including later arrivals. Stays on in Game stakes.", text = "Ouvrez les points S&D. Toutes vos routes, plateformes et modifications seront envoyées aux joueurs de la bêta, même à ceux qui arrivent plus tard. Le partage continue en mode Piquets du jeu." }

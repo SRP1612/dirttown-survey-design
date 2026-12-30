@@ -709,7 +709,7 @@ inline constexpr Message FileHelpTitle{{"HOW TO SHARE A DESIGN", "\345\246\202\3
 inline constexpr Message FileClose{{"Close", "\345\205\263\351\227\255", "Fermer"}};
 inline constexpr Message FileShare{{"Share design", "\345\210\206\344\272\253\350\256\276\350\256\241", "Partager le projet"}};
 inline constexpr Message FileMultiNote{{"Compatible Steam players receive the host's Game stakes design automatically. Guests check Design view MATCH and the host's revision. Use a manual snapshot if automatic sync is unavailable.", "\344\275\277\347\224\250\345\205\274\345\256\271\347\211\210\346\234\254\347\232\204 Steam \347\216\251\345\256\266\344\274\232\350\207\252\345\212\250\346\224\266\345\210\260\344\270\273\346\234\272\347\232\204\346\270\270\346\210\217\346\240\207\346\241\251\350\256\276\350\256\241\343\200\202\345\212\240\345\205\245\347\232\204\347\216\251\345\256\266\345\272\224\347\241\256\350\256\244\342\200\234\350\256\276\350\256\241\350\247\206\345\233\276\342\200\235\346\230\276\347\244\272\342\200\234\344\270\200\350\207\264\342\200\235\357\274\214\345\271\266\344\270\216\344\270\273\346\234\272\346\240\270\345\257\271\344\277\256\350\256\242\345\217\267\343\200\202\346\227\240\346\263\225\350\207\252\345\212\250\345\220\214\346\255\245\346\227\266\345\217\257\344\275\277\347\224\250\346\211\213\345\212\250\345\277\253\347\205\247\343\200\202", "Les joueurs Steam compatibles re\303\247oivent automatiquement le projet de l'h\303\264te (Piquets du jeu). Les invit\303\251s v\303\251rifient que Vue du projet indique IDENTIQUE et la r\303\251vision de l'h\303\264te. Utilisez un instantan\303\251 manuel si la synchro auto est indisponible."}};
-inline constexpr Message FileSoloNote{{"Snapshot controls are available in multiplayer. Players who have S&D share S&D points automatically.", "\345\277\253\347\205\247\345\212\237\350\203\275\344\273\205\345\234\250\345\244\232\344\272\272\346\270\270\346\210\217\344\270\255\345\217\257\347\224\250\343\200\202\350\243\205\346\234\211 S&D \347\232\204\347\216\251\345\256\266\344\274\232\350\207\252\345\212\250\345\205\261\344\272\253 S&D \347\202\271\343\200\202", "Les commandes d'instantan\303\251 sont disponibles en multijoueur. Les joueurs \303\251quip\303\251s de S&D partagent automatiquement leurs points S&D."}};
+inline constexpr Message FileSoloNote{{"Your project starts private. In multiplayer press Ctrl+Shift+F9 on the map to share it for this session.", "\351\241\271\347\233\256\351\273\230\350\256\244\344\270\215\345\205\261\344\272\253\343\200\202\345\244\232\344\272\272\346\270\270\346\210\217\346\227\266\357\274\214\345\234\250\345\234\260\345\233\276\344\270\212\346\214\211 Ctrl+Shift+F9 \345\217\257\345\234\250\346\234\254\345\261\200\345\205\261\344\272\253\351\241\271\347\233\256\343\200\202", "Votre projet reste priv\303\251 par d\303\251faut. En multijoueur, appuyez sur Ctrl+Shift+F9 sur la carte pour le partager pour cette session."}};
 inline constexpr Message FileMultiplayer{{"Multiplayer (Game stakes)", "\345\244\232\344\272\272\346\270\270\346\210\217\357\274\210\346\270\270\346\210\217\346\240\207\346\241\251\357\274\211", "Multijoueur (Piquets du jeu)"}};
 inline constexpr Message FileAutoOn{{"Auto sync: on", "\350\207\252\345\212\250\345\220\214\346\255\245\357\274\232\345\274\200", "Synchro auto : oui"}};
 inline constexpr Message FileAutoOff{{"Auto sync: off", "\350\207\252\345\212\250\345\220\214\346\255\245\357\274\232\345\205\263", "Synchro auto : non"}};
@@ -3159,6 +3159,8 @@ inline constexpr Message UiShareDriverLabels{{"Share driver labels this session"
 inline constexpr Message UiShareDriverHelp{{"Both players must opt in. Shares your player number and machine ID for map labels. No road test needed.", "\345\217\214\346\226\271\345\235\207\351\234\200\345\274\200\345\220\257\343\200\202\345\205\261\344\272\253\344\275\240\347\232\204\347\216\251\345\256\266\347\274\226\345\217\267\345\222\214\350\256\276\345\244\207\346\240\207\350\257\206\357\274\214\347\224\250\344\272\216\345\234\260\345\233\276\346\240\207\346\263\250\343\200\202\346\227\240\351\234\200\345\220\257\345\212\250\351\201\223\350\267\257\346\265\213\350\257\225\343\200\202", "Les deux joueurs doivent accepter. Votre num\303\251ro et l\342\200\231identifiant de votre engin servent \303\240 annoter la carte. Aucun essai de route requis."}};
 inline constexpr Message UiDriverOnFoot{{"On foot", "\346\255\245\350\241\214\344\270\255", "\303\200 pied"}};
 inline constexpr Message UiDriverUnknown{{"Seat unknown", "\345\272\247\344\275\215\346\234\252\347\237\245", "Si\303\250ge inconnu"}};
+inline constexpr Message UiShareMyProject{{"Share my project this session", "\346\234\254\345\261\200\345\205\261\344\272\253\346\210\221\347\232\204\351\241\271\347\233\256", "Partager mon projet pour cette session"}};
+inline constexpr Message UiShareMyProjectHelp{{"Open S&D points first. Sends all your roads, pads and edits to connected beta players, including later arrivals. Stays on in Game stakes.", "\350\257\267\345\205\210\346\211\223\345\274\200 S&D \347\202\271\343\200\202\346\211\200\346\234\211\351\201\223\350\267\257\343\200\201\345\234\272\345\234\260\345\217\212\345\220\216\347\273\255\344\277\256\346\224\271\351\203\275\344\274\232\345\217\221\351\200\201\347\273\231\345\267\262\350\277\236\346\216\245\347\232\204\346\265\213\350\257\225\347\211\210\347\216\251\345\256\266\357\274\214\345\214\205\346\213\254\345\220\216\346\235\245\345\212\240\345\205\245\347\232\204\347\216\251\345\256\266\343\200\202\345\210\207\346\215\242\345\210\260\346\270\270\346\210\217\346\240\207\346\241\251\345\220\216\344\273\215\344\274\232\345\205\261\344\272\253\343\200\202", "Ouvrez les points S&D. Toutes vos routes, plateformes et modifications seront envoy\303\251es aux joueurs de la b\303\252ta, m\303\252me \303\240 ceux qui arrivent plus tard. Le partage continue en mode Piquets du jeu."}};
 inline constexpr Message captions[] = {
     UiHelpAuto,
     UiHelpFixedLength,
@@ -3879,6 +3881,7 @@ inline constexpr Message captions[] = {
     UiNoticeGuestBakeOpenPads,
     UiMapOpenPadsToShareTheDesign,
     UiPropsOpenProperties,
+    UiShareMyProjectHelp,
     UiImportOpenFolder,
     UiMapOpenLoop,
     UiSayOpenTheSDPadAgain,
@@ -4209,6 +4212,7 @@ inline constexpr Message captions[] = {
     UiMapShadingEstimatesGameCoverageCheckThe,
     UiShareDriverLabels,
     UiImportShareFolder,
+    UiShareMyProject,
     UiBindingsVolumeLink,
     UiBindingsDepthLink,
     UiRejectShiftChangesNumpadNumbersToNavigation,

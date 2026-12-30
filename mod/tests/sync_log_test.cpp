@@ -36,6 +36,10 @@ int main(int argc,char** argv) {
     CHECK(!s.host && s.Eligible().empty());
     s.Advance("net: hosting on Steam as 42\r\n",2);
     CHECK(s.host==42 && s.player==0);
+    const auto hosting=s.hostStart;
+    s.Line("net: left the session");
+    s.Line("net: hosting on Steam as 42");
+    CHECK(s.host==42 && s.hostStart==hosting+1);
     s.Line("steam: lobby 99 created");
     s.Line("site 'start' loaded in 611 ms");
     s.Line("site 'quarry_valley' loaded in 500 ms");

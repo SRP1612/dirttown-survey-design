@@ -982,6 +982,26 @@ static int TestFileImportReview(MLApi& api, const std::string& root, const stake
     return 0;
 }
 
+struct TestPeerLink {
+    uint64_t self,host=1,lobby=1;
+    std::vector<uint64_t> peers;
+    std::vector<std::string> inbox;
+    TestPeerLink* other=nullptr;
+    uint32_t RouteHandle(uint64_t id) const { return uint32_t(id); }
+    bool Send(uint64_t id,const std::string& data) {
+        if (id!=other->self) return false;
+        other->inbox.push_back(data);
+        return true;
+    }
+    bool Receive(uint64_t& id,std::string& data) {
+        if (inbox.empty()) return false;
+        id=other->self;
+        data=std::move(inbox.front());
+        inbox.erase(inbox.begin());
+        return true;
+    }
+};
+
 // A keyboard edit can precede radial release in the same frame. Read the
 // selected native stake again for each height step and for Level.
 static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
@@ -1149,26 +1169,7 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
         REQUIRE(updated && updated!=initial && coop::state.path.empty());
         // Run the real protocol over two memory queues. The receiver must
         // reconstruct both streams before the fixture switches to guest mode.
-        struct TestLink {
-            uint64_t self,host=1,lobby=1;
-            std::vector<uint64_t> peers;
-            std::vector<std::string> inbox;
-            TestLink* other=nullptr;
-            uint32_t RouteHandle(uint64_t id) const { return uint32_t(id); }
-            bool Send(uint64_t id,const std::string& data) {
-                if (id!=other->self) return false;
-                other->inbox.push_back(data);
-                return true;
-            }
-            bool Receive(uint64_t& id,std::string& data) {
-                if (inbox.empty()) return false;
-                id=other->self;
-                data=std::move(inbox.front());
-                inbox.erase(inbox.begin());
-                return true;
-            }
-        };
-        TestLink server{1,1,1,{5}}, client{5,1,1,{1}};
+        TestPeerLink server{1,1,1,{5}}, client{5,1,1,{1}};
         server.other=&client; client.other=&server;
         {
             // No designs or driver authority required. A host label is only

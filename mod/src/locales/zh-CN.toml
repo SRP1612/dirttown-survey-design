@@ -736,7 +736,7 @@ FileHelpTitle = { source = "HOW TO SHARE A DESIGN", text = "如何分享设计" 
 FileClose = { source = "Close", text = "关闭" }
 FileShare = { source = "Share design", text = "分享设计" }
 FileMultiNote = { source = "Compatible Steam players receive the host's Game stakes design automatically. Guests check Design view MATCH and the host's revision. Use a manual snapshot if automatic sync is unavailable.", text = "使用兼容版本的 Steam 玩家会自动收到主机的游戏标桩设计。加入的玩家应确认“设计视图”显示“一致”，并与主机核对修订号。无法自动同步时可使用手动快照。" }
-FileSoloNote = { source = "Snapshot controls are available in multiplayer. Players who have S&D share S&D points automatically.", text = "快照功能仅在多人游戏中可用。装有 S&D 的玩家会自动共享 S&D 点。" }
+FileSoloNote = { source = "Your project starts private. In multiplayer press Ctrl+Shift+F9 on the map to share it for this session.", text = "项目默认不共享。多人游戏时，在地图上按 Ctrl+Shift+F9 可在本局共享项目。" }
 FileMultiplayer = { source = "Multiplayer (Game stakes)", text = "多人游戏（游戏标桩）" }
 FileAutoOn = { source = "Auto sync: on", text = "自动同步：开" }
 FileAutoOff = { source = "Auto sync: off", text = "自动同步：关" }
@@ -3191,3 +3191,5 @@ UiShareDriverLabels = { source = "Share driver labels this session", text = "本
 UiShareDriverHelp = { source = "Both players must opt in. Shares your player number and machine ID for map labels. No road test needed.", text = "双方均需开启。共享你的玩家编号和设备标识，用于地图标注。无需启动道路测试。" }
 UiDriverOnFoot = { source = "On foot", text = "步行中" }
 UiDriverUnknown = { source = "Seat unknown", text = "座位未知" }
+UiShareMyProject = { source = "Share my project this session", text = "本局共享我的项目" }
+UiShareMyProjectHelp = { source = "Open S&D points first. Sends all your roads, pads and edits to connected beta players, including later arrivals. Stays on in Game stakes.", text = "请先打开 S&D 点。所有道路、场地及后续修改都会发送给已连接的测试版玩家，包括后来加入的玩家。切换到游戏标桩后仍会共享。" }

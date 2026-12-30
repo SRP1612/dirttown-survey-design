@@ -21,11 +21,11 @@
 
 **Survey slip.** **Ctrl+Shift+Home** cycles [Full, Lite and Minimap only](docs/GUIDE.md#survey-slip). **Ctrl+Home** hides or restores the slip. Steam crews on the same build can try experimental [File > Auto sync](docs/GUIDE.md#automatic-sync-on-steam) in Game stakes. If the designs differ after reconnecting, please tell me what the host and guest each see for MATCH, revision and Original HOST.
 
-**Shared points beta.** Joining over Steam can automatically share existing roads and pads with other beta players, even in **Game stakes** with Auto sync off. Use a disposable project with no private designs. Back up first. Read **BETA.txt** in this ZIP for the two-player test. The online guide covers the public release.
+**Shared points beta.** Your S&D project starts private. Open **Ctrl+M > S&D points**, then **Ctrl+Shift+F9** to share it. **Game stakes** Auto sync works separately. Back up first and use a disposable project. Read **BETA.txt** in this ZIP for the two-player test. The online guide covers the public release.
 
 **Plan a road in 1.5.** Use **Layers > Satellite** to trace existing gravel. [Widen one side](docs/GUIDE.md#set-road-and-leg-widths) and set a taper distance for the approach. Check both edges in Profile with Bank diagram open.
 
-**Bake for Hold Grade.** On a solo site, [preview the road](docs/GUIDE.md#plant-a-project-pad-as-game-stakes). Check the orange area and any overlap or replacement before planting. Lock colours you want to keep. Compare the game grids at the join. Your S&D points stay private when you host.
+**Bake for Hold Grade.** On a solo site, [preview the road](docs/GUIDE.md#plant-a-project-pad-as-game-stakes). Check the orange area and any overlap or replacement before planting. Lock colours you want to keep. Compare the game grids at the join. Your S&D points stay private unless you opt in.
 
 **Experimental tracking.** Check **TARGET** on the slip with the blade over the design and Hold Grade off. **Ctrl+T** can move the blade immediately. Tracking can continue across a single matching road end. Choose **Selected only** to stay on one design. In multiplayer you can [track your own roads and pads](docs/GUIDE.md#track-together-in-multiplayer) even if the host plays without S&D.
 

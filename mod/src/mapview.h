@@ -5777,6 +5777,9 @@ inline std::vector<ShareStep> ShareSteps(const MapInput& in) {
     };
     if (in.independent) {
         add(FileProjectHeading, ShareStep::Heading);
+#if defined(SURVEY_BETA_BUILD) || defined(SD_PANEL_FIXTURE)
+        if (in.isMultiplayer) add(FileSoloNote);
+#endif
         shortcut(FileProjectSave, "export design");
         add(FileProjectSend);
         add(FileAddHeading, ShareStep::Heading);

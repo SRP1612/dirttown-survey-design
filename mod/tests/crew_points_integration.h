@@ -54,6 +54,55 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
     raise.refs = {{0, 1}}; raise.y = 12;
     REQUIRE(ProjectEdit(raise) && g_editor.project.features[0].pts[0].y == 12 && read(saved) == g_projectBytes);
     const auto hostBytes = read(saved);
+    {   // Drive the actual sender and a second wire with an existing host project.
+        TestPeerLink server{1,1,1,{5}}, client{5,1,1,{1}};
+        server.other=&client; client.other=&server;
+        crew::Wire remote;
+        syncsteam::hintPlayer=syncsteam::hints.player=0;
+        syncsteam::hints.host=crewpoints::hostNow=crewpoints::link.host=crewpoints::link.self=1;
+        crewpoints::siteNow=crewpoints::SiteDigest();
+        uint64_t now=1;
+        auto exchange=[&] {
+            for (int i=0;i<90;++i,now+=16) {
+                crewpoints::Publish(0);
+                crewpoints::wire.Tick(server,now);
+                remote.Tick(client,now);
+            }
+            return remote.peers.front().design;
+        };
+        REQUIRE(!exchange() && remote.peers.front().live);
+        crewpoints::SetShareSeats(true);
+        choose(Choice::Configured);
+        crewpoints::SetShareProject(true);
+        REQUIRE(!crewpoints::sharing && !exchange());
+        choose(Choice::Points);
+        REQUIRE(!exchange());
+        crewpoints::SetShareProject(true);
+        auto bytes=exchange();
+        crew::Shared copy;
+        REQUIRE(bytes && crew::Unpack(*bytes,copy) && independent::Encode(copy.project)==hostBytes);
+        choose(Choice::Configured);
+        REQUIRE(exchange()==bytes);
+        crewpoints::SetShareProject(false);
+        REQUIRE(!exchange() && crewpoints::shareSeats && read(saved)==hostBytes);
+        choose(Choice::Points);
+        crewpoints::SetShareProject(true);
+        REQUIRE(exchange());
+        syncsteam::hints.Line("net: hosting on Steam as 1");
+        REQUIRE(!exchange() && !crewpoints::sharing);
+        crewpoints::SetShareProject(true);
+        REQUIRE(exchange());
+        g_projectPath+=".other";
+        REQUIRE(!exchange() && !crewpoints::sharing);
+        g_projectPath=saved;
+        crewpoints::SetShareProject(true);
+        REQUIRE(exchange());
+        crewpoints::Disconnect();
+        REQUIRE(!exchange() && !crewpoints::sharing && read(saved)==hostBytes);
+        crewpoints::Reset();
+        syncsteam::hints={}; syncsteam::hintPlayer=-1;
+        puts("PASS project sharing private by default, explicit publish, withdrawal, rehost, path and disconnect");
+    }
 
     // Player 2 joins a host. Their points go in a file of their own, never with a save.
     player = 2;
@@ -497,6 +546,18 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
             online=true;
             text=render();
             REQUIRE(shows("HOST / RED") && shows("Arm paired test") && !shows("Solo Rehearsal"));
+            REQUIRE(shows("Share my project this session") && !crewpoints::sharing);
+            render(panel->GetID("Arm paired test"));
+            REQUIRE(!paired::run && !crewpoints::sharing);
+            syncsteam::hintPlayer=syncsteam::hints.player=0;
+            syncsteam::hints.host=crewpoints::hostNow=crewpoints::link.host=crewpoints::link.self=1;
+            crewpoints::siteNow=crewpoints::SiteDigest();
+            render(panel->GetID("Share my project this session"));
+            REQUIRE(crewpoints::sharing && !paired::run && !paired::bake && !crewpoints::shareSeats);
+            render(panel->GetID("Share my project this session"));
+            REQUIRE(!crewpoints::sharing);
+            crewpoints::Reset();
+            syncsteam::hints={}; syncsteam::hintPlayer=-1;
             REQUIRE(shows("Share driver labels this session") && !crewpoints::shareSeats);
             render(panel->GetID("Share driver labels this session"));
             REQUIRE(crewpoints::shareSeats && !paired::run && !paired::bake);
