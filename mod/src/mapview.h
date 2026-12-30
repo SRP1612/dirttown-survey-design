@@ -8694,7 +8694,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         auto apply = [&](const char* v) { MapEvent e{MapEvent::Setting}; e.name = spec.name; e.value = v; e.slopePercent = percentInput; st.events.push_back(e); };
                         const settings_spec::Choices ch = settings_spec::ChoicesFor(spec.name);
                         const bool limiter = !strcmp(spec.name, "excavator limiter");
-                        const bool radios = !ch.isBool && ch.count > 0 && (ch.count <= 2 || limiter);
+                        const bool radios = !ch.isBool && ch.count > 0 && (ch.count <= 2 || limiter || !strcmp(spec.name, "language"));
                         if (ch.isBool) {
                             bool on = current == "on";
                             if (LocalWidget(on ? "On###b" : "Off###b", on ? l10n::MapOn : l10n::MapOff,

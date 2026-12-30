@@ -565,6 +565,25 @@ int main() {
             g_yd3 = false;
             REQUIRE(DesignSig() == beforeUnits && current.fill == 40);
             puts("PASS Chinese slip labels, fallback and row fit with Microsoft YaHei");
+            // French runs longer than English. Its row names must leave room for a value on the 270 px slip.
+            const int held = language;
+            language = settings_spec::LanguageIndex("fr");
+            REQUIRE(language > 0);
+            ImGui::NewFrame();
+            for (auto msg : labels) {
+                if (strchr(msg.text[0], '{')) continue;   // filled values drop to their own line and wrap
+                // SlipNote wraps this one. The others share a row with a value, or are longer than a row in English too.
+                const bool note = msg.text[0] == QtyGridTooLarge.text[0];
+                paper::Font f(face, paper::kLabel * 0.95f);
+                const float english = ImGui::CalcTextSize(msg.text[0]).x;
+                REQUIRE(note || english > 242 || ImGui::CalcTextSize(msg.text[language]).x <= std::max(190.f, english));
+            }
+            { paper::Font f(face, paper::kLabel * 0.95f); REQUIRE(ImGui::CalcTextSize(QtyMeasureLabel.text[language]).x <= 92); }
+            for (auto msg : {SlipMore, SlipLess}) { paper::Font f(face, paper::kSmall); REQUIRE(ImGui::CalcTextSize(msg.text[language]).x <= 242); }
+            ImGui::Render();
+            REQUIRE(draw(hud) <= chineseDetail * 1.3f);
+            puts("PASS French slip labels fit");
+            language = held;
         }
     }
     {
@@ -1138,6 +1157,8 @@ int main() {
         REQUIRE(a.tri.size() == 2 && b.tri.size() == 2);
         g_design.f = {a, b};
         const auto before = g_design.f;
+        uintptr_t scene = 1;
+        std::vector<ImVec2> pixels; std::vector<double> reach;            // the last scene: where each vertex is, and how far
         struct Edge { int core[2]{}, casing = 0, ticks = 0, cut = 0, fill = 0, grade = 0; double low = 1e9; };
         auto pads = [&](int mode, size_t selected, bool depth) {
             g_detail = mode; g_postGround.Clear();
@@ -1146,9 +1167,12 @@ int main() {
             {
                 worlddepth::Builder builder(view.e, 0, io.DisplaySize);
                 g_worldDepthBuild = depth ? &builder : nullptr;
-                DrawWorldScene(&builder.list, view, 1, selected, 0);
+                DrawWorldScene(&builder.list, view, scene, selected, 0);
                 g_worldDepthBuild = nullptr;
                 const auto& vtx = builder.list.VtxBuffer;
+                pixels.clear(); reach.clear();
+                for (int i = 0; i < vtx.Size; ++i) pixels.push_back(vtx[i].pos);
+                for (const auto& t : builder.tagged) reach.push_back(std::hypot(t.xyz[0], t.xyz[1], t.xyz[2]));
                 for (int i = 0; i < vtx.Size; ++i) {
                     const ImU32 rgb = vtx[i].col & ~IM_COL32_A_MASK;
                     for (int f = 0; f < 2; ++f) out.core[f] += rgb == (mapview::ProjectColour(f) & ~IM_COL32_A_MASK);
@@ -1171,14 +1195,39 @@ int main() {
         REQUIRE(low.cut && low.fill && low.grade);
         const auto seeThrough = pads(kFull, SIZE_MAX, false);
         REQUIRE(seeThrough.cut && seeThrough.fill && seeThrough.grade);
-        REQUIRE(!pads(kFocus, SIZE_MAX, true).cut && !pads(kLines, 0, true).cut);
-        REQUIRE(!pads(kFocus, 4, true).fill);
+        // Focus shades pads that are not selected too. Lines and points only never do.
+        for (const size_t selected : {SIZE_MAX, size_t(4)}) {
+            const auto focus = pads(kFocus, selected, true);
+            REQUIRE(focus.cut && focus.fill && focus.grade);
+        }
+        REQUIRE(!pads(kLines, 0, true).cut && !pads(kStakes, 0, true).cut);
         REQUIRE(std::fabs(low.low - (22 + cutfill::kDrapeLift)) < 1e-4);
         REQUIRE(pads(kFocus, 0, false).casing && !pads(kFocus, SIZE_MAX, true).casing);
         for (int mode : {kFull, kStakes, kLines}) REQUIRE(pads(mode, 4, true).casing);
         for (int mode : {kAlignmentOnly, kRoadOnly}) {
             const auto none = pads(mode, 0, true);
             REQUIRE(!none.casing && !none.core[0] && !none.core[1]);
+        }
+        // Grass over the pad: every vertex stays on its pixel. The pad's come nearer, by no more than the reach.
+        {
+            pads(kFull, 0, true);
+            const auto bare = pixels; const auto far0 = reach;
+            const auto heldGrass = g_grass;
+            // The scene caches grass for two seconds, so use another site number to read it again.
+            g_grass = [](uintptr_t, float, float) { return true; };
+            scene = 2;
+            const auto grown = pads(kFull, 0, true);
+            REQUIRE(grown.cut && grown.fill && grown.grade && grown.casing);
+            REQUIRE(pixels.size() == bare.size() && reach.size() == far0.size() && !reach.empty());
+            int nearer = 0;
+            for (size_t i = 0; i < reach.size(); ++i) {
+                REQUIRE(std::hypot(pixels[i].x - bare[i].x, pixels[i].y - bare[i].y) < 0.1f);
+                REQUIRE(reach[i] <= far0[i] + 1e-3 && far0[i] - reach[i] <= padline::kGrassReach + 1e-3);
+                nearer += far0[i] - reach[i] > 0.1;
+            }
+            REQUIRE(nearer > 100);
+            pads(kFull, 0, false);                                        // see-through never asks
+            g_grass = heldGrass; scene = 1;
         }
         // Ticks follow the armed pad by identity, even when the other one is selected.
         trial::Run run{1, 1, {}};
@@ -1218,6 +1267,17 @@ int main() {
         for (int i = 0; i < 100; ++i) pads(kFocus, 0, true);
         printf("INFO 40 pads, whole scene with depth: %.3f ms a frame\n",
                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / 100);
+        for (const bool grown : {false, true}) {                          // every pad shaded, bare and then in grass
+            const auto held = g_grass;
+            if (grown) g_grass = [](uintptr_t, float, float) { return true; };
+            scene = grown ? 4 : 3;
+            pads(kFull, 0, true);
+            const auto t1 = std::chrono::steady_clock::now();
+            for (int i = 0; i < 40; ++i) pads(kFull, 0, true);
+            printf("INFO 40 shaded pads %s: %.3f ms a frame\n", grown ? "in grass" : "on bare ground",
+                   std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t1).count() / 40);
+            g_grass = held;
+        }
         g_design.f.clear();
         g_independent = false; dtg::g_ground = heldGround; g_postGround.Clear();
     }

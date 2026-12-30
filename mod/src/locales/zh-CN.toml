@@ -322,7 +322,7 @@ MapReadoutTip = { source = "Metric (m, cm, m2, km/h) or standard (ft, in, ft2, m
 MapVolume = { source = "Volume units", text = "体积单位" }
 MapVolumeTip = { source = "Auto follows readout units (metric m3, standard yd3). Choose m3 or yd3 to override.", text = "自动模式跟随读数单位（公制 m3，英制 yd3）。也可直接指定 m3 或 yd3。" }
 MapLanguage = { source = "Language (pilot)", text = "语言（试行）" }
-MapLanguageTip = { source = "en = English. zh-CN = Simplified Chinese preview for map tools, layers, earthwork and survey readings. Missing text or glyphs use English.", text = "en 为英语。zh-CN 为简体中文试行版，涵盖地图工具、图层、土方量和测量读数。缺少译文或字形时显示英语。" }
+MapLanguageTip = { source = "en = English. zh-CN = Simplified Chinese and fr = French previews for map tools, layers, earthwork and survey readings. Missing text or glyphs use English.", text = "en 为英语。zh-CN 为简体中文，fr 为法语，均为试行版，涵盖地图工具、图层、土方量和测量读数。缺少译文或字形时显示英语。" }
 MapCorner = { source = "HUD corner", text = "HUD 位置" }
 MapCornerTip = { source = "Corner of the screen for the survey slip.", text = "测量信息栏显示在屏幕的哪个角落。" }
 MapStep = { source = "Edit step", text = "编辑步长" }

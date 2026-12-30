@@ -659,9 +659,10 @@ A yellow crosshair and point ID mark your selection through terrain, trees and m
 #### What you see
 
 - **Lines at design height:** closed outlines for pads, and segments in stick order for roads, plus **cyan** vertical transition curves at smoothed grade breaks.
-- **Pad surfaces** use the road colours. Red means cut, blue means fill and green means the ground is within 3 cm of grade. Grey means no ground reading. Use **Focus** for the selected pad or **Everything** for all visible pads nearby. Trimmed gaps stay clear.
+- **Pad surfaces** use the road colours. Red means cut, blue means fill and green means the ground is within 3 cm of grade. Grey means no ground reading. **Focus** and **Everything** shade all visible pads nearby. Trimmed gaps stay clear.
 - **The selected pad** has a yellow border around its coloured outline. Other visible pads keep a plain outline in their own colour.
 - **The pad you are tracking** has short white marks along the inside of its edge.
+- **Pads in grass:** in depth view the outline and colours show over the grass on the pad. Hills and machines still hide them, apart from the lowest part of a machine parked in that grass.
 - **Pad outlines over ground left to cut:** in depth view the outline lies on the ground, so dirt no longer buries it. Over fill it stays at design height. See-through always shows the design height. Beyond 250 m the outline is straight and ground can hide it.
 - **A post** from the ground to each stick, with the stick's tag and height. When a stake's base or mark is underground (a cut stake), the first-person targeting ring and selection circle stay visible above ground.
 - **CUT**, **FILL** or **ON GRADE** at the post.
@@ -690,7 +691,7 @@ Press **Ctrl+F2** or click **Detail** on the map to cycle through the views in o
 
 Turn on **World** and cycle past **Lines only** to follow a bend in **Alignment only**. The yellow line follows the fitted curve. Press **Ctrl+F2** again for **Road only** to see where to cut or fill across the road. Both views hide the straight coloured lines between stakes, posts, rings, labels, pads and the cyan pass grid. The next press returns to **Focus**.
 
-In **Focus**, other roads appear as faint lines and other pads as plain outlines. Press **Num1** to move to the next element or colour. Clear the selection with **Num-** to dim the entire design.
+In **Focus**, other roads appear as faint lines. Other pads keep a plain outline and their cut and fill colours. Press **Num1** to move to the next element or colour. Clear the selection with **Num-** to dim the entire design.
 
 Compare the same stretch of road in **S&D points**. Watch the labels over the ruts and the line crossing the road ahead.
 
@@ -712,7 +713,7 @@ Open **Tracking & Bucket Limiter** for S&D tracking, Hard or Soft bucket braking
 
 See the [settings reference](#settings-reference) for defaults, ranges and the INI file.
 
-**Language.** Open **Settings > Units & HUD > Language (pilot)**. Choose `zh-CN` for the Simplified Chinese preview or `en` for English. Switching keeps your designs, units and bindings. Some labels and warnings still appear in English. For a partial translation and bilingual reference, look for **Simplified Chinese Guide** in the GitHub release assets or Nexus Optional Files. Extract it anywhere outside the game folder.
+**Language.** Open **Settings > Units & HUD > Language (pilot)**. Choose `zh-CN` for the Simplified Chinese preview, `fr` for the French preview or `en` for English. Switching keeps your designs, units and bindings. Some labels and warnings still appear in English. For a partial translation and bilingual reference, look for **Simplified Chinese Guide** in the GitHub release assets or Nexus Optional Files. Extract it anywhere outside the game folder.
 
 #### Choose metric or standard units
 
@@ -2417,7 +2418,7 @@ usually apply without a restart. Restart after changing the vehicle ZIP folder. 
 | `minimap lines` | `on` | `on` / `off` | Show roads and pads on the [slip minimap](#survey-slip) |
 | `world depth` | `on` | `on` / `off` | Depth-tested 3D world overlay hidden behind terrain and machines (`Ctrl+Shift+F3` toggles depth-tested vs. see-through while playing) |
 | `readout units` | `metric` | `metric`, `standard` | Global units for the map, survey slip, world overlay and in-game entry |
-| `language` | `en` | `en`, `zh-CN` | Simplified Chinese preview for map tools, layers, measurements, earthwork and survey readings |
+| `language` | `en` | `en`, `zh-CN`, `fr` | Simplified Chinese and French previews for map tools, layers, measurements, earthwork and survey readings |
 | `volume units` | `auto` | `auto`, `m3`, `yd3` | Follow readout units or choose fixed units for cut and fill |
 | `edit step` | `0.1` | 0.02–5 m | Height step for Num8 / Num2 (rounded to 0.02 m) |
 | `stakeout from` | `sticks` | `sticks`, `design` | `sticks` reads the game's live sticks (needed for game stick editing, import and bake); `design` stakes out from `design file`, view only |

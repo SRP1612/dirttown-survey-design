@@ -3648,7 +3648,7 @@ static void UseRoadLanguage(Rig& r, int language) {
     r.Frame(3);
 }
 static void TestFirstRoadTools() {
-    for (int language : {0, settings_spec::LanguageIndex("zh-CN")}) {
+    for (int language : {0, settings_spec::LanguageIndex("zh-CN"), settings_spec::LanguageIndex("fr")}) {
         Rig r({1280, 800});
         UseRoadLanguage(r, language);
         StartPen(r, "New road##pen1");
@@ -3711,7 +3711,7 @@ static void TestFirstRoadTools() {
     }
 }
 static void TestFoldedRoadCommands() {
-    for (int language : {0, settings_spec::LanguageIndex("zh-CN")}) {
+    for (int language : {0, settings_spec::LanguageIndex("zh-CN"), settings_spec::LanguageIndex("fr")}) {
         Rig r({1280,800}); UseRoadLanguage(r,language);
         auto press = [&](const char* name) {
             r.Clear(); commands::Begin(name); r.Frame();
@@ -3766,7 +3766,7 @@ static void TestFoldedRoadCommands() {
     }
 }
 static void TestRoadPropertySections() {
-    for (int language : {0, settings_spec::LanguageIndex("zh-CN")}) {
+    for (int language : {0, settings_spec::LanguageIndex("zh-CN"), settings_spec::LanguageIndex("fr")}) {
         Rig r({1280, 800});
         UseRoadLanguage(r, language);
         r.st.edit = true; r.Left();
@@ -3806,7 +3806,7 @@ static void TestRoadPropertySections() {
         CHECK(!has(text, caption("WHOLE ROAD WIDTH (m)")));
         CHECK(!has(text, caption("BANK \xC2\xB0 (auto)")) && !has(text, caption("GRADE BREAK")));
         tab(mapview::PropTab::Point); r.Clear();
-        CHECK(PressIn(r, Named("selpanel"), "+1##hu1") && r.Count(MapEvent::Heights) == 1);
+        CHECK(press("+1##hu1") && r.Count(MapEvent::Heights) == 1);
         CHECK(press("Bigger##ru") && r.Count(MapEvent::Radius) == 1);
         for (const char* folded : {"-0.5##bd", "Auto##ga"})
             CHECK(!PressIn(r, Named("selpanel"), folded));
@@ -5085,7 +5085,7 @@ static void TestPropertyTabs() {
     using E = MapEvent;
     using Tab = mapview::PropTab;
     static constexpr const char* tabs[] = {"Point##propTab0", "Segment##propTab1", "Road##propTab2", "Transitions##propTab3"};
-    for (int language : {0, settings_spec::LanguageIndex("zh-CN")}) {
+    for (int language : {0, settings_spec::LanguageIndex("zh-CN"), settings_spec::LanguageIndex("fr")}) {
         Rig r({1280, 800});
         UseRoadLanguage(r, language);
         r.st.edit = true; r.in.independent = true; r.in.selected = 1; r.st.propLeg.clear(); r.Left();
@@ -5117,13 +5117,17 @@ static void TestPropertyTabs() {
             if (!w) return false;
             const int ids[] = {0, 2};
             const ImGuiID id = ImHashStr(label, 0, ImHashData(&ids[1], sizeof(int), ImHashData(&ids[0], sizeof(int), w->ID)));
-            for (float y = w->Pos.y + 2; y < w->Pos.y + w->Size.y; y += 6)
-                for (float x = w->Pos.x + 8; x < w->Pos.x + w->Size.x; x += 12) {
-                    r.Move({x, y});
-                    if (GImGui->HoveredId != id) continue;
-                    if (press) r.Click(0, {x, y});
-                    return true;
-                }
+            // Longer French rows leave a shorter panel: look where it is scrolled, then at the end.
+            for (bool end : {false, true}) {
+                if (end) { ImGui::SetScrollY(w, w->ScrollMax.y); r.Frame(2); }
+                for (float y = w->Pos.y + 2; y < w->Pos.y + w->Size.y; y += 6)
+                    for (float x = w->Pos.x + 8; x < w->Pos.x + w->Size.x; x += 12) {
+                        r.Move({x, y});
+                        if (GImGui->HoveredId != id) continue;
+                        if (press) r.Click(0, {x, y});
+                        return true;
+                    }
+            }
             return false;
         };
         const float width = r.st.panelRect.z - r.st.panelRect.x, right = r.st.panelRect.z, top = r.st.panelRect.y;

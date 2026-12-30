@@ -327,6 +327,16 @@ inline bool DtGroundCells(uintptr_t site, uint32_t row, uint32_t stride, uint32_
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
     return true;
 }
+// Whether grass grows on the cell at (x, z). ML_FRAME only, like DtGround.
+inline bool DtGrass(uintptr_t site, float x, float z) {
+    DtMap m;
+    if (!dtg::g_cells || !DtMapRect(site, &m) || !(x >= m.x0 && x < m.x1 && z >= m.z0 && z < m.z1)) return false;
+    const auto col = uint32_t((x - m.x0) / m.cell), row = uint32_t((z - m.z0) / m.cell);
+    // A row read starts at its first cell. Two cells, a stride apart, reach any other one.
+    DtGroundCell pair[2];
+    if (!DtGroundCells(site, row, std::max(col, 1u), col ? 2 : 1, pair)) return false;
+    return pair[col ? 1 : 0].grass != 0;
+}
 // The site's materials by number, with the colours the game paints them. 0: not available.
 inline int DtMaterials(uintptr_t site, DtMaterial* out, int max) {
     using namespace dtg;

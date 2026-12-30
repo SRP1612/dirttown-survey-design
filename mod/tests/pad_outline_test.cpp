@@ -86,6 +86,22 @@ int main() {
     Ticks({-10, 10, 500}, {10, 10, 500}, {0, 10, 520}, eye, emit);
     Ticks({-10, 10, 0}, {10, 10, 0}, {0, 10, 0}, eye, emit);     // flat triangle
     CHECK(out.empty());
+    // Grass: the same sight line, clear of the blades, never far enough to come through a machine or a hill.
+    const Point low{0, 2, 20}, seat{0, 5, 0};
+    auto along = [&](const Point& p, const Point& q, const Point& from) {
+        const double t = std::hypot(q.x - p.x, q.y - p.y, q.z - p.z) / std::hypot(from.x - p.x, from.y - p.y, from.z - p.z);
+        const Point on = Mix(p, from, t);
+        return std::hypot(on.x - q.x, on.y - q.y, on.z - q.z) < 1e-9;
+    };
+    const Point over = OverGrass(low, seat, 1.95);
+    CHECK(along(low, over, seat) && std::fabs(over.y - (1.95 + kGrassTop)) < 1e-9 && over.z < low.z);
+    for (const Point& from : {Point{0, 2.1, 0}, Point{0, -3, 0}, Point{0, 2, 0}}) {     // eye in the grass or below
+        const Point q = OverGrass(low, from, 1.95);
+        CHECK(along(low, q, from) && std::hypot(q.x - low.x, q.y - low.y, q.z - low.z) <= kGrassReach + 1e-9);
+    }
+    CHECK(OverGrass({0, 2, 1}, {0, 2, 0}, 1.95).z >= 0.5);                               // never up to the eye
+    CHECK(OverGrass(low, seat, 1).z == low.z && OverGrass(low, seat, NAN).z == low.z);   // fill above the grass, no ground
+    CHECK(OverGrass({0, 2, 400}, seat, 1.95).z == 400 && OverGrass(seat, seat, 5).y == 5);
     const std::vector<std::array<int, 3>> tri{{0, 1, 2}, {0, 2, 3}};
     CHECK(Facing(tri, 1, 0) == 2 && Facing(tri, 3, 0) == 2 && Facing(tri, 1, 3) == -1);
     puts("pad_outline: ok");

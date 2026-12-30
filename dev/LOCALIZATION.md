@@ -2,6 +2,8 @@
 
 The next public release includes an opt-in Simplified Chinese preview. Continue adding groups until feature freeze. Invite players to review the terminology from the first release. See the [release checks](TESTING.md#next-release--simplified-chinese-preview). English is the default. Choose **Settings > Units & HUD > Language (pilot)** or set `language = zh-CN` in the existing INI. Both hosts load the same compiled messages. No external language pack or game language detection is required.
 
+A French draft (`language = fr`) covers all 3,151 messages in [fr.toml](../mod/src/locales/fr.toml). It is a machine draft with no fluent review and no in-game check. Long rows, accents in the game fonts and the narrow panels at 1280x800 need checking first. There is no French review sheet or guide yet.
+
 ## In-game translation progress
 
 All 14 planned groups have a source pass on `feature/localization-51`. The catalogs now contain 3,147 paired messages, up from 748. This count measures extracted messages. Every row still needs in-game review in both editions.
