@@ -390,6 +390,159 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
     choose(Choice::Configured);
     syncsteam::hints = {}; syncsteam::hintPlayer = -1;
     online = false; player = 0;
+    // Drive the same Arm/Tick/Stop path as the solo button. Only the game
+    // grid, clock deadlines and native stake storage are synthetic.
+    {
+        const auto oldSite=g_site;
+        const auto oldGround=dtg::g_ground;
+        const bool oldGrid=dtg::g_grid, wasSticks=g_fromSticks;
+        const auto oldApi=ml;
+        MLApi local=*ml;
+        local.game_id="fixture";
+        local.loader_version="fixture";
+        ml=&local;
+        std::vector<unsigned char> terrain(dtg::g_gridOff+dtg::g_gridShift+0x200);
+        g_site=uintptr_t(terrain.data());
+        auto grid=g_site+dtg::g_gridOff+dtg::g_gridShift;
+        *reinterpret_cast<uint32_t*>(grid+0x9c)=512;
+        *reinterpret_cast<uint32_t*>(grid+0xa0)=1056;
+        *reinterpret_cast<int32_t*>(grid+0xc0)=-384;
+        *reinterpret_cast<float*>(grid+0xac)=.25f;
+        dtg::g_ground=[](uintptr_t,float x,float){return x<72?8.064f:8.265f;};
+        dtg::g_grid=true;
+        Area groups[kGameAreas]{};
+        stake::Stick pool[8][64]{};
+        auto start=[&](const char* name) {
+            load(name);
+            choose(Choice::Points);
+            g_fromSticks=g_mapOpen=g_map.edit=true;
+            for (int i=0;i<8;i++) groups[i]={1,1,uintptr_t(pool[i]),uintptr_t(pool[i]),uintptr_t(pool[i]+64)};
+            splitAreas=groups; g_areas=uintptr_t(groups); gfn::g_edit=FixtureSplitEdit;
+            *reinterpret_cast<float*>(g_areas+0x448)=.5f;
+            *reinterpret_cast<float*>(g_areas+0x42c)=.02f;
+        };
+        auto finish=[&](const char* reason) {
+            const auto path=OutputRoot()+"\\evidence\\"+paired::run->filename;
+            paired::Stop(reason);
+            const auto log=read(path);
+            std::filesystem::remove(W(path)); // keep the recorder fixture independent
+            return log;
+        };
+        start("solo_cancel");
+        paired::Arm(false);
+        REQUIRE(!paired::run);
+        online=true;
+        paired::Arm(true);
+        REQUIRE(!paired::run);
+        online=false;
+        {
+            auto previous=ImGui::GetCurrentContext();
+            auto ctx=ImGui::CreateContext();
+            ImGui::SetCurrentContext(ctx);
+            ImGui::GetIO().IniFilename=nullptr;
+            ImGui::GetIO().DisplaySize={1280,720};
+            ImGui::GetIO().BackendFlags|=ImGuiBackendFlags_RendererHasTextures;
+            paired::open=true;
+            auto render=[&](ImGuiID activate=0) {
+                if (activate) ImGui::ActivateItemByID(activate);
+                ImGui::NewFrame();
+                ImGui::LogToBuffer();
+                paired::Frame(true,false,g_site);
+                std::string text=GImGui->LogBuffer.c_str();
+                ImGui::LogFinish();
+                ImGui::Render();
+                return text;
+            };
+            render();
+            auto text=render();
+            auto panel=ImGui::FindWindowByName("S&D | Road test");
+            auto shows=[&](const char* label){return text.find(label)!=std::string::npos;};
+            REQUIRE(panel && shows("SOLO / RED") && shows("Solo Rehearsal") && !shows("Arm paired test"));
+            render(panel->GetID("Solo Rehearsal"));
+            if (!paired::run) printf("solo arm: %s\n",paired::status.c_str());
+            REQUIRE(paired::run && !paired::run->pair.me.bake && paired::run->pair.me.due);
+            const auto path=OutputRoot()+"\\evidence\\"+paired::run->filename;
+            REQUIRE(render().find("Stop test")!=std::string::npos);
+            render(panel->GetID("Stop test"));
+            REQUIRE(!paired::run && read(path).find("Stopped locally")!=std::string::npos);
+            std::filesystem::remove(W(path));
+            online=true;
+            text=render();
+            REQUIRE(shows("HOST / RED") && shows("Arm paired test") && !shows("Solo Rehearsal"));
+            online=false;
+            paired::open=false;
+            ImGui::DestroyContext(ctx);
+            ImGui::SetCurrentContext(previous);
+        }
+        REQUIRE(paired::Blank(g_editor.project));
+        paired::Arm(true);
+        REQUIRE(paired::run);
+        online=true;
+        REQUIRE(paired::run->Tick(GetTickCount64()));
+        online=false;
+        finish("Session changed");
+        REQUIRE(paired::Blank(g_editor.project));
+        paired::bake=true;
+        paired::Arm(true);
+        REQUIRE(paired::run);
+        g_lockedColours|=1;
+        REQUIRE(paired::run->Tick(GetTickCount64()));
+        g_lockedColours&=~1u;
+        finish("Locked");
+        REQUIRE(paired::Blank(g_editor.project) && !paired::bake);
+        paired::Arm(true);
+        REQUIRE(paired::run);
+        pool[4][0]={20,20,5,5,0,1};
+        groups[4].next=2; groups[4].e+=sizeof(stake::Stick);
+        auto occupied=paired::run->Tick(GetTickCount64());
+        REQUIRE(occupied && strstr(occupied,"stakes present") && paired::Blank(g_editor.project));
+        finish(occupied);
+        REQUIRE(groups[4].e==groups[4].b+sizeof(stake::Stick));
+        for (bool bake:{false,true}) {
+            start(bake?"solo_bake":"solo_road");
+            paired::bake=bake;
+            paired::Arm(true);
+            REQUIRE(paired::run && paired::run->solo && paired::run->filename.starts_with("solo-"));
+            auto& r=*paired::run;
+            auto now=r.start;
+            const char* reason=nullptr;
+            for (int i=0;i<9 && !reason;i++) {
+                if (g_sourceClick!=Choice::None) {
+                    ProjectKey(0);
+                    REQUIRE(!g_independent && LiveSticks(&g_design,&g_liveSig));
+                    g_live=true;
+                }
+                reason=r.Tick(now+=250);
+                if (reason) break;
+                REQUIRE(r.pair.me.due && !r.peer && !r.pair.heard);
+                r.pair.me.due=paired::UTC();
+                reason=r.Tick(now+=250);
+                if (r.pair.me.phase==paired::Raise || r.pair.me.phase==paired::Restore)
+                    REQUIRE(std::abs(g_editor.project.features[0].pts[1].y-r.height-
+                        (r.pair.me.phase==paired::Raise?.02:0))<1e-6);
+            }
+            if (reason && strcmp(reason,"Completed")) printf("solo %s: %s\n",paired::Label(r.pair.me.phase),reason);
+            REQUIRE(reason && !strcmp(reason,"Completed"));
+            REQUIRE(g_editor.project.features.size()==1 && g_editor.project.features[0].pts.size()==3);
+            REQUIRE(read(g_projectPath)==g_projectBytes);
+            guest_edit::Copy live;
+            REQUIRE(live.Read() && paired::NoStakes(live)!=bake);
+            if (bake) REQUIRE(paired::MatchesPad(live.groups[0],r.pads[0]) && live.groups[1].points.empty());
+            auto log=finish(reason);
+            REQUIRE(log.find("\"mode\":\"solo\"")!=std::string::npos && log.find("Completed")!=std::string::npos);
+            REQUIRE((log.find("pad verified")!=std::string::npos)==bake);
+            REQUIRE(!paired::bake && !guest_edit::run);
+            choose(Choice::Points);
+            g_map.edit=true;
+            paired::Arm(true);
+            REQUIRE(!paired::run);  // never reuse existing project
+        }
+        g_site=oldSite; dtg::g_ground=oldGround; dtg::g_grid=oldGrid; ml=oldApi;
+        g_live=false; g_mapOpen=false; g_fromSticks=wasSticks;
+        g_areas=0; splitAreas=nullptr; gfn::g_edit=nullptr;
+        paired::status.clear();
+        puts("PASS solo rehearsal, local log, cancellation, session switch, locks, saved road and optional verified Red pad");
+    }
     load("crew_points");
     choose(Choice::Configured);
     g_curves = oldCurves; g_roadWidth = oldWidth;

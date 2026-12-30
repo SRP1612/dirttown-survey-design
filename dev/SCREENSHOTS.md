@@ -18,6 +18,7 @@ Keep one row per useful view or matched comparison, in capture priority order wi
 
 | Shot ID | Status | Screen | Case | Change or gap | Setup and visible proof | Destination |
 |---|---|---|---|---|---|---|
+| solo-rehearsal | Capture | Map | points.rehearsal | Private beta only | Show the solo button, unchecked bake option, countdown and verified Red pad. | [Solo rehearsal](../docs/GUIDE.md#solo-rehearsal) |
 | paired-test | Capture | Map | points.paired | Private beta only | Show both roles, baking off, countdown and the two confirmed pads. Keep raw logs private. | [Paired multiplayer test](../docs/GUIDE.md#paired-multiplayer-test) |
 | nexus-minimap | Done | Field | display.slip | Follow a bend on foot | `walk_minimap.jpg` shows the player arrow, nearby machines and red cut ahead of blue fill. | [Next gallery](nexus/gallery-next.toml) |
 | nexus-machine | Done | Player | machine.choose | Choose a machine in solo play | `choose_machine.jpg` shows the list with a dozer highlighted. It does not show a seat change. | [Next gallery](nexus/gallery-next.toml) |

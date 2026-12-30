@@ -14,7 +14,7 @@ Start with **map**. Each row groups cases for one recording by screen or setup. 
 | `profile` | Solo | Road profile and clearance | `road.grade road.ramp road.profile road.check road.vertical road.width road.sides road.crown road.vehicle road.lowboy` |
 | `links` | Solo | Links, loops and junctions | `path.manual path.branch path.cap road.split road.continue road.loop junction.fork junction.pad junction.tangent` |
 | `curves` | Solo | Bends, rings and banking | `curve.radius display.roads map.lines curve.loop curve.rings snap.ring snap.edge bank.angle bank.runoff road.section` |
-| `bake` | Solo | Bake menu and road baking | `bank.strip bake.span bake.section bake.divide bake.switchback road.stage bank.bake bake.restore` |
+| `bake` | Solo | Bake menu and road baking | `bank.strip bake.span bake.section bake.divide bake.switchback road.stage bank.bake bake.restore points.rehearsal` |
 | `survey` | Solo | Survey and quantities | `survey.radius survey.original survey.retake survey.quantities survey.report survey.window survey.section survey.remaining survey.shading survey.daylight` |
 | `files` | Solo | File picker and conversion | `share.files share.export share.project share.stakes share.copy share.conflict share.plant` |
 | `projects` | Fixture | Save copies, reloads and source profiles | `source.switch project.draft project.conflict project.persistence source.file road.shelf` |

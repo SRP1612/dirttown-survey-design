@@ -2128,6 +2128,16 @@ For example, player 1 hosts without S&D, players 2 and 4 have it and player 3 do
 
 As host, your points stay with your save. As a guest, yours save on your own PC for that host and map and reopen when you rejoin them. They never enter the host’s save. If a player leaves, their last design stays until your session ends. Saved roads, recovery and copying Game stakes into S&D points still need solo play. If Steam relays a player through the host instead of linking you directly, you cannot share points with them.
 
+### Solo rehearsal
+
+**Private beta only.** Back up first. Choose **Flower Hill > New** in solo play. Wait for a named save you can discard. Leave the site untouched. Start with no S&D points or game stakes. Stay on foot, stow Grade Sticks and turn Road curves on.
+
+Open **Ctrl+M > S&D points > Edit** and press **Ctrl+Shift+F9**. Look for **SOLO / RED**. To plant real stakes, unlock Red and check **Bake once**. Leave it unchecked for road edits alone. Click **Solo Rehearsal** and leave the map and panel open.
+
+Watch S&D draw one 24 m road, insert a midpoint, raise it 2 cm and restore its height. If you chose Bake, S&D switches to Game stakes, plants Red and checks the pad against the preview. **Stop test** or **Esc** cancels future steps. Edits save as you go. Start the next run on a fresh save.
+
+The panel shows the result. Look for `solo-*.jsonl` in the output folder under `evidence`. This local run checks the editing and baking tools. Sharing, guest permissions and synchronized changes need two PCs.
+
 ### Paired multiplayer test
 
 **Private beta only, two PCs.** Back up first. Use the same numbered beta on the same public game build. Synchronize both PC clocks. Choose **Flower Hill > Host New**. Leave the new site untouched. Wait for a named save and invite one guest. Earlier guest projects for the same host and site can reopen. If either project has points, stop and use a fresh pairing. Never clear existing work for a test. Stay on foot with Grade Sticks stowed. Leave automatic Game stakes sync off and Road curves on. Keep both S&D projects and every stake colour empty. The checks cannot prove the whole terrain is untouched.

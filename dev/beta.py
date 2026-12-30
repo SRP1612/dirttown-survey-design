@@ -135,7 +135,7 @@ def welcome(number, *, discord=False):
                  "Please keep this beta in the group. Report issues in #beta-bugs.")
     return f"""Survey and Design | {title} {number}
 
-Grab a friend. S&D will draw and edit one road on each PC.
+S&D can draw and edit a road for you. Try it solo or with a friend.
 {caution}Joining can share old designs even with Auto sync off.
 Use a disposable project with no private work.
 
@@ -150,26 +150,29 @@ there, follow README.txt before updating.
 Plugin
 Put the unopened ZIP in mods with a compatible loader.
 
-Ready to play?
-Sync both clocks. Use the same game build and check Ctrl+End for BETA {number}.
+Start fresh on Flower Hill
+Solo? Choose NEW. With a friend? Choose HOST NEW and invite one guest.
+Use the same game build, sync both clocks and check Ctrl+End for BETA {number}.
 
-1. Host a fresh Flower Hill game with HOST NEW. Once the save has a name,
-   invite one friend. Leave the site untouched. If either PC shows points
-   or stakes, stop. Don't clear them.
-2. Stay on foot. Stow Grade Sticks. Turn Road curves on and Game stakes
+Wait for a named save. Leave the site untouched. If you see points or
+stakes, stop. Don't clear them.
+
+Run the test
+1. Stay on foot and stow Grade Sticks. Turn Road curves on and Game stakes
    Auto sync off.
-3. Want real stakes too? Unlock Red and Blue. The host uses Red and grants
-   the guest Blue in Ctrl+G.
-4. Both open Ctrl+M > S&D points > Edit and press Ctrl+Shift+F9.
-   For stakes, check Bake on both PCs. Otherwise, leave it off on both.
-   Click Arm paired test on each PC. Leave the map and panel open.
+2. Open Ctrl+M > S&D points > Edit, then press Ctrl+Shift+F9.
+3. Want real stakes? Unlock Red and check Bake. With a friend, both of you
+   need to check it. The host also unlocks Blue and grants it to the guest
+   in Ctrl+G. For roads only, leave Bake off everywhere.
+4. Click Solo Rehearsal, or click Arm paired test on both PCs.
+   Leave the map and panel open until you see the result.
 
 Esc stops the test. Edits stay saved and late stakes can still appear.
 
 {help_text}
-Want to send logs? Look in mod_configs\\survey_design\\evidence on each PC.
-Review both pair-*.jsonl files and send them by private Discord DM to
-stickypow_2821. Please keep them out of public channels.
+Want to send logs? Look in mod_configs\\survey_design\\evidence for
+solo-*.jsonl or both pair-*.jsonl files. Review them first, then send
+a private Discord DM to stickypow_2821. Keep raw files out of public channels.
 """
 
 

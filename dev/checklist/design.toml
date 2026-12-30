@@ -472,6 +472,17 @@ settings = ["blades follow curves"]
 tests = ["mod/tests/reviewed_tracking_integration.cpp","mod/tests/fpselect_test.cpp"]
 
 [[case]]
+id = "points.rehearsal"
+title = "Rehearse road edits and optional Red bake alone"
+example = "Choose Flower Hill > New in solo play. Wait for a named disposable save. With no stakes or points, stow Grade Sticks, enable Road curves, then open S&D points > Edit and press Ctrl+Shift+F9. Click Solo Rehearsal. On separate fresh saves try Bake, stop mid-countdown and check a locked Red colour."
+expect = "Without a partner, one 24 m road gets a midpoint, rises 2 cm there and returns to grade. No stakes by default. Opting in plants only Red and checks the native pad. A private solo log records the outcome without claiming a peer match. Existing stakes or points, a locked bake destination and session changes block further writes. Esc stops future actions and leaves completed edits."
+ui = "Show SOLO / RED, the unchecked bake option, Solo Rehearsal, countdown, Stop test and completion beside the Red pad. Keep raw logs private."
+guide = "Solo rehearsal"
+events = ["PlantMany","Add","SetHeight","SwitchSource","PreviewGameBake"]
+settings = []
+tests = ["mod/tests/crew_points_integration.h","mod/tests/playtest_integration.cpp"]
+
+[[case]]
 id = "points.paired"
 title = "Run a paired road edit and optional live bake"
 example = "Choose Flower Hill > Host New and join on a second PC. Use a fresh named save with empty S&D projects and no Game stakes. In S&D points > Edit press Ctrl+Shift+F9. Try different bake choices, then opt in on both and arm. On fresh sites repeat without baking, with Blue locked and with a disconnect."

@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-162 scenarios cover 94 map event names, 551 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+163 scenarios cover 94 map event names, 551 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -1044,6 +1044,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Try** Choose Flower Hill > Host New and join on a second PC. Use a fresh named save with empty S&D projects and no Game stakes. In S&D points > Edit press Ctrl+Shift+F9. Try different bake choices, then opt in on both and arm. On fresh sites repeat without baking, with Blue locked and with a disconnect.
 - **Expect** Different choices never start edits. Both logs pair each road creation, midpoint insert, 2 cm lift and restore. Only dual consent permits a Red host pad and Blue guest requests. Compare both copies. Stop on conflicts or disconnect and inspect partial work. Existing points or stakes prevent a fresh start.
 - **UI and guide capture** Capture each role, the default unchecked box, countdown and results beside each finished pad. Keep paired logs private.
+- **Actions and defaults** `PlantMany`, `Add`, `SetHeight`, `SwitchSource`, `PreviewGameBake`
+
+### Rehearse road edits and optional Red bake alone
+
+[`points.rehearsal`](checklist/design.toml) · [Solo rehearsal](../docs/GUIDE.md#solo-rehearsal) · [crew_points_integration](../mod/tests/crew_points_integration.h), [playtest_integration](../mod/tests/playtest_integration.cpp)
+
+- **Try** Choose Flower Hill > New in solo play. Wait for a named disposable save. With no stakes or points, stow Grade Sticks, enable Road curves, then open S&D points > Edit and press Ctrl+Shift+F9. Click Solo Rehearsal. On separate fresh saves try Bake, stop mid-countdown and check a locked Red colour.
+- **Expect** Without a partner, one 24 m road gets a midpoint, rises 2 cm there and returns to grade. No stakes by default. Opting in plants only Red and checks the native pad. A private solo log records the outcome without claiming a peer match. Existing stakes or points, a locked bake destination and session changes block further writes. Esc stops future actions and leaves completed edits.
+- **UI and guide capture** Show SOLO / RED, the unchecked bake option, Solo Rehearsal, countdown, Stop test and completion beside the Red pad. Keep raw logs private.
 - **Actions and defaults** `PlantMany`, `Add`, `SetHeight`, `SwitchSource`, `PreviewGameBake`
 
 ## Project

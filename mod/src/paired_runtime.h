@@ -79,12 +79,13 @@ static bool Plan(uint32_t element,Event& plan) {
     return PrepareProjectBake(request,plan) && plan.roadStagePreview && !plan.road && !plan.autoDivide &&
            plan.replaced.empty() && plan.parts.empty() && plan.pts.size()>=3 && plan.pts.size()<=64;
 }
-// Use the regular host editor or guest request planner. Both colours were
-// explicitly chosen at arm time. Never fall back to a different destination.
-static bool PlantPad(const Event& plan,int player) {
+// Solo and host use the local editor. Only an actual guest can enqueue requests.
+// Never fall back to a different destination.
+static bool PlantPad(const Event& plan,int player,bool solo=false) {
     const int colour=player ? 1 : 0;
     guest_edit::Copy live;
-    if (crewpoints::Player()!=player || !PrepareNativeMutation() || !live.Read() || !live.groups[colour].points.empty() ||
+    if ((solo ? player!=0 || !SoloSession() : crewpoints::Player()!=player) ||
+        !PrepareNativeMutation() || !live.Read() || !live.groups[colour].points.empty() || (solo && !NoStakes(live)) ||
         Locked(colour) || (player && !GuestColourAllowed(colour,player)) || coop::viewing ||
         g_independent || !g_projectLoaded || !g_fromSticks || !g_live || !g_mapOpen) return false;
     {
@@ -92,7 +93,7 @@ static bool PlantPad(const Event& plan,int player) {
         if (!action.Begin() || bool(action.context)!=(player>0) || !CanEdit() || !ImportReady()) return false;
         auto copy=plan;
         copy.area=colour;
-        copy.name="Paired test pad";
+        copy.name=solo ? "Solo rehearsal pad" : "Paired test pad";
         if (PlantMany(copy)!=PlantManyResult::Applied) {
             if (action.context) action.plan.invalid=true;
             return false;
@@ -110,7 +111,7 @@ struct Run {
     Event road,pads[2];
     U layout=0;
     U planId=0, plannedPeer=0;
-    bool queued=false, settled=false;
+    bool solo=false, queued=false, settled=false;
     int Player() const { return int(pair.me.slot); }
     U Own() const {
         if (Blank(g_editor.project)) return layout;
@@ -124,7 +125,8 @@ struct Run {
     bool Capture(const char* event) {
         const auto& m=pair.me;
         evidence::Object row;
-        row.Add("event",event).Add("run",std::to_string(Player()?m.echo:m.token)).Add("slot",Player())
+        row.Add("event",event).Add("run",std::to_string(Player()?m.echo:m.token))
+           .Add("mode",solo?"solo":"paired").Add("slot",solo ? -1 : Player())
            .Add("beta",SURVEY_COMMIT).Add("game",ml->game_id).Add("loader",ml->loader_version)
            .Add("utc_ms",UTC()).Add("stage",Label(m.phase)).Add("due_ms",m.due).Add("bake",m.bake)
            .Add("own",std::to_string(m.mine)).Add("received",std::to_string(m.seen))
@@ -152,10 +154,20 @@ struct Run {
         return file.good();
     }
     bool Allowed() const {
+        if (solo) return SoloSession() && !Locked(0) && g_curves && !coop::viewing && !g_guestBakeUnresolved;
         if (Locked(0) || Locked(1) || g_guestBakeUnresolved || coop::viewing || !g_curves) return false;
         if (Player()) return CurrentToolAccess().RequestStakes() && GuestColourAllowed(1,Player());
         return mpown::g_host && !mpown::g_unread && mpown::g_err.empty() && pair.other.slot>0 &&
                owners::Allowed(mpown::g_table,1,int(pair.other.slot));
+    }
+    U PadDigest() const {
+        std::string geometry;
+        for (const auto& pad:pads) {
+            geometry+="|";
+            for (const auto& pt:pad.pts)
+                for (double x:{pt.x,pt.z,pt.y}) geometry+=std::to_string(std::llround(x*1000))+",";
+        }
+        return Fingerprint(geometry);
     }
     bool Prepare(const crewpoints::Peer& p) {
         const crewpoints::Scope shared;
@@ -164,13 +176,7 @@ struct Run {
         const auto remote=uint32_t(p.data.player+1)*crew::kIdSpan+p.data.project.features.front().elementId;
         if (!Plan(g_editor.project.features.front().elementId,pads[Player()!=0]) ||
             !Plan(remote,pads[Player()==0]) || !Separate(pads[0],pads[1],MinGap())) return false;
-        std::string geometry;
-        for (const auto& pad:pads) {
-            geometry+="|";
-            for (const auto& pt:pad.pts)
-                for (double x:{pt.x,pt.z,pt.y}) geometry+=std::to_string(std::llround(x*1000))+",";
-        }
-        planId=Fingerprint(geometry);
+        planId=PadDigest();
         plannedPeer=pair.me.seen;
         return true;
     }
@@ -184,7 +190,12 @@ struct Run {
             if (step==Seed) {
                 if (!Blank(g_editor.project) || Survey()!=layout || !ProjectEdit(road)) return "Site changed or road refused";
                 height=(road.pts[0].y+road.pts[1].y)*.5;
-            } else if (!Edit(step,height)) return "Point edit refused";
+            } else {
+                if (!Edit(step,height)) return "Point edit refused";
+                const auto& points=g_editor.project.features.front().pts;
+                if (points.size()!=3 || std::abs(points[1].y-height-(step==Raise?.02:0))>.001)
+                    return "Unexpected midpoint height";
+            }
             revision=crewpoints::projectRevision;
             m.mine=Own();
         } else if (step==Preview) {
@@ -194,16 +205,44 @@ struct Run {
             Event checked;
             const auto& pad=pads[Player()!=0];
             if (!Allowed() || !planId || plannedPeer!=m.seen || !Plan(pad.elementId,checked) ||
-                !SameBake(checked,pad) || !PlantPad(checked,Player())) return "Bake refused or partial";
+                !SameBake(checked,pad) || !PlantPad(checked,Player(),solo)) return "Bake refused or partial";
             queued=Player()!=0;
         }
         pair.Advance();
         settled=false;
         return Capture("action") ? nullptr : "Cannot write test log";
     }
+    // Local deadlines only. Never create a peer, send packets or claim a remote match.
+    const char* Rehearse(U utc) {
+        auto& m=pair.me;
+        if (!crewpoints::peers.empty() || m.mine!=Own()) return "Road or settings changed";
+        if (m.bake && !Allowed()) return "Check Red access and Road curves";
+        Area native[8]{};
+        guest_edit::Copy live;
+        if ((m.phase<Preview ? !ReadLiveAreas(native,reinterpret_cast<uintptr_t>(_AddressOfReturnAddress())+8) : !g_live)
+            || !live.Read()) return m.due ? "Lost Game stakes data" : nullptr;
+        if (m.phase==Plant) {
+            if (!MatchesPad(live.groups[0],pads[0])) return "Red pad differs from preview";
+            for (int i=1;i<8;i++) if (!live.groups[i].points.empty()) return "Unexpected stakes";
+        } else if (!NoStakes(live)) return "Game stakes present. Start a new site";
+        if (m.phase==Preview && !m.due) {
+            if (g_editor.project.features.size()!=1 ||
+                !Plan(g_editor.project.features.front().elementId,pads[0]))
+                return "Cannot prepare Red pad";
+            planId=PadDigest();
+        }
+        if (!m.due) {
+            m.check=planId ? planId : m.mine;
+            m.due=utc+3000;
+            if (!Capture(m.phase==Plant ? "pad verified" : "ready")) return "Cannot write test log";
+        }
+        return utc>=m.due ? Act() : nullptr;
+    }
     const char* Tick(U now) {
         auto& m=pair.me;
-        if (crewpoints::Player()!=Player() || since!=g_siteSince || save!=g_atSave || host!=syncsteam::HostHint() ||
+        const bool sameSession=solo ? SoloSession() && g_saveSolo && !g_attachedOnline :
+            crewpoints::Player()==Player() && host==syncsteam::HostHint();
+        if (!sameSession || since!=g_siteSince || save!=g_atSave ||
             path!=g_projectPath || !crewpoints::RoleMatches() || m.site!=crewpoints::SiteDigest() ||
             revision!=crewpoints::projectRevision || g_follow || contour::active.load() || g_trial ||
             !g_fromSticks || (m.phase<Preview && !g_map.edit) ||
@@ -212,10 +251,12 @@ struct Run {
             g_typing || g_guestBakeUnresolved || (guest_edit::run && !queued) ||
             g_independent!=(m.phase<Preview)) return "Session, source or edit changed";
         if (queued && !guest_edit::run) queued=false;
+        if (solo && now-start>60000) return "Solo rehearsal timed out. Check Game stakes data";
         if (now-start>(Player()?300000ull:86400000ull)) return "Arm expired";
         if (now<next && (!m.due || UTC()<m.due)) return nullptr;
         next=now+200;
         const U utc=UTC();
+        if (solo) return Rehearse(utc);
         if (pair.heard && (now-lastTick>2000 || now-pair.heard>2500)) return "Connection or frame stalled";
         lastTick=now;
         if (!channel.Update(Player(),now) || channel.host!=host || channel.peers.size()!=1) {
@@ -296,65 +337,78 @@ static void Stop(const char* why) {
     if (!run) return;
     auto& r=*run;
     status=why;
-    if (status!="Completed") {
+    if (status=="Completed" && r.solo) status=r.pair.me.bake ? "Solo complete. Red pad verified" : "Solo complete. Road edits only";
+    else if (status!="Completed") {
         if (r.queued && guest_edit::run) guest_edit::Stop("Paired test stopped.");
         auto m=r.pair.me; m.stop=1;
-        if (r.peer && m.echo) r.channel.Send(r.peer,m.Encode());
-        status+=". Inspect both saves and stakes before retrying.";
+        if (!r.solo && r.peer && m.echo) r.channel.Send(r.peer,m.Encode());
+        status+=r.solo ? ". Check this save before retrying." : ". Inspect both saves and stakes before retrying.";
     }
     if (!r.Capture(why)) status+=" Log write failed.";
     status+="  evidence/"+r.filename;
     run.reset();
     bake=false;
 }
-static void Arm() {
-    const int player=crewpoints::Player();
+static void Arm(bool solo) {
+    if (solo!=SoloSession() || run) return;
+    const int player=solo ? 0 : crewpoints::Player();
     if (player<0 || player>=8 || !crewpoints::RoleMatches() || !g_independent || !crewpoints::SiteDigest() ||
         !g_map.edit || g_map.pen.kind || g_map.placeStick ||
-        g_projectPath.empty() || !syncsteam::HostHint() || !ml->game_id || !*ml->game_id ||
+        g_projectPath.empty() || (solo ? !g_saveSolo || g_attachedOnline || g_atSave.empty() : !syncsteam::HostHint()) ||
+        !ml->game_id || !*ml->game_id ||
         !g_fromSticks || (bake && !g_curves)) {
-        status="Use Edit in S&D points. Check multiplayer, named save, stake source and curves."; return;
+        status=solo ? "Wait for a named solo save. Use S&D points > Edit with Road curves on and Grade Sticks stowed." :
+            "Use Edit in S&D points. Check multiplayer, named save, stake source and curves."; return;
     }
     if (ReadSite().workshop || !Blank(g_editor.project) || !crewpoints::peers.empty()) {
-        status="Use Host New. Check both PCs for prior projects on this host and site."; return;
+        status=solo ? "Use Flower Hill > New with an empty project." :
+            "Use Host New. Check both PCs for prior projects on this host and site."; return;
     }
     auto& r=run.emplace();
     auto& m=r.pair.me;
-    r.host=syncsteam::HostHint(); r.path=g_projectPath; r.save=g_atSave;
+    r.solo=solo;
+    r.host=solo ? 0 : syncsteam::HostHint(); r.path=g_projectPath; r.save=g_atSave;
     r.revision=crewpoints::projectRevision; r.since=g_siteSince; r.start=GetTickCount64();
     m.build=Fingerprint(std::string(SURVEY_COMMIT)+"|"+ml->game_id);
     m.slot=player; m.site=crewpoints::SiteDigest(); m.bake=bake;
     m.token=evidence::detail::Now(); m.mine=r.layout=r.Survey();
     if (!m.mine) { run.reset(); status="Cannot sample a safe test area here."; return; }
-    r.filename="pair-"+std::to_string(m.token)+(player?"-guest":"-host")+".jsonl";
+    r.filename=solo ? "solo-"+std::to_string(m.token)+".jsonl" :
+        "pair-"+std::to_string(m.token)+(player?"-guest":"-host")+".jsonl";
     const auto dir=OutputRoot()+"\\evidence";
     if (MakeDirsW(W(dir))) r.file.open(W(dir+"\\"+r.filename),std::ios::binary);
     if (!r.file.is_open() || !r.Capture("armed")) { run.reset(); status="Cannot open local test log"; return; }
     status.clear();
 }
 static void Frame(bool gui,bool escape,uintptr_t site) {
-    if (!gui || !site || !g_mapOpen || escape) {
+    if (!gui || !site || site!=g_site || !g_mapOpen || escape) {
         Stop("Closed"); open=bake=false; return;
     }
     if (!CapturingBinding() && !ImGuiWantsText() && RadialWindow() && ImGui::GetIO().KeyCtrl &&
         ImGui::GetIO().KeyShift && ImGui::IsKeyPressed(ImGuiKey_F9,false)) open=!open;
     if (open) {
+        const bool solo=SoloSession();
+        static bool lastSolo=false;
+        if (solo!=lastSolo) { bake=false; status.clear(); lastSolo=solo; }
         ImGui::SetNextWindowSize({ImGui::GetFontSize()*31,0},ImGuiCond_Always);
-        if (ImGui::Begin("S&D | Paired multiplayer test",&open,ImGuiWindowFlags_NoSavedSettings |
+        if (ImGui::Begin("S&D | Road test",&open,ImGuiWindowFlags_NoSavedSettings |
                          ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoDocking)) {
-            ImGui::TextUnformatted(crewpoints::Player()==0?"HOST / RED":"GUEST / BLUE");
-            ImGui::TextWrapped("Flower Hill > Host New. No points or stakes. Stay in Edit. Each PC draws a 24 m road. Changes save automatically.");
+            ImGui::TextUnformatted(solo ? "SOLO / RED" : crewpoints::Player()==0?"HOST / RED":"GUEST / BLUE");
+            ImGui::TextWrapped("%s",solo ?
+                "Flower Hill > New. Start with no points or stakes. This edits one 24 m road locally. Changes save automatically." :
+                "Flower Hill > Host New. No points or stakes. Stay in Edit. Each PC draws a 24 m road. Changes save automatically.");
             if (run) {
                 auto& p=run->pair;
                 ImGui::Text("Stage: %s",Label(p.me.phase));
                 if (p.me.due) ImGui::Text("Next: %s in %.1f s",Label(p.Next()),double(p.me.due-std::min(p.me.due,UTC()))/1000.);
-                ImGui::TextUnformatted(!p.heard?"Waiting for partner":p.me.due?"Countdown":
+                ImGui::TextUnformatted(run->solo ? (p.me.due ? "Solo rehearsal" : "Waiting for Game stakes data") :
+                    !p.heard?"Waiting for partner":p.me.due?"Countdown":
                     p.me.phase==Empty && p.other.mine!=p.me.mine?"Terrain samples differ":
                     !p.me.check && p.me.phase<Preview?"Waiting for Game stakes data":"Comparing copies");
                 if (ImGui::Button("Stop test")) Stop("Stopped locally");
             } else {
-                ImGui::Checkbox("Bake once on BOTH PCs (writes game stakes)",&bake);
-                if (ImGui::Button("Arm paired test")) Arm();
+                ImGui::Checkbox(solo ? "Bake once (plants real Red stakes)" : "Bake once on BOTH PCs (writes game stakes)",&bake);
+                if (ImGui::Button(solo ? "Solo Rehearsal" : "Arm paired test")) Arm(solo);
             }
             if (!status.empty()) ImGui::TextWrapped("%s",status.c_str());
         }

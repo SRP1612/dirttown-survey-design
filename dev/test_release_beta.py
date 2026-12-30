@@ -88,6 +88,13 @@ class BetaTests(unittest.TestCase):
             self.assertNotIn(part, text)
         self.assertIn("#beta-bugs", beta.welcome("B033.49"))
 
+    def test_road_test_instructions_cover_solo_and_paired_controls(self):
+        for discord in (True, False):
+            text = beta.welcome("B033.60", discord=discord)
+            for phrase in ("Flower Hill", "NEW", "HOST NEW", "Ctrl+Shift+F9", "Solo Rehearsal",
+                           "Arm paired test", "real stakes", "solo-*.jsonl", "pair-*.jsonl"):
+                self.assertIn(phrase, text)
+
     def test_failing_python_suite_stops_before_a_number_is_used(self):
         failed = beta.subprocess.CalledProcessError(1, "unittest")
         with patch.object(beta, "BETA", self.private), patch.object(beta.subprocess, "run", side_effect=failed), \
