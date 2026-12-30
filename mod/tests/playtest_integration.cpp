@@ -1154,6 +1154,7 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
             std::vector<uint64_t> peers;
             std::vector<std::string> inbox;
             TestLink* other=nullptr;
+            uint32_t RouteHandle(uint64_t id) const { return uint32_t(id); }
             bool Send(uint64_t id,const std::string& data) {
                 if (id!=other->self) return false;
                 other->inbox.push_back(data);
@@ -1169,6 +1170,37 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
         };
         TestLink server{1,1,1,{5}}, client{5,1,1,{1}};
         server.other=&client; client.other=&server;
+        {
+            // No designs or driver authority required. A host label is only
+            // valid on the host route and a different slot cannot claim it.
+            crew::Wire remote;
+            driver_seats::Report me{99,4}, other{99,0};
+            crewpoints::Reset();
+            crewpoints::siteNow=99;
+            crewpoints::link.host=1;
+            crewpoints::SetShareSeats(true);
+            auto sample=[](int) { return driver_seats::Identify(7,"grader"); };
+            for (uint64_t ms=10;ms<1500;ms+=16) {
+                crewpoints::wire.Tick(client,ms,&me);
+                remote.Tick(server,ms,&other,sample);
+            }
+            const auto grader=sample(0);
+            REQUIRE(crewpoints::DriverReports(4,1500).Driver(grader)==0);
+            crewpoints::link.host=8;
+            REQUIRE(crewpoints::DriverReports(4,1500).Driver(grader)==-1);
+            crewpoints::link.host=1;
+            crewpoints::drivers=crewpoints::DriverReports(4,1500);
+            std::string report;
+            const auto savedSession=api.Session;
+            api.Session=[](int* p){ *p=4; return 1; };
+            LogCoopStakes(report);
+            api.Session=savedSession;
+            REQUIRE(report.find("Driver readout: player=4")!=report.npos &&
+                    report.find("Reported seat: player=0 index=7")!=report.npos);
+            crewpoints::Reset();
+            REQUIRE(!crewpoints::shareSeats && crewpoints::drivers.Driver(grader)==-1);
+            server.inbox.clear(); client.inbox.clear();
+        }
         syncwire::Wire receiver;
         owners::Table permissions;
         permissions.on=true; permissions.mask[1]=1u<<4;

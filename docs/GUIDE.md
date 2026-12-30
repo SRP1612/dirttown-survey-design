@@ -2135,6 +2135,16 @@ For example, player 1 hosts without S&D, players 2 and 4 have it and player 3 do
 
 As host, your points stay with your save. As a guest, yours save on your own PC for that host and map and reopen when you rejoin them. They never enter the host’s save. When S&D detects a disconnect, their roads and pads disappear and tracking on those targets stops. If two players claim the same number, neither design appears until the number is unique. After reconnecting, wait for the road to return, check its owner and select it again before restarting tracking. Saved roads, recovery and copying Game stakes into S&D points still need solo play. If Steam relays a player through the host instead of linking you directly, you cannot share points with them.
 
+### Driver labels
+
+**Private beta, off by default.** On both PCs open **Ctrl+M**, then **Ctrl+Shift+F9**. Tick **Share driver labels this session**. Leave **Arm paired test** and **Bake once** alone. You can close the panel and drive. Reopen it to stop sharing. Check the box again after a reconnect.
+
+Zoom in on the site map or minimap. **P2  dozer** means player 2 reported driving that dozer. **P0** is the host. Your own marker stays red. Groups show a count until you zoom in. Missing labels can mean a player opted out, a report expired, or the PCs disagree about the machine. Never assume a machine is empty from the map.
+
+The panel shows your player number, machine index and game ID. **SIM** identifies the PC the loader reports as simulating the machine. **?** means unavailable, including in Standalone. An empty vehicle can still be simulated by the host. Labels grant no control or ownership.
+
+Opted-in players exchange player numbers, a site identifier, a machine index and a fingerprint of the machine ID over the Shared Points link. Labels expire after 1.5 seconds without a fresh answer. This setting is independent of automatic project sharing. Use a disposable site with no private designs.
+
 ### Solo rehearsal
 
 **Private beta only.** Back up first. Choose **Flower Hill > New** in solo play. Wait for a named save you can discard. Leave the site untouched. Start with no S&D points or game stakes. Stay on foot, stow Grade Sticks and turn Road curves on.

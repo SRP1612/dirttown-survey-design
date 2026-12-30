@@ -22,7 +22,7 @@ Start with **map**. Each row groups cases for one recording by screen or setup. 
 | `cab` | Player | Machine list, camera and attachments | `machine.choose machine.camera machine.inspect machine.calibrate machine.sweep machine.response machine.coupler machine.limiter machine.bucket` |
 | `profiles` | Player | Vehicle profiles, loader trials and the temporary road | `machine.discovery machine.register machine.loader machine.loader_height machine.loader_follow machine.temporary` |
 | `tracking` | Player | Tracking, Hold Grade and recovery | `road.tracking machine.tracking machine.track_target machine.pad_tracking machine.holdshare machine.coverage machine.interrupt machine.switchback` |
-| `paired` | Two PCs | Sharing and paired checkpoints on fresh sites | `points.paired points.coop tracking.coop bake.guest evidence.coop` |
+| `paired` | Two PCs | Sharing and paired checkpoints on fresh sites | `points.drivers points.paired points.coop tracking.coop bake.guest evidence.coop` |
 | `coop` | Two PCs | Permissions, road edits, baking and snapshots | `owners.permissions road.coop bake.toolbox bank.coop bank.rebake design.auto design.sync design.sync.quantities` |
 | `loader` | Loader | Complete menu and live survey | `complete.spawner data.coordinates data.terrain` |
 | `offline` | Offline | CAD files and native fixtures | `share.preflight data.return pad.legacy` |

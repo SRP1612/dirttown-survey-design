@@ -3,6 +3,7 @@
 #pragma once
 #include "independent_fork.h"
 #include "independent_share.h"
+#include "driver_seats.h"
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -15,6 +16,7 @@ namespace crew {
 // A shared element keeps one identity for the whole session: its owner's number and its own ID. Local edits and other
 // players' edits never renumber it, so a road being tracked stays the same road.
 inline constexpr int kPlayers = 8, kSlotSpan = 100000;
+static_assert(kPlayers == driver_seats::slots);
 inline constexpr uint32_t kIdSpan = stake::kCrewIds;
 inline constexpr size_t kMaxBytes = 512*1024, kMaxPoints = 20000;
 inline int Owner(int area) { return area >= kSlotSpan ? area/kSlotSpan-1 : -1; }          // -1 = mine
@@ -130,7 +132,7 @@ class Wire {
         const unsigned delay = waitingMs < 150 ? 4 : waitingMs < 300 ? 2 : 1;
         return (std::min)(queue,delay);
     }
-    enum Kind : uint8_t { State = 1, Data };
+    enum Kind : uint8_t { State = 1, Data, SeatQuery, SeatReply };
     template<class T> static void put(std::string& b, T v) { b.append(reinterpret_cast<const char*>(&v),sizeof v); }
     template<class T> static bool take(std::string_view& b, T& v) {
         if (b.size() < sizeof v) return false;
@@ -154,6 +156,10 @@ public:
         bool live = false;          // has echoed this connection's challenge
         Bytes design;               // the last complete one, null = shares nothing
         uint64_t Connection() const { return localEpoch; }
+        // Age starts when this PC asked. Delayed replies cannot renew a stale seat.
+        const driver_seats::Report* Seat(uint64_t now) const {
+            return live && seat.site && now < expires ? &seat : nullptr;
+        }
     private:
         friend class Wire;
         uint32_t route = 0;
@@ -164,6 +170,8 @@ public:
         bool complete = false, knowsVersion = false;
         uint32_t sent = 0, ack = 0;
         uint64_t progress = 0;
+        driver_seats::Report seat;
+        uint64_t query = 0, asked = 0, reply = 0, expires = 0;
         void Restart() {
             const auto account = id;
             const auto handle = route;
@@ -184,8 +192,13 @@ public:
         sum = content ? hash(*content) : 0;
         for (auto& p : peers) { p.sent = p.ack = 0; p.knowsVersion = false; p.nextState = 0; }
     }
-    template<class Link> void Tick(Link& link, uint64_t now) {
+    void ClearSeats() {
+        for (auto& p : peers) { p.seat={}; p.query=p.reply=p.asked=p.expires=0; }
+    }
+    template<class Link> void Tick(Link& link, uint64_t now, const driver_seats::Report* local=nullptr,
+                                   driver_seats::Machine (*sample)(int)=nullptr) {
         if (!link.self) return;
+        if (!local) ClearSeats();
         auto present = [&](uint64_t id) { return std::find(link.peers.begin(),link.peers.end(),id) != link.peers.end(); };
         for (auto id : link.peers) {
             if (!id || id == link.self || std::any_of(peers.begin(),peers.end(),[&](const Peer& p) { return p.id == id; }))
@@ -212,12 +225,31 @@ public:
         uint64_t from = 0;
         std::string message;
         for (int n = 0; n < 64 && link.Receive(from,message); ++n)
-            for (auto& p : peers) if (p.id == from && present(from)) Read(p,message,now);
+            for (auto& p : peers) if (p.id == from && present(from)) Read(p,message,now,local);
+        // Sample once per frame with requests, never on every idle frame.
+        auto machine=local ? local->machine : driver_seats::Machine{};
+        if (local && sample && std::any_of(peers.begin(),peers.end(),[](const Peer& p){ return p.live && p.reply; }))
+            machine=sample(local->player);
         for (auto& p : peers) {
             if (!present(p.id)) continue;
             if (now >= std::min(p.nextState,p.nextAck) && link.Send(p.id,StateFor(p))) {
                 p.nextState = now+(p.live ? pulse : hello);
                 p.nextAck = UINT64_MAX;
+            }
+            if (p.live && local) {
+                if (p.reply) {
+                    auto msg=Header(SeatReply,p.localEpoch);
+                    put(msg,p.epoch); put(msg,local->site); put(msg,p.reply);
+                    put(msg,uint8_t(local->player)); put(msg,machine.index); put(msg,machine.model);
+                    link.Send(p.id,msg);
+                    p.reply=0;
+                }
+                if (!p.asked || now-p.asked >= (p.query ? 1200 : 500)) {
+                    p.query=serial(); p.asked=now;
+                    auto msg=Header(SeatQuery,p.localEpoch);
+                    put(msg,p.epoch); put(msg,local->site); put(msg,p.query);
+                    link.Send(p.id,msg);
+                }
             }
             if (!p.live || !p.knowsVersion || !content) continue;
             if (p.sent > p.ack && now-p.progress >= stall) p.sent = p.ack;
@@ -248,12 +280,29 @@ private:
         put(b,p.epoch); put(b,p.version); put(b,p.complete ? p.size : uint32_t(p.partial.size()));
         return b;
     }
-    void Read(Peer& p, std::string_view b, uint64_t now) {
+    void Read(Peer& p, std::string_view b, uint64_t now, const driver_seats::Report* local) {
         if (!b.starts_with("SDP1")) return;
         b.remove_prefix(4);
         uint8_t kind;
         uint64_t theirs, mine, v;
         if (!take(b,kind) || !take(b,theirs) || !theirs) return;
+        if (kind == SeatQuery || kind == SeatReply) {
+            uint64_t site,token;
+            if (!local || !p.live || theirs!=p.epoch || !take(b,mine) || mine!=p.localEpoch ||
+                !take(b,site) || !site || site!=local->site || !take(b,token) || !token) return;
+            if (kind==SeatQuery) {
+                if (b.empty()) p.reply=token;
+                return;
+            }
+            uint8_t player;
+            driver_seats::Machine m;
+            if (token!=p.query || now-p.asked>=1500 || !take(b,player) || player>=kPlayers ||
+                !take(b,m.index) || !take(b,m.model) || !b.empty() || (!m.Valid() && m!=driver_seats::Machine{})) return;
+            p.query=0;
+            p.seat={site,player,m};
+            p.expires=p.asked+1500;
+            return; // seat traffic must never extend shared design liveness
+        }
         if (kind == State) {
             uint32_t size, have;
             uint64_t check, seen;

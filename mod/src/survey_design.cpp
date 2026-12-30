@@ -11377,7 +11377,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.survey.slopeReach = g_volParams.maxReach;
         in.design = &g_design; in.aligns = &g_align; in.selected = g_stake;
         in.have = have; in.px = p[0]; in.pz = p[2]; in.heading = h.heading; in.headingOk = h.headingOk;
-        if (have) in.liveVehicles = g_fleet.Read(site,ml,{p[0],p[2]},GetTickCount64());
+        if (have) in.liveVehicles = g_fleet.Read(site,ml,{p[0],p[2]},GetTickCount64(),crewpoints::drivers);
         in.e0 = g_e0; in.n0 = g_n0; in.roadHalf = g_roadHalf; in.site = (uint64_t)site;
         // Keep the usual first-open map position unless the wider reference is visible.
         in.left = (h.corner & 1) ? 20.f : 18 + 270 + 12 + (g_keysCard ? kKeysCardW : 520) + 20;
@@ -12995,6 +12995,15 @@ static void LogCoopStakes(std::string& log, const vol::Ground& readGround = {}) 
     if (!ml->Session(&player)) { SupportLog(log,"Session: solo"); return; }
     SupportLog(log,"Session: %s player=%d planting=%d", player == 0 ? "host" : player > 0 ? "guest" : "unknown",
                player, int(g_importBusy));
+    const auto seat=vehicle_markers::ReadSeat(g_site,ml,player);
+    SupportLog(log,"Driver readout: player=%d state=%s machine=%s index=%d simulator=%d sharing=%d",
+        player,seat.walking ? "foot" : seat.machine.Valid() ? "seated" : "unknown",
+        seat.machine.Valid() ? seat.name : "-",seat.machine.Valid() ? int(seat.machine.index) : -1,
+        seat.simulator,int(crewpoints::shareSeats));
+    for (const auto& m:crewpoints::drivers.seats) {
+        const int driver=crewpoints::drivers.Driver(m);
+        if (driver>=0) SupportLog(log,"Reported seat: player=%d index=%u",driver,m.index);
+    }
     SupportLog(log,"Game stake save check: last=%s save_solo=%d named=%d", g_lastNativeSlotCheck,
                int(g_saveSolo), int(!g_atSave.empty()));
     SupportLog(log,"S&D points sharing: %s own=%d players=%zu shown=%zu view=%d",
@@ -13491,7 +13500,7 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                          maxHeight < 720 * k ? 92.f : 124.f;
     minimap::Draw(dl, height, {h.have, h.x, h.z, h.headingOk, h.heading}, h.minimapZoom.Current(), readout::standard,
                   g_minimapLines ? &g_design : nullptr, g_align, g_map.mapHide, g_map.curves,
-                  h.have ? g_fleet.Read(site, ml, {h.x, h.z}, GetTickCount64()) : nullptr);
+                  h.have ? g_fleet.Read(site, ml, {h.x, h.z}, GetTickCount64(),crewpoints::drivers) : nullptr);
     if (mode == SlipMode::Lite) {
         DrawSlipReadings(dl, h, false);
         if (h.design) DrawSlipGrade(dl, h);

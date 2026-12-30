@@ -20,6 +20,7 @@ Keep one row per useful view or matched comparison, in capture priority order wi
 |---|---|---|---|---|---|---|
 | solo-rehearsal | Capture | Map | points.rehearsal | Private beta only | Show the solo button, unchecked bake option, countdown and verified Red pad. | [Solo rehearsal](../docs/GUIDE.md#solo-rehearsal) |
 | paired-test | Capture | Map | points.paired | Private beta only | Show both roles, baking off, countdown and the two confirmed pads. Keep raw logs private. | [Paired multiplayer test](../docs/GUIDE.md#paired-multiplayer-test) |
+| driver-labels | Capture | Map | points.drivers | Private beta only | Show opt-in, local seat and SIM, then the other machine before and after a seat swap. Capture the site map and minimap without names. | [Driver labels](../docs/GUIDE.md#driver-labels) |
 | nexus-junction | Done | Field | machine.track_target | Identify the tracked road at a junction | `tracking_junction.jpg` shows R02 with tracking on and Game Hold off. The handoff is separate. | [Nexus highlights](nexus/description.bbcode) |
 | radius-step | Done | Map | curve.radius | Show the actual change | `radius_step.jpg` shows the 78.74 ft request, 201.4 ft limit and both 3.28 ft steps in English. | [Bend radius](../docs/GUIDE.md#setting-a-bends-radius) |
 | nexus-minimap | Done | Field | display.slip | Follow a bend on foot | `walk_minimap.jpg` shows the player arrow, nearby machines and red cut ahead of blue fill. | [Next gallery](nexus/gallery-next.toml) |

@@ -3186,3 +3186,8 @@ TrackTargetOverlap = { source = "Surfaces overlap here. Select one to track.", t
 TrackTargetNone = { source = "None under blade", text = "铲刀下方无目标" }
 TrackTargetUnselected = { source = "None selected", text = "未选择" }
 TrackUnderBladeTip = { source = "{0} to follow the road or pad under the blade. The slip shows it as TARGET.", text = "{0} 跟踪铲刀下方的道路或场坪。测量单上的“目标”会显示它。" }
+
+UiShareDriverLabels = { source = "Share driver labels this session", text = "本局共享驾驶员编号" }
+UiShareDriverHelp = { source = "Both players must opt in. Shares your player number and machine ID for map labels. No road test needed.", text = "双方均需开启。共享你的玩家编号和设备标识，用于地图标注。无需启动道路测试。" }
+UiDriverOnFoot = { source = "On foot", text = "步行中" }
+UiDriverUnknown = { source = "Seat unknown", text = "座位未知" }

@@ -288,6 +288,52 @@ static void SlowGuest() {
     assert(host.Of(2)->design && *host.Of(2)->design=="guest" && slow.Of(1)->design && *slow.Of(1)->design==*big);
 }
 
+static void SeatExchange() {
+    Network net;
+    net.online=net.modded={1,2};
+    Player a{Link{net,1}},b{Link{net,2}};
+    a.link.Update(); b.link.Update();
+    driver_seats::Report host{99,0,driver_seats::Identify(4,"dozer_2")},guest{99,1,{}};
+    auto tick=[&](uint64_t t,bool h=true,bool g=true) {
+        a.wire.Tick(a.link,t,h ? &host : nullptr);
+        b.wire.Tick(b.link,t,g ? &guest : nullptr);
+    };
+    for (int t=100;t<2000;t+=20) tick(t,false,true);
+    assert(a.Of(2)->live && !a.Of(2)->Seat(2000) && !b.Of(1)->Seat(2000));
+    for (int t=2000;t<4000;t+=20) tick(t);
+    const auto* seen=b.Of(1)->Seat(4000);
+    assert(seen && seen->player==0 && seen->machine==host.machine && !b.Of(1)->design);
+    assert(a.Of(2)->Seat(4000) && !a.Of(2)->Seat(4000)->machine.Valid());
+    // On foot, swap, then suppress stale replies even though the wire stays live.
+    guest.machine=host.machine; host.machine={};
+    for (int t=4000;t<5000;t+=20) tick(t);
+    assert(!b.Of(1)->Seat(5000)->machine.Valid() && a.Of(2)->Seat(5000)->machine==guest.machine);
+    for (int t=5000;t<7000;t+=20) tick(t,true,false);
+    assert(!a.Of(2)->Seat(7000) && !b.Of(1)->Seat(7000) && a.Of(2)->live);
+    guest.site=88;
+    for (int t=7000;t<9000;t+=20) tick(t);
+    assert(!a.Of(2)->Seat(9000) && !b.Of(1)->Seat(9000));
+    guest.site=99;
+    for (int t=9000;t<11000;t+=20) tick(t);
+    assert(a.Of(2)->Seat(11000));
+    std::string delayed;
+    for (int t=11000;t<12000 && delayed.empty();t+=20) {
+        tick(t);
+        for (auto& [from,msg]:net.inbox[1]) if (msg.at(4)==4) delayed=msg;
+    }
+    assert(!delayed.empty());
+    a.wire.Tick(a.link,14000,&host);
+    assert(!a.Of(2)->Seat(14000));
+    net.routes[2]=82;
+    net.inbox[1].push_back({2,delayed});
+    tick(14020);
+    assert(!a.Of(2)->Seat(14020));
+    for (int t=14040;t<16000;t+=20) tick(t);
+    assert(a.Of(2)->Seat(16000));
+    a.wire.ClearSeats();
+    assert(!a.Of(2)->Seat(16000) && a.Of(2)->live);
+}
+
 static void Hostile() {
     Network net;
     net.online = {2,4};
@@ -360,6 +406,7 @@ int main() {
     Exchange(0);
     Exchange(7);
     SlowGuest();
+    SeatExchange();
     Hostile();
     puts("Shared S&D points checks passed");
 }

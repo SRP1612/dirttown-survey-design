@@ -8753,6 +8753,11 @@ static void TestFleetMarkers() {
     const Visible::Mark lone{0, 0, &fleet.others[0], 0}, group{0, 0, &fleet.others[1], 2}, modded{0, 0, &fleet.others[2], 0}, blank{0, 0, &fleet.others[4], 0};
     CHECK(Name(lone, nullptr).text == "dozer" && Name(group, nullptr).text == "loader +2");
     CHECK(Name(modded, nullptr).text == "volvo l350h" && Name(blank, nullptr).text == "machine");
+    fleet.others[0].driver=0;
+    fleet.others[1].driver=2;
+    fleet.others[2].driver=3;
+    CHECK(Name(lone,nullptr).text=="P0  dozer" && Name(modded,nullptr).text=="P3  volvo l350h");
+    CHECK(Name(group,nullptr).text=="loader +2"); // no single driver for a cluster
 
     // The wheel reaches both ends of the wider range and stops there.
     r.Move(r.Mid());

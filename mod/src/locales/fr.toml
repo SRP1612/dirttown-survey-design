@@ -3171,3 +3171,8 @@ TrackTargetOverlap = { source = "Surfaces overlap here. Select one to track.", t
 TrackTargetNone = { source = "None under blade", text = "Rien sous la lame" }
 TrackTargetUnselected = { source = "None selected", text = "Rien de sélectionné" }
 TrackUnderBladeTip = { source = "{0} to follow the road or pad under the blade. The slip shows it as TARGET.", text = "{0} pour suivre la route ou la plateforme sous la lame. La fiche l'indique comme CIBLE." }
+
+UiShareDriverLabels = { source = "Share driver labels this session", text = "Partager les numéros des conducteurs pour cette session" }
+UiShareDriverHelp = { source = "Both players must opt in. Shares your player number and machine ID for map labels. No road test needed.", text = "Les deux joueurs doivent accepter. Votre numéro et l’identifiant de votre engin servent à annoter la carte. Aucun essai de route requis." }
+UiDriverOnFoot = { source = "On foot", text = "À pied" }
+UiDriverUnknown = { source = "Seat unknown", text = "Siège inconnu" }

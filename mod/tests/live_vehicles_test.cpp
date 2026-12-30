@@ -90,6 +90,44 @@ void TestFleet() {
     assert(named("")->others[0].kind == Kind::Unknown);
     assert(named("large_loader_2_bucket")->others.empty());
     assert(named("delivered_volvo_l350h_2")->others[0].kind == Kind::Named);
+    // The stand-alone API has no Simulator function. A current seat can
+    // still be observed, and two nearby dozers have distinct identities.
+    api.version=5;
+    list[0]=uintptr_t(&me);
+    api.MachineName=[](uintptr_t m,char* out,int n) {
+        return snprintf(out,size_t(n),"%s",reinterpret_cast<FakeMachine*>(m)->x==1 ? "dozer" : "dozer_2");
+    };
+    assert(ReadSeat(s,&api,1).walking && !ReadSeat(s,&api,0).machine.Valid());
+    put(b.seat,0);
+    const auto seated=ReadSeat(s,&api,1);
+    assert(seated.machine==driver_seats::Identify(0,"dozer") && seated.simulator==-1 && !seated.walking);
+    put(b.seat+4,0);
+    assert(!ReadSeat(s,&api,1).machine.Valid());
+    put(b.seat+4,2); put(b.seat,2);
+    const auto second=driver_seats::Identify(3,"dozer_2");
+    driver_seats::Roster roster;
+    roster.Add({99,0,second});
+    auto show=[&] { return fleet.Read(s,&api,{0,0},at+=130,roster); };
+    frame=show();
+    assert(frame->others.size()==2 && frame->others[0].driver==-1 && frame->others[1].driver==0);
+    static int sim=2;
+    api.Simulator=[](uintptr_t,uintptr_t) { return sim; };
+    assert(show()->others[1].driver==-1); // handover conflict
+    sim=-2;
+    assert(show()->others[1].driver==-1);
+    sim=0;
+    frame=show();
+    assert(frame->others[1].driver==0 && frame->others[0].driver==-1);
+    roster={};
+    assert(fleet.Read(s,&api,{0,0},at+1,roster)->others[1].driver==-1); // vacated before next sample
+    roster.Add({99,2,driver_seats::Identify(3,"dozer")});
+    assert(roster.Driver(second)==-1);
+    roster={};
+    roster.Add({99,2,second}); roster.Add({99,3,second});
+    assert(roster.Driver(second)==-1);
+    roster={};
+    roster.Add({99,2,second}); roster.Add({99,2,seated.machine});
+    assert(roster.Driver(second)==-1 && roster.Driver(seated.machine)==-1);
     put(b.mach+8,uint64_t(4097));
     assert(!fleet.Read(s,&api,{0,0},231));
     dtg::g_b = nullptr;

@@ -344,11 +344,13 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
     receive(400, 4, four);
     REQUIRE(!crewpoints::peers.empty());
     crewpoints::guestSession.emplace();
+    crewpoints::SetShareSeats(true);
     g_map.gameBake.emplace(mapview::MapEvent::PlantMany);
     ++syncsteam::hints.guestJoin;
     crewpoints::nextHints = 2000;
     crewpoints::Poll(1000);
     REQUIRE(!g_map.gameBake && crewpoints::peers.empty() && crewpoints::RoleMatches());
+    REQUIRE(!crewpoints::shareSeats && crewpoints::drivers==driver_seats::Roster{});
     receive(400, 4, four);
     syncsteam::hints.host = 76561190000000002ull;
     REQUIRE(!PrepareProjectMutation() && !crewpoints::RoleMatches());
@@ -495,6 +497,11 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
             online=true;
             text=render();
             REQUIRE(shows("HOST / RED") && shows("Arm paired test") && !shows("Solo Rehearsal"));
+            REQUIRE(shows("Share driver labels this session") && !crewpoints::shareSeats);
+            render(panel->GetID("Share driver labels this session"));
+            REQUIRE(crewpoints::shareSeats && !paired::run && !paired::bake);
+            render(panel->GetID("Share driver labels this session"));
+            REQUIRE(!crewpoints::shareSeats && !paired::run && !paired::bake);
             online=false;
             paired::open=false;
             ImGui::DestroyContext(ctx);

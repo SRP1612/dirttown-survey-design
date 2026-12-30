@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-163 scenarios cover 94 map event names, 551 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+164 scenarios cover 94 map event names, 551 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -1036,6 +1036,14 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Expect** Each S&D player sees the other's road with the owner's player number and the same widths and banks. Pads match too. Each PC controls only its own seat. Shared targets are read-only. An edit to the tracked surface stops tracking. Edits elsewhere do not. Only a confirmed bake requests stakes. Compare Blue on both PCs and after host reload. A pending batch keeps Game stakes open. A lost owner clears the shared target and preview. A replacement cannot inherit either. A reconnect invalidates the preview. Occupied Blue must stay untouched. A lost source or host change stops remaining requests. Check partial stakes before retrying. Rejoining the same host reopens the guest's own points. Only the agreed bake changes Game stakes. Guests’ points never replace the host’s project or a guest’s solo work. Players without S&D notice nothing until the bake.
 - **UI and guide capture** Capture paired F8s with the shared roads visible, the slip tracking a shared road, the refusal to edit it and the finished bake. Show any partial stakes after a disconnect. Include the S&D points sharing line from both logs. Hide identities.
 - **Actions and defaults** `SwitchSource`, `ToggleFollowCurves`, `blades follow curves = on`
+
+### Identify drivers on the map without operating a machine
+
+[`points.drivers`](checklist/design.toml) · [Driver labels](../docs/GUIDE.md#driver-labels) · [crew_points_test](../mod/tests/crew_points_test.cpp), [live_vehicles_test](../mod/tests/live_vehicles_test.cpp), [crew_points_integration](../mod/tests/crew_points_integration.h), [mapview_test](../mod/tests/mapview_test.cpp)
+
+- **Try** On a disposable site with two parked dozers, open Ctrl+M then Ctrl+Shift+F9. Leave the road test and Bake alone. Enable driver labels on one PC, then both. Sit in different dozers, get out, swap drivers, then disable one checkbox. Try a quick rejoin and a replacement player. Compare Plugin or Complete with Standalone.
+- **Expect** Labels start off. Both PCs must opt in. The local marker stays red. Each peer sees P0 for the host or the guest number beside the correct machine. Group markers show only a count. Leaving the seat, a conflicting simulator, a lost link or an expired report clears the driver. Standalone has an unknown simulator. A fresh session starts off. The checkbox never arms the test, edits a project, moves a machine or requests stakes.
+- **UI and guide capture** Capture each local seat and SIM reading, the empty-seat interval and the new driver on both maps. Compare private F8 readouts. Check the panel in English, French and zh-CN. Exclude names and paths.
 
 ### Run a paired road edit and optional live bake
 

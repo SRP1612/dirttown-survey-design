@@ -6,6 +6,7 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 
 ## Shared S&D points beta (unreleased)
 
+- **Optional driver labels.** On both PCs open the map, press Ctrl+Shift+F9 and tick Share driver labels this session. Zoom in to see player numbers beside matching machines. No test run or bake is needed. These labels never control a machine.
 - **Before joining**, back up and use a disposable site without personal designs. This beta automatically shares S&D projects with connected beta players over Steam, even with Game stakes selected and Auto sync off.
 - **Slow connections.** Shared Points eases off large transfers to a player who falls behind. Other players keep receiving updates. A new Steam connection requires a fresh exchange even if the player number stays the same. Adapted with permission from [smallloopworks](https://github.com/RaresKeY/dirt-town-mods/tree/af492dea406ed40c526b6dff4f880315b0585434/mods/multiplayer-optimizations).
 - **Track together.** Use Ctrl+F6 to see who owns each road or pad. Track yours or a teammate’s with Hold Grade off. Only the owner edits it. Check the target again after edits or a disconnect. S&D removes shared designs when it detects a disconnect. A replacement in the same slot cannot inherit the selection or preview.

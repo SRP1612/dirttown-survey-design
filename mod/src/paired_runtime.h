@@ -380,6 +380,20 @@ static void Arm(bool solo) {
     if (!r.file.is_open() || !r.Capture("armed")) { run.reset(); status="Cannot open local test log"; return; }
     status.clear();
 }
+static void DriverPanel(uintptr_t site) {
+    const int player=crewpoints::Player();
+    if (player<0 || player>=crew::kPlayers) return;
+    ImGui::Separator();
+    bool enabled=crewpoints::shareSeats;
+    if (ImGui::Checkbox(l10n::Display("Share driver labels this session",true).get(),&enabled))
+        crewpoints::SetShareSeats(enabled);
+    ImGui::TextWrapped("%s",l10n::Display("Both players must opt in. Shares your player number and machine ID for map labels. No road test needed.").get());
+    const auto seat=vehicle_markers::ReadSeat(site,ml,player);
+    if (seat.machine.Valid()) {
+        const auto sim=seat.simulator>=0 && seat.simulator<crew::kPlayers ? "P"+std::to_string(seat.simulator) : "?";
+        ImGui::TextWrapped("P%d   #%u   %s   /   SIM %s",player,seat.machine.index,seat.name,sim.c_str());
+    } else ImGui::Text("P%d   %s",player,l10n::Display(seat.walking ? "On foot" : "Seat unknown").get());
+}
 static void Frame(bool gui,bool escape,uintptr_t site) {
     if (!gui || !site || site!=g_site || !g_mapOpen || escape) {
         Stop("Closed"); open=bake=false; return;
@@ -411,6 +425,7 @@ static void Frame(bool gui,bool escape,uintptr_t site) {
                 if (ImGui::Button(solo ? "Solo Rehearsal" : "Arm paired test")) Arm(solo);
             }
             if (!status.empty()) ImGui::TextWrapped("%s",status.c_str());
+            if (!solo) DriverPanel(site);
         }
         ImGui::End();
     }

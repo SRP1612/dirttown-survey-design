@@ -4,6 +4,13 @@
 namespace crewpoints {
 static syncsteam::Link link = syncsteam::Link::Mesh();
 static crew::Wire wire;
+static bool shareSeats = false;
+static driver_seats::Roster drivers;
+static void SetShareSeats(bool enabled) {
+    shareSeats=enabled;
+    drivers={};
+    wire.ClearSeats();
+}
 static uint64_t nextHints = 0, published = 0, siteNow = 0, hostNow = 0;
 static std::optional<syncsteam::GuestSession> guestSession;
 static std::string triedLoad;                              // the file last opened for sharing: a broken one is reported once
@@ -65,6 +72,7 @@ static void Retire(int player) {
     }
 }
 static void Disconnect() {
+    drivers={};
     wire.Disconnect();
     known.clear();
     if (peers.empty()) return;
@@ -73,6 +81,7 @@ static void Disconnect() {
     Rebuild();
 }
 static void Reset() {
+    SetShareSeats(false);
     link.Reset();
     wire.Reset();
     nextHints = published = siteNow = hostNow = 0;
@@ -155,6 +164,20 @@ static void Receive(int player) {
         else Say("%s shares S&D points. Choose S&D points as the source to see and track them.",name.c_str());
     }
 }
+static driver_seats::Roster DriverReports(int player, uint64_t now) {
+    driver_seats::Roster result;
+    for (const auto& peer : wire.peers) {
+        const auto* r=peer.Seat(now);
+        if (!r || r->site!=siteNow || r->player==player || (r->player==0)!=(peer.id==link.host)) continue;
+        // When the peer also shares geometry its player number must agree.
+        if (std::any_of(known.begin(),known.end(),[&](const Peer& p) {
+            return p.live && p.bytes && (p.id==peer.id ? p.data.player!=r->player || p.data.site!=siteNow
+                                                       : p.data.player==r->player);
+        })) continue;
+        result.Add(*r);
+    }
+    return result;
+}
 static void Poll(uint64_t now) {
     const int player = Player();
     const auto site = SiteDigest();
@@ -185,8 +208,13 @@ static void Poll(uint64_t now) {
     Publish(player);
     // A missing transport cannot vouch for the last session's targets.
     if (link.Update(player,now)) {
-        wire.Tick(link,now);
+        const driver_seats::Report local{site,player};
+        wire.Tick(link,now,shareSeats ? &local : nullptr,[](int who) {
+            const auto seat=vehicle_markers::ReadSeat(g_site,ml,who);
+            return seat.simulator==-1 || seat.simulator==who ? seat.machine : driver_seats::Machine{};
+        });
         Receive(player);
+        drivers=shareSeats ? DriverReports(player,now) : driver_seats::Roster{};
     } else Disconnect();
 }
 }

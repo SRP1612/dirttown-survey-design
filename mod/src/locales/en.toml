@@ -3191,3 +3191,8 @@ TrackTargetOverlap = "Surfaces overlap here. Select one to track."
 TrackTargetNone = "None under blade"
 TrackTargetUnselected = "None selected"
 TrackUnderBladeTip = "{0} to follow the road or pad under the blade. The slip shows it as TARGET."
+
+UiShareDriverLabels = "Share driver labels this session"
+UiShareDriverHelp = "Both players must opt in. Shares your player number and machine ID for map labels. No road test needed."
+UiDriverOnFoot = "On foot"
+UiDriverUnknown = "Seat unknown"

@@ -3155,6 +3155,10 @@ inline constexpr Message TrackTargetOverlap{{"Surfaces overlap here. Select one 
 inline constexpr Message TrackTargetNone{{"None under blade", "\351\223\262\345\210\200\344\270\213\346\226\271\346\227\240\347\233\256\346\240\207", "Rien sous la lame"}};
 inline constexpr Message TrackTargetUnselected{{"None selected", "\346\234\252\351\200\211\346\213\251", "Rien de s\303\251lectionn\303\251"}};
 inline constexpr Message TrackUnderBladeTip{{"{0} to follow the road or pad under the blade. The slip shows it as TARGET.", "{0} \350\267\237\350\270\252\351\223\262\345\210\200\344\270\213\346\226\271\347\232\204\351\201\223\350\267\257\346\210\226\345\234\272\345\235\252\343\200\202\346\265\213\351\207\217\345\215\225\344\270\212\347\232\204\342\200\234\347\233\256\346\240\207\342\200\235\344\274\232\346\230\276\347\244\272\345\256\203\343\200\202", "{0} pour suivre la route ou la plateforme sous la lame. La fiche l'indique comme CIBLE."}};
+inline constexpr Message UiShareDriverLabels{{"Share driver labels this session", "\346\234\254\345\261\200\345\205\261\344\272\253\351\251\276\351\251\266\345\221\230\347\274\226\345\217\267", "Partager les num\303\251ros des conducteurs pour cette session"}};
+inline constexpr Message UiShareDriverHelp{{"Both players must opt in. Shares your player number and machine ID for map labels. No road test needed.", "\345\217\214\346\226\271\345\235\207\351\234\200\345\274\200\345\220\257\343\200\202\345\205\261\344\272\253\344\275\240\347\232\204\347\216\251\345\256\266\347\274\226\345\217\267\345\222\214\350\256\276\345\244\207\346\240\207\350\257\206\357\274\214\347\224\250\344\272\216\345\234\260\345\233\276\346\240\207\346\263\250\343\200\202\346\227\240\351\234\200\345\220\257\345\212\250\351\201\223\350\267\257\346\265\213\350\257\225\343\200\202", "Les deux joueurs doivent accepter. Votre num\303\251ro et l\342\200\231identifiant de votre engin servent \303\240 annoter la carte. Aucun essai de route requis."}};
+inline constexpr Message UiDriverOnFoot{{"On foot", "\346\255\245\350\241\214\344\270\255", "\303\200 pied"}};
+inline constexpr Message UiDriverUnknown{{"Seat unknown", "\345\272\247\344\275\215\346\234\252\347\237\245", "Si\303\250ge inconnu"}};
 inline constexpr Message captions[] = {
     UiHelpAuto,
     UiHelpFixedLength,
@@ -3276,6 +3280,7 @@ inline constexpr Message captions[] = {
     UiPropsBigger,
     UiActionsBlue,
     UiNoticeBoomTestNoLongerMatchesThis,
+    UiShareDriverHelp,
     UiRejectBothSticksMustBelongToThis,
     UiExtraBoundaryCircle,
     UiMapBreakLinkHere,
@@ -3868,6 +3873,7 @@ inline constexpr Message captions[] = {
     UiOtherOffsetM,
     UiActionsOlive,
     UiPropsOnABendInEntryPc,
+    UiDriverOnFoot,
     UiTrackOnGrade,
     UiMapOnlyTheHostCanPlantChoose,
     UiNoticeGuestBakeOpenPads,
@@ -4147,6 +4153,7 @@ inline constexpr Message captions[] = {
     UiTrackScanningForPasses,
     UiBindingsSearch,
     UiOtherSearchByIdNameRoadOr,
+    UiDriverUnknown,
     UiMapSeeThru,
     UiWheelSelectHub,
     UiRejectSelectAGameStakesRoad,
@@ -4200,6 +4207,7 @@ inline constexpr Message captions[] = {
     UiSaySettingRefusedNameOrValueToo,
     UiMapSeveralPointsHereClickToChoose,
     UiMapShadingEstimatesGameCoverageCheckThe,
+    UiShareDriverLabels,
     UiImportShareFolder,
     UiBindingsVolumeLink,
     UiBindingsDepthLink,
