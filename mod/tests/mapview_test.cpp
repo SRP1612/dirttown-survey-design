@@ -4488,6 +4488,20 @@ static void TestContinueAndRowActions() {
     CHECK(PressIn(r,GImGui->OpenPopupStack.back().Window,"Bake roadway to game pad"));
     CHECK(GImGui->OpenPopupStack.Size==0);
     CHECK(r.Count(E::PreviewGameBake)==1 && r.log.back().elementId==branchId && r.in.selected==0);
+
+    // Guest right-clicks R01 in Elements while the matching game colour is locked.
+    r.in.isMultiplayer=true; r.in.syncPlayer=2; r.in.locked=1;
+    r.Frame(2); r.st.edit=true; r.Clear();
+    CHECK(r.Button("###elements"));
+    const auto* guestList=Popup();
+    CHECK(guestList && !guestList->DC.ChildWindows.empty());
+    if (!guestList || guestList->DC.ChildWindows.empty()) return;
+    const auto* guestRows=guestList->DC.ChildWindows.front();
+    r.Click(1,{guestRows->WorkRect.Min.x+30,guestRows->WorkRect.Min.y+guestRows->ContentSize.y*.25f});
+    CHECK(GImGui->OpenPopupStack.Size==2);
+    if (GImGui->OpenPopupStack.Size!=2) return;
+    CHECK(PressIn(r,GImGui->OpenPopupStack.back().Window,"Bake roadway to game pad"));
+    CHECK(r.Count(E::PreviewGameBake)==1 && r.log.back().elementId==project.features[0].elementId);
 }
 
 static void TestIndependentSnaps() {

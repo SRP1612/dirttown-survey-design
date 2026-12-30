@@ -9319,7 +9319,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     PanelNote(advice.text.c_str(),ImGui::GetContentRegionAvail().x,kInk,advice.font,true);
                 }
                 if (!copy.road) PanelNote("Shading estimates game coverage. Check the grade grid after planting before using Hold Grade.",ImGui::GetContentRegionAvail().x);
-                if (copy.guestBake) PanelNote("Get host approval for all listed colours. Keep the map open until baking finishes.",ImGui::GetContentRegionAvail().x);
+                if (copy.guestBake || copy.projectPlayer > 0) PanelNote("Get host approval for all listed colours. Keep the map open until baking finishes.",ImGui::GetContentRegionAvail().x);
                 PanelNote("Confirm bake plants these stakes in the empty colour. Your design stays unchanged. Then select that colour for Hold Grade.",ImGui::GetContentRegionAvail().x);
                 if (!st.edit && !copy.guestBake) PanelNote("You are in View. Switch to Edit, then confirm the bake.",ImGui::GetContentRegionAvail().x);
                 else if (in.independent) PanelNote("Confirm to switch to Game stakes and plant.",ImGui::GetContentRegionAvail().x);

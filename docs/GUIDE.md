@@ -12,7 +12,7 @@
 
 | Section | Go straight to |
 |---|---|
-| [Installation](#installation) | [Choose an edition](#what-you-need) · [Install](#install-steps) · [Update](#updating-or-switching-editions) |
+| [Installation](#installation) | [Choose an edition](#what-you-need) · [Game builds](#match-your-game-build) · [Install](#install-steps) · [Update](#updating-or-switching-editions) |
 | [Quick start](#quick-start) | [First road](#your-first-road-on-the-map) · [Plant stakes](#how-do-i-turn-the-lines-into-wooden-stakes) · [First pad](#your-first-level-pad) |
 | [Keys](#keys) | [Common keys](#common-keys) · [Change keys](#change-keys) · [All shortcuts](#default-shortcuts) |
 | [Menus](#menus) | [Site map](#site-map) · [Radial menu](#on-foot-radial-menu) · [Survey slip](#survey-slip) |
@@ -40,6 +40,27 @@ For Dirt Town **0.2.0** on the default Steam branch (27535554, build `8bc760ee0d
 - **Standalone** — For S&D alone or with Steam Workshop mods.
 - **Complete** — Adds Dirt Town Mod Loader 4.1.7 for mods that need it. Also supports Workshop.
 - **[Plugin only](#regular-plugin)** — Keep your existing compatible loader. Skip the DLL steps below.
+
+### Match your game build
+
+Every version here is for Dirt Town 0.2.0, so match the **Steam build**. In Steam, right-click **Dirt Town > Properties > Updates** and read **Build ID**. Back up your save and S&D data before switching versions or branches.
+
+| S&D version | Steam branch | Steam build | Game ID | Mod Loader |
+|---|---|---|---|---|
+| **1.5.0.0 (latest)** | public | 27535554 | `8bc760ee0dcf` | 4.1.7 |
+| 1.4.0.0 – 1.4.0.1 | public | 27535554 | `8bc760ee0dcf` | 4.1.7 |
+| 1.1.0.0 – 1.3.0.0 | public | 27535554 | `8bc760ee0dcf` | 4.1.1 |
+| 1.0.0.0 – 1.0.0.1 | public | 27535554 | `8bc760ee0dcf` | 4.0.6 fork |
+| 0.6.0 – 0.9.3.3 | public | 27366926 | `25c710534b58` | 4.0.1 or later |
+| 0.5.0 and older | public | not recorded | `5c25db8fe242` | 3.0.0 |
+| 1.4.0.0 – 1.4.0.1 | staging5 | 27700264 | `d92831bb5c11` | 4.1.7 |
+| 1.4.0.0 – 1.4.0.1 | staging4 | 27634278 | `778e4f870e24` | 4.1.7 |
+| B033.6 (beta) | staging4 | 27634278 | `778e4f870e24` | 4.1.4 |
+| 0.9.3.3-staging3 | staging3 | 27489676 | `6b14b4017d86` | 4.0.6 |
+
+From 1.0.0.0, **Mod Loader** shows the version included in Complete. Standalone needs none. Plugin needs a compatible loader. The original Mod Loader 4.0.6 cannot load the 1.0.0.x plugin on Steam build 27535554.
+
+Staging versions are separate downloads. On staging5, stay on 1.4.0.1 because 1.5.0.0 is for public only. Staging4 no longer gets updates. Its last versions are Complete and Plugin 1.4.0.1 and Standalone 1.4.0.0.
 
 ### Install steps
 
@@ -2133,6 +2154,10 @@ For example, player 1 hosts without S&D, players 2 and 4 opt in and player 3 doe
 3. **Edit only your own.** Another player’s elements are locked. Ask the owner to change them.
 4. **Bake for players without S&D.** Use **Bake** on any S&D road or pad, yours or shared. A guest’s bake goes to the host as stake requests, in an empty, unlocked colour agreed with the host. Compare stake counts and slopes on every PC before grading. Stop on any mismatch.
 
+**Bake a private design for the crew (experimental).** Ask the host to back up the site and agree on empty, unlocked colours. In **S&D points**, open **Elements**, right-click your road or pad and choose **Bake roadway to game pad** or **Bake design pad to game pad**. For individual points, use **Bake > Copy selected points to game stakes**. Review every colour and count. Cancel leaves the stakes alone.
+
+Choose **Edit** and **Confirm bake** to switch to Game stakes. With project sharing off, only the resulting stakes are shared. Guests send requests through Dirt Town. Keep the map open until they finish. **Esc** stops remaining requests. A partial bake can leave stakes behind. If interrupted, check both PCs and reload before retrying. Compare the pad colour, heights and grade grid with the host before using Hold Grade.
+
 **If someone reconnects during a bake**, check the live stakes together before trying again. A new connection invalidates the old guest preview even if the player number stays the same. A bake that has already started can leave some stakes behind. Check the colour is still empty and permitted before making a new preview.
 
 As host, your points stay with your save. As a guest, yours save on your own PC for that host and map and reopen when you rejoin them. They never enter the host’s save. When S&D detects a disconnect, their roads and pads disappear and tracking on those targets stops. If two players claim the same number, neither design appears until the number is unique. After reconnecting, wait for the road to return, check its owner and select it again before restarting tracking. Saved roads, recovery and copying Game stakes into S&D points still need solo play. If Steam relays a player through the host instead of linking you directly, you cannot share points with them.
@@ -2250,6 +2275,7 @@ At game startup, Survey and Design creates `share\`, `import\`, `civil3d\`, `sit
 | `site_data\` | Original-ground snapshots, S&D projects and source choices, plus each save's bend radii, banks, loops, ramps, colour locks and multiplayer group owners ([per-save files](#per-save-files)) |
 | `map_window.txt` | Where the map window sits, its size, full screen and the folded legend |
 | `evidence\` | Test records (`playtest mode`) and the hitch log; only when that setting is on |
+| `diagnostics\` | Private status and bookmark files for an optional [test host helper](#debug-recorder) |
 | `<game folder>\mod_configs\survey_design.ini` | Settings and key bindings (written on the first run) |
 
 On first launch, S&D moves data from the old mod folder (0.6.0–0.8.0) or copies it from `Documents\Dirt Town Surveys` (through 0.5.0). Keep the output folder with your backups even if you remove the mod.
@@ -2471,6 +2497,7 @@ usually apply without a restart. Restart after changing the vehicle ZIP folder. 
 | `grade max percent` | `25` | 0.5–100 % | Legs up to this show amber (at your own risk); steeper show red. It is never set below `grade ok percent` |
 | `undo steps` | `50` | 1–500 | **Settings > Units & HUD > Max undo steps**. History clears on loading another save or site. |
 | `playtest mode` | `off` | off, benchmark, record, guided, debug | Benchmark logs timings. Record adds events and F8 snapshots. Guided also shows the test panel. [Debug](#debug-recorder) adds automatic recording and bookmarks. |
+| `external diagnostics` | `off` | on, off | Write local [session status](#debug-recorder). A multiplayer host in debug mode can also accept bookmark requests. |
 | `debug sample hz` | `5` | 1 to 10 | Samples per second around bookmarks and alerts. |
 | `debug limit mb` | `64` | 1 to 512 | Budget in MiB for extra debug data per session. Regular events, timings and F8 captures are separate. |
 | `async save io` | `off` | off / on | Background file writes and log polling. Let saves finish before quitting. Forcing the game closed can leave the previous file on disk. |
@@ -2482,7 +2509,7 @@ usually apply without a restart. Restart after changing the vehicle ZIP folder. 
 
 The vehicle overrides apply to whichever `design vehicle` preset is picked. A value of `0` keeps the preset's own size.
 
-**INI only.** Edit `stakeout from`, `design file`, custom vehicle dimensions and steering, `survey spacing`, origins, `vehicle zip folder`, `output folder`, `playtest mode`, `debug sample hz`, `debug limit mb` and `async save io` in `survey_design.ini`.
+**INI only.** Edit `stakeout from`, `design file`, custom vehicle dimensions and steering, `survey spacing`, origins, `vehicle zip folder`, `output folder`, `playtest mode`, `external diagnostics`, `debug sample hz`, `debug limit mb` and `async save io` in `survey_design.ini`.
 
 **Hitch log.** All active playtest modes log the first 600 frames over 100 ms in `<output folder>\evidence\`. Each record breaks down game and mod time by layer and hook. Later hitches are counted only.
 
@@ -2555,6 +2582,14 @@ When something looks wrong, **tap Alt+End and release both keys**. The bookmark 
 Finish typing or changing a key before you use the shortcut. Switching windows or holding Alt for two seconds cancels the pending F8 request. If S&D cannot confirm the dump, check **Esc > Open Dumps Folder**. Press **F8** yourself if the ZIP is missing. Automatic alerts for failed saves, tracking stops and sustained off-plane readings only mark the journal.
 
 Turn recording off when done. Keep dumps and journals private. Journals in `<output folder>\evidence\` can include save names, coordinates and inputs.
+
+**Optional helper for multiplayer test hosts.** Set `external diagnostics = on` in the same INI to let a trusted program on the host PC read `<output folder>\diagnostics\status.json`. While a site is loaded, S&D reports the session role and game and mod builds. Treat a missing status or a heartbeat at least 10 seconds old as unavailable. The host's save identifier can reveal the save name. Use a nickname in chat and keep this folder private.
+
+To accept bookmarks, also set `playtest mode = debug` and host a multiplayer session. Keep the game focused, finish typing and release modifier keys. Ask the affected guest to take their own F8 when the problem occurs.
+
+When `request_id` in the status file has a value, the helper can write that single-use ID as one line in `bookmark.request`. Check the matching ID in `bookmark.result.json`. A queued journal bookmark and a completed F8 dump are separate results. Check the ZIP before trying again, especially on Proton.
+
+This feature uses local files only. The helper handles chat and keeps the tester's note separately. See `docs/EXTERNAL_DIAGNOSTICS.md` in the source repository for the file format. Turn both settings off after testing. **Alt+End** works in debug mode without the helper.
 
 ### F8 debug dumps and bug reporting
 

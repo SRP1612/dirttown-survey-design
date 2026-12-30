@@ -1,9 +1,7 @@
-Shared Points and driver labels
+Steam public 27535554 only | Multiplayer baking and test host diagnostics
 
-Back up first. Use disposable projects and the same numbered beta. Your S&D points start private. Game stakes Auto sync is separate.
+Back up first. Use disposable projects and the same beta on both PCs. S&D points start private. Ctrl+M > S&D points > Ctrl+Shift+F9 opens Solo Rehearsal and sharing. Sharing sends your whole project and later edits to connected beta players, including late arrivals. Untick to withdraw the live copy. Rejoining resets consent. Driver labels are separate.
 
-Open Ctrl+M > S&D points, then Ctrl+Shift+F9. Share my project this session sends all your roads, pads and edits to connected beta players, including later arrivals. It stays on in Game stakes. Untick to withdraw your live copy. Earlier transfers and planted stakes cannot be recalled. Check again after rejoining.
+With host permission, try Elements > right-click R01 > Bake roadway to game pad. Review the empty colour, then confirm. After a disconnect check for partial stakes on both PCs. Compare both grids before grading. Leave Hold Grade off for multiplayer tracking.
 
-Try Solo Rehearsal first. See START-HERE for the paired test. Driver labels need a separate tick on both PCs and grant no control.
-
-Guests can preview R01 with Ctrl+Num6. Confirm only with host permission. Compare both grids. A lost connection can leave partial stakes. Check before retrying. Leave Hold Grade off for multiplayer tracking.
+Optional host helper: external diagnostics = on writes private status. Bookmarks also require playtest mode = debug. Keep the game focused and share dumps privately.

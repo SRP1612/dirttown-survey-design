@@ -64,6 +64,7 @@
 #include "loader_diagnostic.h"
 #include "loader_height.h"
 #include "dump_log.h"
+#include "external_diagnostics.h"
 #include "save_io.h"
 #include "test_guide.h"
 #include "label_place.h"
@@ -113,6 +114,8 @@ static controller::Input g_controllers;
 // Mirror only selected diagnostics. The full host log also contains paths,
 // save names and (with a loader) messages from unrelated plugins.
 static dump_log::Watch g_dump;
+static external_diagnostics::Mailbox g_diagnostics;
+static const char* g_diagnosticEdition = "unknown";
 static session::CaptureKey g_f8Key;
 static std::string g_startLog, g_f8Log;
 static ULONGLONG g_f8Time = 0;
@@ -506,6 +509,7 @@ static unsigned SiteLoads() {
         const bool replay = restarting && (file.empty() || file == g_logTextFile);
         if (restarting) {
             pos = 0;
+            g_diagnostics.Reset();
             g_dump = {};
             g_logSticks = false;
             file = g_logTextFile;
@@ -6786,6 +6790,7 @@ static bool EgToSurvey(const std::string& dir, const std::string& name, Grid* ou
 }
 
 static void ResetDesign() {
+    g_diagnostics.Reset();
     guest_edit::Reset();
     g_pendingBake = {};
     g_dividedParts.clear();
@@ -6869,6 +6874,8 @@ static void ResetDesign() {
     recorder::debug.ResetContext();
 }
 static void PlaytestSettings() {
+    const bool external = settings_spec::TrimLower(SettingStr("external diagnostics")) == "on";
+    g_diagnostics.Configure(external ? W(OutputRoot()+"\\diagnostics") : std::wstring{});
     std::string mode = datadir::Trim(SettingStr("playtest mode"));
     for (auto& c : mode) c = char(tolower((unsigned char)c));
     const bool debug = mode == "debug";
@@ -6881,6 +6888,7 @@ static void PlaytestSettings() {
     const auto root = active ? OutputRoot() : std::string{};
     const bool changed = (debug && debugRoot != root) || debug != trace.Enabled() || trace.budget != budget || (debug && trace.interval != 1000/hz);
     if (changed || guided != session::guided || record != session::record || active != evidence::Enabled()) {
+        g_diagnostics.Reset();
         trace.ResetContext();
         debugRoot = debug ? root : std::string{};
         trace.budget = budget;
@@ -7284,6 +7292,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             evidence::Event("map", evidence::Object{}.Add("open", mapOpen).Add("edit", g_map.edit));
         }
         if (lastSite != g_atSite || lastSave != g_atSave) {
+            g_diagnostics.Reset();
             recorder::debug.ResetContext();
             lastSite = g_atSite; lastSave = g_atSave;
             evidence::Event("save", evidence::Object{}.Add("site", lastSite).Add("save", lastSave));
@@ -10347,7 +10356,7 @@ static void ConfirmNativeBake(uint32_t element, int colour) {
         // Switching to Game stakes can reveal a different live layout.
         // Refit all multiplayer copies, including plain pads, before any write.
         mapview::MapEvent checked{mapview::MapEvent::PlantMany};
-        if (!g_fromSticks || !ImportReady() || colour < 0 || ProjectBakeDestination()!=colour ||
+        if (!g_projectLoaded || !g_fromSticks || !ImportReady() || colour < 0 || ProjectBakeDestination()!=colour ||
             !PrepareProjectBake(*copy,checked) || !SameBake(*copy,checked) ||
             !checked.replaced.empty() || checked.pts.empty() ||
             (checked.autoDivide && (checked.parts.empty() || checked.parts.front().colour!=colour))) {
@@ -12638,6 +12647,11 @@ static bool PostGameF8(HWND window) {
            PostMessageW(window, WM_KEYUP, VK_F8, key | 0xc0000000u);
 }
 
+static bool BookmarkModifiersHeld() {
+    for (int vk : {VK_MENU, VK_CONTROL, VK_SHIFT, VK_LWIN, VK_RWIN})
+        if (GetAsyncKeyState(vk) & 0x8000) return true;
+    return ImGui::GetCurrentContext() && ImGui::GetIO().KeyMods;
+}
 static void BookmarkF8(uint64_t now, bool mark) {
     auto& dump = recorder::debug.dump;
     if (dump.sent) {
@@ -12664,12 +12678,53 @@ static void BookmarkF8(uint64_t now, bool mark) {
     }
     if (!dump.window) dump = {window, now + 2000};
     // The bookmark can be rebound. Do not turn it into Alt+F8, Ctrl+F8, etc.
-    for (int vk : {VK_MENU, VK_CONTROL, VK_SHIFT, VK_LWIN, VK_RWIN})
-        if (GetAsyncKeyState(vk) & 0x8000) return;
-    if (ImGui::GetCurrentContext() && ImGui::GetIO().KeyMods) return;
+    if (BookmarkModifiersHeld()) return;
     dump = {};
     if (PostGameF8(window)) dump.sent = now;
     else RecorderNotice("F8 request failed. Press F8 manually.");
+}
+
+static void ExternalDiagnostics(uint64_t now) {
+    auto& box=g_diagnostics;
+    if (box.dir.empty() || now<box.nextPoll) return;
+    int player=-1;
+    const bool known=ml->version>=5 && ml->Session;
+    const bool online=known && ml->Session(&player);
+    const bool host=online && player==0;
+    const char* role=!known ? "unknown" : !online ? "solo" : host ? "host" : player>0 ? "guest" : "joining";
+    auto& trace=recorder::debug;
+    evidence::Object status;
+    status.Add("role",role).Add("debug_recording",trace.Enabled())
+          .Add("save",host && !g_atSave.empty() ? g_atSave.c_str() : nullptr)
+          .Add("game_version",ml->version>=3 ? ml->game_version : nullptr)
+          .Add("game_build",ml->version>=3 ? ml->game_id : nullptr)
+          .Add("mod_version",kModVersion).Add("revision",SURVEY_COMMIT).Add("edition",g_diagnosticEdition);
+    if (host && coop::ready && coop::sessionPlayer==0 && coop::link.host && coop::link.host==coop::link.self)
+        status.Add("sync_peers",coop::link.peers.size());
+    else status.Raw("sync_peers","null");
+    const auto identity=evidence::Object{}.Add("role",role).Add("site",g_atSite).Add("save",g_atSave)
+        .Add("debug",trace.Enabled()).Json();
+    if (!box.Poll(now,identity,host && trace.Enabled(),std::move(status))) return;
+    auto& request=box.active;
+    request.queued=trace.Mark(now,"debug_bookmark","external",request.id);
+    auto& dump=trace.dump;
+    if (dump.window || dump.sent || g_f8Key.held || now<g_f8Key.next ||
+        (!g_dump.pending.empty() && now-g_dump.marked<60000)) {
+        box.Finish("busy");
+        return;
+    }
+    // Use the player's focus and input checks. Never wait for a later
+    // foreground window or send input to the desktop on the bridge's behalf.
+    if (BookmarkModifiersHeld() || !RadialWindow() || g_typing || ImGuiWantsText() || CapturingBinding()) {
+        box.Finish("input_blocked");
+        return;
+    }
+    BookmarkF8(now,true);
+    if (dump.sent) request.sequence=g_dump.sequence+1;
+    else {
+        dump={};
+        box.Finish("not_sent");
+    }
 }
 
 // Observe after UI dispatch, including frames that skipped the HUD. Never
@@ -12820,6 +12875,7 @@ static void OnFrame(uintptr_t site) {
     OnFrameBody(site, &t1);
     commands::Begin(); // Discard unavailable commands even on an early return.
     if (recorder::debug.Enabled()) DebugFrame();
+    if (!g_diagnostics.dir.empty()) ExternalDiagnostics(GetTickCount64());
     // Arm on the click frame, before the next game input pump. Keep routing
     // through key-up so repeats and the release cannot trigger game actions.
     if (CapturingBinding()) {
@@ -13101,7 +13157,9 @@ static void FinishDump() {
             excerpt+="Calibration report too large. Use the local vehicle_profiles JSON.\n";
         }
     }
-    dump_log::Submit(W(g_dump.completed),std::move(excerpt),std::move(machine));
+    auto receipt=g_diagnostics.Completed(g_dump,GetTickCount64());
+    if (receipt) SupportLog(excerpt,"External bookmark: %s",g_diagnostics.active.id.c_str());
+    dump_log::Submit(W(g_dump.completed),std::move(excerpt),std::move(machine),std::move(receipt));
     g_dump.completed.clear();
 }
 #if defined(SURVEY_BETA_BUILD) || defined(SD_PANEL_FIXTURE)
@@ -13757,6 +13815,7 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID reserved) {
 #else
     const char* edition = "Plugin";
 #endif
+    g_diagnosticEdition=edition;
     g_startLog.clear();
     SupportLog(g_startLog,"S&D F8 excerpt | %s | revision %s | host %s",edition,SURVEY_COMMIT,
                ml->loader_version ? ml->loader_version : "unknown");
