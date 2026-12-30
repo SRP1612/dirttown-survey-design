@@ -171,7 +171,7 @@ file  = "docs/images/road_branch_menu.jpg"
 shows = ["branch","menu","split"]
 build = "25c710534b58"
 size  = "880x406"
-used  = "Guide same-colour branch"
+used  = "Historical branch menu before segment actions were added. See branch-menu."
 
 [[image]]
 file  = "docs/images/sd_join_pad.jpg"
