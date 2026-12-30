@@ -27,6 +27,17 @@ inline double Away(const Point& a, const Point& b, const Point& eye) {
     const double t = l2 > 0 ? std::clamp(((eye.x - a.x) * dx + (eye.z - a.z) * dz) / l2, 0.0, 1.0) : 0;
     return std::hypot(a.x + dx * t - eye.x, a.z + dz * t - eye.z);
 }
+// Grass stands over a surface laid on the dirt and hides it at a low angle. Move a point up its own sight line until it
+// clears the grass tops: the same pixel, compared with the scene's depth in front of the blades. The reach is short, so
+// a hill or machine farther ahead of the point still hides it.
+inline constexpr double kGrassTop = 0.6, kGrassReach = 6;   // metres above the ground, metres towards the eye
+inline Point OverGrass(const Point& p, const Point& eye, double ground) {
+    const double tall = ground + kGrassTop - p.y, up = eye.y - p.y;
+    const double away = std::hypot(eye.x - p.x, up, eye.z - p.z);
+    if (!(tall > 0) || !(away > 0) || away > kDrapeReach) return p;       // also unknown ground
+    const double most = std::min(0.5, kGrassReach / away);
+    return Mix(p, eye, up * most > tall ? tall / up : most);
+}
 // ground samples closer together near the eye
 inline double Step(double away) { return away < 30 ? 1 : away < 90 ? 2 : away < 180 ? 4 : kPiece; }
 
