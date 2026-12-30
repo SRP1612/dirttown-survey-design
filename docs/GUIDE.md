@@ -10,7 +10,7 @@
 
 | Section | Go straight to |
 |---|---|
-| [Installation](#installation) | [Choose an edition](#what-you-need) · [Install](#install-steps) · [Update](#updating-or-switching-editions) |
+| [Installation](#installation) | [Choose an edition](#what-you-need) · [Game builds](#match-your-game-build) · [Install](#install-steps) · [Update](#updating-or-switching-editions) |
 | [Quick start](#quick-start) | [First road](#your-first-road-on-the-map) · [Plant stakes](#how-do-i-turn-the-lines-into-wooden-stakes) · [First pad](#your-first-level-pad) |
 | [Keys](#keys) | [Common keys](#common-keys) · [Change keys](#change-keys) · [All shortcuts](#default-shortcuts) |
 | [Menus](#menus) | [Site map](#site-map) · [Radial menu](#on-foot-radial-menu) · [Survey slip](#survey-slip) |
@@ -38,6 +38,27 @@ For Dirt Town **0.2.0** on the default Steam branch (27535554, build `8bc760ee0d
 - **Standalone** — For S&D alone or with Steam Workshop mods.
 - **Complete** — Adds Dirt Town Mod Loader 4.1.7 for mods that need it. Also supports Workshop.
 - **[Plugin only](#regular-plugin)** — Keep your existing compatible loader. Skip the DLL steps below.
+
+### Match your game build
+
+Every version here is for Dirt Town 0.2.0, so match the **Steam build**. In Steam, right-click **Dirt Town > Properties > Updates** and read **Build ID**. Back up your save and S&D data before switching versions or branches.
+
+| S&D version | Steam branch | Steam build | Game ID | Mod Loader |
+|---|---|---|---|---|
+| **1.5.0.0 (latest)** | public | 27535554 | `8bc760ee0dcf` | 4.1.7 |
+| 1.4.0.0 – 1.4.0.1 | public | 27535554 | `8bc760ee0dcf` | 4.1.7 |
+| 1.1.0.0 – 1.3.0.0 | public | 27535554 | `8bc760ee0dcf` | 4.1.1 |
+| 1.0.0.0 – 1.0.0.1 | public | 27535554 | `8bc760ee0dcf` | 4.0.6 fork |
+| 0.6.0 – 0.9.3.3 | public | 27366926 | `25c710534b58` | 4.0.1 or later |
+| 0.5.0 and older | public | not recorded | `5c25db8fe242` | 3.0.0 |
+| 1.4.0.0 – 1.4.0.1 | staging5 | 27700264 | `d92831bb5c11` | 4.1.7 |
+| 1.4.0.0 – 1.4.0.1 | staging4 | 27634278 | `778e4f870e24` | 4.1.7 |
+| B033.6 (beta) | staging4 | 27634278 | `778e4f870e24` | 4.1.4 |
+| 0.9.3.3-staging3 | staging3 | 27489676 | `6b14b4017d86` | 4.0.6 |
+
+From 1.0.0.0, **Mod Loader** shows the version included in Complete. Standalone needs none. Plugin needs a compatible loader. The original Mod Loader 4.0.6 cannot load the 1.0.0.x plugin on Steam build 27535554.
+
+Staging versions are separate downloads. On staging5, stay on 1.4.0.1 because 1.5.0.0 is for public only. Staging4 no longer gets updates. Its last versions are Complete and Plugin 1.4.0.1 and Standalone 1.4.0.0.
 
 ### Install steps
 
