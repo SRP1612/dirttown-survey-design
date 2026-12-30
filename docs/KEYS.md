@@ -32,7 +32,7 @@ Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes r
 2. Walk a few metres, repeat **Place** and click your road. Aim back at the first point and tap **R** on the gold ring to select it.
 3. Hold **R**, hover over **Height** and scroll one notch. Release to close. **Ctrl+Z** undoes the edit. [All radial controls](GUIDE.md#on-foot-radial-menu)
 
-**Change one leg.** Hold **R** over a road point. Scroll in the centre for **Road tools**, then hover over **Leg width** and check which point the leg leads to. Scroll up to widen or down to narrow. **Left lane** and **Right lane** move one edge. **Road width** replaces all leg and lane widths. [Watch the change](GUIDE.md#adjust-one-leg-on-foot)
+**Change one leg.** Hold **R** over a road point. Scroll in the centre for **Road tools**, then hover over **Leg width** and check which point the leg leads to. Scroll up to widen or down to narrow. **Left lane** and **Right lane** move one edge. **Road width** replaces all leg and lane widths. [Adjust one leg on foot](GUIDE.md#adjust-one-leg-on-foot)
 
 ## Older bindings
 
@@ -87,7 +87,7 @@ In **S&D points**, use the same keys to step through points within one element. 
 | Numpad 9 | `next stake` | Next stake of the selected colour |
 | Numpad 7 | `previous stake` | Previous stake of the selected colour |
 | Numpad 1 | `next colour` | First stake of the next colour |
-| Numpad 3 | `nearest stake` | Stake nearest to you |
+| Numpad 3 | `nearest stake` | Select the nearest stake or point. Press again to cycle through points stacked at the same corner. |
 | R | `radial key` | Tap to select or hold for the on-foot menu with any mouse preset |
 | Mouse3 | `select target alternate` | Deselect on the default preset. On the 3-button preset tap to select or hold for the radial |
 | Ctrl+Mouse3 | `clear target alternate` | 3-button preset: deselect |
@@ -126,7 +126,7 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 | Ctrl+Numpad 6 | `bake bank to pad` | Open the map and preview the selected road as a game pad in both point sources. Nothing is planted until you choose **Confirm bake**. See [how baking works](GUIDE.md#baking-a-banked-road-to-pad-sticks-ctrlnum6). |
 | Ctrl+Numpad 7 | `loop road` | Close a road with at least three points. On an S&D loop, press once to reopen. On a Game stakes loop, press once to tidy or twice within 4 seconds to reopen. |
 | Ctrl+Numpad 1 | `loop stick later` | Swap the selected point or stick with the next one on its loop. |
-| Ctrl+T | `follow curves` | Toggle experimental tracking or bucket limiting on an S&D road or pad, or a Game stakes road or pad in multiplayer. Check the slip and [cab controls](#in-the-cab). |
+| Ctrl+T | `follow curves` | Toggle experimental tracking or bucket limiting on an S&D road or pad, or a Game stakes road or pad in multiplayer. Check **TARGET** on the slip before pressing the key. The blade can move immediately. See [cab controls](#in-the-cab). |
 | Alt+T | `toggle limiter` | Switch the [bucket limiter](GUIDE.md#excavator-buckets) between Off and your last braking mode. Tracking stays armed. |
 | Alt+F5 | `cycle limiter` | Cycle the bucket limiter through Off, Soft and Hard. |
 | **Alt+I** | `machine inspector` | Inspect a solo machine. Use **Observe** and **F8** to sample a pose, then **Alt+I** to review. |
@@ -242,8 +242,7 @@ Assign these under **Map > Settings > Controls & bindings**. Use panel commands 
 | none | `map next view` | Map next view |
 | none | `map follow me` | Centre on me |
 | none | `map fit` | Fit design to map |
-| none | `map view` | Map view |
-| none | `map edit` | Map edit |
+| none | `map edit` | Toggle View / Edit |
 | none | `map profile` | Map profile |
 | none | `map check design` | Map check design |
 | none | `map survey` | Map survey |
@@ -312,6 +311,7 @@ If your setup already uses one of these shortcuts, it still works. Clearing its 
 | none | `menu more` | Map / Menu more |
 | none | `map undo` | Map / Map undo |
 | none | `map redo` | Map / Map redo |
+| none | `map view` | Map / Map view |
 | none | `map game stakes` | Map / Switch to configured source |
 | none | `map design points` | Map / Switch to S&D points |
 | none | `map cut fill` | Map / Map cut fill |

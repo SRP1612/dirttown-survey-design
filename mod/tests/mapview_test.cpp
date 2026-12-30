@@ -905,7 +905,8 @@ static void TestShadeAndCfContours() {
     CHECK(r.st.bandStep == 1);
     CHECK(!r.st.cfContours);
     CHECK(!r.st.design.w && !r.st.designNext.w); // hidden layers do not sample
-    r.st.tint = true;
+    CHECK(!r.Hover("Cut/fill##cftb"));
+    CHECK(r.Button("Cut / fill") && r.st.tint);
     r.Frame(10);                                         // let ground and design grids finish
     const double classicCell = r.st.design.cell;
     CHECK(classicCell > 0);
@@ -1394,6 +1395,22 @@ static bool PressIn(Rig& r, ImGuiWindow* w, const char* label) {
 static ImGuiWindow* Named(const char* part) {
     for (ImGuiWindow* w : GImGui->Windows) if (w->WasActive && strstr(w->Name, part)) return w;
     return nullptr;
+}
+// The last frame drew this text on a button in w: its glyphs, in order, are among the window's vertices.
+static bool DrewCaps(ImGuiWindow* w, const char* text) {
+    if (!w) return false;
+    ImDrawList want(ImGui::GetDrawListSharedData());
+    want._ResetForNewFrame();
+    want.PushClipRect(ImVec2(0, 0), ImVec2(4000, 4000));
+    want.AddText(paper::fBold ? paper::fBold : ImGui::GetIO().FontDefault ? ImGui::GetIO().FontDefault : ImGui::GetIO().Fonts->Fonts[0],
+                 std::floor(paper::kCaps * paper::S() + 0.5f), ImVec2(10, 10), IM_COL32_WHITE, text);
+    const auto &a = want.VtxBuffer, &b = w->DrawList->VtxBuffer;
+    for (int at = 0; a.Size && at + a.Size <= b.Size; at++) {
+        int i = 0;
+        while (i < a.Size && a[i].uv.x == b[at + i].uv.x && a[i].uv.y == b[at + i].uv.y) i++;
+        if (i == a.Size) return true;
+    }
+    return false;
 }
 static ImGuiWindow* Popup() { return GImGui->OpenPopupStack.Size ? GImGui->OpenPopupStack[0].Window : nullptr; }
 static bool Same(const std::vector<mapview::StickRef>& v, std::initializer_list<mapview::StickRef> w) {
@@ -3172,6 +3189,14 @@ static void TestSelectionPanel() {
     CHECK(mapview::RadiusChange(200, 0, 1, false).empty() && mapview::RadiusChange(3, 0, -1, true).empty());
     readout::standard = true;
     CHECK(mapview::RadiusChange(12, 0, 1, true) == "+3.28 ft");
+    // The panel draws those amounts in English too, where a caption normally gives way to the button's own name
+    r.in.bend = [](size_t, size_t, mapview::MapInput::Bend* b) {
+        b->bend = true; b->R = 20; b->requestedR = 20; b->capR = 54.53; b->radiusSet = true; return true;
+    };
+    r.Frame(2);
+    CHECK(l10n::language == 0 && DrewCaps(Named("selpanel"), "AUTO RADIUS"));
+    CHECK(DrewCaps(Named("selpanel"), "-16.4 ft") && DrewCaps(Named("selpanel"), "+16.4 ft"));
+    CHECK(!DrewCaps(Named("selpanel"), "SMALLER") && !DrewCaps(Named("selpanel"), "BIGGER"));
     readout::standard = false;
     // #54: a saved request past the legs' limit shows the drawn radius, and Bigger stops there
     r.in.bend = [](size_t, size_t, mapview::MapInput::Bend* b) {
@@ -6508,7 +6533,7 @@ static void TestLocalizedMapControls() {
         readout::standard = true;
         CHECK(mapview::RulerReadout({0,0,0}, {0,-3.048,0}).text.find("10.00 ft") != std::string::npos);
         ImGui::NewFrame();
-        CHECK(mapview::ProjectWarning("Draft - first autosave in 2:03").text == t(SourceCountdown, {"2:03"}));
+        CHECK(mapview::ProjectWarning("Unlinked draft - may not reopen").text == t(SourceUnlinked));
         CHECK(mapview::ProjectWarning("Other status").text == "Other status");
         CHECK(mapview::SettingChoice("volume units", "auto", true).text == t(MapAuto, {"yd3"}));
         CHECK(mapview::SettingChoice("volume units", "auto").text == t(MapAutomatic));
@@ -6656,10 +6681,15 @@ static void TestCommandMenus() {
     {
         Rig r;
         const bool lines = r.st.lines;
+        press(r,"map cut fill"); CHECK(r.st.tint && !open());
+        press(r,"layer cut fill"); CHECK(!r.st.tint && !open());
         press(r,"layer lines"); press(r,"layer lines"); press(r,"layer lines");
         CHECK(r.st.lines != lines && !open());
         // A menu the player opened stays theirs. Its own shortcut or Cancel closes it.
         press(r,"menu layers"); CHECK(open() == 1);
+        press(r,"map cut fill"); CHECK(!r.st.tint && open() == 1);
+        CHECK(PressIn(r, Popup(), "Cut / fill") && r.st.tint);
+        CHECK(PressIn(r, Popup(), "Cut / fill") && !r.st.tint);
         press(r,"layer lines"); CHECK(r.st.lines == lines && open() == 1);
         CHECK(!zooms(r) && open() == 1);
         press(r,"menu layers"); r.Frame(); CHECK(!open());
@@ -6750,7 +6780,25 @@ static void TestActionBindings() {
     r.Move(r.Px(0,0)); press("map drag point"); r.Move(r.Px(5,3)); press("map drag point");
     CHECK(r.Count(MapEvent::Move)==1);
     r.Clear();
-    press("map view"); CHECK(!r.st.edit);
+    press("map edit"); CHECK(!r.st.edit); // one action goes both ways
+    press("map edit"); CHECK(r.st.edit);
+    r.st.moveAll = true; r.st.clearArm = 0;
+    press("map edit"); CHECK(!r.st.edit && !r.st.moveAll && r.st.clearArm == -1);
+    press("map view"); CHECK(!r.st.edit); // hidden, but an older binding still only goes to View
+    press("map edit"); press("map view"); CHECK(!r.st.edit);
+    r.st.pen.kind = 1; press("map edit"); CHECK(!r.st.edit && !r.st.pen.kind); // drawing counts as editing
+    r.st.pen.kind = 1; r.st.pen.draft.push_back({5,12,5});
+    press("map edit"); CHECK(r.st.pen.kind == 1 && r.st.pen.draft.size() == 1); // never drops a draft
+    r.st.pen = {};
+    const bool independent = r.in.independent, fromSticks = r.in.fromSticks;
+    r.in.independent = false; r.in.fromSticks = true; r.in.isMultiplayer = true; r.in.syncPlayer = 2; r.in.followingHost = true;
+    press("map edit"); CHECK(!r.st.edit); // a shared view cannot enter Edit
+    r.in.isMultiplayer = r.in.followingHost = false; r.in.syncPlayer = 0;
+    press("map edit"); CHECK(r.st.edit); press("map edit"); CHECK(!r.st.edit);
+    r.in.independent = independent; r.in.fromSticks = fromSticks;
+    CHECK(!mapview::Offered(*mapview::BindingSpec("map view")));
+    CHECK(mapview::Offered(*mapview::BindingSpec("map edit")));
+    CHECK(!strcmp(mapview::BindingSpec("map edit")->defaultKey,"none"));
     press("map delete"); press("map edit");
     CHECK(!r.Count(MapEvent::DeleteMany));
     r.in.typing = true;
@@ -6920,7 +6968,7 @@ static void TestDuplicateShortcuts() {
     r.st.keyEditor.input = keybind::Editor::Ready;
     r.st.keyEditor.Select(keybind::Parse("Alt+J"));
     r.Frame(2,&list);
-    CHECK(list.find("Already used by Map edit.") != list.npos);
+    CHECK(list.find("Already used by Toggle View / Edit.") != list.npos);
     CHECK(r.HoverIn(Named("##bindingEditor"),"Save##binding") && GImGui->HoveredIdIsDisabled);
     r.st.keyEditor.Select(keybind::Parse("Alt+K"));
     r.Frame(2,&list);

@@ -316,8 +316,6 @@ SourceSolo = { source = "Wait for your player number.", text = "请等待分配�
 SourceFinish = { source = "Finish or cancel any drawing before switching.", text = "切换前请先完成或取消当前绘制。" }
 SourceRemember = { source = "This save remembers your choice.", text = "此存档会记住您的选择。" }
 SourceUnlinked = { source = "Unlinked draft - may not reopen", text = "未关联存档的草稿，可能无法重新打开" }
-SourceAwaiting = { source = "Draft - awaiting game autosave", text = "草稿，等待游戏自动存档" }
-SourceCountdown = { source = "Draft - first autosave in {0}", text = "草稿，{0} 后首次自动存档" }
 MapUnits = { source = "Units & HUD", text = "单位与 HUD" }
 MapReadout = { source = "Readout units", text = "读数单位" }
 MapReadoutTip = { source = "Metric (m, cm, m2, km/h) or standard (ft, in, ft2, mph) across all saves. Files stay metric.", text = "所有存档均使用公制（m、cm、m2、km/h）或英制（ft、in、ft2、mph）显示。文件始终使用公制。" }
@@ -355,8 +353,7 @@ SlipProject = { source = "PROJECT", text = "项目" }
 SlipSaved = { source = "Saved project", text = "已保存的项目" }
 SlipNewProject = { source = "New project", text = "新项目" }
 SlipUnlinked = { source = "Unlinked draft", text = "未关联的草稿" }
-SlipAwaiting = { source = "Awaiting autosave", text = "等待自动存档" }
-SlipCountdown = { source = "Autosave in {0}", text = "{0} 后自动存档" }
+SlipDraft = { source = "Draft", text = "草稿" }
 SlipSetHeight = { source = "SET HEIGHT ({0})", text = "设定标高（{0}）" }
 SlipTypeHint = { source = "Numpad: type the height, Num+ makes it negative, Num- deletes, Enter sets it, Ctrl+D or Num* cancels.", text = "小键盘：输入标高，Num+ 切换为负值，Num- 删除，Enter 确认，Ctrl+D 或 Num* 取消。" }
 SlipCross = { source = "CROSS", text = "路面横坡" }
@@ -854,7 +851,7 @@ FileLinkFailed = { source = "Could not link S&D points to this save. Draft kept.
 FileExists = { source = "Project exists. Edit cancelled. Back up the folder and reopen the site.", text = "项目已存在，已取消编辑。请备份文件夹后重新打开场地。" }
 FileUnreadable = { source = "Project changed or unreadable. Edit cancelled. Check file and reopen site.", text = "项目已更改或无法读取，已取消编辑。请检查文件后重新打开场地。" }
 FileUnlinked = { source = "S&D points are separate from this save and may not reopen.", text = "S&D 设计点未关联到此存档，可能无法重新打开。" }
-FileAutosave = { source = "S&D keeps a draft until Dirt Town autosaves.", text = "在 Dirt Town 自动存档前，S&D 会保留草稿。" }
+FileAutosave = { source = "S&D keeps a draft until the game saves.", text = "在游戏存档前，S&D 会保留草稿。" }
 FileRestored = { source = "Restored S&D points for this save.", text = "已恢复此存档的 S&D 设计点。" }
 FileSaving = { source = "Using S&D points. Changes save automatically.", text = "正在使用 S&D 设计点。修改会自动保存。" }
 FileNoSource = { source = "Could not remember the design source for this save.", text = "无法为此存档保存设计来源。" }
@@ -1713,6 +1710,7 @@ LegendPoints = { source = "Total  {0} point{1}", text = "共 {0} 个点{1}" }
 LegendStakes = { source = "Total  {0} stake{1}", text = "共 {0} 个标桩{1}" }
 UiBakeParts = { source = "{0}   /   {1} game stakes in road order", text = "{0}   /   按道路顺序放置 {1} 个游戏标桩" }
 UiBakeEnds = { source = "Circled stakes extend the pad by {0} to clear existing stakes. Check the extra grading area before confirming.", text = "为避开现有标桩，圈出的标桩将场坪延长了 {0}。确认前请检查新增的整平区域。" }
+UiBakeInset = { source = "Circled stakes moved {0} into this section to clear the adjoining stakes. Check the gap between the two grading grids.", text = "为避开相邻路段的标桩，圈出的标桩已向本路段内移动 {0}。请检查两个整平网格之间的空隙。" }
 UiBakeReplaces = { source = "Replaces this road's earlier bake in {0} ({1} stakes). One Undo in Game stakes brings it back.", text = "将替换此道路先前烘焙到 {0} 的 {1} 个标桩。在游戏标桩中撤销一次即可恢复。" }
 UiBakeLonger = { source = "Longer overlap", text = "加长重叠段" }
 UiBakeShorter = { source = "Shorter overlap", text = "缩短重叠段" }

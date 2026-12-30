@@ -4863,7 +4863,7 @@ static void SetBakeCoverage(mapview::MapEvent& copy, const std::vector<bake::Pt>
     }
 }
 static bool SameBake(const mapview::MapEvent& a, const mapview::MapEvent& b) {
-    return a.endExtension==b.endExtension && a.extendedRows==b.extendedRows &&
+    return a.endExtension==b.endExtension && a.insetEnds==b.insetEnds && a.extendedRows==b.extendedRows &&
         std::equal(a.replaced.begin(),a.replaced.end(),b.replaced.begin(),b.replaced.end(),[](const auto& p,const auto& q) {
             return p.colour==q.colour && !memcmp(&p.stake,&q.stake,sizeof p.stake);
         }) &&
@@ -6963,7 +6963,7 @@ static void ProjectKey(uintptr_t site, bool confirmingBake = false) {
     else if (!g_independent) Say(g_fromSticks ? "Using Game stakes." : "Using the configured design file.");
     else if (restoring) Say(guest ? "Restored S&D points." : "Restored S&D points for this save.");
     else if (guest) Say("Using S&D points. Yours save on this PC for this host.");
-    else if (g_projectPath.empty()) Say("S&D keeps a draft until Dirt Town autosaves.");
+    else if (g_projectPath.empty()) Say("S&D keeps a draft until the game saves.");
     else Say("Using S&D points. Changes save automatically.");
 }
 
@@ -7570,10 +7570,8 @@ static l10n::Line SlipKeyHint(const std::string& map, const std::string& keys) {
 // Preserve the original measurements and show unknown messages verbatim.
 static l10n::Line SlipProjectText(std::string_view status) {
     using namespace l10n;
-    for (auto msg : {SlipSaved, SlipNewProject, SlipUnlinked, SlipAwaiting})
+    for (auto msg : {SlipSaved, SlipNewProject, SlipUnlinked, SlipDraft})
         if (status == msg.text[0]) return Format(msg, paper::fMonoBold);
-    constexpr std::string_view prefix = "Autosave in ";
-    if (status.starts_with(prefix)) return Format(SlipCountdown, paper::fMonoBold, {status.substr(prefix.size())});
     return {std::string(status), paper::fMonoBold};
 }
 
@@ -9198,9 +9196,12 @@ static bool GamePadPoints(const stake::Feature& pad, mapview::MapEvent& copy, do
     std::vector<bake::Pt> points;
     bake::Tin tin;
     if (source) {
-        if (!stake_convert::RoadPadPoints(pad,*source,source->designWidth,minGap,points,tin,why,&copy.warning,&g_map.bakeFault,bank,&existing)) return false;
-        const auto fit=stake_convert::FitRoadEnds(pad,*source,source->designWidth,minGap,existing,points,tin,copy.longerEnds);
+        if (!stake_convert::RoadPadPoints(pad,*source,source->designWidth,minGap,points,tin,why,
+                                          &copy.warning,&g_map.bakeFault,bank,&existing,copy.roadSection)) return false;
+        const auto fit=stake_convert::FitRoadEnds(pad,*source,source->designWidth,minGap,existing,points,tin,
+                                                  copy.longerEnds,copy.roadSection,&copy.warning);
         copy.endExtension=fit.distance;
+        copy.insetEnds=fit.inset;
         copy.canAdjustEnds=fit.more;
         const auto rows=bake::Rows(points);
         for (size_t i=0;i<points.size();++i)
@@ -10091,7 +10092,7 @@ static bool PrepareRoadPad(const stake::Feature& feature, size_t fi, const mapvi
         const bool pairs=g_map.bakeSpacingPairs;
         auto retry=copy;
         retry.pts.clear(); retry.coverage.clear(); retry.extraCoverage.clear(); retry.extendedRows.clear();
-        retry.parts.clear(); retry.warning.clear(); retry.endExtension=0; retry.canAdjustEnds=false;
+        retry.parts.clear(); retry.warning.clear(); retry.endExtension=0; retry.insetEnds=false; retry.canAdjustEnds=false;
         std::string unused;
         if (DivideRoad(surface,settings.width,retry,-1,&unused,nullptr,true,replace)) { g_map.ClearBakeFault(); copy=std::move(retry); return true; }
         g_map.bakeFault=fault; g_map.bakeSpacingPairs=pairs;
@@ -11038,14 +11039,6 @@ static const validate::Report* ValidationReport() {
     g_validation = validate::Check(vi); g_validationSig = h; g_validationOk = true;
     return &g_validation;
 }
-static const char* DraftStatus(uintptr_t site, char (&text)[64], bool map) {
-    if (!g_atSave.empty()) return map ? "Unlinked draft - may not reopen" : "Unlinked draft";
-    const int seconds = DtFirstAutosaveSeconds(site);
-    if (!seconds) return map ? "Draft - awaiting game autosave" : "Awaiting autosave";
-    snprintf(text, sizeof text, map ? "Draft - first autosave in %d:%02d" : "Autosave in %d:%02d",
-             seconds / 60, seconds % 60);
-    return text;
-}
 
 static void PassButtons() {
     auto& plan = g_pass.plan;
@@ -11166,9 +11159,8 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.canSwitchSource = localpoints::CurrentRole() != localpoints::Role::None;
         in.canBakeProject = SoloSession();
         in.fromSticks = g_fromSticks;
-        char draft[64];
-        if (g_independent && g_projectPath.empty())
-            in.projectWarning = DraftStatus(site, draft, true);
+        if (g_independent && g_projectPath.empty() && !g_atSave.empty())
+            in.projectWarning = l10n::SourceUnlinked.text[0];
         in.originalVolumes = &g_vol.Result(); in.currentVolumes = &g_volCurrent.Result();
         in.volumeDensity = g_volCurrent.Design().Used().density;
         in.volumesReady = g_volOn && g_vol.Done() && g_volCurrent.Done();
@@ -11472,6 +11464,11 @@ static size_t ActiveUndoDepth() { return g_independent ? g_editor.undo.size() : 
 static const char* ProjectStatus() {
     if (!g_projectPath.empty()) return g_projectVersion ? "Saved project" : "New project";
     return !g_projectDraft.empty() ? "Draft" : "Session only";
+}
+// Keep this label steady until the game confirms a save.
+static const char* SlipProjectStatus() {
+    if (!g_projectPath.empty()) return ProjectStatus();
+    return g_atSave.empty() ? "Draft" : "Unlinked draft";
 }
 static void AddVolumeSnapshot(evidence::Object& snapshot, const Hud& h) {
     if (h.vol != 2) return;
@@ -13314,7 +13311,7 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
             SlipNote(mapview::SyncLine(coop::Status(false)));
             if (g_volOn) SlipNote(mapview::QuantityStatusLine(coop::QuantityStatus()));
         }
-        if (g_independent) Row(dl, l10n::SlipProject, SlipProjectText(g_projectPath.empty() ? DraftStatus(site, v, false) : ProjectStatus()));
+        if (g_independent) Row(dl, l10n::SlipProject, SlipProjectText(SlipProjectStatus()));
         // A published surface alone does not mean the machine is following it.
         {
             const uint64_t nowMs = GetTickCount64();

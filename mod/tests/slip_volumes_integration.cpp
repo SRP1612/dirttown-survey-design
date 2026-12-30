@@ -475,7 +475,7 @@ int main() {
         const Message labels[] = {SlipLite, SlipFull, SlipSurvey, SlipEast, SlipNorth, SlipGround, SlipPosition, SlipHeading, SlipMove,
             SlipElement, SlipStakeout, SlipPoint, SlipStake, SlipNone, SlipBearing, SlipDesign, SlipPointEast, SlipPointNorth,
             SlipMapKeys, SlipUnbound, SlipNumLock, SlipMapDetails, SlipSource, SlipMultiplayer, SlipProject, SlipSaved,
-            SlipNewProject, SlipUnlinked, SlipAwaiting, SlipCountdown, SlipSetHeight, SlipTypeHint, SlipCross, SlipLevel,
+            SlipNewProject, SlipUnlinked, SlipDraft, SlipSetHeight, SlipTypeHint, SlipCross, SlipLevel,
             SlipUphill, SlipMore, SlipLess, SlipOn, SlipBend, SlipCurve, SlipNoCurve, SlipBank, SlipBankSet, SlipBankAuto,
             SlipBankDefault, SlipOutsideRise, SlipRadiusWarn, SlipGameMod,
             QtyEarthwork, QtyMeasureLabel, QtyWaitOriginal, QtyCutLeft, QtyFillLeft, QtySlipPair, QtyNoReadings,
@@ -489,7 +489,7 @@ int main() {
         REQUIRE(draw(hud) == detailHeight);
         REQUIRE(SlipKeyHint("F11", "").text == settings_spec::SlipFooter("F11", ""));
         REQUIRE(SlipMapDetails.text[0] == settings_spec::SlipMapDetailsText());
-        REQUIRE(SlipProjectText("Autosave in 1:09").text == "Autosave in 1:09");
+        REQUIRE(SlipProjectText("Draft").text == "Draft");
         REQUIRE(SlipBankText("level default").text == "level default");
         REQUIRE(SlipBankDetail("outside +18.0 cm at 6 m").text == "outside +18.0 cm at 6 m");
         const char* file = "C:/Windows/Fonts/msyh.ttc";
@@ -513,7 +513,7 @@ int main() {
             { paper::Font f(face, paper::kLabel * 0.95f); REQUIRE(ImGui::CalcTextSize(t(QtyMeasureLabel).c_str()).x <= 92); }
             REQUIRE(SlipKeyHint("F11 / Pad X", "").text == t(SlipMapKeys, {"F11 / Pad X", t(SlipUnbound)}));
             REQUIRE(SlipKeyHint("\xef\xbf\xbf", "").text == settings_spec::SlipFooter("\xef\xbf\xbf", ""));
-            REQUIRE(SlipProjectText("Autosave in 1:09").text == t(SlipCountdown, {"1:09"}));
+            REQUIRE(SlipProjectText("Draft").text == t(SlipDraft));
             REQUIRE(SlipProjectText("Saved project").text == t(SlipSaved));
             REQUIRE(SlipProjectText("future status").text == "future status");
             REQUIRE(SlipBankText("level default").text == t(SlipLevel) + " " + t(SlipBankDefault));

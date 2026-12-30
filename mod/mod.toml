@@ -830,7 +830,7 @@ help = "Map / Map view."
 [[setting]]
 name = "map edit"
 default = "none"
-help = "Map / Map edit."
+help = "Map / Toggle View / Edit."
 
 [[setting]]
 name = "map game stakes"

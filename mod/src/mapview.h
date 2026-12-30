@@ -612,6 +612,7 @@ struct MapEvent {
     int guestColour = -1;
     bool roadStagePreview = false;
     double endExtension = 0;
+    bool insetEnds = false;
     bool longerEnds = false, canAdjustEnds = false, recheckStakes = false;
     std::vector<size_t> extendedRows; // point indices in the proposed game pad
     bool rough = false; // road stage edit or the reviewed bake stage
@@ -3669,9 +3670,6 @@ inline bool SlipButton(const char* id, l10n::Message msg, float width, bool sele
 inline l10n::Line ProjectWarning(std::string_view original) {
     using namespace l10n;
     if (original == SourceUnlinked.text[0]) return Format(SourceUnlinked, ImGui::GetFont());
-    if (original == SourceAwaiting.text[0]) return Format(SourceAwaiting, ImGui::GetFont());
-    constexpr std::string_view prefix = "Draft - first autosave in ";
-    if (original.starts_with(prefix)) return Format(SourceCountdown, ImGui::GetFont(), {original.substr(prefix.size())});
     return {std::string(original), ImGui::GetFont()};
 }
 
@@ -3858,7 +3856,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "map undo", "none", "Map undo", false, KeyMousePreset::Any, false, ""},
     {"", "map redo", "none", "Map redo", false, KeyMousePreset::Any, false, ""},
     {"", "map view", "none", "Map view", false, KeyMousePreset::Any, false, ""},
-    {"", "map edit", "none", "Map edit", false, KeyMousePreset::Any, false, ""},
+    {"", "map edit", "none", "Toggle View / Edit", false, KeyMousePreset::Any, false, ""},
     {"", "map game stakes", "none", "Switch to configured source", false, KeyMousePreset::Any, false, ""},
     {"", "map design points", "none", "Switch to S&D points", false, KeyMousePreset::Any, false, ""},
     {"", "map profile", "none", "Map profile", false, KeyMousePreset::Any, false, ""},
@@ -4358,7 +4356,7 @@ inline constexpr std::string_view kOffered[] = {
     "map settings", "map key reference", "map primary", "map secondary", "map middle", "map add selection",
     "map ramp mark", "map drag point", "map box select", "vehicle turn left", "vehicle turn right",
     // Map modes and drawing
-    "map view", "map edit", "map place point", "map move all", "map snap cycle", "map finish",
+    "map edit", "map place point", "map move all", "map snap cycle", "map finish",
     "map undo point", "map cancel", "draw new road", "draw new pad", "measure points",
     // Panels and menus
     "map profile", "map check design", "map survey", "menu draw", "menu pads", "menu layers",
@@ -7804,7 +7802,11 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             }
             ToolSep(&used);
             ImGui::BeginDisabled(!pen.draft.empty());
-            if (commands::Hit("map view", LocalTool("View", l10n::MapView, !st.edit && !pen.kind, full, &used)) && (st.edit || pen.kind)) {
+            const bool editing = st.edit || pen.kind;
+            // "map edit" goes both ways. While editing it is this button, otherwise the Edit button below.
+            bool toView = commands::Hit("map view", LocalTool("View", l10n::MapView, !editing, full, &used));
+            if (editing) toView = commands::Hit("map edit", toView);
+            if (toView && editing) {
                 pen.returnToEdit = false; PenEnd(pen); st.edit = st.moveAll = st.placeStick = false; st.connectFrom = {};
                 st.drag = StickDrag(); st.all = AllDrag(); st.box = BoxDrag();
                 st.clearArm = -1; st.clearAllArm = false; st.delArm = 0;
@@ -8016,9 +8018,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
                 EndToolMenu();
             }
+            // Keep existing map shortcuts working with the only tint button in Layers.
+            if (hotkeys && commands::Take("map cut fill")) st.tint = !st.tint;
             ToolSep(&used);
-            if (commands::Hit("map cut fill", LocalBar("Cut/fill##cftb", l10n::QtyTint, st.tint, full, &used))) st.tint = !st.tint;
-            Tip(l10n::QtyTintTip);
             if (BeginToolMenu("Layers  v###mlay", "##m_layers", false, full, &used, menuW, false, BarCaption(l10n::QtyLayers))) {
                 const float full = menuW; float used = 0;
                 using namespace l10n;
@@ -9269,7 +9271,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     l10n::ShowLine(l10n::UiBakeReplaces,{old,std::to_string(copy.replaced.size())},true);
                 }
                 if (copy.endExtension>0) {
-                    l10n::ShowLine(l10n::UiBakeEnds,{PreviewDistance(copy.endExtension)},true);
+                    l10n::ShowLine(copy.insetEnds ? l10n::UiBakeInset : l10n::UiBakeEnds,{PreviewDistance(copy.endExtension)},true);
                     if (in.independent && copy.canAdjustEnds && commands::Hit("bake adjust ends",
                         CaptionButton(copy.longerEnds ? "Shorter overlap" : "Longer overlap",ImVec2(0,0),false))) {
                         MapEvent e{MapEvent::PreviewGameBake};
@@ -12024,7 +12026,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 ImGui::PopID(); ImGui::PopID();
                                 const std::string down = RadiusChange(radius, bi.capR, -1, in.independent);
                                 const std::string up = atCap ? "" : RadiusChange(radius, bi.capR, 1, in.independent);
-                                auto shown = [](const std::string& s) { return s.empty() ? l10n::Label{} : l10n::Label{s.c_str(), paper::fBold}; };
+                                auto shown = [](const std::string& s) { return s.empty() ? l10n::Label{} : l10n::Label{s.c_str(), paper::fBold, true}; };
                                 if (commands::Hit("properties smaller bend", Step("Smaller##rd", hw2, &first, down.empty(), shown(down)))) { e = MapEvent{MapEvent::Radius}; e.x = -1; e.refs = chosen; st.events.push_back(e); }
                                 if (commands::Hit("properties bigger bend", Step("Bigger##ru", hw2, &first, up.empty(), shown(up)))) { e = MapEvent{MapEvent::Radius}; e.x = 1; e.refs = chosen; st.events.push_back(e); }
                                 Tip(atCap ? "At the most this bend's legs allow. Move a neighbouring stick further away for a bigger curve."

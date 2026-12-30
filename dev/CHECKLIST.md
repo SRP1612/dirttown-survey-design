@@ -64,9 +64,9 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`bake.section`](checklist/editing.toml) · [Plant a project pad as game stakes](../docs/GUIDE.md#plant-a-project-pad-as-game-stakes) · [road_strip_test](../mod/tests/road_strip_test.cpp), [stake_convert_test](../mod/tests/stake_convert_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** On an open banked S&D road pick a bend, then Ctrl+click an earlier point with intervening points. Choose Bake > Bake roadway section. Cancel, then try a tight return where the edges fold. Check a closed loop and a fork in Elements and Pads. On an open road try a steep grade change and a dense banked bend. Preview a road whose bank rolls in over about 5 m to 10 degrees, then raise that bank to 20 degrees. Bake points 1 through 5, then preview 5 through 6 with a different colour near point 6. Compare both overlap options when offered. Cancel, preview again, confirm and undo. Block both ends and repeat. Bake a tight S&D bend, change its grade and bake the same stretch again. Repeat with the first colour locked.
-- **Expect** Coverage follows both edges in road order, includes intervening points and ends halfway around the selected bend. Cancel leaves game stakes untouched. A fold highlights the bad edge in red without planting. Loop and junction actions explain why they are disabled. If no accurate fit clears the game gap, Show on map locates the red pair. The 10 degree road fits with stakes at least 0.5 m apart and the project bank unchanged. At 20 degrees the refusal names the leg and the point whose Bank to lower. A capacity failure shows the fitted count. Preview any suggested section to check the count. The circled extension clears existing stakes without moving design points. Undo removes only the new pad. Show on map marks each conflict separately. A suggestion needs room for both sections. A repeat bake fits beside the first or names the colour it replaces and the stake count. Cancel keeps both. Confirm removes only that bake and one Undo restores it. A locked bake is never replaced, and in multiplayer none is.
-- **UI and guide capture** Capture Pads, the shaded section with colour and count, the disabled command, the red pair with measured spacing and the suggested section preview. Show the adjusted end stakes, extension distance, overlap control and multiple red pairs.
+- **Try** On an open banked S&D road pick a bend, then Ctrl+click an earlier point with intervening points. Choose Bake > Bake roadway section. Cancel, then try a tight return where the edges fold. Check a closed loop and a fork in Elements and Pads. On an open road try a steep grade change and a dense banked bend. Preview a road whose bank rolls in over about 5 m to 10 degrees, then raise that bank to 20 degrees. Bake points 1 through 5, then preview 5 through 6 with a different colour near point 6. Compare both overlap options when offered. Bake 1 through 4 and then 4 through 7 in both orders. Repeat beside an older pad with rows 0.8 m apart at the join. Cancel, preview again, confirm and undo. Block both ends and repeat. Bake a tight S&D bend, change its grade and bake the same stretch again. Repeat with the first colour locked.
+- **Expect** Coverage follows both edges in road order, includes intervening points and ends halfway around the selected bend. Cancel leaves game stakes untouched. A fold highlights the bad edge in red without planting. Loop and junction actions explain why they are disabled. If no accurate fit clears the game gap, Show on map locates the red pair. The 10 degree road fits with stakes at least 0.5 m apart and the project bank unchanged. At 20 degrees the refusal names the leg and the point whose Bank to lower. A capacity failure shows the fitted count. Preview any suggested section to check the count. The circled row clears existing stakes by at least 0.5 m without moving design points. If there is no room for overlap at a shared point, check the inward distance and inspect the gap between grids. Undo removes only the new pad. Show on map marks each conflict separately. A suggestion needs room for both sections. A repeat bake fits beside the first or names the colour it replaces and the stake count. Cancel keeps both. Confirm removes only that bake and one Undo restores it. A locked bake is never replaced, and in multiplayer none is.
+- **UI and guide capture** Capture Pads, the shaded section with colour and count, the disabled command, the red pair with measured spacing and the suggested section preview. Show the adjusted end stakes, extension or inward distance, overlap control and multiple red pairs.
 - **Actions and defaults** `PreviewGameBake`
 
 ### Bake selected points only
@@ -554,9 +554,9 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 [`edit.view`](checklist/editing.toml) · [The toolbar](../docs/GUIDE.md#the-toolbar) · [mapview_test](../mod/tests/mapview_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
 - **Try** Select a road point in View. Right-click between two points and try Edit segment, View profile here and Break link here. Right-click a road point and a pad point and try Open Properties, then Edit entire road and View profile here on the road. Open all four Properties tabs, then try a height change in Properties, dragging a Profile marker, the raise shortcut and Undo. Repeat for Game stakes and S&D points.
-- **Expect** Selection and navigation work. The road, heights and history stay unchanged. In Edit, break the link and undo it. Return to View and verify Redo is disabled.
+- **Expect** Selection and navigation work. The road, heights and history stay unchanged. In Edit, break the link and undo it. Return to View and verify Redo is disabled. An assigned Toggle View / Edit key switches both ways and does nothing while a drawing has points.
 - **UI and guide capture** Capture the View and Edit buttons with the current mode highlighted. At 1280 x 800 in en and zh-CN, check that the road menu fits, the four tabs stay readable and pointing at each tab marks its point, segment or whole road. In Edit, choose Select entire road from a road point and then from a segment. Show every point selected each time. In the Road tab show the stage note with and without a crown. Set the road to Rough and show its ROUGH tag on the map and in World, in both languages, then Finished with no tag.
-- **Actions and defaults** `Select`, `PathBreak`, `Heights`, `SetHeight`, `Undo`, `Redo`, `raise stake = Numpad8`, `undo edit = Ctrl+Z`, `redo edit = Ctrl+Y`
+- **Actions and defaults** `Select`, `PathBreak`, `Heights`, `SetHeight`, `Undo`, `Redo`, `raise stake = Numpad8`, `undo edit = Ctrl+Z`, `redo edit = Ctrl+Y`, `map edit = none`
 
 ## Evidence
 
@@ -1412,7 +1412,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** On a solo save with distinct layouts, stow Grade Sticks, finish any drafts and switch from Game stakes to S&D points. Reload, then switch back.
 - **Expect** The save remembers the source. Selection and quantities clear on switch. Neither layout receives a copy of the other.
-- **UI and guide capture** Compare the highlighted source on the map and survey slip before and after switching in en and zh-CN. Check the draft countdown and the unavailable S&D choice in multiplayer.
+- **UI and guide capture** Compare the highlighted source on the map and survey slip before and after switching in en and zh-CN. Check the unavailable S&D choice in multiplayer.
 - **Actions and defaults** `SwitchSource`, `independent design = Ctrl+F6`
 
 ## Survey
@@ -1493,9 +1493,9 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`survey.shading`](checklist/field.toml) · [Volumes (Ctrl+B)](../docs/GUIDE.md#volumes-ctrlb) · [cutfill_test](../mod/tests/cutfill_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
 
-- **Try** Cycle classic, smooth and bands. Change comparison ground, enable C/F lines and move the cursor from design across the slope to bare ground.
-- **Expect** The comparison changes the tint without changing measured totals. The footer stops showing design values outside the footprint and slopes.
-- **UI and guide capture** Capture the key, bold zero line and DESIGN versus SLOPE readouts. In zh-CN compare 对比原始地面 and 对比当前地面 with 挖填等值线 enabled.
+- **Try** Open Layers and toggle Cut / fill off and on. Cycle classic, smooth and bands. Change comparison ground, enable C/F lines and move the cursor from design across the slope to bare ground.
+- **Expect** Cut / fill appears only in Layers and toggles the tint. The comparison changes the tint without changing measured totals. The footer stops showing design values outside the footprint and slopes.
+- **UI and guide capture** Show the map toolbar with Layers open. Capture the key, bold zero line and DESIGN versus SLOPE readouts. In zh-CN compare 对比原始地面 and 对比当前地面 with 挖填等值线 enabled.
 
 ### Review earthwork while navigating the map
 

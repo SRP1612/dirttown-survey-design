@@ -208,7 +208,7 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(!contour::D6XEControlLayout());
     g_game[0x1D56D7]^=1;
     // Exercise lazy game bindings on the same non-executable image.
-    CHECK(dtg::g_b == &dtg::kPublic && dtg::g_gameCam && dtg::g_autosaveHz);
+    CHECK(dtg::g_b == &dtg::kPublic && dtg::g_gameCam);
     // The public image above is data only. All transitions below use test doubles.
     CHECK(vehicle_switch::Supported());
     for (auto address : {0x9684C3u,0x9684F6u,vehicle_switch::kEligible,vehicle_switch::kEnter,0xDB1E19u}) {
@@ -446,5 +446,5 @@ int wmain(int argc, wchar_t** argv) {
             puts("PASS excavator boom binding after scripted blade activation");
         }
     }
-    puts("PASS camera, autosave, grade, multiplayer, stock and scripted machine bindings");
+    puts("PASS camera, grade, multiplayer, stock and scripted machine bindings");
 }

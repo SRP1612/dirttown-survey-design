@@ -71,7 +71,7 @@ Already have a compatible loader? Close Dirt Town and put the **unopened** plugi
 
 1. **Open the map.** On a new solo site, stow **Grade Sticks**. Press **Ctrl+M** and choose **S&D points > Edit > Add to > New road**. Check that **Element** says **Auto (new)**.
 2. **Draw the route.** Click the start, a bend and the end. Press **Enter** to finish or right-click to discard the draft.
-3. **Walk it.** Turn on **Cut/Fill** and close the map with **Ctrl+M**. Dig where it’s red and add soil where it’s blue. If the lines are hidden, press **Ctrl+F3**.
+3. **Walk it.** Turn on **Layers > Cut / fill** and close the map with **Ctrl+M**. Dig where it’s red and add soil where it’s blue. If the lines are hidden, press **Ctrl+F3**.
 
 **Ready to grade?** [Follow your design with a dozer](#track-the-road-without-stakes) or [bake a copy for Hold Grade](#how-do-i-turn-the-lines-into-wooden-stakes).
 
@@ -89,9 +89,7 @@ Watch the slope to the next point too. Here, lowering the end to **3.52 m** leav
 
 Hold **R** over a bend. **Bank** tilts the road across the turn. If **Bank** and **Radius** are grey, check whether you aimed at an end point. A bend needs a point on either side.
 
-Keep holding **R** and scroll in the **centre** to open **Road tools**. Hover over **Leg width**, check the point named below the wheel and scroll to change just that stretch. **Road width** resets every stretch. [Check the turn](#check-a-turn-before-widening-the-road) with the vehicle you plan to use.
-
-[![The second wheel shows Road width at the top and Leg width at the lower right. Only the stretch to point 6 changes here.](media/start-width.jpg)](media/start-width.gif)
+Keep holding **R** and scroll in the **centre** to open **Road tools**. Hover over **Leg width**, check the point named below the wheel and scroll to change just that stretch. To widen just one lane, hover over **Left lane** or **Right lane** and check the gold edge before scrolling. **Road width** resets every stretch. [Check the turn](#check-a-turn-before-widening-the-road) with the vehicle you plan to use.
 
 #### Track the road without stakes
 
@@ -401,17 +399,13 @@ The map remembers its size, its place, full screen and the folded legend between
 
 #### The toolbar
 
-**View** is read-only for Game stakes and S&D points. You can select points, inspect Properties and Profile, and preview a bake. Choose **Edit** before changing a design, importing, confirming a bake or using Undo and Redo. Closing the map restores on-foot editing shortcuts.
-
-![View is active on R01.3. Zoom to selection and Select none are available. Switch to Edit to change the road.](images/view_point.jpg)
+**View** is read-only for Game stakes and S&D points. You can select points, inspect Properties and Profile, and preview a bake. To switch modes with one key, assign **Toggle View / Edit** in [Controls & bindings](#change-keys). Choose **Edit** before changing a design, importing, confirming a bake or using Undo and Redo. Closing the map restores on-foot editing shortcuts.
 
 **Right-click empty ground** to clear one point or the whole selection. A right-drag pans. Right-clicking a point or road opens its menu. Cancelling a tool takes the first right-click. In View, a vehicle preview also takes priority until you release the pin and hide the preview.
 
 **Right-click a road between two points** to work on that stretch without picking its ends. **Edit segment**, **Edit entire road** and **View profile here** open the right place and change nothing. In **Edit**, **Select entire road** is available when you right-click a point or a segment. It picks every point on the road so you can move or edit them together. You can also insert a point, continue or branch the road, set its width or crossfall and save it to the shelf. **Preview bake** shows the whole road and **Preview section bake** only that stretch. Both still need **Confirm bake**. Rows that cut the road are at the bottom. If someone moves the road while the menu is open, right-click it again.
 
 **Right-click a point** for the same places. **Open Properties** works on road and pad points. Road points also have **Edit entire road** and **View profile here**. **Preview bake** covers that road or S&D pad. With two or more points of one road selected, **Preview section bake** covers the stretch between the outermost ones.
-
-![Right-clicking R08.7 near the bottom right opens the menu above the point. Select none stays clear of the game toolbar.](images/point_menu_corner.png)
 
 Press **F1** or **?** for map controls. Hover **Keys F1** for help. **Tab** toggles Focus except while drawing, when it cycles snaps. **Ctrl+D** cancels a tool or clears selection.
 
@@ -431,7 +425,6 @@ Choose [Controls & bindings](#change-keys) to edit a shortcut. With **Place stic
 | PADS | [Preview a game pad](#plant-a-project-pad-as-game-stakes), bake a roadway section or share a multiplayer snapshot |
 | PROFILE / CHECK DESIGN | Inspect the [road profile](#road-profile) or [design findings](#check-design) |
 | SURVEY | Check [original ground, the selected bend and volumes](#survey-panel) |
-| CUT/FILL | Toggle the red cut and blue fill shading |
 | LAYERS | Contours, [Satellite](#see-gravel-and-tracks-from-above), Step and Detail; Proposed, Curves, Bank diagram and Grades; Cut / fill, vs now / vs original, Shade, Band and C/F lines; Vehicle, the design vehicle and **Follow road** (after manual `Ctrl+wheel` rotation) |
 | QUANTITIES | [Check remaining work](#check-what-is-left-after-a-pass), set tolerance or highlight unfinished areas. Open the [Earthwork report](#earthwork-report). |
 | EDIT | PLACE STICK, ADD TO, **NONE** (placement off), pad / road type, DRAW, RAMP, MOVE ALL, DELETE, CANCEL and MORE |
@@ -545,8 +538,6 @@ Hold **R** or the mouse button below to open the wheel. Check the point ID befor
 2. Scroll over the centre to open **Road tools**. Scroll there again to return. Changing pages leaves the road alone.
 3. Hover over **Leg width**. Check the point number below the wheel. It identifies the leg ahead, or the previous leg at the last point of an open road. Scroll down to narrow or up to widen. Each notch takes effect immediately.
 4. Release to close. Use **Ctrl+Z** to undo an edit. **Road width** adjusts the whole road in steps of 0.5 m or 1 ft and replaces any leg and lane widths.
-
-[![The leg to point 4 narrows from 24.02 ft to 15.81 ft. Road width at the top would reset the widths along the entire road.](media/road-tools.jpg)](media/road-tools.mp4)
 
 **Other Road tools.** These change the same leg as **Leg width**. The hint names both ends, such as `Leg 2 to 3`.
 
@@ -835,8 +826,7 @@ Dirt Town controls when the game saves. S&D writes successful edits separately.
 
 - **New project** appears until your first edit creates a project.
 - **Saved project** means S&D has linked a file in `site_data/<site>/<save>_points.sdpoints`.
-- **Autosave in 4:59** shows how much simulation time remains until Dirt Town's first scheduled save. The countdown pauses when the simulation stops. S&D keeps your edits in a draft until the game confirms a save.
-- **Awaiting autosave** appears when the timer is unavailable or the save is due but unconfirmed. S&D can finish linking the draft when you reopen the site.
+- **Draft** means S&D is keeping your edits until the game confirms a save. S&D can finish linking the draft when you reopen the site.
 - **Unlinked draft** means S&D could not link the project to this slot. If the slot already has a project or source choice and S&D cannot verify that the game deleted the old save, it protects both and keeps your draft in `pending/`. Further autosaves to that slot won’t resolve the conflict. [Check the files before editing further](#recover-a-project).
 
 **Starting a new element.** In **S&D points**, open **Edit > Add to**. Choose **New road** or **New pad** to start the same draft as **Draw**. Choosing an existing road or pad saves each point as you place it.
@@ -863,9 +853,7 @@ Select a road point in Edit and use the bottom toolbar.
 
 **Finding a road.** Use **Elements** to search by name, code or type. **R01.6** means point 6 on road R01. Inserting a point can change its number. Click a row to focus the road or pad and keep the list open. Right-click a row in **Elements** or the compact **S&D Elements** slip for the same actions. The Elements list keeps your search and scroll position. Move the entire element, confirm deletion, bake the whole road or pad, rename, choose a display colour, zoom, select its points, hide it on the map or in the world, or lock it. The actions use that row even if another element is selected. Click a slip swatch to toggle world visibility.
 
-**Two roads the same colour?** Check their codes. In **Edit**, open **Elements** and right-click an unlocked row. Choose a swatch under **Display colour**. **Automatic** restores its assigned colour. Scroll over the expanded **S&D Elements** list to see the next eight entries.
-
-![R01 is highlighted, but the menu belongs to R08. Check the code at the top of the menu before choosing a colour.](images/element_colours.jpg)
+**Two roads the same colour?** Check their codes. In **Edit**, open **Elements** and right-click an unlocked row. Check the code at the top of the menu, especially if another row is highlighted. Choose a swatch under **Display colour**. **Automatic** restores its assigned colour. Scroll over the expanded **S&D Elements** list to see the next eight entries.
 
 When points overlap, click to open the point chooser. It shows the element code, point number, height, and any baked or locked status. Hover a choice to locate it on the map. To move a point, choose it and then drag it in Edit. Shift-drag still draws a selection box on empty ground, and Ctrl-click still toggles points in a group. Display colours can repeat.
 
@@ -1145,6 +1133,8 @@ To reopen a loop in **S&D points**, select the road in **Edit** and click **Open
 
 The radius steps through a fixed list: **3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200 m**.
 
+The radius buttons in Properties show the change in your current units. A shorter step means the bend has reached its limit.
+
 For a value between steps, select one bend on the map, type a horizontal radius in **RADIUS m** (3 to 200 m) and press Enter. The box keeps your request. If the bend has less room, **Fits** shows the radius the road actually uses.
 A new bend starts at `curve radius` (default 15 m). The selected stick must be a road stick with a stick on each
 side. The slip confirms it, e.g. `B2 curve radius 20 m`.
@@ -1293,8 +1283,6 @@ Baking copies a road or pad into an empty game colour. Dirt Town can autosave th
 
 **Bake**, **Elements** and the road’s right-click menu use the same whole-road preview. It usually fits in one colour. When one pad would bridge separate legs, the preview can split the road across spare colours. Read the colour list before confirming. **Auto subdivide** in **Bake** fits a whole road or selected section across as many spare colours as needed. **Draw > New pad** authors a pad in the current source. **Bake > Create S&D surface strip** keeps a read-only copy of a road surface in the project.
 
-![For a different road, right-click R01 in Elements and choose Bake roadway to game pad.](images/bake_elements.jpg)
-
 **Read the preview.** Check the road or pad name, destination colour and stake count. The shaded triangles estimate where Dirt Town will grade. Orange marks extra ground the game may also grade inside a bend. This is advice, so you can still confirm. Compare the extra area with the total in the message. If the pad cuts across ground you want to leave alone, choose **Cancel** and try a shorter section. Cancelling keeps the current source and plants nothing.
 
 **Check the full pad.** If **Pad max edge** hides triangles in S&D, set it to **0** to see the whole pad. Hold Grade uses the full game pad even when S&D hides part of it.
@@ -1315,9 +1303,7 @@ Baking copies a road or pad into an empty game colour. Dirt Town can autosave th
 
 ![On the 42-stake bend, Switch to Edit revealed these two choices. Cancel left the road unchanged.](images/bake_confirm.png)
 
-**Check the result.** On a separate job, six design points became 90 stakes. Look above the new stakes for the count and the Undo shortcut.
-
-![The planted Red pad contains 90 stakes. The two rows follow the road edges.](images/bake_result.jpg)
+**Check the result.** Read the planting notice for the colour, stake count and Undo shortcut. Check both rows along the road edges. If the pad crosses ground you meant to leave alone, undo it before making another edit.
 
 **Walk the bend.** Close the map and compare the game grade grid with the intended road before using **Hold Grade**. These views show the same spot. Use the orange truck as a landmark.
 
@@ -1327,7 +1313,7 @@ Baking copies a road or pad into an empty game colour. Dirt Town can autosave th
 
 **Bake a section.** Select the first point and Ctrl+click the last on the same open road. Choose **Bake > Bake roadway section**. The outermost selected points define the range in road order. It includes the intervening points and keeps the fitted widths, banking and grade. A selected bend ends the section halfway around its curve. If the edges fold, look for the red marks on the S&D map. Ease the bend, narrow the roadway or choose a shorter section.
 
-**Continue a planted section.** If you baked points 1 through 5, return to **S&D points**, select point 5, Ctrl+click point 6 and choose **Bake > Bake roadway section**. The preview checks both ends against all game colours. Where stakes are already planted along the road, S&D leaves out or slides its own edge stakes to stay clear of them and may cut a bend by up to 0.3 m (1 ft). Your points and the planted stakes stay put. If other stakes leave no room, the preview marks them. When two extensions fit, use **Longer overlap** or **Shorter overlap** to compare them. **Cancel** leaves both sources untouched.
+**Continue a planted section.** If you baked points 1 through 5, return to **S&D points**, select point 5, Ctrl+click point 6 and choose **Bake > Bake roadway section**. The preview checks both ends against all game colours. At a shared point, S&D tries to overlap the two pads. If the previous stakes are too tightly spaced, the circled row can move into the new section along the centreline. Check the distance in the preview and look for a narrow gap between the two grading grids before using **Hold Grade**. Where stakes are already planted along the road, S&D leaves out or slides its own edge stakes to stay clear of them and may cut a bend by up to 0.3 m (1 ft). Your points and the planted stakes stay put. If other stakes leave no room, the preview marks them. When two extensions fit, use **Longer overlap** or **Shorter overlap** to compare them. **Cancel** leaves both sources untouched.
 
 **Bake the same road again.** After editing a road, preview its bake again. If there is no room beside the road's own earlier bake, the preview says which colour it replaces and how many stakes that removes. Nothing changes until you confirm. The new bake uses an empty colour, so keep one free. One **Undo** in **Game stakes** brings the old stakes back. S&D replaces a colour only when the whole pad lies along the stretch you are baking. In multiplayer it leaves every planted stake alone. It never replaces a locked colour. Lock a colour to keep it.
 
@@ -1570,7 +1556,7 @@ Stow Grade Sticks. Press **Ctrl+M** and choose **S&D points**. Use a solo test s
 1. **Draw a yard.** Choose **Edit > Draw > New pad**, a new element, **2 corners** and **Level**. Click the corner that sets the height, then the opposite corner.
 2. **Draw the approach.** Choose **New road** and a new element. Click two or three points in order, ending just inside the pad. Press **Enter**.
 3. **Fit the entrance.** With **Road curves** on, select any road or pad point. Choose [Join](#join-a-road-to-a-pad) in **Properties** and check **Profile**.
-4. **Check the work.** Turn on **Cut/fill**. Red means cut, blue means fill. Close the map, walk onto the pad and read **HERE**. **Ctrl+B** measures quantities.
+4. **Check the work.** Turn on **Layers > Cut / fill**. Red means cut, blue means fill. Close the map, walk onto the pad and read **HERE**. **Ctrl+B** measures quantities.
 5. Press **Ctrl+F6** to see your original stakes. Press again to return to the project.
 
 [![Here the road came first. With Pad Rot at 15°, the yard lines up with the approach. The first corner fixes the height at 4.71 m. Move the opposite corner to compare cut and fill, then click to place P05.](media/yard.jpg)](media/yard.mp4)
@@ -1814,7 +1800,7 @@ For example, a section needs 50 m³ of fill and has 15 m³ of usable cut. Reuse 
 
 #### Seeing cut and fill on the map
 
-Click **CUT/FILL** on the map toolbar to toggle the tint. Open **LAYERS v** for shading and comparison options. The **vs now / vs original** button changes what the map compares against. It does not change the **Ctrl+B** totals.
+Open **Layers** on the map and click **Cut / fill** to toggle the tint. The shading and comparison options are in the same row. The **vs now / vs original** button changes what the map compares against. It does not change the **Ctrl+B** totals.
 
 | Shade | Look |
 |---|---|
@@ -2324,7 +2310,7 @@ Use `--help` for options, including `--origin` and `--keep`. `--save` reads exis
 
 If **Ctrl+M** does nothing, check your edition below, then see [Troubleshooting and FAQ](#troubleshooting-and-faq). For a fresh install, start with [Installation](#installation).
 
-**Public downloads.** Standalone and Complete put `GUIDE.pdf` and `KEYS.txt` beside `README.txt`. The regular plugin keeps both in `mods\survey_design\docs\` inside its ZIP.
+**Offline help.** Download the [English PDF](https://srp1612.github.io/dirttown-survey-design/Survey-and-Design-1.5.0.0.pdf) separately. Standalone and Complete include `KEYS.txt` beside `README.txt`. For the plugin, look in `mods\survey_design\docs\` inside the ZIP.
 
 #### S&D Complete
 
@@ -2931,8 +2917,7 @@ Assign these under **Map > Settings > Controls & bindings**. Use panel commands 
 | none | `map next view` | Map next view |
 | none | `map follow me` | Centre on me |
 | none | `map fit` | Fit design to map |
-| none | `map view` | Map view |
-| none | `map edit` | Map edit |
+| none | `map edit` | Toggle View / Edit |
 | none | `map profile` | Map profile |
 | none | `map check design` | Map check design |
 | none | `map survey` | Map survey |
@@ -3001,6 +2986,7 @@ If your setup already uses one of these shortcuts, it still works. Clearing its 
 | none | `menu more` | Map / Menu more |
 | none | `map undo` | Map / Map undo |
 | none | `map redo` | Map / Map redo |
+| none | `map view` | Map / Map view |
 | none | `map game stakes` | Map / Switch to configured source |
 | none | `map design points` | Map / Switch to S&D points |
 | none | `map cut fill` | Map / Map cut fill |

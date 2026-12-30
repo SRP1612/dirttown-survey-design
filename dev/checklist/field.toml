@@ -89,9 +89,9 @@ tests = ["mod/tests/volumes_test.cpp","mod/tests/mapview_test.cpp","mod/tests/sl
 [[case]]
 id = "survey.shading"
 title = "Cut and fill layers"
-example = "Cycle classic, smooth and bands. Change comparison ground, enable C/F lines and move the cursor from design across the slope to bare ground."
-expect = "The comparison changes the tint without changing measured totals. The footer stops showing design values outside the footprint and slopes."
-ui = "Capture the key, bold zero line and DESIGN versus SLOPE readouts. In zh-CN compare 对比原始地面 and 对比当前地面 with 挖填等值线 enabled."
+example = "Open Layers and toggle Cut / fill off and on. Cycle classic, smooth and bands. Change comparison ground, enable C/F lines and move the cursor from design across the slope to bare ground."
+expect = "Cut / fill appears only in Layers and toggles the tint. The comparison changes the tint without changing measured totals. The footer stops showing design values outside the footprint and slopes."
+ui = "Show the map toolbar with Layers open. Capture the key, bold zero line and DESIGN versus SLOPE readouts. In zh-CN compare 对比原始地面 and 对比当前地面 with 挖填等值线 enabled."
 guide = "Volumes (Ctrl+B)"
 events = []
 settings = []
