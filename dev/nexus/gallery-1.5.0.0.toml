@@ -23,3 +23,39 @@ caption = "Check TARGET at a junction. This dozer is tracking R02 Road with Game
 [[image]]
 file = "bake_after.jpg"
 caption = "Bake a road into wooden Game stakes in solo play. Friends can use the stakes with Hold Grade when you host."
+
+[[image]]
+file = "site_balance.jpg"
+caption = "Check cut and fill across the whole site. Move dirt from red areas to nearby blue areas."
+
+[[image]]
+file = "sd_join_pad.jpg"
+caption = "Compare original ground against your proposed road profile and grade percentages right above the map."
+
+[[image]]
+file = "bake_inside.jpg"
+caption = "Preview a bake on the map before planting stakes. Orange marks extra ground the game may grade inside a bend."
+
+[[image]]
+file = "dozer_cut.jpg"
+caption = "Cut a banked curve with a dozer. Red shows material to remove and green marks on-grade contact."
+
+[[image]]
+file = "excavator_fill.jpg"
+caption = "Shape and fill a road corridor with an excavator following the blue fill overlay on site."
+
+[[image]]
+file = "wheel_select.jpg"
+caption = "Hold R on foot to adjust point height, bend radius, bank, or placement without opening the map."
+
+[[image]]
+file = "river_fill.jpg"
+caption = "Push fill across a river crossing while checking TARGET and depth to grade on the survey slip."
+
+[[image]]
+file = "woodland_river_approach.jpg"
+caption = "Follow contour lines and stakes down a wooded approach toward a river fill crossing."
+
+[[image]]
+file = "sd-version-table.png"
+caption = "Match your S&D version to your Steam build. In Steam, check Properties > Updates > Build ID."
