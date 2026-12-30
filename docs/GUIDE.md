@@ -713,7 +713,7 @@ Open **Tracking & Bucket Limiter** for S&D tracking, Hard or Soft bucket braking
 
 See the [settings reference](#settings-reference) for defaults, ranges and the INI file.
 
-**Language.** Open **Settings > Units & HUD > Language (pilot)**. Choose `zh-CN` for the Simplified Chinese preview or `en` for English. Switching keeps your designs, units and bindings. Some labels and warnings still appear in English. For a partial translation and bilingual reference, look for **Simplified Chinese Guide** in the GitHub release assets or Nexus Optional Files. Extract it anywhere outside the game folder.
+**Language.** Open **Settings > Units & HUD > Language (pilot)**. Choose `zh-CN` for the Simplified Chinese preview, `fr` for the French preview or `en` for English. Switching keeps your designs, units and bindings. Some labels and warnings still appear in English. For a partial translation and bilingual reference, look for **Simplified Chinese Guide** in the GitHub release assets or Nexus Optional Files. Extract it anywhere outside the game folder.
 
 #### Choose metric or standard units
 
@@ -2416,7 +2416,7 @@ usually apply without a restart. Restart after changing the vehicle ZIP folder. 
 | `minimap lines` | `on` | `on` / `off` | Show roads and pads on the [slip minimap](#survey-slip) |
 | `world depth` | `on` | `on` / `off` | Depth-tested 3D world overlay hidden behind terrain and machines (`Ctrl+Shift+F3` toggles depth-tested vs. see-through while playing) |
 | `readout units` | `metric` | `metric`, `standard` | Global units for the map, survey slip, world overlay and in-game entry |
-| `language` | `en` | `en`, `zh-CN` | Simplified Chinese preview for map tools, layers, measurements, earthwork and survey readings |
+| `language` | `en` | `en`, `zh-CN`, `fr` | Simplified Chinese and French previews for map tools, layers, measurements, earthwork and survey readings |
 | `volume units` | `auto` | `auto`, `m3`, `yd3` | Follow readout units or choose fixed units for cut and fill |
 | `edit step` | `0.1` | 0.02–5 m | Height step for Num8 / Num2 (rounded to 0.02 m) |
 | `stakeout from` | `sticks` | `sticks`, `design` | `sticks` reads the game's live sticks (needed for game stick editing, import and bake); `design` stakes out from `design file`, view only |

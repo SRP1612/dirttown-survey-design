@@ -110,7 +110,7 @@ inline constexpr SettingMeta kSettings[] = {
     {"bank units", "Crown & bank units", "Units & HUD", "", "Choose degrees or percent rise for crown and banking. Switching units leaves the road unchanged.", false},
     {"readout units", "Readout units", "Units & HUD", "", "Metric (m, cm, m2, km/h) or standard (ft, in, ft2, mph) across all saves. Files stay metric.", false},
     {"volume units", "Volume units", "Units & HUD", "", "Auto follows readout units (metric m3, standard yd3). Choose m3 or yd3 to override.", false},
-    {"language", "Language (pilot)", "Units & HUD", "", "en = English. zh-CN = Simplified Chinese preview for map tools, layers, earthwork and survey readings. Missing text or glyphs use English.", false},
+    {"language", "Language (pilot)", "Units & HUD", "", "en = English. zh-CN = Simplified Chinese and fr = French previews for map tools, layers, earthwork and survey readings. Missing text or glyphs use English.", false},
     {"minimap lines", "Minimap lines", "Units & HUD", "", "Show road lines and pad outlines on the survey slip. Hidden map elements stay hidden.", false},
     {"hud corner", "HUD corner", "Units & HUD", "", "Corner of the screen for the survey slip.", false},
     {"edit step", "Edit step", "Units & HUD", "m", "Raise / lower step in metres (0.02..5.0, snapped to 0.02 m).", false, nullptr, {0.02, 5, 0.02, 2}},

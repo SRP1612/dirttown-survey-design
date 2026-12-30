@@ -565,6 +565,25 @@ int main() {
             g_yd3 = false;
             REQUIRE(DesignSig() == beforeUnits && current.fill == 40);
             puts("PASS Chinese slip labels, fallback and row fit with Microsoft YaHei");
+            // French runs longer than English. Its row names must leave room for a value on the 270 px slip.
+            const int held = language;
+            language = settings_spec::LanguageIndex("fr");
+            REQUIRE(language > 0);
+            ImGui::NewFrame();
+            for (auto msg : labels) {
+                if (strchr(msg.text[0], '{')) continue;   // filled values drop to their own line and wrap
+                // SlipNote wraps this one. The others share a row with a value, or are longer than a row in English too.
+                const bool note = msg.text[0] == QtyGridTooLarge.text[0];
+                paper::Font f(face, paper::kLabel * 0.95f);
+                const float english = ImGui::CalcTextSize(msg.text[0]).x;
+                REQUIRE(note || english > 242 || ImGui::CalcTextSize(msg.text[language]).x <= std::max(190.f, english));
+            }
+            { paper::Font f(face, paper::kLabel * 0.95f); REQUIRE(ImGui::CalcTextSize(QtyMeasureLabel.text[language]).x <= 92); }
+            for (auto msg : {SlipMore, SlipLess}) { paper::Font f(face, paper::kSmall); REQUIRE(ImGui::CalcTextSize(msg.text[language]).x <= 242); }
+            ImGui::Render();
+            REQUIRE(draw(hud) <= chineseDetail * 1.3f);
+            puts("PASS French slip labels fit");
+            language = held;
         }
     }
     {
