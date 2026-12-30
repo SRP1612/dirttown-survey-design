@@ -327,7 +327,7 @@ MapReadoutTip = "Metric (m, cm, m2, km/h) or standard (ft, in, ft2, mph) across 
 MapVolume = "Volume units"
 MapVolumeTip = "Auto follows readout units (metric m3, standard yd3). Choose m3 or yd3 to override."
 MapLanguage = "Language (pilot)"
-MapLanguageTip = "en = English. zh-CN = Simplified Chinese preview for map tools, layers, earthwork and survey readings. Missing text or glyphs use English."
+MapLanguageTip = "en = English. zh-CN = Simplified Chinese and fr = French previews for map tools, layers, earthwork and survey readings. Missing text or glyphs use English."
 MapCorner = "HUD corner"
 MapCornerTip = "Corner of the screen for the survey slip."
 MapStep = "Edit step"
