@@ -63,7 +63,7 @@ static bool MatchesPad(const guest_edit::Colour& group,const Event& plan) {
     for (const auto& a:plan.pts)
         if (std::none_of(group.points.begin(),group.points.end(),[&](const auto& b) {
             return std::abs(float(a.x)-b.x)<.001 && std::abs(float(a.z)-b.z)<.001 &&
-                   std::abs(float(a.y)-b.mark)<.001;
+                   dtools::NativeMark(a.y)==b.mark;
         })) return false;
     return true;
 }

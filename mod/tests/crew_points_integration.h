@@ -377,7 +377,10 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
         mapview::MapEvent plan;
         REQUIRE(paired::Plan(g_editor.project.features[0].elementId,plan));
         REQUIRE(paired::PlantPad(plan,0) && live.Read() && !paired::NoStakes(live));
-        REQUIRE(paired::MatchesPad(live.groups[0],plan) && !paired::PlantPad(plan,0));
+        // Sloped design heights fall between the game's 2 cm planting steps.
+        REQUIRE(std::any_of(plan.pts.begin(),plan.pts.end(),[](auto p){return std::abs(p.y-dtools::NativeMark(p.y))>.001;}));
+        REQUIRE(paired::MatchesPad(live.groups[0],plan));
+        REQUIRE(!paired::PlantPad(plan,0));
         live.groups[0].points[0].mark+=.02f;
         REQUIRE(!paired::MatchesPad(live.groups[0],plan));
         g_live=false; g_mapOpen=wasOpen; g_fromSticks=wasSticks;
