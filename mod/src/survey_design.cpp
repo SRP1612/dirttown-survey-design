@@ -7953,7 +7953,7 @@ static void PlaceWorldLabels(ImDrawList* dl) {
 }
 
 // How much the world overlay says (the "world detail" key cycles it):
-//   focus  the selected stake's colour in full (labels near you); other colours: faint lines only
+//   focus  the selected stake's colour in full (labels near you); other colours: faint lines, and shaded pads
 //   full   everything for every colour
 //   stakes stick labels (name, height, cut / fill) and lines; no curves
 //   lines  lines and posts; only the selected stick is labelled; no curves
@@ -8279,14 +8279,17 @@ static bool TrackedPad(const stake::Feature& ft) {
     return top.area == ft.area && top.elementId == ft.elementId;
 }
 // A pad's outline. Yellow casing: the selected pad, as its crosshair. White ticks on the inside: the tracked pad.
-// Behind ground and machines it hides like the rest of the overlay. Ground left to cut no longer buries it.
+// Behind ground and machines it hides like the rest of the overlay. Ground left to cut and grass do not bury it.
 static constexpr ImU32 kPadSelected = IM_COL32(255, 244, 114, 255), kPadTracked = IM_COL32(250, 250, 250, 255);
+static bool (*g_grass)(uintptr_t, float, float) = DtGrass;   // replaced by the integration test
 static void DrawPadOutline(ImDrawList* dl, const View& v, uintptr_t site, const stake::Feature& ft,
                            const std::vector<padtrim::Edge>& legs, bool selected, bool dim, ImU32 col, ImU32 edge, double yOff) {
     using padline::Point;
     const float k = paper::S();
     static cutfill::GroundCache ground; static uintptr_t groundSite = 0;
-    if (site != groundSite) { ground.Clear(); groundSite = site; }
+    static cutfill::GroundCache grass;                      // 1 where it grows
+    grass.every = 2000;
+    if (site != groundSite) { ground.Clear(); grass.Clear(); groundSite = site; }
     const uint64_t now = GetTickCount64();
     static std::vector<padline::Segment> line, ticks;       // render thread only; kept to reuse their storage
     line.clear(); ticks.clear();
@@ -8295,6 +8298,12 @@ static void DrawPadOutline(ImDrawList* dl, const View& v, uintptr_t site, const 
     auto at = [&](int i) { const auto& q = ft.pts[i]; return Point{q.x, q.y + yOff, q.z}; };
     auto height = [&](double x, double z) {
         return ground.At(x, z, now, [site](float gx, float gz, float* y) { return DtGround(site, gx, gz, y); });
+    };
+    // Depth view only: drawn where it was, in front of any grass on it.
+    auto clear = [&](Point p) {
+        if (!depth || std::hypot(p.x - eye.x, p.z - eye.z) > padline::kDrapeReach) return p;
+        const double grows = grass.At(p.x, p.z, now, [site](float x, float z, float* y) { *y = g_grass(site, x, z); return true; });
+        return grows > 0 ? padline::OverGrass(p, eye, height(p.x, p.z)) : p;
     };
     // Ground may lift a piece as far as eye level or so: keep it unless both heights are off the same side.
     auto visible = [&](const Point& a, const Point& b) {
@@ -8307,13 +8316,13 @@ static void DrawPadOutline(ImDrawList* dl, const View& v, uintptr_t site, const 
         }
         return ahead && !left && !right;
     };
-    if (g_detail==kFull || (g_detail==kFocus && selected)) {
+    if (g_detail==kFull || g_detail==kFocus) {              // focus shades every pad, selected or not
         const auto flags=dl->Flags;
         dl->Flags &= ~ImDrawListFlags_AntiAliasedFill;
         for (const auto& t : ft.tri)
             padline::Tint(at(t[0]),at(t[1]),at(t[2]),eye,depth,visible,height,
                 [&](Point a,Point b,Point c,double delta) {
-                    const Point face[]={a,b,c};
+                    const Point face[]={clear(a),clear(b),clear(c)};
                     DrawGradeFace(dl,v,face,mapview::CutFillCol(delta,55));
                 });
         dl->Flags=flags;
@@ -8331,6 +8340,7 @@ static void DrawPadOutline(ImDrawList* dl, const View& v, uintptr_t site, const 
             ticks.push_back({p, q});
         });
     }
+    for (auto* what : {&line, &ticks}) for (auto& s : *what) { s.a = clear(s.a); s.b = clear(s.b); }
     // One layer at a time, so a piece's dark edge never covers its neighbour's colour.
     auto layer = [&](const std::vector<padline::Segment>& what, ImU32 c, float w) {
         for (const auto& s : what) Line3(dl, v, {s.a.x, s.a.z, s.a.y}, s.a.y, {s.b.x, s.b.z, s.b.y}, s.b.y, c, w * k);
@@ -8391,7 +8401,7 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
         g_lblFeature = lblplace::FeatureKey(ft.elementId, ft.area, ft.chain, fidx);
         const bool focus = g_detail == kFull || (g_detail == kFocus && fidx == selF);   // this colour gets all its text
         // focus: every other colour (all of them with nothing selected) is a faint line only - no names, rings,
-        // curves, banks or pad triangles
+        // curves, banks or pad triangles. Pads keep their cut and fill shading.
         const bool other = g_detail == kFocus && fidx != selF;
         if (ft.rough && !ft.pad && !ft.unlinked && !other && g_detail != kLines)
             DrawRoughTag(dl, v, padJoin ? g_proj.d.f[fidx].pts : al ? al->path : ft.pts, yOff);
