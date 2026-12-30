@@ -1,0 +1,9 @@
+- Fit road bakes around existing stakes. Compare overlap options, check both grids and review any replacement before confirming in solo play.
+- Follow gravel with Layers > Satellite. Compare the road profile and both edges at the same station.
+- Set how far a lane takes to widen. Back up first because older versions cannot open projects with custom tapers.
+- Change lane widths and crossfall from the wheel, cycle stacked points and see pad outlines through high ground.
+- Check TARGET before pressing Ctrl+T. Experimental tracking can continue across matching road ends. The blade can move immediately.
+- Assign one key to switch between View and Edit. Find Cut / fill under Layers and see the radius change before you click.
+- The map no longer shows an estimated autosave countdown.
+- Find duplicate shortcuts and keep identical controllers separate.
+- For Steam public 27535554. S&D points stay private. Use Game stakes for a shared layout.

@@ -1983,6 +1983,18 @@ static int TestNativeRadialLiveHeight(MLApi& api, const std::string& root) {
             REQUIRE(StickCount(1)==4 && g_undo.Size()==1 && StickCount(0)==3);
             Undo();
             REQUIRE(!StickCount(1) && pool[0][2].x==40 && independent::Encode(g_editor.project)==snapshot);
+            // A dense row just behind the join rules out an overlap.
+            // Step into the selected section and retain the exact preview through Undo.
+            pool[0][2].x=19.2f;
+            mapview::MapEvent inset;
+            REQUIRE(PrepareProjectBake(section,inset) && inset.insetEnds && !inset.canAdjustEnds);
+            REQUIRE(inset.extendedRows.size()==2 && inset.pts.size()==4 && inset.replaced.empty());
+            REQUIRE(inset.pts[0].x>=20.5 && inset.pts[0].x<20.55 && inset.pts[1].x==inset.pts[0].x);
+            g_map.gameBake=inset;
+            MapEdit(confirm);
+            REQUIRE(StickCount(1)==4 && g_undo.Size()==1 && pool[1][0].x==inset.pts[0].x);
+            Undo();
+            REQUIRE(!StickCount(1) && StickCount(0)==3 && pool[0][2].x==19.2f && independent::Encode(g_editor.project)==snapshot);
             std::copy_n(red,3,pool[0]);
             pad=saved; g_roadWidth=oldWidth;
         }
@@ -5361,41 +5373,15 @@ key="I / K"
     std::string err;
     REQUIRE(StoreProject(p, err));
     REQUIRE(!strcmp(ProjectStatus(), "Draft"));
-    {
-        // Simulate the verified site's timer fields without advancing wall time.
-        std::vector<unsigned char> memory(0x174BC + sizeof(int));
-        const uintptr_t site = uintptr_t(memory.data());
-        float hz = 60.f;
-        char text[64];
-        auto label = [&](int tick, float minutes, bool map = false) {
-            memcpy(memory.data() + 0x2C94, &minutes, sizeof minutes);
-            memcpy(memory.data() + 0x174BC, &tick, sizeof tick);
-            return std::string(DraftStatus(site, text, map));
-        };
-        REQUIRE(label(0, 5) == "Awaiting autosave");
-        dtg::g_autosaveHz = uintptr_t(&hz);
-        REQUIRE(label(0, 5) == "Autosave in 5:00");
-        REQUIRE(label(59, 5) == "Autosave in 5:00");
-        REQUIRE(label(60, 5, true) == "Draft - first autosave in 4:59");
-        REQUIRE(label(17999, 5) == "Autosave in 0:01");
-        REQUIRE(label(18000, 5) == "Awaiting autosave");
-        REQUIRE(label(18001, 5, true) == "Draft - awaiting game autosave");
-        REQUIRE(g_atSave.empty() && !strcmp(ProjectStatus(), "Draft"));
-        hz = 30.f;
-        REQUIRE(label(30, 1.5f) == "Autosave in 1:29");
-        REQUIRE(label(30, 0) == "Awaiting autosave");
-        REQUIRE(label(-1, 5) == "Awaiting autosave");
-        g_atSave = "occupied";
-        REQUIRE(label(30, 5) == "Unlinked draft");
-        REQUIRE(label(30, 5, true) == "Unlinked draft - may not reopen");
-        g_atSave.clear();
-        dtg::g_autosaveHz = 0;
-    }
+    REQUIRE(!strcmp(SlipProjectStatus(), "Draft"));
+    g_atSave = "occupied";
+    REQUIRE(!strcmp(SlipProjectStatus(), "Unlinked draft"));
+    g_atSave.clear();
     const auto bytes = independent::Encode(p);
     std::ofstream(W(g_logPath), std::ios::app) << "save: wrote x/saves/first.save at tick 30\nmain menu\n";
     load("first");
     REQUIRE(g_independent && !g_follow && independent::Encode(p) == bytes);
-    REQUIRE(!strcmp(ProjectStatus(), "Saved project"));
+    REQUIRE(!strcmp(ProjectStatus(), "Saved project") && !strcmp(SlipProjectStatus(), "Saved project"));
     REQUIRE(ActiveUndoDepth() == 0);
     g_editor.undo.push_back(p);
     REQUIRE(ActiveUndoDepth() == 1 && g_undo.Empty());

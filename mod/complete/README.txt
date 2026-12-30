@@ -16,7 +16,7 @@ For a manual snapshot, the host uses Ctrl+M > File > Export design.
 Send only the .sdsync file. Guests use File > Open snapshot on the same
 site. Compare Design view MATCH and the revision. Resend after edits.
 
-Survey and Design 1.4.0.1
+Survey and Design 1.5.0.0
 Press Ctrl+End to check your version and shortcuts.
 Shared points beta. Back up before joining. Even in Game stakes with
 Auto sync off, your existing S&D designs can be shared automatically.

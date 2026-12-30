@@ -3,6 +3,7 @@
 [url=https://srp1612.github.io/dirttown-survey-design/]Website[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/quick-start.html]Quick Start[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html]Full Guide[/url]  |  [url=https://srp1612.github.io/dirttown-survey-design/Survey-and-Design-{{version}}.pdf]English PDF[/url]  |  [url=https://discord.gg/euJyEn5FG]Discord[/url]
 [youtube]nxn1pbhEuHc[/youtube]
 [i]3:23 crash course — Lay out a road, grade it with a dozer, and bake it into game stakes.[/i]
+[url=https://www.youtube.com/watch?v=fS719qsUjcA]From Map to Machine (22:24)[/url]  |  [url=https://www.youtube.com/watch?v=sVGWkAsagsA]Bake a Road for Hold Grade (1:58)[/url]
 
 [size=4][b]What S&D Does[/b][/size]
 [list]
@@ -13,7 +14,7 @@
 [*][b]Bake to Game stakes[/b] — Plant wooden stakes in solo play for Hold Grade. Host the site so friends can use them without S&D.[/*]
 [/list]
 [img]https://srp1612.github.io/dirttown-survey-design/media/start-bake.gif[/img]
-[i]Bake an S&D road into game stakes for Hold Grade. Orange marks extra ground the game may grade inside a bend.[/i]
+[i]Bake an S&D road into game stakes for Hold Grade. Orange marks extra ground the game may grade inside a bend. The Pads menu in earlier clips is now called Bake.[/i]
 
 [b]More quick demos (GIFs)[/b]
 [spoiler]
@@ -32,12 +33,14 @@
 
 [size=4][b]What’s New in {{version}}[/b][/size]
 [list]
-[*][b]Find existing tracks[/b] — Turn on [b]Layers > Satellite[/b] to see gravel and bare ground beneath your design.[/*]
-[*][b]Ease into a wider road[/b] — Set the taper distance for a passing bay or yard entrance.[/*]
-[*][b]Check both road edges[/b] — Open [b]Profile[/b] and [b]Bank Diagram[/b] together. Drag along either chart to inspect the same spot on the map.[/*]
+[*][b]Continue a road you’ve already staked.[/b] Start the next section at the last point you baked. Check both grade grids for a gap before using Hold Grade.[/*]
+[*][b]Rebake in solo play.[/b] Check the colour and count before replacing a pad. Lock any colour you want to keep.[/*]
+[*][b]Follow existing tracks.[/b] Turn on [b]Layers > Satellite[/b] to see gravel under your road. [b]Cut / fill[/b] is in Layers too.[/*]
+[*][b]Switch between View and Edit.[/b] Assign [b]Toggle View / Edit[/b] in Controls & bindings. The radius buttons now show the size of each step.[/*]
+[*][b]Check TARGET before Ctrl+T.[/b] Experimental tracking can follow a matching road end. The blade can move immediately. Choose [b]Selected only[/b] to stay on one design.[/*]
 [/list]
-[img]https://srp1612.github.io/dirttown-survey-design/images/satellite_crossing.jpg[/img]
-[i]The dozer marker sits near the end of the gravel. The blue edges show where the road continues.[/i]
+[img]https://srp1612.github.io/dirttown-survey-design/images/tracking_junction.jpg[/img]
+[i]At this junction the dozer is tracking R02 Road. Look for TARGET on the left.[/i]
 
 [size=4][b]Installation[/b][/size]
 [b]1. Pick one edition[/b] (all include the exact same S&D tools):
@@ -51,23 +54,23 @@
 [list=1]
 [*]Close Dirt Town and [b]Extract All[/b] from the ZIP.[/*]
 [*]In Steam, open [b]Dirt Town > Manage > Browse local files[/b].[/*]
-[*]Copy only [b]version.dll[/b] next to [b]dirttown.exe[/b] (never share it; if one is already there, [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#updating-or-switching-editions]read the update steps first[/url]).[/*]
+[*]Copy only [b]version.dll[/b] next to [b]dirttown.exe[/b]. Never share it. If one is already there, [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#updating-or-switching-editions]read the update steps first[/url].[/*]
 [*]Load a solo site and press [b]Ctrl+M[/b].[/*]
 [/list]
 
 [b]3. Match your Dirt Town {{game_version}} Steam branch[/b]
 [list]
 [*][b]Public[/b] (Steam 27535554 · {{game_build}}) — Standalone and Complete are in Main Files. Plugin is in Optional Files.[/*]
-[*][b]staging5[/b] (Steam 27700264 · d92831bb5c11) — Choose the staging5 edition in Optional Files.[/*]
+[*][b]staging5[/b] (Steam 27700264 · d92831bb5c11) — The existing staging5 files remain at 1.4.0.1. This update targets Steam public.[/*]
 [*][b]staging4[/b] (Steam 27634278 · 778e4f870e24) — Legacy downloads in Optional Files. Complete and Plugin remain at 1.4.0.1, Standalone at 1.4.0.0.[/*]
 [/list]
 [i]Back up your save and S&D data together before upgrading or switching branches. Older versions cannot open projects saved with custom tapers, crowns, uneven widths, custom crossfall or Rough grading.[/i]
 
 [size=4][b]Experimental Features & Multiplayer[/b][/size]
-[b]Multiplayer is still experimental.[/b] I’d love to hear what worked, what went wrong and what the host and guests each saw.
+[b]Multiplayer is still experimental.[/b] S&D points stay private. Use Game stakes for a common layout. I’d love to hear what worked, what went wrong and what the host and guests each saw.
 [list]
 [*][b]Manual sync (WIP)[/b] — In Game stakes, the host uses [b]File > Export design[/b] and sends the .sdsync file. Guests use [b]File > Open snapshot[/b] on the same site and check for [b]Design view MATCH[/b].[/*]
-[*][b]Auto sync (very WIP)[/b] — On Steam, use the same S&D build and check [b]File > Auto sync[/b]. If views differ, use a fresh manual snapshot.[/*]
+[*][b]Auto sync (very WIP)[/b] — On Steam, use the same S&D build and check [b]File > Auto sync[/b]. It can fail. If the layouts differ, send a fresh manual snapshot.[/*]
 [*][b]Guest editing:[/b] Experimental—have the host back up first and handle road splits. See the [url=https://srp1612.github.io/dirttown-survey-design/GUIDE.html#guest-experience]Multiplayer Guide[/url] for full steps.[/*]
 [/list]
 

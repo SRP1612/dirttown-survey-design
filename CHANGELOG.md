@@ -11,6 +11,21 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 - **Guest baking is experimental.** With host permission, bake to an empty, unlocked Game stakes colour. Compare every PC before grading. Direct Steam connections may be needed between guests. Live testing is pending.
 - **Shared roads show their owner’s width.** Map edges, cross-sections and vehicle clearance now match the road in the world when your default road width differs. Tracking and dig plans on a joined road stay on when someone edits a different road. Another player’s road no longer offers Lock, Unlock or Save road to shelf.
 
+## 1.5.0.0 (2026-12-30)
+
+- **Fit a bake beside existing stakes.** Start on a solo site. S&D can adjust the proposed edge stakes or extend the pad to leave the required 0.5 m (1.64 ft) between stakes. At a shared road point, the new row can move into the next section if there is no room to overlap. Your design stays put. Compare **Longer overlap** and **Shorter overlap** when both fit. Check the orange area and both colours’ grade grids before using Hold Grade.
+- **Rebake a road in solo play.** If there’s no room beside its previous bake, the preview can offer to replace that pad. Check the colour and removal count before confirming. Leave a spare colour empty. Lock any colour you want to keep. One Undo in Game stakes restores the previous pad. Multiplayer baking cannot replace planted stakes.
+- **Find a gravel track.** Turn on **Layers > Satellite** to see the ground materials beneath the contour lines. Adjust Ground opacity to bring the road edges forward. Open Profile and Bank diagram together and drag either chart to check both edges at the same station.
+- **Ease into a wider leg.** Enter a **Taper** distance in Properties > Segment. Use a negative distance to start from the far end. On foot, use Road tools on the wheel to change each lane, width, grade and crossfall. The snap actions remain on the map and keys.
+- **Edit the right point.** Cycle stacked points with Num3 or the wheel’s Select action. Right-click a road to inspect it, preview a bake or change a section. The Elements list keeps your search. Ramp confirmation follows the previewed endpoints. Offset and width edits respect your units.
+- **See the pad through a cut.** Follow its outline above high ground, check the cut and fill colours and distinguish the selected pad from the one being tracked.
+- **Check TARGET before pressing Ctrl+T.** Experimental tracking keeps your selection when it covers the blade. Otherwise it can pick the single road or pad under the whole blade and continue across one matching road end. Choose **Selected only** to restrict it. The blade can move immediately. Driving and multiplayer checks remain open. S&D points stay private. Use Game stakes for a common layout.
+- **See the radius step in English.** The bend's radius buttons now show the amount, such as **+16.4 ft**. Version 1.4 still said Smaller and Bigger unless the game ran in Chinese.
+- **Switch between View and Edit with one key.** Assign **Toggle View / Edit** in Controls & bindings. It has no default key. An existing Map edit shortcut now works both ways.
+- **Find Cut / fill in Layers.** The toolbar has one fewer button, and the estimated autosave countdown is gone. The Unlinked draft warning still appears if a project cannot be linked to its save. Simplified Chinese hints now point to the Bake menu (烘焙).
+- **Find duplicate shortcuts.** Controls & bindings names conflicting actions in red. Clear a single controller button without losing the others. Two identical controllers keep separate assignments when Windows reorders them.
+- **Back up before upgrading.** Keep your save and S&D data together. A custom taper uses project format 16, which older versions cannot open. Targeting Dirt Town 0.2.0 on Steam public 27535554 with Mod Loader 4.1.7 in Complete. No new staging package is included.
+
 ## 1.4.0.1 (2026-12-28)
 
 - **Dozer tracking.** Fixed two reasons a supported dozer could stay in guidance mode or refuse to start. S&D could lose track of loaded vehicle mods, and on blades made of several plates it could mistake the lowest plate for the centre. This addresses the “Cannot verify the cutting edge centre” error on the Komatsu D575A and similar blades.

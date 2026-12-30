@@ -138,7 +138,30 @@ inline bool NativePadPoints(const stake::Feature& pad, double minGap, std::vecto
 inline bool RoadPadPoints(const stake::Feature& strip, const bank::Surface& road, double width, double minGap,
                           std::vector<bake::Pt>& points, bake::Tin& tin, std::string& why, std::string* warning = nullptr,
                           std::vector<stake::P>* fault = nullptr, bool* bank = nullptr,
-                          const std::vector<gap::Pt>* occupied = nullptr) {
+                          const std::vector<gap::Pt>* occupied = nullptr, bool section = false) {
+    // Leave room for the next pad's overlap when this one ends at an
+    // interior control. Only interior samples can move in NativePairs.
+    if (section && occupied && strip.ring>=4) {
+        auto reserved=*occupied;
+        auto reserve=[&](size_t i,double at,double direction) {
+            double x,z,y,tx,tz;
+            if (!bank::At(road,at,&x,&z,&y,&tx,&tz)) return;
+            auto add=[&](const auto& p) {
+                const double d=direction*(minGap+gap::kMargin);
+                reserved.push_back({p.x+d*tx,p.z+d*tz});
+            };
+            add(strip.pts[i]);
+            add(strip.pts[strip.ring-1-i]);
+            if (road_strip::Crowned(strip)) add(strip.pts[strip.ring+i]);
+        };
+        if (road.roadStart>0) reserve(0,road.roadStart,1);
+        if (road.roadEnd<road.total) reserve(strip.ring/2-1,road.roadEnd,-1);
+        if (reserved.size()>occupied->size() &&
+            NativePadPoints(strip,minGap,points,why,warning,fault,bank,false,&reserved)) {
+            tin=bake::PadTin(points);
+            if (rough_bake::Protect(road,width,points,tin)) return true;
+        }
+    }
     if (occupied && !occupied->empty()) for (const bool dense : {false, true}) {
         if (!NativePadPoints(strip, minGap, points, why, warning, fault, bank, dense, occupied)) continue;
         tin = bake::PadTin(points);
@@ -198,14 +221,16 @@ struct EndFit {
     double distance = 0;
     bool more = false;
     bool start = false, end = false;
+    bool inset = false;
 };
 
-// Continue the existing edge chords (including their grades) past a blocked
-// end. Never shorten the section, move an interior row or edit a planted pad.
+// Prefer continuing the existing edge chords (including their grades) past
+// a blocked end. Only a shared section boundary may instead step inward.
 // Try up to two game gaps, capped at just over one metre, in quarter gaps.
 inline EndFit FitRoadEnds(const stake::Feature& strip, const bank::Surface& road, double width,
                           double gapM, const std::vector<gap::Pt>& occupied,
-                          std::vector<bake::Pt>& points, bake::Tin& tin, bool longer=false) {
+                          std::vector<bake::Pt>& points, bake::Tin& tin, bool longer=false,
+                          bool section=false, std::string* warning=nullptr) {
     const size_t rows=bake::Rows(points), n=points.size();
     if (occupied.empty() || n<2*rows || n%rows || !(gapM>0)) return {};
     bool start=false, end=false;
@@ -278,7 +303,42 @@ inline EndFit FitRoadEnds(const stake::Feature& strip, const bank::Surface& road
         fit={distance,fit.more,start,end};
         if (fit.more) break;
     }
-    return fit;
+    if (fit.distance || !section) return fit;
+
+    // A dense previous pad can leave no room for an overlap. Only step
+    // inside at a shared section boundary, never for a lone nearby stake.
+    auto shared=[&](size_t first) {
+        for (size_t i=first;i<first+rows;++i)
+            if (gap::TooClose(occupied,.001,original[i].x,original[i].z)<0) return false;
+        return true;
+    };
+    if ((start && (road.roadStart<=0 || !shared(0))) ||
+        (end && (road.roadEnd>=road.total || !shared(n-rows)))) return {};
+
+    // Move by centreline station and resample the whole cross-section. On
+    // bends the inside edge travels less, so check the actual float stakes.
+    for (int step=0;step<=10;++step) {
+        const double distance=gapM*(1+.1*step)+gap::kMargin;
+        if (distance>1.05) break;
+        auto part=road;
+        if (start) part.roadStart+=distance;
+        if (end) part.roadEnd-=distance;
+        if (part.roadEnd-part.roadStart<gapM) break;
+        stake::Feature shorter;
+        std::vector<bake::Pt> trial;
+        bake::Tin mesh;
+        std::string why,note;
+        if (!road_strip::Build(part,width,&shorter,&why) ||
+            !RoadPadPoints(shorter,part,width,gapM,trial,mesh,why,&note,nullptr,nullptr,&occupied)) continue;
+        if (std::any_of(trial.begin(),trial.end(),[&](const auto& p) {
+            return !dtools::NativePointInRange(p.x,p.z,p.y) || gap::TooClose(occupied,gapM,p.x,p.z)>=0;
+        })) continue;
+        points=std::move(trial);
+        tin=std::move(mesh);
+        if (warning) *warning=std::move(note);
+        return {distance,false,start,end,true};
+    }
+    return {};
 }
 
 // The generated samples can sit near a level point while the next bend's bank
@@ -325,11 +385,11 @@ inline std::string SectionHint(const stake::Feature& road, const align::Alignmen
             std::string why;
             if (!road_strip::Section(alignment,part,road.pts[start].id,road.pts[end].id) ||
                 !road_strip::Build(part,width,&strip,&why) ||
-                !RoadPadPoints(strip,part,width,gap,points,tin,why,nullptr,nullptr,nullptr,&existing)) continue;
+                !RoadPadPoints(strip,part,width,gap,points,tin,why,nullptr,nullptr,nullptr,&existing,true)) continue;
             auto fits=[&](const std::vector<gap::Pt>& occupied) {
                 return std::none_of(points.begin(),points.end(),[&](const auto& p){
                     return gap::TooClose(occupied,gap,p.x,p.z)>=0;
-                }) || FitRoadEnds(strip,part,width,gap,occupied,points,tin).distance>0;
+                }) || FitRoadEnds(strip,part,width,gap,occupied,points,tin,false,true).distance>0;
             };
             if (!fits(existing)) continue;
             const auto count=points.size();
@@ -340,7 +400,7 @@ inline std::string SectionHint(const stake::Feature& road, const align::Alignmen
             part=surface;
             if (!road_strip::Section(alignment,part,road.pts[from].id,road.pts[to].id) ||
                 !road_strip::Build(part,width,&strip,&why) ||
-                !RoadPadPoints(strip,part,width,gap,points,tin,why,nullptr,nullptr,nullptr,&occupied) || !fits(occupied)) continue;
+                !RoadPadPoints(strip,part,width,gap,points,tin,why,nullptr,nullptr,nullptr,&occupied,true) || !fits(occupied)) continue;
             return " Try Bake > Bake roadway section from #"+std::to_string(start+1)+
                 " to #"+std::to_string(end+1)+" ("+std::to_string(count)+" stakes).";
         }

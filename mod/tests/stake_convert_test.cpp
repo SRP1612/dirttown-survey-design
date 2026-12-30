@@ -593,7 +593,52 @@ static void AroundPlantedStakes() {
     assert(gap::TooClose(wall,.5,pts[0].x,pts[0].z)>=0);
 }
 
+// R07, 30 December. The penultimate row of the first pad is less than
+// two game gaps from the join. There is no room to extend into that pad.
+static void DenseSectionJoin() {
+    stake::Feature road;
+    road.area=6;
+    road.pts={{22.94754,67.802677,3.561125,0,1},{79.213019,35.256959,2.671573,0,2},
+              {104.324647,70.161434,-2.475011,0,3},{116.708120,21.806921,6.190624,0,4},
+              {116.536179,.511426,4.479134,0,5},{118.729074,-34.774250,9.554969,0,6},
+              {95.404644,-47.931621,8.042150,0,7}};
+    const auto line=independent::RoadAlignment(road,0,{});
+    const auto whole=independent::RoadSurface(line,{});
+    auto section=[&](int from,int to,const std::vector<gap::Pt>& occupied,bool reserve=true,bool inset=false) {
+        auto part=whole;
+        stake::Feature strip;
+        std::vector<bake::Pt> pts;
+        bake::Tin tin;
+        std::string why;
+        assert(road_strip::Section(line,part,from,to) && road_strip::Build(part,6,&strip,&why));
+        assert(stake_convert::RoadPadPoints(strip,part,6,.5,pts,tin,why,nullptr,nullptr,nullptr,&occupied,reserve));
+        auto fit=stake_convert::FitRoadEnds(strip,part,6,.5,occupied,pts,tin,false,true);
+        if (!occupied.empty()) {
+            assert(fit.distance>=.5 && fit.inset==inset);
+            assert(fit.start==(to>from) && fit.end==(from>to));
+            if (inset) {
+                bank::Edge l,r;
+                assert(bake::EdgePair(part,part.roadStart+fit.distance,3,&l,&r));
+                assert(pts[0].x==float(r.x) && pts[0].z==float(r.z) && std::abs(pts[0].y-r.y)<.001);
+                assert(pts[1].x==float(l.x) && pts[1].z==float(l.z) && std::abs(pts[1].y-l.y)<.001);
+            }
+        }
+        std::vector<gap::Pt> planted;
+        for (const auto& p:pts) {
+            assert(gap::TooClose(occupied,.5,p.x,p.z)<0 && gap::TooClose(planted,.5,p.x,p.z)<0);
+            planted.push_back({p.x,p.z});
+        }
+        return planted;
+    };
+    const auto blue=section(1,4,{},false);
+    assert(blue.size()==70);
+    section(4,7,blue,true,true);
+    section(4,7,section(1,4,{}));
+    section(4,1,section(7,4,{}));
+}
+
 int main() {
+    DenseSectionJoin();
     AroundPlantedStakes();
     AdjoiningSections();
     CrossfallLoss();

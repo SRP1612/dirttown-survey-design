@@ -1,0 +1,21 @@
+[[finding]]
+id = "MAN-PERF-MAP"
+severity = "medium"
+status = "deferred"
+reason = "Owner deferred remaining gameplay checks on 2026-12-30. In the next beta (1.5.0.0 plus shared points), retest MAN-PERF with matched conditions before attributing this to the mod or system load."
+steps = "On a disposable Flower Hill copy with Red and Blue in place, preview R02 to Yellow in S&D points, cancel and reopen the preview. Leave the map open. Repeat on a warm system without recording and compare with 1.4.0.1."
+expected = "The map stays responsive during review and cancellation. No change to existing stakes."
+actual = "Complete fee9419 logged 19.80 s and 4.96 s between map frames. Measured S&D update and draw took 5.6 and 7.1 ms. A Windows storage warning coincided with the first pause. The recorded e08dfcb session had no comparable logged map hitch. A matched run without recording and a 1.4.0.1 comparison are still due. Site reload is excluded."
+evidence = "Private MAN-PERF-MAP review, journal 671-689 and 723-752, game frame log and second recording near 00:29. Use the journal for elapsed time."
+
+[[finding]]
+id = "MAN-BAKE-JOIN"
+severity = "high"
+status = "deferred"
+approved_by = "Owner, 2026-12-30 (remaining gameplay checks)"
+reason = "The fix shipped in the tutorial build. The owner deferred remaining verification to the next beta (1.5.0.0 plus shared points). Check the fresh pair, both grade grids and the shared row before Undo."
+steps = "On a solo Flower Hill copy bake R07 points 1 through 4, then preview 4 through 7. Also try the original dense Blue pad. Check both grade grids, confirm and undo once."
+expected = "The new row keeps 0.5 m clearance. The preview identifies an overlap or an inward move. The earlier pad and design stay fixed."
+actual = "Complete fee9419 planted 70 Blue stakes, then refused the second section twice at 0.000 ft."
+evidence = "DT-0528, Flower Hill 30 December, F8 #1018 and loader log. Offline replay with 120 existing stakes cleared by 0.536 m. Complete e08dfcb planted 38 Green stakes on R07 points 4 to 7 and Undo restored the count from 162 to 124. Journal 81 to 125 and loader log. The native records after Undo match the same save before the retest. Still check both grids and the shared row while both sections are planted, including a fresh pair."
+fix = "e08dfcb"

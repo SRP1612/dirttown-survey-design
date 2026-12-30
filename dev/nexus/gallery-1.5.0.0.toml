@@ -1,0 +1,25 @@
+thumbnail = 1
+
+[[image]]
+file = "walk_grade.jpg"
+caption = "Walk the route before the first cut. Move dirt from the red strip on the left to the blue strip on the right."
+
+[[image]]
+file = "road_loop.jpg"
+caption = "Lay out a loop around the yard. Check how much space the inside of each bend leaves for the pad."
+
+[[image]]
+file = "choose_machine.jpg"
+caption = "Park first, then press Alt+V to choose a machine across the site. Vehicle switching is experimental and solo only."
+
+[[image]]
+file = "satellite_crossing.jpg"
+caption = "Turn on Layers > Satellite to see where the gravel runs out. Look for the dozer between the blue road edges."
+
+[[image]]
+file = "tracking_junction.jpg"
+caption = "Check TARGET at a junction. This dozer is tracking R02 Road with Game Hold off. Blade tracking is experimental."
+
+[[image]]
+file = "bake_after.jpg"
+caption = "Bake a road into wooden Game stakes in solo play. Friends can use the stakes with Hold Grade when you host."

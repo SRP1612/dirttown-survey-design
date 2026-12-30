@@ -1,6 +1,6 @@
-# Survey and Design 1.4.0.1: keys
+# Survey and Design 1.5.0.0: keys
 
-Survey and Design 1.4.0.1 requires Dirt Town 0.2.0 public build 8bc760ee0dcf (Steam 27535554). Complete includes Mod Loader 4.1.7 with its F10 machine menu enabled on fresh installs. Standalone uses the in-game station.
+Survey and Design 1.5.0.0 requires Dirt Town 0.2.0 public build 8bc760ee0dcf (Steam 27535554). Complete includes Mod Loader 4.1.7 with its F10 machine menu enabled on fresh installs. Standalone uses the in-game station.
 
 **Guest placement (experimental).** With the host’s permission, open **Ctrl+M > Game stakes**, turn off **File > Auto sync**, close any snapshot and choose **Edit**. [Check one stake together](GUIDE.md#guest-experience). **Esc** stops pending work. Interrupted moves can leave a duplicate stake. Check both PCs and reload before editing again. Ask the host to split roads.
 
@@ -32,7 +32,7 @@ Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes r
 2. Walk a few metres, repeat **Place** and click your road. Aim back at the first point and tap **R** on the gold ring to select it.
 3. Hold **R**, hover over **Height** and scroll one notch. Release to close. **Ctrl+Z** undoes the edit. [All radial controls](GUIDE.md#on-foot-radial-menu)
 
-**Change one leg.** Hold **R** over a road point. Scroll in the centre for **Road tools**, then hover over **Leg width** and check which point the leg leads to. Scroll up to widen or down to narrow. **Left lane** and **Right lane** move one edge. **Road width** replaces all leg and lane widths. [Watch the change](GUIDE.md#adjust-one-leg-on-foot)
+**Change one leg.** Hold **R** over a road point. Scroll in the centre for **Road tools**, then hover over **Leg width** and check which point the leg leads to. Scroll up to widen or down to narrow. **Left lane** and **Right lane** move one edge. **Road width** replaces all leg and lane widths. [Adjust one leg on foot](GUIDE.md#adjust-one-leg-on-foot)
 
 ## Older bindings
 
@@ -87,7 +87,7 @@ In **S&D points**, use the same keys to step through points within one element. 
 | Numpad 9 | `next stake` | Next stake of the selected colour |
 | Numpad 7 | `previous stake` | Previous stake of the selected colour |
 | Numpad 1 | `next colour` | First stake of the next colour |
-| Numpad 3 | `nearest stake` | Stake nearest to you |
+| Numpad 3 | `nearest stake` | Select the nearest stake or point. Press again to cycle through points stacked at the same corner. |
 | R | `radial key` | Tap to select or hold for the on-foot menu with any mouse preset |
 | Mouse3 | `select target alternate` | Deselect on the default preset. On the 3-button preset tap to select or hold for the radial |
 | Ctrl+Mouse3 | `clear target alternate` | 3-button preset: deselect |
@@ -126,7 +126,7 @@ In **S&D points**, edits affect the selected project point or element. In **Game
 | Ctrl+Numpad 6 | `bake bank to pad` | Open the map and preview the selected road as a game pad in both point sources. Nothing is planted until you choose **Confirm bake**. See [how baking works](GUIDE.md#baking-a-banked-road-to-pad-sticks-ctrlnum6). |
 | Ctrl+Numpad 7 | `loop road` | Close a road with at least three points. On an S&D loop, press once to reopen. On a Game stakes loop, press once to tidy or twice within 4 seconds to reopen. |
 | Ctrl+Numpad 1 | `loop stick later` | Swap the selected point or stick with the next one on its loop. |
-| Ctrl+T | `follow curves` | Toggle experimental tracking or bucket limiting on an S&D road or pad, or a Game stakes road or pad in multiplayer. Check the slip and [cab controls](#in-the-cab). |
+| Ctrl+T | `follow curves` | Toggle experimental tracking or bucket limiting on an S&D road or pad, or a Game stakes road or pad in multiplayer. Check **TARGET** on the slip before pressing the key. The blade can move immediately. See [cab controls](#in-the-cab). |
 | Alt+T | `toggle limiter` | Switch the [bucket limiter](GUIDE.md#excavator-buckets) between Off and your last braking mode. Tracking stays armed. |
 | Alt+F5 | `cycle limiter` | Cycle the bucket limiter through Off, Soft and Hard. |
 | **Alt+I** | `machine inspector` | Inspect a solo machine. Use **Observe** and **F8** to sample a pose, then **Alt+I** to review. |
@@ -242,8 +242,7 @@ Assign these under **Map > Settings > Controls & bindings**. Use panel commands 
 | none | `map next view` | Map next view |
 | none | `map follow me` | Centre on me |
 | none | `map fit` | Fit design to map |
-| none | `map view` | Map view |
-| none | `map edit` | Map edit |
+| none | `map edit` | Toggle View / Edit |
 | none | `map profile` | Map profile |
 | none | `map check design` | Map check design |
 | none | `map survey` | Map survey |
@@ -294,6 +293,390 @@ Assign these under **Map > Settings > Controls & bindings**. Use panel commands 
 | none | `radial wheel up` | Radial increase or next page |
 | none | `radial wheel down` | Radial decrease or previous page |
 | none | `radial confirm colour` | Radial confirm colour |
+
+<details><summary>Commands shown only when assigned</summary>
+
+If your setup already uses one of these shortcuts, it still works. Clearing its last binding removes the row from Controls & bindings.
+
+| Default | Setting | Action |
+|---|---|---|
+| none | `map legend fold` | Map / Map legend fold |
+| none | `map legend next` | Map / Map legend next |
+| none | `map legend previous` | Map / Map legend previous |
+| none | `menu file` | Map / Menu file |
+| none | `menu measure` | Map / Menu measure |
+| none | `menu elements` | Map / Menu elements |
+| none | `menu quantities` | Map / Menu quantities |
+| none | `menu ramp` | Map / Menu ramp |
+| none | `menu more` | Map / Menu more |
+| none | `map undo` | Map / Map undo |
+| none | `map redo` | Map / Map redo |
+| none | `map view` | Map / Map view |
+| none | `map game stakes` | Map / Switch to configured source |
+| none | `map design points` | Map / Switch to S&D points |
+| none | `map cut fill` | Map / Map cut fill |
+| none | `map add target` | Map / Map add target |
+| none | `map road or pad` | Map / Map road or pad |
+| none | `map delete` | Map / Map delete |
+| none | `map cancel edit` | Map / Map cancel edit |
+| none | `profile lower` | Map / Profile lower |
+| none | `profile raise` | Map / Profile raise |
+| none | `survey close` | Map / Survey close |
+| none | `help close` | Map / Help close |
+| none | `keys close` | Map / Keys close |
+| none | `vehicle pin` | Map / Vehicle pin |
+| none | `vehicle align` | Map / Vehicle align |
+| none | `vehicles fallback` | Map / Vehicles fallback at pointer |
+| none | `plant colour` | Map / Plant colour at pointer |
+| none | `element pick` | Map / Element pick at pointer |
+| none | `map add colour` | Map / Map add colour at pointer |
+| none | `map add element` | Map / Map add element at pointer |
+| none | `check show finding` | Map / Check show finding at pointer |
+| none | `map overlap pick` | Map / Map overlap pick at pointer |
+| none | `bank fold` | Map / Bank fold |
+| none | `bank dock` | Map / Bank dock |
+| none | `bank reset size` | Map / Bank reset size |
+| none | `properties dock` | Map / Properties dock |
+| none | `profile cross-section` | Map / Toggle road cross-section |
+| none | `profile previous station` | Map / Previous cross-section station |
+| none | `profile next station` | Map / Next cross-section station |
+| none | `profile pick` | Map / Profile pick |
+| none | `legend zoom` | Map / Legend zoom |
+| none | `legend select` | Map / Legend select |
+| none | `legend world` | Map / Legend world |
+| none | `legend menu` | Map / Legend menu |
+| none | `map drag and snap` | Map / Move and snap in two presses |
+| none | `map drag design` | Map / Move design in two presses |
+| none | `map box add` | Map / Add a box in two presses |
+| none | `report whole project` | Report / Report whole project |
+| none | `report road section` | Report / Report road section |
+| none | `report refresh` | Report / Report refresh |
+| none | `report close` | Report / Report close |
+| none | `vehicles rescan` | Vehicles / Vehicles rescan |
+| none | `vehicles use current` | Vehicles / Vehicles use current |
+| none | `vehicles close` | Vehicles / Vehicles close |
+| none | `vehicles select row` | Vehicles / Vehicles select row at pointer |
+| none | `copy toggle colour` | Transfer / Copy toggle colour at pointer |
+| none | `copy to design` | Transfer / Copy to design |
+| none | `plant toggle element` | Transfer / Plant toggle element at pointer |
+| none | `plant in game` | Transfer / Plant in game |
+| none | `selection remove row` | Transfer / Selection remove row at pointer |
+| none | `selection set all` | Transfer / Selection set all |
+| none | `selection offset` | Transfer / Selection offset |
+| none | `properties more tools` | Selection / Properties more tools |
+| none | `properties move here` | Selection / Properties move here |
+| none | `properties snap curve` | Selection / Properties snap curve |
+| none | `properties snap edge` | Selection / Properties snap edge |
+| none | `properties place curve points` | Selection / Properties place curve points |
+| none | `properties loop` | Selection / Properties loop |
+| none | `properties swap next` | Selection / Properties swap next |
+| none | `selection previous` | Selection / Selection previous |
+| none | `selection next` | Selection / Selection next |
+| none | `selection nearest` | Selection / Selection nearest |
+| none | `selection ground` | Selection / Selection ground |
+| none | `selection snap curve` | Selection / Selection snap curve |
+| none | `selection snap edge` | Selection / Selection snap edge |
+| none | `selection to road` | Selection / Selection to road |
+| none | `selection centre` | Selection / Selection centre |
+| none | `selection level` | Selection / Selection level |
+| none | `selection move here` | Selection / Selection move here |
+| none | `selection ramp` | Selection / Selection ramp |
+| none | `selection loop` | Selection / Selection loop |
+| none | `selection manual path` | Selection / Selection manual path |
+| none | `selection connect` | Selection / Selection connect |
+| none | `selection unlink` | Selection / Selection unlink |
+| none | `selection tracking` | Selection / Selection tracking |
+| none | `selection dig passes` | Selection / Selection dig passes |
+| none | `selection world` | Selection / Selection world |
+| none | `selection depth` | Selection / Selection depth |
+| none | `selection detail` | Selection / Selection detail |
+| none | `selection hud` | Selection / Selection hud |
+| none | `selection owners` | Selection / Selection owners |
+| none | `draw colour` | Drawing / Draw colour |
+| none | `draw select colour` | Drawing / Draw select colour at pointer |
+| none | `draw snap` | Drawing / Draw snap |
+| none | `draw grid` | Drawing / Draw grid |
+| none | `pad decrease dimension` | Drawing / Pad decrease dimension at pointer |
+| none | `pad edit dimension` | Drawing / Pad edit dimension at pointer |
+| none | `pad apply dimension` | Drawing / Pad apply dimension |
+| none | `pad increase dimension` | Drawing / Pad increase dimension at pointer |
+| none | `pad rotate left` | Drawing / Pad rotate left |
+| none | `pad angle` | Drawing / Pad angle |
+| none | `pad apply rotation` | Drawing / Pad apply rotation |
+| none | `pad rotate right` | Drawing / Pad rotate right |
+| none | `pad freeform` | Drawing / Pad freeform |
+| none | `pad height mode` | Drawing / Pad height mode |
+| none | `draw undo` | Drawing / Draw undo |
+| none | `draw finish` | Drawing / Draw finish |
+| none | `draw cancel` | Drawing / Draw cancel |
+| none | `draw precision` | Drawing / Draw precision |
+| none | `lock length` | Drawing / Lock length |
+| none | `lock grade` | Drawing / Lock grade |
+| none | `lock elevation` | Drawing / Lock elevation |
+| none | `lock bearing` | Drawing / Lock bearing |
+| none | `draw apply lock` | Drawing / Draw apply lock |
+| none | `draw decrease` | Drawing / Decrease active precision lock |
+| none | `draw increase` | Drawing / Increase active precision lock |
+| none | `draw level` | Drawing / Draw level |
+| none | `draw reverse` | Drawing / Draw reverse |
+| none | `draw offset left` | Drawing / Draw offset left |
+| none | `draw offset right` | Drawing / Draw offset right |
+| none | `draw offset distance` | Drawing / Draw offset distance |
+| none | `draw colour auto` | Drawing / Draw colour auto |
+| none | `draw previous grid` | Drawing / Draw previous grid |
+| none | `pad reset dimension` | Drawing / Pad reset dimension at pointer |
+| none | `pad reset angle` | Drawing / Pad reset angle |
+| none | `map stop placing` | Drawing / Map stop placing |
+| none | `pad previous height` | Drawing / Pad previous height |
+| none | `draw type lock` | Drawing / Draw type lock at pointer |
+| none | `draw previous offset` | Drawing / Draw previous offset |
+| none | `pad auto length` | Joins / Pad auto length |
+| none | `pad shorter` | Joins / Pad shorter |
+| none | `pad longer` | Joins / Pad longer |
+| none | `pad detach` | Joins / Pad detach |
+| none | `pad join target` | Joins / Pad join target at pointer |
+| none | `pad show joined road` | Joins / Pad show joined road at pointer |
+| none | `pad fit join` | Joins / Pad fit join at pointer |
+| none | `junction type` | Joins / Junction type at pointer |
+| none | `detach fitted join` | Joins / Detach fitted join at pointer |
+| none | `fork auto` | Joins / Fork auto at pointer |
+| none | `fork shorter` | Joins / Fork shorter at pointer |
+| none | `fork longer` | Joins / Fork longer at pointer |
+| none | `fork detach` | Joins / Fork detach at pointer |
+| none | `sync automatic` | File / Sync automatic |
+| none | `sync export design` | File / Sync export design |
+| none | `sync export survey` | File / Sync export survey |
+| none | `sync share folder` | File / Sync share folder |
+| none | `sync open snapshot` | File / Sync open snapshot |
+| none | `sync close snapshot` | File / Sync close snapshot |
+| none | `file export` | File / File export |
+| none | `file import` | File / File import |
+| none | `file folder` | File / File folder |
+| none | `file help` | File / File help |
+| none | `element rename` | Element Menu / Element rename |
+| none | `element save name` | Element Menu / Element save name |
+| none | `element clear name` | Element Menu / Element clear name |
+| none | `element select all` | Element Menu / Element select all |
+| none | `element move` | Element Menu / Element move |
+| none | `element bake` | Element Menu / Element bake |
+| none | `element display colour` | Element Menu / Element display colour at pointer |
+| none | `element delete` | Element Menu / Element delete |
+| none | `element keep` | Element Menu / Element keep |
+| none | `element zoom` | Element Menu / Element zoom |
+| none | `element map visibility` | Element Menu / Element map visibility |
+| none | `element world visibility` | Element Menu / Element world visibility |
+| none | `element lock` | Element Menu / Element lock |
+| none | `element path mode` | Element Menu / Element path mode |
+| none | `measure road` | Measure / Measure road |
+| none | `measure stop` | Measure / Measure stop |
+| none | `quantities unfinished` | Quantities / Quantities unfinished |
+| none | `quantities tolerance` | Quantities / Quantities tolerance |
+| none | `quantities refresh` | Quantities / Quantities refresh |
+| none | `quantities report` | Quantities / Quantities report |
+| none | `quantities previous tolerance` | Quantities / Quantities previous tolerance |
+| none | `layer interval` | Layers / Next contour interval |
+| none | `layer detail` | Layers / Layer detail |
+| none | `layer lines` | Layers / Layer lines |
+| none | `layer curves` | Layers / Layer curves |
+| none | `layer bank diagram` | Layers / Layer bank diagram |
+| none | `layer reference surface` | Layers / Layer reference surface |
+| none | `layer shade` | Layers / Layer shade |
+| none | `layer band` | Layers / Layer band |
+| none | `layer cut fill lines` | Layers / Layer cut fill lines |
+| none | `layer vehicle` | Layers / Layer vehicle |
+| none | `layer vehicle type` | Layers / Layer vehicle type |
+| none | `layer swept path` | Layers / Layer swept path |
+| none | `layer flip route` | Layers / Layer flip route |
+| none | `layer follow road` | Layers / Layer follow road |
+| none | `layer terrain opacity` | Layers / Layer terrain opacity |
+| none | `layer design opacity` | Layers / Layer design opacity |
+| none | `layer label opacity` | Layers / Layer label opacity |
+| none | `layer previous interval` | Layers / Layer previous interval |
+| none | `layer previous detail` | Layers / Layer previous detail |
+| none | `layer previous shade` | Layers / Layer previous shade |
+| none | `layer previous band` | Layers / Layer previous band |
+| none | `layer previous vehicle` | Layers / Layer previous vehicle |
+| none | `layer previous opacity` | Layers / Layer previous opacity at pointer |
+| none | `ramp from` | Ramp / Ramp from |
+| none | `ramp to` | Ramp / Ramp to |
+| none | `ramp apply` | Ramp / Ramp apply |
+| none | `ramp clear` | Ramp / Ramp clear |
+| none | `ramp saved row` | Ramp / Ramp saved row at pointer |
+| none | `more curve points` | More / More curve points |
+| none | `more swap next` | More / More swap next |
+| none | `more bake bank` | More / More bake bank |
+| none | `more loop road` | More / More loop road |
+| none | `more clear colour` | More / Clear colour (confirm twice) |
+| none | `more clear all` | More / Clear all (confirm twice) |
+| none | `bake help` | Bake / Bake help |
+| none | `bake show fault` | Bake / Bake show fault |
+| none | `bake adjust ends` | Bake / Bake adjust ends |
+| none | `bake dismiss fault` | Bake / Bake dismiss fault |
+| none | `bake switch edit` | Bake / Bake switch edit |
+| none | `bake confirm colour` | Bake / Bake confirm colour at pointer |
+| none | `bake cancel` | Bake / Bake cancel |
+| none | `bake subdivide` | Bake / Bake subdivide |
+| none | `bake section` | Bake / Bake section |
+| none | `bake selected` | Bake / Bake selected |
+| none | `bake design pad` | Bake / Bake design pad |
+| none | `bake game pad` | Bake / Bake game pad |
+| none | `bake roadway` | Bake / Bake roadway |
+| none | `import local` | Import / Import local |
+| none | `import share` | Import / Import share |
+| none | `import recent` | Import / Import recent |
+| none | `import all` | Import / Import all |
+| none | `import refresh` | Import / Import refresh |
+| none | `import folder` | Import / Import folder |
+| none | `import close` | Import / Import close |
+| none | `import apply all pads` | Import / Import apply all pads |
+| none | `import selected file` | Import / Import selected file at pointer |
+| none | `point continue` | Point Menu / Point continue |
+| none | `point break link` | Point Menu / Point break link |
+| none | `point break same colour` | Point Menu / Point break same colour |
+| none | `point branch same colour` | Point Menu / Point branch same colour |
+| none | `point split road` | Point Menu / Point split road |
+| none | `point start branch` | Point Menu / Point start branch |
+| none | `point lock` | Point Menu / Point lock |
+| none | `point connect` | Point Menu / Point connect |
+| none | `point unlink` | Point Menu / Point unlink |
+| none | `point ramp from` | Point Menu / Point ramp from |
+| none | `point ramp to` | Point Menu / Point ramp to |
+| none | `point ramp apply` | Point Menu / Apply marked ramp from point menu |
+| none | `point select road` | Point Menu / Select entire road from point menu |
+| none | `point auto snap` | Point Menu / Point auto snap |
+| none | `point cap` | Point Menu / Cap or uncap endpoint |
+| none | `point detach junction` | Point Menu / Point detach junction |
+| none | `point raise` | Point Menu / Point raise |
+| none | `point lower` | Point Menu / Point lower |
+| none | `point ground` | Point Menu / Point ground |
+| none | `point level selection` | Point Menu / Point level selection |
+| none | `point level colour` | Point Menu / Point level colour |
+| none | `point delete` | Point Menu / Point delete |
+| none | `point zoom` | Point Menu / Point zoom |
+| none | `point deselect` | Point Menu / Point deselect |
+| none | `properties fold` | Properties / Properties fold |
+| none | `properties pad outline` | Properties / Properties pad outline |
+| none | `properties lower metre` | Properties / Properties lower metre |
+| none | `properties lower` | Properties / Properties lower |
+| none | `properties raise` | Properties / Properties raise |
+| none | `properties raise metre` | Properties / Properties raise metre |
+| none | `properties narrow` | Properties / Properties narrow at pointer |
+| none | `properties widen` | Properties / Properties widen at pointer |
+| none | `properties smaller bend` | Properties / Properties smaller bend |
+| none | `properties bigger bend` | Properties / Properties bigger bend |
+| none | `properties bank down` | Properties / Properties bank down |
+| none | `properties bank up` | Properties / Properties bank up |
+| none | `properties smooth bank` | Properties / Properties smooth bank |
+| none | `properties grade down` | Properties / Properties grade down |
+| none | `properties grade up` | Properties / Properties grade up |
+| none | `properties auto grade` | Properties / Properties auto grade |
+| none | `properties west` | Properties / Properties west |
+| none | `properties north` | Properties / Properties north |
+| none | `properties south` | Properties / Properties south |
+| none | `properties east` | Properties / Properties east |
+| none | `properties level first` | Properties / Properties level first |
+| none | `properties level mean` | Properties / Properties level mean |
+| none | `properties apply grade` | Properties / Properties apply grade |
+| none | `properties ground` | Properties / Properties ground |
+| none | `properties remove` | Properties / Properties remove |
+| none | `properties apply ramp` | Properties / Properties apply ramp |
+| none | `calibration test boom` | Calibration / Calibration test boom |
+| none | `calibration start boom` | Calibration / Calibration start boom |
+| none | `calibration automatic` | Calibration / Calibration automatic |
+| none | `calibration record extents` | Calibration / Calibration record extents |
+| none | `calibration back` | Calibration / Calibration back |
+| none | `calibration sweep and track` | Calibration / Calibration sweep and track |
+| none | `calibration record ends` | Calibration / Calibration record ends |
+| none | `calibration record positions` | Calibration / Calibration record positions |
+| none | `calibration record row` | Calibration / Calibration record row at pointer |
+| none | `calibration zero row` | Calibration / Calibration zero row at pointer |
+| none | `calibration midpoint` | Calibration / Calibration midpoint |
+| none | `calibration previous` | Calibration / Calibration previous |
+| none | `calibration next` | Calibration / Next axis, skip or review |
+| none | `calibration review` | Calibration / Calibration review |
+| none | `calibration edit axis` | Calibration / Calibration edit axis at pointer |
+| none | `calibration save` | Calibration / Calibration save |
+| none | `calibration apply and track` | Calibration / Calibration apply and track |
+| none | `calibration check mount` | Calibration / Calibration check mount |
+| none | `calibration add vehicle` | Calibration / Calibration add vehicle |
+| none | `calibration read joints` | Calibration / Calibration read joints |
+| none | `calibration guidance` | Calibration / Calibration guidance |
+| none | `calibration close` | Calibration / Calibration close |
+| none | `inspector observe` | Inspector / Inspector observe |
+| none | `inspector reset` | Inspector / Inspector reset |
+| none | `inspector export` | Inspector / Inspector export |
+| none | `inspector close` | Inspector / Inspector close |
+| none | `inspector joints` | Inspector / Inspector joints |
+| none | `inspector controls` | Inspector / Inspector controls |
+| none | `inspector inputs` | Inspector / Inspector inputs |
+| none | `owners close` | Owners / Owners close |
+| none | `owners checking` | Owners / Owners checking |
+| none | `owners all` | Owners / Owners all at pointer |
+| none | `owners host` | Owners / Owners host at pointer |
+| none | `owners player` | Owners / Owners player at pointer |
+| none | `owners reload` | Owners / Owners reload |
+| none | `pass scan` | Passes / Pass scan |
+| none | `pass clear` | Passes / Pass clear |
+| none | `pass finished grade` | Passes / Pass finished grade |
+| none | `pass starting offset` | Passes / Pass starting offset |
+| none | `pass show working` | Passes / Pass show working |
+| none | `pass show finished` | Passes / Pass show finished |
+| none | `picker close` | Machines / Picker close |
+| none | `picker enter machine` | Machines / Picker enter machine at pointer |
+| none | `slip more` | Machines / Show more or less on the slip |
+| none | `cycle excavator limiter` | Settings / Cycle excavator limiter |
+| none | `cycle track target` | Settings / Cycle track target |
+| none | `cycle hold grade handover cm` | Settings / Cycle hold grade handover cm |
+| none | `cycle bank units` | Settings / Cycle crown and bank units |
+| none | `cycle readout units` | Settings / Cycle readout units |
+| none | `cycle language` | Settings / Cycle language |
+| none | `cycle volume units` | Settings / Cycle volume units |
+| none | `cycle hud corner` | Settings / Cycle hud corner |
+| none | `cycle design vehicle` | Settings / Cycle design vehicle |
+| none | `cycle minimap lines` | Settings / Cycle minimap lines |
+| none | `cycle road curves` | Settings / Cycle road curves |
+| none | `cycle blades follow curves` | Settings / Allow or disable S&D tracking |
+| none | `cycle bank auto transition` | Settings / Cycle bank auto transition |
+| none | `edit setting edit step` | Settings / Edit edit step |
+| none | `edit setting undo steps` | Settings / Edit max undo steps (1-500) |
+| none | `edit setting road half width` | Settings / Edit grading half-width |
+| none | `edit setting curve radius` | Settings / Edit default curve radius |
+| none | `edit setting curve stick spacing` | Settings / Edit curve stick spacing |
+| none | `edit setting coverage wait s` | Settings / Edit coverage wait |
+| none | `edit setting off plane tolerance m` | Settings / Edit off-plane tolerance |
+| none | `edit setting bank angle deg` | Settings / Edit default bank |
+| none | `edit setting bank max deg` | Settings / Edit max auto bank |
+| none | `edit setting design speed kmh` | Settings / Edit design speed |
+| none | `edit setting grade radius m` | Settings / Edit grade radius |
+| none | `edit setting grade length m` | Settings / Edit max grade length |
+| none | `edit setting bank runoff m` | Settings / Edit bank runoff |
+| none | `edit setting bank runoff on tangent` | Settings / Edit runoff on tangent |
+| none | `edit setting cut slope` | Settings / Edit cut slope |
+| none | `edit setting fill slope` | Settings / Edit fill slope |
+| none | `edit setting slope reach m` | Settings / Edit slope reach |
+| none | `edit setting pad max edge m` | Settings / Edit pad max edge |
+| none | `edit setting grade ok percent` | Settings / Edit grade ok limit |
+| none | `edit setting grade max percent` | Settings / Edit grade max limit |
+| none | `guide skip` | Guided Test / Skip guide step |
+| none | `guide next` | Guided Test / Next guide step |
+| none | `height digit 0` | Height Entry / Height digit 0 |
+| none | `height digit 1` | Height Entry / Height digit 1 |
+| none | `height digit 2` | Height Entry / Height digit 2 |
+| none | `height digit 3` | Height Entry / Height digit 3 |
+| none | `height digit 4` | Height Entry / Height digit 4 |
+| none | `height digit 5` | Height Entry / Height digit 5 |
+| none | `height digit 6` | Height Entry / Height digit 6 |
+| none | `height digit 7` | Height Entry / Height digit 7 |
+| none | `height digit 8` | Height Entry / Height digit 8 |
+| none | `height digit 9` | Height Entry / Height digit 9 |
+| none | `height decimal` | Height Entry / Height decimal |
+| none | `height sign` | Height Entry / Height sign |
+| none | `height delete` | Height Entry / Height delete |
+| none | `height cancel` | Height Entry / Height cancel |
+| none | `height accept` | Height Entry / Height accept |
+
+</details>
+
 <!-- END generated action bindings -->
 
 ## Report a problem

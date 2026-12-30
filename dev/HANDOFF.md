@@ -1,4 +1,11 @@
-# Survey and Design handoff · 28 December 2026
+# Survey and Design handoff · 30 December 2026
+
+## 1.5.0.0 and the next owner beta
+
+Use the frozen 1.5.0.0 main release plus shared S&D points for the next numbered beta. Bring main into the points branch first. Keep sharing out of the public build. Repeat the host and guest privacy check with sharing off before testing opt-in, reconnect and separate ownership.
+
+The owner tested most of the tutorial checklist and deferred the rest. Carry forward incomplete [release checks](TESTING.md#release-1500-check) and captures. Start with the two [deferred findings](releases/1.5.0.0.toml). Check both grading grids at the section join before Undo and compare the warm map preview against 1.4.0.1. The [sign-off](signoff/1.5.0.0.md) separates recorded results from deferred checks. Use a fresh beta number and owner test before sharing.
+
 
 ## 1.4.0.1 tracking hotfix
 

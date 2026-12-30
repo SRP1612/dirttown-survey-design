@@ -50,6 +50,7 @@ def main(write=False):
     if unknown := set(listed) - {name for _, name, _, _ in actions()}:
         raise ValueError(f"Offered actions without a binding {sorted(unknown)}")
     manifest, reference, tests = [], [], ["settings = ["]
+    assigned_only = []
     previous = ""
     for group, name, default, label in actions():
         if name in listed and previous != group:
@@ -59,8 +60,18 @@ def main(write=False):
                          f'help = "{group.title()} / {label}."'])
         if name in listed:
             reference.append(f"| {default} | `{name}` | {label} |")
+        else:
+            assigned_only.append(f"| {default} | `{name}` | {group.title()} / {label} |")
         tests.append(f'    "{name}",')
     tests.append("]")
+    if assigned_only:
+        reference.extend([
+            "", "<details><summary>Commands shown only when assigned</summary>", "",
+            "If your setup already uses one of these shortcuts, it still works. "
+            "Clearing its last binding removes the row from Controls & bindings.", "",
+            "| Default | Setting | Action |", "|---|---|---|", *assigned_only,
+            "", "</details>", "",
+        ])
     reference.insert(0, "Assign these under **Map > Settings > Controls & bindings**. "
                      "Use panel commands with their panel open. Aim at the desired entry for pointer actions. "
                      "For two-press tools, mark the start and end with the same button.")

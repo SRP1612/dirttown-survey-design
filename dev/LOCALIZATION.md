@@ -4,7 +4,7 @@ The next public release includes an opt-in Simplified Chinese preview. Continue 
 
 ## In-game translation progress
 
-All 14 planned groups have a source pass on `feature/localization-51`. The catalogs now contain 2,651 paired messages, up from 748. This count measures extracted messages. Every row still needs in-game review in both editions.
+All 14 planned groups have a source pass on `feature/localization-51`. The catalogs now contain 3,147 paired messages, up from 748. This count measures extracted messages. Every row still needs in-game review in both editions.
 
 | Area | Groups covered | What to compare in English and zh-CN |
 |---|---|---|
@@ -98,7 +98,7 @@ For [road locks](../docs/GUIDE.md#place-a-point-precisely), compare the first-po
 
 On a narrow map, compare Auto, an empty colour, a locked row and continuing a road in both languages. Confirm the banner still agrees with the selected code or colour. Compare a 90° rotated pad and a sloped pad over uneven ground. Check the area, corner heights, highest cut and fill depths and the sign of the offset. Try overlapping a stake, drawing a crossing outline and inserting a point on the draft with Ctrl. Verify the reason, units, point numbers and corrective action. Check the preview clears the panel and legend.
 
-Compare the highlighted source on the map and slip. Test a solo switch in each direction, the multiplayer restriction, and a draft awaiting autosave. Check that the history buttons show the actual shortcuts and leave step names intact. Select a banked bend to distinguish 路面横坡 at your position from 弯道超高 at the bend. Compare angle, outside rise, width, speed and minimum radius in both unit systems. In 测量, reverse the endpoints to check signed rise and grade. Check that 设置 > 单位与 HUD > 语言（试行） > en restores English.
+Compare the highlighted source on the map and slip. Test a solo switch in each direction, the multiplayer restriction, and a draft awaiting a game save. Check that the history buttons show the actual shortcuts and leave step names intact. Select a banked bend to distinguish 路面横坡 at your position from 弯道超高 at the bend. Compare angle, outside rise, width, speed and minimum radius in both unit systems. In 测量, reverse the endpoints to check signed rise and grade. Check that 设置 > 单位与 HUD > 语言（试行） > en restores English.
 
 Compare 工程量 with Quantities on the same design. Change 允许偏差 in both directions. Confirm 未达标区域 uses that tolerance. Check that switching the comparison surface under 图层 > 挖填方 leaves the totals alone. Compare 剩余挖方 and 剩余填方 with the detailed slip in both unit systems. Confirm 富余 means surplus cut and 不足 means more fill is needed. Compare missing footprint and slope readings with clipped slopes. Verify the host code stays unchanged.
 
