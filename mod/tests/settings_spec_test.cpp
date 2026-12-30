@@ -111,7 +111,8 @@ int main() {
         const Choices ch = ChoicesFor(m.name);
         for (int i = 0; i < ch.count; i++) { auto r = ValidateSetting(m.name, ch.items[i]); assert(r.ok && r.normalizedValue == ch.items[i]); }
     }
-    assert(ChoicesFor("language").count == 2 && v.language == "en");
+    assert(ChoicesFor("language").count == 3 && v.language == "en");
+    assert(ValidateSetting("language", " FR ").normalizedValue == "fr");
     assert(ValidateSetting("language", " ZH-cn ").normalizedValue == "zh-CN");
     assert(!ValidateSetting("language", "unknown").ok);
     assert(v.bankUnits=="degrees" && ChoicesFor("bank units").count==2);
