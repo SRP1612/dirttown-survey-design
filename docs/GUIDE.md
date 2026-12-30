@@ -2130,7 +2130,7 @@ As host, your points stay with your save. As a guest, yours save on your own PC 
 
 ### Paired multiplayer test
 
-**Private beta only, two PCs.** Back up first. Use the same numbered beta on the same public game build. Synchronize both PC clocks. Choose **More options > New site** (flat dirt, 128 m) and a new name each time. Save without making any changes in the editor. Start a named game, host it and invite one guest. Stay on foot with Grade Sticks stowed. Leave automatic Game stakes sync off and Road curves on. Keep both S&D projects and every stake colour empty. The checks cannot prove the whole terrain is untouched.
+**Private beta only, two PCs.** Back up first. Use the same numbered beta on the same public game build. Synchronize both PC clocks. Choose **Flower Hill > Host New**. Leave the new site untouched. Wait for a named save and invite one guest. Earlier guest projects for the same host and site can reopen. If either project has points, stop and use a fresh pairing. Never clear existing work for a test. Stay on foot with Grade Sticks stowed. Leave automatic Game stakes sync off and Road curves on. Keep both S&D projects and every stake colour empty. The checks cannot prove the whole terrain is untouched.
 
 On both PCs open **Ctrl+M > S&D points > Edit**, then **Ctrl+Shift+F9**. Choose the same option and click **Arm paired test**. Keep the map open. The host can wait up to 24 hours, the guest up to five minutes. Once paired, the test has two minutes. Each PC draws a 24 m road, inserts a midpoint, raises it 2 cm and restores its height. Each edit saves. The test waits for both copies between steps.
 

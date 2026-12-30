@@ -171,10 +171,12 @@ With a compatible loader, put the unopened plugin ZIP in mods.
 
 Optional paired test for two PCs
 Back up first. Joining can share existing S&D projects even with Auto sync off.
-Use the same beta and public game build. Sync both PC clocks. The host uses
-More options > New site (flat dirt, 128 m). Give it a new name such as mp_test1.
-Leave the editor untouched. Save, play and host a fresh named game on that site.
-One guest joins normally. Stay on foot. Do not drive, grade or plant anything.
+Use the same beta and public game build. Sync both PC clocks. On Flower Hill,
+choose HOST NEW. Use a fresh disposable save and wait for the game to save
+under a name. Never use Continue or an existing job. One guest joins normally.
+Stay on foot. Do not drive, grade or plant anything. A guest can reopen earlier
+points for that host and site. If either project has points, stop. Never clear
+an existing project for this test. Use a fresh host and guest pairing instead.
 
 Both PCs: stow Grade Sticks. Keep Road curves on and automatic Game stakes
 sync off. Open Ctrl+M > S&D points > Edit. Leave both projects empty. Press
@@ -187,7 +189,7 @@ Game stakes and plants real pads. Leave all colours empty and unlock Red
 and Blue. The host uses Red. Allow the guest to use Blue in Ctrl+G.
 The test compares both pads on both PCs. Stop test or Esc cancels remaining
 work. Sent requests can arrive late. Changes are not rolled back. Inspect
-both PCs after a stop. Use another fresh site name for each attempt.
+both PCs after a stop. Repeat only with empty projects and a fresh save.
 
 The panel shows the outcome. Each PC writes a short pair-*.jsonl file in
 the output folder's evidence directory, normally mod_configs\\survey_design\\evidence.

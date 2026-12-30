@@ -19,9 +19,14 @@ static U Layout(const DtMap& map, bool guest,Ground ground,Event& road) {
     if (map.x1-map.x0<60 || map.z1-map.z0<60) return 0;
     road=Event{Event::PlantMany};
     road.area=0; road.road=true;
+    // On the stock Flower Hill grid the middle crosses a steep drop.
+    // Use the gentler pair of strips and always read this session's heights.
+    const bool hill=map.w==512 && map.h==1056 && map.ox==0 && map.oz==-384 && map.cell==.25f;
+    const double cx=hill ? 72 : (map.x0+map.x1)*.5;
+    const double cz=hill ? -26 : (map.z0+map.z1)*.5;
     std::string key;
     for (int lane=0;lane<2;lane++) for (int end:{-1,1}) {
-        double x=(map.x0+map.x1)*.5+12*end, z=(map.z0+map.z1)*.5+(lane?12:-12);
+        double x=cx+12*end, z=cz+(lane?12:-12);
         float y=0;
         if (!ground(float(x),float(z),&y) || !std::isfinite(y) || std::abs(y)>=9999) return 0;
         for (double v:{x,z,double(y)}) key+=std::to_string(std::llround(v*1000))+",";
@@ -311,7 +316,7 @@ static void Arm() {
         status="Use Edit in S&D points. Check multiplayer, named save, stake source and curves."; return;
     }
     if (ReadSite().workshop || !Blank(g_editor.project) || !crewpoints::peers.empty()) {
-        status="Start a fresh stock site. Both projects must be empty."; return;
+        status="Use Host New. Check both PCs for prior projects on this host and site."; return;
     }
     auto& r=run.emplace();
     auto& m=r.pair.me;
@@ -338,12 +343,13 @@ static void Frame(bool gui,bool escape,uintptr_t site) {
         if (ImGui::Begin("S&D | Paired multiplayer test",&open,ImGuiWindowFlags_NoSavedSettings |
                          ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoDocking)) {
             ImGui::TextUnformatted(crewpoints::Player()==0?"HOST / RED":"GUEST / BLUE");
-            ImGui::TextWrapped("Use a fresh, untouched site (New site, flat dirt). No points or stakes. Stay in Edit. Both PCs draw a road near the centre. Changes save automatically.");
+            ImGui::TextWrapped("Flower Hill > Host New. No points or stakes. Stay in Edit. Each PC draws a 24 m road. Changes save automatically.");
             if (run) {
                 auto& p=run->pair;
                 ImGui::Text("Stage: %s",Label(p.me.phase));
                 if (p.me.due) ImGui::Text("Next: %s in %.1f s",Label(p.Next()),double(p.me.due-std::min(p.me.due,UTC()))/1000.);
                 ImGui::TextUnformatted(!p.heard?"Waiting for partner":p.me.due?"Countdown":
+                    p.me.phase==Empty && p.other.mine!=p.me.mine?"Terrain samples differ":
                     !p.me.check && p.me.phase<Preview?"Waiting for Game stakes data":"Comparing copies");
                 if (ImGui::Button("Stop test")) Stop("Stopped locally");
             } else {

@@ -474,7 +474,7 @@ tests = ["mod/tests/reviewed_tracking_integration.cpp","mod/tests/fpselect_test.
 [[case]]
 id = "points.paired"
 title = "Run a paired road edit and optional live bake"
-example = "On two PCs use a new untouched 128 m flat site with empty S&D projects and no Game stakes. In S&D points > Edit press Ctrl+Shift+F9. Try different bake choices, then opt in on both and arm. On fresh sites repeat without baking, with Blue locked and with a disconnect."
+example = "Choose Flower Hill > Host New and join on a second PC. Use a fresh named save with empty S&D projects and no Game stakes. In S&D points > Edit press Ctrl+Shift+F9. Try different bake choices, then opt in on both and arm. On fresh sites repeat without baking, with Blue locked and with a disconnect."
 expect = "Different choices never start edits. Both logs pair each road creation, midpoint insert, 2 cm lift and restore. Only dual consent permits a Red host pad and Blue guest requests. Compare both copies. Stop on conflicts or disconnect and inspect partial work. Existing points or stakes prevent a fresh start."
 ui = "Capture each role, the default unchecked box, countdown and results beside each finished pad. Keep paired logs private."
 guide = "Paired multiplayer test"

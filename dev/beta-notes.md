@@ -1,6 +1,6 @@
 Paired multiplayer test for two PCs
 
-Back up first. This beta can share existing S&D designs when joining, even with Auto sync off. Start a new flat dirt site with a unique name and leave it untouched. Read START-HERE before joining.
+Back up first. This beta can share existing S&D designs when joining, even with Auto sync off. Choose Flower Hill > HOST NEW and leave the new site untouched. Guests can reopen earlier points for this host and map. Stop if either project has points. Read START-HERE before joining.
 
 Both players open S&D points > Edit and press Ctrl+Shift+F9. Arm on both PCs. The test creates separate roads, inserts and changes points, and records local checkpoints with matching run numbers.
 

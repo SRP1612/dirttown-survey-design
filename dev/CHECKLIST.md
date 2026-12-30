@@ -1041,7 +1041,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`points.paired`](checklist/design.toml) · [Paired multiplayer test](../docs/GUIDE.md#paired-multiplayer-test) · [crew_points_test](../mod/tests/crew_points_test.cpp), [crew_points_integration](../mod/tests/crew_points_integration.h), [playtest_integration](../mod/tests/playtest_integration.cpp)
 
-- **Try** On two PCs use a new untouched 128 m flat site with empty S&D projects and no Game stakes. In S&D points > Edit press Ctrl+Shift+F9. Try different bake choices, then opt in on both and arm. On fresh sites repeat without baking, with Blue locked and with a disconnect.
+- **Try** Choose Flower Hill > Host New and join on a second PC. Use a fresh named save with empty S&D projects and no Game stakes. In S&D points > Edit press Ctrl+Shift+F9. Try different bake choices, then opt in on both and arm. On fresh sites repeat without baking, with Blue locked and with a disconnect.
 - **Expect** Different choices never start edits. Both logs pair each road creation, midpoint insert, 2 cm lift and restore. Only dual consent permits a Red host pad and Blue guest requests. Compare both copies. Stop on conflicts or disconnect and inspect partial work. Existing points or stakes prevent a fresh start.
 - **UI and guide capture** Capture each role, the default unchecked box, countdown and results beside each finished pad. Keep paired logs private.
 - **Actions and defaults** `PlantMany`, `Add`, `SetHeight`, `SwitchSource`, `PreviewGameBake`

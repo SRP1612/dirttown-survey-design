@@ -340,18 +340,27 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
     const auto layout=paired::Layout(site,false,ground,red);
     REQUIRE(layout && paired::Layout(site,true,ground,blue)==layout);
     REQUIRE(red.pts[0].x==52 && red.pts[0].z==52 && blue.pts[1].x==76 && blue.pts[1].z==76);
+    const DtMap hill{512,1056,0,-384,.25f,0,-96,128,168};
+    auto slope=[](float x,float z,float* y) {
+        *y=z<-20 ? (x<72?8.064f:8.265f) : (x<72?7.098f:6.743f);
+        return true;
+    };
+    const auto hillKey=paired::Layout(hill,false,slope,red);
+    REQUIRE(hillKey && hillKey!=layout && paired::Layout(hill,true,slope,blue)==hillKey);
+    REQUIRE(red.pts[0].x==60 && red.pts[0].z==-38 && blue.pts[1].x==84 && blue.pts[1].z==-14);
     REQUIRE(paired::Separate(red,blue,20) && paired::Blank(g_editor.project));
     REQUIRE(ProjectEdit(blue) && !paired::Blank(g_editor.project));
     REQUIRE(paired::SeedRoad(g_editor.project));
-    REQUIRE(paired::Edit(paired::Insert,30) && !paired::Edit(paired::Insert,30));
-    REQUIRE(paired::Edit(paired::Raise,30) && g_editor.project.features[0].pts[1].y==30.02);
-    REQUIRE(paired::Edit(paired::Restore,30) && g_editor.project.features[0].pts[1].y==30);
+    const double mid=(blue.pts[0].y+blue.pts[1].y)*.5;
+    REQUIRE(paired::Edit(paired::Insert,mid) && !paired::Edit(paired::Insert,mid));
+    REQUIRE(paired::Edit(paired::Raise,mid) && std::abs(g_editor.project.features[0].pts[1].y-mid-.02)<1e-6);
+    REQUIRE(paired::Edit(paired::Restore,mid) && std::abs(g_editor.project.features[0].pts[1].y-mid)<1e-6);
     REQUIRE(read(guestFile)==kept && read(saved)==hostBytes);
     // Bake a fresh host road through the ordinary editor into simulated game buffers.
     choose(Choice::Configured);
     online=false; player=0; load("paired_empty"); choose(Choice::Points);
     online=true;
-    REQUIRE(ProjectEdit(red) && paired::Edit(paired::Insert,30));
+    REQUIRE(ProjectEdit(red) && paired::Edit(paired::Insert,(red.pts[0].y+red.pts[1].y)*.5));
     choose(Choice::Configured);
     REQUIRE(!g_independent && g_projectLoaded);
     {
