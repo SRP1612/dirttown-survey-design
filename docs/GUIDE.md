@@ -20,7 +20,7 @@
 | [How-to examples](#how-to-examples) | [Grades](#draw-a-road-and-control-its-grade) · [Widths](#set-road-and-leg-widths) · [Crown](#crown-a-road) · [Check a pass](#check-what-is-left-after-a-pass) |
 | [Surveys and quantities](#surveys-and-quantities) | [Original ground](#ground-survey) · [Cut and fill](#volumes-ctrlb) · [Completion](#remaining-work-and-grade-completion) |
 | [Machines and tracking](#machines-and-tracking) | [Inspector](#machine-inspector) · [Tracking](#sd-contour-tracking-ctrlt) · [Buckets](#excavator-buckets) |
-| [Multiplayer](#multiplayer) | [Edit as a guest](#guest-experience) · [Permissions](#host-and-client-permissions) · [Steam sync](#automatic-sync-on-steam) |
+| [Multiplayer](#multiplayer) | [Menu at a glance](#multiplayer-menu-at-a-glance) · [Edit as a guest](#guest-experience) · [Permissions](#host-and-client-permissions) · [Steam sync](#automatic-sync-on-steam) |
 | [Project files and sharing](#project-files-and-sharing) | [Folders](#where-your-files-live) · [Recovery](#recover-a-project) · [Export or import](#folders-export-and-import) |
 | [Setup and troubleshooting](#setup-and-troubleshooting) | [Settings](#settings-reference) · [FAQ](#troubleshooting-and-faq) · [Report a bug](#f8-debug-dumps-and-bug-reporting) |
 | [Civil 3D integration](#civil-3d-integration) | [Coordinates](#overview-and-coordinates) · [Export](#exporting-terrain-and-designs) · [Import](#bringing-a-civil-3d-design-back-into-dirt-town) |
@@ -2127,6 +2127,25 @@ S&D stores the profile and JSON report under `vehicle_profiles` in the output fo
 **To grade with everyone**, use **Game stakes**. Dirt Town shares the wooden stakes with everyone. The [host](#check-a-banked-road-with-a-guest) can bake a road into a pad for **Hold Grade**. [Guest baking](#guest-experience) is experimental. If you edit the road later, the pad keeps its old shape.
 
 **To see the host’s curves and banking in S&D**, each viewer needs the mod. Use a [snapshot](#send-or-open-a-multiplayer-snapshot) or [Steam auto sync](#automatic-sync-on-steam). Both give guests a read-only view.
+
+### Multiplayer menu at a glance
+
+**Private beta.** Open **Ctrl+M > Multiplayer**. Everyone using S&D needs the same numbered beta.
+
+| Setting | What it does | Starts |
+|---|---|---|
+| **Share my project this session** | Sends all your S&D roads, pads and later edits to every connected S&D player. They can view, track and bake them. | Off |
+| **Allow others to edit my points** | Lets the S&D players connected now change your points one at a time. Turns off when an S&D player joins or leaves. | Off |
+| **Share driver labels this session** | Shows who is driving which machine on the map. Both players must tick it. | Off |
+| **Auto sync** | Guests follow the host’s **Game stakes** design. Separate from sharing S&D points. | On |
+| **Group owners** | The host picks who can change each stake colour. | All players |
+
+1. **Host:** wait for the game’s first save.
+2. **Each player with a design to show:** choose **S&D points**, open **Multiplayer** and tick **Share my project this session**.
+3. **Check the counts** of connected players and projects received. Shared roads carry their owner’s number, such as **P1:R01**.
+4. **To edit together,** wait until everyone has joined, then tick **Allow others to edit my points**.
+
+Untick sharing to withdraw your project. Tick it again after rejoining. See [Share S&D points](#share-sd-points) for baking, edit limits and where your points are saved.
 
 ### Guest experience
 
