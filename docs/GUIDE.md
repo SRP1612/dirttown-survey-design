@@ -459,9 +459,7 @@ Contour **Step** cycles auto, 0.5, 1, 2 and 5 m. A label such as `Step 0.5 > 2` 
 
 **Below the map**, use **Prev**, **Next** or **Nearest** to pick a stick. **To ground** changes its height. **World** and **HUD** show or hide the overlay and slip.
 
-**Passes** opens the stepped cut plan in S&D points. Use **Depth** or **See-thru** to change how the overlay appears behind scenery. **Detail** changes how much of the design you see.
-
-![In S&D points, Passes sits between Tracking and World. Depth is on here.](images/map_passes_depth.png)
+**Passes** opens the stepped cut plan in S&D points. Use **Depth** or **See-thru** to change how the overlay appears behind scenery. **Detail** changes how much of the design you see. **Side slopes** switches just the road slopes on or off.
 
 Check **COLOURS** for the number of sticks on each pad or road. **[M]** marks a road with manual pathing. Use **QUANTITIES** to compare colour counts with the site total.
 
@@ -705,6 +703,10 @@ Press **Ctrl+F2** or click **Detail** on the map to cycle through the views in o
 | **Alignment only** | Yellow road centreline | Yellow road centreline |
 | **Road only** | Centreline and cut/fill ribbon | Centreline and cut/fill ribbon |
 
+**Side slopes.** In **Road only**, **Everything** or **Focus** on the selected road, the lighter faces begin at the shoulders. Cut rises to the original ground and fill falls to it. Each stops at the first ground crossing, survey gap or reach limit. Use **See-thru** to see a cut below the ground. If the original survey is still running, wait for it to finish.
+
+Use **Side slopes** beside **Detail** or **Settings > Units & HUD > Side slopes** to hide or restore the faces. This leaves the road, map contours, quantities and [tracking](#sd-contour-tracking-ctrlt) unchanged. Change the ratios or reach under **Slopes & Pad trimming** to change the design itself.
+
 **Which view do I need?** Use **Road only** to see where to cut and fill, **Alignment only** to follow the centreline and **Focus** to work on one element. If a hill or machine hides the lines, switch to see-through with **See-thru** on the bottom toolbar. Colours show the work left. Red is cut, where the ground is above the design. Blue is fill, where it is below.
 
 Turn on **World** and cycle past **Lines only** to follow a bend in **Alignment only**. The yellow line follows the fitted curve. Press **Ctrl+F2** again for **Road only** to see where to cut or fill across the road. Both views hide the straight coloured lines between stakes, posts, rings, labels, pads and the cyan pass grid. The next press returns to **Focus**.
@@ -731,7 +733,11 @@ Open **Tracking & Bucket Limiter** for S&D tracking, Hard or Soft bucket braking
 
 See the [settings reference](#settings-reference) for defaults, ranges and the INI file.
 
-**Language.** Open **Settings > Units & HUD > Language (pilot)**. Choose `zh-CN` for the Simplified Chinese preview or `en` for English. Switching keeps your designs, units and bindings. Some labels and warnings still appear in English. For a partial translation and bilingual reference, look for **Simplified Chinese Guide** in the GitHub release assets or Nexus Optional Files. Extract it anywhere outside the game folder.
+**Language.** Open **Settings > Units & HUD > Language (pilot)**. Choose `de` for the German preview, `zh-CN` for the Simplified Chinese preview or `en` for English. Switching keeps your designs, units and bindings. Some labels and warnings still appear in English, including when the game font lacks a required character.
+
+**Deutsch.** Wähle unter **Settings > Units & HUD > Language (pilot)** die Option `de`. Zurück zu Englisch kommst du über **Einstellungen > Einheiten & HUD > Sprache (Test) > en**. Auf dem Messblatt bedeutet **ABTRAG**, dass du Boden abtragen musst. Bei **AUFTRAG** fehlt Material. **IM SOLL** bedeutet, dass die Höhe um weniger als 3 cm vom Soll abweicht.
+
+For a partial translation and bilingual reference, look for **Simplified Chinese Guide** in the GitHub release assets or Nexus Optional Files. Extract it anywhere outside the game folder.
 
 #### Choose metric or standard units
 
@@ -1907,6 +1913,10 @@ After a switch, the chase camera reaches a nearby machine in about 0.3 seconds a
 - **Overlapping surfaces are your choice.** The slip names them. Select one and press **Ctrl+T** again.
 - **Nothing under the blade** leaves tracking off and names the nearest road or pad with its distance. An excavator can still start on your selection before the bucket reaches it.
 
+**Grade a road side slope.** With Game Hold Grade off and no dig pass planned, place the whole cutting edge on one cut or fill face. Check **TARGET** on the full survey slip, then press **Ctrl+T**. The slip identifies **Cut slope** or **Fill slope**. The usual machine mode applies. A blade tip hanging over the shoulder while the midpoint is on the road still follows the road top.
+
+Stop with **Ctrl+T** and rearm to switch between a slope and the road, or between cut and fill. The slope target stops at the road ends and where the original survey runs out, meets the slope or reaches the distance limit. Beyond coverage, move the whole edge back onto the same face. Changing slope ratios, reach or the survey requires rearming. A road or pad directly under the blade takes priority over another road's slope in **Under blade** mode.
+
 **Driving between S&D roads.** With **Under blade**, arm on the first road and drive across the shared endpoint. If exactly one visible road continues at matching height and cross slope, the blade follows it and **TARGET** changes to that road. Either drawing direction works. The roads stay separate in the project. Crossing another road or reaching a choice of branches does not switch targets. If the blade loses coverage, control waits for a stable return. An active pass plan keeps its own road. Elements hidden on the map are never picked. To track only what you select, set **Settings > Tracking & Bucket Limiter > Track target** to **Selected only**.
 
 **What is supported.**
@@ -1960,7 +1970,7 @@ To select a nearby point and toggle tracking from the cab, [bind two joystick or
 | **OFF PLANE** | The centre or a tip has stayed outside tolerance (15 cm by default). **BLADE HIGH** (+) or **BLADE LOW** (−) identifies the largest error and where it occurs. |
 | **LIFT LIMIT** or **TILT LIMIT** | S&D can verify the joint is at the end of travel in the direction needed. Disengage tracking and try a shallower pass for lift, or reposition the tracks for tilt. Supported dozers say **Blade is all the way down** instead. Machines without joint readings show the blade error alone. |
 
-**Dozer blade coverage.** Keep the blade midpoint on the selected surface. Each tip can extend past the shoulder by 30% of blade width, with a minimum allowance of 1.25 m. If the blade is wider than the road, add half the difference. That blade allowance stops at 2.25 m per tip. Each tip also gets a shoulder allowance of one third of the local road width. S&D uses the larger allowance. On a 24 ft (7.32 m) road, the shoulder allowance gives each tip 8 ft (2.44 m) past the edge. S&D continues the local cross slope under an overhanging tip. The allowance ends at road ends and pad boundaries.
+**Dozer blade coverage.** On a side slope, keep the entire blade on that face. On the road top, keep the midpoint on the road. Each tip can extend past the shoulder by 30% of blade width, with a minimum allowance of 1.25 m. If the blade is wider than the road, add half the difference. That blade allowance stops at 2.25 m per tip. Each tip also gets a shoulder allowance of one third of the local road width. S&D uses the larger allowance. On a 24 ft (7.32 m) road, the shoulder allowance gives each tip 8 ft (2.44 m) past the edge. S&D continues the local cross slope under an overhanging tip. The allowance ends at road ends and pad boundaries.
 
 **When the blade is all the way down.** A dozer blade reaches only a limited depth below the tracks, with S&D or with game Hold Grade. If the slip says **Blade is all the way down**, leave tracking on and drive ahead. The tracks follow the blade into the cut and it works down to grade over the next few metres. If it says **Blade still high at full down**, S&D has been asking the blade to lower fully without getting closer to grade. Tracking stays on. Disarm with **Ctrl+T** and try a shallower pass before returning to finished grade.
 
@@ -2411,10 +2421,11 @@ usually apply without a restart. Restart after changing the vehicle ZIP folder. 
 | `select target` | `Mouse4` | Key binding | Select or hold for the radial in 5-button mode |
 | `clear target` | `Mouse5` | Key binding | Deselect in 5-button mode |
 | `hud corner` | `top left` | `top left`, `top right`, `bottom left`, `bottom right` | Where the survey slip sits |
+| `world side slopes` | `on` | `on` / `off` | Show road side slopes in the world overlay. Guidance stays available when hidden. |
 | `minimap lines` | `on` | `on` / `off` | Show roads and pads on the [slip minimap](#survey-slip) |
 | `world depth` | `on` | `on` / `off` | Depth-tested 3D world overlay hidden behind terrain and machines (`Ctrl+Shift+F3` toggles depth-tested vs. see-through while playing) |
 | `readout units` | `metric` | `metric`, `standard` | Global units for the map, survey slip, world overlay and in-game entry |
-| `language` | `en` | `en`, `zh-CN` | Simplified Chinese preview for map tools, layers, measurements, earthwork and survey readings |
+| `language` | `en` | `en`, `zh-CN`, `de` | English, Simplified Chinese preview or German preview |
 | `volume units` | `auto` | `auto`, `m3`, `yd3` | Follow readout units or choose fixed units for cut and fill |
 | `edit step` | `0.1` | 0.02–5 m | Height step for Num8 / Num2 (rounded to 0.02 m) |
 | `stakeout from` | `sticks` | `sticks`, `design` | `sticks` reads the game's live sticks (needed for game stick editing, import and bake); `design` stakes out from `design file`, view only |
@@ -3007,6 +3018,12 @@ Assign these under **Map > Settings > Controls & bindings**. Use panel commands 
 |---|---|---|
 | none | `pass previous` | Pass previous |
 | none | `pass next` | Pass next |
+
+#### Settings
+
+| Default | Setting | Action |
+|---|---|---|
+| none | `cycle world side slopes` | Cycle world side slopes |
 
 #### Radial
 

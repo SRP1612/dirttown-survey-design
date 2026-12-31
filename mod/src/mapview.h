@@ -2654,6 +2654,7 @@ inline SettingText SettingCaption(const settings_spec::SettingMeta& spec) {
     static constexpr SettingText captions[] = {
         {SettingBankUnits, SettingBankUnitsTip},
         {MapReadout, MapReadoutTip}, {MapVolume, MapVolumeTip}, {MapLanguage, MapLanguageTip},
+        {WorldSlopes, WorldSlopesTip},
         {MapMinimap, MapMinimapTip}, {MapCorner, MapCornerTip}, {MapStep, MapStepTip}, {MapUndoSteps, MapUndoStepsTip},
         {SettingHalfWidth, SettingHalfWidthTip}, {SettingRoadCurves, SettingRoadCurvesTip},
         {SettingRadius, SettingRadiusTip}, {SettingSpacing, SettingSpacingTip},
@@ -4201,6 +4202,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "cycle volume units", "none", "Cycle volume units", false, KeyMousePreset::Any, false, ""},
     {"", "cycle hud corner", "none", "Cycle hud corner", false, KeyMousePreset::Any, false, ""},
     {"", "cycle design vehicle", "none", "Cycle design vehicle", false, KeyMousePreset::Any, false, ""},
+    {"", "cycle world side slopes", "none", "Cycle world side slopes", false, KeyMousePreset::Any, false, ""},
     {"", "cycle minimap lines", "none", "Cycle minimap lines", false, KeyMousePreset::Any, false, ""},
     {"", "cycle road curves", "none", "Cycle road curves", false, KeyMousePreset::Any, false, ""},
     {"", "cycle blades follow curves", "none", "Allow or disable S&D tracking", false, KeyMousePreset::Any, false, ""},
@@ -4352,7 +4354,7 @@ inline const ShiftBinding* ShiftLink(const KeySpec& spec) {
 // dev/action_bindings.py reads this for the guide.
 inline constexpr std::string_view kOffered[] = {
     // Field
-    "world depth toggle", "volume detail", "grade transition up", "grade transition down",
+    "world depth toggle", "cycle world side slopes", "volume detail", "grade transition up", "grade transition down",
     "to ground", "to road surface", "to road centre", "road width increase", "road width decrease",
     "leg width increase", "leg width decrease", "key card next", "key card previous", "open controls",
     // Map view and pointer
@@ -6444,6 +6446,13 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
         });
         TipNow(line.text.c_str(),true,line.font);
     }
+    if (LocalBar("Side slopes##btslopes", l10n::WorldSlopes, in.settings.worldSideSlopes, full, &used)) {
+        MapEvent change{MapEvent::Setting};
+        change.name="world side slopes";
+        change.value=in.settings.worldSideSlopes ? "off" : "on";
+        st.events.push_back(change);
+    }
+    Tip(l10n::WorldSlopesTip, true);
     if (commands::Hit("selection hud", BarTool("HUD##bthud", in.hudOn, full, &used))) st.events.push_back(MapEvent{MapEvent::ToggleHud});
     shortcutTip(l10n::UiHintShowOrHideTheSurveySlip, {KeyHint(in, "show hud")});
     if (!in.independent && in.isMultiplayer) {
@@ -8675,7 +8684,9 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         auto apply = [&](const char* v) { MapEvent e{MapEvent::Setting}; e.name = spec.name; e.value = v; e.slopePercent = percentInput; st.events.push_back(e); };
                         const settings_spec::Choices ch = settings_spec::ChoicesFor(spec.name);
                         const bool limiter = !strcmp(spec.name, "excavator limiter");
-                        const bool radios = !ch.isBool && ch.count > 0 && (ch.count <= 2 || limiter);
+                        // Keep the three short language codes visible, including the way back to English.
+                        const bool languageCodes = !strcmp(spec.name, "language") && ch.count == 3;
+                        const bool radios = !ch.isBool && ch.count > 0 && (ch.count <= 2 || limiter || languageCodes);
                         if (ch.isBool) {
                             bool on = current == "on";
                             if (LocalWidget(on ? "On###b" : "Off###b", on ? l10n::MapOn : l10n::MapOff,

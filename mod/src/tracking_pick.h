@@ -10,7 +10,18 @@ struct TrackingPick {
     size_t feature = SIZE_MAX;
     bool selected = false;   // the selection already was the answer
     std::string names;       // the surfaces that overlap
+    int slope=0;             // +cut, -fill
 };
+static road_slope::Settings SlopeSettings() { return {g_cutSlope,g_fillSlope,g_slopeReach}; }
+static const eg::Grid* SlopeGround() {
+    if (const auto* grid=coop::SharedGround()) return grid;
+    return !g_egLoading && !g_egOn && g_eg.Result().Valid() ? &g_eg.Result() : nullptr;
+}
+static bool SlopeUnder(const trial::Run& run,const trial::Edge& e,int& side,int& direction) {
+    const auto* grid=SlopeGround();
+    trial::Errors errors;
+    return grid && !g_pass.source && trial::SlopeBlade(run,*grid,SlopeSettings(),e,side,direction,errors);
+}
 static std::string TrackingName(size_t feature) {
     const auto& f = g_design.f[feature];
     return g_independent ? f.Code() : f.name;
@@ -33,7 +44,7 @@ static bool CentreOver(const TrackingTarget& t, double x, double z) {
 // Snapshot both directions once at arming. Only a unique, level-matched continuation at
 // an open end qualifies. Separate crossings and explicit junction fits keep their own rules.
 static void ConnectTrackingRoads(trial::Run& run, double halfBlade) {
-    if (run.directPad || run.pad || run.fork || run.road.closed || g_pass.source ||
+    if (run.slope.grid || run.directPad || run.pad || run.fork || run.road.closed || g_pass.source ||
         run.road.feature>=g_design.f.size() || g_design.f[run.road.feature].pts.size()<2) return;
     const auto hidden=HiddenElements();
     auto chain=std::make_shared<trial::RoadChain>();
@@ -87,9 +98,11 @@ static void ConnectTrackingRoads(trial::Run& run, double halfBlade) {
 static TrackingPick PickTrackingTarget(const trial::Edge& e, bool teeth=false) {
     struct Under { size_t feature; bool pad, own; double distance; trial::Errors errors; };
     TrackingPick pick;
+    bool overTop=false;
     auto covers = [&](size_t i, Under& u) {
         const auto t=TargetFor(i);
         if (!t.error.empty() || !CentreOver(t,e.x,e.z)) return false;
+        overTop=true;
         auto run=t.Snapshot();
         if (t.road && !teeth) run.tipAllowance=contour::BladeTipAllowance(e.width);
         if (!trial::Sample(run,e,0,&u.errors)) return false;
@@ -136,6 +149,23 @@ static TrackingPick PickTrackingTarget(const trial::Edge& e, bool teeth=false) {
         }
     }
     if (under.size()==1) return {TrackingPick::State::Found,under[0].feature,false,{}};
+    // A slope never steals a top, even when that top refuses a blade tip.
+    if (under.empty() && !overTop && !g_pass.source && SlopeSettings().Enabled() && SlopeGround()) {
+        for (size_t i=0;i<g_design.f.size();++i) {
+            const auto& f=g_design.f[i];
+            if (f.pad || (i!=selected && f.area>=0 && hidden.Has(f.area))) continue;
+            const auto t=TargetFor(i);
+            bank::Where w;
+            if (!t.error.empty() || !t.road || !bank::Locate(*t.road,e.x,e.z,&w) ||
+                !junction::Road::ContainsAt(*t.road,g_roadWidth,w,e.x,e.z,g_slopeReach)) continue;
+            int side=0,direction=0;
+            if (!SlopeUnder(t.Snapshot(),e,side,direction)) continue;
+            if (i==selected) return {TrackingPick::State::Found,i,true,{},direction};
+            pick.slope=direction;
+            under.push_back({i,false,false,0,{}});
+        }
+        if (under.size()==1) return {TrackingPick::State::Found,under.front().feature,false,{},pick.slope};
+    }
     if (under.empty()) return pick;
     pick.state=TrackingPick::State::Overlap;
     for (size_t i=0; i<under.size() && i<3; ++i) pick.names+=(i ? " / " : "")+TrackingName(under[i].feature);
@@ -220,7 +250,12 @@ static const TrackingPreview& PreviewTrackingTarget() {
         // An excavator can arm before its bucket reaches the design, on the selection.
         if (view.pick.state==TrackingPick::State::None && usable && calibration::ClassId(TrackingMachine())=="excavator")
             view.pick={TrackingPick::State::Found,selected.feature,true,{}};
-    } else if (usable) view.pick={TrackingPick::State::Found,selected.feature,true,{}};
+    } else if (usable) {
+        view.pick={TrackingPick::State::Found,selected.feature,true,{}};
+        int side=0,direction=0;
+        if (selected.road && !CentreOver(selected,e.x,e.z) && SlopeUnder(selected.Snapshot(),e,side,direction))
+            view.pick.slope=direction;
+    }
     if (view.pick.state==TrackingPick::State::Found) view.name=g_design.f[view.pick.feature].name;
     return view;
 }

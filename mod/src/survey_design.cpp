@@ -803,6 +803,7 @@ static bool OriginalGround(float x, float z, float* y);
 static bool EgToSurvey(const std::string& dir, const std::string& name, Grid* out);
 static void WriteAsync(Grid g);
 static ULONGLONG g_nextSettings = 0; static int g_corner = 0;
+static bool g_worldSideSlopes = true;
 static bool g_minimapLines = true;
 static bool g_fromSticks = false, g_live = false; static uint64_t g_liveSig = 0;
 static ULONGLONG g_stickSearchAt = 0;                      // last completed search
@@ -1767,12 +1768,14 @@ static void ToggleFollow(bool pick=true) {
     auto target = g_trial;
     std::shared_ptr<trial::Run> project;
     trial::Edge under{};
+    bool pickedSlope=false;
     size_t picked = SIZE_MAX;                                  // chosen by the blade instead of the selection
     const bool byBlade = pick && g_trackUnderBlade && (g_independent || stakes) && vehicle_wizard::SeatEdge(under);
     if (g_independent || stakes) {
         auto selected=SelectedTrackingTarget();
         if (byBlade) {
             const auto found=PickTrackingTarget(under,vehicle_wizard::ui.machine==g_machine && vehicle_wizard::ui.estimatedTeeth);
+            pickedSlope=found.slope!=0;
             if (found.state==TrackingPick::State::Overlap) {
                 Say("%s overlap under the blade. Select the one to track.",found.names.c_str());
                 return;
@@ -1805,6 +1808,17 @@ static void ToggleFollow(bool pick=true) {
                 stopped ? "vehicle script stopped" : "no grade edge");
         Say(stopped ? "This vehicle mod's own script stopped, so S&D cannot track it. The game log says why." :
                       "S&D cannot read a grading edge on this machine or attachment"); return;
+    }
+    if (project && !project->directPad && (pickedSlope || (!byBlade && pick))) {
+        int side=0,direction=0;
+        if (SlopeUnder(*project,edge,side,direction)) {
+            if (withHold) { refuseHold(); return; }
+            // Only the armed run owns a copy. The slip preview and renderer borrow the grid.
+            project->slope={SlopeSettings(),std::make_shared<const eg::Grid>(*SlopeGround()),side,direction,g_egRev,coop::QuantityKey()};
+        } else if (pickedSlope) {
+            Say("The blade needs one continuous surface. Move both tips onto the same local stretch.");
+            return;
+        }
     }
     uintptr_t mounted=0;
     const bool testedHeight=wizard.height;
@@ -1913,7 +1927,7 @@ static void ToggleFollow(bool pick=true) {
     // The supported dozers keep pressing and drive ahead. Everything else with lift and tilt here is a grader.
     session->easesDown=driver==contour::Driver::Script && !swing && profile.mode==contour::Mode::Full &&
         wizard.machine==g_machine && wizard.name==name && vehicle_presets::WorkInProgress(wizard.model,profile.mode);
-    session->sharesHold=!online && g_independent && project && driver==contour::Driver::Dozer && contour::HoldLayout();
+    session->sharesHold=!online && g_independent && project && !project->slope.grid && driver==contour::Driver::Dozer && contour::HoldLayout();
     session->gameOffset=gameOffset;
     session->onPass=project && g_pass.Ready();
     if (loaderTest) session->loader.anchor=edge;
@@ -7204,6 +7218,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             }
             if (g_stake >= g_design.Stakes()) g_stake = kNoStake;   // stale: none (none stays none)
         }
+        g_worldSideSlopes = settings_spec::ValidateSetting("world side slopes", SettingStr("world side slopes")).normalizedValue != "off";
         g_minimapLines = settings_spec::ValidateSetting("minimap lines", SettingStr("minimap lines")).normalizedValue != "off";
         std::string c = SettingStr("hud corner");
         for (auto& ch : c) ch = (char)tolower((unsigned char)ch);
@@ -7365,7 +7380,11 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
         else if (scan.done) Say("%s: %d passes, start %+.2f %s above grade",g_pass.name.c_str(),
             g_pass.plan.Last()+1,readout::Length(g_pass.plan.Offset()),readout::Unit());
     }
-    if (g_independent && g_follow && previousGeometry != g_geomRev) {
+    if (g_follow && g_trial && g_trial->slope.grid && (g_trial->slope.settings!=SlopeSettings() ||
+        g_trial->slope.revision!=g_egRev || g_trial->slope.shared!=coop::QuantityKey() || !SlopeGround())) {
+        StopContour();
+        Say("S&D surface settings changed. Re-engage tracking when ready.");
+    } else if (g_independent && g_follow && previousGeometry != g_geomRev) {
         StopContour();
         Say("S&D surface settings changed. Re-engage tracking when ready.");
     } else if (StakesArmed() && g_live && previousGeometry != g_geomRev && TrackingElement()==g_trackingElement && !SameStakeSurface(*g_trial)) {
@@ -8162,6 +8181,49 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
                 line(raise(a), raise(b), shadow ? halo : mapview::CutFillCol(dy(sample),235), shadow ? hw : w);
             }, split);
     };
+    const auto slopes=SlopeSettings();
+    const auto* survey=g_worldSideSlopes && slopes.Enabled() ? SlopeGround() : nullptr;
+    const bool forkJoin=bs.feature<g_proj.forks.size() && g_proj.forks[bs.feature];
+    using Section=road_slope::Section;
+    auto trace=[&](Edge p,const Edge& other,const bank::El& el) {
+        const double width=std::hypot(p.x-other.x,p.z-other.z);
+        if (width<1e-6) return Section{};
+        if ((padJoin || forkJoin) && !g_proj.Height(bs.feature,p.x,p.z,&p.y)) return Section{};
+        const double dx=(p.x-other.x)/width,dz=(p.z-other.z)/width;
+        auto limits=slopes;
+        if (el.arc) {
+            const double centre=(el.cx-p.x)*dx+(el.cz-p.z)*dz;
+            if (centre>0) limits.reach=std::min(limits.reach,centre-.01);
+        }
+        return road_slope::Trace(*survey,limits,p,dx,dz,[&](const Edge& q) {
+            double y;
+            return (padJoin || forkJoin) && g_proj.Height(bs.feature,q.x,q.z,&y);
+        });
+    };
+    auto face=[&](const Section& from,const Section& to,bool bar) {
+        const auto& a=from.start;
+        const auto& b=to.start;
+        if (from.length<=0 || to.length<=0 || from.rate*to.rate<=0) return;
+        const auto endA=from.At(from.length), endB=to.At(to.length);
+        // On the inside of a tight bend the outward normals can intersect.
+        // Do not fill an inverted quad across the centre of the curve.
+        if ((endB.x-endA.x)*(b.x-a.x)+(endB.z-endA.z)*(b.z-a.z)<=0) return;
+        if (!inView({&a,&b,&endA,&endB})) return;
+        const int strips=std::clamp(int(std::ceil(std::max(from.length,to.length)/2)),1,16);
+        const auto flags=dl->Flags;
+        dl->Flags &= ~ImDrawListFlags_AntiAliasedFill;
+        auto prevA=raise(from.start), prevB=raise(to.start);
+        for (int j=1;j<=strips;++j) {
+            const double t=double(j)/strips;
+            const auto nextA=raise(from.At(t*from.length)), nextB=raise(to.At(t*to.length));
+            const auto mid=from.At((t-.5/strips)*from.length);
+            quad(prevA,prevB,nextB,nextA,mapview::CutFillCol(dy(mid),43));
+            if (bar) line(prevB,nextB,mapview::CutFillCol(to.rate,155),k);
+            prevA=nextA; prevB=nextB;
+        }
+        dl->Flags=flags;
+        line(prevA,prevB,mapview::CutFillCol(to.rate,210),1.5f*k);
+    };
     // a crowned road is drawn as its two lanes, meeting where they do in the design
     auto crownAt = [&](double st, const Edge& fallback) {
         const double full = bank::WidthAt(bs, st, half * 2) * 0.5;
@@ -8177,6 +8239,8 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
         const double lo = bs.roadStart, hi = bs.roadEnd;
         const int n = hi > lo ? std::clamp(int(std::ceil((hi - lo) / 1.0)), 2, 4000) : -1;   // about every metre
         bank::StationCursor stations(bs);
+        Section previousLeft,previousRight;
+        bool haveSections=false;
         bank::Edge pl, pr, pc; bool havePrev = false; double sinceBar = 1e9;
         auto between = [](const Edge& a, const Edge& b, double t) {
             return Edge{a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, a.y + (b.y - a.y) * t};
@@ -8190,6 +8254,19 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
             double cl[3], cr[3];
             v.Cam(L.x, L.y + yOff, L.z, cl); v.Cam(R.x, R.y + yOff, R.z, cr);
             const double depth = std::min(cl[2], cr[2]);
+            // A shoulder can be off screen while the slope is directly below the camera.
+            const double sideLimit=(std::max(cl[2],cr[2])+slopes.reach)*v.t*v.aspect+slopes.reach+2;
+            if (survey && depth<farLines+slopes.reach && std::max(cl[2],cr[2])>-slopes.reach-2 &&
+                std::min(cl[0],cr[0])<sideLimit && std::max(cl[0],cr[0])>-sideLimit) {
+                const auto& el=bs.el[stations.ElementIndex()];
+                const auto left=trace(L,R,el), right=trace(R,L,el);
+                if (havePrev && haveSections) {
+                    const bool bar=sinceBar>=3-1e-6 || i==n;
+                    face(previousLeft,left,bar);
+                    face(previousRight,right,bar);
+                }
+                previousLeft=left; previousRight=right; haveSections=true;
+            } else haveSections=false;
             // the ground is read only where the ribbon shows
             if (havePrev && depth < farLines && inView({&pl, &pr, &L, &R})) {
                 const auto flags=dl->Flags;
@@ -8506,6 +8583,8 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
         }
         // the road's alignment: tangents and PC-PT arcs in yellow, numbered rings where the real road's sticks go
         // (filled once another colour's stick stands on one), and each bend's radius and state at its PI
+        if (!al && focus && !ft.pad && !ft.unlinked && ft.pts.size()>=2)
+            DrawStraightRibbon(dl,v,site,fidx,yOff);
         if (al && (g_detail == kFull || (g_detail == kFocus && !other))) {   // stakes / lines / focus's other colours: no curves
             const bool yel = ft.area == 2 || stake::Lower(ft.name).find("yellow") != std::string::npos;
             const ImU32 cc = yel ? IM_COL32(250, 250, 250, 230) : IM_COL32(255, 215, 30, 235);
@@ -10340,6 +10419,7 @@ static settings_spec::Values SettingsSnapshot() {
     v.volumeUnits = g_volumeUnits;
     v.language = l10n::codes[l10n::language];
     v.hudCorner = settings_spec::kHudCorners[g_corner];
+    v.worldSideSlopes = g_worldSideSlopes;
     v.minimapLines = g_minimapLines;
     v.editStep = std::clamp(std::round(SettingNum("edit step", .1) / .02) * .02, .02, 5.0);
     v.undoSteps = int(g_undo.Cap()); v.roadHalfWidth = g_roadHalf; v.roadWidthM = g_roadWidth;
@@ -11694,7 +11774,7 @@ static void CapturePlaytest() {
         .Add("road curves", g_curves).Add("curve radius", g_curveR).Add("curve stick spacing", g_curveSpacing)
         .Add("cut slope", g_cutSlope).Add("fill slope", g_fillSlope).Add("slope reach m", g_slopeReach)
         .Add("origin easting", g_e0).Add("origin northing", g_n0).Add("survey spacing", g_spacing);
-    for (const char* key : {"hud corner", "minimap lines", "stakeout from", "design vehicle", "vehicle wheelbase m", "vehicle length m",
+    for (const char* key : {"hud corner", "world side slopes", "minimap lines", "stakeout from", "design vehicle", "vehicle wheelbase m", "vehicle length m",
          "vehicle width m", "vehicle steer deg", "grade ok percent", "grade max percent", "readout units", "bank units", "volume units",
          "undo steps", "edit step", "playtest mode", "radial mouse"}) settings.Add(key, SettingStr(key));
     for (const char* key : {"show hud", "show map", "show keys", "cycle slip", "area survey", "radius up", "radius down",
@@ -13544,6 +13624,8 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                     ? trial::RoughUnder(*tracking->run,at) : tracking->run->road.rough;
                 statusRow("ROAD STAGE",rough ? "Rough" : "Finished");
             }
+            if (tracking && tracking->run && tracking->run->slope.grid)
+                statusRow("SLOPE",tracking->run->slope.direction>0 ? "Cut slope" : "Fill slope");
             if (sharing) {
                 statusRow("BLADE CONTROL", gameBlade ? "Hold Grade" : tracking->blade == contour::Blade::Idle ? "Released" : "S&D tracking");
                 if (gameBlade && std::isfinite(tracking->roadGap.load()) &&
@@ -13600,7 +13682,9 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
             if (preview && !preview->edge) preview = nullptr;
             auto targetRow = [&] {
                 using State = TrackingPick::State;
-                if (preview->pick.state == State::Found) Row(dl, "TARGET", preview->name.c_str());
+                if (preview->pick.state == State::Found && preview->pick.slope)
+                    statusRow("TARGET",preview->pick.slope>0 ? "Cut slope" : "Fill slope");
+                else if (preview->pick.state == State::Found) Row(dl, "TARGET", preview->name.c_str());
                 else if (preview->pick.state == State::Overlap) {
                     Row(dl, "TARGET", preview->pick.names.c_str());
                     SlipNote(l10n::TrackTargetOverlap);

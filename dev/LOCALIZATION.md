@@ -1,10 +1,18 @@
-# Localization pilot for [issue 51](https://github.com/SRP1612/dirttown-survey-design/issues/51)
+# In-game localization
 
-The next public release includes an opt-in Simplified Chinese preview. Continue adding groups until feature freeze. Invite players to review the terminology from the first release. See the [release checks](TESTING.md#next-release--simplified-chinese-preview). English is the default. Choose **Settings > Units & HUD > Language (pilot)** or set `language = zh-CN` in the existing INI. Both hosts load the same compiled messages. No external language pack or game language detection is required.
+Choose **Settings > Units & HUD > Language (pilot)** or set `language` in the existing INI. English (`en`) is the default and fallback. Both hosts use the same compiled messages, including the German (`de`) and Simplified Chinese (`zh-CN`) previews.
 
-## In-game translation progress
+## German preview
 
-All 14 planned groups have a source pass on `feature/localization-51`. The catalogs now contain 3,147 paired messages, up from 748. This count measures extracted messages. Every row still needs in-game review in both editions.
+Review [German](../mod/src/locales/de.toml) against the current English source. Keep commands short and use informal singular instructions. Use *Planum* for a pad, *Pflock* for a stake, *Entwurf* for the design and *Skizze* for an unfinished drawing. Distinguish *Steigung* along a road, *Querneigung* across it and *Überhöhung* in a bend. Keep binding names and the decimal point used by input fields.
+
+On each host, follow `display.language` and compare **ABTRAG** above the target with **AUFTRAG** below it. Check **IM SOLL** for a difference under 3 cm. Try a named road, an umlaut and ß, then restore **Einstellungen > Einheiten & HUD > Sprache (Test) > en**. Check narrow controls and the actual game fonts. Catalog validation cannot establish fit or fluent wording. The bilingual review sheet below covers Chinese only.
+
+## Simplified Chinese pilot for [issue 51](https://github.com/SRP1612/dirttown-survey-design/issues/51)
+
+### In-game translation progress
+
+All 14 planned groups have a source pass on `feature/localization-51`. That pass grew from 748 to 3,147 paired messages. This count measures extracted messages. Every row still needs in-game review in both editions.
 
 | Area | Groups covered | What to compare in English and zh-CN |
 |---|---|---|
@@ -82,7 +90,7 @@ python -I dev/test_translation_review.py
 
 ## What to verify in game
 
-Follow [display.language](CHECKLIST.md#simplified-chinese-language-pilot) on both hosts. Test with English and Chinese game settings, and record the available glyphs and any clipped text. The mod checks the preferred face and other faces in the current game atlas. If no single face covers a label, it displays English. The Microsoft YaHei test loads a font into a disposable ImGui context only. It cannot establish what fonts Dirt Town provides.
+Follow [display.language](CHECKLIST.md#german-and-simplified-chinese-language-previews) on both hosts. Test with English and Chinese game settings, and record the available glyphs and any clipped text. The mod checks the preferred face and other faces in the current game atlas. If no single face covers a label, it displays English. The Microsoft YaHei test loads a font into a disposable ImGui context only. It cannot establish what fonts Dirt Town provides.
 
 Earlier groups cover the File menu, sharing instructions, snapshot status, project recovery, design checks and correction tips, all six map settings groups, road profiles, Layers, map and world visibility, guest access hints, Full and Lite views, Quantities, cut/fill layers, earthwork readings and coverage warnings, map navigation, Measure, design sources, Undo and Redo, Units & HUD, expanded point and banking information, the Draw menu, shared snapping and draft actions, pad shapes and heights, road locks, direction and parallel offsets, the destination picker, tooltips, snap and cursor measurements, Apply, drawing prompts and common refusals, plus the slip's position, heading, selected target, bearing, design height, expanded point coordinates and HERE readings. Check both shapes at normal and narrow widths. Keep punctuation with the preceding character, degree signs with angles and 按 Enter 键 together when it fits.
 

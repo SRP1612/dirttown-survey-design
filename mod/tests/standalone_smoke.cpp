@@ -96,7 +96,10 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(api.Setting("survey_design", "language", setting, sizeof setting) && !strcmp(setting, "en"));
     CHECK(api.SetSetting("survey_design", "language", "zh-CN") == 1);
     CHECK(api.Setting("survey_design", "language", setting, sizeof setting) && !strcmp(setting, "zh-CN"));
+    CHECK(api.SetSetting("survey_design", "language", "de") == 1);
+    CHECK(api.Setting("survey_design", "language", setting, sizeof setting) && !strcmp(setting, "de"));
     CHECK(api.SetSetting("survey_design", "language", "en") == 1);
+    CHECK(api.Setting("survey_design", "language", setting, sizeof setting) && !strcmp(setting, "en"));
     CHECK(api.Setting("survey_design", "playtest mode", setting, sizeof setting) && !strcmp(setting, "off"));
     CHECK(api.Setting("survey_design", "external diagnostics", setting, sizeof setting) && !strcmp(setting, "off"));
     for (const char* preset : {"3 button", "5 button", "off", "right mouse"}) {

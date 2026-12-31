@@ -6,7 +6,7 @@ import tomllib
 
 SRC = Path(__file__).resolve().parent / "src"
 HEADER = SRC / "messages.h"
-LOCALES = ("en", "zh-CN")  # English is always the fallback.
+LOCALES = ("en", "zh-CN", "de")  # English is always the fallback.
 
 
 def literal(text):

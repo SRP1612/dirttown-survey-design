@@ -111,7 +111,13 @@ int main() {
         const Choices ch = ChoicesFor(m.name);
         for (int i = 0; i < ch.count; i++) { auto r = ValidateSetting(m.name, ch.items[i]); assert(r.ok && r.normalizedValue == ch.items[i]); }
     }
-    assert(ChoicesFor("language").count == 2 && v.language == "en");
+    const auto languages = ChoicesFor("language");
+    assert(languages.count == l10n::count && v.language == "en");
+    assert(LanguageIndex("en") == 0 && LanguageIndex("zh-CN") == 1);
+    const int de = LanguageIndex("de");
+    assert(de > 1 && de < languages.count && !strcmp(languages.items[de], "de"));
+    assert(ValidateSetting("language", " DE ").normalizedValue == "de");
+    assert(!strcmp(FindSpec("language")->help, l10n::MapLanguageTip.text[0]));
     assert(ValidateSetting("language", " ZH-cn ").normalizedValue == "zh-CN");
     assert(!ValidateSetting("language", "unknown").ok);
     assert(v.bankUnits=="degrees" && ChoicesFor("bank units").count==2);

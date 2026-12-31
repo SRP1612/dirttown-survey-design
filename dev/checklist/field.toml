@@ -199,13 +199,13 @@ tests = ["mod/tests/contour_control_test.cpp","mod/tests/playtest_integration.cp
 [[case]]
 id = "machine.track_target"
 title = "Track what is under the blade"
-example = "On a disposable solo site with Game Hold off, draw two separate S&D roads, a road crossing one of them and a pad with one joined road. Clear the selection, park a dozer on the first road and read TARGET before pressing Ctrl+T. Repeat with the other road selected, on the crossing, on the pad and on open ground. While armed, drive over the crossing road. Drive both ways over two S&D roads drawn toward the same endpoint at matching grade, then try a height mismatch and a three-way choice. Set Track target to Selected only and repeat with the other road selected."
-expect = "TARGET names the road before arming and one press selects and tracks it. A selection under the blade stays. The crossing refuses, names both roads and works once one is selected. The pad picks its joined road. Open ground refuses with the nearest name and distance. Under blade continues across the shared end without another keypress. TARGET and selection follow the blade. Crossings, ambiguous ends, mismatched grades, planned passes and Selected only never transfer control. Selected only refuses away from the selected road. No refusal moves the blade or changes the selection."
-ui = "Show TARGET before arming and through the shared end with tracking still on, the overlap note and None under blade."
+example = "On a disposable solo site with Game Hold off, draw two separate S&D roads, a road crossing one of them and a pad with one joined road. Clear the selection, park a dozer on the first road and read TARGET before pressing Ctrl+T. Repeat with the other road selected, on the crossing, on the pad and on open ground. While armed, drive over the crossing road. Drive both ways over two S&D roads drawn toward the same endpoint at matching grade, then try a height mismatch and a three-way choice. Set Track target to Selected only and repeat with the other road selected. With no passes, put the full blade on an uphill cut face and then a downhill fill face. Arm separately. Hide Side slopes, move beyond contact, return and change the ratio."
+expect = "TARGET names the road before arming and one press selects and tracks it. A selection under the blade stays. The crossing refuses, names both roads and works once one is selected. The pad picks its joined road. Open ground refuses with the nearest name and distance. Under blade continues across the shared end without another keypress. TARGET and selection follow the blade. Crossings, ambiguous ends, mismatched grades, planned passes and Selected only never transfer control. Selected only refuses away from the selected road. No refusal moves the blade or changes the selection. The slip identifies cut or fill. Guidance follows the surveyed grade even when hidden. The top wins at crossings. No tip extends beyond slope contact. Losing coverage suspends blade control. Ratio changes disarm it."
+ui = "Show TARGET before arming and through the shared end with tracking still on, the overlap note and None under blade. Include a side view of the blade and the full slip with slope type and tracking mode."
 guide = "S&D Contour Tracking (`Ctrl+T`)"
 events = ["ToggleFollowCurves"]
-settings = ["follow curves", "track target"]
-tests = ["mod/tests/reviewed_tracking_integration.cpp","mod/tests/settings_spec_test.cpp"]
+settings = ["follow curves", "track target","world side slopes","cut slope","fill slope","slope reach m"]
+tests = ["mod/tests/reviewed_tracking_integration.cpp","mod/tests/settings_spec_test.cpp","mod/tests/road_slope_test.cpp"]
 
 [[case]]
 id = "machine.tracking"
