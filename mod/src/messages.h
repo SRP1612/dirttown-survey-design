@@ -932,7 +932,7 @@ inline constexpr Message UiMapTracking{{"Tracking", "\350\267\237\350\270\252", 
 inline constexpr Message UiMapStopSDTracking{{"Stop S&D tracking.", "\345\201\234\346\255\242 S&D \350\267\237\350\270\252\343\200\202", "Arr\303\252tez le suivi S&D."}};
 inline constexpr Message UiMapPasses{{"Passes", "\345\210\206\345\261\202", "Passes"}};
 inline constexpr Message UiMapDigPasses{{"Dig passes", "\345\210\206\345\261\202\345\274\200\346\214\226", "Passes \303\240 creuser"}};
-inline constexpr Message UiMapPlanSteppedCutsOnTheSelected{{"Plan stepped cuts on the selected S&D road.", "\344\270\272\346\211\200\351\200\211 S&D \351\201\223\350\267\257\350\247\204\345\210\222\345\210\206\345\261\202\345\274\200\346\214\226\343\200\202", "Planifiez un d\303\251blai par \303\251tapes sur la route S&D s\303\251lectionn\303\251e."}};
+inline constexpr Message UiMapPlanSteppedCutsOnTheSelected{{"Plan stepped cuts on the selected S&D road or pad.", "\344\270\272\346\211\200\351\200\211 S&D \351\201\223\350\267\257\346\210\226\345\234\272\345\235\252\350\247\204\345\210\222\345\210\206\345\261\202\345\274\200\346\214\226\343\200\202", "Planifiez un d\303\251blai par \303\251tapes sur la route ou la plateforme S&D s\303\251lectionn\303\251e."}};
 inline constexpr Message UiMapWorld{{"World", "\344\270\226\347\225\214", "3D"}};
 inline constexpr Message UiMapDepth{{"Depth", "\346\267\261\345\272\246", "Profondeur"}};
 inline constexpr Message UiMapSeeThru{{"See-thru", "\351\200\217\350\247\206", "Transparent"}};
@@ -1300,7 +1300,7 @@ inline constexpr Message UiTrackLiftError{{"LIFT ERROR", "\345\215\207\351\231\2
 inline constexpr Message UiTrackPass{{"PASS", "\345\210\206\345\261\202", "PASSE"}};
 inline constexpr Message UiTrackAboveGrade{{"ABOVE GRADE", "\351\253\230\344\272\216\350\256\276\350\256\241\346\240\207\351\253\230", "AU-DESSUS DU NIVEAU"}};
 inline constexpr Message UiTrackFinishedGrade{{"Finished grade", "\346\234\200\347\273\210\350\256\276\350\256\241\346\240\207\351\253\230", "Niveau fini"}};
-inline constexpr Message UiTrackSelectThePlannedRoadToTrack{{"Select the planned road to track.", "\351\200\211\346\213\251\345\267\262\350\247\204\345\210\222\347\232\204\351\201\223\350\267\257\350\277\233\350\241\214\350\267\237\350\270\252\343\200\202", "S\303\251lectionnez la route planifi\303\251e \303\240 suivre."}};
+inline constexpr Message UiTrackSelectThePlannedRoadToTrack{{"Select the planned road or pad to track.", "\351\200\211\346\213\251\345\267\262\350\247\204\345\210\222\347\232\204\351\201\223\350\267\257\346\210\226\345\234\272\345\235\252\350\277\233\350\241\214\350\267\237\350\270\252\343\200\202", "S\303\251lectionnez la route ou la plateforme planifi\303\251e \303\240 suivre."}};
 inline constexpr Message UiTrackScanningForPasses{{"Scanning for passes...", "\346\255\243\345\234\250\346\211\253\346\217\217\345\210\206\345\261\202\342\200\246", "Analyse des passes..."}};
 inline constexpr Message UiTrackCheckPassesOnTheMap{{"Check Passes on the map.", "\350\257\267\346\237\245\347\234\213\345\234\260\345\233\276\344\270\212\347\232\204\345\210\206\345\261\202\343\200\202", "Voyez Passes sur la carte."}};
 inline constexpr Message UiTrackTarget{{"TARGET", "\347\233\256\346\240\207", "CIBLE"}};
@@ -1384,12 +1384,13 @@ inline constexpr Message UiKeysStick{{"Stick", "\346\221\207\346\235\206", "Joys
 inline constexpr Message UiPassPrevious{{"Previous", "\344\270\212\344\270\200\345\261\202", "Pr\303\251c\303\251dent"}};
 inline constexpr Message UiPassNextPass{{"Next pass", "\344\270\213\344\270\200\345\261\202", "Passe suivante"}};
 inline constexpr Message UiPassSDDigPasses{{"S&D DIG PASSES", "S&D \345\210\206\345\261\202\345\274\200\346\214\226", "PASSES DE D\303\211BLAI S&D"}};
-inline constexpr Message UiPassSelectAnSDRoadWith{{"Select an S&D road with Road curves enabled.", "\350\257\267\351\200\211\346\213\251\345\267\262\345\274\200\345\220\257\351\201\223\350\267\257\346\233\262\347\272\277\347\232\204 S&D \351\201\223\350\267\257\343\200\202", "S\303\251lectionnez une route S&D dont l'option Courbes de route est activ\303\251e."}};
 inline constexpr Message UiPassTurnTrackingOffToChangePasses{{"Turn tracking off to change passes.", "\350\257\267\345\205\210\345\205\263\351\227\255\350\267\237\350\270\252\345\206\215\346\233\264\346\224\271\345\210\206\345\261\202\343\200\202", "D\303\251sactivez le suivi pour changer les passes."}};
 inline constexpr Message UiPassDesignChangedRescanOrClearThe{{"Design changed. Rescan or clear the plan.", "\350\256\276\350\256\241\345\267\262\346\233\264\346\224\271\343\200\202\350\257\267\351\207\215\346\226\260\346\211\253\346\217\217\346\210\226\346\270\205\351\231\244\350\256\241\345\210\222\343\200\202", "Le projet a chang\303\251. Rescannez ou effacez le plan."}};
 inline constexpr Message UiPassIncompleteScanCheckGroundCoverageAnd{{"Incomplete scan. Check ground coverage and joins.", "\346\211\253\346\217\217\344\270\215\345\256\214\346\225\264\343\200\202\350\257\267\346\243\200\346\237\245\345\234\260\351\235\242\350\246\206\347\233\226\345\222\214\350\277\236\346\216\245\343\200\202", "Scan incomplet. V\303\251rifiez la couverture du terrain et les raccords."}};
-inline constexpr Message UiPassSelectThePlannedRoadToArm{{"Select the planned road to arm tracking.", "\350\257\267\351\200\211\346\213\251\350\256\241\345\210\222\344\270\255\347\232\204\351\201\223\350\267\257\344\273\245\345\220\257\347\224\250\350\267\237\350\270\252\343\200\202", "S\303\251lectionnez la route planifi\303\251e pour armer le suivi."}};
+inline constexpr Message UiPassSelectThePlannedRoadToArm{{"Select the planned road or pad to arm tracking.", "\350\257\267\351\200\211\346\213\251\350\256\241\345\210\222\344\270\255\347\232\204\351\201\223\350\267\257\346\210\226\345\234\272\345\235\252\344\273\245\345\220\257\347\224\250\350\267\237\350\270\252\343\200\202", "S\303\251lectionnez la route ou la plateforme planifi\303\251e pour armer le suivi."}};
 inline constexpr Message UiPassRescanSelectedRoad{{"Rescan selected road", "\351\207\215\346\226\260\346\211\253\346\217\217\346\211\200\351\200\211\351\201\223\350\267\257", "Rescanner la route"}};
+inline constexpr Message UiPassRescanSelectedPad{{"Rescan selected pad", "\351\207\215\346\226\260\346\211\253\346\217\217\346\211\200\351\200\211\345\234\272\345\235\252", "Rescanner la plateforme"}};
+inline constexpr Message UiPassThisPadOnlySelectAJoined{{"This pad only. Select a joined road to include its approach.", "\344\273\205\351\231\220\346\255\244\345\234\272\345\235\252\343\200\202\351\200\211\346\213\251\345\267\262\350\277\236\346\216\245\347\232\204\351\201\223\350\267\257\345\217\257\345\214\205\345\220\253\345\205\266\345\274\225\351\201\223\343\200\202", "Cette plateforme seulement. S\303\251lectionnez une route raccord\303\251e pour inclure son acc\303\250s."}};
 inline constexpr Message UiPassPlanPasses{{"Plan passes", "\350\247\204\345\210\222\345\210\206\345\261\202", "Planifier passes"}};
 inline constexpr Message UiPassClearPlan{{"Clear plan", "\346\270\205\351\231\244\350\256\241\345\210\222", "Effacer le plan"}};
 inline constexpr Message UiPassTargetAtFinishedGrade{{"Target at finished grade", "\347\233\256\346\240\207\344\270\272\346\234\200\347\273\210\350\256\276\350\256\241\346\240\207\351\253\230", "Cible au niveau fini"}};
@@ -2061,7 +2062,7 @@ inline constexpr Message UiNoticeBankSelectARoadStickWith{{"Bank: select a road 
 inline constexpr Message UiNoticeBoomTestNoLongerMatchesThis{{"Boom test no longer matches this setup. Check the vehicle and selected surface.", "\345\212\250\350\207\202\346\265\213\350\257\225\344\270\216\345\275\223\345\211\215\350\256\276\347\275\256\344\270\215\347\254\246\343\200\202\350\257\267\346\243\200\346\237\245\350\275\246\350\276\206\345\222\214\346\211\200\351\200\211\350\256\276\350\256\241\351\235\242\343\200\202", "Le test de fl\303\250che ne correspond plus \303\240 cette configuration. V\303\251rifiez le v\303\251hicule et la surface s\303\251lectionn\303\251e."}};
 inline constexpr Message UiNoticeCannotVerifyTheCuttingEdgeCentre{{"Cannot verify the cutting edge centre. Level the tool and try again.", "\346\227\240\346\263\225\347\241\256\350\256\244\345\210\207\345\211\212\345\210\203\344\270\255\345\277\203\343\200\202\350\257\267\345\260\206\346\234\272\345\205\267\350\260\203\345\271\263\345\220\216\351\207\215\350\257\225\343\200\202", "Impossible de v\303\251rifier le centre de l'ar\303\252te de coupe. Mettez l'outil \303\240 plat et r\303\251essayez."}};
 inline constexpr Message UiNoticeCapEndpointSelectAnOpenRoad{{"Cap endpoint: select an open road endpoint", "\345\260\201\347\253\257\346\227\266\350\257\267\351\200\211\346\213\251\351\235\236\351\227\255\345\220\210\351\201\223\350\267\257\347\232\204\347\253\257\347\202\271", "Bloquer l'extr\303\251mit\303\251 : s\303\251lectionnez une extr\303\251mit\303\251 de route ouverte"}};
-inline constexpr Message UiNoticeCheckPassesSelectThePlannedRoad{{"Check Passes. Select the planned road and wait for the scan, or clear the plan.", "\350\257\267\346\243\200\346\237\245\344\275\234\344\270\232\350\266\237\346\254\241\343\200\202\351\200\211\346\213\251\350\256\241\345\210\222\344\270\255\347\232\204\351\201\223\350\267\257\345\271\266\347\255\211\345\276\205\346\211\253\346\217\217\345\256\214\346\210\220\357\274\214\346\210\226\346\270\205\351\231\244\350\256\241\345\210\222\343\200\202", "V\303\251rifiez Passes. S\303\251lectionnez la route pr\303\251vue et attendez la fin du scan, ou effacez le plan."}};
+inline constexpr Message UiNoticeCheckPassesSelectThePlannedRoad{{"Check Passes. Select the planned road or pad and wait for the scan, or clear the plan.", "\350\257\267\346\243\200\346\237\245\345\210\206\345\261\202\345\274\200\346\214\226\343\200\202\351\200\211\346\213\251\350\256\241\345\210\222\344\270\255\347\232\204\351\201\223\350\267\257\346\210\226\345\234\272\345\235\252\345\271\266\347\255\211\345\276\205\346\211\253\346\217\217\345\256\214\346\210\220\357\274\214\346\210\226\346\270\205\351\231\244\350\256\241\345\210\222\343\200\202", "V\303\251rifiez Passes. S\303\251lectionnez la route ou la plateforme planifi\303\251e et attendez la fin du scan, ou effacez le plan."}};
 inline constexpr Message UiNoticeChooseSDPointsOnThe{{"Choose S&D points on the map or slip. Then select an S&D road or pad.", "\345\234\250\345\234\260\345\233\276\346\210\226\344\277\241\346\201\257\345\215\241\344\270\212\351\200\211\346\213\251 S&D \347\202\271\357\274\214\347\204\266\345\220\216\351\200\211\346\213\251 S&D \351\201\223\350\267\257\346\210\226\345\234\272\345\235\252\343\200\202", "Choisissez Points S&D sur la carte ou la fiche. S\303\251lectionnez ensuite une route ou une plateforme S&D."}};
 inline constexpr Message UiNoticeClearAllNeedsLiveSticksAnd{{"Clear all: needs live sticks and the game's stick edit", "\345\205\250\351\203\250\346\270\205\351\231\244\351\234\200\350\246\201\350\257\273\345\217\226\345\275\223\345\211\215\346\241\251\347\202\271\357\274\214\345\271\266\344\275\277\347\224\250\346\270\270\346\210\217\347\232\204\346\241\251\347\202\271\347\274\226\350\276\221\345\212\237\350\203\275", "Tout effacer : les piquets du jeu doivent \303\252tre lisibles et modifiables"}};
 inline constexpr Message UiNoticeClearAllNoSticks{{"Clear all: no sticks", "\346\262\241\346\234\211\345\217\257\346\270\205\351\231\244\347\232\204\346\241\251\347\202\271", "Tout effacer : aucun piquet"}};
@@ -4032,6 +4033,7 @@ inline constexpr Message captions[] = {
     UiActionsRename,
     UiRigScan,
     UiRigCurrentTip,
+    UiPassRescanSelectedPad,
     UiPassRescanSelectedRoad,
     UiImportRescanThisFolderForNewOr,
     UiRejectReservedByWindows,
@@ -4174,7 +4176,6 @@ inline constexpr Message captions[] = {
     UiNoticeSelectAStakeFirstNextNearest,
     UiSayTrackSelectStake,
     UiNoticeSelectAnSDPointFirst,
-    UiPassSelectAnSDRoadWith,
     UiBakeSelectAnOpenRoadForThe,
     UiRejectSelectAnOrdinaryPad,
     UiBakeSelectAtLeastTwoConsecutiveRoad,
@@ -4339,6 +4340,7 @@ inline constexpr Message captions[] = {
     UiNoticeBakeThisIsAPad,
     UiMapThisIsAlreadyAGamePad,
     UiNoticeTrackingPadEmpty,
+    UiPassThisPadOnlySelectAJoined,
     UiRejectThisPadTransitionHasChanged,
     UiRejectThisPointHasNoFork,
     UiRejectThisRoadAlreadyJoinsThePad,

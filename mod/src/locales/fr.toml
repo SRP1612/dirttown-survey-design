@@ -947,7 +947,7 @@ UiMapTracking = { source = "Tracking", text = "Suivi" }
 UiMapStopSDTracking = { source = "Stop S&D tracking.", text = "Arrêtez le suivi S&D." }
 UiMapPasses = { source = "Passes", text = "Passes" }
 UiMapDigPasses = { source = "Dig passes", text = "Passes à creuser" }
-UiMapPlanSteppedCutsOnTheSelected = { source = "Plan stepped cuts on the selected S&D road.", text = "Planifiez un déblai par étapes sur la route S&D sélectionnée." }
+UiMapPlanSteppedCutsOnTheSelected = { source = "Plan stepped cuts on the selected S&D road or pad.", text = "Planifiez un déblai par étapes sur la route ou la plateforme S&D sélectionnée." }
 UiMapWorld = { source = "World", text = "3D" }
 UiMapDepth = { source = "Depth", text = "Profondeur" }
 UiMapSeeThru = { source = "See-thru", text = "Transparent" }
@@ -1315,7 +1315,7 @@ UiTrackLiftError = { source = "LIFT ERROR", text = "ÉCART LEVAGE" }
 UiTrackPass = { source = "PASS", text = "PASSE" }
 UiTrackAboveGrade = { source = "ABOVE GRADE", text = "AU-DESSUS DU NIVEAU" }
 UiTrackFinishedGrade = { source = "Finished grade", text = "Niveau fini" }
-UiTrackSelectThePlannedRoadToTrack = { source = "Select the planned road to track.", text = "Sélectionnez la route planifiée à suivre." }
+UiTrackSelectThePlannedRoadToTrack = { source = "Select the planned road or pad to track.", text = "Sélectionnez la route ou la plateforme planifiée à suivre." }
 UiTrackScanningForPasses = { source = "Scanning for passes...", text = "Analyse des passes..." }
 UiTrackCheckPassesOnTheMap = { source = "Check Passes on the map.", text = "Voyez Passes sur la carte." }
 UiTrackTarget = { source = "TARGET", text = "CIBLE" }
@@ -1399,12 +1399,13 @@ UiKeysStick = { source = "Stick", text = "Joystick" }
 UiPassPrevious = { source = "Previous", text = "Précédent" }
 UiPassNextPass = { source = "Next pass", text = "Passe suivante" }
 UiPassSDDigPasses = { source = "S&D DIG PASSES", text = "PASSES DE DÉBLAI S&D" }
-UiPassSelectAnSDRoadWith = { source = "Select an S&D road with Road curves enabled.", text = "Sélectionnez une route S&D dont l'option Courbes de route est activée." }
 UiPassTurnTrackingOffToChangePasses = { source = "Turn tracking off to change passes.", text = "Désactivez le suivi pour changer les passes." }
 UiPassDesignChangedRescanOrClearThe = { source = "Design changed. Rescan or clear the plan.", text = "Le projet a changé. Rescannez ou effacez le plan." }
 UiPassIncompleteScanCheckGroundCoverageAnd = { source = "Incomplete scan. Check ground coverage and joins.", text = "Scan incomplet. Vérifiez la couverture du terrain et les raccords." }
-UiPassSelectThePlannedRoadToArm = { source = "Select the planned road to arm tracking.", text = "Sélectionnez la route planifiée pour armer le suivi." }
+UiPassSelectThePlannedRoadToArm = { source = "Select the planned road or pad to arm tracking.", text = "Sélectionnez la route ou la plateforme planifiée pour armer le suivi." }
 UiPassRescanSelectedRoad = { source = "Rescan selected road", text = "Rescanner la route" }
+UiPassRescanSelectedPad = { source = "Rescan selected pad", text = "Rescanner la plateforme" }
+UiPassThisPadOnlySelectAJoined = { source = "This pad only. Select a joined road to include its approach.", text = "Cette plateforme seulement. Sélectionnez une route raccordée pour inclure son accès." }
 UiPassPlanPasses = { source = "Plan passes", text = "Planifier passes" }
 UiPassClearPlan = { source = "Clear plan", text = "Effacer le plan" }
 UiPassTargetAtFinishedGrade = { source = "Target at finished grade", text = "Cible au niveau fini" }
@@ -2076,7 +2077,7 @@ UiNoticeBankSelectARoadStickWith = { source = "Bank: select a road stick with a 
 UiNoticeBoomTestNoLongerMatchesThis = { source = "Boom test no longer matches this setup. Check the vehicle and selected surface.", text = "Le test de flèche ne correspond plus à cette configuration. Vérifiez le véhicule et la surface sélectionnée." }
 UiNoticeCannotVerifyTheCuttingEdgeCentre = { source = "Cannot verify the cutting edge centre. Level the tool and try again.", text = "Impossible de vérifier le centre de l'arête de coupe. Mettez l'outil à plat et réessayez." }
 UiNoticeCapEndpointSelectAnOpenRoad = { source = "Cap endpoint: select an open road endpoint", text = "Bloquer l'extrémité : sélectionnez une extrémité de route ouverte" }
-UiNoticeCheckPassesSelectThePlannedRoad = { source = "Check Passes. Select the planned road and wait for the scan, or clear the plan.", text = "Vérifiez Passes. Sélectionnez la route prévue et attendez la fin du scan, ou effacez le plan." }
+UiNoticeCheckPassesSelectThePlannedRoad = { source = "Check Passes. Select the planned road or pad and wait for the scan, or clear the plan.", text = "Vérifiez Passes. Sélectionnez la route ou la plateforme planifiée et attendez la fin du scan, ou effacez le plan." }
 UiNoticeChooseSDPointsOnThe = { source = "Choose S&D points on the map or slip. Then select an S&D road or pad.", text = "Choisissez Points S&D sur la carte ou la fiche. Sélectionnez ensuite une route ou une plateforme S&D." }
 UiNoticeClearAllNeedsLiveSticksAnd = { source = "Clear all: needs live sticks and the game's stick edit", text = "Tout effacer : les piquets du jeu doivent être lisibles et modifiables" }
 UiNoticeClearAllNoSticks = { source = "Clear all: no sticks", text = "Tout effacer : aucun piquet" }

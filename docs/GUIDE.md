@@ -1943,7 +1943,7 @@ After a switch, the chase camera reaches a nearby machine in about 0.3 seconds a
 
 Scraper height follows the point along the lip closest to cutting below the local design, even if the other end sits lower in the world. The slip judges a scraper by that low side. On a sloping road the far side can sit higher because the bowl cannot tilt. Watch for a note when the difference above grade exceeds 15 cm. Watch both ends. A nose-down 627F can put a side cutter below the lip. The 657 reference can sit slightly above the shoe when pitched. These limits still need driving checks.
 
-**Grade a pad.** Select a point on a pad with at least three points that form a triangle. Check for its **P** code on the slip. Keep the whole blade inside the pad, clear of notches and trimmed areas. You can work with **Road curves** off. If a road pass is active, choose **Passes > Clear plan** first.
+**Grade a pad.** Select a point on a pad with at least three points that form a triangle. Check for its **P** code on the slip. Keep the whole blade inside the pad, clear of notches and trimmed areas. You can work with **Road curves** off. To cut it down in stages, see [deep cuts in steps](#deep-cuts-in-steps). If passes are planned for another road or pad, choose **Passes > Clear plan** first.
 
 **Grade the approach too.** Select the [joined road](#join-a-road-to-a-pad) in Properties with **Select R01 (joined)** or pick one of its points. Tracking follows that approach and the pad. Selecting the pad alone keeps tracking inside its boundary, even when several roads join it. Crossing another road or pad creates no connection.
 
@@ -1995,16 +1995,18 @@ On a side hill, keep **Tilt lock** (**H**) automatic. Bench the slope down in pa
 
 #### Deep cuts in steps
 
-Keep the road at its finished elevation. **Passes** gives S&D tracking a temporary target above the design. The same vertical offset applies across the selected road, its banks and its fitted network or joined pad. The bucket limiter also uses this target. Crossing roads stay separate.
+Keep the road or pad at its finished elevation. **Passes** gives S&D tracking a temporary target above the design. The same vertical offset applies across the selected pad, or across the selected road, its banks and its fitted network or joined pad. The bucket limiter also uses this target. Crossing roads stay separate.
 
-1. With tracking off, select a point on the S&D road. Open **Passes** beside **Tracking** on the bottom map toolbar. Check the road code.
+1. With tracking off, select a point on the S&D road or pad. Roads need **Road curves** on. Pads don't. Open **Passes** beside **Tracking** on the bottom map toolbar. Check the road or pad code.
 2. Enter **Pass depth** in the displayed units (default 0.50 m) and choose **Plan passes**. S&D samples current ground across the target. Check **Sampled max cut**, the pass count and the target height above grade. To start at a different height, enter a positive offset above the design and choose **Set starting offset**.
-3. Enable **World** and **Current pass in World (cyan)**. Use **Finished design in World** to show or hide the final surface. Close the map and check the pass number and road code on the slip. The cyan grid shows the active target. It meets the finished design on the last pass. If **Alignment only** or **Road only** hides the grid, cycle back to **Focus** with **Ctrl+F2**. Map cut/fill and quantities always use finished grade.
+3. Enable **World** and **Current pass in World (cyan)**. Use **Finished design in World** to show or hide the final surface. Close the map and check the pass number and the road or pad code on the slip. The cyan grid shows the active target. It meets the finished design on the last pass. If **Alignment only** or **Road only** hides the grid, cycle back to **Focus** with **Ctrl+F2**. Map cut/fill and quantities always use finished grade.
 4. Complete the pass, turn tracking off and choose **Next pass** on the slip or in **Passes**. Reposition, check the offset and re-engage. **Previous** goes back one step. **Finished grade** goes straight to zero offset.
 
 For a sampled 2.50 m cut with 0.50 m steps, the five targets are 2.00, 1.50, 1.00, 0.50 and 0 m above grade. The last step can be shorter. Pass depth sets the spacing between targets. High spots between samples, missed material and machine movement can still produce a deeper cut.
 
-Keep the planned road selected to arm tracking, even on a joined pad. To work on another road, select it and choose **Rescan selected road** to start over from current ground. After an edit, rescan or choose **Clear plan** to return to normal tracking. Switching design sources or leaving the site clears the plan. The saved design and game stakes stay unchanged.
+**Pads.** A pad's plan covers that pad only, even when roads join it. To cut the pad and its approach together, select the [joined road](#join-a-road-to-a-pad) and plan from there. Keep the whole blade inside the pad while tracking.
+
+Keep the planned road or pad selected to arm tracking. If you planned from a joined road, keep that road selected on the pad too. To work on another one, select it and choose **Rescan selected road** or **Rescan selected pad** to start over from current ground. After an edit, rescan or choose **Clear plan** to return to normal tracking. Switching design sources or leaving the site clears the plan. The saved design and game stakes stay unchanged.
 
 #### Excavator buckets
 

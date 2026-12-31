@@ -6437,7 +6437,7 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
     else shortcutTip(l10n::UiHintStartOrStopSDTracking, {KeyHint(in, "follow curves")});
     if (in.independent && in.drawPassControls) {
         if (commands::Hit("selection dig passes", BarTool("Passes##btpasses", ImGui::IsPopupOpen("Dig passes"), full, &used))) ImGui::OpenPopup("Dig passes");
-        Tip("Plan stepped cuts on the selected S&D road.", true);
+        Tip("Plan stepped cuts on the selected S&D road or pad.", true);
         if (ImGui::BeginPopup("Dig passes")) {
             in.drawPassControls();
             ImGui::EndPopup();

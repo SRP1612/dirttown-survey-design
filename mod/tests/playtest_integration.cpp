@@ -5587,6 +5587,64 @@ key="I / K"
             g_pass.source=std::make_shared<trial::Run>(ProjectRun(*selected));
             REQUIRE(SelectedTrackingTarget().error.find("Passes")!=std::string::npos);
             g_pass.source.reset();
+            {
+                // Plan passes for the pad alone, from the real panel, with Road curves still off.
+                auto* previousContext=ImGui::GetCurrentContext();
+                auto* passContext=ImGui::CreateContext();
+                ImGui::SetCurrentContext(passContext);
+                auto& passIo=ImGui::GetIO();
+                passIo.DisplaySize={1280,800};
+                passIo.IniFilename=nullptr;
+                passIo.BackendFlags|=ImGuiBackendFlags_RendererHasTextures;
+                auto panel=[&](const char* action) {
+                    commands::pending=action;
+                    ImGui::NewFrame();
+                    ImGui::Begin("Pass fixture");
+                    DrawPassControls();
+                    ImGui::End();
+                    ImGui::EndFrame();
+                    const bool taken=commands::pending.empty();
+                    commands::pending={};
+                    return taken;
+                };
+                auto measure=[](double ground) {
+                    while (!g_pass.scan.done && !g_pass.scan.failed)
+                        g_pass.scan.Advance(*g_pass.source,[&](float,float,float* y) { *y=float(ground); return true; });
+                    return g_pass.Ready() && g_pass.plan.Start(.5,g_pass.scan.maxCut);
+                };
+                const auto revision=g_geomRev;
+                g_stake=kNoStake;
+                REQUIRE(!panel("pass scan") && !g_pass.source);
+                g_stake=0;                                     // a road still needs its curves
+                REQUIRE(!panel("pass scan") && !g_pass.source);
+                g_stake=first;
+                REQUIRE(panel("pass scan") && g_pass.source && g_pass.source->directPad && g_pass.element==91);
+                REQUIRE(!g_pass.Ready() && !SelectedTrackingTarget().error.empty());
+                REQUIRE(measure(5));
+                REQUIRE(std::abs(g_pass.scan.maxCut-2)<1e-6 && g_pass.plan.Last()==3 && std::abs(g_pass.plan.Offset()-1.5)<1e-6);
+                REQUIRE(g_pass.Matches(index) && g_pass.Includes(index) && !g_pass.Matches(0) && !g_pass.Includes(0));
+                REQUIRE(SelectedTrackingTarget().error.empty() && !TargetFor(0).error.empty());
+                REQUIRE(panel("pass next") && std::abs(g_pass.plan.Offset()-1)<1e-6);
+                // Another edit moves the pad in the list. Its plan stays until the pad itself changes.
+                g_design.f.insert(g_design.f.begin()+index,stake::Feature{});
+                ++g_geomRev;
+                REQUIRE(!g_pass.Current());
+                KeepPassPlan();
+                REQUIRE(g_pass.Ready() && g_pass.Matches(index+1) && g_pass.plan.index==1);
+                g_design.f[index+1].pts[1].y-=.5;
+                ++g_geomRev;
+                KeepPassPlan();
+                REQUIRE(!g_pass.Current() && !SelectedTrackingTarget().error.empty());
+                REQUIRE(panel("pass scan"));                   // rescan the lowered pad
+                REQUIRE(measure(5));
+                REQUIRE(std::abs(g_pass.scan.maxCut-2.5)<1e-6 && g_pass.plan.Last()==4);
+                REQUIRE(panel("pass clear") && !g_pass.source && SelectedTrackingTarget().error.empty());
+                g_design.f[index+1].pts[1].y+=.5;
+                g_design.f.erase(g_design.f.begin()+index);
+                g_geomRev=revision;
+                ImGui::DestroyContext(passContext);
+                ImGui::SetCurrentContext(previousContext);
+            }
             auto session=std::make_shared<contour::Session>(run,contour::Driver::Dozer,100);
             g_trackingElement=TrackingElement();
             g_follow=true;
@@ -5622,15 +5680,15 @@ key="I / K"
         auto& scan = g_pass.scan;
         while (!scan.done && !scan.failed)
             scan.Advance(*g_pass.source,[](float,float,float* y){ *y = 50; return true; });
-        REQUIRE(g_pass.Ready() && g_pass.Matches(*selected));
+        REQUIRE(g_pass.Ready() && g_pass.Matches(selected->feature));
         auto crossing = *selected;
         ++crossing.feature;
-        REQUIRE(!g_pass.Matches(crossing));
+        REQUIRE(!g_pass.Matches(crossing.feature));
         REQUIRE(g_pass.plan.Start(.5,scan.maxCut));
         g_pass.plan.Step(1);
         REQUIRE(independent::Encode(p)==bytes && g_editor.undo.empty());
         ++g_geomRev;
-        REQUIRE(!g_pass.Ready() && !g_pass.Matches(*selected));
+        REQUIRE(!g_pass.Ready() && !g_pass.Matches(selected->feature));
         mapview::MapEvent preview{mapview::MapEvent::PreviewGameBake};
         preview.elementId = p.features[0].elementId;
         auto section=preview;

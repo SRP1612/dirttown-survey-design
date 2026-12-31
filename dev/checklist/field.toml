@@ -208,6 +208,17 @@ settings = ["follow curves", "track target"]
 tests = ["mod/tests/reviewed_tracking_integration.cpp","mod/tests/settings_spec_test.cpp"]
 
 [[case]]
+id = "machine.pad_passes"
+title = "Cut a pad down in passes"
+example = "On a disposable solo site turn Road curves off and select a point on an S&D pad set about 1.5 m below ground. Open Passes, choose Plan passes and cut the first two passes with a dozer. Repeat with an excavator and the bucket limiter. Then join a road to the pad, turn Road curves on and plan from the pad, then from the road. Try a pad with trimmed corners, no selection and a road with Road curves off. Edit the pad while a plan is active."
+expect = "The scan reports the deepest cut inside the pad and the cyan grid sits at the pass height over the pad only. Tracking and the limiter stop at that height. Next pass lowers it one step and the last pass meets finished grade. A pad plan leaves the approach out and a joined road plan includes both. The panel names what is missing when Plan passes is greyed out. An edit asks for a rescan."
+ui = "Show Passes with a pad selected before and after planning, the cyan grid over the pad and PASS on the slip."
+guide = "Deep cuts in steps"
+events = []
+settings = []
+tests = ["mod/tests/stakeless_test.cpp","mod/tests/playtest_integration.cpp"]
+
+[[case]]
 id = "machine.tracking"
 title = "Arm and release tracking"
 example = "In a solo dozer on a selected S&D road with curves and tracking enabled, verify Game Hold off. Arm while stopped, compare a reachable shallow pass with a deeper cut, then override manually. Capture F8 while still armed and with lift released. Repeat the deeper cut in a modded dozer (a Cat D6XE and the K11). Work in progress, separately on a solo copy: check both 24M v39 variants, MG140 v88 without front blade, 627F-style v63 and 657 v17. Park at least 50 cm high with clear ground below and arm. While tracking, turn the circle, sideshift and pitch the blade on the graders, and work the apron and ejector on the scrapers. Override with lift and test float where fitted. Only after release checks, drive slowly over a crown and crossfall both ways, leave and return high, then lower. Check MG140 reverse and return. Stop on unexpected motion or failed release. Start on a flat 20 m pad with the whole edge covered. Reopen Ctrl+F5 before and after separating 24M travel from left lift."
