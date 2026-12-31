@@ -10,6 +10,19 @@ import locales
 
 
 class CatalogTests(unittest.TestCase):
+    def test_german_instructions_match_the_controls(self):
+        path = locales.SRC / "locales" / "de.toml"
+        messages = tomllib.loads(path.read_text("utf-8"))
+        menu = messages["UiMapPadsV"]["text"].removesuffix("  v")
+        section = messages["UiMapBakeRoadwaySection"]["text"]
+        self.assertIn(f"{menu} > {section}", messages["BakeTry"]["text"])
+        for key, row in messages.items():
+            if "in Bake" in row["source"]:
+                with self.subTest(key=key):
+                    self.assertIn(menu, row["text"])
+        for key in ("QtyReportStale", "QtyReportRefresh", "QtySurveyStale"):
+            self.assertIn(messages["QtyRefresh"]["text"], messages[key]["text"])
+
     def test_bake_hints_name_the_current_chinese_menu(self):
         path = Path(__file__).resolve().parents[1] / "mod/src/locales/zh-CN.toml"
         messages = tomllib.loads(path.read_text("utf-8"))
@@ -23,11 +36,12 @@ class CatalogTests(unittest.TestCase):
 
     def test_caption_index_is_exact_unique_and_excludes_patterns(self):
         source = {"UiZoom": "Zoom", "UiAdd": "Add", "UiCount": "All files ({0})", "Other": "Add"}
-        header, _ = locales.generate(source, {"zh-CN": {}})
+        empty = {code: {} for code in locales.LOCALES[1:]}
+        header, _ = locales.generate(source, empty)
         index = header.split("Message captions[] = {")[1].split("};")[0]
         self.assertEqual(index.split(), ["UiAdd,", "UiZoom,"])
         with self.assertRaisesRegex(ValueError, "Ambiguous"):
-            locales.generate(dict(source, UiAgain="Add"), {"zh-CN": {}})
+            locales.generate(dict(source, UiAgain="Add"), empty)
 
     def test_result_templates_match_the_display_parser(self):
         src = Path(__file__).resolve().parents[1] / "mod" / "src"
@@ -89,16 +103,23 @@ class CatalogTests(unittest.TestCase):
 
     def test_missing_and_stale_use_english(self):
         source = {"SlipHere": "HERE", "SlipCut": "CUT"}
-        header, pending = locales.generate(source, {"zh-CN": {"SlipHere": {"source": "There", "text": "那里"}}})
-        self.assertEqual(pending, ["zh-CN stale SlipHere", "zh-CN missing SlipCut"])
-        self.assertIn('SlipHere{{"HERE", nullptr}}', header)
-        self.assertIn('SlipCut{{"CUT", nullptr}}', header)
+        header, pending = locales.generate(source, {
+            "zh-CN": {"SlipHere": {"source": "There", "text": "那里"}},
+            "de": {"SlipHere": {"source": "HERE", "text": "HIER"},
+                   "SlipCut": {"source": "Dig", "text": "ABTRAG"}},
+        })
+        self.assertEqual(pending, ["zh-CN stale SlipHere", "zh-CN missing SlipCut", "de stale SlipCut"])
+        self.assertIn('SlipHere{{"HERE", nullptr, "HIER"}}', header)
+        self.assertIn('SlipCut{{"CUT", nullptr, nullptr}}', header)
 
     def test_numbered_values_can_move_but_cannot_disappear_or_repeat(self):
         source = "grade {0}% limit {1}%"
         def generate(text):
-            return locales.generate({"Grade": source}, {"zh-CN": {"Grade": {"source": source, "text": text}}})
-        self.assertFalse(generate("上限 {1}%，坡度 {0}%")[1])
+            return locales.generate({"Grade": source}, {
+                "zh-CN": {"Grade": {"source": source, "text": "上限 {1}%，坡度 {0}%"}},
+                "de": {"Grade": {"source": source, "text": text}},
+            })
+        self.assertFalse(generate("Grenze {1}%, Steigung {0}%")[1])
         for bad in ("{0}", "{0}{1}{1}", "{0}{2}", "{0}{1}{", "{0}{1}{name}", "{0}{10}"):
             with self.subTest(text=bad), self.assertRaises(ValueError):
                 generate(bad)

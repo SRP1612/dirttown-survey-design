@@ -36,6 +36,11 @@ default = "Ctrl+-"
 help = "Zoom out on the visible survey slip minimap with the main map closed."
 
 [[setting]]
+name = "world side slopes"
+default = "on"
+help = "Show road side slopes in World. Hiding them keeps machine guidance, contours and quantities active."
+
+[[setting]]
 name = "minimap lines"
 default = "on"
 help = "Show visible roads and pad outlines on the survey slip minimap."
@@ -238,7 +243,7 @@ help = "Global readouts: metric (m, cm, m2, km/h) or standard (ft, in, ft2, mph)
 [[setting]]
 name = "language"
 default = "en"
-help = "Language pilot. en = English, zh-CN = Simplified Chinese and fr = French previews for map tools, layers, earthwork and survey readings. Missing text or glyphs use English."
+help = "Language pilot. en = English. Previews: zh-CN = Simplified Chinese, fr = French, de = Deutsch. Missing text or glyphs use English."
 
 [[setting]]
 name = "volume units"
@@ -2531,6 +2536,11 @@ help = "Settings / Cycle hud corner."
 name = "cycle design vehicle"
 default = "none"
 help = "Settings / Cycle design vehicle."
+
+[[setting]]
+name = "cycle world side slopes"
+default = "none"
+help = "Settings / Cycle world side slopes."
 
 [[setting]]
 name = "cycle minimap lines"

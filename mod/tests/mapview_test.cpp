@@ -9,6 +9,7 @@
 #include "../src/align.h"
 #include "../src/contours.h"
 #include "../src/mapview.h"
+#include "../src/mpowner.h"
 #include "../src/independent_edit.h"
 #include "../src/proj.h"
 #include "../src/edgesnap.h"
@@ -2430,6 +2431,12 @@ static void TestQuantitiesCoverage() {
     language = zh;
     CHECK(capture().find("Recomputing quantities") != std::string::npos);
     CHECK(mapview::PlayerNotice("Volumes off", nullptr).text == "Volumes off");
+    language = settings_spec::LanguageIndex("de");
+    CHECK(mapview::CutFillLine(.03).text == "ABTRAG 0.03");
+    CHECK(mapview::CutFillLine(-.03).text == "AUFTRAG 0.03");
+    CHECK(mapview::CutFillLine(-.029).text == "IM SOLL");
+    CHECK(mapview::PlayerNotice("Volumes: unknown", nullptr).text == "Volumes: unknown");
+    language = zh;
     const char* file = "C:/Windows/Fonts/msyh.ttc";
     if (GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) {
         auto* face = ImGui::GetIO().Fonts->AddFontFromFileTTF(file, 16);
@@ -2471,6 +2478,41 @@ static void TestQuantitiesCoverage() {
         CHECK(PressIn(r, Popup(), "UNFINISHED") && r.st.unfinished);
     }
     language = 0;
+}
+
+static void TestGroupOwnersAboveMap() {
+    Rig r;
+    r.in.isMultiplayer = true;
+    const auto rules = mpown::g_table;
+    mpown::g_open = true;
+    auto frame = [&] {
+        ImGui::NewFrame();
+        if (mpown::PanelOpen()) mpown::Panel();  // Submitted before the map, as in the game.
+        r.in.ownersOpen = mpown::PanelOpen();
+        mapview::Draw(r.st, r.in, &r.open);
+        ImGui::Render();
+    };
+    frame(); frame(); frame();
+    auto* owners = Named("##survey_design_owners");
+    auto* map = Named("##survey_design_map");
+    CHECK(owners && map && ImGui::IsWindowAbove(owners, map));
+    if (owners && map) {
+        // Click the exposed canvas. It can take focus without burying the panel.
+        auto& io = ImGui::GetIO();
+        io.AddMousePosEvent(r.st.canvasMin.x + 48, r.Mid().y); frame();
+        CHECK(GImGui->HoveredWindow == map);
+        io.AddMouseButtonEvent(0, true); frame();
+        io.AddMouseButtonEvent(0, false); frame();
+        CHECK(mpown::PanelOpen() && ImGui::IsWindowAbove(owners, map));
+        ImRect overlap = owners->Rect();
+        overlap.ClipWith(map->Rect());
+        CHECK(!overlap.IsInverted());
+        io.AddMousePosEvent(overlap.GetCenter().x, overlap.GetCenter().y); frame();
+        CHECK(GImGui->HoveredWindow == owners && mpown::g_table == rules);
+    }
+    mpown::g_open = false;
+    frame();
+    CHECK(map && !(map->Flags & ImGuiWindowFlags_NoBringToFrontOnFocus));
 }
 
 static void TestEarthworkReport() {
@@ -3898,6 +3940,15 @@ static void TestLocalization() {
     using namespace l10n;
     Rig r;
     CHECK(!language && !strcmp(Resolve(PadNew, nullptr).text, "New pad"));
+    const int de = settings_spec::LanguageIndex("de");
+    CHECK(de > 0);
+    if (de < 1) return;
+    language = de;
+    CHECK(!strcmp(Resolve(DrawRoadNew, nullptr).text, "Neue Stra\303\237e"));
+    CHECK(!strcmp(Resolve(SlipGround, nullptr).text, "H\303\226HE"));
+    CHECK(!strcmp(Caption("Cycle language##key", nullptr).text, "Sprache wechseln"));
+    CHECK(Format(UiMenuZoom, nullptr, {"\xef\xbf\xbf"}).text == "Zoom to \xef\xbf\xbf");
+    language = 0;
     const int zh = settings_spec::LanguageIndex("zh-CN");
     CHECK(zh > 0);
     if (zh < 1) return;
@@ -4925,6 +4976,17 @@ static void TestSettingsSnapshot() {
     CHECK(choose("bank units","degrees"));
     r.in.settings.bankUnits="degrees"; r.Frame(2);
     CHECK(choose("readout units","standard"));
+    CHECK(choose("language","de"));
+    l10n::language = settings_spec::LanguageIndex("de");
+    r.in.settings.language = "de";
+    std::string german;
+    r.Frame(3, &german);
+    CHECK(german.find("Sprache (Test)") != german.npos && german.find("Einheiten & HUD") != german.npos);
+    CHECK(l10n::Format(l10n::SnapPointDetail, paper::fLabel, {"R03 {1} 25%", "2"}).text == "R03 {1} 25%, Punkt 2");
+    CHECK(choose("language","en"));
+    l10n::language = 0;
+    r.in.settings.language = "en";
+    r.Frame(2);
     CHECK(choose("language","zh-CN"));
     const char* file = "C:/Windows/Fonts/msyh.ttc";
     if (GetFileAttributesA(file) != INVALID_FILE_ATTRIBUTES) ImGui::GetIO().Fonts->AddFontFromFileTTF(file, 16);
@@ -6846,6 +6908,9 @@ static void TestActionBindings() {
     const double ppm = r.st.ppm;
     press("map zoom in"); CHECK(r.st.ppm > ppm);
     press("map zoom out"); CHECK(Near(r.st.ppm,ppm));
+    press("cycle world side slopes");
+    CHECK(r.Count(MapEvent::Setting)==1 && r.log.back().name=="world side slopes" && r.log.back().value=="off");
+    r.Clear();
     press("cycle minimap lines");
     CHECK(r.Count(MapEvent::Setting)==1 && r.log.back().name=="minimap lines");
     r.Clear();
@@ -7649,6 +7714,11 @@ static void TestMapUpdateTrack() {
         r.Clear(); CHECK(PressBottom(r, "Move here##btmv") && r.Count(MapEvent::MoveHere) == 1);
         r.Clear(); CHECK(PressBottom(r, "Tracking##btfc") && r.Count(MapEvent::ToggleFollowCurves) == 1);
         r.Clear(); CHECK(PressBottom(r, "World##btwo") && r.Count(MapEvent::ToggleWorld) == 1);
+        r.Clear(); CHECK(PressBottom(r, "Side slopes##btslopes") && r.Count(MapEvent::Setting)==1 &&
+                         r.log.back().name=="world side slopes" && r.log.back().value=="off");
+        r.in.settings.worldSideSlopes=false;
+        r.Clear(); CHECK(PressBottom(r, "Side slopes##btslopes") && r.Count(MapEvent::Setting)==1 &&
+                         r.log.back().value=="on");
         r.Clear(); CHECK(PressBottom(r, "Prev##btprv") && r.Count(MapEvent::SelectPrev) == 1);
         r.Clear(); CHECK(PressBottom(r, "Next##btnxt") && r.Count(MapEvent::SelectNext) == 1);
         r.st.edit = true; r.Frame(2);
@@ -8892,6 +8962,7 @@ static const Case kCases[] = {
     CASE(TestWindowedMapNotices),
     CASE(TestGroundChange),
     CASE(TestQuantitiesCoverage),
+    CASE(TestGroupOwnersAboveMap),
     CASE(TestEarthworkReport),
     CASE(TestTwoPadEntrances),
     CASE(TestForkEditor),

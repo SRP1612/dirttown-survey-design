@@ -461,9 +461,7 @@ Contour **Step** cycles auto, 0.5, 1, 2 and 5 m. A label such as `Step 0.5 > 2` 
 
 **Below the map**, use **Prev**, **Next** or **Nearest** to pick a stick. **To ground** changes its height. **World** and **HUD** show or hide the overlay and slip.
 
-**Passes** opens the stepped cut plan in S&D points. Use **Depth** or **See-thru** to change how the overlay appears behind scenery. **Detail** changes how much of the design you see.
-
-![In S&D points, Passes sits between Tracking and World. Depth is on here.](images/map_passes_depth.png)
+**Passes** opens the stepped cut plan in S&D points. Use **Depth** or **See-thru** to change how the overlay appears behind scenery. **Detail** changes how much of the design you see. **Side slopes** switches just the road slopes on or off.
 
 Check **COLOURS** for the number of sticks on each pad or road. **[M]** marks a road with manual pathing. Use **QUANTITIES** to compare colour counts with the site total.
 
@@ -708,6 +706,10 @@ Press **Ctrl+F2** or click **Detail** on the map to cycle through the views in o
 | **Alignment only** | Yellow road centreline | Yellow road centreline |
 | **Road only** | Centreline and cut/fill ribbon | Centreline and cut/fill ribbon |
 
+**Side slopes.** In **Road only**, **Everything** or **Focus** on the selected road, the lighter faces begin at the shoulders. Cut rises to the original ground and fill falls to it. Each stops at the first ground crossing, survey gap or reach limit. Use **See-thru** to see a cut below the ground. If the original survey is still running, wait for it to finish.
+
+Use **Side slopes** beside **Detail** or **Settings > Units & HUD > Side slopes** to hide or restore the faces. This leaves the road, map contours, quantities and [tracking](#sd-contour-tracking-ctrlt) unchanged. Change the ratios or reach under **Slopes & Pad trimming** to change the design itself.
+
 **Which view do I need?** Use **Road only** to see where to cut and fill, **Alignment only** to follow the centreline and **Focus** to work on one element. If a hill or machine hides the lines, switch to see-through with **See-thru** on the bottom toolbar. Colours show the work left. Red is cut, where the ground is above the design. Blue is fill, where it is below.
 
 Turn on **World** and cycle past **Lines only** to follow a bend in **Alignment only**. The yellow line follows the fitted curve. Press **Ctrl+F2** again for **Road only** to see where to cut or fill across the road. Both views hide the straight coloured lines between stakes, posts, rings, labels, pads and the cyan pass grid. The next press returns to **Focus**.
@@ -734,7 +736,11 @@ Open **Tracking & Bucket Limiter** for S&D tracking, Hard or Soft bucket braking
 
 See the [settings reference](#settings-reference) for defaults, ranges and the INI file.
 
-**Language.** Open **Settings > Units & HUD > Language (pilot)**. Choose `zh-CN` for the Simplified Chinese preview, `fr` for the French preview or `en` for English. Switching keeps your designs, units and bindings. Some labels and warnings still appear in English. For a partial translation and bilingual reference, look for **Simplified Chinese Guide** in the GitHub release assets or Nexus Optional Files. Extract it anywhere outside the game folder.
+**Language.** Open **Settings > Units & HUD > Language (pilot)**. Choose `fr` for the French preview, `de` for the German preview, `zh-CN` for the Simplified Chinese preview or `en` for English. Switching keeps your designs, units and bindings. Some labels and warnings still appear in English, including when the game font lacks a required character.
+
+**Deutsch.** Wähle unter **Settings > Units & HUD > Language (pilot)** die Option `de`. Zurück zu Englisch kommst du über **Einstellungen > Einheiten & HUD > Sprache (Test) > en**. Auf dem Messblatt bedeutet **ABTRAG**, dass du Boden abtragen musst. Bei **AUFTRAG** fehlt Material. **IM SOLL** bedeutet, dass die Höhe um weniger als 3 cm vom Soll abweicht.
+
+For a partial translation and bilingual reference, look for **Simplified Chinese Guide** in the GitHub release assets or Nexus Optional Files. Extract it anywhere outside the game folder.
 
 #### Choose metric or standard units
 
@@ -1910,6 +1916,10 @@ After a switch, the chase camera reaches a nearby machine in about 0.3 seconds a
 - **Overlapping surfaces are your choice.** The slip names them. Select one and press **Ctrl+T** again.
 - **Nothing under the blade** leaves tracking off and names the nearest road or pad with its distance. An excavator can still start on your selection before the bucket reaches it.
 
+**Grade a road side slope.** With Game Hold Grade off and no dig pass planned, place the whole cutting edge on one cut or fill face. Check **TARGET** on the full survey slip, then press **Ctrl+T**. The slip identifies **Cut slope** or **Fill slope**. The usual machine mode applies. A blade tip hanging over the shoulder while the midpoint is on the road still follows the road top.
+
+Stop with **Ctrl+T** and rearm to switch between a slope and the road, or between cut and fill. The slope target stops at the road ends and where the original survey runs out, meets the slope or reaches the distance limit. Beyond coverage, move the whole edge back onto the same face. Changing slope ratios, reach or the survey requires rearming. A road or pad directly under the blade takes priority over another road's slope in **Under blade** mode.
+
 **Driving between S&D roads.** With **Under blade**, arm on the first road and drive across the shared endpoint. If exactly one visible road continues at matching height and cross slope, the blade follows it and **TARGET** changes to that road. Either drawing direction works. The roads stay separate in the project. Crossing another road or reaching a choice of branches does not switch targets. If the blade loses coverage, control waits for a stable return. An active pass plan keeps its own road. Elements hidden on the map are never picked. To track only what you select, set **Settings > Tracking & Bucket Limiter > Track target** to **Selected only**.
 
 **What is supported.**
@@ -1918,11 +1928,16 @@ After a switch, the chase camera reaches a nearby machine in about 0.3 seconds a
 |---|---|
 | Stock dozer | Automatic lift and tilt |
 | Stock excavator with its own digging bucket | Bucket limiter. You dig, S&D brakes near grade. |
-| Stock loader | Guidance. You move the bucket. |
+| Stock wheel loaders | **Work in progress.** Bucket height through the game's own Hold Grade. |
+| Modded machines whose own Hold Grade works on game stakes | **Work in progress.** [Height through that Hold Grade](#buckets-that-use-hold-grade). This covers loaders, excavators, graders, scrapers and dozers. |
+| Modded shovels without a grade control, such as the Liebherr R9800 and Komatsu PC7000 | **Work in progress.** Bucket limiter. You dig, S&D brakes near grade. |
 | Modded dozers with a standard Hold Grade blade script | Automatic lift and tilt. The Cat D6XE pack (all eight versions) and the JK K11 Giant qualify. The K11, D6XE LGP, RMC D11 and Titan SD-575 have been driven on a road. The Komatsu D475A, both Komatsu D575As, John Deere 850 P-Tier, Cat D11 Mining Dozer pack and itsfor's Cat D11 Carrydozer also qualify, but have not been driven with S&D yet. Try those on a disposable site. The Carrydozer cuts deep areas in several passes and does not lower while reversing. |
-| Graders, scrapers, modded excavators and modded attachments | **Work in progress.** Some move by themselves and others give guidance only. The slip and **Ctrl+F5** say so. |
+| Reviewed graders and scrapers | **Work in progress.** Automatic height, plus cross slope on graders. See the next table. |
+| Other modded machines and attachments without a Hold Grade | **Work in progress.** Guidance only. The slip and **Ctrl+F5** say so. |
 
-**Workshop graders and scrapers (work in progress).** On this public build, both Cat 24M variants (v39 and v42) and the GH MG140 (v88 without the front blade) can follow height and cross-slope. The DRM 140H does too. The 627F-style v63 and Caterpillar 657 v17 follow height only. S&D checks the exact files and cutting edge. The 24M v42 has not been driven with S&D yet. A different revision or the front-blade MG140 gets guidance only. Keep control of the machine and check the mode on the slip.
+**Workshop graders and scrapers (work in progress).** S&D drives the blade itself on the Cat 24M (from pack v39), the GH MG140 v88 without the front blade, the DRM 140H, the 627F and the Caterpillar 657. The scrapers follow height only. Keep control of the machine and check the mode on the slip.
+
+**When a pack updates.** S&D reads the blade controls in the new files. If they match a reviewed version, tracking works as before and **Ctrl+F5** says **reviewed blade controls in newer vehicle files**. If they changed, or S&D cannot read them, it uses the machine's own [Hold Grade](#buckets-that-use-hold-grade) instead. The front-blade MG140 works that way too. Cat 24M packs newer than v39 have not been driven with S&D yet, so try them on a disposable site.
 
 | Machine | S&D moves | You keep |
 |---|---|---|
@@ -1963,7 +1978,7 @@ To select a nearby point and toggle tracking from the cab, [bind two joystick or
 | **OFF PLANE** | The centre or a tip has stayed outside tolerance (15 cm by default). **BLADE HIGH** (+) or **BLADE LOW** (−) identifies the largest error and where it occurs. |
 | **LIFT LIMIT** or **TILT LIMIT** | S&D can verify the joint is at the end of travel in the direction needed. Disengage tracking and try a shallower pass for lift, or reposition the tracks for tilt. Supported dozers say **Blade is all the way down** instead. Machines without joint readings show the blade error alone. |
 
-**Dozer blade coverage.** Keep the blade midpoint on the selected surface. Each tip can extend past the shoulder by 30% of blade width, with a minimum allowance of 1.25 m. If the blade is wider than the road, add half the difference. That blade allowance stops at 2.25 m per tip. Each tip also gets a shoulder allowance of one third of the local road width. S&D uses the larger allowance. On a 24 ft (7.32 m) road, the shoulder allowance gives each tip 8 ft (2.44 m) past the edge. S&D continues the local cross slope under an overhanging tip. The allowance ends at road ends and pad boundaries.
+**Dozer blade coverage.** On a side slope, keep the entire blade on that face. On the road top, keep the midpoint on the road. Each tip can extend past the shoulder by 30% of blade width, with a minimum allowance of 1.25 m. If the blade is wider than the road, add half the difference. That blade allowance stops at 2.25 m per tip. Each tip also gets a shoulder allowance of one third of the local road width. S&D uses the larger allowance. On a 24 ft (7.32 m) road, the shoulder allowance gives each tip 8 ft (2.44 m) past the edge. S&D continues the local cross slope under an overhanging tip. The allowance ends at road ends and pad boundaries.
 
 **When the blade is all the way down.** A dozer blade reaches only a limited depth below the tracks, with S&D or with game Hold Grade. If the slip says **Blade is all the way down**, leave tracking on and drive ahead. The tracks follow the blade into the cut and it works down to grade over the next few metres. If it says **Blade still high at full down**, S&D has been asking the blade to lower fully without getting closer to grade. Tracking stays on. Disarm with **Ctrl+T** and try a shallower pass before returning to finished grade.
 
@@ -2012,7 +2027,7 @@ Keep the planned road or pad selected to arm tracking. If you planned from a joi
 
 **Liebherr R9350 with a fixed bucket.** On the supported v2 machine, check **Ctrl+F5** for estimated tooth clearance. Select an S&D road or pad with game Hold Grade off, close the panel and press **Ctrl+T**. **BUCKET LIMITER · Inactive (estimate)** means you control the entire cut. S&D estimates the tooth line across the cutting face. Check the teeth against the ground as you curl. The reading disappears when either end leaves the design and returns when the full edge is back.
 
-**Modded excavators with a built-in grade servo.** On machines such as the Liebherr R956, check the mounted standard digging bucket with **Ctrl+F5**. Select an S&D road or pad with game Hold Grade off, centre the whole bucket over the surface, close the panel and press **Ctrl+T**. **BUCKET LIMITER · Inactive** means you must stop the cut yourself. The slip shows the lowest clearance, including the tips. If a tip leaves the design, the reading disappears until the whole edge returns. A mount change ends this guidance. Recheck the bucket before restarting.
+**Modded excavators with guidance only.** **BUCKET LIMITER · Inactive** means you must stop the cut yourself. The slip shows the lowest clearance, including the tips. If a tip leaves the design, the reading disappears until the whole edge returns. A mount change ends this guidance.
 
 Choose **Hard**, **Soft** or **Off** in **Settings > Tracking & Bucket Limiter**. In the cab, **Alt+T** switches between Off and your last braking mode and **Alt+F5** cycles all three. Neither key arms or disarms tracking. With game Hold Grade off, select an S&D road or pad and press **Ctrl+T** once. Check the slip. **GUIDE** means you control the tool manually with no braking. **READY** means the bucket control is armed. Press **Ctrl+T** again to disarm.
 
@@ -2031,7 +2046,21 @@ Choose **Hard**, **Soft** or **Off** in **Settings > Tracking & Bucket Limiter**
 
 **Moving along a slope.** Move the boom and stick together. As the bucket rises, stick and curl travel returns gradually instead of all at once. If braking still feels too early, try **Soft**.
 
-Use Dirt Town’s Hold Grade for game stakes. Its colour does not change S&D’s target. Its grade offset applies only on the stock dozer with [both controls on](#hold-grade-and-sd-tracking-together).
+Use Dirt Town’s Hold Grade for game stakes. Its colour does not change S&D’s target. Except on [buckets that use Hold Grade](#buckets-that-use-hold-grade), turn it off before tracking. Its grade offset applies only on the stock dozer with [both controls on](#hold-grade-and-sd-tracking-together).
+
+#### Buckets that use Hold Grade
+
+**Work in progress.** Try it on a disposable site first. This covers the stock wheel loaders, the stock excavator with tools other than its digging bucket, and Workshop machines whose own Hold Grade works on game stakes. Graders, scrapers and dozers that S&D has not reviewed work this way too. S&D turns on the machine's Hold Grade and gives it the S&D surface to follow. You need no calibration, no game stakes and no baking.
+
+1. Turn the game's Hold Grade off. Select an S&D road or pad and press **Ctrl+T**. The slip says **READY** and nothing moves yet.
+2. Lower the bucket close to grade and hold it still. From 15 cm above to 30 cm below, **GAME HOLD** turns **ON** and the slip says **TRACKING**. The lowest point of the edge follows the design.
+3. On a loader, grader or scraper, drive ahead. On an excavator, work the stick. The machine moves its own boom or blade.
+4. Raise the boom or blade to take it away. The slip says **MANUAL** and the bucket is yours. Raise it more than 15 cm above grade, or swing off the design, then lower it again to resume.
+5. Press **Ctrl+T** to finish. This turns off the Hold Grade that S&D started.
+
+The levers that release Hold Grade depend on the machine, exactly as they do on game stakes. S&D ignores the game's grade offset here. Use [passes](#deep-cuts-in-steps) to work above the design. If you turn on Hold Grade yourself, S&D tracking stops and the game's hold stays on.
+
+**In multiplayer** this works for the host and for guests, each in their own machine. It has not been checked with a second player yet. As a guest you drive the host's version of a Workshop pack, so S&D reads that version.
 
 #### Automatic vehicle profiles
 
@@ -2135,7 +2164,7 @@ The player who starts the session is the **host**. Everyone who joins is a **cli
 
 **Experimental and not yet checked with a second player.** Try a disposable site first. The blade can move as soon as tracking starts.
 
-Every player with S&D can use **Ctrl+T**, as host or guest. Each copy of S&D moves only the machine its own player is driving. The host can run plain Dirt Town.
+Every player with S&D can use **Ctrl+T**, as host or guest. Each copy of S&D moves only the machine its own player is driving. The host can run plain Dirt Town. Stock and modded machines work as they do in solo play, including those that use [their own Hold Grade](#buckets-that-use-hold-grade).
 
 1. Choose the design. **S&D points** covers your own roads and pads and [the ones other players share](#share-sd-points). **Game stakes** also works for players without S&D, who can use Hold Grade on the same stakes.
 2. Turn on **Road curves**. On **Game stakes**, if the host has S&D, use [auto sync](#automatic-sync-on-steam) or a [snapshot](#send-or-open-a-multiplayer-snapshot) so everyone tracks the same curves, widths and banks. Without it, each player follows their own settings and the finished surfaces can differ.
@@ -2457,10 +2486,11 @@ usually apply without a restart. Restart after changing the vehicle ZIP folder. 
 | `select target` | `Mouse4` | Key binding | Select or hold for the radial in 5-button mode |
 | `clear target` | `Mouse5` | Key binding | Deselect in 5-button mode |
 | `hud corner` | `top left` | `top left`, `top right`, `bottom left`, `bottom right` | Where the survey slip sits |
+| `world side slopes` | `on` | `on` / `off` | Show road side slopes in the world overlay. Guidance stays available when hidden. |
 | `minimap lines` | `on` | `on` / `off` | Show roads and pads on the [slip minimap](#survey-slip) |
 | `world depth` | `on` | `on` / `off` | Depth-tested 3D world overlay hidden behind terrain and machines (`Ctrl+Shift+F3` toggles depth-tested vs. see-through while playing) |
 | `readout units` | `metric` | `metric`, `standard` | Global units for the map, survey slip, world overlay and in-game entry |
-| `language` | `en` | `en`, `zh-CN`, `fr` | Simplified Chinese and French previews for map tools, layers, measurements, earthwork and survey readings |
+| `language` | `en` | `en`, `zh-CN`, `fr`, `de` | English, Simplified Chinese preview, French preview or German preview |
 | `volume units` | `auto` | `auto`, `m3`, `yd3` | Follow readout units or choose fixed units for cut and fill |
 | `edit step` | `0.1` | 0.02–5 m | Height step for Num8 / Num2 (rounded to 0.02 m) |
 | `stakeout from` | `sticks` | `sticks`, `design` | `sticks` reads the game's live sticks (needed for game stick editing, import and bake); `design` stakes out from `design file`, view only |
@@ -3053,6 +3083,12 @@ Assign these under **Map > Settings > Controls & bindings**. Use panel commands 
 |---|---|---|
 | none | `pass previous` | Pass previous |
 | none | `pass next` | Pass next |
+
+#### Settings
+
+| Default | Setting | Action |
+|---|---|---|
+| none | `cycle world side slopes` | Cycle world side slopes |
 
 #### Radial
 

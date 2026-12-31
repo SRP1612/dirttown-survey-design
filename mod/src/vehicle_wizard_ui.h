@@ -391,16 +391,16 @@ static void Frame(bool gui,bool escape) {
                 if (const auto* tool=ui.CuttingTool(); tool && tool->Width()>0)
                     Instruction("Declared width    %.3f m",tool->Width());
             }
-            Instruction("Standard tracking    %s",vehicle_registration::Support(ui.width>0,ui.mode,ui.guidance,ui.limiter));
+            Instruction("Standard tracking    %s",Support());
             if (WorkInProgress()) l10n::ShowLine(l10n::VehicleWip,{},true);
             if (ui.sharedInput) {
                 const auto& clash=*ui.sharedInput;
                 l10n::ShowLine(l10n::GradeBindingConflict,{clash.input,clash.drive,clash.release},true);
             }
             if (ui.keyClash) l10n::ShowLine(l10n::KeyClash,{ui.keyClash->shortcut,ui.keyClash->control},true);
-            if (ServoCarrier()) l10n::ShowLine(l10n::ServoBucketGuide,{},true);
+            if (ServoCarrier() && !ui.bridge) l10n::ShowLine(l10n::ServoBucketGuide,{},true);
             if (ui.estimatedTeeth) l10n::ShowLine(l10n::EstimatedBucketGuide,{},true);
-            else if (ui.width && !ui.automatic && !ui.guidance && !ui.limiter)
+            else if (ui.width && !ui.automatic && !ui.guidance && !ui.limiter && !ui.bridge)
                 Instruction("Standard grade control unavailable (%s).",ui.reason.c_str());
             if (m.fixedBucket) Instruction("Fixed bucket    No attachment check needed.");
             if (m.pinned) {

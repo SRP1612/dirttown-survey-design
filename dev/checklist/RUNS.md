@@ -1,5 +1,7 @@
 # Playtest runs
 
+The separate [Apple Silicon M001 through M007 checks](../../mod/macos/CHECKLIST.md) use the Mac loader, a disposable solo site and the Mac survey package. Record them separately from the Windows edition totals below.
+
 Start with **map**. Each row groups cases for one recording by screen or setup. The first 13 rows form the solo queue. Choose the other rows explicitly when the right player, equipment or files are available. Loader and offline checks are shorter because they use separate tools. Split a row across sessions if the fixture, build or permissions change.
 
 | Batch | Setup | Focus | Case IDs in run order |
@@ -19,7 +21,8 @@ Start with **map**. Each row groups cases for one recording by screen or setup. 
 | `files` | Solo | File picker and conversion | `share.files share.export share.project share.stakes share.copy share.conflict share.plant` |
 | `projects` | Fixture | Save copies, reloads and source profiles | `source.switch project.draft project.conflict project.persistence source.file road.shelf` |
 | `record` | Debug | Bookmark, dumps and timeline | `keys.card evidence.bookmark evidence.dump evidence.attachment evidence.timeline evidence.external` |
-| `cab` | Player | Machine list, camera and attachments | `machine.choose machine.camera machine.inspect machine.calibrate machine.sweep machine.response machine.coupler machine.limiter machine.bucket` |
+| `cab` | Player | Machine list, camera and calibration | `machine.choose machine.camera machine.inspect machine.calibrate machine.sweep machine.response` |
+| `buckets` | Player | Loader and excavator buckets | `machine.hold_bucket machine.lever_brake machine.bucket machine.limiter machine.coupler` |
 | `profiles` | Player | Vehicle profiles, loader trials and the temporary road | `machine.discovery machine.register machine.loader machine.loader_height machine.loader_follow machine.temporary` |
 | `tracking` | Player | Tracking, Hold Grade and recovery | `road.tracking machine.tracking machine.track_target machine.pad_tracking machine.pad_passes machine.holdshare machine.coverage machine.interrupt machine.switchback` |
 | `paired` | Two PCs | Sharing and paired checkpoints on fresh sites | `points.privacy points.drivers points.paired points.coop tracking.coop bake.guest evidence.coop` |

@@ -282,6 +282,12 @@ Assign these under **Map > Settings > Controls & bindings**. Use panel commands 
 | none | `pass previous` | Pass previous |
 | none | `pass next` | Pass next |
 
+#### Settings
+
+| Default | Setting | Action |
+|---|---|---|
+| none | `cycle world side slopes` | Cycle world side slopes |
+
 #### Radial
 
 | Default | Setting | Action |

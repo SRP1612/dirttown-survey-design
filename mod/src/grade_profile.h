@@ -9,6 +9,8 @@
 #include <vector>
 
 namespace grade_profile {
+// The largest vehicle file S&D reads. Published loaders and excavators already pass 64 KB.
+inline constexpr size_t kMaxFile = 512*1024;
 enum class Boom { None, Lift, Boom };
 enum class Mode { Guidance, Elevation, Full, Limit };
 // Extra rules for the reviewed graders and scrapers. Every other machine keeps the defaults.
@@ -30,6 +32,9 @@ struct Profile {
     // A toggle that must let go of the blade, such as float. Set when the script leaves that to the game,
     // which only does it for its own Hold Grade. S&D then reads the toggle itself on every step.
     std::string release{};
+    // The machine moves this tool with its own Hold Grade, through an engine servo or grade:error().
+    bool nativeHold=false;
+    bool slews=true; // false for blades, bowls and loaders, which steer over the surface
 };
 inline const char* Label(Mode mode) {
     if (mode == Mode::Limit) return "bucket limiter";
@@ -78,9 +83,9 @@ inline bool Is(std::string_view machine, std::string_view id) {
 // threads can log in between. So only a line that says the mods or the site changed, a repeated folder or the first of a
 // host's files starts a new read. Losing a mod here silently drops its machines to guidance.
 // As a guest the game reads the host's mods instead: from remote-mods, or from the player's own copy. That set lasts for
-// the session only, so the player's own stays.
-inline std::vector<std::string> Loaded(std::string_view log, std::string account) {
-    std::vector<std::string> dirs, before, seen;
+// the session only, so the player's own stays. session asks for that set instead: it is what a guest's seat runs on.
+inline std::vector<std::string> Loaded(std::string_view log, std::string account, bool session=false) {
+    std::vector<std::string> dirs, before, seen, joined;
     bool ended = true, host = false;
     for (char& c : account) if (c == '\\') c = '/';
     while (!log.empty()) {
@@ -89,6 +94,7 @@ inline std::vector<std::string> Loaded(std::string_view log, std::string account
         if (!line.starts_with(loaded)) {
             if (!ended && (host || line.starts_with("net: playing with the host's")) &&
                 (line.starts_with("net: ") || line.starts_with("main menu") || line.starts_with("site '"))) {
+                joined = std::move(dirs);
                 dirs = before;
                 host = false;
                 ended = true;
@@ -106,17 +112,18 @@ inline std::vector<std::string> Loaded(std::string_view log, std::string account
         const bool remote = suffix.starts_with("/remote-mods/");
         if (ended || (remote && !host) || std::find(seen.begin(),seen.end(),dir) != seen.end()) {
             if (!host) before = std::move(dirs);
-            dirs.clear(); seen.clear();
+            dirs.clear(); seen.clear(); joined.clear();
             ended = host = false;
         }
         seen.push_back(dir);
         if (remote) host = true;
-        if (!suffix.starts_with("/mods/") && !suffix.starts_with("/workshop-mods/")) continue;
+        if (!suffix.starts_with("/mods/") && !suffix.starts_with("/workshop-mods/") && !(session && remote)) continue;
         auto folder=std::string(suffix.substr(suffix.find('/',1)+1));
         for (char& c:folder) if (c==' ') c='_';
         if (SimpleName(folder)) dirs.push_back(dir);
     }
-    return host ? before : dirs;
+    if (session && !host && !joined.empty()) return joined;
+    return host && !session ? before : dirs;
 }
 inline std::string_view Field(std::string_view line, std::string_view key) {
     const auto eq = line.find('=');
@@ -158,6 +165,7 @@ struct Spec {
     bool tilt = false, servo = false;
     bool toggle = false;    // the release control is declared as a toggle
     bool swing = false, arm = false;
+    bool slews = false;     // has an arm or swing control, or a servo that swings
     Boom boom = Boom::None;
     const char* stick=nullptr;
     const char* curl=nullptr;
@@ -190,17 +198,18 @@ inline Spec Definition(std::string_view text) {
                 if (ends.starts_with("[") && ends.ends_with("]") && comma!=ends.npos) {
                     auto first=Literal(Trim(ends.substr(1,comma-1)));
                     auto last=Literal(Trim(ends.substr(comma+1,ends.size()-comma-2)));
-                    downUp=first=="down" && last=="up";
+                    downUp=(first=="down" && last=="up") || (first=="lower" && last=="raise");
                     outIn=first=="out" && last=="in";
                     dumpCurl=first=="dump" && last=="curl";
                 }
             }
             spec.swing |= control=="slew" || control=="swing";
             spec.arm |= control=="reach" || control=="stick";
+            for (auto name:{"swing","reach","stick","boom","dipper","crowd","turn"}) spec.slews |= control==name;
             if (axis && outIn && (control=="reach" || control=="stick"))
                 spec.stick=control=="reach" ? "reach" : "stick";
-            if (axis && dumpCurl && (control=="tilt" || control=="curl"))
-                spec.curl=control=="tilt" ? "tilt" : "curl";
+            if (axis && dumpCurl && (control=="tilt" || control=="curl" || control=="bucket"))
+                spec.curl=control=="tilt" ? "tilt" : control=="curl" ? "curl" : "bucket";
             if (axis && downUp && (control=="lift" || control=="boom"))
                 spec.boom=control=="lift" ? Boom::Lift : Boom::Boom;
         } else if (section == "[scripts]") {
@@ -210,7 +219,10 @@ inline Spec Definition(std::string_view text) {
             if (auto v = Field(line,"edge"); !v.empty()) spec.edge = v;
             if (auto v = Field(line,"releases"); !v.empty()) spec.release = Literal(v);
             if (auto v = Field(line,"tilt_lock"); !v.empty()) spec.tilt = v == "true";
-            if (!Field(line,"servo").empty()) spec.servo = true;
+            if (auto v = Field(line,"servo"); !v.empty()) {
+                spec.servo = true;
+                spec.slews |= v.find("swing") != v.npos;
+            }
         }
     }
     spec.toggle = std::find(toggles.begin(),toggles.end(),spec.release) != toggles.end();
@@ -236,6 +248,27 @@ inline bool HelperReads(std::string_view code, const std::string& handle) {
     }
     return false;
 }
+// The body that carries a fixed grade edge, or nothing for a pinned tool.
+inline std::string EdgeBody(const Spec& spec) {
+    std::string edge;
+    for (char c : spec.edge) if (c != ' ' && c != '\t') edge += c;
+    constexpr std::string_view open = "{body=\"";
+    return edge.starts_with(open) ? edge.substr(open.size(),edge.find('"',open.size())-open.size()) : std::string{};
+}
+// Machines that follow the game's own Hold Grade, whatever moves their edge. The game measures and holds the edge
+// itself, so S&D needs neither a fixed edge nor a known script layout. Only used where S&D has no driver of its own.
+inline bool UsesHold(const Spec& spec, std::string_view script) {
+    if ((EdgeBody(spec).empty() && spec.edge != "\"pinned\"") || !SimpleName(spec.hold)) return false;
+    if (spec.servo) return true;
+    bool bound = false, reads = false;
+    while (!script.empty()) {
+        auto line = Line(script);
+        line = line.substr(0,line.find("--"));
+        bound |= line.find("machine.grade(") != line.npos;
+        reads |= line.find(":error()") != line.npos;
+    }
+    return bound && reads;
+}
 inline Profile Classify(const Spec& spec, std::string_view script) {
     if (spec.servo) return {Mode::Guidance,"built-in servo"};
     if (!spec.edge.starts_with("{") || !spec.edge.ends_with("}") || !SimpleName(spec.hold))
@@ -252,8 +285,8 @@ inline Profile Classify(const Spec& spec, std::string_view script) {
     constexpr std::string_view body = "{body=\"";
     const bool blade = edge.starts_with(body) &&
         BladeBody(std::string_view(edge).substr(body.size(),edge.find('"',body.size())-body.size()));
-    const bool bucket = edge.starts_with("{body=\"bucket\",");
-    if (!blade && !bucket) return {Mode::Guidance,"unrecognized grading tool"};
+    const bool bucket = edge.starts_with("{body=\"bucket\","), scoop = edge.starts_with("{body=\"scoop\",");
+    if (!blade && !bucket && !scoop) return {Mode::Guidance,"unrecognized grading tool"};
     if (edge.find("across=[1.0,0.0,0.0]") == edge.npos && edge.find("across=[1,0,0]") == edge.npos)
         return {Mode::Guidance,"unknown edge orientation"};
 
@@ -294,12 +327,13 @@ inline Profile Classify(const Spec& spec, std::string_view script) {
             if (handle.starts_with("local")) handle.erase(0,5);
         }
     }
-    // A lever-driven bucket may be eligible for a separate measured test.
-    // Keep ordinary tracking in guidance and exclude partial grade scripts.
-    if (bucket && !spec.tilt && code.find("machine.grade")==code.npos &&
+    // A lever-driven bucket has no grade control to answer. Its declared levers can still be braked, and it
+    // may be eligible for a separate measured test. Exclude partial grade scripts.
+    if ((bucket || scoop) && !spec.tilt && code.find("machine.grade")==code.npos &&
         code.find("machine.lever(")!=code.npos && code.find("functionstep(")!=code.npos &&
         code.find(":ask(")!=code.npos)
-        return {Mode::Guidance,"lever-driven bucket",width,Boom::None,nullptr,nullptr,true};
+        return {Mode::Guidance,"lever-driven bucket",width,spec.boom,spec.stick,spec.curl,true};
+    if (scoop) return {Mode::Guidance,"unrecognized grading tool"};
     auto calls = [&](const char* method) { return code.find(handle + ":" + method + "()") != code.npos; };
     // Name this script style, but give it no control until a machine using it has been checked in the game.
     if (blade && spec.tilt && !spec.release.empty() && SimpleName(handle) && !calls("error") && calls("engaged") &&
@@ -351,8 +385,13 @@ Profile Resolve(std::string_view machine, const std::vector<std::string>& dirs, 
     }
     const std::string definition = read(path);
     const auto spec = Definition(definition);
-    if (!SimpleName(spec.step) || !spec.step.ends_with(".luau"))
-        return {Mode::Guidance,"no unique step script"};
-    return Classify(spec,read(directory + "/" + std::string(spec.step)));
+    const bool step = SimpleName(spec.step) && spec.step.ends_with(".luau");
+    const std::string script = step ? read(directory + "/" + std::string(spec.step)) : std::string{};
+    auto profile = step ? Classify(spec,script) : Profile{Mode::Guidance,"no unique step script"};
+    profile.nativeHold = UsesHold(spec,script);
+    // A blade steers over the surface, whatever its levers are called. So does a loader.
+    const auto body = EdgeBody(spec);
+    profile.slews = spec.slews && !BladeBody(body) && body != "bowl";
+    return profile;
 }
 } // namespace grade_profile

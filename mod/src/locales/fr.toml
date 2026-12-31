@@ -318,7 +318,7 @@ MapReadoutTip = { source = "Metric (m, cm, m2, km/h) or standard (ft, in, ft2, m
 MapVolume = { source = "Volume units", text = "Unités de volume" }
 MapVolumeTip = { source = "Auto follows readout units (metric m3, standard yd3). Choose m3 or yd3 to override.", text = "Auto suit les unités affichées (métrique m3, impérial yd3). Choisissez m3 ou yd3 pour l'imposer." }
 MapLanguage = { source = "Language (pilot)", text = "Langue (essai)" }
-MapLanguageTip = { source = "en = English. zh-CN = Simplified Chinese and fr = French previews for map tools, layers, earthwork and survey readings. Missing text or glyphs use English.", text = "en = English. zh-CN = essai en chinois simplifié et fr = essai en français pour les outils de carte, calques, terrassements et mesures. Texte ou caractères manquants : anglais." }
+MapLanguageTip = { source = "en = English. Previews: zh-CN = Simplified Chinese, fr = French, de = Deutsch. Missing text or glyphs use English.", text = "en = anglais. Aperçus en chinois simplifié (zh-CN), français (fr) et allemand (de). En cas de texte ou caractère manquant, affichage en anglais." }
 MapCorner = { source = "HUD corner", text = "Coin du HUD" }
 MapCornerTip = { source = "Corner of the screen for the survey slip.", text = "Coin de l'écran où s'affiche la fiche de levé." }
 MapStep = { source = "Edit step", text = "Pas d'édition" }
@@ -3179,3 +3179,7 @@ UiDriverOnFoot = { source = "On foot", text = "À pied" }
 UiDriverUnknown = { source = "Seat unknown", text = "Siège inconnu" }
 UiShareMyProject = { source = "Share my project this session", text = "Partager mon projet pour cette session" }
 UiShareMyProjectHelp = { source = "Open S&D points first. Sends all your roads, pads and edits to connected beta players, including later arrivals. Stays on in Game stakes.", text = "Ouvrez les points S&D. Toutes vos routes, plateformes et modifications seront envoyées aux joueurs de la bêta, même à ceux qui arrivent plus tard. Le partage continue en mode Piquets du jeu." }
+UiCycleLanguage = { source = "Cycle language", text = "Changer de langue" }
+WorldSlopes = { source = "Side slopes", text = "Talus" }
+WorldSlopesTip = { source = "Show road side slopes in World. Hiding them keeps machine guidance, contours and quantities active.", text = "Afficher les talus routiers dans le monde. Les masquer conserve le guidage, les courbes de niveau et les volumes." }
+UiTrackRaiseClear = { source = "Raise clear of grade, then lower to track.", text = "Relevez au-dessus de la cote, puis abaissez pour suivre." }

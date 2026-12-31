@@ -78,7 +78,7 @@ class VehicleSuiteTest(unittest.TestCase):
         self.assertEqual(self.scan(), 0)
         row = self.read("report")["items"]["cat24m"]
         self.assertEqual(row["mode"], "guidance")
-        self.assertIn("not reviewed", row["reason"])
+        self.assertIn("blade controls changed", row["reason"])
         self.assertNotIn("reviewed_grade", row)
 
     def test_real_profile_and_script_regression(self):

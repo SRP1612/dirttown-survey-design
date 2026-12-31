@@ -51,6 +51,7 @@ struct Wizard {
     std::vector<string> dirs;
     bool open=false, guidance=false, review=false, eligible=false, sequence=false;
     bool automatic=false, discovered=false, leverOnly=false;
+    bool bridge=false; // follows S&D through the game's own Hold Grade
     std::map<string,double> restJoints;
     inspector::Controls bindings;
     std::optional<inspector::Shared> sharedInput;
@@ -127,7 +128,7 @@ static string File(const Model& m) {
 }
 static string Read(const string& path) {
     string s;
-    return mpown::ReadText(path,&s) && s.size()<65536?s:string{};
+    return mpown::ReadText(path,&s,grade_profile::kMaxFile) && s.size()<grade_profile::kMaxFile?s:string{};
 }
 static string Resolve(const std::vector<string>& dirs,const string& id,string& definition) {
     return vehicle_presets::Resolve(dirs,id,definition,Read);
@@ -151,7 +152,7 @@ static void Load() {
 }
 static void SetTracking(bool readable,grade_profile::Mode mode,float width=0,const char* reason="") {
     ui.automatic=readable && mode!=grade_profile::Mode::Guidance;
-    ui.leverOnly=false;
+    ui.leverOnly=ui.bridge=false;
     ui.mode=mode;ui.width=readable?width:0;ui.reason=reason;
     if (readable && ui.model.fixedBlade) ui.bladeSeen=true;
 }
@@ -160,8 +161,8 @@ static void SetTracking(bool readable,grade_profile::Mode mode,float width=0,con
 static void ApplyReviewed() {
     if (!ui.width || ui.mode!=grade_profile::Mode::Guidance || contour::Detect(g_machine)!=contour::Driver::Script) return;
     const auto match=vehicle_presets::MatchGrade(ui.model,ui.width);
-    if (match.grade) SetTracking(true,match.grade->mode,ui.width,match.grade->reason);
-    else if (match.refusal && !ui.model.attachment.empty()) ui.reason=match.refusal;
+    if (match.grade) SetTracking(true,match.grade->mode,ui.width,vehicle_presets::Tracking(*match.grade,ui.width,match.updated).reason);
+    else if (match.refusal && !ui.model.attachment.empty() && !ui.bridge) ui.reason=match.refusal;
 }
 // This fallback never supplies a native reading to a powered driver.
 static bool ToothProfile() {
@@ -195,6 +196,7 @@ static void CheckTracking() {
     const auto p=TrackingProfile(family,ui.name,edge.width);
     SetTracking(true,p.mode,edge.width,p.reason);
     ui.leverOnly=p.leverOnly;
+    ui.bridge=BridgeTool(family,ui.name,p) && contour::BridgeLayout();
     ApplyReviewed();
 }
 // The lowest contact can change while the player measures the same fixed blade.
@@ -218,11 +220,16 @@ static void RefreshBlade() {
 static bool WorkInProgress() {
     const auto& m=ui.model;
     return ui.machine && ui.machine==g_machine && (ui.width>0 || m.pinned || m.fixedBucket) &&
-        vehicle_presets::WorkInProgress(m,ui.mode);
+        (ui.bridge || vehicle_presets::WorkInProgress(m,ui.mode)); // no bucket has been driven on Hold Grade yet
 }
 static bool NeedsPrompt() {
     // A matching automatic driver already works without a saved calibration.
-    return ui.source.empty() && !ui.automatic && !ui.estimatedTeeth;
+    return ui.source.empty() && !ui.automatic && !ui.estimatedTeeth && !ui.bridge;
+}
+static const char* Support() {
+    if (ui.bridge && ui.width>0 && !ui.guidance && !ui.limiter)
+        return "Automatic height through the vehicle's own Hold Grade. No calibration needed.";
+    return vehicle_registration::Support(ui.width>0,ui.mode,ui.guidance,ui.limiter);
 }
 // An explicit seat choice may enable braking only. Never synthesize a grade
 // controller or give a local file the ability to name an input to write.
@@ -262,7 +269,7 @@ static grade_profile::Profile SelectedProfile(contour::Driver family,const strin
         if (reviewed.grade) standard.reason="the vehicle files or setup changed, leave and re-enter the seat";
         return standard;
     }
-    if (reviewed.grade) return vehicle_presets::Tracking(*reviewed.grade,width);
+    if (reviewed.grade) return vehicle_presets::Tracking(*reviewed.grade,width,reviewed.updated);
     if (ui.model.verifiedMount && ui.tool && vehicle_presets::Find(ui.model,width)) {
         mount=ui.tool;
         return {grade_profile::Mode::Elevation,"matched quick coupler",width,grade_profile::Boom::Lift,"reach","tilt"};
@@ -304,7 +311,7 @@ static void Enter() {
         auto pos=g_logTextFile.rfind("\\log\\");
         if (pos==string::npos || !g_logTextFile.ends_with("."+std::to_string(GetCurrentProcessId())+".log")) return;
         ui.account=g_logTextFile.substr(0,pos);
-        ui.dirs=grade_profile::Loaded(log,ui.account);
+        ui.dirs=grade_profile::Loaded(log,ui.account,HostMods());
     },true);
     if (ui.account.empty()) {ui.retryAt=GetTickCount64()+2000;return;}
     std::sort(ui.dirs.begin(),ui.dirs.end());
@@ -324,6 +331,7 @@ static void Enter() {
     } else if (auto draft=Detected(m.id,m.revision,def)) {
         ui.detected=draft;
         m=draft->model; // copy before applying local measurements, mount or preset
+        m.core=vehicle_presets::Core(ui.dirs,m.id,Read);
         // The K11 has its own measured line, and the graders were reviewed on the game's reading.
         if (m.tracked && m.fixedBlade && !m.pinned && m.id!="jk_k11_giant")
             trial::blade_row::Use(g_machine,vehicle_presets::CuttingBody(m));
@@ -386,7 +394,7 @@ static evidence::Object Snapshot() {
     }
     record.Add("machine",m.id).Add("revision",m.revision).Add("game_build",m.build)
           .Add("attachment",m.attachment).Add("source",ui.source).Add("axes",axes)
-          .Add("edge_width_m",ui.width).Add("tracking",vehicle_registration::Support(ui.width>0,ui.mode,ui.guidance,ui.limiter));
+          .Add("edge_width_m",ui.width).Add("tracking",Support());
     if (ui.estimatedTeeth) record.Add("edge_source","estimated tooth line");
     if (ui.response.Valid()) {
         auto response=[](const vehicle_response::Leg& leg) {
@@ -428,6 +436,13 @@ static bool StockBucketPair(const string& id) {
 // A second bucket on the site is "excavator_bucket_2". ReadMount still checks its live interface.
 static bool StockBucketName(const string& id) {
     return StockBucketPair(id) || StockBucketPair(string(grade_profile::CopyOf(id)));
+}
+// The game's own tools have no mod version to look up, even when delivery adds its prefix to their name.
+static bool GameTool(const string& id) {
+    const auto item=grade_profile::CopyOf(id).empty()?string_view(id):grade_profile::CopyOf(id);
+    for (auto name:{"excavator_bucket","large_loader_bucket","medium_loader_bucket","planing_bucket","rock_bucket",
+                    "loader_planing_bucket","loader_rock_bucket","large_bucket"}) if (item==name) return true;
+    return false;
 }
 static bool ReadMount(uintptr_t& tool,char (&name)[224]) {
     return ui.machine==g_machine && grade_vehicle::MountLayout() &&
@@ -484,7 +499,7 @@ static bool CheckMount() {
         // verified its live interface. A native servo can only read guidance from the unversioned digging bucket.
         if (version=="ambiguous" || version=="missing" ||
             (version.empty() && string_view(name).starts_with("delivered_") && !StockBucketPair(item) &&
-                !ServoBucket(id))) {
+                !ServoBucket(id) && !GameTool(id))) {
             ui.notice="Cannot identify this attachment.";return false;
         }
         if (!version.empty()) {

@@ -216,10 +216,18 @@ int main() {
         wizard.model.attachment="excavator_bucket";
         name="delivered_planing_bucket";
         REQUIRE(profile().mode==Mode::Guidance);
+        // The game's own tools are known by name, delivered or not. The limiter stays with the digging bucket.
+        REQUIRE(!vehicle_wizard::CheckMount() && wizard.tool==attachment && wizard.model.attachment=="planing_bucket");
+        REQUIRE(vehicle_wizard::CheckMount() && !wizard.automatic && profile().mode==Mode::Guidance);
+        name="delivered_somebody_elses_bucket";
+        REQUIRE(profile().mode==Mode::Guidance);
         REQUIRE(!vehicle_wizard::CheckMount() && !wizard.tool && wizard.model.attachment.empty());
         name="delivered_excavator_bucket";
         wizard.model.revision="custom";
-        REQUIRE(!vehicle_wizard::CheckMount() && !wizard.tool);
+        // A modded carrier may name the stock bucket too, but only the stock excavator gets the limiter with it.
+        REQUIRE(!vehicle_wizard::CheckMount() && wizard.tool==attachment && wizard.model.attachment=="excavator_bucket");
+        REQUIRE(!wizard.automatic && profile().mode==Mode::Guidance);
+        wizard.tool=0; wizard.toolName.clear();
         wizard.model.revision="stock";
         name="excavator_bucket";
         REQUIRE(!vehicle_wizard::CheckMount() && vehicle_wizard::CheckMount());
@@ -467,7 +475,14 @@ int main() {
         REQUIRE(!mapview::BindingSpec("excavator limiter resume") && mapview::BindingSpec("toggle limiter") && mapview::BindingSpec("cycle limiter"));
         puts("PASS bucket limiter toggle, cycle, blocked presses and restored braking mode");
     }
-    change.name = "language"; change.value = "zh-cn";
+    change.name = "language"; change.value = "DE";
+    MapEdit(change); ReadLanguage();
+    REQUIRE(languageCode == "de" && SettingsSnapshot().language == "de");
+    REQUIRE(DesignSig() == beforeUnits && !readout::standard);
+    REQUIRE(SlipVolumePair(12.5, 4).text == "Abtrag 12.5 / Auftrag 4.0 m\xC2\xB3");
+    change.value = "en"; MapEdit(change); ReadLanguage();
+    REQUIRE(SettingsSnapshot().language == "en" && DesignSig() == beforeUnits);
+    change.value = "zh-cn";
     MapEdit(change); ReadLanguage();
     REQUIRE(languageCode == "zh-CN" && SettingsSnapshot().language == "zh-CN");
     {
@@ -619,8 +634,9 @@ int main() {
         g_mapOpen = false;
         const int zh = language;
         const bool chineseAvailable = Resolve(QtyEarthwork, nullptr).font != nullptr;
-        for (int locale : {0, zh}) {
-            if (locale && !chineseAvailable) continue;
+        const int de = settings_spec::LanguageIndex("de");
+        for (int locale : {0, de, zh}) {
+            if (locale == zh && !chineseAvailable) continue;
             language = locale;
             readout::standard = true; // feet and cubic metres in both captures
             const auto fallback = Format(SlipMapDetails, nullptr);
@@ -731,10 +747,10 @@ int main() {
             const auto* caption = FindCaption(g_hud.msg);
             REQUIRE(caption && caption->text[zh] && strcmp(caption->text[zh], english));
             strcpy_s(slip.msg, g_hud.msg);
-            for (int locale : {zh, 0}) {
+            for (int locale : {de, zh, 0}) {
                 language = locale;
                 const auto notice = mapview::PlayerNotice(slip.msg, nullptr);
-                REQUIRE(notice.text == caption->text[chineseAvailable ? locale : 0]);
+                REQUIRE(notice.text == caption->text[locale == zh && !chineseAvailable ? 0 : locale]);
                 const auto* cleared = render(false);
                 REQUIRE(cleared && SlipTextVisible(*cleared, notice, paper::kSmall));
             }
@@ -1128,8 +1144,22 @@ int main() {
         REQUIRE(line.yellow && !line.ribbon && !line.other && !line.target);
         const auto surface = overlay(kRoadOnly);
         REQUIRE(surface.yellow == line.yellow && surface.ribbon && !surface.other && !surface.target);
+        const auto savedGrid=g_eg.Result();
+        eg::Grid hillside{-30,0,1,61,61};
+        for (int z=0;z<=60;++z) for (int x=0;x<=60;++x)
+            hillside.y.push_back(z<20 ? 2.f : -2.f);
+        REQUIRE(g_eg.Set(hillside));
+        g_worldSideSlopes=true;
+        const auto slopes=overlay(kRoadOnly);
+        REQUIRE(slopes.yellow==surface.yellow && slopes.ribbon==surface.ribbon && slopes.other>0);
+        REQUIRE(!overlay(kAlignmentOnly).other);
+        g_worldSideSlopes=false;
+        const auto without=overlay(kRoadOnly);
+        REQUIRE(without.yellow==surface.yellow && without.ribbon==surface.ribbon && !without.other);
+        g_worldSideSlopes=true;
         g_worldHide.Set(0,true);
         const auto hidden = overlay(kRoadOnly);
+        REQUIRE(g_eg.Set(savedGrid));
         REQUIRE(!hidden.yellow && !hidden.ribbon && !hidden.other && !hidden.target);
         g_worldHide.Set(0,false);
     }

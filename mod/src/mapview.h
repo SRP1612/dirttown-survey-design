@@ -524,6 +524,7 @@ struct MapInput {
     bool volumesOn = false;
     bool areaSurveyOn = false;
     bool isMultiplayer = false;
+    bool ownersOpen = false;
     int syncPlayer = -1;
     bool syncBusy = false, syncSurvey = false, syncExported = false;
     bool autoSync = false;
@@ -2663,6 +2664,7 @@ inline SettingText SettingCaption(const settings_spec::SettingMeta& spec) {
     static constexpr SettingText captions[] = {
         {SettingBankUnits, SettingBankUnitsTip},
         {MapReadout, MapReadoutTip}, {MapVolume, MapVolumeTip}, {MapLanguage, MapLanguageTip},
+        {WorldSlopes, WorldSlopesTip},
         {MapMinimap, MapMinimapTip}, {MapCorner, MapCornerTip}, {MapStep, MapStepTip}, {MapUndoSteps, MapUndoStepsTip},
         {SettingHalfWidth, SettingHalfWidthTip}, {SettingRoadCurves, SettingRoadCurvesTip},
         {SettingRadius, SettingRadiusTip}, {SettingSpacing, SettingSpacingTip},
@@ -4210,6 +4212,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "cycle volume units", "none", "Cycle volume units", false, KeyMousePreset::Any, false, ""},
     {"", "cycle hud corner", "none", "Cycle hud corner", false, KeyMousePreset::Any, false, ""},
     {"", "cycle design vehicle", "none", "Cycle design vehicle", false, KeyMousePreset::Any, false, ""},
+    {"", "cycle world side slopes", "none", "Cycle world side slopes", false, KeyMousePreset::Any, false, ""},
     {"", "cycle minimap lines", "none", "Cycle minimap lines", false, KeyMousePreset::Any, false, ""},
     {"", "cycle road curves", "none", "Cycle road curves", false, KeyMousePreset::Any, false, ""},
     {"", "cycle blades follow curves", "none", "Allow or disable S&D tracking", false, KeyMousePreset::Any, false, ""},
@@ -4361,7 +4364,7 @@ inline const ShiftBinding* ShiftLink(const KeySpec& spec) {
 // dev/action_bindings.py reads this for the guide.
 inline constexpr std::string_view kOffered[] = {
     // Field
-    "world depth toggle", "volume detail", "grade transition up", "grade transition down",
+    "world depth toggle", "cycle world side slopes", "volume detail", "grade transition up", "grade transition down",
     "to ground", "to road surface", "to road centre", "road width increase", "road width decrease",
     "leg width increase", "leg width decrease", "key card next", "key card previous", "open controls",
     // Map view and pointer
@@ -6456,6 +6459,13 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
         });
         TipNow(line.text.c_str(),true,line.font);
     }
+    if (LocalBar("Side slopes##btslopes", l10n::WorldSlopes, in.settings.worldSideSlopes, full, &used)) {
+        MapEvent change{MapEvent::Setting};
+        change.name="world side slopes";
+        change.value=in.settings.worldSideSlopes ? "off" : "on";
+        st.events.push_back(change);
+    }
+    Tip(l10n::WorldSlopesTip, true);
     if (commands::Hit("selection hud", BarTool("HUD##bthud", in.hudOn, full, &used))) st.events.push_back(MapEvent{MapEvent::ToggleHud});
     shortcutTip(l10n::UiHintShowOrHideTheSurveySlip, {KeyHint(in, "show hud")});
     if (!in.independent && in.isMultiplayer) {
@@ -7648,7 +7658,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     bool openReport = false;
     const ImGuiWindowFlags fl = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
                                 ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNav |
-                                (st.reportOpen ? ImGuiWindowFlags_NoBringToFrontOnFocus : 0) |
+                                (st.reportOpen || in.ownersOpen ? ImGuiWindowFlags_NoBringToFrontOnFocus : 0) |
                                 (st.full ? ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize : 0);
     if (ImGui::Begin("##survey_design_map", nullptr, fl)) {
         if (!st.full) KeepOnScreen();
