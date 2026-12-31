@@ -41,11 +41,11 @@ Select **Stake requests** to open the [eight-colour host](../mod/src/crew_lab_ed
 
 #### Run the guest editor offline
 
-From the Crew Lab checkout, point the [test runner](crew_guest_edits.py) at a checkout with the guest editor. It needs the Windows native test dependencies, generated shader headers and ImGui objects from the integration tests. It compiles temporary test executables and leaves the original policy unchanged.
+The [test runner](crew_guest_edits.py) uses the guest editor in the current checkout by default. To test the historical guest editor, create a separate checkout at `archive/vehicle-symbols-B033.5` and pass its path with `--guest`. It needs the Windows native test dependencies, generated shader headers and ImGui objects from the integration tests. It compiles temporary test executables and leaves the original policy unchanged.
 
 ```powershell
-python -I dev/crew_guest_edits.py --guest ../survey_design_vehicle_beta
-python -I dev/crew_guest_edits.py --guest ../survey_design_vehicle_beta --disabled --ui
+python -I dev/crew_guest_edits.py
+python -I dev/crew_guest_edits.py --disabled --ui
 ```
 
 The [driver](../mod/tests/crew_guest_edits.cpp) feeds the guest editor simulated game buffers, a clock and a request callback. It checks the returned stakes, IDs, modes, heights, empty-colour imports, local geometry, history and interrupted work. Compare each peer after delivery settles. A refusal or late copy may leave part of a batch on the host. Check an interrupted move for duplicates and an interrupted split for a missing stake. The host cannot commit those operations as one transaction in this model.
