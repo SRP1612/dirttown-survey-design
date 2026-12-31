@@ -2,6 +2,7 @@
 // measurements are implied by a match. Local files cannot select a driver.
 #pragma once
 #include "vehicle_registration.h"
+#include "vehicle_core.h"
 
 namespace vehicle_presets {
 using namespace calibration;
@@ -105,8 +106,9 @@ inline string Registration(const Model& m,float width) {
     if (!p) return {};
     return "SDVEH1 "+m.Key()+"\n"+std::to_string(p->width)+"\n";
 }
-// Graders and scrapers whose own Hold Grade script was read line by line. Each entry fixes the exact
-// file bytes, edge body, width and the chain of joints that carries it. Anything else stays guidance.
+// Graders and scrapers whose own Hold Grade script was read line by line. Each entry fixes the file bytes or
+// the part of them that moves the edge, plus the edge body, width and the chain of joints that carries it.
+// Anything else is left to the game's own Hold Grade (hold_bridge.h), or to guidance without one.
 struct Grade {
     string_view id, revision, body, linkage;
     float width;
@@ -115,36 +117,53 @@ struct Grade {
     const char* reason;
     // The controls that drive and the ones whose movement makes the script let go of the blade.
     string_view drive, release;
+    // The functions that move the edge, and the fingerprint of everything they depend on. An update that keeps
+    // the fingerprint keeps the review. Empty when the script's names change with every release.
+    string_view roots{}, core{};
 };
 inline constexpr string_view kCat24Links="front/drawbar_bank:hinge/bank_frame/height:slider/blade_lift/turntable:hinge/circle/board_tip:hinge/saddle/traverse:slider/moldboard";
 inline constexpr string_view kCat24Release="blade_height blade_left blade_right slope";
+// The left and right stick lifts, the paired cylinders and the hold itself.
+inline constexpr string_view kCat24Roots="updateGrade pairedLift";
+// The same from v39 to v46. v36 and v38 moved the blade differently.
+inline constexpr string_view kCat24Core="13621274499186090633";
 inline constexpr Grade grades[]{
     {"cat24m","39-16578276292075309252","moldboard",kCat24Links,7.3152f,grade_profile::Mode::Full,
-        {true,false,1},"reviewed grader v39","pedal front_steer",kCat24Release},
+        {true,false,1},"reviewed grader v39","pedal front_steer",kCat24Release,kCat24Roots,kCat24Core},
     {"cat24m_centennial","39-7290672477772999054","moldboard",kCat24Links,7.3152f,grade_profile::Mode::Full,
-        {true,false,1},"reviewed grader v39","pedal front_steer",kCat24Release},
+        {true,false,1},"reviewed grader v39","pedal front_steer",kCat24Release,kCat24Roots,kCat24Core},
     // v41 adds automatic parking after coasting to rest. Blade control, linkage and edge match v39. It calls
     // machine.signal, which public 27535554 lacks, so its script stops there and only staging can track it.
     {"cat24m","41-12024347702267257081","moldboard",kCat24Links,7.3152f,grade_profile::Mode::Full,
-        {true,false,1},"reviewed grader v41","pedal front_steer",kCat24Release},
+        {true,false,1},"reviewed grader v41","pedal front_steer",kCat24Release,kCat24Roots,kCat24Core},
     {"cat24m_centennial","41-11718039380236216805","moldboard",kCat24Links,7.3152f,grade_profile::Mode::Full,
-        {true,false,1},"reviewed grader v41","pedal front_steer",kCat24Release},
+        {true,false,1},"reviewed grader v41","pedal front_steer",kCat24Release,kCat24Roots,kCat24Core},
     // v42 changes only the automatic parking and no longer calls machine.signal, so it can run on 27535554.
     {"cat24m","42-16004812992599436230","moldboard",kCat24Links,7.3152f,grade_profile::Mode::Full,
-        {true,false,1},"reviewed grader v42","pedal front_steer",kCat24Release},
+        {true,false,1},"reviewed grader v42","pedal front_steer",kCat24Release,kCat24Roots,kCat24Core},
     {"cat24m_centennial","42-9693043373497339922","moldboard",kCat24Links,7.3152f,grade_profile::Mode::Full,
-        {true,false,1},"reviewed grader v42","pedal front_steer",kCat24Release},
-    // This script skips steps until 30 ms have passed.
+        {true,false,1},"reviewed grader v42","pedal front_steer",kCat24Release,kCat24Roots,kCat24Core},
+    // v44 and v46 change the alarm switch, side shift, engine braking and parking.
+    {"cat24m","46-15366042504589773154","moldboard",kCat24Links,7.3152f,grade_profile::Mode::Full,
+        {true,false,1},"reviewed grader v46","pedal front_steer",kCat24Release,kCat24Roots,kCat24Core},
+    {"cat24m_centennial","46-11787046724381125770","moldboard",kCat24Links,7.3152f,grade_profile::Mode::Full,
+        {true,false,1},"reviewed grader v46","pedal front_steer",kCat24Release,kCat24Roots,kCat24Core},
+    {"cat24m_no_ripper","46-7671124109258656177","moldboard",kCat24Links,7.3152f,grade_profile::Mode::Full,
+        {true,false,1},"reviewed grader v46","pedal front_steer",kCat24Release,kCat24Roots,kCat24Core},
+    {"cat24m_centennial_no_ripper","46-6041986774167255107","moldboard",kCat24Links,7.3152f,grade_profile::Mode::Full,
+        {true,false,1},"reviewed grader v46","pedal front_steer",kCat24Release,kCat24Roots,kCat24Core},
+    // This script skips steps until 30 ms have passed. Every release renames everything in it, so an update
+    // has no fingerprint to compare and goes to the game's own Hold Grade.
     {"gh_140h_gewicht","88-17479925857716848312","blade",
         "front/drawbar_mount:gimbal/drawbar/circle:hinge/circle/tip:hinge/carrier/shift:slider/blade",3.658f,
         grade_profile::Mode::Full,{true,false,5},"reviewed grader v88","throttle steering",
         "blade_lift blade_tilt lift_left lift_right"},
     {"scraper_627f","63-11939536009698230098","bowl",
         "tractor/hitch:hinge/swivel/hitch_roll:articulation/goose/lift:hinge/rear/bowl_mount:hinge/bowl",3.16f,
-        grade_profile::Mode::Elevation,{true,true,1,true},"reviewed scraper v63, height only","throttle steer","lift"},
+        grade_profile::Mode::Elevation,{true,true,1,true},"reviewed scraper v63, height only","throttle steer","lift","step","4049790269923573380"},
     {"cat_657ng","17-3111368817321597347","grade_datum",
         "tractor/hitch:articulation/gooseneck/bowl_lift:hinge/rear_module/bowl_blade_lock:articulation/bowl_blade/grade_datum_lock:articulation/grade_datum",
-        3.846f,grade_profile::Mode::Elevation,{true,true,1},"reviewed scraper v17, height only","throttle steer","bowl_ctrl"}
+        3.846f,grade_profile::Mode::Elevation,{true,true,1},"reviewed scraper v17, height only","throttle steer","bowl_ctrl","step","1302038423082603918"}
 };
 // The joints from the frame to a body, or nothing when more than one path leads there.
 inline string Linkage(const Model& m,string body) {
@@ -166,28 +185,46 @@ inline string Linkage(const Model& m,string body) {
 struct GradeMatch {
     const Grade* grade=nullptr;
     const char* refusal=nullptr; // set only for a machine from one of the reviewed packs
+    bool updated=false;          // newer files with the same reviewed blade controls
 };
 inline GradeMatch MatchGrade(const Model& m,float width) {
     if (m.id=="gh_140h_dozer") return {nullptr,"front blade variant: its blade levers can move the other blade"};
     const Grade* named=nullptr;
     for (const auto& g:grades) {
         if (g.id!=m.id) continue;
-        named=&g;
-        if (g.revision==m.revision) break;
+        if (g.revision==m.revision) {named=&g;break;}
+        if (!named || (!m.core.empty() && g.core==m.core)) named=&g;
     }
     if (!named) return {};
     const auto& g=*named;
     if (m.build!="8bc760ee0dcf") return {nullptr,"not reviewed on this game build"};
-    if (g.revision!=m.revision) return {nullptr,"this version of the vehicle is not reviewed"};
+    const bool updated=g.revision!=m.revision;
+    if (updated && (m.core.empty() || g.core!=m.core)) return {nullptr,"the blade controls changed in this version of the vehicle"};
     if (m.pinned || m.attachment!="none") return {nullptr,"an attachment is mounted or unconfirmed"};
     if (!m.ambiguous.empty() || !m.bodies.contains(string(g.body)) || Linkage(m,string(g.body))!=g.linkage)
         return {nullptr,"blade linkage differs from the reviewed vehicle"};
     if (!(std::abs(m.fixedWidth-g.width)<=.01f) || !(std::abs(width-g.width)<=.01f))
         return {nullptr,"edge width differs from the reviewed vehicle"};
-    return {&g,nullptr};
+    return {&g,nullptr,updated};
 }
 inline bool ReviewedPack(string_view id) {
     return id=="gh_140h_dozer" || std::any_of(std::begin(grades),std::end(grades),[&](const auto& g){return g.id==id;});
+}
+// Read once per seat. CurrentSetup checks the exact files again before every start.
+template<class Reader>
+inline string Core(const std::vector<string>& dirs,const string& id,Reader Read) {
+    const auto g=std::find_if(std::begin(grades),std::end(grades),[&](const auto& x){return x.id==id && !x.core.empty();});
+    if (g==std::end(grades)) return {};
+    for (const auto& dir:dirs) {
+        const auto manifest=Read(dir+"/mod.toml");
+        const auto file=grade_profile::ItemFile(manifest,id);
+        if (file.empty()) continue;
+        const auto definition=Read(dir+"/"+string(file));
+        const string step(grade_profile::Definition(definition).step);
+        if (!SimpleName(step)) return {};
+        return vehicle_core::Fingerprint(definition,Read(dir+"/"+step),g->roots,g->linkage,g->release);
+    }
+    return {};
 }
 // The same for a live machine name, delivered or numbered.
 inline bool ReviewedName(const string& machine) {
@@ -211,8 +248,8 @@ inline bool NeedsLip(const Model& m) {
     const auto* g=MatchGrade(m,m.fixedWidth).grade;
     return g && g->checks.lip;
 }
-inline grade_profile::Profile Tracking(const Grade& g,float width) {
-    grade_profile::Profile p{g.mode,g.reason,width};
+inline grade_profile::Profile Tracking(const Grade& g,float width,bool updated=false) {
+    grade_profile::Profile p{g.mode,updated?"reviewed blade controls in newer vehicle files":g.reason,width};
     p.checks=g.checks;
     return p;
 }

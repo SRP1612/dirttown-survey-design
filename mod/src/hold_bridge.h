@@ -1,5 +1,6 @@
-// Loaders and excavators whose own Hold Grade already moves the bucket: the stock wheel loaders, mods that
-// declare a grade servo and mods whose script follows grade:error(). S&D turns that hold on and answers the
+// Machines whose own Hold Grade already moves the bucket, blade or bowl: the stock wheel loaders, mods that
+// declare a grade servo and mods whose script follows grade:error(). Works for host and guest, because the
+// game only lets a player switch hold on in the machine their own PC simulates. S&D turns that hold on and answers the
 // one height question the game asks for it each tick, so the machine follows the S&D surface instead of its
 // stakes. S&D sends no lever, ram or script value here. Included by contour_control.h inside namespace contour.
 // Static read of 8bc760ee0dcf:

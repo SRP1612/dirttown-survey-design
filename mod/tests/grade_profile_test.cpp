@@ -23,6 +23,14 @@ static void TestOwnMods() {
     assert(Loaded(own+site+line("shared","/workshop-mods/1")+line("off","/workshop-mods/9")+
         "net: playing with the host's 2 mod(s), 1 of this game's own 2 off for the session\n"+site,root) == mine);
     assert(Loaded(own+site+"net: playing with the host's 0 mod(s), 2 of this game's own 2 off for the session\n",root) == mine);
+    // A guest's own seat runs on that set, wherever each mod came from, until the next read.
+    const Dirs theirs{root+"/remote-mods/shared-1",root+"/remote-mods/theirs-2"};
+    const auto late = own+site+line("shared","/workshop-mods/1")+line("off","/workshop-mods/9")+
+        "net: playing with the host's 2 mod(s), 1 of this game's own 2 off for the session\n"+site;
+    assert(Loaded(own+sent+joined+site,root,true) == theirs && Loaded(own+sent+joined,root,true) == theirs);
+    assert(Loaded(late,root,true) == (Dirs{root+"/workshop-mods/1",root+"/workshop-mods/9"}));
+    assert(Loaded(own+site,root,true) == mine);
+    assert(Loaded(own+joined+site+own+"mod: removed the session's mods in "+root+"/remote-mods\n",root,true) == mine);
     // Back at the menu, or after a change there, the game reads the player's own again: the last read is the list.
     assert(Loaded(own+joined+site+own+"mod: removed the session's mods in "+root+"/remote-mods\n",root) == mine);
     const std::string again = "main menu: mods read again, a Workshop mod's snapshot changed\naudio: 1 bed\n";
@@ -151,12 +159,16 @@ int main() {
     assert(hold("\"pinned\"","servo = { drives = \"lift\", swing = \"turn\" }","lift").slews);
     assert(hold("\"pinned\"","servo = { drives = \"lift\" }","dipper").slews);
     assert(!hold("\"pinned\"","","lift").nativeHold);                       // nothing reads the hold
-    assert(!hold("{ body = \"blade\", across = [1,0,0], width = 3 }","servo = { drives = \"lift\" }","lift").nativeHold);
+    {   // a blade steers over the surface whatever its levers are called
+        const auto blade = hold("{ body = \"blade\", across = [1,0,0], width = 3 }","servo = { drives = \"lift\" }","swing");
+        assert(blade.mode==Mode::Guidance && blade.nativeHold && !blade.slews);
+    }
     files[root+"tool.luau"] = "local h = machine.grade(\"hold\")\nfunction step(dt) up:ask(h:error()) end";
     for (auto edge:{"\"pinned\"","{ body = \"jaw\", across = [1, 0, 0], width = 2.96 }","{ body = \"cutting_blade\", across = [1, 0, 0], width = 4.54 }"})
         assert(hold(edge,"","lift").mode==Mode::Guidance && hold(edge,"","lift").nativeHold);
-    for (auto edge:{"{ body = \"bowl\", across = [1, 0, 0], width = 3 }","{ body = \"moldboard\", across = [1, 0, 0], width = 3 }","\"other\""})
-        assert(!hold(edge,"","lift").nativeHold);
+    for (auto edge:{"{ body = \"bowl\", across = [1, 0, 0], width = 3 }","{ body=\"moldboard\", across = [1, 0, 0], width = 3 }"})
+        assert(hold(edge,"","reach").nativeHold && !hold(edge,"","reach").slews);
+    for (auto edge:{"\"other\"","{ body = \"\", across = [1, 0, 0], width = 3 }"}) assert(!hold(edge,"","lift").nativeHold);
     files[root+"tool.luau"] = "local h = machine.grade(\"hold\")\nfunction step(dt) up:ask(0) end -- h:error()";
     assert(!hold("\"pinned\"","","lift").nativeHold);
     // A shovel without any grade control still declares which way its levers go.

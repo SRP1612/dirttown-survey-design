@@ -161,8 +161,8 @@ static void SetTracking(bool readable,grade_profile::Mode mode,float width=0,con
 static void ApplyReviewed() {
     if (!ui.width || ui.mode!=grade_profile::Mode::Guidance || contour::Detect(g_machine)!=contour::Driver::Script) return;
     const auto match=vehicle_presets::MatchGrade(ui.model,ui.width);
-    if (match.grade) SetTracking(true,match.grade->mode,ui.width,match.grade->reason);
-    else if (match.refusal && !ui.model.attachment.empty()) ui.reason=match.refusal;
+    if (match.grade) SetTracking(true,match.grade->mode,ui.width,vehicle_presets::Tracking(*match.grade,ui.width,match.updated).reason);
+    else if (match.refusal && !ui.model.attachment.empty() && !ui.bridge) ui.reason=match.refusal;
 }
 // This fallback never supplies a native reading to a powered driver.
 static bool ToothProfile() {
@@ -228,7 +228,7 @@ static bool NeedsPrompt() {
 }
 static const char* Support() {
     if (ui.bridge && ui.width>0 && !ui.guidance && !ui.limiter)
-        return "Automatic height through Hold Grade in single player. No calibration needed.";
+        return "Automatic height through the vehicle's own Hold Grade. No calibration needed.";
     return vehicle_registration::Support(ui.width>0,ui.mode,ui.guidance,ui.limiter);
 }
 // An explicit seat choice may enable braking only. Never synthesize a grade
@@ -269,7 +269,7 @@ static grade_profile::Profile SelectedProfile(contour::Driver family,const strin
         if (reviewed.grade) standard.reason="the vehicle files or setup changed, leave and re-enter the seat";
         return standard;
     }
-    if (reviewed.grade) return vehicle_presets::Tracking(*reviewed.grade,width);
+    if (reviewed.grade) return vehicle_presets::Tracking(*reviewed.grade,width,reviewed.updated);
     if (ui.model.verifiedMount && ui.tool && vehicle_presets::Find(ui.model,width)) {
         mount=ui.tool;
         return {grade_profile::Mode::Elevation,"matched quick coupler",width,grade_profile::Boom::Lift,"reach","tilt"};
@@ -311,7 +311,7 @@ static void Enter() {
         auto pos=g_logTextFile.rfind("\\log\\");
         if (pos==string::npos || !g_logTextFile.ends_with("."+std::to_string(GetCurrentProcessId())+".log")) return;
         ui.account=g_logTextFile.substr(0,pos);
-        ui.dirs=grade_profile::Loaded(log,ui.account);
+        ui.dirs=grade_profile::Loaded(log,ui.account,HostMods());
     },true);
     if (ui.account.empty()) {ui.retryAt=GetTickCount64()+2000;return;}
     std::sort(ui.dirs.begin(),ui.dirs.end());
@@ -331,6 +331,7 @@ static void Enter() {
     } else if (auto draft=Detected(m.id,m.revision,def)) {
         ui.detected=draft;
         m=draft->model; // copy before applying local measurements, mount or preset
+        m.core=vehicle_presets::Core(ui.dirs,m.id,Read);
         // The K11 has its own measured line, and the graders were reviewed on the game's reading.
         if (m.tracked && m.fixedBlade && !m.pinned && m.id!="jk_k11_giant")
             trial::blade_row::Use(g_machine,vehicle_presets::CuttingBody(m));
