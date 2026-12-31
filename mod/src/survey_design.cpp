@@ -11252,6 +11252,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.keyMouse = RadialPreset();
         const auto access = CurrentToolAccess();
         in.isMultiplayer = access.multiplayer;
+        in.ownersOpen = mpown::PanelOpen();
         in.canSwitchSource = localpoints::CurrentRole() != localpoints::Role::None;
         in.canBakeProject = ProjectBakeAllowed();
         in.fromSticks = g_fromSticks;

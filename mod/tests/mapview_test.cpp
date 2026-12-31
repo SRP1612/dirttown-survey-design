@@ -9,6 +9,7 @@
 #include "../src/align.h"
 #include "../src/contours.h"
 #include "../src/mapview.h"
+#include "../src/mpowner.h"
 #include "../src/independent_edit.h"
 #include "../src/proj.h"
 #include "../src/edgesnap.h"
@@ -2457,6 +2458,41 @@ static void TestQuantitiesCoverage() {
         CHECK(PressIn(r, Popup(), "UNFINISHED") && r.st.unfinished);
     }
     language = 0;
+}
+
+static void TestGroupOwnersAboveMap() {
+    Rig r;
+    r.in.isMultiplayer = true;
+    const auto rules = mpown::g_table;
+    mpown::g_open = true;
+    auto frame = [&] {
+        ImGui::NewFrame();
+        if (mpown::PanelOpen()) mpown::Panel();  // Submitted before the map, as in the game.
+        r.in.ownersOpen = mpown::PanelOpen();
+        mapview::Draw(r.st, r.in, &r.open);
+        ImGui::Render();
+    };
+    frame(); frame(); frame();
+    auto* owners = Named("##survey_design_owners");
+    auto* map = Named("##survey_design_map");
+    CHECK(owners && map && ImGui::IsWindowAbove(owners, map));
+    if (owners && map) {
+        // Click the exposed canvas. It can take focus without burying the panel.
+        auto& io = ImGui::GetIO();
+        io.AddMousePosEvent(r.st.canvasMin.x + 48, r.Mid().y); frame();
+        CHECK(GImGui->HoveredWindow == map);
+        io.AddMouseButtonEvent(0, true); frame();
+        io.AddMouseButtonEvent(0, false); frame();
+        CHECK(mpown::PanelOpen() && ImGui::IsWindowAbove(owners, map));
+        ImRect overlap = owners->Rect();
+        overlap.ClipWith(map->Rect());
+        CHECK(!overlap.IsInverted());
+        io.AddMousePosEvent(overlap.GetCenter().x, overlap.GetCenter().y); frame();
+        CHECK(GImGui->HoveredWindow == owners && mpown::g_table == rules);
+    }
+    mpown::g_open = false;
+    frame();
+    CHECK(map && !(map->Flags & ImGuiWindowFlags_NoBringToFrontOnFocus));
 }
 
 static void TestEarthworkReport() {
@@ -8830,6 +8866,7 @@ static const Case kCases[] = {
     CASE(TestWindowedMapNotices),
     CASE(TestGroundChange),
     CASE(TestQuantitiesCoverage),
+    CASE(TestGroupOwnersAboveMap),
     CASE(TestEarthworkReport),
     CASE(TestTwoPadEntrances),
     CASE(TestForkEditor),

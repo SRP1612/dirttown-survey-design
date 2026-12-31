@@ -522,6 +522,7 @@ struct MapInput {
     bool volumesOn = false;
     bool areaSurveyOn = false;
     bool isMultiplayer = false;
+    bool ownersOpen = false;
     int syncPlayer = -1;
     bool syncBusy = false, syncSurvey = false, syncExported = false;
     bool autoSync = false;
@@ -7625,7 +7626,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     bool openReport = false;
     const ImGuiWindowFlags fl = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
                                 ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNav |
-                                (st.reportOpen ? ImGuiWindowFlags_NoBringToFrontOnFocus : 0) |
+                                (st.reportOpen || in.ownersOpen ? ImGuiWindowFlags_NoBringToFrontOnFocus : 0) |
                                 (st.full ? ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize : 0);
     if (ImGui::Begin("##survey_design_map", nullptr, fl)) {
         if (!st.full) KeepOnScreen();
