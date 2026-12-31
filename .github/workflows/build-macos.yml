@@ -1,7 +1,7 @@
 name: Build experimental S&D Survey for Apple Silicon
 on:
   push:
-    branches: [prototype/mac-survey]
+    branches: [mac]
     paths:
       - '.github/workflows/build-macos.yml'
       - 'mod/macos/**'

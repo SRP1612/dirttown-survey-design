@@ -6,13 +6,17 @@ Upgrading from 0.7.0? Quit the game, back up your SurveyMac folder and replace t
 
 ## Get a verified test build
 
-Sign in to GitHub and open the [Mac workflow runs](https://github.com/SRP1612/dirttown-survey-design/actions?query=branch%3Aprototype%2Fmac-survey). Choose a successful run for the tested commit and download the `survey_mac-…-arm64.zip` artifact within seven days. Keep the original ZIP. Compare `shasum -a 256` on that ZIP with the SHA-256 in the run summary.
+Sign in to GitHub and open the [Mac workflow runs](https://github.com/SRP1612/dirttown-survey-design/actions?query=branch%3Amac). Choose a successful run for the tested commit and download the `survey_mac-…-arm64.zip` artifact within seven days. Keep the original ZIP. Compare `shasum -a 256` on that ZIP with the SHA-256 in the run summary.
 
 With GitHub CLI installed, use the following command in a folder containing just the downloaded ZIP to verify which workflow built it. Stop if verification fails. The attestation confirms where the package came from. Gameplay still needs testing.
 
 ```sh
-gh attestation verify survey_mac-*-arm64.zip --repo SRP1612/dirttown-survey-design --source-ref refs/heads/prototype/mac-survey --signer-workflow SRP1612/dirttown-survey-design/.github/workflows/build-macos.yml --deny-self-hosted-runners
+gh attestation verify survey_mac-*-arm64.zip --repo SRP1612/dirttown-survey-design --source-ref refs/heads/mac --signer-workflow SRP1612/dirttown-survey-design/.github/workflows/build-macos.yml --deny-self-hosted-runners
 ```
+
+For an older artifact from [run 52981380981](https://github.com/SRP1612/dirttown-survey-design/actions/runs/52981380981)
+or another run before the rename, use the original source ref `refs/heads/prototype/mac-survey` for that run only.
+Keep the signer workflow and repository checks in place.
 
 ## Try the survey
 
@@ -86,6 +90,6 @@ To remove, quit the game, restore your previous Steam launch options and remove 
 
 From the S&D repository root on Apple Silicon with Xcode Command Line Tools and Python 3.11+, run `python3 -I mod/macos/build.py`. The build fetches a checksum-pinned SDK, runs simulated host tests, compiles the native library, verifies its signature and loads it into a test process. It writes a ZIP under `dist/macos`.
 
-Maintain the prototype on `prototype/mac-survey`. When updating S&D, review changes on `main` to shared headers, units, grade rules and game compatibility. Bring applicable fixes to the Mac branch and extend the simulated host tests for changed behavior. Review platform-specific changes separately. Pushing Mac files, shared headers, the license or this workflow to the Mac branch triggers a native build. A push to `main` alone does not update this branch. Check the run, verify the artifact and repeat the affected [solo checks](CHECKLIST.md) before claiming gameplay support.
+Maintain the prototype on `mac`. When updating S&D, review changes on `main` to shared headers, units, grade rules and game compatibility. Bring applicable fixes to the Mac branch and extend the simulated host tests for changed behavior. Review platform-specific changes separately. Pushing Mac files, shared headers, the license or this workflow to the Mac branch triggers a native build. A push to `main` alone does not update this branch. Check the run, verify the artifact and repeat the affected [solo checks](CHECKLIST.md) before claiming gameplay support.
 
 On Windows run `python -I mod/macos/build.py --host-only` in an x64 MSVC developer prompt with Python 3.11+. The optional Zig cross-build is experimental. Both platforms accept `--sdk-zip PATH` for the original v4.1.7-rc.2 SDK ZIP. Only the native build runs Apple's signing verification and loads the dylib. Neither test exercises the actual game.

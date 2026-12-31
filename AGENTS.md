@@ -31,6 +31,10 @@ behavior in each. Document any unavoidable host-specific differences.
 
 ## Owner testing before volunteer access
 
+Keep `main` on Steam public, `beta` on the newest Steam staging build and `mac` for
+Apple Silicon. Check [game branches](dev/RELEASING.md#game-branches) before each beta.
+Use temporary branches for isolated work. Keep GitHub Pages on `site`.
+
 Use the [numbered beta workflow](dev/RELEASING.md#private-volunteer-betas) for
 the owner's playtests. Check work from current threads against the actual
 checkout before cutting a beta. When asked to install a named build, verify
