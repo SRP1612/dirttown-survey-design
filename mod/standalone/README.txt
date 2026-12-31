@@ -2,13 +2,26 @@ Survey and Design Standalone | Dirt Town 0.2.0 (Steam 27535554, Windows x64)
 If another mod needs Dirt Town Mod Loader, use Complete instead.
 
 Install on your own PC
-1. Close Dirt Town. In Downloads, right-click the ZIP and choose Extract All.
+1. Close Dirt Town and extract the ZIP in Downloads (Extract All on Windows).
 2. In Steam, right-click Dirt Town > Manage > Browse local files.
 3. Updating or already see version.dll? Stop. See Updating below.
    Never overwrite version.dll.
 4. Open the extracted folder. Copy ONLY version.dll next to dirttown.exe.
    Leave the ZIP and folder in Downloads. Nothing goes in mods.
-5. Load a site and press Ctrl+M to open the map.
+5. Linux (Proton) only. In Steam, right-click Dirt Town > Properties >
+   General. Under Launch Options, enter
+   WINEDLLOVERRIDES="version=n,b" %command%
+   Keep existing variables before a single %command% and game arguments
+   after it. If WINEDLLOVERRIDES already exists, add version=n,b inside
+   the same quotes, separating entries with a semicolon.
+6. Load a site and press Ctrl+M to open the map.
+
+Finding F8 debug dumps on Linux (Proton)
+Use Browse local files as in step 2. Go up two levels to steamapps.
+From there, the usual location is
+compatdata/5275590/pfx/drive_c/users/steamuser/AppData/Roaming/Dirt Town/
+Open your account folder and bookmark dumps in your file manager.
+Keep the ZIP and its filename private. They can include your account ID.
 
 Multiplayer
 Each player who wants S&D installs their own copy. Never share version.dll.

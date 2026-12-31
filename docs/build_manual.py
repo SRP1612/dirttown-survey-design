@@ -906,6 +906,7 @@ def build_html(md_text: str) -> str:
       margin-block: 6px; line-height: 1.36;
     }}
     #installation ~ h3:not(#quick-start ~ *) {{ margin-top: 14px; }}
+    #install-steps, #f8-debug-dumps-and-bug-reporting,
     #host-and-client-permissions, #automatic-sync-on-steam, #guest-permissions,
     #your-first-level-pad, #on-foot-radial-menu,
     #choose-metric-or-standard-units, #when-it-refuses-nothing-is-planted,
