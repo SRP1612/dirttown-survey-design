@@ -145,6 +145,14 @@ inline void StepHold(Session& s,grade_vehicle::ToggleHold toggle) {
 }
 inline Driver InstallHold(const MLApi* api,const char* mod) {
     if (!api || api->version<5 || !api->HookCall || !BridgeLayout()) return Driver::None;
-    return holdQuery || (api->HookCall(mod,0x11BE8AC,0xD2B4C0,(void*)Query,(void**)&holdQuery) && holdQuery)
-        ? Driver::Native : Driver::None;
+    if (!trial::Supported()) return Driver::None;
+    if (holdQuery) return Driver::Native;
+    if (!api->HookCall(mod,trial::kHoldSite,trial::kHoldTarget,(void*)Query,(void**)&holdQuery) || !holdQuery) {
+        holdQuery=nullptr;
+        return Driver::None;
+    }
+    uint32_t displacement=0;
+    if (!trial::ReadHoldDisplacement(displacement)) return Driver::None;
+    trial::holdDisplacement.store(displacement);
+    return Driver::Native;
 }

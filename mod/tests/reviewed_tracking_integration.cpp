@@ -120,7 +120,13 @@ static void Game(MLApi& api) {
     api.Log = [](const char*, const char* fmt, ...) {
         char line[1024]; va_list a; va_start(a, fmt); vsnprintf(line, sizeof line, fmt, a); va_end(a); lastLog = line;
     };
-    api.HookCall = [](const char*, uint32_t, uint32_t, void*, void** orig) { ++hooks; *orig = (void*)Nothing; return 1; };
+    api.HookCall = [](const char*, uint32_t at, uint32_t, void*, void** orig) {
+        ++hooks;
+        *orig = (void*)Nothing;
+        // The loader redirects the call in the live image, even after tracking is disarmed.
+        if (at == 0x11BE8AC) Bytes(at, "e812345600");
+        return 1;
+    };
 }
 // The cutting body, level across the road, with the edge at its middle.
 static void Body(int index, float width, double y = 10) {
@@ -334,6 +340,33 @@ static void Follows(bool loader) {
     contour::Clear(); g_follow = false; vehicle_wizard::ui.guidance = false;
     s = Start(false); CHECK(s && s->mode == Mode::Guidance && toggles == 2);
     contour::Clear(); g_follow = false; g_trial.reset();
+}
+static void StockLoaderRearm() {
+    // B034.5: arming the stock loader once must not disable tracking for the entire session.
+    scenario = "stock loader rearm";
+    image[0x11BE8AC + 1] ^= 1;
+    CHECK(!contour::Supported());
+    image[0x11BE8AC + 1] ^= 1;
+    const auto previous = *reinterpret_cast<uintptr_t*>(g_machine);
+    static uintptr_t loaderTable[90]{};
+    loaderTable[0x278 / 8] = uintptr_t(&Accessor);
+    Put(machine, 0, uintptr_t(loaderTable));
+    Mount("large_loader_bucket");
+    vehicle = "large_loader";
+    Body(2, 2.72f);
+    vehicle_wizard::Enter();
+    CHECK(Start(true) && hooks == 1);
+    ToggleFollow();
+    CHECK(!g_follow && !machine[0x5BC]);
+    CHECK(contour::Supported());
+    CHECK(Start(true) && hooks == 0);
+    if (g_follow) ToggleFollow();
+    image[0x11BE8AC + 1] ^= 1;
+    CHECK(!contour::Supported());
+    image[0x11BE8AC + 1] ^= 1;
+    Put(machine, 0, previous);
+    CHECK(contour::Detect(g_machine) == contour::Driver::Script);
+    Mount(nullptr);
 }
 static void HoldStarts() {
     using vehicle_wizard::ui;
@@ -1215,6 +1248,8 @@ int main(int argc, char** argv) {
     g_bank = {bank::Make(align::Build(road, 0, [](const stake::P&) { return 10.; }, 5), 0, 20)};
     g_stake = 0; g_haveSeatTick = g_contourEnabled = g_curves = true;
     CHECK(contour::Supported() && contour::Detect(g_machine) == contour::Driver::Script);
+    StockLoaderRearm();
+    if (failures) return 1;
     for (const char* number : {"", "_2", "_12"}) { copy = number; GenericStarts(); }
     copy = "";
     HoldStarts();
