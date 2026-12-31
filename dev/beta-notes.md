@@ -1,9 +1,11 @@
-**Steam staging5 27700264 only** · Use the same beta on every PC. Back up first and try a fresh Flower Hill save.
+**Steam staging5 27700264 only** · Use the same beta on every PC. Back up first and try a disposable site.
 
-**Ctrl+M > S&D points > Multiplayer** shows who’s connected and which projects you’ve received. Draw different roads, then each tick **Share my project this session**. Everyone running S&D sees your whole project and later edits, including players who join later.
+**Ctrl+T now moves more machines.** Stock wheel loaders and modded loaders, excavators, graders and scrapers follow your S&D road or pad through their own Hold Grade. No baking or calibration.
 
-**Allow others to edit my points** lets all current S&D players change one unlocked point at a time. The owner saves and can undo. Check access again after a join or departure.
+1. Turn game Hold Grade off, select a road or pad and press **Ctrl+T**.
+2. Lower the bucket or blade within 15 cm of grade and hold still. **GAME HOLD** turns **ON**.
+3. Drive, or work the stick. Raise the boom or blade to take over. **Ctrl+T** ends it.
 
-A new lobby starts a separate guest project. Old files stay on your PC. If you see **Unlinked draft**, export before trying an unused save name.
+Works solo, as host and as guest. An updated pack keeps tracking. Not driven live yet, so start slowly.
 
-Ctrl+Y redoes. Ctrl+G opens Group owners for Game stakes. Keep Bake and Hold Grade off for this test.
+**Multiplayer fixes.** Clearer waiting message for unlinked drafts. **Group owners** opens in front. If you see **Unlinked draft**, export before trying an unused save name.

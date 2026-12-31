@@ -279,8 +279,8 @@ static void Mount(const char* name) {
     static uintptr_t item = 0;
     item = uintptr_t(tool.data());
     if (name) otherTool = name;
-    Put(tool, 0x1050, name ? g_machine : uintptr_t(0));
-    Put(site, 0x11BE8, uintptr_t(&item)); Put(site, 0x11BF0, size_t(name ? 1 : 0));
+    Put(tool, 0x1060, name ? g_machine : uintptr_t(0));
+    Put(site, 0xE5D8, uintptr_t(&item)); Put(site, 0xE5E0, size_t(name ? 1 : 0));
 }
 static void Follows(bool loader) {
     toggles = 0;
@@ -392,7 +392,7 @@ static void HoldStarts() {
     // The game's own loader. No definition and no script.
     const auto script = *reinterpret_cast<uintptr_t*>(g_machine);
     static uintptr_t stock[90]{};
-    stock[0x278 / 8] = uintptr_t(&Accessor);
+    stock[0x280 / 8] = uintptr_t(&Accessor);
     for (const char* tool : {"large_loader_bucket", "delivered_large_loader_bucket", "delivered_large_loader_bucket_2"}) {
         Mount(tool);
         Put(machine, 0, uintptr_t(stock));
@@ -956,7 +956,7 @@ static void BucketStarts(const fs::path& mods) {
     copy="";
     std::vector<uint8_t> tool(0x1100);
     uintptr_t item=uintptr_t(tool.data());
-    Put(site,0x11BE8,uintptr_t(&item)); Put(site,0x11BF0,size_t(1)); Put(tool,0x1050,g_machine);
+    Put(site,0xE5D8,uintptr_t(&item)); Put(site,0xE5E0,size_t(1)); Put(tool,0x1060,g_machine);
     otherTool="excavator_bucket";
     load("3856661761","liebherr_r956","liebherr_r956.luau",1.397f);
     CHECK(ServoCarrier() && ui.tool==item && ui.model.attachment=="excavator_bucket");
@@ -968,12 +968,12 @@ static void BucketStarts(const fs::path& mods) {
     if (s) {
         CheckSeatTick(g_site);
         CHECK(std::abs(s->clearance)<.001 && s->bucket.load()==contour::Bucket::Ready && !s->hold.owned);
-        Put(tool,0x1050,uintptr_t(0));
+        Put(tool,0x1060,uintptr_t(0));
         CheckSeatTick(g_site);
         CHECK(s->stopped==contour::Stop::Pose);
     } else printf("  %s\n",lastLog.c_str());
     contour::Clear();g_follow=false;
-    Put(site,0x11BE8,uintptr_t(0));Put(site,0x11BF0,size_t(0));
+    Put(site,0xE5D8,uintptr_t(0));Put(site,0xE5E0,size_t(0));
 }
 
 // Ctrl+T starts on the surface under the blade. The selection wins while the blade is on it.
