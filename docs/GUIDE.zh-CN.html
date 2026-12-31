@@ -73,12 +73,13 @@ figcaption {font-size:.9em; color:#554337}
 <figure class="cad-figure"><a href="images/selection_folded_zh.png" class="fig-link" data-fig="1" data-caption="点击“所选点”旁的三角形可收起列表。顶部显示 R03 上仍选中了两个点。"><img src="images/selection_folded_zh.png" alt="点击“所选点”旁的三角形可收起列表。顶部显示 R03 上仍选中了两个点。"></a><figcaption><span class="fig-tag">图 01</span> 点击“所选点”旁的三角形可收起列表。顶部显示 R03 上仍选中了两个点。</figcaption></figure>
 <h3 id="把道路烘焙为游戏场坪">把道路烘焙为游戏场坪</h3>
 <p>S&amp;D 设计点和道路曲线只是设计，只有 S&amp;D 能读取。烘焙会把道路形状复制为 Dirt Town 自带的木桩，让游戏可以按此整平。没有安装 S&amp;D 的玩家也能使用。</p>
-<ol><li><strong>预览。</strong> 选中道路上的一点，按 <strong>Ctrl+Num6</strong>，或在地图中打开 <strong>场坪</strong>。S&amp;D 会显示着色区域、空闲颜色和桩数。此时尚未放置任何桩。</li><li><strong>确认烘焙。</strong> S&amp;D 用该颜色沿道路两侧边缘放置桩。原道路保持不变。</li><li><strong>检查后再整平。</strong> 关闭地图，在 Dirt Town 中选择新颜色，先核对坡度网格，再使用 <strong>Hold Grade</strong>。橙色区域表示游戏可能会额外整平的范围。</li><li><strong>更改后重做。</strong> 烘焙后的场坪不会随道路更改。请按 <strong>Ctrl+Z</strong> 撤销烘焙，调整道路后重新烘焙。</li></ol>
+<ol><li><strong>预览。</strong> 选中道路上的一点，按 <strong>Ctrl+Num6</strong>，或在地图中选择 <strong>烘焙 &gt; 将路面烘焙为游戏场坪</strong>。先核对颜色、桩数和橙色区域。选择 <strong>取消</strong> 不会放置标桩。</li><li><strong>确认烘焙。</strong> 如有提示，先选 <strong>切换到编辑</strong>，再选 <strong>确认烘焙</strong>。S&amp;D 沿道路两侧放置木桩，原道路保持不变。</li><li><strong>检查后再整平。</strong> 关闭地图，在 Dirt Town 中选择新颜色，先核对坡度网格，再使用 <strong>Hold Grade</strong>。橙色区域表示游戏可能会额外整平的范围。</li><li><strong>重新烘焙。</strong> 修改设计不会移动已放置的木桩。单人模式下，若预览提示替换旧场坪，先核对要移除的颜色和桩数，锁定要保留的颜色，并留出一个未锁定的空闲颜色。替换后可在 <strong>游戏标桩</strong> 中按 <strong>Ctrl+Z</strong> 恢复原场坪。</li></ol>
+<p>相邻木桩至少应相距 0.5 米。分段烘焙时，如果共用端点处的旧木桩太密，圈出的新木桩会沿道路中心线向新路段内移动。请检查两个整平网格之间是否有空隙。若预览提供 <strong>加长重叠段</strong> 和 <strong>缩短重叠段</strong>，请比较两种方案，放置后分别检查两种颜色的坡度网格。多人模式下不能通过烘焙替换旧场坪。</p>
 <p>访客请从 <strong>烘焙</strong> 菜单预览，并在整平前请主机确认该场坪。访客烘焙仍为实验功能。</p>
 <h2 id="测量与挖填" class="chapter-heading">测量与挖填</h2>
 <h3 id="从地图读出距离和坡度">从地图读出距离和坡度</h3>
 <p>打开 <strong>测量 &gt; 两点测量</strong>，依次点击起点和终点。<strong>高差</strong> 是终点标高减去起点标高，交换两点会改变正负号。选择 <strong>整条道路</strong> 可沿中心线量距。右击地图或按 <strong>Ctrl+D</strong> 结束测量。</p>
-<p>在 <strong>图层</strong> 中用 <strong>等高距</strong> 调整等高线间隔。在 <strong>不透明度</strong> 中点击两次 <strong>地面 100%</strong>，可把地面显示调到 50%。<strong>在地图上隐藏</strong> 隐藏地图上的组，<strong>在场景中隐藏</strong> 只隐藏场景中的线条。</p>
+<p>打开 <strong>图层 &gt; 卫星图</strong>，可在等高线下查看碎石路和裸地。用 <strong>等高距</strong> 调整等高线间隔。在 <strong>不透明度</strong> 中点击两次 <strong>地面 100%</strong>，可把地面显示调到 50%。<strong>在地图上隐藏</strong> 隐藏地图上的组，<strong>在场景中隐藏</strong> 只隐藏场景中的线条。</p>
 <h3 id="脚下要挖还是要填">脚下要挖还是要填</h3>
 <p>按 <strong>Ctrl+Home</strong> 显示测量面板。<strong>地面标高</strong> 是脚下地面的高度，<strong>所选点设计标高</strong> 属于选中的点。沿坡面走几步，看 <strong>当前位置</strong> 判断脚下的挖填量。<strong>展开点位信息</strong> 可查看选中点或弯道的详情。</p>
 <figure class="cad-figure"><a href="images/here_cut_zh.png" class="fig-link" data-fig="2" data-caption="红色“需挖 3.28”表示地面比设计面高，需要挖掉 3.28 ft。"><img src="images/here_cut_zh.png" alt="红色“需挖 3.28”表示地面比设计面高，需要挖掉 3.28 ft。"></a><figcaption><span class="fig-tag">图 02</span> 红色“需挖 3.28”表示地面比设计面高，需要挖掉 3.28 ft。</figcaption></figure>
@@ -116,17 +117,18 @@ figcaption {font-size:.9em; color:#554337}
 <figure class="cad-figure"><a href="images/slip_clear_zh.png" class="fig-link" data-fig="6" data-caption="清除选择后，面板上方显示“按 Shift+Ctrl+B 显示摘要”。"><img src="images/slip_clear_zh.png" alt="清除选择后，面板上方显示“按 Shift+Ctrl+B 显示摘要”。"></a><figcaption><span class="fig-tag">图 06</span> 清除选择后，面板上方显示“按 Shift+Ctrl+B 显示摘要”。</figcaption></figure>
 <h3 id="跟踪与铲斗限位">跟踪与铲斗限位</h3>
 <p>在 <strong>跟踪与铲斗限位</strong> 中，<strong>强制动</strong> 会更早介入，<strong>柔和制动</strong> 适合精细修整。<strong>偏离设计面警告阈值</strong> 只影响警告出现的时机。联机时可在自己驾驶的机械上跟踪自己的设计点或游戏标桩。启用前请停车并关闭游戏自身的 <strong>Hold Grade</strong>，仅单人模式的原版推土机例外。启用后铲刀可能立即移动。</p>
-<p><strong>支持范围。</strong> 原版推土机可自动升降和倾斜。原版挖掘机配原装挖斗时，S&amp;D 在接近设计面时制动。原版装载机仅提供引导。采用标准保持坡度脚本的模组推土机也可自动升降和倾斜，包括 Cat D6XE 全部八个版本和 JK K11 Giant。K11 和 D6XE LGP 已在道路上实际行驶验证。平地机、铲运机、模组挖掘机和模组附件的支持<strong>仍在开发中</strong>，信息卡和 <strong>Ctrl+F5</strong> 面板会注明。</p>
-<p><strong>模组平地机和铲运机（开发中）。</strong> 适用于公开版 <code>8bc760ee0dcf</code>。选择 S&amp;D 点和道路或场坪，关闭游戏的保持坡度功能，停车后按 <strong>Ctrl+T</strong>。Cat 24M 和百年纪念版 v39 和 v42（v42 尚待实测）、无前铲的 GH MG140 v88 可跟踪高度和横坡。627F 型 v63 和 Caterpillar 657 v17 只跟踪高度。文件版本或刀刃结构不符时，以及带前铲的 MG140 上，仅提供引导。请核对面板上的模式。</p>
+<p><strong>支持范围。</strong> 原版推土机可自动升降和倾斜。原版挖掘机配原装挖斗时，S&amp;D 在接近设计面时制动。原版轮式装载机以及自带保持坡度功能的模组机械（装载机、挖掘机、平地机、铲运机和推土机），会通过该功能跟随 S&amp;D 设计面（<strong>仍在开发中</strong>），单人和多人模式均可使用。采用标准保持坡度脚本的模组推土机也可自动升降和倾斜，包括 Cat D6XE 全部八个版本和 JK K11 Giant。K11 和 D6XE LGP 已在道路上实际行驶验证。平地机、铲运机、其他模组挖掘机和模组附件的支持<strong>仍在开发中</strong>，信息卡和 <strong>Ctrl+F5</strong> 面板会注明。</p>
+<p><strong>模组平地机和铲运机（开发中）。</strong> 适用于 staging5 版 <code>d92831bb5c11</code>。选择 S&amp;D 点和道路或场坪，关闭游戏的保持坡度功能，停车后按 <strong>Ctrl+T</strong>。Cat 24M 和百年纪念版（v39 起，较新版本尚待实测）、无前铲的 GH MG140 v88 和 DRM 140H 可跟踪高度和横坡。627F 和 Caterpillar 657 只跟踪高度。模组更新后，S&amp;D 会读取新文件中的铲刀控制部分：与已审核版本一致时照常跟踪；有改动或无法读取时，改用机械自带的保持坡度功能。带前铲的 MG140 也采用这种方式。请核对面板上的模式。</p>
 <p><strong>24M 双摇杆。</strong> 关闭跟踪后按 <strong>Ctrl+F5</strong> 检查冲突。用左杆控制行驶和转向，右杆控制铲刀高度和横坡。清除左右两端单独升降的摇杆绑定，再次打开面板检查。首次测试请将整条刃口置于宽阔的水平场坪范围内。</p>
-<p><strong>内置伺服控制的模组挖掘机。</strong> 在利勃海尔 R956 等机型上按 <strong>Ctrl+F5</strong> 检查标准挖斗。关闭游戏的保持坡度功能，将整条刃口置于选定设计面内，关闭面板后按 <strong>Ctrl+T</strong>。S&amp;D 仅显示最低净距，不会制动。任一端移出设计范围时读数消失，返回后恢复。更换机具后须重新检查并启动引导。</p>
+<p><strong>使用保持坡度功能的铲斗和铲刀。</strong> 先关闭游戏的保持坡度功能，选择 S&amp;D 道路或场地并按 <strong>Ctrl+T</strong>。将铲斗或铲刀降到设计标高附近（上方 15 cm 至下方 30 cm）并保持静止，S&amp;D 会自动启动保持坡度功能，使刃口最低点跟随设计面。抬起动臂即可接管；抬离设计标高 15 cm 以上或转出设计范围后再降低即可恢复。再按 <strong>Ctrl+T</strong> 结束。多人模式下，主机和客机均可在自己驾驶的机械上使用，尚未与第二位玩家实测。客机使用主机的模组版本，S&amp;D 会读取该版本。</p>
+<p><strong>仅提供引导的模组挖掘机。</strong> 按 <strong>Ctrl+F5</strong> 检查标准挖斗。关闭游戏的保持坡度功能，将整条刃口置于选定设计面内，关闭面板后按 <strong>Ctrl+T</strong>。S&amp;D 仅显示最低净距，不会制动。任一端移出设计范围时读数消失，返回后恢复。更换机具后须重新检查并启动引导。</p>
 <p>可从任意高度启动，铲刀会立即移向设计面，启动前请确认下方无障碍物。平地机的铲刀回转、侧移、俯仰、铰接和前轮倾斜，以及铲运机的斗门和推土板仍由你操作，不会解除跟踪。手动升降或倾斜铲刀会解除跟踪。若 24M 提示行驶和铲刀共用按键，请检查游戏绑定。切深过大时跟踪保持开启，信息卡会建议分层浅切。平地机停车时若铲刀无法继续切入，会略微抬起，避免顶起前轮。继续前进即可恢复切削。铲运机按整条刃口相对当地设计面的最小净距调整高度。路面有横坡时，信息卡会显示另一侧高出多少，这属于正常现象。注意 627F 前倾时侧刀可能低于刃口，657 倾斜时参考点可能略高于底板。实际行驶效果尚待验证。</p>
 <p><strong>校准。</strong> 土壤阻挡不能作为行程极限。探测点之间或各排之间的凸起可能漏检。未声明极限时，两端均须离地停止，否则不保存该行程，也不自动启动跟踪。</p>
 <p><strong>跟踪场坪。</strong> 在单人模式下选择 <strong>S&amp;D 点</strong>，选中场坪上的一个点。至少需要三个不在同一直线上的点。若有道路分层计划，请先清除计划。将整个铲刀置于场坪内，避开缺口和裁剪区域，按 <strong>Ctrl+T</strong> 开启跟踪，核对信息卡上的 <strong>P</strong> 编号。再次按下可关闭。仅跟踪场坪时可以关闭道路曲线。要从相连的道路一路跟踪到场坪，请开启道路曲线并选中该道路。</p>
 <p><strong>原版推土机可同时开启两者（实验功能，仅限单人，请先在存档副本中试用）。</strong> S&amp;D 在所选道路或场坪上控制铲刀，Hold Grade 在其他位置控制。铲刀离开设计面或你关闭 S&amp;D 跟踪时，只有铲刀中点和两端都在 <strong>Hold Grade 交接距离</strong> 内，才由 Hold Grade 接管。否则会解除 Hold Grade 并显示警告。此距离只在交接时检查。之后 Hold Grade 按游戏规则运行，选择最近（Nearest）时可能切换到另一颜色的高度。附近有其他设计时，请选定一种颜色。</p>
 <h3 id="cat-d6xe-工具校准">Cat D6XE 工具校准</h3>
 <p>Workshop 3855290306 的 12-7268123333846727397 版本在连杆通过核验后，可自动校准铲刀升降和倾斜。铲刀转角、俯仰和松土器升降需手动校准。编辑行程范围时，<strong>Skip axis</strong> 和 <strong>Review</strong> 固定在滚动区下方。</p>
-<p>请在可丢弃的单人场地操作。关闭跟踪、Hold Grade 和浮动，保持挡位选择器稳定，使铲刀和松土器的全部行程远离地面和物体，尤其要留足铲刃下方的空间。首次动作是降低铲刀。随时准备按 <strong>Esc</strong> 停止。动力行程和停止效果仍待实机验证。</p>
+<p>请用单人测试存档。关闭跟踪、Hold Grade 和浮动，保持挡位不变。确保铲刀和松土器全程避开地面和障碍物。铲刀会先下降，请在刃口下留足空间，随时准备按 <strong>Esc</strong> 停止。动力行程和停止效果仍待实机验证。</p>
 <h2 id="道路区段" class="chapter-heading">道路区段</h2>
 <h3 id="为什么无法选择道路区段">为什么无法选择道路区段？</h3>
 <p>打开 <strong>工程量 &gt; 土方工程量报告</strong>。要计算两点之间的工程量，先在同一条未闭合且已连接的道路上选中一点，再按住 <strong>Ctrl</strong> 点击另一点，选择 <strong>道路区段</strong>。</p>

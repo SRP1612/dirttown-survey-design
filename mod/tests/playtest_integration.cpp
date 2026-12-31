@@ -282,6 +282,7 @@ static int TestGuestBakeNative(MLApi& api) {
     const auto old = api;
     api.KeyPressed = [](const char*,const char*) { return 0; };
     api.version = 5;
+    api.KeyPressed = [](const char*,const char*) { return 0; };
     api.Setting = [](const char*, const char* key, char* out, int n) {
         return setting && !strcmp(key, "experimental guest bake") ? snprintf(out,n,"%s",setting) : 0;
     };
@@ -5622,6 +5623,64 @@ key="I / K"
             g_pass.source=std::make_shared<trial::Run>(ProjectRun(*selected));
             REQUIRE(SelectedTrackingTarget().error.find("Passes")!=std::string::npos);
             g_pass.source.reset();
+            {
+                // Plan passes for the pad alone, from the real panel, with Road curves still off.
+                auto* previousContext=ImGui::GetCurrentContext();
+                auto* passContext=ImGui::CreateContext();
+                ImGui::SetCurrentContext(passContext);
+                auto& passIo=ImGui::GetIO();
+                passIo.DisplaySize={1280,800};
+                passIo.IniFilename=nullptr;
+                passIo.BackendFlags|=ImGuiBackendFlags_RendererHasTextures;
+                auto panel=[&](const char* action) {
+                    commands::pending=action;
+                    ImGui::NewFrame();
+                    ImGui::Begin("Pass fixture");
+                    DrawPassControls();
+                    ImGui::End();
+                    ImGui::EndFrame();
+                    const bool taken=commands::pending.empty();
+                    commands::pending={};
+                    return taken;
+                };
+                auto measure=[](double ground) {
+                    while (!g_pass.scan.done && !g_pass.scan.failed)
+                        g_pass.scan.Advance(*g_pass.source,[&](float,float,float* y) { *y=float(ground); return true; });
+                    return g_pass.Ready() && g_pass.plan.Start(.5,g_pass.scan.maxCut);
+                };
+                const auto revision=g_geomRev;
+                g_stake=kNoStake;
+                REQUIRE(!panel("pass scan") && !g_pass.source);
+                g_stake=0;                                     // a road still needs its curves
+                REQUIRE(!panel("pass scan") && !g_pass.source);
+                g_stake=first;
+                REQUIRE(panel("pass scan") && g_pass.source && g_pass.source->directPad && g_pass.element==91);
+                REQUIRE(!g_pass.Ready() && !SelectedTrackingTarget().error.empty());
+                REQUIRE(measure(5));
+                REQUIRE(std::abs(g_pass.scan.maxCut-2)<1e-6 && g_pass.plan.Last()==3 && std::abs(g_pass.plan.Offset()-1.5)<1e-6);
+                REQUIRE(g_pass.Matches(index) && g_pass.Includes(index) && !g_pass.Matches(0) && !g_pass.Includes(0));
+                REQUIRE(SelectedTrackingTarget().error.empty() && !TargetFor(0).error.empty());
+                REQUIRE(panel("pass next") && std::abs(g_pass.plan.Offset()-1)<1e-6);
+                // Another edit moves the pad in the list. Its plan stays until the pad itself changes.
+                g_design.f.insert(g_design.f.begin()+index,stake::Feature{});
+                ++g_geomRev;
+                REQUIRE(!g_pass.Current());
+                KeepPassPlan();
+                REQUIRE(g_pass.Ready() && g_pass.Matches(index+1) && g_pass.plan.index==1);
+                g_design.f[index+1].pts[1].y-=.5;
+                ++g_geomRev;
+                KeepPassPlan();
+                REQUIRE(!g_pass.Current() && !SelectedTrackingTarget().error.empty());
+                REQUIRE(panel("pass scan"));                   // rescan the lowered pad
+                REQUIRE(measure(5));
+                REQUIRE(std::abs(g_pass.scan.maxCut-2.5)<1e-6 && g_pass.plan.Last()==4);
+                REQUIRE(panel("pass clear") && !g_pass.source && SelectedTrackingTarget().error.empty());
+                g_design.f[index+1].pts[1].y+=.5;
+                g_design.f.erase(g_design.f.begin()+index);
+                g_geomRev=revision;
+                ImGui::DestroyContext(passContext);
+                ImGui::SetCurrentContext(previousContext);
+            }
             auto session=std::make_shared<contour::Session>(run,contour::Driver::Dozer,100);
             g_trackingElement=TrackingElement();
             g_follow=true;
@@ -5657,15 +5716,15 @@ key="I / K"
         auto& scan = g_pass.scan;
         while (!scan.done && !scan.failed)
             scan.Advance(*g_pass.source,[](float,float,float* y){ *y = 50; return true; });
-        REQUIRE(g_pass.Ready() && g_pass.Matches(*selected));
+        REQUIRE(g_pass.Ready() && g_pass.Matches(selected->feature));
         auto crossing = *selected;
         ++crossing.feature;
-        REQUIRE(!g_pass.Matches(crossing));
+        REQUIRE(!g_pass.Matches(crossing.feature));
         REQUIRE(g_pass.plan.Start(.5,scan.maxCut));
         g_pass.plan.Step(1);
         REQUIRE(independent::Encode(p)==bytes && g_editor.undo.empty());
         ++g_geomRev;
-        REQUIRE(!g_pass.Ready() && !g_pass.Matches(*selected));
+        REQUIRE(!g_pass.Ready() && !g_pass.Matches(selected->feature));
         mapview::MapEvent preview{mapview::MapEvent::PreviewGameBake};
         preview.elementId = p.features[0].elementId;
         auto section=preview;
@@ -6238,7 +6297,9 @@ key="I / K"
     {
         ResetDesign();
         static const char* mode = "debug";
+        static bool external = false;
         api.Setting = [](const char*, const char* key, char* out, int n) {
+            if (!strcmp(key,"external diagnostics")) return snprintf(out,n,"%s",external ? "on" : "off");
             if (!strcmp(key,"output folder")) return snprintf(out,n,"%s",fixtureRoot.c_str());
             if (!strcmp(key,"playtest mode")) return snprintf(out,n,"%s",mode);
             if (!strcmp(key,"debug sample hz")) return snprintf(out,n,"99");
@@ -6336,9 +6397,60 @@ key="I / K"
         ResetDesign();
         fixtureHeld = 0;
         REQUIRE(recorder::debug.history.empty() && !dump.window && !dump.sent && !tap());
+        // A helper gets only the current host's offer. A background request
+        // still marks the journal but cannot leave delayed input behind.
+        auto& box=g_diagnostics;
+        REQUIRE(box.dir.empty());
+        external=true;
+        PlaytestSettings();
+        const auto base=GetTickCount64();
+        ExternalDiagnostics(base);
+        REQUIRE(!box.dir.empty() && box.offers.empty()); // solo, player zero
+        online=true;
+        sessionPlayer=1;
+        ExternalDiagnostics(base+500);
+        REQUIRE(box.offers.empty());
+        sessionPlayer=0;
+        g_atSave="test-host";
+        ExternalDiagnostics(base+1000);
+        REQUIRE(!box.offers.empty());
+        auto send=[&] { std::ofstream(box.dir/L"bookmark.request")<<box.offers.back().id<<"\n"; };
+        send();
+        fixtureFocus=nullptr;
+        g_f8Key={};
+        ExternalDiagnostics(base+1500);
+        REQUIRE(!tap() && !dump.window && !dump.sent && box.pendingResult.find("input_blocked")!=std::string::npos);
+        fixtureFocus=game;
+        ExternalDiagnostics(base+12000);
+        REQUIRE(!box.offers.empty() && !tap());
+        const auto incident=box.offers.back().id;
+        std::filesystem::copy_file(box.dir/L"status.json",box.dir/L"fixture-status.json");
+        send();
+        ExternalDiagnostics(base+12500);
+        REQUIRE(box.active.queued && box.active.id==incident && dump.sent && !dump.window);
+        REQUIRE(tap() && msg.message==WM_KEYDOWN && msg.wParam==VK_F8);
+        REQUIRE(tap() && msg.message==WM_KEYUP && msg.wParam==VK_F8 && !tap());
+        const auto capturedAt=dump.sent+100;
+        const auto local=fixtureRoot+"\\external\\123";
+        const auto log=local+"\\log\\run."+std::to_string(GetCurrentProcessId())+".log";
+        const auto zip=local+"/dumps/mark_123-20261221-170115_t988";
+        g_dump.Line(log,"mark tick 988 -> "+zip,GetCurrentProcessId(),capturedAt);
+        g_dump.Line(log,"debug dump done in 0.1 s -> "+zip+".zip",GetCurrentProcessId(),capturedAt);
+        REQUIRE(CapturePressed(false,capturedAt) && !dump.sent);
+        FinishDump();
+        REQUIRE(box.active.receipt);
+        for (int i=0;i<500 && !box.active.receipt->load();i++) Sleep(10);
+        REQUIRE(box.active.receipt->load()==1);
+        ExternalDiagnostics(base+13000);
+        REQUIRE(box.active.id.empty() && box.pendingResult.empty());
+        mode="off";
+        PlaytestSettings();
+        ExternalDiagnostics(base+24000);
+        REQUIRE(box.offers.empty() && !tap()); // status only, even while hosting
+        external=false;
+        online=false;
         fixtureFocus = nullptr;
         REQUIRE(DestroyWindow(game));
-        mode = "off";
         PlaytestSettings();
         REQUIRE(!recorder::debug.Enabled() && !session::record && !evidence::Enabled() && evidence::Flush());
         size_t files = 0, snapshots = 0;
@@ -6350,6 +6462,7 @@ key="I / K"
             std::string journal(std::istreambuf_iterator<char>{in}, {});
             REQUIRE(journal.find("debug_start") != std::string::npos && journal.find("debug_bookmark") != std::string::npos);
             REQUIRE(journal.find("\"history\":[{") != std::string::npos && journal.find("\"action\":\"Delete\"") != std::string::npos);
+            REQUIRE(journal.find(incident)!=std::string::npos);
             const std::string capture = "\"event\":\"capture\"";
             const auto at = journal.find(capture);
             REQUIRE(at != std::string::npos && journal.find(capture,at+1) == std::string::npos);

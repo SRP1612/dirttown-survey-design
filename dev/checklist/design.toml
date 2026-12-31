@@ -584,11 +584,11 @@ tests = ["mod/tests/playtest_integration.cpp"]
 [[case]]
 id = "bake.guest"
 title = "Try one guest bake with an unmodded host"
-example = "On an authorized disposable copy, agree on an empty colour. Only the guest runs S&D. Use a build with guest requests enabled and Road curves on. Check that no guest bake switch appears in Settings. Select a short open three-stick Game stakes road in View. In Bake choose Bake roadway to game pad. Cancel once, then preview again and confirm with host consent."
-expect = "For a short road or section check the guest preview. Try Auto subdivide and verify each permitted empty destination with the host. A build with guest requests disabled must block the bake even with an old On setting. Cancel sends nothing. Stop on refusal, conflict, timeout or partial placement. After an untouched minute compare the previewed pad mode, count and marks on both PCs with F8. If they agree, raise and restore one stake in the game, compare F8 again, check Hold Grade and repeat F8 after rejoin. A local observation alone cannot verify the other PC."
+example = "On an authorized disposable copy, agree on an empty colour. Only the guest runs S&D. Use a build with guest requests enabled and Road curves on. Check that no guest bake switch appears in Settings. Select a short open three-stick Game stakes road in View. In Bake choose Bake roadway to game pad. Cancel once, then preview again and confirm with host consent. Repeat as guest and host from private S&D points using Elements on R01, a pad and selected points. Lock Red, check the next permitted destination and retry after a reconnect."
+expect = "For a short road or section check the guest preview. Try Auto subdivide and verify each permitted empty destination with the host. A build with guest requests disabled must block the bake even with an old On setting. Cancel sends nothing. A stale preview cannot plant after rejoin. The private layout stays local. Only confirmed stakes appear in empty permitted colours. Stop on refusal, conflict, timeout or partial placement. After an untouched minute compare the previewed pad mode, count and marks on both PCs with F8. If they agree, raise and restore one stake in the game, compare F8 again, check Hold Grade and repeat F8 after rejoin. A local observation alone cannot verify the other PC."
 ui = "Capture the guest build without a Settings switch, disabled Pads action in a build with guest requests off, preview with colour, count and consent, progress and final result. Compare the same colour on the host before any height change. Keep F8 data private and omit player details."
 guide = "Guest experience"
-events = ["BakeBank"]
+events = ["BakeBank","PreviewGameBake","PreviewSelectedBake","ConfirmGameBake"]
 settings = ["road curves"]
 tests = ["mod/tests/mapview_test.cpp", "mod/tests/playtest_integration.cpp", "dev/test_compare_stakes.py"]
 

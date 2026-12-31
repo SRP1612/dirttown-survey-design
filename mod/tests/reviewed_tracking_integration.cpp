@@ -1032,6 +1032,48 @@ static void UnderBlade() {
     g_stake = 0; CHECK(!start() && said("outside the selected road"));
     move(80);
 
+    scenario = "surveyed road side slope";
+    {
+        const auto oldGround=g_eg.Result();
+        const auto oldSettings=SlopeSettings();
+        const bool oldWorld=g_worldSideSlopes;
+        eg::Grid ground{0,0,1,101,111};
+        ground.y.resize(ground.nx*ground.nz,16);
+        CHECK(g_eg.Set(ground));
+        ++g_egRev;
+        g_cutSlope=g_fillSlope=2; g_slopeReach=15;
+        move(91);
+        g_stake=kNoStake;
+        CHECK(preview().pick.slope==1);
+        g_worldSideSlopes=false;
+        const auto session=start();
+        CHECK(session && session->run->slope.direction==1 && !session->sharesHold && !session->run->chain);
+        CHECK(g_stake==1);
+        trial::Errors errors{};
+        CHECK(session && trial::Sample(*session->run,edge,0,&errors) && std::abs(errors.centre-(edge.y-13))<1e-5);
+        move(80);
+        CHECK(session && !trial::Sample(*session->run,edge,0,&errors));
+        const auto top=start();
+        CHECK(top && !top->run->slope.grid);
+        stop();
+        move(91);
+        g_cutSlope=0;
+        CHECK(!start() && !hooks);
+        g_cutSlope=2;
+        g_stake=kNoStake;
+        auto above=here;
+        above.elementId=3; above.area=3;
+        for (auto& p:above.pts) p.z=91;
+        use({here,above});
+        CHECK(preview().pick.feature==1 && !preview().pick.slope);
+        use({here,away});
+        move(80);
+        g_worldSideSlopes=oldWorld;
+        g_cutSlope=oldSettings.cut; g_fillSlope=oldSettings.fill; g_slopeReach=oldSettings.reach;
+        CHECK(g_eg.Set(oldGround));
+        ++g_egRev;
+    }
+
     scenario = "under blade, overlap";
     use({here, element(3, {{50, 40, 10, 1, 7}, {50, 80, 10, 2, 8}, {50, 120, 10, 3, 9}})});
     g_stake = kNoStake;

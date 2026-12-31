@@ -2670,6 +2670,7 @@ inline SettingText SettingCaption(const settings_spec::SettingMeta& spec) {
     static constexpr SettingText captions[] = {
         {SettingBankUnits, SettingBankUnitsTip},
         {MapReadout, MapReadoutTip}, {MapVolume, MapVolumeTip}, {MapLanguage, MapLanguageTip},
+        {WorldSlopes, WorldSlopesTip},
         {MapMinimap, MapMinimapTip}, {MapCorner, MapCornerTip}, {MapStep, MapStepTip}, {MapUndoSteps, MapUndoStepsTip},
         {SettingHalfWidth, SettingHalfWidthTip}, {SettingRoadCurves, SettingRoadCurvesTip},
         {SettingRadius, SettingRadiusTip}, {SettingSpacing, SettingSpacingTip},
@@ -4221,6 +4222,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "cycle volume units", "none", "Cycle volume units", false, KeyMousePreset::Any, false, ""},
     {"", "cycle hud corner", "none", "Cycle hud corner", false, KeyMousePreset::Any, false, ""},
     {"", "cycle design vehicle", "none", "Cycle design vehicle", false, KeyMousePreset::Any, false, ""},
+    {"", "cycle world side slopes", "none", "Cycle world side slopes", false, KeyMousePreset::Any, false, ""},
     {"", "cycle minimap lines", "none", "Cycle minimap lines", false, KeyMousePreset::Any, false, ""},
     {"", "cycle road curves", "none", "Cycle road curves", false, KeyMousePreset::Any, false, ""},
     {"", "cycle blades follow curves", "none", "Allow or disable S&D tracking", false, KeyMousePreset::Any, false, ""},
@@ -4373,7 +4375,7 @@ inline const ShiftBinding* ShiftLink(const KeySpec& spec) {
 // dev/action_bindings.py reads this for the guide.
 inline constexpr std::string_view kOffered[] = {
     // Field
-    "world depth toggle", "volume detail", "grade transition up", "grade transition down",
+    "world depth toggle", "cycle world side slopes", "volume detail", "grade transition up", "grade transition down",
     "to ground", "to road surface", "to road centre", "road width increase", "road width decrease",
     "leg width increase", "leg width decrease", "key card next", "key card previous", "open controls",
     // Map view and pointer
@@ -6449,7 +6451,7 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
     else shortcutTip(l10n::UiHintStartOrStopSDTracking, {KeyHint(in, "follow curves")});
     if (in.independent && in.drawPassControls) {
         if (commands::Hit("selection dig passes", BarTool("Passes##btpasses", ImGui::IsPopupOpen("Dig passes"), full, &used))) ImGui::OpenPopup("Dig passes");
-        Tip("Plan stepped cuts on the selected S&D road.", true);
+        Tip("Plan stepped cuts on the selected S&D road or pad.", true);
         if (ImGui::BeginPopup("Dig passes")) {
             in.drawPassControls();
             ImGui::EndPopup();
@@ -6468,6 +6470,13 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
         });
         TipNow(line.text.c_str(),true,line.font);
     }
+    if (LocalBar("Side slopes##btslopes", l10n::WorldSlopes, in.settings.worldSideSlopes, full, &used)) {
+        MapEvent change{MapEvent::Setting};
+        change.name="world side slopes";
+        change.value=in.settings.worldSideSlopes ? "off" : "on";
+        st.events.push_back(change);
+    }
+    Tip(l10n::WorldSlopesTip, true);
     if (commands::Hit("selection hud", BarTool("HUD##bthud", in.hudOn, full, &used))) st.events.push_back(MapEvent{MapEvent::ToggleHud});
     shortcutTip(l10n::UiHintShowOrHideTheSurveySlip, {KeyHint(in, "show hud")});
     if (!in.independent && in.isMultiplayer) {
@@ -9422,7 +9431,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     PanelNote(advice.text.c_str(),ImGui::GetContentRegionAvail().x,kInk,advice.font,true);
                 }
                 if (!copy.road) PanelNote("Shading estimates game coverage. Check the grade grid after planting before using Hold Grade.",ImGui::GetContentRegionAvail().x);
-                if (copy.guestBake) PanelNote("Get host approval for all listed colours. Keep the map open until baking finishes.",ImGui::GetContentRegionAvail().x);
+                if (copy.guestBake || copy.projectPlayer > 0) PanelNote("Get host approval for all listed colours. Keep the map open until baking finishes.",ImGui::GetContentRegionAvail().x);
                 PanelNote("Confirm bake plants these stakes in the empty colour. Your design stays unchanged. Then select that colour for Hold Grade.",ImGui::GetContentRegionAvail().x);
                 if (!st.edit && !copy.guestBake) PanelNote("You are in View. Switch to Edit, then confirm the bake.",ImGui::GetContentRegionAvail().x);
                 else if (in.independent) PanelNote("Confirm to switch to Game stakes and plant.",ImGui::GetContentRegionAvail().x);

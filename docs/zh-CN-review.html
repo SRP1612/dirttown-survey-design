@@ -760,6 +760,8 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="FootGrid"><td><a href="#FootGrid">FootGrid</a></td><td>开启，网格 {0} {1}</td><td lang="en">on, grid {0} {1}</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-World">世界标签与弯道 · World labels and bends</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="WorldSlopes"><td><a href="#WorldSlopes">WorldSlopes</a></td><td>道路边坡</td><td lang="en">Side slopes</td></tr>
+<tr id="WorldSlopesTip"><td><a href="#WorldSlopesTip">WorldSlopesTip</a></td><td>在世界中显示道路边坡。隐藏边坡不影响机械引导、等高线和工程量。</td><td lang="en">Show road side slopes in World. Hiding them keeps machine guidance, contours and quantities active.</td></tr>
 <tr id="WorldLevel"><td><a href="#WorldLevel">WorldLevel</a></td><td>平坡</td><td lang="en">level</td></tr>
 <tr id="WorldFull"><td><a href="#WorldFull">WorldFull</a></td><td>全超高</td><td lang="en">full bank</td></tr>
 <tr id="WorldBank"><td><a href="#WorldBank">WorldBank</a></td><td>超高 {0}°  R {1}</td><td lang="en">bank {0}°  R {1}</td></tr>
@@ -999,7 +1001,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiTrackPass"><td><a href="#UiTrackPass">UiTrackPass</a></td><td>分层</td><td lang="en">PASS</td></tr>
 <tr id="UiTrackAboveGrade"><td><a href="#UiTrackAboveGrade">UiTrackAboveGrade</a></td><td>高于设计标高</td><td lang="en">ABOVE GRADE</td></tr>
 <tr id="UiTrackFinishedGrade"><td><a href="#UiTrackFinishedGrade">UiTrackFinishedGrade</a></td><td>最终设计标高</td><td lang="en">Finished grade</td></tr>
-<tr id="UiTrackSelectThePlannedRoadToTrack"><td><a href="#UiTrackSelectThePlannedRoadToTrack">UiTrackSelectThePlannedRoadToTrack</a></td><td>选择已规划的道路进行跟踪。</td><td lang="en">Select the planned road to track.</td></tr>
+<tr id="UiTrackSelectThePlannedRoadToTrack"><td><a href="#UiTrackSelectThePlannedRoadToTrack">UiTrackSelectThePlannedRoadToTrack</a></td><td>选择已规划的道路或场坪进行跟踪。</td><td lang="en">Select the planned road or pad to track.</td></tr>
 <tr id="UiTrackScanningForPasses"><td><a href="#UiTrackScanningForPasses">UiTrackScanningForPasses</a></td><td>正在扫描分层…</td><td lang="en">Scanning for passes...</td></tr>
 <tr id="UiTrackCheckPassesOnTheMap"><td><a href="#UiTrackCheckPassesOnTheMap">UiTrackCheckPassesOnTheMap</a></td><td>请查看地图上的分层。</td><td lang="en">Check Passes on the map.</td></tr>
 <tr id="UiTrackTarget"><td><a href="#UiTrackTarget">UiTrackTarget</a></td><td>目标</td><td lang="en">TARGET</td></tr>
@@ -1036,12 +1038,13 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiPassPrevious"><td><a href="#UiPassPrevious">UiPassPrevious</a></td><td>上一层</td><td lang="en">Previous</td></tr>
 <tr id="UiPassNextPass"><td><a href="#UiPassNextPass">UiPassNextPass</a></td><td>下一层</td><td lang="en">Next pass</td></tr>
 <tr id="UiPassSDDigPasses"><td><a href="#UiPassSDDigPasses">UiPassSDDigPasses</a></td><td>S&amp;D 分层开挖</td><td lang="en">S&amp;D DIG PASSES</td></tr>
-<tr id="UiPassSelectAnSDRoadWith"><td><a href="#UiPassSelectAnSDRoadWith">UiPassSelectAnSDRoadWith</a></td><td>请选择已开启道路曲线的 S&amp;D 道路。</td><td lang="en">Select an S&amp;D road with Road curves enabled.</td></tr>
 <tr id="UiPassTurnTrackingOffToChangePasses"><td><a href="#UiPassTurnTrackingOffToChangePasses">UiPassTurnTrackingOffToChangePasses</a></td><td>请先关闭跟踪再更改分层。</td><td lang="en">Turn tracking off to change passes.</td></tr>
 <tr id="UiPassDesignChangedRescanOrClearThe"><td><a href="#UiPassDesignChangedRescanOrClearThe">UiPassDesignChangedRescanOrClearThe</a></td><td>设计已更改。请重新扫描或清除计划。</td><td lang="en">Design changed. Rescan or clear the plan.</td></tr>
 <tr id="UiPassIncompleteScanCheckGroundCoverageAnd"><td><a href="#UiPassIncompleteScanCheckGroundCoverageAnd">UiPassIncompleteScanCheckGroundCoverageAnd</a></td><td>扫描不完整。请检查地面覆盖和连接。</td><td lang="en">Incomplete scan. Check ground coverage and joins.</td></tr>
-<tr id="UiPassSelectThePlannedRoadToArm"><td><a href="#UiPassSelectThePlannedRoadToArm">UiPassSelectThePlannedRoadToArm</a></td><td>请选择计划中的道路以启用跟踪。</td><td lang="en">Select the planned road to arm tracking.</td></tr>
+<tr id="UiPassSelectThePlannedRoadToArm"><td><a href="#UiPassSelectThePlannedRoadToArm">UiPassSelectThePlannedRoadToArm</a></td><td>请选择计划中的道路或场坪以启用跟踪。</td><td lang="en">Select the planned road or pad to arm tracking.</td></tr>
 <tr id="UiPassRescanSelectedRoad"><td><a href="#UiPassRescanSelectedRoad">UiPassRescanSelectedRoad</a></td><td>重新扫描所选道路</td><td lang="en">Rescan selected road</td></tr>
+<tr id="UiPassRescanSelectedPad"><td><a href="#UiPassRescanSelectedPad">UiPassRescanSelectedPad</a></td><td>重新扫描所选场坪</td><td lang="en">Rescan selected pad</td></tr>
+<tr id="UiPassThisPadOnlySelectAJoined"><td><a href="#UiPassThisPadOnlySelectAJoined">UiPassThisPadOnlySelectAJoined</a></td><td>仅限此场坪。选择已连接的道路可包含其引道。</td><td lang="en">This pad only. Select a joined road to include its approach.</td></tr>
 <tr id="UiPassPlanPasses"><td><a href="#UiPassPlanPasses">UiPassPlanPasses</a></td><td>规划分层</td><td lang="en">Plan passes</td></tr>
 <tr id="UiPassClearPlan"><td><a href="#UiPassClearPlan">UiPassClearPlan</a></td><td>清除计划</td><td lang="en">Clear plan</td></tr>
 <tr id="UiPassTargetAtFinishedGrade"><td><a href="#UiPassTargetAtFinishedGrade">UiPassTargetAtFinishedGrade</a></td><td>目标为最终设计标高</td><td lang="en">Target at finished grade</td></tr>
@@ -1091,7 +1094,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiNoticeBoomTestNoLongerMatchesThis"><td><a href="#UiNoticeBoomTestNoLongerMatchesThis">UiNoticeBoomTestNoLongerMatchesThis</a></td><td>动臂测试与当前设置不符。请检查车辆和所选设计面。</td><td lang="en">Boom test no longer matches this setup. Check the vehicle and selected surface.</td></tr>
 <tr id="UiNoticeCannotVerifyTheCuttingEdgeCentre"><td><a href="#UiNoticeCannotVerifyTheCuttingEdgeCentre">UiNoticeCannotVerifyTheCuttingEdgeCentre</a></td><td>无法确认切削刃中心。请将机具调平后重试。</td><td lang="en">Cannot verify the cutting edge centre. Level the tool and try again.</td></tr>
 <tr id="UiNoticeCapEndpointSelectAnOpenRoad"><td><a href="#UiNoticeCapEndpointSelectAnOpenRoad">UiNoticeCapEndpointSelectAnOpenRoad</a></td><td>封端时请选择非闭合道路的端点</td><td lang="en">Cap endpoint: select an open road endpoint</td></tr>
-<tr id="UiNoticeCheckPassesSelectThePlannedRoad"><td><a href="#UiNoticeCheckPassesSelectThePlannedRoad">UiNoticeCheckPassesSelectThePlannedRoad</a></td><td>请检查作业趟次。选择计划中的道路并等待扫描完成，或清除计划。</td><td lang="en">Check Passes. Select the planned road and wait for the scan, or clear the plan.</td></tr>
+<tr id="UiNoticeCheckPassesSelectThePlannedRoad"><td><a href="#UiNoticeCheckPassesSelectThePlannedRoad">UiNoticeCheckPassesSelectThePlannedRoad</a></td><td>请检查分层开挖。选择计划中的道路或场坪并等待扫描完成，或清除计划。</td><td lang="en">Check Passes. Select the planned road or pad and wait for the scan, or clear the plan.</td></tr>
 <tr id="UiNoticeChooseSDPointsOnThe"><td><a href="#UiNoticeChooseSDPointsOnThe">UiNoticeChooseSDPointsOnThe</a></td><td>在地图或信息卡上选择 S&amp;D 点，然后选择 S&amp;D 道路或场坪。</td><td lang="en">Choose S&amp;D points on the map or slip. Then select an S&amp;D road or pad.</td></tr>
 <tr id="UiNoticeClearAllNeedsLiveSticksAnd"><td><a href="#UiNoticeClearAllNeedsLiveSticksAnd">UiNoticeClearAllNeedsLiveSticksAnd</a></td><td>全部清除需要读取当前桩点，并使用游戏的桩点编辑功能</td><td lang="en">Clear all: needs live sticks and the game&#x27;s stick edit</td></tr>
 <tr id="UiNoticeClearAllNoSticks"><td><a href="#UiNoticeClearAllNoSticks">UiNoticeClearAllNoSticks</a></td><td>没有可清除的桩点</td><td lang="en">Clear all: no sticks</td></tr>
@@ -1417,6 +1420,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiCardPoints"><td><a href="#UiCardPoints">UiCardPoints</a></td><td>快捷键 - S&amp;D 点{0}</td><td lang="en">KEYS - S&amp;D POINTS{0}</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-Ui">工具与操作 · Tools and actions</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="UiCycleLanguage"><td><a href="#UiCycleLanguage">UiCycleLanguage</a></td><td>切换语言</td><td lang="en">Cycle language</td></tr>
 <tr id="UiRigScan"><td><a href="#UiRigScan">UiRigScan</a></td><td>重新扫描</td><td lang="en">Rescan</td></tr>
 <tr id="UiRigCurrent"><td><a href="#UiRigCurrent">UiRigCurrent</a></td><td>使用当前车辆</td><td lang="en">Use current</td></tr>
 <tr id="UiRigProblems"><td><a href="#UiRigProblems">UiRigProblems</a></td><td>不可用</td><td lang="en">Not available</td></tr>
@@ -1500,7 +1504,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiMapStopSDTracking"><td><a href="#UiMapStopSDTracking">UiMapStopSDTracking</a></td><td>停止 S&amp;D 跟踪。</td><td lang="en">Stop S&amp;D tracking.</td></tr>
 <tr id="UiMapPasses"><td><a href="#UiMapPasses">UiMapPasses</a></td><td>分层</td><td lang="en">Passes</td></tr>
 <tr id="UiMapDigPasses"><td><a href="#UiMapDigPasses">UiMapDigPasses</a></td><td>分层开挖</td><td lang="en">Dig passes</td></tr>
-<tr id="UiMapPlanSteppedCutsOnTheSelected"><td><a href="#UiMapPlanSteppedCutsOnTheSelected">UiMapPlanSteppedCutsOnTheSelected</a></td><td>为所选 S&amp;D 道路规划分层开挖。</td><td lang="en">Plan stepped cuts on the selected S&amp;D road.</td></tr>
+<tr id="UiMapPlanSteppedCutsOnTheSelected"><td><a href="#UiMapPlanSteppedCutsOnTheSelected">UiMapPlanSteppedCutsOnTheSelected</a></td><td>为所选 S&amp;D 道路或场坪规划分层开挖。</td><td lang="en">Plan stepped cuts on the selected S&amp;D road or pad.</td></tr>
 <tr id="UiMapWorld"><td><a href="#UiMapWorld">UiMapWorld</a></td><td>世界</td><td lang="en">World</td></tr>
 <tr id="UiMapDepth"><td><a href="#UiMapDepth">UiMapDepth</a></td><td>深度</td><td lang="en">Depth</td></tr>
 <tr id="UiMapSeeThru"><td><a href="#UiMapSeeThru">UiMapSeeThru</a></td><td>透视</td><td lang="en">See-thru</td></tr>
@@ -2641,7 +2645,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="MapVolume"><td><a href="#MapVolume">MapVolume</a></td><td>体积单位</td><td lang="en">Volume units</td></tr>
 <tr id="MapVolumeTip"><td><a href="#MapVolumeTip">MapVolumeTip</a></td><td>自动模式跟随读数单位（公制 m3，英制 yd3）。也可直接指定 m3 或 yd3。</td><td lang="en">Auto follows readout units (metric m3, standard yd3). Choose m3 or yd3 to override.</td></tr>
 <tr id="MapLanguage"><td><a href="#MapLanguage">MapLanguage</a></td><td>语言（试行）</td><td lang="en">Language (pilot)</td></tr>
-<tr id="MapLanguageTip"><td><a href="#MapLanguageTip">MapLanguageTip</a></td><td>en 为英语。zh-CN 为简体中文，fr 为法语，均为试行版，涵盖地图工具、图层、土方量和测量读数。缺少译文或字形时显示英语。</td><td lang="en">en = English. zh-CN = Simplified Chinese and fr = French previews for map tools, layers, earthwork and survey readings. Missing text or glyphs use English.</td></tr>
+<tr id="MapLanguageTip"><td><a href="#MapLanguageTip">MapLanguageTip</a></td><td>en 为英语。预览版包括简体中文（zh-CN）、法语（fr）和德语（de）。缺少译文或字形时显示英语。</td><td lang="en">en = English. Previews: zh-CN = Simplified Chinese, fr = French, de = Deutsch. Missing text or glyphs use English.</td></tr>
 <tr id="MapCorner"><td><a href="#MapCorner">MapCorner</a></td><td>HUD 位置</td><td lang="en">HUD corner</td></tr>
 <tr id="MapCornerTip"><td><a href="#MapCornerTip">MapCornerTip</a></td><td>测量信息栏显示在屏幕的哪个角落。</td><td lang="en">Corner of the screen for the survey slip.</td></tr>
 <tr id="MapStep"><td><a href="#MapStep">MapStep</a></td><td>编辑步长</td><td lang="en">Edit step</td></tr>

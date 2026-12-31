@@ -23,6 +23,27 @@ class ReleaseVersions(unittest.TestCase):
             self.assertEqual([v for v, *_ in gate.past_signoffs("0.9.4")], ["0.9.3", "0.9.3.1"])
 
 
+class BuildTable(unittest.TestCase):
+    def test_table_must_match_release_and_other_copy(self):
+        doc = ("### Match your game build\n\n| S&D version | Game ID | Mod Loader |\n|---|---|---|\n"
+               "| **2.0.0.0 (latest)** | `8bc760ee0dcf` | 4.1.7 |\n| 1.0.0.0 | `25c710534b58` | 4.0.6 |\n\n## Next\n")
+        cfg = {"game_build": "8bc760ee0dcf", "loader": "4.1.7"}
+
+        def fails(readme, guide, version="2.0.0.0", **change):
+            docs = {"mod/mod.toml": f'version = "{version}"', "README.md": readme, "docs/GUIDE.md": guide}
+            report = gate.Report()
+            with patch.object(gate, "read", side_effect=docs.__getitem__):
+                gate.check_build_table(report.section("table"), cfg | change)
+            return report.count("fail")
+
+        self.assertEqual(fails(doc, doc), 0)
+        self.assertEqual(fails(doc, doc, version="2.0.0.1"), 2)
+        self.assertEqual(fails(doc, doc, game_build="d92831bb5c11"), 2)
+        self.assertEqual(fails(doc, doc, loader="4.1.8"), 2)
+        self.assertEqual(fails(doc, doc.replace("4.0.6", "4.0.5")), 1)
+        self.assertEqual(fails(doc, "## Next\n"), 2)
+
+
 class PlayerReference(unittest.TestCase):
     def test_map_and_wrapped_keys_are_checked_in_both_key_tables(self):
         docs = {

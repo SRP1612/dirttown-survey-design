@@ -13,7 +13,7 @@ struct Recorder {
     uint64_t next = 0, overview = 0, through = 0, nextLoader = 0;
     bool offPlane = false;
     std::string state;
-    // Only a player bookmark can arm a dump. Never carry a request into
+    // Only explicit bookmarks can arm a dump. Never carry a request into
     // another save, site or recording session.
     struct BookmarkDump {
         HWND window = nullptr;          // waiting for the shortcut modifiers to lift
@@ -52,7 +52,7 @@ struct Recorder {
             overview = now + 1000;
         }
     }
-    bool Mark(uint64_t now, const char* event, const char* reason) {
+    bool Mark(uint64_t now, const char* event, const char* reason, std::string_view request = {}) {
         if (!Enabled()) return false;
         Trim(now);
         std::string samples = "[";
@@ -61,7 +61,10 @@ struct Recorder {
             samples += sample.json;
         }
         through = now + 5000;
-        return Write(event, Object{}.Add("reason", reason).Raw("history", samples + "]"));
+        Object data;
+        data.Add("reason", reason);
+        if (!request.empty()) data.Add("request_id",request);
+        return Write(event, data.Raw("history", samples + "]"));
     }
     void Deviation(uint64_t now, bool outside) {
         if (outside && !offPlane) Mark(now, "debug_alert", "off plane");

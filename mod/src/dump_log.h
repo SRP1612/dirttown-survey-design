@@ -35,6 +35,7 @@ inline std::wstring LocalRun(const std::wstring& run, const path& game) {
 struct Watch {
     string pending, completed;
     ULONGLONG marked = 0;
+    uint64_t sequence = 0, completedSequence = 0;
     void Line(string_view run, string_view line, DWORD pid, ULONGLONG now) {
         const bool begin = line.starts_with("mark tick ");
         if (!begin && !line.starts_with("debug dump done in ")) return;
@@ -59,8 +60,10 @@ struct Watch {
                 tail.substr(9,6).find_first_not_of("0123456789") != tail.npos) return;
             pending = string(target) + ".zip";
             marked = now;
+            ++sequence;
         } else if (pending == target && now - marked < 60000) {
             completed = pending;
+            completedSequence = sequence;
             pending.clear();
         }
     }
@@ -177,21 +180,26 @@ inline bool Attach(const path& file, string_view log,string_view machine={}) {
     return false;
 }
 
-struct Job { path file; string log,machine; HMODULE self=nullptr; };
+using Receipt = std::shared_ptr<std::atomic<int>>;
+struct Job { path file; string log,machine; Receipt receipt; HMODULE self=nullptr; };
 inline std::atomic<int> result{0};
 inline void CALLBACK Write(PTP_CALLBACK_INSTANCE instance, void* context) {
     std::unique_ptr<Job> job(static_cast<Job*>(context));
     FreeLibraryWhenCallbackReturns(instance,job->self);
-    try { result=Attach(job->file,job->log,job->machine) ? 1 : -1; }
-    catch (...) { result=-1; }
+    int outcome = -1;
+    try { if (Attach(job->file,job->log,job->machine)) outcome=1; }
+    catch (...) {}
+    if (job->receipt) *job->receipt=outcome;
+    result=outcome;
 }
-inline void Submit(path file, string log,string machine={}) {
-    auto job=std::make_unique<Job>(Job{std::move(file),std::move(log),std::move(machine)});
+inline void Submit(path file, string log,string machine={},Receipt receipt={}) {
+    auto job=std::make_unique<Job>(Job{std::move(file),std::move(log),std::move(machine),receipt});
     if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,reinterpret_cast<LPCWSTR>(&Write),&job->self)
         && TrySubmitThreadpoolCallback(Write,job.get(),nullptr)) {
         job.release();
     } else {
         if (job->self) FreeLibrary(job->self);
+        if (receipt) *receipt=-1;
         result=-1;
     }
 }

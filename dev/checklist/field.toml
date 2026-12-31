@@ -199,13 +199,24 @@ tests = ["mod/tests/contour_control_test.cpp","mod/tests/playtest_integration.cp
 [[case]]
 id = "machine.track_target"
 title = "Track what is under the blade"
-example = "On a disposable solo site with Game Hold off, draw two separate S&D roads, a road crossing one of them and a pad with one joined road. Clear the selection, park a dozer on the first road and read TARGET before pressing Ctrl+T. Repeat with the other road selected, on the crossing, on the pad and on open ground. While armed, drive over the crossing road. Drive both ways over two S&D roads drawn toward the same endpoint at matching grade, then try a height mismatch and a three-way choice. Set Track target to Selected only and repeat with the other road selected."
-expect = "TARGET names the road before arming and one press selects and tracks it. A selection under the blade stays. The crossing refuses, names both roads and works once one is selected. The pad picks its joined road. Open ground refuses with the nearest name and distance. Under blade continues across the shared end without another keypress. TARGET and selection follow the blade. Crossings, ambiguous ends, mismatched grades, planned passes and Selected only never transfer control. Selected only refuses away from the selected road. No refusal moves the blade or changes the selection."
-ui = "Show TARGET before arming and through the shared end with tracking still on, the overlap note and None under blade."
+example = "On a disposable solo site with Game Hold off, draw two separate S&D roads, a road crossing one of them and a pad with one joined road. Clear the selection, park a dozer on the first road and read TARGET before pressing Ctrl+T. Repeat with the other road selected, on the crossing, on the pad and on open ground. While armed, drive over the crossing road. Drive both ways over two S&D roads drawn toward the same endpoint at matching grade, then try a height mismatch and a three-way choice. Set Track target to Selected only and repeat with the other road selected. With no passes, put the full blade on an uphill cut face and then a downhill fill face. Arm separately. Hide Side slopes, move beyond contact, return and change the ratio."
+expect = "TARGET names the road before arming and one press selects and tracks it. A selection under the blade stays. The crossing refuses, names both roads and works once one is selected. The pad picks its joined road. Open ground refuses with the nearest name and distance. Under blade continues across the shared end without another keypress. TARGET and selection follow the blade. Crossings, ambiguous ends, mismatched grades, planned passes and Selected only never transfer control. Selected only refuses away from the selected road. No refusal moves the blade or changes the selection. The slip identifies cut or fill. Guidance follows the surveyed grade even when hidden. The top wins at crossings. No tip extends beyond slope contact. Losing coverage suspends blade control. Ratio changes disarm it."
+ui = "Show TARGET before arming and through the shared end with tracking still on, the overlap note and None under blade. Include a side view of the blade and the full slip with slope type and tracking mode."
 guide = "S&D Contour Tracking (`Ctrl+T`)"
 events = ["ToggleFollowCurves"]
-settings = ["follow curves", "track target"]
-tests = ["mod/tests/reviewed_tracking_integration.cpp","mod/tests/settings_spec_test.cpp"]
+settings = ["follow curves", "track target","world side slopes","cut slope","fill slope","slope reach m"]
+tests = ["mod/tests/reviewed_tracking_integration.cpp","mod/tests/settings_spec_test.cpp","mod/tests/road_slope_test.cpp"]
+
+[[case]]
+id = "machine.pad_passes"
+title = "Cut a pad down in passes"
+example = "On a disposable solo site turn Road curves off and select a point on an S&D pad set about 1.5 m below ground. Open Passes, choose Plan passes and cut the first two passes with a dozer. Repeat with an excavator and the bucket limiter. Then join a road to the pad, turn Road curves on and plan from the pad, then from the road. Try a pad with trimmed corners, no selection and a road with Road curves off. Edit the pad while a plan is active."
+expect = "The scan reports the deepest cut inside the pad and the cyan grid sits at the pass height over the pad only. Tracking and the limiter stop at that height. Next pass lowers it one step and the last pass meets finished grade. A pad plan leaves the approach out and a joined road plan includes both. The panel names what is missing when Plan passes is greyed out. An edit asks for a rescan."
+ui = "Show Passes with a pad selected before and after planning, the cyan grid over the pad and PASS on the slip."
+guide = "Deep cuts in steps"
+events = []
+settings = []
+tests = ["mod/tests/stakeless_test.cpp","mod/tests/playtest_integration.cpp"]
 
 [[case]]
 id = "machine.tracking"
@@ -371,6 +382,17 @@ guide = "Debug recorder"
 events = []
 settings = ["playtest mode","debug bookmark","debug sample hz","debug limit mb"]
 tests = ["mod/tests/debug_recorder_test.cpp","mod/tests/playtest_integration.cpp","dev/test_evidence.py"]
+
+[[case]]
+id = "evidence.external"
+title = "Request a bookmark from a local test host helper"
+example = "Use a private output folder. Check a fresh profile with external diagnostics off. Enable it on a multiplayer host, first without debug recording and then in debug mode. With the game focused, have a local helper copy the current request_id from status.json into bookmark.request. Play for five seconds, check the result and replay the same ID. Try an old ID after reloading and check a guest session. Restore both settings."
+expect = "Off produces no updates. Check the role, host save identifier, game and mod builds and heartbeat. Only a debug host accepts a fresh ID. Match the result to the journal bookmark and check the finished F8 ZIP separately. Duplicate and stale IDs produce no extra dump. A helper must treat status as unavailable after ten seconds without a heartbeat."
+ui = "Compare the host view with shot_ui.jpg and a redacted result. Keep the request ID, save name, account and paths private. Record a missing ZIP separately from a queued bookmark."
+guide = "Debug recorder"
+events = []
+settings = ["external diagnostics","playtest mode"]
+tests = ["mod/tests/external_diagnostics_test.cpp","mod/tests/playtest_integration.cpp"]
 
 [[case]]
 id = "evidence.dump"

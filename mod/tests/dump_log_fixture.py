@@ -15,8 +15,24 @@ with ZipFile(dump, "x", compression=ZIP_DEFLATED) as z:
     for name, data in members.items():
         z.writestr(name, data)
 shutil.copyfile(dump, root / "machine.zip")
+external = root / "external/123/dumps/mark_123-20261221-170115_t988.zip"
+external.parent.mkdir(parents=True)
+shutil.copyfile(dump, external)
 program = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).parent / "build/playtest_integration.exe"
 subprocess.run([program, root], check=True)
+result = json.loads((root / "diagnostics/bookmark.result.json").read_bytes())
+status = json.loads((root / "diagnostics/fixture-status.json").read_bytes())
+assert status["schema"] == result["schema"] == 1 and status["role"] == "host"
+assert status["save"] == "test-host" and status["debug_recording"]
+assert status["request_id"] == result["request_id"] and status["utc_ms"] <= result["utc_ms"]
+assert status["mod_version"] and "game_build" in status and "revision" in status
+assert result["journal_queued"] and result["dump"] == "complete"
+assert result["zip_suffix"] == "20261221-170115_t988.zip"
+assert not (root / "diagnostics/status.json").exists()
+with ZipFile(external) as z:
+    assert z.testzip() is None and all(z.read(n) == v for n, v in members.items())
+    assert f"External bookmark: {result['request_id']}".encode() in z.read("survey_design.log")
+print("PASS local host request, journal and confirmed F8 ZIP with matching ID")
 
 # Feed the production host log rows into the same selector used for F8 ZIPs.
 exporter = Path(__file__).resolve().parents[2] / "dev" / "export_crew_measurement.py"

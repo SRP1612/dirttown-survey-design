@@ -12,7 +12,7 @@
 
 | Section | Go straight to |
 |---|---|
-| [Installation](#installation) | [Choose an edition](#what-you-need) · [Install](#install-steps) · [Update](#updating-or-switching-editions) |
+| [Installation](#installation) | [Choose an edition](#what-you-need) · [Game builds](#match-your-game-build) · [Install](#install-steps) · [Update](#updating-or-switching-editions) |
 | [Quick start](#quick-start) | [First road](#your-first-road-on-the-map) · [Plant stakes](#how-do-i-turn-the-lines-into-wooden-stakes) · [First pad](#your-first-level-pad) |
 | [Keys](#keys) | [Common keys](#common-keys) · [Change keys](#change-keys) · [All shortcuts](#default-shortcuts) |
 | [Menus](#menus) | [Site map](#site-map) · [Radial menu](#on-foot-radial-menu) · [Survey slip](#survey-slip) |
@@ -38,6 +38,27 @@ Dirt Town **0.2.0** · staging5 build `d92831bb5c11` (Steam 27700264). Pick **on
 - **Standalone** — For S&D alone or with Steam Workshop mods.
 - **Complete** — Adds Dirt Town Mod Loader 4.1.7 for mods that need it. Also supports Workshop.
 - **[Plugin only](#regular-plugin)** — Keep your existing compatible loader. Skip the DLL steps below.
+
+### Match your game build
+
+Every version here is for Dirt Town 0.2.0, so match the **Steam build**. In Steam, right-click **Dirt Town > Properties > Updates** and read **Build ID**. Back up your save and S&D data before switching versions or branches.
+
+| S&D version | Steam branch | Steam build | Game ID | Mod Loader |
+|---|---|---|---|---|
+| **1.5.0.0 (latest)** | public | 27535554 | `8bc760ee0dcf` | 4.1.7 |
+| 1.4.0.0 – 1.4.0.1 | public | 27535554 | `8bc760ee0dcf` | 4.1.7 |
+| 1.1.0.0 – 1.3.0.0 | public | 27535554 | `8bc760ee0dcf` | 4.1.1 |
+| 1.0.0.0 – 1.0.0.1 | public | 27535554 | `8bc760ee0dcf` | 4.0.6 fork |
+| 0.6.0 – 0.9.3.3 | public | 27366926 | `25c710534b58` | 4.0.1 or later |
+| 0.5.0 and older | public | not recorded | `5c25db8fe242` | 3.0.0 |
+| 1.4.0.0 – 1.4.0.1 | staging5 | 27700264 | `d92831bb5c11` | 4.1.7 |
+| 1.4.0.0 – 1.4.0.1 | staging4 | 27634278 | `778e4f870e24` | 4.1.7 |
+| B033.6 (beta) | staging4 | 27634278 | `778e4f870e24` | 4.1.4 |
+| 0.9.3.3-staging3 | staging3 | 27489676 | `6b14b4017d86` | 4.0.6 |
+
+From 1.0.0.0, **Mod Loader** shows the version included in Complete. Standalone needs none. Plugin needs a compatible loader. The original Mod Loader 4.0.6 cannot load the 1.0.0.x plugin on Steam build 27535554.
+
+Staging versions are separate downloads. On staging5, stay on 1.4.0.1 because 1.5.0.0 is for public only. Staging4 no longer gets updates. Its last versions are Complete and Plugin 1.4.0.1 and Standalone 1.4.0.0.
 
 ### Install steps
 
@@ -438,9 +459,7 @@ Contour **Step** cycles auto, 0.5, 1, 2 and 5 m. A label such as `Step 0.5 > 2` 
 
 **Below the map**, use **Prev**, **Next** or **Nearest** to pick a stick. **To ground** changes its height. **World** and **HUD** show or hide the overlay and slip.
 
-**Passes** opens the stepped cut plan in S&D points. Use **Depth** or **See-thru** to change how the overlay appears behind scenery. **Detail** changes how much of the design you see.
-
-![In S&D points, Passes sits between Tracking and World. Depth is on here.](images/map_passes_depth.png)
+**Passes** opens the stepped cut plan in S&D points. Use **Depth** or **See-thru** to change how the overlay appears behind scenery. **Detail** changes how much of the design you see. **Side slopes** switches just the road slopes on or off.
 
 Check **COLOURS** for the number of sticks on each pad or road. **[M]** marks a road with manual pathing. Use **QUANTITIES** to compare colour counts with the site total.
 
@@ -685,6 +704,10 @@ Press **Ctrl+F2** or click **Detail** on the map to cycle through the views in o
 | **Alignment only** | Yellow road centreline | Yellow road centreline |
 | **Road only** | Centreline and cut/fill ribbon | Centreline and cut/fill ribbon |
 
+**Side slopes.** In **Road only**, **Everything** or **Focus** on the selected road, the lighter faces begin at the shoulders. Cut rises to the original ground and fill falls to it. Each stops at the first ground crossing, survey gap or reach limit. Use **See-thru** to see a cut below the ground. If the original survey is still running, wait for it to finish.
+
+Use **Side slopes** beside **Detail** or **Settings > Units & HUD > Side slopes** to hide or restore the faces. This leaves the road, map contours, quantities and [tracking](#sd-contour-tracking-ctrlt) unchanged. Change the ratios or reach under **Slopes & Pad trimming** to change the design itself.
+
 **Which view do I need?** Use **Road only** to see where to cut and fill, **Alignment only** to follow the centreline and **Focus** to work on one element. If a hill or machine hides the lines, switch to see-through with **See-thru** on the bottom toolbar. Colours show the work left. Red is cut, where the ground is above the design. Blue is fill, where it is below.
 
 Turn on **World** and cycle past **Lines only** to follow a bend in **Alignment only**. The yellow line follows the fitted curve. Press **Ctrl+F2** again for **Road only** to see where to cut or fill across the road. Both views hide the straight coloured lines between stakes, posts, rings, labels, pads and the cyan pass grid. The next press returns to **Focus**.
@@ -711,7 +734,11 @@ Open **Tracking & Bucket Limiter** for S&D tracking, Hard or Soft bucket braking
 
 See the [settings reference](#settings-reference) for defaults, ranges and the INI file.
 
-**Language.** Open **Settings > Units & HUD > Language (pilot)**. Choose `zh-CN` for the Simplified Chinese preview, `fr` for the French preview or `en` for English. Switching keeps your designs, units and bindings. Some labels and warnings still appear in English. For a partial translation and bilingual reference, look for **Simplified Chinese Guide** in the GitHub release assets or Nexus Optional Files. Extract it anywhere outside the game folder.
+**Language.** Open **Settings > Units & HUD > Language (pilot)**. Choose `fr` for the French preview, `de` for the German preview, `zh-CN` for the Simplified Chinese preview or `en` for English. Switching keeps your designs, units and bindings. Some labels and warnings still appear in English, including when the game font lacks a required character.
+
+**Deutsch.** Wähle unter **Settings > Units & HUD > Language (pilot)** die Option `de`. Zurück zu Englisch kommst du über **Einstellungen > Einheiten & HUD > Sprache (Test) > en**. Auf dem Messblatt bedeutet **ABTRAG**, dass du Boden abtragen musst. Bei **AUFTRAG** fehlt Material. **IM SOLL** bedeutet, dass die Höhe um weniger als 3 cm vom Soll abweicht.
+
+For a partial translation and bilingual reference, look for **Simplified Chinese Guide** in the GitHub release assets or Nexus Optional Files. Extract it anywhere outside the game folder.
 
 #### Choose metric or standard units
 
@@ -1887,6 +1914,10 @@ After a switch, the chase camera reaches a nearby machine in about 0.3 seconds a
 - **Overlapping surfaces are your choice.** The slip names them. Select one and press **Ctrl+T** again.
 - **Nothing under the blade** leaves tracking off and names the nearest road or pad with its distance. An excavator can still start on your selection before the bucket reaches it.
 
+**Grade a road side slope.** With Game Hold Grade off and no dig pass planned, place the whole cutting edge on one cut or fill face. Check **TARGET** on the full survey slip, then press **Ctrl+T**. The slip identifies **Cut slope** or **Fill slope**. The usual machine mode applies. A blade tip hanging over the shoulder while the midpoint is on the road still follows the road top.
+
+Stop with **Ctrl+T** and rearm to switch between a slope and the road, or between cut and fill. The slope target stops at the road ends and where the original survey runs out, meets the slope or reaches the distance limit. Beyond coverage, move the whole edge back onto the same face. Changing slope ratios, reach or the survey requires rearming. A road or pad directly under the blade takes priority over another road's slope in **Under blade** mode.
+
 **Driving between S&D roads.** With **Under blade**, arm on the first road and drive across the shared endpoint. If exactly one visible road continues at matching height and cross slope, the blade follows it and **TARGET** changes to that road. Either drawing direction works. The roads stay separate in the project. Crossing another road or reaching a choice of branches does not switch targets. If the blade loses coverage, control waits for a stable return. An active pass plan keeps its own road. Elements hidden on the map are never picked. To track only what you select, set **Settings > Tracking & Bucket Limiter > Track target** to **Selected only**.
 
 **What is supported.**
@@ -1925,7 +1956,7 @@ After a switch, the chase camera reaches a nearby machine in about 0.3 seconds a
 
 Scraper height follows the point along the lip closest to cutting below the local design, even if the other end sits lower in the world. The slip judges a scraper by that low side. On a sloping road the far side can sit higher because the bowl cannot tilt. Watch for a note when the difference above grade exceeds 15 cm. Watch both ends. A nose-down 627F can put a side cutter below the lip. The 657 reference can sit slightly above the shoe when pitched. These limits still need driving checks.
 
-**Grade a pad.** Select a point on a pad with at least three points that form a triangle. Check for its **P** code on the slip. Keep the whole blade inside the pad, clear of notches and trimmed areas. You can work with **Road curves** off. If a road pass is active, choose **Passes > Clear plan** first.
+**Grade a pad.** Select a point on a pad with at least three points that form a triangle. Check for its **P** code on the slip. Keep the whole blade inside the pad, clear of notches and trimmed areas. You can work with **Road curves** off. To cut it down in stages, see [deep cuts in steps](#deep-cuts-in-steps). If passes are planned for another road or pad, choose **Passes > Clear plan** first.
 
 **Grade the approach too.** Select the [joined road](#join-a-road-to-a-pad) in Properties with **Select R01 (joined)** or pick one of its points. Tracking follows that approach and the pad. Selecting the pad alone keeps tracking inside its boundary, even when several roads join it. Crossing another road or pad creates no connection.
 
@@ -1945,7 +1976,7 @@ To select a nearby point and toggle tracking from the cab, [bind two joystick or
 | **OFF PLANE** | The centre or a tip has stayed outside tolerance (15 cm by default). **BLADE HIGH** (+) or **BLADE LOW** (−) identifies the largest error and where it occurs. |
 | **LIFT LIMIT** or **TILT LIMIT** | S&D can verify the joint is at the end of travel in the direction needed. Disengage tracking and try a shallower pass for lift, or reposition the tracks for tilt. Supported dozers say **Blade is all the way down** instead. Machines without joint readings show the blade error alone. |
 
-**Dozer blade coverage.** Keep the blade midpoint on the selected surface. Each tip can extend past the shoulder by 30% of blade width, with a minimum allowance of 1.25 m. If the blade is wider than the road, add half the difference. That blade allowance stops at 2.25 m per tip. Each tip also gets a shoulder allowance of one third of the local road width. S&D uses the larger allowance. On a 24 ft (7.32 m) road, the shoulder allowance gives each tip 8 ft (2.44 m) past the edge. S&D continues the local cross slope under an overhanging tip. The allowance ends at road ends and pad boundaries.
+**Dozer blade coverage.** On a side slope, keep the entire blade on that face. On the road top, keep the midpoint on the road. Each tip can extend past the shoulder by 30% of blade width, with a minimum allowance of 1.25 m. If the blade is wider than the road, add half the difference. That blade allowance stops at 2.25 m per tip. Each tip also gets a shoulder allowance of one third of the local road width. S&D uses the larger allowance. On a 24 ft (7.32 m) road, the shoulder allowance gives each tip 8 ft (2.44 m) past the edge. S&D continues the local cross slope under an overhanging tip. The allowance ends at road ends and pad boundaries.
 
 **When the blade is all the way down.** On staging5, watch the stock dozer blade yourself. Its full-down message is available on the public build only. A dozer blade reaches only a limited depth below the tracks, with S&D or with game Hold Grade. If the slip says **Blade is all the way down**, leave tracking on and drive ahead. The tracks follow the blade into the cut and it works down to grade over the next few metres. If it says **Blade still high at full down**, S&D has been asking the blade to lower fully without getting closer to grade. Tracking stays on. Disarm with **Ctrl+T** and try a shallower pass before returning to finished grade.
 
@@ -1977,16 +2008,18 @@ On a side hill, keep **Tilt lock** (**H**) automatic. Bench the slope down in pa
 
 #### Deep cuts in steps
 
-Keep the road at its finished elevation. **Passes** gives S&D tracking a temporary target above the design. The same vertical offset applies across the selected road, its banks and its fitted network or joined pad. The bucket limiter also uses this target. Crossing roads stay separate.
+Keep the road or pad at its finished elevation. **Passes** gives S&D tracking a temporary target above the design. The same vertical offset applies across the selected pad, or across the selected road, its banks and its fitted network or joined pad. The bucket limiter also uses this target. Crossing roads stay separate.
 
-1. With tracking off, select a point on the S&D road. Open **Passes** beside **Tracking** on the bottom map toolbar. Check the road code.
+1. With tracking off, select a point on the S&D road or pad. Roads need **Road curves** on. Pads don't. Open **Passes** beside **Tracking** on the bottom map toolbar. Check the road or pad code.
 2. Enter **Pass depth** in the displayed units (default 0.50 m) and choose **Plan passes**. S&D samples current ground across the target. Check **Sampled max cut**, the pass count and the target height above grade. To start at a different height, enter a positive offset above the design and choose **Set starting offset**.
-3. Enable **World** and **Current pass in World (cyan)**. Use **Finished design in World** to show or hide the final surface. Close the map and check the pass number and road code on the slip. The cyan grid shows the active target. It meets the finished design on the last pass. If **Alignment only** or **Road only** hides the grid, cycle back to **Focus** with **Ctrl+F2**. Map cut/fill and quantities always use finished grade.
+3. Enable **World** and **Current pass in World (cyan)**. Use **Finished design in World** to show or hide the final surface. Close the map and check the pass number and the road or pad code on the slip. The cyan grid shows the active target. It meets the finished design on the last pass. If **Alignment only** or **Road only** hides the grid, cycle back to **Focus** with **Ctrl+F2**. Map cut/fill and quantities always use finished grade.
 4. Complete the pass, turn tracking off and choose **Next pass** on the slip or in **Passes**. Reposition, check the offset and re-engage. **Previous** goes back one step. **Finished grade** goes straight to zero offset.
 
 For a sampled 2.50 m cut with 0.50 m steps, the five targets are 2.00, 1.50, 1.00, 0.50 and 0 m above grade. The last step can be shorter. Pass depth sets the spacing between targets. High spots between samples, missed material and machine movement can still produce a deeper cut.
 
-Keep the planned road selected to arm tracking, even on a joined pad. To work on another road, select it and choose **Rescan selected road** to start over from current ground. After an edit, rescan or choose **Clear plan** to return to normal tracking. Switching design sources or leaving the site clears the plan. The saved design and game stakes stay unchanged.
+**Pads.** A pad's plan covers that pad only, even when roads join it. To cut the pad and its approach together, select the [joined road](#join-a-road-to-a-pad) and plan from there. Keep the whole blade inside the pad while tracking.
+
+Keep the planned road or pad selected to arm tracking. If you planned from a joined road, keep that road selected on the pad too. To work on another one, select it and choose **Rescan selected road** or **Rescan selected pad** to start over from current ground. After an edit, rescan or choose **Clear plan** to return to normal tracking. Switching design sources or leaving the site clears the plan. The saved design and game stakes stay unchanged.
 
 #### Excavator buckets
 
@@ -2158,6 +2191,10 @@ For example, the host (P0) and guest P1 both share a project. A new guest P2 run
 
 **Edit limits.** Work one point at a time on an existing unlocked element. Whole roads, shaped pads, changing road settings and deleting the last point remain with the owner. Stop tracking and finish any active drawing on the owner’s PC first. If two people change the same version, the first saved change wins. Select the latest point and retry. A join, departure, reconnect or switching the owner to Game stakes ends edit access. Check the group before enabling it again. Edit access grants no Game stakes permissions.
 
+**Bake a private design for the crew (experimental).** Ask the host to back up the site and agree on empty, unlocked colours. In **S&D points**, open **Elements**, right-click your road or pad and choose **Bake roadway to game pad** or **Bake design pad to game pad**. For individual points, use **Bake > Copy selected points to game stakes**. Review every colour and count. Cancel leaves the stakes alone.
+
+Choose **Edit** and **Confirm bake** to switch to Game stakes. With project sharing off, only the resulting stakes are shared. Guests send requests through Dirt Town. Keep the map open until they finish. **Esc** stops remaining requests. A partial bake can leave stakes behind. If interrupted, check both PCs and reload before retrying. Compare the pad colour, heights and grade grid with the host before using Hold Grade.
+
 **If someone reconnects during a bake**, check the live stakes together before trying again. A new connection invalidates the old guest preview even if the player number stays the same. A bake that has already started can leave some stakes behind. Check the colour is still empty and permitted before making a new preview.
 
 **Where your points go.** Host points stay with the host’s save. Guest projects stay on the guest’s PC. Rejoining the same identified Steam lobby reopens your guest project even if your player number changes. A new lobby starts a separate project, including when the same host reopens a saved world. If S&D cannot identify the lobby, it keeps that join separate. Earlier guest files stay on disk and do not load automatically into a new lobby.
@@ -2279,6 +2316,7 @@ At game startup, Survey and Design creates `share\`, `import\`, `civil3d\`, `sit
 | `site_data\` | Original-ground snapshots, S&D projects and source choices, plus each save's bend radii, banks, loops, ramps, colour locks and multiplayer group owners ([per-save files](#per-save-files)) |
 | `map_window.txt` | Where the map window sits, its size, full screen and the folded legend |
 | `evidence\` | Test records (`playtest mode`) and the hitch log; only when that setting is on |
+| `diagnostics\` | Private status and bookmark files for an optional [test host helper](#debug-recorder) |
 | `<game folder>\mod_configs\survey_design.ini` | Settings and key bindings (written on the first run) |
 
 On first launch, S&D moves data from the old mod folder (0.6.0–0.8.0) or copies it from `Documents\Dirt Town Surveys` (through 0.5.0). Keep the output folder with your backups even if you remove the mod.
@@ -2458,10 +2496,11 @@ usually apply without a restart. Restart after changing the vehicle ZIP folder. 
 | `select target` | `Mouse4` | Key binding | Select or hold for the radial in 5-button mode |
 | `clear target` | `Mouse5` | Key binding | Deselect in 5-button mode |
 | `hud corner` | `top left` | `top left`, `top right`, `bottom left`, `bottom right` | Where the survey slip sits |
+| `world side slopes` | `on` | `on` / `off` | Show road side slopes in the world overlay. Guidance stays available when hidden. |
 | `minimap lines` | `on` | `on` / `off` | Show roads and pads on the [slip minimap](#survey-slip) |
 | `world depth` | `on` | `on` / `off` | Depth-tested 3D world overlay hidden behind terrain and machines (`Ctrl+Shift+F3` toggles depth-tested vs. see-through while playing) |
 | `readout units` | `metric` | `metric`, `standard` | Global units for the map, survey slip, world overlay and in-game entry |
-| `language` | `en` | `en`, `zh-CN`, `fr` | Simplified Chinese and French previews for map tools, layers, measurements, earthwork and survey readings |
+| `language` | `en` | `en`, `zh-CN`, `fr`, `de` | English, Simplified Chinese preview, French preview or German preview |
 | `volume units` | `auto` | `auto`, `m3`, `yd3` | Follow readout units or choose fixed units for cut and fill |
 | `edit step` | `0.1` | 0.02–5 m | Height step for Num8 / Num2 (rounded to 0.02 m) |
 | `stakeout from` | `sticks` | `sticks`, `design` | `sticks` reads the game's live sticks (needed for game stick editing, import and bake); `design` stakes out from `design file`, view only |
@@ -2500,6 +2539,7 @@ usually apply without a restart. Restart after changing the vehicle ZIP folder. 
 | `grade max percent` | `25` | 0.5–100 % | Legs up to this show amber (at your own risk); steeper show red. It is never set below `grade ok percent` |
 | `undo steps` | `50` | 1–500 | **Settings > Units & HUD > Max undo steps**. History clears on loading another save or site. |
 | `playtest mode` | `off` | off, benchmark, record, guided, debug | Benchmark logs timings. Record adds events and F8 snapshots. Guided also shows the test panel. [Debug](#debug-recorder) adds automatic recording and bookmarks. |
+| `external diagnostics` | `off` | on, off | Write local [session status](#debug-recorder). A multiplayer host in debug mode can also accept bookmark requests. |
 | `debug sample hz` | `5` | 1 to 10 | Samples per second around bookmarks and alerts. |
 | `debug limit mb` | `64` | 1 to 512 | Budget in MiB for extra debug data per session. Regular events, timings and F8 captures are separate. |
 | `async save io` | `off` | off / on | Background file writes and log polling. Let saves finish before quitting. Forcing the game closed can leave the previous file on disk. |
@@ -2511,7 +2551,7 @@ usually apply without a restart. Restart after changing the vehicle ZIP folder. 
 
 The vehicle overrides apply to whichever `design vehicle` preset is picked. A value of `0` keeps the preset's own size.
 
-**INI only.** Edit `stakeout from`, `design file`, custom vehicle dimensions and steering, `survey spacing`, origins, `vehicle zip folder`, `output folder`, `playtest mode`, `debug sample hz`, `debug limit mb` and `async save io` in `survey_design.ini`.
+**INI only.** Edit `stakeout from`, `design file`, custom vehicle dimensions and steering, `survey spacing`, origins, `vehicle zip folder`, `output folder`, `playtest mode`, `external diagnostics`, `debug sample hz`, `debug limit mb` and `async save io` in `survey_design.ini`.
 
 **Hitch log.** All active playtest modes log the first 600 frames over 100 ms in `<output folder>\evidence\`. Each record breaks down game and mod time by layer and hook. Later hitches are counted only.
 
@@ -2584,6 +2624,14 @@ When something looks wrong, **tap Alt+End and release both keys**. The bookmark 
 Finish typing or changing a key before you use the shortcut. Switching windows or holding Alt for two seconds cancels the pending F8 request. If S&D cannot confirm the dump, check **Esc > Open Dumps Folder**. Press **F8** yourself if the ZIP is missing. Automatic alerts for failed saves, tracking stops and sustained off-plane readings only mark the journal.
 
 Turn recording off when done. Keep dumps and journals private. Journals in `<output folder>\evidence\` can include save names, coordinates and inputs.
+
+**Optional helper for multiplayer test hosts.** Set `external diagnostics = on` in the same INI to let a trusted program on the host PC read `<output folder>\diagnostics\status.json`. While a site is loaded, S&D reports the session role and game and mod builds. Treat a missing status or a heartbeat at least 10 seconds old as unavailable. The host's save identifier can reveal the save name. Use a nickname in chat and keep this folder private.
+
+To accept bookmarks, also set `playtest mode = debug` and host a multiplayer session. Keep the game focused, finish typing and release modifier keys. Ask the affected guest to take their own F8 when the problem occurs.
+
+When `request_id` in the status file has a value, the helper can write that single-use ID as one line in `bookmark.request`. Check the matching ID in `bookmark.result.json`. A queued journal bookmark and a completed F8 dump are separate results. Check the ZIP before trying again, especially on Proton.
+
+This feature uses local files only. The helper handles chat and keeps the tester's note separately. See `docs/EXTERNAL_DIAGNOSTICS.md` in the source repository for the file format. Turn both settings off after testing. **Alt+End** works in debug mode without the helper.
 
 ### F8 debug dumps and bug reporting
 
@@ -3045,6 +3093,12 @@ Assign these under **Map > Settings > Controls & bindings**. Use panel commands 
 |---|---|---|
 | none | `pass previous` | Pass previous |
 | none | `pass next` | Pass next |
+
+#### Settings
+
+| Default | Setting | Action |
+|---|---|---|
+| none | `cycle world side slopes` | Cycle world side slopes |
 
 #### Radial
 

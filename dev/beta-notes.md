@@ -1,11 +1,7 @@
-**Steam staging5 27700264 only** · Use the same beta on every PC. Back up first and try a disposable site.
+**Steam staging5 27700264 only** · Back up first. Use a disposable save and the same beta on every PC.
 
-**Ctrl+T now moves more machines.** Stock wheel loaders and modded loaders, excavators, graders and scrapers follow your S&D road or pad through their own Hold Grade. No baking or calibration.
+**Roads and pads.** Show side slopes beside Detail. Place the whole edge on one surveyed face and press Ctrl+T. Plan passes on a pad without a road. Try German or French in Settings > Units & HUD.
 
-1. Turn game Hold Grade off, select a road or pad and press **Ctrl+T**.
-2. Lower the bucket or blade within 15 cm of grade and hold still. **GAME HOLD** turns **ON**.
-3. Drive, or work the stick. Raise the boom or blade to take over. **Ctrl+T** ends it.
+**Hold Grade.** Start with game Hold Grade off. On a supported loader or excavator, press Ctrl+T and lower the bucket near grade. Hold still to engage. Raise to take over.
 
-Works solo, as host and as guest. An updated pack keeps tracking. Not driven live yet, so start slowly.
-
-**Multiplayer fixes.** Clearer waiting message for unlinked drafts. **Group owners** opens in front. If you see **Unlinked draft**, export before trying an unused save name.
+**Multiplayer.** Projects start private. Sharing sends your whole project and later edits to connected S&D players, including late arrivals. Point editing needs a second opt-in and ends on a join or departure. The owner can undo. Export an Unlinked draft before trying a new save name. Host diagnostics are optional. Keep dumps private.

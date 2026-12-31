@@ -28,7 +28,7 @@ struct Plan {
 };
 
 // Sample the authored width at each station and the interiors of all linked
-// pad triangles. Retain only outline and cross-section lines for the overlay.
+// pad triangles. A pad planned on its own has no road to sample. Retain only outline and cross-section lines for the overlay.
 struct Scan {
     using Point = bank::Edge;
     struct Line { Point a,b; int area; };
@@ -48,7 +48,8 @@ struct Scan {
             ++samples;
             return true;
         };
-        const size_t roads = run.fork ? run.fork->roads.size() : 1;
+        const size_t roads = run.directPad ? 0 : run.fork ? run.fork->roads.size() : 1;
+        const stake::Feature* top = run.directPad ? &run.directPad->top : run.pad ? &run.pad->pad : nullptr;
         while (!failed && !done && rows-- > 0) {
             if (part < roads) {
                 const auto* link = run.fork ? run.fork->roads[part] : nullptr;
@@ -80,9 +81,9 @@ struct Scan {
                 }
                 lastLeft = left; lastRight = right;
                 if (++row > n) { ++part; row = 0; }
-            } else if (run.pad && part-roads < run.pad->pad.tri.size()) {
-                const auto& pad = run.pad->pad;
-                const auto& tri = pad.tri[part-roads]; // validated by BuildPad
+            } else if (top && part-roads < top->tri.size()) {
+                const auto& pad = *top;
+                const auto& tri = pad.tri[part-roads]; // validated by BuildPad or ShapePad
                 auto at = [&](int i) { const auto& p = pad.pts[tri[i]]; return Point{p.x,p.z,p.y}; };
                 const auto a = at(0), b = at(1), c = at(2);
                 auto distance = [](Point p,Point q) { return std::hypot(p.x-q.x,p.z-q.z); };

@@ -322,7 +322,8 @@ MapReadoutTip = { source = "Metric (m, cm, m2, km/h) or standard (ft, in, ft2, m
 MapVolume = { source = "Volume units", text = "体积单位" }
 MapVolumeTip = { source = "Auto follows readout units (metric m3, standard yd3). Choose m3 or yd3 to override.", text = "自动模式跟随读数单位（公制 m3，英制 yd3）。也可直接指定 m3 或 yd3。" }
 MapLanguage = { source = "Language (pilot)", text = "语言（试行）" }
-MapLanguageTip = { source = "en = English. zh-CN = Simplified Chinese and fr = French previews for map tools, layers, earthwork and survey readings. Missing text or glyphs use English.", text = "en 为英语。zh-CN 为简体中文，fr 为法语，均为试行版，涵盖地图工具、图层、土方量和测量读数。缺少译文或字形时显示英语。" }
+UiCycleLanguage = { source = "Cycle language", text = "切换语言" }
+MapLanguageTip = { source = "en = English. Previews: zh-CN = Simplified Chinese, fr = French, de = Deutsch. Missing text or glyphs use English.", text = "en 为英语。预览版包括简体中文（zh-CN）、法语（fr）和德语（de）。缺少译文或字形时显示英语。" }
 MapCorner = { source = "HUD corner", text = "HUD 位置" }
 MapCornerTip = { source = "Corner of the screen for the survey slip.", text = "测量信息栏显示在屏幕的哪个角落。" }
 MapStep = { source = "Edit step", text = "编辑步长" }
@@ -510,6 +511,8 @@ QtyDesign = { source = "DESIGN", text = "设计面" }
 # Multiplayer access and survey slip views
 MapGuestView = { source = "Select and inspect the host's game stakes.", text = "选择并查看主机的游戏标桩。" }
 MapGuestEdit = { source = "Editing needs a player number and a local view. Wait for your number, or turn off Auto sync and close the snapshot.", text = "编辑需要玩家编号和本地视图。请等待分配编号，或关闭“自动同步”和快照。" }
+WorldSlopes = { source = "Side slopes", text = "道路边坡" }
+WorldSlopesTip = { source = "Show road side slopes in World. Hiding them keeps machine guidance, contours and quantities active.", text = "在世界中显示道路边坡。隐藏边坡不影响机械引导、等高线和工程量。" }
 MapMinimap = { source = "Minimap lines", text = "小地图线条" }
 MapMinimapTip = { source = "Show road lines and pad outlines on the survey slip. Hidden map elements stay hidden.", text = "在测量信息栏的小地图上显示道路和场坪轮廓。地图上已隐藏的要素仍然隐藏。" }
 SlipLite = { source = "LITE", text = "精简" }
@@ -961,7 +964,7 @@ UiMapTracking = { source = "Tracking", text = "跟踪" }
 UiMapStopSDTracking = { source = "Stop S&D tracking.", text = "停止 S&D 跟踪。" }
 UiMapPasses = { source = "Passes", text = "分层" }
 UiMapDigPasses = { source = "Dig passes", text = "分层开挖" }
-UiMapPlanSteppedCutsOnTheSelected = { source = "Plan stepped cuts on the selected S&D road.", text = "为所选 S&D 道路规划分层开挖。" }
+UiMapPlanSteppedCutsOnTheSelected = { source = "Plan stepped cuts on the selected S&D road or pad.", text = "为所选 S&D 道路或场坪规划分层开挖。" }
 UiMapWorld = { source = "World", text = "世界" }
 UiMapDepth = { source = "Depth", text = "深度" }
 UiMapSeeThru = { source = "See-thru", text = "透视" }
@@ -1330,7 +1333,7 @@ UiTrackLiftError = { source = "LIFT ERROR", text = "升降误差" }
 UiTrackPass = { source = "PASS", text = "分层" }
 UiTrackAboveGrade = { source = "ABOVE GRADE", text = "高于设计标高" }
 UiTrackFinishedGrade = { source = "Finished grade", text = "最终设计标高" }
-UiTrackSelectThePlannedRoadToTrack = { source = "Select the planned road to track.", text = "选择已规划的道路进行跟踪。" }
+UiTrackSelectThePlannedRoadToTrack = { source = "Select the planned road or pad to track.", text = "选择已规划的道路或场坪进行跟踪。" }
 UiTrackScanningForPasses = { source = "Scanning for passes...", text = "正在扫描分层…" }
 UiTrackCheckPassesOnTheMap = { source = "Check Passes on the map.", text = "请查看地图上的分层。" }
 UiTrackTarget = { source = "TARGET", text = "目标" }
@@ -1417,12 +1420,13 @@ UiKeysStick = { source = "Stick", text = "摇杆" }
 UiPassPrevious = { source = "Previous", text = "上一层" }
 UiPassNextPass = { source = "Next pass", text = "下一层" }
 UiPassSDDigPasses = { source = "S&D DIG PASSES", text = "S&D 分层开挖" }
-UiPassSelectAnSDRoadWith = { source = "Select an S&D road with Road curves enabled.", text = "请选择已开启道路曲线的 S&D 道路。" }
 UiPassTurnTrackingOffToChangePasses = { source = "Turn tracking off to change passes.", text = "请先关闭跟踪再更改分层。" }
 UiPassDesignChangedRescanOrClearThe = { source = "Design changed. Rescan or clear the plan.", text = "设计已更改。请重新扫描或清除计划。" }
 UiPassIncompleteScanCheckGroundCoverageAnd = { source = "Incomplete scan. Check ground coverage and joins.", text = "扫描不完整。请检查地面覆盖和连接。" }
-UiPassSelectThePlannedRoadToArm = { source = "Select the planned road to arm tracking.", text = "请选择计划中的道路以启用跟踪。" }
+UiPassSelectThePlannedRoadToArm = { source = "Select the planned road or pad to arm tracking.", text = "请选择计划中的道路或场坪以启用跟踪。" }
 UiPassRescanSelectedRoad = { source = "Rescan selected road", text = "重新扫描所选道路" }
+UiPassRescanSelectedPad = { source = "Rescan selected pad", text = "重新扫描所选场坪" }
+UiPassThisPadOnlySelectAJoined = { source = "This pad only. Select a joined road to include its approach.", text = "仅限此场坪。选择已连接的道路可包含其引道。" }
 UiPassPlanPasses = { source = "Plan passes", text = "规划分层" }
 UiPassClearPlan = { source = "Clear plan", text = "清除计划" }
 UiPassTargetAtFinishedGrade = { source = "Target at finished grade", text = "目标为最终设计标高" }
@@ -2094,7 +2098,7 @@ UiNoticeBankSelectARoadStickWith = { source = "Bank: select a road stick with a 
 UiNoticeBoomTestNoLongerMatchesThis = { source = "Boom test no longer matches this setup. Check the vehicle and selected surface.", text = "动臂测试与当前设置不符。请检查车辆和所选设计面。" }
 UiNoticeCannotVerifyTheCuttingEdgeCentre = { source = "Cannot verify the cutting edge centre. Level the tool and try again.", text = "无法确认切削刃中心。请将机具调平后重试。" }
 UiNoticeCapEndpointSelectAnOpenRoad = { source = "Cap endpoint: select an open road endpoint", text = "封端时请选择非闭合道路的端点" }
-UiNoticeCheckPassesSelectThePlannedRoad = { source = "Check Passes. Select the planned road and wait for the scan, or clear the plan.", text = "请检查作业趟次。选择计划中的道路并等待扫描完成，或清除计划。" }
+UiNoticeCheckPassesSelectThePlannedRoad = { source = "Check Passes. Select the planned road or pad and wait for the scan, or clear the plan.", text = "请检查分层开挖。选择计划中的道路或场坪并等待扫描完成，或清除计划。" }
 UiNoticeChooseSDPointsOnThe = { source = "Choose S&D points on the map or slip. Then select an S&D road or pad.", text = "在地图或信息卡上选择 S&D 点，然后选择 S&D 道路或场坪。" }
 UiNoticeClearAllNeedsLiveSticksAnd = { source = "Clear all: needs live sticks and the game's stick edit", text = "全部清除需要读取当前桩点，并使用游戏的桩点编辑功能" }
 UiNoticeClearAllNoSticks = { source = "Clear all: no sticks", text = "没有可清除的桩点" }

@@ -6,6 +6,7 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 
 ## Shared S&D points beta · staging5 27700264 only (unreleased)
 
+- **Dig passes for pads.** Select a point on an S&D pad and choose **Passes > Plan passes** to cut it down in steps. No road or Road curves needed. The plan covers that pad only. To include an approach, select its joined road. If the button is greyed out, the panel now says why.
 - **Optional driver labels.** On both PCs open the map, press Ctrl+Shift+F9 and tick Share driver labels this session. Zoom in to see player numbers beside matching machines. No test run or bake is needed. These labels never control a machine.
 - **Before joining**, back up and use a disposable site without personal designs. S&D projects start private. In S&D points, press Ctrl+Shift+F9 on the map to share roads, pads and edits with connected beta players for this session. Driver labels and Game stakes Auto sync are separate.
 - **Slow connections.** Shared Points eases off large transfers to a player who falls behind. Other players keep receiving updates. A new Steam connection requires a fresh exchange even if the player number stays the same. Adapted with permission from [smallloopworks](https://github.com/RaresKeY/dirt-town-mods/tree/af492dea406ed40c526b6dff4f880315b0585434/mods/multiplayer-optimizations).

@@ -427,6 +427,9 @@ for the exploratory pass. Approve the Discord draft before tagging and send only
    to replace the previous highlights with the main changes and matching playtest pictures.
    Review the page, gallery, header and main image. Check each image and video URL against the site files.
    Check every game build and loader claim. Mark untested behavior experimental.
+   Update **Match your game build** in README and the guide for each release, loader change,
+   new Steam build or staging download. Move **(latest)** to the new version and keep the
+   older rows. The gate checks both tables. Refresh the shareable version image too.
 
 Generated materials live in `dist/release-<version>/` and can be regenerated. Keep source edits in
 the repo. Archive evidence outside this folder. The gate preserves checked items, waiver reasons

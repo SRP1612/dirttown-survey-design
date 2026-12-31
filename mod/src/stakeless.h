@@ -2,6 +2,7 @@
 // None of these functions creates a Stick, edits an area or rebuilds a game cache.
 #pragma once
 #include "bank.h"
+#include "road_slope.h"
 #include "junction.h"
 #include "pad_transition.h"
 #include "dt_game.h"
@@ -615,6 +616,14 @@ struct Run {
     double workingOffset = 0; // immutable vertical translation for this armed pass
     std::shared_ptr<const PadSurface> directPad;
     std::shared_ptr<const RoadChain> chain;
+    // The machine tick never reads terrain or mutable editor state.
+    struct Slope {
+        road_slope::Settings settings;
+        std::shared_ptr<const eg::Grid> grid;
+        int side=0, direction=0; // left/right, cut/fill
+        unsigned revision=0;
+        uint64_t shared=0;
+    } slope;
     size_t Feature() const { return directPad ? directPad->feature : road.feature; }
     int Area() const { return directPad ? directPad->top.area : road.area; }
     bool Ready() const { return SiteReady(site,project); }
@@ -646,6 +655,10 @@ inline Location CentreLocation(const Run& run, const Edge& edge) {
     }
     const bank::Surface* road=&run.road;
     bank::Where w;
+    if (run.slope.grid) {
+        if (bank::Locate(*road,edge.x,edge.z,&w)) { here.road=road; here.station=w.s; }
+        return here;
+    }
     if (run.pad) {
         double y;
         if (stake::PadTop(run.pad->pad,edge.x,edge.z,&y)) return here;
@@ -662,9 +675,65 @@ inline Location CentreLocation(const Run& run, const Edge& edge) {
     if (bank::Locate(*road,edge.x,edge.z,&w)) { here.road=road; here.station=w.s; }
     return here;
 }
+// No extension around the road ends, across a fitted top or onto the other side.
+inline bool SlopePoint(const Run& run, const eg::Grid& grid, road_slope::Settings settings,
+                       double x, double z, int& side, int& direction, double& y, double& station) {
+    const auto& road=run.road;
+    bank::Where w;
+    if (!bank::Locate(road,x,z,&w) || !junction::Road::ContainsAt(road,2*road.halfWidth,w,x,z,settings.reach) ||
+        std::abs((x-w.fx)*w.tx+(z-w.fz)*w.tz)>1e-5) return false;
+    const int sign=w.off>0 ? 1 : -1;
+    const double half=bank::HalfAt(road,w.s,2*road.halfWidth,w.off);
+    const double d=std::abs(w.off)-half;
+    if (d<0 || (!side && d<=1e-7) || (side && side!=sign)) return false;
+    const double dx=-sign*w.tz, dz=sign*w.tx;
+    bank::Edge edge{w.fx+dx*half,w.fz+dz*half,w.base+bank::Rise(road,w.s,sign*half)};
+    double top;
+    if (run.pad && (run.pad->Height(x,z,&top) || !run.pad->Height(edge.x,edge.z,&edge.y))) return false;
+    if (run.fork && (run.fork->Height(x,z,&top) || !run.fork->Height(edge.x,edge.z,&edge.y))) return false;
+    const auto section=road_slope::Trace(grid,settings,edge,dx,dz,[&](const bank::Edge& p) {
+        return (run.pad && run.pad->Height(p.x,p.z,&top)) || (run.fork && run.fork->Height(p.x,p.z,&top));
+    });
+    if (!(section.length>0) || d>section.length+1e-7 || direction*section.rate<0) return false;
+    station=w.s;
+    side=sign;
+    direction=section.rate>0 ? 1 : -1;
+    y=section.At(d).y;
+    return std::isfinite(y);
+}
+// The whole edge must fit one local face. Do not use the road-top tip allowance.
+inline bool SlopeBlade(const Run& run, const eg::Grid& grid, road_slope::Settings settings,
+                       const Edge& e, int& side, int& direction, Errors& errors) {
+    if (!Valid(e) || !settings.Enabled() || run.directPad || run.chain) return false;
+    double centre=0;
+    auto sample=[&](double arm,float& error) {
+        double y,st;
+        if (!SlopePoint(run,grid,settings,e.x+arm*e.dx,e.z+arm*e.dz,side,direction,y,st)) return false;
+        if (!arm) centre=st;
+        else if (bank::StationGap(run.road,centre,st)>junction::Road::LocalReach(std::abs(arm))) return false;
+        error=float(e.y+arm*e.dy-y);
+        return std::isfinite(error);
+    };
+    Errors result{};
+    if (!sample(0,result.centre)) return false;
+    const double half=e.width*.5;
+    for (double arm=.5;arm<half;arm+=.5) {
+        float check;
+        if (!sample(arm,check) || !sample(-arm,check)) return false;
+    }
+    if (!sample(half,result.plus) || !sample(-half,result.minus)) return false;
+    errors=result;
+    return true;
+}
 inline bool Target(const Run& run, double x, double z, double* y) {
     if (!y) return false;
     double station;
+    if (const auto& s=run.slope; s.grid) {
+        int side=s.side, direction=s.direction;
+        if (!SlopePoint(run,*s.grid,s.settings,x,z,side,direction,*y,station)) return false;
+        *y+=run.workingOffset;
+        return std::isfinite(*y);
+    }
     const bool ok = run.chain ? run.chain->At(x,z,0,0,station,*y)!=nullptr :
         run.directPad ? run.directPad->Height(x,z,y) :
         run.pad ? run.pad->Height(x,z,y) :
@@ -675,6 +744,17 @@ inline bool Target(const Run& run, double x, double z, double* y) {
 inline bool Gradient(const Run& run, double x, double z, double* y, double* dx, double* dz) {
     if (!y) return false;
     double station;
+    if (run.slope.grid) {
+        if (!Target(run,x,z,y)) return false;
+        auto gradient=[&](double sx,double sz,double* out) {
+            if (!out) return true;
+            double a,b;
+            if (!Target(run,x+sx,z+sz,&a) || !Target(run,x-sx,z-sz,&b)) return false;
+            *out=(a-b)/.02;
+            return true;
+        };
+        return gradient(.01,0,dx) && gradient(0,.01,dz);
+    }
     const auto* part=run.chain ? run.chain->At(x,z,0,0,station,*y) : nullptr;
     const bool ok = run.chain ? part && bank::HeightGrad(part->road,x,z,y,dx,dz) :
         run.directPad ? run.directPad->Height(x,z,y,dx,dz) :
@@ -720,7 +800,7 @@ inline void Crowns(const Run& run, const Edge& e, Visit visit) {
             if (Target(run,e.x+arm*e.dx,e.z+arm*e.dz,&y)) visit(arm,y);
         });
     };
-    if (run.directPad) return;
+    if (run.directPad || run.slope.grid) return;
     if (run.chain) for (const auto& part : run.chain->parts) on(part.road);
     else if (run.pad) on(run.pad->road.surface);
     else if (run.fork) for (const auto* road : run.fork->roads) on(road->surface);
@@ -760,7 +840,7 @@ inline double LipClearance(const Run& run, const Edge& e, const Errors& err) {
     auto over=[&](double arm) {
         const double x=e.x+arm*e.dx, z=e.z+arm*e.dz;
         double y;
-        const bool plain=!run.fork && !run.pad && !run.directPad;
+        const bool plain=!run.fork && !run.pad && !run.directPad && !run.slope.grid;
         double station;
         const bool ok=run.chain ? run.chain->At(x,z,run.tipAllowance,half,station,y)!=nullptr :
             plain ? Target(run.road,x,z,&y,run.tipAllowance,half) : Target(run,x,z,&y);
@@ -793,6 +873,13 @@ inline bool RoughUnder(const Run& run, const Edge& e) {
 inline bool Sample(const Run& run, const Edge& e, float offset, Errors* out) {
     if (!out) return false;
     offset += float(run.workingOffset);
+    if (const auto& s=run.slope; s.grid) {
+        Errors result;
+        int side=s.side, direction=s.direction;
+        if (!std::isfinite(offset) || !SlopeBlade(run,*s.grid,s.settings,e,side,direction,result)) return false;
+        *out={result.plus-offset,result.minus-offset,result.centre-offset};
+        return true;
+    }
     if (!run.chain && !run.fork && !run.pad && !run.directPad) return Sample(run.road,e,offset,out,run.tipAllowance);
     if (!Valid(e) || !std::isfinite(offset)) return false;
     junction::Fork::Blade blade;

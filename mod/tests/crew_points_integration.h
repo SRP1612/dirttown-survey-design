@@ -461,7 +461,7 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
         REQUIRE(!g_pass.Current());
         KeepPassPlan();
         REQUIRE(g_pass.Ready() && g_pass.plan.Offset() == 1 && g_pass.source->road.feature != tied.road.feature);
-        REQUIRE(g_pass.Matches(*SelectedTrackingTarget().road) && g_design.f[g_pass.source->road.feature].elementId == joined);
+        REQUIRE(g_pass.Matches(SelectedTrackingTarget().feature) && g_design.f[g_pass.source->road.feature].elementId == joined);
         REQUIRE(SelectedTrackingTarget().error.empty() && SameStakeSurface(tied));
         // The far side of the join moves: the plan and the tracked surface are both out of date.
         for (auto& p : six.features[1].pts) if (!fork || p.id == 5) p.y -= .5;

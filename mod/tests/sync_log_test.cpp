@@ -43,6 +43,10 @@ int main(int argc,char** argv) {
     text+="\nnet: Steam connection 5 sends at up to 1024 KB/s\n";
     s.Advance(text,1); s.Advance(text,1);
     CHECK(s.host==23 && s.player==4 && s.Eligible().size()==2 && s.handles[0]==4200000000u);
+    CHECK(s.guestJoin==1);
+    text+="net: back with the host as player 4 after 1.2 s\n";
+    s.Advance(text,1); s.Advance(text,1);
+    CHECK(s.guestJoin==2 && s.host==23 && s.player==4);
     // The link drops and the game returns in another slot on a new connection.
     text+="net: Steam connection 5 lost to a problem detected here, end reason 4001: x\n"
           "net: Steam connection 9 sends at up to 1024 KB/s\n"

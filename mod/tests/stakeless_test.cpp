@@ -318,6 +318,24 @@ int main() {
     assert(std::abs(scan(*joined,12)-6)<1e-5);
     mixed->road.halfWidth = pad->road.width/2;
     assert(std::abs(scan(*mixed,12.5)-2.5)<1e-5);
+    // A pad planned alone: every triangle is measured and only its own outline is drawn.
+    trial::Run alone{site,machine,{}};
+    alone.project = true;
+    stake::Feature slab; slab.area = 9; slab.pad = true;
+    slab.pts = {{0,0,3},{20,0,3},{20,10,4},{0,10,4}};
+    stake::ShapePad(slab);
+    alone.directPad = std::make_shared<trial::PadSurface>(5,slab);
+    assert(slab.tri.size()==2 && std::abs(scan(alone,6)-3)<1e-5 && scan(alone,2)==0);
+    dig::Scan high;
+    // One high spot inside the pad sets the first pass. Ground outside it is never read.
+    while (!high.done && !high.failed) high.Advance(alone,[](float x,float z,float* y) {
+        assert(x>=-1e-3f && x<=20.001f && z>=-1e-3f && z<=10.001f);
+        *y = std::hypot(x-10,z-5)<1.5f ? 7.5f : 3.f; return true; });
+    assert(high.done && high.maxCut>3.8 && high.maxCut<4.2);
+    for (const auto& line : high.lines) assert(line.area==9);
+    dig::Scan hole;
+    hole.Advance(alone,[](float,float,float*){return false;});
+    assert(hole.failed && !hole.done);
     dig::Scan missing;
     missing.Advance(*mixed,[](float,float,float*){return false;});
     assert(missing.failed && !missing.done);
@@ -333,6 +351,7 @@ int main() {
     };
     verify(*joined,{0,10,2,0,1,0,0,0,4});
     verify(*mixed,{95,10,200,0,0,0,1,0,4});
+    verify(alone,{10,8,5,0,1,0,0,0,4});
     verify(*run,{100,10,200,0,0,0,1,0,4});
     puts("PASS stepped cuts, incomplete ground, joined target offsets and unchanged slope");
 }
