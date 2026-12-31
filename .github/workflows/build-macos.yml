@@ -1,0 +1,62 @@
+name: Build experimental S&D Survey for Apple Silicon
+on:
+  push:
+    branches: [prototype/mac-survey]
+    paths:
+      - '.github/workflows/build-macos.yml'
+      - 'mod/macos/**'
+      - 'mod/src/**.h'
+      - 'LICENSE'
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+jobs:
+  survey:
+    if: github.repository == 'SRP1612/dirttown-survey-design'
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13'
+      - name: Build, verify signing and load in a simulated host
+        run: python3 -I mod/macos/build.py
+      - name: Verify the packaged files and display the ZIP checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          packages=(dist/macos/*.zip)
+          test "${#packages[@]}" -eq 1
+          package="${packages[0]}"
+          unzip -q "$package" -d "$RUNNER_TEMP/survey-check"
+          (
+            cd "$RUNNER_TEMP/survey-check"
+            shasum -a 256 -c SHA256SUMS
+            codesign --verify --strict mods/survey_mac/survey_mac.dylib
+          )
+          {
+            echo '### Experimental M001 + M002 · Apple Silicon only'
+            echo 'Simulated host passed. In-game testing is still pending. Use a disposable solo site.'
+            echo
+            echo "Source commit: \`$GITHUB_SHA\`"
+            echo
+            echo 'Compare the ZIP with `shasum -a 256 <downloaded-file>` before extracting.'
+            echo '~~~'
+            shasum -a 256 "$package"
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Attest the exact ZIP with GitHub build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: dist/macos/*.zip
+      - name: Upload the experimental ZIP for seven days
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          path: dist/macos/*.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 7

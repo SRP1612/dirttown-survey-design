@@ -1,0 +1,54 @@
+name = "S&D Survey for Mac"
+version = "0.2.0"
+author = "Stickypow"
+description = "Read-only survey, distance, grade and target elevation. Apple Silicon solo prototype."
+loader = "4.1"
+game = ["8bc760ee0dcf"]
+enabled = true
+needs = ["survey_mac.dll"]
+events = ["tick"]
+
+[[setting]]
+name = "show hud"
+default = "Ctrl+Shift+S or Ctrl+Home"
+help = "Show or hide the survey card."
+
+[[setting]]
+name = "reference"
+default = "Ctrl+Shift+R"
+help = "Measure horizontal distance, rise and grade from here."
+
+[[setting]]
+name = "target"
+default = "Ctrl+Shift+G"
+help = "Set a level target using the ground here or target elevation m."
+
+[[setting]]
+name = "clear"
+default = "Ctrl+Shift+X"
+help = "Forget both the reference and the target."
+
+[[setting]]
+name = "units"
+default = "Ctrl+Shift+U"
+help = "Switch between metres and feet for this session."
+
+[[setting]]
+name = "readout units"
+default = "metric"
+help = "Initial units on launch. Choose metric or standard."
+
+[[setting]]
+name = "target elevation m"
+default = "here"
+help = "Use here or a specified elevation in metres. Press the target key to apply."
+
+[[setting]]
+name = "origin easting"
+default = "0"
+help = "Metres added to X on the survey card."
+
+[[setting]]
+name = "origin northing"
+default = "0"
+help = "Metres added to negative Z on the survey card."
