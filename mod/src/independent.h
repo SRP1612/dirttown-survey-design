@@ -15,6 +15,7 @@
 #include <map>
 #include <set>
 #include <sstream>
+#include <type_traits>
 
 namespace independent {
 
@@ -428,9 +429,27 @@ inline std::string Encode(const Project& project) {
 template<class T> inline bool Number(std::istream& in, T& value) {
     std::string token;
     if (!(in >> token)) return false;
-    const auto end = token.data() + token.size();
-    const auto r = std::from_chars(token.data(), end, value);
-    return r.ec == std::errc{} && r.ptr == end;
+    // Apple libc++ gates floating-point from_chars on macOS 26. Exercise the
+    // same decimal reader in the portable Mac test host. Keep IDs on from_chars.
+#if defined(__APPLE__) || defined(SURVEY_MAC_TEST)
+    if constexpr (std::is_floating_point_v<T>) {
+        if (token.empty() || token.front() == '+' ||
+            token.find_first_not_of("0123456789.-+eE") != std::string::npos) return false;
+        std::istringstream decimal(token);
+        decimal.imbue(std::locale::classic());
+        T parsed{};
+        if (!(decimal >> std::noskipws >> parsed) || !decimal.eof() || !std::isfinite(parsed)) return false;
+        if (parsed == 0 && token.substr(0, token.find_first_of("eE")).find_first_of("123456789") != std::string::npos)
+            return false; // underflow
+        value = parsed;
+        return true;
+    } else
+#endif
+    {
+        const auto end = token.data() + token.size();
+        const auto r = std::from_chars(token.data(), end, value);
+        return r.ec == std::errc{} && r.ptr == end;
+    }
 }
 
 inline bool ReadRamps(std::istream& in,Project& p) {

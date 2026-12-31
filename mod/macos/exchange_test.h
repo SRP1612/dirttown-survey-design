@@ -4,6 +4,16 @@
 
 namespace macsurvey {
 inline void exchangeTests(const char* directory) {
+    for (auto text : {"3.4m", "-1.0e", "1e-5000", "+8", "0x10", "nan", "inf", "1e5000", "--5", "1,5"}) {
+        std::istringstream in(text);
+        double v = 0;
+        assert(!independent::Number(in,v));
+    }
+    std::istringstream exponents("-2.5e+1 1E-2 .125 -0");
+    for (double expected : {-25., .01, .125, 0.}) {
+        double v{};
+        assert(independent::Number(exponents,v) && v == expected);
+    }
     namespace fs = std::filesystem;
     const auto folder = fs::path(directory) / "exchange";
     const auto dir = folder.string();
