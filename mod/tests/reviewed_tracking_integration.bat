@@ -1,6 +1,7 @@
 @echo off
 rem Starts, setup and sweeps for the reviewed graders and scrapers on a fake seat. No game needed.
 rem   reviewed_tracking_integration.bat [--installed <workshop-mods folder>]   the folder is only read
+rem   reviewed_tracking_integration.bat --buckets <workshop-mods folder>   installed loaders and excavators
 rem   reviewed_tracking_integration.bat --field <workshop-mods folder>   flat pad plus R9800 and R956
 setlocal
 set LOADER=%~dp0..\vendor

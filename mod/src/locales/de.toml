@@ -1291,6 +1291,7 @@ UiTrackBelowRangeRaiseBoom = { source = "Below range. Raise boom.", text = "Unte
 UiTrackLowerSlowlyTowardGrade = { source = "Lower slowly toward grade.", text = "Senke langsam Richtung Sollhöhe ab." }
 UiTrackReleaseBoomToTrack = { source = "Release boom to track.", text = "Lass den Ausleger für die Nachführung los." }
 UiTrackHoldStillToTrack = { source = "Hold still to track.", text = "Für die Nachführung stillhalten." }
+UiTrackRaiseClear = { source = "Raise clear of grade, then lower to track.", text = "Über Soll anheben, dann zur Nachführung senken." }
 UiTrackRaise = { source = "Raise", text = "Heben" }
 UiTrackLower = { source = "Lower", text = "Senken" }
 UiTrackManual = { source = "MANUAL", text = "MANUELL" }

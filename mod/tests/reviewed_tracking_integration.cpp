@@ -1,6 +1,7 @@
 // Runs the mod's own start, setup and sweep code for the reviewed graders and scrapers on a fake seat.
 // No game or loader process. Vehicle files are invented unless --installed names the real folder (read only).
 //   reviewed_tracking_integration [--installed <workshop-mods folder>]
+//   --buckets <folder> starts the installed loaders and excavators that follow Hold Grade or get lever braking.
 //   --field <folder> runs the flat pad with those packs plus the R9800 and R956.
 #include <windows.h>
 #define SD_PANEL_FIXTURE
@@ -30,6 +31,8 @@ static string scenario, vehicle, lastLog, savedOutput;
 static bool nameFails = false;
 static int online = 0, playerNumber = 0, simulator = 0;   // the fake session
 static int hooks = 0;
+static int toggles = 0;                                    // presses of the game's Hold Grade
+static string otherTool = "delivered_excavator_bucket";     // whatever hangs on the machine
 static trial::Edge edge;
 static bool Accessor(uintptr_t, trial::Edge* e) { *e = edge; return true; }
 static void Nothing() {}
@@ -49,6 +52,13 @@ template <class T> static void Put(std::vector<uint8_t>& to, size_t at, const T&
 static void Column(int body, size_t at, float x, float y, float z) {
     const float c[]{x, y, z};
     Put(bodies, body * 0x100 + at, c);
+}
+static int Toggle(uintptr_t) {
+    if (online && simulator != playerNumber) return 3;       // the game refuses a machine another player's game steps
+    ++toggles;
+    machine[0x5BC] ^= 1;
+    machine[0x5C4] = machine[0x5BC];                         // no stakes near: a level hold
+    return machine[0x5BC] ? 0 : 1;
 }
 static void Game(MLApi& api) {
     image = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x2000000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
@@ -70,6 +80,16 @@ static void Game(MLApi& api) {
     Bytes(0x1E1C5A, "c578104030");
     *reinterpret_cast<uintptr_t*>(image + 0x1F3F870 + 0x278) = uintptr_t(image) + 0x1E1F40;
 
+    // Hold Grade: its layout guard, then the real start of the action followed by a jump to the fake one.
+    Bytes(0x11BB566, "80bfec05000000"); Bytes(0x11BB56F, "80bff405000000"); Bytes(0x11BE882, "8b97f8050000");
+    Bytes(0x11BE8B7, "84c00f85d9ccffff"); Bytes(0x11BE8BF, "c687ec05000000"); Bytes(0xD2B4C4, "31c083fa07775b");
+    Bytes(0xD2C0AA, "c7830806000000000000"); Bytes(0xD2C126, "668993f4050000");
+    Bytes(0xD2BDB0, "5756534881ecd0000000488b02"); Bytes(0xD2C236, "80baec0500000075214c89c14883c438e965fbffff");
+    Bytes(0xD2C260, "31c0c682ec05000000"); Bytes(0xD2C1C0, "4883ec384989c883b9605b0100020f857c000000");
+    Bytes(0xD2C1D4, "4883c43848b80000000000000000ffe0");
+    const auto press = uintptr_t(&Toggle);
+    memcpy(image + 0xD2C1DA, &press, sizeof press);
+
     dtg::g_b = &dtg::kPublic; dtg::g_ib = image; dtg::g_ml = &api; ml = &api;
     g_site = uintptr_t(site.data()); g_machine = uintptr_t(machine.data());
     Put(machine, 0, uintptr_t(image) + 0x1F3F870);
@@ -87,7 +107,7 @@ static void Game(MLApi& api) {
     api.PlayerPos = [](uintptr_t, double* p) { p[0] = p[1] = p[2] = 0; return 1; };
     api.MachineName = [](uintptr_t item, char* out, int n) {
         if (nameFails) return 0;
-        strcpy_s(out, size_t(n), item==g_machine ? vehicle.c_str() : "delivered_excavator_bucket");
+        strcpy_s(out, size_t(n), item==g_machine ? vehicle.c_str() : otherTool.c_str());
         return 1;
     };
     api.Setting = [](const char*, const char* key, char* out, int n) {
@@ -237,18 +257,253 @@ static void GenericStarts() {
                     ui.model = Reviewed(g);
                     CHECK(vehicle_presets::MatchGrade(ui.model, v.width).grade == &g);
                 }
-            // A choice made in the calibration panel must not lift the gate either.
+            // Held back means S&D never answers the script itself. On an S&D project the vehicle's own Hold Grade
+            // takes over, whatever was chosen in the calibration panel. Otherwise it is guidance.
+            const bool held = project && !control;
             for (int panel = 0; panel < (control ? 1 : 3); ++panel) {
                 ui.limiter = panel == 1; ui.height = false; ui.model.verifiedMount = panel == 2;
                 const auto s = Start(project);
-                CHECK(s && s->mode == (control ? Mode::Full : Mode::Guidance));
+                CHECK(s && s->mode == (control ? Mode::Full : held ? Mode::Elevation : Mode::Guidance));
                 if (!s) { printf("  %s\n", lastLog.c_str()); continue; }
-                CHECK(s->driver == (control ? contour::Driver::Script : contour::Driver::Guidance));
-                CHECK(control || !hooks);
-                if (!control) CHECK(lastLog.find("guidance only: ") != string::npos);
+                CHECK(s->driver == (control ? contour::Driver::Script : held ? contour::Driver::Native : contour::Driver::Guidance));
+                CHECK(control || hooks <= int(held));
+                if (!control && !held) CHECK(lastLog.find("guidance only: ") != string::npos);
                 contour::Clear(); g_follow = false;
             }
         }
+}
+
+// Loaders and excavators that S&D moves through the game's own Hold Grade, and shovels it can only brake.
+static void Mount(const char* name) {
+    static std::vector<uint8_t> tool(0x1100);
+    static uintptr_t item = 0;
+    item = uintptr_t(tool.data());
+    if (name) otherTool = name;
+    Put(tool, 0x1050, name ? g_machine : uintptr_t(0));
+    Put(site, 0x11BE8, uintptr_t(&item)); Put(site, 0x11BF0, size_t(name ? 1 : 0));
+}
+static void Follows(bool loader) {
+    toggles = 0;
+    auto s = Start(true);
+    CHECK(s && s->driver == contour::Driver::Native && s->mode == Mode::Elevation && hooks <= 1);
+    if (!s) { printf("  %s\n", lastLog.c_str()); return; }
+    CHECK(!s->BucketGuide() && (s->run->tipAllowance > 0) == loader);
+    edge.y = 10.08;
+    for (unsigned i = 0; i <= contour::kSettleSteps; ++i) CheckSeatTick(g_site);
+    CHECK(s->hold.owned && toggles == 1 && !machine[0x5C4] && s->HasSample() && contour::Following(fixtureClock));
+    float y = 0, gx = 1, gz = 1;
+    const auto field = reinterpret_cast<float*>(g_machine + 0x5C0);
+    CHECK(contour::Query(g_site, -1, 50, 80, field, &gx, &gz) && std::abs(*field - 10) < .002 && std::abs(gx) + std::abs(gz) < .001);
+    CheckSeat(g_site);
+    CHECK(s->stopped == contour::Stop::None);
+    ToggleFollow();                                          // the same key turns both off
+    CHECK(!g_follow && toggles == 2 && !machine[0x5BC]);
+    // The game's own hold is the player's. Refuse to start over it, and never switch it off.
+    machine[0x5BC] = 1;
+    CHECK(!Start(true) && machine[0x5BC] == 1 && toggles == 2);
+    machine[0x5BC] = 0;
+    // The driver's own game steps the machine, so host and guest get the same hold.
+    for (int who : {0, 1, 3}) {
+        online = 1; playerNumber = simulator = who; toggles = 0;
+        s = Start(true);
+        CHECK(s && s->driver == contour::Driver::Native);
+        if (!s) { printf("  %s\n", lastLog.c_str()); break; }
+        edge.y = 10.08;
+        for (unsigned i = 0; i <= contour::kSettleSteps; ++i) CheckSeatTick(g_site);
+        CHECK(s->hold.owned && toggles == 1 && contour::Query(g_site, -1, 50, 80, field, &gx, &gz) && std::abs(*field - 10) < .002);
+        ToggleFollow();
+        CHECK(!g_follow && toggles == 2 && !machine[0x5BC]);
+        // Another player's game takes the machine over. S&D lets go and leaves the hold without a surface, so whichever
+        // game steps it next releases it.
+        s = Start(true);
+        for (unsigned i = 0; s && i <= contour::kSettleSteps; ++i) CheckSeatTick(g_site);
+        CHECK(s && s->hold.owned);
+        simulator = who + 1;
+        CheckSeatTick(g_site);
+        CHECK(s && s->stopped == contour::Stop::Seat && !s->hold.owned && *reinterpret_cast<int*>(g_machine + 0x5C8) == -1);
+        CHECK(!contour::Following(fixtureClock));
+        machine[0x5BC] = 0;
+        contour::Clear(); g_follow = false;
+        CHECK(!Start(true) && toggles == 3);                 // and not while that player has it
+        contour::Clear(); g_follow = false;
+    }
+    online = playerNumber = simulator = 0; toggles = 2;
+    // Guidance chosen for this seat and stake tracking stay guidance.
+    vehicle_wizard::ui.guidance = true;
+    s = Start(true); CHECK(s && s->mode == Mode::Guidance && toggles == 2);
+    contour::Clear(); g_follow = false; vehicle_wizard::ui.guidance = false;
+    s = Start(false); CHECK(s && s->mode == Mode::Guidance && toggles == 2);
+    contour::Clear(); g_follow = false; g_trial.reset();
+}
+static void HoldStarts() {
+    using vehicle_wizard::ui;
+    const auto pack = root / "mods" / "pack";
+    const auto manifest = ReadDefinition((pack / "mod.toml").string());
+    auto add = [&](const char* id, const string& text) {
+        Write(pack / "mod.toml", manifest + "[[item]]\nid = \"" + id + "\"\nfile = \"" + id + ".toml\"\n");
+        Write(pack / (string(id) + ".toml"), text);
+        scenario = id;
+        Reset({id, 2.f});
+        CHECK(ui.eligible);
+    };
+    const string head = "[scripts]\nstep = \"tool.luau\"\n[[body]]\nname = \"frame\"\n[[body]]\nname = \"arm\"\n[[body]]\nname = \"bucket\"\n"
+        "[[joint]]\nname = \"boom\"\nkind = \"hinge\"\nparent = \"frame\"\nchild = \"arm\"\nmin_deg = -10\nmax_deg = 10\n";
+    auto control = [](const char* name, const char* a, const char* b) {
+        return "[[control]]\nname = \"" + string(name) + "\"\nkind = \"axis\"\nends = [\"" + a + "\", \"" + b + "\"]\n";
+    };
+    const string hold = "[[grade_hold]]\nname = \"hold\"\n";
+    const string lift = control("lift", "down", "up"), boom = control("boom", "lower", "raise") + control("stick", "out", "in") + control("bucket", "dump", "curl");
+    // An engine servo, with a tool the calibration cannot name at all.
+    for (const char* tool : {"delivered_large_loader_bucket", "delivered_somebody_elses_bucket"}) {
+        Mount(tool);
+        add("servo_loader", "# " + string(110000, 'x') + "\n" + head + lift + hold + "edge = \"pinned\"\nservo = { drives = \"lift_ram\" }\n");
+        CHECK(ui.bridge == (tool[10] == 'l') && (!ui.bridge || !vehicle_wizard::NeedsPrompt()));
+        Follows(true);
+    }
+    Mount("excavator_bucket");
+    add("script_hoe", head + boom + hold + "edge = \"pinned\"\n");
+    CHECK(ui.bridge);
+    Follows(false);
+    // A grader nobody reviewed, and a reviewed one whose blade code changed: both have a blade that steers.
+    Mount(nullptr);
+    auto grader = head + control("swing", "left", "right") + lift + hold + "edge = { body = \"moldboard\", across = [1,0,0], width = 2.0 }\ntilt_lock = true\n";
+    grader.replace(grader.find("\"bucket\""), 8, "\"moldboard\"");
+    add("somebody_elses_grader", grader);
+    CHECK(ui.bridge && !vehicle_wizard::NeedsPrompt() && vehicle_wizard::WorkInProgress());
+    Follows(true);
+    Write(pack / "mod.toml", manifest);
+    for (const auto& v : vehicles) if (v.id != string("other_grader")) {
+        scenario = string("changed ") + v.id;
+        Reset(v);
+        CHECK(ui.eligible && ui.bridge && !ui.automatic && !vehicle_wizard::NeedsPrompt());
+        Follows(true);
+    }
+    Mount("excavator_bucket");
+    add("script_hoe", head + boom + hold + "edge = \"pinned\"\n");
+    // The tool comes off while S&D holds.
+    auto s = Start(true);
+    edge.y = 10.05;
+    for (unsigned i = 0; i <= contour::kSettleSteps; ++i) CheckSeatTick(g_site);
+    CHECK(s && s->hold.owned);
+    Mount(nullptr);
+    CheckSeatTick(g_site);
+    CHECK(s && s->stopped == contour::Stop::Pose && !machine[0x5BC]);
+    contour::Clear(); g_follow = false;
+    // The game's own loader. No definition and no script.
+    const auto script = *reinterpret_cast<uintptr_t*>(g_machine);
+    static uintptr_t stock[90]{};
+    stock[0x278 / 8] = uintptr_t(&Accessor);
+    for (const char* tool : {"large_loader_bucket", "delivered_large_loader_bucket", "delivered_large_loader_bucket_2"}) {
+        Mount(tool);
+        Put(machine, 0, uintptr_t(stock));
+        scenario = tool;
+        contour::Clear(); g_follow = false; g_trial.reset(); vehicle = "large_loader";
+        Body(2, 2.72f);
+        vehicle_wizard::Enter();
+        CHECK(ui.eligible && ui.tool && ui.bridge && !vehicle_wizard::NeedsPrompt());   // no false attachment notice
+        Follows(true);
+    }
+    Put(machine, 0, script);
+    Mount(nullptr);
+    // No grade control in the script at all. The declared levers are braked, without calibration.
+    Write(pack / "levers.luau", "function step(dt)\nfor _, r in rows do r.ram:ask(machine.lever(r.lever)) end\nend\n");
+    auto text = head + boom + hold + "edge = { body = \"bucket\", across = [1,0,0], width = 2.0 }\n";
+    text.replace(text.find("tool.luau"), 9, "levers.luau");
+    add("shovel", text);
+    CHECK(ui.leverOnly && !ui.bridge);
+    s = Start(true);
+    CHECK(s && s->mode == Mode::Limit && s->excavator && s->driver == contour::Driver::Script);
+    if (s) {
+        edge.y = 10.3;
+        CHECK(contour::BucketInput(*s, "boom", 1) == 1);
+        const double distant = contour::BucketInput(*s, "boom", -1);
+        s->Tick(); edge.y = 10.01;
+        CHECK(distant < 0 && distant > -1 && contour::BucketInput(*s, "boom", -1) == 0 && contour::BucketInput(*s, "boom", 1) == 1);
+        CHECK(contour::BucketInput(*s, "swing", .7) == .7);
+    } else printf("  %s\n", lastLog.c_str());
+    contour::Clear(); g_follow = false;
+    Write(pack / "mod.toml", manifest);
+}
+
+// The real files, copied to the fake account and only read. Skips a pack that is not installed.
+static void InstalledBuckets(const fs::path& mods) {
+    using namespace vehicle_wizard;
+    const auto pack = root / "mods" / "pack";
+    enum Way { Loader, Arm, Levers };
+    constexpr struct { const char *dir, *id; float width; Way way; const char* body; } packs[]{
+        {"3855909325", "gh_wa900", 0, Loader, ""}, {"3857690351", "mudiron_mi_tcl350", 4.54f, Loader, "cutting_blade"},
+        {"3857690351", "mudiron_mi_tcl600_classic", 4.54f, Loader, "cutting_blade"},
+        {"3858324027", "gh_r978_gp", 0, Arm, ""}, {"3858324027", "gh_r978_thumb", 0, Arm, ""},
+        {"3858324027", "gh_r978_tilt", 0, Arm, ""}, {"3858324027", "gh_r978_volume", 2.96f, Arm, "jaw"},
+        {"3858473566", "atelier_r920", 0, Arm, ""}, {"3858473566", "r926_direct", 0, Arm, ""},
+        {"3858473566", "atelier_r938", 0, Arm, ""}, {"3858473566", "atelier_r956", 0, Arm, ""},
+        {"3860936251", "cherry_cat330_grey", 0, Arm, ""}, {"3860936251", "cherry_cat330_tilt_nothumb", 0, Arm, ""},
+        {"3860936251", "cherry_cat330_tr", 0, Arm, ""}, {"3860936251", "cherry_cat330_std", 0, Arm, ""},
+        {"3856288700", "r9800_hd_standard", 4.9f, Levers, "bucket"}, {"3856723862", "komatsu_pc7000", 5.2f, Levers, "scoop"}};
+    unsigned seen = 0;
+    for (const auto& p : packs) {
+        const auto from = mods / p.dir;
+        const auto manifest = ReadDefinition((from / "mod.toml").string());
+        const string file(grade_profile::ItemFile(manifest, p.id));
+        scenario = string("installed ") + p.id;
+        if (file.empty()) { printf("SKIP %s\n", scenario.c_str()); continue; }
+        ++seen;
+        fs::remove_all(pack);
+        Write(pack / "mod.toml", manifest);
+        for (const auto& e : fs::directory_iterator(from)) {
+            const auto type = e.path().extension();
+            if (type == ".toml" || type == ".luau") fs::copy_file(e.path(), pack / e.path().filename(), fs::copy_options::overwrite_existing);
+        }
+        Mount(p.width ? nullptr : "excavator_bucket");
+        Reset({p.id, p.width ? p.width : 1.6f});
+        CHECK(ui.eligible);
+        const auto profile = grade_profile::Resolve(vehicle, LoadedModDirs(), ReadDefinition);
+        printf("%s: %s (%s)\n", scenario.c_str(), p.way == Levers ? "lever braking" : "Hold Grade", profile.reason);
+        if (p.way != Levers) { CHECK(ui.bridge); Follows(p.way == Loader); continue; }
+        const int body = vehicle_presets::CuttingBody(ui.model);
+        CHECK(!ui.bridge && body >= 0);
+        if (body < 0) continue;
+        Body(body, p.width, 10.05);
+        const auto s = Start(true);
+        CHECK(s && s->mode == Mode::Limit && s->boom == grade_profile::Boom::Boom && s->stickKey && s->curlKey);
+        if (s) CHECK(contour::BucketInput(*s, "boom", -1) > -.2 && contour::BucketInput(*s, "boom", 1) == 1);
+        else printf("  %s\n", lastLog.c_str());
+        contour::Clear(); g_follow = false;
+    }
+    // Every other vehicle in the folder that S&D leaves to its own Hold Grade.
+    unsigned others = 0;
+    for (const auto& e : fs::directory_iterator(mods)) {
+        const auto manifest = ReadDefinition((e.path() / "mod.toml").string());
+        std::vector<string> ids;
+        grade_profile::Items(manifest, [&](std::string_view id, std::string_view) { ids.emplace_back(id); });
+        const std::vector<string> dirs{e.path().string()};
+        for (const auto& id : ids) {
+            const auto known = std::find_if(std::begin(packs), std::end(packs), [&](const auto& p) { return id == p.id; });
+            const auto p = grade_profile::Resolve(id, dirs, ReadDefinition);
+            if (known != std::end(packs) || p.mode != Mode::Guidance || !p.nativeHold) continue;
+            string definition;
+            vehicle_presets::Resolve(dirs, id, definition, ReadDefinition);
+            calibration::Model m;
+            calibration::Definition(m, definition);
+            fs::remove_all(pack);
+            Write(pack / "mod.toml", manifest);
+            for (const auto& f : fs::directory_iterator(e.path())) {
+                const auto type = f.path().extension();
+                if (type == ".toml" || type == ".luau") fs::copy_file(f.path(), pack / f.path().filename(), fs::copy_options::overwrite_existing);
+            }
+            scenario = "installed " + id + " " + e.path().filename().string();
+            Mount(m.pinned ? "excavator_bucket" : nullptr);
+            Reset({id.c_str(), m.fixedWidth ? m.fixedWidth : 1.6f});
+            if (ui.automatic) { printf("%s: %s\n", scenario.c_str(), ui.reason.c_str()); continue; } // a reviewed grader or scraper
+            CHECK(ui.eligible && ui.bridge);
+            if (ui.bridge) { Follows(!p.slews); ++others; }
+            else printf("  %s %s\n", ui.reason.c_str(), ui.notice.c_str());
+            contour::Clear(); g_follow = false;
+        }
+    }
+    printf("%u more vehicles follow through Hold Grade\n", others);
+    Mount(nullptr);
+    CHECK(seen || others);
 }
 
 // The game's edge reader gives no edge once the vehicle's own script has failed. Say so, and never start.
@@ -534,6 +789,7 @@ static void InstalledStarts(const string& mods) {
         Reset({g.id.data(), g.width});
         string text;
         const auto revision = Resolve(dirs, string(g.id), text);
+        if (revision.empty()) { printf("SKIP %s\n", scenario.c_str()); continue; }
         ui = {};
         ui.machine = g_machine; ui.name = vehicle; ui.dirs = dirs; ui.toolName = "none";
         ui.model.build = dtg::g_b->id;
@@ -541,6 +797,7 @@ static void InstalledStarts(const string& mods) {
         CHECK(draft);
         if (!draft) continue;
         ui.model = draft->model; ui.model.build = dtg::g_b->id; ui.model.attachment = "none"; ui.eligible = true;
+        ui.model.core = vehicle_presets::Core(dirs, string(g.id), Read);
         const int body = vehicle_presets::CuttingBody(ui.model);
         CHECK(body >= 0);
         if (body < 0) continue;
@@ -700,16 +957,17 @@ static void BucketStarts(const fs::path& mods) {
     std::vector<uint8_t> tool(0x1100);
     uintptr_t item=uintptr_t(tool.data());
     Put(site,0x11BE8,uintptr_t(&item)); Put(site,0x11BF0,size_t(1)); Put(tool,0x1050,g_machine);
+    otherTool="excavator_bucket";
     load("3856661761","liebherr_r956","liebherr_r956.luau",1.397f);
     CHECK(ServoCarrier() && ui.tool==item && ui.model.attachment=="excavator_bucket");
     CHECK(ServoBucket("excavator_bucket_2") && !ServoBucket("excavator_bucket_2@1-123") &&
           !ServoBucket("excavator_bucket_02") && !ServoBucket("excavator_bucket_1") &&
           !ServoBucket("excavator_bucket_") && !ServoBucket("excavator_bucket_rock"));
     auto s=Start(true);
-    CHECK(s && s->BucketGuide() && !hooks && !s->excavator);
+    CHECK(s && s->driver==contour::Driver::Native && !s->BucketGuide());
     if (s) {
         CheckSeatTick(g_site);
-        CHECK(s->HasSample() && std::abs(s->gapM.load())<.001);
+        CHECK(std::abs(s->clearance)<.001 && s->bucket.load()==contour::Bucket::Ready && !s->hold.owned);
         Put(tool,0x1050,uintptr_t(0));
         CheckSeatTick(g_site);
         CHECK(s->stopped==contour::Stop::Pose);
@@ -959,6 +1217,7 @@ int main(int argc, char** argv) {
     CHECK(contour::Supported() && contour::Detect(g_machine) == contour::Driver::Script);
     for (const char* number : {"", "_2", "_12"}) { copy = number; GenericStarts(); }
     copy = "";
+    HoldStarts();
     StoppedScript();
     copy = "";
     Multiplayer();
@@ -972,6 +1231,7 @@ int main(int argc, char** argv) {
         pad.pts={{40,70,10,1},{60,70,10,2},{60,90,10,3},{40,90,10,4}};
         stake::ShapePad(pad); g_design.f={pad};
     }
+    if (argc == 3 && string(argv[1]) == "--buckets") InstalledBuckets(argv[2]);
     if (installed || field) for (const char* number : {"", "_2"}) { copy = number; InstalledStarts(argv[2]); }
     copy = "";
     if (field) BucketStarts(argv[2]);
@@ -981,7 +1241,7 @@ int main(int argc, char** argv) {
     std::error_code ignored;
     fs::remove_all(root, ignored);
     if (failures) { printf("%d checks failed\n", failures); return 1; }
-    if (field) puts("PASS simulated 20 m pad, five graded vehicles, R9800 response, R9350 tooth estimate and R956 bucket guidance");
+    if (field) puts("PASS simulated 20 m pad, five graded vehicles, R9800 response, R9350 tooth estimate and R956 Hold Grade");
     printf("PASS reviewed tracking: generic scripts stay guidance, sweep ends proven until recorded%s (simulated)\n",
            installed ? ", installed files start and the 627F heel is refused" : "");
 }

@@ -1925,11 +1925,16 @@ Stop with **Ctrl+T** and rearm to switch between a slope and the road, or betwee
 |---|---|
 | Stock dozer | Automatic lift and tilt |
 | Stock excavator with its own digging bucket | Bucket limiter. You dig, S&D brakes near grade. |
-| Stock loader | Guidance. You move the bucket. |
+| Stock wheel loaders | **Work in progress.** Bucket height through the game's own Hold Grade. |
+| Modded machines whose own Hold Grade works on game stakes | **Work in progress.** [Height through that Hold Grade](#buckets-that-use-hold-grade). This covers loaders, excavators, graders, scrapers and dozers. |
+| Modded shovels without a grade control, such as the Liebherr R9800 and Komatsu PC7000 | **Work in progress.** Bucket limiter. You dig, S&D brakes near grade. |
 | Modded dozers with a standard Hold Grade blade script | Automatic lift and tilt. The Cat D6XE pack (all eight versions) and the JK K11 Giant qualify. The K11, D6XE LGP, RMC D11 and Titan SD-575 have been driven on a road. The Komatsu D475A, both Komatsu D575As, John Deere 850 P-Tier, Cat D11 Mining Dozer pack and itsfor's Cat D11 Carrydozer also qualify, but have not been driven with S&D yet. Try those on a disposable site. The Carrydozer cuts deep areas in several passes and does not lower while reversing. |
-| Graders, scrapers, modded excavators and modded attachments | **Work in progress.** Some move by themselves and others give guidance only. The slip and **Ctrl+F5** say so. |
+| Reviewed graders and scrapers | **Work in progress.** Automatic height, plus cross slope on graders. See the next table. |
+| Other modded machines and attachments without a Hold Grade | **Work in progress.** Guidance only. The slip and **Ctrl+F5** say so. |
 
-**Workshop graders and scrapers (work in progress).** On this public build, both Cat 24M variants (v39 and v42) and the GH MG140 (v88 without the front blade) can follow height and cross-slope. The DRM 140H does too. The 627F-style v63 and Caterpillar 657 v17 follow height only. S&D checks the exact files and cutting edge. The 24M v42 has not been driven with S&D yet. A different revision or the front-blade MG140 gets guidance only. Keep control of the machine and check the mode on the slip.
+**Workshop graders and scrapers (work in progress).** S&D drives the blade itself on the Cat 24M (from pack v39), the GH MG140 v88 without the front blade, the DRM 140H, the 627F and the Caterpillar 657. The scrapers follow height only. Keep control of the machine and check the mode on the slip.
+
+**When a pack updates.** S&D reads the blade controls in the new files. If they match a reviewed version, tracking works as before and **Ctrl+F5** says **reviewed blade controls in newer vehicle files**. If they changed, or S&D cannot read them, it uses the machine's own [Hold Grade](#buckets-that-use-hold-grade) instead. The front-blade MG140 works that way too. Cat 24M packs newer than v39 have not been driven with S&D yet, so try them on a disposable site.
 
 | Machine | S&D moves | You keep |
 |---|---|---|
@@ -2017,7 +2022,7 @@ Keep the planned road selected to arm tracking, even on a joined pad. To work on
 
 **Liebherr R9350 with a fixed bucket.** On the supported v2 machine, check **Ctrl+F5** for estimated tooth clearance. Select an S&D road or pad with game Hold Grade off, close the panel and press **Ctrl+T**. **BUCKET LIMITER · Inactive (estimate)** means you control the entire cut. S&D estimates the tooth line across the cutting face. Check the teeth against the ground as you curl. The reading disappears when either end leaves the design and returns when the full edge is back.
 
-**Modded excavators with a built-in grade servo.** On machines such as the Liebherr R956, check the mounted standard digging bucket with **Ctrl+F5**. Select an S&D road or pad with game Hold Grade off, centre the whole bucket over the surface, close the panel and press **Ctrl+T**. **BUCKET LIMITER · Inactive** means you must stop the cut yourself. The slip shows the lowest clearance, including the tips. If a tip leaves the design, the reading disappears until the whole edge returns. A mount change ends this guidance. Recheck the bucket before restarting.
+**Modded excavators with guidance only.** **BUCKET LIMITER · Inactive** means you must stop the cut yourself. The slip shows the lowest clearance, including the tips. If a tip leaves the design, the reading disappears until the whole edge returns. A mount change ends this guidance.
 
 Choose **Hard**, **Soft** or **Off** in **Settings > Tracking & Bucket Limiter**. In the cab, **Alt+T** switches between Off and your last braking mode and **Alt+F5** cycles all three. Neither key arms or disarms tracking. With game Hold Grade off, select an S&D road or pad and press **Ctrl+T** once. Check the slip. **GUIDE** means you control the tool manually with no braking. **READY** means the bucket control is armed. Press **Ctrl+T** again to disarm.
 
@@ -2036,7 +2041,21 @@ Choose **Hard**, **Soft** or **Off** in **Settings > Tracking & Bucket Limiter**
 
 **Moving along a slope.** Move the boom and stick together. As the bucket rises, stick and curl travel returns gradually instead of all at once. If braking still feels too early, try **Soft**.
 
-Use Dirt Town’s Hold Grade for game stakes. Its colour does not change S&D’s target. Its grade offset applies only on the stock dozer with [both controls on](#hold-grade-and-sd-tracking-together).
+Use Dirt Town’s Hold Grade for game stakes. Its colour does not change S&D’s target. Except on [buckets that use Hold Grade](#buckets-that-use-hold-grade), turn it off before tracking. Its grade offset applies only on the stock dozer with [both controls on](#hold-grade-and-sd-tracking-together).
+
+#### Buckets that use Hold Grade
+
+**Work in progress.** Try it on a disposable site first. This covers the stock wheel loaders, the stock excavator with tools other than its digging bucket, and Workshop machines whose own Hold Grade works on game stakes. Graders, scrapers and dozers that S&D has not reviewed work this way too. S&D turns on the machine's Hold Grade and gives it the S&D surface to follow. You need no calibration, no game stakes and no baking.
+
+1. Turn the game's Hold Grade off. Select an S&D road or pad and press **Ctrl+T**. The slip says **READY** and nothing moves yet.
+2. Lower the bucket close to grade and hold it still. From 15 cm above to 30 cm below, **GAME HOLD** turns **ON** and the slip says **TRACKING**. The lowest point of the edge follows the design.
+3. On a loader, grader or scraper, drive ahead. On an excavator, work the stick. The machine moves its own boom or blade.
+4. Raise the boom or blade to take it away. The slip says **MANUAL** and the bucket is yours. Raise it more than 15 cm above grade, or swing off the design, then lower it again to resume.
+5. Press **Ctrl+T** to finish. This turns off the Hold Grade that S&D started.
+
+The levers that release Hold Grade depend on the machine, exactly as they do on game stakes. S&D ignores the game's grade offset here. Use [passes](#deep-cuts-in-steps) to work above the design. If you turn on Hold Grade yourself, S&D tracking stops and the game's hold stays on.
+
+**In multiplayer** this works for the host and for guests, each in their own machine. It has not been checked with a second player yet. As a guest you drive the host's version of a Workshop pack, so S&D reads that version.
 
 #### Automatic vehicle profiles
 
@@ -2138,7 +2157,7 @@ The player who starts the session is the **host**. Everyone who joins is a **cli
 
 **Experimental and not yet checked with a second player.** Try a disposable site first. The blade can move as soon as tracking starts.
 
-Every player with S&D can use **Ctrl+T**, as host or guest. Each copy of S&D moves only the machine its own player is driving. The host can run plain Dirt Town.
+Every player with S&D can use **Ctrl+T**, as host or guest. Each copy of S&D moves only the machine its own player is driving. The host can run plain Dirt Town. Stock and modded machines work as they do in solo play, including those that use [their own Hold Grade](#buckets-that-use-hold-grade).
 
 1. Choose **S&D points** for your own road or pad. For a layout everyone can see, choose **Game stakes**. Players without S&D can use Hold Grade on the same stakes.
 2. Turn on **Road curves**. On **Game stakes**, if the host has S&D, use [auto sync](#automatic-sync-on-steam) or a [snapshot](#send-or-open-a-multiplayer-snapshot) so everyone tracks the same curves, widths and banks. Without it, each player follows their own settings and the finished surfaces can differ.

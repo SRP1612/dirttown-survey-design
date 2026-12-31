@@ -142,7 +142,7 @@ Index Scan(string build,std::vector<string> dirs,Reader read,const Index* previo
         if (fresh && total<16*1024*1024) {
             auto bytes=read(path);
             total+=bytes.size();
-            if (total<=16*1024*1024 && !bytes.empty() && bytes.size()<65536 && bytes.find('\0')==string::npos &&
+            if (total<=16*1024*1024 && !bytes.empty() && bytes.size()<grade_profile::kMaxFile && bytes.find('\0')==string::npos &&
                 MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,bytes.data(),int(bytes.size()),nullptr,0))
                 it->second=std::move(bytes);
         }

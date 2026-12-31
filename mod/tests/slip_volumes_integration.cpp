@@ -216,10 +216,18 @@ int main() {
         wizard.model.attachment="excavator_bucket";
         name="delivered_planing_bucket";
         REQUIRE(profile().mode==Mode::Guidance);
+        // The game's own tools are known by name, delivered or not. The limiter stays with the digging bucket.
+        REQUIRE(!vehicle_wizard::CheckMount() && wizard.tool==attachment && wizard.model.attachment=="planing_bucket");
+        REQUIRE(vehicle_wizard::CheckMount() && !wizard.automatic && profile().mode==Mode::Guidance);
+        name="delivered_somebody_elses_bucket";
+        REQUIRE(profile().mode==Mode::Guidance);
         REQUIRE(!vehicle_wizard::CheckMount() && !wizard.tool && wizard.model.attachment.empty());
         name="delivered_excavator_bucket";
         wizard.model.revision="custom";
-        REQUIRE(!vehicle_wizard::CheckMount() && !wizard.tool);
+        // A modded carrier may name the stock bucket too, but only the stock excavator gets the limiter with it.
+        REQUIRE(!vehicle_wizard::CheckMount() && wizard.tool==attachment && wizard.model.attachment=="excavator_bucket");
+        REQUIRE(!wizard.automatic && profile().mode==Mode::Guidance);
+        wizard.tool=0; wizard.toolName.clear();
         wizard.model.revision="stock";
         name="excavator_bucket";
         REQUIRE(!vehicle_wizard::CheckMount() && vehicle_wizard::CheckMount());

@@ -1296,6 +1296,7 @@ inline constexpr Message UiTrackBelowRangeRaiseBoom{{"Below range. Raise boom.",
 inline constexpr Message UiTrackLowerSlowlyTowardGrade{{"Lower slowly toward grade.", "\347\274\223\346\205\242\351\231\215\344\275\216\350\207\263\350\256\276\350\256\241\346\240\207\351\253\230\343\200\202", "Senke langsam Richtung Sollh\303\266he ab."}};
 inline constexpr Message UiTrackReleaseBoomToTrack{{"Release boom to track.", "\346\235\276\345\274\200\345\212\250\350\207\202\346\216\247\345\210\266\344\273\245\350\267\237\350\270\252\343\200\202", "Lass den Ausleger f\303\274r die Nachf\303\274hrung los."}};
 inline constexpr Message UiTrackHoldStillToTrack{{"Hold still to track.", "\344\277\235\346\214\201\351\235\231\346\255\242\344\273\245\350\267\237\350\270\252\343\200\202", "F\303\274r die Nachf\303\274hrung stillhalten."}};
+inline constexpr Message UiTrackRaiseClear{{"Raise clear of grade, then lower to track.", "\345\205\210\346\212\254\347\246\273\350\256\276\350\256\241\346\240\207\351\253\230\357\274\214\345\206\215\351\231\215\344\275\216\344\273\245\350\267\237\350\270\252\343\200\202", "\303\234ber Soll anheben, dann zur Nachf\303\274hrung senken."}};
 inline constexpr Message UiTrackRaise{{"Raise", "\345\215\207\351\253\230", "Heben"}};
 inline constexpr Message UiTrackLower{{"Lower", "\351\231\215\344\275\216", "Senken"}};
 inline constexpr Message UiTrackManual{{"MANUAL", "\346\211\213\345\212\250", "MANUELL"}};
@@ -3978,6 +3979,7 @@ inline constexpr Message captions[] = {
     UiExtraRadialMousePresetSavesImmediately,
     UiRadialRadius,
     UiTrackRaise,
+    UiTrackRaiseClear,
     UiMapRaiseOrLowerByTheAmount,
     UiMapRamp,
     UiActionsRampV,
