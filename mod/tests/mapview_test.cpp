@@ -5230,7 +5230,7 @@ static void TestPropertyTabs() {
     using E = MapEvent;
     using Tab = mapview::PropTab;
     static constexpr const char* tabs[] = {"Point##propTab0", "Segment##propTab1", "Road##propTab2", "Transitions##propTab3"};
-    for (int language : {0, settings_spec::LanguageIndex("zh-CN"), settings_spec::LanguageIndex("fr")}) {
+    for (int language : {0, settings_spec::LanguageIndex("zh-CN"), settings_spec::LanguageIndex("fr"), settings_spec::LanguageIndex("de")}) {
         Rig r({1280, 800});
         UseRoadLanguage(r, language);
         r.st.edit = true; r.in.independent = true; r.in.selected = 1; r.st.propLeg.clear(); r.Left();

@@ -499,7 +499,7 @@ Select one point to open **Properties**. Both Properties and **Bank diagram** ha
 A road point has four tabs. The line below them names what the controls change, and pointing at the panel marks it on the map.
 
 - **Point**: height, position, snapping, joins and bend radius.
-- **Segment**: width, sides, grade and crossfall between two points. Switch to the other leg with the buttons above the width.
+- **Segment** shows width, sides, grade and crossfall between two points. At a shared point, use the numbered buttons above the cross-section to switch legs.
 - **Road**: width, crown and **Rough** or **Finished** for the whole road.
 - **Transitions**: banking, runoff and vertical curves.
 
