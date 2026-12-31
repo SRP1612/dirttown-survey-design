@@ -11623,6 +11623,28 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             });
                             PanelNote(affects.text.c_str(), inner, kInk, affects.font, true);
                             if (st.propTab == PropTab::Segment) {
+                                // Keep both legs reachable above the preview when the map toolbars wrap.
+                                // Switching legs only changes the view, even on a locked road.
+                                const size_t legs = roadtools::LegCount(pf);
+                                if (in.segmentWidth && legs > 1) {
+                                    ImGui::PushID(pf.area);
+                                    ImGui::PushID(int(pq.id));
+                                    bool firstLeg = true;
+                                    for (size_t i = 0; i < legs; ++i) {
+                                        const size_t next = (i + 1) % pf.pts.size();
+                                        if (i != atPoint && next != atPoint) continue;
+                                        const auto name = l10n::Format(l10n::PropLegName, fBold, {number(i), number(next)});
+                                        const std::string id = name.text + "###leg" + std::to_string(pf.pts[i == atPoint ? next : i].id);
+                                        if (!firstLeg) ImGui::SameLine(0, 4 * k);
+                                        firstLeg = false;
+                                        if (MapButton(id.c_str(), ImVec2(std::floor((inner - 4 * k) / 2), 0), leg.from == i, kCaps, std::floor(22 * k), {name.text.c_str(), name.font})) {
+                                            st.propLeg = {{pf.area, pf.pts[i].id}, {pf.area, pf.pts[next].id}};
+                                            st.propLegAt = 0.5;
+                                        }
+                                    }
+                                    ImGui::PopID();
+                                    ImGui::PopID();
+                                }
                                 PropSection(in, pf, shape, ends.first + (ends.second - ends.first) * std::clamp(st.propLegAt, 0.0, 1.0), inner);
                             } else if (st.propTab != PropTab::Point) PropSection(in, pf, shape, pointChain, inner);
                         }
@@ -11971,24 +11993,6 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 ImGui::PopID();
                             };
                             if (onSegment) {
-                                // The other leg at this point is one press away.
-                                bool firstLeg = true;
-                                const size_t legs = roadtools::LegCount(pf);
-                                for (size_t i = 0; legs > 1 && i < legs; ++i) {
-                                    const size_t next = (i + 1) % count;
-                                    if (i != atPoint && next != atPoint) continue;
-                                    const auto name = l10n::Format(l10n::PropLegName, fBold,
-                                        {std::to_string(pf.pts[i].n ? pf.pts[i].n : int(i) + 1), std::to_string(pf.pts[next].n ? pf.pts[next].n : int(next) + 1)});
-                                    const std::string id = name.text + "###leg" + std::to_string(pf.pts[i == atPoint ? next : i].id);
-                                    ImGui::EndDisabled();              // looking at the other leg edits nothing
-                                    if (!firstLeg) ImGui::SameLine(0, 4 * k);
-                                    firstLeg = false;
-                                    if (MapButton(id.c_str(), ImVec2(std::floor((inner - 4 * k) / 2), 0), leg.from == i, kCaps, std::floor(22 * k), {name.text.c_str(), name.font})) {
-                                        st.propLeg = {{pf.area, pf.pts[i].id}, {pf.area, pf.pts[next].id}};
-                                        st.propLegAt = 0.5;
-                                    }
-                                    ImGui::BeginDisabled(readOnly);
-                                }
                                 const bool ahead = leg.from == atPoint;
                                 legWidth(ahead ? leg.to : leg.from, ahead);
                                 // An even grade between the leg's two points, as Apply grade does for a selection.
