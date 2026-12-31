@@ -41,7 +41,7 @@ The [GitHub hotfix](https://github.com/SRP1612/dirttown-survey-design/releases/t
 
 ## Released in 1.4.0.0 on 28 December 2026
 
-[Public, staging4 and staging5](releases/1.4.0.0-staging.md) include one-sided road widths, crowns and crossfall, Rough and Finished passes, and recovery previews. The stock dozer full-down indicator applies only to the public build. Solo tracking and multiplayer remain experimental. Keep the machine checks above and the [owner follow-ups](HANDOFF.md#current-owner-betas) open. New translations were deferred.
+[Public, staging4 and staging5](releases/1.4.0.0-staging.md) include one-sided road widths, crowns and crossfall, Rough and Finished passes, and recovery previews. The stock dozer full-down indicator applies only to the public build. Solo tracking and multiplayer remain experimental. Keep the machine checks above and the [owner follow-ups](HANDOFF.md#earlier-owner-betas-for-14) open. New translations were deferred.
 
 ## Released in 1.3.0.0 on 24 December 2026
 

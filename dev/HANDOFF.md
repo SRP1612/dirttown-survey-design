@@ -6,7 +6,9 @@
 
 The owner tested the earlier tutorial build. Complete was rebuilt from `613b220` with the translated Bake hints and installed from the scanned archive (DLL SHA-256 `2aa93d299e49293dcc12acb2a521bb4978a17e8db0d2c2f4ce032f61f5a2c6df`). Release sign-off used recorded gameplay and offline checks. The staging5 stable release stays on 1.4.0.1.
 
-Use the published 1.5.0.0 release as the baseline for shared S&D point betas. Bring main into the points branch first. Keep sharing out of the public build. Repeat the host and guest privacy check with sharing off before testing opt-in, reconnect and separate ownership.
+Use the published 1.5.0.0 release as the tutorial baseline. Keep `main` on Steam public and merge shared work into `beta` in `sd-beta`. Before each numbered beta, [check the latest staging build](RELEASING.md#game-branches) and port `beta` if it has changed. Keep point sharing out of the public build. Repeat the host and guest privacy check with sharing off before testing opt-in, reconnect and separate ownership.
+
+The combined Windows beta source targets staging5 27700264 as of 31 December. It includes B034.4's machine tracking and collaborative editing, plus side slopes, pad passes, German and opt-in diagnostics. Use a new number and repeat the checks on the combined source. Keep the Apple Silicon work in `sd-macos` on `mac`.
 
 The owner tested most of the tutorial checklist and deferred the rest. Carry forward incomplete [release checks](TESTING.md#release-1500-check) and captures. Start with the two [deferred findings](releases/1.5.0.0.toml). Check both grading grids at the section join before Undo and compare the warm map preview against 1.4.0.1. The [sign-off](signoff/1.5.0.0.md) separates recorded results from deferred checks. Use a fresh beta number and owner test before sharing.
 
@@ -19,7 +21,7 @@ The owner tested most of the tutorial checklist and deferred the rest. Carry for
 
 Host and guest can track Game stakes and their own privately saved S&D roads and pads. Shared S&D designs and guest baking of those designs remain a separate beta experiment. Keep the [six live checks](TESTING.md#release-1401-check) open. The owner waived them for this release only. Test a tilted D575A on a disposable pad and check release before travel. Use two PCs for seat control, save isolation and rejoining.
 
-## Current owner betas
+## Earlier owner betas for 1.4
 
 | Game branch | Beta | Source | State |
 | --- | --- | --- | --- |
