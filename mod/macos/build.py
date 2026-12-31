@@ -1,6 +1,7 @@
-"""Build the private Apple Silicon survey plugin with Apple Clang or cross-build with Zig."""
+"""Build the Apple Silicon survey plugin, or exercise its portable simulated host."""
 import argparse
 import hashlib
+import os
 from pathlib import Path
 import platform
 import struct
@@ -28,8 +29,8 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def run(*args):
-    subprocess.run(args, cwd=ROOT, check=True)
+def run(*args, cwd=ROOT):
+    subprocess.run(args, cwd=cwd, check=True)
 
 
 def inspect(data):
@@ -78,43 +79,55 @@ def build(tmp, args):
     sdk = tmp / SDK
     manifest = tomllib.loads((HERE / "mod.toml").read_text("utf-8"))
     check(manifest["needs"] == [PLUGIN + ".dll"] and manifest["game"] == [TARGET]
-          and manifest["events"] == ["tick"], "Check loader contract")
+          and manifest["events"] == ["tick", "frame"], "Check loader contract")
     settings = {item["name"]: item["default"] for item in manifest["setting"]}
     check(len(settings) == len(manifest["setting"]) and set(settings) == {
         "reference", "target", "units", "show hud", "clear", "origin easting",
-        "origin northing", "target elevation m", "readout units"}, "Check survey settings")
+        "origin northing", "target elevation m", "readout units", "map", "record point"},
+          "Check survey settings")
 
     include = sdk / "include"
     lib = tmp / (PLUGIN + ".dylib")
     test = HERE / "survey_test.cpp"
     source = HERE / "survey_mac.cpp"
-    flags = ["-std=c++20", "-O2", "-Wall", "-Wextra", "-Wno-missing-field-initializers", "-I", include]
-    plugin_flags = ["-fvisibility=hidden", "-fno-exceptions", "-fno-rtti"]
+    # These four sources match the loader's pinned 1.92.9 docking build.
+    imgui = ROOT / "mod/vendor/third_party/imgui-1.92.9-docking"
+    sources = [imgui / f"imgui{suffix}.cpp" for suffix in ("", "_draw", "_tables", "_widgets")]
+    flags = ["-std=c++20", "-O2", "-Wall", "-Wextra", "-Wno-missing-field-initializers",
+             "-I", include, "-I", imgui]
+    plugin_flags = ["-fvisibility=hidden", "-Wl,-exported_symbol,_MLModInit"]
+    os.environ["SURVEY_TEST_DIR"] = str(tmp / "storage-test")
     install_name = "-Wl,-install_name,@rpath/" + lib.name
-    if args.zig:
+    if args.zig or args.host_only:
         check(platform.system() == "Windows", "Use native mode on Apple Silicon")
         host = tmp / "test.exe"
         run("cl", "/nologo", "/std:c++20", "/EHsc", "/utf-8", "/UNDEBUG", "/D_CRT_SECURE_NO_WARNINGS",
-            "/I" + str(include), test, "/Fo" + str(tmp / "test.obj"), "/Fe" + str(host))
-        run(host)
+            "/I" + str(include), "/I" + str(imgui), test, *sources, "/Fe" + str(host),
+            "user32.lib", "gdi32.lib", "imm32.lib", cwd=tmp)
+        run(host, cwd=tmp)
+        if args.host_only:
+            return
         target = ["-target", "aarch64-macos.14.0"]
-        obj = tmp / "survey.o"
-        run(args.zig, "c++", *target, *flags, *plugin_flags, "-c", source, "-o", obj)
-        # Only C library calls remain after inlining the shared survey math.
-        run(args.zig, "cc", *target, "-dynamiclib", obj, install_name, "-o", lib)
+        run(args.zig, "c++", *target, *flags, *plugin_flags, "-DNDEBUG", "-dynamiclib",
+            source, *sources, install_name, "-o", lib, cwd=tmp)
         tool = "Zig " + subprocess.check_output([args.zig, "version"], text=True).strip()
         result = "Windows simulated host passed. Cross-compiled only. No macOS execution."
     else:
         check(platform.system() == "Darwin" and platform.machine() == "arm64", "Use an Apple Silicon Mac")
         cxx = ["xcrun", "--sdk", "macosx", "clang++", "-arch", "arm64", "-mmacosx-version-min=14.0"]
         host = tmp / "test"
-        run(*cxx, *flags, "-UNDEBUG", test, "-Wl,-export_dynamic", "-o", host)
-        run(host)
-        run(*cxx, *flags, *plugin_flags, "-dynamiclib", source, install_name, "-o", lib)
+        objects = []
+        for src in sources:
+            obj = tmp / (src.stem + ".o")
+            run(*cxx, *flags, "-DNDEBUG", "-c", src, "-o", obj)
+            objects.append(obj)
+        run(*cxx, *flags, "-UNDEBUG", test, *objects, "-Wl,-export_dynamic", "-o", host)
+        run(host, cwd=tmp)
+        run(*cxx, *flags, *plugin_flags, "-DNDEBUG", "-dynamiclib", source, *objects, install_name, "-o", lib)
         run("codesign", "--force", "--sign", "-", lib)
         run("codesign", "--verify", "--strict", lib)
         run("xcrun", "lipo", lib, "-verify_arch", "arm64")
-        run(host, lib)
+        run(host, lib, cwd=tmp)
         tool = subprocess.check_output(["xcrun", "clang++", "--version"], text=True).splitlines()[0]
         result = "Apple Silicon simulated host and dylib load passed. No gameplay verification."
 
@@ -124,9 +137,10 @@ def build(tmp, args):
              "README.md": (HERE / "README.md").read_bytes(),
              "CHECKLIST.md": (HERE / "CHECKLIST.md").read_bytes(),
              "LICENSE": (ROOT / "LICENSE").read_bytes(),
+             "IMGUI-LICENSE.txt": (imgui / "LICENSE.txt").read_bytes(),
              "SDK-LICENSE": (sdk / "LICENSE").read_bytes(),
              "LOADER-LICENSE": (sdk / "upstream/LICENSE").read_bytes()}
-    info = (f"S&D Survey for Mac {manifest['version']} (M001 + M002)\n"
+    info = (f"S&D Survey for Mac {manifest['version']} (M001 through M007)\n"
             f"Game {TARGET}, arm64 macOS 14+, solo only\nSDK {SDK} {DIGEST}\n"
             f"{tool}\n{result}\nSource survey_mac.cpp SHA-256 {sha(source.read_bytes())}\n")
     files["BUILD.txt"] = info.encode()
@@ -146,5 +160,6 @@ if __name__ == "__main__":
     parser.add_argument("--sdk-zip", type=Path, help="Local copy of the pinned SDK ZIP")
     parser.add_argument("--out", type=Path, default=ROOT / "dist/macos")
     parser.add_argument("--zig", help="Zig executable for cross-builds from an x64 MSVC developer prompt")
+    parser.add_argument("--host-only", action="store_true", help="Only run the Windows simulated host")
     with tempfile.TemporaryDirectory(prefix="survey-mac-") as folder:
         build(Path(folder), parser.parse_args())

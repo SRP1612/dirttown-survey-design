@@ -5,6 +5,12 @@
 #define NOMINMAX
 #define SURVEY_MAC_TEST
 #include "survey_mac.cpp"
+#include "canvas_test.h"
+#include "storage_test.h"
+#include "geometry_test.h"
+#ifdef _WIN32
+#include "../tests/visual/raster.h"
+#endif
 #include <cassert>
 #include <cstdarg>
 #include <string>
@@ -16,6 +22,9 @@ std::map<std::string, std::string> settings = {
     {"target elevation m", "here"}
 };
 void (*callback)(uintptr_t);
+void (*render)(uintptr_t);
+bool pointerFree = false, allowGrid = false;
+int queries = 0;
 std::string pressed, state, hint, toast, logs;
 bool havePosition = true, haveSurface = true, controlled = true;
 double x = 64, z = 70, ground = 30;
@@ -39,9 +48,16 @@ void setup() {
     host.engine = 1;
     host.Log = log;
     host.Subscribe = [](const char* mod, int event, void* fn) {
-        assert(!strcmp(mod, "survey_mac") && event == ML_TICK);
-        callback = reinterpret_cast<void(*)(uintptr_t)>(fn);
+        assert(!strcmp(mod, "survey_mac") && (event == ML_TICK || event == ML_FRAME));
+        (event == ML_TICK ? callback : render) = reinterpret_cast<void(*)(uintptr_t)>(fn);
         return 1;
+    };
+    host.FreeMouse = [](const char*, int on) { pointerFree = on != 0; };
+    host.ImGui = [](MLImGui* ui) {
+        ui->context = ImGui::GetCurrentContext();
+        ImGui::GetAllocatorFunctions(&ui->alloc, &ui->free, &ui->user);
+        ui->scale = 1;
+        return int(ui->context != nullptr);
     };
     host.Controlled = [](uintptr_t site) -> uintptr_t { return site && controlled ? 42 : 0; };
     host.PlayerPos = [](uintptr_t, double* p) {
@@ -65,7 +81,8 @@ void setup() {
     table.version = DTM_FLEET_VERSION;
     table.size = sizeof table;
     table.Surface = [](uintptr_t site, double sx, double sz, DTMSurface* surface) {
-        assert(site && sx == x && sz == z);
+        assert(site && (allowGrid || (sx == x && sz == z)));
+        ++queries;
         *surface = {flags, ground, 0};
         return int(haveSurface);
     };
@@ -78,6 +95,83 @@ void step(const char* key = "", uintptr_t site = 1, int elapsed = 120) {
 }
 bool has(const std::string& text, const char* piece) {
     return text.find(piece) != std::string::npos;
+}
+void initUi() {
+    ImGui::CreateContext();
+    auto& io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.DisplaySize = ImVec2(1280, 800);
+    unsigned char* pixels;
+    int w,h;
+    io.Fonts->GetTexDataAsRGBA32(&pixels,&w,&h);
+}
+void drawFrames() {
+    assert(render);
+    for (int i=0; i<3; ++i) {
+        ImGui::NewFrame();
+        render(i == 1 ? 0 : 1);
+        ImGui::Render();
+        assert(pointerFree);
+    }
+    assert(ImGui::GetDrawData()->TotalVtxCount > 200);
+}
+void projectTests(const char* folder) {
+    using namespace macsurvey;
+    step("record point");
+    step("record point");
+    assert(field.project.count == 1 && has(toast,"Already"));
+    haveSurface = false;
+    step("record point");
+    assert(field.project.count == 1 && has(toast,"skipped"));
+    haveSurface = true;
+    x += 4; step("record point");
+    z += 3; step("record point");
+    x -= 4; step("record point");
+    assert(field.boundary() && area(field.project) == 12);
+    assert(field.level(ground - .5));
+    field.stake = Stake::Line;
+    z += 1; step();
+    assert(has(hint, "To leg") && has(hint,"1.00 m"));
+    step("map");
+    drawFrames();
+    assert(field.calculate());
+    allowGrid = true;
+    for (int i=0; i<5 && field.running; ++i) {
+        queries = 0;
+        step();
+        assert(queries <= 25);
+    }
+    assert(field.estimate.done && !field.estimate.missing &&
+           std::abs(field.estimate.cut - 6) < 1e-9 && field.estimate.fill == 0);
+    drawFrames();
+#ifdef _WIN32
+    if (const auto* path = std::getenv("SURVEY_FRAME_PPM")) {
+        raster::Image image(1280,800,{.23f,.26f,.25f,1});
+        assert(raster::Draw(image,*ImGui::GetDrawData()).empty());
+        assert(raster::SavePpm(path,image));
+    }
+#endif
+    assert(field.request(Request::Save, folder) && !field.dirty);
+    assert(!field.request(Request::Save, folder) && field.pending == Request::Save);
+    field.pending = Request::None;
+    field.remove();
+    assert(!field.estimate.done && !field.project.closed && field.dirty);
+    field.undo();
+    assert(field.project.closed && !field.canUndo);
+    assert(!field.request(Request::New,folder) && field.project.count == 4);
+    assert(field.request(Request::New,folder,true) && !field.project.count);
+    assert(!field.request(Request::Load,folder) && field.request(Request::Load,folder,true));
+    assert(field.project.closed && field.project.count == 4);
+    assert(field.calculate());
+    step("",2);
+    assert(field.detached && !field.running && !pointerFree && !panel.open);
+    assert(!field.record({5,5,5}) && field.project.count == 4);
+    allowGrid = false;
+    step("map");
+    drawFrames();
+    testTime += 600;
+    render(0);
+    assert(!pointerFree && !panel.open);
 }
 } // namespace fixture
 
@@ -93,6 +187,7 @@ extern "C" const DTMFleetV1* DTMGetFleetApi(uint32_t version) {
 int main(int argc, char** argv) {
     using namespace fixture;
     setup();
+    initUi();
 #ifdef __APPLE__
     if (argc == 2) {
         void* lib = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
@@ -104,7 +199,14 @@ int main(int argc, char** argv) {
         x += 10; ground += 1;
         step("target");
         assert(has(hint, "+10.00%") && has(state, "ON GRADE"));
-        puts("Packaged dylib initialized, sampled, measured and set target.");
+        step("record point");
+        assert(has(toast,"P1 recorded"));
+        step("map");
+        drawFrames();
+        step("map");
+        assert(!pointerFree);
+        ImGui::DestroyContext();
+        puts("Packaged dylib measured, recorded a point and rendered the interactive map.");
         return 0;
     }
 #else
@@ -212,5 +314,14 @@ int main(int argc, char** argv) {
     step();
     assert(has(state, "E 538.058") && has(state, "N -295.276") && has(state, "unavailable"));
     assert(has(logs, "Fleet Surface missing"));
-    puts("M001 survey and M002 measurement host checks passed.");
+    const char* folder = std::getenv("SURVEY_TEST_DIR");
+    assert(folder && *folder);
+    macsurvey::geometryTests();
+    macsurvey::canvasTests();
+    macsurvey::storageTests(folder);
+    settings["readout units"] = "metric";
+    assert(start(&host,&table));
+    projectTests(folder);
+    ImGui::DestroyContext();
+    puts("M001-M007 simulated host, map frames, file safety, geometry and volumes passed.");
 }

@@ -1,6 +1,6 @@
 # Apple Silicon survey checks
 
-Run only on an approved disposable solo site. Record package SHA-256, macOS version, processor, game ID, loader version, screen size and active shortcuts. Keep a private copy of this sheet with observations and screenshots. Mark behavior and UI separately. The simulated host cannot verify rendering or live input.
+Use a disposable solo site. If time is short, try the [small pad walkthrough](README.md#survey-a-small-pad) and save it to an empty slot. A screenshot and any error text are useful even if you stop early. Stop on a crash, unexpected edits, a build mismatch or blocked verification. Record package SHA-256, macOS version, processor, game ID, loader version and screen size. Keep a private copy of this sheet. Mark behavior and UI separately. A simulated frame cannot verify live input or the game display.
 
 ## M001 · Survey card
 
@@ -17,4 +17,12 @@ Run only on an approved disposable solo site. Record package SHA-256, macOS vers
 - [ ] **Clear.** Press Ctrl+Shift+X while hidden, then show the card. Expect neither measurement. Set both again and check after leaving the site and starting another. Report stale or unexpectedly cleared values, including pause duration.
 - [ ] **Unavailable data.** In the simulated host deny the surface query, omit the height flag and supply a non-finite value. Expect no elevation, grade or cut/fill until valid terrain returns. A missing player hides the card.
 - [ ] **Capture.** Save corresponding cut and fill views, including run, rise, grade, target, units and shortcuts. Check wrapping and legibility. Destination is [Try the survey](README.md#try-the-survey).
-- [ ] **Finish.** Quit normally and restore previous launch options, bindings and test settings. Record any missing evidence. No project files or native stakes should be created by the plugin.
+
+## M003 through M007 · Field survey
+
+- [ ] **M003.** Record four corners with Ctrl+Shift+P. Try recording twice without moving. Open the map with Ctrl+Shift+M. Verify the point count, list, selection, Remove and Undo.
+- [ ] **M004.** Pan, zoom and fit. Check the north arrow, white player ring and selected point. Capture the full layout. Close the map and check that the camera works again.
+- [ ] **M006.** Close the boundary, verify length and area, then walk towards a selected point and a line. Check signed offsets, nearest leg and diminishing distance. No stakes should appear in the game.
+- [ ] **M007.** Set a level below flat ground and estimate. Expect cut. Raise it above ground and expect fill. Compare to area times height difference. Capture the results. Check metres and feet.
+- [ ] **M005.** Choose an empty slot. Save, choose New, cancel once, then confirm. Load the same slot on the same site. Check the point order, closure and design. Repeat after restarting if convenient. The estimate must be recalculated.
+- [ ] **Finish.** Quit normally and restore previous launch options, bindings and settings. Note any mouse, camera, pause or shortcut problems. If the card or map never appeared, share only relevant survey_mac entries from mods/modloader.log after removing personal paths.

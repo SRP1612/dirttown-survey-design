@@ -2,6 +2,7 @@
 #include "dtm_fleet.h"
 #include "../src/readout.h"
 #include "../src/volumes.h"
+#include "panel.h"
 #include <cstdlib>
 #include <cstring>
 #include <cstdio>
@@ -15,7 +16,11 @@ constexpr double tolerance = 0.03; // metres, as in the Windows survey
 const MLApi* api;
 const DTMFleetV1* fleet;
 
-struct Point { double x, z, ground; };
+using macsurvey::Point;
+macsurvey::Panel panel;
+macsurvey::Field field;
+bool frameReady, mouse;
+Point current{};
 struct Survey {
     Point from{};
     double target = 0;
@@ -49,6 +54,15 @@ bool number(const char* key, double& result, const double* here = nullptr) {
     return true;
 }
 
+bool height(uintptr_t site, double x, double z, double& result) {
+    DTMSurface surface{};
+    if (!fleet || !fleet->Surface || !fleet->Surface(site,x,z,&surface) ||
+        !(surface.valid & DTM_HEIGHT) || !std::isfinite(surface.height_m) ||
+        std::abs(surface.height_m) > 1e6) return false;
+    result = surface.height_m;
+    return true;
+}
+
 Quality sample(uintptr_t site, Point& out) {
     double pos[3]{};
     if (!site || !api->Controlled(site) || !api->PlayerPos(site, pos) ||
@@ -57,11 +71,7 @@ Quality sample(uintptr_t site, Point& out) {
     out.x = pos[0];
     out.z = pos[2];
     // Player Y measures the avatar or machine, never substitute it for terrain.
-    DTMSurface surface{};
-    if (!visible || !fleet || !fleet->Surface || !fleet->Surface(site, out.x, out.z, &surface) ||
-        !(surface.valid & DTM_HEIGHT) || !std::isfinite(surface.height_m) ||
-        std::abs(surface.height_m) > 1e6) return Quality::Position;
-    out.ground = surface.height_m;
+    if (!visible || !height(site, out.x, out.z, out.ground)) return Quality::Position;
     return Quality::Terrain;
 }
 
@@ -98,6 +108,11 @@ void draw(const Point& p) {
                      Length(survey.target), unit, change);
         }
     }
+    const auto g = field.guide(p);
+    if (g.segment >= 0)
+        snprintf(hint, sizeof hint, "To %s%d   %.2f %s   E %+.2f   N %+.2f",
+                 field.stake == macsurvey::Stake::Line ? "leg " : "P", g.segment+1,
+                 Length(g.distance), unit, Length(g.east), Length(g.north));
     MLCard card{};
     card.title = "S&D Survey";
     card.state = state;
@@ -114,15 +129,27 @@ void draw(const Point& p) {
     key("reference", survey.measuring ? "Reset start" : "Start");
     key("target", "Target");
     if (survey.measuring || survey.grading) key("clear", "Clear");
+    else if (frameReady) key("map", "Map");
     else key("units", "Units");
     api->Card(&card);
 }
 
+void releaseMouse() {
+    if (mouse) api->FreeMouse(id, 0);
+    mouse = false;
+}
+void closeMap() {
+    panel.open = false;
+    field.pending = macsurvey::Request::None;
+    releaseMouse();
+}
 void update(uintptr_t site, uint64_t now) {
     // ML_TICK may be absent during load or pause. Retain only a comparison
     // fingerprint, never a site or machine handle beyond the callback.
     const uint32_t tag = uint32_t(site) ^ uint32_t(site >> 32);
     if (!site || tag != lastSite || now - lastTick > 5000) {
+        closeMap();
+        field.leave();
         survey = {};
         quality = Quality::None;
     }
@@ -135,21 +162,40 @@ void update(uintptr_t site, uint64_t now) {
     const bool reference = api->KeyPressed(id, "reference");
     const bool target = api->KeyPressed(id, "target");
     const bool units = api->KeyPressed(id, "units");
-    if (toggle) visible = !visible;
+    const bool map = api->KeyPressed(id, "map");
+    const bool record = api->KeyPressed(id, "record point");
+    if (toggle) {
+        visible = !visible;
+        if (!visible) closeMap();
+    }
+    if (map && site) {
+        if (panel.open) closeMap();
+        else if (!frameReady) notify("Survey map requires loader frame support.");
+        else { visible = true; panel.open = true; }
+    }
     if (clear) {
         survey = {};
+        field.stake = macsurvey::Stake::Off;
         notify("Survey cleared");
     }
     // While hidden, still discard a live measurement if we lose the player.
-    if (!site || (!visible && !survey.measuring && !survey.grading)) return;
-    const bool action = toggle || clear || reference || target || units;
-    if (!action && now - lastDraw < 100 && quality != Quality::None) return;
+    const bool keepWatch = !field.detached && (field.project.count || field.project.hasDesign);
+    if (!site || (!visible && !survey.measuring && !survey.grading && !keepWatch)) return;
+    const bool action = toggle || clear || reference || target || units || map || record;
+    if (!action && now - lastDraw < 100 && quality != Quality::None && !field.running) return;
     lastDraw = now;
 
     Point point{};
     const Quality next = sample(site, point);
+    if (next == Quality::None) {
+        closeMap();
+        survey = {};
+        if (quality != Quality::None || keepWatch) field.leave();
+    }
+    if (field.running)
+        field.sample([site](double x, double z, double& h) { return height(site,x,z,h); });
     if (!visible) {
-        if (next == Quality::None) survey = {};
+        quality = next;
         return;
     }
     if (next != quality) {
@@ -157,9 +203,15 @@ void update(uintptr_t site, uint64_t now) {
         api->Log(id, "position %s, terrain %s", next == Quality::None ? "off" : "on",
                  next == Quality::Terrain ? "on" : "off");
     }
-    if (quality == Quality::None) {
-        survey = {};
-        return;
+    if (quality == Quality::None) return;
+    current = point;
+    if (record && !clear && !map) {
+        if (!frameReady) notify("Cannot record without the map.");
+        else if (quality != Quality::Terrain) notify("No ground. Point skipped.");
+        else if (field.pending == macsurvey::Request::None) {
+            field.record(point);
+            notify(field.status);
+        }
     }
     if (units) readout::standard = !readout::standard;
     if (!clear && (reference || target)) {
@@ -176,17 +228,38 @@ void update(uintptr_t site, uint64_t now) {
     }
     if (action && quality == Quality::Terrain)
         api->Log(id, "X %.3f Z %.3f ground %.3f m", point.x, point.z, point.ground);
-    draw(point);
+    if (!panel.open) draw(point);
 }
 
 #ifndef SURVEY_MAC_TEST
-void tick(uintptr_t site) {
-    update(site, clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1000000);
-}
+uint64_t milliseconds() { return clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1000000; }
 #else
 uint64_t testTime;
-void tick(uintptr_t site) { update(site, testTime); }
+uint64_t milliseconds() { return testTime; }
 #endif
+void tick(uintptr_t site) { update(site, milliseconds()); }
+
+// A rendered frame need not have its own simulation step. Draw from the
+// last fresh numeric sample only. Never use a site handle from a prior tick.
+void frame(uintptr_t site) {
+    if (!panel.open) return;
+    if ((site && (uint32_t(site) ^ uint32_t(site >> 32)) != lastSite) ||
+        quality == Quality::None || milliseconds() - lastTick > 500) {
+        closeMap();
+        return;
+    }
+    MLImGui ui{};
+    if (!api->ImGui(&ui) || !ui.context || !ui.alloc || !ui.free) {
+        closeMap();
+        notify("No ImGui frame. Map closed.");
+        return;
+    }
+    ImGui::SetAllocatorFunctions(ui.alloc, ui.free, ui.user);
+    ImGui::SetCurrentContext(static_cast<ImGuiContext*>(ui.context));
+    if (!mouse) { api->FreeMouse(id,1); mouse = true; }
+    panel.draw(field,current,quality == Quality::Terrain,eastOrigin,northOrigin,survey.grading,survey.target);
+    if (!panel.open) closeMap();
+}
 
 bool start(const MLApi* host, const DTMFleetV1* extension) {
     if (!host || host->version < 5 || !host->Log || !host->game_id ||
@@ -203,7 +276,10 @@ bool start(const MLApi* host, const DTMFleetV1* extension) {
         return false;
     }
     if (!api->Subscribe(id, ML_TICK, (void*)tick)) return false;
-    api->Log(id, "M002 on %s, Fleet Surface %s", build, fleet && fleet->Surface ? "available" : "missing");
+    panel.init();
+    frameReady = api->ImGui && api->FreeMouse && api->Subscribe(id, ML_FRAME, (void*)frame);
+    api->Log(id, "M007 on %s, Fleet Surface %s, map %s", build,
+             fleet && fleet->Surface ? "available" : "missing", frameReady ? "available" : "missing");
     return true;
 }
 } // namespace

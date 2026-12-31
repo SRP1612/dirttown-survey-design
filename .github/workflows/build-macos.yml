@@ -6,6 +6,7 @@ on:
       - '.github/workflows/build-macos.yml'
       - 'mod/macos/**'
       - 'mod/src/**.h'
+      - 'mod/vendor/third_party/imgui-1.92.9-docking/**'
       - 'LICENSE'
 permissions:
   contents: read
@@ -39,7 +40,7 @@ jobs:
             codesign --verify --strict mods/survey_mac/survey_mac.dylib
           )
           {
-            echo '### Experimental M001 + M002 · Apple Silicon only'
+            echo '### Experimental M001 through M007 · Apple Silicon only'
             echo 'Simulated host passed. In-game testing is still pending. Use a disposable solo site.'
             echo
             echo "Source commit: \`$GITHUB_SHA\`"

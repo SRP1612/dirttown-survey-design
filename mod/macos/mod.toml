@@ -1,12 +1,22 @@
 name = "S&D Survey for Mac"
-version = "0.2.0"
+version = "0.7.0"
 author = "Stickypow"
-description = "Read-only survey, distance, grade and target elevation. Apple Silicon solo prototype."
+description = "Field survey, map, local projects, stakeout and level earthwork estimates. Apple Silicon solo prototype."
 loader = "4.1"
 game = ["8bc760ee0dcf"]
 enabled = true
 needs = ["survey_mac.dll"]
-events = ["tick"]
+events = ["tick", "frame"]
+
+[[setting]]
+name = "map"
+default = "Ctrl+Shift+M"
+help = "Open or close the survey map and project tools."
+
+[[setting]]
+name = "record point"
+default = "Ctrl+Shift+P"
+help = "Record current ground as the next survey point."
 
 [[setting]]
 name = "show hud"
