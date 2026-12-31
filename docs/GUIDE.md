@@ -1915,9 +1915,11 @@ After a switch, the chase camera reaches a nearby machine in about 0.3 seconds a
 |---|---|
 | Stock dozer | Automatic lift and tilt |
 | Stock excavator with its own digging bucket | Bucket limiter. You dig, S&D brakes near grade. |
-| Stock loader | Guidance. You move the bucket. |
+| Stock wheel loaders | **Work in progress, solo.** Bucket height through the game's own Hold Grade. |
+| Modded loaders and excavators whose own Hold Grade works on game stakes | **Work in progress, solo.** [Bucket height through that Hold Grade](#buckets-that-use-hold-grade). |
+| Modded shovels without a grade control, such as the Liebherr R9800 and Komatsu PC7000 | **Work in progress.** Bucket limiter. You dig, S&D brakes near grade. |
 | Modded dozers with a standard Hold Grade blade script | Automatic lift and tilt. The Cat D6XE pack (all eight versions) and the JK K11 Giant qualify. The K11, D6XE LGP, RMC D11 and Titan SD-575 have been driven on a road. The Komatsu D475A, both Komatsu D575As, John Deere 850 P-Tier, Cat D11 Mining Dozer pack and itsfor's Cat D11 Carrydozer also qualify, but have not been driven with S&D yet. Try those on a disposable site. The Carrydozer cuts deep areas in several passes and does not lower while reversing. |
-| Graders, scrapers, modded excavators and modded attachments | **Work in progress.** Some move by themselves and others give guidance only. The slip and **Ctrl+F5** say so. |
+| Graders, scrapers, other modded excavators and modded attachments | **Work in progress.** Some move by themselves and others give guidance only. The slip and **Ctrl+F5** say so. |
 
 **Workshop graders and scrapers (work in progress).** On this public build, both Cat 24M variants (v39 and v42) and the GH MG140 (v88 without the front blade) can follow height and cross-slope. The DRM 140H does too. The 627F-style v63 and Caterpillar 657 v17 follow height only. S&D checks the exact files and cutting edge. The 24M v42 has not been driven with S&D yet. A different revision or the front-blade MG140 gets guidance only. Keep control of the machine and check the mode on the slip.
 
@@ -2007,7 +2009,7 @@ Keep the planned road selected to arm tracking, even on a joined pad. To work on
 
 **Liebherr R9350 with a fixed bucket.** On the supported v2 machine, check **Ctrl+F5** for estimated tooth clearance. Select an S&D road or pad with game Hold Grade off, close the panel and press **Ctrl+T**. **BUCKET LIMITER · Inactive (estimate)** means you control the entire cut. S&D estimates the tooth line across the cutting face. Check the teeth against the ground as you curl. The reading disappears when either end leaves the design and returns when the full edge is back.
 
-**Modded excavators with a built-in grade servo.** On machines such as the Liebherr R956, check the mounted standard digging bucket with **Ctrl+F5**. Select an S&D road or pad with game Hold Grade off, centre the whole bucket over the surface, close the panel and press **Ctrl+T**. **BUCKET LIMITER · Inactive** means you must stop the cut yourself. The slip shows the lowest clearance, including the tips. If a tip leaves the design, the reading disappears until the whole edge returns. A mount change ends this guidance. Recheck the bucket before restarting.
+**Modded excavators in multiplayer.** On machines with a grade servo, such as the GH RB978, **BUCKET LIMITER · Inactive** means you must stop the cut yourself. The slip shows the lowest clearance, including the tips. If a tip leaves the design, the reading disappears until the whole edge returns. A mount change ends this guidance.
 
 Choose **Hard**, **Soft** or **Off** in **Settings > Tracking & Bucket Limiter**. In the cab, **Alt+T** switches between Off and your last braking mode and **Alt+F5** cycles all three. Neither key arms or disarms tracking. With game Hold Grade off, select an S&D road or pad and press **Ctrl+T** once. Check the slip. **GUIDE** means you control the tool manually with no braking. **READY** means the bucket control is armed. Press **Ctrl+T** again to disarm.
 
@@ -2026,7 +2028,19 @@ Choose **Hard**, **Soft** or **Off** in **Settings > Tracking & Bucket Limiter**
 
 **Moving along a slope.** Move the boom and stick together. As the bucket rises, stick and curl travel returns gradually instead of all at once. If braking still feels too early, try **Soft**.
 
-Use Dirt Town’s Hold Grade for game stakes. Its colour does not change S&D’s target. Its grade offset applies only on the stock dozer with [both controls on](#hold-grade-and-sd-tracking-together).
+Use Dirt Town’s Hold Grade for game stakes. Its colour does not change S&D’s target. Except on [buckets that use Hold Grade](#buckets-that-use-hold-grade), turn it off before tracking. Its grade offset applies only on the stock dozer with [both controls on](#hold-grade-and-sd-tracking-together).
+
+#### Buckets that use Hold Grade
+
+**Work in progress, solo.** Try it on a disposable site first. This covers the stock wheel loaders, the stock excavator with tools other than its digging bucket, and Workshop loaders and excavators whose own Hold Grade works on game stakes. S&D turns on the machine's Hold Grade and gives it the S&D surface to follow. You need no calibration, no game stakes and no baking.
+
+1. Turn the game's Hold Grade off. Select an S&D road or pad and press **Ctrl+T**. The slip says **READY** and nothing moves yet.
+2. Lower the bucket close to grade and hold it still. From 15 cm above to 30 cm below, **GAME HOLD** turns **ON** and the slip says **TRACKING**. The lowest point of the edge follows the design.
+3. On a loader, drive ahead. On an excavator, work the stick. The machine moves its own boom.
+4. Raise the boom to take the bucket away. The slip says **MANUAL** and the bucket is yours. Raise it more than 15 cm above grade, or swing off the design, then lower it again to resume.
+5. Press **Ctrl+T** to finish. This turns off the Hold Grade that S&D started.
+
+The levers that release Hold Grade depend on the machine, exactly as they do on game stakes. S&D ignores the game's grade offset here. Use [passes](#deep-cuts-in-steps) to work above the design. If you turn on Hold Grade yourself, S&D tracking stops and the game's hold stays on. In multiplayer these machines give guidance only.
 
 #### Automatic vehicle profiles
 

@@ -1322,6 +1322,7 @@ UiTrackBelowRangeRaiseBoom = { source = "Below range. Raise boom.", text = "低�
 UiTrackLowerSlowlyTowardGrade = { source = "Lower slowly toward grade.", text = "缓慢降低至设计标高。" }
 UiTrackReleaseBoomToTrack = { source = "Release boom to track.", text = "松开动臂控制以跟踪。" }
 UiTrackHoldStillToTrack = { source = "Hold still to track.", text = "保持静止以跟踪。" }
+UiTrackRaiseClear = { source = "Raise clear of grade, then lower to track.", text = "先抬离设计标高，再降低以跟踪。" }
 UiTrackRaise = { source = "Raise", text = "升高" }
 UiTrackLower = { source = "Lower", text = "降低" }
 UiTrackManual = { source = "MANUAL", text = "手动" }

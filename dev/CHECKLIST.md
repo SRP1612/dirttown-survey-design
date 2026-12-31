@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-162 scenarios cover 94 map event names, 552 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+164 scenarios cover 94 map event names, 552 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -695,9 +695,9 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`machine.bucket`](checklist/field.toml) · [Excavator buckets](../docs/GUIDE.md#excavator-buckets) · [contour_control_test](../mod/tests/contour_control_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp), [reviewed_tracking_integration](../mod/tests/reviewed_tracking_integration.cpp)
 
-- **Try** In solo play lock a delivered digging bucket on a stock excavator. With Game Hold off, check the mount, re-enter and arm on an S&D road. Lower safely, unlock and relock. Repeat with a planing bucket. Compare Hard and Soft with the digging bucket centre over design and one tip outside. Disarm between trials. Then hold boom and stick together along a steep road grade and a flat road in Hard and Soft. While armed near grade, press Alt+T twice and Alt+F5 three times. On an R956 with a standard digging bucket, start on a flat pad, swing one tip out and back, then swap tools. On the stock digging bucket, curl away after braking without lifting the boom. On the fixed R9350 v2, compare the estimated tooth line with a flat pad at two curls and swing one tip out and back.
+- **Try** In solo play lock a delivered digging bucket on a stock excavator. With Game Hold off, check the mount, re-enter and arm on an S&D road. Lower safely, unlock and relock. Compare Hard and Soft with the digging bucket centre over design and one tip outside. Disarm between trials. Then hold boom and stick together along a steep road grade and a flat road in Hard and Soft. While armed near grade, press Alt+T twice and Alt+F5 three times. In multiplayer, on a modded excavator with a grade servo and a standard digging bucket, start on a flat pad, swing one tip out and back, then swap tools. On the stock digging bucket, curl away after braking without lifting the boom. On the fixed R9350 v2, compare the estimated tooth line with a flat pad at two curls and swing one tip out and back.
 - **Expect** The original and delivered stock digging buckets offer the same limiter. Detaching releases it. A new mount needs a fresh start. Unverified tools cannot arm braking. Hard can retain partial braking at the edge. Soft frees the controls outside. Neither mode blocks lifting or swinging away. A stock digging stroke that starts moving away from grade releases braking promptly. R9350 guidance is manual throughout. Clearance disappears if either end leaves the design and returns on full coverage. Travel along the slope stays smooth without repeated stops. Off shows GUIDE and clearance with no braking. The bucket stays attached and the coupler stays locked. Each key changes the mode without arming or disarming, and the last braking mode survives a restart. Native servo guidance reports the lowest clearance only with full coverage. The limiter stays inactive, movement stays manual and changing the mounted tool stops guidance.
-- **UI and guide capture** Compare Ctrl+F5 attachment and support with F8 before and after the swap. Capture READY, then EDGE or OUTSIDE at matched positions without cutting input. Show LIMITER as OFF, SOFT and HARD on the slip. Show the R956 attachment, inactive limiter, below-grade warning, missing tip and release. Capture the R9350 estimate label, tooth contact from the side, coverage loss and return.
+- **UI and guide capture** Compare Ctrl+F5 attachment and support with F8 before and after the swap. Capture READY, then EDGE or OUTSIDE at matched positions without cutting input. Show LIMITER as OFF, SOFT and HARD on the slip. Show the servo excavator's attachment, inactive limiter, below-grade warning, missing tip and release. Capture the R9350 estimate label, tooth contact from the side, coverage loss and return.
 - **Actions and defaults** `calibrate vehicle = Ctrl+F5`, `follow curves = Ctrl+T`, `excavator limiter = hard`, `excavator limiter resume = hard`, `toggle limiter = Alt+T`, `cycle limiter = Alt+F5`
 
 ### Record, cancel and save tool ranges
@@ -754,6 +754,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **UI and guide capture** Show From files, Declared width and Standard tracking, then the file midpoint before recording. Compare the attachment and edge after a swap and detach.
 - **Actions and defaults** `calibrate vehicle = Ctrl+F5`, `vehicle zip folder (empty)`
 
+### Follow S&D with a loader or excavator bucket
+
+[`machine.hold_bucket`](checklist/field.toml) · [Buckets that use Hold Grade](../docs/GUIDE.md#buckets-that-use-hold-grade) · [hold_bridge_test](../mod/tests/hold_bridge_test.cpp), [grade_profile_test](../mod/tests/grade_profile_test.cpp), [reviewed_tracking_integration](../mod/tests/reviewed_tracking_integration.cpp)
+
+- **Try** On a disposable solo site with no game stakes, use the stock large loader, a stock excavator with a planing bucket and one Workshop loader and excavator whose Hold Grade works on game stakes. With Hold Grade off, select a sloped S&D road and press Ctrl+T with the bucket 1 m up. Lower to within 15 cm and hold still. Drive the loader 30 m, or pull the stick through a full stroke. Raise the boom 10 cm and wait, raise it higher, swing out, return and lower again. Repeat across a flat pad and a 4 percent cross slope. Set a game grade offset and repeat once. Press the game's Hold Grade key while tracking. Swap the tool while tracking. Leave the seat while tracking, then return.
+- **Expect** Nothing moves until the bucket rests near grade. GAME HOLD then turns ON, the slip shows TRACKING and the lowest point of the edge follows the S&D surface, not game stakes or the grade offset. Raising the boom gives MANUAL and the bucket stays put until it has been clear of grade or off the design. A high return is never pulled down. A delivered stock bucket gives no attachment warning. Ctrl+T turns off the hold S&D started. The player's own Hold Grade ends S&D tracking and stays on. A new tool or an empty seat ends tracking with Hold Grade off.
+- **UI and guide capture** Capture READY, TRACKING, MANUAL and OUTSIDE with GAME HOLD and the edge in view, then the cut surface from the side. Pair each with an F8 dump and its grade_hold line. Record the machine, tool, pack version and which levers released the hold.
+- **Actions and defaults** `follow curves = Ctrl+T`, `calibrate vehicle = Ctrl+F5`
+
 ### Hold Grade and S&D tracking together
 
 [`machine.holdshare`](checklist/field.toml) · [Hold Grade and S&D tracking together](../docs/GUIDE.md#hold-grade-and-sd-tracking-together) · [contour_control_test](../mod/tests/contour_control_test.cpp), [settings_spec_test](../mod/tests/settings_spec_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp), [standalone_smoke](../mod/tests/standalone_smoke.cpp)
@@ -780,6 +789,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Expect** Each interruption releases S&D control. Resuming, returning to the seat or regaining coverage cannot rearm it. Distinguish native Hold Grade movement from S&D output.
 - **UI and guide capture** Keep the blade, target, ON or WAIT, Game Hold state and subsequent OFF visible through each transition.
 - **Actions and defaults** `ToggleFollowCurves`, `follow curves = Ctrl+T`, `blades follow curves = on`
+
+### Brake a shovel that has no grade control
+
+[`machine.lever_brake`](checklist/field.toml) · [S&D Contour Tracking (`Ctrl+T`)](../docs/GUIDE.md#sd-contour-tracking-ctrlt) · [grade_profile_test](../mod/tests/grade_profile_test.cpp), [reviewed_tracking_integration](../mod/tests/reviewed_tracking_integration.cpp)
+
+- **Try** On a disposable solo site, take the Liebherr R9800 or Komatsu PC7000 without calibrating it. Select an S&D pad, press Ctrl+T and push boom, stick and bucket toward grade one at a time, then together. Raise the boom and swing away. Compare Hard, Soft and Off.
+- **Expect** The bucket limiter arms without calibration. Only input that moves the edge toward grade is reduced. Lifting, swinging and moving away stay free, and the bucket never moves by itself.
+- **UI and guide capture** Capture LIMITER, LOW TIP and LIMIT on the slip with the teeth and grade in view for each lever.
+- **Actions and defaults** `follow curves = Ctrl+T`, `excavator limiter = hard`
 
 ### Apply bucket braking to a calibrated mod
 
@@ -812,7 +830,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`machine.loader_height`](checklist/field.toml) · [S&D Contour Tracking (`Ctrl+T`)](../docs/GUIDE.md#sd-contour-tracking-ctrlt) · [loader_height_test](../mod/tests/loader_height_test.cpp), [standalone_smoke](../mod/tests/standalone_smoke.cpp)
 
-- **Try** Use the separately approved stock loader test in TESTING.md on a blank solo site. Check default guidance first. With the test enabled, select a flat road across the suspended bucket, target 5 cm above the edge, then 5 cm below on a fresh attempt. Test manual lift and curl separately while correcting.
+- **Try** Use the separately approved stock loader test in TESTING.md on a blank solo site. Check default tracking first. With the test enabled, select a flat road across the suspended bucket, target 5 cm above the edge, then 5 cm below on a fresh attempt. Test manual lift and curl separately while correcting.
 - **Expect** With neutral input, only the arm receives a correction toward the road. No control persists after reaching the height band, manual input, native Hold, seat or tool change, pause or coverage loss. Curl stays manual. A missing command, unexpected motion or an unverified release leaves the check open.
 - **UI and guide capture** Capture the selected road, parked loader, visible ground clearance, LIFT to OFF transition, final slip and manual release. Pair video with the input, arm command, joint and edge timeline.
 - **Actions and defaults** `playtest mode = off`, `debug bookmark = Alt+End`, `follow curves = Ctrl+T`
