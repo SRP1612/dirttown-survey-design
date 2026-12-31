@@ -463,7 +463,7 @@ struct MapInput {
     std::optional<ramp::Gate> rampConfirmation;          // the exact large move already previewed
     slots::Mask projectLocks;
     bool Locked(int slot) const { return independent ? projectLocks.Has(slot) : slots::NativeFlag(locked, slot); }
-    // Another player's element: read-only here, yet it can be tracked and baked like my own.
+    // A shared element can be tracked or baked without its owner granting point edits.
     static bool Shared(const stake::Feature& f) { return f.elementId >= stake::kCrewIds; }
     slots::Mask LockedSlots() const { return independent ? projectLocks : slots::Mask(locked); }
     unsigned locked = 0;                                 // colours (bit = area) whose sticks the map will not select or edit
@@ -524,6 +524,13 @@ struct MapInput {
     bool volumesOn = false;
     bool areaSurveyOn = false;
     bool isMultiplayer = false;
+    bool ownersOpen = false;
+    struct PointSharing {
+        bool ready = false, active = false, edits = false, needsSave = false;
+        bool drivers = false, empty = false;
+        int connected = 0;
+        std::vector<std::pair<int,bool>> projects; // remote player number and current point permission
+    } sharing;
     int syncPlayer = -1;
     bool syncBusy = false, syncSurvey = false, syncExported = false;
     bool autoSync = false;
@@ -2639,9 +2646,9 @@ inline void LocalWrappedText(const l10n::Line& line) {
 }
 
 // Another player's element has no Lock or Unlock here. Say whose it is instead.
-inline void OwnerNote(const stake::Feature& f, float width) {
+inline void OwnerNote(const MapInput& in, const stake::Feature& f, float width) {
     const uint32_t owner = f.elementId / stake::kCrewIds;
-    const auto line = l10n::Format(l10n::UiNoticeCrewOwner, paper::fLabel,
+    const auto line = l10n::Format(in.Locked(f.area) ? l10n::UiNoticeCrewOwner : l10n::CrewCanEdit, paper::fLabel,
                                    {owner > 1 ? "Player " + std::to_string(owner - 1) : std::string("The host")});
     PanelNote(line.text.c_str(), width, paper::kMuted, line.font, true);
 }
@@ -2787,7 +2794,7 @@ inline void ToolSep(float* used) {
 inline ImVec4& ToolMenuRect() { static ImVec4 r{}; return r; }
 inline double& ToolMenuSeen() { static double t = -1; return t; }   // when a menu was last open (a click that closes one is not a map click)
 inline bool BeginToolMenu(const char* label, const char* id, bool on, float full, float* used, float menuW,
-                          bool rightAlign = false, l10n::Label caption = {}) {
+                          bool rightAlign = false, l10n::Label caption = {}, bool fitHeight = false) {
     using namespace paper;
     const float k = S();
     static std::unordered_map<ImGuiID, double> seen;       // the button closes its own menu (the press outside already did)
@@ -2812,6 +2819,10 @@ inline bool BeginToolMenu(const char* label, const char* id, bool on, float full
     ImGui::PushStyleColor(ImGuiCol_Border, ImGui::ColorConvertU32ToFloat4(kInk));
     ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, Px(2));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10 * k, 10 * k));
+    if (fitHeight) {
+        const float room = ImGui::GetIO().DisplaySize.y-r1.y-12*k;
+        ImGui::SetNextWindowSizeConstraints({0,0},{FLT_MAX,std::max(90*k,room)});
+    }
     if (ImGui::BeginPopup(id, ImGuiWindowFlags_NoNav)) {
         if (observing) observing->menu = id;
         seen[pid] = now; ToolMenuSeen() = now; ToolIndent() = 0;
@@ -4308,7 +4319,8 @@ inline std::string ShortcutSuffix(const MapInput& in, const char* setting) {
 
 // S&D points have their own editor and do not operate the game's stakes.
 inline bool ShowKeySpec(const KeySpec& spec, const MapInput& in) {
-    return (!in.independent || !spec.unavailableInProject) &&
+    return (!in.independent || !spec.unavailableInProject ||
+            (in.isMultiplayer && spec.setting && !strcmp(spec.setting,"group owners"))) &&
            (spec.mousePreset == KeyMousePreset::Any || spec.mousePreset == in.keyMouse);
 }
 inline const char* KeySpecAction(const KeySpec& spec, const MapInput& in) {
@@ -5777,9 +5789,7 @@ inline std::vector<ShareStep> ShareSteps(const MapInput& in) {
     };
     if (in.independent) {
         add(FileProjectHeading, ShareStep::Heading);
-#if defined(SURVEY_BETA_BUILD) || defined(SD_PANEL_FIXTURE)
         if (in.isMultiplayer) add(FileSoloNote);
-#endif
         shortcut(FileProjectSave, "export design");
         add(FileProjectSend);
         add(FileAddHeading, ShareStep::Heading);
@@ -6418,7 +6428,9 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
             st.placeStick = st.moveAll = false;
         }
     }
-    Tip(!in.Access().EditPoints(in.independent) ? ToolAccess::hostHint : EditOnlyTip(st, in.independent ? "Click another end to join roads or close a loop. Connect an end to an interior point for a T fork." : "Connect the selected stick to another stick in the same colour (merge chains, close a loop, or attach a T-junction to a trunk stick).").c_str(), true);
+    if (!in.Access().EditPoints(in.independent))
+        Tip(in.syncPlayer < 0 ? l10n::UiRadialWaitForPlayerSlot : l10n::UiRadialHostGameStakesReadOnly,true);
+    else Tip(EditOnlyTip(st, in.independent ? "Click another end to join roads or close a loop. Connect an end to an interior point for a T fork." : "Connect the selected stick to another stick in the same colour (merge chains, close a loop, or attach a T-junction to a trunk stick).").c_str(), true);
     if (commands::Hit("selection unlink", BarTool(pf && pf->unlinked ? "Relink##btul" : "Unlink##btul", pf && pf->unlinked, full, &used)) && pf) {
         MapEvent e{MapEvent::PathAutoSnap}; e.area = pf->area; e.refs = {{pf->area, pf->pts[selPoint].id}}; e.road = pf->unlinked;
         st.events.push_back(e);
@@ -7025,6 +7037,86 @@ inline void FileNote(l10n::Message msg, float width) {
     const auto label = l10n::Resolve(msg, paper::fLabel);
     PanelNote(label.text, width, paper::kMuted, label.font);
 }
+inline void MultiplayerMenu(MapState& st, const MapInput& in, float width) {
+    using namespace l10n;
+    const auto& s = in.sharing;
+    const bool joined = in.syncPlayer >= 0 && in.syncPlayer < 8;
+    auto note = [&](Message msg, std::initializer_list<std::string_view> args = {}) {
+        const auto line = Format(msg,paper::fLabel,args);
+        PanelNote(line.text.c_str(),width,paper::kInk,line.font,true);
+    };
+    auto toggle = [&](Message label, bool checked, bool enabled, const char* name) {
+        ImGui::BeginDisabled(!enabled);
+        if (LocalWidget(label.text[0],label,[&](const char* text) { return ImGui::Checkbox(text,&checked); })) {
+            MapEvent change{MapEvent::DesignSync};
+            change.name=name; change.area=checked ? 1 : 0;
+            st.events.push_back(std::move(change));
+        }
+        ImGui::EndDisabled();
+    };
+    if (!joined) note(UiRadialWaitForPlayerSlot);
+    else if (in.syncPlayer==0) note(CrewHost);
+    else note(CrewGuest,{std::to_string(in.syncPlayer)});
+    note(CrewCounts,{std::to_string(s.connected),std::to_string(s.projects.size())});
+    for (const auto& [player,edits] : s.projects)
+        note(edits ? CrewPlayerEdits : CrewPlayerView,{std::to_string(player)});
+    ImGui::Separator();
+    if (!in.independent) {
+        ImGui::BeginDisabled(!joined || !in.canSwitchSource || !st.pen.draft.empty() || st.pendingPen.has_value());
+        if (LocalWidget("Open S&D points",CrewOpenPoints,[](const char* text){return ImGui::Button(text);})) {
+            st.events.push_back(MapEvent{MapEvent::SwitchSource});
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndDisabled();
+        FileNote(CrewSwitch,width);
+    }
+    if (in.independent || s.active) {
+        toggle(UiShareMyProject,s.active,s.active || (joined && in.independent && s.ready),"points_share");
+        if (!s.active && !s.ready) {
+            if (s.needsSave && in.projectWarning) {
+                note(CrewUnlinked);
+                if (!s.empty && LocalWidget("Export##crew",FileExport,[](const char* text){return ImGui::Button(text);})) {
+                    st.events.push_back(MapEvent{MapEvent::Export});
+                    ImGui::CloseCurrentPopup();
+                }
+            }
+            else note(s.needsSave ? CrewSaveFirst : CrewWaiting);
+        }
+        if (s.active && s.empty) note(CrewEmpty);
+        FileNote(s.active ? UiShareMyProjectHelp : CrewPrivate,width);
+        if (s.active && s.connected>int(s.projects.size())) FileNote(CrewNoProject,width);
+        if (in.independent) {
+            toggle(CrewAllowEdits,s.edits,joined && s.active && s.connected>0,"points_edit");
+            FileNote(CrewEditHelp,width);
+        }
+    }
+    ImGui::Separator();
+    toggle(UiShareDriverLabels,s.drivers,joined || s.drivers,"drivers");
+    FileNote(UiShareDriverHelp,width);
+    ImGui::Separator();
+    note(FileMultiplayer);
+    float used = 0;
+    ImGui::BeginDisabled(!joined || in.syncBusy || !in.fromSticks);
+    if (LocalTool("##crew_sync",in.autoSync ? FileAutoOn : FileAutoOff,in.autoSync,width,&used)) {
+        MapEvent e{MapEvent::DesignSync};
+        e.name=in.autoSync ? "manual" : "auto";
+        st.events.push_back(std::move(e));
+    }
+    Tip(FileAutoTip);
+    ImGui::EndDisabled();
+    if (LocalTool("##crew_owners",UiOwnersGroupOwners,false,width,&used)) {
+        st.events.push_back(MapEvent{MapEvent::GroupOwners});
+        ImGui::CloseCurrentPopup();
+    }
+    note(CrewKeys,{KeyHint(in,"group owners"),KeyHint(in,"redo edit")});
+    if (keybind::HasCtrlKey(BoundKey(in,"group owners"),"Y")) note(CrewKeyConflict);
+    if (!in.networkStatus.empty()) {
+        const auto line=SyncLine(in.networkStatus);
+        PanelNote(line.text.c_str(),width,paper::kMuted,line.font);
+    }
+    FileNote(CrewStakes,width);
+}
+
 inline void SnapshotTools(MapState& st, const MapInput& in, float full) {
     using namespace paper;
     using namespace l10n;
@@ -7329,7 +7421,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     st.editPlayer = editPlayer;
     const bool guestStakes = !in.Access().EditPoints(in.independent);
     const bool localColours = !in.independent && in.Access().LocalColours();
-    const char* editHint = guestStakes ? ToolAccess::hostHint : kEditOnlyHint;
+    const char* editHint = !guestStakes ? kEditOnlyHint : in.syncPlayer < 0 ?
+        l10n::UiRadialWaitForPlayerSlot.text[0] : l10n::UiRadialHostGameStakesReadOnly.text[0];
     if (guestStakes) {
         if (st.edit || st.pen.kind || st.pendingPen) LeaveEdit(st);
         st.importOpen = false;
@@ -7595,7 +7688,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     }
                     if (LocalWidget(wOff ? "Show in the world##dmW" : "Hide in the world##dmW",
                                     wOff ? l10n::LayerShowWorld : l10n::LayerHideWorld, [&](const char* id) { return commands::Hit("element world visibility", item(id)); })) { MapEvent e{MapEvent::World}; e.area = ca; st.events.push_back(e); }
-                    if (element && in.Shared(*element)) OwnerNote(*element, rowW);
+                    if (element && in.Shared(*element)) OwnerNote(in, *element, rowW);
                     else {
                     ImGui::BeginDisabled(!st.edit && !localColours);
                     snprintf(lab, sizeof lab, lk ? "Unlock %s##dmL" : "Lock %s (stops edits)##dmL", SlotLabel(in, ca).c_str());
@@ -7648,7 +7741,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     bool openReport = false;
     const ImGuiWindowFlags fl = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
                                 ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNav |
-                                (st.reportOpen ? ImGuiWindowFlags_NoBringToFrontOnFocus : 0) |
+                                (st.reportOpen || in.ownersOpen ? ImGuiWindowFlags_NoBringToFrontOnFocus : 0) |
                                 (st.full ? ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize : 0);
     if (ImGui::Begin("##survey_design_map", nullptr, fl)) {
         if (!st.full) KeepOnScreen();
@@ -7861,8 +7954,18 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     st.events.push_back(MapEvent{MapEvent::SwitchSource});
                 Tip(l10n::SourceProjectTip,true);
                 ImGui::EndDisabled();
-                ToolSep(&used);
             }
+            if (in.isMultiplayer) {
+                const auto caption = in.sharing.edits ? l10n::CrewEditing :
+                    in.sharing.active ? l10n::CrewSharing : l10n::CrewShare;
+                const float w = std::min(std::max(menuW,414*k),disp.x-48*k);
+                const auto id = std::string(caption.text[0])+"###point_sharing";
+                if (BeginToolMenu(id.c_str(),"##point_sharing",in.sharing.active,full,&used,w,false,BarCaption(caption),true)) {
+                    MultiplayerMenu(st,in,w);
+                    EndToolMenu();
+                }
+            }
+            if (in.canSwitchSource || in.isMultiplayer) ToolSep(&used);
             if (st.edit && in.fromSticks && !in.independent && in.Access().RequestStakes()) {
                 PanelNote("Experimental guest edits. An interrupted move can leave a duplicate stake. Check with the host, then reload before editing again.", full, kRed);
                 used = 0;
@@ -9421,6 +9524,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             const ImVec2 afterCtrl = ImGui::GetCursorScreenPos();
             ImGui::SetCursorScreenPos(ImVec2(top.x, std::max(after.y, afterCtrl.y) + 2 * k));
             if (st.importRecovery) CaptionNote("Review drafts and archived projects for this site. Add imports a copy.");
+            else if (in.isMultiplayer && st.importFromShare) FileNote(l10n::CrewFolder,full);
             if (!st.edit) PanelNote("Choose Edit to import, copy or plant points.",full);
             if (in.canConvert) DrawStakeConvert(st, in, full);
             const bool showAll = st.importAll || recent == total;
@@ -10236,9 +10340,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         if (ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows) && !recording && !io.WantTextInput) {
             if (st.edit && io.KeyCtrl && !io.KeyAlt && ImGui::IsKeyPressed(ImGuiKey_Z, false)) {   // Ctrl+Z: unless the undo edit key is Ctrl+Z (it does it, once)
                 if (io.KeyShift) st.events.push_back(MapEvent{MapEvent::Redo});
-                else if (!SameKey(undoKey.c_str(), "Ctrl+Z")) st.events.push_back(MapEvent{MapEvent::Undo});
+                else if (!keybind::HasCtrlKey(undoKey,"Z")) st.events.push_back(MapEvent{MapEvent::Undo});
             }
-            else if (st.edit && io.KeyCtrl && !io.KeyAlt && ImGui::IsKeyPressed(ImGuiKey_Y, false) && !SameKey(redoKey.c_str(), "Ctrl+Y")) st.events.push_back(MapEvent{MapEvent::Redo});   // else the redo edit key does it (once)
+            else if (st.edit && io.KeyCtrl && !io.KeyAlt && ImGui::IsKeyPressed(ImGuiKey_Y, false) &&
+                     !keybind::HasCtrlKey(redoKey,"Y")) st.events.push_back(MapEvent{MapEvent::Redo});
             else if (!escUsed && !st.drag.on && !st.all.on && !st.box.on && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup) &&
                      cancelPressed) {
                 if (st.edit) CancelEdit(st, hasSel || in.selected != size_t(-1), many);
@@ -11186,7 +11291,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     st.propGoal = {choose(), tab, field, ImGui::GetTime() + 2, st.segment, st.branchT};
                     st.panelOpen = true;
                 };
-                if (in.Shared(road)) OwnerNote(road, 250 * k);
+                if (in.Shared(road)) OwnerNote(in, road, 250 * k);
                 else if (locked) {
                     note("Unlock the road first.");
                     if (row("Unlock road", st.edit || localColours)) {
@@ -11332,7 +11437,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             snprintf(lab, sizeof lab, locked ? "Unlock %s##cxL" : "Lock %s (stops edits)##cxL", SlotLabel(in, cft.area).c_str());
                             if (commands::Hit("point lock", item(lab, st.edit || localColours))) { MapEvent e{MapEvent::LockColour}; e.elementId = cft.elementId; e.area = cft.area; st.events.push_back(e); }
                         };
-                        if (in.Shared(cft)) OwnerNote(cft, rowW);
+                        if (in.Shared(cft)) OwnerNote(in, cft, rowW);
                         else if (locked) lockRow();
                         else {           // locked: nothing else (no edit, no ramp, no select)
                         const bool road = !cft.pad && cq.id != 0;

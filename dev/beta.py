@@ -129,16 +129,13 @@ def compile_and_test(work):
 
 def welcome(number, *, discord=False):
     title = "Discord beta" if discord else "Private beta"
-    caution = ("Read WHATS-NEW for sharing limits. Leave Hold Grade off during the test.\n"
-               if discord else "")
     help_text = ("For setup help, try #help-and-install. Report issues in #bug-reports." if discord else
                  "Please keep this beta in the group. Report issues in #beta-bugs.")
     return f"""Survey and Design | {title} {number}
 
 Requires Dirt Town Steam staging5 build 27700264 (d92831bb5c11).
 Use only on staging5. Back up saves before changing game branches.
-S&D can draw and edit a road for you. Try it solo or with a friend.
-{caution}S&D project sharing starts off. Game stakes Auto sync is separate.
+S&D project sharing starts off. Game stakes Auto sync is separate.
 Opting in sends your roads, pads and edits to connected beta players,
 including later arrivals. Untick to stop. Rejoin with sharing off.
 Use a disposable project with no private work.
@@ -158,10 +155,31 @@ Start fresh on Flower Hill
 Solo? Choose NEW. With a friend? Choose HOST NEW and invite one guest.
 Use the same game build, sync both clocks and check Ctrl+End for BETA {number}.
 
-Wait for a named save. Leave the site untouched. If you see points or
-stakes, stop. Don't clear them.
+Use an unused save name. If you see old points or stakes, stop.
+Don't clear them. If the host sees Unlinked draft, export any work
+before trying another unused save name. Stop if the warning stays.
 
-Run the test
+Edit points together
+Stay on foot with Grade Sticks stowed. Leave Bake and Hold Grade off.
+1. On both PCs open Ctrl+M > S&D points > Multiplayer. Check the player
+   count. On a private two-PC session expect one other player and zero
+   projects received. Share folder only lists local exports.
+2. In Edit > Draw > New road, draw a different road on each PC. Choose
+   Finish. In Multiplayer, tick Share my project this session on one PC,
+   then the other. Check both maps after each step.
+3. Sharing starts view-only. The owner can tick Allow others to edit my points.
+   Everyone currently connected through S&D can change individual points on
+   unlocked roads and pads. In Edit, move a point on the other player's road.
+   Wait for both maps to match. The owner's PC saves and can Undo.
+4. Joining, leaving or switching the owner to Game stakes ends edit access.
+   Check the group before allowing edits again. Untick sharing to withdraw
+   the live copy. A new lobby starts a new guest project, even on the same site.
+
+Ctrl+Y redoes. Ctrl+G opens Group owners for Game stakes. Check your
+shortcuts in Multiplayer. If maps disagree, stop editing and press F8 on
+each PC before anyone leaves. Keep dumps private.
+
+Optional automated road test on a separate fresh site
 1. Stay on foot and stow Grade Sticks. Turn Road curves on and Game stakes
    Auto sync off.
 2. Open Ctrl+M > S&D points > Edit, then press Ctrl+Shift+F9.
@@ -175,9 +193,9 @@ Run the test
 Esc stops the test. Edits stay saved and late stakes can still appear.
 
 {help_text}
-Want to send logs? Look in mod_configs\\survey_design\\evidence for
-solo-*.jsonl or both pair-*.jsonl files. Review them first, then send
-a private Discord DM to stickypow_2821. Keep raw files out of public channels.
+For the optional test, look in mod_configs\\survey_design\\evidence for
+solo-*.jsonl or both pair-*.jsonl files. Review any logs and F8 ZIPs first.
+Send them only in a private Discord DM to stickypow_2821.
 """
 
 

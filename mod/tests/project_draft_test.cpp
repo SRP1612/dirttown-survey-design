@@ -54,6 +54,16 @@ int main(int argc, char** argv) {
         std::istringstream exit(stopped);
         assert(start.Finish(exit) == expected);
     }
+    {   // A guest's file belongs to the world joined, not to its host and map.
+        const std::string a = "76561190000000001";
+        const uint64_t hostA = 76561190000000001ull, hostB = 76561190000000002ull;
+        const auto file = GuestFile(hostA, "lobby 101");
+        assert(file == GuestFile(hostA, "lobby 101") && file != GuestFile(hostA, "lobby 102"));
+        assert(file != GuestFile(hostB, "lobby 101") && file.ends_with("_points.sdpoints"));
+        assert(file.find(a) == file.npos);
+        assert(file.size() == 16 + 1 + 16 + 16);                             // an older host-only name is 32
+        assert(GuestFile(hostA, "").empty() && GuestFile(0, "lobby 101").empty());
+    }
     std::istringstream partial(load + "save: wrote wrong.save");
     assert(FirstSave(partial, 0).empty());
     const auto folder = fs::temp_directory_path() / ("sd-draft-" + std::to_string(GetCurrentProcessId()) + "-" + std::to_string(GetTickCount64()));
@@ -70,6 +80,17 @@ int main(int argc, char** argv) {
     road.pts = {{10, 15, 7, 0, p.nextId++}, {12, 24, 8, 0, p.nextId++}};
     const auto data = independent::Encode(p);
     assert(!data.empty());
+    {
+        const auto guests = folder / "guest";
+        assert(fs::create_directory(guests));
+        const auto mine = guests / GuestFile(1, "lobby 1"), legacy = guests / (GuestFile(1, "lobby 1").substr(0, 16) + "_points.sdpoints");
+        assert(!OtherGuestFiles(mine));
+        std::ofstream(mine) << "mine";
+        std::ofstream(guests / GuestFile(2, "lobby 1")) << "another host";
+        assert(!OtherGuestFiles(mine));
+        std::ofstream(legacy) << "older";
+        assert(OtherGuestFiles(mine));
+    }
     std::ofstream(draft, std::ios::binary) << data;
     assert(!Recover(folder, folder, "flower_hill_11")); // no log yet
     std::ofstream(log, std::ios::binary) << run;

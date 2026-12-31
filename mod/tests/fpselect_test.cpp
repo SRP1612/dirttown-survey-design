@@ -202,6 +202,16 @@ int main() {
     check(openMenu() && h.Update(true,4.4,0.25,true,-1,1)==Gesture::Page && h.Update(true,4.45,0.25,true,-1,1)==Gesture::Page &&
           h.page==0 && h.Update(false,4.5,0.25,true,7)==Gesture::Pick, "turning back restores the first page");
     const ToolAccess guest{true,2,false};
+    const ToolAccess followingGuest{true,2,true};
+    const ToolAccess joiningGuest{true,-1,true};
+    check(!followingGuest.EditPoints(false) &&
+          BlockedEditHint(followingGuest, false) == EditHint::FollowHost,
+          "an assigned guest viewing host Game stakes gets the host-view hint");
+    check(BlockedEditHint(joiningGuest, false) == EditHint::WaitForSlot,
+          "the slot hint takes precedence while joining");
+    check(followingGuest.EditPoints(true) &&
+          BlockedEditHint(followingGuest, true) == EditHint::Reopen,
+          "switching to S&D points restores edits after reopening the wheel");
     check(guest.EditPoints(false)==ToolAccess::kGuestStakeRequests && !guest.EditGameStakes() &&
           guest.StartTracking(), "guests request edits and track with their own machine, without host writes");
     for (ToolAccess access : {ToolAccess{true, 2, true}, ToolAccess{true, -1, false}, ToolAccess{true, 0, true}}) {

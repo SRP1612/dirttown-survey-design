@@ -25,7 +25,7 @@ static void RefreshHints(int player) {
     // A log that cannot be opened this time keeps the last hints. Steam still
     // checks every connection before use.
     WithLogText([](const std::string& text,unsigned gen) {
-        if (g_logTextFile.ends_with(suffix)) hints.Advance(text,gen);
+        if (g_logTextFile.ends_with(suffix)) hints.Advance(text,gen,g_logTextFile);
         else hints={};
     });
 }

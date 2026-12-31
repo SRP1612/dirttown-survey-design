@@ -13,6 +13,7 @@ static void SetShareSeats(bool enabled) {
 }
 static uint64_t nextHints = 0, published = 0, siteNow = 0, hostNow = 0;
 static std::optional<syncsteam::GuestSession> guestSession;
+static std::optional<std::pair<unsigned,uint64_t>> hostingSession;
 static std::vector<Peer> known;                           // everything received, also what cannot be shown here
 static std::set<uint64_t> announced;                       // Steam IDs
 
@@ -54,7 +55,9 @@ static void Rebuild() {
 }
 // A player number is a display label. Do not carry a selection, preview or
 // armed road across a handover, even when the new geometry is identical.
+static void CancelPointGesture(int player, const independent::Project* replacement = nullptr);
 static void Retire(int player) {
+    CancelPointGesture(player);
     auto theirs = [player](uint32_t element) { return element / crew::kIdSpan == uint32_t(player+1); };
     if (g_independent) {
         if (theirs(TrackingElement())) g_stake = kNoStake;
@@ -80,14 +83,37 @@ struct ProjectConsent {
     uint32_t route;
 };
 static std::optional<ProjectConsent> sharing;
+static bool Editable(const Peer& p) {
+    return p.usable && std::any_of(wire.peers.begin(),wire.peers.end(),[&](const auto& w) {
+        return w.id == p.id && w.Connection() == p.connection && w.design == p.bytes && w.Editable();
+    });
+}
+static bool CanRequestEdit(int area) {
+    const auto* p = PeerOf(area);
+    return p && Editable(*p);
+}
 static bool ReadyToShare(int player) {
     return player >= 0 && player < crew::kPlayers && player == syncsteam::hintPlayer &&
            siteNow && siteNow == SiteDigest() && hostNow && hostNow == syncsteam::HostHint() &&
            link.host == hostNow && link.self && (!player || link.RouteHandle(hostNow)) &&
            !g_projectPath.empty() && RoleMatches();
 }
+static mapview::MapInput::PointSharing SharingStatus() {
+    mapview::MapInput::PointSharing s;
+    const int player = Player();
+    s.active = sharing.has_value();
+    s.edits = wire.AllowsEdits();
+    s.drivers = shareSeats;
+    s.empty = g_editor.project.features.empty();
+    s.ready = ReadyToShare(player);
+    s.needsSave = !player && g_projectPath.empty();
+    for (const auto& w : wire.peers) if (w.live) ++s.connected;
+    for (const auto& p : peers) s.projects.emplace_back(p.data.player,Editable(p));
+    return s;
+}
 static void StopSharing() {
     sharing.reset();
+    wire.AllowEdits(false);
     published = 0;
     wire.Publish({}); // withdraw the last revision and cancel any unsent chunks
 }
@@ -113,11 +139,14 @@ static void Reset() {
     wire.Reset();
     nextHints = published = siteNow = hostNow = 0;
     guestSession.reset();
+    hostingSession.reset();
     announced.clear();
     Disconnect();
 }
 static void Publish(int player) {
     if (!sharing) return;
+    // Switching to Game stakes keeps the existing view-only share, never write access.
+    if (!g_independent) wire.AllowEdits(false);
     if (sharing->player != player || sharing->session != syncsteam::GuestSession{} ||
         sharing->hosting != syncsteam::hints.hostStart || sharing->path != g_projectPath ||
         sharing->route != link.RouteHandle(hostNow) || !ReadyToShare(player)) {
@@ -174,10 +203,13 @@ static void Receive(int player) {
     const bool changed = !std::equal(next.begin(),next.end(),peers.begin(),peers.end(),
         [](const Peer& a,const Peer& b) { return a.id == b.id && a.connection == b.connection && a.bytes == b.bytes; });
     if (!changed) return;
-    for (const auto& p : peers)
-        if (std::none_of(next.begin(),next.end(),[&](const Peer& n) {
-                return n.id == p.id && n.connection == p.connection && n.data.player == p.data.player;
-            })) Retire(p.data.player);
+    for (const auto& p : peers) {
+        const auto current = std::find_if(next.begin(),next.end(),[&](const Peer& n) {
+            return n.id == p.id && n.connection == p.connection && n.data.player == p.data.player;
+        });
+        if (current == next.end()) Retire(p.data.player);
+        else if (current->bytes != p.bytes) CancelPointGesture(p.data.player,&current->data.project);
+    }
     peers = std::move(next);
     Rebuild();
     for (const auto& p : peers) if (announced.insert(p.id).second) {
@@ -200,6 +232,7 @@ static driver_seats::Roster DriverReports(int player, uint64_t now) {
     }
     return result;
 }
+static void ProcessPointEdits(int player);
 static void Poll(uint64_t now) {
     const int player = Player();
     const auto site = SiteDigest();
@@ -214,8 +247,11 @@ static void Poll(uint64_t now) {
     }
     // Refresh identity before queuing a design. A different host can use the same map.
     const auto host = syncsteam::HostHint();
-    if (guestSession && (!player || *guestSession != syncsteam::GuestSession{})) {
-        // Do not confirm a preview created before a guest rejoined, even on the same map.
+    const auto hosting = std::pair{syncsteam::hints.generation,syncsteam::hints.hostStart};
+    if ((guestSession && (!player || *guestSession != syncsteam::GuestSession{})) ||
+        (hostingSession && (player || !host || *hostingSession != hosting))) {
+        // A guest rejoin or a new lobby on the same save invalidates the
+        // previous session's peers, consent and pending previews.
         g_map.gameBake.reset();
         g_map.fitBake = false;
         g_confirmProjectBake = -1;
@@ -225,6 +261,7 @@ static void Poll(uint64_t now) {
     if (!host || syncsteam::hintPlayer != player) { link.Reset(); Disconnect(); return; }
     if (hostNow && hostNow != host) { Reset(); siteNow = site; }
     if (player) guestSession.emplace();
+    else hostingSession = hosting;
     hostNow = host;
     if (projectGuest && !g_independent && (!player || g_projectPath != GuestPath())) Unload();
     // A missing transport cannot vouch for the last session's targets.
@@ -236,6 +273,7 @@ static void Poll(uint64_t now) {
             return seat.simulator==-1 || seat.simulator==who ? seat.machine : driver_seats::Machine{};
         });
         Receive(player);
+        ProcessPointEdits(player);
         drivers=shareSeats ? DriverReports(player,now) : driver_seats::Roster{};
     } else Disconnect();
 }

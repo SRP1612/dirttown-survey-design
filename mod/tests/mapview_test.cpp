@@ -9,6 +9,7 @@
 #include "../src/align.h"
 #include "../src/contours.h"
 #include "../src/mapview.h"
+#include "../src/mpowner.h"
 #include "../src/independent_edit.h"
 #include "../src/proj.h"
 #include "../src/edgesnap.h"
@@ -1014,6 +1015,67 @@ static bool PlantRow(Rig& r, int i, const char* label = "Plant") {
     return false;
 }
 static void TestDesignSyncMenu() {
+    // Both source views have a route to the basic controls, without a selection,
+    // the beta test panel, or permission to change Game stakes.
+    auto press=[](Rig& r,const char* label) {
+        r.in.isMultiplayer=true;
+        r.in.autoSync=true;
+        r.in.syncPlayer=2;
+        r.in.networkStatus="Connected";
+        r.in.selected=size_t(-1);
+        r.Frame(3);
+        CHECK(r.Button("###point_sharing"));
+        if (!GImGui->OpenPopupStack.Size) { CHECK(false); return; }
+        auto* window=GImGui->OpenPopupStack.back().Window;
+        CHECK(window && window->Pos.y+window->Size.y<=ImGui::GetIO().DisplaySize.y);
+        if (!r.HoverIn(window,label)) { CHECK(false); return; }
+        r.Button(0,true); r.Button(0,false); r.Frame();
+    };
+    for (bool points : {false,true}) {
+        Rig r({1280,800});
+        r.in.independent=points; r.in.canSwitchSource=true; r.in.followingHost=!points;
+        press(r,"##crew_owners");
+        CHECK(r.Count(MapEvent::GroupOwners)==1 && !r.Count(MapEvent::DesignSync) && !r.Count(MapEvent::Redo));
+    }
+    {
+        Rig r({1280,800}); r.in.canSwitchSource=true;
+        press(r,"Open S&D points");
+        CHECK(r.Count(MapEvent::SwitchSource)==1 && !r.Count(MapEvent::DesignSync));
+    }
+    {
+        Rig r({1280,800}); r.in.independent=true; r.in.canSwitchSource=true;
+        press(r,"##crew_sync");
+        CHECK(r.Count(MapEvent::DesignSync)==1 && r.log.back().name=="manual");
+    }
+    {
+        Rig r({1280,800}); r.in.canSwitchSource=false;
+        press(r,"Share driver labels this session");
+        CHECK(r.Count(MapEvent::DesignSync)==1 && r.log.back().name=="drivers" && r.log.back().area==1);
+    }
+    {
+        Rig r({1280,800}); r.in.independent=r.in.canSwitchSource=true;
+        r.in.projectWarning=l10n::SourceUnlinked.text[0];
+        r.in.sharing.needsSave=true;
+        press(r,"Export##crew");
+        CHECK(r.Count(MapEvent::Export)==1 && !r.Count(MapEvent::DesignSync));
+    }
+    // Exercise the actual S&D toolbar menu and both consent actions, including
+    // a receiver with Game stakes Auto sync running in the background.
+    for (bool shared : {false,true}) {
+        Rig r({1280,800});
+        r.in.isMultiplayer=true; r.in.syncPlayer=shared ? 0 : 2;
+        r.in.canSwitchSource=r.in.independent=r.in.autoSync=true;
+        r.in.sharing.ready=true; r.in.sharing.active=shared;
+        r.in.sharing.connected=1;
+        r.in.sharing.projects={{shared ? 2 : 0,true}};
+        r.Frame(3);
+        CHECK(r.Button("###point_sharing"));
+        CHECK(GImGui->OpenPopupStack.Size && r.HoverIn(GImGui->OpenPopupStack.back().Window,
+            shared ? "Allow others to edit my points" : "Share my project this session"));
+        r.Button(0,true); r.Button(0,false); r.Frame();
+        CHECK(r.Count(MapEvent::DesignSync)==1 && r.log.back().name==(shared ? "points_edit":"points_share") &&
+              r.log.back().area==1 && r.in.autoSync);
+    }
     for (int player : {0,4,7}) for (bool on : {false,true}) {
         Rig r;
         r.in.isMultiplayer=true; r.in.syncPlayer=player;
@@ -2473,6 +2535,41 @@ static void TestQuantitiesCoverage() {
     language = 0;
 }
 
+static void TestGroupOwnersAboveMap() {
+    Rig r;
+    r.in.isMultiplayer = true;
+    const auto rules = mpown::g_table;
+    mpown::g_open = true;
+    auto frame = [&] {
+        ImGui::NewFrame();
+        if (mpown::PanelOpen()) mpown::Panel();  // Submitted before the map, as in the game.
+        r.in.ownersOpen = mpown::PanelOpen();
+        mapview::Draw(r.st, r.in, &r.open);
+        ImGui::Render();
+    };
+    frame(); frame(); frame();
+    auto* owners = Named("##survey_design_owners");
+    auto* map = Named("##survey_design_map");
+    CHECK(owners && map && ImGui::IsWindowAbove(owners, map));
+    if (owners && map) {
+        // Click the exposed canvas. It can take focus without burying the panel.
+        auto& io = ImGui::GetIO();
+        io.AddMousePosEvent(r.st.canvasMin.x + 48, r.Mid().y); frame();
+        CHECK(GImGui->HoveredWindow == map);
+        io.AddMouseButtonEvent(0, true); frame();
+        io.AddMouseButtonEvent(0, false); frame();
+        CHECK(mpown::PanelOpen() && ImGui::IsWindowAbove(owners, map));
+        ImRect overlap = owners->Rect();
+        overlap.ClipWith(map->Rect());
+        CHECK(!overlap.IsInverted());
+        io.AddMousePosEvent(overlap.GetCenter().x, overlap.GetCenter().y); frame();
+        CHECK(GImGui->HoveredWindow == owners && mpown::g_table == rules);
+    }
+    mpown::g_open = false;
+    frame();
+    CHECK(map && !(map->Flags & ImGuiWindowFlags_NoBringToFrontOnFocus));
+}
+
 static void TestEarthworkReport() {
     Rig r;
     r.Left();
@@ -3460,6 +3557,14 @@ static void TestUndoRedo() {
     r.in.keyName = [](const char* name) { return !strcmp(name, "undo edit") ? "Ctrl+Z" : "ctrl + y"; };
     r.Clear(); r.Ctrl(true); r.Press(ImGuiKey_Z); r.Press(ImGuiKey_Y); r.Ctrl(false);
     CHECK(r.Count(MapEvent::Undo) == 0 && r.Count(MapEvent::Redo) == 0);
+    r.in.keyName=[](const char* name) {
+        return !strcmp(name,"redo edit") ? "Alt+R / Ctrl+Y / Button 6" : "Ctrl+Z or Num5";
+    };
+    r.Clear(); r.Ctrl(true); r.Press(ImGuiKey_Z); r.Press(ImGuiKey_Y); r.Ctrl(false);
+    CHECK(!r.Count(MapEvent::Redo) && !r.Count(MapEvent::Undo) && !r.Count(MapEvent::GroupOwners));
+    CHECK(!keybind::Check("group owners",keybind::Parse("Ctrl+Y")).empty());
+    CHECK(keybind::Check("redo edit",keybind::Parse("Ctrl+Y")).empty());
+    CHECK(keybind::OwnersOnRedo("Ctrl+Y or Ctrl+G",true) && !keybind::OwnersOnRedo("Ctrl+Y or Ctrl+G",false));
     r.in.keyName = [](const char* name) { return !strcmp(name, "undo edit") ? "Numpad0" : ""; };
     r.Clear(); r.Ctrl(true); r.Press(ImGuiKey_Z); r.Ctrl(false);
     CHECK(r.Count(MapEvent::Undo) == 1);
@@ -7214,6 +7319,9 @@ static void TestKeybindsPanel() {
         const mapview::KeySpec* found = nullptr;
         for (const auto& s : mapview::kKeySpecs) if (s.setting && !strcmp(s.setting,name)) found = &s;
         CHECK(found && mapview::ShowKeySpec(*found,in) && !mapview::ShowKeySpec(*found,project));
+        project.isMultiplayer=true;
+        CHECK(found && mapview::ShowKeySpec(*found,project));
+        project.isMultiplayer=false;
     }
     for (const auto& s : mapview::kKeySpecs) {
         if (!s.setting && !strcmp(s.defaultKey,"Ctrl+Shift+click")) CHECK(mapview::ShowKeySpec(s,in) && mapview::ShowKeySpec(s,project));
@@ -8878,6 +8986,7 @@ static const Case kCases[] = {
     CASE(TestWindowedMapNotices),
     CASE(TestGroundChange),
     CASE(TestQuantitiesCoverage),
+    CASE(TestGroupOwnersAboveMap),
     CASE(TestEarthworkReport),
     CASE(TestTwoPadEntrances),
     CASE(TestForkEditor),

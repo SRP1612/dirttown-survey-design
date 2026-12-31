@@ -736,7 +736,7 @@ FileHelpTitle = { source = "HOW TO SHARE A DESIGN", text = "如何分享设计" 
 FileClose = { source = "Close", text = "关闭" }
 FileShare = { source = "Share design", text = "分享设计" }
 FileMultiNote = { source = "Compatible Steam players receive the host's Game stakes design automatically. Guests check Design view MATCH and the host's revision. Use a manual snapshot if automatic sync is unavailable.", text = "使用兼容版本的 Steam 玩家会自动收到主机的游戏标桩设计。加入的玩家应确认“设计视图”显示“一致”，并与主机核对修订号。无法自动同步时可使用手动快照。" }
-FileSoloNote = { source = "Your project starts private. In multiplayer press Ctrl+Shift+F9 on the map to share it for this session.", text = "项目默认不共享。多人游戏时，在地图上按 Ctrl+Shift+F9 可在本局共享项目。" }
+FileSoloNote = { source = "For live sharing, open Multiplayer on the map and choose S&D points. Share folder only lists files.", text = "要实时共享，请在地图上打开“多人游戏”，选择 S&D 点。“共享文件夹”仅列出文件。" }
 FileMultiplayer = { source = "Multiplayer (Game stakes)", text = "多人游戏（游戏标桩）" }
 FileAutoOn = { source = "Auto sync: on", text = "自动同步：开" }
 FileAutoOff = { source = "Auto sync: off", text = "自动同步：关" }
@@ -1375,6 +1375,9 @@ UiRadialLevel = { source = "Level", text = "等高" }
 UiRadialBefore = { source = "Before", text = "之前" }
 UiRadialAfter = { source = "After", text = "之后" }
 UiRadialReleaseAndReopenToEdit = { source = "Release and reopen to edit.", text = "松开后重新打开以编辑。" }
+UiRadialWaitForPlayerSlot = { source = "Waiting for your player slot.", text = "正在等待分配玩家席位。" }
+UiRadialHostGameStakesReadOnly = { source = "Host Game stakes are read-only. Switch to S&D points to edit.", text = "主机的游戏标桩为只读。切换至 S&D 点即可编辑。" }
+UiRadialGameStakesReadOnly = { source = "Game stakes are read-only. Switch to S&D points to edit.", text = "游戏标桩为只读。切换至 S&D 点即可编辑。" }
 UiRadialRoadTools22AimAt = { source = "Road tools 2/2   Aim at a point   Scroll in the centre for the main page", text = "道路工具 2/2   对准一个点，在中心滚动返回主页" }
 UiRadialRoadTools22ScrollIn = { source = "Road tools 2/2   Scroll in the centre for the main page", text = "道路工具 2/2   在中心滚动返回主页" }
 UiRadialReleaseToCancel = { source = "Release to cancel", text = "松开取消" }
@@ -2897,10 +2900,10 @@ UiNoticeBakeWaitStakeChanges = { source = "Wait for the current stake changes to
 UiNoticeBakeSoloOnly = { source = "Waiting for the game to identify this session. Try again in a moment.", text = "正在等待游戏识别本次会话。请稍后重试。" }
 UiNoticeCrewShared = { source = "{0} shared S&D points. You can select and track them.", text = "{0} 共享了 S&D 点。你可以选择并跟踪它们。" }
 UiNoticeCrewShares = { source = "{0} shares S&D points. Choose S&D points as the source to see and track them.", text = "{0} 正在共享 S&D 点。将设计来源设为 S&D 点即可查看并跟踪。" }
-UiNoticeCrewOwner = { source = "{0} made this. Only they can edit it.", text = "这是 {0} 创建的，只有对方可以编辑。" }
+UiNoticeCrewOwner = { source = "{0} owns this. Ask them to allow point edits in Multiplayer.", text = "此元素属于 {0}。请对方在“多人游戏”中允许编辑点。" }
 UiNoticeCrewTooLarge = { source = "Your S&D points are too large to share with other players.", text = "你的 S&D 点数据过大，无法与其他玩家共享。" }
 UiNoticeCrewOwnSave = { source = "S&D points from your own save are open. Rejoin the session to use S&D points here.", text = "当前打开的是你自己存档中的 S&D 点。请重新加入会话后再使用。" }
-UiNoticeCrewGuestSource = { source = "Using S&D points. Yours save on this PC for this host.", text = "正在使用 S&D 点。你的设计点会按此主机保存在本机。" }
+UiNoticeCrewGuestSource = { source = "Using S&D points. Your guest project stays on this PC for this lobby.", text = "正在使用 S&D 点。此大厅的访客项目保存在这台电脑上。" }
 UiNoticeCrewRestored = { source = "Restored S&D points.", text = "已恢复 S&D 点。" }
 UiMapGuestBakeNote = { source = "The host plants your bake in a colour open to you. Keep the map open. Esc stops remaining requests.", text = "主机会用你可编辑的颜色放置烘焙标桩。请保持地图打开。按 Esc 可停止剩余请求。" }
 UiNoticeBakeWaitProject = { source = "Wait for the S&D project to load before baking.", text = "请等待 S&D 项目加载完成后再烘焙。" }
@@ -3192,4 +3195,33 @@ UiShareDriverHelp = { source = "Both players must opt in. Shares your player num
 UiDriverOnFoot = { source = "On foot", text = "步行中" }
 UiDriverUnknown = { source = "Seat unknown", text = "座位未知" }
 UiShareMyProject = { source = "Share my project this session", text = "本局共享我的项目" }
+CrewShare = { source = "Multiplayer  v", text = "多人游戏  v" }
+CrewSharing = { source = "Multiplayer • Sharing  v", text = "多人游戏 • 共享中  v" }
+CrewEditing = { source = "Multiplayer • Shared edits  v", text = "多人游戏 • 协同编辑  v" }
+CrewPrivate = { source = "Your project is private. Sharing sends every road, pad and edit to all connected S&D players, including later arrivals. For two-way sharing, both players must opt in.", text = "你的项目当前仅自己可见。共享会将所有道路、场坪和修改发送给已连接的 S&D 玩家，包括后来加入的玩家。要双向共享，双方都需开启。" }
+CrewCounts = { source = "Other S&D players connected {0}   •   Projects received {1}", text = "其他已连接的 S&D 玩家 {0}   •   已收到的项目 {1}" }
+CrewPlayerView = { source = "P{0}   View only", text = "P{0}   仅查看" }
+CrewPlayerEdits = { source = "P{0}   Point editing allowed", text = "P{0}   可以编辑点" }
+CrewSaveFirst = { source = "Wait for the host’s first game save before sharing.", text = "请等房主首次保存游戏后再共享。" }
+CrewHost = { source = "You are the host (P0)", text = "你是房主（P0）" }
+CrewGuest = { source = "You are guest P{0}", text = "你是访客 P{0}" }
+CrewKeys = { source = "Group owners  {0}     Redo  {1}", text = "组所有者  {0}     重做  {1}" }
+CrewUnlinked = { source = "Unlinked draft. Export your points first. Save the game under an unused name and check that the draft warning clears.", text = "草稿未关联。请先导出点。用未使用过的名称保存游戏，并确认草稿警告消失。" }
+CrewKeyConflict = { source = "Ctrl+Y is reserved for Redo. Press F1 to change the Group owners shortcut.", text = "Ctrl+Y 保留用于重做。按 F1 更改组所有者快捷键。" }
+CrewNoProject = { source = "A connected player can keep a project private. To see their work, ask them to share a project with points.", text = "已连接的玩家可以将项目保密。要查看其设计，请对方共享包含点的项目。" }
+CrewSwitch = { source = "Switch to S&D points to see projects or allow edits. Both players must share to see each other’s work.", text = "切换到 S&D 点即可查看项目或允许编辑。双方都需开启共享才能互相看到对方的项目。" }
+CrewOpenPoints = { source = "Open S&D points", text = "打开 S&D 点" }
+CrewEmpty = { source = "Draw your first road or pad to send your project.", text = "绘制第一条道路或第一个场坪后才会发送项目。" }
+CrewFolder = { source = "These are exported files on this PC. For live sharing, open Multiplayer on the map.", text = "这里列出本机导出的文件。要实时共享，请打开地图上的“多人游戏”。" }
+CrewStakes = { source = "Auto sync follows the host’s Game stakes. Group owners controls stake colours. Both are separate from S&D point sharing.", text = "自动同步用于跟随房主的游戏桩。“组所有者”控制游戏桩的颜色权限。两者都与 S&D 点共享无关。" }
+CrewWaiting = { source = "Waiting for the session and project to be ready.", text = "正在等待游戏会话和项目就绪。" }
+CrewAllowEdits = { source = "Allow others to edit my points", text = "允许其他玩家编辑我的点" }
+CrewEditHelp = { source = "Current S&D players can add, move, raise, lower or delete single points on unlocked elements. You can undo. Access ends when an S&D player joins or leaves, or you switch to Game stakes.", text = "当前已连接的 S&D 玩家可以在未锁定的元素上添加、移动、升降或删除单个点。你可以撤销。S&D 玩家加入或离开时，或你切换到游戏桩时，编辑权限关闭。" }
+CrewCanEdit = { source = "{0} allows point edits. Edit one point at a time. The owner can undo.", text = "{0} 允许编辑点。每次编辑一个点。项目所有者可以撤销。" }
+UiCrewNarrow = { source = "Shared editing supports one point at a time. Add, move, change height or delete.", text = "协同编辑每次只支持一个点。可以添加、移动、更改高程或删除。" }
+UiCrewSendFailed = { source = "Could not send the edit. Check the connection and select the point again.", text = "无法发送修改。请检查连接并重新选择该点。" }
+UiCrewSent = { source = "Point edit sent. Waiting for the shared project to update.", text = "已发送点的修改。正在等待共享项目更新。" }
+UiCrewSentShort = { source = "Point edit sent.", text = "已发送点的修改。" }
+UiCrewAccepted = { source = "Shared point edit saved. Use Undo in S&D points to reverse it.", text = "已保存共享点的修改。可在 S&D 点中撤销。" }
+UiCrewDeclined = { source = "Point edit declined. Check the latest project, locks and sharing.", text = "修改点的请求被拒绝。请检查最新项目、锁定和共享设置。" }
 UiShareMyProjectHelp = { source = "Open S&D points first. Sends all your roads, pads and edits to connected beta players, including later arrivals. Stays on in Game stakes.", text = "请先打开 S&D 点。所有道路、场地及后续修改都会发送给已连接的测试版玩家，包括后来加入的玩家。切换到游戏标桩后仍会共享。" }

@@ -99,9 +99,9 @@ class Link {
         return api.id(&info.remote);
     }
     bool Live(uint64_t to, detail::ConnectionInfo& info) const {
-        for (const auto& route : routes)
-            if (route.id == to && Connected(route.handle, info) == to) return true;
-        return false;
+        // Check the same handle that identifies this exchange. Falling back
+        // to an older socket here would skip Wire's connection reset.
+        return to && Connected(RouteHandle(to), info) == to;
     }
     bool Wait(const char* reason) {
         host = lobby = self = 0;

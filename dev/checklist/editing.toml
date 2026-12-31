@@ -3,7 +3,7 @@ id = "source.switch"
 title = "Switch between layouts"
 example = "On a solo save with distinct layouts, stow Grade Sticks, finish any drafts and switch from Game stakes to S&D points. Reload, then switch back."
 expect = "The save remembers the source. Selection and quantities clear on switch. Neither layout receives a copy of the other."
-ui = "Compare the highlighted source on the map and survey slip before and after switching in en and zh-CN. Check the unavailable S&D choice in multiplayer."
+ui = "Compare the highlighted source on the map and survey slip before and after switching in en and zh-CN. Check Multiplayer from each source, including before the guest receives a slot. Opening S&D points must not share the project."
 guide = "Choose a design source"
 events = ["SwitchSource"]
 settings = ["independent design"]
@@ -34,11 +34,11 @@ tests = ["mod/tests/project_draft_test.cpp", "mod/tests/independent_test.cpp", "
 [[case]]
 id = "project.conflict"
 title = "Protect an unlinked draft"
-example = "Use a prepared slot with an existing project and a conflicting draft without a confirmed deletion. Check the warning, reopen the slot and use S&D points > Edit > File > Import > Recovery. Preview a draft, close, then preview again, confirm and undo."
+example = "Use a prepared slot with an existing project and a conflicting draft without a confirmed deletion. As host open Multiplayer, check that sharing remains disabled and export the draft. Check that the existing file is unchanged. Reopen the slot and use S&D points > Edit > File > Import > Recovery. Preview a draft, close, then preview again, confirm and undo."
 expect = "S&D keeps the draft separate and preserves the existing project. Another autosave cannot silently replace it. The dated draft offers a count preview. Confirmation adds a copy. Undo leaves the original project and draft intact."
-ui = "Capture the Unlinked draft warning with the active source visible and local paths excluded. In zh-CN hover the warning and scroll to 恢复项目 in File > How to share. Confirm both the draft and saved project are identified for backup. Show the Recovery list and preview counts in both languages."
+ui = "Capture the Unlinked draft warning, the Multiplayer export option and the active source and local paths excluded. In zh-CN hover the warning and scroll to 恢复项目 in File > How to share. Confirm both the draft and saved project are identified for backup. Show the Recovery list and preview counts in both languages."
 guide = "Recover a project"
-events = ["ImportScan", "Import"]
+events = ["ImportScan", "Import","Export","DesignSync"]
 settings = []
 tests = ["mod/tests/project_draft_test.cpp", "mod/tests/mapview_test.cpp", "mod/tests/migration_integration.cpp"]
 
@@ -364,13 +364,13 @@ tests = ["mod/tests/playtest_integration.cpp","mod/tests/mapview_test.cpp","mod/
 [[case]]
 id = "owners.permissions"
 title = "Check guest access by colour"
-example = "On an authorized disposable co-op site, enable Group owners checking. Allow the guest on one colour and reserve another for the host. Try both with the guest's game tool, S&D map and radial menu and recheck the player number on reconnect. Close the shared view and change radius and bank locally."
-expect = "Only the allowed guest edit appears. The host sees a refusal for the protected colour and can still edit it. Rules follow session numbers. Bend edits change only the guest view for the session."
-ui = "Capture the host grid and refusal. On join and reconnect, compare the guest number with F8. Show waiting while unassigned, unknown permissions before import and the labelled copy after Read again. Check the guest Edit notice. Exclude player identities. In zh-CN and en, compare the same view. Compare checking on and off, host-only and numbered guest access with an imported snapshot. Check the local edit and host request guidance in both languages, including when rules arrive before the host design."
+example = "On a disposable co-op site open Multiplayer > Group owners from Game stakes and S&D points without a selection. Close with Ctrl+G. Undo and press Ctrl+Y once, including with an alternate binding. Enable Group owners checking. Allow the guest on one colour and reserve another for the host. Try both with the guest's game tool, S&D map and radial menu and recheck the player number on reconnect. Close the shared view and change radius and bank locally."
+expect = "The panel opens without editing the project. Redo runs once and leaves the panel closed. Only the allowed guest edit appears. The host sees a refusal for the protected colour and can still edit it. Rules follow session numbers. Bend edits change only the guest view for the session."
+ui = "Compare the key labels and the F8 Multiplayer controls line. Capture the host grid and refusal. On join and reconnect, compare the guest number with F8. Show waiting while unassigned, unknown permissions before import and the labelled copy after Read again. Check the guest Edit notice. Exclude player identities. In zh-CN and en, compare the same view. Compare checking on and off, host-only and numbered guest access with an imported snapshot. Check the local edit and host request guidance in both languages, including when rules arrive before the host design."
 guide = "Multiplayer group owners (`Ctrl+G`)"
-events = ["GroupOwners"]
-settings = ["group owners"]
-tests = ["mod/tests/owners_test.cpp","mod/tests/playtest_integration.cpp"]
+events = ["GroupOwners","Redo","Undo"]
+settings = ["group owners","redo edit"]
+tests = ["mod/tests/owners_test.cpp","mod/tests/playtest_integration.cpp","mod/tests/mapview_test.cpp","mod/tests/crew_points_integration.h"]
 
 [[case]]
 id = "bake.section"

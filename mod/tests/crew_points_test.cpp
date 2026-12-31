@@ -288,6 +288,164 @@ static void SlowGuest() {
     assert(host.Of(2)->design && *host.Of(2)->design=="guest" && slow.Of(1)->design && *slow.Of(1)->design==*big);
 }
 
+static void PointEditExchange() {
+    Network net;
+    net.online = net.modded = {1,2,3};
+    Player owner{Link{net,1}}, guest{Link{net,2}}, other{Link{net,3}};
+    uint64_t now = 1000, from = 0;
+    auto run = [&](int frames = 1) {
+        for (int i = 0; i < frames; ++i, now += 16)
+            for (Player* p : {&owner,&guest,&other}) {
+                p->link.Update();
+                p->wire.Tick(p->link,now);
+            }
+    };
+    auto source = [&]() -> Wire::Peer& { return guest.wire.peers.front(); };
+    auto& wire = owner.wire;
+    wire.AllowEdits(true);
+    assert(!wire.AllowsEdits()); // no pre-authorizing later arrivals
+    const auto original = Text(Pack(Make(0,0))), changed = Text(Pack(Make(0,12)));
+    wire.Publish(original);
+    run(150);
+    const auto initial = source().design;
+    PointEdit move{PointEdit::Move,0,1,1,7,8,9}, received;
+    auto request = [&](PointEdit e) { return guest.wire.RequestEdit(guest.link,1,source().design,e); };
+    auto take = [&] { return wire.TakeEdit(from,received); };
+    assert(initial && !wire.AllowsEdits() && !source().Editable() && !request(move));
+    wire.AllowEdits(true);
+    run(3);
+    assert(wire.AllowsEdits() && source().Editable() && !owner.Of(2)->design);
+    assert(!guest.wire.RequestEdit(guest.link,1,Text(*initial),move)); // only the actual transfer
+    PointEdit invalid = move;
+    invalid.x = NAN;
+    assert(!request(invalid));
+    invalid = move; invalid.area = kSlotSpan;
+    assert(!request(invalid));
+    invalid = move; invalid.point = kIdSpan;
+    assert(!request(invalid));
+    invalid = move; invalid.element = 0;
+    assert(!request(invalid));
+    invalid = move; invalid.y = 1e6;
+    assert(!request(invalid));
+    invalid = move; invalid.kind = PointEdit::Add;
+    assert(!request(invalid));
+    for (auto kind : {PointEdit::Add,PointEdit::Insert,PointEdit::Height,PointEdit::Delete}) {
+        auto e = move;
+        e.kind = kind;
+        if (kind == PointEdit::Add || kind == PointEdit::Insert) e.point = 0;
+        assert(request(e));
+        run();
+        assert(take() && from == 2 && received.kind == kind && received.point == e.point && !take());
+        wire.DeclineEdit(owner.link,from);
+        run();
+        assert(source().Rejected() && !source().Rejected() && source().design == initial);
+    }
+    // No partial or non-finite request reaches the owner, even bypassing sender validation.
+    for (int fault = 0; fault < 3; ++fault) {
+        assert(request(move));
+        auto& msg = net.inbox[1].back().second;
+        if (!fault) msg.pop_back();
+        else if (fault == 1) msg += 'x';
+        else { double nan = NAN; std::memcpy(msg.data()+msg.size()-sizeof nan,&nan,sizeof nan); }
+        run();
+        assert(!take() && source().Rejected());
+    }
+    // Two editors target one snapshot. Drain one, commit and republish. The
+    // second request can no longer write over the first, even before Tick.
+    assert(request(move));
+    const auto replay = net.inbox[1].back();
+    net.inbox[1].push_back(replay);
+    assert(other.wire.RequestEdit(other.link,1,other.Of(1)->design,move));
+    run();
+    assert(take() && from == 2 && received.kind == move.kind && received.x == 7 && received.z == 8 &&
+           received.y == 9 && received.area == 0 && received.element == 1 && received.point == 1);
+    assert(source().design == initial);
+    wire.Publish(changed);
+    assert(!take());
+    run(10);
+    assert(other.wire.peers.front().Rejected() && *source().design == *changed && source().Editable());
+    assert(!guest.wire.RequestEdit(guest.link,1,initial,move));
+    // Same bytes after Undo are still a different revision.
+    assert(request(move));
+    wire.Publish(original);
+    wire.Publish(changed);
+    run(10);
+    assert(!take() && source().Rejected() && source().Editable());
+    // A replay against the same current revision is never drained twice.
+    assert(request(move));
+    const auto duplicate = net.inbox[1].back();
+    run();
+    assert(take());
+    wire.DeclineEdit(owner.link,from);
+    net.inbox[1].push_back(duplicate);
+    run();
+    assert(!take() && source().Rejected());
+    // Revocation wins over queued requests, even after an immediate re-enable.
+    assert(request(move));
+    run();
+    wire.AllowEdits(false);
+    wire.AllowEdits(true);
+    assert(!take());
+    run();
+    assert(source().Rejected() && source().Editable());
+    assert(request(move));
+    wire.AllowEdits(false);
+    run();
+    assert(!take() && source().Rejected() && !source().Editable() && !request(move));
+    wire.AllowEdits(true);
+    run();
+    const auto before = source().design;
+    wire.Publish(Text(std::string(kMaxBytes,'b')));
+    run(3);
+    assert(source().design == before && !source().Editable() && !request(move));
+    wire.Publish(original);
+    run(30);
+    assert(source().Editable() && request(move));
+    const auto priorSession = net.inbox[1].back();
+    net.routes[2] = 91;
+    run(150);
+    assert(!take() && !source().Editable() && !wire.AllowsEdits());
+    assert(!other.wire.peers.front().Editable() && !request(move));
+    wire.AllowEdits(true);
+    run(3);
+    assert(source().Editable());
+    net.inbox[1].push_back(priorSession);
+    run();
+    assert(!take() && request(move));
+    run();
+    assert(take() && from == 2);
+    net.online.erase(3);
+    run(5);
+    assert(!wire.AllowsEdits() && !source().Editable());
+    wire.AllowEdits(true);
+    run(3);
+    assert(source().Editable());
+    net.online.insert(3);
+    run(150);
+    assert(!wire.AllowsEdits() && !source().Editable() && !other.wire.peers.front().Editable());
+    // Both owners can publish and receive requests in the same frame.
+    const auto second = Text(Pack(Make(1,18)));
+    guest.wire.Publish(second);
+    wire.AllowEdits(true);
+    run(150);
+    assert(owner.Of(2)->design && *owner.Of(2)->design==*second && !owner.Of(2)->Editable());
+    guest.wire.AllowEdits(true);
+    run(3);
+    PointEdit lift{PointEdit::Height,0,1,1,0,0,11};
+    assert(request(move) && wire.RequestEdit(owner.link,2,owner.Of(2)->design,lift));
+    run(2);
+    assert(take() && from==2 && received.kind==PointEdit::Move);
+    assert(guest.wire.TakeEdit(from,received) && from==1 && received.kind==PointEdit::Height && received.y==11);
+    guest.wire.AllowEdits(false);
+    run(3);
+    assert(source().Editable() && !owner.Of(2)->Editable());
+    wire.Publish({});
+    run(3);
+    assert(!source().Editable() && !source().design && !request(move));
+    wire.Disconnect();
+    assert(!wire.AllowsEdits());
+}
+
 static void SeatExchange() {
     Network net;
     net.online=net.modded={1,2};
@@ -406,6 +564,7 @@ int main() {
     Exchange(0);
     Exchange(7);
     SlowGuest();
+    PointEditExchange();
     SeatExchange();
     Hostile();
     puts("Shared S&D points checks passed");

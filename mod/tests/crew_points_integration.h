@@ -1,4 +1,27 @@
 #pragma once
+static int TestCrewRehost() {
+    // Online host, same account and open save throughout. Keep live Steam
+    // unavailable so a plain transport disconnect can be distinguished from
+    // a change of session (which must also revoke seat consent and previews).
+    crewpoints::Reset();
+    syncsteam::hintPlayer = 0;
+    syncsteam::hints.Line("net: hosting on Steam as 1");
+    crewpoints::siteNow = crewpoints::SiteDigest();
+    crewpoints::nextHints = 2000;
+    crewpoints::Poll(1000);
+    crewpoints::SetShareSeats(true);
+    g_map.gameBake.emplace(mapview::MapEvent::PlantMany);
+    crewpoints::Poll(1016);
+    REQUIRE(crewpoints::shareSeats && g_map.gameBake);
+    syncsteam::hints.Line("net: hosting on Steam as 1");
+    crewpoints::Poll(1032);
+    REQUIRE(!crewpoints::shareSeats && !g_map.gameBake);
+    crewpoints::Reset();
+    syncsteam::hints = {};
+    syncsteam::hintPlayer = -1;
+    return 0;
+}
+
 // S&D points in a session, against the real source switch, project files and geometry: a host, a guest whose host has
 // no S&D, roads shared by other players, and what happens when they change or the session ends.
 template <class Load>
@@ -53,7 +76,8 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
     mapview::MapEvent raise{mapview::MapEvent::SetHeight};
     raise.refs = {{0, 1}}; raise.y = 12;
     REQUIRE(ProjectEdit(raise) && g_editor.project.features[0].pts[0].y == 12 && read(saved) == g_projectBytes);
-    const auto hostBytes = read(saved);
+    auto hostBytes = read(saved);
+    REQUIRE(TestCrewRehost() == 0 && read(saved) == hostBytes);
     {   // Drive the actual sender and a second wire with an existing host project.
         TestPeerLink server{1,1,1,{5}}, client{5,1,1,{1}};
         server.other=&client; client.other=&server;
@@ -66,6 +90,7 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
             for (int i=0;i<90;++i,now+=16) {
                 crewpoints::Publish(0);
                 crewpoints::wire.Tick(server,now);
+                crewpoints::ProcessPointEdits(0);
                 remote.Tick(client,now);
             }
             return remote.peers.front().design;
@@ -77,12 +102,90 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
         REQUIRE(!crewpoints::sharing && !exchange());
         choose(Choice::Points);
         REQUIRE(!exchange());
-        crewpoints::SetShareProject(true);
+        auto toggle=[](const char* name,bool enabled) {
+            mapview::MapEvent e{mapview::MapEvent::DesignSync};
+            e.name=name; e.area=enabled; MapEdit(e);
+        };
+        g_mapWantOwners=false;
+        MapEdit(mapview::MapEvent{mapview::MapEvent::GroupOwners});
+        REQUIRE(g_mapWantOwners && read(saved)==hostBytes);
+        g_mapWantOwners=false;
+        toggle("drivers",false);
+        REQUIRE(!crewpoints::SharingStatus().drivers && !crewpoints::sharing);
+        toggle("drivers",true);
+        REQUIRE(crewpoints::SharingStatus().drivers && !crewpoints::sharing);
+        // The host may have a named game save while the displayed project
+        // is unlinked. Never attach it to an occupied save just to allow sharing.
+        g_projectPath.clear();
+        toggle("points_share",true);
+        std::string log;
+        LogCoopStakes(log);
+        REQUIRE(!crewpoints::sharing && crewpoints::SharingStatus().needsSave && !exchange());
+        REQUIRE(log.find("project=Unlinked draft ready_to_share=0")!=std::string::npos);
+        g_projectPath=saved;
+        toggle("points_edit",true);
+        REQUIRE(!crewpoints::wire.AllowsEdits());
+        toggle("points_share",true);
         auto bytes=exchange();
         crew::Shared copy;
         REQUIRE(bytes && crew::Unpack(*bytes,copy) && independent::Encode(copy.project)==hostBytes);
+        // No Steam or game. A synthetic grid supplies the real site-bound check.
+        std::vector<unsigned char> grid(dtg::g_gridOff+dtg::g_gridShift+0x100);
+        const auto oldSite=std::exchange(g_site,uintptr_t(grid.data()));
+        const auto oldGrid=std::exchange(dtg::g_grid,true);
+        auto field=[&](size_t offset,auto v) { memcpy(grid.data()+dtg::g_gridOff+dtg::g_gridShift+offset,&v,sizeof v); };
+        field(0x9C,512u); field(0xA0,512u); field(0xAC,1.f);
+        using Change=crew::PointEdit;
+        const auto depth=g_editor.undo.size();
+        Change req{Change::Height,0,1,2,0,0,18};
+        REQUIRE(!remote.RequestEdit(client,1,bytes,req));
+        toggle("points_edit",true);
+        REQUIRE(exchange()==bytes && remote.peers.front().Editable() && crewpoints::SharingStatus().edits);
+        g_stake=0;
+        REQUIRE(remote.RequestEdit(client,1,bytes,req));
+        const auto changed=exchange();
+        REQUIRE(changed && changed!=bytes && crew::Unpack(*changed,copy));
+        REQUIRE(copy.project.features.front().pts[1].y==18 && read(saved)==independent::Encode(copy.project));
+        REQUIRE(g_editor.undo.size()==depth+1 && g_stake==0);
+        REQUIRE(ProjectEdit(mapview::MapEvent{mapview::MapEvent::Undo}) && read(saved)==hostBytes);
+        bytes=exchange();
+        REQUIRE(bytes && crew::Unpack(*bytes,copy) && independent::Encode(copy.project)==hostBytes);
+        g_editor.project.locks.insert(1);
+        REQUIRE(!crewpoints::ApplyPointEdit(0,req));
+        g_editor.project.locks.clear();
+        REQUIRE(!crewpoints::ApplyPointEdit(0,{Change::Delete,0,1,99}));
+        REQUIRE(!crewpoints::ApplyPointEdit(0,{Change::Add,0,1,0,600,60,9}));
+        REQUIRE(!crewpoints::ApplyPointEdit(0,{Change::Move,0,77,1,4,5,7}));
+        REQUIRE(read(saved)==hostBytes && g_editor.undo.size()==depth);
+        auto expected = g_editor.project;
+        const auto firstNew = expected.nextId;
+        auto submit = [&](Change command) {
+            if (!remote.RequestEdit(client,1,bytes,command)) return false;
+            const auto previous = bytes;
+            bytes = exchange();
+            return bytes && bytes!=previous && crew::Unpack(*bytes,copy) &&
+                   read(saved)==independent::Encode(copy.project);
+        };
+        REQUIRE(submit({Change::Add,0,1,0,180,20,11}));
+        const auto& points = copy.project.features.front().pts;
+        REQUIRE(points.size()==4 && points.back().id==firstNew);
+        REQUIRE(submit({Change::Move,0,1,firstNew,170,21,13}));
+        REQUIRE(copy.project.features.front().pts.back().x==170 && copy.project.features.front().pts.back().y==13);
+        REQUIRE(submit({Change::Insert,0,1,0,30,12.5,10}));
+        REQUIRE(copy.project.features.front().pts.size()==5 && copy.project.features.front().pts[1].id==firstNew+1);
+        REQUIRE(submit({Change::Delete,0,1,firstNew}));
+        REQUIRE(copy.project.features.front().pts.size()==4 && copy.project.features.front().pts.back().id==3);
+        for (int i=0;i<4;++i) REQUIRE(ProjectEdit(mapview::MapEvent{mapview::MapEvent::Undo}));
+        expected.nextId+=2; // Undo restores geometry but never reuses allocated point IDs.
+        hostBytes=independent::Encode(expected);
+        bytes=exchange();
+        REQUIRE(bytes && crew::Unpack(*bytes,copy) && independent::Encode(copy.project)==hostBytes);
+        REQUIRE(read(saved)==hostBytes && g_editor.undo.size()==depth);
+        puts("PASS remote add, move, insert and delete republished from owner file and undone with stable IDs");
+        g_site=oldSite; dtg::g_grid=oldGrid;
         choose(Choice::Configured);
-        REQUIRE(exchange()==bytes);
+        REQUIRE(exchange()==bytes && !remote.peers.front().Editable() && !crewpoints::wire.AllowsEdits());
+        puts("PASS shared edit consent, owner save and Undo, bounds, locks, stale targets and permission withdrawal");
         crewpoints::SetShareProject(false);
         REQUIRE(!exchange() && crewpoints::shareSeats && read(saved)==hostBytes);
         choose(Choice::Points);
@@ -110,7 +213,7 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
     REQUIRE(!g_independent && !g_projectLoaded && !g_saveSolo);
     choose(Choice::Points);
     REQUIRE(!g_independent);                                    // the host is not identified yet
-    syncsteam::hintPlayer = 2; syncsteam::hints.player = 2; syncsteam::hints.host = 76561190000000001ull;
+    FixtureJoin(2);
     choose(Choice::Points);
     REQUIRE(g_independent && crewpoints::projectGuest && g_editor.project.features.empty());
     REQUIRE(g_projectPath.find("\\guest\\") != std::string::npos && g_projectPath.find("76561190000000001") == std::string::npos);
@@ -129,6 +232,39 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
     receive(400, 4, four);
     const uint32_t shared = 5 * crew::kIdSpan + theirs;
     REQUIRE(crewpoints::merged && g_design.f.size() == 3 && g_design.f[1].elementId == shared);
+    {   // The map sends indices for drag/delete, stable references for heights, slots for Place.
+        using E=mapview::MapEvent;
+        const auto& f=g_design.f[1];
+        crew::PointEdit t;
+        E gesture{E::Move,1,2,199};
+        REQUIRE(crewpoints::EditOwner(gesture)==4 && crewpoints::PointRequest(gesture,4,t));
+        REQUIRE(t.kind==crew::PointEdit::Move && t.element==theirs && t.point==1 && t.y==20);
+        gesture.kind=E::Delete;
+        REQUIRE(crewpoints::PointRequest(gesture,4,t) && t.kind==crew::PointEdit::Delete);
+        E raisePeer{E::Heights}; raisePeer.refs={{f.area,f.pts[1].id}}; raisePeer.y=.5;
+        REQUIRE(crewpoints::PointRequest(raisePeer,4,t) && t.point==2 && t.y==20.5);
+        E history{E::Undo}; history.refs=raisePeer.refs;
+        REQUIRE(crewpoints::EditOwner(history)==-1);
+        history.kind=E::Redo;
+        REQUIRE(crewpoints::EditOwner(history)==-1);
+        raisePeer.refs.push_back({0,1});
+        REQUIRE(!crewpoints::PointRequest(raisePeer,4,t));
+        E place{E::Add,1,31,205,11};
+        REQUIRE(crewpoints::EditOwner(place)==4 && crewpoints::PointRequest(place,4,t) && !t.point);
+        place.area=f.area; place.stake=0; place.value="insert";
+        REQUIRE(crewpoints::PointRequest(place,4,t) && t.kind==crew::PointEdit::Insert);
+        REQUIRE(!crewpoints::PointRequest(place,0,t));
+        E insert{E::PlantMany}; insert.area=f.area; insert.road=true;
+        insert.value="insert"; insert.pts={{42,207,13}};
+        REQUIRE(crewpoints::PointRequest(insert,4,t) && t.kind==crew::PointEdit::Insert &&
+                t.x==42 && t.z==207 && t.y==13);
+        insert.pts.push_back({51,209,15});
+        REQUIRE(!crewpoints::PointRequest(insert,4,t));
+        E offset{E::MoveMany}; offset.refs={{f.area,f.pts[0].id}}; offset.x=2; offset.z=3;
+        REQUIRE(crewpoints::PointRequest(offset,4,t) && t.kind==crew::PointEdit::Move &&
+                t.point==1 && t.x==2 && t.z==203 && t.y==20);
+        REQUIRE(!ProjectEdit(gesture) && read(guestFile)==guestBytes); // permission is off
+    }
     REQUIRE(g_design.f[1].Code() == "P4:R01" && g_design.f[2].Code() == "P4:P02" && g_editor.project.features.size() == 1);
     RefreshGeometry();
     REQUIRE(std::abs(width(shared) - 9) < 1e-6);                // the owner's 9 m default, not my 6 m
@@ -141,7 +277,14 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
     raise.refs = {{g_design.f[2].area, g_design.f[2].pts[0].id}};
     REQUIRE(!ProjectEdit(raise) && read(guestFile) == guestBytes);
     four.features[0].pts[0].y += 1;
+    g_map.addColour=g_design.f[1].area;
+    g_map.placeStick=true;
+    g_fpTarget={g_design.f[1].area,g_design.f[1].pts.front().id};
+    g_fpHold.down=true;
     receive(400, 4, four);
+    REQUIRE(g_map.placeStick && g_map.addColour==g_design.f[1].area && !g_fpHold.down && g_fpHold.dismissed);
+    g_map.placeStick=false;
+    g_map.addColour=mapview::kAddSel;
     RefreshGeometry();
     REQUIRE(SameStakeSurface(sharedPad));
     four.features[1].pts[0].y += 1;
@@ -189,14 +332,29 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
     RefreshGeometry();
     REQUIRE(g_design.f[TrackedFeature(run)].elementId == shared && TrackedFeature(run) == run.Feature() + 1);
     REQUIRE(TrackingElement() == shared && SurfaceSource(run.Area()) == source && SameStakeSurface(run));
+    // Host toasts outlive a quick reply. Only the map should describe a pending update.
+    const bool wasOpen = std::exchange(g_mapOpen, false);
+    crewpoints::PointEditSent(4);
+    REQUIRE(!strcmp(g_hud.msg, "Point edit sent."));
+    g_mapOpen = true;
+    // A request still waits through unchanged frames and updates from a different owner.
+    crewpoints::PointEditSent(4);
+    crewpoints::Receive(crewpoints::Player());
+    receive(300, 3, three);
+    REQUIRE(g_hud.msgUntil > GetTickCount64() && !strcmp(g_hud.msg, l10n::UiCrewSent.text[0]));
     const auto other = SurfaceSource(4 * crew::kSlotSpan);
     road(four, 700, 5);
     receive(400, 4, four);
+    REQUIRE(!g_hud.msgUntil);
     RefreshGeometry();
     REQUIRE(SurfaceSource(run.Area()) != source && SameStakeSurface(run) && SurfaceSource(4 * crew::kSlotSpan) == other);
     // Peer widths and tapers follow remapped point IDs. A changed target requires a new tracking selection.
     bank::SetLegWidth(four.widths,0,2,3,12);
+    crewpoints::PointEditSent(4);
+    Say("Point edit declined. Check the latest project, locks and sharing.");
     receive(400, 4, four);
+    REQUIRE(g_hud.msgUntil > GetTickCount64() && strstr(g_hud.msg, "declined"));
+    g_mapOpen = wasOpen;
     RefreshGeometry();
     REQUIRE(!SameStakeSurface(run));
     run = SelectedTrackingTarget().Snapshot();
@@ -360,7 +518,12 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
     REQUIRE(ElementFeature(shared)==SIZE_MAX); // two live accounts claiming one slot
     receive(402,5,four);
     REQUIRE(ElementFeature(shared)!=SIZE_MAX && ElementFeature(6*crew::kIdSpan+theirs)!=SIZE_MAX);
+    g_mapOpen = true;
+    crewpoints::PointEditSent(4);
     crewpoints::Disconnect();
+    g_mapOpen = wasOpen;
+    REQUIRE(!g_hud.msgUntil);
+    puts("PASS point edit banner follows its owner, preserves a decline and clears on disconnect");
     REQUIRE(!crewpoints::merged && ElementFeature(shared)==SIZE_MAX && read(saved)==hostBytes);
     receive(400,4,four);
     // Losing the number leaves the view, and it returns with the number.
@@ -382,9 +545,8 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
     REQUIRE(!crewpoints::projectGuest && g_projectPath == saved && read(saved) == hostBytes && read(guestFile) == kept);
     // Back with the same host: the guest's points are still there. Another host starts empty.
     online = true; player = 5;
-    syncsteam::hintPlayer = 5; syncsteam::hints.player = 5; syncsteam::hints.host = 76561190000000001ull;
     load("crew_points");
-    syncsteam::hintPlayer = 5; syncsteam::hints.player = 5; syncsteam::hints.host = 76561190000000001ull;
+    FixtureJoin(5);
     choose(Choice::Points);
     REQUIRE(g_independent && g_projectPath == guestFile && independent::Encode(g_editor.project) == kept);
     REQUIRE(crewpoints::RoleMatches());
@@ -401,7 +563,7 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
     REQUIRE(!g_map.gameBake && crewpoints::peers.empty() && crewpoints::RoleMatches());
     REQUIRE(!crewpoints::shareSeats && crewpoints::drivers==driver_seats::Roster{});
     receive(400, 4, four);
-    syncsteam::hints.host = 76561190000000002ull;
+    FixtureJoin(5,78,76561190000000002ull);
     REQUIRE(!PrepareProjectMutation() && !crewpoints::RoleMatches());
     crewpoints::nextHints = 2000;
     crewpoints::Poll(1000);

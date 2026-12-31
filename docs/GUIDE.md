@@ -4,7 +4,7 @@
 
 **New to S&D?** Start with a solo road. Draw a bend, walk the route and check where to cut or fill before planting any stakes.
 
-**Shared points beta.** Your S&D project starts private. Open **Ctrl+M > S&D points**, then **Ctrl+Shift+F9** to share it. **Game stakes** Auto sync works separately. Back up first and use a disposable project.
+**Shared points beta.** Back up first and use a disposable project. On each PC, open **Ctrl+M > S&D points > Multiplayer**. Choose **Share my project this session** to show your work. Editing someone else’s points needs their permission. **Game stakes** Auto sync works separately.
 
 **Playing with friends?** Use **Game stakes** for everyone, or [share S&D points](#share-sd-points) with players who have S&D. [Editing as a guest](#guest-experience) is experimental.
 
@@ -517,7 +517,7 @@ Choose **Survey** on the map toolbar. If the panels are hidden, leave **Focus** 
 
 Hold **R** or the mouse button below to open the wheel. Check the point ID before you act.
 
-**Multiplayer guests.** Use a [local Game stakes view](#guest-experience) to edit. Shared designs disable editing on both pages. Tap **R** or release in the centre to select a stake. Scroll in the centre to switch pages. If you gain editing access while the wheel is open, release and reopen it before editing.
+**Multiplayer guests.** While you follow the host’s Game stakes, the wheel lets you select and inspect. For stake edits, use a [local Game stakes view](#guest-experience) with permission. For survey work, switch to [S&D points](#share-sd-points). If you see **Waiting for your player slot**, let the join finish. Release and reopen the wheel after access changes. Tap **R** or release in the centre to select a point. Scroll in the centre to switch pages.
 
 | Preset | Open radial | Deselect |
 |---|---|---|
@@ -2095,7 +2095,7 @@ S&D stores the profile and JSON report under `vehicle_profiles` in the output fo
 
 ### Host and client permissions
 
-The player who starts the session is the **host**. Everyone who joins is a **client**, called a **guest** in S&D. Sharing a design gives guests a read-only view. The host assigns colours separately.
+The player who starts the session is the **host**. Everyone who joins is a **client**, called a **guest** in S&D. Following the host’s Game stakes gives guests a read-only view. The host assigns colours separately. Each S&D project owner controls access to their own survey points.
 
 | Task | Host | Client (guest) |
 |---|---|---|
@@ -2120,28 +2120,38 @@ Tracking lets go when that road or pad changes, you select another one, or you l
 
 ### Share S&D points
 
-**Shared points beta.** Your S&D project starts private. Open **Ctrl+M > S&D points**, then **Ctrl+Shift+F9** to share it. **Game stakes** Auto sync works separately. Back up first and use a disposable project. Use the same numbered beta. Players without S&D see only the Game stakes you plant.
+**Your project starts private.** Back up first and use a disposable project. Use the same numbered beta. Players without S&D see only the Game stakes you plant.
 
-Review your own project first. Tick **Share my project this session** to send all your roads, pads and subsequent edits to connected beta players, including anyone joining later. You can see shared projects without sending yours. Closing the panel or switching to Game stakes keeps sharing on. Untick the box to stop updates and withdraw the live copy. This cannot recall data already sent or undo planted stakes. Opt in again after rejoining or changing saves.
+Open **Ctrl+M > Multiplayer** on each PC. The same menu is available in Game stakes and S&D points, including in View. It shows your player number, other connected S&D players and projects received. From Game stakes, choose **Open S&D points**, then reopen **Multiplayer**. **File > Import > Share folder** lists files exported on this PC. It never starts live sharing.
 
-For example, player 1 hosts without S&D, players 2 and 4 opt in and player 3 does not. Players 2 and 4 see and track each other’s roads and pads. Players 1 and 3 need them [baked to game stakes](#plant-a-project-pad-as-game-stakes).
+**Host setup.** Wait for the game’s first save. If **Unlinked draft** remains, use **Export** to preserve a copy and save the game under an unused name. Recheck the warning before sharing. If it persists, stop and [protect the draft](#recover-a-project). Repeated autosaves to the same occupied slot cannot resolve that conflict.
+
+Review your project and tick **Share my project this session**. All your roads, pads and later edits go to every connected S&D player, including later arrivals. Each player who wants to show their own work must tick the box. You can receive projects while keeping yours private. An empty project has nothing to show until you draw something.
+
+The button changes to **Multiplayer • Sharing**. Check the number of received projects and each player’s access. An unticked box or an empty project can explain a connected player with no visible points. Select **S&D points** to see them. Closing the panel or switching to Game stakes keeps your project visible. Untick sharing to withdraw your live copy. You cannot recall data already sent or undo planted stakes this way. Opt in again after rejoining or changing saves.
+
+For example, the host (P0) and guest P1 both share a project. A new guest P2 running S&D can see both while keeping their own points private. Players without S&D need [Game stakes](#plant-a-project-pad-as-game-stakes).
 
 1. **Open S&D points** with **Ctrl+F6** or on the map. A notice names each player who shares. Their elements carry their player number, such as **P4:R01** or **Host:R01**.
 2. **Track one.** Put the blade over it, check its player number in **TARGET** and press **Ctrl+T**. If it overlaps another design, select the one you want first. It keeps its owner’s widths, curves and banks. If its owner changes that road, tracking lets go. Edits to other roads leave it on.
-3. **Edit only your own.** Another player’s elements are locked. Ask the owner to change them.
+3. **Edit together.** Sharing starts view-only. Once everyone is connected, the project owner can open **Multiplayer** and tick **Allow others to edit my points**. The button reads **Multiplayer • Shared edits**. This gives every currently connected S&D player access. For two-way editing, both owners must allow it. In **Edit**, select the player’s road or pad and move a point, change its height, add a point with **Place point**, insert a road point or delete one. Wait for the updated project before the next edit. The owner’s PC checks the change, saves it and sends it back. The owner can use **Undo**.
 4. **Bake for players without S&D.** Use **Bake** on any S&D road or pad, yours or shared. A guest’s bake goes to the host as stake requests, in an empty, unlocked colour agreed with the host. Compare stake counts and slopes on every PC before grading. Stop on any mismatch.
+
+**Edit limits.** Work one point at a time on an existing unlocked element. Whole roads, shaped pads, changing road settings and deleting the last point remain with the owner. Stop tracking and finish any active drawing on the owner’s PC first. If two people change the same version, the first saved change wins. Select the latest point and retry. A join, departure, reconnect or switching the owner to Game stakes ends edit access. Check the group before enabling it again. Edit access grants no Game stakes permissions.
 
 **If someone reconnects during a bake**, check the live stakes together before trying again. A new connection invalidates the old guest preview even if the player number stays the same. A bake that has already started can leave some stakes behind. Check the colour is still empty and permitted before making a new preview.
 
-As host, your points stay with your save. As a guest, yours save on your own PC for that host and map and reopen when you rejoin them. They never enter the host’s save. When S&D detects a disconnect, their roads and pads disappear and tracking on those targets stops. If two players claim the same number, neither design appears until the number is unique. After reconnecting, wait for the road to return, check its owner and select it again before restarting tracking. Saved roads, recovery and copying Game stakes into S&D points still need solo play. If Steam relays a player through the host instead of linking you directly, you cannot share points with them.
+**Where your points go.** Host points stay with the host’s save. Guest projects stay on the guest’s PC. Rejoining the same identified Steam lobby reopens your guest project even if your player number changes. A new lobby starts a separate project, including when the same host reopens a saved world. If S&D cannot identify the lobby, it keeps that join separate. Earlier guest files stay on disk and do not load automatically into a new lobby.
+
+When S&D detects a disconnect, their roads and pads disappear and tracking on those targets stops. If two players claim the same number, neither design appears until the number is unique. After reconnecting, wait for the road to return, check its owner and select it again before restarting tracking. Saved roads, recovery and copying Game stakes into S&D points still need solo play. If Steam relays a player through the host instead of linking you directly, you cannot share points with them.
 
 ### Driver labels
 
-**Private beta, off by default.** On both PCs open **Ctrl+M**, then **Ctrl+Shift+F9**. Tick **Share driver labels this session**. Leave **Arm paired test** and **Bake once** alone. You can close the panel and drive. Reopen it to stop sharing. Check the box again after a reconnect.
+**Private beta, off by default.** On both PCs open **Ctrl+M > Multiplayer**. Tick **Share driver labels this session**. You can close the panel and drive. Reopen it to stop sharing. Check the box again after a reconnect.
 
 Zoom in on the site map or minimap. **P2  dozer** means player 2 reported driving that dozer. **P0** is the host. Your own marker stays red. Groups show a count until you zoom in. Missing labels can mean a player opted out, a report expired, or the PCs disagree about the machine. Never assume a machine is empty from the map.
 
-The panel shows your player number, machine index and game ID. **SIM** identifies the PC the loader reports as simulating the machine. **?** means unavailable, including in Standalone. An empty vehicle can still be simulated by the host. Labels grant no control or ownership.
+For extra diagnostics, the beta road test panel (**Ctrl+Shift+F9** while the map is open) shows your player number, machine index and game ID. Leave the test unarmed. **SIM** identifies the PC the loader reports as simulating the machine. **?** means unavailable, including in Standalone. An empty vehicle can still be simulated by the host. Labels grant no control or ownership.
 
 Opted-in players exchange player numbers, a site identifier, a machine index and a fingerprint of the machine ID over the Shared Points link. Labels expire after 1.5 seconds without a fresh answer. You can leave **Share my project this session** off while using driver labels. Use a disposable site with no private designs.
 
@@ -2157,7 +2167,7 @@ The panel shows the result. Look for `solo-*.jsonl` in the output folder under `
 
 ### Paired multiplayer test
 
-**Private beta only, two PCs.** Back up first. Use the same numbered beta on the same public game build. Synchronize both PC clocks. Choose **Flower Hill > Host New**. Leave the new site untouched. Wait for a named save and invite one guest. Earlier guest projects for the same host and site can reopen. If either project has points, stop and use a fresh pairing. Never clear existing work for a test. Stay on foot with Grade Sticks stowed. Leave automatic Game stakes sync off and Road curves on. Keep both S&D projects and every stake colour empty. The checks cannot prove the whole terrain is untouched.
+**Private beta only, two PCs.** Back up first. Use the same numbered beta on the same public game build. Synchronize both PC clocks. Choose **Flower Hill > Host New**. Leave the new site untouched. Wait for a named save and invite one guest. Rejoining the same lobby can reopen a guest project. If either project has points, stop and use a fresh lobby. Leave shared editing off for this automated test. Never clear existing work for a test. Stay on foot with Grade Sticks stowed. Leave automatic Game stakes sync off and Road curves on. Keep both S&D projects and every stake colour empty. The checks cannot prove the whole terrain is untouched.
 
 On both PCs open **Ctrl+M > S&D points > Edit**, then **Ctrl+Shift+F9**. Both players must tick **Share my project this session**. Choose the same Bake option and click **Arm paired test**. Turning project sharing off stops the local test. Keep the map open. The host can wait up to 24 hours, the guest up to five minutes. Once paired, the test has two minutes. Each PC draws a 24 m road, inserts a midpoint, raises it 2 cm and restores its height. Each edit saves. The test waits for both copies between steps.
 
@@ -2190,6 +2200,8 @@ You may see your local view briefly while queued updates arrive. On a downloaded
 **To pause**, turn **Auto sync** off in **File**. Opening or exporting a manual snapshot pauses sync on that PC too. Turn it back on to resume. Leaving restores the guest’s local view. If the connection stays waiting, compare versions and take [F8 reports](#f8-debug-dumps-and-bug-reporting) on both PCs before trying a manual snapshot.
 
 ### Multiplayer group owners (`Ctrl+G`)
+
+Open **Ctrl+M > Multiplayer > Group owners** from either design source, even with no point selected. The defaults are **Ctrl+G** for Group owners and **Ctrl+Y** for Redo. The Multiplayer menu shows your current assignments. Press **F1** on the map to check a conflict. Group owners controls wooden stakes. Give access to survey points separately under [Share S&D points](#share-sd-points).
 
 Give each crew a colour and select that colour in Dirt Town for grading. **Checking** controls guest stake edits. Editing also requires a local view.
 

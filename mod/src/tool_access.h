@@ -15,5 +15,4 @@ struct ToolAccess {
     bool LocalColours() const { return multiplayer && player > 0; }
     // Tracking never edits the design. Each player grades with their own seat, a shared view included.
     bool StartTracking() const { return multiplayer ? player >= 0 : !followingHost; }
-    static constexpr const char* hostHint = "Editing needs an active player slot and a local design.";
 };

@@ -6,6 +6,28 @@
 
 int main(int argc,char** argv) {
     syncsteam::SessionLog s;
+    {   // Same map and host across fresh worlds. Only complete, paired joins count.
+        syncsteam::SessionLog game;
+        std::string log="net: lobby 100 names host 23\r\nnet: joined 23 as player 2 in 0.08 s\n";
+        game.Advance(log,1,"dir/run.1.log");
+        CHECK(game.guestWorld=="lobby 100");
+        game.Line("net: back with the host as player 5 after 1 s");
+        CHECK(game.guestWorld=="lobby 100");
+        log+="net: the host left at tick 29279, the session is over\nnet: lobby 101 names host 23\nnet: joined 23";
+        game.Advance(log,1,"dir/run.1.log");
+        CHECK(!game.host && game.guestWorld.empty());
+        log+=" as player 1 in 0.30 s\n";
+        game.Advance(log,1,"dir/run.1.log");
+        CHECK(game.guestWorld=="lobby 101");
+        log+="net: lobby 102 names host 44\nnet: joined 23 as player 2 in 1 s\n";
+        game.Advance(log,1,"dir/run.1.log");
+        const auto unknown = game.guestWorld;
+        CHECK(unknown.starts_with("join run.1.log "));
+        game.Advance(log+"net: joined 23 as player 1 in 1 s\n",1,"dir/run.1.log");
+        CHECK(game.guestWorld!=unknown);
+        game.Advance("",2);
+        CHECK(!game.host && game.guestWorld.empty());
+    }
     // Optional local replay. Only emit slot and counts, never account IDs.
     if (argc>1) {
         std::ifstream in(argv[1],std::ios::binary);

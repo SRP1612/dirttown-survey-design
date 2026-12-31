@@ -19,6 +19,7 @@ static std::vector<uint32_t> syncsteam::ConnectionHints() { return handles; }
 static bool loaded, available;
 static int accepted, sent, released;
 static uint64_t remote = 1;
+static bool replacementClosed = false;
 static Message pending{};
 static int repeats=0;
 static int expected = 0x53444e31;
@@ -35,7 +36,7 @@ static uint64_t Id(const Identity* i) {
     return i->bytes[0] == 16 ? value : 0;
 }
 static bool Info(void*, uint32_t h, ConnectionInfo* info) {
-    if (h == 45) return false;
+    if (h == 45 || (h == 46 && replacementClosed)) return false;
     info->remote = SteamId(h == 41 || h == 46 ? remote : h);
     info->state = h == 43 ? 4 : 3;
     info->flags = h == 44 ? 1 : 16;
@@ -128,6 +129,14 @@ int main() {
     assert(mesh.RouteHandle(9)==41 && !mesh.RouteHandle(43));
     handles.push_back(46);
     assert(mesh.Update(3,2500) && mesh.RouteHandle(9)==46 && mesh.RouteHandle(42)==42);
+    // The previous handle may still be open when the replacement closes
+    // between membership polls. It cannot keep the replacement session alive.
+    replacementClosed = true;
+    pending = {bytes.data(),3,0,SteamId(9)};
+    assert(!mesh.Receive(sender,data) && !mesh.Send(9,bytes));
+    pending = {bytes.data(),3,0,SteamId(42)};
+    assert(mesh.Receive(sender,data) && sender==42);
+    replacementClosed = false;
     handles.erase(handles.begin());
     assert(mesh.Update(3,3000) && mesh.RouteHandle(9)==46);
     mesh.Reset();

@@ -1,9 +1,9 @@
-Steam staging5 27700264 only · Shared Points and driver labels
+**Steam staging5 27700264 only** · Use the same beta on every PC. Back up first and try a fresh Flower Hill save.
 
-Back up first. Use disposable projects and the same numbered beta. Your S&D points start private. Game stakes Auto sync is separate.
+**Ctrl+M > S&D points > Multiplayer** shows who’s connected and which projects you’ve received. Draw different roads, then each tick **Share my project this session**. Everyone running S&D sees your whole project and later edits, including players who join later.
 
-Open Ctrl+M > S&D points, then Ctrl+Shift+F9. Share my project this session sends all your roads, pads and edits to connected beta players, including later arrivals. It stays on in Game stakes. Untick to withdraw your live copy. Earlier transfers and planted stakes cannot be recalled. Check again after rejoining.
+**Allow others to edit my points** lets all current S&D players change one unlocked point at a time. The owner saves and can undo. Check access again after a join or departure.
 
-Watch blade travel directly. Try Solo Rehearsal first. See START-HERE for the paired test. Driver labels need a separate tick on both PCs and grant no control.
+A new lobby starts a separate guest project. Old files stay on your PC. If you see **Unlinked draft**, export before trying an unused save name.
 
-Guests can preview R01 with Ctrl+Num6. Confirm only with host permission. Compare both grids. A lost connection can leave partial stakes. Check before retrying. Leave Hold Grade off for multiplayer tracking.
+Ctrl+Y redoes. Ctrl+G opens Group owners for Game stakes. Keep Bake and Hold Grade off for this test.

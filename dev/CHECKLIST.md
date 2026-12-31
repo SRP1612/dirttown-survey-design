@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-165 scenarios cover 94 map event names, 551 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+166 scenarios cover 94 map event names, 551 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -943,12 +943,12 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Check guest access by colour
 
-[`owners.permissions`](checklist/editing.toml) · [Multiplayer group owners (`Ctrl+G`)](../docs/GUIDE.md#multiplayer-group-owners-ctrlg) · [owners_test](../mod/tests/owners_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp)
+[`owners.permissions`](checklist/editing.toml) · [Multiplayer group owners (`Ctrl+G`)](../docs/GUIDE.md#multiplayer-group-owners-ctrlg) · [owners_test](../mod/tests/owners_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [crew_points_integration](../mod/tests/crew_points_integration.h)
 
-- **Try** On an authorized disposable co-op site, enable Group owners checking. Allow the guest on one colour and reserve another for the host. Try both with the guest's game tool, S&D map and radial menu and recheck the player number on reconnect. Close the shared view and change radius and bank locally.
-- **Expect** Only the allowed guest edit appears. The host sees a refusal for the protected colour and can still edit it. Rules follow session numbers. Bend edits change only the guest view for the session.
-- **UI and guide capture** Capture the host grid and refusal. On join and reconnect, compare the guest number with F8. Show waiting while unassigned, unknown permissions before import and the labelled copy after Read again. Check the guest Edit notice. Exclude player identities. In zh-CN and en, compare the same view. Compare checking on and off, host-only and numbered guest access with an imported snapshot. Check the local edit and host request guidance in both languages, including when rules arrive before the host design.
-- **Actions and defaults** `GroupOwners`, `group owners = Ctrl+G`
+- **Try** On a disposable co-op site open Multiplayer > Group owners from Game stakes and S&D points without a selection. Close with Ctrl+G. Undo and press Ctrl+Y once, including with an alternate binding. Enable Group owners checking. Allow the guest on one colour and reserve another for the host. Try both with the guest's game tool, S&D map and radial menu and recheck the player number on reconnect. Close the shared view and change radius and bank locally.
+- **Expect** The panel opens without editing the project. Redo runs once and leaves the panel closed. Only the allowed guest edit appears. The host sees a refusal for the protected colour and can still edit it. Rules follow session numbers. Bend edits change only the guest view for the session.
+- **UI and guide capture** Compare the key labels and the F8 Multiplayer controls line. Capture the host grid and refusal. On join and reconnect, compare the guest number with F8. Show waiting while unassigned, unknown permissions before import and the labelled copy after Read again. Check the guest Edit notice. Exclude player identities. In zh-CN and en, compare the same view. Compare checking on and off, host-only and numbered guest access with an imported snapshot. Check the local edit and host request guidance in both languages, including when rules arrive before the host design.
+- **Actions and defaults** `GroupOwners`, `Redo`, `Undo`, `group owners = Ctrl+G`, `redo edit = Ctrl+Y`
 
 ## Pad
 
@@ -1030,10 +1030,10 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Share and track S&D points between S&D players
 
-[`points.coop`](checklist/design.toml) · [Share S&D points](../docs/GUIDE.md#share-sd-points) · [crew_points_test](../mod/tests/crew_points_test.cpp), [crew_points_integration](../mod/tests/crew_points_integration.h), [sync_steam_test](../mod/tests/sync_steam_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
+[`points.coop`](checklist/design.toml) · [Share S&D points](../docs/GUIDE.md#share-sd-points) · [crew_points_test](../mod/tests/crew_points_test.cpp), [crew_points_integration](../mod/tests/crew_points_integration.h), [sync_steam_test](../mod/tests/sync_steam_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [crew_save_isolation](../mod/tests/crew_save_isolation.h), [project_draft_test](../mod/tests/project_draft_test.cpp)
 
-- **Try** Use the same build on two PCs that join a third player hosting without S&D. Each S&D player opens S&D points and draws a banked road and flat pad. Check privacy first. Both opt in again after any rejoin. Track each locally with Hold Grade off, then swap targets. Select and track the other player's road from a stock dozer, then have its owner edit another road, then this one. As a guest with host permission, lock Red and preview your own R01 from Bake, the road wheel and Ctrl+Num6. Confirm to permitted Blue. Try switching sources while waiting. Separately preview a shared road, disconnect its owner and reuse their number. Rejoin and repeat with an S&D host. Reconnect in the same slot before Confirm. In a separate run have the host occupy Blue during preview. Interrupt a host bake of a shared road spanning two colours by disconnecting its owner.
-- **Expect** Each S&D player sees the other's road with the owner's player number and the same widths and banks. Pads match too. Each PC controls only its own seat. Shared targets are read-only. An edit to the tracked surface stops tracking. Edits elsewhere do not. Only a confirmed bake requests stakes. Compare Blue on both PCs and after host reload. A pending batch keeps Game stakes open. A lost owner clears the shared target and preview. A replacement cannot inherit either. A reconnect invalidates the preview. Occupied Blue must stay untouched. A lost source or host change stops remaining requests. Check partial stakes before retrying. Rejoining the same host reopens the guest's own points. Only the agreed bake changes Game stakes. Guests’ points never replace the host’s project or a guest’s solo work. Players without S&D notice nothing until the bake.
+- **Try** Use the same build on two PCs that join a third player hosting without S&D. Each S&D player opens S&D points and draws a banked road and flat pad. Check privacy first. Both opt in again after any rejoin. Track each locally with Hold Grade off, then swap targets. Select and track the other player's road from a stock dozer, then have its owner edit another road, then this one. As a guest with host permission, lock Red and preview your own R01 from Bake, the road wheel and Ctrl+Num6. Confirm to permitted Blue. Try switching sources while waiting. Separately preview a shared road, disconnect its owner and reuse their number. Rejoin the same lobby with another slot. Then have the same host start a fresh lobby on the same map. Repeat with an S&D host. Reconnect in the same slot before Confirm. In a separate run have the host occupy Blue during preview. Interrupt a host bake of a shared road spanning two colours by disconnecting its owner.
+- **Expect** Each S&D player sees the other's road with the owner's player number and the same widths and banks. Pads match too. Each PC controls only its own seat. Shared targets start view-only. Leave shared editing off during this check. An edit to the tracked surface stops tracking. Edits elsewhere do not. Only a confirmed bake requests stakes. Compare Blue on both PCs and after host reload. A pending batch keeps Game stakes open. A lost owner clears the shared target and preview. A replacement cannot inherit either. A reconnect invalidates the preview. Occupied Blue must stay untouched. A lost source or host change stops remaining requests. Check partial stakes before retrying. Rejoining the same lobby reopens the guest’s own points. A fresh lobby starts blank and preserves older guest files, including legacy files for the same host and map. Only the agreed bake changes Game stakes. Guests’ points never replace the host’s project or a guest’s solo work. Players without S&D notice nothing until the bake.
 - **UI and guide capture** Capture paired F8s with the shared roads visible, the slip tracking a shared road, the refusal to edit it and the finished bake. Show any partial stakes after a disconnect. Include the S&D points sharing line from both logs. Hide identities.
 - **Actions and defaults** `SwitchSource`, `ToggleFollowCurves`, `blades follow curves = on`
 
@@ -1041,9 +1041,19 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`points.drivers`](checklist/design.toml) · [Driver labels](../docs/GUIDE.md#driver-labels) · [crew_points_test](../mod/tests/crew_points_test.cpp), [live_vehicles_test](../mod/tests/live_vehicles_test.cpp), [crew_points_integration](../mod/tests/crew_points_integration.h), [mapview_test](../mod/tests/mapview_test.cpp)
 
-- **Try** On a disposable site with two parked dozers, open Ctrl+M then Ctrl+Shift+F9. Leave the road test and Bake alone. Enable driver labels on one PC, then both. Sit in different dozers, get out, swap drivers, then disable one checkbox. Try a quick rejoin and a replacement player. Compare Plugin or Complete with Standalone.
+- **Try** On a disposable site with two parked dozers, open Ctrl+M > Multiplayer. Leave project sharing and Bake off. Enable driver labels on one PC, then both. Sit in different dozers, get out, swap drivers, then disable one checkbox. Try a quick rejoin and a replacement player. Compare Plugin or Complete with Standalone.
 - **Expect** Labels start off. Both PCs must opt in. The local marker stays red. Each peer sees P0 for the host or the guest number beside the correct machine. Group markers show only a count. Leaving the seat, a conflicting simulator, a lost link or an expired report clears the driver. Standalone has an unknown simulator. A fresh session starts off. The checkbox never arms the test, edits a project, moves a machine or requests stakes.
-- **UI and guide capture** Capture each local seat and SIM reading, the empty-seat interval and the new driver on both maps. Compare private F8 readouts. Check the panel in English, French and zh-CN. Exclude names and paths.
+- **UI and guide capture** Compare the Multiplayer checkbox with Ctrl+Shift+F9 without arming a test. Capture each local seat and SIM reading, the empty-seat interval and the new driver on both maps. Compare private F8 readouts. Check the panel in English, French and zh-CN. Exclude names and paths.
+- **Actions and defaults** `DesignSync`
+
+### Edit a shared point with its owner’s permission
+
+[`points.edit`](checklist/design.toml) · [Share S&D points](../docs/GUIDE.md#share-sd-points) · [crew_points_integration](../mod/tests/crew_points_integration.h), [crew_points_test](../mod/tests/crew_points_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [sync_steam_test](../mod/tests/sync_steam_test.cpp)
+
+- **Try** On matching PCs draw a road and a pad each. Both share. Try a move before permission. Only the host allows edits. On the guest move, raise, add, insert and delete single host points, waiting between changes. Undo on the host. Reverse roles. Try a locked road, a last point, competing edits, a late join, a same-slot reconnect, switching the owner to Game stakes and withdrawal.
+- **Expect** Each sender chooses who can edit by granting access to the current group or keeping the project view-only. Only the project owner saves accepted changes and can undo them. Both views agree. The first saved version wins. Stale requests, locked or last-point deletions and multi-point edits cannot overwrite work. Group changes, owner source switch and withdrawal revoke edit access. No Game stakes or unrelated project changes.
+- **UI and guide capture** Capture Multiplayer with Sharing and Shared edits, each player's access, matching point IDs and heights on both maps, a declined edit and owner Undo. Check en, zh-CN and fr at a small resolution. Compare private F8 edits and editable fields.
+- **Actions and defaults** `DesignSync`, `Move`, `MoveMany`, `Add`, `PlantMany`, `Heights`, `SetHeight`, `ToGround`, `Delete`, `DeleteMany`, `Undo`, `Redo`
 
 ### Run a paired road edit and optional live bake
 
@@ -1056,11 +1066,12 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Choose when to share your project
 
-[`points.privacy`](checklist/design.toml) · [Share S&D points](../docs/GUIDE.md#share-sd-points) · [crew_points_integration](../mod/tests/crew_points_integration.h), [crew_points_test](../mod/tests/crew_points_test.cpp), [sync_log_test](../mod/tests/sync_log_test.cpp)
+[`points.privacy`](checklist/design.toml) · [Share S&D points](../docs/GUIDE.md#share-sd-points) · [crew_points_integration](../mod/tests/crew_points_integration.h), [crew_points_test](../mod/tests/crew_points_test.cpp), [sync_log_test](../mod/tests/sync_log_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
 
-- **Try** Join with distinct disposable projects. Try Game stakes and S&D points with Auto sync on and off. Open Ctrl+M > S&D points then Ctrl+Shift+F9. Tick Share my project this session on one PC. Edit a road, switch to Game stakes and untick while the other player tracks it. Try a late join, reconnect and a new save.
+- **Try** Join with distinct disposable projects. Try Game stakes and S&D points with Auto sync on and off. Open Ctrl+M > Multiplayer from Game stakes. Choose Open S&D points and reopen Multiplayer. Compare File > Import > Share folder. Tick Share my project this session on one PC. Leave Allow others to edit my points off. Edit a road, switch to Game stakes and untick while the other player tracks it. Try a late join, reconnect and a new save.
 - **Expect** Both start private. Only the opted-in project and its changes appear on other connected beta PCs, even after switching views. Withdrawal removes the live copy and releases tracking. Both local files remain intact. Rejoining or changing save starts private. Driver labels and Bake stay independent.
-- **UI and guide capture** Capture both maps before, during and after sharing. Show each checkbox and the F8 sharing state without names or paths.
+- **UI and guide capture** Capture both maps before, during and after sharing. Show Multiplayer in both views, your role, connected and received counts, both checkboxes, the separate file export note and F8 sharing state. Check the disabled button on an unlinked host draft. Hide names and paths.
+- **Actions and defaults** `DesignSync`, `SwitchSource`, `ImportScan`, `Export`
 
 ### Rehearse road edits and optional Red bake alone
 
@@ -1077,10 +1088,10 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`project.conflict`](checklist/editing.toml) · [Recover a project](../docs/GUIDE.md#recover-a-project) · [project_draft_test](../mod/tests/project_draft_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [migration_integration](../mod/tests/migration_integration.cpp)
 
-- **Try** Use a prepared slot with an existing project and a conflicting draft without a confirmed deletion. Check the warning, reopen the slot and use S&D points > Edit > File > Import > Recovery. Preview a draft, close, then preview again, confirm and undo.
+- **Try** Use a prepared slot with an existing project and a conflicting draft without a confirmed deletion. As host open Multiplayer, check that sharing remains disabled and export the draft. Check that the existing file is unchanged. Reopen the slot and use S&D points > Edit > File > Import > Recovery. Preview a draft, close, then preview again, confirm and undo.
 - **Expect** S&D keeps the draft separate and preserves the existing project. Another autosave cannot silently replace it. The dated draft offers a count preview. Confirmation adds a copy. Undo leaves the original project and draft intact.
-- **UI and guide capture** Capture the Unlinked draft warning with the active source visible and local paths excluded. In zh-CN hover the warning and scroll to 恢复项目 in File > How to share. Confirm both the draft and saved project are identified for backup. Show the Recovery list and preview counts in both languages.
-- **Actions and defaults** `ImportScan`, `Import`
+- **UI and guide capture** Capture the Unlinked draft warning, the Multiplayer export option and the active source and local paths excluded. In zh-CN hover the warning and scroll to 恢复项目 in File > How to share. Confirm both the draft and saved project are identified for backup. Show the Recovery list and preview counts in both languages.
+- **Actions and defaults** `ImportScan`, `Import`, `Export`, `DesignSync`
 
 ### Link the first project to a save
 
@@ -1106,9 +1117,9 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`radial.actions`](checklist/controls.toml) · [On-foot radial menu](../docs/GUIDE.md#on-foot-radial-menu) · [fpselect_test](../mod/tests/fpselect_test.cpp), [playtest_integration](../mod/tests/playtest_integration.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
 
-- **Try** Hold the radial key over a road bend. Inspect each wedge without scrolling. Return to the centre and release on Cancel. On an open S&D road try scrolling Radius and Bank at both ends and then at an interior bend.
-- **Expect** Available actions match the target. Cancelling preserves the point, its height and the history. At an end without a bend, Radius and Bank are disabled and scrolling adds no undo steps. An interior bend still responds.
-- **UI and guide capture** Capture the disabled Radius and Bank wedges with the bend hint, then the interior value and Cancel hub without covering the target readout. In zh-CN and en, compare the same view. Compare release to cancel, release to move and the second road page. Check radius limits, the signed snap height and a hidden target in both unit systems.
+- **Try** Hold the radial key over a road bend. Inspect each wedge without scrolling. Return to the centre and release on Cancel. On an open S&D road try scrolling Radius and Bank at both ends and then at an interior bend. As a guest inspect the wheel while following host Game stakes and while waiting for a slot. Reopen it after switching to S&D points.
+- **Expect** Available actions match the target. Cancelling preserves the point, its height and the history. At an end without a bend, Radius and Bank are disabled and scrolling adds no undo steps. An interior bend still responds. A guest following host Game stakes sees why the wheel is read-only and how to switch sources. Only a pending slot prompts waiting. A disabled hold cannot edit on release.
+- **UI and guide capture** Capture the disabled Radius and Bank wedges with the bend hint, then the interior value and Cancel hub without covering the target readout. In zh-CN and en, compare the same view. Compare release to cancel, release to move and the second road page. Check radius limits, the signed snap height and a hidden target in both unit systems. Compare both guest hints with the active source and slot.
 - **Actions and defaults** `Height`, `Radius`, `Bank`, `Grade break`, `Place`, `Move`, `To ground`, `Delete`
 
 ### Edit and undo from both wheels
@@ -1446,7 +1457,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 - **Try** On a solo save with distinct layouts, stow Grade Sticks, finish any drafts and switch from Game stakes to S&D points. Reload, then switch back.
 - **Expect** The save remembers the source. Selection and quantities clear on switch. Neither layout receives a copy of the other.
-- **UI and guide capture** Compare the highlighted source on the map and survey slip before and after switching in en and zh-CN. Check the unavailable S&D choice in multiplayer.
+- **UI and guide capture** Compare the highlighted source on the map and survey slip before and after switching in en and zh-CN. Check Multiplayer from each source, including before the guest receives a slot. Opening S&D points must not share the project.
 - **Actions and defaults** `SwitchSource`, `independent design = Ctrl+F6`
 
 ## Survey

@@ -417,7 +417,9 @@ static int TestGuestBakeNative(MLApi& api) {
         g_atSite = "guest_bake";
         syncsteam::hintPlayer = syncsteam::hints.player = player;
         syncsteam::hints.host = 76561190000000001ull;
+        syncsteam::hints.guestWorld = "lobby 7";
         g_projectPath = crewpoints::GuestPath();
+        REQUIRE(!g_projectPath.empty());
         crewpoints::projectGuest = true;
         REQUIRE(crewpoints::RoleMatches());
         crewpoints::Peer four;
@@ -3308,6 +3310,13 @@ int wmain(int argc, wchar_t** argv) {
         g_map.keyEditor = {};
         g_mapOpen = false;
         REQUIRE(ShortcutPressed("show map"));
+        values["redo edit"]="Ctrl+Y";
+        values["group owners"]="Ctrl+Y";
+        REQUIRE(ShortcutPressed("redo edit") && !ShortcutPressed("group owners"));
+        values["group owners"]="Ctrl+G";
+        REQUIRE(ShortcutPressed("group owners"));
+        values.erase("group owners");
+        values.erase("redo edit");
         REQUIRE(!SaveBinding("show map","Alt+M").empty()); // no setter
         mapview::MapEvent preset{mapview::MapEvent::Setting};
         preset.name = "radial mouse"; preset.value = "off";

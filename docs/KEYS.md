@@ -22,7 +22,7 @@ Open **Map > Settings > Controls & bindings** for **Common & assigned**. Search 
 
 **Test a copy of an old save.** [Back up the save and project together](GUIDE.md#upgrade-from-0933). Restoring the game save alone leaves the latest project in place.
 
-Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes real stakes and supports Hold Grade and multiplayer. **Shared points beta.** Your project starts private. Open **Ctrl+M > S&D points** and press **Ctrl+Shift+F9** to choose **Share my project this session**. Game stakes Auto sync works separately. Use a disposable project with no private designs. Back up first. Read BETA.txt before joining. Other players can track your designs. Only you can edit them. **Ctrl+F6** switches layouts without copying points. Check the slip with **Ctrl+Home**.
+Stow **Grade Sticks**. They always edit wooden stakes. **Game stakes** changes real stakes and supports Hold Grade and multiplayer. **Shared points beta.** Use **Ctrl+M > Multiplayer** in either map view. Open **S&D points** and choose **Share my project this session** on each PC to share both projects. **Allow others to edit my points** is a separate grant for the current group. Use disposable projects and back up first. **Group owners** sets Game stakes permissions. The menu shows the current Group owners and Redo keys. **Ctrl+F6** switches layouts without copying points. Check the slip with **Ctrl+Home**.
 
 **Start on the map.** In **S&D points**, choose **Edit > Add to > New road**. Click three points and press **Enter**. Switch to **View > Layers > Vehicle** to [check the turn](GUIDE.md#check-a-turn-before-widening-the-road). Try a larger radius if the bend is too tight. [First road walkthrough](GUIDE.md#your-first-road-on-the-map)
 

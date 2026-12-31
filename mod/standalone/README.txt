@@ -22,10 +22,14 @@ site. Compare Design view MATCH and the revision. Resend after edits.
 
 Survey and Design 1.5.0.0
 Press Ctrl+End to check your version and shortcuts.
-Shared points beta. S&D project sharing starts off. Open S&D points,
-then Ctrl+Shift+F9 to share all roads, pads and edits for this session.
+S&D project sharing starts off. Open Ctrl+M > S&D points > Multiplayer.
+Share my project this session shows all your roads, pads and later edits
+to every connected S&D player, including those who join later.
+Allow others to edit my points grants the current group permission to
+change individual unlocked points. The owner can undo. Check access
+after a join or departure. Read BETA.txt before sharing.
 Game stakes Auto sync is separate. Back up before joining.
-Use a disposable project without private designs. Read BETA.txt first.
+Use a disposable project without private designs.
 Tracking is experimental. Turn off Hold Grade before using Ctrl+T
 in multiplayer. The blade can move immediately. Try a copy first.
 Ctrl+Shift+Home cycles Full, Lite and Minimap only. Ctrl+Home hides or

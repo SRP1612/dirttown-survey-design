@@ -107,6 +107,24 @@ inline std::vector<Choice> Alternatives(std::string text) {
 inline bool Overlap(const Choice& a, const Choice& b) {
     return !a.key.empty() && a.key == b.key && a.ctrl == b.ctrl && a.alt == b.alt;
 }
+// The loader can display multiple keys and a controller label on one line.
+// A map fallback must not replay a history shortcut the loader already owns.
+inline bool HasCtrlKey(const std::string& bindings, const char* key) {
+    for (const auto& choice : Alternatives(bindings))
+        if (choice.ctrl && !choice.alt && !choice.shift && choice.key==key) return true;
+    return false;
+}
+// Old or hand-edited INIs may predate the editor's reservation of Ctrl+Y.
+// Keep an unrelated alternative usable. Never rewrite the player's file.
+inline bool OwnersOnRedo(const std::string& bindings, bool ctrlY) {
+    bool reserved=false, other=false;
+    for (const auto& c : Alternatives(bindings)) {
+        if (c.key.empty()) continue;
+        if (c.ctrl && !c.alt && c.key=="Y") reserved=true;
+        else other=true;
+    }
+    return reserved && (ctrlY || !other);
+}
 inline std::string Check(const std::string& name, const Choice& c) {
     if (c.key.empty()) return name == "show map" ? "Keep a shortcut to reopen the map and change keys." : "";
     if (!c.Category()) return "Choose a supported key.";

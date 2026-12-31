@@ -1,4 +1,5 @@
 #pragma once
+#include "tool_access.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -8,6 +9,15 @@
 
 // Pure first-person targeting and gesture logic. Identity is always (area, id).
 namespace fpselect {
+enum class EditHint { Reopen, WaitForSlot, FollowHost, Unavailable };
+
+inline EditHint BlockedEditHint(const ToolAccess& access, bool canEdit) {
+    if (canEdit) return EditHint::Reopen;
+    if (access.multiplayer && access.player < 0) return EditHint::WaitForSlot;
+    if (access.followingHost) return EditHint::FollowHost;
+    return EditHint::Unavailable;
+}
+
 struct Ref { int area; uint32_t id; };
 inline bool operator==(Ref a, Ref b) { return a.area == b.area && a.id == b.id; }
 struct Vec { double x, y, z; };

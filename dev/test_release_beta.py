@@ -95,6 +95,18 @@ class BetaTests(unittest.TestCase):
                            "Arm paired test", "Share my project this session", "sharing starts off", "real stakes", "solo-*.jsonl", "pair-*.jsonl"):
                 self.assertIn(phrase, text)
 
+    def test_beta_leads_with_map_sharing_and_keeps_edit_consent_separate(self):
+        for discord in (True, False):
+            text = beta.welcome("B034.3", discord=discord)
+            basic = text.split("Optional automated road test", 1)[0]
+            self.assertNotIn("Ctrl+Shift+F9", basic)
+            for phrase in ("Ctrl+M > S&D points > Multiplayer", "Share my project this session",
+                           "Allow others to edit my points", "Unlinked draft", "Ctrl+Y", "Ctrl+G",
+                           "before anyone leaves", "F8"):
+                self.assertIn(phrase, basic)
+        notes = Path(__file__).with_name("beta-notes.md").read_text("utf-8-sig").strip()
+        self.assertTrue(0 < len(notes) <= 900)
+
     def test_failing_python_suite_stops_before_a_number_is_used(self):
         failed = beta.subprocess.CalledProcessError(1, "unittest")
         with patch.object(beta, "BETA", self.private), patch.object(beta.subprocess, "run", side_effect=failed), \

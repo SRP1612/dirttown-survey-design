@@ -254,6 +254,11 @@ static bool ShortcutPressed(const char* name, bool blockCtrl = false, bool block
         recorder::debug.Write("debug_input", evidence::Object{}.Add("action",name).Add("controller",controller).Add("keyboard",key));
     if (controller) return true;
     if (!key) return false;
+    if (!strcmp(name,"group owners") || !strcmp(name,"selection owners")) {
+        const bool ctrlY=ImGui::GetCurrentContext() && ImGui::GetIO().KeyCtrl && !ImGui::GetIO().KeyAlt &&
+                         ImGui::IsKeyPressed(ImGuiKey_Y,false);
+        if (keybind::OwnersOnRedo(SettingStr(name),ctrlY)) return false;
+    }
     if (!blockCtrl && !blockShift) return true;
     for (const auto& choice : keybind::Alternatives(SettingStr(name)))
         if (!choice.key.empty() && (!blockCtrl || choice.ctrl) && (!blockShift || choice.shift)) return true;
@@ -3396,16 +3401,8 @@ static std::string g_dormantSource;
 static bool g_dormantConflict = false; // keep the loaded project's owner until first open or a fresh Save As
 namespace crewpoints {
 static bool OwnsSave() { return CurrentRole() == Role::Save; }
-// One file for each host and map, on the guest's own PC. The name does not reveal the host's account.
-static std::string GuestPath() {
-    const auto host = syncsteam::HostHint();
-    if (!host || g_atSite.empty() || g_atSite == "site") return {};
-    uint64_t h = 14695981039346656037ull;
-    for (char c : "S&D guest " + std::to_string(host)) h = (h ^ (unsigned char)c) * 1099511628211ull;
-    char name[24];
-    snprintf(name, sizeof name, "%016llx", (unsigned long long)h);
-    return SitesDir() + "\\" + g_atSite + "\\guest\\" + name + "_points.sdpoints";
-}
+// One file for each world joined, on the guest's own PC. Empty until the log identifies that world.
+static std::string GuestPath();
 // Every guest edit is already on disk.
 static void Unload() {
     g_editor = {};
@@ -3562,6 +3559,8 @@ static bool LoadProject() {
     g_projectLoaded = true;
     crewpoints::projectGuest = guest;
     ++crewpoints::projectRevision;
+    if (guest && !loadedVersion && project_draft::OtherGuestFiles(W(path)))
+        ml->Log(MOD, "S&D points: new points for this session. Points from earlier sessions with this host are kept in the guest folder.");
     return true;
 }
 // An unopened project is copied byte for byte, including preview formats.
@@ -4382,6 +4381,13 @@ static std::string ImportDir() { return OutputRoot() + "\\import"; }   // design
 static std::string ShareDir() { return OutputRoot() + "\\share"; }     // your designs, to send: Ctrl+E writes them
 static std::string CadDir() { return OutputRoot() + "\\civil3d"; }     // Ctrl+E's LandXML / csv / original-ground files
 #include "sync_session.h"
+namespace crewpoints {
+static std::string GuestPath() {
+    if (g_atSite.empty() || g_atSite == "site") return {};
+    const auto name = project_draft::GuestFile(syncsteam::HostHint(),syncsteam::hints.guestWorld);
+    return name.empty() ? std::string{} : SitesDir() + "\\" + g_atSite + "\\guest\\" + name;
+}
+}
 #include "design_sync_runtime.h"
 #include "sync_control.h"
 #include "crew_points_runtime.h"
@@ -5490,7 +5496,7 @@ static bool ImportReady() {
     }
     return true;
 }
-static bool ProjectEdit(const mapview::MapEvent& e);
+static bool ProjectEdit(const mapview::MapEvent& e, bool fromPeer = false);
 static void ImportProjectFile(const std::string& path, const FILETIME& when, const char* again, int listIdx) {
     // Keep exactly the validated preview for confirmation, including IDs,
     // joins, locks and saved ramp history. Never enter native stake planting.
@@ -5762,6 +5768,14 @@ static void AddPointKey(uintptr_t site, bool shift, bool blocked);
 namespace crewpoints {
 // The other player whose element an edit would change, -1 when it only touches mine.
 static int EditOwner(const mapview::MapEvent& e) {
+    using E = mapview::MapEvent;
+    // Keyboard history events can carry the current selection. They always
+    // address this PC's own editor, even while inspecting a shared point.
+    if (e.kind==E::Undo || e.kind==E::Redo) return -1;
+    if (e.kind == E::Move || e.kind == E::Delete || (e.kind == E::Add && e.area < 0)) {
+        const auto target = independent::At(g_design,e.stake);
+        if (const int owner = crew::Owner(target.area); owner >= 0) return owner;
+    }
     if (const int owner = crew::Owner(e.area); owner >= 0) return owner;
     if (crew::Foreign(e.elementId)) return int(e.elementId/crew::kIdSpan)-1;
     for (const auto& r : e.refs) {
@@ -5771,13 +5785,15 @@ static int EditOwner(const mapview::MapEvent& e) {
     return -1;
 }
 }
-static bool ProjectEdit(const mapview::MapEvent& e) {
+#include "crew_point_edits.h"
+static bool ProjectEdit(const mapview::MapEvent& e, bool fromPeer) {
     if (g_follow) { Say("Turn off contour tracking before editing S&D points"); return false; }
     if (const int owner = crewpoints::EditOwner(e); owner >= 0) {
-        Say("%s made this. Only they can edit it.", crewpoints::Name(owner).c_str());
-        return false;
+        if (!fromPeer && crewpoints::RequestPointEdit(owner,e) && e.kind==mapview::MapEvent::PlantMany)
+            mapview::PenFinishResult(g_map,e.penFinish,false); // sent, don't reopen a finished insertion
+        return false; // no local commit, wait for the owner's new revision
     }
-    if (!PrepareProjectMutation()) return false;
+    if (!fromPeer && !PrepareProjectMutation()) return false;
     if (e.kind == mapview::MapEvent::RestoreSavedRoad &&
         (g_atSite!=g_savedShelfSite || g_atSave!=g_savedShelfSave)) return false;
     independent::Options opt;
@@ -5815,7 +5831,7 @@ static bool ProjectEdit(const mapview::MapEvent& e) {
     if (DtMapRect(g_site, &m)) {
         opt.bounds = true;
         opt.x0 = m.x0; opt.x1 = m.x1; opt.z0 = m.z0; opt.z1 = m.z1;
-    }
+    } else if (fromPeer) return false;
     auto selected = independent::At(g_design, g_stake);
     // Undo and other edits without a target leave another player's element selected.
     independent::Ref elsewhere;
@@ -5823,7 +5839,15 @@ static bool ProjectEdit(const mapview::MapEvent& e) {
     std::string error;
     const independent::Project beforeClear = (e.kind == mapview::MapEvent::Clear || e.kind == mapview::MapEvent::ClearAll)
         ? g_editor.project : independent::Project{};
-    if (!g_editor.ApplyWithBytes(OwnDesign(), e, selected, opt, g_undo.Cap(), StoreProject, error)) {
+    auto save = [&](const independent::Project& after, std::string& why, std::optional<std::string> encoded) {
+        // A remote edit must be shareable in full before it can enter the owner's file or Undo history.
+        if (fromPeer && !crewpoints::Shareable(after)) {
+            why = "That change would exceed the shared project limits.";
+            return false;
+        }
+        return StoreProject(after,why,std::move(encoded));
+    };
+    if (!g_editor.ApplyWithBytes(OwnDesign(), e, selected, opt, g_undo.Cap(), save, error)) {
         Say("S&D points - %s", error.c_str());
         return false;
     }
@@ -7062,6 +7086,7 @@ static void ProjectKey(uintptr_t site, bool confirmingBake = false) {
     g_pass = {};
     g_passDepth[0] = g_startOffset[0] = 0;
     g_independent = usePoints;
+    if (!usePoints) crewpoints::wire.AllowEdits(false);
     g_vol.Cancel(); g_volCurrent.Cancel(); g_volOn = false; g_volSig = 0; g_volOrigWait = false;
     crewpoints::Merge();
     g_design = g_independent ? ShownDesign() : stake::Design{};
@@ -7083,7 +7108,7 @@ static void ProjectKey(uintptr_t site, bool confirmingBake = false) {
     else if (ready && !restoring && !RememberSource()) Say("Source switched. Could not remember it for this save.");
     else if (!g_independent) Say(g_fromSticks ? "Using Game stakes." : "Using the configured design file.");
     else if (restoring) Say(guest ? "Restored S&D points." : "Restored S&D points for this save.");
-    else if (guest) Say("Using S&D points. Yours save on this PC for this host.");
+    else if (guest) Say("Using S&D points. Your guest project stays on this PC for this lobby.");
     else if (g_projectPath.empty()) Say("S&D keeps a draft until the game saves.");
     else Say("Using S&D points. Changes save automatically.");
 }
@@ -8809,6 +8834,7 @@ static void KeysCard(float x, float y) {
     x = std::clamp(x, 0.f, std::max(0.f, displayWidth - width));
     mapview::MapInput in;
     in.independent = g_independent;
+    in.isMultiplayer = mpown::g_online;
     in.keyMouse = RadialPreset();
     struct Entry { const char* action; std::string binding; bool stacked = false; };
     struct Area { const char* name; std::vector<Entry> rows; };
@@ -10686,7 +10712,19 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
         if (!localColour && !guestConfirm && !(e.kind == mapview::MapEvent::BakeBank && !g_independent && e.nativeBake)) return;
     }
     if (e.kind == mapview::MapEvent::DesignSync) {
-        if (e.name == "auto" || e.name == "manual") coop::SetAutomatic(e.name=="auto");
+        if (e.name == "points_share") crewpoints::SetShareProject(e.area==1);
+        else if (e.name == "drivers") {
+            const auto access = CurrentToolAccess();
+            if (e.area==0 || (access.multiplayer && access.player>=0 && access.player<crew::kPlayers))
+                crewpoints::SetShareSeats(e.area==1);
+        }
+        else if (e.name == "points_edit") {
+            const int player = crewpoints::Player();
+            crewpoints::Publish(player);
+            crewpoints::wire.AllowEdits(e.area==1 && g_independent && crewpoints::sharing &&
+                                        crewpoints::ReadyToShare(player));
+        }
+        else if (e.name == "auto" || e.name == "manual") coop::SetAutomatic(e.name=="auto");
         else if (e.name == "stop") coop::Stop();
         else if (e.name == "folder") OpenFolder(ShareDir());
         else if (e.name=="open" || e.name=="export" || e.name=="survey") {
@@ -10726,6 +10764,8 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
         }
         return;
     }
+    // Opening a permissions panel is a view action in either design source.
+    if (e.kind == mapview::MapEvent::GroupOwners) { g_mapWantOwners = true; return; }
     if (e.kind == mapview::MapEvent::SwitchSource) {
         ResetSavedRoadPreviews();
         g_sourceClick = g_independent ? mapview::SourceChoice::Configured : mapview::SourceChoice::Points;
@@ -10868,7 +10908,6 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
         AcquireSRWLockExclusive(&g_lk); g_hud.on = !g_hud.on; ReleaseSRWLockExclusive(&g_lk);
         return;
     }
-    if (e.kind == mapview::MapEvent::GroupOwners) { g_mapWantOwners = true; return; }
     using E = mapview::MapEvent;
     guest_edit::Action guestAction;
     switch (e.kind) {
@@ -11371,7 +11410,9 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.keyMouse = RadialPreset();
         const auto access = CurrentToolAccess();
         in.isMultiplayer = access.multiplayer;
+        in.ownersOpen = mpown::PanelOpen();
         in.canSwitchSource = crewpoints::CurrentRole() != crewpoints::Role::None;
+        if (in.isMultiplayer) in.sharing = crewpoints::SharingStatus();
         in.fromSticks = g_fromSticks;
         if (g_independent && g_projectPath.empty() && !g_atSave.empty())
             in.projectWarning = l10n::SourceUnlinked.text[0];
@@ -11537,7 +11578,8 @@ static void MapFrame(uintptr_t site, const Hud& h) {
                 in.padLength[join->road.surface.area] = join->finish - join->exit;
             in.locked = in.manualPaths = 0;
             for (const auto& f : ShownProject().features)
-                if (crew::Foreign(f.elementId) || g_editor.project.locks.contains(f.elementId)) in.projectLocks.Set(f.area);
+                if ((crew::Foreign(f.elementId) && !crewpoints::CanRequestEdit(f.area)) ||
+                    g_editor.project.locks.contains(f.elementId)) in.projectLocks.Set(f.area);
             in.stretches = &g_editor.project.ramps;
             in.undoLabel = g_editor.undo.empty() ? nullptr : g_editor.undo.back().label;
             in.redoLabel = g_editor.redo.empty() ? nullptr : g_editor.redo.back().label;
@@ -11628,11 +11670,13 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.volumesOn = g_volOn;
         in.areaSurveyOn = g_egOn;
         in.followingHost = access.followingHost;
-        if (in.isMultiplayer && !in.independent) {
+        if (in.isMultiplayer) {
             in.syncPlayer = access.player;
             in.autoSync = coop::enabled;
             in.networkStatus = coop::NetworkStatus();
             in.syncBusy = coop::state.requested || bool(coop::state.pending);
+        }
+        if (in.isMultiplayer && !in.independent) {
             in.syncSurvey = coop::LocalSurvey();
             in.syncExported = coop::state.player==0 && !coop::state.path.empty();
             in.syncStatus = coop::Status();
@@ -11951,6 +11995,9 @@ static void ResetRadial() {
     g_fpPreviewed = false;
     g_fpOpen = g_fpPickColour = g_fpWaitingForCentre = g_fpClearLatch = false;
     MapMouse();
+}
+void crewpoints::CancelPointWheel(int player) {
+    if ((g_fpOpen || g_fpHold.down) && crew::Owner(g_fpTarget.area)==player) ResetRadial();
 }
 static void PlacePointHere(uintptr_t site, int area, bool road) {
     double pos[3]{};
@@ -12386,8 +12433,9 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     auto& plan = g_fpPlan;
     const bool wasPreviewed = g_fpPreviewed;
     g_fpPreviewed = false;
-    const bool canEdit = !(held || g_fpOpen || g_fpHold.down) || CurrentToolAccess().EditPoints(g_independent);
-    if (enabled && !held && !g_fpOpen && canEdit && CurrentToolAccess().EditPoints(g_independent) &&
+    const auto access = CurrentToolAccess();
+    const bool canEdit = !(held || g_fpOpen || g_fpHold.down) || access.EditPoints(g_independent);
+    if (enabled && !held && !g_fpOpen && canEdit && access.EditPoints(g_independent) &&
         commands::Take("radial place")) {
         if (!g_independent && selected.area >= 0) PlacePointHere(site,selected.area,true);
         else { g_fpPickColour = true; openMenu(); }
@@ -12536,7 +12584,13 @@ static void FirstPerson(uintptr_t site, bool held, bool keyboard) {
     const bool select = !g_fpHold.leftCentre && target && !g_fpHold.scrolled;
     wheel.Hub(select ? "Select" : "Cancel", sector < 0 || sector == fpselect::selectSector);
     if (!editable) {
-        wheel.Hint(canEdit ? "Release and reopen to edit." : ToolAccess::hostHint);
+        using fpselect::EditHint;
+        const auto hint = fpselect::BlockedEditHint(access, canEdit);
+        const auto* message = &l10n::UiRadialGameStakesReadOnly;
+        if (hint == EditHint::Reopen) message = &l10n::UiRadialReleaseAndReopenToEdit;
+        if (hint == EditHint::WaitForSlot) message = &l10n::UiRadialWaitForPlayerSlot;
+        if (hint == EditHint::FollowHost) message = &l10n::UiRadialHostGameStakesReadOnly;
+        wheel.Hint(l10n::Format(*message, ImGui::GetFont()));
         return;
     }
     if (roadPage) {                                         // #56: the road tools page
@@ -13015,10 +13069,15 @@ static void LogCoopStakes(std::string& log, const vol::Ground& readGround = {}) 
     }
     SupportLog(log,"Game stake save check: last=%s save_solo=%d named=%d", g_lastNativeSlotCheck,
                int(g_saveSolo), int(!g_atSave.empty()));
-    SupportLog(log,"S&D points sharing: %s own=%d players=%zu shown=%zu view=%d",
+    SupportLog(log,"Multiplayer controls: owners=%s redo=%s owners_open=%d source=%s project=%s ready_to_share=%d",
+               CurrentKey("group owners").c_str(), CurrentKey("redo edit").c_str(), int(mpown::PanelOpen()),
+               g_independent ? "points" : "game", !g_projectLoaded ? "closed" : SlipProjectStatus(),
+               int(crewpoints::ReadyToShare(player)));
+    SupportLog(log,"S&D points sharing: %s own=%d players=%zu shown=%zu view=%d edits=%d editable=%zu",
                crewpoints::sharing ? "on" : "off", int(crewpoints::RoleMatches()),
                size_t(std::count_if(crewpoints::wire.peers.begin(),crewpoints::wire.peers.end(),[](const auto& p) { return p.live; })),
-               crewpoints::peers.size(), int(crewpoints::merged));
+               crewpoints::peers.size(), int(crewpoints::merged), int(crewpoints::wire.AllowsEdits()),
+               size_t(std::count_if(crewpoints::peers.begin(),crewpoints::peers.end(),crewpoints::Editable)));
     SupportLog(log,"Design sync: %s overlay=%d", coop::Active() ? coop::Status(false).c_str() : "off", int(coop::viewing));
     SupportLog(log,"Auto sync: %s peers=%zu connected=%d live_rules=%d", coop::NetworkStatus().c_str(),
                coop::link.peers.size(),int(coop::Network().connected),int(mpown::HasLiveRules()));
@@ -13154,7 +13213,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
     *drawStart = perf::Now();
     {
         session::Timer timer{session::costs.mp};
-        const bool openOwners = ShortcutPressed("group owners") || g_mapWantOwners;
+        const bool openOwners = ShortcutPressed("group owners") || (g_mapWantOwners && !mpown::PanelOpen());
         g_mapWantOwners = false;
         mpown::Frame(ml, MOD, site, openOwners);   // multiplayer: who may edit which group
     }

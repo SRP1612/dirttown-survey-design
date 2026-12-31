@@ -723,7 +723,7 @@ FileHelpTitle = { source = "HOW TO SHARE A DESIGN", text = "COMMENT PARTAGER UN 
 FileClose = { source = "Close", text = "Fermer" }
 FileShare = { source = "Share design", text = "Partager le projet" }
 FileMultiNote = { source = "Compatible Steam players receive the host's Game stakes design automatically. Guests check Design view MATCH and the host's revision. Use a manual snapshot if automatic sync is unavailable.", text = "Les joueurs Steam compatibles reçoivent automatiquement le projet de l'hôte (Piquets du jeu). Les invités vérifient que Vue du projet indique IDENTIQUE et la révision de l'hôte. Utilisez un instantané manuel si la synchro auto est indisponible." }
-FileSoloNote = { source = "Your project starts private. In multiplayer press Ctrl+Shift+F9 on the map to share it for this session.", text = "Votre projet reste privé par défaut. En multijoueur, appuyez sur Ctrl+Shift+F9 sur la carte pour le partager pour cette session." }
+FileSoloNote = { source = "For live sharing, open Multiplayer on the map and choose S&D points. Share folder only lists files.", text = "Pour partager en direct, ouvrez Multijoueur sur la carte et choisissez Points S&D. Le dossier de partage affiche uniquement les fichiers." }
 FileMultiplayer = { source = "Multiplayer (Game stakes)", text = "Multijoueur (Piquets du jeu)" }
 FileAutoOn = { source = "Auto sync: on", text = "Synchro auto : oui" }
 FileAutoOff = { source = "Auto sync: off", text = "Synchro auto : non" }
@@ -1361,6 +1361,9 @@ UiRadialLevel = { source = "Level", text = "À plat" }
 UiRadialBefore = { source = "Before", text = "Avant" }
 UiRadialAfter = { source = "After", text = "Après" }
 UiRadialReleaseAndReopenToEdit = { source = "Release and reopen to edit.", text = "Relâchez et rouvrez pour modifier." }
+UiRadialWaitForPlayerSlot = { source = "Waiting for your player slot.", text = "Attribution de votre place en cours." }
+UiRadialHostGameStakesReadOnly = { source = "Host Game stakes are read-only. Switch to S&D points to edit.", text = "Piquets de l’hôte en lecture seule. Passez aux points S&D pour modifier." }
+UiRadialGameStakesReadOnly = { source = "Game stakes are read-only. Switch to S&D points to edit.", text = "Piquets du jeu en lecture seule. Passez aux points S&D pour modifier." }
 UiRadialRoadTools22AimAt = { source = "Road tools 2/2   Aim at a point   Scroll in the centre for the main page", text = "Outils de route 2/2   Visez un point   Molette au centre pour la page principale" }
 UiRadialRoadTools22ScrollIn = { source = "Road tools 2/2   Scroll in the centre for the main page", text = "Outils de route 2/2   Molette au centre pour la page principale" }
 UiRadialReleaseToCancel = { source = "Release to cancel", text = "Relâchez pour abandonner" }
@@ -2883,10 +2886,10 @@ UiNoticeBakeWaitStakeChanges = { source = "Wait for the current stake changes to
 UiNoticeBakeSoloOnly = { source = "Waiting for the game to identify this session. Try again in a moment.", text = "En attente de l'identification de cette session par le jeu. Réessayez dans un instant." }
 UiNoticeCrewShared = { source = "{0} shared S&D points. You can select and track them.", text = "{0} a partagé des points S&D. Vous pouvez les sélectionner et les suivre." }
 UiNoticeCrewShares = { source = "{0} shares S&D points. Choose S&D points as the source to see and track them.", text = "{0} partage des points S&D. Choisissez Points S&D comme source pour les voir et les suivre." }
-UiNoticeCrewOwner = { source = "{0} made this. Only they can edit it.", text = "Créé par {0}. Personne d'autre ne peut le modifier." }
+UiNoticeCrewOwner = { source = "{0} owns this. Ask them to allow point edits in Multiplayer.", text = "Cet élément appartient à {0}. Demandez au propriétaire d’autoriser les modifications dans Multijoueur." }
 UiNoticeCrewTooLarge = { source = "Your S&D points are too large to share with other players.", text = "Vos points S&D sont trop volumineux pour être partagés avec les autres joueurs." }
 UiNoticeCrewOwnSave = { source = "S&D points from your own save are open. Rejoin the session to use S&D points here.", text = "Les points S&D de votre propre sauvegarde sont ouverts. Rejoignez à nouveau la session pour utiliser les points S&D ici." }
-UiNoticeCrewGuestSource = { source = "Using S&D points. Yours save on this PC for this host.", text = "Points S&D utilisés. Les vôtres sont enregistrés sur ce PC pour cet hôte." }
+UiNoticeCrewGuestSource = { source = "Using S&D points. Your guest project stays on this PC for this lobby.", text = "Points S&D activés. Votre projet invité reste sur ce PC pour ce salon." }
 UiNoticeCrewRestored = { source = "Restored S&D points.", text = "Points S&D restaurés." }
 UiMapGuestBakeNote = { source = "The host plants your bake in a colour open to you. Keep the map open. Esc stops remaining requests.", text = "L'hôte plante votre conversion dans une couleur qui vous est ouverte. Gardez la carte ouverte. Esc arrête les demandes restantes." }
 UiNoticeBakeWaitProject = { source = "Wait for the S&D project to load before baking.", text = "Attendez le chargement du projet S&D avant de convertir." }
@@ -3177,4 +3180,33 @@ UiShareDriverHelp = { source = "Both players must opt in. Shares your player num
 UiDriverOnFoot = { source = "On foot", text = "À pied" }
 UiDriverUnknown = { source = "Seat unknown", text = "Siège inconnu" }
 UiShareMyProject = { source = "Share my project this session", text = "Partager mon projet pour cette session" }
+CrewShare = { source = "Multiplayer  v", text = "Multijoueur  v" }
+CrewSharing = { source = "Multiplayer • Sharing  v", text = "Multijoueur • Partage  v" }
+CrewEditing = { source = "Multiplayer • Shared edits  v", text = "Multijoueur • Édition  v" }
+CrewPrivate = { source = "Your project is private. Sharing sends every road, pad and edit to all connected S&D players, including later arrivals. For two-way sharing, both players must opt in.", text = "Votre projet est privé. Le partage envoie toutes vos routes, plateformes et modifications aux joueurs S&D connectés, même à ceux qui arrivent plus tard. Pour partager dans les deux sens, chacun doit l’activer." }
+CrewCounts = { source = "Other S&D players connected {0}   •   Projects received {1}", text = "Autres joueurs S&D connectés {0}   •   Projets reçus {1}" }
+CrewPlayerView = { source = "P{0}   View only", text = "P{0}   Lecture seule" }
+CrewPlayerEdits = { source = "P{0}   Point editing allowed", text = "P{0}   Modification des points autorisée" }
+CrewSaveFirst = { source = "Wait for the host’s first game save before sharing.", text = "Attendez la première sauvegarde de la partie par l’hôte avant de partager." }
+CrewHost = { source = "You are the host (P0)", text = "Vous êtes l’hôte (P0)" }
+CrewGuest = { source = "You are guest P{0}", text = "Vous êtes l’invité P{0}" }
+CrewKeys = { source = "Group owners  {0}     Redo  {1}", text = "Propriétaires  {0}     Rétablir  {1}" }
+CrewUnlinked = { source = "Unlinked draft. Export your points first. Save the game under an unused name and check that the draft warning clears.", text = "Brouillon non lié. Exportez vos points. Enregistrez la partie sous un nom inédit et vérifiez que l’avertissement disparaît." }
+CrewKeyConflict = { source = "Ctrl+Y is reserved for Redo. Press F1 to change the Group owners shortcut.", text = "Ctrl+Y est réservé à Rétablir. Utilisez F1 pour changer le raccourci des propriétaires." }
+CrewNoProject = { source = "A connected player can keep a project private. To see their work, ask them to share a project with points.", text = "Un joueur connecté peut garder son projet privé. Pour voir son travail, demandez-lui de partager un projet contenant des points." }
+CrewSwitch = { source = "Switch to S&D points to see projects or allow edits. Both players must share to see each other’s work.", text = "Passez aux points S&D pour voir les projets ou autoriser les modifications. Chacun doit partager son projet pour que les deux soient visibles." }
+CrewOpenPoints = { source = "Open S&D points", text = "Ouvrir les points S&D" }
+CrewEmpty = { source = "Draw your first road or pad to send your project.", text = "Tracez une première route ou plateforme pour envoyer votre projet." }
+CrewFolder = { source = "These are exported files on this PC. For live sharing, open Multiplayer on the map.", text = "Ce sont des fichiers exportés sur ce PC. Pour partager en direct, ouvrez Multijoueur sur la carte." }
+CrewStakes = { source = "Auto sync follows the host’s Game stakes. Group owners controls stake colours. Both are separate from S&D point sharing.", text = "La synchronisation automatique suit les piquets de l’hôte. Les propriétaires de groupes gèrent les couleurs des piquets. Le partage des points S&D est indépendant." }
+CrewWaiting = { source = "Waiting for the session and project to be ready.", text = "En attente de la session et du projet." }
+CrewAllowEdits = { source = "Allow others to edit my points", text = "Autoriser les autres à modifier mes points" }
+CrewEditHelp = { source = "Current S&D players can add, move, raise, lower or delete single points on unlocked elements. You can undo. Access ends when an S&D player joins or leaves, or you switch to Game stakes.", text = "Les joueurs S&D présents peuvent ajouter, déplacer, relever, abaisser ou supprimer un point sur un élément déverrouillé. Vous pouvez annuler. Ce droit expire à l’arrivée ou au départ d’un joueur S&D ou en passant aux piquets du jeu." }
+CrewCanEdit = { source = "{0} allows point edits. Edit one point at a time. The owner can undo.", text = "{0} autorise la modification des points. Modifiez un seul point à la fois. Le propriétaire peut annuler." }
+UiCrewNarrow = { source = "Shared editing supports one point at a time. Add, move, change height or delete.", text = "Modifiez un seul point à la fois. Ajoutez, déplacez, modifiez la hauteur ou supprimez." }
+UiCrewSendFailed = { source = "Could not send the edit. Check the connection and select the point again.", text = "Envoi impossible. Vérifiez la connexion et sélectionnez à nouveau le point." }
+UiCrewSent = { source = "Point edit sent. Waiting for the shared project to update.", text = "Modification envoyée. En attente de la mise à jour du projet partagé." }
+UiCrewSentShort = { source = "Point edit sent.", text = "Modification envoyée." }
+UiCrewAccepted = { source = "Shared point edit saved. Use Undo in S&D points to reverse it.", text = "Modification du point partagé enregistrée. Pour revenir en arrière, utilisez Annuler dans Points S&D." }
+UiCrewDeclined = { source = "Point edit declined. Check the latest project, locks and sharing.", text = "Modification refusée. Vérifiez la version du projet, les verrous et le partage." }
 UiShareMyProjectHelp = { source = "Open S&D points first. Sends all your roads, pads and edits to connected beta players, including later arrivals. Stays on in Game stakes.", text = "Ouvrez les points S&D. Toutes vos routes, plateformes et modifications seront envoyées aux joueurs de la bêta, même à ceux qui arrivent plus tard. Le partage continue en mode Piquets du jeu." }

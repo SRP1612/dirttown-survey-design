@@ -496,35 +496,46 @@ tests = ["mod/tests/crew_points_test.cpp","mod/tests/crew_points_integration.h",
 [[case]]
 id = "points.privacy"
 title = "Choose when to share your project"
-example = "Join with distinct disposable projects. Try Game stakes and S&D points with Auto sync on and off. Open Ctrl+M > S&D points then Ctrl+Shift+F9. Tick Share my project this session on one PC. Edit a road, switch to Game stakes and untick while the other player tracks it. Try a late join, reconnect and a new save."
+example = "Join with distinct disposable projects. Try Game stakes and S&D points with Auto sync on and off. Open Ctrl+M > Multiplayer from Game stakes. Choose Open S&D points and reopen Multiplayer. Compare File > Import > Share folder. Tick Share my project this session on one PC. Leave Allow others to edit my points off. Edit a road, switch to Game stakes and untick while the other player tracks it. Try a late join, reconnect and a new save."
 expect = "Both start private. Only the opted-in project and its changes appear on other connected beta PCs, even after switching views. Withdrawal removes the live copy and releases tracking. Both local files remain intact. Rejoining or changing save starts private. Driver labels and Bake stay independent."
-ui = "Capture both maps before, during and after sharing. Show each checkbox and the F8 sharing state without names or paths."
+ui = "Capture both maps before, during and after sharing. Show Multiplayer in both views, your role, connected and received counts, both checkboxes, the separate file export note and F8 sharing state. Check the disabled button on an unlinked host draft. Hide names and paths."
 guide = "Share S&D points"
-events = []
+events = ["DesignSync","SwitchSource","ImportScan","Export"]
 settings = []
-tests = ["mod/tests/crew_points_integration.h","mod/tests/crew_points_test.cpp","mod/tests/sync_log_test.cpp"]
+tests = ["mod/tests/crew_points_integration.h","mod/tests/crew_points_test.cpp","mod/tests/sync_log_test.cpp","mod/tests/mapview_test.cpp"]
+
+[[case]]
+id = "points.edit"
+title = "Edit a shared point with its owner’s permission"
+example = "On matching PCs draw a road and a pad each. Both share. Try a move before permission. Only the host allows edits. On the guest move, raise, add, insert and delete single host points, waiting between changes. Undo on the host. Reverse roles. Try a locked road, a last point, competing edits, a late join, a same-slot reconnect, switching the owner to Game stakes and withdrawal."
+expect = "Each sender chooses who can edit by granting access to the current group or keeping the project view-only. Only the project owner saves accepted changes and can undo them. Both views agree. The first saved version wins. Stale requests, locked or last-point deletions and multi-point edits cannot overwrite work. Group changes, owner source switch and withdrawal revoke edit access. No Game stakes or unrelated project changes."
+ui = "Capture Multiplayer with Sharing and Shared edits, each player's access, matching point IDs and heights on both maps, a declined edit and owner Undo. Check en, zh-CN and fr at a small resolution. Compare private F8 edits and editable fields."
+guide = "Share S&D points"
+events = ["DesignSync","Move","MoveMany","Add","PlantMany","Heights","SetHeight","ToGround","Delete","DeleteMany","Undo","Redo"]
+settings = []
+tests = ["mod/tests/crew_points_integration.h","mod/tests/crew_points_test.cpp","mod/tests/mapview_test.cpp","mod/tests/sync_steam_test.cpp"]
 
 [[case]]
 id = "points.drivers"
 title = "Identify drivers on the map without operating a machine"
-example = "On a disposable site with two parked dozers, open Ctrl+M then Ctrl+Shift+F9. Leave the road test and Bake alone. Enable driver labels on one PC, then both. Sit in different dozers, get out, swap drivers, then disable one checkbox. Try a quick rejoin and a replacement player. Compare Plugin or Complete with Standalone."
+example = "On a disposable site with two parked dozers, open Ctrl+M > Multiplayer. Leave project sharing and Bake off. Enable driver labels on one PC, then both. Sit in different dozers, get out, swap drivers, then disable one checkbox. Try a quick rejoin and a replacement player. Compare Plugin or Complete with Standalone."
 expect = "Labels start off. Both PCs must opt in. The local marker stays red. Each peer sees P0 for the host or the guest number beside the correct machine. Group markers show only a count. Leaving the seat, a conflicting simulator, a lost link or an expired report clears the driver. Standalone has an unknown simulator. A fresh session starts off. The checkbox never arms the test, edits a project, moves a machine or requests stakes."
-ui = "Capture each local seat and SIM reading, the empty-seat interval and the new driver on both maps. Compare private F8 readouts. Check the panel in English, French and zh-CN. Exclude names and paths."
+ui = "Compare the Multiplayer checkbox with Ctrl+Shift+F9 without arming a test. Capture each local seat and SIM reading, the empty-seat interval and the new driver on both maps. Compare private F8 readouts. Check the panel in English, French and zh-CN. Exclude names and paths."
 guide = "Driver labels"
-events = []
+events = ["DesignSync"]
 settings = []
 tests = ["mod/tests/crew_points_test.cpp","mod/tests/live_vehicles_test.cpp","mod/tests/crew_points_integration.h","mod/tests/mapview_test.cpp"]
 
 [[case]]
 id = "points.coop"
 title = "Share and track S&D points between S&D players"
-example = "Use the same build on two PCs that join a third player hosting without S&D. Each S&D player opens S&D points and draws a banked road and flat pad. Check privacy first. Both opt in again after any rejoin. Track each locally with Hold Grade off, then swap targets. Select and track the other player's road from a stock dozer, then have its owner edit another road, then this one. As a guest with host permission, lock Red and preview your own R01 from Bake, the road wheel and Ctrl+Num6. Confirm to permitted Blue. Try switching sources while waiting. Separately preview a shared road, disconnect its owner and reuse their number. Rejoin and repeat with an S&D host. Reconnect in the same slot before Confirm. In a separate run have the host occupy Blue during preview. Interrupt a host bake of a shared road spanning two colours by disconnecting its owner."
-expect = "Each S&D player sees the other's road with the owner's player number and the same widths and banks. Pads match too. Each PC controls only its own seat. Shared targets are read-only. An edit to the tracked surface stops tracking. Edits elsewhere do not. Only a confirmed bake requests stakes. Compare Blue on both PCs and after host reload. A pending batch keeps Game stakes open. A lost owner clears the shared target and preview. A replacement cannot inherit either. A reconnect invalidates the preview. Occupied Blue must stay untouched. A lost source or host change stops remaining requests. Check partial stakes before retrying. Rejoining the same host reopens the guest's own points. Only the agreed bake changes Game stakes. Guests’ points never replace the host’s project or a guest’s solo work. Players without S&D notice nothing until the bake."
+example = "Use the same build on two PCs that join a third player hosting without S&D. Each S&D player opens S&D points and draws a banked road and flat pad. Check privacy first. Both opt in again after any rejoin. Track each locally with Hold Grade off, then swap targets. Select and track the other player's road from a stock dozer, then have its owner edit another road, then this one. As a guest with host permission, lock Red and preview your own R01 from Bake, the road wheel and Ctrl+Num6. Confirm to permitted Blue. Try switching sources while waiting. Separately preview a shared road, disconnect its owner and reuse their number. Rejoin the same lobby with another slot. Then have the same host start a fresh lobby on the same map. Repeat with an S&D host. Reconnect in the same slot before Confirm. In a separate run have the host occupy Blue during preview. Interrupt a host bake of a shared road spanning two colours by disconnecting its owner."
+expect = "Each S&D player sees the other's road with the owner's player number and the same widths and banks. Pads match too. Each PC controls only its own seat. Shared targets start view-only. Leave shared editing off during this check. An edit to the tracked surface stops tracking. Edits elsewhere do not. Only a confirmed bake requests stakes. Compare Blue on both PCs and after host reload. A pending batch keeps Game stakes open. A lost owner clears the shared target and preview. A replacement cannot inherit either. A reconnect invalidates the preview. Occupied Blue must stay untouched. A lost source or host change stops remaining requests. Check partial stakes before retrying. Rejoining the same lobby reopens the guest’s own points. A fresh lobby starts blank and preserves older guest files, including legacy files for the same host and map. Only the agreed bake changes Game stakes. Guests’ points never replace the host’s project or a guest’s solo work. Players without S&D notice nothing until the bake."
 ui = "Capture paired F8s with the shared roads visible, the slip tracking a shared road, the refusal to edit it and the finished bake. Show any partial stakes after a disconnect. Include the S&D points sharing line from both logs. Hide identities."
 guide = "Share S&D points"
 events = ["SwitchSource","ToggleFollowCurves"]
 settings = ["blades follow curves"]
-tests = ["mod/tests/crew_points_test.cpp","mod/tests/crew_points_integration.h","mod/tests/sync_steam_test.cpp","mod/tests/playtest_integration.cpp","mod/tests/mapview_test.cpp"]
+tests = ["mod/tests/crew_points_test.cpp","mod/tests/crew_points_integration.h","mod/tests/sync_steam_test.cpp","mod/tests/playtest_integration.cpp","mod/tests/mapview_test.cpp","mod/tests/crew_save_isolation.h","mod/tests/project_draft_test.cpp"]
 
 [[case]]
 id = "design.auto"

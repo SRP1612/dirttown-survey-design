@@ -1,5 +1,11 @@
 #pragma once
 
+// Feed the same log parser as the real guest, after a site reset clears its hints.
+static void FixtureJoin(int player, int lobby=77, uint64_t host=76561190000000001ull) {
+    syncsteam::hintPlayer=player;
+    syncsteam::hints.Line("net: lobby " + std::to_string(lobby) + " names host " + std::to_string(host));
+    syncsteam::hints.Line("net: joined " + std::to_string(host) + " as player " + std::to_string(player) + " in 0.1 s");
+}
 // Included by the integration fixture, which owns the temporary output root,
 // session callback and log reader. The snapshot uses the game's live stake layout.
 template <class Load>
@@ -177,6 +183,46 @@ static int TestCrewSaveIsolation(const std::string& root, Load& load, bool& onli
     load(kOccupied);
     REQUIRE(g_saveSolo && !g_independent && !g_areas);
     REQUIRE(LoadProject() && independent::Encode(g_editor.project) == occupied && preserved());
+
+    // Same host, same map, same account. Only the world differs.
+    online = true;
+    const auto joinWorld = [&](int lobby, int number) {
+        player = number;
+        load("");
+        FixtureJoin(number,lobby);
+        REQUIRE(!g_independent && !g_projectLoaded);
+        g_sourceClick = mapview::SourceChoice::Points;
+        ProjectKey(0);
+        REQUIRE(g_independent && crewpoints::projectGuest && crewpoints::RoleMatches());
+        return 0;
+    };
+    REQUIRE(joinWorld(501, 2) == 0 && g_editor.project.features.empty());
+    const auto firstWorld = g_projectPath;
+    independent::Project guestProject;
+    REQUIRE(independent::Decode(local, &guestProject, &error) && StoreProject(guestProject, error));
+    REQUIRE(read(firstWorld) == local);
+    // The file every earlier build shared between all of this host's worlds.
+    const auto name = firstWorld.find_last_of('\\') + 1;
+    const auto legacy = firstWorld.substr(0, name + 16) + "_points.sdpoints";
+    std::ofstream(W(legacy), std::ios::binary) << occupied;
+    REQUIRE(joinWorld(502, 2) == 0);
+    REQUIRE(g_projectPath != firstWorld && g_editor.project.features.empty() && !Exists(g_projectPath));
+    REQUIRE(independent::Decode(draft, &guestProject, &error) && StoreProject(guestProject, error));
+    const auto secondWorld = g_projectPath;
+    REQUIRE(read(secondWorld) == draft && read(firstWorld) == local && read(legacy) == occupied);
+    // Rejoining either world restores it, even with another player number.
+    REQUIRE(joinWorld(501, 5) == 0 && g_projectPath == firstWorld && independent::Encode(g_editor.project) == local);
+    REQUIRE(joinWorld(502, 3) == 0 && g_projectPath == secondWorld && independent::Encode(g_editor.project) == draft);
+    // An unidentified world must not open or edit any project.
+    syncsteam::hints.Line("net: joined 76561190000000009 as player 3 in 0.1 s");
+    REQUIRE(crewpoints::GuestPath().empty() && !PrepareProjectMutation());
+    REQUIRE(read(secondWorld) == draft && read(firstWorld) == local && read(legacy) == occupied && preserved());
+    syncsteam::hints = {}; syncsteam::hintPlayer = -1;
+    online = false;
+    player = 0;
+    load(kLocal);
+    REQUIRE(g_saveSolo && g_independent && independent::Encode(g_editor.project) == local && preserved());
+    puts("PASS guest points stay with the world joined, new lobby starts empty, rejoin restores, older file kept");
     puts("PASS crew reconnect and guest Save As preserve local projects, source choices, banks, owners and pending draft");
     return 0;
 }

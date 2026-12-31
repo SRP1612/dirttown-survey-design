@@ -1,4 +1,4 @@
-// crew_points.h - S&D points shared between players. Every player owns one project. The others see it read-only.
+// crew_points.h - each player owns one project. Edits require separate consent and owner validation.
 // Each pair of S&D players talks directly, so the host may run plain Dirt Town. No live game state or files here.
 #pragma once
 #include "independent_fork.h"
@@ -7,6 +7,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <memory>
 #include <string_view>
@@ -118,6 +119,21 @@ inline bool Append(independent::Project& dest, const Shared& s) {
     return true;
 }
 
+// Requests use the owner's original identifiers, never those in the merged view.
+struct PointEdit {
+    enum Kind : uint8_t { Move, Add, Insert, Height, Delete };
+    Kind kind = Move;
+    int area = -1;
+    uint32_t element = 0, point = 0;
+    double x = 0, z = 0, y = 0;
+
+    bool Valid() const {
+        return kind <= Delete && area >= 0 && area < kSlotSpan && element && element < kIdSpan &&
+               point < kIdSpan && (kind == Add || kind == Insert ? point == 0 : point != 0) &&
+               std::abs(x) <= 1e5 && std::abs(z) <= 1e5 && std::abs(y) <= 1e5;
+    }
+};
+
 // Reliable, ordered messages between two players. Both sides publish one item and acknowledge the other's.
 // The link has already matched the sender to a live connection of this game session.
 class Wire {
@@ -132,7 +148,8 @@ class Wire {
         const unsigned delay = waitingMs < 150 ? 4 : waitingMs < 300 ? 2 : 1;
         return (std::min)(queue,delay);
     }
-    enum Kind : uint8_t { State = 1, Data, SeatQuery, SeatReply };
+    // Keep the original State and Data layouts intact. Older readers ignore new kinds.
+    enum Kind : uint8_t { State = 1, Data, SeatQuery, SeatReply, EditPolicy, EditRequest, EditDenied };
     template<class T> static void put(std::string& b, T v) { b.append(reinterpret_cast<const char*>(&v),sizeof v); }
     template<class T> static bool take(std::string_view& b, T& v) {
         if (b.size() < sizeof v) return false;
@@ -156,6 +173,10 @@ public:
         bool live = false;          // has echoed this connection's challenge
         Bytes design;               // the last complete one, null = shares nothing
         uint64_t Connection() const { return localEpoch; }
+        bool Editable() const {
+            return live && complete && design && permission && permittedVersion == version;
+        }
+        bool Rejected() { const bool result = rejected; rejected = false; return result; }
         // Age starts when this PC asked. Delayed replies cannot renew a stale seat.
         const driver_seats::Report* Seat(uint64_t now) const {
             return live && seat.site && now < expires ? &seat : nullptr;
@@ -172,6 +193,13 @@ public:
         uint64_t progress = 0;
         driver_seats::Report seat;
         uint64_t query = 0, asked = 0, reply = 0, expires = 0;
+        uint64_t permission = 0, permittedVersion = 0, requested = 0;
+        bool rejected = false, granted = false;
+        // Per-connection replay watermark survives withdrawal and Undo. Restart
+        // replaces both the inbox and its epoch, so old requests cannot follow.
+        uint64_t lastRequest = 0, queued = 0, queuedVersion = 0, queuedPermission = 0;
+        uint64_t drained = 0, deny = 0;
+        PointEdit edit;
         void Restart() {
             const auto account = id;
             const auto handle = route;
@@ -183,7 +211,53 @@ public:
     std::vector<Peer> peers;
 
     void Reset() { *this = Wire{}; }
-    void Disconnect() { peers.clear(); }
+    void Disconnect() { peers.clear(); AllowEdits(false); }
+    void AllowEdits(bool enabled) {
+        if (enabled == AllowsEdits()) return;
+        grantedCount = 0;
+        for (auto& p : peers) {
+            p.granted = enabled && p.live;
+            if (p.granted) ++grantedCount;
+            p.nextState = 0;
+        }
+        permission = serial();
+    }
+    bool AllowsEdits() const { return grantedCount != 0; }
+    template<class Link> bool RequestEdit(Link& link, uint64_t peerId, const Bytes& matchingPeerDesign,
+                                           const PointEdit& edit) {
+        for (auto& p : peers) if (p.id == peerId && p.Editable() && matchingPeerDesign == p.design &&
+                                   edit.Valid() && p.route && p.route == link.RouteHandle(peerId)) {
+            auto msg = Header(EditRequest,p.localEpoch);
+            const auto token = serial();
+            put(msg,p.epoch); put(msg,token); put(msg,p.version); put(msg,p.permission);
+            put(msg,uint8_t(edit.kind)); put(msg,int32_t(edit.area)); put(msg,edit.element); put(msg,edit.point);
+            put(msg,edit.x); put(msg,edit.z); put(msg,edit.y);
+            if (!link.Send(peerId,msg)) return false;
+            p.requested = token;
+            return true;
+        }
+        return false;
+    }
+    // Drain once after Tick. The owner validates against its own editor and
+    // republishes a committed change before draining another request.
+    bool TakeEdit(uint64_t& from, PointEdit& edit) {
+        for (auto& p : peers) if (p.queued) {
+            if (!Eligible(p)) { RejectQueued(p); continue; }
+            from = p.id;
+            edit = p.edit;
+            p.drained = p.queued;
+            p.queued = 0;
+            return true;
+        }
+        return false;
+    }
+    template<class Link> void DeclineEdit(Link& link, uint64_t peerId) {
+        for (auto& p : peers) if (p.id == peerId && p.drained) {
+            p.deny = p.drained;
+            p.drained = 0;
+            SendDenial(link,p);
+        }
+    }
     void Publish(Bytes data) {
         if (data && (data->empty() || data->size() > kMaxBytes)) data.reset();
         if (content == data || (content && data && *content == *data)) return;
@@ -226,15 +300,33 @@ public:
         std::string message;
         for (int n = 0; n < 64 && link.Receive(from,message); ++n)
             for (auto& p : peers) if (p.id == from && present(from)) Read(p,message,now,local);
+        // Consent covers exactly the connections the owner saw. Restart clears
+        // granted, even when a replacement gets the same account or player slot.
+        if (AllowsEdits()) {
+            size_t live = 0;
+            bool newcomer = false;
+            for (const auto& p : peers) if (p.live) {
+                if (!p.granted) newcomer = true;
+                ++live;
+            }
+            if (newcomer || live != grantedCount) AllowEdits(false);
+        }
         // Sample once per frame with requests, never on every idle frame.
         auto machine=local ? local->machine : driver_seats::Machine{};
         if (local && sample && std::any_of(peers.begin(),peers.end(),[](const Peer& p){ return p.live && p.reply; }))
             machine=sample(local->player);
         for (auto& p : peers) {
             if (!present(p.id)) continue;
+            if (p.queued && !Eligible(p)) RejectQueued(p);
+            if (p.deny) SendDenial(link,p);
             if (now >= std::min(p.nextState,p.nextAck) && link.Send(p.id,StateFor(p))) {
                 p.nextState = now+(p.live ? pulse : hello);
                 p.nextAck = UINT64_MAX;
+                if (p.live && permission) {
+                    auto msg = Header(EditPolicy,p.localEpoch);
+                    put(msg,p.epoch); put(msg,permission); put(msg,p.granted && content ? version : uint64_t(0));
+                    link.Send(p.id,msg);
+                }
             }
             if (p.live && local) {
                 if (p.reply) {
@@ -268,6 +360,23 @@ public:
 private:
     uint64_t version = 1, sum = 0;
     Bytes content;
+    size_t grantedCount = 0;
+    uint64_t permission = 0;
+
+    bool Eligible(const Peer& p) const {
+        return p.granted && content && p.live && p.route && p.knowsVersion && p.sent == content->size() &&
+               p.queuedVersion == version && p.queuedPermission == permission;
+    }
+    static void RejectQueued(Peer& p) {
+        p.deny = std::max(p.deny,p.queued);
+        p.queued = 0;
+    }
+    template<class Link> void SendDenial(Link& link, Peer& p) {
+        if (!p.live || !p.route || p.route != link.RouteHandle(p.id)) return;
+        auto msg = Header(EditDenied,p.localEpoch);
+        put(msg,p.epoch); put(msg,p.deny);
+        if (link.Send(p.id,msg)) p.deny = 0;
+    }
 
     std::string Header(Kind kind, uint64_t epoch) const {
         std::string b("SDP1");
@@ -286,6 +395,37 @@ private:
         uint8_t kind;
         uint64_t theirs, mine, v;
         if (!take(b,kind) || !take(b,theirs) || !theirs) return;
+        if (kind == EditPolicy || kind == EditRequest || kind == EditDenied) {
+            uint64_t token;
+            if (!p.live || theirs != p.epoch || !take(b,mine) || mine != p.localEpoch ||
+                !take(b,token) || !token) return;
+            if (kind == EditPolicy) {
+                if (!take(b,v) || !b.empty() || token < p.permission || (v && v != p.version)) return;
+                p.permission = token;
+                p.permittedVersion = v;
+            } else if (kind == EditDenied) {
+                if (b.empty() && token == p.requested) { p.rejected = true; p.requested = 0; }
+            } else {
+                if (token <= p.lastRequest) return;
+                p.lastRequest = token;
+                if (p.queued) { p.deny = token; return; }
+                PointEdit e;
+                uint8_t action;
+                int32_t area;
+                if (!take(b,p.queuedVersion) || !take(b,p.queuedPermission) || !Eligible(p) ||
+                    !take(b,action) || !take(b,area) || !take(b,e.element) || !take(b,e.point) ||
+                    !take(b,e.x) || !take(b,e.z) || !take(b,e.y) || !b.empty()) {
+                    p.deny = token;
+                    return;
+                }
+                e.kind = PointEdit::Kind(action);
+                e.area = area;
+                if (!e.Valid()) { p.deny = token; return; }
+                p.edit = e;
+                p.queued = token;
+            }
+            return; // policy and edit traffic never renew the connection
+        }
         if (kind == SeatQuery || kind == SeatReply) {
             uint64_t site,token;
             if (!local || !p.live || theirs!=p.epoch || !take(b,mine) || mine!=p.localEpoch ||

@@ -4,6 +4,7 @@
 #include "persave.h"
 #include <algorithm>
 #include <charconv>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <optional>
@@ -190,6 +191,32 @@ inline bool Retire(const fs::path& folder, const std::string& save, const fs::pa
         moved.push_back(name);
     }
     return MoveFileW(staging.c_str(), archive.c_str()) || rollback();
+}
+
+// The prefix groups one host's worlds. Older names used only this prefix
+// and identify no world, so those files are kept but never opened automatically.
+// The names do not reveal the host's account or lobby.
+inline std::string GuestFile(uint64_t host, const std::string& world) {
+    if (!host || world.empty()) return {};
+    const auto hash = [](const std::string& text) {
+        uint64_t h = 14695981039346656037ull;
+        for (const char c : text) h = (h ^ (unsigned char)c) * 1099511628211ull;
+        char hex[17];
+        snprintf(hex, sizeof hex, "%016llx", (unsigned long long)h);
+        return std::string(hex);
+    };
+    const auto key = "S&D guest " + std::to_string(host);
+    return hash(key) + "_" + hash(key + " " + world) + "_points.sdpoints";
+}
+// Does this host have points from another world, or from before worlds were told apart?
+inline bool OtherGuestFiles(const fs::path& file) {
+    const auto prefix = file.filename().native().substr(0, 16) + L"_";
+    std::error_code ec;
+    for (fs::directory_iterator it(file.parent_path(), ec), end; !ec && it != end; it.increment(ec)) {
+        const auto name = it->path().filename();
+        if (name != file.filename() && name.extension() == L".sdpoints" && name.native().starts_with(prefix)) return true;
+    }
+    return false;
 }
 
 // Do not replace a project, even if another writer created it after the lookup.

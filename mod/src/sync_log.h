@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cstdint>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -16,6 +17,8 @@ struct SessionLog {
     uint64_t host = 0;
     uint64_t hostStart = 0; // restarting a lobby can reuse the same host and save
     uint64_t guestJoin = 0; // increments even when a reconnect reuses both host and player number
+    uint64_t pendingLobby = 0, lobbyHost = 0;
+    std::string guestWorld; // scoped to the confirmed join, never just the host and map
     int player = -1;
     uint32_t joined = 0;
     std::vector<uint32_t> handles; // every connection opened, newest last. Many are already closed.
@@ -32,7 +35,11 @@ struct SessionLog {
         line.remove_prefix(size_t(r.ptr-line.data()));
         return true;
     }
-    void Clear() { host=joined=0; player=-1; handles.clear(); }
+    void Clear() {
+        host=joined=0; player=-1; handles.clear();
+        pendingLobby=lobbyHost=0;
+        guestWorld.clear();
+    }
     // The log only names a connection the other side closed or Steam lost. One
     // this game closes (a kick, a replaced link, a refused join) leaves no line,
     // so never count handles against players: one leftover would shut out every
@@ -41,24 +48,40 @@ struct SessionLog {
     std::vector<uint32_t> Eligible() const {
         return player>0 || (player==0 && joined) ? handles : std::vector<uint32_t>{};
     }
-    void Line(View l) {
+    void Line(View l, View log={}) {
         if (l.ends_with('\r')) l.remove_suffix(1);
         // Hosting can begin *before* the loading screen named 'start'.
         // That screen is also used when returning to the menu. A host may
         // stay online across it. Use the network teardown as the boundary.
-        if (l.starts_with("net: left the session") || l.starts_with("steam: left lobby ") ||
+        if (l.starts_with("steam: entering lobby ")) pendingLobby=lobbyHost=0;
+        if (l.starts_with("net: left the session") || l.starts_with("net: the host left at tick ") ||
+            l.starts_with("steam: left lobby ") ||
             (player>0 && l.starts_with("site 'start' loaded in "))) { Clear(); return; }
         if (!Eat(l,"net: ")) return;
         uint64_t id=0;
         uint32_t h=0;
         int p=0;
-        if (Eat(l,"hosting on Steam as ")) {
+        if (Eat(l,"lobby ")) {
+            pendingLobby=lobbyHost=0;
+            uint64_t owner=0;
+            if (Number(l,id) && id && Eat(l," names host ") && Number(l,owner) && owner && l.empty()) {
+                pendingLobby=id;
+                lobbyHost=owner;
+            }
+        } else if (Eat(l,"hosting on Steam as ")) {
             Clear();
             if (Number(l,id) && l.empty()) { host=id; player=0; ++hostStart; }
         } else if (Eat(l,"joined ")) {
             if (Number(l,id) && Eat(l," as player ") && Number(l,p) && p>0 && p<32 && Eat(l," in ")) {
                 host=id; player=p; ++guestJoin;
+                // Rejoining a lobby recovers this guest's file, even in a new
+                // slot. An unidentified lobby belongs to this log entry alone.
+                guestWorld.clear();
+                if (pendingLobby && id==lobbyHost) guestWorld="lobby "+std::to_string(pendingLobby);
+                else if (!log.empty())
+                    guestWorld="join "+std::string(log.substr(log.find_last_of("/\\")+1))+" "+std::to_string(offset);
             }
+            pendingLobby=lobbyHost=0;
         } else if (player>0 && Eat(l,"back with the host as player ")) {
             if (Number(l,p) && p>0 && p<32) { player=p; ++guestJoin; }
         } else if (Eat(l,"Steam connection ") && Number(l,h) && h) {
@@ -75,12 +98,12 @@ struct SessionLog {
             else if (l==" left") joined &= ~(1u<<p);
         }
     }
-    void Advance(View text,unsigned gen) {
+    void Advance(View text,unsigned gen,View log={}) {
         if (generation!=gen || text.size()<offset) { Clear(); generation=gen; offset=0; }
         for (;;) {
             const auto end=text.find('\n',offset);
             if (end==View::npos) return;
-            Line(text.substr(offset,end-offset)); offset=end+1;
+            Line(text.substr(offset,end-offset),log); offset=end+1;
         }
     }
 };

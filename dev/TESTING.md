@@ -1272,6 +1272,12 @@ A road of 3+ sticks with a bend (e.g. the screenshot's R1-R2-R3), Cut / fill on 
       visible. Zoomed far out, the footer says when C/F lines are drawn coarser than the band step ("C/F lines every
       X m").
 
+## Shared points beta on two PCs
+
+- [ ] MP-POINTS. Run `points.privacy` and `points.edit` with the same numbered build. Compare a newly created road on each PC, a guest edit on the host’s road, owner Undo and the reverse direction. Check private, withdrawn, stale, locked and simultaneous changes. Game stakes and permissions must stay unchanged.
+- [ ] MP-LOBBY. Run the rejoin checks in `points.coop`. Change slots in the same lobby, then start a fresh one with the same host and map. Only the original lobby should recover its guest project. Confirm neither a new connection nor a replacement player inherits edit access.
+- [ ] MP-WHEEL. Check `radial.actions` as a guest. The read-only host view must offer S&D points. Only a missing slot should prompt the player to wait. Verify the held wheel cannot edit through a permission change.
+
 ## Multiplayer: group owners (needs a multiplayer session; community feedback)
 - [ ] MP-MOVE. Host a test copy with a guest watching the same stakes, first with S&D on the guest, then without it.
       In S&D the host moves one stake, raises one by 1 m, uses Move All, then Undoes each. The guest must see every change

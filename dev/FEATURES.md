@@ -1,5 +1,9 @@
 # Feature ledger (what is waiting for an in-game test)
 
+## Shared points beta
+
+- **DT-0544.** Check **Multiplayer** from both map sources on two PCs with the same beta. Compare the Group owners and Redo shortcuts with F8. Verify [default privacy](CHECKLIST.md#choose-when-to-share-your-project), independent edit permission for each project and [single-point changes](CHECKLIST.md#edit-a-shared-point-with-its-owners-permission) in both directions. Rejoin the same lobby and then a fresh lobby on the same map. Check the guest wheel with the host's Game stakes visible. Keep live results separate from offline simulations.
+
 ## Vehicle controls and tracking
 
 - **DT-0499 / DT-0500 / DT-0501.** Check the first and second delivery of a reviewed grader and scraper. With full coverage and a matching profile, there should be no request to add the machine. Inspect and separate shared stick inputs, then verify parked manual release before travel. Check the native servo digging bucket in guidance and recheck after a mount swap. Check the calibrated PC7000 limiter separately. See [machine.tracking](CHECKLIST.md#arm-and-release-tracking).
