@@ -1,7 +1,9 @@
 **Steam staging5 27700264 only** · Back up first. Use a disposable save and the same beta on every PC.
 
-**Roads and pads.** Show side slopes beside Detail. Place the whole cutting edge on one surveyed face and press Ctrl+T. Switch segments above the preview. Plan passes on a pad without a road. Try German or French in Settings > Units & HUD.
+**Tracking fix.** You can rearm tracking after using a wheel loader or another Hold Grade machine, even after changing seats.
 
-**Hold Grade.** Start with game Hold Grade off. On a supported wheel loader or Workshop excavator, press Ctrl+T and lower the bucket near grade. Hold still to engage. Raise to take over. The R9350 has guidance only.
+**Hold Grade.** Start with game Hold Grade off. Press Ctrl+T over a road or pad. Lower the bucket to within 15 cm (6 in) above grade and hold still. Raise to take over. R9800 and PC7000 brake near grade. R9350 gives guidance only.
 
-**Multiplayer.** Projects start private. Sharing sends your whole project and later edits to connected S&D players, including late arrivals. Point editing needs a second opt-in and ends on a join or departure. The owner can undo. Export an Unlinked draft before trying a new save name. Host diagnostics are optional. Keep dumps private.
+**Roads and pads.** Toggle Side slopes beside Detail. Keep the whole edge on one surveyed face. Plan pad passes without a road.
+
+**Multiplayer.** Projects start private. Sharing sends the whole project and edits to connected S&D players, including late arrivals. Editing needs a second opt-in and ends on a join or departure. Export an Unlinked draft before trying another save name. Keep dumps private.

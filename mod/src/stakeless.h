@@ -412,11 +412,20 @@ inline bool Pose(uintptr_t machine, Edge* edge, Edge* raw=nullptr) {
     }
     __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
+// HookCall changes just the displacement of this call for the lifetime of the game.
+// Check the original target until installation succeeds, then require that exact redirect.
+inline constexpr uint32_t kHoldSite = 0x10A9B0A, kHoldTarget = 0xC48A90;
+inline std::atomic<uint32_t> holdDisplacement{kHoldTarget - (kHoldSite + 5)};
+inline bool ReadHoldDisplacement(uint32_t& value) {
+    return dtg::Is(kHoldSite, "e8") && dtg::Rd(uintptr_t(dtg::g_ib) + kHoldSite + 1, &value);
+}
 inline bool Supported() {
+    uint32_t displacement = 0;
     return dtg::g_b == &dtg::kStaging &&
         dtg::Is(0xC48E8A, "41ff9080020000") && dtg::Is(0xC493B9, "ff9080020000") &&
         dtg::Is(0x10A9ACB, "488d8604060000") && dtg::Is(0x10A9AEB, "488d8600060000") &&
-        dtg::Is(0x10A9AF7, "488d86f0050000") && dtg::Is(0x10A9B0A, "e881efb9ff");
+        dtg::Is(0x10A9AF7, "488d86f0050000") &&
+        ReadHoldDisplacement(displacement) && displacement == holdDisplacement.load();
 }
 inline bool SiteReady(uintptr_t site, bool allowStakes) {
     const uintptr_t stakes = dtg::StakeObject(site);
