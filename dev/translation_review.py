@@ -1,4 +1,4 @@
-"""Generate the same bilingual review sheet for GitHub Pages and offline use."""
+"""Generate the bilingual review sheets for GitHub Pages and offline use."""
 import argparse
 from html import escape
 from pathlib import Path
@@ -6,8 +6,15 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOGS = ROOT / "mod/src/locales"
-OUTPUT = ROOT / "mod/build/zh-CN-review.html"
-SITE = ROOT / "docs" / OUTPUT.name
+OFFLINE = ROOT / "mod/build"
+DOCS = ROOT / "docs"
+# Point sharing exists in the private beta only. The French sheet can be posted
+# publicly, so it leaves these messages out.
+PRIVATE = {
+    "SourceProjectTip", "FileSoloNote", "UiMapCopyingSDElementsToGame", "UiNoticeBakeSoloOnly",
+    "UiMapGuestBakeNote", "UiDriverOnFoot", "UiDriverUnknown",
+}
+PRIVATE_PREFIXES = ("UiNoticeCrew", "UiShareDriver", "UiShareMyProject")
 GROUPS = {
     "Slip": "测量读数 · Survey slip",
     "Layer": "图层与可见性 · Layers and visibility",
@@ -53,28 +60,95 @@ GROUPS = {
 }
 
 
-def render():
+FRENCH_GROUPS = {
+    "Slip": "Relevé",
+    "Layer": "Calques et visibilité",
+    "Qty": "Quantités, déblai et remblai",
+    "Setting": "Réglages",
+    "Bake": "Contrôles de conversion",
+    "Plot": "Lectures sur la carte",
+    "Prop": "Propriétés et plantation",
+    "UiBake": "Messages de conversion",
+    "Wheel": "Mesures du menu radial",
+    "Foot": "Aide sur la carte",
+    "World": "Étiquettes dans le monde et virages",
+    "UiImport": "Importation",
+    "UiOwners": "Propriétaires des groupes",
+    "Legend": "Légende",
+    "UiMenu": "Menus contextuels",
+    "UiRamp": "Rampes",
+    "UiSurvey": "Relevé et surcouche",
+    "UiTrack": "Suivi et limiteur",
+    "UiPass": "Passes de creusement",
+    "UiInspector": "Inspecteur de machine",
+    "UiNotice": "Retours d'action",
+    "UiWheel": "Aide du menu radial",
+    "UiRadial": "Menus radiaux",
+    "UiKeys": "Touches",
+    "UiCard": "Aide-mémoire des touches",
+    "Ui": "Outils et actions",
+    "File": "Fichiers et instantanés",
+    "Check": "Contrôles du projet",
+    "Profile": "Profil en long",
+    "Map": "Carte",
+    "Source": "Source du projet",
+    "UiReader": "Lecture des fichiers",
+    "Result": "Résultats des actions",
+    "History": "Annuler et rétablir",
+    "Draw": "Dessin",
+    "Pad": "Plateformes",
+    "Road": "Routes",
+    "Snap": "Accrochage",
+    "Preview": "Aperçu",
+    "Dest": "Destination du dessin",
+    "Reason": "Messages et avertissements",
+}
+
+
+def private(key):
+    return key in PRIVATE or key.startswith(PRIVATE_PREFIXES)
+
+
+def long_label(text, source):
+    """A short label that grew enough to risk being cut off in a button or narrow panel."""
+    return len(source) <= 30 and len(text) >= len(source) + 5 and len(text) > 1.5 * len(source)
+
+
+def render(code="zh-CN"):
+    french = code == "fr"
     english = tomllib.loads((CATALOGS / "en.toml").read_text("utf-8"))
-    chinese = tomllib.loads((CATALOGS / "zh-CN.toml").read_text("utf-8"))
-    sections = {group: [] for group in GROUPS}
+    draft = tomllib.loads((CATALOGS / f"{code}.toml").read_text("utf-8"))
+    groups = FRENCH_GROUPS if french else GROUPS
+    header, missing, other, heads, top = (
+        (FRENCH_HEADER, "À traduire", "Autres", ("ID", "Français (brouillon)", "Anglais"), "Haut de page ↑")
+        if french else
+        (HEADER, "待翻译 · Needs translation", "其他 · Other",
+         ("编号 · ID", "简体中文 · Draft", "英文 · English"), "返回顶部 · Top ↑"))
+    sections = {group: [] for group in groups}
     for key, source in english.items():
-        entry = chinese.get(key)
-        text = entry["text"] if entry and entry["source"] == source else "待翻译 · Needs translation"
-        group = next((name for name in GROUPS if key.startswith(name)), "Other")
+        if french and private(key):
+            continue
+        entry = draft.get(key)
+        current = entry and entry["source"] == source
+        text = entry["text"] if current else missing
+        note = ('<small>Trop long ? '
+                f'{len(text)} caractères, {len(source)} en anglais</small>'
+                if french and current and long_label(text, source) else "")
+        group = next((name for name in groups if key.startswith(name)), "Other")
         sections.setdefault(group, []).append(
             f'<tr id="{escape(key)}"><td><a href="#{escape(key)}">{escape(key)}</a></td>'
-            f'<td>{escape(text)}</td><td lang="en">{escape(source)}</td></tr>')
-    page = [HEADER]
+            f'<td>{escape(text)}{note}</td><td lang="en">{escape(source)}</td></tr>')
+    page = [header]
     sections = {group: rows for group, rows in sections.items() if rows}
     for group in sections:
-        page.append(f'<a href="#group-{group}">{GROUPS.get(group, "其他 · Other")}</a>')
+        page.append(f'<a href="#group-{group}">{groups.get(group, other)}</a>')
     page.append("</nav>")
     for group, rows in sections.items():
-        page.append(f'<h2 id="group-{group}">{GROUPS.get(group, "其他 · Other")}</h2>'
-                    '<table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th>'
-                    '<th>英文 · English</th></tr></thead><tbody>')
+        page.append(f'<h2 id="group-{group}">{groups.get(group, other)}</h2>'
+                    f'<table><thead><tr><th>{heads[0]}</th><th>{heads[1]}</th>'
+                    f'<th>{heads[2]}</th></tr></thead><tbody>')
         page.extend(rows)
-        page.append('</tbody></table><a href="#top">返回顶部 · Top ↑</a>')
+        page.append(f'</tbody></table><a href="#top">{top}</a>')
     page.append("</main></body></html>")
     return "\n".join(page) + "\n"
 
@@ -125,20 +199,80 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <nav>"""
 
 
+FRENCH_HEADER = """<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relecture du français · Survey and Design</title>
+<style>
+body{color:#202c2a;background:#f6f5ef;margin:0;font:16px/1.6 system-ui,sans-serif}
+main{max-width:1060px;margin:auto;padding:4vw}h1,h2{line-height:1.25}h2{margin-top:2em}
+a{color:#00594d;text-underline-offset:3px}nav a{display:inline-block;margin:0 1em .5em 0}
+textarea{width:100%;box-sizing:border-box;padding:1em;font:inherit;border:1px solid #71847e;background:white}
+table{width:100%;border-collapse:collapse;table-layout:fixed;margin:1em 0}
+th,td{text-align:left;padding:.7em;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid #ccd4cd}
+th{background:#164f48;color:white}td:first-child{font:14px/1.6 monospace}th:first-child{width:21%}
+tr:target{background:#ffe49a}td[lang=en]{color:#485954}tr:hover{background:#fff4ce}
+small{display:block;color:#8a3b00;font-size:13px}
+@media(max-width:600px){th,td{padding:.45em}td:first-child{font-size:12px}body{font-size:15px}}
+</style><body><main id="top">
+<b>DIRT TOWN  /  SURVEY AND DESIGN</b>
+<h1>Quelle phrase faut-il corriger&nbsp;?</h1>
+<p>Survey and Design est un mod de Dirt Town pour tracer des routes et des plateformes, puis les terrasser à la bonne
+hauteur. Sa traduction française est un brouillon automatique qu'aucun francophone n'a encore relu. Corriger un seul mot
+aide déjà. Il n'est pas nécessaire d'avoir le jeu ou le mod.</p>
+<p lang="en">This French text is a machine draft that no fluent speaker has reviewed. One suggestion is enough.
+No game or mod required.</p>
+<h2>Commencez par ces cinq questions</h2>
+<ul>
+<li><a href="#SlipCut">DÉBLAI</a> / <a href="#SlipFill">REMBLAI</a> · Le sol est 1 m trop haut&nbsp;: le mod affiche
+«&nbsp;DÉBLAI 1.00 m&nbsp;». Il est 1 m trop bas&nbsp;: «&nbsp;REMBLAI 1.00 m&nbsp;». Voit-on tout de suite s'il faut
+creuser ou ajouter de la terre&nbsp;?<br>
+<span lang="en">Is it obvious whether to dig or add dirt?</span></li>
+<li>«&nbsp;4 m³ <a href="#QtySpare">en trop</a>&nbsp;» / «&nbsp;4 m³ <a href="#QtyShort">manquants</a>&nbsp;» · Voit-on
+s'il faut évacuer de la terre ou en apporter&nbsp;?<br>
+<span lang="en">Is it clear when to haul dirt away or bring more in?</span></li>
+<li><a href="#PadNew">Nouvelle plateforme</a> · Une zone de sol plate ou en pente, par exemple pour charger des camions.
+«&nbsp;Plateforme&nbsp;» est-il le bon mot&nbsp;? Y a-t-il plus court&nbsp;?<br>
+<span lang="en">What would you call a level or sloped pad for a loading area? Is there a shorter word?</span></li>
+<li><a href="#UiTrackOnGrade">Au niveau</a> · Le godet ou le sol est à la hauteur prévue par le projet, même sur une
+surface en pente. Est-ce clair, ou croit-on que la surface doit être horizontale&nbsp;?<br>
+<span lang="en">This means at design height, even on a slope. Does it wrongly suggest a flat surface?</span></li>
+<li><a href="#UiMapBakeBank">Convertir</a> · En anglais «&nbsp;Bake&nbsp;». Le mod plante des piquets du jeu à partir de
+la route dessinée, qui reste inchangée. «&nbsp;Convertir&nbsp;» laisse-t-il croire que la route est remplacée&nbsp;?<br>
+<span lang="en">Bake plants game stakes from your drawn road and leaves the road unchanged. Does this word suggest the road
+is replaced?</span></li>
+</ul>
+<h2>Copier et répondre</h2>
+<p>Cette page n'enregistre et n'envoie rien. Copiez votre suggestion, puis répondez là où vous avez vu l'invitation.
+Indiquez l'ID de la ligne, dans la première colonne.</p>
+<p lang="en">This page does not save or send your suggestion. Copy it, then reply where you saw the invitation.
+Include the row ID from the first column.</p>
+<textarea rows="4" aria-label="Suggestion">ID ou texte actuel :
+Texte proposé :
+Contexte ou raison (facultatif) :</textarea>
+<p>Ctrl+F permet de chercher un texte. Gardez {0}, {1}, etc.&nbsp;: le jeu les remplace par des valeurs ou des noms.
+Cherchez «&nbsp;Trop long&nbsp;» pour trouver les textes courts qui risquent d'être coupés à l'écran. Une version plus
+courte y est particulièrement utile.</p>
+<p lang="en">Keep {0}, {1} and similar markers. Search for "Trop long" to find labels that may not fit on screen.
+Shorter wording helps most there.</p>
+<nav>"""
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="Check the tracked page without writing any files.")
+    parser.add_argument("--check", action="store_true", help="Check the tracked pages without writing any files.")
     args = parser.parse_args()
-    page = render()
-    if args.check:
-        if not SITE.is_file() or SITE.read_text(encoding="utf-8") != page:
-            raise SystemExit("Missing or stale review page. Run python -I dev/translation_review.py")
-        print(f"Current: {SITE}")
-        return
-    for path in (SITE, OUTPUT):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(page, encoding="utf-8", newline="\n")
-        print(path)
+    for code in ("zh-CN", "fr"):
+        name, page = f"{code}-review.html", render(code)
+        site = DOCS / name
+        if args.check:
+            if not site.is_file() or site.read_text(encoding="utf-8") != page:
+                raise SystemExit(f"Missing or stale review page {name}. Run python -I dev/translation_review.py")
+            print(f"Current: {site}")
+            continue
+        for path in (site, OFFLINE / name):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(page, encoding="utf-8", newline="\n")
+            print(path)
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 
 The next public release includes an opt-in Simplified Chinese preview. Continue adding groups until feature freeze. Invite players to review the terminology from the first release. See the [release checks](TESTING.md#next-release--simplified-chinese-preview). English is the default. Choose **Settings > Units & HUD > Language (pilot)** or set `language = zh-CN` in the existing INI. Both hosts load the same compiled messages. No external language pack or game language detection is required.
 
-A French draft (`language = fr`) covers all 3,155 messages in [fr.toml](../mod/src/locales/fr.toml). It is a machine draft with no fluent review and no in-game check. Long rows, accents in the game fonts and the narrow panels at 1280x800 need checking first. There is no French review sheet or guide yet.
+A French draft (`language = fr`) covers all 3,158 messages in [fr.toml](../mod/src/locales/fr.toml). It is a machine draft with no fluent review and no in-game check. Long rows, accents in the game fonts and the narrow panels at 1280x800 need checking first. The [French review sheet](../docs/fr-review.html) is ready for a fluent speaker. There is no French guide yet.
 
 ## In-game translation progress
 
@@ -60,6 +60,8 @@ Confirm the native map test exercises the test atlas with Microsoft YaHei. Check
 ## Invite corrections
 
 Run `python -I dev/translation_review.py` from the checkout root to regenerate the [GitHub Pages review sheet](../docs/zh-CN-review.html) and its identical offline copy in `mod/build/zh-CN-review.html`. Check the tracked version with `python -I dev/translation_review.py --check`. The homepage links to the sheet. The live site changes when the release process updates the `site` branch. This standalone bilingual sheet contains the current English and Chinese draft, five context questions, stable message IDs and a copyable reply form. It has no submission or storage service. Reviewers can reply where they found the invitation or comment on [issue 51](https://github.com/SRP1612/dirttown-survey-design/issues/51). They can review one phrase without installing the mod. Regenerate after wording changes.
+
+The same command writes the [French sheet](../docs/fr-review.html) and its offline copy `mod/build/fr-review.html`. It asks five French context questions and marks short labels that may not fit on screen. It leaves out the private beta's point sharing messages, listed in `PRIVATE` and `PRIVATE_PREFIXES`, so the file can be posted publicly. Add new sharing messages there. The homepage does not link to it until French ships in a public release.
 
 Keep suggestions separate from approved terms. Check the action in context and ask a second speaker about conflicting meanings, especially cut and fill, cancel and undo, and continuing an existing road. Apply accepted wording to the catalog, rerun checks and report which suggestions changed the draft. Sharing a playable build follows the [owner-first beta process](RELEASING.md#private-volunteer-betas).
 
