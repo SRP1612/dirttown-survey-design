@@ -2584,10 +2584,11 @@ This feature uses local files only. The helper handles chat and keeps the tester
 
 **F8 is the game's own debug-dump key** (not a mod setting). Press it the moment something goes wrong.
 
-- **Find the ZIP** by account, date and time. Try **Esc > OPEN DUMPS FOLDER**. On Windows, look in `%APPDATA%\Dirt Town\<account>\dumps\`.
-- **Linux (Proton).** In Steam, right-click **Dirt Town > Manage > Browse local files**. Go up two levels to `steamapps`. The usual path from there is `compatdata/5275590/pfx/drive_c/users/steamuser/AppData/Roaming/Dirt Town/`. Open your account folder and bookmark `dumps` in your file manager.
-- **Inside:** `shot.jpg` (the 3D view, no UI), `shot_ui.jpg` (with the UI: slip, overlay, map), `state.txt` (game
-  state, including the camera), `sticks.toml` (your grade sticks), the game's logs, and more.
+- **Find the ZIP** by date and time under **Esc > OPEN DUMPS FOLDER**. On Windows, look in `%APPDATA%\Dirt Town\<account>\dumps\`.
+- **Linux (Proton).** The button may open a tiny Windows file browser showing `C:\`. Note the ZIP name. In your Linux file manager, that drive is `pfx/drive_c` for the copy you launched.
+- **Steam install.** Right-click **Dirt Town > Manage > Browse local files**. Go up two levels to `steamapps` and look in `compatdata/5275590`. A **non-Steam shortcut** can use a different numbered folder. Search your Steam libraries’ `steamapps/compatdata` folders for the ZIP name if needed.
+- **Inside the numbered folder**, open `pfx/drive_c/users/steamuser/AppData/Roaming/Dirt Town/`. Choose the account you played on and bookmark its `dumps` folder.
+- **Inside the ZIP**, use `shot_ui.jpg` for a screenshot with the slip, overlay and map, or `shot.jpg` for the 3D view alone. The ZIP also contains `state.txt` (including the camera), `sticks.toml` (grade sticks) and game logs.
 - **S&D log in the ZIP.** On a loaded site, give S&D a few seconds after the game finishes the dump. It adds a short `survey_design.log` in the background, even with playtest mode off. It includes the edition, build, startup checks and shortcuts. When S&D sees the keypress it also records map, machine and camera details where available. The full loader log and debug journal stay separate.
 - **Multiplayer reports.** Take both dumps after planting finishes. The excerpt records role, player number, sync state and revision. For each colour it lists mode, count and checksums for positions, heights and IDs. **Design checks** compares the full stake layout, effective engineering settings, road overrides, calculated geometry and original ground. You can compare these without exchanging INIs.
 - **If the excerpt is missing**, keep the ZIP. S&D may have failed to start, or the ZIP may have been unavailable for writing. Check the full log from the same launch before restarting. Complete and the regular plugin use `<game folder>\mods\modloader.log`. Standalone uses `<game folder>\survey_design.log`.
@@ -2602,9 +2603,6 @@ This feature uses local files only. The helper handles chat and keeps the tester
 > The ZIP name can include your Steam account number. Check the contents for account details, folder paths, save names and design coordinates before sharing. Renaming the ZIP changes only its name.
 
 **Optional private evidence.** After reviewing the screenshots and logs, send the matching F8 ZIP and journal privately in a Discord DM to Stickypow2821 (username `stickypow_2821`). Include the dump date and time in your bug report. Keep files and full filenames out of public posts; ask for help without posting files if you cannot send a DM.
-
-**For a screenshot** of what you see, press **F8** and use `shot_ui.jpg` from the dump (it includes the mod's
-slip, overlay and map).
 
 ## Civil 3D integration
 

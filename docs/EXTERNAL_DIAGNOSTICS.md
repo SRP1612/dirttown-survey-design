@@ -107,7 +107,9 @@ of continued play after the mark. Check for a `debug_bookmark` row with
 the matching `request_id` in `<output folder>\evidence\*.jsonl`.
 The journal writer is asynchronous and has a recording budget.
 
-Use **Esc > Open Dumps Folder** to locate the game's dump folder. Match
+Use **Esc > Open Dumps Folder** to find the ZIP name. On Proton, use the
+[Linux file manager steps](GUIDE.md#f8-debug-dumps-and-bug-reporting)
+to find the folder for the copy and account you launched. Match
 the end of the ZIP filename to `zip_suffix` when supplied. For a complete
 capture verify the ID in `survey_design.log` inside the ZIP. Avoid manual
 F8 during a request. The game log identifies the next dump by sequence,
