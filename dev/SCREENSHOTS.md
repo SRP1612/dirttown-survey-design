@@ -8,7 +8,7 @@ The [1.5.0.0 gallery](nexus/gallery-1.5.0.0.toml) keeps the live walking thumbna
 
 ## Running shot list
 
-**Mac prototype, pending native capture.** For [M001 through M007](../mod/macos/CHECKLIST.md) capture the metric survey card on known ground, the same point in feet and a matched uphill cut and downhill fill. Include the selected point, closed boundary, stakeout offsets and level estimates on the map, plus the restored slot. The [Mac instructions](../mod/macos/README.md) stay text-only until those views are verified. These shots belong to the Apple Silicon plugin and are outside the Windows batches.
+**Mac prototype, pending native capture.** For [M001 through M012](https://github.com/SRP1612/dirttown-survey-design/blob/4348625e4acf3cbe872efafb3830cdba6a86c2ff/mod/macos/CHECKLIST.md) capture the metric card on known ground, the same point in feet and a matched uphill cut and downhill fill. Include the named outlet, stakeout, restored slot, graded boundary, contours and imported example road with station readings. Keep offline renders separate from live captures. These shots belong to the Apple Silicon plugin and are outside the Windows batches.
 
 Use the [English guide](../docs/GUIDE.md) for English frames and the [Chinese supplement](../docs/GUIDE.zh-CN.md) for Chinese frames. Keep matched pairs under one shot ID. For bilingual rows the destination points to the Chinese example, with the English topic linked from the case inventory. The English cut and fill pair is under [Survey slip](../docs/GUIDE.md#survey-slip).
 

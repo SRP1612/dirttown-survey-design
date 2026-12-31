@@ -1,6 +1,6 @@
 # Playtest runs
 
-The separate [Apple Silicon M001 through M007 checks](../../mod/macos/CHECKLIST.md) use the Mac loader, a disposable solo site and the Mac survey package. Record them separately from the Windows edition totals below.
+The separate [Apple Silicon M001 through M012 checks](https://github.com/SRP1612/dirttown-survey-design/blob/4348625e4acf3cbe872efafb3830cdba6a86c2ff/mod/macos/CHECKLIST.md) use the Mac loader, a disposable solo site and the Mac survey package. Record them separately from the Windows edition totals below.
 
 Start with **map**. Each row groups cases for one recording by screen or setup. The first 13 rows form the solo queue. Choose the other rows explicitly when the right player, equipment or files are available. Loader and offline checks are shorter because they use separate tools. Split a row across sessions if the fixture, build or permissions change.
 
