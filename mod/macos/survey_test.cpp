@@ -8,6 +8,9 @@
 #include "canvas_test.h"
 #include "storage_test.h"
 #include "geometry_test.h"
+#include "contours_test.h"
+#include "road_test.h"
+#include "exchange_test.h"
 #ifdef _WIN32
 #include "../tests/visual/raster.h"
 #endif
@@ -115,6 +118,45 @@ void drawFrames() {
     }
     assert(ImGui::GetDrawData()->TotalVtxCount > 200);
 }
+void designTests(const char* folder) {
+    using namespace macsurvey;
+    Project sample{};
+    char message[128];
+    assert(importWindows(std::getenv("SURVEY_EXAMPLE_DIR"),9,sample,message,sizeof message));
+    assert(sample.road && sample.roadWidth==6 && stationAt(sample,2)==35 &&
+           roadReading(sample,{74,70,0}).grade==5 && !strcmp(sample.featureName,"Access road"));
+    Field f;
+    assert(f.record({0,0,12,"Origin"}) && f.record({10,0,12}) &&
+           f.record({10,-10,12}) && f.record({0,-10,12}) && f.boundary());
+    assert(!f.amend({0,0,3}) && !f.amend({5,2,4}) && !f.amend({NAN,2,1}));
+    assert(f.amend({0,-10,11,"Drain"}) && f.project.points[3].ground==11);
+    assert(f.drain(12,2) && f.project.northGrade==-2 &&
+           std::abs(designAt(f.project,0,-10)-11.8)<1e-9);
+    assert(!f.drain(12,-1) && !f.level(12,101,0) && !f.align(6));
+    assert(f.calculate());
+    while (f.running) f.sample([](double,double,double& h){ h=12; return true; });
+    assert(f.estimate.done && std::abs(f.estimate.cut-10)<1e-8 && f.estimate.fill==0);
+    assert(f.level(12,2,3) && !f.estimate.done && designAt(f.project,10,-10)==12.5);
+    assert(f.calculate());
+    while (f.running) f.sample([](double,double,double& h){ h=12; return true; });
+    assert(std::abs(f.estimate.fill-25)<1e-8);
+    assert(f.level(12) && !f.project.northGrade && !f.project.eastGrade);
+    f.undo();
+    assert(f.project.northGrade==3);
+    assert(!f.request(Request::Import,folder) && !f.request(Request::Import,folder,true));
+    assert(f.project.count==4 && f.project.northGrade==3 && f.dirty);
+    assert(!f.request(Request::Export,folder) && f.request(Request::Export,folder,true));
+    assert(!f.request(Request::Import,folder) && f.request(Request::Import,folder,true));
+    assert(!f.project.hasDesign && f.project.closed && f.project.points[2].ground==12.5 && f.dirty);
+    assert(f.boundary() && f.align(6) && !f.boundary());
+    f.clearDesign();
+    assert(!f.project.road && !f.align(0) && !f.align(26));
+    f.undo();
+    assert(f.project.road && f.project.roadWidth==6);
+    assert(f.scan({}) && f.scanning);
+    f.leave();
+    assert(!f.scanning && !f.contours.done);
+}
 void projectTests(const char* folder) {
     using namespace macsurvey;
     step("record point");
@@ -143,6 +185,31 @@ void projectTests(const char* folder) {
     }
     assert(field.estimate.done && !field.estimate.missing &&
            std::abs(field.estimate.cut - 6) < 1e-9 && field.estimate.fill == 0);
+    assert(field.scan(current));
+    for (int i=0;i<50 && field.scanning;++i) {
+        queries=0; step(); assert(queries<=25);
+    }
+    assert(field.contours.hasData() && field.contours.samples==Contours::total);
+    assert(field.scan(current));
+    const auto hill = [](double sx,double sz,double& h){
+        const double dx=sx-x,dz=sz-z;
+        h=dx*.18+dz*.23+std::sin(dx*.83+dz*.24)*.4;
+        return true;
+    };
+    while (field.scanning) field.sample(hill);
+    for (int i=0;i<4;++i) {
+        field.selected=i;
+        auto a=field.project.points[i];
+        hill(a.x,a.z,a.ground);
+        if (i==3) std::strcpy(a.name,"Outlet");
+        assert(field.amend(a));
+    }
+    assert(field.drain(ground,2));
+    panel.interval=.1;
+    for (panel.page=0;panel.page<5;++panel.page) drawFrames();
+    panel.page=2;
+    assert(field.calculate());
+    while (field.running) field.sample(hill);
     drawFrames();
 #ifdef _WIN32
     if (const auto* path = std::getenv("SURVEY_FRAME_PPM")) {
@@ -151,6 +218,29 @@ void projectTests(const char* folder) {
         assert(raster::SavePpm(path,image));
     }
 #endif
+    step("map");
+    z-=2; step("clear"); assert(has(state,"Pad "));
+    step("target"); assert(has(state,"Target ") && !has(state,"Pad "));
+    step("clear");
+    z+=2; step(); assert(!has(state,"Pad "));
+    assert(field.boundary());
+    field.clearDesign();
+    assert(field.align(2));
+    z-=1; step(); assert(has(state,"Road "));
+    z+=1;
+    step("map");
+    panel.page=4;
+    drawFrames();
+#ifdef _WIN32
+    if (const auto* path = std::getenv("SURVEY_FRAME_PPM")) {
+        raster::Image image(1280,800,{.23f,.26f,.25f,1});
+        assert(raster::Draw(image,*ImGui::GetDrawData()).empty());
+        assert(raster::SavePpm(std::string(path)+".road.ppm",image));
+    }
+#endif
+    field.clearDesign();
+    assert(field.boundary() && field.level(ground-.5));
+    panel.page=0;
     assert(field.request(Request::Save, folder) && !field.dirty);
     assert(!field.request(Request::Save, folder) && field.pending == Request::Save);
     field.pending = Request::None;
@@ -319,9 +409,13 @@ int main(int argc, char** argv) {
     macsurvey::geometryTests();
     macsurvey::canvasTests();
     macsurvey::storageTests(folder);
+    macsurvey::contourTests();
+    macsurvey::roadTests();
+    macsurvey::exchangeTests(folder);
+    designTests(folder);
     settings["readout units"] = "metric";
     assert(start(&host,&table));
     projectTests(folder);
     ImGui::DestroyContext();
-    puts("M001-M007 simulated host, map frames, file safety, geometry and volumes passed.");
+    puts("M001-M012 simulated host, editing, grade, terrain, roads and Windows interchange passed.");
 }

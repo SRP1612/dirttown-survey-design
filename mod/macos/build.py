@@ -97,6 +97,7 @@ def build(tmp, args):
              "-I", include, "-I", imgui]
     plugin_flags = ["-fvisibility=hidden", "-Wl,-exported_symbol,_MLModInit"]
     os.environ["SURVEY_TEST_DIR"] = str(tmp / "storage-test")
+    os.environ["SURVEY_EXAMPLE_DIR"] = str(HERE / "examples")
     install_name = "-Wl,-install_name,@rpath/" + lib.name
     if args.zig or args.host_only:
         check(platform.system() == "Windows", "Use native mode on Apple Silicon")
@@ -136,11 +137,12 @@ def build(tmp, args):
     files = {prefix + lib.name: lib.read_bytes(), prefix + "mod.toml": (HERE / "mod.toml").read_bytes(),
              "README.md": (HERE / "README.md").read_bytes(),
              "CHECKLIST.md": (HERE / "CHECKLIST.md").read_bytes(),
+             "examples/survey-9.sdpoints": (HERE / "examples/survey-9.sdpoints").read_bytes(),
              "LICENSE": (ROOT / "LICENSE").read_bytes(),
              "IMGUI-LICENSE.txt": (imgui / "LICENSE.txt").read_bytes(),
              "SDK-LICENSE": (sdk / "LICENSE").read_bytes(),
              "LOADER-LICENSE": (sdk / "upstream/LICENSE").read_bytes()}
-    info = (f"S&D Survey for Mac {manifest['version']} (M001 through M007)\n"
+    info = (f"S&D Survey for Mac {manifest['version']} (M001 through M012)\n"
             f"Game {TARGET}, arm64 macOS 14+, solo only\nSDK {SDK} {DIGEST}\n"
             f"{tool}\n{result}\nSource survey_mac.cpp SHA-256 {sha(source.read_bytes())}\n")
     files["BUILD.txt"] = info.encode()

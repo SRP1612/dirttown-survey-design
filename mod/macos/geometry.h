@@ -91,7 +91,7 @@ inline bool inside(const Project& p, double x, double z) {
     return in;
 }
 
-// Integrate a level pad in bounded batches on the site thread. The footprint
+// Integrate a planar pad in bounded batches on the site thread. The footprint
 // is exact even for a narrow or concave outline. Heights are sampled estimates.
 struct Estimate {
     bool done = false;
@@ -102,6 +102,7 @@ struct Estimate {
         *this = {};
         std::vector<double> x, z;
         if (!p.closed || !p.hasDesign || !std::isfinite(p.design) ||
+            !std::isfinite(p.eastGrade) || !std::isfinite(p.northGrade) ||
             !geometry_detail::ring(p, x, z)) return false;
         const auto triangles = outline::Triangulate(x, z);
         if (int(triangles.size()) != p.count - 2) return false;
@@ -134,7 +135,8 @@ struct Estimate {
     void step(const Project& p, Sample sample, int budget) {
         if (done || !total || budget <= 0) return;
         // Never combine samples from two edits, even if point count is unchanged.
-        bool changed = !p.closed || !p.hasDesign || p.design != original.design || p.count != original.count;
+        bool changed = !p.closed || !p.hasDesign || p.design != original.design || p.count != original.count ||
+                       p.eastGrade != original.eastGrade || p.northGrade != original.northGrade;
         for (int i = 0; !changed && i < p.count; ++i)
             changed = p.points[i].x != original.points[i].x || p.points[i].z != original.points[i].z;
         if (changed) {
@@ -152,7 +154,7 @@ struct Estimate {
             if (!sample(q.x, q.z, h) || !std::isfinite(h)) {
                 ++missing;
             } else {
-                const double volume = (h - p.design) * (cell.size / cell.reads);
+                const double volume = (h - designAt(p,q.x,q.z)) * (cell.size / cell.reads);
                 double& sum = volume > 0 ? sumCut : sumFill;
                 const double next = sum + std::abs(volume);
                 if (std::isfinite(next)) sum = next;

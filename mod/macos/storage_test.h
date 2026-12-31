@@ -26,6 +26,24 @@ inline void storageTests(const char* directory) {
     assert(!save(0) && !save(10) && !load(-1));
     assert(!saveProject(nullptr, 1, p, nullptr, 0));
     assert(!fs::exists(root)); // Loading an empty slot never creates a project.
+    fs::create_directories(root);
+    const std::string v1 = "SurveyMac 1 8bc760ee0dcf\n3 1 1 52.25\n0 0 51\n10 0 50\n10 10 49\n";
+    std::ofstream(root/"survey-2.txt",std::ios::binary) << v1 << "END " << storage::checksum(v1) << '\n';
+    assert(load(2) && loaded.design == 52.25 && loaded.closed && !loaded.points[0].name[0]);
+    loaded.northGrade = -2;
+    loaded.eastGrade = 1;
+    std::strcpy(loaded.points[2].name,"Gate \"B\"");
+    std::strcpy(loaded.featureName,"New pad");
+    assert(saveProject(dir,2,loaded,error,sizeof error));
+    Project old{};
+    assert(storage::read(root/"survey-2.txt.bak",old) && !old.northGrade && old.design == 52.25);
+    assert(load(2) && loaded.northGrade == -2 && loaded.eastGrade == 1 &&
+           !std::strcmp(loaded.featureName,"New pad") && !std::strcmp(loaded.points[2].name,"Gate \"B\""));
+    loaded.closed = loaded.hasDesign = false;
+    loaded.eastGrade = loaded.northGrade = 0;
+    loaded.road = true;
+    loaded.roadWidth = 6.125;
+    assert(saveProject(dir,3,loaded,error,sizeof error) && load(3) && loaded.road && loaded.roadWidth == 6.125);
     assert(save(1) && !*error && slotExists(dir, 1) && !fs::exists(backup));
     assert(load(1) && loaded.count == 3 && loaded.hasDesign && loaded.closed);
     assert(loaded.design == p.design && loaded.points[0].ground == p.points[0].ground);
@@ -74,7 +92,7 @@ inline void storageTests(const char* directory) {
     const std::string valid = storage::encode(p);
     invalid(valid.substr(0, valid.size() - 2));
     invalid(valid + "extra");
-    invalid(std::string(20000, 'x'));
+    invalid(std::string(33000, 'x'));
     std::string edited = valid;
     edited[edited.find("55")] = '9';
     invalid(edited);
@@ -82,9 +100,11 @@ inline void storageTests(const char* directory) {
     auto malformed = [&](std::string data) {
         invalid(data + "END " + std::to_string(storage::checksum(data)) + "\n");
     };
-    malformed("SurveyMac 2 8bc760ee0dcf\n1 0 0 0\n1 2 3\n");
+    malformed("SurveyMac 3 8bc760ee0dcf\n1 0 0 0\n1 2 3\n");
     malformed("SurveyMac 1 wrong-build\n1 0 0 0\n1 2 3\n");
-    const std::string head = std::string(storage::header) + "\n";
+    malformed(std::string(storage::header)+"\n1 0 1 5 -101 0 0 0 \"\"\n0 2 3 \"\"\n");
+    malformed(std::string(storage::header)+"\n1 0 1 5 0 0 0 0 \"\"\n0 2 3 \"" + std::string(64,'a') + "\"\n");
+    const std::string head = std::string(storage::legacy) + "\n";
     malformed(head + "129 0 0 0\n");
     malformed(head + "1 0 2 0\n1 2 3\n");
     malformed(head + "1 0 0 0\n1 2\n");

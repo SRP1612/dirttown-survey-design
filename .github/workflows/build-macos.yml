@@ -40,7 +40,7 @@ jobs:
             codesign --verify --strict mods/survey_mac/survey_mac.dylib
           )
           {
-            echo '### Experimental M001 through M007 · Apple Silicon only'
+            echo '### Experimental M001 through M012 · Apple Silicon only'
             echo 'Simulated host passed. In-game testing is still pending. Use a disposable solo site.'
             echo
             echo "Source commit: \`$GITHUB_SHA\`"

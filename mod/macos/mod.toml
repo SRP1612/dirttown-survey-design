@@ -1,7 +1,7 @@
 name = "S&D Survey for Mac"
-version = "0.7.0"
+version = "0.12.0"
 author = "Stickypow"
-description = "Field survey, map, local projects, stakeout and level earthwork estimates. Apple Silicon solo prototype."
+description = "Survey map, point editing, contours, pad grading, roads and Windows project exchange. Apple Silicon solo prototype."
 loader = "4.1"
 game = ["8bc760ee0dcf"]
 enabled = true

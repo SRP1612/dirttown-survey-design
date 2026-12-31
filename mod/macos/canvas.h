@@ -1,6 +1,8 @@
 #pragma once
 
 #include "project.h"
+#include "road.h"
+#include "contours.h"
 #include "../src/readout.h"
 #include "imgui.h"
 #include <algorithm>
@@ -90,7 +92,8 @@ inline void guide(ImDrawList* draw, ImVec2 a, ImVec2 b, ImVec2 lo, ImVec2 hi, fl
 } // namespace canvas_detail
 
 inline int drawCanvas(Canvas& view, const Project& project, Point player, int selected, ImVec2 size,
-                      const Point* stake = nullptr) {
+                      const Point* stake = nullptr, const Contours* contours = nullptr,
+                      double interval = .5, bool heat = true) {
     using namespace canvas_detail;
     if (size.x <= 0 || size.y <= 0) return -1;
     const bool pressed = ImGui::InvisibleButton("##survey-map", size);
@@ -136,6 +139,8 @@ inline int drawCanvas(Canvas& view, const Project& project, Point player, int se
     };
     grid(view.x, size.x / 2, size.x, true);
     grid(view.z, size.y / 2, size.y, false);
+    if (contours) contours->draw(draw,view,centre,interval,heat);
+    if (project.road) drawRoad(draw,view,centre,project);
 
     const ImVec2 here = view.screen(player, centre);
     ImVec2 pt[maxPoints];
@@ -163,7 +168,8 @@ inline int drawCanvas(Canvas& view, const Project& project, Point player, int se
     for (int i = 0; i < project.count; ++i) {
         const ImVec2 p = pt[i];
         if (p.x < lo.x - em || p.x > hi.x + em || p.y < lo.y - em || p.y > hi.y + em) continue;
-        const double delta = project.points[i].ground - project.design;
+        const Point& a = project.points[i];
+        const double delta = a.ground - designAt(project,a.x,a.z);
         const ImU32 color = !project.hasDesign ? aqua : delta > .03 ? cut : delta < -.03 ? fill : aqua;
         draw->AddCircleFilled(p, .37f * em, ink);
         draw->AddCircleFilled(p, .24f * em, color);
@@ -175,8 +181,9 @@ inline int drawCanvas(Canvas& view, const Project& project, Point player, int se
         if (p.x < lo.x || p.x > hi.x || p.y < lo.y || p.y > hi.y) return;
         const bool chosen = i == selected;
         if (chosen || i == hot) draw->AddCircle(p, .56f * em, chosen ? amber : white, 0, em * .12f);
-        char id[16];
-        std::snprintf(id, sizeof id, "P%d", i + 1);
+        char id[84];
+        const char* name = project.points[i].name;
+        std::snprintf(id, sizeof id, "P%d%s%s", i + 1,*name ? " " : "",name);
         const float w = ImGui::CalcTextSize(id).x + .46f * em, h = em * 1.16f;
         for (int k = 0; k < 4; ++k) {
             const float x = p.x + (k & 1 ? -w - .7f * em : .7f * em);

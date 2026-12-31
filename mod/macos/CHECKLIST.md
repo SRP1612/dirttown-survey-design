@@ -25,4 +25,12 @@ Use a disposable solo site. If time is short, try the [small pad walkthrough](RE
 - [ ] **M006.** Close the boundary, verify length and area, then walk towards a selected point and a line. Check signed offsets, nearest leg and diminishing distance. No stakes should appear in the game.
 - [ ] **M007.** Set a level below flat ground and estimate. Expect cut. Raise it above ground and expect fill. Compare to area times height difference. Capture the results. Check metres and feet.
 - [ ] **M005.** Choose an empty slot. Save, choose New, cancel once, then confirm. Load the same slot on the same site. Check the point order, closure and design. Repeat after restarting if convenient. The estimate must be recalculated.
+
+## M008 through M012 · Design and exchange
+
+- [ ] **M008.** Name a point Outlet, edit its elevation, apply, undo and try again. Verify the label and values after saving and reloading a fresh slot. Try a duplicate position. Expect no change.
+- [ ] **M009.** Select Outlet beyond P1. Set a 2% fall on Pad. Check the slope signs, cut and fill and the HUD inside the boundary with no temporary target. Capture the design and estimate.
+- [ ] **M010.** Scan terrain with varying heights. Change interval, toggle shading and pan. Capture the labelled contours and elevation range. Note any stalls.
+- [ ] **M011.** Save your pad first. Create a new open road or try the included example. Capture the edges and station readings. Verify the offset changes sign when crossing the centreline.
+- [ ] **M012.** Follow [the example import](README.md#exchange-one-feature-with-windows). Check 35 m length, 6 m width and 5% first leg. Export to a free slot and try the same export twice. The second should leave the original intact. If Windows is available, check the file in S&D points mode on the same map.
 - [ ] **Finish.** Quit normally and restore previous launch options, bindings and settings. Note any mouse, camera, pause or shortcut problems. If the card or map never appeared, share only relevant survey_mac entries from mods/modloader.log after removing personal paths.

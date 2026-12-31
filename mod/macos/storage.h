@@ -2,6 +2,7 @@
 #include "project.h"
 #include "geometry.h"
 #include <cmath>
+#include <cstring>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
@@ -16,7 +17,24 @@
 namespace macsurvey {
 namespace storage {
 namespace fs = std::filesystem;
-constexpr char header[] = "SurveyMac 1 8bc760ee0dcf";
+constexpr char legacy[] = "SurveyMac 1 8bc760ee0dcf";
+constexpr char header[] = "SurveyMac 2 8bc760ee0dcf";
+
+template<size_t N> bool nameOK(const char (&name)[N]) {
+    for (unsigned char c : name) {
+        if (!c) return true;
+        if (c < 32 || c == 127) return false;
+    }
+    return false;
+}
+
+template<size_t N> bool readName(std::istream& in, char (&out)[N]) {
+    std::string text;
+    if ((in >> std::ws).peek() != '"' || !(in >> std::quoted(text)) ||
+        text.size() >= N || text.find(char(0)) != std::string::npos) return false;
+    std::memcpy(out, text.c_str(), text.size()+1);
+    return nameOK(out);
+}
 
 inline bool fail(char* error, size_t capacity, const char* reason) {
     if (error && capacity) std::snprintf(error, capacity, "%s", reason);
@@ -29,10 +47,16 @@ inline fs::path path(const char* directory, int slot) {
 }
 
 inline bool valid(const Project& p) {
+    if (!nameOK(p.featureName) || !std::isfinite(p.eastGrade) || !std::isfinite(p.northGrade) ||
+        std::abs(p.eastGrade)>100 || std::abs(p.northGrade)>100 ||
+        ((!p.hasDesign || !p.count) && (p.eastGrade || p.northGrade))) return false;
+    if (p.road ? (p.closed || p.count<2 || p.hasDesign || !std::isfinite(p.roadWidth) ||
+                  p.roadWidth<.01 || p.roadWidth>25) : p.roadWidth!=0) return false;
     if (p.count < 0 || p.count > maxPoints || (!p.count && !p.hasDesign) ||
         !std::isfinite(p.design) || std::abs(p.design) > 1e7) return false;
     for (int i = 0; i < p.count; ++i) {
         const auto& v = p.points[i];
+        if (!nameOK(v.name)) return false;
         for (double value : {v.x, v.z, v.ground})
             if (!std::isfinite(value) || std::abs(value) > 1e6) return false;
         if (i && p.points[i - 1].x == v.x && p.points[i - 1].z == v.z) return false;
@@ -52,10 +76,12 @@ inline std::string encode(const Project& p) {
     out.exceptions(std::ios::badbit | std::ios::failbit);
     out.imbue(std::locale::classic());
     out << std::setprecision(std::numeric_limits<double>::max_digits10)
-        << header << '\n' << p.count << ' ' << p.closed << ' ' << p.hasDesign << ' ' << p.design << '\n';
+        << header << '\n' << p.count << ' ' << p.closed << ' ' << p.hasDesign << ' ' << p.design
+        << ' ' << p.eastGrade << ' ' << p.northGrade << ' ' << p.road << ' ' << p.roadWidth
+        << ' ' << std::quoted(p.featureName) << '\n';
     for (int i = 0; i < p.count; ++i) {
         const auto& v = p.points[i];
-        out << v.x << ' ' << v.z << ' ' << v.ground << '\n';
+        out << v.x << ' ' << v.z << ' ' << v.ground << ' ' << std::quoted(v.name) << '\n';
     }
     std::string data = out.str();
     return data + "END " + std::to_string(checksum(data)) + "\n";
@@ -64,7 +90,7 @@ inline std::string encode(const Project& p) {
 inline bool read(const fs::path& file, Project& result) {
     if (!fs::is_regular_file(fs::symlink_status(file))) return false;
     // Bound memory and work even if the file was replaced externally.
-    char bytes[16384];
+    char bytes[32768];
     std::ifstream input(file, std::ios::binary);
     input.read(bytes, sizeof bytes);
     if (!input.eof() || input.bad() || input.gcount() <= 0) return false;
@@ -77,12 +103,14 @@ inline bool read(const fs::path& file, Project& result) {
     in.imbue(std::locale::classic());
     Project p{};
     std::string line;
-    if (!std::getline(in, line) || line != header ||
+    if (!std::getline(in, line) || (line != header && line != legacy) ||
         !(in >> p.count >> p.closed >> p.hasDesign >> p.design) || p.count < 0 || p.count > maxPoints)
         return false;
+    if (line == header && (!(in >> p.eastGrade >> p.northGrade >> p.road >> p.roadWidth)
+                           || !readName(in,p.featureName))) return false;
     for (int i = 0; i < p.count; ++i) {
         auto& v = p.points[i];
-        if (!(in >> v.x >> v.z >> v.ground)) return false;
+        if (!(in >> v.x >> v.z >> v.ground) || (line == header && !readName(in,v.name))) return false;
     }
     if (!(in >> std::ws).eof() || !valid(p)) return false;
     result = p;

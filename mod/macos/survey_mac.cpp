@@ -95,17 +95,29 @@ void draw(const Point& p) {
             snprintf(hint, sizeof hint, "Run %.2f %s   Rise %+.3f %s   Grade %s",
                      Length(run), unit, Length(rise), unit, grade);
         }
-        if (survey.grading) {
-            const auto result = vol::Classify(p.ground, survey.target, tolerance);
+        double target = survey.target;
+        const char* label = survey.grading ? "Target" : nullptr;
+        const auto& project = field.project;
+        if (!label && !field.detached) {
+            if (project.closed && project.hasDesign && macsurvey::inside(project,p.x,p.z)) {
+                target = macsurvey::designAt(project,p.x,p.z);
+                label = "Pad";
+            } else if (project.road) {
+                const auto road = macsurvey::roadReading(project,p);
+                if (road.within) { target = road.elevation; label = "Road"; }
+            }
+        }
+        if (label) {
+            const auto result = vol::Classify(p.ground, target, tolerance);
             char change[36] = "ON GRADE";
             if (result != vol::Grade::OnGrade)
                 snprintf(change, sizeof change, "%s %.3f %s",
                          result == vol::Grade::Cut ? "CUT" : "FILL",
-                         Length(std::abs(p.ground - survey.target)), unit);
+                         Length(std::abs(p.ground - target)), unit);
             // Put the target beside the current reading, leaving the hint for the run.
             const size_t used = strlen(state);
-            snprintf(state + used, sizeof state - used, "\nTarget %.3f %s   %s",
-                     Length(survey.target), unit, change);
+            snprintf(state + used, sizeof state - used, "\n%s %.3f %s   %s",
+                     label,Length(target), unit, change);
         }
     }
     const auto g = field.guide(p);
@@ -179,10 +191,10 @@ void update(uintptr_t site, uint64_t now) {
         notify("Survey cleared");
     }
     // While hidden, still discard a live measurement if we lose the player.
-    const bool keepWatch = !field.detached && (field.project.count || field.project.hasDesign);
+    const bool keepWatch = !field.detached && (field.project.count || field.project.hasDesign || field.scanning || field.contours.done);
     if (!site || (!visible && !survey.measuring && !survey.grading && !keepWatch)) return;
     const bool action = toggle || clear || reference || target || units || map || record;
-    if (!action && now - lastDraw < 100 && quality != Quality::None && !field.running) return;
+    if (!action && now - lastDraw < 100 && quality != Quality::None && !field.running && !field.scanning) return;
     lastDraw = now;
 
     Point point{};
@@ -192,7 +204,7 @@ void update(uintptr_t site, uint64_t now) {
         survey = {};
         if (quality != Quality::None || keepWatch) field.leave();
     }
-    if (field.running)
+    if (field.running || field.scanning)
         field.sample([site](double x, double z, double& h) { return height(site,x,z,h); });
     if (!visible) {
         quality = next;
@@ -278,7 +290,7 @@ bool start(const MLApi* host, const DTMFleetV1* extension) {
     if (!api->Subscribe(id, ML_TICK, (void*)tick)) return false;
     panel.init();
     frameReady = api->ImGui && api->FreeMouse && api->Subscribe(id, ML_FRAME, (void*)frame);
-    api->Log(id, "M007 on %s, Fleet Surface %s, map %s", build,
+    api->Log(id, "M012 on %s, Fleet Surface %s, map %s", build,
              fleet && fleet->Surface ? "available" : "missing", frameReady ? "available" : "missing");
     return true;
 }
