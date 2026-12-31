@@ -56,6 +56,9 @@ class ReviewTests(unittest.TestCase):
         for prefix in review.PRIVATE_PREFIXES:
             self.assertTrue(any(key.startswith(prefix) for key in english), prefix)
         page = review.render("fr")
+        for key in ("CrewAllowEdits", "CrewPrivate", "UiCrewAccepted"):
+            self.assertIn(key, english)
+            self.assertNotIn(f'id="{key}"', page)
         for wording in ("Ctrl+Shift+F9", "beta player", "shares S&amp;D points", "driver labels"):
             self.assertNotIn(wording, page)
 

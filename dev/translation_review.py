@@ -14,7 +14,7 @@ PRIVATE = {
     "SourceProjectTip", "FileSoloNote", "UiMapCopyingSDElementsToGame", "UiNoticeBakeSoloOnly",
     "UiMapGuestBakeNote", "UiDriverOnFoot", "UiDriverUnknown",
 }
-PRIVATE_PREFIXES = ("UiNoticeCrew", "UiShareDriver", "UiShareMyProject")
+PRIVATE_PREFIXES = ("Crew", "UiCrew", "UiNoticeCrew", "UiShareDriver", "UiShareMyProject")
 GROUPS = {
     "Slip": "测量读数 · Survey slip",
     "Layer": "图层与可见性 · Layers and visibility",
