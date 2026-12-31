@@ -43,11 +43,12 @@
 
 ### Install Standalone or Complete
 
-1. Close Dirt Town. In Downloads, right-click the ZIP and choose **Extract All**.
+1. Close Dirt Town and extract the ZIP in Downloads (**Extract All** on Windows).
 2. In Steam, right-click **Dirt Town > Manage > Browse local files**.
 3. **Updating or already see `version.dll`?** Stop. Follow the update steps in `README.txt`. Never overwrite it.
 4. Copy **only `version.dll`** from the extracted folder next to `dirttown.exe`. Leave the ZIP and folder in Downloads.
-5. Load a site and press **Ctrl+M** to open the map.
+5. **Linux (Proton) only.** In Steam, right-click **Dirt Town > Properties > General** and set **Launch Options** to `WINEDLLOVERRIDES="version=n,b" %command%`. [Keep existing options](docs/GUIDE.md#install-steps) with variables before one `%command%` and game arguments after it.
+6. Load a site and press **Ctrl+M** to open the map.
 
 **Downloaded the [plugin only](docs/GUIDE.md#regular-plugin)?** With Dirt Town Mod Loader 4.1.7, put the **unopened plugin ZIP** in the game's `mods` folder. Skip this if you chose Standalone or Complete.
 
@@ -110,7 +111,7 @@ Open **Map > Keys F1 > Controls & bindings**. [First-run migration](docs/GUIDE.m
 
 ## Report a bug
 
-[Open an issue](https://github.com/SRP1612/dirttown-survey-design/issues) with your game build, S&D version, edition and steps to reproduce the problem. If it happens in game, press **F8**, then **Esc > OPEN DUMPS FOLDER**.
+[Open an issue](https://github.com/SRP1612/dirttown-survey-design/issues) with your game build, S&D version, edition and steps to reproduce the problem. If it happens in game, press **F8**, then try **Esc > OPEN DUMPS FOLDER**. On Linux, [find and bookmark the Proton dumps folder](docs/GUIDE.md#f8-debug-dumps-and-bug-reporting).
 
 The ZIP can contain your account ID, screenshots and logs. [Review it for private details](docs/GUIDE.md#f8-debug-dumps-and-bug-reporting) before you send it in a private Discord DM to Stickypow2821 (username `stickypow_2821`). Sending it is optional. Include the dump date and time in your report and keep the ZIP and full filename out of public posts.
 

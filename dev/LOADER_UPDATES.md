@@ -15,7 +15,7 @@ F10 defaults to on and an existing opt-out still applies. The on-foot yaw
 fallback remains at +0x1190. The render camera still takes priority.
 
 Loader 4.1.7 supports the public build, staging4 27634278 and staging5 27700264
-in one source, so `main`, `staging` and `staging5` share this pin. On an
+in one source. Both `main` and `beta` use this pin. On an
 `mod_loader.ini` that still has the old default comment with `spawner = false`,
 it turns F10 on once. A later opt-out stays.
 

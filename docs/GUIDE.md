@@ -64,9 +64,12 @@ Staging versions are separate downloads. On staging5, stay on 1.4.0.1 because 1.
 
 **Standalone or Complete** · Download your own copy. Never share or overwrite `version.dll`.
 
-1. Close Dirt Town. Right-click the ZIP and choose **Extract All**.
+1. Close Dirt Town and extract the ZIP (**Extract All** on Windows).
 2. In Steam, right-click **Dirt Town > Manage > Browse local files**.
 3. Already have S&D or see `version.dll`? [Stop and back up first](#updating-or-switching-editions). Otherwise copy **only `version.dll`** next to `dirttown.exe`. Nothing goes in `mods`.
+4. **Linux (Proton) only.** In Steam, right-click **Dirt Town > Properties > General**. Under **Launch Options**, enter `WINEDLLOVERRIDES="version=n,b" %command%`. Proton tries the local `version.dll` first, then its built-in copy.
+
+**Already have launch options?** Keep your variables before a single `%command%` and game arguments after it. If you already set `WINEDLLOVERRIDES`, add `version=n,b` inside the same quotes, separated from other entries by a semicolon.
 
 Load a site and press **Ctrl+M** to [draw your first road](#your-first-road-on-the-map). No map? [Check your installation](#check-your-installation).
 
@@ -78,7 +81,7 @@ Load a site and press **Ctrl+M** to [draw your first road](#your-first-road-on-t
 
 ### Regular plugin
 
-Already have a compatible loader? Close Dirt Town and put the **unopened** plugin ZIP (`survey_design-<version>.zip`) in the game’s `mods` folder. Load a site and look for **SURVEY** at the top left. Check the game ID and Steam build in `mods\modloader.log`.
+Already have a compatible loader? Close Dirt Town and put the **unopened** plugin ZIP (`survey_design-<version>.zip`) in the game’s `mods` folder. On Proton, if your loader uses `version.dll`, check the [launch option](#install-steps) once for that loader. Load a site and look for **SURVEY** at the top left. Check the game ID and Steam build in `mods\modloader.log`.
 
 **Updating from 0.8.0 or earlier?** Extract over the existing folder so first launch can move your files. For later versions, replace the old ZIP. If you previously extracted the plugin, extract the update into the game folder.
 
@@ -2637,8 +2640,8 @@ This feature uses local files only. The helper handles chat and keeps the tester
 
 **F8 is the game's own debug-dump key** (not a mod setting). Press it the moment something goes wrong.
 
-- **Where:** `%APPDATA%\Dirt Town\<account>\dumps\`, as a zip named with your account and the date and time. In game:
-  **Esc** menu > **OPEN DUMPS FOLDER**.
+- **Find the ZIP** by account, date and time. Try **Esc > OPEN DUMPS FOLDER**. On Windows, look in `%APPDATA%\Dirt Town\<account>\dumps\`.
+- **Linux (Proton).** In Steam, right-click **Dirt Town > Manage > Browse local files**. Go up two levels to `steamapps`. The usual path from there is `compatdata/5275590/pfx/drive_c/users/steamuser/AppData/Roaming/Dirt Town/`. Open your account folder and bookmark `dumps` in your file manager.
 - **Inside:** `shot.jpg` (the 3D view, no UI), `shot_ui.jpg` (with the UI: slip, overlay, map), `state.txt` (game
   state, including the camera), `sticks.toml` (your grade sticks), the game's logs, and more.
 - **S&D log in the ZIP.** On a loaded site, give S&D a few seconds after the game finishes the dump. It adds a short `survey_design.log` in the background, even with playtest mode off. It includes the edition, build, startup checks and shortcuts. When S&D sees the keypress it also records map, machine and camera details where available. The full loader log and debug journal stay separate.
