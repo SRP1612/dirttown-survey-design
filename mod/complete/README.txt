@@ -21,10 +21,15 @@ Install on your own PC
 6. Load a site and press Ctrl+M to open the map.
 
 Finding F8 debug dumps on Linux (Proton)
-Use Browse local files as in step 2. Go up two levels to steamapps.
-From there, the usual location is
-compatdata/5275590/pfx/drive_c/users/steamuser/AppData/Roaming/Dirt Town/
-Open your account folder and bookmark dumps in your file manager.
+Esc > Open Dumps Folder may show a tiny Windows file browser. Note the
+ZIP name. In Linux, the C: drive for that copy is under pfx/drive_c.
+For the Steam install, use Browse local files as in step 2. Go up two
+levels to steamapps and look in compatdata/5275590. A non-Steam shortcut
+can use another number. If needed, search your Steam libraries under
+steamapps/compatdata for the ZIP name in your Linux file manager.
+Inside the numbered folder, open
+pfx/drive_c/users/steamuser/AppData/Roaming/Dirt Town/
+Choose the account you played on and bookmark its dumps folder.
 Keep the ZIP and its filename private. They can include your account ID.
 
 Multiplayer
