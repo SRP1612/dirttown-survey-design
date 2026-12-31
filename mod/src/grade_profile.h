@@ -34,7 +34,7 @@ struct Profile {
     std::string release{};
     // The machine moves this tool with its own Hold Grade, through an engine servo or grade:error().
     bool nativeHold=false;
-    bool slews=true; // false only for a loader, which steers like a blade
+    bool slews=true; // false for blades, bowls and loaders, which steer over the surface
 };
 inline const char* Label(Mode mode) {
     if (mode == Mode::Limit) return "bucket limiter";
@@ -83,9 +83,9 @@ inline bool Is(std::string_view machine, std::string_view id) {
 // threads can log in between. So only a line that says the mods or the site changed, a repeated folder or the first of a
 // host's files starts a new read. Losing a mod here silently drops its machines to guidance.
 // As a guest the game reads the host's mods instead: from remote-mods, or from the player's own copy. That set lasts for
-// the session only, so the player's own stays.
-inline std::vector<std::string> Loaded(std::string_view log, std::string account) {
-    std::vector<std::string> dirs, before, seen;
+// the session only, so the player's own stays. session asks for that set instead: it is what a guest's seat runs on.
+inline std::vector<std::string> Loaded(std::string_view log, std::string account, bool session=false) {
+    std::vector<std::string> dirs, before, seen, joined;
     bool ended = true, host = false;
     for (char& c : account) if (c == '\\') c = '/';
     while (!log.empty()) {
@@ -94,6 +94,7 @@ inline std::vector<std::string> Loaded(std::string_view log, std::string account
         if (!line.starts_with(loaded)) {
             if (!ended && (host || line.starts_with("net: playing with the host's")) &&
                 (line.starts_with("net: ") || line.starts_with("main menu") || line.starts_with("site '"))) {
+                joined = std::move(dirs);
                 dirs = before;
                 host = false;
                 ended = true;
@@ -111,17 +112,18 @@ inline std::vector<std::string> Loaded(std::string_view log, std::string account
         const bool remote = suffix.starts_with("/remote-mods/");
         if (ended || (remote && !host) || std::find(seen.begin(),seen.end(),dir) != seen.end()) {
             if (!host) before = std::move(dirs);
-            dirs.clear(); seen.clear();
+            dirs.clear(); seen.clear(); joined.clear();
             ended = host = false;
         }
         seen.push_back(dir);
         if (remote) host = true;
-        if (!suffix.starts_with("/mods/") && !suffix.starts_with("/workshop-mods/")) continue;
+        if (!suffix.starts_with("/mods/") && !suffix.starts_with("/workshop-mods/") && !(session && remote)) continue;
         auto folder=std::string(suffix.substr(suffix.find('/',1)+1));
         for (char& c:folder) if (c==' ') c='_';
         if (SimpleName(folder)) dirs.push_back(dir);
     }
-    return host ? before : dirs;
+    if (session && !host && !joined.empty()) return joined;
+    return host && !session ? before : dirs;
 }
 inline std::string_view Field(std::string_view line, std::string_view key) {
     const auto eq = line.find('=');
@@ -246,17 +248,17 @@ inline bool HelperReads(std::string_view code, const std::string& handle) {
     }
     return false;
 }
-// Loaders and excavators that follow the game's own Hold Grade, whatever moves their arm. The game holds the edge
-// itself, so S&D needs neither a fixed edge nor a known script layout. Blades and scrapers keep their own rules.
-inline bool UsesHold(const Spec& spec, std::string_view script) {
+// The body that carries a fixed grade edge, or nothing for a pinned tool.
+inline std::string EdgeBody(const Spec& spec) {
     std::string edge;
     for (char c : spec.edge) if (c != ' ' && c != '\t') edge += c;
     constexpr std::string_view open = "{body=\"";
-    if (edge.starts_with(open)) {
-        const auto body = std::string_view(edge).substr(open.size(),edge.find('"',open.size())-open.size());
-        if (body.empty() || BladeBody(body) || body == "bowl") return false;
-    } else if (edge != "\"pinned\"") return false;
-    if (!SimpleName(spec.hold)) return false;
+    return edge.starts_with(open) ? edge.substr(open.size(),edge.find('"',open.size())-open.size()) : std::string{};
+}
+// Machines that follow the game's own Hold Grade, whatever moves their edge. The game measures and holds the edge
+// itself, so S&D needs neither a fixed edge nor a known script layout. Only used where S&D has no driver of its own.
+inline bool UsesHold(const Spec& spec, std::string_view script) {
+    if ((EdgeBody(spec).empty() && spec.edge != "\"pinned\"") || !SimpleName(spec.hold)) return false;
     if (spec.servo) return true;
     bool bound = false, reads = false;
     while (!script.empty()) {
@@ -386,10 +388,10 @@ Profile Resolve(std::string_view machine, const std::vector<std::string>& dirs, 
     const bool step = SimpleName(spec.step) && spec.step.ends_with(".luau");
     const std::string script = step ? read(directory + "/" + std::string(spec.step)) : std::string{};
     auto profile = step ? Classify(spec,script) : Profile{Mode::Guidance,"no unique step script"};
-    if (profile.mode == Mode::Guidance) {
-        profile.nativeHold = UsesHold(spec,script);
-        profile.slews = spec.slews;
-    }
+    profile.nativeHold = UsesHold(spec,script);
+    // A blade steers over the surface, whatever its levers are called. So does a loader.
+    const auto body = EdgeBody(spec);
+    profile.slews = spec.slews && !BladeBody(body) && body != "bowl";
     return profile;
 }
 } // namespace grade_profile

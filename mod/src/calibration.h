@@ -69,6 +69,7 @@ struct Control {
 };
 struct Model {
     string id, build, revision, attachment;
+    string core; // what moves a reviewed vehicle's edge, whatever else an update changed (vehicle_core.h)
     bool pinned=false, fixedBucket=false;
     bool scoop=false; // the edge rides a body hinged inside the bucket, so S&D may brake but never drive it
     float fixedWidth=0;

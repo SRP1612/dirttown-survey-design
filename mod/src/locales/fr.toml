@@ -1308,6 +1308,7 @@ UiTrackBelowRangeRaiseBoom = { source = "Below range. Raise boom.", text = "Trop
 UiTrackLowerSlowlyTowardGrade = { source = "Lower slowly toward grade.", text = "Baissez lentement vers le niveau." }
 UiTrackReleaseBoomToTrack = { source = "Release boom to track.", text = "Relâchez la flèche pour suivre." }
 UiTrackHoldStillToTrack = { source = "Hold still to track.", text = "Restez immobile pour suivre." }
+UiTrackRaiseClear = { source = "Raise clear of grade, then lower to track.", text = "Relevez au-dessus du niveau, puis abaissez pour suivre." }
 UiTrackRaise = { source = "Raise", text = "Monter" }
 UiTrackLower = { source = "Lower", text = "Baisser" }
 UiTrackManual = { source = "MANUAL", text = "MANUEL" }

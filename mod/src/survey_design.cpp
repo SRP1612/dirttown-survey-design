@@ -1613,14 +1613,20 @@ static std::string TrackingMachine() {
     if (g_machine && ml->MachineName) ml->MachineName(g_machine,name,sizeof name);
     return name;
 }
+// A guest's game runs the machines on the host's mods, downloaded or its own copies of them.
+static bool HostMods() {
+    int player = -1;
+    return ml->version >= 5 && ml->Session && ml->Session(&player) && player > 0;
+}
 // The folders of the mods this game process loaded, from its own log. Empty when that log is unavailable.
-static std::vector<std::string> LoadedModDirs() {
+// seat: the set the player's machine runs on. Otherwise the player's own mods, also as a guest.
+static std::vector<std::string> LoadedModDirs(bool seat=false) {
     std::vector<std::string> dirs;
     WithLogText([&](const std::string& text, unsigned) {
         const auto pos = g_logTextFile.rfind("\\log\\");
         const auto suffix = "." + std::to_string(GetCurrentProcessId()) + ".log";
         if (pos != std::string::npos && g_logTextFile.ends_with(suffix))
-            dirs = grade_profile::Loaded(text,g_logTextFile.substr(0,pos));
+            dirs = grade_profile::Loaded(text,g_logTextFile.substr(0,pos),seat && HostMods());
     });
     return dirs;
 }
@@ -1642,8 +1648,14 @@ static grade_profile::Profile TrackingProfile(contour::Driver family, const std:
     }
     if (family == contour::Driver::Dozer) return {Mode::Full,"stock hydraulics"};
     if (family != contour::Driver::Script) return {Mode::Guidance,"no automatic driver"};
-    if (const auto held = vehicle_presets::Withhold(name,width)) return *held;
-    const auto dirs = LoadedModDirs();
+    const auto dirs = LoadedModDirs(true);
+    if (auto held = vehicle_presets::Withhold(name,width)) {
+        // S&D may not answer this script itself. The vehicle's own Hold Grade still works as its author made it.
+        const auto found = grade_profile::Resolve(name,dirs,ReadDefinition);
+        held->nativeHold = found.nativeHold;
+        held->slews = found.slews;
+        return *held;
+    }
     // Keep the original D11 path usable when the game log is unavailable.
     if (dirs.empty() && (!_stricmp(name.c_str(),"bulldozer_d11") || !_stricmp(name.c_str(),"Bulldozer D11")))
         return {Mode::Full,"legacy D11"};
@@ -1654,7 +1666,8 @@ static grade_profile::Profile TrackingProfile(contour::Driver family, const std:
         return {Mode::Guidance,"the float control cannot be read on this game build",width};
     return profile;
 }
-// Loaders and excavators that S&D moves through the game's own Hold Grade (hold_bridge.h).
+// Machines that S&D moves through the game's own Hold Grade, because it has no driver of its own for them (hold_bridge.h).
+// The driver's game steps the machine and its hold in multiplayer too, so this needs no host.
 static bool BridgeTool(contour::Driver family, const std::string& name, const grade_profile::Profile& profile) {
     if (profile.mode != grade_profile::Mode::Guidance) return false;
     if (family == contour::Driver::Script) return profile.nativeHold;
@@ -1891,7 +1904,7 @@ static void ToggleFollow(bool pick=true) {
                          : TrackingProfile(family,name,edge.width,&mounted);
     const calibration::Axis* direct=nullptr;
     // The game's own hold needs no calibration, so it does not depend on naming the tool.
-    const bool bridgeable=project && !online && !teeth && !(wizard.machine==g_machine && wizard.guidance) &&
+    const bool bridgeable=project && !teeth && !(wizard.machine==g_machine && wizard.guidance) &&
         BridgeTool(family,name,profile);
     // Neither do plain guidance readings, once exactly one tool is known to hang there.
     const bool unnamed=!sameMount && wizard.model.attachment.empty() && profile.mode==contour::Mode::Guidance &&
@@ -2048,7 +2061,7 @@ static void ToggleFollow(bool pick=true) {
         direct ? "Tested boom control armed. Hold still near grade. Manual input releases control." :
         profile.mode==contour::Mode::Limit && contour::limiter==contour::Limiter::Off ?
             "Bucket guidance on. The limiter is Off, so nothing brakes near grade." :
-        bridge ? "Bucket tracking armed. Hold the edge still near grade. Hold Grade then follows the S&D surface." :
+        bridge ? "Tracking armed. Hold the edge still near grade. Hold Grade then follows the S&D surface." :
         profile.mode==contour::Mode::Limit ? "Bucket limiter armed. Dig manually. Lift and swing remain free." :
         swing ? "Excavator armed. Lower over the design and release the boom near grade." :
         profile.mode == contour::Mode::Guidance && (bucketGuide || calibration::ClassId(name)=="excavator") ?

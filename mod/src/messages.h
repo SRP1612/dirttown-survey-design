@@ -1293,6 +1293,7 @@ inline constexpr Message UiTrackBelowRangeRaiseBoom{{"Below range. Raise boom.",
 inline constexpr Message UiTrackLowerSlowlyTowardGrade{{"Lower slowly toward grade.", "\347\274\223\346\205\242\351\231\215\344\275\216\350\207\263\350\256\276\350\256\241\346\240\207\351\253\230\343\200\202", "Baissez lentement vers le niveau."}};
 inline constexpr Message UiTrackReleaseBoomToTrack{{"Release boom to track.", "\346\235\276\345\274\200\345\212\250\350\207\202\346\216\247\345\210\266\344\273\245\350\267\237\350\270\252\343\200\202", "Rel\303\242chez la fl\303\250che pour suivre."}};
 inline constexpr Message UiTrackHoldStillToTrack{{"Hold still to track.", "\344\277\235\346\214\201\351\235\231\346\255\242\344\273\245\350\267\237\350\270\252\343\200\202", "Restez immobile pour suivre."}};
+inline constexpr Message UiTrackRaiseClear{{"Raise clear of grade, then lower to track.", "\345\205\210\346\212\254\347\246\273\350\256\276\350\256\241\346\240\207\351\253\230\357\274\214\345\206\215\351\231\215\344\275\216\344\273\245\350\267\237\350\270\252\343\200\202", "Relevez au-dessus du niveau, puis abaissez pour suivre."}};
 inline constexpr Message UiTrackRaise{{"Raise", "\345\215\207\351\253\230", "Monter"}};
 inline constexpr Message UiTrackLower{{"Lower", "\351\231\215\344\275\216", "Baisser"}};
 inline constexpr Message UiTrackManual{{"MANUAL", "\346\211\213\345\212\250", "MANUEL"}};

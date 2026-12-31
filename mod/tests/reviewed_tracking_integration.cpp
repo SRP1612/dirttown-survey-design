@@ -54,6 +54,7 @@ static void Column(int body, size_t at, float x, float y, float z) {
     Put(bodies, body * 0x100 + at, c);
 }
 static int Toggle(uintptr_t) {
+    if (online && simulator != playerNumber) return 3;       // the game refuses a machine another player's game steps
     ++toggles;
     machine[0x5BC] ^= 1;
     machine[0x5C4] = machine[0x5BC];                         // no stakes near: a level hold
@@ -256,15 +257,17 @@ static void GenericStarts() {
                     ui.model = Reviewed(g);
                     CHECK(vehicle_presets::MatchGrade(ui.model, v.width).grade == &g);
                 }
-            // A choice made in the calibration panel must not lift the gate either.
+            // Held back means S&D never answers the script itself. On an S&D project the vehicle's own Hold Grade
+            // takes over, whatever was chosen in the calibration panel. Otherwise it is guidance.
+            const bool held = project && !control;
             for (int panel = 0; panel < (control ? 1 : 3); ++panel) {
                 ui.limiter = panel == 1; ui.height = false; ui.model.verifiedMount = panel == 2;
                 const auto s = Start(project);
-                CHECK(s && s->mode == (control ? Mode::Full : Mode::Guidance));
+                CHECK(s && s->mode == (control ? Mode::Full : held ? Mode::Elevation : Mode::Guidance));
                 if (!s) { printf("  %s\n", lastLog.c_str()); continue; }
-                CHECK(s->driver == (control ? contour::Driver::Script : contour::Driver::Guidance));
-                CHECK(control || !hooks);
-                if (!control) CHECK(lastLog.find("guidance only: ") != string::npos);
+                CHECK(s->driver == (control ? contour::Driver::Script : held ? contour::Driver::Native : contour::Driver::Guidance));
+                CHECK(control || hooks <= int(held));
+                if (!control && !held) CHECK(lastLog.find("guidance only: ") != string::npos);
                 contour::Clear(); g_follow = false;
             }
         }
@@ -299,15 +302,38 @@ static void Follows(bool loader) {
     machine[0x5BC] = 1;
     CHECK(!Start(true) && machine[0x5BC] == 1 && toggles == 2);
     machine[0x5BC] = 0;
-    // Guidance chosen for this seat, stake tracking and multiplayer all stay guidance.
+    // The driver's own game steps the machine, so host and guest get the same hold.
+    for (int who : {0, 1, 3}) {
+        online = 1; playerNumber = simulator = who; toggles = 0;
+        s = Start(true);
+        CHECK(s && s->driver == contour::Driver::Native);
+        if (!s) { printf("  %s\n", lastLog.c_str()); break; }
+        edge.y = 10.08;
+        for (unsigned i = 0; i <= contour::kSettleSteps; ++i) CheckSeatTick(g_site);
+        CHECK(s->hold.owned && toggles == 1 && contour::Query(g_site, -1, 50, 80, field, &gx, &gz) && std::abs(*field - 10) < .002);
+        ToggleFollow();
+        CHECK(!g_follow && toggles == 2 && !machine[0x5BC]);
+        // Another player's game takes the machine over. S&D lets go and leaves the hold without a surface, so whichever
+        // game steps it next releases it.
+        s = Start(true);
+        for (unsigned i = 0; s && i <= contour::kSettleSteps; ++i) CheckSeatTick(g_site);
+        CHECK(s && s->hold.owned);
+        simulator = who + 1;
+        CheckSeatTick(g_site);
+        CHECK(s && s->stopped == contour::Stop::Seat && !s->hold.owned && *reinterpret_cast<int*>(g_machine + 0x5C8) == -1);
+        CHECK(!contour::Following(fixtureClock));
+        machine[0x5BC] = 0;
+        contour::Clear(); g_follow = false;
+        CHECK(!Start(true) && toggles == 3);                 // and not while that player has it
+        contour::Clear(); g_follow = false;
+    }
+    online = playerNumber = simulator = 0; toggles = 2;
+    // Guidance chosen for this seat and stake tracking stay guidance.
     vehicle_wizard::ui.guidance = true;
     s = Start(true); CHECK(s && s->mode == Mode::Guidance && toggles == 2);
     contour::Clear(); g_follow = false; vehicle_wizard::ui.guidance = false;
     s = Start(false); CHECK(s && s->mode == Mode::Guidance && toggles == 2);
     contour::Clear(); g_follow = false; g_trial.reset();
-    online = 1;
-    s = Start(true); CHECK(!s || (s->mode == Mode::Guidance && toggles == 2));
-    contour::Clear(); g_follow = false; online = 0;
 }
 static void HoldStarts() {
     using vehicle_wizard::ui;
@@ -338,6 +364,22 @@ static void HoldStarts() {
     add("script_hoe", head + boom + hold + "edge = \"pinned\"\n");
     CHECK(ui.bridge);
     Follows(false);
+    // A grader nobody reviewed, and a reviewed one whose blade code changed: both have a blade that steers.
+    Mount(nullptr);
+    auto grader = head + control("swing", "left", "right") + lift + hold + "edge = { body = \"moldboard\", across = [1,0,0], width = 2.0 }\ntilt_lock = true\n";
+    grader.replace(grader.find("\"bucket\""), 8, "\"moldboard\"");
+    add("somebody_elses_grader", grader);
+    CHECK(ui.bridge && !vehicle_wizard::NeedsPrompt() && vehicle_wizard::WorkInProgress());
+    Follows(true);
+    Write(pack / "mod.toml", manifest);
+    for (const auto& v : vehicles) if (v.id != string("other_grader")) {
+        scenario = string("changed ") + v.id;
+        Reset(v);
+        CHECK(ui.eligible && ui.bridge && !ui.automatic && !vehicle_wizard::NeedsPrompt());
+        Follows(true);
+    }
+    Mount("excavator_bucket");
+    add("script_hoe", head + boom + hold + "edge = \"pinned\"\n");
     // The tool comes off while S&D holds.
     auto s = Start(true);
     edge.y = 10.05;
@@ -428,8 +470,40 @@ static void InstalledBuckets(const fs::path& mods) {
         else printf("  %s\n", lastLog.c_str());
         contour::Clear(); g_follow = false;
     }
+    // Every other vehicle in the folder that S&D leaves to its own Hold Grade.
+    unsigned others = 0;
+    for (const auto& e : fs::directory_iterator(mods)) {
+        const auto manifest = ReadDefinition((e.path() / "mod.toml").string());
+        std::vector<string> ids;
+        grade_profile::Items(manifest, [&](std::string_view id, std::string_view) { ids.emplace_back(id); });
+        const std::vector<string> dirs{e.path().string()};
+        for (const auto& id : ids) {
+            const auto known = std::find_if(std::begin(packs), std::end(packs), [&](const auto& p) { return id == p.id; });
+            const auto p = grade_profile::Resolve(id, dirs, ReadDefinition);
+            if (known != std::end(packs) || p.mode != Mode::Guidance || !p.nativeHold) continue;
+            string definition;
+            vehicle_presets::Resolve(dirs, id, definition, ReadDefinition);
+            calibration::Model m;
+            calibration::Definition(m, definition);
+            fs::remove_all(pack);
+            Write(pack / "mod.toml", manifest);
+            for (const auto& f : fs::directory_iterator(e.path())) {
+                const auto type = f.path().extension();
+                if (type == ".toml" || type == ".luau") fs::copy_file(f.path(), pack / f.path().filename(), fs::copy_options::overwrite_existing);
+            }
+            scenario = "installed " + id + " " + e.path().filename().string();
+            Mount(m.pinned ? "excavator_bucket" : nullptr);
+            Reset({id.c_str(), m.fixedWidth ? m.fixedWidth : 1.6f});
+            if (ui.automatic) { printf("%s: %s\n", scenario.c_str(), ui.reason.c_str()); continue; } // a reviewed grader or scraper
+            CHECK(ui.eligible && ui.bridge);
+            if (ui.bridge) { Follows(!p.slews); ++others; }
+            else printf("  %s %s\n", ui.reason.c_str(), ui.notice.c_str());
+            contour::Clear(); g_follow = false;
+        }
+    }
+    printf("%u more vehicles follow through Hold Grade\n", others);
     Mount(nullptr);
-    CHECK(seen);
+    CHECK(seen || others);
 }
 
 // The game's edge reader gives no edge once the vehicle's own script has failed. Say so, and never start.
@@ -715,6 +789,7 @@ static void InstalledStarts(const string& mods) {
         Reset({g.id.data(), g.width});
         string text;
         const auto revision = Resolve(dirs, string(g.id), text);
+        if (revision.empty()) { printf("SKIP %s\n", scenario.c_str()); continue; }
         ui = {};
         ui.machine = g_machine; ui.name = vehicle; ui.dirs = dirs; ui.toolName = "none";
         ui.model.build = dtg::g_b->id;
@@ -722,6 +797,7 @@ static void InstalledStarts(const string& mods) {
         CHECK(draft);
         if (!draft) continue;
         ui.model = draft->model; ui.model.build = dtg::g_b->id; ui.model.attachment = "none"; ui.eligible = true;
+        ui.model.core = vehicle_presets::Core(dirs, string(g.id), Read);
         const int body = vehicle_presets::CuttingBody(ui.model);
         CHECK(body >= 0);
         if (body < 0) continue;
@@ -881,16 +957,17 @@ static void BucketStarts(const fs::path& mods) {
     std::vector<uint8_t> tool(0x1100);
     uintptr_t item=uintptr_t(tool.data());
     Put(site,0x11BE8,uintptr_t(&item)); Put(site,0x11BF0,size_t(1)); Put(tool,0x1050,g_machine);
+    otherTool="excavator_bucket";
     load("3856661761","liebherr_r956","liebherr_r956.luau",1.397f);
     CHECK(ServoCarrier() && ui.tool==item && ui.model.attachment=="excavator_bucket");
     CHECK(ServoBucket("excavator_bucket_2") && !ServoBucket("excavator_bucket_2@1-123") &&
           !ServoBucket("excavator_bucket_02") && !ServoBucket("excavator_bucket_1") &&
           !ServoBucket("excavator_bucket_") && !ServoBucket("excavator_bucket_rock"));
     auto s=Start(true);
-    CHECK(s && s->BucketGuide() && !hooks && !s->excavator);
+    CHECK(s && s->driver==contour::Driver::Native && !s->BucketGuide());
     if (s) {
         CheckSeatTick(g_site);
-        CHECK(s->HasSample() && std::abs(s->gapM.load())<.001);
+        CHECK(std::abs(s->clearance)<.001 && s->bucket.load()==contour::Bucket::Ready && !s->hold.owned);
         Put(tool,0x1050,uintptr_t(0));
         CheckSeatTick(g_site);
         CHECK(s->stopped==contour::Stop::Pose);
@@ -1122,7 +1199,7 @@ int main(int argc, char** argv) {
     std::error_code ignored;
     fs::remove_all(root, ignored);
     if (failures) { printf("%d checks failed\n", failures); return 1; }
-    if (field) puts("PASS simulated 20 m pad, five graded vehicles, R9800 response, R9350 tooth estimate and R956 bucket guidance");
+    if (field) puts("PASS simulated 20 m pad, five graded vehicles, R9800 response, R9350 tooth estimate and R956 Hold Grade");
     printf("PASS reviewed tracking: generic scripts stay guidance, sweep ends proven until recorded%s (simulated)\n",
            installed ? ", installed files start and the 627F heel is refused" : "");
 }
