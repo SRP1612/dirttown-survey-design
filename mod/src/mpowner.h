@@ -166,11 +166,11 @@ inline std::wstring Wide(const std::string& s) {
     if (n > 1) { w.resize(size_t(n)); MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, w.data(), n); w.resize(size_t(n - 1)); }
     return w;
 }
-inline bool ReadText(const std::string& path, std::string* out) {
+inline bool ReadText(const std::string& path, std::string* out, size_t most = 65536) {
     FILE* f = _wfopen(Wide(path).c_str(), L"rb");
     if (!f) return false;
     char buf[4096]; size_t n; out->clear();
-    while ((n = fread(buf, 1, sizeof buf, f)) > 0 && out->size() < 65536) out->append(buf, n);
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0 && out->size() < most) out->append(buf, n);
     const bool ok = !ferror(f);
     fclose(f);
     return ok;

@@ -95,7 +95,7 @@ Filter the recorder timeline for `debug_loader`. Compare the game input readings
 
 ## Parked loader height prototype
 
-Use `machine.loader_height` only for an approved powered test in an isolated solo game. Confirm the ordinary tracking action gives guidance on the stock large loader. For a separate prototype launch, set `SD_LOADER_HEIGHT_TEST=arm-only-v1` in that game process's environment only and enable debug recording. A normal launch leaves the test off.
+Use `machine.loader_height` only for an approved powered test in an isolated solo game. Confirm the ordinary tracking action uses the game's Hold Grade on the stock large loader (`machine.hold_bucket`). For a separate prototype launch, set `SD_LOADER_HEIGHT_TEST=arm-only-v1` in that game process's environment only and enable debug recording. A normal launch leaves the test off.
 
 1. Park on flat ground with the standard bucket level, empty and suspended well clear of contact. Switch off native Hold and float. Confirm neutral controls and stable readings. Select a straight, flat S&D road wide enough to cover the centre and both tips. Set the design 5 cm above the current lowest edge, accounting for any pass offset.
 2. Use the tracking action (default Ctrl+T) once. Leave the controls neutral. Expect one upward correction and automatic release. Wait at least a second after release and check for coast. Stop on unexpected movement, loss of focus, contact, missing evidence or failure to release. A second tracking press while armed cancels the test.
@@ -105,7 +105,7 @@ Pair the clip with `debug_loader` and `debug_tracking_stop`. Compare `sd_lift_co
 
 ## Continuous loader height prototype
 
-Use `machine.loader_follow` in a separately approved, isolated solo test with debug recording and `SD_LOADER_HEIGHT_TEST=follow-v1` set only for that process. Ordinary launches keep guidance. The parked flag still selects one correction. Use the stock large wheel loader and empty standard bucket. Leave native Hold and float off.
+Use `machine.loader_follow` in a separately approved, isolated solo test with debug recording and `SD_LOADER_HEIGHT_TEST=follow-v1` set only for that process. Ordinary launches use the game's Hold Grade. The parked flag still selects one correction. Use the stock large wheel loader and empty standard bucket. Leave native Hold and float off.
 
 1. Choose clear, level ground and one wide, straight S&D road. Use zero crossfall and a longitudinal rise of 2% or less. Start with the whole bucket suspended near design height, including any pass offset. Leave enough clearance for the entire run. Avoid crowned or banked lanes, junctions and pads. A pad top cannot arm FOLLOW, and switching to another road or leaving the current surface ends it.
 2. Park with neutral controls. Press the tracking action once. Wait for FOLLOW after the 0.2 second stationary check. Creep forward at 1 m/s or less, stop, and reverse along the same clear path. Verify upward and downward response, a neutral interval at grade and continued tracking with no second press. Steering and travel remain manual.

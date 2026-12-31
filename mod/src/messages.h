@@ -4023,6 +4023,7 @@ inline constexpr Message captions[] = {
     UiExtraRadialMousePresetSavesImmediately,
     UiRadialRadius,
     UiTrackRaise,
+    UiTrackRaiseClear,
     UiMapRaiseOrLowerByTheAmount,
     UiMapRamp,
     UiActionsRampV,

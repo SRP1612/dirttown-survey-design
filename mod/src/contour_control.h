@@ -1,5 +1,6 @@
-// S&D controller for the machine this player drives. Never captures or refreshes Dirt Town Hold Grade. On the stock
-// dozer both can stay on and one of them moves the blade at a time (hold_share.h).
+// S&D controller for the machine this player drives. On the stock dozer S&D and Dirt Town Hold Grade can both stay on
+// and one of them moves the blade at a time (hold_share.h). Loaders and many modded excavators follow S&D through their
+// own Hold Grade (hold_bridge.h). Every other driver never captures or refreshes it.
 // Outputs affect only the current machine step, including manual bucket limits.
 #pragma once
 #include "grade_vehicle.h"
@@ -17,9 +18,10 @@ using grade_vehicle::Holding;
 
 using grade_profile::Mode;
 using grade_profile::Boom;
-enum class Driver { None, Dozer, Script, Guidance, Excavator, Loader };
+enum class Driver { None, Dozer, Script, Guidance, Excavator, Loader, Native };
 inline const char* DriverName(Driver driver) {
     switch (driver) {
+    case Driver::Native: return "game hold";
     case Driver::Loader: return "stock loader test";
     case Driver::Excavator: return "stock excavator";
     case Driver::Dozer: return "stock";
@@ -28,7 +30,7 @@ inline const char* DriverName(Driver driver) {
     default: return "none";
     }
 }
-enum class Stop { None, Native, Manual, Coverage, Seat, Timeout, Pose, Centre, Pause, GraceExpired, Target, Settled, Guard };
+enum class Stop { None, Native, Manual, Coverage, Seat, Timeout, Pose, Centre, Pause, GraceExpired, Target, Settled, Guard, Refused };
 // Wide blades need room to steer even on a road wider than the tool.
 inline double BladeTipAllowance(double width) {
     return std::clamp(.30 * width, 1.25, junction::Road::kMaxTipMargin);
@@ -123,6 +125,16 @@ inline double Clearance(const trial::Errors& err) {
 inline double Clearance(const trial::Run& run,const trial::Edge& e,const trial::Errors& err) {
     return std::min(Clearance(err),trial::CrownGap(run,e));
 }
+// Set by hold_bridge.h. Everything but owned and lostSurface belongs to the main thread.
+struct NativeHold {
+    std::atomic<bool> owned{false};       // S&D turned the game's hold on and answers it
+    std::atomic<bool> lostSurface{false}; // S&D had no height for the last question
+    bool leaveFirst=false;                // the operator took over, so wait for a fresh approach
+    uint64_t engagedAt=0,retryAt=0,sampledAt=0;
+    unsigned retries=0,refused=0;
+    double gap=0;
+    std::atomic<unsigned> engaged{0};
+};
 // Watches for a blade that is asked to move and gets no closer: at the end of its travel, stalled in soil
 // or lifting the machine. Counted in machine ticks, so a paused game or a slow frame is never a stall.
 inline constexpr unsigned kBlockedTicks=120;
@@ -241,6 +253,7 @@ struct Session {
         std::atomic<unsigned> commands{0};
     } loader;
     std::atomic<int> floatState{-1};
+    NativeHold hold;
     // Stock dozer with game Hold Grade. Fixed when tracking starts.
     bool sharesHold=false, onPass=false;
     double gameOffset=0;
@@ -267,7 +280,7 @@ struct Session {
             const char* arm=nullptr, const char* tool=nullptr, uintptr_t mount=0)
         : run(std::move(r)), driver(d), mode(axes), edgeWidth(width),
           boom(axis), excavator(run->project && ((axis!=Boom::None && d==Driver::Script && (axes==Mode::Elevation || axes==Mode::Limit)) ||
-              (d==Driver::Excavator && axes==Mode::Limit && mount))), mountedTool(mount),
+              (d==Driver::Excavator && axes==Mode::Limit && mount) || d==Driver::Native)), mountedTool(mount),
           stickKey(arm),curlKey(tool),bucket(excavator ? Bucket::Ready : Bucket::Disabled), start(now) {}
     const char* Status() const {
         if (limiter!=Limiter::Off && coverage!=Coverage::None && limitedTick && limitedTick+1>=tick) return "LIMIT";
@@ -513,7 +526,8 @@ inline bool Matches(const Session& s, uintptr_t m, Driver d) {
 }
 inline bool Available(Session& s) {
     const auto m = s.run->machine;
-    if (s.BucketGuide() || (s.driver==Driver::Script && (s.mountedTool || !s.directKey.empty()))) {
+    if (s.BucketGuide() || s.driver==Driver::Native ||
+        (s.driver==Driver::Script && (s.mountedTool || !s.directKey.empty()))) {
         uintptr_t actual=0;
         if (!grade_vehicle::Mounted(s.run->site,m,actual) || actual!=s.mountedTool) {
             if (s.BucketGuide()) s.coverage=Coverage::None;
@@ -521,7 +535,7 @@ inline bool Available(Session& s) {
         }
     }
     uint8_t native = 0, driver = 0;
-    if (!dtg::Rd(m+0x5BC+dtg::g_machShift,&native) || (native && !s.sharesHold)) { s.Cancel(Stop::Native); return false; }
+    if (!dtg::Rd(m+0x5BC+dtg::g_machShift,&native) || (native && !s.sharesHold && !s.hold.owned)) { s.Cancel(Stop::Native); return false; }
     if (!dtg::Rd(m+0xCA4+dtg::g_machShift,&driver) || driver != 2) { s.Cancel(Stop::Seat); return false; }
     return s.stopped == Stop::None;
 }
@@ -547,7 +561,8 @@ inline Coverage ReadBucket(Session& s) {
     const bool valid=s.estimatedTeeth ?
         s.BucketGuide() && !s.mountedTool && vehicle_geometry::r9350::Read(s.run->machine,edge) :
         trial::Pose(s.run->machine,&edge);
-    if (!valid || std::abs(edge.width-s.edgeWidth)>.01f ||
+    // The mount check already proves the tool. Its reported edge may change width as a bucket curls.
+    if (!valid || (s.driver!=Driver::Native && std::abs(edge.width-s.edgeWidth)>.01f) ||
         (s.edgeBody>=0 && !vehicle_geometry::Check(s.run->machine,s.edgeBody,edge,s.checks.lip))) {
         s.Cancel(Stop::Pose);
         s.coverage=Coverage::None;
@@ -675,6 +690,7 @@ inline bool Measure(Session& s, Demand& cmd) {
 }
 
 #include "hold_share.h"
+#include "hold_bridge.h"
 
 // 8bc7 stock dozer. Inputs at the hydraulic step are machine, lift,
 // two auxiliary controls, tilt, hydraulic speed and elapsed seconds.

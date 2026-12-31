@@ -3,7 +3,7 @@
 #include "loader_diagnostic.h"
 
 // Private height tests. No automatic profile or saved preference.
-// Normal Detect/Install still return guidance for every wheel loader.
+// Ordinary tracking moves a wheel loader through the game's own Hold Grade instead (hold_bridge.h).
 namespace loader_height {
 using namespace contour;
 enum class Test { Off, Parked, Follow };

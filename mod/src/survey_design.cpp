@@ -1492,6 +1492,7 @@ static bool StopContour() {
         contour::GateHold(*s);
         kept = contour::Holding(s->run->machine) && contour::blockedHold != s->run->machine;
     }
+    if (auto s = contour::active.load()) contour::ReleaseHold(*s,grade_vehicle::VerifiedToggle());
     contour::Clear();
     g_follow = false;
     g_followState = kFollowOff;
@@ -1562,11 +1563,12 @@ static void ValidateSeat(uintptr_t site, bool tick) {
         int player = -1;
         if (s->run->site != site || s->run->machine != machine || !DrivesHere(site,machine,player) || player != g_trackingPlayer)
             s->Cancel(contour::Stop::Seat);
-        else if (!s->sharesHold && contour::Holding(machine)) s->Cancel(contour::Stop::Native);
+        else if (!s->sharesHold && !s->hold.owned && contour::Holding(machine)) s->Cancel(contour::Stop::Native);
         else if (s->driver==contour::Driver::Loader && !recorder::debug.Enabled())
             s->Cancel(loader_height::Reject(*s,loader_height::Fault::Debug));
         else if (tick) {
             s->Tick();
+            if (s->driver == contour::Driver::Native) contour::StepHold(*s,toggle);
             if (s->driver == contour::Driver::Guidance && s->stopped == contour::Stop::None) {
                 contour::Demand demand;
                 contour::Measure(*s,demand);
@@ -1574,6 +1576,8 @@ static void ValidateSeat(uintptr_t site, bool tick) {
         }
         else if (!g_haveSeatTick && GetTickCount64() - std::max(s->last.load(),s->start) > 1500)
             s->Cancel(contour::Stop::Timeout);
+        // Stopped for any reason: turn off only the hold S&D started.
+        if (s->stopped != contour::Stop::None) contour::ReleaseHold(*s,toggle);
     }
 }
 static void CheckSeatTick(uintptr_t site) {
@@ -1622,7 +1626,7 @@ static std::vector<std::string> LoadedModDirs() {
 }
 static std::string ReadDefinition(const std::string& path) {
     std::string text;
-    if (!mpown::ReadText(path,&text) || text.size() >= 65536) return {};
+    if (!mpown::ReadText(path,&text,grade_profile::kMaxFile) || text.size() >= grade_profile::kMaxFile) return {};
     return text;
 }
 namespace vehicle_wizard { static uintptr_t StockDiggingBucket(const std::string& name); }
@@ -1649,6 +1653,12 @@ static grade_profile::Profile TrackingProfile(contour::Driver family, const std:
     if (!profile.release.empty() && !contour::D6XEControlLayout())
         return {Mode::Guidance,"the float control cannot be read on this game build",width};
     return profile;
+}
+// Loaders and excavators that S&D moves through the game's own Hold Grade (hold_bridge.h).
+static bool BridgeTool(contour::Driver family, const std::string& name, const grade_profile::Profile& profile) {
+    if (profile.mode != grade_profile::Mode::Guidance) return false;
+    if (family == contour::Driver::Script) return profile.nativeHold;
+    return family == contour::Driver::Excavator || (family == contour::Driver::Guidance && contour::StockLoader(name));
 }
 #include "vehicle_wizard.h"
 // The map's vehicle list. Reads names and definition files only.
@@ -1875,31 +1885,54 @@ static void ToggleFollow(bool pick=true) {
     }
     uintptr_t mounted=0;
     const bool testedHeight=wizard.height;
-    if (project && wizard.machine==g_machine && wizard.eligible && wizard.model.pinned &&
-        !vehicle_wizard::CheckMount()) {
-        Say("Attachment changed or unavailable. Check the mount before starting tracking.");return;
-    }
+    const bool sameMount=!project || wizard.machine!=g_machine || !wizard.eligible || !wizard.model.pinned ||
+        vehicle_wizard::CheckMount();
     auto profile = teeth ? grade_profile::Profile{contour::Mode::Guidance,"estimated tooth line",edge.width}
                          : TrackingProfile(family,name,edge.width,&mounted);
     const calibration::Axis* direct=nullptr;
-    if (project && !teeth) profile=vehicle_wizard::SelectedProfile(family,name,edge.width,profile,mounted,direct);
+    // The game's own hold needs no calibration, so it does not depend on naming the tool.
+    const bool bridgeable=project && !online && !teeth && !(wizard.machine==g_machine && wizard.guidance) &&
+        BridgeTool(family,name,profile);
+    // Neither do plain guidance readings, once exactly one tool is known to hang there.
+    const bool unnamed=!sameMount && wizard.model.attachment.empty() && profile.mode==contour::Mode::Guidance &&
+        grade_vehicle::Mounted(g_site,g_machine,mounted);
+    if (!sameMount && !bridgeable && !unnamed) {
+        Say("Attachment changed or unavailable. Check the mount before starting tracking.");return;
+    }
+    if (project && !teeth && sameMount) profile=vehicle_wizard::SelectedProfile(family,name,edge.width,profile,mounted,direct);
+    // Declared levers are enough to brake. A calibrated or tested choice above comes first.
+    if (project && !teeth && !direct && profile.mode==contour::Mode::Guidance && profile.leverOnly &&
+        profile.excavator!=grade_profile::Boom::None && wizard.machine==g_machine && wizard.name==name &&
+        vehicle_geometry::Check(g_machine,vehicle_presets::CuttingBody(wizard.model),edge)) {
+        profile.mode=contour::Mode::Limit;
+        profile.reason="lever-driven bucket limiter";
+    }
     if (!project && profile.mode==contour::Mode::Limit)
         profile={grade_profile::Mode::Guidance,"bucket limiter requires an S&D project",edge.width};
     if (vehicle_wizard::ui.machine==g_machine && vehicle_wizard::ui.guidance)
         profile={grade_profile::Mode::Guidance,"guidance chosen for this seat",edge.width};
+    const auto loaderMode=project && !online && family==contour::Driver::Guidance && wizard.machine==g_machine &&
+        wizard.eligible && !wizard.guidance && wizard.name==name && wizard.model.id=="large_loader" &&
+        wizard.model.revision=="stock" ? loader_height::Requested(recorder::debug.Enabled()) : loader_height::Test::Off;
+    const bool loaderTest=loaderMode!=loader_height::Test::Off;
+    const bool loaderFollow=loaderMode==loader_height::Test::Follow;
+    // A calibrated limiter chosen for this seat still wins over the hold.
+    const bool bridge=bridgeable && !loaderTest && profile.mode==contour::Mode::Guidance && contour::BridgeLayout();
+    const bool bridgeLoader=bridge && (family==contour::Driver::Guidance || !profile.slews);
     // A pinned native servo can supply an edge, but never a scripted braking input.
-    const bool bucketGuide=teeth || (project && profile.mode==contour::Mode::Guidance &&
+    const bool bucketGuide=teeth || (project && !bridge && profile.mode==contour::Mode::Guidance &&
         wizard.machine==g_machine && wizard.name==name && wizard.eligible && wizard.tool &&
         vehicle_wizard::ServoBucket(wizard.model.attachment));
     if (bucketGuide && !teeth && !vehicle_wizard::CurrentSetup()) {
         Say("Attachment changed or unavailable. Check the mount before starting tracking.");return;
     }
     if (profile.mode==contour::Mode::Guidance) mounted=bucketGuide?wizard.tool:0;
-    const auto loaderMode=project && !online && family==contour::Driver::Guidance && wizard.machine==g_machine &&
-        wizard.eligible && !wizard.guidance && wizard.name==name && wizard.model.id=="large_loader" &&
-        wizard.model.revision=="stock" ? loader_height::Requested(recorder::debug.Enabled()) : loader_height::Test::Off;
-    const bool loaderTest=loaderMode!=loader_height::Test::Off;
-    const bool loaderFollow=loaderMode==loader_height::Test::Follow;
+    if (bridge) {
+        if (!grade_vehicle::Mounted(g_site,g_machine,mounted)) {
+            Say("Cannot verify one attached tool. Check the mount and try again.");return;
+        }
+        profile={grade_profile::Mode::Elevation,"game Hold Grade on the S&D surface",edge.width};
+    }
     if (loaderTest) {
         if (loaderFollow && !loader_height::OnRoad(*target,edge)) {
             Say("Loader follow needs a road. Move the bucket centre off the pad and onto the selected road.");
@@ -1916,7 +1949,7 @@ static void ToggleFollow(bool pick=true) {
         }
         profile={grade_profile::Mode::Elevation,loaderFollow ? "moving loader test" : "stationary loader test",edge.width};
     }
-    const int edgeBody=family==contour::Driver::Script && wizard.machine==g_machine && wizard.name==name &&
+    const int edgeBody=!bridge && family==contour::Driver::Script && wizard.machine==g_machine && wizard.name==name &&
         profile.mode!=contour::Mode::Guidance?vehicle_presets::CuttingBody(wizard.model):-1;
     const bool reviewed=profile.checks.reviewed;
     const bool reviewedPack=family==contour::Driver::Script && profile.mode==contour::Mode::Guidance &&
@@ -1937,8 +1970,8 @@ static void ToggleFollow(bool pick=true) {
     if (online) ml->Log(MOD,"S&D multiplayer tracking: player=%d simulator=%d snapshot=%d target=%s",player,
             ml->Simulator ? ml->Simulator(g_site,g_machine) : -1,int(coop::viewing),mapview::SlotName(&g_design,target->Area()).c_str());
     const auto boom = project ? profile.excavator : grade_profile::Boom::None;
-    const bool swing = boom != grade_profile::Boom::None;
-    if (project && !project->directPad && !swing && !loaderTest && !bucketGuide) project->tipAllowance = contour::BladeTipAllowance(edge.width);
+    const bool swing = bridge || boom != grade_profile::Boom::None; // waits for the bucket to come to grade
+    if (project && !project->directPad && (!swing || bridgeLoader) && !loaderTest && !bucketGuide) project->tipAllowance = contour::BladeTipAllowance(edge.width);
     // Preserve the arm-time pick and refusal rules. Extend only an already covered road.
     if (byBlade && g_independent && project && !swing && !loaderTest && !bucketGuide && !teeth &&
         trial::Sample(*project,edge,0,&errors)) ConnectTrackingRoads(*project,edge.width*.5);
@@ -1966,7 +1999,7 @@ static void ToggleFollow(bool pick=true) {
             Say("The blade needs one continuous surface. Move both tips onto the same local stretch.");return;
         }
     }
-    const auto driver = loaderTest ? loader_height::Install(ml,MOD) :
+    const auto driver = bridge ? contour::InstallHold(ml,MOD) : loaderTest ? loader_height::Install(ml,MOD) :
         contour::Install(ml,MOD,g_machine,profile.mode,swing);
     if (driver == contour::Driver::None) {
         Say("S&D could not connect to the grading controls. Check the loader log."); return;
@@ -2015,6 +2048,7 @@ static void ToggleFollow(bool pick=true) {
         direct ? "Tested boom control armed. Hold still near grade. Manual input releases control." :
         profile.mode==contour::Mode::Limit && contour::limiter==contour::Limiter::Off ?
             "Bucket guidance on. The limiter is Off, so nothing brakes near grade." :
+        bridge ? "Bucket tracking armed. Hold the edge still near grade. Hold Grade then follows the S&D surface." :
         profile.mode==contour::Mode::Limit ? "Bucket limiter armed. Dig manually. Lift and swing remain free." :
         swing ? "Excavator armed. Lower over the design and release the boom near grade." :
         profile.mode == contour::Mode::Guidance && (bucketGuide || calibration::ClassId(name)=="excavator") ?
@@ -7480,6 +7514,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
         const auto reason = s->stopped.load();
         const char* stop =
                 reason == contour::Stop::Settled ? "height reached" : reason == contour::Stop::Guard ? "loader guard" :
+                reason == contour::Stop::Refused ? "hold refused" :
                 reason == contour::Stop::Pause ? "pause" : reason == contour::Stop::Target ? "target" :
                 reason == contour::Stop::Native ? "native" : reason == contour::Stop::Manual ? "manual" :
                 reason == contour::Stop::Timeout ? "timeout" : reason == contour::Stop::GraceExpired ? "coverage expired" :
@@ -7514,6 +7549,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             if (fault==loader_follow::Fault::Travel) Say("Loader follow off. Edge speed exceeded 2 m/s.");
             else Say("Loader test off. Check %s.",loader_follow::Reason(fault));
         } else Say(kept ? "S&D off. Game Hold Grade has control." :
+            reason == contour::Stop::Refused ? "S&D off. The game would not start Hold Grade on this tool." :
             reason == contour::Stop::Settled ? "Loader test off. Bucket reached the height band." :
             reason == contour::Stop::Coverage && s->driver==contour::Driver::Loader ?
                 "Loader test off. Keep the whole bucket on the same surface." :
@@ -11905,6 +11941,8 @@ static void CapturePlaytest() {
             if (s->HasSample()) tracking.Add("lowest_clearance_m",s->gapM.load());
         }
         if (s->excavator) {
+            if (s->driver==contour::Driver::Native)
+                tracking.Add("hold_owned",s->hold.owned.load()).Add("hold_starts",s->hold.engaged.load());
             tracking.Add("bucket_state",s->Status()).Add("limited_steps",s->limitReads.load())
                 .Add("limiter",contour::LimiterName()).Add("stick_limited_steps",s->stickLimited.load())
                 .Add("curl_limited_steps",s->curlLimited.load()).Add("last_down_cap",s->downScale.load());
@@ -13648,6 +13686,10 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                         return tr(contour::limiter==contour::Limiter::Off ? UiTrackLimiterOffTip : UiTrackLimitTip) + "\n" + tr(UiTrackDisarm, {action});
                     if (tracking && !tracking->directKey.empty())
                         return tr(UiTrackBoomTip) + "\n" + tr(UiTrackRelease, {action});
+                    if (tracking && tracking->driver==contour::Driver::Native)
+                        return tr(UiTrackSteady, {mapview::PreviewNumber(readout::Length(contour::kBreakawayM)), readout::Unit(),
+                            mapview::PreviewNumber(readout::Length(contour::kCaptureM)), readout::Unit()}) +
+                            "\n" + tr(UiTrackRelease, {action});
                     if (tracking && tracking->excavator)
                         return tr(UiTrackSteady, {mapview::PreviewNumber(readout::Length(contour::kBreakawayM)), readout::Unit(),
                             mapview::PreviewNumber(readout::Length(contour::kCaptureM)), readout::Unit()}) +
@@ -13712,7 +13754,8 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                 const auto coverage=tracking->coverage.load();
                 const auto state=tracking->bucket.load();
                 const double gap=tracking->gapM.load();
-                if (tracking->estimatedTeeth) statusRow("BUCKET LIMITER","Inactive (estimate)");
+                if (tracking->driver==contour::Driver::Native) {} // GAME HOLD above already says who moves it
+                else if (tracking->estimatedTeeth) statusRow("BUCKET LIMITER","Inactive (estimate)");
                 else if (tracking->BucketGuide()) statusRow("BUCKET LIMITER","Inactive");
                 else if (!tracking->directKey.empty()) statusRow("BOOM","Tested height");
                 else statusRow("LIMITER",contour::limiter==contour::Limiter::Off ? "OFF" :
@@ -13729,6 +13772,8 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                 else if (tracking->mode==contour::Mode::Limit)
                     SlipNote(gap<-.005 ? "Below grade. Raise boom." :
                         contour::limiter==contour::Limiter::Off ? "Dig manually. Braking is off." : "Dig manually. Braking armed.");
+                else if (tracking->driver==contour::Driver::Native && state==contour::Bucket::Manual)
+                    SlipNote("Raise clear of grade, then lower to track.");
                 else if (state!=contour::Bucket::Tracking) {
                     if (gap < -contour::kBreakawayM) SlipNote("Below range. Raise boom.");
                     else if (gap > contour::kCaptureM) SlipNote("Lower slowly toward grade.");

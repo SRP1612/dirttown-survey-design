@@ -137,6 +137,41 @@ int main() {
     assert(std::string_view(resolve().stick)=="stick" && std::string_view(resolve().curl)=="tilt");
     files[root+"machine.toml"] += "\nedge = \"pinned\"\n";
     assert(resolve().mode==Mode::Guidance);
+    // Buckets that follow the game's own Hold Grade: an engine servo or a script that reads the height error.
+    assert(resolve().nativeHold && resolve().slews);                        // pinned tool, script reads error()
+    const auto hold = [&](const char* edge,const char* extra,const char* control) {
+        files[root+"machine.toml"] = "[scripts]\nstep = \"tool.luau\"\n[[control]]\nname = \"" + std::string(control) +
+            "\"\n[[grade_hold]]\nname = \"hold\"\nedge = " + edge + "\n" + extra + "\n";
+        return resolve();
+    };
+    const auto kept = files[root+"tool.luau"];
+    files[root+"tool.luau"] = "function step(dt) end";
+    auto p = hold("\"pinned\"","servo = { drives = \"lift\" }","lift");
+    assert(p.mode==Mode::Guidance && p.nativeHold && !p.slews);             // a servo loader
+    assert(hold("\"pinned\"","servo = { drives = \"lift\", swing = \"turn\" }","lift").slews);
+    assert(hold("\"pinned\"","servo = { drives = \"lift\" }","dipper").slews);
+    assert(!hold("\"pinned\"","","lift").nativeHold);                       // nothing reads the hold
+    assert(!hold("{ body = \"blade\", across = [1,0,0], width = 3 }","servo = { drives = \"lift\" }","lift").nativeHold);
+    files[root+"tool.luau"] = "local h = machine.grade(\"hold\")\nfunction step(dt) up:ask(h:error()) end";
+    for (auto edge:{"\"pinned\"","{ body = \"jaw\", across = [1, 0, 0], width = 2.96 }","{ body = \"cutting_blade\", across = [1, 0, 0], width = 4.54 }"})
+        assert(hold(edge,"","lift").mode==Mode::Guidance && hold(edge,"","lift").nativeHold);
+    for (auto edge:{"{ body = \"bowl\", across = [1, 0, 0], width = 3 }","{ body = \"moldboard\", across = [1, 0, 0], width = 3 }","\"other\""})
+        assert(!hold(edge,"","lift").nativeHold);
+    files[root+"tool.luau"] = "local h = machine.grade(\"hold\")\nfunction step(dt) up:ask(0) end -- h:error()";
+    assert(!hold("\"pinned\"","","lift").nativeHold);
+    // A shovel without any grade control still declares which way its levers go.
+    files[root+"tool.luau"] = "function step(dt)\nfor _, r in rows do r.ram:ask(machine.lever(r.lever)) end\nend";
+    for (auto body:{"bucket","scoop"}) {
+        files[root+"machine.toml"] = std::string("[scripts]\nstep = \"tool.luau\"\n"
+            "[[control]]\nname = \"boom\"\nkind = \"axis\"\nends = [\"lower\", \"raise\"]\n"
+            "[[control]]\nname = \"stick\"\nkind = \"axis\"\nends = [\"out\", \"in\"]\n"
+            "[[control]]\nname = \"bucket\"\nkind = \"axis\"\nends = [\"dump\", \"curl\"]\n"
+            "[[grade_hold]]\nname = \"hold\"\nedge = { body = \"") + body + "\", across = [1.0, 0.0, 0.0], width = 5.2 }\n";
+        p = resolve();
+        assert(p.mode==Mode::Guidance && p.leverOnly && !p.nativeHold && p.excavator==Boom::Boom && p.width==5.2f);
+        assert(std::string_view(p.stick)=="stick" && std::string_view(p.curl)=="bucket");
+    }
+    files[root+"tool.luau"] = kept;
     files[root+"mod.toml"] = "[[item]]\nid=\"new_machine\"\nfile=\"../other.toml\"";
     assert(resolve().mode==Mode::Guidance);
     // The Cat 24M reads its errors in a helper and names its float differently. It is named, never controlled.
