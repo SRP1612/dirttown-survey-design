@@ -168,6 +168,9 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
         exchange();
         REQUIRE(remote.TakeEdit(from,combined) && from==1 && combined.point==2 &&
                 std::abs(combined.y-9.60)<1e-9 && !remote.TakeEdit(from,combined));
+        // This fixture applies the request below. Answer it, or Undo here would rightly wait.
+        remote.DeclineEdit(client,from);
+        exchange();
         REQUIRE(!sender.steps.delta && read(saved)==hostBytes && g_editor.undo.size()==depth);
         REQUIRE(crewpoints::ApplyPointEdit(0,combined) && g_editor.undo.size()==depth+1);
         REQUIRE(std::abs(g_editor.project.features[0].pts[1].y-9.60)<1e-9 && read(saved)==g_projectBytes);
@@ -197,6 +200,8 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
         exchange();
         REQUIRE(remote.TakeEdit(from,combined) && combined.kind==Change::WholeRoadWidth &&
                 combined.value==settings_spec::WidthValue(7) && !sender.steps.Pending());
+        remote.DeclineEdit(client,from);
+        exchange();
         const auto step=readout::WidthStepM();
         LaneWidthStep(1,0,1,true);
         LaneWidthStep(1,0,1,true);
@@ -206,6 +211,8 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
         exchange();
         REQUIRE(remote.TakeEdit(from,combined) && combined.kind==Change::SegmentSides &&
                 std::abs(combined.x-(3+2*step))<1e-8 && std::abs(combined.z-(3+step))<1e-8);
+        remote.DeclineEdit(client,from);
+        exchange();
         REQUIRE(design(width));
         REQUIRE(bank::LegWidth(copy.project.widths,0,0,0,6)==12 && DefaultWidth(g_design.f[0])==12);
         width.kind=E::SegmentWidth; width.refs={a,b}; width.value="8";
@@ -313,6 +320,214 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
         REQUIRE(bytes && crew::Unpack(*bytes,copy) && independent::Encode(copy.project)==hostBytes);
         REQUIRE(read(saved)==hostBytes && g_editor.undo.size()==depth);
         puts("PASS remote add, move, insert and delete republished from owner file and undone with stable IDs");
+        // Owner half. Another player may reverse only their own newest edit here.
+        {
+            using Reply=crew::Wire::Reply;
+            uint64_t token=0;
+            auto send=[&](Change c) {
+                auto& them=remote.peers.front();
+                them.TakeResults();
+                if (!remote.RequestEdit(client,1,bytes,c,&token)) return Reply{};
+                bytes=exchange();
+                const auto got=remote.peers.front().TakeResults();
+                return got.size()==1 && got[0].token==token ? got[0].reply : Reply{};
+            };
+            auto step=[](bool redo,uint64_t operation) {
+                Change c; c.kind=redo ? Change::Redo : Change::Undo; c.operation=operation; return c;
+            };
+            auto points=[&] { return g_editor.project.features.front().pts.size(); };
+            const E undo{E::Undo}, redo{E::Redo};
+            const auto count=points();
+            REQUIRE(send({Change::Add,0,1,0,180,20,11})==Reply::Accepted && points()==count+1);
+            const auto op=token;
+            const auto added=read(saved);
+            REQUIRE(g_editor.undo.back().origin.operation==op && g_editor.undo.size()==depth+1);
+            REQUIRE(send(step(false,op+1))==Reply::NotLatest && read(saved)==added); // not their request
+            REQUIRE(crewpoints::ApplyPointHistory(0,step(false,op),crewpoints::wire.peers.front().Connection()+1)==Reply::NotLatest);
+            g_typing=true;
+            REQUIRE(send(step(false,op))==Reply::Declined && read(saved)==added);
+            g_typing=false;
+            g_editor.project.locks.insert(1);
+            REQUIRE(send(step(false,op))==Reply::Declined && g_editor.undo.size()==depth+1);
+            g_editor.project.locks.clear();
+            bytes=exchange();
+            REQUIRE(send(step(false,op))==Reply::Accepted && points()==count && g_editor.undo.size()==depth);
+            REQUIRE(read(saved)==independent::Encode(g_editor.project) && crew::Unpack(*bytes,copy) &&
+                    copy.project.features.front().pts.size()==count);
+            // Their withdrawn edit is not the owner's to restore.
+            const auto undone=read(saved);
+            REQUIRE(!crewpoints::HistoryLabel(true) && !ProjectEdit(redo) && read(saved)==undone &&
+                    !strcmp(g_hud.msg,l10n::UiCrewHistoryTheirs.text[0]));
+            REQUIRE(send(step(true,op))==Reply::Accepted && read(saved)==added);
+            REQUIRE(send(step(true,op))==Reply::NotLatest && read(saved)==added);
+            // Owner work on top stops Undo. Once the owner reverses it, the edit is newest again.
+            raise.refs={{0,1}}; raise.y=14;
+            REQUIRE(ProjectEdit(raise));
+            const auto owners=read(saved);
+            bytes=exchange();
+            REQUIRE(send(step(false,op))==Reply::NotLatest && read(saved)==owners);
+            REQUIRE(ProjectEdit(undo) && read(saved)==added);
+            bytes=exchange();
+            REQUIRE(send(step(false,op))==Reply::Accepted && send(step(true,op))==Reply::Accepted && read(saved)==added);
+            // The owner may still reverse it, and that decision stands.
+            REQUIRE(ProjectEdit(undo) && !strcmp(g_hud.msg,l10n::UiCrewHistoryOwner.text[0]) && points()==count);
+            bytes=exchange();
+            REQUIRE(send(step(true,op))==Reply::NotLatest && points()==count);
+            REQUIRE(ProjectEdit(redo) && read(saved)==added);
+            bytes=exchange();
+            // The same player after a reconnect is a different author.
+            remote.Disconnect();
+            exchange();
+            REQUIRE(remote.peers.front().live && !remote.peers.front().Editable());
+            crewpoints::wire.AllowEdits(true);
+            bytes=exchange();
+            REQUIRE(remote.peers.front().Editable() && send(step(false,op))==Reply::NotLatest && read(saved)==added);
+            REQUIRE(ProjectEdit(undo) && g_editor.undo.size()==depth);
+            g_editor.redo.clear();
+            hostBytes=read(saved);
+            bytes=exchange();
+            puts("PASS owner reverses a peer's own newest edit only, with owner work, locks, replay and reconnect refused");
+        }
+        // Sender half. This PC moves its own point, then adds one to player 4's road.
+        {
+            using Reply=crew::Wire::Reply;
+            const E undo{E::Undo}, redo{E::Redo};
+            const auto start=crewpoints::shared.undo.size()+crewpoints::shared.redo.size();
+            REQUIRE(!start && g_editor.undo.size()==depth);
+            auto theirs=copy;
+            auto publish=[&] { remote.Publish(std::make_shared<const std::string>(crew::Pack(theirs))); };
+            auto settle=[&] { exchange(); crewpoints::Receive(0); };
+            auto join=[&] { publish(); settle(); remote.AllowEdits(true); settle(); };
+            theirs.player=4;
+            join();
+            E add{E::Add}; add.area=5*crew::kSlotSpan; add.road=true; add.x=200; add.z=30; add.y=12;
+            auto ask=[&] { return crewpoints::RequestPointEdit(server,4,add); };
+            Change got;
+            auto take=[&] { exchange(); return remote.TakeEdit(from,got); };
+            // The owner's project really changes before each acceptance.
+            auto answer=[&](Reply reply) {
+                if (reply==Reply::Accepted) {
+                    auto& pts=theirs.project.features.front().pts;
+                    if (got.kind==Change::Undo) pts.pop_back();
+                    else pts.push_back({200.+10*pts.size(),30,12,0,got.kind==Change::Redo ? theirs.project.nextId-1 : theirs.project.nextId++});
+                    publish();
+                }
+                remote.AnswerEdit(client,1,reply);
+                settle();
+            };
+            auto says=[](const l10n::Message& m) { return !strcmp(g_hud.msg,m.text[0]); };
+            auto press=[&](bool forward) { return crewpoints::SharedHistory(server,forward); };
+            E move{E::Move,0,4,5}; move.y=12;
+            const auto before=read(saved);
+            REQUIRE(ProjectEdit(move));
+            const auto moved=read(saved);
+            REQUIRE(moved!=before && ask() && crewpoints::shared.undo.size()==1);
+            // Waiting. The reported bug reversed the older local move here.
+            REQUIRE(!ProjectEdit(undo) && says(l10n::UiCrewHistoryWait) && read(saved)==moved);
+            REQUIRE(take() && got.kind==Change::Add);
+            answer(Reply::Accepted);
+            const auto op=crewpoints::shared.undo.back().operation;
+            REQUIRE(!strcmp(crewpoints::HistoryLabel(false),"Shared edit") && !crewpoints::HistoryLabel(true));
+            REQUIRE(press(false) && take() && got.kind==Change::Undo && got.operation==op);
+            REQUIRE(read(saved)==moved && press(false) && says(l10n::UiCrewHistoryWait) && press(true));
+            answer(Reply::Accepted);
+            REQUIRE(says(l10n::UiCrewHistoryUndone) && read(saved)==moved && crewpoints::shared.undo.empty());
+            REQUIRE(!press(false) && ProjectEdit(undo) && read(saved)==before);
+            // Redo runs in the opposite order.
+            REQUIRE(!press(true) && ProjectEdit(redo) && read(saved)==moved);
+            REQUIRE(press(true) && take() && got.kind==Change::Redo && got.operation==op);
+            answer(Reply::Accepted);
+            REQUIRE(says(l10n::UiCrewHistoryRedone) && crewpoints::shared.undo.size()==1 && read(saved)==moved);
+            puts("PASS local move then shared add, undone and redone in order with an in-flight wait");
+
+            // The owner changed something since. Explain, keep the local move, and skip only on request.
+            REQUIRE(press(false) && take());
+            answer(Reply::NotLatest);
+            REQUIRE(says(l10n::UiCrewHistoryChanged) && read(saved)==moved && crewpoints::shared.undo.size()==1);
+            REQUIRE(!ProjectEdit(undo) && says(l10n::UiCrewHistoryChanged) && read(saved)==moved); // repeated key
+            crewpoints::skip.from=0;
+            REQUIRE(!ProjectEdit(undo) && says(l10n::UiCrewHistorySkipped) && read(saved)==moved &&
+                    crewpoints::shared.undo.empty());
+            REQUIRE(ProjectEdit(undo) && read(saved)==before);
+            // A refused edit leaves no step and keeps Redo. An accepted one replaces Redo.
+            REQUIRE(ask() && take());
+            answer(Reply::Declined);
+            REQUIRE(crewpoints::shared.undo.empty() && g_editor.redo.size()==1);
+            REQUIRE(ask() && take());
+            answer(Reply::Accepted);
+            REQUIRE(g_editor.redo.empty() && crewpoints::shared.undo.size()==1);
+            // Withdrawn permission, then a fresh grant on the same connection.
+            remote.AllowEdits(false);
+            settle();
+            REQUIRE(press(false) && says(l10n::UiCrewHistoryLost) && !take() && read(saved)==before);
+            remote.AllowEdits(true);
+            settle();
+            crewpoints::skip.until=0;
+            REQUIRE(press(false) && take() && got.kind==Change::Undo);
+            answer(Reply::Declined);
+            REQUIRE(says(l10n::UiCrewHistoryDeclined) && crewpoints::shared.undo.size()==1);
+            crewpoints::skip={};
+            // Their newer edit to my project must not hide my own newest step.
+            bytes=exchange();
+            REQUIRE(remote.RequestEdit(client,1,bytes,{Change::Height,0,1,2,0,0,19}));
+            settle();
+            REQUIRE(g_editor.undo.back().origin.operation && g_editor.undo.size()==depth+1);
+            REQUIRE(crewpoints::NextHistory(false)==crewpoints::NextStep::Shared);
+            REQUIRE(press(false) && take() && got.kind==Change::Undo);
+            answer(Reply::Accepted);
+            const auto peers=read(saved);
+            REQUIRE(says(l10n::UiCrewHistoryUndone) && g_editor.undo.size()==depth+1);
+            REQUIRE(!press(false) && ProjectEdit(undo) && says(l10n::UiCrewHistoryOwner) && read(saved)!=peers);
+            g_editor.redo.clear();
+            crewpoints::shared={};
+            // Combined height steps keep the place of their first step.
+            REQUIRE(ProjectEdit(move));
+            const auto kept=read(saved);
+            E nudgeUp{E::Heights}; nudgeUp.refs={{5*crew::kSlotSpan,5*crew::kIdSpan+1}}; nudgeUp.y=.08;
+            REQUIRE(!ProjectEdit(nudgeUp) && !ProjectEdit(undo) && says(l10n::UiCrewHistoryWait) && read(saved)==kept);
+            crewpoints::FlushEditSteps(server,crewpoints::wire.peers.front().steps.last+125);
+            REQUIRE(crewpoints::shared.undo.size()==1 && take() && got.kind==Change::Height);
+            remote.AnswerEdit(client,1,Reply::Accepted);
+            settle();
+            // A reconnect ends that author. The older local step stays put until the skip.
+            remote.Disconnect();
+            settle();
+            join();
+            REQUIRE(!ProjectEdit(undo) && says(l10n::UiCrewHistoryLost) && read(saved)==kept);
+            crewpoints::skip.from=0;
+            REQUIRE(!ProjectEdit(undo) && says(l10n::UiCrewHistorySkipped) && read(saved)==kept);
+            // An earlier beta never confirms and cannot reverse. Say so, without waiting forever.
+            remote.Disconnect();
+            auto earlier=[&] {
+                for (int i=0;i<90;++i,now+=16) {
+                    std::erase_if(server.inbox,[](const auto& m) { return m.size()>4 && m[4]>=9; });
+                    crewpoints::wire.Tick(server,now);
+                    crewpoints::ProcessPointEdits(0);
+                    remote.Tick(client,now,nullptr,nullptr,4);
+                }
+                crewpoints::Receive(0);
+            };
+            earlier();
+            remote.AllowEdits(true);
+            earlier();
+            REQUIRE(ask());
+            earlier();
+            REQUIRE(remote.TakeEdit(from,got));
+            remote.AnswerEdit(client,1,Reply::Accepted);
+            earlier();
+            REQUIRE(!ProjectEdit(undo) && says(l10n::UiCrewHistoryOld) && read(saved)==kept);
+            crewpoints::skip={};
+            crewpoints::shared={};
+            REQUIRE(ProjectEdit(undo) && g_editor.undo.size()==depth);
+            g_editor.redo.clear();
+            remote.Publish({});
+            crewpoints::wire.AllowEdits(true);
+            bytes=exchange();
+            crewpoints::Receive(0);
+            hostBytes=read(saved);
+            REQUIRE(g_design.f.size()==1);
+            puts("PASS shared Undo refusals, skip, withdrawn grant, reconnect, earlier beta and crossed edits keep local history");
+        }
         g_site=oldSite; dtg::g_grid=oldGrid;
         choose(Choice::Configured);
         REQUIRE(exchange()==bytes && !remote.peers.front().Editable() && !crewpoints::wire.AllowsEdits());

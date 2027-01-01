@@ -519,7 +519,7 @@ tests = ["mod/tests/crew_points_integration.h","mod/tests/crew_points_test.cpp",
 id = "points.edit"
 title = "Edit shared designs with individual player approval"
 example = "On matching PCs draw a road and a pad. Share one project. Allow P1 to edit while P2 keeps viewing. On P1 change road, leg and lane widths, taper, crown, crossfall, grade and a multi-point selection. Choose P0:New in Draw for a road and pad. Test a slot occupied mid-draft. Lower a point five times quickly at 8 cm per step and Undo on the owner. Try opposite steps. Enable all, then revoke one player during a burst. Try a locked road, mixed projects, a stale request, slot reuse, a late join and a reconnect. Reverse roles. Switch the owner to Game stakes, then withdraw."
-expect = "Only approved players can edit unlocked elements. One owner save and Undo cover a change, including a 40 cm burst. Opposite steps cancel. Both maps match. A new revision or revoked permission cancels pending input. The first saved version wins. Joining and returning players start view-only without affecting existing grants. Switching to Game stakes or withdrawing resets grants. Locks, files, Undo and Game stakes permissions stay with their owners."
+expect = "Only approved players can edit unlocked elements. One owner save and Undo cover a change, including a 40 cm burst. Opposite steps cancel. Both maps match. A new revision or revoked permission cancels pending input. The first saved version wins. Joining and returning players start view-only without affecting existing grants. Switching to Game stakes or withdrawing resets grants. Locks, files and Game stakes permissions stay with their owners."
 ui = "Capture individual and all-player toggles, opposite access on two PCs, matching widths and heights, an owner Undo, a decline and a rejoin. Check en, zh-CN, de and fr in a small window."
 guide = "Share S&D points"
 events = ["DesignSync","Move","MoveMany","Add","PlantMany","Heights","SetHeight","ToGround","Delete","DeleteMany","WholeRoadWidth","SegmentWidth","SegmentSides","SegmentTaper","RoadCrown","LegCrossfall","RoadGrade","Undo","Redo"]
@@ -536,6 +536,17 @@ guide = "Share S&D points"
 events = ["DesignSync","PlantMany","Move","Undo","Redo"]
 settings = []
 tests = ["mod/tests/crew_points_integration.h","mod/tests/mapview_test.cpp","mod/tests/crew_save_isolation.h"]
+
+[[case]]
+id = "points.undo"
+title = "Undo your own shared edit without touching anyone else's work"
+example = "Use the same beta on two PCs. Both share and allow edits. P0 moves a point on R01, then adds a point to P1's pad. Hover Undo, then press Ctrl+Z twice and Ctrl+Y twice, waiting for both maps each time. Repeat the move and add, then have P1 move a pad point before P0 presses Ctrl+Z. Press again after a second to skip, then once more. Repeat with permission withdrawn, a locked pad, P1 tracking, a rejoin and P1 on an earlier beta. Edit P0's road from P1 between P0's own steps."
+expect = "Undo removes the shared point first and then reverses the local move. Redo restores the move, then the shared point. The tooltip reads Shared edit before the first Undo. In every refused case neither project changes, the notice gives the reason and the older local move stays until a separate press after the skip notice. P1's newer work is never reversed from P0. An edit its author reversed cannot be restored by the owner."
+ui = "Capture the Undo tooltip, both maps after each press, the waiting, refused, skipped and restored notices and the owner's notice. Check en, zh-CN, de and fr in a small window."
+guide = "Share S&D points"
+events = ["Undo","Redo","Move","Add"]
+settings = ["undo steps"]
+tests = ["mod/tests/crew_points_test.cpp","mod/tests/crew_points_integration.h"]
 
 [[case]]
 id = "points.drivers"

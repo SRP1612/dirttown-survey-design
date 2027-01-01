@@ -105,7 +105,137 @@ static bool PointRequest(const mapview::MapEvent& e, int owner, crew::PointEdit&
     return true;
 }
 
-static bool RequestPointEdit(int owner, const mapview::MapEvent& e) {
+// One Undo order for this PC: my own project's steps and my edits to other
+// players' projects. Only the owner can reverse the latter, so those go out as
+// requests. Nothing here falls back to an older step without saying so first.
+enum class NextStep { None, Mine, Shared, Theirs };
+static NextStep NextHistory(bool redo) {
+    const auto& own = redo ? g_editor.redo : g_editor.undo;
+    const auto& sent = redo ? shared.redo : shared.undo;
+    // Someone else's edit to my project never makes my own older step look newest.
+    uint64_t at = 0;
+    if (redo) { if (!own.empty() && !own.back().withdrawn) at = own.back().at; }
+    else for (auto i = own.rbegin(); i != own.rend(); ++i) if (!i->origin.operation) { at = i->at; break; }
+    if (!sent.empty() && sent.back().at > at) return NextStep::Shared;
+    if (own.empty()) return NextStep::None;
+    return redo && own.back().withdrawn ? NextStep::Theirs : NextStep::Mine;
+}
+static const char* HistoryLabel(bool redo) {
+    switch (NextHistory(redo)) {
+    case NextStep::Shared: return l10n::HistoryStepSharedEdit.text[0];
+    case NextStep::Mine: return (redo ? g_editor.redo : g_editor.undo).back().label;
+    default: return nullptr;
+    }
+}
+// The undo limit covers both kinds together. A request in flight still needs its entry.
+static void TrimShared() {
+    const size_t cap = g_undo.Cap();
+    for (bool redo : {false,true}) {
+        auto& own = redo ? g_editor.redo : g_editor.undo;
+        auto& sent = redo ? shared.redo : shared.undo;
+        while (!sent.empty() && own.size()+sent.size() > cap) {
+            if (!own.empty() && own.front().at < sent.front().at) own.erase(own.begin());
+            else if (sent.front().request) break;
+            else sent.erase(sent.begin());
+        }
+    }
+}
+static void RememberSent(const crew::Wire::Peer& peer, uint64_t token, uint64_t at) {
+    shared.Sent(peer.Connection(),token,at,peer.History());
+    TrimShared();
+}
+// My own new step, whichever command made it.
+static void RememberOwn() {
+    shared.NewEdit(g_editor.undo.back().at);
+    TrimShared();
+}
+// A step that cannot be reversed would block everything older. Offer to skip it
+// with a second, separate press. The first moment ignores a repeated key.
+struct SkipOffer {
+    uint64_t operation = 0, from = 0, until = 0;
+    bool redo = false;
+    const char* why = nullptr;
+};
+static SkipOffer skip;
+static void RefuseShared(uint64_t operation, bool redo, const char* why) {
+    const auto now = GetTickCount64();
+    skip = {operation,now+600,now+10000,redo,why};
+    Say("%s",why);
+}
+// True when the press is dealt with and my own project's history must not run.
+template<class Link> static bool SharedHistory(Link& channel, bool redo) {
+    auto peer = [](uint64_t connection) -> crew::Wire::Peer* {
+        for (auto& w : wire.peers) if (w.live && w.Connection() == connection) return &w;
+        return nullptr;
+    };
+    bool waiting = shared.Waiting([&](uint64_t c) { return peer(c) != nullptr; });
+    for (const auto& w : wire.peers) waiting |= w.live && w.steps.Pending();
+    auto wait = [] { Say("%s",l10n::UiCrewHistoryWait.text[0]); return true; };
+    if (waiting) return wait();
+    switch (NextHistory(redo)) {
+    case NextStep::Theirs: Say("%s",l10n::UiCrewHistoryTheirs.text[0]); return true;
+    case NextStep::Shared: break;
+    default: return false;
+    }
+    auto& steps = redo ? shared.redo : shared.undo;
+    const auto step = steps.back();
+    const auto now = GetTickCount64();
+    if (skip.operation == step.operation && skip.redo == redo && now < skip.until) {
+        if (now < skip.from) { Say("%s",skip.why); return true; }
+        skip = {};
+        steps.pop_back();
+        Say("%s",l10n::UiCrewHistorySkipped.text[0]);
+        return true;
+    }
+    auto* w = peer(step.connection);
+    if (!w) { RefuseShared(step.operation,redo,l10n::UiCrewHistoryLost.text[0]); return true; }
+    if (!w->History()) { RefuseShared(step.operation,redo,l10n::UiCrewHistoryOld.text[0]); return true; }
+    if (w->Updating() || w->Version() < step.version) return wait();
+    const auto p = std::find_if(peers.begin(),peers.end(),[&](const auto& x) { return x.connection == step.connection; });
+    if (!g_independent || !RoleMatches() || p == peers.end() || EditPeer(*p) != w) {
+        RefuseShared(step.operation,redo,l10n::UiCrewHistoryLost.text[0]);
+        return true;
+    }
+    crew::PointEdit ask;
+    ask.kind = redo ? crew::PointEdit::Redo : crew::PointEdit::Undo;
+    ask.operation = step.operation;
+    uint64_t token = 0;
+    if (!wire.RequestEdit(channel,p->id,p->bytes,ask,&token)) {
+        Say("%s",l10n::UiCrewSendFailed.text[0]);
+        return true;
+    }
+    shared.Ask(redo,token,independent::HistoryStamp());
+    DebugAction("debug_point_request",mapview::MapEvent{redo ? mapview::MapEvent::Redo : mapview::MapEvent::Undo});
+    PointEditSent(p->data.player);
+    return true;
+}
+static void SettleShared() {
+    using Change = crew::History::Change;
+    for (auto& w : wire.peers) for (const auto& a : w.TakeResults()) {
+        const bool redo = std::any_of(shared.redo.begin(),shared.redo.end(),[&](const auto& e) { return e.request == a.token; });
+        const auto r = shared.Settle(w.Connection(),a.token,a.reply == crew::Wire::Reply::Accepted,a.version);
+        switch (r.change) {
+        case Change::Edited: {
+            // My Redo ends here, as after any new edit. Snapshots below the newest
+            // dropped one go too. Another player's newer withdrawn step stays theirs.
+            auto& own = g_editor.redo;
+            auto last = own.end();
+            for (auto i = own.begin(); i != own.end(); ++i) if (!i->withdrawn && i->at < r.at) last = i;
+            if (last != own.end()) own.erase(own.begin(),last+1);
+            break;
+        }
+        case Change::Undone: Say("%s",l10n::UiCrewHistoryUndone.text[0]); break;
+        case Change::Redone: Say("%s",l10n::UiCrewHistoryRedone.text[0]); break;
+        case Change::Refused:
+            RefuseShared(r.operation,redo,a.reply == crew::Wire::Reply::NotLatest ?
+                l10n::UiCrewHistoryChanged.text[0] : l10n::UiCrewHistoryDeclined.text[0]);
+            break;
+        default: break;
+        }
+    }
+}
+
+template<class Link> static bool RequestPointEdit(Link& channel, int owner, const mapview::MapEvent& e) {
     const auto p = std::find_if(peers.begin(),peers.end(),[&](const auto& r){ return r.data.player==owner; });
     const auto name = Name(owner);
     auto* peer = p==peers.end() ? nullptr : EditPeer(*p);
@@ -118,13 +248,17 @@ static bool RequestPointEdit(int owner, const mapview::MapEvent& e) {
         Say("Choose unlocked elements from one shared project. Locks and project management stay with the owner.");
         return false;
     }
+    auto stepped = [&] {
+        if (peer->steps.Pending() && !peer->steps.order) peer->steps.order = independent::HistoryStamp();
+        return true;
+    };
     if (e.kind==mapview::MapEvent::Heights && change.kind==crew::PointEdit::Height) {
-        if (peer->StepHeight(change,e.y,GetTickCount64())) return true;
+        if (peer->StepHeight(change,e.y,GetTickCount64())) return stepped();
         Say("%s",l10n::UiCrewDeclined.text[0]);
         return false;
     }
     if (e.widthStep) {
-        if (peer->StepWidth(change,e.widthStep,e.leftLane,GetTickCount64())) return true;
+        if (peer->StepWidth(change,e.widthStep,e.leftLane,GetTickCount64())) return stepped();
         Say("%s",l10n::UiCrewDeclined.text[0]);
         return false;
     }
@@ -137,10 +271,12 @@ static bool RequestPointEdit(int owner, const mapview::MapEvent& e) {
         }
         peer->steps = {};
     }
-    if (!wire.RequestEdit(link,p->id,p->bytes,change)) {
+    uint64_t token = 0;
+    if (!wire.RequestEdit(channel,p->id,p->bytes,change,&token)) {
         Say("Could not send the edit. Check the connection and select the point again.");
         return false;
     }
+    RememberSent(*peer,token,independent::HistoryStamp());
     DebugAction("debug_point_request",e);
     PointEditSent(owner);
     return true;
@@ -156,10 +292,12 @@ template<class Link> static void FlushEditSteps(Link& channel, uint64_t now) {
         }
         if (!w.steps.Due(now)) continue;
         const auto steps = std::exchange(w.steps,{});
-        if (!wire.RequestEdit(channel,p->id,p->bytes,steps.target)) {
+        uint64_t token = 0;
+        if (!wire.RequestEdit(channel,p->id,p->bytes,steps.target,&token)) {
             Say("%s",l10n::UiCrewSendFailed.text[0]);
             continue;
         }
+        RememberSent(w,token,steps.order ? steps.order : independent::HistoryStamp());
         const int owner = p->data.player;
         using E=mapview::MapEvent;
         using P=crew::PointEdit;
@@ -183,16 +321,30 @@ static bool Shareable(const independent::Project& after) {
     return crew::Unpack(crew::Pack({Player(),siteNow,ProjectSettings(),stake::g_padMaxEdge,after}),check);
 }
 
-static bool ApplyPointEdit(int player, const crew::PointEdit& t) {
-    using E = mapview::MapEvent;
-    using P = crew::PointEdit;
-    if (!t.Valid() || !sharing || !wire.AllowsEdits() || !ReadyToShare(player) ||
-        !g_independent || !g_projectLoaded || g_follow || g_typing || g_importBusy || g_clearBusy ||
+static bool ReadyForPeer(int player) {
+    if (!sharing || !wire.AllowsEdits() || !ReadyToShare(player) || !g_independent || !g_projectLoaded || g_follow || g_typing || g_importBusy || g_clearBusy ||
         g_map.gameBake || g_map.pen.kind || g_map.pendingPen || g_map.drag.on || g_map.all.on ||
         g_map.profileDragging || g_map.box.on || !g_site) return false;
     const auto revision = projectRevision;
-    if (!PrepareProjectMutation() || projectRevision!=revision || !ReadyToShare(player) ||
-        !sharing || sharing->path!=g_projectPath) return false;
+    return PrepareProjectMutation() && projectRevision==revision && ReadyToShare(player) &&
+           sharing && sharing->path==g_projectPath;
+}
+// Commit through the ordinary editor and leave this player's own view alone.
+static bool CommitForPeer(const mapview::MapEvent& e) {
+    const auto selected = independent::At(g_design,g_stake);
+    const auto page = g_map.legendPage;
+    const int last = g_lastProjectArea;
+    if (!ProjectEdit(e,true)) return false;
+    g_stake=independent::Index(g_design,selected);
+    g_map.legendPage=page;
+    g_lastProjectArea=last;
+    DebugAction("debug_point_accepted",e);
+    return true;
+}
+static bool ApplyPointEdit(int player, const crew::PointEdit& t, independent::Origin from = {}) {
+    using E = mapview::MapEvent;
+    using P = crew::PointEdit;
+    if (!t.Valid() || t.History() || !ReadyForPeer(player)) return false;
     const auto* f = independent::Group(g_editor.project,t.area);
     if (t.kind==P::NewElement) {
         if (f || t.element!=g_editor.project.nextElementId || t.area!=independent::FirstFreeSlot(g_editor.project)) return false;
@@ -220,25 +372,41 @@ static bool ApplyPointEdit(int player, const crew::PointEdit& t) {
         break;
     default: if (!OwnerDesignEvent(t,e)) return false; break;
     }
-    const auto selected = independent::At(g_design,g_stake);
-    const auto page = g_map.legendPage;
-    const int last = g_lastProjectArea;
-    if (!ProjectEdit(e,true)) return false;
-    g_stake=independent::Index(g_design,selected);
-    g_map.legendPage=page;
-    g_lastProjectArea=last;
-    DebugAction("debug_point_accepted",e);
+    if (!CommitForPeer(e)) return false;
+    g_editor.undo.back().origin=from;
     Say("Shared edit saved. Use Undo in S&D points to reverse it.");
     return true;
+}
+// Another player asks to reverse or restore their own edit. The wire has already
+// matched their connection, grant and this exact revision. Require the edit to be
+// the newest step here too, so a snapshot can never carry anyone else's work with it.
+static crew::Wire::Reply ApplyPointHistory(int player, const crew::PointEdit& t, uint64_t connection) {
+    using Reply = crew::Wire::Reply;
+    if (!t.Valid() || !t.History() || !connection || !ReadyForPeer(player)) return Reply::Declined;
+    const bool redo = t.kind==crew::PointEdit::Redo;
+    const auto& steps = redo ? g_editor.redo : g_editor.undo;
+    if (steps.empty() || steps.back().origin != independent::Origin{connection,t.operation} ||
+        (redo && !steps.back().withdrawn)) return Reply::NotLatest; // an owner's own Undo stands
+    if (steps.back().locks != g_editor.project.locks ||
+        !independent::LocksPreserved(g_editor.project,steps.back())) return Reply::Declined;
+    if (!CommitForPeer(mapview::MapEvent{redo ? mapview::MapEvent::Redo : mapview::MapEvent::Undo})) return Reply::Declined;
+    if (!redo) g_editor.redo.back().withdrawn=true;
+    Say("%s",l10n::UiCrewHistoryPeer.text[0]);
+    return Reply::Accepted;
 }
 
 static void ProcessPointEdits(int player) {
     for (auto& p : wire.peers) if (p.Rejected())
         Say("Edit declined. Check the latest project, locks and sharing.");
+    SettleShared();
     uint64_t from;
     crew::PointEdit change;
     if (!wire.TakeEdit(from,change)) return;
-    if (ApplyPointEdit(player,change)) Publish(player);
-    else wire.DeclineEdit(link,from);
+    const auto [connection,operation] = wire.Taken(from);
+    using Reply = crew::Wire::Reply;
+    const auto reply = change.History() ? ApplyPointHistory(player,change,connection) :
+        ApplyPointEdit(player,change,{connection,operation}) ? Reply::Accepted : Reply::Declined;
+    if (reply == Reply::Accepted) Publish(player);
+    wire.AnswerEdit(link,from,reply);
 }
 } // namespace crewpoints

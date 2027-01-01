@@ -36,7 +36,7 @@ inline const Message* Fixed(View step) {
         HistoryStepDetachTJunction, HistoryStepCurveRadius, HistoryStepAutomaticBank,
         HistoryStepBank, HistoryStepAutomaticGradeBreak, HistoryStepGradeBreak,
         HistoryStepRoadCrown, HistoryStepLegCrossfall, HistoryStepRoadStage, HistoryStepWidthTaper,
-        HistoryStepRestoreSavedRoad,
+        HistoryStepRestoreSavedRoad, HistoryStepSharedEdit,
     };
     for (const auto& msg : steps) if (step == msg.text[0]) return &msg;
     return nullptr;
