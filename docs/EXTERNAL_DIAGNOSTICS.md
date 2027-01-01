@@ -53,6 +53,9 @@ uses placeholder build values.
 - Report hosting only for a fresh `host` role. Other roles are `guest`,
   `solo`, `joining` and `unknown`. This heartbeat cannot prove another
   player can connect.
+- Use `schema` to decide whether a helper can read the files. Report
+  `mod_version`, `revision` and `game_build` without requiring exact values,
+  so a new beta with the same schema needs no helper update.
 - `save` is S&D's private host save identifier, or `null` when unavailable.
   Map it to an approved display name before posting. Game metadata can be
   missing or null. Editions are `Plugin`, `Standalone` and `Complete`.
@@ -115,7 +118,9 @@ capture verify the ID in `survey_design.log` inside the ZIP. Avoid manual
 F8 during a request. The game log identifies the next dump by sequence,
 without identifying which input initiated it. Keep Dirt Town focused with
 no keys held. An unfocused game can still record a journal mark if frames
-are running. Background or minimized capture on Proton is unverified.
+are running. On Proton, a B034.13 host test returned `complete` when focused.
+Minimized, status kept updating and the journal mark queued, but the ZIP
+request returned `input_blocked`. Visible but unfocused capture is unverified.
 
 The host capture covers only the host. Ask the affected guest to press
 **F8** at the same time. Review screenshots, account numbers, filenames,
