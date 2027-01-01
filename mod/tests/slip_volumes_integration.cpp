@@ -1393,6 +1393,94 @@ int main() {
                 REQUIRE(beside);
                 g_design.f = before; g_proj = {}; ++g_geomRev; g_editor.project = heldProject;
             }
+            // The faces as drawn, road and pad apart: each in Focus with the other one not selected.
+            {
+                using Quad = std::array<stake::P, 4>;
+                const auto heldAlign = g_align; const auto heldBank = g_bank;
+                auto drawn = [&](int mode, size_t selected, bool depth, int* inks) {
+                    g_detail = mode; g_postGround.Clear();
+                    ImGui::NewFrame();
+                    std::vector<Quad> out;
+                    *inks = 0;
+                    {
+                        worlddepth::Builder builder(view.e, 0, io.DisplaySize);
+                        g_worldDepthBuild = depth ? &builder : nullptr;
+                        DrawWorldScene(&builder.list, view, scene, selected, 0);
+                        g_worldDepthBuild = nullptr;
+                        const auto& vtx = builder.list.VtxBuffer;
+                        for (int i = 0; i + 3 < vtx.Size; ++i) {
+                            if (vtx[i].col >> IM_COL32_A_SHIFT != 43) continue;
+                            if (depth && size_t(i) + 3 < builder.tagged.size()) {
+                                Quad q;
+                                for (int j = 0; j < 4; ++j) {
+                                    const auto& at = builder.tagged[i + j].xyz;
+                                    q[j] = {at[0] + view.e[0], at[2] + view.e[2], at[1] + view.e[1]};
+                                }
+                                out.push_back(q);
+                            }
+                            ++*inks; i += 3;
+                        }
+                    }
+                    ImGui::Render();
+                    return out;
+                };
+                auto over = [](const std::vector<Quad>& faces, double x, double z) {
+                    double y;
+                    for (const auto& q : faces)
+                        if (stake::InTri(q[0], q[1], q[2], x, z, &y) || stake::InTri(q[0], q[2], q[3], x, z, &y)) return true;
+                    return false;
+                };
+                dtg::g_ground = [](uintptr_t, float, float) { return -1.f; };
+                REQUIRE(survey(-1)); ++g_egRev;
+                stake::Feature pad{"Pad", true, {{-10,20,-4,1,1},{10,20,-4,2,2},{10,30,-4,3,3},{-10,30,-4,4,4}}, 0};
+                pad.elementId = 1; stake::ShapePad(pad);
+                struct Case { const char* name; std::vector<stake::P> road; bool joined; };
+                for (const auto& c : {Case{"straight", {{0,25,-4,9,9},{0,60,-4,10,10}}, false},
+                                      Case{"oblique", {{0,25,-4,9,9},{25,60,-4,10,10}}, false},
+                                      Case{"joined curve", {{0,25,-4,9,9},{0,38,-4,10,10},{16,56,-4,11,11}}, true}}) {
+                    g_design.f = {pad, {"Road", false, c.road, 1}};
+                    g_design.f[1].elementId = 2;
+                    g_align.clear(); g_bank.clear(); g_proj = {};
+                    if (c.joined) {
+                        g_align = {align::Build(g_design.f[1], 1, [](const stake::P&) { return 15.; }, 2)};
+                        g_bank = {bank::Make(g_align[0], 0., 0.)};
+                        g_proj = proj::Build(g_design, g_bank, 1);
+                        auto join = std::make_shared<junction::PadTransition>();
+                        std::string why;
+                        REQUIRE(junction::BuildPad({g_bank[0], g_roadWidth}, pad, {false, 0, .3}, join.get(), &why));
+                        proj::Attach(g_proj, join);
+                    }
+                    ++g_geomRev; ++scene;
+                    int padInk, roadInk, bothInk, flat;
+                    const auto fromPad = drawn(kFocus, 0, true, &padInk), fromRoad = drawn(kFocus, 4, true, &roadInk);
+                    const auto both = drawn(kFull, SIZE_MAX, true, &bothInk);
+                    REQUIRE(!fromPad.empty() && !fromRoad.empty() && both.size() == fromPad.size() + fromRoad.size());
+                    // See-thru draws the same faces.
+                    drawn(kFocus, 0, false, &flat); REQUIRE(flat == padInk);
+                    drawn(kFocus, 4, false, &flat); REQUIRE(flat == roadInk);
+                    int shared = 0, bare = 0, road = 0;
+                    for (double x = -12; x < 14; x += .1) for (double z = 20.03; z < 40; z += .1) {
+                        const bool a = over(fromPad, x, z), b = over(fromRoad, x, z);
+                        shared += a && b; road += b;
+                        double y;
+                        REQUIRE(!b || !stake::PadTop(pad, x, z, &y));         // no road face across the pad's top
+                        // Beside the straight road the two meet: nothing is left uncovered either.
+                        bare += !strcmp(c.name, "straight") && std::abs(x) > 3.05 && std::abs(x) < 8.9 && z > 30.05 && z < 35.9 && !a && !b;
+                    }
+                    printf("INFO %s road at a pad: %.2f m2 under two faces, %.2f m2 bare\n", c.name, shared * .01, bare * .01);
+                    REQUIRE(road > 1000 && shared < 30 && bare < 30);
+                }
+                // A road that ends 1 m short of the far edge leaves that edge's face whole.
+                g_align.clear(); g_bank.clear(); g_proj = {};
+                g_design.f = {pad, {"Road", false, {{0,60,-4,9,9},{0,21,-4,10,10}}, 1}};
+                ++g_geomRev; ++scene;
+                int ink;
+                const auto front = drawn(kFocus, 0, true, &ink);
+                for (double x = -9.5; x < 10; x += .5) REQUIRE(over(front, x, 19.5) && over(front, x, 15));
+                g_align = heldAlign; g_bank = heldBank; g_proj = {};
+                g_design.f = before; ++g_geomRev;
+                puts("PASS road and pad side slopes meet without overlap, and a road's end stays inside its pad");
+            }
             // Every pad's slopes at once. The faces are kept between frames.
             g_design.f.clear();
             for (int i = 0; i < 40; ++i) {

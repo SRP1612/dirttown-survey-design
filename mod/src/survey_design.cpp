@@ -8389,6 +8389,58 @@ static void DrawSlopeFace(ImDrawList* dl, const View& v, const road_slope::Secti
     }
     dl->Flags=flags;
 }
+static bank::Surface StraightSurface(size_t fi, align::Alignment& a);
+// Side slopes round the pads, and where each road's own stop for them. Worked out once per design, survey and slope
+// setting, and only for the elements that get drawn.
+struct SlopeCache {
+    struct Key {
+        uintptr_t site; uint64_t geometry, shared; unsigned survey; const eg::Grid* grid; const float* heights;
+        size_t samples; road_slope::Settings settings;
+        bool operator==(const Key&) const = default;
+    };
+    std::optional<Key> key;
+    std::vector<std::optional<std::vector<pad_slope::Face>>> pads;
+    std::vector<std::optional<pad_slope::RoadClip>> roads;
+    std::optional<std::vector<pad_slope::Ribbon>> ribbons;     // the roads as drawn, by feature
+};
+static SlopeCache& Slopes(uintptr_t site, const eg::Grid& grid) {
+    static SlopeCache cache;
+    const SlopeCache::Key now{site,g_geomRev,coop::QuantityKey(),g_egRev,&grid,grid.y.data(),grid.y.size(),SlopeSettings()};
+    if (cache.key!=now || cache.pads.size()!=g_design.f.size()) {
+        cache.key=now;
+        cache.pads.assign(g_design.f.size(),std::nullopt);
+        cache.roads.assign(g_design.f.size(),std::nullopt);
+        cache.ribbons.reset();
+    }
+    return cache;
+}
+static const std::vector<pad_slope::Face>& PadSlopes(uintptr_t site, size_t fi) {
+    static const std::vector<pad_slope::Face> none;
+    const auto* grid=SlopeGround();
+    if (!grid || fi>=g_design.f.size()) return none;
+    auto& cache=Slopes(site,*grid);
+    if (!cache.ribbons) {
+        cache.ribbons.emplace(g_design.f.size());
+        for (size_t i=0;i<g_design.f.size();++i) {
+            const auto& ft=g_design.f[i];
+            if (ft.pad || ft.unlinked || ft.pts.size()<2) continue;
+            const auto fitted=std::find_if(g_bank.begin(),g_bank.end(),[&](const auto& s) { return s.feature==i && !s.el.empty(); });
+            align::Alignment a;
+            (*cache.ribbons)[i]=pad_slope::RoadRibbon(fitted!=g_bank.end() ? *fitted : StraightSurface(i,a),ElementWidth(ft.area));
+        }
+    }
+    auto& faces=cache.pads[fi];
+    if (!faces) faces=pad_slope::Build(g_design.f,fi,*grid,SlopeSettings(),*cache.ribbons);
+    return *faces;
+}
+static const pad_slope::RoadClip& RoadSlopeClip(uintptr_t site, const eg::Grid& grid, const bank::Surface& road) {
+    static pad_slope::RoadClip none;
+    none.reach=SlopeSettings().reach;
+    if (road.feature>=g_design.f.size()) return none;
+    auto& clip=Slopes(site,grid).roads[road.feature];
+    if (!clip || clip->lo!=road.roadStart || clip->hi!=road.roadEnd) clip=pad_slope::ClipRoad(g_design.f,road,ElementWidth(road.area),SlopeSettings().reach);
+    return *clip;
+}
 // Banked curves in the world: the road's two edges at the design height (centre +- width / 2 with the cross-slope)
 // over each banked curve's runoff and arc, bars across every 3 m and a faint fill, coloured by cut / fill against the
 // ground as the game's grade grid (cutfill.h): green on grade, red shades cut, blue shades fill, grey no ground. The
@@ -8449,14 +8501,16 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
     };
     const auto slopes=SlopeSettings();
     const auto* survey=g_worldSideSlopes && slopes.Enabled() ? SlopeGround() : nullptr;
+    const auto* clip=survey ? &RoadSlopeClip(site,*survey,bs) : nullptr;     // a pad's own faces take over there
     const bool forkJoin=bs.feature<g_proj.forks.size() && g_proj.forks[bs.feature];
     using Section=road_slope::Section;
-    auto trace=[&](Edge p,const Edge& other,const bank::El& el) {
+    auto trace=[&](Edge p,const Edge& other,const bank::El& el,double reach) {
         const double width=std::hypot(p.x-other.x,p.z-other.z);
         if (width<1e-6) return Section{};
         if ((padJoin || forkJoin) && !g_proj.Height(bs.feature,p.x,p.z,&p.y)) return Section{};
         const double dx=(p.x-other.x)/width,dz=(p.z-other.z)/width;
         auto limits=slopes;
+        limits.reach=reach;
         if (el.arc) {
             const double centre=(el.cx-p.x)*dx+(el.cz-p.z)*dz;
             if (centre>0) limits.reach=std::min(limits.reach,centre-.01);
@@ -8466,9 +8520,9 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
             return (padJoin || forkJoin) && g_proj.Height(bs.feature,q.x,q.z,&y);
         },!g_worldDepthBuild);
     };
-    auto face=[&](const Section& from,const Section& to,bool bar) {
+    auto face=[&](const Section& from,const Section& to,bool bar,bool edge) {
         if (from.start.x==to.start.x && from.start.z==to.start.z) return;   // only a pad has corners to fan round
-        DrawSlopeFace(dl,v,from,to,bar,true,1,raise,dy,inView);
+        DrawSlopeFace(dl,v,from,to,bar,edge,1,raise,dy,inView);
     };
     // a crowned road is drawn as its two lanes, meeting where they do in the design
     auto crownAt = [&](double st, const Edge& fallback) {
@@ -8482,17 +8536,27 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
         across(L, c, hw, w); across(c, R, hw, w);
     };
     {   // the edges along the whole road, straights and curves alike, each in its cut / fill
-        const double lo = bs.roadStart, hi = bs.roadEnd;
-        const int n = hi > lo ? std::clamp(int(std::ceil((hi - lo) / 1.0)), 2, 4000) : -1;   // about every metre
+        const pad_slope::Stations along(bs);
+        const double lo = along.lo, hi = along.hi;
+        const int n = along.n;
         bank::StationCursor stations(bs);
-        Section previousLeft,previousRight;
+        // The section where a shoulder leaves or enters a pad, between two stations.
+        auto traceAt = [&](double st, int side, double reach) {
+            bank::StationCursor at(bs);
+            Edge L, R;
+            if (!at.Edges(st, bank::WidthAt(bs, st, half * 2) * 0.5, &L, &R)) return Section{};
+            if (padJoin && padJoin->Distance(st) <= padJoin->finish) { fit(L); fit(R); }
+            const auto& el = bs.el[at.ElementIndex()];
+            return side ? trace(R, L, el, reach) : trace(L, R, el, reach);
+        };
+        Section previous[2];
         bool haveSections=false;
         bank::Edge pl, pr, pc; bool havePrev = false; double sinceBar = 1e9;
         auto between = [](const Edge& a, const Edge& b, double t) {
             return Edge{a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, a.y + (b.y - a.y) * t};
         };
         for (int i = 0; i <= n; i++) {
-            const double st = lo + (hi - lo) * i / n;
+            const double st = along.At(i);
             bank::Edge L, R;
             if (!stations.Edges(st, bank::WidthAt(bs, st, half * 2) * 0.5, &L, &R)) { havePrev = false; continue; }
             const bank::Edge C = crownAt(st, L);
@@ -8505,13 +8569,15 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
             if (survey && depth<farLines+slopes.reach && std::max(cl[2],cr[2])>-slopes.reach-2 &&
                 std::min(cl[0],cr[0])<sideLimit && std::max(cl[0],cr[0])>-sideLimit) {
                 const auto& el=bs.el[stations.ElementIndex()];
-                const auto left=trace(L,R,el), right=trace(R,L,el);
-                if (havePrev && haveSections) {
-                    const bool bar=sinceBar>=3-1e-6 || i==n;
-                    face(previousLeft,left,bar);
-                    face(previousRight,right,bar);
+                const Section sections[]={trace(L,R,el,clip->Reach(i,0)),trace(R,L,el,clip->Reach(i,1))};
+                const bool bar=sinceBar>=3-1e-6 || i==n;
+                for (int side=0;side<2;++side) {
+                    if (havePrev && haveSections) clip->Between(i,side,previous[side],sections[side],
+                        [&](double at,double reach) { return traceAt(at,side,reach); },
+                        [&](const Section& from,const Section& to,bool edge) { face(from,to,bar,edge); });
+                    previous[side]=sections[side];
                 }
-                previousLeft=left; previousRight=right; haveSections=true;
+                haveSections=true;
             } else haveSections=false;
             // the ground is read only where the ribbon shows
             if (havePrev && depth < farLines && inView({&pl, &pr, &L, &R})) {
@@ -8654,30 +8720,6 @@ static bool TrackedPad(const stake::Feature& ft) {
     if (!ft.pad || !g_follow || !s || s->stopped != contour::Stop::None || !s->run || !s->run->directPad) return false;
     const auto& top = s->run->directPad->top;
     return top.area == ft.area && top.elementId == ft.elementId;
-}
-// Side slopes round a pad. Worked out once per design, survey and slope setting, and only for pads that get drawn.
-static const std::vector<pad_slope::Face>& PadSlopes(uintptr_t site, size_t fi) {
-    struct Key {
-        uintptr_t site; uint64_t geometry, shared; unsigned survey; const eg::Grid* grid; const float* heights;
-        size_t samples; road_slope::Settings settings;
-        bool operator==(const Key&) const = default;
-    };
-    static std::optional<Key> key;
-    static std::vector<std::optional<std::vector<pad_slope::Face>>> faces;
-    static const std::vector<pad_slope::Face> none;
-    const auto* grid=SlopeGround();
-    if (!grid || fi>=g_design.f.size()) return none;
-    const Key now{site,g_geomRev,coop::QuantityKey(),g_egRev,grid,grid->y.data(),grid->y.size(),SlopeSettings()};
-    if (key!=now || faces.size()!=g_design.f.size()) {
-        key=now;
-        faces.assign(g_design.f.size(),std::nullopt);
-    }
-    if (!faces[fi]) {
-        // Curved roads follow their fitted centreline and width here, as in the quantities.
-        const auto& design=g_proj.d.f.size()==g_design.f.size() ? g_proj.d.f : g_design.f;
-        faces[fi]=pad_slope::Build(design,fi,*grid,now.settings,[](size_t road) { return DefaultWidth(g_design.f[road])*.5; });
-    }
-    return *faces[fi];
 }
 // A pad's outline. Yellow casing: the selected pad, as its crosshair. White ticks on the inside: the tracked pad.
 // Behind ground and machines it hides like the rest of the overlay. Ground left to cut and grass do not bury it.

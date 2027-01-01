@@ -1,5 +1,6 @@
 // Pad side slopes in the world: the boundary they start from, where they stop, and what they cost (src/pad_slope.h).
 #include "../src/pad_slope.h"
+#include "../src/proj.h"
 #include "../src/volumes.h"
 #include <chrono>
 #include <cstdio>
@@ -22,8 +23,44 @@ static stake::Feature Pad(std::vector<stake::P> pts,bool drawn=false,double maxE
     return f;
 }
 static stake::Feature Road(std::vector<stake::P> pts) { return {"Road",false,std::move(pts),1}; }
+static bank::Surface Surface(const stake::Feature& f,size_t self,double radius=0,const std::vector<bank::Width>& widths={}) {
+    align::Alignment a;
+    if (radius>0 && f.pts.size()>2) a=align::Build(f,self,[=](const stake::P&) { return radius; },2);
+    else {
+        a.pts=f.pts; a.closed=f.closed && f.pts.size()>2;
+        if (a.closed) a.pts.push_back(a.pts.front());
+        a.bends.resize(a.pts.size()-2);
+    }
+    a.feature=self;
+    return bank::Make(a,nullptr,0,1,nullptr,widths);
+}
 static Faces Build(const std::vector<stake::Feature>& f,const eg::Grid& g,road_slope::Settings s={2,2,15},size_t self=0) {
-    return pad_slope::Build(f,self,g,s,[](size_t) { return 3.; });
+    std::vector<pad_slope::Ribbon> roads(f.size());
+    for (size_t i=0;i<f.size();++i) if (!f[i].pad && !f[i].unlinked) roads[i]=pad_slope::RoadRibbon(Surface(f[i],i),6);
+    return pad_slope::Build(f,self,g,s,roads);
+}
+// A road's own faces as survey_design.cpp draws them: a section at every station, stopped where a pad takes over.
+static Faces RoadFaces(const bank::Surface& road,const pad_slope::RoadClip& clip,const eg::Grid& g,road_slope::Settings s={2,2,15}) {
+    Faces out;
+    const pad_slope::Stations stations(road);
+    auto at=[&](double st,int side,double reach) {
+        bank::Edge l,r;
+        CHECK(bank::Edges(road,st,bank::WidthAt(road,st,6)*.5,&l,&r));
+        if (side) std::swap(l,r);
+        const double w=std::hypot(l.x-r.x,l.z-r.z);
+        auto limits=s;
+        limits.reach=reach;
+        return road_slope::Trace(g,limits,l,(l.x-r.x)/w,(l.z-r.z)/w);
+    };
+    for (int side=0;side<2;++side) for (int i=1;i<=stations.n;++i)
+        clip.Between(i,side,at(stations.At(i-1),side,clip.Reach(i-1,side)),at(stations.At(i),side,clip.Reach(i,side)),
+            [&](double st,double reach) { return at(st,side,reach); },
+            [&](const road_slope::Section& a,const road_slope::Section& b,bool edge) {
+                const auto p=a.At(a.length), q=b.At(b.length);
+                if (a.length>0 && b.length>0 && a.rate*b.rate>0 &&
+                    (q.x-p.x)*(b.start.x-a.start.x)+(q.z-p.z)*(b.start.z-a.start.z)>0) out.push_back({a,b,false,edge});
+            });
+    return out;
 }
 // The face over a spot: its height, or NAN with none. count: how many faces cover it.
 static double Over(const Faces& faces,double x,double z,int* count=nullptr) {
@@ -163,6 +200,86 @@ int main() {
     CHECK(!std::isnan(Over(Build({square,passing},low),0,11.9)) && std::isnan(Over(Build({square,passing},low),0,12.1)));
     passing.unlinked=true;
     CHECK(!std::isnan(Over(Build({square,passing},low),0,13.9)));
+    // A road that ends inside the pad stops at its own end: the far edge keeps its whole face.
+    for (double end : {7.5,9.,9.9,10.}) {
+        const auto inside=Build({square,Road({{0,-40,10},{0,end,10}})},low);
+        for (double x=-9.9;x<10;x+=.3) CHECK(Near(Over(inside,x,10.05),9.975) && Near(Over(inside,x,13.9),8.05));
+    }
+    // At an angle one corner of the end can stick out. Only that much of the edge is taken.
+    {
+        const auto corner=Build({square,Road({{-30,-31.5,10},{10.5-3,9-3,10}})},low);
+        CHECK(!std::isnan(Over(corner,-5,13)) && !std::isnan(Over(corner,9,10.3)) && !std::isnan(Over(corner,1,10.5)));
+    }
+    // Road and pad faces share the ground between them: no spot under both, none left open, and the same side slopes
+    // as the map. Without the clip the two overlap at every joined road.
+    {
+        struct Case { const char* name; stake::Feature pad; std::vector<stake::P> road; double radius; std::vector<bank::Width> widths; };
+        const auto trim=[] {
+            std::vector<stake::P> p;
+            for (int x=0;x<=4;++x) for (int z=0;z<=2;++z) p.push_back({x*5.-10,z*5.-10,10});
+            p.push_back({0,35,10});
+            return Pad(p,false,8);
+        }();
+        const std::vector<Case> cases={
+            {"square on",square,{{0,0,10},{0,45,10}},0,{}},
+            {"oblique",square,{{0,0,10},{30,40,10}},0,{}},
+            {"through a corner",square,{{0,0,10},{35,35,10}},0,{}},
+            {"along the edge",square,{{5,0,10},{9,45,10}},0,{}},
+            {"wider on one side",square,{{0,0,10},{0,45,10}},0,{bank::Sides(6,2)}},
+            {"curved",square,{{0,0,10},{0,20,10},{30,35,10}},12,{}},
+            {"curved beside",square,{{-40,14,10},{0,16,10},{30,45,10}},20,{}},
+            {"inside corner",ell,{{-5,0,10},{45,8,10}},0,{}},
+            {"trimmed pad",trim,{{0,-5,10},{0,45,10}},0,{}},
+            {"sloped",ramp,{{0,0,12},{0,45,11}},0,{}},
+            {"across",square,{{-45,0,10},{45,3,10}},0,{}},
+        };
+        const auto waves=Ground([](double x,double z) { return 9.8+2.2*std::sin(x/11)+1.5*std::cos(z/9); });
+        for (const auto& c : cases) for (const auto* ground : {&low,&high,&waves}) {
+            const auto line=Road(c.road);
+            const auto shape=Surface(line,1,c.radius,c.widths);
+            const std::vector<stake::Feature> f={c.pad,line};
+            const auto kept=pad_slope::Build(f,0,*ground,{2,2,15},{{},pad_slope::RoadRibbon(shape,6)});
+            pad_slope::RoadClip none;
+            none.reach=15;
+            const auto before=RoadFaces(shape,none,*ground), after=RoadFaces(shape,pad_slope::ClipRoad(f,shape,6,15),*ground);
+            stake::Design design; design.f=f;
+            const auto fitted=proj::Build(design,{shape});
+            // The projection carries a road's own widths only for S&D elements.
+            auto points=fitted.d;
+            points.f[1].pts=proj::Centreline(shape,1,false,!c.widths.empty());
+            vol::Params p; p.cutSlope=p.fillSlope=2; p.maxReach=15; p.roadHalf=3;
+            vol::Surface map; map.Set(points,p);
+            int overlap=0, doubled=0, onPad=0, both=0, either=0;
+            for (double x=-38;x<38;x+=.4) for (double z=-28;z<38;z+=.4) {
+                const double px=x+.013, pz=z+.027;
+                const double a=Over(kept,px,pz), b=Over(after,px,pz);
+                double top;
+                overlap+=!std::isnan(a) && !std::isnan(Over(before,px,pz));
+                doubled+=!std::isnan(a) && !std::isnan(b);
+                onPad+=!std::isnan(b) && stake::PadTop(c.pad,px,pz,&top);
+                vol::Hit hit;
+                const bool slope=map.At(px,pz,*ground,&hit) && hit.slope;
+                const bool drawn=!std::isnan(a) || !std::isnan(b);
+                either+=slope || drawn; both+=slope && drawn;
+            }
+            const char* kind=ground==&low ? "fill" : ground==&high ? "cut" : "mixed";
+            printf("%-18s %-5s overlap %.1f -> %.1f m2, %.1f%% of the map's slopes\n",c.name,kind,overlap*.16,doubled*.16,100.*both/either);
+            CHECK(!onPad && doubled<=6 && both>either*.9);
+            if (ground==&low) CHECK(overlap>20 && overlap>doubled*5);
+        }
+        // Where the two meet there is no contact line. A road far from any pad costs nothing and is left alone.
+        const auto line=Road({{0,0,10},{0,45,10}});
+        const auto shape=Surface(line,1);
+        int seams=0;
+        for (const auto& s : RoadFaces(shape,pad_slope::ClipRoad({square,line},shape,6,15),low)) seams+=!s.edge;
+        CHECK(seams>=6);
+        const auto away=Road({{-50,55,10},{50,55,10}});
+        CHECK(pad_slope::ClipRoad({square,away},Surface(away,1),6,15).at.empty());
+        CHECK(!pad_slope::ClipRoad({square,line},shape,6,15).at.empty() && pad_slope::ClipRoad({loose,line},shape,6,15).at.empty());
+        auto loop=Road({{-30,-30,10},{30,-30,10},{30,30,10},{-30,30,10}}); loop.closed=true;
+        const auto ring=pad_slope::RoadRibbon(Surface(loop,1),6);
+        CHECK(ring.closed && ring.left.size()<40);
+    }
     // Pads that share part of an edge, lie inside another, or sit on top of each other.
     const auto beside=Pad({{10,-4,10},{30,-4,10},{30,4,10},{10,4,10}});
     const auto shared=Build({square,beside},low);
@@ -179,7 +296,7 @@ int main() {
         const auto rolling=Ground([](double x,double z) { return 9+.8*std::sin(x/9)+.7*std::cos(z/8); });
         vol::Params p; p.cutSlope=1.5; p.fillSlope=2; p.maxReach=15; p.roadHalf=3;
         vol::Surface surface; surface.Set(design,p);
-        const auto faces=pad_slope::Build(design.f,0,rolling,{1.5,2,15},[](size_t) { return 3.; });
+        const auto faces=Build(design.f,rolling,{1.5,2,15});
         int both=0, either=0;
         for (double x=-30;x<30;x+=.5) for (double z=-30;z<30;z+=.5) {
             vol::Hit hit;
@@ -211,6 +328,13 @@ int main() {
         const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
         printf("41 pads, %zu faces: %.1f ms to build, %.2f ms a pad\n",n,ms,ms/41);
         CHECK(n>5000 && n<20000 && ms<400);
+        // The road's stations against the same pads, once per design change.
+        const auto shape=Surface(site.back(),41);
+        const auto then=std::chrono::steady_clock::now();
+        const auto clip=pad_slope::ClipRoad(site,shape,6,15);
+        const double clipped=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-then).count();
+        printf("%zu road stations: %.2f ms to clip\n",clip.at.size(),clipped);
+        CHECK(clip.at.size()>300 && clipped<100);
     }
     puts("Pad slope faces, corners, trims, joins, gaps and limits passed");
 }

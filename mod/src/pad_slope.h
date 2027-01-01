@@ -1,11 +1,14 @@
 // pad_slope.h - cut and fill faces around a pad, as the world overlay draws them (DT-0563). Each face follows
 // road_slope::Trace from the pad's actual boundary to first ground contact. Ownership is volumes.h's: a spot belongs
 // to the nearest pad edge or road shoulder, so faces meet at inside corners and stop beside a road or another pad.
+// Roads count as drawn: their own shoulders, ending flat at the last station. ClipRoad stops a road's faces at the
+// same line from the other side.
 // Display only: guidance, quantities and the design never read it. No game, no ImGui.
 // Tested by tests/pad_slope_test.cpp.
 #pragma once
 #include "road_slope.h"
 #include "stakeout.h"
+#include <array>
 #include <map>
 #include <numbers>
 #include <vector>
@@ -66,82 +69,221 @@ inline std::vector<Edge> Boundary(const stake::Feature& pad) {
     return out;
 }
 
-// Other design near one pad, and the pad's own boundary.
+// The stations a road is drawn at, about every metre.
+struct Stations {
+    double lo=0, hi=0; int n=-1;                // n < 0: no road
+    explicit Stations(const bank::Surface& s) : lo(s.roadStart), hi(s.roadEnd) {
+        if (hi>lo) n=std::clamp(int(std::ceil(hi-lo)),2,4000);
+    }
+    double At(int i) const { return lo+(hi-lo)*i/n; }
+};
+// A road's top as drawn: its left and right edge at each station, without the ones inside a straight stretch.
+struct Ribbon {
+    std::vector<bank::Edge> left, right;
+    bool closed=false;                          // a loop has no ends
+};
+inline Ribbon RoadRibbon(const bank::Surface& s,double width) {
+    Ribbon out;
+    out.closed=s.closed;
+    const Stations stations(s);
+    bank::StationCursor cursor(s);
+    auto straight=[](const bank::Edge& a,const bank::Edge& b,const bank::Edge& c) {
+        const double dx=c.x-a.x, dz=c.z-a.z, n=std::hypot(dx,dz);
+        return n>1e-9 && std::abs((b.x-a.x)*dz-(b.z-a.z)*dx)<=1e-5*n && (b.x-a.x)*(c.x-b.x)+(b.z-a.z)*(c.z-b.z)>0;
+    };
+    for (int i=0;i<=stations.n;++i) {
+        bank::Edge l,r;
+        const double at=stations.At(i);
+        if (!cursor.Edges(at,bank::WidthAt(s,at,width)*.5,&l,&r) || !std::isfinite(l.x+l.z+r.x+r.z)) return {};
+        const size_t n=out.left.size();
+        if (n>1 && straight(out.left[n-2],out.left[n-1],l) && straight(out.right[n-2],out.right[n-1],r)) {
+            out.left.back()=l; out.right.back()=r;
+        } else { out.left.push_back(l); out.right.push_back(r); }
+    }
+    return out;
+}
+
+struct Box {
+    double x0=1e300, z0=1e300, x1=-1e300, z1=-1e300;
+    template<class P> void Add(const P& p) {
+        x0=std::min(x0,p.x); x1=std::max(x1,p.x); z0=std::min(z0,p.z); z1=std::max(z1,p.z);
+    }
+    bool Near(const Box& b,double d) const { return b.x1>=x0-d && b.x0<=x1+d && b.z1>=z0-d && b.z0<=z1+d; }
+};
+
+// The design around one pad or road that its side slopes must stop at.
 class Neighbours {
 public:
-    // half(feature): a road's half width where its projection has none of its own
-    template<class Half>
-    Neighbours(const std::vector<stake::Feature>& f, size_t self, const std::vector<Edge>& own, double reach, Half half) {
-        double x0=1e300,z0=1e300,x1=-1e300,z1=-1e300;
-        for (const auto& e : own) for (const auto& q : {e.a,e.b}) {
-            x0=std::min(x0,q.x); x1=std::max(x1,q.x); z0=std::min(z0,q.z); z1=std::max(z1,q.z);
+    // A slope gets at most `reach` out, and only a surface nearer than that to it matters.
+    Neighbours(const Box& area,double reach) : area_(area), far_(2*reach+.01) {}
+    bool Empty() const { return surfaces_.empty(); }
+    void Add(const std::vector<Edge>& own) {
+        Surface s;
+        for (const auto& e : own) Put(s,e.a,e.b);
+        surfaces_.push_back(std::move(s));
+    }
+    void Add(const stake::Feature& pad) {
+        if (!pad.pad || pad.unlinked || pad.pts.empty()) return;
+        Box box;
+        for (const auto& q : pad.pts) box.Add(q);
+        if (!area_.Near(box,far_)) return;
+        Surface s;
+        s.pad=&pad;                             // kept even with every edge out of reach: it can surround this one
+        for (const auto& e : Boundary(pad)) Put(s,e.a,e.b);
+        s.box=box;
+        surfaces_.push_back(std::move(s));
+    }
+    void Add(const Ribbon& road) {
+        Surface s;
+        const auto &l=road.left, &r=road.right;
+        for (size_t i=1;i<l.size();++i) {
+            Box box;
+            for (const auto* p : {&l[i-1],&l[i],&r[i-1],&r[i]}) box.Add(*p);
+            if (!area_.Near(box,far_)) continue;
+            s.box.Add(stake::P{box.x0,box.z0}); s.box.Add(stake::P{box.x1,box.z1});
+            s.quads.push_back({l[i-1],r[i-1],r[i],l[i]});
+            Put(s,l[i-1],l[i]); Put(s,r[i-1],r[i]);
         }
-        // A slope gets at most `reach` out, and only a surface nearer than that to it matters.
-        auto close=[&](const stake::P& a,const stake::P& b,double more) {
-            const double m=2*reach+more+.01;
-            return std::max(a.x,b.x)>=x0-m && std::min(a.x,b.x)<=x1+m && std::max(a.z,b.z)>=z0-m && std::min(a.z,b.z)<=z1+m;
-        };
-        for (const auto& e : own) lines_.push_back({e.a,e.b,-1});
-        for (size_t i=0;i<f.size();++i) {
-            if (i==self || f[i].unlinked) continue;
-            if (f[i].pad) {
-                bool any=false;
-                for (const auto& e : Boundary(f[i])) if (close(e.a,e.b,0)) { lines_.push_back({e.a,e.b,-1}); any=true; }
-                // A bigger pad can surround this one with every edge out of reach.
-                if (!any && !f[i].pts.empty()) {
-                    auto lo=f[i].pts[0], hi=lo;
-                    for (const auto& q : f[i].pts) {
-                        lo.x=std::min(lo.x,q.x); lo.z=std::min(lo.z,q.z); hi.x=std::max(hi.x,q.x); hi.z=std::max(hi.z,q.z);
-                    }
-                    any=close(lo,hi,0);
-                }
-                if (any) pads_.push_back(&f[i]);
-                continue;
-            }
-            const auto& p=f[i].pts;
-            const size_t legs=f[i].closed && p.size()>2 ? p.size() : p.empty() ? 0 : p.size()-1;
-            for (size_t k=0;k<legs;++k) {
-                const auto &a=p[k], &b=p[(k+1)%p.size()];
-                const double w=half(i), wide=std::max({w,a.projectedHalf+std::abs(a.projectedShift),b.projectedHalf+std::abs(b.projectedShift)});
-                if (close(a,b,wide)) lines_.push_back({a,b,w});
-            }
-        }
+        if (s.quads.empty()) return;
+        if (!road.closed) { Put(s,l.front(),r.front()); Put(s,l.back(),r.back()); }
+        surfaces_.push_back(std::move(s));
     }
     // How far a slope can run from here before another edge or shoulder is nearer. 0 on or beside another surface.
     double Limit(const bank::Edge& p,double dx,double dz,double reach) const {
-        double y;
-        for (const auto* pad : pads_)
-            if (stake::PadTop(*pad,p.x+dx*kTouch,p.z+dz*kTouch,&y)) return 0;
-        for (const auto& line : lines_) {
-            // The distance changes no faster than the slope advances, so once nearer it stays nearer.
-            auto clear=[&](double d) { return Distance(line,p.x+dx*d,p.z+dz*d)>=d-1e-6; };
-            if (clear(reach)) continue;
-            if (!clear(kTouch)) return 0;
-            double lo=kTouch;
-            while (reach-lo>1e-4) { const double mid=(lo+reach)*.5; (clear(mid) ? lo : reach)=mid; }
-            reach=lo;
+        Box here;
+        here.Add(p);
+        for (const auto& s : surfaces_)
+            if (here.Near(s.box,2*kTouch) && s.Covers(p.x+dx*kTouch,p.z+dz*kTouch)) return 0;
+        for (const auto& s : surfaces_) {
+            if (!here.Near(s.box,2*reach)) continue;
+            for (const auto& line : s.lines) {
+                // The distance changes no faster than the slope advances, so once nearer it stays nearer.
+                auto clear=[&](double d) { return line.Distance(p.x+dx*d,p.z+dz*d)>=d-1e-6; };
+                if (clear(reach)) continue;
+                if (!clear(kTouch)) return 0;
+                double lo=kTouch;
+                while (reach-lo>1e-4) { const double mid=(lo+reach)*.5; (clear(mid) ? lo : reach)=mid; }
+                reach=lo;
+            }
         }
         return reach;
     }
 private:
-    struct Line { stake::P a,b; double half; };         // half < 0: a pad edge
-    static double Distance(const Line& l,double x,double z) {
-        const double vx=l.b.x-l.a.x, vz=l.b.z-l.a.z, n=vx*vx+vz*vz;
-        const double t=n>0 ? std::clamp(((x-l.a.x)*vx+(z-l.a.z)*vz)/n,0.,1.) : 0;
-        const double d=std::hypot(x-l.a.x-vx*t,z-l.a.z-vz*t);
-        return l.half<0 ? d : std::max(0.,d-stake::RoadHalf(l.a,l.b,t,l.half,x,z));
+    struct Line {
+        double ax,az,vx,vz,n;
+        double Distance(double x,double z) const {
+            const double t=n>0 ? std::clamp(((x-ax)*vx+(z-az)*vz)/n,0.,1.) : 0;
+            return std::hypot(x-ax-vx*t,z-az-vz*t);
+        }
+    };
+    struct Surface {
+        Box box;
+        std::vector<Line> lines;
+        const stake::Feature* pad=nullptr;
+        std::vector<std::array<bank::Edge,4>> quads;        // a road's top
+        bool Covers(double x,double z) const {
+            double y;
+            if (pad) return stake::PadTop(*pad,x,z,&y);
+            auto in=[&](const bank::Edge& a,const bank::Edge& b,const bank::Edge& c) {
+                auto side=[&](const bank::Edge& p,const bank::Edge& q) { return (q.x-p.x)*(z-p.z)-(q.z-p.z)*(x-p.x); };
+                const double u=side(a,b), v=side(b,c), w=side(c,a);
+                return std::abs(u+v+w)>1e-9 && ((u>=0 && v>=0 && w>=0) || (u<=0 && v<=0 && w<=0));
+            };
+            for (const auto& q : quads) if (in(q[0],q[1],q[2]) || in(q[0],q[2],q[3])) return true;
+            return false;
+        }
+    };
+    template<class P> void Put(Surface& s,const P& a,const P& b) const {
+        Box box;
+        box.Add(a); box.Add(b);
+        if (!area_.Near(box,far_)) return;
+        s.box.Add(a); s.box.Add(b);
+        const double vx=b.x-a.x, vz=b.z-a.z;
+        s.lines.push_back({a.x,a.z,vx,vz,vx*vx+vz*vz});
     }
-    std::vector<Line> lines_;
-    std::vector<const stake::Feature*> pads_;
+    Box area_;
+    double far_;
+    std::vector<Surface> surfaces_;
 };
 
-template<class Half>
-std::vector<Face> Build(const std::vector<stake::Feature>& f, size_t self, const eg::Grid& grid, Settings settings, Half half) {
+// Where a road's own side slopes stop for the pads near it.
+struct RoadClip {
+    struct Side {
+        double reach=0;                         // 0: this shoulder is on or beside a pad
+        double turn=NAN, turnReach=0;           // the station since the last one where the shoulder leaves or enters a pad
+    };
+    double reach=0, lo=0, hi=0;                 // for a road drawn from station lo to hi
+    std::vector<std::array<Side,2>> at;         // left and right at each of the road's stations. Empty: no pad near.
+    double Reach(int i,int side) const { return at.empty() ? reach : at[size_t(i)][side].reach; }
+    // The faces of one shoulder between stations i-1 and i. trace(station,reach): the section there.
+    template<class Trace,class Emit>
+    void Between(int i,int side,const Section& from,const Section& to,Trace trace,Emit emit) const {
+        if (at.empty()) { emit(from,to,true); return; }
+        const auto &was=at[size_t(i)-1][side], &now=at[size_t(i)][side];
+        // Along the line where a pad's face takes over there is no contact to draw.
+        auto join=[&](const Section& a,double ra,const Section& b,double rb) {
+            auto seam=[&](const Section& s,double r) { return r<reach && s.length>=r-1e-9; };
+            emit(a,b,!(seam(a,ra) && seam(b,rb)));
+        };
+        if (std::isnan(now.turn)) { join(from,was.reach,to,now.reach); return; }
+        const auto cut=trace(now.turn,now.turnReach);
+        if (was.reach>0) join(from,was.reach,cut,now.turnReach);
+        else join(cut,now.turnReach,to,now.reach);
+    }
+};
+inline RoadClip ClipRoad(const std::vector<stake::Feature>& f,const bank::Surface& road,double width,double reach) {
+    RoadClip out;
+    out.reach=reach;
+    const Stations stations(road);
+    out.lo=stations.lo; out.hi=stations.hi;
+    const auto ribbon=RoadRibbon(road,width);
+    if (stations.n<0 || ribbon.left.empty() || !(reach>0)) return out;
+    Box area;
+    for (const auto* side : {&ribbon.left,&ribbon.right}) for (const auto& p : *side) area.Add(p);
+    Neighbours pads(area,reach);
+    for (const auto& pad : f) pads.Add(pad);
+    if (pads.Empty()) return out;
+    bank::StationCursor cursor(road);
+    auto limit=[&](double at,int side) {
+        bank::Edge l,r;
+        if (!cursor.Edges(at,bank::WidthAt(road,at,width)*.5,&l,&r)) return 0.;
+        const double across=std::hypot(l.x-r.x,l.z-r.z);
+        if (across<1e-6) return 0.;
+        const double dx=(l.x-r.x)/across, dz=(l.z-r.z)/across;
+        const double d=side ? pads.Limit(r,-dx,-dz,reach) : pads.Limit(l,dx,dz,reach);
+        return d>kTouch ? d : 0;
+    };
+    out.at.resize(size_t(stations.n)+1);
+    for (int i=0;i<=stations.n;++i) for (int side=0;side<2;++side) {
+        auto& now=out.at[size_t(i)][side];
+        now.reach=limit(stations.At(i),side);
+        if (!i) continue;
+        const double was=out.at[size_t(i)-1][side].reach;
+        if ((was>0)==(now.reach>0)) continue;
+        double open=stations.At(was>0 ? i-1 : i), shut=stations.At(was>0 ? i : i-1);
+        now.turnReach=std::max(was,now.reach);
+        while (std::abs(open-shut)>1e-3) {
+            const double mid=(open+shut)*.5, d=limit(mid,side);
+            if (d>0) { open=mid; now.turnReach=d; } else shut=mid;
+        }
+        now.turn=open;
+    }
+    return out;
+}
+
+// roads: the ribbon of each road by feature index
+inline std::vector<Face> Build(const std::vector<stake::Feature>& f, size_t self, const eg::Grid& grid, Settings settings,
+                               const std::vector<Ribbon>& roads) {
     std::vector<Face> out;
     if (self>=f.size() || !settings.Enabled()) return out;
     const auto edges=Boundary(f[self]);
     if (edges.empty()) return out;
-    const Neighbours others(f,self,edges,settings.reach,half);
+    Box area;
+    for (const auto& e : edges) { area.Add(e.a); area.Add(e.b); }
+    Neighbours others(area,settings.reach);
+    others.Add(edges);
+    for (size_t i=0;i<f.size();++i) if (i!=self) others.Add(f[i]);
+    for (const auto& road : roads) others.Add(road);
 
     struct Spot { bank::Edge at; double dx=0,dz=0,limit=0; int side=0; };       // side: 1 cut, -1 fill, 0 no face
     auto probe=[&](bank::Edge at,double dx,double dz) {
