@@ -2229,6 +2229,10 @@ For example, the host (P0) and guest P1 both share a project. A new guest P2 run
 
 The owner’s PC accepts only if your edit is still the newest step in that project, sharing and permission are still on and you have not reconnected since. Otherwise nothing changes and the notice gives the reason. Press again within 10 seconds to skip that step and leave it in place, then once more for your next step. Later presses ask the owner’s PC again. Both players need a build with shared Undo.
 
+**If the owner’s PC doesn’t answer.** S&D waits 10 seconds, then tells you. The step may still have gone through, so check the map before repeating it. S&D never sends it again for you. Your older steps stay in place. Press **Undo** or **Redo** for the explanation, then again within 10 seconds to skip the unanswered step. A late answer updates only that step. If you already skipped it, a notice says it went through. After 32 unanswered steps S&D sends that owner no more edits until they answer, you skip one or you reconnect.
+
+Your **undo steps** limit counts a shared edit once the owner accepts it. A declined edit never uses up an older step.
+
 In your own project you can still use **Undo** on another player’s saved edit. **Redo** restores it. If they reversed it themselves, only they can bring it back.
 
 **Edit limits.** Work in one shared project at a time. New drawings start in your own project. To draw in another player’s project, choose their destination, such as **P1:New**, in **Draw** before finishing the road or pad. Locks, files and sharing stay with the owner. Stop tracking and finish any active drawing on the owner’s PC first. If two people change the same revision, the first save wins. Check the latest geometry and retry. Anyone joining or reconnecting starts view-only. Other players keep their access. Switching the owner to Game stakes or withdrawing the project ends all grants. Game stake permissions stay separate.

@@ -108,41 +108,38 @@ static bool PointRequest(const mapview::MapEvent& e, int owner, crew::PointEdit&
 // One Undo order for this PC: my own project's steps and my edits to other
 // players' projects. Only the owner can reverse the latter, so those go out as
 // requests. Nothing here falls back to an older step without saying so first.
-enum class NextStep { None, Mine, Shared, Theirs };
-static NextStep NextHistory(bool redo) {
+enum class NextStep { None, Mine, Shared, Theirs, Unanswered };
+static NextStep NextHistory(bool redo, const crew::History::Entry** late = nullptr) {
     const auto& own = redo ? g_editor.redo : g_editor.undo;
     const auto& sent = redo ? shared.redo : shared.undo;
     // Someone else's edit to my project never makes my own older step look newest.
     uint64_t at = 0;
     if (redo) { if (!own.empty() && !own.back().withdrawn) at = own.back().at; }
     else for (auto i = own.rbegin(); i != own.rend(); ++i) if (!i->origin.operation) { at = i->at; break; }
-    if (!sent.empty() && sent.back().at > at) return NextStep::Shared;
+    const bool theirs = !sent.empty() && sent.back().at > at;
+    if (const auto* e = shared.Unanswered(redo,theirs ? sent.back().at : at)) {
+        if (late) *late = e;
+        return NextStep::Unanswered;
+    }
+    if (theirs) return NextStep::Shared;
     if (own.empty()) return NextStep::None;
     return redo && own.back().withdrawn ? NextStep::Theirs : NextStep::Mine;
 }
 static const char* HistoryLabel(bool redo) {
     switch (NextHistory(redo)) {
-    case NextStep::Shared: return l10n::HistoryStepSharedEdit.text[0];
+    case NextStep::Shared: case NextStep::Unanswered: return l10n::HistoryStepSharedEdit.text[0];
     case NextStep::Mine: return (redo ? g_editor.redo : g_editor.undo).back().label;
     default: return nullptr;
     }
 }
-// The undo limit covers both kinds together. A request in flight still needs its entry.
+// The undo limit covers both kinds together. Run it for steps that count, never for
+// a request just sent or refused.
 static void TrimShared() {
-    const size_t cap = g_undo.Cap();
-    for (bool redo : {false,true}) {
-        auto& own = redo ? g_editor.redo : g_editor.undo;
-        auto& sent = redo ? shared.redo : shared.undo;
-        while (!sent.empty() && own.size()+sent.size() > cap) {
-            if (!own.empty() && own.front().at < sent.front().at) own.erase(own.begin());
-            else if (sent.front().request) break;
-            else sent.erase(sent.begin());
-        }
-    }
+    crew::History::Trim(shared.undo,g_editor.undo,g_undo.Cap());
+    crew::History::Trim(shared.redo,g_editor.redo,g_undo.Cap());
 }
-static void RememberSent(const crew::Wire::Peer& peer, uint64_t token, uint64_t at) {
-    shared.Sent(peer.Connection(),token,at,peer.History());
-    TrimShared();
+static void RememberSent(const crew::Wire::Peer& peer, uint64_t token, uint64_t at, uint64_t now) {
+    shared.Sent(peer.Connection(),token,at,peer.History(),now);
 }
 // My own new step, whichever command made it.
 static void RememberOwn() {
@@ -157,45 +154,72 @@ struct SkipOffer {
     const char* why = nullptr;
 };
 static SkipOffer skip;
-static void RefuseShared(uint64_t operation, bool redo, const char* why) {
-    const auto now = GetTickCount64();
+static void RefuseShared(uint64_t operation, bool redo, const char* why, uint64_t now) {
     skip = {operation,now+600,now+10000,redo,why};
     Say("%s",why);
 }
+static crew::Wire::Peer* LivePeer(uint64_t connection) {
+    for (auto& w : wire.peers) if (w.live && w.Connection() == connection) return &w;
+    return nullptr;
+}
+// The owner's latest project or permission is still arriving.
+static bool Behind(const crew::Wire::Peer& w, uint64_t version) { return w.Updating() || w.Version() < version; }
+// A press that found that project behind. It gets the same fixed wait as a request.
+struct UpdateWait { uint64_t connection = 0, operation = 0, version = 0, since = 0; };
+static UpdateWait updateWait;
+static void CheckUpdateWait() {
+    if (!updateWait.operation) return;
+    const auto* w = LivePeer(updateWait.connection);
+    if (w && Behind(*w,updateWait.version)) return;
+    // It caught up, so the next press must reverse the step instead of skipping it.
+    if (skip.operation == updateWait.operation) skip = {};
+    updateWait = {};
+}
+// End waits that ran out. Trim only when an earlier beta's edit starts to count.
+static bool ExpireShared(uint64_t now) {
+    const auto expired = shared.Expire([](uint64_t c) { return LivePeer(c) != nullptr; },now);
+    if (expired.kept) TrimShared();
+    return expired.late;
+}
 // True when the press is dealt with and my own project's history must not run.
-template<class Link> static bool SharedHistory(Link& channel, bool redo) {
-    auto peer = [](uint64_t connection) -> crew::Wire::Peer* {
-        for (auto& w : wire.peers) if (w.live && w.Connection() == connection) return &w;
-        return nullptr;
-    };
-    bool waiting = shared.Waiting([&](uint64_t c) { return peer(c) != nullptr; });
+template<class Link> static bool SharedHistory(Link& channel, bool redo, uint64_t now = GetTickCount64()) {
+    ExpireShared(now);
+    CheckUpdateWait();
+    bool waiting = shared.Waiting();
     for (const auto& w : wire.peers) waiting |= w.live && w.steps.Pending();
     auto wait = [] { Say("%s",l10n::UiCrewHistoryWait.text[0]); return true; };
     if (waiting) return wait();
-    switch (NextHistory(redo)) {
+    const crew::History::Entry* late = nullptr;
+    switch (NextHistory(redo,&late)) {
     case NextStep::Theirs: Say("%s",l10n::UiCrewHistoryTheirs.text[0]); return true;
-    case NextStep::Shared: break;
+    case NextStep::Shared: case NextStep::Unanswered: break;
     default: return false;
     }
     auto& steps = redo ? shared.redo : shared.undo;
-    const auto step = steps.back();
-    const auto now = GetTickCount64();
+    const auto step = late ? *late : steps.back();
+    auto refuse = [&](const l10n::Message& why) { RefuseShared(step.operation,redo,why.text[0],now); return true; };
     if (skip.operation == step.operation && skip.redo == redo && now < skip.until) {
         if (now < skip.from) { Say("%s",skip.why); return true; }
         skip = {};
-        steps.pop_back();
-        Say("%s",l10n::UiCrewHistorySkipped.text[0]);
+        if (late) shared.Skip(step.operation);
+        else steps.pop_back();
+        Say("%s",late || step.unsure ? l10n::UiCrewHistorySkippedUnknown.text[0] : l10n::UiCrewHistorySkipped.text[0]);
         return true;
     }
-    auto* w = peer(step.connection);
-    if (!w) { RefuseShared(step.operation,redo,l10n::UiCrewHistoryLost.text[0]); return true; }
-    if (!w->History()) { RefuseShared(step.operation,redo,l10n::UiCrewHistoryOld.text[0]); return true; }
-    if (w->Updating() || w->Version() < step.version) return wait();
+    // Never ask again for a step whose outcome is unknown.
+    if (late) return refuse(l10n::UiCrewHistoryNoAnswer);
+    auto* w = LivePeer(step.connection);
+    if (!w) return refuse(l10n::UiCrewHistoryLost);
+    if (!w->History()) return refuse(l10n::UiCrewHistoryOld);
+    if (Behind(*w,step.version)) {
+        // One wait per owner, so skipping a step does not start another for the one below it.
+        updateWait = {step.connection,step.operation,step.version,
+                      updateWait.connection == step.connection ? updateWait.since : now};
+        if (now < updateWait.since || now-updateWait.since < crew::History::kWait) return wait();
+        return refuse(l10n::UiCrewHistoryBehind);
+    }
     const auto p = std::find_if(peers.begin(),peers.end(),[&](const auto& x) { return x.connection == step.connection; });
-    if (!g_independent || !RoleMatches() || p == peers.end() || EditPeer(*p) != w) {
-        RefuseShared(step.operation,redo,l10n::UiCrewHistoryLost.text[0]);
-        return true;
-    }
+    if (!g_independent || !RoleMatches() || p == peers.end() || EditPeer(*p) != w) return refuse(l10n::UiCrewHistoryLost);
     crew::PointEdit ask;
     ask.kind = redo ? crew::PointEdit::Redo : crew::PointEdit::Undo;
     ask.operation = step.operation;
@@ -204,16 +228,18 @@ template<class Link> static bool SharedHistory(Link& channel, bool redo) {
         Say("%s",l10n::UiCrewSendFailed.text[0]);
         return true;
     }
-    shared.Ask(redo,token,independent::HistoryStamp());
+    shared.Ask(redo,token,independent::HistoryStamp(),now);
     DebugAction("debug_point_request",mapview::MapEvent{redo ? mapview::MapEvent::Redo : mapview::MapEvent::Undo});
     PointEditSent(p->data.player);
     return true;
 }
-static void SettleShared() {
+static void SettleShared(uint64_t now) {
     using Change = crew::History::Change;
     for (auto& w : wire.peers) for (const auto& a : w.TakeResults()) {
         const bool redo = std::any_of(shared.redo.begin(),shared.redo.end(),[&](const auto& e) { return e.request == a.token; });
         const auto r = shared.Settle(w.Connection(),a.token,a.reply == crew::Wire::Reply::Accepted,a.version);
+        // An answer changes what this step is. Never skip it on an offer made before that.
+        if (r.change != Change::None && skip.operation == r.operation) skip = {};
         switch (r.change) {
         case Change::Edited: {
             // My Redo ends here, as after any new edit. Snapshots below the newest
@@ -224,18 +250,29 @@ static void SettleShared() {
             if (last != own.end()) own.erase(own.begin(),last+1);
             break;
         }
+        case Change::EditDeclined: Say("%s",l10n::UiCrewDeclined.text[0]); break;
         case Change::Undone: Say("%s",l10n::UiCrewHistoryUndone.text[0]); break;
         case Change::Redone: Say("%s",l10n::UiCrewHistoryRedone.text[0]); break;
         case Change::Refused:
+            // Offer a skip only when the next press would reach this step.
+            if (const auto& steps = redo ? shared.redo : shared.undo; NextHistory(redo) != NextStep::Shared ||
+                steps.back().operation != r.operation) { Say("%s",l10n::UiCrewDeclined.text[0]); break; }
             RefuseShared(r.operation,redo,a.reply == crew::Wire::Reply::NotLatest ?
-                l10n::UiCrewHistoryChanged.text[0] : l10n::UiCrewHistoryDeclined.text[0]);
+                l10n::UiCrewHistoryChanged.text[0] : l10n::UiCrewHistoryDeclined.text[0],now);
             break;
+        // The player already moved on. Report it and leave their history alone.
+        case Change::SkippedApplied: Say("%s",l10n::UiCrewHistoryLate.text[0]); break;
         default: break;
         }
+        if (r.change == Change::Edited || r.change == Change::Undone || r.change == Change::Redone) TrimShared();
     }
+    // Answers that arrived in time come first.
+    if (ExpireShared(now)) Say("%s",l10n::UiCrewHistoryTimeout.text[0]);
+    CheckUpdateWait();
 }
 
-template<class Link> static bool RequestPointEdit(Link& channel, int owner, const mapview::MapEvent& e) {
+template<class Link> static bool RequestPointEdit(Link& channel, int owner, const mapview::MapEvent& e,
+                                                  uint64_t now = GetTickCount64()) {
     const auto p = std::find_if(peers.begin(),peers.end(),[&](const auto& r){ return r.data.player==owner; });
     const auto name = Name(owner);
     auto* peer = p==peers.end() ? nullptr : EditPeer(*p);
@@ -248,17 +285,21 @@ template<class Link> static bool RequestPointEdit(Link& channel, int owner, cons
         Say("Choose unlocked elements from one shared project. Locks and project management stay with the owner.");
         return false;
     }
+    if (shared.Full(peer->Connection())) {
+        Say("%s",l10n::UiCrewHistoryFull.text[0]);
+        return false;
+    }
     auto stepped = [&] {
         if (peer->steps.Pending() && !peer->steps.order) peer->steps.order = independent::HistoryStamp();
         return true;
     };
     if (e.kind==mapview::MapEvent::Heights && change.kind==crew::PointEdit::Height) {
-        if (peer->StepHeight(change,e.y,GetTickCount64())) return stepped();
+        if (peer->StepHeight(change,e.y,now)) return stepped();
         Say("%s",l10n::UiCrewDeclined.text[0]);
         return false;
     }
     if (e.widthStep) {
-        if (peer->StepWidth(change,e.widthStep,e.leftLane,GetTickCount64())) return stepped();
+        if (peer->StepWidth(change,e.widthStep,e.leftLane,now)) return stepped();
         Say("%s",l10n::UiCrewDeclined.text[0]);
         return false;
     }
@@ -276,7 +317,7 @@ template<class Link> static bool RequestPointEdit(Link& channel, int owner, cons
         Say("Could not send the edit. Check the connection and select the point again.");
         return false;
     }
-    RememberSent(*peer,token,independent::HistoryStamp());
+    RememberSent(*peer,token,independent::HistoryStamp(),now);
     DebugAction("debug_point_request",e);
     PointEditSent(owner);
     return true;
@@ -297,7 +338,7 @@ template<class Link> static void FlushEditSteps(Link& channel, uint64_t now) {
             Say("%s",l10n::UiCrewSendFailed.text[0]);
             continue;
         }
-        RememberSent(w,token,steps.order ? steps.order : independent::HistoryStamp());
+        RememberSent(w,token,steps.order ? steps.order : independent::HistoryStamp(),now);
         const int owner = p->data.player;
         using E=mapview::MapEvent;
         using P=crew::PointEdit;
@@ -395,10 +436,10 @@ static crew::Wire::Reply ApplyPointHistory(int player, const crew::PointEdit& t,
     return Reply::Accepted;
 }
 
-static void ProcessPointEdits(int player) {
+static void ProcessPointEdits(int player, uint64_t now) {
     for (auto& p : wire.peers) if (p.Rejected())
         Say("Edit declined. Check the latest project, locks and sharing.");
-    SettleShared();
+    SettleShared(now);
     uint64_t from;
     crew::PointEdit change;
     if (!wire.TakeEdit(from,change)) return;
