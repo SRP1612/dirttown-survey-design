@@ -1054,10 +1054,50 @@ static void TestDesignSyncMenu() {
     }
     {
         Rig r({1280,800}); r.in.independent=r.in.canSwitchSource=true;
-        r.in.projectWarning=l10n::SourceUnlinked.text[0];
         r.in.sharing.needsSave=true;
         press(r,"Export##crew");
         CHECK(r.Count(MapEvent::Export)==1 && !r.Count(MapEvent::DesignSync));
+    }
+    // Each reason sits under the disabled box. A first save, an unlinked draft and a rejoin never read alike.
+    const auto menuText=[](Rig& r) {
+        r.in.isMultiplayer=r.in.canSwitchSource=true;
+        r.Frame(3);
+        CHECK(r.Button("###point_sharing"));
+        std::string text;
+        r.Frame(2,&text);
+        std::replace(text.begin(),text.end(),'\n',' '); std::erase(text,'\r');
+        for (size_t at; (at=text.find("  "))!=text.npos;) text.erase(at,1);
+        return text;
+    };
+    const auto shows=[](const std::string& text,const char* part) { return text.find(part)!=text.npos; };
+    for (bool points : {false,true}) for (int state=0; state<4; ++state) {
+        Rig r({1280,800});
+        r.in.independent=points; r.in.syncPlayer=state==3 ? 2 : 0;
+        r.in.sharing.firstSave=state==0;
+        r.in.sharing.needsSave=state<2;
+        r.in.sharing.again=state==3;
+        r.in.sharing.ready=points && state>1;
+        const auto text=menuText(r);
+        CHECK(shows(text,"Save the game first.")==(state==0));
+        CHECK(shows(text,"Unlinked draft. These points")==(points && state==1));
+        CHECK(shows(text,"Sharing turned off when you left")==(state==3));
+        if (points && state<2) {
+            const auto box=text.find("Share my project this session");
+            const auto reason=text.find(state ? "Unlinked draft. These points" : "Save the game first.");
+            CHECK(box<reason && reason-box<40);
+            CHECK(reason<text.find("Your project is private."));
+        }
+    }
+    {   // The host is told which connected player has nothing to show, and why, before sharing anything itself.
+        Rig r({1280,800});
+        r.in.independent=true; r.in.syncPlayer=0;
+        r.in.sharing.ready=true; r.in.sharing.connected=2;
+        r.in.sharing.editors={{2,123,false},{5,456,false}};
+        r.in.sharing.projects={{2,false}};
+        const auto text=menuText(r);
+        CHECK(shows(text,"P2 View only") && shows(text,"P5 Not sharing") && !shows(text,"P2 Not sharing"));
+        CHECK(shows(text,"that player must open S&D points and share again"));
+        CHECK(!shows(text,"Allow P2 to edit") && !shows(text,"Revoke all"));
     }
     // Exercise the actual S&D toolbar menu and both consent actions, including
     // a receiver with Game stakes Auto sync running in the background.
@@ -1072,7 +1112,7 @@ static void TestDesignSyncMenu() {
         r.Frame(3);
         CHECK(r.Button("###point_sharing"));
         CHECK(GImGui->OpenPopupStack.Size && r.HoverIn(GImGui->OpenPopupStack.back().Window,
-            shared ? "Allow all connected players to edit" : "Share my project this session"));
+            shared ? "##crew_allow" : "Share my project this session"));
         r.Button(0,true); r.Button(0,false); r.Frame();
         CHECK(r.Count(MapEvent::DesignSync)==1 && r.log.back().name==(shared ? "points_edit":"points_share") &&
               r.log.back().area==1 && r.in.autoSync);
@@ -1087,6 +1127,19 @@ static void TestDesignSyncMenu() {
         CHECK(r.Count(MapEvent::DesignSync)==1 && r.log.back().name=="points_edit" &&
               r.log.back().editConnections==std::vector<uint64_t>{revoke ? 456ull : 123ull} &&
               r.log.back().area==!revoke);
+    }
+    // Both bulk actions name the whole listed roster. Each is off when it would change nothing.
+    for (int granted=0; granted<3; ++granted) for (bool allow : {false,true}) {
+        Rig r({1280,800});
+        r.in.canSwitchSource=r.in.independent=r.in.sharing.ready=r.in.sharing.active=true;
+        r.in.sharing.connected=3; // one connected player is not identified yet and is not listed
+        r.in.sharing.editors={{1,123,granted>0},{3,456,granted>1}};
+        press(r,allow ? "##crew_allow" : "##crew_revoke");
+        const bool acts=allow ? granted<2 : granted>0;
+        CHECK(r.Count(MapEvent::DesignSync)==size_t(acts));
+        const std::vector<uint64_t> listed{123,456};
+        if (acts) CHECK(r.log.back().name=="points_edit" && r.log.back().area==int(allow) &&
+                        r.log.back().editConnections==listed);
     }
     for (int player : {0,4,7}) for (bool on : {false,true}) {
         Rig r;

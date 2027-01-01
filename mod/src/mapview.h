@@ -529,6 +529,8 @@ struct MapInput {
     bool ownersOpen = false;
     struct PointSharing {
         bool ready = false, active = false, edits = false, needsSave = false;
+        bool firstSave = false; // the host's site has no save yet, unlike an unlinked draft
+        bool again = false;     // this project was shared before a rejoin ended it
         bool drivers = false, empty = false;
         int connected = 0;
         struct Editor { int player; uint64_t connection; bool granted; };
@@ -7143,7 +7145,15 @@ inline void MultiplayerMenu(MapState& st, const MapInput& in, float width) {
     note(CrewCounts,{std::to_string(s.connected),std::to_string(s.projects.size())});
     for (const auto& [player,edits] : s.projects)
         note(edits ? CrewPlayerEdits : CrewPlayerView,{std::to_string(player)});
+    for (const auto& p : s.editors)
+        if (std::none_of(s.projects.begin(),s.projects.end(),[&](const auto& q){ return q.first==p.player; }))
+            note(CrewPlayerPrivate,{std::to_string(p.player)});
+    if (s.connected>int(s.projects.size())) FileNote(CrewNoProject,width);
     ImGui::Separator();
+    auto warn = [&](Message msg) {
+        const auto line = Resolve(msg,paper::fLabel);
+        PanelNote(line.text,width,paper::kRed,line.font,true);
+    };
     if (!in.independent) {
         ImGui::BeginDisabled(!joined || !in.canSwitchSource || !st.pen.draft.empty() || st.pendingPen.has_value());
         if (LocalWidget("Open S&D points",CrewOpenPoints,[](const char* text){return ImGui::Button(text);})) {
@@ -7151,24 +7161,29 @@ inline void MultiplayerMenu(MapState& st, const MapInput& in, float width) {
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndDisabled();
+        if (!s.active && s.firstSave) warn(CrewSaveFirst);
+        else if (s.again) warn(CrewShareAgain);
         FileNote(CrewSwitch,width);
     }
     if (in.independent || s.active) {
         toggle(UiShareMyProject,s.active,s.active || (joined && in.independent && s.ready),"points_share");
         if (!s.active && !s.ready) {
-            if (s.needsSave && in.projectWarning) {
-                note(CrewUnlinked);
+            // The reason belongs right under the disabled box and on hover.
+            const auto reason = s.firstSave ? CrewSaveFirst : s.needsSave ? CrewUnlinked : CrewWaiting;
+            Tip(reason);
+            if (s.needsSave) warn(reason);
+            else note(reason);
+            if (s.needsSave && !s.firstSave) {
                 if (!s.empty && LocalWidget("Export##crew",FileExport,[](const char* text){return ImGui::Button(text);})) {
                     st.events.push_back(MapEvent{MapEvent::Export});
                     ImGui::CloseCurrentPopup();
                 }
             }
-            else note(s.needsSave ? CrewSaveFirst : CrewWaiting);
         }
+        if (s.again) warn(CrewShareAgain);
         if (s.active && s.empty) note(CrewEmpty);
         FileNote(s.active ? UiShareMyProjectHelp : CrewPrivate,width);
-        if (s.active && s.connected>int(s.projects.size())) FileNote(CrewNoProject,width);
-        if (in.independent) {
+        if (in.independent && s.active) {
             auto permission=[&](bool allow,uint64_t connection) {
                 MapEvent change{MapEvent::DesignSync};
                 change.name="points_edit"; change.area=allow;
@@ -7176,13 +7191,7 @@ inline void MultiplayerMenu(MapState& st, const MapInput& in, float width) {
                     if (!connection || p.connection==connection) change.editConnections.push_back(p.connection);
                 st.events.push_back(std::move(change));
             };
-            bool all=!s.editors.empty() && std::all_of(s.editors.begin(),s.editors.end(),
-                [](const auto& p){return p.granted;});
-            ImGui::BeginDisabled(!joined || !s.active || s.editors.empty() || int(s.editors.size())!=s.connected);
-            if (LocalWidget(CrewAllowEdits.text[0],CrewAllowEdits,[&](const char* text){ return ImGui::Checkbox(text,&all); }))
-                permission(all,0);
-            ImGui::EndDisabled();
-            if (s.active) for (const auto& p:s.editors) {
+            for (const auto& p:s.editors) {
                 auto label=Format(CrewAllowPlayer,paper::fLabel,{std::to_string(p.player)});
                 bool granted=p.granted;
                 ImGui::PushFont(label.font,0);
@@ -7191,6 +7200,17 @@ inline void MultiplayerMenu(MapState& st, const MapInput& in, float width) {
                 ImGui::PopID();
                 ImGui::PopFont();
             }
+            // Two actions on the players listed above. A checkbox would leave a partial grant ambiguous.
+            auto some=[&](bool granted) {
+                return std::any_of(s.editors.begin(),s.editors.end(),[&](const auto& p){return p.granted==granted;});
+            };
+            float used=0;
+            ImGui::BeginDisabled(!joined || !some(false));
+            if (LocalTool("##crew_allow",CrewAllowEdits,false,width,&used)) permission(true,0);
+            ImGui::EndDisabled();
+            ImGui::BeginDisabled(!some(true));
+            if (LocalTool("##crew_revoke",CrewRevokeEdits,false,width,&used)) permission(false,0);
+            ImGui::EndDisabled();
             FileNote(CrewEditHelp,width);
         }
     }

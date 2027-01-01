@@ -83,6 +83,13 @@ struct ProjectConsent {
     uint32_t route;
 };
 static std::optional<ProjectConsent> sharing;
+// The project whose sharing ended without its owner's choice, such as on a
+// rejoin. It only explains how to share again. It never restores consent.
+static std::string shareAgain;
+static bool shareReminder = false;
+static bool ShareAgain(int player) {
+    return !sharing && player >= 0 && !shareAgain.empty() && shareAgain == (player ? GuestPath() : g_projectPath);
+}
 static crew::Wire::Peer* EditPeer(const Peer& p) {
     if (p.usable) for (auto& w : wire.peers)
         if (w.id == p.id && w.Connection() == p.connection && w.design == p.bytes && w.Editable()) return &w;
@@ -118,6 +125,8 @@ static mapview::MapInput::PointSharing SharingStatus() {
     s.empty = g_editor.project.features.empty();
     s.ready = ReadyToShare(player);
     s.needsSave = !player && g_projectPath.empty();
+    s.firstSave = !player && g_atSave.empty();
+    s.again = ShareAgain(player);
     for (const auto& w : wire.peers) if (w.live) {
         ++s.connected;
         if (Identified(w,player)) s.editors.push_back({w.Player(),w.Connection(),w.Granted()});
@@ -135,6 +144,10 @@ static mapview::MapInput::PointSharing SharingStatus() {
     return s;
 }
 static void StopSharing() {
+    if (sharing) {
+        shareAgain = sharing->path;
+        shareReminder = true;
+    }
     sharing.reset();
     wire.AllowEdits(false);
     published = 0;
@@ -145,6 +158,10 @@ static void SetShareProject(bool enabled) {
     const int player = Player();
     if (enabled && g_independent && ReadyToShare(player))
         sharing = ProjectConsent{player,g_projectPath,{},syncsteam::hints.hostStart,link.RouteHandle(hostNow)};
+    if (!enabled || sharing) {   // the owner has chosen, so there is nothing to remind them about
+        shareAgain.clear();
+        shareReminder = false;
+    }
 }
 static void Disconnect() {
     StopSharing();
@@ -302,6 +319,10 @@ static void Poll(uint64_t now) {
         FlushEditSteps(link,now);
         ProcessPointEdits(player);
         drivers=shareSeats ? DriverReports(player,now) : driver_seats::Roster{};
+        if (shareReminder && ShareAgain(player)) {
+            shareReminder = false;
+            Say("Project sharing turned off when you left or reconnected. Open Multiplayer to share again.");
+        }
     } else Disconnect();
 }
 }

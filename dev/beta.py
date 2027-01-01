@@ -169,11 +169,13 @@ Stay on foot with Grade Sticks stowed. Leave Bake and Hold Grade off.
    Finish. In Multiplayer, tick Share my project this session on one PC,
    then the other. Check both maps after each step.
 3. Sharing starts view-only. Tick Allow P1 to edit for one player, or
-   Allow all connected players to edit. Try changing a road width, a leg
-   width and one lane on an unlocked road. Check both maps after each edit.
+   choose Allow all to edit for everyone listed. Try changing a road
+   width, a leg width and one lane on an unlocked road. Check both maps
+   after each edit.
    The owner's PC saves and can Undo. To draw for P1, choose P1:New in Draw.
-4. Untick one player to revoke their access. New and returning players
-   need approval. Withdrawing the project or switching its owner to Game
+4. Untick one player to revoke their access, or choose Revoke all. New
+   and returning players need approval. After rejoining, open S&D points
+   and tick Share my project this session again. Withdrawing the project or switching its owner to Game
    stakes resets access. A new lobby starts a new guest project.
 
 Ctrl+Y redoes. Ctrl+G opens Group owners for Game stakes. Check your

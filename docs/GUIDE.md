@@ -2145,17 +2145,19 @@ S&D stores the profile and JSON report under `vehicle_profiles` in the output fo
 | Setting | What it does | Starts |
 |---|---|---|
 | **Share my project this session** | Sends all your S&D roads, pads and later edits to every connected S&D player. They can view, track and bake them. | Off |
-| **Allow P1 to edit** / **Allow all connected players to edit** | Choose one or more players to edit your unlocked design. New and returning players need approval. | Off |
+| **Allow P1 to edit** · **Allow all to edit** · **Revoke all** | Choose who can edit your unlocked design. These appear once you share. Both **all** buttons act on the players listed at that moment. New and returning players need approval. | View only |
 | **Share driver labels this session** | Shows who is driving which machine on the map. Both players must tick it. | Off |
 | **Auto sync** | Guests follow the host’s **Game stakes** design. Separate from sharing S&D points. | On |
 | **Group owners** | The host picks who can change each stake colour. | All players |
 
-1. **Host:** wait for the game’s first save.
+1. **Host:** save the game once. On a new site the sharing box stays off until your draft links to that first save.
 2. **Each player with a design to show:** choose **S&D points**, open **Multiplayer** and tick **Share my project this session**.
 3. **Check the counts** of connected players and projects received. Shared roads carry their owner’s number, such as **P1:R01**.
-4. **To edit together,** tick each player you trust or choose **Allow all connected players to edit**. P0 is the host. A guest can edit your project while keeping their own private.
+4. **To edit together,** tick each player you trust or choose **Allow all to edit**. P0 is the host. A guest can edit your project while keeping their own private.
 
-Untick sharing to withdraw your project. Tick it again after rejoining. See [Share S&D points](#share-sd-points) for baking, edit limits and where your points are saved.
+Untick sharing to withdraw your project.
+
+**After someone rejoins.** Sharing always turns off for the player who left or reconnected. Their own project is still on their PC when they return to the same lobby, even as a different player number. They choose **S&D points**, open **Multiplayer** and tick **Share my project this session** again. Until then the others see **P2 Not sharing** and only their own roads. Everyone who stayed connected keeps sharing. See [Share S&D points](#share-sd-points) for baking, edit limits and where your points are saved.
 
 ### Guest experience
 
@@ -2208,17 +2210,17 @@ Tracking lets go when that road or pad changes, you select another one, or you l
 
 Open **Ctrl+M > Multiplayer** on each PC. The same menu is available in Game stakes and S&D points, including in View. It shows your player number, other connected S&D players and projects received. From Game stakes, choose **Open S&D points**, then reopen **Multiplayer**. **File > Import > Share folder** lists files exported on this PC. It never starts live sharing.
 
-**Host setup.** Wait for the game’s first save. If **Unlinked draft** remains, use **Export** to preserve a copy and save the game under an unused name. Recheck the warning before sharing. If it persists, stop and [protect the draft](#recover-a-project). Repeated autosaves to the same occupied slot cannot resolve that conflict.
+**Host setup.** On a new site, save the game once. Until then the sharing box is off and the menu says **Save the game first**. **Unlinked draft** is a different case. Those points do not belong to the current save, so saving again under the same name will not help. Use **Export** to preserve a copy and save the game under an unused name. Recheck the warning before sharing. If it persists, stop and [protect the draft](#recover-a-project). Repeated autosaves to the same occupied slot cannot resolve that conflict.
 
 Review your project and tick **Share my project this session**. All your roads, pads and later edits go to every connected S&D player, including later arrivals. Each player who wants to show their own work must tick the box. You can receive projects while keeping yours private. An empty project has nothing to show until you draw something.
 
-The button changes to **Multiplayer • Sharing**. Check the number of received projects and each player’s access. An unticked box or an empty project can explain a connected player with no visible points. Select **S&D points** to see them. Closing the panel or switching to Game stakes keeps your project visible. Untick sharing to withdraw your live copy. You cannot recall data already sent or undo planted stakes this way. Opt in again after rejoining or changing saves.
+The button changes to **Multiplayer • Sharing**. Check the number of received projects and each player’s access. **P2 Not sharing** means that player’s project is private or empty. Select **S&D points** to see them. Closing the panel or switching to Game stakes keeps your project visible. Untick sharing to withdraw your live copy. You cannot recall data already sent or undo planted stakes this way. Opt in again after rejoining or changing saves.
 
 For example, the host (P0) and guest P1 both share a project. A new guest P2 running S&D can see both while keeping their own points private. Players without S&D need [Game stakes](#plant-a-project-pad-as-game-stakes).
 
 1. **Open S&D points** with **Ctrl+F6** or on the map. A notice names each player who shares. Their elements carry their player number, such as **P4:R01** or **Host:R01**.
 2. **Track one.** Put the blade over it, check its player number in **TARGET** and press **Ctrl+T**. If it overlaps another design, select the one you want first. It keeps its owner’s widths, curves and banks. If its owner changes that road, tracking lets go. Edits to other roads leave it on.
-3. **Edit together.** Sharing starts view-only. Open **Multiplayer** and select **Allow P1 to edit** for that player, or tick **Allow all connected players to edit** for the current group. The button reads **Multiplayer • Shared edits**. Untick a player to revoke only their access. Each project owner chooses independently.
+3. **Edit together.** Sharing starts view-only. Open **Multiplayer** and select **Allow P1 to edit** for that player, or choose **Allow all to edit** for everyone listed right now. The button reads **Multiplayer • Shared edits**. Untick a player to revoke only their access, or choose **Revoke all**. Someone who joins later starts view-only. Each project owner chooses independently.
 4. **Bake for players without S&D.** Use **Bake** on any S&D road or pad, yours or shared. A guest’s bake goes to the host as stake requests, in an empty, unlocked colour agreed with the host. Compare stake counts and slopes on every PC before grading. Stop on any mismatch.
 
 **Edit a shared design.** In **Edit**, select the owner’s road or pad. Use Properties or the on-foot wheel for road width, leg width, individual lane widths, grades, crown and crossfall. You can also edit points together, change curves and transitions, extend and join roads within the same project, rename elements and delete an unlocked element with confirmation. Quick height and width steps combine when you pause. Wait for both maps to update before a separate edit. The owner’s PC checks and saves every change.
