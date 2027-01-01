@@ -272,7 +272,7 @@ static driver_seats::Roster DriverReports(int player, uint64_t now) {
     }
     return result;
 }
-static void ProcessPointEdits(int player);
+static void ProcessPointEdits(int player, uint64_t now);
 template<class Link> static void FlushEditSteps(Link& channel, uint64_t now);
 static void Poll(uint64_t now) {
     const int player = Player();
@@ -317,7 +317,7 @@ static void Poll(uint64_t now) {
         for (const auto& w:wire.peers)
             if (w.Granted() && !Identified(w,player)) wire.Grant(w.Connection(),false);
         FlushEditSteps(link,now);
-        ProcessPointEdits(player);
+        ProcessPointEdits(player,now);
         drivers=shareSeats ? DriverReports(player,now) : driver_seats::Roster{};
         if (shareReminder && ShareAgain(player)) {
             shareReminder = false;

@@ -611,41 +611,232 @@ static void HistoryExchange() {
 static void HistoryOrder() {
     using Change = History::Change;
     auto live=[](uint64_t c){ return c==7; };
+    uint64_t clock=1000;
+    auto waiting=[&](History& x) { x.Expire(live,clock); return x.Waiting(); };
     History h;
-    h.Sent(7,100,2,true);               // local step 1, then a shared edit
-    assert(h.undo.back().at==2 && h.Waiting(live));
+    h.Sent(7,100,2,true,clock);         // local step 1, then a shared edit
+    assert(h.undo.back().at==2 && waiting(h));
     h.NewEdit(3);                       // my next step does not wait for the answer
     auto r=h.Settle(8,100,true,5);      // another connection cannot settle it
-    assert(r.change==Change::None && h.Waiting(live));
+    assert(r.change==Change::None && waiting(h));
     r=h.Settle(7,100,true,5);
-    assert(r.change==Change::Edited && r.at==2 && !h.Waiting(live) && h.undo.back().version==5);
-    h.Ask(false,101,4);
-    assert(h.Waiting(live) && h.Settle(7,101,false,0).change==Change::Refused && h.undo.size()==1 && h.redo.empty());
-    h.Ask(false,102,5);
+    assert(r.change==Change::Edited && r.at==2 && !waiting(h) && h.undo.back().version==5);
+    h.Ask(false,101,4,clock);
+    assert(waiting(h) && h.Settle(7,101,false,0).change==Change::Refused && h.undo.size()==1 && h.redo.empty());
+    h.Ask(false,102,5,clock);
     assert(h.Settle(7,102,true,6).change==Change::Undone && h.undo.empty() && h.redo.back().at==5);
-    h.Ask(true,103,6);
+    h.Ask(true,103,6,clock);
     assert(h.Settle(7,103,true,7).change==Change::Redone && h.redo.empty() &&
            h.undo.back().at==6 && h.undo.back().operation==100);
     // A new edit made while Undo is in flight ends the branch it would rejoin.
-    h.Ask(false,104,7);
+    h.Ask(false,104,7,clock);
     h.NewEdit(8);
     assert(h.Settle(7,104,true,8).change==Change::Undone && h.undo.empty() && h.redo.empty());
     // A refused edit keeps Redo. An accepted one ends only what came before it.
-    h.Sent(7,200,9,true); h.Settle(7,200,true,9);
-    h.Ask(false,201,10); h.Settle(7,201,true,10);
-    h.Sent(7,202,11,true);
+    h.Sent(7,200,9,true,clock); h.Settle(7,200,true,9);
+    h.Ask(false,201,10,clock); h.Settle(7,201,true,10);
+    h.Sent(7,202,11,true,clock);
     assert(h.Settle(7,202,false,0).change==Change::EditDeclined && h.undo.empty() && h.redo.size()==1);
-    h.Sent(7,203,12,true);
+    h.Sent(7,203,12,true,clock);
     assert(h.Settle(7,203,true,11).change==Change::Edited && h.redo.empty() && h.undo.size()==1);
     // A lost connection leaves the entry to explain itself.
-    h.Ask(false,204,13);
-    assert(!h.Waiting([](uint64_t){ return false; }) && h.undo.size()==1);
+    h.Ask(false,204,13,clock);
+    h.Expire([](uint64_t){ return false; },clock);
+    assert(!h.Waiting() && h.undo.size()==1);
     assert(h.Settle(7,204,true,12).change==Change::None);
     // No confirmation from an earlier beta, but its refusal still removes the step.
     h={};
-    h.Sent(7,300,14,false);
-    assert(!h.Waiting(live) && h.undo.size()==1);
+    h.Sent(7,300,14,false,clock);
+    assert(!waiting(h) && h.undo.size()==1);
     assert(h.Settle(7,300,false,0).change==Change::EditDeclined && h.undo.empty());
+}
+
+// Unconfirmed edits and the undo limit.
+struct LocalStep { uint64_t at; };
+static std::vector<uint64_t> Places(const std::vector<LocalStep>& own, const std::vector<History::Entry>& sent) {
+    std::vector<uint64_t> all;
+    for (const auto& s : own) all.push_back(s.at);
+    for (const auto& e : sent) all.push_back(e.at);
+    std::sort(all.begin(),all.end());
+    return all;
+}
+static void HistoryLimit() {
+    using Change = History::Change;
+    using Steps = std::vector<LocalStep>;
+    using P = std::vector<uint64_t>;
+    auto live=[](uint64_t c){ return c==7 || c==8; };
+    auto dead=[](uint64_t){ return false; };
+    // The report: limit 1, a local edit, then a refused shared edit.
+    {
+        History h; Steps own{{1}};
+        h.Sent(7,100,2,true,1000);
+        History::Trim(h.undo,own,1);
+        assert(Places(own,h.undo)==P({1,2}));
+        assert(h.Settle(7,100,false,0).change==Change::EditDeclined);
+        History::Trim(h.undo,own,1);
+        assert(Places(own,h.undo)==P({1}));
+        h.Sent(7,101,3,true,1000);
+        assert(h.Settle(7,101,true,5).change==Change::Edited);
+        History::Trim(h.undo,own,1);            // accepted, so the limit applies now
+        assert(own.empty() && h.undo.size()==1 && h.undo[0].at==3);
+    }
+    // Two requests cross a local edit. Answers arrive out of order.
+    {
+        History h; Steps own{{1},{2}};
+        h.Sent(7,100,3,true,1000);
+        h.Sent(8,200,4,true,1000);
+        own.push_back({5}); h.NewEdit(5); own.erase(own.begin()); // the editor's own limit of 2
+        History::Trim(h.undo,own,2);
+        assert(Places(own,h.undo)==P({2,3,4,5}));
+        assert(h.Settle(8,200,false,0).change==Change::EditDeclined);
+        History::Trim(h.undo,own,2);
+        assert(Places(own,h.undo)==P({2,3,5}));
+        h.Settle(7,100,true,5);
+        History::Trim(h.undo,own,2);
+        assert(Places(own,h.undo)==P({3,5}));
+    }
+    // An edit still in flight is passed over. Once accepted it is the oldest and goes.
+    {
+        History h; Steps own{{2},{3}};
+        h.Sent(7,100,1,true,1000);
+        History::Trim(h.undo,own,1);
+        assert(Places(own,h.undo)==P({1,3}));
+        h.Settle(7,100,true,5);
+        History::Trim(h.undo,own,1);
+        assert(Places(own,h.undo)==P({3}));
+    }
+    // A confirmed step being undone keeps its entry without costing a newer local step. However
+    // that ends, only the old step goes, at once. 0 refused, 1 refused late, 2 connection lost.
+    for (int end=0;end<3;++end) {
+        History h; Steps own;
+        h.Sent(7,100,1,true,1000); h.Settle(7,100,true,5);
+        h.Ask(false,101,2,1000);
+        own.push_back({3}); h.NewEdit(3);
+        for (int i=0;i<2;++i) History::Trim(h.undo,own,1);
+        assert(Places(own,h.undo)==P({1,3}));
+        auto roomy=h; auto both=own;
+        History::Trim(roomy.undo,both,2);       // a higher limit takes the old step back in
+        assert(roomy.Settle(7,101,false,0).change==Change::Refused && Places(both,roomy.undo)==P({1,3}));
+        if (end==1) assert(h.Expire(live,1000+History::kWait).late && Places(own,h.undo)==P({1,3}));
+        if (end==2) h.Expire(dead,1000);
+        else assert(h.Settle(7,101,false,0).change==Change::Refused);
+        assert(Places(own,h.undo)==P({3}));
+    }
+    // A refused edit must not end the Redo of an Undo it crossed. An accepted one does.
+    for (bool accepted : {false,true}) {
+        History h;
+        h.Sent(7,100,1,true,1000); h.Settle(7,100,true,5);
+        h.Ask(false,101,2,1000);
+        h.Sent(8,200,3,true,1000);
+        assert(h.Settle(7,101,true,6).change==Change::Undone && h.redo.size()==1);
+        h.Settle(8,200,accepted,accepted ? 9 : 0);
+        assert(h.redo.size()==(accepted ? 0u : 1u) && h.undo.size()==(accepted ? 1u : 0u));
+    }
+    // And a refused Redo survives a refused edit made meanwhile.
+    {
+        History h;
+        h.Sent(7,100,1,true,1000); h.Settle(7,100,true,5);
+        h.Ask(false,101,2,1000); h.Settle(7,101,true,6);
+        h.Ask(true,102,3,1000);
+        h.Sent(8,200,4,true,1000);
+        h.Settle(8,200,false,0);
+        assert(h.Settle(7,102,false,0).change==Change::Refused && h.redo.size()==1);
+    }
+    // An earlier beta only refuses. Its edit counts once the time for that has passed.
+    {
+        History h; Steps own{{1}};
+        h.Sent(7,100,2,false,1000);
+        assert(!h.Expire(live,1000+History::kWait-1).kept);
+        History::Trim(h.undo,own,1);
+        assert(Places(own,h.undo)==P({1,2}));
+        auto refused=h; auto before=own;
+        refused.Settle(7,100,false,0);
+        assert(Places(before,refused.undo)==P({1}));
+        assert(h.Expire(live,1000+History::kWait).kept && !h.Expire(live,1000+2*History::kWait).kept && !h.Waiting());
+        History::Trim(h.undo,own,1);
+        assert(Places(own,h.undo)==P({2}));
+    }
+    // Sustained silence stops further edits to that owner only. A skip makes room again.
+    {
+        History h; Steps own{{1}};
+        uint64_t n=2;
+        while (!h.Full(7)) { assert(n<100); h.Sent(7,1000+n,n,true,1000); ++n; }
+        assert(h.undo.size()==History::kOpen && !h.Full(8));
+        assert(h.Expire(live,1000+History::kWait).late && h.Full(7));
+        History::Trim(h.undo,own,1);
+        assert(own.size()==1);
+        h.Skip(h.undo.back().operation);
+        assert(!h.Full(7));
+        h.Sent(7,5000,n++,true,1000);
+        // Edits lost over many reconnects stay bounded too, newest kept.
+        h.Expire(dead,1000);
+        for (int i=0;i<100;++i,++n) { h.Sent(7,6000+n,n,true,1000); h.Expire(dead,1000); }
+        assert(h.undo.size()==History::kOpen && h.undo.back().at==n-1 && !h.Full(7));
+        History::Trim(h.undo,own,1);
+        assert(own.size()==1);
+    }
+    puts("PASS undo limit counts accepted steps only, and silence cannot grow history without bound");
+}
+static void HistoryWait() {
+    using Change = History::Change;
+    constexpr auto wait=History::kWait;
+    auto live=[](uint64_t c){ return c==7; };
+    // An edit nobody answers. The wait ends at its limit, once, and nothing moves.
+    History h;
+    h.Sent(7,100,2,true,1000);
+    assert(!h.Expire(live,500).late && !h.Expire(live,1000+wait-1).late && h.Waiting());
+    assert(h.Expire(live,1000+wait).late && !h.Waiting() && !h.Expire(live,1000+2*wait).late && h.undo.size()==1);
+    assert(h.Unanswered(false,0)==&h.undo[0] && h.Unanswered(false,2) && !h.Unanswered(false,3)); // a newer local step is fine
+    assert(!h.Unanswered(true,0) && h.Unanswered(true,1)); // it may have ended an older Redo
+    auto late=h;
+    assert(late.Settle(7,100,true,5).change==Change::Edited && !late.Unanswered(false,0) && late.undo[0].version==5);
+    late=h;
+    assert(late.Settle(7,100,false,0).change==Change::EditDeclined && late.undo.empty());
+    // Skipped. Its late reply is reported once and settles nothing else.
+    late=h;
+    late.Skip(100);
+    late.Sent(7,101,3,true,1000+wait);
+    assert(late.undo.size()==1 && late.Waiting());
+    assert(late.Settle(7,100,true,5).change==Change::SkippedApplied && late.undo.size()==1 && late.undo[0].request==101);
+    assert(late.Settle(7,100,true,5).change==Change::None && late.Waiting());
+    // Skipped, then reconnected. The old reply belongs to nobody.
+    late=h;
+    late.Skip(100);
+    late.Expire([](uint64_t){ return false; },1000+wait);
+    assert(late.Settle(7,100,true,5).change==Change::None);
+
+    // An Undo nobody answers, for a step known to be there.
+    h={};
+    h.Sent(7,100,2,true,1000); h.Settle(7,100,true,5);
+    h.Ask(false,101,3,5000);
+    // A repeated answer to the original edit says nothing about this Undo.
+    for (bool accepted : {false,true})
+        assert(h.Settle(7,100,accepted,9).change==Change::None && h.undo.size()==1 && h.undo[0].request==101 && h.undo[0].version==5);
+    assert(h.Waiting() && h.Expire(live,5000+wait).late && h.undo.size()==1 && h.redo.empty());
+    assert(h.Settle(7,100,false,0).change==Change::None && h.undo[0].late);
+    assert(h.Unanswered(false,2) && h.Unanswered(true,0) && !h.Unanswered(true,4));
+    late=h;
+    assert(late.Settle(7,101,true,6).change==Change::Undone && late.redo.size()==1 && !late.Unanswered(true,3));
+    late=h;
+    assert(late.Settle(7,101,false,0).change==Change::Refused && late.undo.size()==1 && !late.Unanswered(false,2));
+    // My next step ends the branch, so Redo has nothing to explain and a late reply adds none.
+    late=h;
+    late.NewEdit(4);
+    assert(!late.Unanswered(true,0) && !late.Unanswered(false,4) && late.Unanswered(false,2));
+    assert(late.Settle(7,101,true,6).change==Change::Undone && late.undo.empty() && late.redo.empty());
+
+    // A Redo nobody answers may have put its step back on top of older ones.
+    h.Settle(7,101,true,6);
+    h.Ask(true,102,5,20000);
+    assert(h.Expire(live,20000+wait).late && h.Unanswered(false,1) && h.Unanswered(true,0) && !h.Unanswered(false,6));
+    late=h;
+    assert(late.Settle(7,102,true,7).change==Change::Redone && late.redo.empty() && late.undo[0].at==5);
+    // A rejoin while it is open: the entry stays to explain itself and the old reply is ignored.
+    late=h;
+    late.Expire([](uint64_t){ return false; },20000+wait);
+    assert(!late.Waiting() && !late.Unanswered(true,0) && late.redo.size()==1);
+    assert(late.Settle(7,102,true,7).change==Change::None && late.redo.size()==1);
+    puts("PASS bounded waits, late and repeated replies, skips, reconnects and crossed steps");
 }
 
 static void SeatExchange() {
@@ -861,6 +1052,8 @@ int main() {
     PointEditExchange();
     HistoryExchange();
     HistoryOrder();
+    HistoryLimit();
+    HistoryWait();
     SeatExchange();
     Hostile();
     puts("Shared S&D points checks passed");

@@ -85,12 +85,12 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
         syncsteam::hintPlayer=syncsteam::hints.player=0;
         syncsteam::hints.host=crewpoints::hostNow=crewpoints::link.host=crewpoints::link.self=1;
         crewpoints::siteNow=crewpoints::SiteDigest();
-        uint64_t now=1;
+        uint64_t now=1, later=0; // later moves only the history clock forward
         auto exchange=[&] {
             for (int i=0;i<90;++i,now+=16) {
                 crewpoints::Publish(0);
                 crewpoints::wire.Tick(server,now);
-                crewpoints::ProcessPointEdits(0);
+                crewpoints::ProcessPointEdits(0,GetTickCount64()+later);
                 remote.Tick(client,now,nullptr,nullptr,4);
             }
             return remote.peers.front().design;
@@ -401,7 +401,7 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
             theirs.player=4;
             join();
             E add{E::Add}; add.area=5*crew::kSlotSpan; add.road=true; add.x=200; add.z=30; add.y=12;
-            auto ask=[&] { return crewpoints::RequestPointEdit(server,4,add); };
+            auto ask=[&] { return crewpoints::RequestPointEdit(server,4,add,GetTickCount64()+later); };
             Change got;
             auto take=[&] { exchange(); return remote.TakeEdit(from,got); };
             // The owner's project really changes before each acceptance.
@@ -416,7 +416,7 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
                 settle();
             };
             auto says=[](const l10n::Message& m) { return !strcmp(g_hud.msg,m.text[0]); };
-            auto press=[&](bool forward) { return crewpoints::SharedHistory(server,forward); };
+            auto press=[&](bool forward) { return crewpoints::SharedHistory(server,forward,GetTickCount64()+later); };
             E move{E::Move,0,4,5}; move.y=12;
             const auto before=read(saved);
             REQUIRE(ProjectEdit(move));
@@ -480,6 +480,83 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
             REQUIRE(!press(false) && ProjectEdit(undo) && says(l10n::UiCrewHistoryOwner) && read(saved)!=peers);
             g_editor.redo.clear();
             crewpoints::shared={};
+            {   // The owner's PC stays connected and never answers. Simulated clock.
+                constexpr auto wait=crew::History::kWait;
+                const auto start=read(saved);
+                REQUIRE(ProjectEdit(move));
+                const auto mine=read(saved);
+                REQUIRE(ask() && press(false) && says(l10n::UiCrewHistoryWait));
+                const auto slow=crewpoints::shared.undo.back().operation;
+                later=wait+1000;
+                settle();
+                REQUIRE(says(l10n::UiCrewHistoryTimeout) && crewpoints::shared.undo.size()==1 && read(saved)==mine);
+                for (int i=0;i<2;++i) REQUIRE(press(false) && says(l10n::UiCrewHistoryNoAnswer)); // a repeated key cannot skip
+                REQUIRE(!strcmp(crewpoints::HistoryLabel(false),"Shared edit") && read(saved)==mine);
+                // Nothing was sent again. The answer then arrives between the offer and the second press.
+                Change extra;
+                REQUIRE(take() && got.kind==Change::Add && !remote.TakeEdit(from,extra));
+                answer(Reply::Accepted);
+                later+=1000;
+                REQUIRE(press(false) && take() && got.kind==Change::Undo && got.operation==slow);
+                // That Undo goes unanswered too. Neither direction may pass it in silence.
+                later+=wait+1000;
+                settle();
+                REQUIRE(says(l10n::UiCrewHistoryTimeout) && press(true) && says(l10n::UiCrewHistoryNoAnswer));
+                later+=1000;
+                REQUIRE(press(false) && says(l10n::UiCrewHistoryNoAnswer) && crewpoints::shared.undo.size()==1);
+                later+=1000;
+                REQUIRE(press(false) && says(l10n::UiCrewHistorySkippedUnknown) && crewpoints::shared.undo.empty() && read(saved)==mine);
+                answer(Reply::Accepted);
+                REQUIRE(says(l10n::UiCrewHistoryLate) && crewpoints::shared.undo.empty() && crewpoints::shared.redo.empty() &&
+                        read(saved)==mine);
+                REQUIRE(!press(false) && ProjectEdit(undo) && read(saved)==start);
+                g_editor.redo.clear();
+                // An accepted edit whose project never finishes arriving, then one that does.
+                for (bool arrives : {false,true}) {
+                    crewpoints::updateWait={};
+                    REQUIRE(ask() && take());
+                    answer(Reply::Accepted);
+                    auto& step=crewpoints::shared.undo.back();
+                    const auto version=std::exchange(step.version,UINT64_MAX);
+                    REQUIRE(press(false) && says(l10n::UiCrewHistoryWait));
+                    later+=wait+1;
+                    settle();
+                    REQUIRE(press(false) && says(l10n::UiCrewHistoryBehind) && crewpoints::shared.undo.size()==1);
+                    if (arrives) crewpoints::updateWait.version=step.version=version;
+                    settle();
+                    later+=1000;
+                    REQUIRE(press(false) && read(saved)==start);
+                    if (!arrives) { REQUIRE(says(l10n::UiCrewHistorySkipped) && crewpoints::shared.undo.empty() && !take()); continue; }
+                    REQUIRE(take() && got.kind==Change::Undo);
+                    answer(Reply::Accepted);
+                    REQUIRE(says(l10n::UiCrewHistoryUndone) && crewpoints::shared.undo.empty());
+                }
+                crewpoints::shared={};
+                // Undo limit 1. A refused shared edit must not cost the local step. An accepted one replaces it.
+                const auto kept=g_editor.undo;
+                const auto cap=g_undo.Cap();
+                SetHistoryLimit(1);
+                REQUIRE(ProjectEdit(move) && ask() && g_editor.undo.size()==1 && take());
+                answer(Reply::Declined);
+                REQUIRE(says(l10n::UiCrewDeclined) && crewpoints::shared.undo.empty() && g_editor.undo.size()==1);
+                REQUIRE(!press(false) && ProjectEdit(undo) && read(saved)==start);
+                REQUIRE(ProjectEdit(redo) && ask() && take() && g_editor.undo.size()==1);
+                answer(Reply::Accepted);
+                REQUIRE(g_editor.undo.empty() && crewpoints::shared.undo.size()==1);
+                // A newer local step crosses the Undo of that edit. The refusal drops only the old step.
+                E back{E::Move,0,0,0}; back.y=12;
+                REQUIRE(press(false) && take() && got.kind==Change::Undo && ProjectEdit(back));
+                REQUIRE(g_editor.undo.size()==1 && crewpoints::shared.undo.size()==1);
+                answer(Reply::Declined);
+                REQUIRE(says(l10n::UiCrewDeclined) && g_editor.undo.size()==1 && crewpoints::shared.undo.empty());
+                REQUIRE(crewpoints::NextHistory(false)==crewpoints::NextStep::Mine && read(saved)==start);
+                SetHistoryLimit(double(cap));
+                g_editor.undo=kept;
+                g_editor.redo.clear();
+                crewpoints::shared={}; crewpoints::skip={}; crewpoints::updateWait={};
+                later=0;
+                puts("PASS shared history limit, bounded waits, late answers and skips without retries or passed steps");
+            }
             // Combined height steps keep the place of their first step.
             REQUIRE(ProjectEdit(move));
             const auto kept=read(saved);
@@ -502,7 +579,7 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
                 for (int i=0;i<90;++i,now+=16) {
                     std::erase_if(server.inbox,[](const auto& m) { return m.size()>4 && m[4]>=9; });
                     crewpoints::wire.Tick(server,now);
-                    crewpoints::ProcessPointEdits(0);
+                    crewpoints::ProcessPointEdits(0,GetTickCount64()+later);
                     remote.Tick(client,now,nullptr,nullptr,4);
                 }
                 crewpoints::Receive(0);
