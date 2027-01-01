@@ -12,7 +12,7 @@ DOCS = ROOT / "docs"
 # publicly, so it leaves these messages out.
 PRIVATE = {
     "SourceProjectTip", "FileSoloNote", "UiMapCopyingSDElementsToGame", "UiNoticeBakeSoloOnly",
-    "UiMapGuestBakeNote", "UiDriverOnFoot", "UiDriverUnknown",
+    "UiMapGuestBakeNote", "UiDriverOnFoot", "UiDriverUnknown", "HistoryStepCopySharedElement",
 }
 PRIVATE_PREFIXES = ("Crew", "UiCrew", "UiNoticeCrew", "UiShareDriver", "UiShareMyProject")
 GROUPS = {

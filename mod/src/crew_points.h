@@ -198,6 +198,7 @@ public:
         uint64_t Connection() const { return localEpoch; }
         int Player() const { return player; }
         bool Granted() const { return live && granted; }
+        uint64_t Permission() const { return permission; } // the consent received, new each time it changes
         bool Editable() const {
             return live && complete && design && permission && permittedVersion == version;
         }

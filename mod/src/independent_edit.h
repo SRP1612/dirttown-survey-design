@@ -392,7 +392,7 @@ inline bool Change(Project& p, const stake::Design& d, const Event& e, Ref& sele
         return true;
     }
     constexpr auto baked = "Clear the baked pad and bake its source road again";
-    if (e.kind == Event::Import || e.kind == Event::RestoreSavedRoad) {
+    if (e.kind == Event::Import || e.kind == Event::RestoreSavedRoad || e.kind == Event::AdoptElement) {
         Project source;
         const size_t first = p.features.size();
         if (!Decode(e.value,&source,&error) || !AppendProject(p,source,error)) return false;
@@ -853,6 +853,7 @@ inline const char* EditLabel(const Event& e, const Project& before) {
     case Event::PadLength: return "Pad transition length";
     case Event::Import: return "Import design";
     case Event::RestoreSavedRoad: return "Restore saved road";
+    case Event::AdoptElement: return "Copy shared element";
     default: return "Edit project";
     }
 }

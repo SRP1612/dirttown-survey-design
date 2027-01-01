@@ -338,6 +338,202 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
         puts("PASS project sharing private by default, explicit publish, withdrawal, rehost, path and disconnect");
     }
 
+    {   // The host keeps an independent copy of one element player 2 shares. Real wire, menu events, editor and save file.
+        using E=mapview::MapEvent;
+        TestPeerLink server{1,1,1,{5}}, client{5,1,1,{1}};
+        server.other=&client; client.other=&server;
+        crew::Wire guest;
+        syncsteam::hintPlayer=syncsteam::hints.player=0;
+        syncsteam::hints.host=crewpoints::hostNow=crewpoints::link.host=crewpoints::link.self=1;
+        crewpoints::siteNow=crewpoints::SiteDigest();
+        std::vector<unsigned char> grid(dtg::g_gridOff+dtg::g_gridShift+0x100);
+        const auto oldSite=std::exchange(g_site,uintptr_t(grid.data()));
+        const auto oldGrid=std::exchange(dtg::g_grid,true);
+        auto field=[&](size_t offset,auto v) { memcpy(grid.data()+dtg::g_gridOff+dtg::g_gridShift+offset,&v,sizeof v); };
+        field(0x9C,512u); field(0xA0,512u); field(0xAC,1.f);
+        const bool wasOpen=std::exchange(g_mapOpen,true), wasEdit=std::exchange(g_map.edit,true);
+        independent::Project theirs;
+        const auto first=road(theirs,100,20);
+        theirs.features[0].crown=2; theirs.features[0].name="Haul";
+        bank::SetLegWidth(theirs.widths,0,1,2,bank::Sides(3,8));
+        auto& yard=theirs.Create(1,true);
+        for (auto [x,z] : {std::pair{0.,200.},{30.,200.},{30.,230.},{0.,230.}}) yard.pts.push_back({x,z,15,0,theirs.nextId++});
+        const auto pad=yard.elementId;
+        auto& spur=theirs.Create(2,false);
+        spur.pts={{0,300,10,0,theirs.nextId},{40,300,10,0,theirs.nextId+1},{80,300,10,0,theirs.nextId+2}};
+        const auto through=spur.pts[1].id;
+        theirs.nextId+=3;
+        const auto joined=spur.elementId;
+        auto& branch=theirs.Create(3,false);
+        branch.pts={{40,300,10,0,theirs.nextId},{40,345,8,0,theirs.nextId+1}};
+        theirs.forks.push_back({through,theirs.nextId});
+        theirs.nextId+=2;
+        auto publish=[&] {
+            crew::Shared s{2,crewpoints::SiteDigest(),ProjectSettings(),stake::g_padMaxEdge,theirs};
+            s.settings.width=9;
+            auto text=crew::Pack(s);
+            REQUIRE(!text.empty());
+            guest.Publish(std::make_shared<const std::string>(std::move(text)));
+            return 0;
+        };
+        uint64_t now=1;
+        auto exchange=[&] {
+            for (int i=0;i<90;++i,now+=16) {
+                crewpoints::wire.Tick(server,now,nullptr,nullptr,0);
+                guest.Tick(client,now,nullptr,nullptr,2);
+            }
+            crewpoints::Receive(0);
+        };
+        const auto slot=[&](uint32_t element) {
+            for (const auto& f:g_design.f) if (f.elementId==3*crew::kIdSpan+element) return f.area;
+            return -1;
+        };
+        const auto send=[&](E::Kind kind,uint32_t element) {
+            E e{kind}; e.elementId=3*crew::kIdSpan+element;
+            e.area=3*crew::kSlotSpan;
+            for (const auto& f:theirs.features) if (f.elementId==element) e.area+=f.area;
+            Say("-");
+            MapEdit(e);
+        };
+        const auto said=[](const l10n::Message& m) { return !strcmp(g_hud.msg,m.text[0]); };
+        const auto depth=g_editor.undo.size();
+        const auto untouched=[&] {
+            return read(saved)==hostBytes && independent::Encode(g_editor.project)==hostBytes && g_editor.undo.size()==depth;
+        };
+        REQUIRE(publish()==0);
+        exchange();
+        REQUIRE(slot(first)>=0 && slot(pad)>=0 && slot(joined)>=0 && crewpoints::CanAdopt());
+        // Shared is not permission. The guest allows edits first.
+        send(E::PreviewAdoptElement,first);
+        REQUIRE(said(l10n::UiCrewAdoptGrant) && !crewpoints::adoption && !g_map.adoptElement);
+        send(E::AdoptElement,first);
+        REQUIRE(said(l10n::UiCrewAdoptStale) && untouched());
+        guest.AllowEdits(true);
+        exchange();
+        REQUIRE(!crewpoints::AdoptBlock(slot(first)));
+        const auto ask=[&](uint32_t element) {
+            send(E::PreviewAdoptElement,element);
+            crewpoints::CheckAdoption();
+            return crewpoints::adoption && g_map.adoptElement==3*crew::kIdSpan+element;
+        };
+        const auto refused=[&](uint32_t element) {
+            send(E::AdoptElement,element);
+            return said(l10n::UiCrewAdoptStale) && !crewpoints::adoption && !g_map.adoptElement && untouched();
+        };
+        // The prompt alone changes nothing. Cancel, a closed map, View and a different element all end it.
+        REQUIRE(ask(first) && untouched());
+        g_map.adoptElement=0;
+        crewpoints::CheckAdoption();
+        REQUIRE(!crewpoints::adoption && refused(first));
+        REQUIRE(ask(first) && refused(pad));
+        REQUIRE(ask(first));
+        g_mapOpen=false;
+        send(E::AdoptElement,first);
+        g_mapOpen=true;
+        REQUIRE(!crewpoints::adoption && untouched());
+        REQUIRE(ask(first));
+        g_map.edit=false;
+        send(E::AdoptElement,first);
+        g_map.edit=true;
+        REQUIRE(untouched());
+        // A fitted junction would be lost.
+        REQUIRE(!ask(joined) && said(l10n::UiCrewAdoptJoined) && untouched());
+        // The owner edits, revokes, renews consent, or withdraws before Confirm.
+        REQUIRE(ask(first));
+        theirs.features[0].pts[1].y+=1;
+        REQUIRE(publish()==0);
+        exchange();
+        REQUIRE(refused(first));
+        REQUIRE(ask(first));
+        guest.AllowEdits(false); exchange();
+        REQUIRE(crewpoints::AdoptBlock(slot(first)) && refused(first));
+        guest.AllowEdits(true); exchange();
+        REQUIRE(ask(first));
+        guest.AllowEdits(false); exchange();
+        guest.AllowEdits(true); exchange();
+        REQUIRE(refused(first));
+        REQUIRE(ask(first));
+        guest.Publish({}); exchange();
+        crewpoints::CheckAdoption();
+        REQUIRE(said(l10n::UiCrewAdoptStale) && !g_map.adoptElement && slot(first)<0 && refused(first));
+        REQUIRE(publish()==0);
+        exchange();
+        // Only the host is offered this, and only for the project they were shown.
+        REQUIRE(ask(first));
+        player=2;
+        REQUIRE(!crewpoints::CanAdopt() && refused(first));
+        player=0;
+        REQUIRE(ask(first));
+        g_projectPath+=".other";
+        REQUIRE(refused(first));
+        g_projectPath=saved;
+        // A save that cannot be written leaves the project and history alone.
+        REQUIRE(ask(first));
+        { std::ofstream out(W(saved),std::ios::binary); out << hostBytes << "X"; }
+        send(E::AdoptElement,first);
+        REQUIRE(!said(l10n::UiCrewAdoptDone) && read(saved)==hostBytes+"X" && g_editor.undo.size()==depth &&
+                independent::Encode(g_editor.project)==hostBytes);
+        { std::ofstream out(W(saved),std::ios::binary); out << hostBytes; }
+
+        // Confirmed: one save, one history step, my next IDs, the guest's geometry and 9 m default.
+        const auto source=crewpoints::peers.front().bytes;
+        const auto sourceText=*source;
+        const auto nextElement=g_editor.project.nextElementId, nextPoint=g_editor.project.nextId;
+        REQUIRE(ask(first));
+        send(E::AdoptElement,first);
+        REQUIRE(said(l10n::UiCrewAdoptDone) && !crewpoints::adoption && g_editor.undo.size()==depth+1);
+        REQUIRE(read(saved)==independent::Encode(g_editor.project) && g_editor.project.features.size()==2);
+        {
+            const auto& mineNow=g_editor.project;
+            const auto &f=mineNow.features.back(), &from=theirs.features[0];
+            REQUIRE(f.elementId==nextElement && f.pts.front().id==nextPoint && !crew::Foreign(f.elementId) && f.area<crew::kSlotSpan);
+            REQUIRE(f.name=="Haul" && f.crown==2 && f.pts.size()==from.pts.size());
+            for (size_t i=0;i<f.pts.size();++i)
+                REQUIRE(f.pts[i].x==from.pts[i].x && f.pts[i].z==from.pts[i].z && f.pts[i].y==from.pts[i].y);
+            REQUIRE(bank::LegSides(mineNow.widths,f.area,f.pts[0].id,f.pts[1].id,0)==bank::Sides(3,8));
+            REQUIRE(independent::At(g_design,g_stake).id==nextPoint);
+            RefreshGeometry();
+            const bank::Surface *copy=nullptr, *original=nullptr;
+            for (const auto& b:g_bank) {
+                if (g_design.f[b.feature].elementId==nextElement) copy=&b;
+                if (g_design.f[b.feature].elementId==3*crew::kIdSpan+first) original=&b;
+            }
+            REQUIRE(copy && original && crew::SameFit(*copy,*original) && bank::SidesAt(*copy,copy->total,0).total==9);
+        }
+        // Nothing went to the guest. Their shared bytes and permission are as before.
+        exchange();
+        uint64_t from=0;
+        crew::PointEdit request;
+        REQUIRE(!guest.TakeEdit(from,request) && crewpoints::peers.front().bytes==source && *source==sourceText);
+        send(E::AdoptElement,first);
+        REQUIRE(said(l10n::UiCrewAdoptStale) && g_editor.undo.size()==depth+1);
+        const auto kept=read(saved);
+        REQUIRE(ProjectEdit(E{E::Undo}) && g_editor.project.features.size()==1 && g_editor.undo.size()==depth);
+        {   // Everything is back except the ID counters, which never rewind.
+            auto back=g_editor.project;
+            back.nextElementId=nextElement; back.nextId=nextPoint;
+            REQUIRE(independent::Encode(back)==hostBytes && read(saved)==independent::Encode(g_editor.project));
+        }
+        REQUIRE(ProjectEdit(E{E::Redo}) && read(saved)==kept);
+        // A pad follows the same path.
+        REQUIRE(ask(pad));
+        send(E::AdoptElement,pad);
+        REQUIRE(said(l10n::UiCrewAdoptDone) && g_editor.project.features.size()==3 && g_editor.project.features.back().pad);
+        REQUIRE(ProjectEdit(E{E::Undo}) && g_editor.project.features.size()==2);
+        // The guest leaves. My copy stays, in view and in the save after a reload.
+        crewpoints::Disconnect();
+        REQUIRE(slot(first)<0 && g_design.f.size()==2 && g_editor.project.features.size()==2);
+        hostBytes=read(saved);
+        g_site=oldSite; dtg::g_grid=oldGrid;
+        g_mapOpen=wasOpen; g_map.edit=wasEdit;
+        crewpoints::Reset();
+        syncsteam::hints={}; syncsteam::hintPlayer=-1;
+        load("crew_points");
+        REQUIRE(g_independent && g_projectPath==saved && read(saved)==hostBytes && independent::Encode(g_editor.project)==hostBytes);
+        REQUIRE(g_editor.project.features.size()==2 && g_editor.project.features[1].name=="Haul");
+        puts("PASS host copies one shared element with consent, fresh IDs, Undo, reload and guest disconnect, and refuses stale prompts");
+    }
+
     // Player 2 joins a host. Their points go in a file of their own, never with a save.
     player = 2;
     load("crew_points");

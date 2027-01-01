@@ -2223,6 +2223,16 @@ For example, the host (P0) and guest P1 both share a project. A new guest P2 run
 
 **Edit limits.** Work in one shared project at a time. New drawings start in your own project. To draw in another player’s project, choose their destination, such as **P1:New**, in **Draw** before finishing the road or pad. Locks, files, history and sharing stay with the owner. Stop tracking and finish any active drawing on the owner’s PC first. If two people change the same revision, the first save wins. Check the latest geometry and retry. Anyone joining or reconnecting starts view-only. Other players keep their access. Switching the owner to Game stakes or withdrawing the project ends all grants. Game stake permissions stay separate.
 
+**Copy a guest’s road or pad into your project (host only).** Use this when you want your own version of a shared design. Ask the owner first. Their lock settings aren’t shared, so S&D can’t tell if they locked it.
+
+1. Ask the owner to share their project and allow you to edit it.
+2. In **S&D points > Edit**, open **Elements**, right-click their road or pad and choose **Copy to my project**.
+3. Read the prompt. If the owner agrees to you keeping a copy, choose **The owner agreed. Copy it**. **Cancel copy** or closing the menu changes nothing.
+
+The copy gets its own number and stays in your project after the owner leaves. It keeps the name, points, heights, curves, widths, grades and banking. Saved ramps are not included. One **Undo** removes it. The owner’s design is unchanged and later edits on either side stay separate. If you are sharing your project, everyone connected sees the copy too.
+
+S&D cancels the copy if the owner edits the project, withdraws it or removes your access while the prompt is open. An element joined to another road or pad cannot be copied. Ask the owner to detach it first. If your bank, grade or pad settings would change its shape, match the owner’s settings and try again.
+
 **Bake a private design for the crew (experimental).** Ask the host to back up the site and agree on empty, unlocked colours. In **S&D points**, open **Elements**, right-click your road or pad and choose **Bake roadway to game pad** or **Bake design pad to game pad**. For individual points, use **Bake > Copy selected points to game stakes**. Review every colour and count. Cancel leaves the stakes alone.
 
 Choose **Edit** and **Confirm bake** to switch to Game stakes. With project sharing off, only the resulting stakes are shared. Guests send requests through Dirt Town. Keep the map open until they finish. **Esc** stops remaining requests. A partial bake can leave stakes behind. If interrupted, check both PCs and reload before retrying. Compare the pad colour, heights and grade grid with the host before using Hold Grade.

@@ -1,5 +1,6 @@
 // Shared S&D points: format, the direct exchange between every pair of S&D players, and the merged view.
 #include "../src/crew_points.h"
+#include "../src/crew_adopt.h"
 #include "../src/paired_test.h"
 #include <cassert>
 #include <cstdio>
@@ -603,10 +604,102 @@ static void PairedCheck() {
     assert(!p.Tick(13000,13000) && p.error);
 }
 
+// One shared element becomes an independent one with fresh IDs. Its shape survives different defaults or the copy is refused.
+static void Adopting() {
+    using independent::AppendProject;
+    auto s = Make(2,200);
+    s.project.locks.clear();                       // as received
+    auto& road = s.project.features[0];
+    road.crown = 2; road.rough = true; road.displayColour = 3;
+    road.pts[1].r = 12; road.pts[2].b = 4; road.pts[2].grade = 5;
+    stake::SetFall(road.falls,2,3,{stake::FallMode::Left,3});
+    stake::SetTaper(road.tapers,2,3,7);
+    bank::SetLegWidth(s.project.widths,0,2,3,bank::Sides(3,6));
+    assert(independent::Validate(s.project));
+    const auto source = Pack(s);
+    auto mine = Road(0);                           // my slot 0 and IDs 1..4 are taken
+    mine.nextId = 50; mine.nextElementId = 9;
+    const auto before = mine.features[0];
+    std::string error;
+    independent::Project one;
+    assert(CopyElement(s,1,1,s.settings,s.trim,one) == Adopt::Ok && one.features.size() == 1);
+    assert(AppendProject(mine,one,error) && mine.features.size() == 2);
+    const auto& f = mine.features[1];
+    assert(f.elementId == 9 && f.area == 1 && mine.nextElementId == 10 && mine.nextId == 54);
+    assert(f.name == "Haul road" && f.crown == 2 && f.rough && f.displayColour == 3 && f.pts.size() == 4);
+    for (size_t i = 0; i < 4; ++i) {
+        const auto &a = road.pts[i], &b = f.pts[i];
+        assert(b.id == 50+i && a.x == b.x && a.z == b.z && a.y == b.y && a.r == b.r && a.b == b.b && a.grade == b.grade);
+    }
+    assert((stake::LegFall(f.falls,51,52) == stake::Fall{stake::FallMode::Left,3}) && stake::LegTaper(f.tapers,51,52) == 7);
+    assert(bank::LegSides(mine.widths,1,51,52,0) == bank::Sides(3,6) && bank::LegWidth(mine.widths,1,50,51,0) == 11);
+    assert(mine.features[0].elementId == before.elementId && mine.features[0].pts[0].id == before.pts[0].id);
+    assert(Pack(s) == source);
+
+    // Another player's defaults become the copy's own values. The finished surface is the same.
+    auto other = s.settings;
+    other.width = 5; other.radius = 31; other.bankPct = 6; other.gradeRadius = 11;
+    independent::Project pinned;
+    assert(CopyElement(s,1,7,other,s.trim,pinned) == Adopt::Ok && pinned.features[0].area == 7);
+    const auto fit = [](const independent::Project& p, const independent::RoadSettings& o) {
+        return independent::RoadSurface(independent::RoadAlignment(p.features[0],0,o),o,p.widths);
+    };
+    assert(SameFit(fit(s.project,s.settings),fit(pinned,other)) && !SameFit(fit(s.project,s.settings),fit(s.project,other)));
+    assert(bank::LegWidth(pinned.widths,7,0,0,0) == s.settings.width && pinned.features[0].pts[1].r == 12);
+    // Automatic bank from a design speed, where its run-in cannot be kept per element.
+    auto fast = s;
+    fast.settings.speed = 60; fast.settings.runoff = 0;
+    assert(CopyElement(fast,1,1,fast.settings,s.trim,one) == Adopt::Ok && one.features[0].pts[1].b < 0);
+    other = fast.settings; other.onTan = .2;
+    one = {};
+    assert(CopyElement(fast,1,1,other,s.trim,one) == Adopt::Settings && one.features.empty());
+    // A straight road has no run-in, so the same difference does not matter.
+    auto straight = fast;
+    straight.project = {};
+    auto& line = straight.project.Create(0,false);
+    line.pts = {{0,0,1,0,1},{50,0,2,0,2}};
+    straight.project.nextId = 3;
+    assert(CopyElement(straight,1,0,other,s.trim,one) == Adopt::Ok && one.widths.empty());
+
+    // Pads keep their points and outline. A different edge limit matters only when it trims something.
+    s.trim = 0;
+    assert(CopyElement(s,2,4,s.settings,1000,one) == Adopt::Ok && one.features[0].pad && one.features[0].pts.size() == 4);
+    {
+        auto wide = s;                            // a square beside a far point: only the long triangle is trimmed
+        wide.project.features[1].pts.push_back({200,wide.project.features[1].pts[0].z+15,4,0,wide.project.nextId++});
+        assert(CopyElement(wide,2,4,s.settings,0,one) == Adopt::Ok);
+        one = {};
+        assert(CopyElement(wide,2,4,s.settings,50,one) == Adopt::PadLimit && one.features.empty());
+    }
+
+    // Refused whole: missing, visibly locked, or joined to something else. Unrelated joins do not matter.
+    assert(CopyElement(s,77,1,s.settings,0,one) == Adopt::Gone);
+    s.project.locks = {1};
+    assert(CopyElement(s,1,1,s.settings,0,one) == Adopt::Locked && CopyElement(s,2,1,s.settings,0,one) == Adopt::Ok);
+    s.project.locks.clear();
+    auto& branch = s.project.Create(2,false);
+    const auto at = s.project.features[0].pts[1];
+    const auto tip = s.project.nextId;
+    branch.pts = {{at.x,at.z,at.y,0,tip},{at.x+5,at.z+40,at.y,0,tip+1}};
+    s.project.nextId += 2;
+    s.project.forks.push_back({at.id,tip});
+    assert(independent::Validate(s.project));
+    assert(CopyElement(s,1,1,s.settings,0,one) == Adopt::Joined && CopyElement(s,3,1,s.settings,0,one) == Adopt::Joined);
+    assert(CopyElement(s,2,1,s.settings,0,one) == Adopt::Ok && one.forks.empty());
+    s.project.forks.clear();
+    const auto corner = s.project.features[1].pts[0];
+    s.project.features[2].pts[0] = {corner.x,corner.z,corner.y,0,tip};
+    s.project.pads.push_back({tip,2});
+    assert(independent::Validate(s.project));
+    assert(CopyElement(s,2,1,s.settings,0,one) == Adopt::Joined && CopyElement(s,3,1,s.settings,0,one) == Adopt::Joined);
+    assert(CopyElement(s,1,1,s.settings,0,one) == Adopt::Ok);
+}
+
 int main() {
     PairedCheck();
     Format();
     Merged();
+    Adopting();
     SharedTaper();
     Exchange(0);
     Exchange(7);

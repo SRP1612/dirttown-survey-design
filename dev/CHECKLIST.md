@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-173 scenarios cover 94 map event names, 556 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+174 scenarios cover 96 map event names, 556 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -1062,6 +1062,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Actions and defaults** `PathMode`, `PathBreak`, `PathConnect`
 
 ## Points
+
+### Copy a guest's road or pad into the host project
+
+[`points.adopt`](checklist/design.toml) · [Share S&D points](../docs/GUIDE.md#share-sd-points) · [crew_points_integration](../mod/tests/crew_points_integration.h), [crew_points_test](../mod/tests/crew_points_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
+
+- **Try** On matching PCs in a disposable lobby the guest shares a banked road with a 9 m default width, a pad and two joined roads. The host right-clicks the road before the guest allows edits, then after. Open the prompt and cancel. Open it again while the guest moves a point, then while they untick the host. With access restored, confirm the road and the pad. Undo, redo, save and reload. The guest then leaves. Try the joined roads. Reverse roles and right-click a host road as the guest.
+- **Expect** Without permission the action is disabled and explains why. Cancel, a newer guest edit, lost access or withdrawal copies nothing. The prompt asks for the owner's agreement and says locks aren't shared. Each confirmed copy takes the host's next number, matches the owner's shape, widths and banks and is one Undo. It survives a reload and the guest leaving. The guest's project, history and points stay the same. Joined roads are refused with a reason. Guests never see the action.
+- **UI and guide capture** Capture the disabled row with its reason, the full prompt with both buttons, the two matching roads after the copy and the host project after the guest leaves. Check en, zh-CN, de and fr in a small window. Hide identities.
+- **Actions and defaults** `PreviewAdoptElement`, `AdoptElement`, `Undo`, `Redo`
 
 ### Share and track S&D points between S&D players
 
