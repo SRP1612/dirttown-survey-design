@@ -142,8 +142,13 @@ minor or major feature release. The first series starts at `B033`, cut after
    The owner manages membership unless they explicitly delegate it. Public
    release still follows the full release gate and separate authorization.
 6. Review Discord message requests for private evidence. Treat attachments as
-   untrusted; download only when needed. The legacy `beta --inbox` command indexes
-   the old local Dropbox folder and does not collect Discord DMs. Confirm capture time, role and context before
+   untrusted and download only when needed. The local `beta --inbox` command
+   indexes Beta Evidence and ZIPs in Dropbox's `sd-bug-reports` when available.
+   It does not collect Discord DMs. Each file has its own entry, so check for
+   repeat submissions across folders. A matched report requires the same
+   request ID in the status, result, journal and F8 log, a completed capture,
+   and matching build and ZIP suffix. Treat supplemental F8 files as separate
+   evidence. Confirm capture time, role and context before
    associating a clip or report. Leave uncertain matches open. Record observed
    activity and follow-up in that build's `feedback.md`. A quiet forum gives no
    evidence about unreported features. Carry confirmed issues into the candidate's

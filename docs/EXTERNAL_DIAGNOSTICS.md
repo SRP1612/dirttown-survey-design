@@ -114,7 +114,9 @@ Use **Esc > Open Dumps Folder** to find the ZIP name. On Proton, use the
 [Linux file manager steps](GUIDE.md#f8-debug-dumps-and-bug-reporting)
 to find the folder for the copy and account you launched. Match
 the end of the ZIP filename to `zip_suffix` when supplied. For a complete
-capture verify the ID in `survey_design.log` inside the ZIP. Avoid manual
+capture verify the ID in `survey_design.log` inside the ZIP. If a later manual
+F8 is added, label it supplemental and keep the original request outcome.
+Do not pair a dump solely because it is the newest file. Avoid manual
 F8 during a request. The game log identifies the next dump by sequence,
 without identifying which input initiated it. Hold no modifier keys on
 the host PC, even in another program.
@@ -123,7 +125,8 @@ After B034.14, requests also work while Dirt Town is unfocused or minimized.
 S&D sends the F8 tap to the game's own window without restoring it. While
 minimized, expect `shot_ui.jpg` to show the site without menus or overlays.
 A Windows probe confirmed that the game writes a full ZIP in both states.
-Capture through a helper and on Proton still needs a test. In B034.13 a Proton
+On Proton, verify the request ID before relying on a background capture.
+In B034.13 a Proton
 host returned `complete` when focused and `input_blocked` when minimized.
 The player's own bookmark shortcut still needs the game focused.
 

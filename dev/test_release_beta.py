@@ -1,6 +1,6 @@
 """Local fixtures only. No game, Dropbox or Discord access."""
 from contextlib import redirect_stdout
-from io import StringIO
+from io import BytesIO, StringIO
 import json
 from pathlib import Path
 import sys
@@ -239,6 +239,64 @@ class BetaTests(unittest.TestCase):
             publish.assert_not_called()
             send.assert_not_called()
             self.assertFalse(any(self.shared.iterdir()))
+
+    def report(self, *, outcome="complete", bookmark="req", attached="req", revision=REV,
+               suffix="capture.zip", include_dump=True, result_id="req"):
+        path = self.inbox / "private report.zip"
+        with ZipFile(path, "w") as z:
+            status = dict(schema=1, request_id="req", revision=REV, edition="Complete")
+            result = dict(schema=1, request_id=result_id, dump=outcome, zip_suffix=suffix)
+            z.writestr("report.json", json.dumps(dict(status=status, result=result)))
+            rows = [dict(event="debug_start", commit=REV, session="s"),
+                    dict(event="debug_bookmark", reason="external", request_id=bookmark,
+                         commit=REV, session="s")]
+            z.writestr("run.jsonl", "\n".join(map(json.dumps, rows)))
+            if include_dump:
+                raw = BytesIO()
+                with ZipFile(raw, "w") as nested:
+                    nested.writestr("survey_design.log",
+                                    f"S&D F8 excerpt | Complete | revision {revision} | host 4.1.7\r\n"
+                                    f"External bookmark: {attached}\r\n")
+                z.writestr("mark_capture.zip", raw.getvalue())
+        return path
+
+    def test_report_requires_correlated_request_journal_and_f8(self):
+        self.assertEqual(feedback.identify(self.report()), (REV, "report: matched F8 Complete"))
+        for case in [dict(outcome="input_blocked"), dict(bookmark="old"), dict(attached="other"),
+                     dict(result_id="different"), dict(revision="another"), dict(suffix="wrong.zip"),
+                     dict(attached="req\nExternal bookmark: other")]:
+            with self.subTest(case=case):
+                self.assertEqual(feedback.identify(self.report(**case)), (None, "report: supplemental F8"))
+        self.assertEqual(feedback.identify(self.report(outcome="input_blocked", include_dump=False)),
+                         (REV, "report: journal only"))
+
+    def test_default_inbox_keeps_sources_separate_and_explicit_folder_is_isolated(self):
+        reports = self.root / "reports"
+        reports.mkdir()
+        path = self.report()
+        (reports / path.name).write_bytes(path.read_bytes())
+        (reports / "reports.csv").write_text("private")
+        output = StringIO()
+        with patch.object(feedback, "INBOX", self.inbox), patch.object(feedback, "REPORTS", reports), \
+                redirect_stdout(output):
+            rows = feedback.index(self.private)
+            self.assertEqual({r["source"] for r in rows}, {"Beta Evidence", "sd-bug-reports"})
+            self.assertEqual([r["build_hint"] for r in rows], ["B001", "B001"])
+            self.assertEqual(len(feedback.index(self.private, self.inbox)), 1)
+        self.assertNotIn(path.name, output.getvalue())
+
+    def test_ambiguous_or_broken_attachments_do_not_break_indexing(self):
+        path = self.report()
+        with ZipFile(path, "a") as z:
+            z.writestr("later.zip", b"unrelated")
+        self.assertEqual(feedback.identify(path), (None, "report: supplemental F8"))
+        path = self.report(include_dump=False)
+        with ZipFile(path, "a") as z:
+            z.writestr("mark_capture.zip", b"partial")
+        with redirect_stdout(StringIO()):
+            rows = feedback.index(self.private, self.inbox)
+        self.assertEqual(rows[0]["kind"], "unreadable or incomplete")
+        self.assertIsNone(rows[0]["build_hint"])
 
     def test_only_exact_revisions_are_hints_never_match_clips_by_filename(self):
         with ZipFile(self.inbox / "player-private.zip", "w") as z:
