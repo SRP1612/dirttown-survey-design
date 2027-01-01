@@ -3512,6 +3512,7 @@ static std::string GuestPath();
 // Every guest edit is already on disk.
 static void Unload() {
     g_editor = {};
+    shared = {};
     g_projectPath.clear();
     g_projectBytes.clear();
     g_projectVersion = 0;
@@ -5895,10 +5896,14 @@ static int EditOwner(const mapview::MapEvent& e) {
 static bool ProjectEdit(const mapview::MapEvent& e, bool fromPeer) {
     if (g_follow) { Say("Turn off contour tracking before editing S&D points"); return false; }
     if (const int owner = crewpoints::EditOwner(e); owner >= 0) {
-        if (!fromPeer && crewpoints::RequestPointEdit(owner,e) && e.kind==mapview::MapEvent::PlantMany)
+        if (!fromPeer && crewpoints::RequestPointEdit(crewpoints::link,owner,e) && e.kind==mapview::MapEvent::PlantMany)
             mapview::PenFinishResult(g_map,e.penFinish,false); // sent, don't reopen a finished insertion
         return false; // no local commit, wait for the owner's new revision
     }
+    const bool history = e.kind == mapview::MapEvent::Undo || e.kind == mapview::MapEvent::Redo;
+    if (history && !fromPeer && crewpoints::SharedHistory(crewpoints::link,e.kind == mapview::MapEvent::Redo)) return false;
+    const bool reversesPeer = e.kind == mapview::MapEvent::Undo && !fromPeer && !g_editor.undo.empty() &&
+        g_editor.undo.back().origin.operation;
     if (!fromPeer && !PrepareProjectMutation()) return false;
     if (e.kind == mapview::MapEvent::RestoreSavedRoad &&
         (g_atSite!=g_savedShelfSite || g_atSave!=g_savedShelfSave)) return false;
@@ -5959,6 +5964,7 @@ static bool ProjectEdit(const mapview::MapEvent& e, bool fromPeer) {
     }
     if (e.kind == mapview::MapEvent::Clear || e.kind == mapview::MapEvent::ClearAll)
         RecordClearedProjectRoads(beforeClear, g_editor.project);
+    if (!fromPeer && !history) crewpoints::RememberOwn();
     DebugAction("debug_project_commit", e);
     if (g_map.gameBake && g_map.gameBake->roadStagePreview) {
         g_map.gameBake.reset(); g_map.fitBake=false;
@@ -5986,7 +5992,7 @@ static bool ProjectEdit(const mapview::MapEvent& e, bool fromPeer) {
     crewpoints::Merge();
     g_design = ShownDesign();
     g_stake = independent::Index(g_design, selected.Ok() ? selected : elsewhere);
-    if (e.kind != mapview::MapEvent::Undo && e.kind != mapview::MapEvent::Redo)
+    if (!history)
         g_lastProjectArea = !e.refs.empty() ? e.refs.front().area : selected.Ok() ? selected.area : e.area;
     size_t feature = 0, point = 0;
     if (g_design.At(g_stake, &feature, &point))
@@ -5998,6 +6004,7 @@ static bool ProjectEdit(const mapview::MapEvent& e, bool fromPeer) {
     RefreshGeometry();
     if (e.kind == mapview::MapEvent::PlaceCurveSticks && feature < g_design.f.size())
         Say("Created %s with %zu curve points",g_design.f[feature].Code().c_str(),g_design.f[feature].pts.size());
+    if (reversesPeer) Say("%s",l10n::UiCrewHistoryOwner.text[0]);
     if (e.kind == mapview::MapEvent::LoopStickLater) Say("Swapped the selected point with the next point on the loop");
     if (e.kind == mapview::MapEvent::BakeBank) Say("Baked an S&D pad. To copy it, switch to Game stakes and open File > Import.");
     if (e.kind == mapview::MapEvent::DetachPad) Say("Pad detached. Original road elevations restored.");
@@ -6980,6 +6987,7 @@ static void ResetDesign() {
     g_independent = g_projectLoaded = false;
     crewpoints::Reset();
     g_editor = {};
+    crewpoints::shared = {};
     crewpoints::projectGuest = false;
     ++crewpoints::projectRevision;
     g_projectPath.clear();
@@ -7129,6 +7137,7 @@ static void SetHistoryLimit(double value) {
     g_undo.SetCap(cap);
     g_redo.SetCap(cap);
     g_editor.TrimHistory(cap);
+    crewpoints::TrimShared();
 }
 
 static void ProjectKey(uintptr_t site, bool confirmingBake = false) {
@@ -9783,6 +9792,7 @@ static void CopyStakesToProject(const mapview::MapEvent& request) {
     if (!g_editor.ApplyWithBytes(view, e, selected, opt, g_undo.Cap(), StoreProject, error)) {
         Say("Copy to S&D: %s", error.c_str()); return;
     }
+    crewpoints::RememberOwn();
     DebugAction("debug_project_commit",e);
     // A reused display slot starts visible in S&D points.
     for (size_t i = before; i < g_editor.project.features.size(); ++i) g_projectHide.Set(g_editor.project.features[i].area, false);
@@ -11891,8 +11901,8 @@ static void MapFrame(uintptr_t site, const Hud& h) {
                 if ((crew::Foreign(f.elementId) && !crewpoints::CanRequestEdit(f.area)) ||
                     g_editor.project.locks.contains(f.elementId)) in.projectLocks.Set(f.area);
             in.stretches = &g_editor.project.ramps;
-            in.undoLabel = g_editor.undo.empty() ? nullptr : g_editor.undo.back().label;
-            in.redoLabel = g_editor.redo.empty() ? nullptr : g_editor.redo.back().label;
+            in.undoLabel = crewpoints::HistoryLabel(false);
+            in.redoLabel = crewpoints::HistoryLabel(true);
 
         }
         if (g_map.checkOpen) in.validation = ValidationReport();   // CHECK panel: recomputed only when the design or settings change

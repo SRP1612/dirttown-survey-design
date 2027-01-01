@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-174 scenarios cover 94 map event names, 556 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+175 scenarios cover 94 map event names, 556 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -1104,7 +1104,7 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 [`points.edit`](checklist/design.toml) · [Share S&D points](../docs/GUIDE.md#share-sd-points) · [crew_points_integration](../mod/tests/crew_points_integration.h), [crew_points_test](../mod/tests/crew_points_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp), [sync_steam_test](../mod/tests/sync_steam_test.cpp)
 
 - **Try** On matching PCs draw a road and a pad. Share one project. Allow P1 to edit while P2 keeps viewing. On P1 change road, leg and lane widths, taper, crown, crossfall, grade and a multi-point selection. Choose P0:New in Draw for a road and pad. Test a slot occupied mid-draft. Lower a point five times quickly at 8 cm per step and Undo on the owner. Try opposite steps. Enable all, then revoke one player during a burst. Try a locked road, mixed projects, a stale request, slot reuse, a late join and a reconnect. Reverse roles. Switch the owner to Game stakes, then withdraw.
-- **Expect** Only approved players can edit unlocked elements. One owner save and Undo cover a change, including a 40 cm burst. Opposite steps cancel. Both maps match. A new revision or revoked permission cancels pending input. The first saved version wins. Joining and returning players start view-only without affecting existing grants. Switching to Game stakes or withdrawing resets grants. Locks, files, Undo and Game stakes permissions stay with their owners.
+- **Expect** Only approved players can edit unlocked elements. One owner save and Undo cover a change, including a 40 cm burst. Opposite steps cancel. Both maps match. A new revision or revoked permission cancels pending input. The first saved version wins. Joining and returning players start view-only without affecting existing grants. Switching to Game stakes or withdrawing resets grants. Locks, files and Game stakes permissions stay with their owners.
 - **UI and guide capture** Capture individual and all-player toggles, opposite access on two PCs, matching widths and heights, an owner Undo, a decline and a rejoin. Check en, zh-CN, de and fr in a small window.
 - **Actions and defaults** `DesignSync`, `Move`, `MoveMany`, `Add`, `PlantMany`, `Heights`, `SetHeight`, `ToGround`, `Delete`, `DeleteMany`, `WholeRoadWidth`, `SegmentWidth`, `SegmentSides`, `SegmentTaper`, `RoadCrown`, `LegCrossfall`, `RoadGrade`, `Undo`, `Redo`
 
@@ -1143,6 +1143,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Expect** Without a partner, one 24 m road gets a midpoint, rises 2 cm there and returns to grade. No stakes by default. Opting in plants only Red and checks the native pad. A private solo log records the outcome without claiming a peer match. Existing stakes or points, a locked bake destination and session changes block further writes. Esc stops future actions and leaves completed edits.
 - **UI and guide capture** Show SOLO / RED, the unchecked bake option, Solo Rehearsal, countdown, Stop test and completion beside the Red pad. Keep raw logs private.
 - **Actions and defaults** `PlantMany`, `Add`, `SetHeight`, `SwitchSource`, `PreviewGameBake`
+
+### Undo your own shared edit without touching anyone else's work
+
+[`points.undo`](checklist/design.toml) · [Share S&D points](../docs/GUIDE.md#share-sd-points) · [crew_points_test](../mod/tests/crew_points_test.cpp), [crew_points_integration](../mod/tests/crew_points_integration.h)
+
+- **Try** Use the same beta on two PCs. Both share and allow edits. P0 moves a point on R01, then adds a point to P1's pad. Hover Undo, then press Ctrl+Z twice and Ctrl+Y twice, waiting for both maps each time. Repeat the move and add, then have P1 move a pad point before P0 presses Ctrl+Z. Press again after a second to skip, then once more. Repeat with permission withdrawn, a locked pad, P1 tracking, a rejoin and P1 on an earlier beta. Edit P0's road from P1 between P0's own steps.
+- **Expect** Undo removes the shared point first and then reverses the local move. Redo restores the move, then the shared point. The tooltip reads Shared edit before the first Undo. In every refused case neither project changes, the notice gives the reason and the older local move stays until a separate press after the skip notice. P1's newer work is never reversed from P0. An edit its author reversed cannot be restored by the owner.
+- **UI and guide capture** Capture the Undo tooltip, both maps after each press, the waiting, refused, skipped and restored notices and the owner's notice. Check en, zh-CN, de and fr in a small window.
+- **Actions and defaults** `Undo`, `Redo`, `Move`, `Add`, `undo steps = 50`
 
 ## Project
 

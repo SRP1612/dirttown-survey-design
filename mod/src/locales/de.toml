@@ -2497,6 +2497,7 @@ HistoryStepDetachPad = { source = "Detach pad", text = "Planum lösen" }
 HistoryStepPadTransitionLength = { source = "Pad transition length", text = "Planumsübergangslänge" }
 HistoryStepImportDesign = { source = "Import design", text = "Entwurf importieren" }
 HistoryStepEditProject = { source = "Edit project", text = "Projekt bearbeiten" }
+HistoryStepSharedEdit = { source = "Shared edit", text = "Gemeinsame Änderung" }
 HistoryStepMoveAll = { source = "Move All", text = "Alles verschieben" }
 HistoryStepClearAll = { source = "Clear All", text = "Alles leeren" }
 HistoryStepBakeBank = { source = "Bake bank", text = "Überhöhung backen" }
@@ -3219,3 +3220,14 @@ UiCrewSent = { source = "Edit sent. Waiting for the shared project to update.", 
 UiCrewSentShort = { source = "Edit sent.", text = "Änderung gesendet." }
 UiCrewAccepted = { source = "Shared edit saved. Use Undo in S&D points to reverse it.", text = "Änderung gespeichert. Unter S&D-Punkte kannst du sie rückgängig machen." }
 UiCrewDeclined = { source = "Edit declined. Check the latest project, locks and sharing.", text = "Änderung abgelehnt. Prüfe den aktuellen Entwurf, Sperren und Freigabe." }
+UiCrewHistoryWait = { source = "Still waiting for a shared project to update. Try Undo or Redo again in a moment.", text = "Ein freigegebener Entwurf wird noch aktualisiert. Versuche es gleich noch einmal." }
+UiCrewHistoryUndone = { source = "Your shared edit was undone.", text = "Deine gemeinsame Änderung wurde rückgängig gemacht." }
+UiCrewHistoryRedone = { source = "Your shared edit was restored.", text = "Deine gemeinsame Änderung wurde wiederhergestellt." }
+UiCrewHistoryChanged = { source = "Nothing changed. Your shared edit is no longer the owner's latest step. Press again within 10 seconds to skip it.", text = "Nichts geändert. Deine Änderung ist nicht mehr der letzte Schritt des Besitzers. Drücke binnen 10 s erneut zum Überspringen." }
+UiCrewHistoryDeclined = { source = "Nothing changed. The owner's PC declined. Check locks and sharing. Press again within 10 seconds to skip this step.", text = "Nichts geändert. Der PC des Besitzers hat abgelehnt. Prüfe Sperren und Freigabe. Drücke binnen 10 s erneut zum Überspringen." }
+UiCrewHistoryLost = { source = "Nothing changed. Sharing or the connection ended for your last shared edit. Press again within 10 seconds to skip it.", text = "Nichts geändert. Freigabe oder Verbindung dieser Änderung ist beendet. Drücke binnen 10 s erneut zum Überspringen." }
+UiCrewHistoryOld = { source = "Nothing changed. That player's S&D version cannot undo your shared edit. Press again within 10 seconds to skip it.", text = "Nichts geändert. Die S&D-Version dieses Spielers kann das nicht rückgängig machen. Drücke binnen 10 s erneut zum Überspringen." }
+UiCrewHistorySkipped = { source = "Shared edit skipped and left in place. Press again for your next step.", text = "Gemeinsame Änderung übersprungen und beibehalten. Drücke erneut für den nächsten Schritt." }
+UiCrewHistoryTheirs = { source = "Another player reversed their own edit to your project. Only they can restore it.", text = "Ein anderer Spieler hat seine Änderung an deinem Entwurf zurückgenommen. Nur er kann sie wiederherstellen." }
+UiCrewHistoryOwner = { source = "Another player's edit to your project was undone. Redo restores it.", text = "Die Änderung eines anderen Spielers an deinem Entwurf wurde rückgängig gemacht. Wiederholen stellt sie her." }
+UiCrewHistoryPeer = { source = "Another player used Undo or Redo on their own edit to your project.", text = "Ein anderer Spieler hat seine eigene Änderung an deinem Entwurf zurückgenommen oder wiederhergestellt." }

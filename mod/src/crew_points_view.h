@@ -2,6 +2,7 @@
 // Included by survey_design.cpp. Only my own project is ever edited, saved or shared from this PC.
 #pragma once
 #include "crew_points.h"
+#include "crew_history.h"
 namespace syncsteam { static uint64_t HostHint(); }
 static bool SoloSession();
 
@@ -19,6 +20,7 @@ static Role CurrentRole() {
 }
 static bool projectGuest = false;                          // the open project is a guest's own file
 static uint64_t projectRevision = 1;                       // every load, save and reset of g_editor.project
+static crew::History shared;                               // my edits to other players' projects, dropped with my own history
 
 struct Peer {
     uint64_t id = 0, connection = 0;

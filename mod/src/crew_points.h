@@ -127,7 +127,8 @@ struct PointEdit {
         Radius, Bank, SetBank, SetGrade, SetGradeRadius, AutoGrade, RoadGrade, RampApply,
         MoveMany, DeleteMany, Heights, SetHeight, Level, ToGround, LoopRoad, LoopStickLater,
         PathConnect, PathBreak, PathAutoSnap, JoinFork, DetachFork, JoinPad, DetachPad, PadLength,
-        NameColour, RecolourElement, PadOutline, ContinueRoad, PlantMany, PlaceCurveSticks, Clear, NewElement };
+        NameColour, RecolourElement, PadOutline, ContinueRoad, PlantMany, PlaceCurveSticks, Clear, NewElement,
+        Undo, Redo };
     Kind kind = Move;
     int area = -1;
     uint32_t element = 0, point = 0;
@@ -139,8 +140,14 @@ struct PointEdit {
     std::string value;
     uint32_t related = 0; // pad or the other endpoint of a fork's segment
     uint8_t mode = 0, flags = 0;
+    uint64_t operation = 0; // Undo / Redo: the sender's earlier request, never a position in the owner's history
 
+    bool History() const { return kind==Undo || kind==Redo; }
     bool Valid() const {
+        if (History())
+            return operation && area==-1 && !element && !point && x==0 && z==0 && y==0 &&
+                   targets.empty() && vertices.empty() && value.empty() && !related && !mode && !flags;
+        if (operation) return false;
         if (kind>NewElement || area<0 || area>=kSlotSpan || !element || element>=kIdSpan || point>=kIdSpan ||
             !(std::abs(x)<=1e5 && std::abs(z)<=1e5 && std::abs(y)<=1e5)) return false;
         if (kind<=Delete)
@@ -172,7 +179,8 @@ class Wire {
         return (std::min)(queue,delay);
     }
     // Keep the original State and Data layouts intact. Older readers ignore new kinds.
-    enum Kind : uint8_t { State = 1, Data, SeatQuery, SeatReply, EditPolicy, EditRequest, EditDenied, PlayerSlot };
+    enum Kind : uint8_t { State = 1, Data, SeatQuery, SeatReply, EditPolicy, EditRequest, EditDenied, PlayerSlot,
+        EditResult, EditHistory };
     template<class T> static void put(std::string& b, T v) { b.append(reinterpret_cast<const char*>(&v),sizeof v); }
     template<class T> static bool take(std::string_view& b, T& v) {
         if (b.size() < sizeof v) return false;
@@ -191,6 +199,8 @@ class Wire {
     }
 public:
     using Bytes = std::shared_ptr<const std::string>;
+    enum class Reply : uint8_t { Accepted = 1, Declined, NotLatest };
+    struct Answer { uint64_t token; Reply reply; uint64_t version; };
     struct Peer {
         uint64_t id = 0;
         bool live = false;          // has echoed this connection's challenge
@@ -201,12 +211,18 @@ public:
         bool Editable() const {
             return live && complete && design && permission && permittedVersion == version;
         }
+        // Allowed to edit, but the revision or its grant is still arriving.
+        bool Updating() const { return live && permission && permittedVersion && !Editable(); }
+        uint64_t Version() const { return version; }
+        bool History() const { return live && history; } // this owner answers edits and can reverse them
+        std::vector<Answer> TakeResults() { return std::exchange(results,{}); }
         // Several wheel ticks can arrive before the first edit crosses the
         // network. Combine steps only on this exact revision and grant.
         struct EditSteps {
             PointEdit target;
             double delta = 0;
             uint64_t last = 0;
+            uint64_t order = 0; // when the first step was made, for this PC's history
 
             bool Pending() const { return target.kind!=PointEdit::Move; }
             bool SamePoint(const PointEdit& e) const {
@@ -228,7 +244,7 @@ public:
             // e.y already includes this step on the displayed snapshot.
             e.y += steps.delta;
             if (!e.Valid()) return false;
-            steps = {e,steps.delta + step,now};
+            steps = {e,steps.delta + step,now,steps.order};
             if (std::abs(steps.delta) < 1e-9) steps = {};
             return true;
         }
@@ -251,7 +267,7 @@ public:
                     e.value=settings_spec::WidthValue(std::clamp(width+delta,lo,hi));
                 }
             }
-            steps={std::move(e),0,now};
+            steps={std::move(e),0,now,steps.order};
             return true;
         }
         bool Rejected() { const bool result = rejected; rejected = false; return result; }
@@ -272,14 +288,22 @@ public:
         driver_seats::Report seat;
         uint64_t query = 0, asked = 0, reply = 0, expires = 0;
         uint64_t permission = 0, permittedVersion = 0, requested = 0;
-        bool rejected = false, granted = false;
+        bool rejected = false, granted = false, history = false;
         int player = -1;
         uint64_t grant = 0; // our decision for this connection, distinct from the permission we received
         // Per-connection replay watermark survives withdrawal and Undo. Restart
         // replaces both the inbox and its epoch, so old requests cannot follow.
         uint64_t lastRequest = 0, queued = 0, queuedVersion = 0, queuedPermission = 0;
-        uint64_t drained = 0, deny = 0;
+        uint64_t drained = 0;
         PointEdit edit;
+        // Every request needs its own answer. One slot would lose the first of
+        // two refusals in a frame and leave that edit pending on its sender.
+        std::vector<Answer> answers, results;
+        static void Add(std::vector<Answer>& list, Answer a) {
+            if (list.size() >= 64) list.erase(list.begin());
+            list.push_back(a);
+        }
+        void Deny(uint64_t token) { Add(answers,{token,Reply::Declined,0}); }
         void Restart() {
             const auto account = id;
             const auto handle = route;
@@ -307,15 +331,17 @@ public:
         return std::any_of(peers.begin(),peers.end(),[](const Peer& p){ return p.Granted(); });
     }
     template<class Link> bool RequestEdit(Link& link, uint64_t peerId, const Bytes& matchingPeerDesign,
-                                           const PointEdit& edit) {
+                                           const PointEdit& edit, uint64_t* sent = nullptr) {
         for (auto& p : peers) if (p.id == peerId && p.Editable() && matchingPeerDesign == p.design &&
+                                   (!edit.History() || p.history) &&
                                    edit.Valid() && p.route && p.route == link.RouteHandle(peerId)) {
             auto msg = Header(EditRequest,p.localEpoch);
             const auto token = serial();
             put(msg,p.epoch); put(msg,token); put(msg,p.version); put(msg,p.permission);
             put(msg,uint8_t(edit.kind)); put(msg,int32_t(edit.area)); put(msg,edit.element); put(msg,edit.point);
             put(msg,edit.x); put(msg,edit.z); put(msg,edit.y);
-            if (edit.kind>PointEdit::Delete) {
+            if (edit.History()) put(msg,edit.operation);
+            else if (edit.kind>PointEdit::Delete) {
                 put(msg,edit.related); put(msg,edit.mode); put(msg,edit.flags);
                 put(msg,uint16_t(edit.targets.size())); put(msg,uint16_t(edit.vertices.size()));
                 put(msg,uint16_t(edit.value.size()));
@@ -324,7 +350,8 @@ public:
                 msg+=edit.value;
             }
             if (!link.Send(peerId,msg)) return false;
-            p.requested = token;
+            if (!edit.History()) p.requested = token;
+            if (sent) *sent = token;
             return true;
         }
         return false;
@@ -342,13 +369,21 @@ public:
         }
         return false;
     }
-    template<class Link> void DeclineEdit(Link& link, uint64_t peerId) {
+    // The connection and request behind the edit just taken. Neither can be
+    // claimed by another player, or by the same player after a reconnect.
+    std::pair<uint64_t,uint64_t> Taken(uint64_t peerId) const {
+        for (const auto& p : peers) if (p.id == peerId && p.drained) return {p.Connection(),p.drained};
+        return {};
+    }
+    // Call after Publish, so an acceptance names the revision that includes it.
+    template<class Link> void AnswerEdit(Link& link, uint64_t peerId, Reply reply) {
         for (auto& p : peers) if (p.id == peerId && p.drained) {
-            p.deny = p.drained;
+            Peer::Add(p.answers,{p.drained,reply,version});
             p.drained = 0;
-            SendDenial(link,p);
+            SendAnswers(link,p);
         }
     }
+    template<class Link> void DeclineEdit(Link& link, uint64_t peerId) { AnswerEdit(link,peerId,Reply::Declined); }
     void Publish(Bytes data) {
         if (data && (data->empty() || data->size() > kMaxBytes)) data.reset();
         if (content == data || (content && data && *content == *data)) return;
@@ -400,7 +435,7 @@ public:
         for (auto& p : peers) {
             if (!present(p.id)) continue;
             if (p.queued && !Eligible(p)) RejectQueued(p);
-            if (p.deny) SendDenial(link,p);
+            if (!p.answers.empty()) SendAnswers(link,p);
             if (now >= std::min(p.nextState,p.nextAck) && link.Send(p.id,StateFor(p))) {
                 p.nextState = now+(p.live ? pulse : hello);
                 p.nextAck = UINT64_MAX;
@@ -410,6 +445,10 @@ public:
                     link.Send(p.id,msg);
                 }
                 if (p.live && p.grant) {
+                    // Before the grant, so nobody edits without knowing whether we answer.
+                    auto able = Header(EditHistory,p.localEpoch);
+                    put(able,p.epoch); put(able,uint64_t(1));
+                    link.Send(p.id,able);
                     auto msg = Header(EditPolicy,p.localEpoch);
                     put(msg,p.epoch); put(msg,p.grant); put(msg,p.granted && content ? version : uint64_t(0));
                     link.Send(p.id,msg);
@@ -453,14 +492,21 @@ private:
                p.queuedVersion == version && p.queuedPermission == p.grant;
     }
     static void RejectQueued(Peer& p) {
-        p.deny = std::max(p.deny,p.queued);
+        p.Deny(p.queued);
         p.queued = 0;
     }
-    template<class Link> void SendDenial(Link& link, Peer& p) {
+    template<class Link> void SendAnswers(Link& link, Peer& p) {
         if (!p.live || !p.route || p.route != link.RouteHandle(p.id)) return;
-        auto msg = Header(EditDenied,p.localEpoch);
-        put(msg,p.epoch); put(msg,p.deny);
-        if (link.Send(p.id,msg)) p.deny = 0;
+        size_t sent = 0;
+        for (const auto& a : p.answers) {
+            // Earlier betas understand a plain refusal and ignore EditResult.
+            auto msg = Header(a.reply == Reply::Declined ? EditDenied : EditResult,p.localEpoch);
+            put(msg,p.epoch); put(msg,a.token);
+            if (a.reply != Reply::Declined) { put(msg,uint8_t(a.reply)); put(msg,a.version); }
+            if (!link.Send(p.id,msg)) break;
+            ++sent;
+        }
+        p.answers.erase(p.answers.begin(),p.answers.begin()+std::ptrdiff_t(sent));
     }
 
     std::string Header(Kind kind, uint64_t epoch) const {
@@ -476,6 +522,7 @@ private:
     }
     static bool ReadDesignEdit(std::string_view b,PointEdit& e) {
         if (e.kind<=PointEdit::Delete) return b.empty();
+        if (e.History()) return take(b,e.operation) && b.empty();
         uint16_t targets,vertices,chars;
         if (e.kind>PointEdit::NewElement || !take(b,e.related) || !take(b,e.mode) || !take(b,e.flags) ||
             !take(b,targets) || !take(b,vertices) || !take(b,chars) ||
@@ -503,7 +550,7 @@ private:
             p.player=slot;
             return;
         }
-        if (kind == EditPolicy || kind == EditRequest || kind == EditDenied) {
+        if (kind == EditPolicy || kind == EditRequest || kind == EditDenied || kind == EditResult || kind == EditHistory) {
             uint64_t token;
             if (!p.live || theirs != p.epoch || !take(b,mine) || mine != p.localEpoch ||
                 !take(b,token) || !token) return;
@@ -513,23 +560,32 @@ private:
                 p.permission = token;
                 p.permittedVersion = v;
             } else if (kind == EditDenied) {
-                if (b.empty() && token == p.requested) { p.rejected = true; p.requested = 0; }
+                if (!b.empty()) return;
+                Peer::Add(p.results,{token,Reply::Declined,0});
+                if (token == p.requested) { p.rejected = true; p.requested = 0; }
+            } else if (kind == EditResult) {
+                uint8_t reply;
+                if (!take(b,reply) || !take(b,v) || !b.empty() || !v ||
+                    (reply != uint8_t(Reply::Accepted) && reply != uint8_t(Reply::NotLatest))) return;
+                Peer::Add(p.results,{token,Reply(reply),v});
+            } else if (kind == EditHistory) {
+                if (b.empty()) p.history = true;
             } else {
                 if (token <= p.lastRequest) return;
                 p.lastRequest = token;
-                if (p.queued) { p.deny = token; return; }
+                if (p.queued) { p.Deny(token); return; }
                 PointEdit e;
                 uint8_t action;
                 int32_t area;
                 if (!take(b,p.queuedVersion) || !take(b,p.queuedPermission) || !Eligible(p) ||
                     !take(b,action) || !take(b,area) || !take(b,e.element) || !take(b,e.point) ||
                     !take(b,e.x) || !take(b,e.z) || !take(b,e.y)) {
-                    p.deny = token;
+                    p.Deny(token);
                     return;
                 }
                 e.kind = PointEdit::Kind(action);
                 e.area = area;
-                if (!ReadDesignEdit(b,e) || !e.Valid()) { p.deny = token; return; }
+                if (!ReadDesignEdit(b,e) || !e.Valid()) { p.Deny(token); return; }
                 p.edit = std::move(e);
                 p.queued = token;
             }

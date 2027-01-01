@@ -1,5 +1,6 @@
 // Shared S&D points: format, the direct exchange between every pair of S&D players, and the merged view.
 #include "../src/crew_points.h"
+#include "../src/crew_history.h"
 #include "../src/paired_test.h"
 #include <cassert>
 #include <cstdio>
@@ -493,6 +494,159 @@ static void PointEditExchange() {
     assert(!wire.AllowsEdits());
 }
 
+// Undo names an earlier request. The wire accepts it only from that same live
+// connection on the current revision, and answers every request exactly once.
+static void HistoryExchange() {
+    Network net;
+    net.online = net.modded = {1,2,3};
+    Player owner{Link{net,1}}, guest{Link{net,2}}, other{Link{net,3}};
+    uint64_t now = 1000, from = 0;
+    auto run = [&](int frames = 1) {
+        for (int i = 0; i < frames; ++i, now += 16)
+            for (Player* p : {&owner,&guest,&other}) { p->link.Update(); p->wire.Tick(p->link,now); }
+    };
+    auto source = [&]() -> Wire::Peer& { return guest.wire.peers.front(); };
+    auto& wire = owner.wire;
+    using Reply = Wire::Reply;
+    wire.Publish(Text(Pack(Make(0,0))));
+    run(150);
+    assert(!source().History()); // view-only
+    wire.AllowEdits(true);
+    run(3);
+    assert(source().History() && source().Editable() && !source().Updating());
+    PointEdit move{PointEdit::Move,0,1,1,7,8,9}, got;
+    uint64_t token = 0;
+    auto request = [&](const PointEdit& e) { return guest.wire.RequestEdit(guest.link,1,source().design,e,&token); };
+    assert(request(move));
+    const auto operation = token;
+    run();
+    assert(wire.TakeEdit(from,got));
+    const auto origin = wire.Taken(from);
+    assert(origin == std::pair(owner.Of(2)->Connection(),operation));
+    wire.Publish(Text(Pack(Make(0,12))));
+    wire.AnswerEdit(owner.link,from,Reply::Accepted);
+    assert(!wire.Taken(from).first);
+    run(10);
+    auto results = source().TakeResults();
+    assert(results.size()==1 && results[0].token==operation && results[0].reply==Reply::Accepted &&
+           results[0].version==source().Version() && source().Editable() && !source().Rejected());
+
+    // Only a bare operation is a valid history request.
+    PointEdit undo; undo.kind=PointEdit::Undo;
+    assert(!undo.Valid());
+    undo.operation=operation;
+    assert(undo.Valid());
+    for (int fault=0; fault<5; ++fault) {
+        auto bad=undo;
+        if (fault==0) bad.area=0;
+        if (fault==1) bad.element=1;
+        if (fault==2) bad.y=1;
+        if (fault==3) bad.value="x";
+        if (fault==4) bad.targets.push_back({0,1,0});
+        assert(!bad.Valid() && !request(bad));
+    }
+    auto edit=move; edit.operation=operation;
+    assert(!edit.Valid());
+    assert(request(undo));
+    const auto replay=net.inbox[1].back();
+    run();
+    assert(wire.TakeEdit(from,got) && from==2 && got.kind==PointEdit::Undo && got.operation==operation);
+    wire.AnswerEdit(owner.link,from,Reply::NotLatest);
+    net.inbox[1].push_back(replay);
+    run(2);
+    assert(!wire.TakeEdit(from,got)); // never applied twice
+    results=source().TakeResults();
+    assert(results.size()==1 && results[0].token==token && results[0].reply==Reply::NotLatest && !source().Rejected());
+    for (bool extra : {false,true}) {
+        assert(request(undo));
+        if (extra) net.inbox[1].back().second += 'x'; else net.inbox[1].back().second.pop_back();
+        run(2);
+        results=source().TakeResults();
+        assert(!wire.TakeEdit(from,got) && results.size()==1 && results[0].reply==Reply::Declined);
+    }
+
+    // The owner's next revision or a revoked grant beats an Undo already sent.
+    assert(request(undo));
+    wire.Publish(Text(Pack(Make(0,13))));
+    run(10);
+    assert(!wire.TakeEdit(from,got));
+    results=source().TakeResults();
+    assert(results.size()==1 && results[0].reply==Reply::Declined && !source().Rejected());
+    assert(request(undo));
+    run();
+    wire.Grant(owner.Of(2)->Connection(),false);
+    assert(!wire.TakeEdit(from,got));
+    run(3);
+    assert(source().TakeResults().size()==1 && !source().Editable() && !source().Updating() && !request(undo));
+    wire.AllowEdits(true);
+    run(3);
+    // Two requests in one frame each get their own answer.
+    assert(request(move)); const auto first=token;
+    assert(request(move)); const auto second=token;
+    run();
+    assert(wire.TakeEdit(from,got));
+    wire.DeclineEdit(owner.link,from);
+    run(2);
+    results=source().TakeResults();
+    assert(results.size()==2 && results[0].token==second && results[1].token==first);
+
+    // An earlier beta ignores the new messages, so it never advertises history.
+    const auto live=source().Connection();
+    net.routes[1]=91; // new route: nothing known about this owner yet
+    auto earlier=[&](int frames) {
+        for (int i=0;i<frames;++i,now+=16) {
+            for (Player* p : {&owner,&other}) { p->link.Update(); p->wire.Tick(p->link,now); }
+            std::erase_if(net.inbox[2],[](const auto& m){ return m.second.size()>4 && m.second[4]>=9; });
+            guest.link.Update();
+            guest.wire.Tick(guest.link,now);
+        }
+    };
+    earlier(150);
+    wire.AllowEdits(true);
+    earlier(5);
+    assert(source().Connection()!=live && source().Editable() && !source().History() && request(move) && !request(undo));
+}
+
+static void HistoryOrder() {
+    using Change = History::Change;
+    auto live=[](uint64_t c){ return c==7; };
+    History h;
+    h.Sent(7,100,2,true);               // local step 1, then a shared edit
+    assert(h.undo.back().at==2 && h.Waiting(live));
+    h.NewEdit(3);                       // my next step does not wait for the answer
+    auto r=h.Settle(8,100,true,5);      // another connection cannot settle it
+    assert(r.change==Change::None && h.Waiting(live));
+    r=h.Settle(7,100,true,5);
+    assert(r.change==Change::Edited && r.at==2 && !h.Waiting(live) && h.undo.back().version==5);
+    h.Ask(false,101,4);
+    assert(h.Waiting(live) && h.Settle(7,101,false,0).change==Change::Refused && h.undo.size()==1 && h.redo.empty());
+    h.Ask(false,102,5);
+    assert(h.Settle(7,102,true,6).change==Change::Undone && h.undo.empty() && h.redo.back().at==5);
+    h.Ask(true,103,6);
+    assert(h.Settle(7,103,true,7).change==Change::Redone && h.redo.empty() &&
+           h.undo.back().at==6 && h.undo.back().operation==100);
+    // A new edit made while Undo is in flight ends the branch it would rejoin.
+    h.Ask(false,104,7);
+    h.NewEdit(8);
+    assert(h.Settle(7,104,true,8).change==Change::Undone && h.undo.empty() && h.redo.empty());
+    // A refused edit keeps Redo. An accepted one ends only what came before it.
+    h.Sent(7,200,9,true); h.Settle(7,200,true,9);
+    h.Ask(false,201,10); h.Settle(7,201,true,10);
+    h.Sent(7,202,11,true);
+    assert(h.Settle(7,202,false,0).change==Change::EditDeclined && h.undo.empty() && h.redo.size()==1);
+    h.Sent(7,203,12,true);
+    assert(h.Settle(7,203,true,11).change==Change::Edited && h.redo.empty() && h.undo.size()==1);
+    // A lost connection leaves the entry to explain itself.
+    h.Ask(false,204,13);
+    assert(!h.Waiting([](uint64_t){ return false; }) && h.undo.size()==1);
+    assert(h.Settle(7,204,true,12).change==Change::None);
+    // No confirmation from an earlier beta, but its refusal still removes the step.
+    h={};
+    h.Sent(7,300,14,false);
+    assert(!h.Waiting(live) && h.undo.size()==1);
+    assert(h.Settle(7,300,false,0).change==Change::EditDeclined && h.undo.empty());
+}
+
 static void SeatExchange() {
     Network net;
     net.online=net.modded={1,2};
@@ -612,6 +766,8 @@ int main() {
     Exchange(7);
     SlowGuest();
     PointEditExchange();
+    HistoryExchange();
+    HistoryOrder();
     SeatExchange();
     Hostile();
     puts("Shared S&D points checks passed");

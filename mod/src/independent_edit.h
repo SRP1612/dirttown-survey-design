@@ -857,12 +857,27 @@ inline const char* EditLabel(const Event& e, const Project& before) {
     }
 }
 
+// Orders this PC's own steps and its edits to other players' projects together.
+// Never reset, so a step from before a reload cannot look newer than one after it.
+inline uint64_t HistoryStamp() {
+    static uint64_t last = 0;
+    return ++last;
+}
+// Who made a step. Empty for this PC. Otherwise a shared edit's live connection and request.
+struct Origin {
+    uint64_t connection = 0, operation = 0;
+    bool operator==(const Origin&) const = default;
+};
+
 // Use project snapshots for the preview. An unsuccessful write never changes
 // the active project or consumes a history entry. IDs never rewind on undo.
 struct Editor {
     Project project;
     struct Step : Project {
         const char* label;
+        uint64_t at = HistoryStamp();
+        Origin origin;
+        bool withdrawn = false; // in redo: its remote author reversed it, so only they may restore it
         Step(Project p = {}, const char* action = "Edit project") : Project(std::move(p)), label(action) {}
     };
     std::vector<Step> undo, redo;
@@ -935,8 +950,10 @@ struct Editor {
         }
         if (!save(after,error,std::move(afterText))) return false;
         const char* label = back || forward ? src.back().label : EditLabel(e,project);
+        const Origin origin = back || forward ? src.back().origin : Origin{};
         if (back || forward) src.pop_back(); else redo.clear();
         dst.emplace_back(std::move(project),label);
+        dst.back().origin = origin;
         TrimHistory(cap);
         project=std::move(after);
         // A split, merge or history step can move the same point to another slot.

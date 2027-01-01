@@ -2507,6 +2507,7 @@ inline constexpr Message HistoryStepDetachPad{{"Detach pad", "\346\226\255\345\2
 inline constexpr Message HistoryStepPadTransitionLength{{"Pad transition length", "\345\234\272\345\235\252\350\277\207\346\270\241\351\225\277\345\272\246", "Long. de transition de plateforme", "Planums\303\274bergangsl\303\244nge"}};
 inline constexpr Message HistoryStepImportDesign{{"Import design", "\345\257\274\345\205\245\350\256\276\350\256\241", "Importer un projet", "Entwurf importieren"}};
 inline constexpr Message HistoryStepEditProject{{"Edit project", "\347\274\226\350\276\221\351\241\271\347\233\256", "Modifier le projet", "Projekt bearbeiten"}};
+inline constexpr Message HistoryStepSharedEdit{{"Shared edit", "\345\205\261\344\272\253\344\277\256\346\224\271", "Modification partag\303\251e", "Gemeinsame \303\204nderung"}};
 inline constexpr Message HistoryStepMoveAll{{"Move All", "\346\225\264\344\275\223\347\247\273\345\212\250", "Tout d\303\251placer", "Alles verschieben"}};
 inline constexpr Message HistoryStepClearAll{{"Clear All", "\345\205\250\351\203\250\346\270\205\351\231\244", "Tout effacer", "Alles leeren"}};
 inline constexpr Message HistoryStepBakeBank{{"Bake bank", "\347\203\230\347\204\231\345\274\257\351\201\223\350\266\205\351\253\230", "Convertir le d\303\251vers", "\303\234berh\303\266hung backen"}};
@@ -3223,6 +3224,17 @@ inline constexpr Message UiCrewSent{{"Edit sent. Waiting for the shared project 
 inline constexpr Message UiCrewSentShort{{"Edit sent.", "\345\267\262\345\217\221\351\200\201\344\277\256\346\224\271\343\200\202", "Modification envoy\303\251e.", "\303\204nderung gesendet."}};
 inline constexpr Message UiCrewAccepted{{"Shared edit saved. Use Undo in S&D points to reverse it.", "\345\267\262\344\277\235\345\255\230\345\205\261\344\272\253\344\277\256\346\224\271\343\200\202\345\217\257\345\234\250 S&D \347\202\271\344\270\255\346\222\244\351\224\200\343\200\202", "Modification enregistr\303\251e. Utilisez Annuler dans Points S&D.", "\303\204nderung gespeichert. Unter S&D-Punkte kannst du sie r\303\274ckg\303\244ngig machen."}};
 inline constexpr Message UiCrewDeclined{{"Edit declined. Check the latest project, locks and sharing.", "\344\277\256\346\224\271\350\242\253\346\213\222\347\273\235\343\200\202\350\257\267\346\243\200\346\237\245\346\234\200\346\226\260\351\241\271\347\233\256\343\200\201\351\224\201\345\256\232\345\222\214\345\205\261\344\272\253\350\256\276\347\275\256\343\200\202", "Modification refus\303\251e. V\303\251rifiez le projet actuel, les verrous et le partage.", "\303\204nderung abgelehnt. Pr\303\274fe den aktuellen Entwurf, Sperren und Freigabe."}};
+inline constexpr Message UiCrewHistoryWait{{"Still waiting for a shared project to update. Try Undo or Redo again in a moment.", "\344\273\215\345\234\250\347\255\211\345\276\205\345\205\261\344\272\253\351\241\271\347\233\256\346\233\264\346\226\260\343\200\202\350\257\267\347\250\215\345\220\216\345\206\215\350\257\225\346\222\244\351\224\200\346\210\226\351\207\215\345\201\232\343\200\202", "En attente de la mise \303\240 jour d\342\200\231un projet partag\303\251. R\303\251essayez Annuler ou R\303\251tablir dans un instant.", "Ein freigegebener Entwurf wird noch aktualisiert. Versuche es gleich noch einmal."}};
+inline constexpr Message UiCrewHistoryUndone{{"Your shared edit was undone.", "\345\267\262\346\222\244\351\224\200\346\202\250\347\232\204\345\205\261\344\272\253\344\277\256\346\224\271\343\200\202", "Votre modification partag\303\251e a \303\251t\303\251 annul\303\251e.", "Deine gemeinsame \303\204nderung wurde r\303\274ckg\303\244ngig gemacht."}};
+inline constexpr Message UiCrewHistoryRedone{{"Your shared edit was restored.", "\345\267\262\346\201\242\345\244\215\346\202\250\347\232\204\345\205\261\344\272\253\344\277\256\346\224\271\343\200\202", "Votre modification partag\303\251e a \303\251t\303\251 r\303\251tablie.", "Deine gemeinsame \303\204nderung wurde wiederhergestellt."}};
+inline constexpr Message UiCrewHistoryChanged{{"Nothing changed. Your shared edit is no longer the owner's latest step. Press again within 10 seconds to skip it.", "\346\234\252\344\275\234\346\233\264\346\224\271\343\200\202\346\202\250\347\232\204\345\205\261\344\272\253\344\277\256\346\224\271\345\267\262\344\270\215\346\230\257\346\211\200\346\234\211\350\200\205\347\232\204\346\234\200\346\226\260\346\255\245\351\252\244\343\200\20210 \347\247\222\345\206\205\345\206\215\346\214\211\344\270\200\346\254\241\345\217\257\350\267\263\350\277\207\343\200\202", "Rien n\342\200\231a chang\303\251. Votre modification n\342\200\231est plus la derni\303\250re \303\251tape du projet. Appuyez encore sous 10 s pour la passer.", "Nichts ge\303\244ndert. Deine \303\204nderung ist nicht mehr der letzte Schritt des Besitzers. Dr\303\274cke binnen 10 s erneut zum \303\234berspringen."}};
+inline constexpr Message UiCrewHistoryDeclined{{"Nothing changed. The owner's PC declined. Check locks and sharing. Press again within 10 seconds to skip this step.", "\346\234\252\344\275\234\346\233\264\346\224\271\343\200\202\346\211\200\346\234\211\350\200\205\347\232\204\347\224\265\350\204\221\346\213\222\347\273\235\344\272\206\350\257\267\346\261\202\343\200\202\350\257\267\346\243\200\346\237\245\351\224\201\345\256\232\345\222\214\345\205\261\344\272\253\343\200\20210 \347\247\222\345\206\205\345\206\215\346\214\211\344\270\200\346\254\241\345\217\257\350\267\263\350\277\207\346\255\244\346\255\245\351\252\244\343\200\202", "Rien n\342\200\231a chang\303\251. Le PC du propri\303\251taire a refus\303\251. V\303\251rifiez verrous et partage. Appuyez encore sous 10 s pour passer.", "Nichts ge\303\244ndert. Der PC des Besitzers hat abgelehnt. Pr\303\274fe Sperren und Freigabe. Dr\303\274cke binnen 10 s erneut zum \303\234berspringen."}};
+inline constexpr Message UiCrewHistoryLost{{"Nothing changed. Sharing or the connection ended for your last shared edit. Press again within 10 seconds to skip it.", "\346\234\252\344\275\234\346\233\264\346\224\271\343\200\202\346\202\250\344\270\212\346\254\241\345\205\261\344\272\253\344\277\256\346\224\271\347\232\204\345\205\261\344\272\253\346\210\226\350\277\236\346\216\245\345\267\262\347\273\223\346\235\237\343\200\20210 \347\247\222\345\206\205\345\206\215\346\214\211\344\270\200\346\254\241\345\217\257\350\267\263\350\277\207\343\200\202", "Rien n\342\200\231a chang\303\251. Le partage ou la connexion de cette modification est termin\303\251. Appuyez encore sous 10 s pour la passer.", "Nichts ge\303\244ndert. Freigabe oder Verbindung dieser \303\204nderung ist beendet. Dr\303\274cke binnen 10 s erneut zum \303\234berspringen."}};
+inline constexpr Message UiCrewHistoryOld{{"Nothing changed. That player's S&D version cannot undo your shared edit. Press again within 10 seconds to skip it.", "\346\234\252\344\275\234\346\233\264\346\224\271\343\200\202\350\257\245\347\216\251\345\256\266\347\232\204 S&D \347\211\210\346\234\254\346\227\240\346\263\225\346\222\244\351\224\200\346\202\250\347\232\204\345\205\261\344\272\253\344\277\256\346\224\271\343\200\20210 \347\247\222\345\206\205\345\206\215\346\214\211\344\270\200\346\254\241\345\217\257\350\267\263\350\277\207\343\200\202", "Rien n\342\200\231a chang\303\251. La version S&D de ce joueur ne peut pas annuler votre modification. Appuyez encore sous 10 s pour la passer.", "Nichts ge\303\244ndert. Die S&D-Version dieses Spielers kann das nicht r\303\274ckg\303\244ngig machen. Dr\303\274cke binnen 10 s erneut zum \303\234berspringen."}};
+inline constexpr Message UiCrewHistorySkipped{{"Shared edit skipped and left in place. Press again for your next step.", "\345\267\262\350\267\263\350\277\207\345\205\261\344\272\253\344\277\256\346\224\271\357\274\214\345\206\205\345\256\271\344\277\235\346\214\201\344\270\215\345\217\230\343\200\202\345\206\215\346\214\211\344\270\200\346\254\241\345\244\204\347\220\206\344\270\213\344\270\200\346\255\245\351\252\244\343\200\202", "Modification partag\303\251e pass\303\251e et conserv\303\251e. Appuyez encore pour l\342\200\231\303\251tape suivante.", "Gemeinsame \303\204nderung \303\274bersprungen und beibehalten. Dr\303\274cke erneut f\303\274r den n\303\244chsten Schritt."}};
+inline constexpr Message UiCrewHistoryTheirs{{"Another player reversed their own edit to your project. Only they can restore it.", "\345\217\246\344\270\200\344\275\215\347\216\251\345\256\266\346\222\244\351\224\200\344\272\206\350\207\252\345\267\261\345\257\271\346\202\250\351\241\271\347\233\256\347\232\204\344\277\256\346\224\271\343\200\202\345\217\252\346\234\211\350\257\245\347\216\251\345\256\266\345\217\257\344\273\245\346\201\242\345\244\215\343\200\202", "Un autre joueur a annul\303\251 sa propre modification de votre projet. Lui seul peut la r\303\251tablir.", "Ein anderer Spieler hat seine \303\204nderung an deinem Entwurf zur\303\274ckgenommen. Nur er kann sie wiederherstellen."}};
+inline constexpr Message UiCrewHistoryOwner{{"Another player's edit to your project was undone. Redo restores it.", "\345\267\262\346\222\244\351\224\200\345\217\246\344\270\200\344\275\215\347\216\251\345\256\266\345\257\271\346\202\250\351\241\271\347\233\256\347\232\204\344\277\256\346\224\271\343\200\202\351\207\215\345\201\232\345\217\257\346\201\242\345\244\215\343\200\202", "La modification d\342\200\231un autre joueur sur votre projet a \303\251t\303\251 annul\303\251e. R\303\251tablir la restaure.", "Die \303\204nderung eines anderen Spielers an deinem Entwurf wurde r\303\274ckg\303\244ngig gemacht. Wiederholen stellt sie her."}};
+inline constexpr Message UiCrewHistoryPeer{{"Another player used Undo or Redo on their own edit to your project.", "\345\217\246\344\270\200\344\275\215\347\216\251\345\256\266\345\257\271\350\207\252\345\267\261\345\234\250\346\202\250\351\241\271\347\233\256\344\270\255\347\232\204\344\277\256\346\224\271\344\275\277\347\224\250\344\272\206\346\222\244\351\224\200\346\210\226\351\207\215\345\201\232\343\200\202", "Un autre joueur a annul\303\251 ou r\303\251tabli sa propre modification de votre projet.", "Ein anderer Spieler hat seine eigene \303\204nderung an deinem Entwurf zur\303\274ckgenommen oder wiederhergestellt."}};
 inline constexpr Message UiShareMyProjectHelp{{"Open S&D points first. Sends all your roads, pads and edits to connected beta players, including later arrivals. Stays on in Game stakes.", "\350\257\267\345\205\210\346\211\223\345\274\200 S&D \347\202\271\343\200\202\346\211\200\346\234\211\351\201\223\350\267\257\343\200\201\345\234\272\345\234\260\345\217\212\345\220\216\347\273\255\344\277\256\346\224\271\351\203\275\344\274\232\345\217\221\351\200\201\347\273\231\345\267\262\350\277\236\346\216\245\347\232\204\346\265\213\350\257\225\347\211\210\347\216\251\345\256\266\357\274\214\345\214\205\346\213\254\345\220\216\346\235\245\345\212\240\345\205\245\347\232\204\347\216\251\345\256\266\343\200\202\345\210\207\346\215\242\345\210\260\346\270\270\346\210\217\346\240\207\346\241\251\345\220\216\344\273\215\344\274\232\345\205\261\344\272\253\343\200\202", "Ouvrez les points S&D. Toutes vos routes, plateformes et modifications seront envoy\303\251es aux joueurs de la b\303\252ta, m\303\252me \303\240 ceux qui arrivent plus tard. Le partage continue en mode Piquets du jeu.", "\303\226ffne zuerst S&D-Punkte. Sendet alle Stra\303\237en, Planien und \303\204nderungen an verbundene Beta-Spieler, auch sp\303\244ter beitretende. Bleibt bei Spielpfl\303\266cken aktiv."}};
 inline constexpr Message captions[] = {
     UiHelpAuto,
@@ -3281,6 +3293,9 @@ inline constexpr Message captions[] = {
     UiNoticeAlreadyThereNoChange,
     UiActionsAltDragAPointForThe,
     UiBakeAnElementWasChosenTwice,
+    UiCrewHistoryTheirs,
+    UiCrewHistoryPeer,
+    UiCrewHistoryOwner,
     UiImportAppendAsNewSDElements,
     UiPropsAppliesToBothEndsOfA,
     UiMapApplyGrade,
@@ -3934,6 +3949,10 @@ inline constexpr Message captions[] = {
     UiRigProblems,
     UiOwnersNotInASessionThisTakes,
     UiSavedRoadsNotInProject,
+    UiCrewHistoryLost,
+    UiCrewHistoryOld,
+    UiCrewHistoryDeclined,
+    UiCrewHistoryChanged,
     UiKeysNumbers,
     UiKeysNumpad,
     UiHelpNumpadKeysNeedNumLockOn,
@@ -4301,6 +4320,7 @@ inline constexpr Message captions[] = {
     UiImportShareFolder,
     UiShareMyProject,
     UiCrewAccepted,
+    UiCrewHistorySkipped,
     UiBindingsVolumeLink,
     UiBindingsDepthLink,
     UiRejectShiftChangesNumpadNumbersToNavigation,
@@ -4361,6 +4381,7 @@ inline constexpr Message captions[] = {
     UiRejectSticksAreNotAdjacentOnThis,
     UiRejectSticksAreNotOnTheSame,
     UiNoticeStillSavingTheLastSaveS,
+    UiCrewHistoryWait,
     UiRigStock,
     UiMapStopSDTracking,
     UiMapStopListening,
@@ -4514,6 +4535,8 @@ inline constexpr Message captions[] = {
     UiOwnersYouHostGuestsStickEditsAre,
     UiNoticeCrewTooLarge,
     UiSayTrackNotYourMachine,
+    UiCrewHistoryRedone,
+    UiCrewHistoryUndone,
     UiNoticeZeroStakesNeedALevelBlade,
     UiNoticeZeroStakesSitInADozer,
     UiNoticeZeroStakesSoloPlayOnPublic,
