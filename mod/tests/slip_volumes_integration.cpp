@@ -1467,8 +1467,12 @@ int main() {
                         // Beside the straight road the two meet: nothing is left uncovered either.
                         bare += !strcmp(c.name, "straight") && std::abs(x) > 3.05 && std::abs(x) < 8.9 && z > 30.05 && z < 35.9 && !a && !b;
                     }
-                    printf("INFO %s road at a pad: %.2f m2 under two faces, %.2f m2 bare\n", c.name, shared * .01, bare * .01);
-                    REQUIRE(road > 1000 && shared < 30 && bare < 30);
+                    printf("INFO %s road at a pad: %.2f m2 under two faces\n", c.name, shared * .01);
+                    REQUIRE(road > 1000 && shared < 30);
+                    if (!strcmp(c.name, "straight")) {
+                        printf("INFO straight road beside the pad: %.2f m2 bare\n", bare * .01);
+                        REQUIRE(bare < 30);
+                    }
                 }
                 // A road that ends 1 m short of the far edge leaves that edge's face whole.
                 g_align.clear(); g_bank.clear(); g_proj = {};
@@ -1479,7 +1483,7 @@ int main() {
                 for (double x = -9.5; x < 10; x += .5) REQUIRE(over(front, x, 19.5) && over(front, x, 15));
                 g_align = heldAlign; g_bank = heldBank; g_proj = {};
                 g_design.f = before; ++g_geomRev;
-                puts("PASS road and pad side slopes meet without overlap, and a road's end stays inside its pad");
+                puts("PASS overlap stays within tolerance and the far pad edge keeps its slope");
             }
             // Every pad's slopes at once. The faces are kept between frames.
             g_design.f.clear();
