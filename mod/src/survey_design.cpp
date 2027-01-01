@@ -12891,6 +12891,30 @@ static void BookmarkF8(uint64_t now, bool mark) {
     else RecorderNotice("F8 request failed. Press F8 manually.");
 }
 
+// The game still pumps its queue and writes dumps while minimized. Name its one
+// main window without focus, or give up if this process shows several.
+static HWND BackgroundGameWindow() {
+    const auto own=[](HWND window) {
+        DWORD pid=0;
+        GetWindowThreadProcessId(window,&pid);
+        return pid==GetCurrentProcessId();
+    };
+    if (ImGui::GetCurrentContext())
+        if (const auto game=HWND(ImGui::GetMainViewport()->PlatformHandleRaw); game && own(game)) return game;
+    struct Search { HWND window=nullptr; int count=0; } search;
+    EnumWindows([](HWND window,LPARAM out) -> BOOL {
+        DWORD pid=0;
+        GetWindowThreadProcessId(window,&pid);
+        if (pid==GetCurrentProcessId() && IsWindowVisible(window) && !GetWindow(window,GW_OWNER)) {
+            auto& found=*reinterpret_cast<Search*>(out);
+            found.window=window;
+            ++found.count;
+        }
+        return TRUE;
+    },LPARAM(&search));
+    return search.count==1 ? search.window : nullptr;
+}
+
 static void ExternalDiagnostics(uint64_t now) {
     auto& box=g_diagnostics;
     if (box.dir.empty() || now<box.nextPoll) return;
@@ -12920,13 +12944,15 @@ static void ExternalDiagnostics(uint64_t now) {
         box.Finish("busy");
         return;
     }
-    // Use the player's focus and input checks. Never wait for a later
-    // foreground window or send input to the desktop on the bridge's behalf.
-    if (BookmarkModifiersHeld() || !RadialWindow() || g_typing || ImGuiWantsText() || CapturingBinding()) {
+    // Use the player's input checks. Never wait for a later foreground window
+    // or send input to the desktop on the bridge's behalf. Unlike the player's
+    // shortcut, a request can reach the game's own window in the background.
+    if (BookmarkModifiersHeld() || g_typing || ImGuiWantsText() || CapturingBinding()) {
         box.Finish("input_blocked");
         return;
     }
-    BookmarkF8(now,true);
+    if (RadialWindow()) BookmarkF8(now,true);
+    else if (const HWND window=BackgroundGameWindow(); window && PostGameF8(window)) dump.sent=now;
     if (dump.sent) request.sequence=g_dump.sequence+1;
     else {
         dump={};

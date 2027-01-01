@@ -6398,7 +6398,7 @@ key="I / K"
         fixtureHeld = 0;
         REQUIRE(recorder::debug.history.empty() && !dump.window && !dump.sent && !tap());
         // A helper gets only the current host's offer. A background request
-        // still marks the journal but cannot leave delayed input behind.
+        // reaches the game's one window and nothing else, minimized or not.
         auto& box=g_diagnostics;
         REQUIRE(box.dir.empty());
         external=true;
@@ -6418,15 +6418,54 @@ key="I / K"
         send();
         fixtureFocus=nullptr;
         g_f8Key={};
+        // No visible game window to name. Report it without a tap.
         ExternalDiagnostics(base+1500);
-        REQUIRE(!tap() && !dump.window && !dump.sent && box.pendingResult.find("input_blocked")!=std::string::npos);
-        fixtureFocus=game;
+        REQUIRE(!tap() && !dump.window && !dump.sent && box.pendingResult.find("not_sent")!=std::string::npos);
+        const auto background=[] {
+            const HWND window=CreateWindowExW(WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW,L"STATIC",L"",WS_POPUP,0,0,8,8,nullptr,nullptr,nullptr,nullptr);
+            if (window) ShowWindow(window,SW_SHOWMINNOACTIVE);
+            return window;
+        };
+        const HWND minimized=background();
+        REQUIRE(minimized && IsIconic(minimized) && BackgroundGameWindow()==minimized);
+        auto backgroundTap=[&] { return PeekMessageW(&msg,minimized,WM_KEYFIRST,WM_KEYLAST,PM_REMOVE)!=0; };
+        // A held modifier or typing still blocks a background request.
         ExternalDiagnostics(base+12000);
+        REQUIRE(!box.offers.empty());
+        send();
+        fixtureHeld=VK_CONTROL;
+        ExternalDiagnostics(base+12500);
+        fixtureHeld=0;
+        REQUIRE(!backgroundTap() && !dump.sent && box.pendingResult.find("input_blocked")!=std::string::npos);
+        ExternalDiagnostics(base+23000);
+        send();
+        g_typing=true;
+        ExternalDiagnostics(base+23500);
+        g_typing=false;
+        REQUIRE(!backgroundTap() && !dump.sent && box.pendingResult.find("input_blocked")!=std::string::npos);
+        // The player's own shortcut keeps its focus check.
+        BookmarkF8(base+23600,true);
+        REQUIRE(!backgroundTap() && !tap() && !dump.sent && !dump.window);
+        // Two candidate windows are ambiguous.
+        const HWND second=background();
+        REQUIRE(second && !BackgroundGameWindow() && DestroyWindow(second));
+        ExternalDiagnostics(base+34000);
+        send();
+        ExternalDiagnostics(base+34500);
+        REQUIRE(box.active.queued && dump.sent && !dump.window);
+        REQUIRE(backgroundTap() && msg.message==WM_KEYDOWN && msg.wParam==VK_F8);
+        REQUIRE(backgroundTap() && msg.message==WM_KEYUP && msg.wParam==VK_F8 && !backgroundTap() && !tap());
+        ExternalDiagnostics(base+39600); // no matching game log entry
+        REQUIRE(box.active.id.empty());
+        BookmarkF8(base+39600,false);
+        REQUIRE(!dump.sent && DestroyWindow(minimized));
+        fixtureFocus=game;
+        ExternalDiagnostics(base+45000);
         REQUIRE(!box.offers.empty() && !tap());
         const auto incident=box.offers.back().id;
         std::filesystem::copy_file(box.dir/L"status.json",box.dir/L"fixture-status.json");
         send();
-        ExternalDiagnostics(base+12500);
+        ExternalDiagnostics(base+45500);
         REQUIRE(box.active.queued && box.active.id==incident && dump.sent && !dump.window);
         REQUIRE(tap() && msg.message==WM_KEYDOWN && msg.wParam==VK_F8);
         REQUIRE(tap() && msg.message==WM_KEYUP && msg.wParam==VK_F8 && !tap());
@@ -6441,11 +6480,11 @@ key="I / K"
         REQUIRE(box.active.receipt);
         for (int i=0;i<500 && !box.active.receipt->load();i++) Sleep(10);
         REQUIRE(box.active.receipt->load()==1);
-        ExternalDiagnostics(base+13000);
+        ExternalDiagnostics(base+46000);
         REQUIRE(box.active.id.empty() && box.pendingResult.empty());
         mode="off";
         PlaytestSettings();
-        ExternalDiagnostics(base+24000);
+        ExternalDiagnostics(base+57000);
         REQUIRE(box.offers.empty() && !tap()); // status only, even while hosting
         external=false;
         online=false;

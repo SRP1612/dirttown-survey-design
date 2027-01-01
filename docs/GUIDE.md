@@ -2649,7 +2649,7 @@ Turn recording off when done. Keep dumps and journals private. Journals in `<out
 
 **Optional helper for multiplayer test hosts.** Set `external diagnostics = on` in the same INI to let a trusted program on the host PC read `<output folder>\diagnostics\status.json`. While a site is loaded, S&D reports the session role and game and mod builds. Treat a missing status or a heartbeat at least 10 seconds old as unavailable. The host's save identifier can reveal the save name. Use a nickname in chat and keep this folder private.
 
-To accept bookmarks, also set `playtest mode = debug` and host a multiplayer session. Keep the game focused, finish typing and release modifier keys. Ask the affected guest to take their own F8 when the problem occurs.
+To accept bookmarks, also set `playtest mode = debug` and host a multiplayer session. Finish typing and release modifier keys. The game can be minimized, but the screenshots then leave out menus and overlays. Ask the affected guest to take their own F8 when the problem occurs.
 
 When `request_id` in the status file has a value, the helper can write that single-use ID as one line in `bookmark.request`. Check the matching ID in `bookmark.result.json`. A queued journal bookmark and a completed F8 dump are separate results. Check the ZIP before trying again, especially on Proton.
 

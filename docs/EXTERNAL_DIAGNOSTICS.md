@@ -96,9 +96,9 @@ uses placeholder build values.
 | `complete` | The game finished the ZIP and S&D attached its log with this ID. |
 | `zip_only` | The game reported a ZIP but the S&D attachment failed. Check the ZIP locally. |
 | `attachment_unconfirmed` | The game finished the ZIP. S&D could not confirm the log write in time. Check before copying. |
-| `input_blocked` | Focus, typing, binding capture or modifiers prevented an F8 request. |
+| `input_blocked` | Typing, binding capture or held modifiers prevented an F8 request. Betas through B034.14 also return it when the game is not focused. |
 | `busy` | Another capture or key action was in progress. |
-| `not_sent` | The game window or input check prevented a confirmed F8 tap. |
+| `not_sent` | S&D could not identify the game window, or an input check prevented the F8 tap. |
 | `unconfirmed` | No matching game completion was observed within five seconds. Check for a late ZIP. |
 | `cancelled` | Session or recorder context changed. Check locally for any files already written. |
 
@@ -116,11 +116,21 @@ to find the folder for the copy and account you launched. Match
 the end of the ZIP filename to `zip_suffix` when supplied. For a complete
 capture verify the ID in `survey_design.log` inside the ZIP. Avoid manual
 F8 during a request. The game log identifies the next dump by sequence,
-without identifying which input initiated it. Keep Dirt Town focused with
-no keys held. An unfocused game can still record a journal mark if frames
-are running. On Proton, a B034.13 host test returned `complete` when focused.
-Minimized, status kept updating and the journal mark queued, but the ZIP
-request returned `input_blocked`. Visible but unfocused capture is unverified.
+without identifying which input initiated it. Hold no modifier keys on
+the host PC, even in another program.
+
+After B034.14, requests also work while Dirt Town is unfocused or minimized.
+S&D sends the F8 tap to the game's own window without restoring it. While
+minimized, expect `shot_ui.jpg` to show the site without menus or overlays.
+A Windows probe confirmed that the game writes a full ZIP in both states.
+Capture through a helper and on Proton still needs a test. In B034.13 a Proton
+host returned `complete` when focused and `input_blocked` when minimized.
+The player's own bookmark shortcut still needs the game focused.
+
+Minimizing alone saves little power. In one Windows session the game kept
+rendering the site at over 110 frames per second with no UI drawn. Cap the
+frame rate outside S&D to reduce GPU use. On Proton,
+`VKD3D_FRAME_RATE=60` in the Steam launch options is untested here.
 
 The host capture covers only the host. Ask the affected guest to press
 **F8** at the same time. Review screenshots, account numbers, filenames,
