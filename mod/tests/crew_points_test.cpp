@@ -832,6 +832,16 @@ static void HistoryWait() {
     h.Settle(7,101,true,6);
     h.Ask(true,102,5,20000);
     assert(h.Expire(live,20000+wait) && h.Unanswered(false,1) && h.Unanswered(true,0) && !h.Unanswered(false,6));
+    // A new local edit ends Redo but the outstanding Redo is still on its stack.
+    // Never let another press send it again or replace the token for the late answer.
+    late=h;
+    late.NewEdit(6);
+    assert(late.Unanswered(true,late.redo.back().at)==&late.redo.back());
+    assert(!late.Unanswered(false,6));
+    assert(late.Settle(7,102,true,7).change==Change::Redone && late.redo.empty() && late.undo[0].at==5);
+    late=h;
+    late.NewEdit(6);
+    assert(late.Settle(7,102,false,0).change==Change::Refused && late.redo.empty());
     late=h;
     assert(late.Settle(7,102,true,7).change==Change::Redone && late.redo.empty() && late.undo[0].at==5);
     // A rejoin while it is open: the entry stays to explain itself and the old reply is ignored.

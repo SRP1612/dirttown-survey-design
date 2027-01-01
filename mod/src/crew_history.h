@@ -86,8 +86,9 @@ public:
         uint64_t newest = 0;
         for (const auto* steps : {&undo,&redo}) for (const auto& e : *steps) if (e.late) {
             const auto place = e.Edit() ? e.at : e.asked;
-            // An edit can only end Redo, and a newer edit already ended this step's own branch.
-            if (forward && (e.Edit() ? !next : place < lastEdit)) continue;
+            // A new edit ends the Redo a late Undo could create. A pending Redo
+            // itself stays on its stack until answered or skipped. Don't resend it.
+            if (forward && steps == &undo && (e.Edit() ? !next : place < lastEdit)) continue;
             if (place >= next && place >= newest) { found = &e; newest = place; }
         }
         return found;

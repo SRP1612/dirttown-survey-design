@@ -531,6 +531,18 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
                     answer(Reply::Accepted);
                     REQUIRE(says(l10n::UiCrewHistoryUndone) && crewpoints::shared.undo.empty());
                 }
+                // Redo is in flight when we edit locally. Its timeout must never
+                // send a second request, even though the local edit ended Redo.
+                REQUIRE(press(true) && take() && got.kind==Change::Redo);
+                REQUIRE(ProjectEdit(move));
+                later+=wait+1;
+                settle();
+                REQUIRE(press(true) && says(l10n::UiCrewHistoryNoAnswer));
+                REQUIRE(!take() && read(saved)==mine);
+                answer(Reply::Accepted);
+                REQUIRE(says(l10n::UiCrewHistoryRedone) && crewpoints::shared.redo.empty());
+                REQUIRE(!press(false) && ProjectEdit(undo) && read(saved)==start);
+                g_editor.redo.clear();
                 crewpoints::shared={};
                 // Undo limit 1. A refused shared edit must not cost the local step. An accepted one replaces it.
                 const auto kept=g_editor.undo;
