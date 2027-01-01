@@ -349,11 +349,20 @@ def main(argv):
     options.add_argument("--verify", metavar="B001", help="recheck a saved local beta")
     options.add_argument("--dropbox", metavar="B001", help="copy verified player files to Beta Downloads")
     options.add_argument("--inbox", action="store_true", help="index private evidence locally")
+    parser.add_argument("--paired-staging5", action="store_true",
+                        help="prepare the staging5 half first or verify it under Beta/staging5")
     parser.add_argument("--discord", action="store_true", help="prepare shared-points Discord instructions locally")
     parser.add_argument("--notes", type=Path, help="player-facing changes for this build")
     options.add_argument("--new-series", action="store_true",
                          help="advance the main number for the next minor or major feature release")
     args = parser.parse_args(argv)
+    archive = BETA
+    if args.paired_staging5:
+        if args.dropbox or args.inbox or args.new_series:
+            parser.error("--paired-staging5 is for local preparation or verification only")
+        if not args.verify and "Steam staging5 build" not in welcome("preview"):
+            raise ValueError("Prepare the staging5 half from the staging5 checkout.")
+        archive = BETA / "staging5"
     if args.inbox:
         import beta_feedback
         BETA.mkdir(parents=True, exist_ok=True)
@@ -365,7 +374,7 @@ def main(argv):
             raise ValueError("Expected a matching beta number such as B001 or B033.1")
         if args.dropbox:
             stage(BETA / number, DOWNLOADS)
-        elif verify(BETA / number) == number:
+        elif verify(archive / number) == number:
             print("Verified", number, "source, downloads and all three DLLs.")
         else:
             raise ValueError("Beta number does not match the archive.")
@@ -374,8 +383,15 @@ def main(argv):
     if not notes or len(notes) > 900:
         raise ValueError("Supply 1 to 900 characters of beta notes.")
     check_tools()
-    BETA.mkdir(parents=True, exist_ok=True)
+    archive.mkdir(parents=True, exist_ok=True)
     number = next_id(BETA, new_series=args.new_series)
+    destination = archive / number
+    if destination.exists():
+        raise ValueError(f"Already archived: {destination}")
+    partner = BETA / "staging5" / number
+    if not args.paired_staging5 and partner.exists():
+        if "Steam public build" not in welcome("preview") or verify(partner) != number:
+            raise ValueError("Only a matching public build can complete the staging5 pair.")
     print("Preparing private", number, flush=True)
     with tempfile.TemporaryDirectory(dir=BETA, prefix=".build-") as tmp:
         out = Path(tmp) / "packet"
@@ -387,8 +403,7 @@ def main(argv):
             compile_and_test(work)
             package(work, out, info, notes, discord=args.discord)
         verify(out)
-        destination = BETA / number
-        if destination.exists():
+        if destination.exists() or number != next_id(BETA, new_series=args.new_series):
             raise ValueError("Number already used by another build. Retry.")
         out.rename(destination)
     prepare_private_files(destination)

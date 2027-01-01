@@ -150,6 +150,25 @@ class BetaTests(unittest.TestCase):
                 beta.main(["--notes", str(self.downloads / "WHATS-NEW.txt")])
             snapshot.assert_not_called()
 
+    def test_paired_staging_is_separate_and_never_overwritten(self):
+        import shutil
+        stage = self.private / "staging5"
+        stage.mkdir()
+        self.build.rename(stage / "B001")
+        with patch.object(beta, "BETA", self.private), patch.object(beta, "check_tools"), \
+                patch.object(beta, "next_id", return_value="B001"), patch.object(beta, "snapshot") as snapshot:
+            self.assertEqual(beta.main(["--paired-staging5", "--verify", "B001"]), 0)
+            with self.assertRaises(FileNotFoundError):
+                beta.main(["--verify", "B001"])
+            with patch.object(beta, "welcome", return_value="Steam staging5 build"):
+                with self.assertRaisesRegex(ValueError, "Already archived"):
+                    beta.main(["--paired-staging5"])
+                with self.assertRaisesRegex(ValueError, "matching public"):
+                    beta.main([])
+            snapshot.assert_not_called()
+            shutil.copytree(stage / "B001", self.build)
+            self.assertEqual(beta.main(["--verify", "B001"]), 0)
+
     def test_sequence_includes_shared_and_ignores_temporary_directories(self):
         (self.private / ".build-temp").mkdir()
         (self.shared / "B099").mkdir()

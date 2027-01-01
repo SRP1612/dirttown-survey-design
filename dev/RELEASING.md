@@ -91,6 +91,15 @@ minor or major feature release. The first series starts at `B033`, cut after
 
 ### Prepare and verify a private beta
 
+For a requested **stable and staging5 pair**, prepare staging5 first with
+`release.bat beta --paired-staging5` on `beta`. Then prepare the matching public
+game build with the ordinary command from the public-compatible beta checkout.
+Use the same changes and branch-specific notes. The first command keeps its
+separate archive in `Beta/staging5/Bnnn` and leaves the next number available
+for stable in `Beta/Bnnn`. Add `--paired-staging5` to `--verify Bnnn` for the
+staging5 archive. Check the game build and revision before installation.
+Keep the two download folders separate. Test and approve each variant separately.
+
 1. **Prepare a new beta.** Use the [beta branch](#point-sharing-stays-in-betas). Check current thread outcomes, other worktrees and the
    actual working files, including untracked sources. Report anything missing.
    Only work present in the selected checkout enters the snapshot. Compare
