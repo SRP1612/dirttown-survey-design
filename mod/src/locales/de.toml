@@ -490,7 +490,7 @@ QtyDesign = { source = "DESIGN", text = "ENTWURF" }
 MapGuestView = { source = "Select and inspect the host's game stakes.", text = "Spielpflöcke des Hosts auswählen und prüfen." }
 MapGuestEdit = { source = "Editing needs a player number and a local view. Wait for your number, or turn off Auto sync and close the snapshot.", text = "Zum Bearbeiten brauchst du eine Spielernummer und die lokale Ansicht. Warte auf deine Nummer oder schalte Auto-Sync aus und schließe den Snapshot." }
 WorldSlopes = { source = "Side slopes", text = "Seitenböschungen" }
-WorldSlopesTip = { source = "Show road side slopes in World. Hiding them keeps machine guidance, contours and quantities active.", text = "Straßenböschungen in der Welt anzeigen. Beim Ausblenden bleiben Maschinenführung, Höhenlinien und Mengen aktiv." }
+WorldSlopesTip = { source = "Show road and pad side slopes in World. Hiding them keeps machine guidance, contours and quantities active.", text = "Böschungen an Straßen und am Planum in der Welt anzeigen. Beim Ausblenden bleiben Maschinenführung, Höhenlinien und Mengen aktiv." }
 MapMinimap = { source = "Minimap lines", text = "Minikartenlinien" }
 MapMinimapTip = { source = "Show road lines and pad outlines on the survey slip. Hidden map elements stay hidden.", text = "Straßenlinien und Umrisse der Planien auf dem Messblatt anzeigen. Ausgeblendete Kartenelemente bleiben verborgen." }
 SlipLite = { source = "LITE", text = "KOMPAKT" }

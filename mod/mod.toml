@@ -38,7 +38,7 @@ help = "Zoom out on the visible survey slip minimap with the main map closed."
 [[setting]]
 name = "world side slopes"
 default = "on"
-help = "Show road side slopes in World. Hiding them keeps machine guidance, contours and quantities active."
+help = "Show road and pad side slopes in World. Hiding them keeps machine guidance, contours and quantities active."
 
 [[setting]]
 name = "minimap lines"

@@ -13,6 +13,7 @@ struct Section {
     bank::Edge start{};
     double dx=0, dz=0, rate=0, length=0;
     double projected=0; // see-through only, never used by guidance or volumes
+    bool gap=false;     // stopped by a missing survey reading (pad_slope.h)
     bank::Edge At(double d) const {
         return {start.x+dx*d,start.z+dz*d,start.y+rate*d};
     }
@@ -31,7 +32,8 @@ inline Section Trace(const eg::Grid& grid, Settings settings, bank::Edge start, 
     while (s.length<settings.reach) {
         const double d=std::min(s.length+.5,settings.reach);
         const auto p=s.At(d);
-        if (blocked(p) || !grid.Height(p.x,p.z,&y)) break;
+        if (blocked(p)) break;
+        if (!grid.Height(p.x,p.z,&y)) { s.gap=true; break; }
         const double next=y-p.y;
         if (next*s.rate<=0) {
             s.length=std::lerp(s.length,d,gap/(gap-next));

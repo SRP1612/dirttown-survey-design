@@ -34,6 +34,7 @@
 #include "machine_inspector.h"
 #include "world_mesh.h"
 #include "pad_outline.h"
+#include "pad_slope.h"
 #ifdef SURVEY_DEPTH_PROBE
 #include "depth_probe.h"
 #endif
@@ -8327,6 +8328,56 @@ static void DrawGradeFace(ImDrawList* dl, const View& v, const Point (&in)[N], I
         if (n>=3) draw(clipped,n);
     }
 }
+// One side slope between two sections of a road shoulder or pad edge. raise(edge) is where a point is drawn,
+// dy(edge) ground less design, strip the length of each coloured step. edge draws the outer line.
+template<class Raise, class Delta, class Visible>
+static void DrawSlopeFace(ImDrawList* dl, const View& v, const road_slope::Section& from, const road_slope::Section& to,
+                          bool bar, bool edge, double strip, Raise raise, Delta dy, Visible inView) {
+    using Edge = bank::Edge;
+    const float k=paper::S();
+    auto line=[&](const Edge& a, const Edge& b, ImU32 col, float w) {
+        Line3(dl, v, {a.x, a.z, a.y}, a.y, {b.x, b.z, b.y}, b.y, col, w);
+    };
+    auto quad=[&](const Edge& a, const Edge& b, const Edge& c, const Edge& d, ImU32 color) {
+        const Edge corners[]={a,b,c,d};
+        DrawGradeFace(dl,v,corners,color);
+    };
+    const auto& a=from.start;
+    const auto& b=to.start;
+    if (from.length<=0 || to.length<=0 || from.rate*to.rate<=0) return;
+    const auto endA=from.At(from.length), endB=to.At(to.length);
+    // On the inside of a tight bend the outward normals can intersect.
+    // Do not fill an inverted quad across the centre of the curve.
+    // At a pad corner every section starts from the same point.
+    const bool corner=a.x==b.x && a.z==b.z;
+    if (!corner && (endB.x-endA.x)*(b.x-a.x)+(endB.z-endA.z)*(b.z-a.z)<=0) return;
+    // The first-contact line stays solid. A faint continuation with
+    // dashed crossbars shows the full design angle in see-through view.
+    const bool beyond=!g_worldDepthBuild && (from.projected>from.length || to.projected>to.length);
+    const auto farA=from.At(beyond ? std::max(from.length,from.projected) : from.length);
+    const auto farB=to.At(beyond ? std::max(to.length,to.projected) : to.length);
+    if (!inView({&a,&b,&endA,&endB,&farA,&farB})) return;
+    const int strips=std::clamp(int(std::ceil(std::max(from.length,to.length)/strip)),1,32);
+    const auto flags=dl->Flags;
+    dl->Flags &= ~ImDrawListFlags_AntiAliasedFill;
+    auto prevA=raise(from.start), prevB=raise(to.start);
+    for (int j=1;j<=strips;++j) {
+        const double t=double(j)/strips;
+        const auto nextA=raise(from.At(t*from.length)), nextB=raise(to.At(t*to.length));
+        const auto m=from.At((t-.5/strips)*from.length), n=to.At((t-.5/strips)*to.length);
+        const double delta=dy({(m.x+n.x)*.5,(m.z+n.z)*.5,(m.y+n.y)*.5});
+        quad(prevA,prevB,nextB,nextA,mapview::CutFillCol(delta,43));
+        if (bar) line(prevB,nextB,mapview::CutFillCol(delta,155),k);
+        if (edge && j==strips) line(nextA,nextB,mapview::CutFillCol(delta,210),1.5f*k);
+        prevA=nextA; prevB=nextB;
+    }
+    if (beyond && (corner || (farB.x-farA.x)*(b.x-a.x)+(farB.z-farA.z)*(b.z-a.z)>0)) {
+        quad(prevA,prevB,raise(farB),raise(farA),IM_COL32(166,207,242,18));
+        if (bar) for (double d=to.length;d<to.projected;d+=1.)
+            line(raise(to.At(d)),raise(to.At(std::min(d+.55,to.projected))),IM_COL32(166,207,242,155),k);
+    }
+    dl->Flags=flags;
+}
 // Banked curves in the world: the road's two edges at the design height (centre +- width / 2 with the cross-slope)
 // over each banked curve's runoff and arc, bars across every 3 m and a faint fill, coloured by cut / fill against the
 // ground as the game's grade grid (cutfill.h): green on grade, red shades cut, blue shades fill, grey no ground. The
@@ -8405,39 +8456,8 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
         },!g_worldDepthBuild);
     };
     auto face=[&](const Section& from,const Section& to,bool bar) {
-        const auto& a=from.start;
-        const auto& b=to.start;
-        if (from.length<=0 || to.length<=0 || from.rate*to.rate<=0) return;
-        const auto endA=from.At(from.length), endB=to.At(to.length);
-        // On the inside of a tight bend the outward normals can intersect.
-        // Do not fill an inverted quad across the centre of the curve.
-        if ((endB.x-endA.x)*(b.x-a.x)+(endB.z-endA.z)*(b.z-a.z)<=0) return;
-        // The first-contact line stays solid. A faint continuation with
-        // dashed crossbars shows the full design angle in see-through view.
-        const auto farA=from.At(std::max(from.length,from.projected));
-        const auto farB=to.At(std::max(to.length,to.projected));
-        if (!inView({&a,&b,&endA,&endB,&farA,&farB})) return;
-        const int strips=std::clamp(int(std::ceil(std::max(from.length,to.length))),1,32);
-        const auto flags=dl->Flags;
-        dl->Flags &= ~ImDrawListFlags_AntiAliasedFill;
-        auto prevA=raise(from.start), prevB=raise(to.start);
-        for (int j=1;j<=strips;++j) {
-            const double t=double(j)/strips;
-            const auto nextA=raise(from.At(t*from.length)), nextB=raise(to.At(t*to.length));
-            const auto m=from.At((t-.5/strips)*from.length), n=to.At((t-.5/strips)*to.length);
-            const double delta=dy({(m.x+n.x)*.5,(m.z+n.z)*.5,(m.y+n.y)*.5});
-            quad(prevA,prevB,nextB,nextA,mapview::CutFillCol(delta,43));
-            if (bar) line(prevB,nextB,mapview::CutFillCol(delta,155),k);
-            if (j==strips) line(nextA,nextB,mapview::CutFillCol(delta,210),1.5f*k);
-            prevA=nextA; prevB=nextB;
-        }
-        if ((from.projected>from.length || to.projected>to.length) &&
-            (farB.x-farA.x)*(b.x-a.x)+(farB.z-farA.z)*(b.z-a.z)>0) {
-            quad(prevA,prevB,raise(farB),raise(farA),IM_COL32(166,207,242,18));
-            if (bar) for (double d=to.length;d<to.projected;d+=1.)
-                line(raise(to.At(d)),raise(to.At(std::min(d+.55,to.projected))),IM_COL32(166,207,242,155),k);
-        }
-        dl->Flags=flags;
+        if (from.start.x==to.start.x && from.start.z==to.start.z) return;   // only a pad has corners to fan round
+        DrawSlopeFace(dl,v,from,to,bar,true,1,raise,dy,inView);
     };
     // a crowned road is drawn as its two lanes, meeting where they do in the design
     auto crownAt = [&](double st, const Edge& fallback) {
@@ -8624,12 +8644,36 @@ static bool TrackedPad(const stake::Feature& ft) {
     const auto& top = s->run->directPad->top;
     return top.area == ft.area && top.elementId == ft.elementId;
 }
+// Side slopes round a pad. Worked out once per design, survey and slope setting, and only for pads that get drawn.
+static const std::vector<pad_slope::Face>& PadSlopes(uintptr_t site, size_t fi) {
+    struct Key {
+        uintptr_t site; uint64_t geometry, shared; unsigned survey; const eg::Grid* grid; const float* heights;
+        size_t samples; road_slope::Settings settings;
+        bool operator==(const Key&) const = default;
+    };
+    static std::optional<Key> key;
+    static std::vector<std::optional<std::vector<pad_slope::Face>>> faces;
+    static const std::vector<pad_slope::Face> none;
+    const auto* grid=SlopeGround();
+    if (!grid || fi>=g_design.f.size()) return none;
+    const Key now{site,g_geomRev,coop::QuantityKey(),g_egRev,grid,grid->y.data(),grid->y.size(),SlopeSettings()};
+    if (key!=now || faces.size()!=g_design.f.size()) {
+        key=now;
+        faces.assign(g_design.f.size(),std::nullopt);
+    }
+    if (!faces[fi]) {
+        // Curved roads follow their fitted centreline and width here, as in the quantities.
+        const auto& design=g_proj.d.f.size()==g_design.f.size() ? g_proj.d.f : g_design.f;
+        faces[fi]=pad_slope::Build(design,fi,*grid,now.settings,[](size_t road) { return DefaultWidth(g_design.f[road])*.5; });
+    }
+    return *faces[fi];
+}
 // A pad's outline. Yellow casing: the selected pad, as its crosshair. White ticks on the inside: the tracked pad.
 // Behind ground and machines it hides like the rest of the overlay. Ground left to cut and grass do not bury it.
 static constexpr ImU32 kPadSelected = IM_COL32(255, 244, 114, 255), kPadTracked = IM_COL32(250, 250, 250, 255);
 static bool (*g_grass)(uintptr_t, float, float) = DtGrass;   // replaced by the integration test
 static void DrawPadOutline(ImDrawList* dl, const View& v, uintptr_t site, const stake::Feature& ft,
-                           const std::vector<padtrim::Edge>& legs, bool selected, bool dim, ImU32 col, ImU32 edge, double yOff) {
+                           const std::vector<padtrim::Edge>& legs, size_t feature, bool selected, bool dim, ImU32 col, ImU32 edge, double yOff) {
     using padline::Point;
     const float k = paper::S();
     static cutfill::GroundCache ground; static uintptr_t groundSite = 0;
@@ -8672,6 +8716,43 @@ static void DrawPadOutline(ImDrawList* dl, const View& v, uintptr_t site, const 
                     DrawGradeFace(dl,v,face,mapview::CutFillCol(delta,55));
                 });
         dl->Flags=flags;
+    }
+    // Side slopes show with the rest of an element's detail, as a road's do: everything, or focus on this pad.
+    if (g_worldSideSlopes && SlopeSettings().Enabled() && (g_detail==kFull || (g_detail==kFocus && selected)) && !ft.pts.empty()) {
+        constexpr double most = 90;                         // as the pad's own colours
+        double x0 = ft.pts[0].x, x1 = x0, z0 = ft.pts[0].z, z1 = z0;
+        for (const auto& q : ft.pts) { x0 = std::min(x0, q.x); x1 = std::max(x1, q.x); z0 = std::min(z0, q.z); z1 = std::max(z1, q.z); }
+        const double reach = SlopeSettings().reach;
+        if (std::hypot(std::max({0., x0 - eye.x, eye.x - x1}), std::max({0., z0 - eye.z, eye.z - z1})) < most + reach) {
+            static cutfill::GroundCache beside; static uintptr_t besideSite = 0;    // its own: slopes cover more ground than outlines
+            beside.cap = 60000;
+            if (site != besideSite) { beside.Clear(); besideSite = site; }
+            auto under = [&](double x, double z) {
+                return beside.At(x, z, now, [site](float gx, float gz, float* y) { return DtGround(site, gx, gz, y); });
+            };
+            auto raise = [&](const bank::Edge& e) {
+                Point p{e.x, e.y + yOff, e.z};
+                if (depth) { p.y = cutfill::Drape(p.y, under(p.x, p.z)); p = clear(p); }
+                return bank::Edge{p.x, p.z, p.y};
+            };
+            auto delta = [&](const bank::Edge& e) { return under(e.x, e.z) - (e.y + yOff); };
+            auto shown = [&](std::initializer_list<const bank::Edge*> corners) {
+                bool ahead = false, left = true, right = true;
+                for (const auto* e : corners) for (const double y : {e->y + yOff, std::max(e->y + yOff, eye.y)}) {
+                    double c[3];
+                    ahead |= v.Cam(e->x, y, e->z, c);
+                    const double side = c[2] * v.t * v.aspect;
+                    left &= c[0] < -side - 2; right &= c[0] > side + 2;
+                }
+                return ahead && !left && !right;
+            };
+            for (const auto& f : PadSlopes(site, feature)) {
+                const auto a = f.from.At(f.from.length), b = f.to.At(f.to.length);
+                const double away = std::min(padline::Away({f.from.start.x, 0, f.from.start.z}, {a.x, 0, a.z}, eye),
+                                             padline::Away({f.to.start.x, 0, f.to.start.z}, {b.x, 0, b.z}, eye));
+                if (away < most) DrawSlopeFace(dl, v, f.from, f.to, f.bar, f.edge, away < 30 ? 1 : away < 60 ? 2 : 4, raise, delta, shown);
+            }
+        }
     }
     for (const auto& leg : legs) {
         const Point a = at(leg.first), b = at(leg.second);
@@ -8767,7 +8848,7 @@ static void DrawWorldScene(ImDrawList* dl, const View& v, uintptr_t site, size_t
         else for (size_t i = 0; i < nLegs; i++) legE.push_back({int(i), int((i + 1) % rn)});
         const size_t legs = legE.size();
         // the design line, then a label for each leg: length and slope (rise over run, + uphill in stick order)
-        if (ft.pad) DrawPadOutline(dl, v, site, ft, legE, fidx == selF, other, col, edge, yOff);
+        if (ft.pad) DrawPadOutline(dl, v, site, ft, legE, fidx, fidx == selF, other, col, edge, yOff);
         else for (size_t i = 0; i < legs; i++) {
             const auto& a = ft.pts[legE[i].first]; const auto& b = ft.pts[legE[i].second];
             if (other) { Line3(dl, v, a, a.y + yOff, b, b.y + yOff, Col(edge, 0.5f), 3 * k); Line3(dl, v, a, a.y + yOff, b, b.y + yOff, Col(col, 0.55f), 1.5f * k); continue; }

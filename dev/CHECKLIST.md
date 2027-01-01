@@ -1,6 +1,6 @@
 # Survey and Design tool checklist
 
-173 scenarios cover 94 map event names, 556 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
+174 scenarios cover 94 map event names, 556 settings and 16 radial labels. These are inventory counts. Linked tests are related sources, never proof of a pass.
 
 Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklist/README.md#choose-cases-for-a-recording) for the tested build and edition. Edit the linked TOML files and run `python -I dev/checklist.py --write` to regenerate this page.
 
@@ -284,6 +284,15 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 - **Expect** ELEV follows the ground while DESIGN stays at the selected point height. Coordinates, bearing, units and IDs match. HERE keeps the correct direction, colour and depth. The shape toggle and cancel work without planting. Missing glyphs use English. Restoring en preserves the design.
 - **UI and guide capture** Record game language and capture all four language choices, paired slip readings, drawing toolbar, draft footer and both shape tooltips at normal and narrow widths. In de check HÖHE, a road named Straße 1, ABTRAG above design, AUFTRAG below and IM SOLL for a difference under 3 cm. Check all six settings headings, the tracking shortcut, bucket limiter choices and vehicle list. Check for clipping, missing glyphs, punctuation starting a line and split angle or Enter instructions.
 - **Actions and defaults** `Setting`, `language = en`
+
+### Side slopes around a pad
+
+[`display.pad_slopes`](checklist/controls.toml) · [Detail modes (Ctrl+F2)](../docs/GUIDE.md#detail-modes-ctrlf2) · [pad_slope_test](../mod/tests/pad_slope_test.cpp), [slip_volumes_integration](../mod/tests/slip_volumes_integration.cpp)
+
+- **Try** On a surveyed hillside select a level S&D pad that is cut uphill and filled downhill, with a road joined to one edge. In Focus walk round it in See-thru and Depth. Toggle Side slopes beside Detail. Cycle every Detail mode, then select the road and return to Everything. Change cut, fill and reach separately. Repeat on a sloped pad, a drawn pad with an inside corner and a pad trimmed by Pad max edge. Move one point and watch the faces follow.
+- **Expect** Faces start at the pad edge at its own height. Cut rises and fill falls to first ground contact, a survey gap or the reach limit. The change from cut to fill along an edge is clean. Outside corners fan round and inside corners meet without overlapping. Trimmed edges slope from the kept outline. No face crosses the joined road or a neighbouring pad. Focus shows the selected pad's faces and Everything shows all visible pads nearby. Points or Stakes only, Lines only, Alignment only and Road only show none. The switch hides road and pad faces together and persists. Tint, tracking, map contours, quantities and saved points stay unchanged.
+- **UI and guide capture** Pair Side slopes on and off from one camera on the hillside. Include the cut to fill change, one outside corner, the joined road and the yellow pad border.
+- **Actions and defaults** `CycleWorldDetail`, `World`, `Select`, `Setting`, `world detail = Ctrl+F2`, `world side slopes = on`, `cut slope = 2`, `fill slope = 2`, `slope reach m = 15`, `pad max edge m = 0`
 
 ### Follow a bend without stake lines
 
