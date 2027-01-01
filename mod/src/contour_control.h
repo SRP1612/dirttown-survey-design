@@ -800,23 +800,28 @@ inline bool Context(void* L, Step& step) {
         dtg::Rd(global+0x668,&context) && context &&
         dtg::Rd(context+0x40,&phase) && phase==2 &&
         dtg::Rd(context,&step.input) && step.input && dtg::Rd(step.input,&table) &&
-        table==uintptr_t(dtg::g_ib)+0x1B6D7B0 && dtg::Rd(step.input+8,&step.machine) &&
+        table==uintptr_t(dtg::g_ib)+(dtg::Staging() ? 0x1B6D7B0 : 0x1D4BF98) && dtg::Rd(step.input+8,&step.machine) &&
         dtg::Rd(context+8,&step.commands) && step.commands;
 }
-// Steam staging5 27700264: machine.lever resolves the name through slot 0x1C8 on
+// machine.lever resolves the name through a build-specific slot on
 // this step input interface. Pass the same {length, text} view to the getter.
 inline bool D6XEControlLayout() {
-    return dtg::Is(0x467761,"4c8d4c24374c8d442438ffd584c0") &&
-        dtg::Is(0x1B29F0,"4c8b6908488b3a4c8b72084d8ba5701d0000") &&
-        dtg::Is(0x1B2B1D,"486393c8000000498b85501e0000c5f157c9c5f25a0490");
+    if (dtg::Staging()) {
+        return dtg::Is(0x467761,"4c8d4c24374c8d442438ffd584c0") &&
+            dtg::Is(0x1B29F0,"4c8b6908488b3a4c8b72084d8ba5701d0000") &&
+            dtg::Is(0x1B2B1D,"486393c8000000498b85501e0000c5f157c9c5f25a0490");
+    }
+    return dtg::Is(0x42A98F,"4c8d4c24374c8d442438ffd584c0") &&
+        dtg::Is(0x1D5594,"4c8b7908488b2a4c8b52084d8ba7701d0000") &&
+        dtg::Is(0x1D56D7,"486396c8000000498b87501e0000c5fa5a0490");
 }
 inline bool D6XEControl(uintptr_t input,std::string_view key,double& value) {
     struct Name { size_t length; const char* text; };
     using ReadControl = bool (*)(uintptr_t,const Name*,double*,uint8_t*);
     uintptr_t table=0,reader=0;
     const auto base=uintptr_t(dtg::g_ib);
-    if (!base || !dtg::Rd(input,&table) || table!=base+0x1B6D7B0 ||
-        !dtg::Rd(table+0x1C8,&reader) || reader!=base+0x1B29E0) return false;
+    if (!base || !dtg::Rd(input,&table) || table!=base+(dtg::Staging() ? 0x1B6D7B0 : 0x1D4BF98) ||
+        !dtg::Rd(table+(dtg::Staging() ? 0x1C8 : 0x1B8),&reader) || reader!=base+(dtg::Staging() ? 0x1B29E0 : 0x1D5580)) return false;
     const Name name{key.size(),key.data()};
     uint8_t press=0;
     __try {
@@ -977,7 +982,7 @@ inline void Cross(void* L,double value) {
     }
     cross(L,value);
 }
-// Steam staging5 27700264. The stock excavator builds a five-float demand after
+// The stock excavator builds a five-float demand after
 // input smoothing. Limit a private copy at the hydraulic step. Do not
 // modify the cab controls, game Hold Grade, or the actuator's saved state.
 struct ExcavatorDemand { float boom, stick, curl, slew, auxiliary; };
@@ -998,11 +1003,11 @@ using ExcavatorStep = void (*)(uintptr_t,const ExcavatorDemand*,float,float);
 inline ExcavatorStep excavatorStep=nullptr;
 
 inline bool SameBucket(uintptr_t machine,uintptr_t tool) {
-    // Pose reads the mounted tool interface at +1070. Its owner accessor
-    // subtracts 1068. Cross-check the tool's carrier as well, on every step.
+    // Check the tool interface and its carrier on every step.
+    const auto owner = dtg::Staging() ? 0x1060 : 0x1050;
     uintptr_t iface=0,carrier=0;
-    return machine && tool && dtg::Rd(machine+0x1070,&iface) && iface==tool+0x1068 &&
-        dtg::Rd(tool+0x1060,&carrier) && carrier==machine;
+    return machine && tool && dtg::Rd(machine+owner+16,&iface) && iface==tool+owner+8 &&
+        dtg::Rd(tool+owner,&carrier) && carrier==machine;
 }
 inline void DriveExcavator(uintptr_t m,const ExcavatorDemand* demand,float power,float dt) {
     ExcavatorDemand out{};
@@ -1059,13 +1064,22 @@ inline void DriveExcavator(uintptr_t m,const ExcavatorDemand* demand,float power
     excavatorStep(m,demand,power,dt);
 }
 inline bool ExcavatorLayout() {
-    return grade_vehicle::MountLayout() && dtg::Is(0x337895,"4881e968100000488b8170100000") &&
-        dtg::Is(0x319C7C,"c4c17a104e08") && dtg::Is(0x319C00,"c4c17a104e0c") &&
-        dtg::Is(0x319CBA,"c4c17a10561cc5fa119c2470010000") &&
-        dtg::Is(0x319CFD,"c5e814d0c5f810c6c5f813942474010000c4c17a105618") &&
-        dtg::Is(0x319D26,"c5fa1184247c010000") && dtg::Is(0x319D54,"c57a119c2480010000") &&
-        dtg::Is(0x31A248,"c4c17a105640488b9424e8000000c57811c34889d9488dbc2420010000") &&
-        dtg::Is(0x310410,"4157415641554154555756534881ec78060000");
+    if (dtg::Staging()) {
+        return grade_vehicle::MountLayout() && dtg::Is(0x337895,"4881e968100000488b8170100000") &&
+            dtg::Is(0x319C7C,"c4c17a104e08") && dtg::Is(0x319C00,"c4c17a104e0c") &&
+            dtg::Is(0x319CBA,"c4c17a10561cc5fa119c2470010000") &&
+            dtg::Is(0x319CFD,"c5e814d0c5f810c6c5f813942474010000c4c17a105618") &&
+            dtg::Is(0x319D26,"c5fa1184247c010000") && dtg::Is(0x319D54,"c57a119c2480010000") &&
+            dtg::Is(0x31A248,"c4c17a105640488b9424e8000000c57811c34889d9488dbc2420010000") &&
+            dtg::Is(0x310410,"4157415641554154555756534881ec78060000");
+    }
+    return grade_vehicle::MountLayout() && dtg::Is(0x313AE5,"4881e958100000488b8160100000") &&
+        dtg::Is(0x2F97C9,"c4c17a104e08") && dtg::Is(0x2F974D,"c4c17a104e0c") &&
+        dtg::Is(0x2F980A,"c4c17a10561cc5fa11a42480010000") &&
+        dtg::Is(0x2F984D,"c5e814d0c57811c8c5f813942484010000c4c17a105618") &&
+        dtg::Is(0x2F9876,"c5fa1184248c010000") && dtg::Is(0x2F98A4,"c57a11ac2490010000") &&
+        dtg::Is(0x2F9DA4,"c4c17a10563c488b9424a0000000c5f810df4889d9488dbc2450010000") &&
+        dtg::Is(0x2EA690,"4157415641554154555756534881ecb8060000");
 }
 inline bool Supported() {
     return trial::Supported();
@@ -1073,26 +1087,43 @@ inline bool Supported() {
 inline Driver Detect(uintptr_t m) {
     uintptr_t table=0, pose=0;
     if (!Supported() || !m ||
-        !dtg::Rd(m,&table) || !table || !dtg::Rd(table+0x280,&pose)) return Driver::None;
+        !dtg::Rd(m,&table) || !table || !dtg::Rd(table+dtg::g_b->poseSlot,&pose)) return Driver::None;
     const auto base = uintptr_t(dtg::g_ib);
-    if (table==base+0x1D20EB0 && pose==base+0x2FC9E0 &&
-        dtg::Is(0x2FC9E0,"5756534881ec900000004889ce488d5c245f488d89701000004889d7") &&
-        ExcavatorLayout()) return Driver::Excavator;
-    if (pose==base+0x1A2FB60 && table==base+0x1D1DFB0 &&
-        dtg::Is(0x1A2FB60,"5756534883ec70488d5c243f4889ce")) return Driver::Dozer;
-    if (table==base+0x1D1CB60 && pose==base+0x1C2DE0 && dtg::Is(0x1C2DE0,"534881ece0000000c5f811b424d0000000"))
-        return Driver::Script;
+    if (dtg::Staging()) {
+        if (table==base+0x1D20EB0 && pose==base+0x2FC9E0 &&
+            dtg::Is(0x2FC9E0,"5756534881ec900000004889ce488d5c245f488d89701000004889d7") &&
+            ExcavatorLayout()) return Driver::Excavator;
+        if (pose==base+0x1A2FB60 && table==base+0x1D1DFB0 &&
+            dtg::Is(0x1A2FB60,"5756534883ec70488d5c243f4889ce")) return Driver::Dozer;
+        if (table==base+0x1D1CB60 && pose==base+0x1C2DE0 && dtg::Is(0x1C2DE0,"534881ece0000000c5f811b424d0000000"))
+            return Driver::Script;
+    } else {
+        if (table==base+0x1F43A20 && pose==base+0x2DEB80 &&
+            dtg::Is(0x2DEB80,"5756534881ec900000004889ce488d5c245f488d89601000004889d7") &&
+            ExcavatorLayout()) return Driver::Excavator;
+        if (pose==base+0x1BDF310 && table==base+0x1F40CD0 &&
+            dtg::Is(0x1BDF310,"5756534883ec70488d5c243f4889ce")) return Driver::Dozer;
+        if (table==base+0x1F3F870 && pose==base+0x1E1F40 && dtg::Is(0x1E1F40,"534881ece0000000c5f811b424d0000000"))
+            return Driver::Script;
+    }
     // The common grade readout calls this slot on other stock machines.
     return pose && trial::Supported() ? Driver::Guidance : Driver::None;
 }
 // When a vehicle's own script fails, the game carries on without it and stops reporting a grading edge.
 // This is the state its edge reader tests first. Used only to explain the refusal, never to track.
 inline bool ScriptStopped(uintptr_t m) {
+    if (dtg::Staging()) {
+        uintptr_t script=0;
+        uint8_t state=0;
+        return Detect(m)==Driver::Script &&
+            dtg::Is(0x1C2E17,"488b91c02200004885d2740d80babc01000002") &&
+            dtg::Rd(m+0x22C0,&script) && script && dtg::Rd(script+0x1BC,&state) && state==2;
+    }
     uintptr_t script=0;
     uint8_t state=0;
-    return dtg::g_b==&dtg::kStaging && Detect(m)==Driver::Script &&
-        dtg::Is(0x1C2E17,"488b91c02200004885d2740d80babc01000002") &&
-        dtg::Rd(m+0x22C0,&script) && script && dtg::Rd(script+0x1BC,&state) && state==2;
+    return dtg::g_b==&dtg::kPublic && Detect(m)==Driver::Script &&
+        dtg::Is(0x1E1F77,"488b91602000004885d2740d80baac01000002") &&
+        dtg::Rd(m+0x2060,&script) && script && dtg::Rd(script+0x1AC,&state) && state==2;
 }
 inline Driver Install(const MLApi* api,const char* mod,uintptr_t m,Mode mode,bool excavator=false) {
     const auto driver = Detect(m);
@@ -1101,38 +1132,66 @@ inline Driver Install(const MLApi* api,const char* mod,uintptr_t m,Mode mode,boo
     if (!api || api->version<5 || !api->HookCall) return Driver::None;
     if (driver==Driver::Excavator) {
         if (!excavator || mode!=Mode::Limit) return Driver::Guidance;
-        if (excavatorStep || (api->HookCall(mod,0x31A265,0x310410,(void*)DriveExcavator,(void**)&excavatorStep) &&
+        if (excavatorStep || (api->HookCall(mod,dtg::Staging() ? 0x31A265 : 0x2F9DC1,
+                dtg::Staging() ? 0x310410 : 0x2EA690,(void*)DriveExcavator,(void**)&excavatorStep) &&
             excavatorStep)) return Driver::Excavator;
         return Driver::None;
     }
     if (driver==Driver::Dozer) {
         if (hydraulics) return Driver::Dozer;
-        if (!dtg::Is(0x2F42F4,"c57a11442430c4c17a104424404889e9c57a11542420c5fa11442428") ||
-            !dtg::Is(0x2F3470,"41574156555756534881ec08010000")) return Driver::None;
-        if (api->HookCall(mod,0x2F4310,0x2F3470,(void*)Drive,(void**)&hydraulics) && hydraulics)
-            return Driver::Dozer;
+        if (dtg::Staging()) {
+            if (!dtg::Is(0x2F42F4,"c57a11442430c4c17a104424404889e9c57a11542420c5fa11442428") ||
+                !dtg::Is(0x2F3470,"41574156555756534881ec08010000")) return Driver::None;
+            if (api->HookCall(mod,0x2F4310,0x2F3470,(void*)Drive,(void**)&hydraulics) && hydraulics)
+                return Driver::Dozer;
+        } else {
+            if (!dtg::Is(0x2D15C4,"c57a11442430c4c17a1044243c4889e9c57a11542420c5fa11442428") ||
+                !dtg::Is(0x2D06E0,"41574156555756534881ec18010000")) return Driver::None;
+            if (api->HookCall(mod,0x2D15E0,0x2D06E0,(void*)Drive,(void**)&hydraulics) && hydraulics)
+                return Driver::Dozer;
+        }
         return Driver::None;
     }
-    if (!dtg::Is(0x17F7A10,"488b4118480568060000c3") ||
-        !dtg::Is(0x46735C,"400fb6d6") || !dtg::Is(0x46759E,"0fb65424214889d9") ||
-        !dtg::Is(0x4674F8,"4889d9") || !dtg::Is(0x467428,"4889d9")) return Driver::None;
     auto hook=[&](uint32_t at,uint32_t target,void* fn,void** orig) {
         return *orig || (api->HookCall(mod,at,target,fn,orig) && *orig);
     };
+    if (dtg::Staging()) {
+        if (!dtg::Is(0x17F7A10,"488b4118480568060000c3") ||
+            !dtg::Is(0x46735C,"400fb6d6") || !dtg::Is(0x46759E,"0fb65424214889d9") ||
+            !dtg::Is(0x4674F8,"4889d9") || !dtg::Is(0x467428,"4889d9")) return Driver::None;
+        if (excavator && !lever) {
+            // Signed Steam staging5 27700264. Only the machine step's lever accessor,
+            // never the cab accessor or a global input / Lua function.
+            if (!dtg::Is(0x467778,"c5fb104c24384889d9") ||
+                !dtg::Is(0x17F1860,"5756534883ec304889ce89d74c89c385")) return Driver::None;
+            argument=reinterpret_cast<Argument>(uintptr_t(dtg::g_ib)+0x17F1860);
+            if (!hook(0x467781,0x17F3F00,(void*)Lever,(void**)&lever)) return Driver::None;
+        }
+        // Install the engagement answer last. A partial install stays passive.
+        return hook(0x4670BE,0x17F7A10,(void*)Release,(void**)&originalStep) &&
+               hook(0x4674FB,0x17F3F00,(void*)Error,(void**)&error) &&
+               hook(0x46742B,0x17F3F00,(void*)Cross,(void**)&cross) &&
+               hook(0x4675A6,0x17F4470,(void*)Locked,(void**)&locked) &&
+               hook(0x467360,0x17F4470,(void*)Engaged,(void**)&engaged)
+            ? Driver::Script : Driver::None;
+    }
+    if (!dtg::Is(0x1922E10,"488b4118480568060000c3") ||
+        !dtg::Is(0x42AA5A,"400fb6d6") || !dtg::Is(0x42EEFC,"0fb65424214889d9") ||
+        !dtg::Is(0x42EE92,"4889d9") || !dtg::Is(0x42EE02,"4889d9")) return Driver::None;
     if (excavator && !lever) {
-        // Signed Steam staging5 27700264. Only the machine step's lever accessor,
+        // Signed Steam 27535554. Only the machine step's lever accessor,
         // never the cab accessor or a global input / Lua function.
-        if (!dtg::Is(0x467778,"c5fb104c24384889d9") ||
-            !dtg::Is(0x17F1860,"5756534883ec304889ce89d74c89c385")) return Driver::None;
-        argument=reinterpret_cast<Argument>(uintptr_t(dtg::g_ib)+0x17F1860);
-        if (!hook(0x467781,0x17F3F00,(void*)Lever,(void**)&lever)) return Driver::None;
+        if (!dtg::Is(0x42A9A6,"c5fb104c24384889d9") ||
+            !dtg::Is(0x191CC60,"5756534883ec304889ce89d74c89c385")) return Driver::None;
+        argument=reinterpret_cast<Argument>(uintptr_t(dtg::g_ib)+0x191CC60);
+        if (!hook(0x42A9AF,0x191F300,(void*)Lever,(void**)&lever)) return Driver::None;
     }
     // Install the engagement answer last. A partial install stays passive.
-    return hook(0x4670BE,0x17F7A10,(void*)Release,(void**)&originalStep) &&
-           hook(0x4674FB,0x17F3F00,(void*)Error,(void**)&error) &&
-           hook(0x46742B,0x17F3F00,(void*)Cross,(void**)&cross) &&
-           hook(0x4675A6,0x17F4470,(void*)Locked,(void**)&locked) &&
-           hook(0x467360,0x17F4470,(void*)Engaged,(void**)&engaged)
+    return hook(0x43255F,0x1922E10,(void*)Release,(void**)&originalStep) &&
+           hook(0x42EE95,0x191F300,(void*)Error,(void**)&error) &&
+           hook(0x42EE05,0x191F300,(void*)Cross,(void**)&cross) &&
+           hook(0x42EF04,0x191F870,(void*)Locked,(void**)&locked) &&
+           hook(0x42AA5E,0x191F870,(void*)Engaged,(void**)&engaged)
         ? Driver::Script : Driver::None;
 }
 } // namespace contour

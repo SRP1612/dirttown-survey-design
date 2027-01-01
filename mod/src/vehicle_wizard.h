@@ -169,7 +169,7 @@ static void ApplyReviewed() {
 // Exact manifest, vehicle and step script digest. No native hold or powered descent.
 static const vehicle_geometry::ToothProfile* ToothProfile() {
     const auto& m=ui.model;
-    if (!ui.machine || ui.machine!=g_machine || m.build!="d92831bb5c11" ||
+    if (!ui.machine || ui.machine!=g_machine || !dtg::ReviewedBuild(m.build) ||
         !grade_profile::Is(ui.name,m.id) || m.pinned || m.attachment!="none" ||
         !ui.detected || !ui.detected->file.faces.contains("bucket")) return nullptr;
     const auto* profile=m.id=="liebherr_r9350" && m.revision=="2-6187603064407535344" ? &vehicle_geometry::r9350 :

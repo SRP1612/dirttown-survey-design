@@ -1,5 +1,6 @@
 // Vehicle measurements. These records never grant hydraulic control.
 #pragma once
+#include "game_build.h"
 #include "calibration_dump.h"
 #include <algorithm>
 #include <iomanip>
@@ -328,7 +329,7 @@ inline bool D6XEFamily(const Model& m) {
     return m.id=="cat_d6xe" || m.id.starts_with("cat_d6xe_");
 }
 inline bool D6XELinkage(const Model& m) {
-    if (m.id!="cat_d6xe" || m.build!="d92831bb5c11" || m.revision!="12-7268123333846727397" ||
+    if (m.id!="cat_d6xe" || !dtg::ReviewedBuild(m.build) || m.revision!="12-7268123333846727397" ||
         m.pinned || !m.fixedBlade || m.attachment!="none" || !(std::abs(m.fixedWidth-4.18f)<=.01f) ||
         !m.ambiguous.empty() || !m.bodies.contains("hull") || !m.bodies.contains("push_frame") ||
         !m.bodies.contains("blade") || !m.joints.contains("lift") || !m.joints.contains("blade_mount")) return false;

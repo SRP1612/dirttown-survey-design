@@ -65,14 +65,14 @@ inline bool Centred(const trial::Edge& e,Vec origin,Vec across) {
 // lip comes from the matched profile and stays with the session. It never depends on reading the
 // machine's name or width again, so a missed name can only stop tracking.
 inline bool Check(uintptr_t machine,int expected,const trial::Edge& e,bool lip=false) {
-    if (!machine || expected<0 || expected>=128 || dtg::g_b!=&dtg::kStaging || !dtg::g_ib) return false;
+    if (!machine || expected<0 || expected>=128 || !dtg::SupportedBuild() || !dtg::g_ib) return false;
     static const bool layout=trial::blade_midpoint::Layout();
     if (!layout) return false;
     uintptr_t def=0,bodies=0;
     int index=-1;
     uint8_t mounted=0;
-    if (!dtg::Rd(machine+0x1D70,&def) || !def || !dtg::Rd(def+0x1188,&mounted) || mounted ||
-        !dtg::Rd(def+0x1184,&index) || index!=expected ||
+    if (!dtg::Rd(machine+0x1D70,&def) || !def || !dtg::Rd(def+dtg::g_b->mounted,&mounted) || mounted ||
+        !dtg::Rd(def+dtg::g_b->bodyIndex,&index) || index!=expected ||
         !dtg::Rd(machine+0x1D80,&bodies) || !bodies) return false;
     const auto body=bodies+index*0x100;
     struct Column {float x,y,z;} axis;

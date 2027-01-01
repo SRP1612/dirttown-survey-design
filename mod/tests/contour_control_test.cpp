@@ -892,6 +892,7 @@ static void SharedHoldReplay() {
 }
 
 int main() {
+    dtg::g_b = &dtg::kStaging;
     DirectPadReplay();
     CrownReplay();
     SharedHoldReplay();

@@ -33,7 +33,7 @@
 
 ### What you need
 
-Dirt Town **0.2.0** · staging5 build `d92831bb5c11` (Steam 27700264). Pick **one edition**. Same tools in all three.
+Standalone and Complete require Dirt Town **0.2.0** · staging5 build `d92831bb5c11` (Steam 27700264). Pick **one edition**. Same tools in all three.
 
 - **Standalone** — For S&D alone or with Steam Workshop mods.
 - **Complete** — Adds Dirt Town Mod Loader 4.1.7 for mods that need it. Also supports Workshop.
@@ -58,7 +58,7 @@ Every version here is for Dirt Town 0.2.0, so match the **Steam build**. In Stea
 
 From 1.0.0.0, **Mod Loader** shows the version included in Complete. Standalone needs none. Plugin needs a compatible loader. The original Mod Loader 4.0.6 cannot load the 1.0.0.x plugin on Steam build 27535554.
 
-Staging versions are separate downloads. On staging5, stay on 1.4.0.1 because 1.5.0.0 is for public only. Staging4 no longer gets updates. Its last versions are Complete and Plugin 1.4.0.1 and Standalone 1.4.0.0.
+**Earlier downloads** · The published 1.5.0.0 release is public only. The separate 1.4.0.1 staging5 download still requires staging5. Staging4 no longer gets updates. Its last versions are Complete and Plugin 1.4.0.1 and Standalone 1.4.0.0.
 
 ### Install steps
 
@@ -80,6 +80,8 @@ Load a site and press **Ctrl+M** to [draw your first road](#your-first-road-on-t
 3. For Standalone or Complete, move any S&D plugin ZIP or folder out of `mods`. Keep settings and surveys. Skip old installers. [Install](#install-steps) and test a copy of the site. Upgrading from 0.9.3.3? [Check old keys](#upgrade-from-0933) before driving.
 
 ### Regular plugin
+
+**Universal Windows plugin** · With Dirt Town Mod Loader 4.1.7, the same plugin ZIP works with Steam public **27535554** and staging5 **27700264**. S&D checks the game each time it starts. Keep one copy in `mods`. Move any old S&D ZIP or extracted copy out first. Back up saves and S&D data before switching branches. On staging5, watch the stock dozer blade directly because the full-down warning is public only.
 
 Already have a compatible loader? Close Dirt Town and put the **unopened** plugin ZIP (`survey_design-<version>.zip`) in the game’s `mods` folder. On Proton, if your loader uses `version.dll`, check the [launch option](#install-steps) once for that loader. Load a site and look for **SURVEY** at the top left. Check the game ID and Steam build in `mods\modloader.log`.
 

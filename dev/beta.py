@@ -134,8 +134,8 @@ def welcome(label, *, discord=False):
                  "Please keep this beta in the group. Report issues in #beta-bugs.")
     return f"""Survey and Design | {title} {label}
 
-Requires Dirt Town Steam staging5 build 27700264 (d92831bb5c11).
-Use only on staging5. Back up saves before changing game branches.
+Standalone and Complete require Dirt Town Steam staging5 build 27700264 (d92831bb5c11).
+Plugin supports public 27535554 and staging5 27700264. Back up saves before changing game branches.
 S&D project sharing starts off. Game stakes Auto sync is separate.
 Opting in sends your roads, pads and edits to connected beta players,
 including later arrivals. Untick to stop. Rejoin with sharing off.

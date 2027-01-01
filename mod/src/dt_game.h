@@ -24,30 +24,15 @@
 #include <cstdio>
 #include <cstring>
 #include "modloader.h"
+#include "game_build.h"
 
 namespace dtg {
-// Per build, from the loader's tables. id + exe size: src/kit.cpp:597-648 (the loader requires both to match,
-// kit.cpp:746-748). ground/hGround/rot/heading: the Build table, src/kit_bring.cpp:84-159 (fields in the order of
-// kit_bring.cpp:75-80: ground is the 3rd value of the 3rd row, rot the 6th of the 2nd row, heading the last of the
-// 1st row, hGround the 4th string of the 6th string row; hRot is "4883ec78" on every build).
-// mach/seat/player/walkers: kit.cpp LightBuild rows (siteMachines, siteSeat, sitePlayer, siteWalkers; kit.cpp:594).
-struct Build {
-    const char* id; uint64_t size;
-    uint32_t ground; const char* hGround; uint32_t rot; uint32_t heading;
-    uint32_t mach, seat, player, walkers;
-};
-inline constexpr Build kPublic{"8bc760ee0dcf", 34397464, 0xD19D00, "c5e057db448b81202c0000", 0x1BE02F0, 0x1190,
-                               0x15760, 0x15B5C, 0x15C14, 0x15690};
-// Steam staging5 27700264. The site owns a separate stake object.
-inline constexpr Build kStaging{"d92831bb5c11", 31951640, 0xC39920, "c5d857e4448b81f8100000c5fa109964", 0x1A31D90, 0x1190,
-                                0x11820, 0x11A4C, 0x11B14, 0x11750};
 using GroundFn = float (*)(uintptr_t site, float x, float z);   // kit_bring.cpp:367
 using RotFn = float* (*)(float* out, uintptr_t m);              // kit_bring.cpp:57: out = quaternion (x, y, z, w)
 inline const MLApi* g_ml = nullptr;
 inline const char* g_mod = "";
 inline uint8_t* g_ib = nullptr;          // the game's image base: ml->game (sdk/modloader.h:91); the loader uses
                                          // GetModuleHandleW(nullptr) (kit.cpp:663) - the same module
-inline const Build* g_b = nullptr;
 inline GroundFn g_ground = nullptr;
 inline RotFn g_rot = nullptr;
 inline bool g_grid = false;              // DtMapRect verified (5c25, 25c7, 6b14)
@@ -57,8 +42,6 @@ inline uint32_t g_renderCam = 0x35BA0;   // site + this: the render camera (5c25
 inline uint32_t g_areasOff = 0x1610;     // stick object g -> areas offset (5c25/25c7 0x1610, 6b14 0x1650)
 inline bool g_cells = false;             // DtGroundCells verified: the terrain cells and the material table
 inline uint32_t g_machShift = 0;         // machine grade-hold fields shift from 25c7 (6b14: +0x30)
-
-inline constexpr uint32_t kCellAt = 0x8B6410;   // const GroundCell* (grid, index)
 
 // kit_bring.cpp:163-170: the bytes at rva are `hex`
 inline bool Is(uint32_t rva, const char* hex) {
@@ -74,9 +57,10 @@ inline bool Is(uint32_t rva, const char* hex) {
 template <class T> inline bool Rd(uintptr_t a, T* v) {
     __try { *v = *(const T*)a; return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
-// The site owns a separate stake object here. Its areas start at the object itself.
+// Public embeds the areas. On staging5 the site points to a separate stake object.
 inline constexpr uint32_t kStakes = 0x910;
 inline uintptr_t StakeObject(uintptr_t site) {
+    if (!Staging()) return site ? site + g_areasOff : 0;
     uintptr_t p = 0;
     return site && Rd(site + kStakes, &p) && p >= 65536 && !(p & 7) ? p : 0;
 }
@@ -84,7 +68,7 @@ inline uintptr_t StakeObject(uintptr_t site) {
 inline uint64_t MachineCount(uintptr_t s) {
     uintptr_t b = 0, e = 0;
     if (!s || !g_b || !Rd(s + g_b->mach, &b) || !Rd(s + g_b->mach + 8, &e) || !b) return 0;
-    const uint64_t count = (g_b == &kPublic || g_b == &kStaging) ? e : (e >= b ? (e-b)/8 : 0);
+    const uint64_t count = SupportedBuild() ? e : (e >= b ? (e-b)/8 : 0);
     return count > 4096 ? 0 : count;
 }
 inline uintptr_t MachineAt(uintptr_t s, int64_t n) {
@@ -92,20 +76,21 @@ inline uintptr_t MachineAt(uintptr_t s, int64_t n) {
     if (n < 0 || uint64_t(n) >= MachineCount(s) || !Rd(s + g_b->mach, &b)) return 0;
     return Rd(b + (uint64_t)n * 8, &m) ? m : 0;
 }
-// A machine's forward (local +Z) in the world, from vtable slot 32 beside the position in slot 31. The slot fills
+// A machine's forward (local +Z) in the world, from the vtable slot after the position. The slot fills
 // three float columns and a double translation at +0x40. Every class with a seat returns its own transform. Loads
 // and attachments inherit a base version with no rotation, which must not pass for a heading. g_rot reads the
 // walking figure's fields, so on a machine it returns unrelated memory.
 inline bool MachineForward(uintptr_t m, float f[3]) {
-    if (!m || g_b != &kStaging) return false;
+    if (!m || !SupportedBuild()) return false;
+    const int slot = Staging() ? 32 : 31;
     using Transform = void* (*)(void*, uintptr_t);
     struct alignas(32) { float c[3][4]; float pad[4]; double at[4]; } t;
     static_assert(offsetof(decltype(t), at) == 0x40);
     memset(&t, 0xFF, sizeof t);                                // NaN until the game fills it
     __try {
         const auto table = *reinterpret_cast<Transform**>(m);
-        if (!table || !table[32]) return false;
-        table[32](&t, m);
+        if (!table || !table[slot]) return false;
+        table[slot](&t, m);
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
     for (int i = 0; i < 3; ++i) {
         if (!std::isfinite(t.at[i])) return false;
@@ -215,7 +200,7 @@ inline bool GameCam(uintptr_t site, DtCam* c) {
 
 inline bool DtGameInit(const MLApi* ml, const char* mod) {
     using namespace dtg;
-    g_b = nullptr; g_ground = nullptr; g_rot = nullptr; g_grid = g_gameCam = g_cells = false;
+    g_ib = nullptr; g_b = nullptr; g_ground = nullptr; g_rot = nullptr; g_grid = g_gameCam = g_cells = false;
     g_ml = ml; g_mod = mod ? mod : "";
     if (!ml) return false;
     if (ml->version < 3) { ml->Log(g_mod, "dt_game: loader API %d has no game_id (needs 3): no ground height", ml->version); return false; }
@@ -225,32 +210,48 @@ inline bool DtGameInit(const MLApi* ml, const char* mod) {
     wchar_t exe[MAX_PATH] = L""; GetModuleFileNameW(nullptr, exe, MAX_PATH);
     WIN32_FILE_ATTRIBUTE_DATA fa{}; uint64_t size = 0;
     if (GetFileAttributesExW(exe, GetFileExInfoStandard, &fa)) size = ((uint64_t)fa.nFileSizeHigh << 32) | fa.nFileSizeLow;
-    if (g_ib && !strcmp(id, kStaging.id) && size == kStaging.size &&
+    if (g_ib && !strcmp(id, kPublic.id) && size == kPublic.size &&
+        Is(0x1E075B9, "38626337363065653064636600302e322e3000")) g_b = &kPublic;
+    else if (g_ib && !strcmp(id, kStaging.id) && size == kStaging.size &&
         Is(0x1BF26C1, "64393238333162623563313100302e322e3000")) g_b = &kStaging;
     if (!g_b || !g_ib) {
-        ml->Log(g_mod, "dt_game: game %s (%llu bytes) is unsupported. Requires staging5 27700264 (d92831bb5c11). S&D inactive", *id ? id : "(no id)", (unsigned long long)size);
+        ml->Log(g_mod, "dt_game: game %s (%llu bytes) is unsupported. Expected Steam public 27535554 or staging5 27700264. S&D inactive", *id ? id : "(no id)", (unsigned long long)size);
         return false;
     }
     // the same checks the loader makes before using these routines (kit_bring.cpp:989-990, 998)
     g_ground = Is(g_b->ground, g_b->hGround) ? (GroundFn)(g_ib + g_b->ground) : nullptr;
-    g_rot = Is(g_b->rot, "4881ecb8000000c5f811742410c5f811") ? (RotFn)(g_ib + g_b->rot) : nullptr;
-    // Steam 27700264. The ground lookup delegates to the grid routine at C39820.
-    g_grid = g_ground && Is(0xC39850, "c5fa1081641c0000") && Is(0xC3986A, "442b81781c0000") &&
-             Is(0xC3987E, "442b89741c0000") && Is(0xC3988A, "448b91541c0000") &&
-             Is(0xC39896, "443981581c0000") && Is(0xC398B5, "4c8d91b81b0000");
-    g_gridOff = 0x1BB8; g_gridShift = 0;
     g_areasOff = 0x1650; g_machShift = 0x30;
-    g_gameCam = Is(0x91AB6B, "498986103d0200") && Is(0x91AB72, "c4c1781186003d0200"); g_renderCam = 0x23CE0;
-    // Staging5 dump writer calls the grid lookup, indexes 32-byte cells,
-    // extracts grass bits, then selects a material from the site's table.
-    g_cells = g_grid && Is(kCellAt,"4883ec2889d04189d131d24989c8f7b19c000000") &&
-              Is(0x8B6459,"4489c848c1e005490380f0000000") &&
-              Is(0x105A475,"e896bf85ffc5fa10401c") && Is(0x105A974,"c1e80d83e007") &&
-              Is(0x105FC3A,"498b86f0130000") && Is(0x105FC7C,"4d69c0780100004d0386e8130000") &&
-              Is(0xF448B3,"0fb6460f83e01f4869c078010000");
-    ml->Log(g_mod,"dt_game: staging5 ground materials %s",g_cells ? "on" : "off");
-    ml->Log(g_mod, "dt_game: game %s: ground height %s (game+0x%X), machine rotation %s, map rectangle %s, camera %s",
-            g_b->id, g_ground ? "on" : "OFF (routine bytes differ)", g_b->ground, g_rot ? "on" : "off", g_grid ? "on" : "off", g_gameCam ? "the game's render camera" : "by search (on foot only)");
+    if (dtg::Staging()) {
+        g_rot = Is(g_b->rot, "4881ecb8000000c5f811742410c5f811") ? (RotFn)(g_ib + g_b->rot) : nullptr;
+        // Steam 27700264. The ground lookup delegates to the grid routine at C39820.
+        g_grid = g_ground && Is(0xC39850, "c5fa1081641c0000") && Is(0xC3986A, "442b81781c0000") &&
+                 Is(0xC3987E, "442b89741c0000") && Is(0xC3988A, "448b91541c0000") &&
+                 Is(0xC39896, "443981581c0000") && Is(0xC398B5, "4c8d91b81b0000");
+        g_gridOff = 0x1BB8; g_gridShift = 0;
+        g_gameCam = Is(0x91AB6B, "498986103d0200") && Is(0x91AB72, "c4c1781186003d0200"); g_renderCam = 0x23CE0;
+        // Staging5 dump writer calls the grid lookup, indexes 32-byte cells,
+        // extracts grass bits, then selects a material from the site's table.
+        g_cells = g_grid && Is(g_b->cellAt,"4883ec2889d04189d131d24989c8f7b19c000000") &&
+                  Is(0x8B6459,"4489c848c1e005490380f0000000") &&
+                  Is(0x105A475,"e896bf85ffc5fa10401c") && Is(0x105A974,"c1e80d83e007") &&
+                  Is(0x105FC3A,"498b86f0130000") && Is(0x105FC7C,"4d69c0780100004d0386e8130000") &&
+                  Is(0xF448B3,"0fb6460f83e01f4869c078010000");
+    } else {
+        g_rot = Is(g_b->rot, "4883ec78") ? (RotFn)(g_ib + g_b->rot) : nullptr;
+        // Steam 27535554. The ground lookup delegates to the grid routine at D19C30.
+        g_grid = g_ground && Is(0xD19C30, "c5fa1081243a0000") && Is(0xD19C4A, "442b81383a0000") &&
+                 Is(0xD19C5E, "442b89343a0000") && Is(0xD19C6A, "448b91143a0000") &&
+                 Is(0xD19C76, "443981183a0000") && Is(0xD19C95, "4c8d9178390000");
+        g_gridOff = 0x3978; g_gridShift = 0;
+        // The game's own cell lookup, then three places in its dump writer that show the material table (+0x31B8, 0x178
+        // apart), the top layer's material byte and the grass bits.
+        g_cells = g_grid && Is(g_b->cellAt, "5756534c8b895808000089d04189d031d2f7b19c000000") &&
+                  Is(0x1166945, "498b8fc0310000") && Is(0x1166958, "4d69c0780100004d0387b8310000") &&
+                  Is(0x1166CA0, "0fb6460f") && Is(0x1167515, "c1e80d83e007");
+        g_gameCam = Is(0x96BB13, "498d86c05c0300"); g_renderCam = 0x35CC0;
+    }
+    ml->Log(g_mod, "dt_game: game %s: ground height %s (game+0x%X), machine rotation %s, map rectangle %s, ground materials %s, camera %s",
+            g_b->id, g_ground ? "on" : "OFF (routine bytes differ)", g_b->ground, g_rot ? "on" : "off", g_grid ? "on" : "off", g_cells ? "on" : "off", g_gameCam ? "the game's render camera" : "by search (on foot only)");
     return g_ground != nullptr;
 }
 
@@ -328,7 +329,7 @@ inline bool DtGroundCells(uintptr_t site, uint32_t row, uint32_t stride, uint32_
     const uintptr_t g = site + g_gridOff;
     uint32_t w = 0, h = 0;
     if (!Rd(g + 0x9C, &w) || !Rd(g + 0xA0, &h) || w > 16384 || h > 16384 || row >= h || uint64_t(count - 1) * stride >= w) return false;
-    const auto at = (const GroundCell* (*)(uintptr_t, uint32_t))(g_ib + kCellAt);
+    const auto at = (const GroundCell* (*)(uintptr_t, uint32_t))(g_ib + g_b->cellAt);
     __try {
         for (uint32_t i = 0; i < count; i++) {
             const GroundCell& c = *at(g, row * w + i * stride);
@@ -353,7 +354,7 @@ inline bool DtGrass(uintptr_t site, float x, float z) {
 inline int DtMaterials(uintptr_t site, DtMaterial* out, int max) {
     using namespace dtg;
     uintptr_t table = 0; uint64_t n = 0;
-    if (!g_cells || !site || !Rd(site + 0x13E8, &table) || !Rd(site + 0x13F0, &n) || !table || !n || n > 32) return 0;
+    if (!g_cells || !site || !Rd(site + g_b->materials, &table) || !Rd(site + g_b->materials + 8, &n) || !table || !n || n > 32) return 0;
     const int count = std::min(int(n), max);
     for (int i = 0; i < count; i++) {
         const uintptr_t m = table + uintptr_t(i) * 0x178;

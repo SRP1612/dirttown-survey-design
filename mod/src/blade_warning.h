@@ -20,7 +20,7 @@ struct LoaderLift {
     Range range;
     unsigned parent=0,arm=0,count=0;
     static LoaderLift From(const calibration::Model& m) {
-        if (!m.pinned || m.build!=dtg::kStaging.id || !m.ambiguous.empty() ||
+        if (!m.pinned || !dtg::ReviewedBuild(m.build) || !m.ambiguous.empty() ||
             m.revision.empty() || m.revision=="stock" || m.revision=="missing" || m.revision=="ambiguous") return {};
         for (const auto& [key,mount]:m.joints) {
             if (mount.kind!="gimbal" || mount.level.empty()) continue;
@@ -89,7 +89,7 @@ struct Rig {
 // entered range or blade width by itself cannot establish a physical stop.
 inline Rig DeclaredRig(const calibration::Model& m) {
     if (!m.fixedBlade || m.pinned || m.fixedBucket || !m.ambiguous.empty() ||
-        m.attachment!="none" || m.build!=dtg::kStaging.id ||
+        m.attachment!="none" || !dtg::ReviewedBuild(m.build) ||
         m.revision.empty() || m.revision=="stock" || m.revision=="missing" || m.revision=="ambiguous") return {};
     auto body=[&](const std::string& name,int index) {
         auto it=m.bodies.find(name);

@@ -2,7 +2,11 @@
 
 Use the exact executable ID. Two different executables can both say 0.2.0. The current
 baseline is Steam 27535554, Windows x64, `8bc760ee0dcf`, 34,397,464 bytes.
-The full SHA-256 lives in [the offline smoke test](../mod/tests/standalone_smoke.py).
+The Windows plugin also supports staging5 27700264, `d92831bb5c11`, 31,951,640 bytes.
+See [both game profiles](../mod/src/game_build.h) and [the offline checksums](../mod/tests/plugin_profiles.py).
+Only the plugin selects between the two at startup. Standalone and Complete keep their
+own executable checks. Use the profile from the verified image throughout the session.
+Keep saved calibrations tied to their original game build.
 
 ## What changed on this build
 
@@ -53,6 +57,18 @@ uses the external loader. Standalone supplies its own events and never loads plu
    survey tools running. Never copy tables from third-party vehicle plugins.
 
 ## Offline checks
+
+After building both editions and running the usual Standalone smoke check below,
+test the same plugin against both unmodified Windows executables. Pass saved
+copies as arguments. No Steam branch change is required.
+
+```powershell
+python -I mod/tests/plugin_profiles.py "C:/fixtures/public/dirttown.exe" "C:/fixtures/staging5/dirttown.exe"
+```
+
+This starts a mock loader for each case, including incorrect identity, size, marker
+and stake edit signatures. Check the host-only share flag and stale stake rejection
+with simulated data. Keep a live check of each game build separate.
 
 ```powershell
 .\mod\build.bat both

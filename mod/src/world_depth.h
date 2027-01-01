@@ -16,10 +16,10 @@ namespace worlddepth {
 constexpr unsigned char world_vs[]={0}, world_fs[]={1};
 #endif
 
-// Shift geometry vertically by the controlled machine's active grade offset (+0x608 on staging5 27700264)
+// Shift geometry vertically by the controlled machine's active grade offset (+0x608 on both supported builds)
 // without altering design heights, auto-level servo targets, or cut/fill differences.
 inline double MachineGradeOffset(uintptr_t machine, const dtg::Build* build) {
-    if (!machine || build != &dtg::kStaging) return 0.0;
+    if (!machine || (build != &dtg::kPublic && build != &dtg::kStaging)) return 0.0;
     constexpr uint32_t offField = 0x608;
     float off = 0.f;
     if (!dtg::Rd(machine + offField, &off) || !std::isfinite(off) || std::fabs(off) > 100.f) return 0.0;
@@ -72,6 +72,14 @@ inline void Fail(const char* why) {
 
 // SDL GPU entry points per executable build. Verify all of them before installing any hook.
 struct Entry { unsigned rva; const char* bytes; };
+constexpr Entry entriesPublic[] = {
+    {0x1436190,"48ff2581408e00"}, {0x1436150,"48ff25a1408e00"}, {0x14361d0,"48ff2561408e00"},
+    {0x1438390,"450fb6c048ff25452f8e00"}, {0x14397e0,"48ff25c1248e00"}, {0x1435d50,"48ff25a1428e00"},
+    {0x14398a0,"450fb6c948ff255d248e00"}, {0x14365f0,"48ff25513e8e00"}, {0x1435e00,"48ff2549428e00"},
+    {0x1435e40,"48ff2529428e00"}, {0x1438700,"48ff25692d8e00"}, {0x1436550,"48ff25a13e8e00"},
+    {0x14388c0,"48ff25892c8e00"}, {0x1438930,"48ff25512c8e00"}, {0x14388f0,"48ff25712c8e00"},
+    {0x14361b0,"48ff2571408e00"}, {0x1438910,"48ff25612c8e00"}, {0x1435de0,"48ff2559428e00"}
+};
 constexpr Entry entriesStaging[] = {
     {0x130ad70,"48ff25c10a8400"}, {0x130ad30,"48ff25e10a8400"}, {0x130adb0,"48ff25a10a8400"},
     {0x130cf70,"450fb6c048ff2585f98300"}, {0x130e3c0,"48ff2501ef8300"}, {0x130a930,"48ff25e10c8400"},
@@ -80,7 +88,7 @@ constexpr Entry entriesStaging[] = {
     {0x130d4a0,"48ff25c9f68300"}, {0x130d510,"48ff2591f68300"}, {0x130d4d0,"48ff25b1f68300"},
     {0x130ad90,"48ff25b10a8400"}, {0x130d4f0,"48ff25a1f68300"}, {0x130a9c0,"48ff25990c8400"}
 };
-inline const Entry* activeEntries = entriesStaging;
+inline const Entry* activeEntries = nullptr;
 inline unsigned nativePipelineOff = 0xcf0;
 enum Fn { CreatePipeline, CreateBuffer, CreateTransfer, Map, Unmap, BeginCopy, Copy, EndCopy,
           BindPipeline, BindStorage, PushVertex, DrawPrimitives, FreeBuffer, FreeTransfer, FreePipeline, CreateShader, FreeShader, BindFragment };
@@ -252,6 +260,13 @@ inline bool Install(const MLApi* loader,const char* name) {
         unsigned relSite, relFn, prepSite, prepFn, upSite, upFn, drawSite, drawFn, makeSite, makeFn;
     };
     static constexpr WdBuild kWdBuilds[] = {
+        { "8bc760ee0dcf", entriesPublic, 0xcf8,
+          0xc7e1a6, 0xc7e0ad, 0xcb4658, 0xcb467b, 0xcbc54a,
+          "c68424e205000000", "c68424e305000000",
+          "c5fe7f842450020000488dbb34170000c5f877",
+          "488b9424382000004989e84889d9",
+          "48c7442428000000004c8b4c24704d89e84889d9c744242000000000488b942438200000",
+          0xc7a88a, 0x14388f0, 0xcb466b, 0xca2410, 0xcb4689, 0xcb2f90, 0xcbc56e, 0xc92950, 0xc7e1c6, 0x1ba3840 },
         { "d92831bb5c11", entriesStaging, 0xcf8,
           0xbcba8f, 0xbcb9c4, 0xbf8538, 0xbf855b, 0xbfff35,
           "c68424b205000000", "c68424b305000000",

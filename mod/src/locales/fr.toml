@@ -2196,7 +2196,7 @@ UiNoticeTypingAHeightWorksOnThe = { source = "Typing a height works on the game'
 UiNoticeUseTheSDMapEditor = { source = "Use the S&D map editor for this tool", text = "Utilisez l'éditeur de carte S&D pour cet outil" }
 UiNoticeZeroStakesNeedALevelBlade = { source = "Zero stakes: need a level blade, ground and a forward view", text = "Zéro piquet : il faut une lame à plat, du sol et une vue vers l'avant" }
 UiNoticeZeroStakesSitInADozer = { source = "Zero stakes: sit in a dozer, release Hold grade and close the map", text = "Zéro piquet : installez-vous dans un bulldozer, désactivez Hold Grade et fermez la carte" }
-UiNoticeZeroStakesSoloPlayOnPublic = { source = "Zero stakes: solo play on staging5 build d92831bb5c11 only", text = "Zéro piquet : uniquement en solo sur la version staging5 d92831bb5c11" }
+UiNoticeZeroStakesSoloPlayOnPublic = { source = "Zero stakes requires solo play on a supported game build", text = "Le mode Zéro piquet nécessite une partie solo sur une version compatible du jeu." }
 UiNoticeZeroStakesTheTemporaryRoadIs = { source = "Zero stakes: the temporary road is read-only", text = "Zéro piquet : la route temporaire est en lecture seule" }
 UiNoticeZeroStakesUseATestSave = { source = "Zero stakes: use a test save with all eight groups empty", text = "Zéro piquet : utilisez une sauvegarde de test avec les huit groupes vides" }
 UiNoticeZeroStakeTestEndedRestoringThe = { source = "Zero-stake test ended. Restoring the configured design.", text = "Essai zéro piquet terminé. Restauration du projet configuré." }

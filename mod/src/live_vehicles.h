@@ -10,7 +10,7 @@ namespace vehicle_markers {
 // Same build-specific position method as standalone/site.h MachPos. Never call
 // it on a walker (its machine origin need not be where the player stands).
 inline bool Position(uintptr_t machine, Point& out) {
-    if (!machine || (dtg::g_b != &dtg::kPublic && dtg::g_b != &dtg::kStaging)) return false;
+    if (!machine || !dtg::SupportedBuild()) return false;
     const int posSlot = dtg::g_b == &dtg::kStaging ? 31 : 30;
     using ReadPos = void* (*)(double*, uintptr_t);
     constexpr double missing = std::numeric_limits<double>::quiet_NaN();
@@ -38,10 +38,11 @@ struct LocalSeat {
 // Controlled also returns a walker on foot. Check the local slot, seat mode
 // and machine table independently. A simulator alone never identifies a driver.
 inline LocalSeat ReadSeat(uintptr_t site, const MLApi* api, int player) {
-    const auto& b=dtg::kStaging;
+    if (!dtg::SupportedBuild()) return {};
+    const auto& b=*dtg::g_b;
     int local=-1, index=-1, mode=0;
     uint64_t first=0;
-    if (!site || dtg::g_b!=&b || !api || !api->Controlled || player<0 || player>=driver_seats::slots ||
+    if (!site || !api || !api->Controlled || player<0 || player>=driver_seats::slots ||
         !dtg::Rd(site+b.player,&local) || local!=player || !dtg::Rd(site+b.seat,&index) || index<0 ||
         !dtg::Rd(site+b.seat+4,&mode) || mode!=2 || !dtg::Rd(site+b.walkers,&first) || first>=4096) return {};
     const auto walker=dtg::MachineAt(site,first+local), current=dtg::MachineAt(site,index);
@@ -68,11 +69,12 @@ struct MapFleet {
 
     const Snapshot* Read(uintptr_t s, const MLApi* api, Point player, uint64_t now,
                          const driver_seats::Roster& reports = {}) {
-        const auto& b = dtg::kStaging;
+        if (!dtg::SupportedBuild()) return nullptr;
+        const auto& b = *dtg::g_b;
         uint64_t n = 0, first = 0;
         int local = -1, seat = -1, mode = 0;
         uintptr_t data = 0, walker = 0, walkerTable = 0, current = 0;
-        if (!s || dtg::g_b != &b || !api || !api->Controlled ||
+        if (!s || !api || !api->Controlled ||
             !dtg::Rd(s+b.mach,&data) || !data || !dtg::Rd(s+b.mach+8,&n) || !n || n > 4096 ||
             !dtg::Rd(s+b.player,&local) || local < 0 || !dtg::Rd(s+b.walkers,&first) ||
             first >= n || first + local >= n || !(walker = dtg::MachineAt(s,first+local)) ||

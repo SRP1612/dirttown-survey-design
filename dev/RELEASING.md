@@ -195,6 +195,11 @@ Sharing S&D points between players stays out of public releases until the owner 
 **Support Steam public and at most one staging build, always the newest.**
 Owner decision, 28 December 2026. This supersedes the earlier multi-branch workflow.
 
+For a Windows plugin supporting both branches, keep one plugin ZIP per S&D
+revision. Run the [two-image check](LOADER_UPDATES.md#offline-checks) on that
+DLL and record gameplay results separately for each game build. Standalone
+and Complete still require the matching game build. Keep historical archives intact.
+
 - **Before staging work**, check the current Steam branches and build IDs
   ([SteamDB](https://steamdb.info/app/5275590/depots/)). When a newer staging build
   appears, stop updating the previous one immediately. Keep its downloads, source

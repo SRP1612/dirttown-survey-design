@@ -22,6 +22,7 @@
 #include <string_view>
 #include <vector>
 #include "modloader.h"
+#include "game_build.h"
 #include "owners.h"
 #include "caption_controls.h"
 #include "commands.h"
@@ -40,6 +41,7 @@ struct Build {
     uint32_t applyAt; const char* applyPat2; // in the apply: the stake object from the site, and its ctx
 };
 inline const Build kBuilds[] = {
+    {"8bc760ee0dcf", {0xC28E37, 0xC28EA1}, 0xC1CE20, "4157415641554154555756534881ec180b0000", 0xC1CE90, "4889d34c89c5", 0xC1CF41, "8b5508", 0xC26864, 0x8D9490, 0xC2687C, 0x11C4FD0, "488d9424900600004889d9", 0x4A, "488da97c1a0000488db950160000"},
     {"d92831bb5c11", {0xB739C8, 0xB73A26}, 0xB67640, "4157b89813000041564155415455575653e8bad3d2004829c4", 0xB676B6, "4989d44c89c3", 0xB67768, "8b5308", 0xB6E2FE, 0x89AF10, 0xB6E316, 0x10AFC00, "488d9424100f00004c89e1", 0x4B, "4c8bb1100900004989d04c89f1498d962c040000"},
 };
 constexpr const char* kDecodePat = "4989c94885d27e118039220f95c0";               // fn+0: size > 0, frame[0] == 0x22
@@ -122,7 +124,7 @@ inline void Install() {
     const char* id = g_ml->version >= 3 && g_ml->game_id ? g_ml->game_id : "";
     const Build* b = nullptr;
     for (const Build& x : kBuilds) if (strcmp(x.id, id) == 0) b = &x;
-    if (!b) { g_ml->Log(g_mod, "group owners: game build '%s' is not one this mod knows: guests' stick edits are not checked", id); return; }
+    if (!b || !dtg::SupportedBuild() || strcmp(dtg::g_b->id, id)) { g_ml->Log(g_mod, "group owners: game build '%s' is not one this mod knows: guests' stick edits are not checked", id); return; }
     if (g_ml->version < 2 || !g_ml->HookCall) { g_ml->Log(g_mod, "group owners: the loader has no HookCall: off"); return; }
     const bool ok = Is(b->dispatcher, b->dispatchPat) && Is(b->moveArgs, b->movePat) && Is(b->peerUse, b->peerPat) &&
                     CallsTo(b->dispatchSite[0], b->dispatcher) && CallsTo(b->dispatchSite[1], b->dispatcher) &&

@@ -2286,7 +2286,7 @@ struct Area { uint32_t mode, next; uintptr_t b, e, c; };
 // The signed public build stores element counts, not end pointers. Convert
 // only our copy, keeping the rest of the editing code in byte ranges.
 static bool AreaRules(Area& a) {
-    if (dtg::g_b == &dtg::kPublic || dtg::g_b == &dtg::kStaging) {
+    if (dtg::SupportedBuild()) {
         if (a.e > a.c || a.c > 1000000 || (!a.b && a.c) || a.b > UINTPTR_MAX - a.c*24) return false;
         a.e = a.b + a.e*24;
         a.c = a.b + a.c*24;
@@ -7255,7 +7255,7 @@ static void TrialKey(uintptr_t site) {
         Say("Zero-stake test ended. Restoring the configured design.");
         return;
     }
-    if (!solo || !contour::Supported()) { Say("Zero stakes: solo play on staging5 build d92831bb5c11 only"); return; }
+    if (!solo || !contour::Supported()) { Say("Zero stakes requires solo play on a supported game build"); return; }
     if (!trial::Empty(site)) { Say("Zero stakes: use a test save with all eight groups empty"); return; }
     if (!g_machine || contour::Holding(g_machine) || g_importBusy || g_clearBusy || g_mapOpen) {
         Say("Zero stakes: sit in a dozer, release Hold grade and close the map"); return;
@@ -13372,12 +13372,12 @@ static bool g_switchFault = false;
 static bool CanEnterMachine(uintptr_t site, uint64_t index) {
     if (g_switchFault) return false;
     __try {
-        return reinterpret_cast<vehicle_switch::Eligible>(dtg::g_ib + vehicle_switch::kEligible)(site,index);
+        return reinterpret_cast<vehicle_switch::Eligible>(dtg::g_ib + dtg::g_b->eligible)(site,index);
     } __except (EXCEPTION_EXECUTE_HANDLER) { g_switchFault = true; return false; }
 }
 static void EnterMachine(uintptr_t site, uint64_t index) {
     __try {
-        reinterpret_cast<vehicle_switch::Enter>(dtg::g_ib + vehicle_switch::kEnter)(site,index);
+        reinterpret_cast<vehicle_switch::Enter>(dtg::g_ib + dtg::g_b->enter)(site,index);
     } __except (EXCEPTION_EXECUTE_HANDLER) { g_switchFault = true; }
 }
 static vehicle_switch::Seat MachinePicker(const vehicle_switch::Fleet& fleet) {
@@ -14316,7 +14316,7 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID reserved) {
     SupportLog(g_startLog, "survey_design %s on game build %s", kModVersion, ml->version >= 3 && ml->game_id && *ml->game_id ? ml->game_id : "(unknown)");
     const bool ground = DtGameInit(ml, MOD);
     if (!ground || !dtg::g_grid || !dtg::g_rot || !gfn::Init(ml, MOD) || !gfn::g_edit) {
-        ml->Log(MOD, "S&D inactive. Requires Dirt Town staging5 27700264 (d92831bb5c11) and verified game functions.");
+        ml->Log(MOD, "S&D inactive. The game build or required game functions could not be verified.");
 #ifdef SURVEY_STANDALONE
         return;
 #else

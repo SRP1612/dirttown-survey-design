@@ -3,9 +3,9 @@
 // game only lets a player switch hold on in the machine their own PC simulates. S&D turns that hold on and answers the
 // one height question the game asks for it each tick, so the machine follows the S&D surface instead of its
 // stakes. S&D sends no lever, ram or script value here. Included by contour_control.h inside namespace contour.
-// Static read of d92831bb5c11:
-//   10A7BB7  a machine that holds and is not level reads its edge, then calls C48A90 at 10A9B0A
-//   C48A90   (site, colour, x, z, &height, &slope x, &slope z). No answer: the game releases the hold itself
+// Static read of 8bc760ee0dcf:
+//   11BB566  a machine that holds and is not level reads its edge, then calls D2B4C0 at 11BE8AC
+//   D2B4C0   (site, colour, x, z, &height, &slope x, &slope z). No answer: the game releases the hold itself
 //   A colour above 7 never has an answer, so a hold S&D leaves behind ends on the next tick.
 
 using HoldQuery = bool (*)(uintptr_t,int,float,float,float*,float*,float*);
@@ -20,12 +20,21 @@ template<class T> inline bool SetHold(uintptr_t m,uint32_t at,T v) {
     __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 inline bool BridgeLayout() {
-    static const bool known=dtg::g_b==&dtg::kStaging && trial::Supported() && grade_vehicle::MountLayout() &&
+    if (dtg::Staging()) {
+        static const bool known=trial::Supported() && grade_vehicle::MountLayout() &&
+            grade_vehicle::VerifiedToggle() &&
+            dtg::Is(0x10A7BB7,"80beec05000000") && dtg::Is(0x10A7BC0,"80bef405000000") &&      // held and not level
+            dtg::Is(0x10A9AD7,"8b96f8050000") && dtg::Is(0x10A9B15,"84c00f85cce0ffff") &&      // colour in, answer out
+            dtg::Is(0x10A9B1D,"c686ec05000000") && dtg::Is(0xC48A94,"31c083fa07775c") &&       // no answer: released
+            dtg::Is(0xC4969A,"c7830806000000000000") && dtg::Is(0xC49716,"668993f4050000");    // level hold clears the offset
+        return known;
+    }
+    static const bool known=dtg::g_b==&dtg::kPublic && trial::Supported() && grade_vehicle::MountLayout() &&
         grade_vehicle::VerifiedToggle() &&
-        dtg::Is(0x10A7BB7,"80beec05000000") && dtg::Is(0x10A7BC0,"80bef405000000") &&      // held and not level
-        dtg::Is(0x10A9AD7,"8b96f8050000") && dtg::Is(0x10A9B15,"84c00f85cce0ffff") &&      // colour in, answer out
-        dtg::Is(0x10A9B1D,"c686ec05000000") && dtg::Is(0xC48A94,"31c083fa07775c") &&       // no answer: released
-        dtg::Is(0xC4969A,"c7830806000000000000") && dtg::Is(0xC49716,"668993f4050000");    // level hold clears the offset
+        dtg::Is(0x11BB566,"80bfec05000000") && dtg::Is(0x11BB56F,"80bff405000000") &&      // held and not level
+        dtg::Is(0x11BE882,"8b97f8050000") && dtg::Is(0x11BE8B7,"84c00f85d9ccffff") &&      // colour in, answer out
+        dtg::Is(0x11BE8BF,"c687ec05000000") && dtg::Is(0xD2B4C4,"31c083fa07775b") &&       // no answer: released
+        dtg::Is(0xD2C0AA,"c7830806000000000000") && dtg::Is(0xD2C126,"668993f4050000");    // level hold clears the offset
     return known;
 }
 // The stock wheel loaders. Every modded machine runs through Driver::Script and declares its own hold.
@@ -152,7 +161,7 @@ inline Driver InstallHold(const MLApi* api,const char* mod) {
     if (!api || api->version<5 || !api->HookCall || !BridgeLayout()) return Driver::None;
     if (!trial::Supported()) return Driver::None;
     if (holdQuery) return Driver::Native;
-    if (!api->HookCall(mod,trial::kHoldSite,trial::kHoldTarget,(void*)Query,(void**)&holdQuery) || !holdQuery) {
+    if (!api->HookCall(mod,dtg::g_b->holdSite,dtg::g_b->holdTarget,(void*)Query,(void**)&holdQuery) || !holdQuery) {
         holdQuery=nullptr;
         return Driver::None;
     }

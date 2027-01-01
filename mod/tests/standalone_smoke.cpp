@@ -22,22 +22,28 @@ static void TestFrame(uintptr_t) {
 }
 static void TestTick(uintptr_t) { ++ticks; }
 
+#include "plugin_profiles.h"
+
 int wmain(int argc, wchar_t** argv) {
-    CHECK(argc == 3);
+    CHECK(argc == 3 || argc == 4);
+    const bool profiles = argc == 4;
+    const bool staging = profiles ? !wcscmp(argv[2], L"staging5") : !strcmp(buildId, dtg::kStaging.id);
+    const size_t imageSize = staging ? 0x20B0000 : 0x2305000;
     std::ifstream input(argv[1], std::ios::binary);
-    std::vector<char> raw(31951640);
+    std::vector<char> raw(staging ? 31951640 : 34397464);
     CHECK(input.read(raw.data(), raw.size()));
     auto nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(raw.data() + reinterpret_cast<const IMAGE_DOS_HEADER*>(raw.data())->e_lfanew);
-    CHECK(nt->OptionalHeader.SizeOfImage == 0x20B0000);
-    g_game = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x20B0000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    CHECK(nt->OptionalHeader.SizeOfImage == imageSize);
+    g_game = static_cast<uint8_t*>(VirtualAlloc(nullptr, imageSize, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
     CHECK(g_game);
     memcpy(g_game, raw.data(), nt->OptionalHeader.SizeOfHeaders);
     auto section = IMAGE_FIRST_SECTION(nt);
     for (unsigned i=0; i<nt->FileHeader.NumberOfSections; ++i, ++section) {
         CHECK(size_t(section->PointerToRawData) + section->SizeOfRawData <= raw.size());
-        CHECK(size_t(section->VirtualAddress) + section->SizeOfRawData <= 0x20B0000);
+        CHECK(size_t(section->VirtualAddress) + section->SizeOfRawData <= imageSize);
         memcpy(g_game + section->VirtualAddress, raw.data() + section->PointerToRawData, section->SizeOfRawData);
     }
+    if (profiles) return CheckPluginProfile(staging, argv[3]);
     CHECK(!Matches(33303552)); // former public
     CHECK(!Matches(34386712)); // former staging
     CHECK(!Matches(31951641) && !Matches(33650456) && !Matches(34397464));
@@ -263,7 +269,7 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(dtg::g_gameCam && dtg::g_cells);
     // The image above is data only. All transitions below use test doubles.
     CHECK(vehicle_switch::Supported());
-    for (auto address : {0x91775Au,0x917768u,vehicle_switch::kEligible,vehicle_switch::kEnter,0xCA5BE3u}) {
+    for (auto address : {0x91775Au,0x917768u,dtg::kStaging.eligible,dtg::kStaging.enter,0xCA5BE3u}) {
         g_game[address] ^= 1;
         CHECK(!vehicle_switch::Supported());
         g_game[address] ^= 1;
@@ -315,13 +321,13 @@ int wmain(int argc, wchar_t** argv) {
         cameraTransition = +[](uintptr_t,const double*,const double*,float,float,float,float v,float m) { sentSpeed=v; sentMinimum=m; };
         auto glide = [&](double x) {
             const double pivot[4]={x,0,0,0};
-            Transition(s+kCameraState+0x240,pivot,pivot,0,0,10,20,.3f);
+            Transition(s+dtg::kStaging.cameraState+0x240,pivot,pivot,0,0,10,20,.3f);
             return sentSpeed;
         };
         int replaying=-1;
         std::vector<uint8_t> blends(0x90);
         put(kReplay,&replaying); put(kBlend,blends.data());
-        put(kCameraState,0);
+        put(dtg::kStaging.cameraState,0);
         const double eye[3]{}, nearby[3]={20,0,0}, distant[3]={300,0,0};
         CHECK(glide(300) == 20 && sentMinimum == .3f);             // the game's own target change
         cameraJump.Arm(s,fleet.current,GetTickCount64(),distant,eye);
@@ -329,11 +335,11 @@ int wmain(int argc, wchar_t** argv) {
         cameraJump.Arm(s,fleet.current,GetTickCount64(),nearby,eye);
         CHECK(glide(20) == 1e6f && sentMinimum == .3f && glide(20) == 20);
         for (int mode : {1,2}) {                                   // cab and free cameras
-            put(kCameraState,mode);
+            put(dtg::kStaging.cameraState,mode);
             cameraJump.Arm(s,fleet.current,GetTickCount64(),distant,eye);
             CHECK(glide(300) == 20);
         }
-        put(kCameraState,0); replaying=0; CHECK(glide(300) == 20); // replay
+        put(dtg::kStaging.cameraState,0); replaying=0; CHECK(glide(300) == 20); // replay
         const float halfway=.5f, none=0;
         replaying=-1; blends[0x20]=1; memcpy(&blends[0x80],&halfway,4); CHECK(glide(300) == 20); // scripted blend
         blends[0x20]=0; memcpy(&blends[0x80],&none,4); CHECK(glide(300) == 0);
@@ -350,7 +356,7 @@ int wmain(int argc, wchar_t** argv) {
     }
     {
         const size_t hooks=g_hooked.size();
-        for (auto address : {0x919C59u,0x922F74u,0x9032F6u,0x903C32u,vehicle_switch::kCameraTransition,0x35753u}) {
+        for (auto address : {0x919C59u,0x922F74u,0x9032F6u,0x903C32u,dtg::kStaging.cameraTransition,0x35753u}) {
             g_game[address]^=1;
             CHECK(!vehicle_switch::InstallCamera(&api,"survey_design") && g_hooked.size()==hooks);
             g_game[address]^=1;

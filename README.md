@@ -1,6 +1,6 @@
-# Survey and Design for Dirt Town · staging5 only
+# Survey and Design for Dirt Town · Windows development build
 
-**Steam 27700264 · d92831bb5c11.** Use Mod Loader 4.1.7 with the plugin. The online guide describes the public release. On staging5, watch the stock dozer blade yourself. Its full-down message is limited to the public game build.
+**Universal Windows plugin** · With Dirt Town Mod Loader 4.1.7, the same plugin ZIP works with Steam public **27535554** and staging5 **27700264**. S&D checks the game each time it starts. Keep one copy in `mods`. Move any old S&D ZIP or extracted copy out first. Back up saves and S&D data before switching branches. On staging5, watch the stock dozer blade directly because the full-down warning is public only.
 
 **Every work site needs STD.** Find **Survey To Design** on Nexus and **Survey and Design** in Dirt Town. Fit a haul road around the yard, check whether your truck can make the turn and see how much fill the low corner needs. After a pass, refresh Quantities to find the work that’s left.
 
@@ -52,7 +52,7 @@
 
 **Downloaded the [plugin only](docs/GUIDE.md#regular-plugin)?** With Dirt Town Mod Loader 4.1.7, put the **unopened plugin ZIP** in the game's `mods` folder. Skip this if you chose Standalone or Complete.
 
-Requires Dirt Town 0.2.0 staging5 build `d92831bb5c11` (Steam 27700264) only. [Civil 3D tools](tools/README.md) are optional.
+The Standalone and Complete editions in this checkout require Dirt Town 0.2.0 staging5 build `d92831bb5c11` (Steam 27700264). [Civil 3D tools](tools/README.md) are optional.
 
 ### Match your game build
 
@@ -73,7 +73,7 @@ Every version here is for Dirt Town 0.2.0, so match the **Steam build**. In Stea
 
 From 1.0.0.0, **Mod Loader** shows the version included in Complete. Standalone needs none. Plugin needs a compatible loader. The original Mod Loader 4.0.6 cannot load the 1.0.0.x plugin on Steam build 27535554.
 
-Staging versions are separate downloads. On staging5, stay on 1.4.0.1 because 1.5.0.0 is for public only. Staging4 no longer gets updates. Its last versions are Complete and Plugin 1.4.0.1 and Standalone 1.4.0.0.
+**Earlier downloads** · The published 1.5.0.0 release is public only. The separate 1.4.0.1 staging5 download still requires staging5. Staging4 no longer gets updates. Its last versions are Complete and Plugin 1.4.0.1 and Standalone 1.4.0.0.
 
 ## Before opening an old save
 

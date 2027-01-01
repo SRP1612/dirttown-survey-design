@@ -2213,7 +2213,7 @@ UiNoticeTypingAHeightWorksOnThe = { source = "Typing a height works on the game'
 UiNoticeUseTheSDMapEditor = { source = "Use the S&D map editor for this tool", text = "请在 S&D 地图编辑器中使用此工具" }
 UiNoticeZeroStakesNeedALevelBlade = { source = "Zero stakes: need a level blade, ground and a forward view", text = "零桩点测试需要水平的铲刀、地面和前向视角" }
 UiNoticeZeroStakesSitInADozer = { source = "Zero stakes: sit in a dozer, release Hold grade and close the map", text = "零桩点测试需要坐进推土机，解除 Hold Grade 并关闭地图" }
-UiNoticeZeroStakesSoloPlayOnPublic = { source = "Zero stakes: solo play on staging5 build d92831bb5c11 only", text = "零桩点测试仅支持staging5 版 d92831bb5c11 的单人游戏" }
+UiNoticeZeroStakesSoloPlayOnPublic = { source = "Zero stakes requires solo play on a supported game build", text = "零桩点测试需要在受支持的游戏版本中单人游玩。" }
 UiNoticeZeroStakesTheTemporaryRoadIs = { source = "Zero stakes: the temporary road is read-only", text = "零桩点测试的临时道路为只读" }
 UiNoticeZeroStakesUseATestSave = { source = "Zero stakes: use a test save with all eight groups empty", text = "零桩点测试请使用八组均为空的测试存档" }
 UiNoticeZeroStakeTestEndedRestoringThe = { source = "Zero-stake test ended. Restoring the configured design.", text = "零桩点测试已结束。正在恢复配置的设计。" }

@@ -2174,7 +2174,7 @@ UiNoticeTypingAHeightWorksOnThe = { source = "Typing a height works on the game'
 UiNoticeUseTheSDMapEditor = { source = "Use the S&D map editor for this tool", text = "Nutze für dieses Werkzeug den S&D-Karteneditor" }
 UiNoticeZeroStakesNeedALevelBlade = { source = "Zero stakes: need a level blade, ground and a forward view", text = "Ohne Pflöcke: benötigt ein waagerechtes Schild, Gelände und Sicht nach vorn" }
 UiNoticeZeroStakesSitInADozer = { source = "Zero stakes: sit in a dozer, release Hold grade and close the map", text = "Ohne Pflöcke: Setz dich in eine Planierraupe, löse Hold Grade und schließe die Karte" }
-UiNoticeZeroStakesSoloPlayOnPublic = { source = "Zero stakes: solo play on staging5 build d92831bb5c11 only", text = "Pflöcke nullen: nur im Einzelspieler mit staging5-Build d92831bb5c11" }
+UiNoticeZeroStakesSoloPlayOnPublic = { source = "Zero stakes requires solo play on a supported game build", text = "Ohne Pflöcke erfordert den Einzelspielermodus und eine unterstützte Spielversion." }
 UiNoticeZeroStakesTheTemporaryRoadIs = { source = "Zero stakes: the temporary road is read-only", text = "Ohne Pflöcke: Die temporäre Straße ist schreibgeschützt" }
 UiNoticeZeroStakesUseATestSave = { source = "Zero stakes: use a test save with all eight groups empty", text = "Ohne Pflöcke: Nutze einen Testspielstand, in dem alle acht Gruppen leer sind" }
 UiNoticeZeroStakeTestEndedRestoringThe = { source = "Zero-stake test ended. Restoring the configured design.", text = "Test ohne Pflöcke beendet. Der eingestellte Entwurf wird wiederhergestellt." }

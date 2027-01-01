@@ -220,6 +220,7 @@ static void LoaderStop() {
     assert(!LoaderLift{}.AtStop(base,boom(-39.848)));
 }
 int main() {
+    dtg::g_b = &dtg::kStaging;
     LoaderStop();
     Timing();
     Limits();
