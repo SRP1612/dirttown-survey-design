@@ -511,8 +511,8 @@ QtyDesign = { source = "DESIGN", text = "设计面" }
 # Multiplayer access and survey slip views
 MapGuestView = { source = "Select and inspect the host's game stakes.", text = "选择并查看主机的游戏标桩。" }
 MapGuestEdit = { source = "Editing needs a player number and a local view. Wait for your number, or turn off Auto sync and close the snapshot.", text = "编辑需要玩家编号和本地视图。请等待分配编号，或关闭“自动同步”和快照。" }
-WorldSlopes = { source = "Side slopes", text = "道路边坡" }
-WorldSlopesTip = { source = "Show road side slopes in World. Hiding them keeps machine guidance, contours and quantities active.", text = "在世界中显示道路边坡。隐藏边坡不影响机械引导、等高线和工程量。" }
+WorldSlopes = { source = "Side slopes", text = "边坡" }
+WorldSlopesTip = { source = "Show road and pad side slopes in World. Hiding them keeps machine guidance, contours and quantities active.", text = "在世界中显示道路和场坪边坡。隐藏边坡不影响机械引导、等高线和工程量。" }
 MapMinimap = { source = "Minimap lines", text = "小地图线条" }
 MapMinimapTip = { source = "Show road lines and pad outlines on the survey slip. Hidden map elements stay hidden.", text = "在测量信息栏的小地图上显示道路和场坪轮廓。地图上已隐藏的要素仍然隐藏。" }
 SlipLite = { source = "LITE", text = "精简" }

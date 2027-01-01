@@ -462,7 +462,7 @@ Contour **Step** cycles auto, 0.5, 1, 2 and 5 m. A label such as `Step 0.5 > 2` 
 
 **Below the map**, use **Prev**, **Next** or **Nearest** to pick a stick. **To ground** changes its height. **World** and **HUD** show or hide the overlay and slip.
 
-**Passes** opens the stepped cut plan in S&D points. Use **Depth** or **See-thru** to change how the overlay appears behind scenery. **Detail** changes how much of the design you see. **Side slopes** switches just the road slopes on or off.
+**Passes** opens the stepped cut plan in S&D points. Use **Depth** or **See-thru** to change how the overlay appears behind scenery. **Detail** changes how much of the design you see. **Side slopes** switches just the road and pad slopes on or off.
 
 Check **COLOURS** for the number of sticks on each pad or road. **[M]** marks a road with manual pathing. Use **QUANTITIES** to compare colour counts with the site total.
 
@@ -707,9 +707,11 @@ Press **Ctrl+F2** or click **Detail** on the map to cycle through the views in o
 | **Alignment only** | Yellow road centreline | Yellow road centreline |
 | **Road only** | Centreline and cut/fill ribbon | Centreline and cut/fill ribbon |
 
-**Side slopes.** In **Road only**, **Everything** or **Focus** on the selected road, the lighter faces begin at the shoulders. Cut rises to the original ground and fill falls to it. Each stops at the first ground crossing, survey gap or reach limit. Use **See-thru** to see a cut below the ground. Up to three faint blue dashes show the slope continuing just past first contact. They stop sooner at the reach limit, a survey gap or a joined surface. This extension is a visual reference only. Quantities and machine guidance stop at the solid boundary. The face, crossbars and boundary use the same live cut, fill and on-grade colors. If the original survey is still running, wait for it to finish.
+**Side slopes.** Lighter faces show the cut or fill beside a road or pad. See roads in **Road only**, **Everything** or **Focus** on the selected road. See pads in **Everything** or **Focus** on the selected pad. Faces begin at the road shoulder or pad edge. Cut rises to the original ground and fill falls to it. Each stops at the first ground crossing, survey gap or reach limit. Use **See-thru** to see a cut below the ground. Up to three faint blue dashes show the slope continuing just past first contact. They stop sooner at the reach limit, a survey gap or a joined surface. This extension is a visual reference only. Quantities and machine guidance stop at the solid boundary. The face, crossbars and boundary use the same live cut, fill and on-grade colors. If the original survey is still running, wait for it to finish.
 
-Use **Side slopes** beside **Detail** or **Settings > Units & HUD > Side slopes** to hide or restore the faces. This leaves the road, map contours, quantities and [tracking](#sd-contour-tracking-ctrlt) unchanged. Change the ratios or reach under **Slopes & Pad trimming** to change the design itself.
+**Around a pad**, each face starts at the edge’s own height, so one pad can show cut on one side and fill on the other. Slopes fan round outside corners and meet along inside corners. A trimmed pad slopes from the edge you see. Where a road or another pad meets the edge, the pad’s face stops, and beside it the face ends halfway to the other surface’s own slope.
+
+Use **Side slopes** beside **Detail** or **Settings > Units & HUD > Side slopes** to hide or restore the faces. This leaves the road or pad, map contours, quantities and [tracking](#sd-contour-tracking-ctrlt) unchanged. Change the ratios or reach under **Slopes & Pad trimming** to change the design itself.
 
 **Which view do I need?** Use **Road only** to see where to cut and fill, **Alignment only** to follow the centreline and **Focus** to work on one element. If a hill or machine hides the lines, switch to see-through with **See-thru** on the bottom toolbar. Colours show the work left. Red is cut, where the ground is above the design. Blue is fill, where it is below.
 
@@ -2528,7 +2530,7 @@ usually apply without a restart. Restart after changing the vehicle ZIP folder. 
 | `select target` | `Mouse4` | Key binding | Select or hold for the radial in 5-button mode |
 | `clear target` | `Mouse5` | Key binding | Deselect in 5-button mode |
 | `hud corner` | `top left` | `top left`, `top right`, `bottom left`, `bottom right` | Where the survey slip sits |
-| `world side slopes` | `on` | `on` / `off` | Show road side slopes in the world overlay. Guidance stays available when hidden. |
+| `world side slopes` | `on` | `on` / `off` | Show road and pad side slopes in the world overlay. Guidance stays available when hidden. |
 | `minimap lines` | `on` | `on` / `off` | Show roads and pads on the [slip minimap](#survey-slip) |
 | `world depth` | `on` | `on` / `off` | Depth-tested 3D world overlay hidden behind terrain and machines (`Ctrl+Shift+F3` toggles depth-tested vs. see-through while playing) |
 | `readout units` | `metric` | `metric`, `standard` | Global units for the map, survey slip, world overlay and in-game entry |

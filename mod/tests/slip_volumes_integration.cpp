@@ -1299,6 +1299,132 @@ int main() {
             const auto &p = before[f].pts[i], &q = g_design.f[f].pts[i];
             REQUIRE(p.x == q.x && p.y == q.y && p.z == q.z && before[f].tri == g_design.f[f].tri);
         }
+        // DT-0563: side slopes round the pads, through the real scene, switch and cache.
+        {
+            const auto savedGrid = g_eg.Result();
+            const auto settings = SlopeSettings();
+            const bool heldWorld = g_worldSideSlopes;
+            const int heldEgOn = g_egOn;
+            g_egOn = false; g_cutSlope = g_fillSlope = 2; g_slopeReach = 15; g_worldSideSlopes = true;
+            dtg::g_ground = [](uintptr_t, float, float) { return -1.f; };
+            auto survey = [](float y) {
+                eg::Grid grid{-60,-40,1,121,121};
+                grid.y.assign(grid.nx * grid.nz, y);
+                return g_eg.Set(grid);
+            };
+            REQUIRE(survey(-1));                                          // 3 m of cut at 2:1
+            g_proj = {}; ++g_geomRev; ++g_egRev; scene = 11;
+            struct Slopes { int cut = 0, fill = 0, other = 0, line = 0, dash = 0, road = 0; double low = 1e9, left = 1e9; };
+            auto slopes = [&](int mode, size_t selected, bool depth, double offset = 0) {
+                g_detail = mode; g_postGround.Clear();
+                ImGui::NewFrame();
+                Slopes out;
+                {
+                    worlddepth::Builder builder(view.e, 0, io.DisplaySize);
+                    g_worldDepthBuild = depth ? &builder : nullptr;
+                    DrawWorldScene(&builder.list, view, scene, selected, offset);
+                    g_worldDepthBuild = nullptr;
+                    const auto& vtx = builder.list.VtxBuffer;
+                    for (int i = 0; i < vtx.Size; ++i) {
+                        const ImU32 c = vtx[i].col, alpha = c >> IM_COL32_A_SHIFT;
+                        out.dash += c == IM_COL32(166,207,242,18);
+                        out.line += alpha == 210;
+                        out.road += alpha == 55;
+                        if (alpha != 43) continue;
+                        ++(c == mapview::CutFillCol(3,43) ? out.cut : c == mapview::CutFillCol(-3,43) ? out.fill : out.other);
+                        if (!depth || size_t(i) >= builder.tagged.size()) continue;
+                        out.low = std::min(out.low, double(builder.tagged[i].xyz[1]) + view.e[1]);
+                        out.left = std::min(out.left, double(builder.tagged[i].xyz[0]) + view.e[0]);
+                    }
+                }
+                ImGui::Render();
+                return out;
+            };
+            const auto all = slopes(kFull, SIZE_MAX, false), one = slopes(kFocus, 0, false);
+            REQUIRE(all.cut && all.line && all.dash && !all.fill);
+            REQUIRE(one.cut && one.line && one.cut < all.cut);            // focus: this pad's
+            REQUIRE(!slopes(kFocus, SIZE_MAX, false).cut);
+            for (int mode : {kStakes, kLines, kAlignmentOnly, kRoadOnly}) REQUIRE(!slopes(mode, 0, false).cut);
+            // Depth view lays them on the dirt left to cut and leaves out the dashes. A 2 m slope reach is a short face.
+            const auto laid = slopes(kFocus, 0, true);
+            REQUIRE(laid.cut && !laid.dash && std::fabs(laid.low - (-1 + cutfill::kDrapeLift)) < 1e-3);
+            REQUIRE(std::fabs(laid.left - -10) < .01);
+            g_slopeReach = 2;
+            REQUIRE(std::fabs(slopes(kFocus, 0, true).left - -6) < .01);
+            g_slopeReach = 15;
+            // The switch hides just the faces. A zero ratio removes that side.
+            g_worldSideSlopes = false;
+            const auto off = slopes(kFull, SIZE_MAX, false);
+            REQUIRE(!off.cut && !off.line && !off.dash && off.road == all.road);
+            g_worldSideSlopes = true;
+            REQUIRE(slopes(kFull, SIZE_MAX, false).cut == all.cut);
+            g_cutSlope = 0; REQUIRE(!slopes(kFull, SIZE_MAX, false).cut); g_cutSlope = 2;
+            // Hidden elements stay hidden. The neighbour still owns its own ground.
+            g_worldHide.Set(0, true);
+            const auto second = slopes(kFull, SIZE_MAX, false);
+            REQUIRE(second.cut && second.cut < all.cut);
+            g_worldHide.Set(0, false);
+            // A dug face turns to fill colours while its shape still follows the original survey.
+            dtg::g_ground = [](uintptr_t, float, float) { return -10.f; }; scene = 12;
+            const auto dug = slopes(kFull, SIZE_MAX, false);
+            REQUIRE(dug.fill == all.cut + all.other && !dug.cut);      // lighter shades near the contact before
+            // A new survey or a moved pad is picked up at once. A capture under way shows nothing yet.
+            REQUIRE(survey(-4)); ++g_egRev;
+            REQUIRE(!slopes(kFull, SIZE_MAX, false).fill);
+            for (auto& q : g_design.f[0].pts) q.y += 2;
+            ++g_geomRev;
+            const auto moved = slopes(kFull, SIZE_MAX, false);
+            REQUIRE(moved.fill && moved.fill < dug.fill);
+            g_egOn = true; REQUIRE(!slopes(kFull, SIZE_MAX, false).fill); g_egOn = false;
+            REQUIRE(slopes(kFull, SIZE_MAX, false).fill == moved.fill);
+            g_design.f = before; ++g_geomRev;
+            // A real joined road through the projection: no pad face crosses it.
+            {
+                const auto heldProject = g_editor.project;
+                g_proj.d = g_design; g_proj.d.f.push_back({"Road", false, {{0,24,-4,9,9},{0,60,-4,10,10}}, 2});
+                g_design.f.push_back(g_proj.d.f.back());
+                REQUIRE(survey(-1)); ++g_egRev; ++g_geomRev;
+                const double half = DefaultWidth(g_design.f[2]) * .5;
+                int beside = 0;
+                for (const auto& f : PadSlopes(scene, 0)) for (const auto* s : {&f.from, &f.to}) if (s->dz > .9) {
+                    REQUIRE(std::abs(s->start.x) >= half - .01);
+                    ++beside;
+                }
+                REQUIRE(beside);
+                g_design.f = before; g_proj = {}; ++g_geomRev; g_editor.project = heldProject;
+            }
+            // Every pad's slopes at once. The faces are kept between frames.
+            g_design.f.clear();
+            for (int i = 0; i < 40; ++i) {
+                stake::Feature f{"P", true, {}, i};
+                const double x = (i % 8 - 4) * 30, z = 20 + i / 8 * 30;
+                f.pts = {{x,z,-4,1,1},{x+20,z,-4,2,2},{x+20,z+20,-4,3,3},{x,z+20,-4,4,4}};
+                f.elementId = i + 1;
+                stake::ShapePad(f);
+                g_design.f.push_back(f);
+            }
+            eg::Grid grid{-200,-100,1,401,401};
+            grid.y.assign(grid.nx * grid.nz, 0.f);
+            dtg::g_ground = [](uintptr_t, float, float) { return 0.f; };
+            REQUIRE(g_eg.Set(grid)); ++g_egRev; ++g_geomRev; scene = 13;
+            for (const bool depth : {false, true}) {
+                double cost[2];
+                for (const bool on : {false, true}) {
+                    g_worldSideSlopes = on;
+                    slopes(kFull, SIZE_MAX, depth);
+                    const auto t0 = std::chrono::steady_clock::now();
+                    for (int i = 0; i < 30; ++i) slopes(kFull, SIZE_MAX, depth);
+                    cost[on] = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / 30;
+                }
+                printf("INFO 40 pads in %s: %.3f ms a frame, %.3f ms with side slopes\n", depth ? "depth" : "see-thru", cost[0], cost[1]);
+            }
+            g_design.f = before;
+            g_cutSlope = settings.cut; g_fillSlope = settings.fill; g_slopeReach = settings.reach;
+            g_worldSideSlopes = heldWorld; g_egOn = heldEgOn;
+            if (savedGrid.Valid()) { REQUIRE(g_eg.Set(savedGrid)); } else g_eg.Clear();
+            ++g_egRev; ++g_geomRev;
+            puts("PASS pad side slopes follow the switch, detail, depth, survey and design");
+        }
         // Cost of a busy site: 40 pads of 60 x 60 m around the eye, ground cache warm.
         g_design.f.clear();
         for (int i = 0; i < 40; ++i) {
