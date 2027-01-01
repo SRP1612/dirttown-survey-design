@@ -2508,14 +2508,14 @@ default = "none"
 help = "Settings / Cycle track target."
 
 [[setting]]
-name = "cycle loader capture cm"
-default = "none"
-help = "Settings / Cycle loader capture cm."
-
-[[setting]]
 name = "cycle hold grade handover cm"
 default = "none"
 help = "Settings / Cycle hold grade handover cm."
+
+[[setting]]
+name = "cycle loader capture cm"
+default = "none"
+help = "Settings / Cycle loader capture cm."
 
 [[setting]]
 name = "cycle bank units"

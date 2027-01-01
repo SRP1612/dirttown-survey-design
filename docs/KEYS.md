@@ -633,6 +633,7 @@ If your setup already uses one of these shortcuts, it still works. Clearing its 
 | none | `cycle excavator limiter` | Settings / Cycle excavator limiter |
 | none | `cycle track target` | Settings / Cycle track target |
 | none | `cycle hold grade handover cm` | Settings / Cycle hold grade handover cm |
+| none | `cycle loader capture cm` | Settings / Cycle loader capture cm |
 | none | `cycle bank units` | Settings / Cycle crown and bank units |
 | none | `cycle readout units` | Settings / Cycle readout units |
 | none | `cycle language` | Settings / Cycle language |

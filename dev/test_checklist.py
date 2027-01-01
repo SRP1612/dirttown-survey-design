@@ -8,7 +8,14 @@ from contextlib import redirect_stdout
 from io import StringIO
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import action_bindings
 import checklist as catalog
+
+
+class BindingReferenceTests(unittest.TestCase):
+    def test_generated_bindings_match_manifest_checklist_and_both_references(self):
+        with redirect_stdout(StringIO()):
+            action_bindings.main(write=False)
 
 
 class CatalogTests(unittest.TestCase):
