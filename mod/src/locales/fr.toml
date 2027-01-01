@@ -3253,3 +3253,16 @@ UiShareMyProjectHelp = { source = "Open S&D points first. Sends all your roads, 
 UiCycleLanguage = { source = "Cycle language", text = "Changer de langue" }
 WorldSlopes = { source = "Side slopes", text = "Talus" }
 WorldSlopesTip = { source = "Show road and pad side slopes in World. Hiding them keeps machine guidance, contours and quantities active.", text = "Afficher les talus des routes et des plateformes dans le monde. Les masquer conserve le guidage, les courbes de niveau et les volumes." }
+UiCrewAdoptAction = { source = "Copy to my project...", text = "Copier dans mon projet..." }
+UiCrewAdoptPrompt = { source = "Ask P{0} first. They must agree to you keeping an independent copy. Locks aren't shared, so S&D can't tell if they locked this. Their design stays unchanged.", text = "Demandez d'abord à P{0}. Cette personne doit accepter que vous gardiez une copie indépendante. Les verrous ne sont pas partagés, donc S&D ne peut pas savoir si cet élément est verrouillé. Son projet reste inchangé." }
+UiCrewAdoptConfirm = { source = "The owner agreed. Copy it", text = "Accord obtenu. Copier" }
+UiCrewAdoptCancel = { source = "Cancel copy", text = "Annuler la copie" }
+UiCrewAdoptGrant = { source = "Ask the owner to allow you to edit in Multiplayer before copying.", text = "Demandez au propriétaire de vous autoriser à modifier dans Multijoueur avant de copier." }
+UiCrewAdoptStale = { source = "Copy cancelled. The shared design or your permission changed. Check it and try again.", text = "Copie annulée. Le projet partagé ou votre autorisation a changé. Vérifiez et réessayez." }
+UiCrewAdoptLocked = { source = "The owner locked this element. It can't be copied.", text = "Le propriétaire a verrouillé cet élément. Copie impossible." }
+UiCrewAdoptJoined = { source = "This element is joined to another one. Ask the owner to detach the junction, then copy it.", text = "Cet élément est raccordé à un autre. Demandez au propriétaire de détacher le raccord, puis copiez-le." }
+UiCrewAdoptSettings = { source = "Your bank or grade settings would change this road. Match the owner's settings, then copy it.", text = "Vos réglages de dévers ou de pente modifieraient cette route. Reprenez ceux du propriétaire, puis copiez-la." }
+UiCrewAdoptPadLimit = { source = "Your Pad max edge setting would change this pad. Match the owner's setting, then copy it.", text = "Votre réglage Côté max. plateforme modifierait cette plateforme. Reprenez celui du propriétaire, puis copiez-la." }
+UiCrewAdoptFailed = { source = "This element can't be copied. Nothing changed.", text = "Impossible de copier cet élément. Rien n'a changé." }
+UiCrewAdoptDone = { source = "Copied to your project. Undo removes the copy. The owner's design is unchanged.", text = "Copié dans votre projet. Annuler supprime la copie. Le projet du propriétaire reste inchangé." }
+HistoryStepCopySharedElement = { source = "Copy shared element", text = "Copier l'élément partagé" }

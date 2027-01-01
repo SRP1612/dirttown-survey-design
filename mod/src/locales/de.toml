@@ -3231,3 +3231,16 @@ UiCrewHistorySkipped = { source = "Shared edit skipped and left in place. Press 
 UiCrewHistoryTheirs = { source = "Another player reversed their own edit to your project. Only they can restore it.", text = "Ein anderer Spieler hat seine Änderung an deinem Entwurf zurückgenommen. Nur er kann sie wiederherstellen." }
 UiCrewHistoryOwner = { source = "Another player's edit to your project was undone. Redo restores it.", text = "Die Änderung eines anderen Spielers an deinem Entwurf wurde rückgängig gemacht. Wiederholen stellt sie her." }
 UiCrewHistoryPeer = { source = "Another player used Undo or Redo on their own edit to your project.", text = "Ein anderer Spieler hat seine eigene Änderung an deinem Entwurf zurückgenommen oder wiederhergestellt." }
+UiCrewAdoptAction = { source = "Copy to my project...", text = "In mein Projekt kopieren..." }
+UiCrewAdoptPrompt = { source = "Ask P{0} first. They must agree to you keeping an independent copy. Locks aren't shared, so S&D can't tell if they locked this. Their design stays unchanged.", text = "Frag zuerst P{0}. Die Person muss zustimmen, dass du eine unabhängige Kopie behältst. Sperren werden nicht geteilt. S&D kann daher nicht erkennen, ob dieses Element gesperrt ist. Der fremde Entwurf bleibt unverändert." }
+UiCrewAdoptConfirm = { source = "The owner agreed. Copy it", text = "Zustimmung liegt vor. Kopieren" }
+UiCrewAdoptCancel = { source = "Cancel copy", text = "Kopieren abbrechen" }
+UiCrewAdoptGrant = { source = "Ask the owner to allow you to edit in Multiplayer before copying.", text = "Bitte den Besitzer vor dem Kopieren, dir unter Mehrspieler das Bearbeiten zu erlauben." }
+UiCrewAdoptStale = { source = "Copy cancelled. The shared design or your permission changed. Check it and try again.", text = "Kopieren abgebrochen. Der geteilte Entwurf oder deine Berechtigung hat sich geändert. Prüfe ihn und versuche es erneut." }
+UiCrewAdoptLocked = { source = "The owner locked this element. It can't be copied.", text = "Der Besitzer hat dieses Element gesperrt. Es kann nicht kopiert werden." }
+UiCrewAdoptJoined = { source = "This element is joined to another one. Ask the owner to detach the junction, then copy it.", text = "Dieses Element ist mit einem anderen verbunden. Bitte den Besitzer, die Verbindung zu lösen, und kopiere es dann." }
+UiCrewAdoptSettings = { source = "Your bank or grade settings would change this road. Match the owner's settings, then copy it.", text = "Deine Einstellungen für Querneigung oder Steigung würden diese Straße verändern. Übernimm die Einstellungen des Besitzers und kopiere sie dann." }
+UiCrewAdoptPadLimit = { source = "Your Pad max edge setting would change this pad. Match the owner's setting, then copy it.", text = "Deine Einstellung Max. Planumskante würde dieses Planum verändern. Übernimm die Einstellung des Besitzers und kopiere es dann." }
+UiCrewAdoptFailed = { source = "This element can't be copied. Nothing changed.", text = "Dieses Element kann nicht kopiert werden. Nichts wurde geändert." }
+UiCrewAdoptDone = { source = "Copied to your project. Undo removes the copy. The owner's design is unchanged.", text = "In dein Projekt kopiert. Rückgängig entfernt die Kopie. Der fremde Entwurf ist unverändert." }
+HistoryStepCopySharedElement = { source = "Copy shared element", text = "Geteiltes Element kopieren" }

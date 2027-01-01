@@ -6,6 +6,7 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 
 ## Shared S&D points beta · staging5 27700264 only (unreleased)
 
+- **Keep a copy of a guest’s road or pad.** As host, open Elements, right-click a shared road or pad and choose **Copy to my project**. The owner must allow you to edit and agree to the copy. S&D cannot see their locks, so ask first. One Undo removes the copy and the original never changes. Joined elements cannot be copied. A live two-PC check is pending.
 - **Capture from a minimized test host.** A local helper's bookmark request can now make an F8 ZIP while Dirt Town is unfocused or minimized. Minimized screenshots leave out menus and overlays. **Alt+End** still needs the game focused. Live testing is pending.
 - **Side slopes around pads.** World now shows where a pad’s cut and fill slopes meet the original ground, as it does beside roads. They appear in Everything and on the selected pad in Focus. **Side slopes** beside Detail hides both. Quantities and tracking are unchanged.
 - **Undo follows your shared edits.** In S&D points, Undo and Redo now include the edits you make to other players’ projects, in the order you made them. The owner’s PC reverses one only while it is still that project’s newest step. If it can’t, nothing changes and S&D says why before offering to skip it. Both players need this build. Live testing is pending.

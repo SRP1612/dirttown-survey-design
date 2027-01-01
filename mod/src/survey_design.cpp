@@ -5860,8 +5860,9 @@ static void DebugAction(const char* event, const mapview::MapEvent& e) {
         "BindController", "CopyStakesToProject", "PlantProjectElements", "PadOutline", "SnapToRoad", "SnapToCentre", "DesignSync",
         "ScanVehicles", "SegmentSides", "RoadCrown", "LegCrossfall", "RoadStage", "SegmentTaper",
         "SaveRoad", "FindSavedRoad", "PreviewSavedRoad", "RestoreSavedRoad", "DeleteSavedRoad",
+        "PreviewAdoptElement", "AdoptElement",
     };
-    static_assert(std::size(names) == mapview::MapEvent::DeleteSavedRoad + 1);
+    static_assert(std::size(names) == mapview::MapEvent::AdoptElement + 1);
     evidence::Object data;
     data.Add("action", size_t(e.kind) < std::size(names) ? names[e.kind] : "unknown")
         .Add("area",e.area).Add("element",e.elementId).Add("refs",e.refs.size())
@@ -5893,6 +5894,7 @@ static int EditOwner(const mapview::MapEvent& e) {
 }
 }
 #include "crew_point_edits.h"
+#include "crew_adopt_runtime.h"
 static bool ProjectEdit(const mapview::MapEvent& e, bool fromPeer) {
     if (g_follow) { Say("Turn off contour tracking before editing S&D points"); return false; }
     if (const int owner = crewpoints::EditOwner(e); owner >= 0) {
@@ -11093,6 +11095,12 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
     if (e.kind == mapview::MapEvent::PreviewSavedRoad) { PreviewSavedRoadRestore(e); return; }
     if (e.kind == mapview::MapEvent::RestoreSavedRoad) { ConfirmSavedRoadRestore(e); return; }
     if (e.kind == mapview::MapEvent::DeleteSavedRoad) { DeleteSavedRoadAction(e); return; }
+    if (e.kind == mapview::MapEvent::PreviewAdoptElement || e.kind == mapview::MapEvent::AdoptElement) {
+        if (!g_mapOpen) { crewpoints::EndAdoption(); return; }
+        if (e.kind == mapview::MapEvent::PreviewAdoptElement) crewpoints::PreviewAdoption(e);
+        else crewpoints::ConfirmAdoption(e);
+        return;
+    }
     // A cancelled or replaced drawing must not plant an old queued finish.
     if (e.kind == mapview::MapEvent::PlantMany && e.penFinish &&
         (!g_map.pendingPen || e.penFinish != g_map.pendingPenId)) return;
@@ -11892,6 +11900,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             in.project = &ShownProject();
             if (g_curves) in.previewPad = PreviewPad;
             if (g_curves) in.previewFork = PreviewFork;
+            if (crewpoints::CanAdopt()) in.adoptBlock = crewpoints::AdoptBlock;
             for (const auto& [tip,f] : g_forkFits)
                 in.forkLength[tip] = f->finish - f->exit;
             for (const auto& join : g_proj.pads) if (join)
@@ -12003,6 +12012,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
             in.syncChecks = coop::Panel();
             in.syncQuantities = coop::QuantityStatus();
         }
+        crewpoints::CheckAdoption();
         if (!g_mapWinLoaded) LoadMapWindow();
         if (recorder::debug.Enabled()) mapview::observing = &g_debugTools;
         mapview::Draw(g_map, in, &g_mapOpen);
@@ -12013,7 +12023,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         CheckTrackingTarget();
     } else if (g_map.edit || g_map.moveAll) mapview::LeaveEdit(g_map);   // closed by the key or a new site: EDIT off too
     if (!g_mapOpen || !g_map.convertConfirmUntil) g_plantPreview.reset();
-    if (!g_mapOpen) { g_map.reportOpen = false; g_map.ClearBakeFault(); g_map.gameBake.reset(); g_map.continueRoad.reset(); g_map.keyEditor = {}; }
+    if (!g_mapOpen) { g_map.reportOpen = false; g_map.ClearBakeFault(); g_map.gameBake.reset(); g_map.continueRoad.reset(); g_map.keyEditor = {}; crewpoints::EndAdoption(); }
     MapMouse();
 }
 

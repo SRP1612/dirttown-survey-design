@@ -3236,6 +3236,19 @@ inline constexpr Message UiCrewHistoryTheirs{{"Another player reversed their own
 inline constexpr Message UiCrewHistoryOwner{{"Another player's edit to your project was undone. Redo restores it.", "\345\267\262\346\222\244\351\224\200\345\217\246\344\270\200\344\275\215\347\216\251\345\256\266\345\257\271\346\202\250\351\241\271\347\233\256\347\232\204\344\277\256\346\224\271\343\200\202\351\207\215\345\201\232\345\217\257\346\201\242\345\244\215\343\200\202", "La modification d\342\200\231un autre joueur sur votre projet a \303\251t\303\251 annul\303\251e. R\303\251tablir la restaure.", "Die \303\204nderung eines anderen Spielers an deinem Entwurf wurde r\303\274ckg\303\244ngig gemacht. Wiederholen stellt sie her."}};
 inline constexpr Message UiCrewHistoryPeer{{"Another player used Undo or Redo on their own edit to your project.", "\345\217\246\344\270\200\344\275\215\347\216\251\345\256\266\345\257\271\350\207\252\345\267\261\345\234\250\346\202\250\351\241\271\347\233\256\344\270\255\347\232\204\344\277\256\346\224\271\344\275\277\347\224\250\344\272\206\346\222\244\351\224\200\346\210\226\351\207\215\345\201\232\343\200\202", "Un autre joueur a annul\303\251 ou r\303\251tabli sa propre modification de votre projet.", "Ein anderer Spieler hat seine eigene \303\204nderung an deinem Entwurf zur\303\274ckgenommen oder wiederhergestellt."}};
 inline constexpr Message UiShareMyProjectHelp{{"Open S&D points first. Sends all your roads, pads and edits to connected beta players, including later arrivals. Stays on in Game stakes.", "\350\257\267\345\205\210\346\211\223\345\274\200 S&D \347\202\271\343\200\202\346\211\200\346\234\211\351\201\223\350\267\257\343\200\201\345\234\272\345\234\260\345\217\212\345\220\216\347\273\255\344\277\256\346\224\271\351\203\275\344\274\232\345\217\221\351\200\201\347\273\231\345\267\262\350\277\236\346\216\245\347\232\204\346\265\213\350\257\225\347\211\210\347\216\251\345\256\266\357\274\214\345\214\205\346\213\254\345\220\216\346\235\245\345\212\240\345\205\245\347\232\204\347\216\251\345\256\266\343\200\202\345\210\207\346\215\242\345\210\260\346\270\270\346\210\217\346\240\207\346\241\251\345\220\216\344\273\215\344\274\232\345\205\261\344\272\253\343\200\202", "Ouvrez les points S&D. Toutes vos routes, plateformes et modifications seront envoy\303\251es aux joueurs de la b\303\252ta, m\303\252me \303\240 ceux qui arrivent plus tard. Le partage continue en mode Piquets du jeu.", "\303\226ffne zuerst S&D-Punkte. Sendet alle Stra\303\237en, Planien und \303\204nderungen an verbundene Beta-Spieler, auch sp\303\244ter beitretende. Bleibt bei Spielpfl\303\266cken aktiv."}};
+inline constexpr Message UiCrewAdoptAction{{"Copy to my project...", "\345\244\215\345\210\266\345\210\260\346\210\221\347\232\204\351\241\271\347\233\256...", "Copier dans mon projet...", "In mein Projekt kopieren..."}};
+inline constexpr Message UiCrewAdoptPrompt{{"Ask P{0} first. They must agree to you keeping an independent copy. Locks aren't shared, so S&D can't tell if they locked this. Their design stays unchanged.", "\350\257\267\345\205\210\350\257\242\351\227\256 P{0}\357\274\214\345\257\271\346\226\271\351\241\273\345\220\214\346\204\217\344\275\240\344\277\235\347\225\231\344\270\200\344\273\275\347\213\254\347\253\213\345\211\257\346\234\254\343\200\202\351\224\201\345\256\232\347\212\266\346\200\201\344\270\215\344\274\232\345\205\261\344\272\253\357\274\214S&D \346\227\240\346\263\225\345\210\244\346\226\255\345\257\271\346\226\271\346\230\257\345\220\246\351\224\201\345\256\232\344\272\206\346\255\244\350\246\201\347\264\240\343\200\202\345\257\271\346\226\271\347\232\204\350\256\276\350\256\241\344\277\235\346\214\201\344\270\215\345\217\230\343\200\202", "Demandez d'abord \303\240 P{0}. Cette personne doit accepter que vous gardiez une copie ind\303\251pendante. Les verrous ne sont pas partag\303\251s, donc S&D ne peut pas savoir si cet \303\251l\303\251ment est verrouill\303\251. Son projet reste inchang\303\251.", "Frag zuerst P{0}. Die Person muss zustimmen, dass du eine unabh\303\244ngige Kopie beh\303\244ltst. Sperren werden nicht geteilt. S&D kann daher nicht erkennen, ob dieses Element gesperrt ist. Der fremde Entwurf bleibt unver\303\244ndert."}};
+inline constexpr Message UiCrewAdoptConfirm{{"The owner agreed. Copy it", "\346\211\200\346\234\211\350\200\205\345\267\262\345\220\214\346\204\217\357\274\214\345\244\215\345\210\266", "Accord obtenu. Copier", "Zustimmung liegt vor. Kopieren"}};
+inline constexpr Message UiCrewAdoptCancel{{"Cancel copy", "\345\217\226\346\266\210\345\244\215\345\210\266", "Annuler la copie", "Kopieren abbrechen"}};
+inline constexpr Message UiCrewAdoptGrant{{"Ask the owner to allow you to edit in Multiplayer before copying.", "\345\244\215\345\210\266\345\211\215\357\274\214\350\257\267\350\256\251\346\211\200\346\234\211\350\200\205\345\234\250\345\244\232\344\272\272\346\270\270\346\210\217\344\270\255\345\205\201\350\256\270\344\275\240\347\274\226\350\276\221\343\200\202", "Demandez au propri\303\251taire de vous autoriser \303\240 modifier dans Multijoueur avant de copier.", "Bitte den Besitzer vor dem Kopieren, dir unter Mehrspieler das Bearbeiten zu erlauben."}};
+inline constexpr Message UiCrewAdoptStale{{"Copy cancelled. The shared design or your permission changed. Check it and try again.", "\345\267\262\345\217\226\346\266\210\345\244\215\345\210\266\343\200\202\345\205\261\344\272\253\350\256\276\350\256\241\346\210\226\344\275\240\347\232\204\346\235\203\351\231\220\345\267\262\346\233\264\346\224\271\343\200\202\350\257\267\346\243\200\346\237\245\345\220\216\351\207\215\350\257\225\343\200\202", "Copie annul\303\251e. Le projet partag\303\251 ou votre autorisation a chang\303\251. V\303\251rifiez et r\303\251essayez.", "Kopieren abgebrochen. Der geteilte Entwurf oder deine Berechtigung hat sich ge\303\244ndert. Pr\303\274fe ihn und versuche es erneut."}};
+inline constexpr Message UiCrewAdoptLocked{{"The owner locked this element. It can't be copied.", "\346\211\200\346\234\211\350\200\205\345\267\262\351\224\201\345\256\232\346\255\244\350\246\201\347\264\240\357\274\214\346\227\240\346\263\225\345\244\215\345\210\266\343\200\202", "Le propri\303\251taire a verrouill\303\251 cet \303\251l\303\251ment. Copie impossible.", "Der Besitzer hat dieses Element gesperrt. Es kann nicht kopiert werden."}};
+inline constexpr Message UiCrewAdoptJoined{{"This element is joined to another one. Ask the owner to detach the junction, then copy it.", "\346\255\244\350\246\201\347\264\240\344\270\216\345\205\266\344\273\226\350\246\201\347\264\240\347\233\270\350\277\236\343\200\202\350\257\267\350\256\251\346\211\200\346\234\211\350\200\205\345\205\210\345\210\206\347\246\273\350\277\236\346\216\245\357\274\214\345\206\215\345\244\215\345\210\266\343\200\202", "Cet \303\251l\303\251ment est raccord\303\251 \303\240 un autre. Demandez au propri\303\251taire de d\303\251tacher le raccord, puis copiez-le.", "Dieses Element ist mit einem anderen verbunden. Bitte den Besitzer, die Verbindung zu l\303\266sen, und kopiere es dann."}};
+inline constexpr Message UiCrewAdoptSettings{{"Your bank or grade settings would change this road. Match the owner's settings, then copy it.", "\344\275\240\347\232\204\350\266\205\351\253\230\346\210\226\345\235\241\345\272\246\350\256\276\347\275\256\344\274\232\346\224\271\345\217\230\350\277\231\346\235\241\351\201\223\350\267\257\343\200\202\350\257\267\345\205\210\344\270\216\346\211\200\346\234\211\350\200\205\347\232\204\350\256\276\347\275\256\344\277\235\346\214\201\344\270\200\350\207\264\357\274\214\345\206\215\345\244\215\345\210\266\343\200\202", "Vos r\303\251glages de d\303\251vers ou de pente modifieraient cette route. Reprenez ceux du propri\303\251taire, puis copiez-la.", "Deine Einstellungen f\303\274r Querneigung oder Steigung w\303\274rden diese Stra\303\237e ver\303\244ndern. \303\234bernimm die Einstellungen des Besitzers und kopiere sie dann."}};
+inline constexpr Message UiCrewAdoptPadLimit{{"Your Pad max edge setting would change this pad. Match the owner's setting, then copy it.", "\344\275\240\347\232\204\345\234\272\345\235\252\346\234\200\345\244\247\350\276\271\351\225\277\350\256\276\347\275\256\344\274\232\346\224\271\345\217\230\346\255\244\345\234\272\345\235\252\343\200\202\350\257\267\345\205\210\344\270\216\346\211\200\346\234\211\350\200\205\347\232\204\350\256\276\347\275\256\344\277\235\346\214\201\344\270\200\350\207\264\357\274\214\345\206\215\345\244\215\345\210\266\343\200\202", "Votre r\303\251glage C\303\264t\303\251 max. plateforme modifierait cette plateforme. Reprenez celui du propri\303\251taire, puis copiez-la.", "Deine Einstellung Max. Planumskante w\303\274rde dieses Planum ver\303\244ndern. \303\234bernimm die Einstellung des Besitzers und kopiere es dann."}};
+inline constexpr Message UiCrewAdoptFailed{{"This element can't be copied. Nothing changed.", "\346\227\240\346\263\225\345\244\215\345\210\266\346\255\244\350\246\201\347\264\240\343\200\202\346\234\252\344\275\234\344\273\273\344\275\225\346\233\264\346\224\271\343\200\202", "Impossible de copier cet \303\251l\303\251ment. Rien n'a chang\303\251.", "Dieses Element kann nicht kopiert werden. Nichts wurde ge\303\244ndert."}};
+inline constexpr Message UiCrewAdoptDone{{"Copied to your project. Undo removes the copy. The owner's design is unchanged.", "\345\267\262\345\244\215\345\210\266\345\210\260\344\275\240\347\232\204\351\241\271\347\233\256\343\200\202\346\222\244\351\224\200\345\217\257\347\247\273\351\231\244\345\211\257\346\234\254\343\200\202\346\211\200\346\234\211\350\200\205\347\232\204\350\256\276\350\256\241\346\234\252\346\233\264\346\224\271\343\200\202", "Copi\303\251 dans votre projet. Annuler supprime la copie. Le projet du propri\303\251taire reste inchang\303\251.", "In dein Projekt kopiert. R\303\274ckg\303\244ngig entfernt die Kopie. Der fremde Entwurf ist unver\303\244ndert."}};
+inline constexpr Message HistoryStepCopySharedElement{{"Copy shared element", "\345\244\215\345\210\266\345\205\261\344\272\253\350\246\201\347\264\240", "Copier l'\303\251l\303\251ment partag\303\251", "Geteiltes Element kopieren"}};
 inline constexpr Message captions[] = {
     UiHelpAuto,
     UiHelpFixedLength,
@@ -3303,6 +3316,7 @@ inline constexpr Message captions[] = {
     UiExtraApplyRampNow,
     UiImportApplyToAllPads,
     UiRecoveryArchive,
+    UiCrewAdoptGrant,
     UiBindingsAssign,
     UiMapAtTheMostThisBendS,
     UiRejectAttachedTJunctionToTrunkStick,
@@ -3379,6 +3393,7 @@ inline constexpr Message captions[] = {
     UiKeysCalibrateVehicleTool,
     UiSayCalibrateSolo,
     UiRejectCancel,
+    UiCrewAdoptCancel,
     UiMapCancelTheActiveEditToolOr,
     UiBakeCannotReadGameStakes,
     UiOwnersCannotReadImportedRules,
@@ -3501,7 +3516,9 @@ inline constexpr Message captions[] = {
     UiInspectorControls,
     UiBindingsTitle,
     UiCopyOpen,
+    UiCrewAdoptDone,
     UiMapCopiesOnlyTheSelectedPointsRoad,
+    UiCrewAdoptStale,
     UiCopyExact,
     UiMapCopySelectedPointsToGameStakes,
     UiCopySelection,
@@ -3512,6 +3529,7 @@ inline constexpr Message captions[] = {
     UiSayCopyToSDTheCopy,
     UiSayCopyToSDWaitA,
     UiSayCopyToSDWaitingFor,
+    UiCrewAdoptAction,
     UiCopyLive,
     UiRecoveryFailed,
     UiTrackCouldNotEnterThatMachine,
@@ -4436,6 +4454,8 @@ inline constexpr Message captions[] = {
     UiBakeTheLiveStakesAreNotReadable,
     UiBakeTheLiveStakesChangedTryAgain,
     UiMapTheMostRadiusThisBendS,
+    UiCrewAdoptConfirm,
+    UiCrewAdoptLocked,
     UiMapThePadFollowsItsOutlineIn,
     UiExtraThePadWrapsTheConvexHull,
     UiFinishedHelp,
@@ -4446,6 +4466,8 @@ inline constexpr Message captions[] = {
     UiBindingsMax,
     UiMapThisColourHasNoSticksThe,
     UiBindControllerChanged,
+    UiCrewAdoptFailed,
+    UiCrewAdoptJoined,
     UiImportThisFileWasMadeOnOther,
     UiNoticeBakeThisIsAPad,
     UiMapThisIsAlreadyAGamePad,
@@ -4533,7 +4555,9 @@ inline constexpr Message captions[] = {
     UiNoticeWorldOverlaySeeThrough,
     UiMapYouAreInViewSwitchTo,
     UiOwnersYouHostGuestsStickEditsAre,
+    UiCrewAdoptPadLimit,
     UiNoticeCrewTooLarge,
+    UiCrewAdoptSettings,
     UiSayTrackNotYourMachine,
     UiCrewHistoryRedone,
     UiCrewHistoryUndone,

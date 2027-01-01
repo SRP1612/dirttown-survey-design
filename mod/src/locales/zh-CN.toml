@@ -3268,3 +3268,16 @@ UiCrewHistoryTheirs = { source = "Another player reversed their own edit to your
 UiCrewHistoryOwner = { source = "Another player's edit to your project was undone. Redo restores it.", text = "已撤销另一位玩家对您项目的修改。重做可恢复。" }
 UiCrewHistoryPeer = { source = "Another player used Undo or Redo on their own edit to your project.", text = "另一位玩家对自己在您项目中的修改使用了撤销或重做。" }
 UiShareMyProjectHelp = { source = "Open S&D points first. Sends all your roads, pads and edits to connected beta players, including later arrivals. Stays on in Game stakes.", text = "请先打开 S&D 点。所有道路、场地及后续修改都会发送给已连接的测试版玩家，包括后来加入的玩家。切换到游戏标桩后仍会共享。" }
+UiCrewAdoptAction = { source = "Copy to my project...", text = "复制到我的项目..." }
+UiCrewAdoptPrompt = { source = "Ask P{0} first. They must agree to you keeping an independent copy. Locks aren't shared, so S&D can't tell if they locked this. Their design stays unchanged.", text = "请先询问 P{0}，对方须同意你保留一份独立副本。锁定状态不会共享，S&D 无法判断对方是否锁定了此要素。对方的设计保持不变。" }
+UiCrewAdoptConfirm = { source = "The owner agreed. Copy it", text = "所有者已同意，复制" }
+UiCrewAdoptCancel = { source = "Cancel copy", text = "取消复制" }
+UiCrewAdoptGrant = { source = "Ask the owner to allow you to edit in Multiplayer before copying.", text = "复制前，请让所有者在多人游戏中允许你编辑。" }
+UiCrewAdoptStale = { source = "Copy cancelled. The shared design or your permission changed. Check it and try again.", text = "已取消复制。共享设计或你的权限已更改。请检查后重试。" }
+UiCrewAdoptLocked = { source = "The owner locked this element. It can't be copied.", text = "所有者已锁定此要素，无法复制。" }
+UiCrewAdoptJoined = { source = "This element is joined to another one. Ask the owner to detach the junction, then copy it.", text = "此要素与其他要素相连。请让所有者先分离连接，再复制。" }
+UiCrewAdoptSettings = { source = "Your bank or grade settings would change this road. Match the owner's settings, then copy it.", text = "你的超高或坡度设置会改变这条道路。请先与所有者的设置保持一致，再复制。" }
+UiCrewAdoptPadLimit = { source = "Your Pad max edge setting would change this pad. Match the owner's setting, then copy it.", text = "你的场坪最大边长设置会改变此场坪。请先与所有者的设置保持一致，再复制。" }
+UiCrewAdoptFailed = { source = "This element can't be copied. Nothing changed.", text = "无法复制此要素。未作任何更改。" }
+UiCrewAdoptDone = { source = "Copied to your project. Undo removes the copy. The owner's design is unchanged.", text = "已复制到你的项目。撤销可移除副本。所有者的设计未更改。" }
+HistoryStepCopySharedElement = { source = "Copy shared element", text = "复制共享要素" }

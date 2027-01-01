@@ -552,6 +552,7 @@ struct MapInput {
     std::map<uint32_t,double> forkLength; // keyed by stable branch endpoint ID
     std::function<std::string(const MapEvent&)> previewFork;
     std::function<PadFit(uint32_t,uint32_t)> previewPad;
+    std::function<const char*(int)> adoptBlock; // host only: why a shared element cannot be copied, nullptr when it can
     std::map<int,double> padLength;  // fitted distance from the pad edge, by road slot
 };
 
@@ -595,7 +596,9 @@ struct MapEvent {
                 RoadCrown, LegCrossfall, RoadStage,
                 // An S&D leg's width taper: refs = its points in the direction of travel, x = metres (0 = the usual ease).
                 SegmentTaper,
-                SaveRoad, FindSavedRoad, PreviewSavedRoad, RestoreSavedRoad, DeleteSavedRoad };
+                SaveRoad, FindSavedRoad, PreviewSavedRoad, RestoreSavedRoad, DeleteSavedRoad,
+                // The host keeps an independent copy of one guest element. area / elementId = the shared element.
+                PreviewAdoptElement, AdoptElement };
     // Vehicle: the design vehicle picked, name = its rig::Key. No name: area = 1 for the next in the list, -1 the previous
     // Folder / Export: the FILES / EXPORT buttons. ImportScan: the IMPORT panel opened (list the folder again);
     // Import: PLANT on the panel, stake = the file's index in MapInput::imports. World: a legend row clicked, area = the colour to
@@ -1042,6 +1045,7 @@ struct MapState {
     uint32_t renameId = 0;
     uint32_t menuElement = 0;
     bool openElementMenu = false, confirmElementDelete = false;
+    uint32_t adoptElement = 0; // the shared element whose copy awaits confirmation in its menu
     std::vector<StickRef> overlap;
     ImVec2 overlapAt{};
     std::optional<MapEvent> continueRoad;
@@ -1191,7 +1195,7 @@ struct MapState {
         ramp::Clear(ramp); multi.clear(); box = BoxDrag(); ctx = StickRef(); delArm = 0; panelRect = {}; typingRect = {}; pen = Pen(); pendingPen.reset(); pendingPenId = 0;
         legend.clear(); legendBounds = {}; legendPage = 0; elementSearch[0] = 0;
         mapHide = 0; colMenu = -1; colRename = false;        // hidden colours belong to the old site's design
-        menuElement=0; openElementMenu=confirmElementDelete=false; overlap.clear(); continueRoad.reset();
+        menuElement=adoptElement=0; openElementMenu=confirmElementDelete=false; overlap.clear(); continueRoad.reset();
         copyColours = 0xFF; copyPrefilled = false; CancelStakeCopy(); convertPicks.clear(); CancelPlantPreview(); gameBake.reset(); fitBake=false; ClearBakeFault();
         savedRoads.Reset();
         legendTotal = 0; lastFootH = 0; lastBottomBarH = 0; relativeInput[0] = selHeightInput[0] = 0;
@@ -7711,7 +7715,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     auto colourMenu = [&]() {
         // ---- the colour menu (design manager: right-click a legend row's name)
         if (std::exchange(st.openElementMenu,false)) {
-            st.colRename=st.confirmElementDelete=false;
+            st.colRename=st.confirmElementDelete=false; st.adoptElement=0;
             ImGui::OpenPopup("##colctx");
         }
         ImGui::SetNextWindowPos(ImVec2(st.colMenuAt.x + 4 * k, st.colMenuAt.y + 4 * k), ImGuiCond_Appearing);
@@ -7793,6 +7797,18 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 ImGui::CloseCurrentPopup();
                             }
                         }
+                        if (in.adoptBlock && in.Shared(*element)) {
+                            const char* why=in.adoptBlock(ca);
+                            if (st.adoptElement!=element->elementId) {
+                                if (item("Copy to my project...##dmAd",st.edit && !why,true)) st.events.push_back(editElement(MapEvent::PreviewAdoptElement));
+                                if (why) Tip(why);
+                            } else {
+                                const auto ask=l10n::Format(l10n::UiCrewAdoptPrompt,fLabel,{std::to_string(element->elementId/stake::kCrewIds-1)});
+                                PanelNote(ask.text.c_str(),rowW,kInk,ask.font,true);
+                                if (item("The owner agreed. Copy it##dmAy",st.edit && !why)) st.events.push_back(editElement(MapEvent::AdoptElement));
+                                if (item("Cancel copy##dmAn",true,true)) st.adoptElement=0;
+                            }
+                        }
                         const char* block=BakePreviewBlock(st,in,*element);
                         if (commands::Hit("element bake", item(element->pad ? "Bake design pad to game pad" : "Bake roadway to game pad",
                                  !block))) {
@@ -7872,7 +7888,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 }
             }
             ImGui::EndPopup();
-        } else if (st.colMenu >= 0 && !ImGui::IsPopupOpen("##colctx")) { st.colMenu = -1; st.colRename = false; }
+        } else if (st.colMenu >= 0 && !ImGui::IsPopupOpen("##colctx")) { st.colMenu = -1; st.colRename = false; st.adoptElement = 0; }
     };
     ImGuiIO& io = ImGui::GetIO();
     const ImVec2 disp = io.DisplaySize;

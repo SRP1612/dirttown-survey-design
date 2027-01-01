@@ -4596,6 +4596,59 @@ static void TestIndependentPages() {
     CHECK(r.st.legendPage == 0 && !r.st.mapHide.Has(65));
 }
 
+// Only the host is offered a copy of a guest's element, after a prompt that asks for the owner's agreement.
+static void TestAdoptSharedElement() {
+    using E=MapEvent;
+    Rig r; r.st.edit=true;
+    independent::Project project;
+    project.Create(0,false).pts={{0,0,10,0,1},{40,0,11,0,2}};
+    project.nextId=3;
+    r.d=independent::Design(project);
+    stake::Feature shared=r.d.f[0];
+    shared.area=300001; shared.elementId=3*stake::kCrewIds+4; shared.name=shared.Code()+" Road"; // player 2's R04
+    for (auto& q:shared.pts) { q.z+=20; q.id+=3*stake::kCrewIds; }
+    r.d.f.push_back(shared);
+    r.in.independent=true; r.in.project=&project;
+    r.Left();
+    const char *copy="Copy to my project...##dmAd", *yes="The owner agreed. Copy it##dmAy", *no="Cancel copy##dmAn";
+    // A guest sees no such action.
+    CHECK(OpenColourMenu(r,300001) && !PressIn(r,Popup(),copy));
+    CHECK(!r.Count(E::PreviewAdoptElement));
+    r.Click(0,r.Mid());
+    const char* block="Ask the owner to allow you to edit in Multiplayer before copying.";
+    r.in.adoptBlock=[&](int area){ CHECK(area==300001); return block; };
+    r.Frame(2);
+    CHECK(OpenColourMenu(r,0) && !PressIn(r,Popup(),copy)); // my own element
+    r.Click(0,r.Mid());
+    CHECK(OpenColourMenu(r,300001));
+    PressIn(r,Popup(),copy);                                // no permission: disabled
+    CHECK(!r.Count(E::PreviewAdoptElement));
+    block=nullptr;
+    r.Frame(2);
+    if (!Popup()) CHECK(OpenColourMenu(r,300001));
+    CHECK(PressIn(r,Popup(),copy) && Popup());
+    CHECK(r.Count(E::PreviewAdoptElement)==1 && r.log.back().elementId==shared.elementId && r.log.back().area==300001);
+    CHECK(!r.Count(E::AdoptElement) && !r.st.adoptElement); // the host's own checks open the prompt
+    r.st.adoptElement=shared.elementId;
+    std::string text;
+    r.Frame(2,&text);
+    for (char& ch:text) if (ch=='\r' || ch=='\n') ch=' '; // the prompt wraps
+    for (size_t i; (i=text.find("  "))!=std::string::npos;) text.erase(i,1);
+    CHECK(text.find("Ask P2 first.")!=std::string::npos && text.find("can't tell if they locked")!=std::string::npos);
+    CHECK(PressIn(r,Popup(),no) && Popup() && !r.st.adoptElement && !r.Count(E::AdoptElement));
+    // Closing the menu withdraws the prompt too.
+    r.st.adoptElement=shared.elementId; r.Frame(2);
+    r.Click(0,r.Mid()); r.Frame(2);
+    CHECK(!Popup() && !r.st.adoptElement);
+    CHECK(OpenColourMenu(r,300001));
+    r.st.adoptElement=shared.elementId; r.Frame(2);
+    CHECK(PressIn(r,Popup(),yes));
+    CHECK(r.Count(E::AdoptElement)==1 && r.log.back().elementId==shared.elementId && r.log.back().area==300001);
+    CHECK(!mapview::AllowedInView(E::PreviewAdoptElement) && !mapview::AllowedInView(E::AdoptElement));
+    r.Frame(2);
+    CHECK(!Popup() && !r.st.adoptElement);
+}
+
 static void TestIndependentOverlap() {
     Rig r;
     r.in.independent=true;
@@ -9273,7 +9326,7 @@ static const Case kCases[] = {
     CASE(TestUndoRedo),
     CASE(TestRoadMenuScope),
     CASE(TestRampPreview),
-    CASE(TestIndependentPages),
+    CASE(TestIndependentPages), CASE(TestAdoptSharedElement),
     CASE(TestIndependentOverlap),
     CASE(TestContinueAndRowActions),
     CASE(TestIndependentSnaps),

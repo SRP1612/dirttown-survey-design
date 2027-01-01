@@ -13,6 +13,7 @@ DOCS = ROOT / "docs"
 PRIVATE = {
     "SourceProjectTip", "FileSoloNote", "UiMapCopyingSDElementsToGame", "UiNoticeBakeSoloOnly",
     "UiMapGuestBakeNote", "UiDriverOnFoot", "UiDriverUnknown",
+    "HistoryStepSharedEdit", "HistoryStepCopySharedElement",
 }
 PRIVATE_PREFIXES = ("Crew", "UiCrew", "UiNoticeCrew", "UiShareDriver", "UiShareMyProject")
 GROUPS = {
