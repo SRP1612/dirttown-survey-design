@@ -2887,6 +2887,7 @@ UiNoticeBakeSoloOnly = { source = "Waiting for the game to identify this session
 UiNoticeCrewOwnSave = { source = "S&D points from your own save are open. Rejoin the session to use S&D points here.", text = "S&D-Punkte aus deinem eigenen Spielstand sind geöffnet. Tritt der Sitzung erneut bei, um hier S&D-Punkte zu nutzen." }
 UiNoticeCrewGuestSource = { source = "Using S&D points. Your guest project stays on this PC for this lobby.", text = "S&D-Punkte aktiv. Dein Gastentwurf bleibt für diese Lobby auf diesem PC." }
 UiNoticeCrewRestored = { source = "Restored S&D points.", text = "S&D-Punkte wiederhergestellt." }
+UiNoticeCrewShareAgain = { source = "Project sharing turned off when you left or reconnected. Open Multiplayer to share again.", text = "Die Entwurfsfreigabe endete beim Verlassen oder Neuverbinden. Öffne Mehrspieler, um wieder zu teilen." }
 UiNoticeBakeWaitProject = { source = "Wait for the S&D project to load before baking.", text = "Warte vor dem Backen, bis das S&D-Projekt geladen ist." }
 UiMapHowBakingWorks = { source = "How baking works", text = "So funktioniert das Backen" }
 UiMapBakeHelpPreview = { source = "1. Preview. Check the shaded area, colour and stake count. Nothing is planted yet.", text = "1. Vorschau. Prüfe den schattierten Bereich, die Farbe und die Pflockanzahl. Noch wird nichts gesetzt." }
@@ -3181,7 +3182,7 @@ UiNoticeCrewOwner = { source = "{0} owns this. Ask them to allow editing in Mult
 UiNoticeCrewTooLarge = { source = "Your S&D points are too large to share with other players.", text = "Deine S&D-Punkte sind zu umfangreich, um sie mit anderen zu teilen." }
 UiMapGuestBakeNote = { source = "The host plants your bake in a colour open to you. Keep the map open. Esc stops remaining requests.", text = "Der Host setzt die Pflöcke in einer für dich freigegebenen Farbe. Lass die Karte offen. Esc stoppt ausstehende Anfragen." }
 UiShareDriverLabels = { source = "Share driver labels this session", text = "Fahrernamen für diese Sitzung teilen" }
-UiShareDriverHelp = { source = "Both players must opt in. Shares your player number and machine ID for map labels. No road test needed.", text = "Beide Spieler müssen zustimmen. Teilt Spielernummer und Maschinen-ID für die Karte. Kein Fahrtest nötig." }
+UiShareDriverHelp = { source = "Both players must opt in. Shares your player number and machine ID for map labels. Tick it again after rejoining. No road test needed.", text = "Beide Spieler müssen zustimmen. Teilt Spielernummer und Maschinen-ID für die Karte. Nach erneutem Beitritt wieder anhaken. Kein Fahrtest nötig." }
 UiDriverOnFoot = { source = "On foot", text = "Zu Fuß" }
 UiDriverUnknown = { source = "Seat unknown", text = "Sitz unbekannt" }
 UiShareMyProject = { source = "Share my project this session", text = "Meinen Entwurf für diese Sitzung teilen" }
@@ -3192,26 +3193,29 @@ UiRadialGameStakesReadOnly = { source = "Game stakes are read-only. Switch to S&
 CrewShare = { source = "Multiplayer  v", text = "Mehrspieler  v" }
 CrewSharing = { source = "Multiplayer • Sharing  v", text = "Mehrspieler · Freigabe  v" }
 CrewEditing = { source = "Multiplayer • Shared edits  v", text = "Mehrspieler · Bearbeitung  v" }
-CrewPrivate = { source = "Your project is private. Sharing sends every road, pad and edit to all connected S&D players, including later arrivals. For two-way sharing, both players must opt in.", text = "Dein Entwurf ist privat. Die Freigabe sendet alle Straßen, Planien und Änderungen an alle verbundenen S&D-Spieler, auch an später beitretende. Für gegenseitige Freigabe müssen beide zustimmen." }
+CrewPrivate = { source = "Your project is private. Sharing sends every road, pad and edit to all connected S&D players, including later arrivals. You then choose who can edit. Rejoining turns sharing off. For two-way sharing, both players must opt in.", text = "Dein Entwurf ist privat. Die Freigabe sendet alle Straßen, Planien und Änderungen an alle verbundenen S&D-Spieler, auch an später beitretende. Danach wählst du, wer bearbeiten darf. Ein erneuter Beitritt beendet die Freigabe. Für gegenseitige Freigabe müssen beide zustimmen." }
+CrewShareAgain = { source = "Sharing turned off when you left or reconnected. Your project is still on this PC. In S&D points, tick Share my project this session to share it again.", text = "Die Freigabe endete, als du die Sitzung verlassen oder dich neu verbunden hast. Dein Entwurf liegt noch auf diesem PC. Hake in S&D-Punkte „Meinen Entwurf für diese Sitzung teilen“ an, um ihn wieder zu teilen." }
 CrewCounts = { source = "Other S&D players connected {0}   •   Projects received {1}", text = "Andere S&D-Spieler {0}   ·   Entwürfe empfangen {1}" }
 CrewPlayerView = { source = "P{0}   View only", text = "P{0}   Nur ansehen" }
 CrewPlayerEdits = { source = "P{0}   You can edit", text = "P{0}   Du darfst bearbeiten" }
-CrewSaveFirst = { source = "Wait for the host’s first game save before sharing.", text = "Warte mit der Freigabe, bis der Host zum ersten Mal gespeichert hat." }
+CrewPlayerPrivate = { source = "P{0}   Not sharing", text = "P{0}   Teilt nicht" }
+CrewSaveFirst = { source = "Save the game first. Sharing unlocks when your draft links to its first save.", text = "Speichere zuerst das Spiel. Die Freigabe wird möglich, sobald deine Skizze mit dem ersten Spielstand verknüpft ist." }
 CrewHost = { source = "You are the host (P0)", text = "Du bist Host (P0)" }
 CrewGuest = { source = "You are guest P{0}", text = "Du bist Gast P{0}" }
 CrewKeys = { source = "Group owners  {0}     Redo  {1}", text = "Gruppenbesitzer  {0}     Wiederholen  {1}" }
-CrewUnlinked = { source = "Unlinked draft. Export your points first. Save the game under an unused name and check that the draft warning clears.", text = "Entwurf ohne Zuordnung. Exportiere zuerst deine Punkte. Speichere das Spiel unter einem neuen Namen und prüfe, ob die Warnung verschwindet." }
+CrewUnlinked = { source = "Unlinked draft. These points do not belong to this save. Export them first. Then save the game under an unused name and check that the draft warning clears.", text = "Skizze ohne Zuordnung. Diese Punkte gehören nicht zu diesem Spielstand. Exportiere sie zuerst. Speichere dann das Spiel unter einem neuen Namen und prüfe, ob die Warnung verschwindet." }
 CrewKeyConflict = { source = "Ctrl+Y is reserved for Redo. Press F1 to change the Group owners shortcut.", text = "Ctrl+Y ist für Wiederholen reserviert. Ändere mit F1 das Kürzel für Gruppenbesitzer." }
-CrewNoProject = { source = "A connected player can keep a project private. To see their work, ask them to share a project with points.", text = "Andere Spieler können ihren Entwurf privat halten. Bitte sie, einen Entwurf mit Punkten zu teilen, damit du ihn sehen kannst." }
+CrewNoProject = { source = "Not sharing means a private or empty project. After rejoining, that player must open S&D points and share again.", text = "„Teilt nicht“ heißt, dass der Entwurf privat oder leer ist. Nach erneutem Beitritt muss dieser Spieler S&D-Punkte öffnen und wieder teilen." }
 CrewSwitch = { source = "Switch to S&D points to see projects or allow edits. Both players must share to see each other’s work.", text = "Wechsle zu S&D-Punkten, um Entwürfe zu sehen oder Änderungen zu erlauben. Für die gegenseitige Ansicht müssen beide teilen." }
 CrewOpenPoints = { source = "Open S&D points", text = "S&D-Punkte öffnen" }
 CrewEmpty = { source = "Draw your first road or pad to send your project.", text = "Zeichne eine Straße oder ein Planum, um deinen Entwurf zu senden." }
 CrewFolder = { source = "These are exported files on this PC. For live sharing, open Multiplayer on the map.", text = "Das sind exportierte Dateien auf diesem PC. Zum direkten Teilen öffne Mehrspieler auf der Karte." }
 CrewStakes = { source = "Auto sync follows the host’s Game stakes. Group owners controls stake colours. Both are separate from S&D point sharing.", text = "Auto-Sync folgt den Spielpflöcken des Hosts. Gruppenbesitzer regelt die Pflockfarben. Beides ist unabhängig von der Freigabe der S&D-Punkte." }
 CrewWaiting = { source = "Waiting for the session and project to be ready.", text = "Warte, bis Sitzung und Entwurf bereit sind." }
-CrewAllowEdits = { source = "Allow all connected players to edit", text = "Alle verbundenen Spieler dürfen bearbeiten" }
+CrewAllowEdits = { source = "Allow all to edit", text = "Allen erlauben" }
+CrewRevokeEdits = { source = "Revoke all", text = "Allen entziehen" }
 CrewAllowPlayer = { source = "Allow P{0} to edit", text = "P{0} darf bearbeiten" }
-CrewEditHelp = { source = "Choose who can edit your unlocked roads and pads, including widths and grades. You save and undo changes. New and returning players start view only. Game stakes turns editing off.", text = "Wähle, wer deine entsperrten Straßen und Planumsflächen samt Breite und Steigung bearbeiten darf. Du speicherst und machst Änderungen rückgängig. Bei jedem Beitritt gilt zunächst Lesezugriff. Spielpflöcke beenden die Freigabe zum Bearbeiten." }
+CrewEditHelp = { source = "Choose who can edit your unlocked roads and pads, including widths and grades. You save and undo changes. Allow all covers only the players listed now. New and returning players start view only. Game stakes turns editing off.", text = "Wähle, wer deine entsperrten Straßen und Planumsflächen samt Breite und Steigung bearbeiten darf. Du speicherst und machst Änderungen rückgängig. „Allen erlauben“ gilt nur für die aktuell aufgeführten Spieler. Bei jedem Beitritt gilt zunächst Lesezugriff. Spielpflöcke beenden die Freigabe zum Bearbeiten." }
 CrewCanEdit = { source = "{0} allows design edits. The owner can undo.", text = "{0} erlaubt Änderungen am Entwurf. Der Besitzer kann sie rückgängig machen." }
 UiCrewNarrow = { source = "Choose unlocked elements from one shared project. Locks and project management stay with the owner.", text = "Wähle entsperrte Elemente eines freigegebenen Entwurfs. Sperren und Projektverwaltung bleiben beim Besitzer." }
 UiCrewSendFailed = { source = "Could not send the edit. Check the connection and select the point again.", text = "Änderung nicht gesendet. Prüfe die Verbindung und wähle den Punkt erneut aus." }

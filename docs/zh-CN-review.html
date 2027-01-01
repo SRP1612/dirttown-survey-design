@@ -1217,6 +1217,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiNoticeCrewOwnSave"><td><a href="#UiNoticeCrewOwnSave">UiNoticeCrewOwnSave</a></td><td>当前打开的是你自己存档中的 S&amp;D 点。请重新加入会话后再使用。</td><td lang="en">S&amp;D points from your own save are open. Rejoin the session to use S&amp;D points here.</td></tr>
 <tr id="UiNoticeCrewGuestSource"><td><a href="#UiNoticeCrewGuestSource">UiNoticeCrewGuestSource</a></td><td>正在使用 S&amp;D 点。此大厅的访客项目保存在这台电脑上。</td><td lang="en">Using S&amp;D points. Your guest project stays on this PC for this lobby.</td></tr>
 <tr id="UiNoticeCrewRestored"><td><a href="#UiNoticeCrewRestored">UiNoticeCrewRestored</a></td><td>已恢复 S&amp;D 点。</td><td lang="en">Restored S&amp;D points.</td></tr>
+<tr id="UiNoticeCrewShareAgain"><td><a href="#UiNoticeCrewShareAgain">UiNoticeCrewShareAgain</a></td><td>你离开或重新连接后，项目共享已关闭。打开“多人游戏”可再次共享。</td><td lang="en">Project sharing turned off when you left or reconnected. Open Multiplayer to share again.</td></tr>
 <tr id="UiNoticeBakeWaitProject"><td><a href="#UiNoticeBakeWaitProject">UiNoticeBakeWaitProject</a></td><td>请等待 S&amp;D 项目加载完成后再烘焙。</td><td lang="en">Wait for the S&amp;D project to load before baking.</td></tr>
 <tr id="UiNoticeGuestBakeNoColour"><td><a href="#UiNoticeGuestBakeNoColour">UiNoticeGuestBakeNoColour</a></td><td>访客烘焙：请主机提供一个空闲且未锁定的颜色。</td><td lang="en">Guest bake: ask the host for an empty, unlocked colour.</td></tr>
 <tr id="UiNoticeGuestBakeNoStakes"><td><a href="#UiNoticeGuestBakeNoStakes">UiNoticeGuestBakeNoStakes</a></td><td>访客烘焙：无法读取实时桩点。请检查当前会话。</td><td lang="en">Guest bake: live stakes unavailable. Check your session.</td></tr>
@@ -2367,7 +2368,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiGradeReason6"><td><a href="#UiGradeReason6">UiGradeReason6</a></td><td>S&amp;D 仅提供引导。铲刀连杆与已审核车辆不符。请手动操作机具。</td><td lang="en">S&amp;D guidance only: blade linkage differs from the reviewed vehicle. Move the tool manually.</td></tr>
 <tr id="UiGradeReason7"><td><a href="#UiGradeReason7">UiGradeReason7</a></td><td>S&amp;D 仅提供引导。刃口宽度与已审核车辆不符。请手动操作机具。</td><td lang="en">S&amp;D guidance only: edge width differs from the reviewed vehicle. Move the tool manually.</td></tr>
 <tr id="UiShareDriverLabels"><td><a href="#UiShareDriverLabels">UiShareDriverLabels</a></td><td>本局共享驾驶员编号</td><td lang="en">Share driver labels this session</td></tr>
-<tr id="UiShareDriverHelp"><td><a href="#UiShareDriverHelp">UiShareDriverHelp</a></td><td>双方均需开启。共享你的玩家编号和设备标识，用于地图标注。无需启动道路测试。</td><td lang="en">Both players must opt in. Shares your player number and machine ID for map labels. No road test needed.</td></tr>
+<tr id="UiShareDriverHelp"><td><a href="#UiShareDriverHelp">UiShareDriverHelp</a></td><td>双方均需开启。共享你的玩家编号和设备标识，用于地图标注。重新加入后需再次勾选。无需启动道路测试。</td><td lang="en">Both players must opt in. Shares your player number and machine ID for map labels. Tick it again after rejoining. No road test needed.</td></tr>
 <tr id="UiDriverOnFoot"><td><a href="#UiDriverOnFoot">UiDriverOnFoot</a></td><td>步行中</td><td lang="en">On foot</td></tr>
 <tr id="UiDriverUnknown"><td><a href="#UiDriverUnknown">UiDriverUnknown</a></td><td>座位未知</td><td lang="en">Seat unknown</td></tr>
 <tr id="UiShareMyProject"><td><a href="#UiShareMyProject">UiShareMyProject</a></td><td>本局共享我的项目</td><td lang="en">Share my project this session</td></tr>
@@ -3364,26 +3365,29 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="CrewShare"><td><a href="#CrewShare">CrewShare</a></td><td>多人游戏  v</td><td lang="en">Multiplayer  v</td></tr>
 <tr id="CrewSharing"><td><a href="#CrewSharing">CrewSharing</a></td><td>多人游戏 • 共享中  v</td><td lang="en">Multiplayer • Sharing  v</td></tr>
 <tr id="CrewEditing"><td><a href="#CrewEditing">CrewEditing</a></td><td>多人游戏 • 协同编辑  v</td><td lang="en">Multiplayer • Shared edits  v</td></tr>
-<tr id="CrewPrivate"><td><a href="#CrewPrivate">CrewPrivate</a></td><td>你的项目当前仅自己可见。共享会将所有道路、场坪和修改发送给已连接的 S&amp;D 玩家，包括后来加入的玩家。要双向共享，双方都需开启。</td><td lang="en">Your project is private. Sharing sends every road, pad and edit to all connected S&amp;D players, including later arrivals. For two-way sharing, both players must opt in.</td></tr>
+<tr id="CrewPrivate"><td><a href="#CrewPrivate">CrewPrivate</a></td><td>你的项目当前仅自己可见。共享会将所有道路、场坪和修改发送给已连接的 S&amp;D 玩家，包括后来加入的玩家。共享后再选择谁可以编辑。重新加入后共享会关闭。要双向共享，双方都需开启。</td><td lang="en">Your project is private. Sharing sends every road, pad and edit to all connected S&amp;D players, including later arrivals. You then choose who can edit. Rejoining turns sharing off. For two-way sharing, both players must opt in.</td></tr>
+<tr id="CrewShareAgain"><td><a href="#CrewShareAgain">CrewShareAgain</a></td><td>你离开或重新连接后，共享已关闭。你的项目仍保存在本机。在 S&amp;D 点中勾选“本局共享我的项目”即可再次共享。</td><td lang="en">Sharing turned off when you left or reconnected. Your project is still on this PC. In S&amp;D points, tick Share my project this session to share it again.</td></tr>
 <tr id="CrewCounts"><td><a href="#CrewCounts">CrewCounts</a></td><td>其他已连接的 S&amp;D 玩家 {0}   •   已收到的项目 {1}</td><td lang="en">Other S&amp;D players connected {0}   •   Projects received {1}</td></tr>
 <tr id="CrewPlayerView"><td><a href="#CrewPlayerView">CrewPlayerView</a></td><td>P{0}   只读</td><td lang="en">P{0}   View only</td></tr>
 <tr id="CrewPlayerEdits"><td><a href="#CrewPlayerEdits">CrewPlayerEdits</a></td><td>P{0}   你可以编辑</td><td lang="en">P{0}   You can edit</td></tr>
-<tr id="CrewSaveFirst"><td><a href="#CrewSaveFirst">CrewSaveFirst</a></td><td>请等房主首次保存游戏后再共享。</td><td lang="en">Wait for the host’s first game save before sharing.</td></tr>
+<tr id="CrewPlayerPrivate"><td><a href="#CrewPlayerPrivate">CrewPlayerPrivate</a></td><td>P{0}   未共享</td><td lang="en">P{0}   Not sharing</td></tr>
+<tr id="CrewSaveFirst"><td><a href="#CrewSaveFirst">CrewSaveFirst</a></td><td>请先保存游戏。草稿关联到首个存档后即可共享。</td><td lang="en">Save the game first. Sharing unlocks when your draft links to its first save.</td></tr>
 <tr id="CrewHost"><td><a href="#CrewHost">CrewHost</a></td><td>你是房主（P0）</td><td lang="en">You are the host (P0)</td></tr>
 <tr id="CrewGuest"><td><a href="#CrewGuest">CrewGuest</a></td><td>你是访客 P{0}</td><td lang="en">You are guest P{0}</td></tr>
 <tr id="CrewKeys"><td><a href="#CrewKeys">CrewKeys</a></td><td>组所有者  {0}     重做  {1}</td><td lang="en">Group owners  {0}     Redo  {1}</td></tr>
-<tr id="CrewUnlinked"><td><a href="#CrewUnlinked">CrewUnlinked</a></td><td>草稿未关联。请先导出点。用未使用过的名称保存游戏，并确认草稿警告消失。</td><td lang="en">Unlinked draft. Export your points first. Save the game under an unused name and check that the draft warning clears.</td></tr>
+<tr id="CrewUnlinked"><td><a href="#CrewUnlinked">CrewUnlinked</a></td><td>草稿未关联。这些点不属于当前存档。请先导出点，再用未使用过的名称保存游戏，并确认草稿警告消失。</td><td lang="en">Unlinked draft. These points do not belong to this save. Export them first. Then save the game under an unused name and check that the draft warning clears.</td></tr>
 <tr id="CrewKeyConflict"><td><a href="#CrewKeyConflict">CrewKeyConflict</a></td><td>Ctrl+Y 保留用于重做。按 F1 更改组所有者快捷键。</td><td lang="en">Ctrl+Y is reserved for Redo. Press F1 to change the Group owners shortcut.</td></tr>
-<tr id="CrewNoProject"><td><a href="#CrewNoProject">CrewNoProject</a></td><td>已连接的玩家可以将项目保密。要查看其设计，请对方共享包含点的项目。</td><td lang="en">A connected player can keep a project private. To see their work, ask them to share a project with points.</td></tr>
+<tr id="CrewNoProject"><td><a href="#CrewNoProject">CrewNoProject</a></td><td>“未共享”表示项目保密或为空。重新加入后，该玩家需打开 S&amp;D 点并再次共享。</td><td lang="en">Not sharing means a private or empty project. After rejoining, that player must open S&amp;D points and share again.</td></tr>
 <tr id="CrewSwitch"><td><a href="#CrewSwitch">CrewSwitch</a></td><td>切换到 S&amp;D 点即可查看项目或允许编辑。双方都需开启共享才能互相看到对方的项目。</td><td lang="en">Switch to S&amp;D points to see projects or allow edits. Both players must share to see each other’s work.</td></tr>
 <tr id="CrewOpenPoints"><td><a href="#CrewOpenPoints">CrewOpenPoints</a></td><td>打开 S&amp;D 点</td><td lang="en">Open S&amp;D points</td></tr>
 <tr id="CrewEmpty"><td><a href="#CrewEmpty">CrewEmpty</a></td><td>绘制第一条道路或第一个场坪后才会发送项目。</td><td lang="en">Draw your first road or pad to send your project.</td></tr>
 <tr id="CrewFolder"><td><a href="#CrewFolder">CrewFolder</a></td><td>这里列出本机导出的文件。要实时共享，请打开地图上的“多人游戏”。</td><td lang="en">These are exported files on this PC. For live sharing, open Multiplayer on the map.</td></tr>
 <tr id="CrewStakes"><td><a href="#CrewStakes">CrewStakes</a></td><td>自动同步用于跟随房主的游戏桩。“组所有者”控制游戏桩的颜色权限。两者都与 S&amp;D 点共享无关。</td><td lang="en">Auto sync follows the host’s Game stakes. Group owners controls stake colours. Both are separate from S&amp;D point sharing.</td></tr>
 <tr id="CrewWaiting"><td><a href="#CrewWaiting">CrewWaiting</a></td><td>正在等待游戏会话和项目就绪。</td><td lang="en">Waiting for the session and project to be ready.</td></tr>
-<tr id="CrewAllowEdits"><td><a href="#CrewAllowEdits">CrewAllowEdits</a></td><td>允许所有已连接的玩家编辑</td><td lang="en">Allow all connected players to edit</td></tr>
+<tr id="CrewAllowEdits"><td><a href="#CrewAllowEdits">CrewAllowEdits</a></td><td>允许全部编辑</td><td lang="en">Allow all to edit</td></tr>
+<tr id="CrewRevokeEdits"><td><a href="#CrewRevokeEdits">CrewRevokeEdits</a></td><td>全部撤销权限</td><td lang="en">Revoke all</td></tr>
 <tr id="CrewAllowPlayer"><td><a href="#CrewAllowPlayer">CrewAllowPlayer</a></td><td>允许 P{0} 编辑</td><td lang="en">Allow P{0} to edit</td></tr>
-<tr id="CrewEditHelp"><td><a href="#CrewEditHelp">CrewEditHelp</a></td><td>选择谁可以编辑你未锁定的道路和平台，包括宽度和坡度。由你保存和撤销更改。新加入或重新连接的玩家默认为只读。切换到游戏桩会关闭编辑权限。</td><td lang="en">Choose who can edit your unlocked roads and pads, including widths and grades. You save and undo changes. New and returning players start view only. Game stakes turns editing off.</td></tr>
+<tr id="CrewEditHelp"><td><a href="#CrewEditHelp">CrewEditHelp</a></td><td>选择谁可以编辑你未锁定的道路和场坪，包括宽度和坡度。由你保存和撤销更改。“允许全部编辑”仅适用于当前列出的玩家。新加入或重新连接的玩家默认为只读。切换到游戏标桩会关闭编辑权限。</td><td lang="en">Choose who can edit your unlocked roads and pads, including widths and grades. You save and undo changes. Allow all covers only the players listed now. New and returning players start view only. Game stakes turns editing off.</td></tr>
 <tr id="CrewCanEdit"><td><a href="#CrewCanEdit">CrewCanEdit</a></td><td>{0} 允许编辑设计。项目所有者可以撤销。</td><td lang="en">{0} allows design edits. The owner can undo.</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 </main></body></html>

@@ -1,6 +1,6 @@
 **Steam staging5 27700264 only** · Use matching betas. Back up first and use a disposable save.
 
-**Multiplayer.** Ctrl+M > S&D points > Multiplayer > Share my project this session. Everyone in the session sees the design. Choose individual editors or allow everyone connected now. New and returning players need approval.
+**Multiplayer.** Ctrl+M > S&D points > Multiplayer > Share my project this session. Everyone in it sees the design. Allow edits one by one or for all. New and returning players start view-only. After rejoining, share again.
 
 **Editing.** Try road, leg and lane widths, grades, curves and pads. Choose P1:New in Draw to add to P1’s project if approved. Quick width and height steps combine. Wait for both maps to update. The owner saves and can Undo. Game stakes permissions stay separate.
 

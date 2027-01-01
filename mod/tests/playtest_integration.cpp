@@ -3204,6 +3204,7 @@ static int TestTrackingNoTickGuard() {
 
 #include "crew_save_isolation.h"
 #include "crew_points_integration.h"
+#include "crew_rejoin.h"
 
 // Commands assigned in the INI during play start working without a restart or another save in game.
 static int TestLiveCommandBindings() {
@@ -5839,6 +5840,7 @@ key="I / K"
     puts("design source restore, legacy saves, multiplayer, Save As and invalid project: ok");
     REQUIRE(TestCrewSaveIsolation(fixtureRoot, load, online, sessionPlayer) == 0);
     REQUIRE(TestCrewPoints(load, online, sessionPlayer) == 0);
+    REQUIRE(TestCrewRejoin(load, online, sessionPlayer) == 0);
 
     load("first");
     REQUIRE(g_independent && independent::Encode(p) == bytes);

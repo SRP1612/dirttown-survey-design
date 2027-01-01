@@ -136,7 +136,7 @@ class BetaTests(unittest.TestCase):
             basic = text.split("Optional automated road test", 1)[0]
             self.assertNotIn("Ctrl+Shift+F9", basic)
             for phrase in ("Ctrl+M > S&D points > Multiplayer", "Share my project this session",
-                           "Allow all connected players to edit", "Unlinked draft", "Ctrl+Y", "Ctrl+G",
+                           "Allow all to edit", "Revoke all", "After rejoining", "Unlinked draft", "Ctrl+Y", "Ctrl+G",
                            "before anyone leaves", "F8"):
                 self.assertIn(phrase, basic)
         notes = Path(__file__).with_name("beta-notes.md").read_text("utf-8-sig").strip()

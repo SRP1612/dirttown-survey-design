@@ -6,6 +6,8 @@ The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets on
 
 ## Shared S&D points beta · staging5 27700264 only (unreleased)
 
+- **Sharing after a rejoin.** Leaving or reconnecting still turns your project sharing off. S&D now says so, keeps your guest project for that lobby and shows how to share it again. Everyone else sees you listed as Not sharing until you do. Live testing is pending.
+- **Clearer Multiplayer menu.** Allow all to edit and Revoke all replace the all-players checkbox. Both act on the players listed at that moment. A new site says Save the game first under the disabled sharing box. An unlinked draft has its own message with Export.
 - **Capture from a minimized test host.** A local helper's bookmark request can now make an F8 ZIP while Dirt Town is unfocused or minimized. Minimized screenshots leave out menus and overlays. **Alt+End** still needs the game focused. Live testing is pending.
 - **Dig passes for pads.** Select a point on an S&D pad and choose **Passes > Plan passes** to cut it down in steps. No road or Road curves needed. The plan covers that pad only. To include an approach, select its joined road. If the button is greyed out, the panel now says why.
 - **Optional driver labels.** On both PCs open the map, press Ctrl+Shift+F9 and tick Share driver labels this session. Zoom in to see player numbers beside matching machines. No test run or bake is needed. These labels never control a machine.
