@@ -27,7 +27,7 @@ using std::string;
 using grade_profile::Mode;
 static int failures = 0;
 #define CHECK(expr) do { if (!(expr)) { ++failures; printf("FAIL %d [%s]: %s\n", __LINE__, scenario.c_str(), #expr); } } while (0)
-static string scenario, vehicle, lastLog, savedOutput;
+static string scenario, vehicle, lastLog, lastToast, savedOutput;
 static bool nameFails = false;
 static int online = 0, playerNumber = 0, simulator = 0;   // the fake session
 static int hooks = 0;
@@ -116,7 +116,7 @@ static void Game(MLApi& api) {
     };
     api.KeyName = [](const char*, const char*, char* out, int n) { strcpy_s(out, size_t(n), "Ctrl+F9"); return 1; };
     api.KeyPressed = [](const char*, const char*) { return 0; };
-    api.Toast = [](const char*) {};
+    api.Toast = [](const char* text) { lastToast=text; };
     api.Log = [](const char*, const char* fmt, ...) {
         char line[1024]; va_list a; va_start(a, fmt); vsnprintf(line, sizeof line, fmt, a); va_end(a); lastLog = line;
     };
@@ -288,18 +288,50 @@ static void Mount(const char* name) {
     Put(tool, 0x1060, name ? g_machine : uintptr_t(0));
     Put(site, 0xE5D8, uintptr_t(&item)); Put(site, 0xE5E0, size_t(name ? 1 : 0));
 }
-static void Follows(bool loader) {
+static void Follows(bool loader, bool wheelLoader=false) {
     toggles = 0;
     auto s = Start(true);
     CHECK(s && s->driver == contour::Driver::Native && s->mode == Mode::Elevation && hooks <= 1);
     if (!s) { printf("  %s\n", lastLog.c_str()); return; }
     CHECK(!s->BucketGuide() && (s->run->tipAllowance > 0) == loader);
+    CHECK(std::abs(s->hold.captureM - (wheelLoader ? .6096 : .15)) < 1e-9);
     edge.y = 10.08;
     for (unsigned i = 0; i <= contour::kSettleSteps; ++i) CheckSeatTick(g_site);
     CHECK(s->hold.owned && toggles == 1 && !machine[0x5C4] && s->HasSample() && contour::Following(fixtureClock));
     float y = 0, gx = 1, gz = 1;
     const auto field = reinterpret_cast<float*>(g_machine + 0x5C0);
     CHECK(contour::Query(g_site, -1, 50, 80, field, &gx, &gz) && std::abs(*field - 10) < .002 && std::abs(gx) + std::abs(gz) < .001);
+    if (vehicle_wizard::ui.model.id=="ovlov_l180") {
+        // L180 v5, front and arm at the recorded lower stop. Use a level
+        // front frame and rotate the arm about its declared negative X axis.
+        using namespace vehicle_wizard;
+        CHECK(s->hold.loaderLift.count==4 && s->hold.loaderLift.parent==1 && s->hold.loaderLift.arm==2);
+        CHECK(TrackingClash() && ui.keyClash->control=="Hitch" && ui.clashUntil);
+        const auto deadline=ui.clashUntil;
+        RemindKeyClash(deadline+1);
+        CHECK(ui.clashUntil==deadline);
+        Put(definition,0x28,size_t(4));
+        Column(1,0x20,1,0,0); Column(1,0x30,0,1,0); Column(1,0x40,0,0,1);
+        auto arm=[](double deg) {
+            const float a=float(deg*std::numbers::pi/180);
+            Column(2,0x20,1,0,0); Column(2,0x30,0,cosf(a),-sinf(a)); Column(2,0x40,0,sinf(a),cosf(a));
+        };
+        edge.y=10.145;
+        arm(-29.84);
+        for(int i=0;i<20;++i) CheckSeatTick(g_site);
+        CHECK(!s->hold.liftLimit);
+        arm(-39.848);
+        for(int i=0;i<14;++i) CheckSeatTick(g_site);
+        CHECK(!s->hold.liftLimit);
+        CheckSeatTick(g_site);
+        CHECK(s->hold.liftLimit && s->hold.owned && toggles==1);
+        edge.y=10.0; CheckSeatTick(g_site);
+        CHECK(!s->hold.liftLimit && s->hold.owned);
+        Put(definition,0x28,size_t(2));
+        CHECK(!s->hold.loaderLift.Read(g_machine));
+        Put(definition,0x28,size_t(0));
+        edge.y=10.08;
+    }
     CheckSeat(g_site);
     CHECK(s->stopped == contour::Stop::None);
     ToggleFollow();                                          // the same key turns both off
@@ -356,10 +388,18 @@ static void StockLoaderRearm() {
     Body(2, 2.72f);
     vehicle_wizard::Enter();
     CHECK(Start(true) && hooks == 1);
+    CHECK(contour::active.load() && std::abs(contour::active.load()->hold.captureM - .6096) < 1e-9);
     ToggleFollow();
     CHECK(!g_follow && !machine[0x5BC]);
     CHECK(contour::Supported());
+    contour::loaderCaptureCm = 15;
     CHECK(Start(true) && hooks == 0);
+    CHECK(contour::active.load() && contour::active.load()->hold.captureM == .15);
+    if (g_follow) ToggleFollow();
+    contour::loaderCaptureCm = 91.44;
+    CHECK(Start(true) && hooks == 0);
+    CHECK(contour::active.load() && std::abs(contour::active.load()->hold.captureM - .9144) < 1e-9);
+    contour::loaderCaptureCm = 60.96;
     if (g_follow) ToggleFollow();
     image[0x10A9B0A + 1] ^= 1;
     CHECK(!contour::Supported());
@@ -434,7 +474,7 @@ static void HoldStarts() {
         Body(2, 2.72f);
         vehicle_wizard::Enter();
         CHECK(ui.eligible && ui.tool && ui.bridge && !vehicle_wizard::NeedsPrompt());   // no false attachment notice
-        Follows(true);
+        Follows(true,true);
     }
     Put(machine, 0, script);
     Mount(nullptr);
@@ -492,7 +532,7 @@ static void InstalledBuckets(const fs::path& mods) {
         CHECK(ui.eligible);
         const auto profile = grade_profile::Resolve(vehicle, LoadedModDirs(), ReadDefinition);
         printf("%s: %s (%s)\n", scenario.c_str(), p.way == Levers ? "lever braking" : "Hold Grade", profile.reason);
-        if (p.way != Levers) { CHECK(ui.bridge); Follows(p.way == Loader); continue; }
+        if (p.way != Levers) { CHECK(ui.bridge); Follows(p.way == Loader, string(p.id) == "gh_wa900"); continue; }
         const int body = vehicle_presets::CuttingBody(ui.model);
         CHECK(!ui.bridge && body >= 0);
         if (body < 0) continue;
@@ -529,7 +569,10 @@ static void InstalledBuckets(const fs::path& mods) {
             Reset({id.c_str(), m.fixedWidth ? m.fixedWidth : 1.6f});
             if (ui.automatic) { printf("%s: %s\n", scenario.c_str(), ui.reason.c_str()); continue; } // a reviewed grader or scraper
             CHECK(ui.eligible && ui.bridge);
-            if (ui.bridge) { Follows(!p.slews); ++others; }
+            if (ui.bridge) {
+                printf("%s: Hold Grade (%s)\n", scenario.c_str(), p.wheelLoader ? "wheel loader" : "standard");
+                Follows(!p.slews, p.wheelLoader); ++others;
+            }
             else printf("  %s %s\n", ui.reason.c_str(), ui.notice.c_str());
             contour::Clear(); g_follow = false;
         }
@@ -882,9 +925,11 @@ static void InstalledStarts(const string& mods) {
                 lastLog.clear();
                 WarnKeyClash();
                 CHECK(lastLog.empty());                                 // once
+                RemindKeyClash(1000);
+                CHECK(ui.clashUntil==9000);
                 Write(path,drive+"[mod.cat24m.frame_bend]\nkey = 'G / H'\n[mod.cat24m.blade_left]\nstick = ''\n");
                 RefreshBindings();
-                CHECK(!ui.keyClash);
+                CHECK(!ui.keyClash && !ui.clashUntil);
                 ui.model.controls=before;
                 Write(path,drive+"[mod.cat24m.blade_left]\nstick = ''\n[mod.cat24m.blade_right]\nstick = ''\n");
                 RefreshBindings();
@@ -921,7 +966,7 @@ static void BucketStarts(const fs::path& mods) {
     const auto pack=root/"mods"/"pack";
     auto load=[&](const char* dir,const char* id,const char* script,float width) {
         scenario=id;
-        for (auto file:{string("mod.toml"),string(id)+".toml",string(script)})
+        for (auto file:{string("mod.toml"),string(id==std::string_view("cat245bme")?"cat245b":id)+".toml",string(script)})
             Write(pack/file,ReadDefinition((mods/dir/file).string()));
         Reset({id,width});
         CHECK(ui.eligible && ui.model.id==id);
@@ -952,39 +997,106 @@ static void BucketStarts(const fs::path& mods) {
             CHECK(contour::DirectLever(*s,"stick",.5)==.5 && s->stopped==contour::Stop::Manual);
         } else printf("  %s\n",lastLog.c_str());
     }
-    // No grade hold. The reviewed R9350 can report an estimated tooth
-    // line while the standard game accessor is unavailable.
+    // Fixed tooth profiles have no standard game grade edge.
     Put(definition,0x28,size_t(5));
     Body(3,0); Body(4,0);
-    auto position=[&](double z) {
-        // In memory every body keeps the definition's shared origin. The
-        // hinges end up at (60.039,11.799,z) and (54.831,11.799,z).
-        const double shared[]{71.073475,9.21513,z+.3906};
-        Put(bodies,3*0x100+0x60,shared);Put(bodies,4*0x100+0x60,shared);
-    };
-    for (const char* suffix:{"","_2"}) {
-        copy=suffix;
-        position(80);
-        load("3856259909","liebherr_r9350","liebherr_r9350.luau",0);
-        CHECK(ui.estimatedTeeth && !ui.automatic && !ui.limiter && !NeedsPrompt());
-        auto guide=Start(true);
-        CHECK(guide && guide->estimatedTeeth && guide->BucketGuide() && !hooks && !guide->excavator);
-        if (!guide) {printf("  %s\n",lastLog.c_str());continue;}
-        CheckSeatTick(g_site);
-        CHECK(guide->HasSample() && std::abs(guide->gapM.load()-.10)<.001 && guide->downScale==1);
-        position(89);
-        CheckSeatTick(g_site);
-        CHECK(!guide->HasSample() && guide->coverage==contour::Coverage::None);
-        position(80);
-        CheckSeatTick(g_site);
-        CHECK(guide->HasSample() && !guide->limitReads);
-        Put(definition,0x28,size_t(4));
-        CheckSeatTick(g_site);
-        CHECK(guide->stopped==contour::Stop::Pose && !guide->HasSample());
-        Put(definition,0x28,size_t(5));
-        contour::Clear(); g_follow=false;
-        ui.model.revision="changed";
-        CHECK(!Start(true) && !hooks);
+    for (bool cat:{false,true}) {
+        if (cat && !fs::exists(mods/"3864673040"/"mod.toml")) {
+            puts("SKIP CAT 245B v32: no field files");
+            continue;
+        }
+        const double baseY=cat ? 8.7569 : 9.11513;
+        auto position=[&](double z) {
+            // Pose both bodies at their common origin with the tooth line at (50,10.1,z).
+            const double shared[]{cat ? 56.2177 : 71.073475,baseY+.1,z+(cat ? .16 : .3906)};
+            Put(bodies,3*0x100+0x60,shared);Put(bodies,4*0x100+0x60,shared);
+        };
+        for (const char* suffix:{"","_2"}) {
+            copy=suffix;
+            position(80);
+            if (cat) load("3864673040","cat245bme","cat245b_step.luau",0);
+            else load("3856259909","liebherr_r9350","liebherr_r9350.luau",0);
+            CHECK(ui.estimatedTeeth && ui.automatic && ui.mode==Mode::Limit && !NeedsPrompt());
+            auto brake=Start(true);
+            CHECK(brake && brake->estimatedTeeth && brake->driver==contour::Driver::Script &&
+                  brake->mode==Mode::Limit && brake->excavator && !brake->BucketGuide());
+            if (!brake) {printf("  %s\n",lastLog.c_str());continue;}
+            CHECK(brake->estimatedTeeth==(cat ? &vehicle_geometry::cat245b : &vehicle_geometry::r9350));
+            const auto previous=contour::limiter.load();
+            contour::limiter=contour::Limiter::Hard;
+            auto input=[&](const char* key,double value) { return contour::BucketInput(*brake,key,value); };
+            CheckSeatTick(g_site);
+            const auto down=input("boom",-1);
+            CHECK(down<0 && down>-.2 && std::abs(brake->gapM.load()-.10)<.001 && brake->limitReads);
+            CHECK(input("boom",1)==1 && input("swing",-.8)==-.8);
+            CHECK(input("stick",1)==1 && input("bucket",-1)==-1);
+            for (int i:{3,4}) Put(bodies,i*0x100+0x60+8,baseY+.09);
+            CheckSeatTick(g_site);
+            CHECK(input("boom",-1)==0 && input("stick",1)==0 && input("bucket",-1)==0);
+            contour::limiter=contour::Limiter::Soft;
+            CheckSeatTick(g_site);
+            CHECK(input("boom",-1)>-1 && input("boom",1)==1 && input("track_left",.6)==.6);
+            contour::limiter=contour::Limiter::Off;
+            CheckSeatTick(g_site);
+            CHECK(input("boom",-1)==-1 && input("stick",1)==1 && input("bucket",-1)==-1);
+            contour::limiter=contour::Limiter::Hard;
+            position(89.5);
+            CheckSeatTick(g_site);
+            CHECK(input("boom",-1)>-.2 && brake->coverage==contour::Coverage::Partial);
+            position(92);
+            CheckSeatTick(g_site);
+            CHECK(input("boom",-1)==-1 && brake->coverage==contour::Coverage::None);
+            position(80);
+            CheckSeatTick(g_site);
+            CHECK(input("boom",-1)>-.2 && brake->coverage==contour::Coverage::Full);
+            // Offline release models at default tune. The speeds approximate maximum
+            // closing contributions at reach, not a live soil or load test.
+            for (double hz:{50.,60.}) for (unsigned axes:{1u,2u,4u,3u,7u}) for (double initial:{.18,5.}) {
+                position(92); CheckSeatTick(g_site); input("boom",0);
+                position(80);
+                double gap=initial, demand[3]{}, rate[3]{}, lowest=gap;
+                // The CAT curl alone takes nearly three seconds to cover 5 m even at full speed.
+                for (int step=0;step<6*hz;++step) {
+                    for (int i:{3,4}) Put(bodies,i*0x100+0x60+8,baseY+gap);
+                    CheckSeatTick(g_site);
+                    const double v[]={-input("boom",axes&1?-1:0),(cat?-1:1)*input("stick",axes&2?(cat?-1:1):0),input("bucket",axes&4?1:0)};
+                    for (int i=0;i<3;++i) {
+                        CHECK(v[i]>=0 && v[i]<=1);
+                        if (!cat) demand[i]+=std::clamp(v[i]-demand[i],-4./hz,2./hz);
+                        else {
+                            constexpr double ease[]={.90,.78,.55};
+                            const double want=std::max(0.,v[i]-.06)/.94;
+                            const double w=3.9/(ease[i]*(want==0?.6:1.));
+                            rate[i]+=(w*w*(want-demand[i])-2*w*rate[i])/hz;
+                            demand[i]=std::clamp(demand[i]+rate[i]/hz,-1.,1.);
+                            if (std::abs(want-demand[i])<.004 && std::abs(rate[i])<.1) {demand[i]=want;rate[i]=0;}
+                        }
+                    }
+                    if (cat) gap-=(2.8*demand[0]+2.3*demand[1]+1.7*demand[2])/hz;
+                    else gap-=(3.9*demand[0]+3.8*demand[1]+4.6*demand[2])/hz;
+                    lowest=std::min(lowest,gap);
+                }
+                if (lowest<0 || lowest>=.12) printf("  %g Hz axes %u start %g lowest %g\n",hz,axes,initial,lowest);
+                CHECK(lowest>=0 && lowest<.12);
+            }
+            Put(definition,0x28,size_t(4));
+            CheckSeatTick(g_site);
+            CHECK(input("boom",-1)==-1 && brake->stopped==contour::Stop::Pose);
+            Put(definition,0x28,size_t(5));
+            contour::Clear(); g_follow=false;
+            position(80);
+            ui.guidance=true;
+            auto guide=Start(true);
+            CHECK(guide && guide->BucketGuide() && !hooks && !guide->excavator);
+            CheckSeatTick(g_site);
+            CHECK(guide && guide->HasSample() && std::abs(guide->gapM.load()-.10)<.001 && guide->downScale==1);
+            contour::Clear(); g_follow=false;
+            ui.guidance=false;
+            contour::limiter=previous;
+            ui.model.revision="changed";
+            CHECK(!Start(true) && !hooks);
+        }
+        if (cat) puts("Tested CAT 245B v32 tooth profile and valve response (simulated)");
     }
     copy="";
     std::vector<uint8_t> tool(0x1100);
@@ -1248,6 +1360,13 @@ int main(int argc, char** argv) {
     g_bank = {bank::Make(align::Build(road, 0, [](const stake::P&) { return 10.; }, 5), 0, 20)};
     g_stake = 0; g_haveSeatTick = g_contourEnabled = g_curves = true;
     CHECK(contour::Supported() && contour::Detect(g_machine) == contour::Driver::Script);
+    scenario="shared key banner";
+    vehicle_wizard::ShowKeyClash({"Hitch","Ctrl+T"});
+    CHECK(lastToast=="Ctrl+T also operates Hitch on this vehicle." && lastToast.size()<96);
+    CHECK(string(g_hud.msg).ends_with("Map > Keys F1 > Controls & bindings.") && lastLog==g_hud.msg);
+    vehicle_wizard::ShowKeyClash({string(140,'X'),"Ctrl+T"});
+    CHECK(lastToast.size()<96 && lastToast.ends_with("Check Controls.") && lastToast==g_hud.msg);
+    g_hud.msg[0]=0;
     StockLoaderRearm();
     if (failures) return 1;
     for (const char* number : {"", "_2", "_12"}) { copy = number; GenericStarts(); }
@@ -1276,7 +1395,7 @@ int main(int argc, char** argv) {
     std::error_code ignored;
     fs::remove_all(root, ignored);
     if (failures) { printf("%d checks failed\n", failures); return 1; }
-    if (field) puts("PASS simulated 20 m pad, five graded vehicles, R9800 response, R9350 tooth estimate and R956 Hold Grade");
+    if (field) puts("PASS simulated 20 m pad, five graded vehicles, R9800 response, R9350 estimated lever braking and R956 Hold Grade");
     printf("PASS reviewed tracking: generic scripts stay guidance, sweep ends proven until recorded%s (simulated)\n",
            installed ? ", installed files start and the 627F heel is refused" : "");
 }

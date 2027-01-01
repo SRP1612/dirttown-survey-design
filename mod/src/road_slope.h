@@ -12,6 +12,7 @@ struct Settings {
 struct Section {
     bank::Edge start{};
     double dx=0, dz=0, rate=0, length=0;
+    double projected=0; // see-through only, never used by guidance or volumes
     bank::Edge At(double d) const {
         return {start.x+dx*d,start.z+dz*d,start.y+rate*d};
     }
@@ -19,7 +20,7 @@ struct Section {
 // Walk outwards as in volumes.h. Stop at the first crossing or missing sample,
 // even when the terrain rises again farther out.
 template<class Blocked>
-inline Section Trace(const eg::Grid& grid, Settings settings, bank::Edge start, double dx, double dz, Blocked blocked) {
+inline Section Trace(const eg::Grid& grid, Settings settings, bank::Edge start, double dx, double dz, Blocked blocked, bool project=false) {
     Section s{start,dx,dz};
     float y;
     if (!settings.Enabled() || !grid.Height(start.x,start.z,&y)) return s;
@@ -34,6 +35,19 @@ inline Section Trace(const eg::Grid& grid, Settings settings, bank::Edge start, 
         const double next=y-p.y;
         if (next*s.rate<=0) {
             s.length=std::lerp(s.length,d,gap/(gap-next));
+            // Continue the same plane for the visual reference only. Never
+            // bridge a gap in the survey, a joined surface or a curve limit.
+            if (project) {
+                // Three 55 cm dashes at one metre spacing beyond contact.
+                const double end=std::min(settings.reach,s.length+2.55);
+                s.projected=d;
+                while (s.projected<end) {
+                    const double at=std::min(s.projected+.5,end);
+                    const auto q=s.At(at);
+                    if (blocked(q) || !grid.Height(q.x,q.z,&y)) break;
+                    s.projected=at;
+                }
+            }
             break;
         }
         s.length=d;

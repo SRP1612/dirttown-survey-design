@@ -61,6 +61,7 @@ def snapshot(work, out, number):
     files = inputs()
     fingerprint = digest(json.dumps(files, sort_keys=True).encode())
     revision = f"{number}-{head[:8]}-{fingerprint[:12]}"
+    label = f"{number} ({head[:6]})"
     for name, expected in files.items():
         dest = work / name
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -71,13 +72,13 @@ def snapshot(work, out, number):
         raise ValueError("Working inputs changed during the snapshot. Try again.")
     header = work / "mod/build/beta_build.h"
     header.parent.mkdir(exist_ok=True)
-    header.write_text(f'#define SD_BETA_LABEL "  |  BETA {number}"\n'
+    header.write_text(f'#define SD_BETA_LABEL "  |  BETA {label}"\n'
                       f'#define SD_BETA_REVISION "{revision}"\n', encoding="ascii")
     with ZipFile(out / "source.zip", "w", compression=ZIP_DEFLATED) as z:
         for name in [*files, "mod/build/beta_build.h"]:
             z.write(work / name, name)
     manifest = tomllib.loads((work / "mod/mod.toml").read_text("utf-8"))
-    return dict(beta=number, revision=revision, version=manifest["version"], head=head,
+    return dict(beta=number, label=label, revision=revision, version=manifest["version"], head=head,
                 inputs_sha256=fingerprint, source_sha256=digest((out / "source.zip").read_bytes()),
                 created=datetime.now(timezone.utc).isoformat())
 
@@ -127,11 +128,11 @@ def compile_and_test(work):
     batch(r"mod\tests\run_tests.bat", "run")
 
 
-def welcome(number, *, discord=False):
+def welcome(label, *, discord=False):
     title = "Discord beta" if discord else "Private beta"
     help_text = ("For setup help, try #help-and-install. Report issues in #bug-reports." if discord else
                  "Please keep this beta in the group. Report issues in #beta-bugs.")
-    return f"""Survey and Design | {title} {number}
+    return f"""Survey and Design | {title} {label}
 
 Requires Dirt Town Steam staging5 build 27700264 (d92831bb5c11).
 Use only on staging5. Back up saves before changing game branches.
@@ -153,7 +154,7 @@ With Dirt Town Mod Loader 4.1.7, put the unopened plugin ZIP in mods.
 
 Start fresh on Flower Hill
 Solo? Choose NEW. With a friend? Choose HOST NEW and invite one guest.
-Use the same game build, sync both clocks and check Ctrl+End for BETA {number}.
+Use the same game build, sync both clocks and check Ctrl+End for BETA {label}.
 
 Use an unused save name. If you see old points or stakes, stop.
 Don't clear them. If the host sees Unlinked draft, export any work
@@ -167,13 +168,13 @@ Stay on foot with Grade Sticks stowed. Leave Bake and Hold Grade off.
 2. In Edit > Draw > New road, draw a different road on each PC. Choose
    Finish. In Multiplayer, tick Share my project this session on one PC,
    then the other. Check both maps after each step.
-3. Sharing starts view-only. The owner can tick Allow others to edit my points.
-   Everyone currently connected through S&D can change individual points on
-   unlocked roads and pads. In Edit, move a point on the other player's road.
-   Wait for both maps to match. The owner's PC saves and can Undo.
-4. Joining, leaving or switching the owner to Game stakes ends edit access.
-   Check the group before allowing edits again. Untick sharing to withdraw
-   the live copy. A new lobby starts a new guest project, even on the same site.
+3. Sharing starts view-only. Tick Allow P1 to edit for one player, or
+   Allow all connected players to edit. Try changing a road width, a leg
+   width and one lane on an unlocked road. Check both maps after each edit.
+   The owner's PC saves and can Undo. To draw for P1, choose P1:New in Draw.
+4. Untick one player to revoke their access. New and returning players
+   need approval. Withdrawing the project or switching its owner to Game
+   stakes resets access. A new lobby starts a new guest project.
 
 Ctrl+Y redoes. Ctrl+G opens Group owners for Game stakes. Check your
 shortcuts in Multiplayer. If maps disagree, stop editing and press F8 on
@@ -203,13 +204,15 @@ def archive_name(number, edition):
     return f"SurveyDesign-{number}-{edition}.zip"
 
 
-def inspect_archive(path, edition, revision):
+def inspect_archive(path, edition, revision, label=None):
     with ZipFile(path) as z:
         dlls = [p for p in z.namelist() if p.lower().endswith(".dll")]
         if len(dlls) != 1 or z.testzip() is not None:
             raise ValueError(f"Invalid ZIP contents in {path.name}")
         payload = z.read(dlls[0])
-        if revision.encode() + b"\0" not in payload or b"BETA " + revision.split("-")[0].encode() not in payload:
+        # Older snapshots have only the beta number on the key card.
+        card = label or revision.split("-")[0]
+        if revision.encode() + b"\0" not in payload or f"BETA {card}\0".encode() not in payload:
             raise ValueError(f"Missing beta identity in {path.name}")
         if edition == "Plugin" and dlls[0] != "mods/survey_design/survey_design.dll":
             raise ValueError("Unexpected plugin layout")
@@ -218,7 +221,8 @@ def inspect_archive(path, edition, revision):
 
 def package(work, out, info, notes, *, discord=False):
     number = info["beta"]
-    instructions = welcome(number, discord=discord)
+    label = info["label"]
+    instructions = welcome(label, discord=discord)
     title = "Discord beta" if discord else "Private beta"
     feedback = ("Use #bug-reports for issues and #help-and-install for setup. " if discord else
                 "Play at your own pace. Tell us what you did in #beta-chat, even if everything worked. "
@@ -237,15 +241,15 @@ def package(work, out, info, notes, *, discord=False):
             prefix = z.namelist()[0].rsplit("/", 1)[0] + "/"
             z.writestr(prefix + "BETA.txt", instructions)
             writers["check_contents"](z.namelist(), edition.lower(), beta=True)
-        info["dll_sha256"][edition] = inspect_archive(path, edition, info["revision"])
+        info["dll_sha256"][edition] = inspect_archive(path, edition, info["revision"], label)
     (downloads / "START-HERE.txt").write_text(instructions, encoding="utf-8")
-    (downloads / "WHATS-NEW.txt").write_text(f"S&D {title} {number}\n\n{notes}\n", encoding="utf-8")
+    (downloads / "WHATS-NEW.txt").write_text(f"S&D {title} {label}\n\n{notes}\n", encoding="utf-8")
     sums = "\n".join(policy.checksums(sorted(downloads.iterdir()))) + "\n"
     (out / "SHA256SUMS").write_bytes(sums.encode())
     info["sums_sha256"] = digest(sums.encode())
     (out / "manifest.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
     (out / "discord-draft.md").write_text(
-        f"**Survey and Design · {title} {number}**\n\n{notes}\n\n"
+        f"**Survey and Design · {title} {label}**\n\n{notes}\n\n"
         "Pick one attached ZIP and read START-HERE before installing. Back up your mod, saves, "
         "settings and survey data together and play on a copy.\n\n"
         f"{feedback}Your build number is on the key card (Ctrl+End by default). "
@@ -276,7 +280,7 @@ def verify(folder):
     if digest(sums) != info["sums_sha256"] or sums != checksum.read_bytes():
         raise ValueError("Beta download checksum mismatch")
     for edition in EDITIONS:
-        sha = inspect_archive(downloads / archive_name(number, edition), edition, info["revision"])
+        sha = inspect_archive(downloads / archive_name(number, edition), edition, info["revision"], info.get("label"))
         if sha != info["dll_sha256"][edition]:
             raise ValueError(f"Changed {edition} payload")
     return number

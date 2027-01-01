@@ -297,7 +297,7 @@ static void PointEditExchange() {
         for (int i = 0; i < frames; ++i, now += 16)
             for (Player* p : {&owner,&guest,&other}) {
                 p->link.Update();
-                p->wire.Tick(p->link,now);
+                p->wire.Tick(p->link,now,nullptr,nullptr,p==&owner ? 0 : p==&guest ? 1 : 2);
             }
     };
     auto source = [&]() -> Wire::Peer& { return guest.wire.peers.front(); };
@@ -312,9 +312,50 @@ static void PointEditExchange() {
     auto request = [&](PointEdit e) { return guest.wire.RequestEdit(guest.link,1,source().design,e); };
     auto take = [&] { return wire.TakeEdit(from,received); };
     assert(initial && !wire.AllowsEdits() && !source().Editable() && !request(move));
+    assert(owner.Of(2)->Player()==1 && owner.Of(3)->Player()==2);
+    const auto editor=owner.Of(2)->Connection(), observer=owner.Of(3)->Connection();
+    wire.Grant(editor,true);
+    run(3);
+    assert(source().Editable() && !other.Of(1)->Editable());
+    assert(!other.wire.RequestEdit(other.link,1,other.Of(1)->design,move));
+    // A different editor's grant and withdrawal must not invalidate ours.
+    assert(request(move));
+    run();
+    wire.Grant(observer,true);
+    wire.Grant(observer,false);
+    assert(take() && from==2);
+    wire.DeclineEdit(owner.link,from);
+    run(3);
+    assert(source().Rejected() && source().Editable() && !other.Of(1)->Editable());
+    assert(request(move));
+    run();
+    wire.Grant(editor,false);
+    wire.Grant(editor,true);
+    assert(!take());
+    run(3);
+    assert(source().Rejected() && source().Editable());
     wire.AllowEdits(true);
     run(3);
     assert(wire.AllowsEdits() && source().Editable() && !owner.Of(2)->design);
+    // Five -8 cm steps in 54 ms on one unchanged snapshot. The last quiet
+    // interval starts at the final tap, even for two ticks on the same frame.
+    const PointEdit down{PointEdit::Height,0,1,2,0,0,9.92};
+    auto step = [&](int ms) { return source().StepHeight(down,-.08,now+ms); };
+    for (int ms : {0,14,25,42,54}) assert(step(ms));
+    auto& steps = source().steps;
+    assert(!steps.Due(now+173) && steps.Due(now+174) && std::abs(steps.target.y-9.60)<1e-9);
+    auto otherPoint=down;
+    ++otherPoint.point;
+    assert(!source().StepHeight(otherPoint,-.08,now+54) && steps.target.point==2);
+    auto up=down;
+    up.y=10.08;
+    for (int i=0;i<5;++i) assert(source().StepHeight(up,.08,now+54));
+    assert(!steps.delta && !take());
+    assert(step(55));
+    wire.AllowEdits(false);
+    wire.AllowEdits(true);
+    run(3);
+    assert(source().Editable() && !source().steps.delta && source().Rejected() && !take());
     assert(!guest.wire.RequestEdit(guest.link,1,Text(*initial),move)); // only the actual transfer
     PointEdit invalid = move;
     invalid.x = NAN;
@@ -360,9 +401,11 @@ static void PointEditExchange() {
     assert(take() && from == 2 && received.kind == move.kind && received.x == 7 && received.z == 8 &&
            received.y == 9 && received.area == 0 && received.element == 1 && received.point == 1);
     assert(source().design == initial);
+    assert(step(0));
     wire.Publish(changed);
     assert(!take());
     run(10);
+    assert(!source().steps.delta && source().Rejected());
     assert(other.wire.peers.front().Rejected() && *source().design == *changed && source().Editable());
     assert(!guest.wire.RequestEdit(guest.link,1,initial,move));
     // Same bytes after Undo are still a different revision.
@@ -402,10 +445,14 @@ static void PointEditExchange() {
     run(30);
     assert(source().Editable() && request(move));
     const auto priorSession = net.inbox[1].back();
+    assert(step(0));
     net.routes[2] = 91;
     run(150);
-    assert(!take() && !source().Editable() && !wire.AllowsEdits());
-    assert(!other.wire.peers.front().Editable() && !request(move));
+    assert(!source().steps.delta);
+    assert(!take() && !source().Editable() && wire.AllowsEdits());
+    wire.Grant(editor,true); // stale menu row for the old route
+    run(3);
+    assert(other.wire.peers.front().Editable() && !request(move));
     wire.AllowEdits(true);
     run(3);
     assert(source().Editable());
@@ -416,13 +463,13 @@ static void PointEditExchange() {
     assert(take() && from == 2);
     net.online.erase(3);
     run(5);
-    assert(!wire.AllowsEdits() && !source().Editable());
+    assert(wire.AllowsEdits() && source().Editable());
     wire.AllowEdits(true);
     run(3);
     assert(source().Editable());
     net.online.insert(3);
     run(150);
-    assert(!wire.AllowsEdits() && !source().Editable() && !other.wire.peers.front().Editable());
+    assert(wire.AllowsEdits() && source().Editable() && !other.wire.peers.front().Editable());
     // Both owners can publish and receive requests in the same frame.
     const auto second = Text(Pack(Make(1,18)));
     guest.wire.Publish(second);

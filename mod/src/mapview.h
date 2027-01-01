@@ -94,6 +94,7 @@
 #include "independent_fork.h"
 #include "readout.h"
 #include <algorithm>
+#include <bit>
 #include <cctype>
 #include <chrono>
 #include <cstring>
@@ -390,7 +391,7 @@ struct MapInput {
     const std::vector<stake::Feature>* projectFeatures = nullptr; // opened solo project, while viewing Game stakes
     // First click checks the live stakes. Confirmation rechecks the plan before planting.
     std::function<bool(const std::vector<StickRef>&, std::string&)> previewPlant;
-    bool canConvert = false;                              // Game stakes, solo, live: the import panel offers #45 copies
+    bool canConvert = false;                              // live Game stakes can be copied to S&D, including in multiplayer
     int importArmed = -1;                                // the file PLANT was pressed for once (the next press plants it)
     long long now = 0;                                   // unix seconds, for the panel's last-7-days filter (0: show all)
     const char* folder = nullptr;                        // null: "<game folder>\mod_configs\survey_design" (datadir::Root)
@@ -513,6 +514,7 @@ struct MapInput {
     bool buttonHeld = false;
     size_t deviceCount = 0;
     std::function<std::string(const controller::Button&)> deviceName;
+    std::string trackingShortcut, trackingControl; // shared with the current vehicle
     std::function<std::string(const char*)> bindingValue; // INI text includes alternatives omitted by KeyName
     // Live global/tool states for the dedicated bottom toolbar (#36)
     bool worldOn = false;
@@ -529,6 +531,9 @@ struct MapInput {
         bool ready = false, active = false, edits = false, needsSave = false;
         bool drivers = false, empty = false;
         int connected = 0;
+        struct Editor { int player; uint64_t connection; bool granted; };
+        std::vector<Editor> editors; // live connections, including players keeping their own design private
+        std::map<int,int> newSlots; // explicit Draw destinations for approved projects, display slot -> player
         std::vector<std::pair<int,bool>> projects; // remote player number and current point permission
     } sharing;
     int syncPlayer = -1;
@@ -576,7 +581,7 @@ struct MapEvent {
                 PreviewSelectedBake, ContinueRoad, RecolourElement,
                 BindController,
                 // Issue #45, Game stakes view. CopyStakesToProject: refs[i].area = a game colour to copy into
-                // the S&D project. PlantProjectElements: refs[i] = {game colour, S&D element ID}, at most 8.
+                // the S&D project, or area = -2 and refs = exactly the stakes to copy. PlantProjectElements: refs[i] = {game colour, S&D element ID}, at most 8.
                 CopyStakesToProject, PlantProjectElements,
                 // #57: area / elementId = an S&D pad: switch between its drawn outline and the convex hull
                 PadOutline,
@@ -623,6 +628,9 @@ struct MapEvent {
     int projectPlayer = -1;
     uint64_t projectHost = 0, projectJoin = 0;
     unsigned projectLog = 0;
+    std::vector<uint64_t> editConnections; // connection challenges from this menu, never reusable player slots
+    double widthStep = 0; // signed metres for shared wheel/button steps, zero for typed widths
+    bool leftLane = false;
     bool roadStagePreview = false;
     double endExtension = 0;
     bool insetEnds = false;
@@ -690,6 +698,7 @@ struct AllDrag {
 // NEW ROAD / NEW PAD (wave 2): the drawing tool's state. The map computes what the next click would do (snap candidates,
 // the point with its locks, why not) every frame in PenUpdate; a finished feature leaves as MapEvent::PlantMany.
 struct Pen {
+    static constexpr int chooseAgain = -2;
     int kind = 0;                                        // 0 off, 1 NEW ROAD, 2 NEW PAD
     int colour = -1;                                     // -1: the next free colour; else the one picked (an empty one, or a road's to continue)
     bool freeform = false;                               // pad: a drawn boundary (else two opposite corners)
@@ -1062,6 +1071,20 @@ struct MapState {
     // Issue #45 copies on the import panel (Game stakes view). convertPicks: {game colour, S&D element ID}.
     unsigned copyColours = 0xFF;
     double copyConfirmUntil = 0;
+    bool copyPrefilled = false;                          // opened for one colour: closing the panel restores all colours
+    std::vector<StickRef> copyReviewed;                  // the stakes behind Confirm copy: any change needs a new review
+    std::vector<StickRef> copySelection;                 // the same for Bake > Copy selected stakes
+    double copySelectionUntil = 0;
+    uint64_t copySurface = 0;                            // moving a stake also invalidates a confirmation
+    void CancelStakeCopy() { copyConfirmUntil = copySelectionUntil = 0; copyReviewed.clear(); copySelection.clear(); }
+    // colour < 0: every colour, unless the player already left some out on the panel
+    void OpenStakeCopy(int colour = -1) {
+        if (colour >= 0) { copyColours = 1u << colour; copyPrefilled = true; }
+        else if (copyPrefilled) { copyColours = 0xFF; copyPrefilled = false; }
+        CancelStakeCopy();
+        focus = importRecovery = false; importOpen = true;
+        MapEvent e{MapEvent::ImportScan}; e.area = ImportSource(); events.push_back(e);
+    }
     std::vector<StickRef> convertPicks;
     double convertConfirmUntil = 0;
     std::string convertPreview;
@@ -1169,7 +1192,7 @@ struct MapState {
         legend.clear(); legendBounds = {}; legendPage = 0; elementSearch[0] = 0;
         mapHide = 0; colMenu = -1; colRename = false;        // hidden colours belong to the old site's design
         menuElement=0; openElementMenu=confirmElementDelete=false; overlap.clear(); continueRoad.reset();
-        copyColours = 0xFF; copyConfirmUntil = 0; convertPicks.clear(); CancelPlantPreview(); gameBake.reset(); fitBake=false; ClearBakeFault();
+        copyColours = 0xFF; copyPrefilled = false; CancelStakeCopy(); convertPicks.clear(); CancelPlantPreview(); gameBake.reset(); fitBake=false; ClearBakeFault();
         savedRoads.Reset();
         legendTotal = 0; lastFootH = 0; lastBottomBarH = 0; relativeInput[0] = selHeightInput[0] = 0;
         vSteering = false; vFree = 0;
@@ -2676,7 +2699,8 @@ inline SettingText SettingCaption(const settings_spec::SettingMeta& spec) {
         {SettingRadius, SettingRadiusTip}, {SettingSpacing, SettingSpacingTip},
         {SettingTracking, SettingTrackingTip}, {SettingLimiter, SettingLimiterTip},
         {SettingTrackTarget, SettingTrackTargetTip},
-        {SettingCoverageWait, SettingCoverageWaitTip}, {SettingOffPlane, SettingOffPlaneTip}, {SettingHandover, SettingHandoverTip}, {SettingBank, SettingBankTip},
+        {SettingCoverageWait, SettingCoverageWaitTip}, {SettingOffPlane, SettingOffPlaneTip}, {SettingHandover, SettingHandoverTip},
+        {SettingLoaderCapture, SettingLoaderCaptureTip}, {SettingBank, SettingBankTip},
         {SettingMaxBank, SettingMaxBankTip}, {SettingSpeed, SettingSpeedTip},
         {SettingGradeRadius, SettingGradeRadiusTip}, {SettingGradeLength, SettingGradeLengthTip},
         {SettingSmoothBank, SettingSmoothBankTip}, {SettingRunoff, SettingRunoffTip},
@@ -2722,6 +2746,11 @@ inline l10n::Line SettingChoice(const char* key, const char* value, bool preview
     auto* face = ImGui::GetFont();
     if (!std::strcmp(key, "volume units") && !std::strcmp(value, "auto"))
         return preview ? Format(MapAuto, face, {readout::standard ? "yd3" : "m3"}) : Format(MapAutomatic, face);
+    if (!std::strcmp(key, "loader capture cm")) {
+        if (!std::strcmp(value, "60.96")) return {readout::standard ? "2 ft" : "61 cm", face};
+        if (!std::strcmp(value, "91.44")) return {readout::standard ? "3 ft" : "91 cm", face};
+        return {std::string(value) + " cm", face};
+    }
     if (!std::strcmp(key, "hold grade handover cm"))
         return !std::strcmp(value, "off") ? Format(MapOff, face) : Line{std::string(value) + " cm", face};
     if (!std::strcmp(key, "design vehicle"))
@@ -4216,6 +4245,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"SETTINGS", "cycle excavator limiter", "none", "Cycle excavator limiter", false, KeyMousePreset::Any, false, ""},
     {"", "cycle track target", "none", "Cycle track target", false, KeyMousePreset::Any, false, ""},
     {"", "cycle hold grade handover cm", "none", "Cycle hold grade handover cm", false, KeyMousePreset::Any, false, ""},
+    {"", "cycle loader capture cm", "none", "Cycle loader capture cm", false, KeyMousePreset::Any, false, ""},
     {"", "cycle bank units", "none", "Cycle crown and bank units", false, KeyMousePreset::Any, false, ""},
     {"", "cycle readout units", "none", "Cycle readout units", false, KeyMousePreset::Any, false, ""},
     {"", "cycle language", "none", "Cycle language", false, KeyMousePreset::Any, false, ""},
@@ -4741,6 +4771,11 @@ inline void Controls(MapState& st, const MapInput& in) {
             if (ImGui::TableSetColumnIndex(0)) {
                 ImGui::TextWrapped("%s",l10n::Display(label).get());
                 if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s / %s",section,spec.setting);
+                if (!strcmp(spec.setting,"follow curves") && !in.trackingControl.empty()) {
+                    ImGui::PushStyleColor(ImGuiCol_Text,kRed);
+                    l10n::ShowLine(l10n::VehicleShortcut,{in.trackingShortcut,in.trackingControl},true);
+                    ImGui::PopStyleColor();
+                }
             }
             for (int column=1; column<=3; ++column) {
                 if (!ImGui::TableSetColumnIndex(column)) continue;
@@ -5521,7 +5556,10 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     const stake::Design& d = in.design ? *in.design : kNone;
     const bool road = pen.kind == 1;
     pen.target = ResolveColour(d, pen.colour, road, in.locked, &pen.colourWhy, in.independent);
-    if (in.independent && in.Locked(pen.colour)) {
+    if (in.independent && pen.colour==Pen::chooseAgain) {
+        pen.target = {};
+        pen.colourWhy = l10n::UiRejectChooseAnSDElementFirst.text[0];
+    } else if (in.independent && in.Locked(pen.colour)) {
         pen.target = {};
         pen.colourWhy = "Unlock this element first";
     }
@@ -5590,6 +5628,7 @@ inline void PenUpdate(MapState& st, const MapInput& in, const PenIn& pi) {
     }
     if (pen.reqOffset != 0) {                                     // a parallel copy of the selected road, in the next free colour
         const int sign = pen.reqOffset; pen.reqOffset = 0;
+        if (pen.colour==Pen::chooseAgain) { PenNote(pen,pen.colourWhy,pi.now); return; }
         size_t fi = 0, pt = 0; std::string w;
         if (!in.design || !in.design->At(in.selected, &fi, &pt) || d.f[fi].pad || d.f[fi].area < 0) { PenNote(pen, l10n::RoadSelectFirst, pi.now); }
         else {
@@ -5845,12 +5884,26 @@ inline void PadDiamond(ImDrawList* dl, ImVec2 p, float radius, ImU32 fill, ImU32
     dl->AddQuad(a, b, c, d, edge, stroke);
 }
 
-// Issue #45, on the import panel while viewing Game stakes in solo play. Both copies are explicit
-// and confirmed. Game -> S&D appends elements and leaves the stakes. S&D -> game gives each chosen
+// Issue #45, on the import panel while viewing Game stakes. Both copies are explicit and confirmed.
+// Game -> S&D appends elements and leaves the stakes. S&D -> game is solo only. It gives each chosen
 // element (up to the game's 8 colours) its own colour, replacing that colour's stakes.
 } // namespace mapview
 #include "saved_roads_ui.h"
 namespace mapview {
+
+inline bool CanCopyStakes(const MapInput& in) {
+    return in.canConvert && !in.independent && in.Access().EditPoints(false);
+}
+inline const char* StakeCopyNote(const MapInput& in) {
+    if (in.sharing.active) return "Turn off project sharing in S&D points before making a private copy.";
+    return in.isMultiplayer
+        ? "Game stakes stay. The copies go into your own S&D project. Other players see them only if you share that project."
+        : "Game stakes stay. The copies are new S&D elements.";
+}
+// Same stakes, whatever order they were picked in.
+inline bool SameStakes(const std::vector<StickRef>& a, const std::vector<StickRef>& b) {
+    return a.size() == b.size() && std::is_permutation(a.begin(), a.end(), b.begin());
+}
 
 inline void DrawStakeConvert(MapState& st, const MapInput& in, float full) {
     using namespace paper;
@@ -5877,24 +5930,31 @@ inline void DrawStakeConvert(MapState& st, const MapInput& in, float full) {
         x += (x > 0 ? gapX : 0) + w;
         if (on) chosen |= 1u << a;
     }
-    if (!any) CaptionDim("No game stakes to copy.");
+    if (!any) { CaptionDim("No game stakes to copy."); st.copyConfirmUntil = 0; }
     else {
+        std::vector<StickRef> stakes;
+        for (const auto& f : in.design->f) if (f.area >= 0 && f.area < 8 && ((chosen >> f.area) & 1))
+            for (const auto& q : f.pts) stakes.push_back({f.area, q.id});
+        // Another player can plant between the two clicks. Never confirm more than was reviewed.
+        if (st.copyConfirmUntil && stakes != st.copyReviewed) st.copyConfirmUntil = 0;
         const bool armed = now < st.copyConfirmUntil;
-        ImGui::BeginDisabled(!st.edit || !chosen);
+        ImGui::BeginDisabled(!st.edit || !chosen || in.sharing.active);
         if (commands::Hit("copy to design", MapButton(armed ? "Confirm copy##copyStakes" : "Copy to S&D##copyStakes", ImVec2(0, 0), armed, kCaps, h))) {
             if (armed) {
                 MapEvent e{MapEvent::CopyStakesToProject};
                 for (int a = 0; a < 8; a++) if ((chosen >> a) & 1) e.refs.push_back({a, 0});
                 st.events.push_back(e);
                 st.copyConfirmUntil = 0;
-            } else st.copyConfirmUntil = now + 10;
+            } else { st.copyConfirmUntil = now + 10; st.copyReviewed = std::move(stakes); }
         }
         Tip("Add the chosen colours to your S&D project as new elements. Game stakes stay. Undo in S&D points removes the copy.");
         ImGui::EndDisabled();
         if (armed) { ImGui::SameLine(0, gapX); CaptionDim("Click again within 10 s to copy."); }
+        CaptionNote(StakeCopyNote(in));
     }
 
-    const auto* features = in.projectFeatures;
+    // Planting S&D elements replaces whole colours, so it stays solo even if a project is supplied.
+    const auto* features = in.isMultiplayer ? nullptr : in.projectFeatures;
     if (!features || features->empty()) {
         st.convertPicks.clear();
         st.CancelPlantPreview();
@@ -6487,6 +6547,14 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
     st.lastBottomBarH = std::max(std::floor(28 * k), y1 - y0 + 2 * k);
 }
 
+inline std::string DrawSlotLabel(const MapInput& in,int slot,l10n::Sentence& t) {
+    if (in.independent) {
+        if (const auto i=in.sharing.newSlots.find(slot); i!=in.sharing.newSlots.end())
+            return "P"+std::to_string(i->second)+":"+t(l10n::DestNew);
+    }
+    const auto code=SlotLabel(in,slot);
+    return in.independent && code=="New" ? t(l10n::DestNew) : code;
+}
 inline l10n::Line DraftDestination(const MapInput& in, const Pen& pen) {
     using namespace l10n;
     const auto slot = pen.target.area < 0 ? std::string() : SlotLabel(in, pen.target.area);
@@ -6494,8 +6562,8 @@ inline l10n::Line DraftDestination(const MapInput& in, const Pen& pen) {
         const auto mode = t(pen.kind == 1 ? DestNewRoad : DestNewPad);
         if (pen.target.area < 0) return t(in.independent ? DestBannerNoSlot : DestBannerNoColour, {mode});
         if (!in.independent) return t(pen.target.extend ? DestBannerContinueColour : DestBannerColour, {mode, slot});
-        if (slot == "New") return t(DestBannerNew, {mode});
-        return t(pen.target.extend ? DestBannerContinueSlot : DestBannerSlot, {mode, slot});
+        if (slot == "New" && !in.sharing.newSlots.contains(pen.target.area)) return t(DestBannerNew, {mode});
+        return t(pen.target.extend ? DestBannerContinueSlot : DestBannerSlot, {mode, DrawSlotLabel(in,pen.target.area,t)});
     });
 }
 
@@ -6510,7 +6578,7 @@ inline void DrawPenColourDropdown(const MapInput& in, Pen& pen, std::map<int,Gro
     // Colour names and project codes must still match the legend. Only "New" is a placeholder.
     auto button = [&](Sentence& t) {
         if (slot < 0) return t(in.independent ? DestNoSlot : DestNoColour);
-        const auto label = in.independent && name == "New" ? t(DestNew) : name;
+        const auto label = DrawSlotLabel(in,slot,t);
         if (pen.colour < 0) return t(in.independent ? DestAutoSlot : DestAutoColour, {label});
         if (pen.target.area < 0) return t(in.independent ? DestInvalidSlot : DestInvalidColour, {label});
         if (pen.target.extend) return t(in.independent ? DestContinueSlot : DestContinueColour, {label});
@@ -6563,6 +6631,8 @@ inline void DrawPenColourDropdown(const MapInput& in, Pen& pen, std::map<int,Gro
             if (!in.independent && pen.colour < 0 && pen.target.area >= 0) return t(DestFirstFree, {name});
             return t(in.independent ? DestNewElement : DestFirstColour);
         });
+        if (in.independent) for (const auto& [slot,player]:in.sharing.newSlots)
+            select(slot,false,[&](Sentence& t){return t(DestElement,{DrawSlotLabel(in,slot,t)});});
         for (int i : destinations) {
             const bool lk = in.Locked(i);
             const auto code = SlotLabel(in, i);
@@ -7095,7 +7165,28 @@ inline void MultiplayerMenu(MapState& st, const MapInput& in, float width) {
         FileNote(s.active ? UiShareMyProjectHelp : CrewPrivate,width);
         if (s.active && s.connected>int(s.projects.size())) FileNote(CrewNoProject,width);
         if (in.independent) {
-            toggle(CrewAllowEdits,s.edits,joined && s.active && s.connected>0,"points_edit");
+            auto permission=[&](bool allow,uint64_t connection) {
+                MapEvent change{MapEvent::DesignSync};
+                change.name="points_edit"; change.area=allow;
+                for (const auto& p:s.editors)
+                    if (!connection || p.connection==connection) change.editConnections.push_back(p.connection);
+                st.events.push_back(std::move(change));
+            };
+            bool all=!s.editors.empty() && std::all_of(s.editors.begin(),s.editors.end(),
+                [](const auto& p){return p.granted;});
+            ImGui::BeginDisabled(!joined || !s.active || s.editors.empty() || int(s.editors.size())!=s.connected);
+            if (LocalWidget(CrewAllowEdits.text[0],CrewAllowEdits,[&](const char* text){ return ImGui::Checkbox(text,&all); }))
+                permission(all,0);
+            ImGui::EndDisabled();
+            if (s.active) for (const auto& p:s.editors) {
+                auto label=Format(CrewAllowPlayer,paper::fLabel,{std::to_string(p.player)});
+                bool granted=p.granted;
+                ImGui::PushFont(label.font,0);
+                ImGui::PushID(std::to_string(p.connection).c_str());
+                if (ImGui::Checkbox(label.text.c_str(),&granted)) permission(granted,p.connection);
+                ImGui::PopID();
+                ImGui::PopFont();
+            }
             FileNote(CrewEditHelp,width);
         }
     }
@@ -7243,6 +7334,57 @@ inline MapEvent SectionGameBake(const MapInput& in, size_t feature, std::vector<
     return e;
 }
 
+// Bake menu, Game stakes view: into S&D, the other way from baking.
+inline void StakeCopyTools(MapState& st, const MapInput& in, const std::vector<StickRef>& chosen,
+                           bool resolved, float width) {
+    using namespace paper;
+    const float h = std::floor(25*S());
+    const bool can = CanCopyStakes(in);
+    ImGui::Separator();
+    if (l10n::language) ImGui::TextUnformatted(l10n::Display("Game stakes to S&D").get());
+    else Sub("Game stakes to S&D");
+    PanelNote(StakeCopyNote(in),width);
+    if (!can) PanelNote(in.followingHost ? "Turn off Auto sync and close the snapshot to copy live stakes." : "Copying needs live Game stakes.",width);
+    ImGui::BeginDisabled(!can);
+    if (MapButton("Convert to S&D...##convertStakes",ImVec2(width,0),false,kCaps,h)) {
+        st.OpenStakeCopy();
+        ImGui::CloseCurrentPopup();
+    }
+    Tip("Open the import panel to choose whole colours and confirm the copy.");
+    ImGui::EndDisabled();
+
+    // The confirmation covers exactly the stakes counted here. A reopened menu or any change starts over.
+    const double now = ImGui::GetTime();
+    const bool ready = can && st.edit && !in.sharing.active && chosen.size() >= 2 && resolved &&
+        std::all_of(chosen.begin(),chosen.end(),[](const StickRef& r) { return r.Ok() && r.area < 8; });
+    if (!ready || ImGui::IsWindowAppearing() || now >= st.copySelectionUntil || !SameStakes(st.copySelection,chosen)) {
+        st.copySelectionUntil = 0; st.copySelection.clear();
+    }
+    const bool armed = st.copySelectionUntil > 0;
+    ImGui::BeginDisabled(!ready);
+    if (MapButton(armed ? "Confirm copy##copySelected" : "Copy selected stakes to S&D##copySelected",ImVec2(width,0),armed,kCaps,h)) {
+        if (armed) {
+            MapEvent e{MapEvent::CopyStakesToProject};
+            e.area = -2;
+            e.refs = std::move(st.copySelection);
+            st.events.push_back(std::move(e));
+            st.copySelectionUntil = 0; st.copySelection.clear();
+            ImGui::CloseCurrentPopup();
+        } else { st.copySelection = chosen; st.copySelectionUntil = now + 10; }
+    }
+    Tip("Copy only the selected stakes. The road connects the points you keep. Undo in S&D points removes the copy.");
+    ImGui::EndDisabled();
+    if (chosen.size() < 2) PanelNote("Select at least 2 stakes per road or 3 per pad.",width);
+    else {
+        unsigned colours = 0;
+        for (const auto& r : chosen) if (r.area >= 0 && r.area < 8) colours |= 1u << r.area;
+        const auto line = l10n::Format(l10n::StakeCopyCounts,fLabel,{std::to_string(chosen.size()),std::to_string(std::popcount(colours))});
+        PanelNote(line.text.c_str(),width,kInk,line.font,true);
+        if (armed) PanelNote("Click again within 10 s to copy.",width);
+        else if (can && !st.edit) PanelNote("Choose Edit to copy the selected stakes.",width);
+    }
+}
+
 inline void BakeToolsMenu(MapState& st, const MapInput& in, const std::vector<StickRef>& chosen, float width) {
     using namespace paper;
     using E = MapEvent;
@@ -7331,6 +7473,7 @@ inline void BakeToolsMenu(MapState& st, const MapInput& in, const std::vector<St
             PanelNote("Keep a read-only strip in Elements. This does not plant game stakes.",width);
         }
     }
+    if (!in.independent && in.fromSticks) StakeCopyTools(st,in,chosen,found.size()==chosen.size(),width);
 }
 
 inline const align::Alignment* RulerAlignment(const MapInput& in, bool curves, size_t fi) {
@@ -7467,8 +7610,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
     const bool many = st.multi.size() >= 2;
     std::vector<StickRef> chosen;                        // what the panel and the batch buttons act on
     if (many) chosen = st.multi; else if (selRef.Ok()) chosen.push_back(selRef);
-    // Marks belong to one linked road. A colour can contain several separate chains.
+    if (!st.edit || !CanCopyStakes(in) || in.sharing.active || st.copySurface != in.surfaceSig)
+        st.CancelStakeCopy();
+    st.copySurface = in.surfaceSig;
     if (!st.importOpen || !in.canConvert) { st.copyConfirmUntil = 0; st.CancelPlantPreview(); }
+    if (in.isMultiplayer) { st.convertPicks.clear(); st.CancelPlantPreview(); }
+    if (!st.importOpen && st.copyPrefilled) { st.copyColours = 0xFF; st.copyPrefilled = false; }
+    // Marks belong to one linked road. A colour can contain several separate chains.
     if (ramp::Any(st.ramp)) {
         const stake::Feature* rf = RampRoad(in, st.ramp);
         if (hasSel && rf != &in.design->f[selFeature]) ramp::Clear(st.ramp);
@@ -7697,6 +7845,10 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     }
                     if (LocalWidget(wOff ? "Show in the world##dmW" : "Hide in the world##dmW",
                                     wOff ? l10n::LayerShowWorld : l10n::LayerHideWorld, [&](const char* id) { return commands::Hit("element world visibility", item(id)); })) { MapEvent e{MapEvent::World}; e.area = ca; st.events.push_back(e); }
+                    if (!in.independent && in.fromSticks) {
+                        if (item("Copy to S&D...##dmCS", CanCopyStakes(in) && ca < 8 && grp[ca].sticks > 0)) st.OpenStakeCopy(ca);
+                        Tip("Open the import panel with only this colour chosen. Nothing is copied until you confirm.");
+                    }
                     if (element && in.Shared(*element)) OwnerNote(in, *element, rowW);
                     else {
                     ImGui::BeginDisabled(!st.edit && !localColours);
@@ -9058,9 +9210,13 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     PreviewDistance(lo, "%.1f"), PreviewDistance(hi, "%.1f"), PreviewDistance(road->samples.back().chain, "%.1f")}));
                 for (const auto& q : road->sticks) if (selRef == StickRef{in.profileArea,q.id}) {
                     ImGui::BeginDisabled(!st.edit || in.Locked(in.profileArea));
-                    auto set = [&](double y) { MapEvent e{MapEvent::SetHeight}; e.refs={selRef}; e.y=y; st.events.push_back(e); };
-                    if (commands::Hit("profile lower", ImGui::Button("-##profileHeight"))) set(q.height-std::max(0.02,in.editStep)); ImGui::SameLine();
-                    if (commands::Hit("profile raise", ImGui::Button("+##profileHeight"))) set(q.height+std::max(0.02,in.editStep)); ImGui::SameLine();
+                    auto step = [&](double dy) {
+                        const bool shared=in.independent && selRef.id>=stake::kCrewIds;
+                        MapEvent e{shared ? MapEvent::Heights : MapEvent::SetHeight};
+                        e.refs={selRef}; e.y=shared ? dy : q.height+dy; st.events.push_back(e);
+                    };
+                    if (commands::Hit("profile lower", ImGui::Button("-##profileHeight"))) step(-std::max(0.02,in.editStep)); ImGui::SameLine();
+                    if (commands::Hit("profile raise", ImGui::Button("+##profileHeight"))) step(std::max(0.02,in.editStep)); ImGui::SameLine();
                     ImGui::EndDisabled();
                     const auto hint = guestStakes ? l10n::ProfileHost : in.Locked(in.profileArea) ? l10n::ProfileLocked
                                     : st.edit ? l10n::ProfileDrag : l10n::ProfileEdit;
@@ -11916,11 +12072,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                             auto widthControl = [&](const char* title, double width, uint32_t other, int pointNumber = 0) {
                                 ImGui::PushID(int(other));
                                 const bool uniform = std::isfinite(width);
-                                auto setWidth = [&](const char* value) {
+                                auto setWidth = [&](const char* value,double delta=0) {
                                     MapEvent e{other ? MapEvent::SegmentWidth : MapEvent::WholeRoadWidth};
                                     e.refs = {chosen.front()};
                                     if (other) e.refs.push_back({pf.area, other});
                                     e.value = value;
+                                    e.widthStep=delta;
                                     st.events.push_back(std::move(e));
                                 };
                                 if (title) ImGui::TextUnformatted(l10n::Display(title).get());
@@ -11941,12 +12098,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 ImGui::SameLine();
                                 ImGui::BeginDisabled(!uniform || width <= settings_spec::kMinRoadWidthM);
                                 if (commands::Target("properties narrow", ImGui::Button("-##width")))
-                                    setWidth(settings_spec::WidthValue(std::max(width - widthStep, settings_spec::kMinRoadWidthM)).c_str());
+                                    setWidth(settings_spec::WidthValue(std::max(width - widthStep, settings_spec::kMinRoadWidthM)).c_str(),-widthStep);
                                 ImGui::EndDisabled();
                                 ImGui::SameLine();
                                 ImGui::BeginDisabled(!uniform || width >= settings_spec::kMaxRoadWidthM);
                                 if (commands::Target("properties widen", ImGui::Button("+##width")))
-                                    setWidth(settings_spec::WidthValue(std::min(width + widthStep, settings_spec::kMaxRoadWidthM)).c_str());
+                                    setWidth(settings_spec::WidthValue(std::min(width + widthStep, settings_spec::kMaxRoadWidthM)).c_str(),widthStep);
                                 ImGui::EndDisabled();
                                 if (const char* warning = settings_spec::RoadWidthWarning(width)) {
                                     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kRed));

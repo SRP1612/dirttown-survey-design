@@ -83,11 +83,12 @@ struct ProjectConsent {
     uint32_t route;
 };
 static std::optional<ProjectConsent> sharing;
-static bool Editable(const Peer& p) {
-    return p.usable && std::any_of(wire.peers.begin(),wire.peers.end(),[&](const auto& w) {
-        return w.id == p.id && w.Connection() == p.connection && w.design == p.bytes && w.Editable();
-    });
+static crew::Wire::Peer* EditPeer(const Peer& p) {
+    if (p.usable) for (auto& w : wire.peers)
+        if (w.id == p.id && w.Connection() == p.connection && w.design == p.bytes && w.Editable()) return &w;
+    return nullptr;
 }
+static bool Editable(const Peer& p) { return EditPeer(p) != nullptr; }
 static bool CanRequestEdit(int area) {
     const auto* p = PeerOf(area);
     return p && Editable(*p);
@@ -98,6 +99,16 @@ static bool ReadyToShare(int player) {
            link.host == hostNow && link.self && (!player || link.RouteHandle(hostNow)) &&
            !g_projectPath.empty() && RoleMatches();
 }
+// A displayed player number is a label only. Bind the click to the
+// authenticated connection, including when the player has no shared design.
+static bool Identified(const crew::Wire::Peer& w,int player) {
+    const int slot=w.Player();
+    if (!w.live || slot<0 || slot==player || (slot==0)!=(w.id==link.host)) return false;
+    for (const auto& other:wire.peers)
+        if (other.live && other.id!=w.id && other.Player()==slot) return false;
+    for (const auto& p:known) if (p.live && p.bytes && (p.id==w.id)!=(p.data.player==slot)) return false;
+    return true;
+}
 static mapview::MapInput::PointSharing SharingStatus() {
     mapview::MapInput::PointSharing s;
     const int player = Player();
@@ -107,8 +118,20 @@ static mapview::MapInput::PointSharing SharingStatus() {
     s.empty = g_editor.project.features.empty();
     s.ready = ReadyToShare(player);
     s.needsSave = !player && g_projectPath.empty();
-    for (const auto& w : wire.peers) if (w.live) ++s.connected;
-    for (const auto& p : peers) s.projects.emplace_back(p.data.player,Editable(p));
+    for (const auto& w : wire.peers) if (w.live) {
+        ++s.connected;
+        if (Identified(w,player)) s.editors.push_back({w.Player(),w.Connection(),w.Granted()});
+    }
+    std::sort(s.editors.begin(),s.editors.end(),[](const auto& a,const auto& b){return a.player<b.player;});
+    for (const auto& p : peers) {
+        const bool allowed=Editable(p);
+        s.projects.emplace_back(p.data.player,allowed);
+        if (allowed) {
+            const int slot=independent::FirstFreeSlot(p.data.project);
+            if (slot>=0 && slot<crew::kSlotSpan)
+                s.newSlots.emplace((p.data.player+1)*crew::kSlotSpan+slot,p.data.player);
+        }
+    }
     return s;
 }
 static void StopSharing() {
@@ -233,6 +256,7 @@ static driver_seats::Roster DriverReports(int player, uint64_t now) {
     return result;
 }
 static void ProcessPointEdits(int player);
+template<class Link> static void FlushEditSteps(Link& channel, uint64_t now);
 static void Poll(uint64_t now) {
     const int player = Player();
     const auto site = SiteDigest();
@@ -271,8 +295,11 @@ static void Poll(uint64_t now) {
         wire.Tick(link,now,shareSeats ? &local : nullptr,[](int who) {
             const auto seat=vehicle_markers::ReadSeat(g_site,ml,who);
             return seat.simulator==-1 || seat.simulator==who ? seat.machine : driver_seats::Machine{};
-        });
+        },player);
         Receive(player);
+        for (const auto& w:wire.peers)
+            if (w.Granted() && !Identified(w,player)) wire.Grant(w.Connection(),false);
+        FlushEditSteps(link,now);
         ProcessPointEdits(player);
         drivers=shareSeats ? DriverReports(player,now) : driver_seats::Roster{};
     } else Disconnect();

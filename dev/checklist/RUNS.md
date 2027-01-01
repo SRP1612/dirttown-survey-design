@@ -18,14 +18,14 @@ Start with **map**. Each row groups cases for one recording by screen or setup. 
 | `curves` | Solo | Bends, rings and banking | `curve.radius display.roads map.lines curve.loop curve.rings snap.ring snap.edge bank.angle bank.runoff road.section` |
 | `bake` | Solo | Bake menu and road baking | `bank.strip bake.span bake.section bake.divide bake.switchback road.stage bank.bake bake.restore points.rehearsal` |
 | `survey` | Solo | Survey and quantities | `survey.radius survey.original survey.retake survey.quantities survey.report survey.window survey.section survey.remaining survey.shading survey.daylight` |
-| `files` | Solo | File picker and conversion | `share.files share.export share.project share.stakes share.copy share.conflict share.plant` |
+| `files` | Solo | File picker and conversion | `share.files share.export share.project share.stakes share.copy share.selection share.conflict share.plant` |
 | `projects` | Fixture | Save copies, reloads and source profiles | `source.switch project.draft project.conflict project.persistence source.file road.shelf` |
 | `record` | Debug | Bookmark, dumps and timeline | `keys.card evidence.bookmark evidence.dump evidence.attachment evidence.timeline evidence.external` |
 | `cab` | Player | Machine list, camera and calibration | `machine.choose machine.camera machine.inspect machine.calibrate machine.sweep machine.response` |
 | `buckets` | Player | Loader and excavator buckets | `machine.hold_bucket machine.lever_brake machine.bucket machine.limiter machine.coupler` |
 | `profiles` | Player | Vehicle profiles, loader trials and the temporary road | `machine.discovery machine.register machine.loader machine.loader_height machine.loader_follow machine.temporary` |
 | `tracking` | Player | Tracking, Hold Grade and recovery | `road.tracking machine.tracking machine.track_target machine.pad_tracking machine.pad_passes machine.holdshare machine.coverage machine.interrupt machine.switchback` |
-| `paired` | Two PCs | Sharing and paired checkpoints on fresh sites | `points.privacy points.edit points.drivers points.paired points.coop tracking.coop bake.guest evidence.coop` |
+| `paired` | Two PCs | Sharing and paired checkpoints on fresh sites | `points.privacy points.copy points.edit points.history points.drivers points.paired points.coop tracking.coop bake.guest evidence.coop` |
 | `coop` | Two PCs | Permissions, road edits, baking and snapshots | `owners.permissions road.coop bake.toolbox bank.coop bank.rebake design.auto design.sync design.sync.quantities` |
 | `loader` | Loader | Complete menu and live survey | `complete.spawner data.coordinates data.terrain` |
 | `offline` | Offline | CAD files and native fixtures | `share.preflight data.return pad.legacy` |

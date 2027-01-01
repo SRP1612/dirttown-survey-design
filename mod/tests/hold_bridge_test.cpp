@@ -93,6 +93,31 @@ int main() {
     f.pts[0].id=1; f.pts[1].id=2;
     target=std::make_shared<trial::Run>(trial::Run{world,m,bank::Make(align::Build(f,0,[](const auto&){ return 20.; },5),nullptr,20,1,nullptr,{8})});
     target->road.halfWidth=6; target->project=true;
+    Arm(.25); Run(20); assert(!On()); // unchanged non-loader window
+    Arm(.08); Run(20);
+    for (int i=0;i<15;++i) s->hold.CheckLimit(true);
+    assert(s->hold.liftLimit && Held());
+    hand=.01; Run(2);
+    assert(!s->hold.liftLimit && !On());
+    Arm(.25); s->hold.captureM=.30; Run(20); assert(Held());
+    Arm(.31); s->hold.captureM=.30; Run(20); assert(!On());
+    Arm(-.31); s->hold.captureM=.30; Run(20); assert(!On());
+    // Stay engaged through the approach, including the old 30 cm breakaway.
+    for (double height : {.6096, .9144}) {
+        Arm(height+.005); s->hold.captureM=height; Run(20); assert(!On());
+        Arm(height-.005); s->hold.captureM=height; Run(20); assert(Held() && toggles==1);
+        Run(60); assert(Held() && toggles==1 && std::abs(Gap())<.003);
+        edge.y+=height+.01; Tick(); assert(!On());
+        Arm(.75); s->hold.captureM=height; Run(20);
+        assert(Held()==(height>.75));
+        if (height<.75) { edge.y-=.25; Run(20); assert(Held()); }
+        Run(60);
+        hand=.01; Run(40); hand=0; Run(30);
+        assert(!On() && s->bucket==Bucket::Manual && toggles==1);
+        edge.y+=height; Tick(); edge.y-=height; Run(60);
+        assert(Held() && toggles==2);
+        Arm(-.31); s->hold.captureM=height; Run(20); assert(!On());
+    }
 
     // High above grade it waits. Lowered by hand and released near grade, it takes the bucket to the design.
     Arm(); Run(200);

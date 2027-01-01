@@ -14,6 +14,50 @@ struct Range {
         return (request<0 && a<=low+.1) || (request>0 && a>=high-.1);
     }
 };
+// Pinned loader buckets follow the lift arm, not the articulated rear frame.
+// Use the loaded rig's physical lower stop, never a saved calibration or a timeout.
+struct LoaderLift {
+    Range range;
+    unsigned parent=0,arm=0,count=0;
+    static LoaderLift From(const calibration::Model& m) {
+        if (!m.pinned || m.build!=dtg::kStaging.id || !m.ambiguous.empty() ||
+            m.revision.empty() || m.revision=="stock" || m.revision=="missing" || m.revision=="ambiguous") return {};
+        for (const auto& [key,mount]:m.joints) {
+            if (mount.kind!="gimbal" || mount.level.empty()) continue;
+            auto j=m.joints.find(mount.level);
+            auto axis=m.declared.find(mount.level);
+            auto lever=m.leverForJoint.find(mount.level);
+            if (j==m.joints.end() || axis==m.declared.end() ||
+                lever==m.leverForJoint.end() || lever->second!="lift") continue;
+            const auto& h=j->second;
+            const auto& a=axis->second;
+            if (h.kind!="hinge" || h.axis!="-00" || h.child!=mount.parent ||
+                a.unit!="deg" || !a.low || !a.high) continue;
+            auto p=m.bodies.find(h.parent), b=m.bodies.find(h.child);
+            if (p==m.bodies.end() || b==m.bodies.end() || p->second==b->second ||
+                unsigned(p->second)>4 || unsigned(b->second)>4) continue;
+            return {{*a.low,*a.high},unsigned(p->second),unsigned(b->second),unsigned(m.bodies.size())};
+        }
+        return {};
+    }
+    bool AtStop(const Frame& base,const Frame& boom) const {
+        if (!range.Valid() || !base.Orthonormal() || !boom.Orthonormal() ||
+            base.across.Dot(boom.across)<.9999) return false;
+        double angle=180/std::numbers::pi*std::atan2(base.up.Dot(boom.forward),base.forward.Dot(boom.forward));
+        return range.Contains(angle) && range.Against(angle,-1);
+    }
+    bool Read(uintptr_t m) const {
+        using namespace trial::blade_midpoint;
+        uintptr_t definition=0,bodies=0;
+        size_t n=0;
+        Frame base{},boom{};
+        return count && m && Layout() && dtg::Rd(m+0x1D70,&definition) && definition &&
+            dtg::Rd(definition+0x28,&n) && n==count && parent<n && arm<n &&
+            dtg::Rd(m+0x1D80,&bodies) && ReadBody(bodies,parent,base) &&
+            ReadBody(bodies,arm,boom) && AtStop(base,boom);
+    }
+};
+
 struct Travel { double lift=0,tilt=0; bool measured=false; };
 struct Rig {
     Range lift,tilt;

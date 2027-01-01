@@ -78,9 +78,9 @@ tests = ["mod/tests/mapview_test.cpp"]
 [[case]]
 id = "keys.card"
 title = "Source key card"
-example = "Open the key card with Game stakes active and compare it with the card in a solo S&D points fixture. On a private beta compare the number to the download. After a release repeat with the exact public ZIP installed over the beta. Check group spacing at 720p and 1440p. Page both ways if multiple pages appear, then toggle it off."
-expect = "Edit labels reflect the active source. Private builds show the matching beta number, ordinary builds and public downloads omit it, and closing the card preserves the selection."
-ui = "Show group headings, stick numbers, minimap keys and radial commands without clipping, plus the counter on a multi-page card."
+example = "Open the key card with Game stakes active and compare it with the card in a solo S&D points fixture. On a numbered beta compare the heading with WHATS-NEW.txt. After a release repeat with the exact public ZIP installed over the beta. Check group spacing at 720p and 1440p. Page both ways if multiple pages appear, then toggle it off."
+expect = "Edit labels reflect the active source. New numbered betas show the same number and six-character Git hash as the notes, such as B035.1 (abcdef). Ordinary builds and public downloads omit both. Closing the card preserves the selection."
+ui = "Show the full card heading, group headings, stick numbers, minimap keys and radial commands without clipping, plus the counter on a multi-page card."
 guide = "Key card"
 events = []
 settings = ["show keys"]
@@ -495,6 +495,7 @@ settings = [
     "cycle excavator limiter",
     "cycle track target",
     "cycle hold grade handover cm",
+    "cycle loader capture cm",
     "cycle bank units",
     "cycle readout units",
     "cycle language",
@@ -647,8 +648,8 @@ tests = ["mod/tests/world_mesh_test.cpp","mod/tests/world_depth_test.cpp","mod/t
 [[case]]
 id = "display.roads"
 title = "Follow a bend without stake lines"
-example = "Face a curved road beside a pad and a straight road. Starting at Lines only, use Ctrl+F2 for Alignment only and map Detail for Road only. Hide and restore the bent road with its swatch. Cycle back to Focus. Repeat in Game stakes and S&D points. On a surveyed hillside compare a straight road and a banked bend. Toggle Side slopes beside Detail, reopen the map and change cut, fill and reach separately."
-expect = "The yellow centreline follows both roads. Road only adds the cut/fill ribbon. With depth on, red lies on ground above the design and the ribbon stays on while you turn the camera. Neither view shows pads, stake connectors, labels, posts, rings or the cyan pass grid. A hidden road disappears. Focus restores the selected road's detail. The switch persists and hides just the faces. Faces start at shoulder height and end at first ground contact, a survey gap or the reach limit. A zero ratio removes that face. Map contours and volumes stay unchanged when toggling visibility."
+example = "Face a curved road beside a pad and a straight road. Starting at Lines only, use Ctrl+F2 for Alignment only and map Detail for Road only. Hide and restore the bent road with its swatch. Cycle back to Focus. Repeat in Game stakes and S&D points. On a surveyed hillside compare a straight road and a banked bend. Toggle Side slopes beside Detail, reopen the map and change cut, fill and reach separately. Compare Depth and See-thru at a shallow first crossing, then excavate the cut."
+expect = "The yellow centreline follows both roads. Road only adds the cut/fill ribbon. With depth on, red lies on ground above the design and the ribbon stays on while you turn the camera. Neither view shows pads, stake connectors, labels, posts, rings or the cyan pass grid. A hidden road disappears. Focus restores the selected road's detail. The switch persists and hides just the faces. Faces start at shoulder height and end at first ground contact, a survey gap or the reach limit. See-thru alone adds up to three faint dashes past contact. A gap or the reach limit can end them sooner. The solid face, bars and edge follow live terrain colors together. A zero ratio removes that face. Map contours and volumes stay unchanged when toggling visibility."
 ui = "Match the camera through Lines only, Alignment only, Road only and Focus. Include a bend with visible cut and fill and check the overlay mode names. Pair the two Road only views and the Side slopes switch."
 guide = "Detail modes (Ctrl+F2)"
 events = ["CycleWorldDetail","World","Select"]

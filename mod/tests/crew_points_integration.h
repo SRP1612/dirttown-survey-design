@@ -91,7 +91,7 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
                 crewpoints::Publish(0);
                 crewpoints::wire.Tick(server,now);
                 crewpoints::ProcessPointEdits(0);
-                remote.Tick(client,now);
+                remote.Tick(client,now,nullptr,nullptr,4);
             }
             return remote.peers.front().design;
         };
@@ -104,6 +104,8 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
         REQUIRE(!exchange());
         auto toggle=[](const char* name,bool enabled) {
             mapview::MapEvent e{mapview::MapEvent::DesignSync};
+            if (!strcmp(name,"points_edit"))
+                for (const auto& p:crewpoints::SharingStatus().editors) e.editConnections.push_back(p.connection);
             e.name=name; e.area=enabled; MapEdit(e);
         };
         g_mapWantOwners=false;
@@ -141,6 +143,135 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
         REQUIRE(!remote.RequestEdit(client,1,bytes,req));
         toggle("points_edit",true);
         REQUIRE(exchange()==bytes && remote.peers.front().Editable() && crewpoints::SharingStatus().edits);
+        // A second player shares the same shape back. Use real map commands
+        // and the frame flush, then apply that one wire request in the owner's editor.
+        copy.player=4;
+        remote.Publish(std::make_shared<const std::string>(crew::Pack(copy)));
+        remote.AllowEdits(true);
+        exchange();
+        crewpoints::Receive(0);
+        auto& sender=crewpoints::wire.peers.front();
+        REQUIRE(sender.Editable() && g_design.f.size()==2);
+        mapview::MapEvent lower{mapview::MapEvent::Heights};
+        lower.refs={{g_design.f[1].area,g_design.f[1].pts[1].id}};
+        lower.y=-.08;
+        for (int i=0;i<5;++i) REQUIRE(!ProjectEdit(lower));
+        const auto at=sender.steps.last;
+        REQUIRE(at && read(saved)==hostBytes && g_editor.undo.size()==depth);
+        crewpoints::FlushEditSteps(server,at+119);
+        exchange();
+        uint64_t from=0;
+        Change combined;
+        REQUIRE(!remote.TakeEdit(from,combined));
+        crewpoints::FlushEditSteps(server,at+120);
+        crewpoints::FlushEditSteps(server,at+140);
+        exchange();
+        REQUIRE(remote.TakeEdit(from,combined) && from==1 && combined.point==2 &&
+                std::abs(combined.y-9.60)<1e-9 && !remote.TakeEdit(from,combined));
+        REQUIRE(!sender.steps.delta && read(saved)==hostBytes && g_editor.undo.size()==depth);
+        REQUIRE(crewpoints::ApplyPointEdit(0,combined) && g_editor.undo.size()==depth+1);
+        REQUIRE(std::abs(g_editor.project.features[0].pts[1].y-9.60)<1e-9 && read(saved)==g_projectBytes);
+        REQUIRE(ProjectEdit(mapview::MapEvent{mapview::MapEvent::Undo}) && read(saved)==hostBytes);
+        REQUIRE(!ProjectEdit(lower) && sender.steps.delta);
+        crewpoints::FlushEditSteps(server,sender.steps.last+1500);
+        exchange();
+        REQUIRE(!sender.steps.delta && !remote.TakeEdit(from,combined));
+        // The remote copy has the same stable IDs as our original road.
+        // Translate its displayed IDs and exercise the real wire, host editor,
+        // saved project, republished surface and Undo on this side.
+        using E=mapview::MapEvent;
+        const auto& shown=g_design.f[1];
+        const mapview::StickRef a{shown.area,shown.pts[0].id}, b{shown.area,shown.pts[1].id};
+        auto design=[&](const E& e) {
+            Change edit;
+            if (!crewpoints::PointRequest(e,4,edit) || !remote.RequestEdit(client,1,bytes,edit)) return false;
+            const auto old=bytes;
+            bytes=exchange();
+            return bytes && bytes!=old && crew::Unpack(*bytes,copy) && read(saved)==independent::Encode(copy.project);
+        };
+        E width{E::WholeRoadWidth}; width.refs={a}; width.value="12";
+        E nudge=width; nudge.value="6.25"; nudge.widthStep=.25;
+        for (int i=0;i<4;++i) REQUIRE(!ProjectEdit(nudge));
+        REQUIRE(sender.steps.Pending());
+        crewpoints::FlushEditSteps(server,sender.steps.last+125);
+        exchange();
+        REQUIRE(remote.TakeEdit(from,combined) && combined.kind==Change::WholeRoadWidth &&
+                combined.value==settings_spec::WidthValue(7) && !sender.steps.Pending());
+        const auto step=readout::WidthStepM();
+        LaneWidthStep(1,0,1,true);
+        LaneWidthStep(1,0,1,true);
+        LaneWidthStep(1,0,1,false);
+        REQUIRE(sender.steps.Pending());
+        crewpoints::FlushEditSteps(server,sender.steps.last+125);
+        exchange();
+        REQUIRE(remote.TakeEdit(from,combined) && combined.kind==Change::SegmentSides &&
+                std::abs(combined.x-(3+2*step))<1e-8 && std::abs(combined.z-(3+step))<1e-8);
+        REQUIRE(design(width));
+        REQUIRE(bank::LegWidth(copy.project.widths,0,0,0,6)==12 && DefaultWidth(g_design.f[0])==12);
+        width.kind=E::SegmentWidth; width.refs={a,b}; width.value="8";
+        REQUIRE(design(width) && bank::LegWidth(copy.project.widths,0,1,2,6)==8);
+        width.kind=E::SegmentSides; width.value.clear(); width.x=2; width.z=5;
+        REQUIRE(design(width) && bank::LegSides(copy.project.widths,0,1,2,6)==bank::SeenSides(2,5));
+        width.kind=E::SegmentTaper; width.x=4;
+        REQUIRE(design(width) && stake::LegTaper(copy.project.features[0].tapers,1,2)==4);
+        E crown{E::RoadCrown}; crown.refs={a}; crown.x=2.5; crown.slopePercent=true;
+        REQUIRE(design(crown) && copy.project.features[0].crown==2.5);
+        E fall{E::LegCrossfall}; fall.refs={a,b}; fall.x=3; fall.slopePercent=true; fall.fallMode=stake::FallMode::Left;
+        REQUIRE(design(fall) && !copy.project.features[0].falls.empty());
+        E height{E::Heights}; height.refs={a,b}; height.y=.5;
+        REQUIRE(design(height) && copy.project.features[0].pts[0].y==12.5 && copy.project.features[0].pts[1].y==10.5);
+        E stage{E::RoadStage}; stage.refs={a}; stage.rough=true;
+        REQUIRE(design(stage) && copy.project.features[0].rough);
+        E rename{E::NameColour}; rename.area=a.area; rename.elementId=5*crew::kIdSpan+1; rename.name="Crew ramp";
+        REQUIRE(design(rename) && copy.project.features.front().name=="Crew ramp");
+        REQUIRE(g_editor.undo.size()==depth+9);
+        Change bad;
+        REQUIRE(crewpoints::PointRequest(width,4,bad));
+        bad.targets[1].id=3; // a nonadjacent pair
+        REQUIRE(!crewpoints::ApplyPointEdit(0,bad));
+        width.refs={a,{0,2}};
+        REQUIRE(!crewpoints::PointRequest(width,4,bad));
+        rename.kind=E::LockColour;
+        REQUIRE(!crewpoints::PointRequest(rename,4,bad));
+        rename.kind=E::ClearAll;
+        REQUIRE(!crewpoints::PointRequest(rename,4,bad));
+        REQUIRE(crewpoints::PointRequest(crown,4,bad));
+        bad.x=900;
+        REQUIRE(!crewpoints::ApplyPointEdit(0,bad));
+        g_editor.project.locks.insert(1);
+        bad.x=2;
+        REQUIRE(!crewpoints::ApplyPointEdit(0,bad));
+        g_editor.project.locks.clear();
+        REQUIRE(g_editor.undo.size()==depth+9 && read(saved)==independent::Encode(copy.project));
+        for (int i=0;i<9;++i) REQUIRE(ProjectEdit(E{E::Undo}));
+        REQUIRE(g_editor.undo.size()==depth && read(saved)==hostBytes);
+        puts("PASS shared road, leg, lane widths, taper, crown, crossfall, multi-height, stage, rename and owner Undo");
+        // Start an explicit drawing in P4's free slot, then exercise the same
+        // request on the owner's matching original. Replaying it must fail.
+        bytes=exchange();
+        E draw{E::PlantMany};
+        draw.area=5*crew::kSlotSpan+1; draw.road=true;
+        draw.pts={{10.,50.,10.},{40.,60.,10.}};
+        REQUIRE(crewpoints::SharingStatus().newSlots.contains(draw.area));
+        Change create;
+        REQUIRE(crewpoints::PointRequest(draw,4,create) && create.kind==Change::NewElement);
+        auto restored=g_editor.project;
+        REQUIRE(design(draw) && copy.project.features.size()==2 && copy.project.features.back().pts.size()==2);
+        REQUIRE(!crewpoints::ApplyPointEdit(0,create));
+        g_map.pen.kind=1; g_map.pen.colour=draw.area; g_map.pen.draft=draw.pts;
+        crewpoints::CancelPointGesture(4,&copy.project);
+        REQUIRE(g_map.pen.colour==mapview::Pen::chooseAgain && g_map.pen.draft.size()==2);
+        g_map.pen={};
+        REQUIRE(ProjectEdit(E{E::Undo}));
+        restored.nextElementId++; restored.nextId+=2;
+        hostBytes=independent::Encode(restored);
+        REQUIRE(read(saved)==hostBytes && !crewpoints::ApplyPointEdit(0,create));
+        puts("PASS approved new drawing, owner Undo, occupied slot and stale drawing refusal");
+        remote.Publish({});
+        bytes=exchange();
+        crewpoints::Receive(0);
+        REQUIRE(g_design.f.size()==1 && g_editor.undo.size()==depth && read(saved)==hostBytes);
+        puts("PASS five rapid shared height steps, one owner write and Undo, delayed frame expires");
         g_stake=0;
         REQUIRE(remote.RequestEdit(client,1,bytes,req));
         const auto changed=exchange();
@@ -335,7 +466,7 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
     // Host toasts outlive a quick reply. Only the map should describe a pending update.
     const bool wasOpen = std::exchange(g_mapOpen, false);
     crewpoints::PointEditSent(4);
-    REQUIRE(!strcmp(g_hud.msg, "Point edit sent."));
+    REQUIRE(!strcmp(g_hud.msg, "Edit sent."));
     g_mapOpen = true;
     // A request still waits through unchanged frames and updates from a different owner.
     crewpoints::PointEditSent(4);
@@ -351,7 +482,7 @@ static int TestCrewPoints(Load& load, bool& online, int& player) {
     // Peer widths and tapers follow remapped point IDs. A changed target requires a new tracking selection.
     bank::SetLegWidth(four.widths,0,2,3,12);
     crewpoints::PointEditSent(4);
-    Say("Point edit declined. Check the latest project, locks and sharing.");
+    Say("Edit declined. Check the latest project, locks and sharing.");
     receive(400, 4, four);
     REQUIRE(g_hud.msgUntil > GetTickCount64() && strstr(g_hud.msg, "declined"));
     g_mapOpen = wasOpen;

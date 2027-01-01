@@ -1,9 +1,11 @@
-**Steam staging5 27700264 only** · Back up first. Use a disposable save and the same beta on every PC.
+**Steam staging5 27700264 only** · Use matching betas. Back up first and use a disposable save.
 
-**Tracking fix.** You can rearm tracking after using a wheel loader or another Hold Grade machine, even after changing seats.
+**Multiplayer.** Ctrl+M > S&D points > Multiplayer > Share my project this session. Everyone in the session sees the design. Choose individual editors or allow everyone connected now. New and returning players need approval.
 
-**Hold Grade.** Start with game Hold Grade off. Press Ctrl+T over a road or pad. Lower the bucket to within 15 cm (6 in) above grade and hold still. Raise to take over. R9800 and PC7000 brake near grade. R9350 gives guidance only.
+**Editing.** Try road, leg and lane widths, grades, curves and pads. Choose P1:New in Draw to add to P1’s project if approved. Quick width and height steps combine. Wait for both maps to update. The owner saves and can Undo. Game stakes permissions stay separate.
 
-**Roads and pads.** Toggle Side slopes beside Detail. Keep the whole edge on one surveyed face. Plan pad passes without a road.
+**Grading.** See-thru slope guides stop after three dashes. The limiter lets you feather multiple axes together. Hydraulics can coast.
 
-**Multiplayer.** Projects start private. Sharing sends the whole project and edits to connected S&D players, including late arrivals. Editing needs a second opt-in and ends on a join or departure. Export an Unlinked draft before trying another save name. Keep dumps private.
+**Test hosts.** Kit bookmarks can save a ZIP with the game minimized.
+
+If maps disagree, stop editing and press F8 on both PCs before leaving. Keep dumps private.

@@ -48,6 +48,41 @@ class BetaTests(unittest.TestCase):
             beta="B001", revision=REV, source_sha256=beta.digest(b"private"),
             sums_sha256=beta.digest(sums), dll_sha256=dlls)))
 
+    def test_key_card_and_beta_notes_share_snapshot_commit(self):
+        work = self.root / "snapshot"
+        out = self.private / "B035.1"
+        out.mkdir()
+        head = "abcdef12" * 5
+        label = "B035.1 (abcdef)"
+        manifest = self.root / "mod/mod.toml"
+        manifest.parent.mkdir()
+        manifest.write_text('version = "1.5.0.0"')
+        with patch.object(beta, "REPO", self.root), patch.object(beta.policy, "git", return_value=head), \
+                patch.object(beta, "inputs", return_value={"mod/mod.toml": beta.digest(manifest.read_bytes())}):
+            info = beta.snapshot(work, out, "B035.1")
+        with ZipFile(out / "source.zip") as z:
+            header = z.read("mod/build/beta_build.h").decode()
+        self.assertIn(f'#define SD_BETA_LABEL "  |  BETA {label}"', header)
+        self.assertEqual(info["revision"], "B035.1-abcdef12-" + info["inputs_sha256"][:12])
+
+        def write_fixture(path, number=None, *, beta):
+            dll = "mods/survey_design/survey_design.dll" if number is None else f"fixture-{number}/version.dll"
+            with ZipFile(path, "w") as z:
+                z.writestr(dll, f"BETA {label}\0{info['revision']}\0".encode())
+
+        writers = {"standalone": {"write_plugin": write_fixture},
+                   "EDITIONS": dict.fromkeys(("standalone", "complete"), write_fixture),
+                   "check_contents": lambda *args, **kwargs: None}
+        with patch.object(beta.runpy, "run_path", return_value=writers):
+            beta.package(work, out, info, "Changes")
+        self.assertEqual(beta.verify(out), "B035.1")
+        for name in ("Downloads/START-HERE.txt", "Downloads/WHATS-NEW.txt", "discord-draft.md"):
+            self.assertIn(label, (out / name).read_text("utf-8").splitlines()[0])
+        for edition in beta.EDITIONS:
+            with ZipFile(out / "Downloads" / beta.archive_name("B035.1", edition)) as z:
+                notes = z.read(next(n for n in z.namelist() if n.endswith("/BETA.txt")))
+                self.assertIn(f"Ctrl+End for BETA {label}".encode(), notes)
+
     def test_beta_waits_for_background_checks_and_stops_on_failure(self):
         (self.root / "mod/complete").mkdir(parents=True)
         (self.root / "mod/complete/prepare.py").write_text(
@@ -101,7 +136,7 @@ class BetaTests(unittest.TestCase):
             basic = text.split("Optional automated road test", 1)[0]
             self.assertNotIn("Ctrl+Shift+F9", basic)
             for phrase in ("Ctrl+M > S&D points > Multiplayer", "Share my project this session",
-                           "Allow others to edit my points", "Unlinked draft", "Ctrl+Y", "Ctrl+G",
+                           "Allow all connected players to edit", "Unlinked draft", "Ctrl+Y", "Ctrl+G",
                            "before anyone leaves", "F8"):
                 self.assertIn(phrase, basic)
         notes = Path(__file__).with_name("beta-notes.md").read_text("utf-8-sig").strip()
@@ -186,6 +221,8 @@ class BetaTests(unittest.TestCase):
         path = self.downloads / beta.archive_name("B001", "Plugin")
         with self.assertRaisesRegex(ValueError, "identity"):
             beta.inspect_archive(path, "Plugin", REV.replace("B001", "B002"))
+        with self.assertRaisesRegex(ValueError, "identity"):
+            beta.inspect_archive(path, "Plugin", REV, "B001 (0123ab)")
 
     def test_private_command_cannot_enter_publication(self):
         with patch.object(release, "publish") as publish, patch.object(release, "send_discord") as send, \

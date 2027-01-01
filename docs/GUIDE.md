@@ -256,7 +256,7 @@ S&D reads Windows DirectInput buttons and the four main directions of a D-pad or
 
 ### Duplicate shortcuts
 
-**Controls & bindings** shows a shortcut in red with **Also used by** when another S&D action has the same key, mouse button or controller button. The editor refuses new duplicates. An edited INI or a new default after an update can still create one. Choose **Duplicate shortcuts** in the list beside the search box to see only those actions, then change or clear one of them. A controller button shared by two actions starts only one of them. S&D does not check the game's own controls here.
+**Controls & bindings** shows a shortcut in red with **Also used by** when another S&D action has the same key, mouse button or controller button. The editor refuses new duplicates. An edited INI or a new default after an update can still create one. Choose **Duplicate shortcuts** in the list beside the search box to see only those actions, then change or clear one of them. A controller button shared by two actions starts only one of them. The duplicate filter checks S&D actions only. The tracking row also flags a shared vehicle key when S&D can read the seated machine’s controls.
 
 ### Default shortcuts
 
@@ -707,7 +707,7 @@ Press **Ctrl+F2** or click **Detail** on the map to cycle through the views in o
 | **Alignment only** | Yellow road centreline | Yellow road centreline |
 | **Road only** | Centreline and cut/fill ribbon | Centreline and cut/fill ribbon |
 
-**Side slopes.** In **Road only**, **Everything** or **Focus** on the selected road, the lighter faces begin at the shoulders. Cut rises to the original ground and fill falls to it. Each stops at the first ground crossing, survey gap or reach limit. Use **See-thru** to see a cut below the ground. If the original survey is still running, wait for it to finish.
+**Side slopes.** In **Road only**, **Everything** or **Focus** on the selected road, the lighter faces begin at the shoulders. Cut rises to the original ground and fill falls to it. Each stops at the first ground crossing, survey gap or reach limit. Use **See-thru** to see a cut below the ground. Up to three faint blue dashes show the slope continuing just past first contact. They stop sooner at the reach limit, a survey gap or a joined surface. This extension is a visual reference only. Quantities and machine guidance stop at the solid boundary. The face, crossbars and boundary use the same live cut, fill and on-grade colors. If the original survey is still running, wait for it to finish.
 
 Use **Side slopes** beside **Detail** or **Settings > Units & HUD > Side slopes** to hide or restore the faces. This leaves the road, map contours, quantities and [tracking](#sd-contour-tracking-ctrlt) unchanged. Change the ratios or reach under **Slopes & Pad trimming** to change the design itself.
 
@@ -1284,11 +1284,17 @@ Moving a stick keeps its bank. Replacing it loses the override. Game stakes use 
 
 ### Copy between game stakes and S&D points
 
-In solo play, switch to **Game stakes**, choose **Edit** and open **File > Import**. Both directions require confirmation. You have 10 seconds to copy into S&D and 30 seconds to plant game stakes.
+**Game stakes to S&D points.** Open **Ctrl+M > Game stakes > Edit**. Choose what to copy, then confirm within 10 seconds.
 
-**Game stakes to S&D points.** Under **Game stakes to S&D points**, every colour with stakes starts chosen. Click a colour to leave it out, then choose **Copy to S&D** and **Confirm copy**. Each colour becomes a new S&D element, or one element per manual road path. Bend radius, bank and grade settings come along. Colour names from the legend menu become element names. The wooden stakes stay as they were. Switch to **S&D points** with **Ctrl+F6** to see the copy. Undo there removes it in one step.
+- **Whole colours.** Open **Bake > Convert to S&D** or **File > Import**. Under **Game stakes to S&D points**, check the highlighted colours. Click a colour to include or exclude it. Choose **Copy to S&D**, then **Confirm copy**.
+- **One colour.** Right-click its row in the map legend and choose **Copy to S&D**. Only that colour starts selected. Check the count, then choose **Copy to S&D** and **Confirm copy**.
+- **Selected stakes.** Click a stake and **Ctrl+click** the others. Choose **Bake > Copy selected stakes to S&D**, check the counts and choose **Confirm copy**. Include at least two stakes on each road or manual path and three forming a triangle on each pad. The new road connects the chosen stakes in road order, skipping any you left out. A partial loop becomes an open road. Leave out unlinked stakes.
 
-**S&D points to game stakes.** Under **S&D points to game stakes**, click up to 8 roads or pads. The game has 8 stake colours, so each chosen element gets its own colour. S&D picks an empty unlocked colour first. Use the colour list beside an element to change it. A colour that already has stakes says **replaces** and loses those stakes. Choose **Plant in game** to preview the stake count, conversion warnings and colours being replaced. Review these and choose **Confirm plant** within 30 seconds. Changing a destination stake after preview requires a new preview, even if the count stays the same. If the check fails, the panel explains what to fix and leaves your stakes unchanged. One **Ctrl+Z** in Game stakes restores the previous stakes.
+Each colour becomes an editable road or pad, with separate roads for manual paths. The copy keeps heights, bend radius, bank, grade settings and names from the legend. The wooden stakes stay in place. **Ctrl+F6** switches to S&D points. One **Undo** there removes the whole copy.
+
+**Multiplayer.** Hosts and guests can copy live game stakes to their own project. Turn off **Auto sync** and close any snapshot to return to local editing. If you share your project, first switch to **S&D points > Multiplayer** and untick **Share my project this session**. Sharing it again includes the new elements. Copying sends no stake requests to the host.
+
+**S&D points to game stakes.** In solo play, open **Game stakes > Edit > File > Import**. Under **S&D points to game stakes**, click up to 8 roads or pads. The game has 8 stake colours, so each chosen element gets its own colour. S&D picks an empty unlocked colour first. Use the colour list beside an element to change it. A colour that already has stakes says **replaces** and loses those stakes. Choose **Plant in game** to preview the stake count, conversion warnings and colours being replaced. Review these and choose **Confirm plant** within 30 seconds. Changing a destination stake after preview requires a new preview, even if the count stays the same. If the check fails, the panel explains what to fix and leaves your stakes unchanged. One **Ctrl+Z** in Game stakes restores the previous stakes.
 
 - Each colour holds up to 256 stakes, at least 0.5 m apart. S&D refuses the whole copy and names the point when a stake would be too close to another, including a stake in a colour you keep.
 - A point shared by two chosen roads, such as a fork, is planted once. If points at the same position differ in height by more than 1 mm, the copy stops. Move one point or match their heights before trying again.
@@ -1919,6 +1925,8 @@ After a switch, the chase camera reaches a nearby machine in about 0.3 seconds a
 
 **Grade a road side slope.** With Game Hold Grade off and no dig pass planned, place the whole cutting edge on one cut or fill face. Check **TARGET** on the full survey slip, then press **Ctrl+T**. The slip identifies **Cut slope** or **Fill slope**. The usual machine mode applies. A blade tip hanging over the shoulder while the midpoint is on the road still follows the road top.
 
+With **Under blade**, an excavator using the bucket limiter on the road top can also brake on that road's side slope once the whole edge is on the surveyed face. Watch **SLOPE** for the change. To work a narrow strip, turn the bucket edge parallel to the shoulder. The limiter resumes on the road top when you return. A slope selected when arming stays locked to that face. **Selected only**, powered height control and planned passes do not switch automatically.
+
 Stop with **Ctrl+T** and rearm to switch between a slope and the road, or between cut and fill. The slope target stops at the road ends and where the original survey runs out, meets the slope or reaches the distance limit. Beyond coverage, move the whole edge back onto the same face. Changing slope ratios, reach or the survey requires rearming. A road or pad directly under the blade takes priority over another road's slope in **Under blade** mode.
 
 **Driving between S&D roads.** With **Under blade**, arm on the first road and drive across the shared endpoint. If exactly one visible road continues at matching height and cross slope, the blade follows it and **TARGET** changes to that road. Either drawing direction works. The roads stay separate in the project. Crossing another road or reaching a choice of branches does not switch targets. If the blade loses coverage, control waits for a stable return. An active pass plan keeps its own road. Elements hidden on the map are never picked. To track only what you select, set **Settings > Tracking & Bucket Limiter > Track target** to **Selected only**.
@@ -1951,7 +1959,7 @@ Stop with **Ctrl+T** and rearm to switch between a slope and the road, or betwee
 
 [![627F on R01, Rough. LIFT controls bowl height only. Moving the bowl by hand changes LIFT to OFF.](media/scraper-lift.jpg)](media/scraper-lift.mp4)
 
-**Check for a shared key.** On the 24M, pressing **Ctrl+T** can also bend the frame. If S&D names a conflicting control, change it in Dirt Town or rebind tracking under **Map > Keys F1 > Controls & bindings**. If a vehicle’s script has stopped, check the game log. The 24M v41 script needs a staging build. Check your vehicle version before tracking.
+**Check for a shared key.** On the 24M, pressing **Ctrl+T** can also bend the frame. On the Ovlov L180, **Ctrl+T** can also operate **Hitch**. S&D warns when you take the seat and repeats the warning on the first tracking attempt. Change the vehicle control in Dirt Town or open **Map > Keys F1 > Controls & bindings** and search for **follow curves**. The tracking row names the shared vehicle control. Choose a different main key. If a vehicle’s script has stopped, check the game log. The 24M v41 script needs a staging build. Check your vehicle version before tracking.
 
 **Two sticks on the 24M.** With tracking off, open **Ctrl+F5**. Check for a shared input before driving. For combined blade control, use left Y for travel, left X for steering, right Y for moldboard height and right X for cross slope. Clear the separate left and right moldboard lifts from both stick slots. An inverted axis still counts as the same input. Reopen the panel after saving the game bindings.
 
@@ -2026,13 +2034,13 @@ Keep the planned road or pad selected to arm tracking. If you planned from a joi
 
 #### Excavator buckets
 
-**Liebherr R9350 with a fixed bucket.** On the supported v2 machine, check **Ctrl+F5** for estimated tooth clearance. Select an S&D road or pad with game Hold Grade off, close the panel and press **Ctrl+T**. **BUCKET LIMITER · Inactive (estimate)** means you control the entire cut. S&D estimates the tooth line across the cutting face. Check the teeth against the ground as you curl. The reading disappears when either end leaves the design and returns when the full edge is back.
+**Liebherr R9350 v2 and CAT 245B ME Classic v32.** With the supported fixed bucket, select an S&D road or pad with game Hold Grade off and press **Ctrl+T**. Dig manually. **Hard** and **Soft** can reduce lowering, stick and curl input as the teeth approach grade. Lift and swing stay free. **Off** gives clearance only. The **~** marks an estimated tooth line. Approach slowly and compare the teeth with the ground at different curls. Hydraulic motion can continue after release. The limiter cannot protect the heel of a curled bucket. The CAT has a slower hydraulic response. Start with the engine running and approach a wide, level pad on Hard before combining movements. The estimate assumes the original machine geometry and default hydraulic settings.
 
 **Modded excavators with guidance only.** **BUCKET LIMITER · Inactive** means you must stop the cut yourself. The slip shows the lowest clearance, including the tips. If a tip leaves the design, the reading disappears until the whole edge returns. A mount change ends this guidance.
 
 Choose **Hard**, **Soft** or **Off** in **Settings > Tracking & Bucket Limiter**. In the cab, **Alt+T** switches between Off and your last braking mode and **Alt+F5** cycles all three. Neither key arms or disarms tracking. With game Hold Grade off, select an S&D road or pad and press **Ctrl+T** once. Check the slip. **GUIDE** means you control the tool manually with no braking. **READY** means the bucket control is armed. Press **Ctrl+T** again to disarm.
 
-**Stock excavator with the standard digging bucket.** Dig manually. The limiter can reduce a cut near the active pass or finished grade. It never raises the boom or blocks a swing. Changing the attachment disarms it.
+**Stock excavator with the standard digging bucket.** Dig manually. For a fine cut, keep the whole edge over the design and ease two or three controls together. Hard and Soft give you more room to blend boom, stick and curl when the teeth approach grade slowly. Braking increases as you close the gap or pick up speed. It never raises the boom or blocks a swing. Changing the attachment disarms it.
 
 **Swinging back below grade with the stock bucket.** To dig out a rock, swing the bucket centre outside the selected surface. At **OUTSIDE**, you can dig freely while the limiter stays armed. You can swing back below the target. Braking resumes on cutting inputs as coverage returns. With the centre and both tips covered, **BELOW GRADE** appears when the lowest reading is more than 5 mm below the target and braking is inactive. **Raise the boom yourself** to recover. The distance measures bucket position relative to the target. Use **Quantities** to check the remaining earthwork.
 
@@ -2054,9 +2062,9 @@ Use Dirt Town’s Hold Grade for game stakes. Its colour does not change S&D’s
 **Work in progress.** Try it on a disposable site first. This covers the stock wheel loaders, the stock excavator with tools other than its digging bucket, and Workshop machines whose own Hold Grade works on game stakes. Graders, scrapers and dozers that S&D has not reviewed work this way too. S&D turns on the machine's Hold Grade and gives it the S&D surface to follow. You need no calibration, no game stakes and no baking.
 
 1. Turn the game's Hold Grade off. Select an S&D road or pad and press **Ctrl+T**. The slip says **READY** and nothing moves yet.
-2. Lower the bucket close to grade and hold it still. From 15 cm above to 30 cm below, **GAME HOLD** turns **ON** and the slip says **TRACKING**. The lowest point of the edge follows the design.
-3. On a loader, grader or scraper, drive ahead. On an excavator, work the stick. The machine moves its own boom or blade.
-4. Raise the boom or blade to take it away. The slip says **MANUAL** and the bucket is yours. Raise it more than 15 cm above grade, or swing off the design, then lower it again to resume.
+2. Lower the bucket close to grade and hold it still. Wheel loaders engage up to **2 ft (61 cm)** above grade by default. For an earlier catch, choose **3 ft (91 cm)** under **Settings > Tracking & Bucket Limiter > Loader capture height**. For a closer approach choose 5 to 30 cm in 5 cm steps. Saved heights still apply. Rearm after changing the setting. Other machines still engage from 15 cm above grade. All can engage as far as 30 cm below grade. Once engaged, **GAME HOLD** turns **ON** and the slip says **TRACKING**. The lowest point of the edge follows the design.
+3. On a loader, grader or scraper, drive ahead. On supported Workshop loaders, **LIFT LIMIT** means the arm is fully lowered but the bucket is still above grade. Reposition or take a shallower pass. Increasing capture height only changes when tracking starts. On an excavator, work the stick. The machine moves its own boom or blade.
+4. Raise the boom or blade to take it away. The slip says **MANUAL** and the bucket is yours. Raise it above the capture height, or swing off the design, then lower it again to resume.
 5. Press **Ctrl+T** to finish. This turns off the Hold Grade that S&D started.
 
 The levers that release Hold Grade depend on the machine, exactly as they do on game stakes. S&D ignores the game's grade offset here. Use [passes](#deep-cuts-in-steps) to work above the design. If you turn on Hold Grade yourself, S&D tracking stops and the game's hold stays on.
@@ -2135,7 +2143,7 @@ S&D stores the profile and JSON report under `vehicle_profiles` in the output fo
 | Setting | What it does | Starts |
 |---|---|---|
 | **Share my project this session** | Sends all your S&D roads, pads and later edits to every connected S&D player. They can view, track and bake them. | Off |
-| **Allow others to edit my points** | Lets the S&D players connected now change your points one at a time. Turns off when an S&D player joins or leaves. | Off |
+| **Allow P1 to edit** / **Allow all connected players to edit** | Choose one or more players to edit your unlocked design. New and returning players need approval. | Off |
 | **Share driver labels this session** | Shows who is driving which machine on the map. Both players must tick it. | Off |
 | **Auto sync** | Guests follow the host’s **Game stakes** design. Separate from sharing S&D points. | On |
 | **Group owners** | The host picks who can change each stake colour. | All players |
@@ -2143,7 +2151,7 @@ S&D stores the profile and JSON report under `vehicle_profiles` in the output fo
 1. **Host:** wait for the game’s first save.
 2. **Each player with a design to show:** choose **S&D points**, open **Multiplayer** and tick **Share my project this session**.
 3. **Check the counts** of connected players and projects received. Shared roads carry their owner’s number, such as **P1:R01**.
-4. **To edit together,** wait until everyone has joined, then tick **Allow others to edit my points**.
+4. **To edit together,** tick each player you trust or choose **Allow all connected players to edit**. P0 is the host. A guest can edit your project while keeping their own private.
 
 Untick sharing to withdraw your project. Tick it again after rejoining. See [Share S&D points](#share-sd-points) for baking, edit limits and where your points are saved.
 
@@ -2208,10 +2216,12 @@ For example, the host (P0) and guest P1 both share a project. A new guest P2 run
 
 1. **Open S&D points** with **Ctrl+F6** or on the map. A notice names each player who shares. Their elements carry their player number, such as **P4:R01** or **Host:R01**.
 2. **Track one.** Put the blade over it, check its player number in **TARGET** and press **Ctrl+T**. If it overlaps another design, select the one you want first. It keeps its owner’s widths, curves and banks. If its owner changes that road, tracking lets go. Edits to other roads leave it on.
-3. **Edit together.** Sharing starts view-only. Once everyone is connected, the project owner can open **Multiplayer** and tick **Allow others to edit my points**. The button reads **Multiplayer • Shared edits**. This gives every currently connected S&D player access. For two-way editing, both owners must allow it. In **Edit**, select the player’s road or pad and move a point, change its height, add a point with **Place point**, insert a road point or delete one. Wait for the updated project before the next edit. The owner’s PC checks the change, saves it and sends it back. The owner can use **Undo**.
+3. **Edit together.** Sharing starts view-only. Open **Multiplayer** and select **Allow P1 to edit** for that player, or tick **Allow all connected players to edit** for the current group. The button reads **Multiplayer • Shared edits**. Untick a player to revoke only their access. Each project owner chooses independently.
 4. **Bake for players without S&D.** Use **Bake** on any S&D road or pad, yours or shared. A guest’s bake goes to the host as stake requests, in an empty, unlocked colour agreed with the host. Compare stake counts and slopes on every PC before grading. Stop on any mismatch.
 
-**Edit limits.** Work one point at a time on an existing unlocked element. Whole roads, shaped pads, changing road settings and deleting the last point remain with the owner. Stop tracking and finish any active drawing on the owner’s PC first. If two people change the same version, the first saved change wins. Select the latest point and retry. A join, departure, reconnect or switching the owner to Game stakes ends edit access. Check the group before enabling it again. Edit access grants no Game stakes permissions.
+**Edit a shared design.** In **Edit**, select the owner’s road or pad. Use Properties or the on-foot wheel for road width, leg width, individual lane widths, grades, crown and crossfall. You can also edit points together, change curves and transitions, extend and join roads within the same project, rename elements and delete an unlocked element with confirmation. Quick height and width steps combine when you pause. Wait for both maps to update before a separate edit. The owner’s PC checks and saves changes and the owner can use **Undo**.
+
+**Edit limits.** Work in one shared project at a time. New drawings start in your own project. To draw in another player’s project, choose their destination, such as **P1:New**, in **Draw** before finishing the road or pad. Locks, files, history and sharing stay with the owner. Stop tracking and finish any active drawing on the owner’s PC first. If two people change the same revision, the first save wins. Check the latest geometry and retry. Anyone joining or reconnecting starts view-only. Other players keep their access. Switching the owner to Game stakes or withdrawing the project ends all grants. Game stake permissions stay separate.
 
 **Bake a private design for the crew (experimental).** Ask the host to back up the site and agree on empty, unlocked colours. In **S&D points**, open **Elements**, right-click your road or pad and choose **Bake roadway to game pad** or **Bake design pad to game pad**. For individual points, use **Bake > Copy selected points to game stakes**. Review every colour and count. Cancel leaves the stakes alone.
 
@@ -2221,7 +2231,7 @@ Choose **Edit** and **Confirm bake** to switch to Game stakes. With project shar
 
 **Where your points go.** Host points stay with the host’s save. Guest projects stay on the guest’s PC. Rejoining the same identified Steam lobby reopens your guest project even if your player number changes. A new lobby starts a separate project, including when the same host reopens a saved world. If S&D cannot identify the lobby, it keeps that join separate. Earlier guest files stay on disk and do not load automatically into a new lobby.
 
-When S&D detects a disconnect, their roads and pads disappear and tracking on those targets stops. If two players claim the same number, neither design appears until the number is unique. After reconnecting, wait for the road to return, check its owner and select it again before restarting tracking. Saved roads, recovery and copying Game stakes into S&D points still need solo play. If Steam relays a player through the host instead of linking you directly, you cannot share points with them.
+When S&D detects a disconnect, their roads and pads disappear and tracking on those targets stops. If two players claim the same number, neither design appears until the number is unique. After reconnecting, wait for the road to return, check its owner and select it again before restarting tracking. Saved roads and recovery still need solo play. You can [copy Game stakes into your private project](#copy-between-game-stakes-and-sd-points) as a host or guest. If Steam relays a player through the host instead of linking you directly, you cannot share points with them.
 
 ### Driver labels
 
@@ -2533,6 +2543,7 @@ usually apply without a restart. Restart after changing the vehicle ZIP folder. 
 | `curve stick spacing` | `5` | 1–100 m | Distance between numbered rings along a curve |
 | `coverage wait s` | `5` | 5 to 60 s | How long S&D tracking waits for the blade to return to the selected surface before turning off |
 | `hold grade handover cm` | `15` | `off` or 5–50 cm | Stock dozer with both controls on. How far the Hold Grade and S&D surfaces may be from the blade when one hands over to the other |
+| `loader capture cm` | `60.96` | 5–30 cm in 5 cm steps, 60.96 (2 ft) or 91.44 (3 ft) | Maximum height above grade for a wheel loader to engage Hold Grade |
 | `off plane tolerance m` | `0.15` | 0.02–2.0 m | Maximum edge deviation before S&D tracking can show OFF PLANE |
 | `track target` | `under blade` | `under blade` / `selected` | `under blade` prefers your selection when covered and follows a unique matching S&D road at a shared end. `selected` never changes the selection. |
 | `excavator limiter` | `hard` | `off` / `soft` / `hard` | Choose the mode in **Tracking & Bucket Limiter** for the stock digging bucket or supported fixed buckets. Off never brakes. |
@@ -3465,6 +3476,7 @@ If your setup already uses one of these shortcuts, it still works. Clearing its 
 | none | `cycle excavator limiter` | Settings / Cycle excavator limiter |
 | none | `cycle track target` | Settings / Cycle track target |
 | none | `cycle hold grade handover cm` | Settings / Cycle hold grade handover cm |
+| none | `cycle loader capture cm` | Settings / Cycle loader capture cm |
 | none | `cycle bank units` | Settings / Cycle crown and bank units |
 | none | `cycle readout units` | Settings / Cycle readout units |
 | none | `cycle language` | Settings / Cycle language |

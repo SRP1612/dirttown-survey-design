@@ -318,6 +318,17 @@ settings = ["import design"]
 tests = ["mod/tests/mapview_test.cpp", "mod/tests/stakeout_test.cpp"]
 
 [[case]]
+id = "share.selection"
+title = "Copy selected game stakes or a legend colour"
+example = "In Game stakes > Edit open Bake > Convert to S&D and cancel. Right-click a colour and copy it. Undo in S&D points. Return and Ctrl+click two stakes on a road and three corners of a pad. Choose Bake > Copy selected stakes to S&D. Change the selection before confirming, then retry. Repeat with three pad stakes in a line."
+expect = "The legend opens only its colour. A change cancels confirmation. Only the chosen road points and pad corners appear in S&D, in design order. Collinear corners refuse the whole copy. Undo removes one batch and leaves the stakes."
+ui = "Show the Bake shortcuts, selection counts, single highlighted legend colour and resulting editable elements."
+guide = "Copy between game stakes and S&D points"
+events = ["CopyStakesToProject"]
+settings = []
+tests = ["mod/tests/mapview_test.cpp", "mod/tests/stake_convert_test.cpp"]
+
+[[case]]
 id = "share.copy"
 title = "Copy a game road into S&D"
 example = "In solo Game stakes > File > Import, include a named road and exclude a pad. Choose Copy to S&D, confirm, then switch to S&D points and undo."

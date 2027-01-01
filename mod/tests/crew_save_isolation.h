@@ -174,6 +174,65 @@ static int TestCrewSaveIsolation(const std::string& root, Load& load, bool& onli
     REQUIRE(read(file("crew_host", kOwners)) == localOwners &&
             read(file("crew_host_copy", kOwners)) == localOwners);
 
+    // Copy live stakes to the player's own project without entering the guest request path.
+    // The host and guest see the same three marks but must never share the destination.
+    const auto copyRoad = [&](bool guest) {
+        useGameStakes();
+        REQUIRE(frame(observe) && g_design.Stakes() == 3);
+        g_mapOpen = g_map.edit = true;
+        mapview::MapEvent copy{mapview::MapEvent::CopyStakesToProject};
+        copy.refs = {{0,0}};
+        if (guest) { copy.area = -2; copy.refs = {{0,1},{0,3}}; }
+        const auto dest = guest ? crewpoints::GuestPath() : file("crew_host_copy", kProject);
+        REQUIRE(!dest.empty() && !Exists(dest));
+        crewpoints::sharing.emplace();
+        MapEdit(copy);
+        REQUIRE(!Exists(dest) && !g_projectLoaded);
+        crewpoints::sharing.reset();
+        g_map.edit = false;
+        MapEdit(copy);
+        REQUIRE(!Exists(dest));
+        g_map.edit = true;
+        if (guest) {
+            auto bad = copy;
+            bad.refs.back().id = 999;
+            MapEdit(bad);
+            REQUIRE(!Exists(dest) && g_editor.undo.empty());
+            bad = copy; bad.area = 0;
+            MapEdit(bad);
+            REQUIRE(!Exists(dest) && g_editor.undo.empty());
+        }
+        MapEdit(copy);
+        REQUIRE(crewpoints::RoleMatches() && g_projectPath == dest && g_editor.undo.size() == 1);
+        REQUIRE(g_editor.project.features.size() == 1 && !g_editor.project.features.front().pad);
+        REQUIRE(g_editor.project.features.front().pts.size() == (guest ? 2 : 3));
+        REQUIRE(!guest_edit::run && !guest_edit::planning && !crewpoints::sharing && g_undo.Empty());
+        REQUIRE(g_design.Stakes() == 3 && !memcmp(road,groups[0].data(),sizeof road) && preserved());
+        const auto bytes = independent::Encode(g_editor.project);
+        REQUIRE(!bytes.empty() && read(dest) == bytes);
+        g_sourceClick = mapview::SourceChoice::Points;
+        ProjectKey(0);
+        REQUIRE(g_independent && g_design.Stakes() == (guest ? 2 : 3));
+        g_map.edit = true;
+        MapEdit(mapview::MapEvent{mapview::MapEvent::Undo});
+        REQUIRE(g_editor.project.features.empty() && g_editor.undo.empty());
+        MapEdit(mapview::MapEvent{mapview::MapEvent::Redo});
+        REQUIRE(read(dest) == bytes && preserved());
+        return 0;
+    };
+    REQUIRE(copyRoad(false) == 0);
+    const auto hostCopy = read(file("crew_host_copy", kProject));
+    player = 2;
+    load("");
+    FixtureJoin(player,503);
+    REQUIRE(copyRoad(true) == 0);
+    const auto guestCopy = g_projectPath;
+    load("");
+    FixtureJoin(player,503);
+    REQUIRE(LoadProject() && g_projectPath == guestCopy && g_editor.project.features.size() == 1);
+    REQUIRE(g_editor.project.features.front().pts.size() == 2 && read(file("crew_host_copy", kProject)) == hostCopy);
+    puts("PASS private game stake copy, host and guest files, rejected stale selection, Undo, Redo and reload");
+
     // Confirm the original project still opens and the occupied slot still
     // presents its own source preference and project after leaving the crew.
     online = false;
@@ -183,6 +242,24 @@ static int TestCrewSaveIsolation(const std::string& root, Load& load, bool& onli
     load(kOccupied);
     REQUIRE(g_saveSolo && !g_independent && !g_areas);
     REQUIRE(LoadProject() && independent::Encode(g_editor.project) == occupied && preserved());
+
+    // A solo copy appends to an existing file. A later external edit must win over a stale copy.
+    const auto soloPath = file("solo_copy", kProject);
+    PutFile(soloPath, local, false);
+    load("solo_copy");
+    useGameStakes();
+    REQUIRE(frame(observe));
+    g_mapOpen = g_map.edit = true;
+    mapview::MapEvent soloCopy{mapview::MapEvent::CopyStakesToProject};
+    soloCopy.refs = {{0,0}};
+    MapEdit(soloCopy);
+    REQUIRE(g_editor.project.features.size() == 2 && g_editor.undo.size() == 1);
+    const auto priorCopy = independent::Encode(g_editor.project);
+    REQUIRE(read(soloPath) == priorCopy);
+    PutFile(soloPath, occupied, false);
+    MapEdit(soloCopy);
+    REQUIRE(read(soloPath) == occupied && independent::Encode(g_editor.project) == priorCopy && g_editor.undo.size() == 1);
+    puts("PASS game stakes append to a solo project, external file changes prevent a stale commit");
 
     // Same host, same map, same account. Only the world differs.
     online = true;

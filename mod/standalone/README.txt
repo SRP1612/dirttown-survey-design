@@ -43,9 +43,10 @@ Press Ctrl+End to check your version and shortcuts.
 S&D project sharing starts off. Open Ctrl+M > S&D points > Multiplayer.
 Share my project this session shows all your roads, pads and later edits
 to every connected S&D player, including those who join later.
-Allow others to edit my points grants the current group permission to
-change individual unlocked points. The owner can undo. Check access
-after a join or departure. Read BETA.txt before sharing.
+Allow P1 to edit approves one player. Allow all connected players to
+edit approves the current group. Editors can change unlocked designs,
+including road, leg and lane widths. The owner saves and can Undo.
+New and returning players need approval. Read BETA.txt before sharing.
 Game stakes Auto sync is separate. Back up before joining.
 Use a disposable project without private designs.
 Tracking is experimental. Turn off Hold Grade before using Ctrl+T

@@ -75,7 +75,7 @@ The B033.38 run showed both tracking problems still present. B033.39 contains th
 
 DT-0509 bundles DT-0505, DT-0506 and DT-0508. The three editions passed the private beta gate. Complete was installed from the verified archive. Live checks remain open.
 
-With Game Hold off, compare a shallow stock dozer pass with Finished and bookmark while still armed. The deep-cut shortfall remains open. Check the full-down warning and manual release. On the stock digging bucket, check release as the teeth move away with and without boom lift. On the fixed R9350 v2, check the estimated tooth line against a level pad at two curls. Swing one end off and back. Dig manually throughout. S&D provides no braking on this setup.
+With Game Hold off, compare a shallow stock dozer pass with Finished and bookmark while still armed. The deep-cut shortfall remains open. Check the full-down warning and manual release. On the stock digging bucket, check release as the teeth move away with and without boom lift. On the fixed R9350 v2 and CAT 245B ME Classic v32, check the estimated tooth line against a level pad at two curls. Swing one end off and back. Compare Hard, Soft and Off on single and combined inputs. Verify that lift and swing remain free and check residual travel after release.
 
 ## Reused solo saves (unreleased, public game branch)
 

@@ -54,6 +54,7 @@ inline const char* BucketLabel(Bucket state) {
     }
 }
 inline constexpr double kCaptureM=.15, kBreakawayM=.30;
+inline double loaderCaptureCm = 60.96; // main thread, copied when arming a wheel loader
 inline constexpr unsigned kSettleSteps=8, kBlendSteps=12;
 // Off keeps the session armed for clearance readings but never reduces an input.
 enum class Limiter { Hard, Soft, Off };
@@ -127,6 +128,15 @@ inline double Clearance(const trial::Run& run,const trial::Edge& e,const trial::
 }
 // Set by hold_bridge.h. Everything but owned and lostSurface belongs to the main thread.
 struct NativeHold {
+    double captureM=kCaptureM;
+    blade_warning::LoaderLift loaderLift;
+    unsigned limitTicks=0;
+    std::atomic<bool> liftLimit{false};
+    void CheckLimit(bool atStop) {
+        // Ignore brief touches while crossing uneven ground.
+        limitTicks=atStop ? std::min(15u,limitTicks+1) : 0u;
+        liftLimit=limitTicks==15;
+    }
     std::atomic<bool> owned{false};       // S&D turned the game's hold on and answers it
     std::atomic<bool> lostSurface{false}; // S&D had no height for the last question
     bool leaveFirst=false;                // the operator took over, so wait for a fresh approach
@@ -206,7 +216,7 @@ struct Session {
     const Boom boom;
     const bool excavator;
     const uintptr_t mountedTool;
-    bool estimatedTeeth=false; // Fixed R9350, guidance only. Set before publishing the session.
+    const vehicle_geometry::ToothProfile* estimatedTeeth=nullptr; // immutable reviewed geometry
     bool BucketGuide() const {
         return driver==Driver::Guidance && mode==Mode::Guidance && (mountedTool || estimatedTeeth) && run->project;
     }
@@ -216,15 +226,17 @@ struct Session {
     int edgeBody=-1;
     std::atomic<uint64_t> limitedTick{0}, limitReads{0};
     std::atomic<float> downScale{1}, boomOutput{0};
+    std::atomic<float> stickInput{0}, stickOutput{0}, curlInput{0}, curlOutput{0};
     std::atomic<uint64_t> boomLimited{0};
     const char *stickKey, *curlKey;
     Motion stick, curl;
     std::atomic<uint64_t> stickLimited{0}, curlLimited{0};
     std::atomic<float> gapM{0};
     std::atomic<bool> lowCentre{false};
+    std::atomic<int> adjacentFace{0}; // signed by road side, 1 cut, 2 fill
     std::atomic<Coverage> coverage{Coverage::None};
     uint64_t checkedTick=0, outsideTick=0;
-    double clearance=0, downCap=1, closing=0;
+    double clearance=0, downCap=1, fineCap=1, closing=0;
     trial::Edge sampledEdge{};
     trial::Errors sampledErrors{};
     std::atomic<Bucket> bucket;
@@ -526,7 +538,7 @@ inline bool Matches(const Session& s, uintptr_t m, Driver d) {
 }
 inline bool Available(Session& s) {
     const auto m = s.run->machine;
-    if (s.BucketGuide() || s.driver==Driver::Native ||
+    if (s.estimatedTeeth || s.BucketGuide() || s.driver==Driver::Native ||
         (s.driver==Driver::Script && (s.mountedTool || !s.directKey.empty()))) {
         uintptr_t actual=0;
         if (!grade_vehicle::Mounted(s.run->site,m,actual) || actual!=s.mountedTool) {
@@ -559,7 +571,8 @@ inline Coverage ReadBucket(Session& s) {
     auto& edge=s.sampledEdge;
     auto& err=s.sampledErrors;
     const bool valid=s.estimatedTeeth ?
-        s.BucketGuide() && !s.mountedTool && vehicle_geometry::r9350::Read(s.run->machine,edge) :
+        !s.mountedTool && (s.BucketGuide() || (s.driver==Driver::Script && s.mode==Mode::Limit)) &&
+            s.estimatedTeeth->Read(s.run->machine,edge) :
         trial::Pose(s.run->machine,&edge);
     // The mount check already proves the tool. Its reported edge may change width as a bucket curls.
     if (!valid || (s.driver!=Driver::Native && std::abs(edge.width-s.edgeWidth)>.01f) ||
@@ -569,7 +582,11 @@ inline Coverage ReadBucket(Session& s) {
         return Coverage::None;
     }
     Coverage coverage=Coverage::Full;
-    if (!trial::Sample(*s.run,edge,0,&err)) {
+    const bool road=trial::Sample(*s.run,edge,0,&err);
+    const int face=!road && s.mode==Mode::Limit ? trial::AdjacentFace(*s.run,edge,err) : 0;
+    const bool changed=s.adjacentFace.exchange(face)!=face;
+    if (changed) { s.stick={}; s.curl={}; s.limitedTick=0; }
+    if (!road && !face) {
         double y=0;
         // Hard still protects the portion on the design. Never command
         // automatic tracking on incomplete coverage or invent tip heights.
@@ -593,15 +610,35 @@ inline Coverage ReadBucket(Session& s) {
         s.coverage=coverage; s.checkedTick=tick;
         return coverage;
     }
-    const double crown=trial::CrownGap(*s.run,edge), gap=std::min(Clearance(err),crown);
-    const bool consecutive=s.checkedTick && s.checkedTick+1==tick && s.coverage==coverage;
+    const double crown=face ? double(err.centre) : trial::CrownGap(*s.run,edge);
+    const double gap=std::min(Clearance(err),crown);
+    const bool consecutive=!changed && s.checkedTick && s.checkedTick+1==tick && s.coverage==coverage;
+    const double previousClosing=s.closing;
     s.closing=consecutive ? s.clearance-gap : 0;
     const auto setting=s.BucketGuide()?Limiter::Off:limiter.load();
     const bool hard=setting==Limiter::Hard;
     const double stop=hard ? .04 : .01;
     const double start=hard ? .50 : .25;
-    const double lead=std::clamp((hard ? 8 : 4)*s.closing,0.,hard ? .45 : .20);
+    // With a 0.25 s linear release, full input coasts for the equivalent
+    // of 7.5 steps at 60 Hz. Round up and allow a reaction step on Hard.
+    // Multiple rams can close together. Do not clip their combined travel.
+    double lead=s.estimatedTeeth ? std::max(0.,(hard ? 9 : 8)*s.closing)
+        : std::clamp((hard ? 8 : 4)*s.closing,0.,hard ? .45 : .20);
+    if (s.estimatedTeeth==&vehicle_geometry::cat245b && s.closing>0) {
+        // CAT v32 uses critically damped valves. For the slowest (boom)
+        // zero-demand response, remaining travel is 2v/w + a/w^2.
+        // Allow for rising demand as well as speed at 60 steps per second.
+        constexpr double steps=60.*(.6*.9)/3.9;
+        lead=2*steps*s.closing + steps*steps*std::max(0.,s.closing-previousClosing);
+    }
     s.downCap=setting==Limiter::Off ? 1 : std::clamp((gap-lead-stop)/(start-stop),0.,1.);
+    if (s.driver==Driver::Excavator) {
+        // Feather over the last quarter of the normal braking distance only
+        // at low closing speeds. Keep the same coast allowance and stop.
+        // Give travel back gradually so braking itself can't cause a surge.
+        const double slow=std::clamp((.003-s.closing)/.002,0.,1.);
+        s.fineCap=std::min(s.downCap*(1+3*slow),consecutive ? s.fineCap+.01 : 1.);
+    }
     s.downScale=float(s.downCap);
     s.checkedTick=tick; s.clearance=gap;
     s.gapM=float(gap); s.lowCentre=std::min<double>(err.centre,crown)<std::min(err.plus,err.minus);
@@ -945,6 +982,18 @@ inline void Cross(void* L,double value) {
 // modify the cab controls, game Hold Grade, or the actuator's saved state.
 struct ExcavatorDemand { float boom, stick, curl, slew, auxiliary; };
 static_assert(sizeof(ExcavatorDemand)==20);
+// Preserve a common fraction of a small combined input. Fade in with
+// the second lever and out as the strongest lever leaves fine control.
+// A free lever (lift, reversal or opening stroke) always keeps its travel.
+inline float FineTravel(const Session& s,const ExcavatorDemand& hand) {
+    if (s.fineCap<=s.downCap || s.downCap>=1) return 0;
+    const float b=std::abs(hand.boom), a=std::abs(hand.stick), c=std::abs(hand.curl);
+    const float peak=std::max({b,a,c});
+    const float second=b+a+c-peak-std::min({b,a,c});
+    if (second<=.04f || peak>=.50f) return 0;
+    const float mix=std::min({1.f,(second-.04f)/.04f,(.50f-peak)/.25f});
+    return std::min(1.f,float(s.downCap+mix*(s.fineCap-s.downCap))/peak);
+}
 using ExcavatorStep = void (*)(uintptr_t,const ExcavatorDemand*,float,float);
 inline ExcavatorStep excavatorStep=nullptr;
 
@@ -969,14 +1018,15 @@ inline void DriveExcavator(uintptr_t m,const ExcavatorDemand* demand,float power
             if (fresh && s->stopped==Stop::None) {
                 ++s->updates;
                 s->last=GetTickCount64();
-                s->inputLift=demand->boom;
-                s->boomOutput=demand->boom;
             }
+            const auto* hand=demand;
             if (coverage!=Coverage::None && s->stopped==Stop::None) {
                 out=*demand;
                 if (coverage==Coverage::Full) s->bucket=Bucket::Ready;
-                out.boom=std::max(out.boom,-float(s->downCap));
-                s->boomOutput=out.boom;
+                const float fraction=coverage==Coverage::Full ? FineTravel(*s,*demand) : 0;
+                const float down=std::max(float(s->downCap),-out.boom*fraction);
+                out.boom=std::max(out.boom,-down);
+                s->downScale=down;
                 if (fresh && out.boom!=demand->boom) ++s->boomLimited;
                 auto brake=[&](Motion& motion,float input,std::atomic<uint64_t>& count) {
                     // A second call in a tick may carry a new input. Never
@@ -986,7 +1036,8 @@ inline void DriveExcavator(uintptr_t m,const ExcavatorDemand* demand,float power
                     // anti-lurch ramp when lifting and pulling together on a slope.
                     const float limited=float(motion.Limit(tick,input,s->closing,s->downCap,
                         limiter==Limiter::Hard,demand->boom<=.065f));
-                    const float v=std::abs(limited)<std::abs(input) ? limited : input;
+                    const float v=std::abs(limited)<std::abs(input)
+                        ? std::copysign(std::max(std::abs(limited),std::abs(input)*fraction),input) : input;
                     if (fresh && v!=input) ++count;
                     return v;
                 };
@@ -997,6 +1048,11 @@ inline void DriveExcavator(uintptr_t m,const ExcavatorDemand* demand,float power
                     if (s->limitedTick.exchange(tick)!=tick) ++s->limitReads;
                     demand=&out;
                 }
+            }
+            if (s->stopped==Stop::None) {
+                s->inputLift=hand->boom; s->boomOutput=demand->boom;
+                s->stickInput=hand->stick; s->stickOutput=demand->stick;
+                s->curlInput=hand->curl; s->curlOutput=demand->curl;
             }
         }
     }

@@ -24,6 +24,22 @@ int main() {
     rough.y[50*81+40]=NAN;
     assert(road_slope::Trace(rough,settings,cut.start,0,1).length<2);
 
+    auto projection=[&](const eg::Grid& g,double block) {
+        return road_slope::Trace(g,settings,cut.start,0,1,[&](const bank::Edge& p){return p.z>=block;},true);
+    };
+    auto projected=projection(grid,100);
+    assert(cut.projected==0 && projected.length==cut.length && projected.projected==cut.length+2.55);
+    auto down=road_slope::Trace(grid,settings,fill.start,0,-1,[](auto){return false;},true);
+    assert(down.length==fill.length && down.projected==fill.length+2.55);
+    assert(road_slope::Trace(grid,{2,3,6.4},cut.start,0,1,[](auto){return false;},true).projected==6.4);
+    assert(projection(grid,11).projected==7.5 && projection(rough,100).projected==0);
+    auto narrow=grid;
+    for (auto& y:narrow.y) y=10.125f;
+    projected=projection(narrow,100);
+    assert(projected.length==.25 && projected.projected==.25+2.55);
+    narrow.y[50*81+40]=NAN;
+    projected=projection(narrow,100);
+    assert(projected.length==.25 && projected.projected>0 && projected.projected<2);
     stake::Feature road;
     road.pts={{0,0,10},{40,0,10}};
     align::Alignment a; a.pts=road.pts;
@@ -68,6 +84,15 @@ int main() {
         assert(trial::Sample(run,e,0,&errors) && std::abs(errors.centre-(e.y-face.At(3).y-.25))<1e-6);
         run.workingOffset=0;
         run.slope={};
+        run.adjacent={settings,std::make_shared<const eg::Grid>(grid)};
+        assert(trial::AdjacentFace(run,e,errors)==(sign>0?1:-2));
+        assert(std::abs(errors.centre-(e.y-face.At(3).y))<1e-6);
+        assert(!trial::Sample(run,e,0,&errors)); // never feeds powered height control
+        for (double dz:{0.,3.5,8.5,12.}) {
+            e.z=sign*dz;
+            assert(!trial::AdjacentFace(run,e,errors));
+        }
+        run.adjacent={};
     }
     e.z=0;
     assert(trial::Sample(run,e,0,&errors) && errors.centre==1);

@@ -633,6 +633,9 @@ struct Run {
         unsigned revision=0;
         uint64_t shared=0;
     } slope;
+    // Optional adjacent faces for reduce-only excavator guidance. Never
+    // consulted by Target/Sample for powered tools or explicit face locks.
+    Slope adjacent;
     size_t Feature() const { return directPad ? directPad->feature : road.feature; }
     int Area() const { return directPad ? directPad->top.area : road.area; }
     bool Ready() const { return SiteReady(site,project); }
@@ -733,6 +736,12 @@ inline bool SlopeBlade(const Run& run, const eg::Grid& grid, road_slope::Setting
     if (!sample(half,result.plus) || !sample(-half,result.minus)) return false;
     errors=result;
     return true;
+}
+inline int AdjacentFace(const Run& run,const Edge& e,Errors& errors) {
+    const auto& s=run.adjacent;
+    if (!s.grid || run.slope.grid || run.workingOffset!=0) return 0;
+    int side=0,direction=0;
+    return SlopeBlade(run,*s.grid,s.settings,e,side,direction,errors) ? side*(direction>0 ? 1 : 2) : 0;
 }
 inline bool Target(const Run& run, double x, double z, double* y) {
     if (!y) return false;

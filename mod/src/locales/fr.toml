@@ -1509,7 +1509,27 @@ UiSayImportInvalidSDProject = { source = "Import: invalid S&D project", text = "
 UiSayImportTheFileIsGonePress = { source = "Import: the file is gone; press IMPORT to list the folder again", text = "Importer : le fichier n'existe plus ; cliquez sur IMPORTER pour relire le dossier" }
 UiSayEmptyColoursChangedCheckThePad = { source = "Empty colours changed. Check the pad destination again.", text = "Les couleurs vides ont changé. Revérifiez la destination de la plateforme." }
 UiSayOpenTheSDPadAgain = { source = "Open the S&D pad again before copying it.", text = "Rouvrez la plateforme S&D avant de la copier." }
-UiSayCopyToSDChooseGame = { source = "Copy to S&D: choose Game stakes in solo play.", text = "Copier vers S&D : choisissez Piquets du jeu en solo." }
+UiCopyHeading = { source = "Game stakes to S&D", text = "Piquets du jeu vers S&D" }
+UiCopyOpen = { source = "Convert to S&D...", text = "Convertir en S&D…" }
+UiCopyColour = { source = "Copy to S&D...", text = "Copier vers S&D…" }
+UiCopySelection = { source = "Copy selected stakes to S&D", text = "Copier les piquets choisis vers S&D" }
+UiCopySolo = { source = "Game stakes stay. The copies are new S&D elements.", text = "Les piquets restent en place. Les copies deviennent de nouveaux éléments S&D." }
+UiCopyCrew = { source = "Game stakes stay. The copies go into your own S&D project. Other players see them only if you share that project.", text = "Les piquets restent en place. Les copies vont dans votre projet S&D. Les autres joueurs les voient uniquement si vous partagez ce projet." }
+UiCopyLive = { source = "Copying needs live Game stakes.", text = "Il faut les piquets du jeu en direct pour copier." }
+UiCopySync = { source = "Turn off Auto sync and close the snapshot to copy live stakes.", text = "Désactivez la synchronisation automatique et fermez l'instantané pour copier les piquets en direct." }
+UiCopyChoose = { source = "Open the import panel to choose whole colours and confirm the copy.", text = "Ouvrez le panneau d'import pour choisir des couleurs entières et confirmer la copie." }
+UiCopyOne = { source = "Open the import panel with only this colour chosen. Nothing is copied until you confirm.", text = "Ouvrez le panneau d'import avec cette seule couleur. Confirmez pour lancer la copie." }
+UiCopyExact = { source = "Copy only the selected stakes. The road connects the points you keep. Undo in S&D points removes the copy.", text = "Seuls les piquets choisis sont copiés. La route relie les points conservés. Annuler dans Points S&D supprime la copie." }
+UiCopyMin = { source = "Select at least 2 stakes per road or 3 per pad.", text = "Choisissez au moins 2 piquets par route ou 3 par plateforme." }
+UiCopyEdit = { source = "Choose Edit to copy the selected stakes.", text = "Passez en mode Édition pour copier la sélection." }
+StakeCopyCounts = { source = "Selected stakes: {0}. Game colours: {1}.", text = "Piquets choisis : {0}. Couleurs : {1}." }
+UiCopyPrivate = { source = "Turn off project sharing in S&D points before making a private copy.", text = "Désactivez le partage du projet dans Points S&D avant de faire une copie privée." }
+UiCopyPick = { source = "Select game stakes to copy", text = "Choisissez les piquets à copier" }
+UiCopyNative = { source = "Select only game stakes to copy", text = "Choisissez uniquement des piquets du jeu" }
+UiCopyStale = { source = "The game stakes changed. Select them again", text = "Les piquets ont changé. Sélectionnez-les à nouveau" }
+UiCopyUnlinked = { source = "Some selected stakes are not linked to a road", text = "Certains piquets choisis ne sont reliés à aucune route" }
+UiCopyRoadMin = { source = "Select at least 2 stakes in each road or manual path", text = "Choisissez au moins 2 piquets par route ou tracé manuel" }
+UiCopyPadMin = { source = "Select at least 3 stakes that form a triangle in each pad", text = "Choisissez au moins 3 piquets formant un triangle sur chaque plateforme" }
 UiSayCopyToSDWaitA = { source = "Copy to S&D: wait, a design is being planted.", text = "Copier vers S&D : patientez, un projet est en train d'être planté." }
 UiSayCopyToSDWaitingFor = { source = "Copy to S&D: waiting for live game stakes.", text = "Copier vers S&D : en attente des piquets du jeu actifs." }
 UiSayCopyToSDChooseAt = { source = "Copy to S&D: choose at least one colour.", text = "Copier vers S&D : choisissez au moins une couleur." }
@@ -2888,7 +2908,7 @@ UiNoticeBakeWaitStakeChanges = { source = "Wait for the current stake changes to
 UiNoticeBakeSoloOnly = { source = "Waiting for the game to identify this session. Try again in a moment.", text = "En attente de l'identification de cette session par le jeu. Réessayez dans un instant." }
 UiNoticeCrewShared = { source = "{0} shared S&D points. You can select and track them.", text = "{0} a partagé des points S&D. Vous pouvez les sélectionner et les suivre." }
 UiNoticeCrewShares = { source = "{0} shares S&D points. Choose S&D points as the source to see and track them.", text = "{0} partage des points S&D. Choisissez Points S&D comme source pour les voir et les suivre." }
-UiNoticeCrewOwner = { source = "{0} owns this. Ask them to allow point edits in Multiplayer.", text = "Cet élément appartient à {0}. Demandez au propriétaire d’autoriser les modifications dans Multijoueur." }
+UiNoticeCrewOwner = { source = "{0} owns this. Ask them to allow editing in Multiplayer.", text = "Ce projet appartient à {0}. Demandez une autorisation dans Multijoueur." }
 UiNoticeCrewTooLarge = { source = "Your S&D points are too large to share with other players.", text = "Vos points S&D sont trop volumineux pour être partagés avec les autres joueurs." }
 UiNoticeCrewOwnSave = { source = "S&D points from your own save are open. Rejoin the session to use S&D points here.", text = "Les points S&D de votre propre sauvegarde sont ouverts. Rejoignez à nouveau la session pour utiliser les points S&D ici." }
 UiNoticeCrewGuestSource = { source = "Using S&D points. Your guest project stays on this PC for this lobby.", text = "Points S&D activés. Votre projet invité reste sur ce PC pour ce salon." }
@@ -2920,6 +2940,8 @@ UiBakeGuestTimeout = { source = "Timed out. Outcome unknown. Check for partial o
 UiBakeGuestRefused = { source = "Locally refused. Check for partial placements", text = "Refusée localement. Vérifiez si une partie a été plantée" }
 SettingHandover = { source = "Hold Grade handover", text = "Relais Hold Grade" }
 SettingHandoverTip = { source = "Stock dozer with S&D tracking and game Hold Grade both on. When the blade leaves the S&D surface or you turn tracking off, Hold Grade takes over only if its surface is this close. S&D takes the blade back the same way. Otherwise, or with Off, Hold Grade is released. Separate from off-plane tolerance.", text = "Bulldozer d'origine avec le suivi S&D et Hold Grade du jeu actifs ensemble. Quand la lame quitte la surface S&D ou que vous coupez le suivi, Hold Grade prend le relais seulement si sa surface est à cette distance ou moins. S&D reprend la lame de la même façon. Sinon, ou si ce réglage est désactivé, Hold Grade est relâché. Distinct de la tolérance hors plan." }
+SettingLoaderCapture = { source = "Loader capture height", text = "Seuil de la chargeuse" }
+SettingLoaderCaptureTip = { source = "Hold the bucket steady above grade to engage Hold Grade. Choose 5 to 30 cm, 2 ft (61 cm, default) or 3 ft (91 cm). Rearm after changing the height.", text = "Gardez le godet immobile au-dessus de la cote cible pour enclencher Hold Grade. Choisissez de 5 à 30 cm, 2 pi (61 cm, par défaut) ou 3 pi (91 cm). Réarmez le suivi après tout changement de hauteur." }
 UiNoticeHoldReleasedReach = { source = "Hold Grade released. Its surface is out of reach of the blade.", text = "Hold Grade relâché. Sa surface est hors de portée de la lame." }
 UiNoticeHoldReleasedOff = { source = "Hold Grade released. Hold Grade handover is Off.", text = "Hold Grade relâché. Relais Hold Grade est désactivé." }
 UiNoticeHoldHasControl = { source = "S&D off. Game Hold Grade has control.", text = "S&D désactivé. Hold Grade du jeu a la main." }
@@ -3134,12 +3156,15 @@ UiGradeLip = { source = "S&D height armed. The lowest point of the lip follows g
 UiGradeTilt = { source = "S&D lift and tilt armed. Manual override releases tracking.", text = "Levage et inclinaison S&D armés. Une commande manuelle coupe le suivi." }
 GradeInput = { source = "S&D armed. {0} drives and also moves the blade, so using it turns tracking off. Check the game bindings.", text = "S&D armé. {0} sert à conduire et bouge aussi la lame : l'utiliser coupe le suivi. Vérifiez les touches du jeu." }
 GradeBindingConflict = { source = "{0} controls both travel ({1}) and the implement ({2}). Separate them in the game bindings to avoid releasing tracking while driving.", text = "{0} commande à la fois le déplacement ({1}) et l'outil ({2}). Séparez-les dans les touches du jeu pour ne pas couper le suivi en conduisant." }
+LoaderLiftLimit = { source = "LIFT LIMIT. Reposition or take a shallower pass.", text = "LIMITE DE LEVAGE. Repositionnez la machine ou réduisez la profondeur de passe." }
+VehicleShortcut = { source = "{0} also operates {1} on this vehicle.", text = "Sur cet engin, {0} commande aussi {1}." }
 KeyClash = { source = "{0} also works \"{1}\" on this vehicle. Rebind that in the game's controls, or S&D tracking in Map > Keys F1 > Controls & bindings.", text = "{0} commande aussi « {1} » sur ce véhicule. Changez cette touche dans les commandes du jeu, ou Suivi S&D dans Carte > Touches F1 > Commandes et touches." }
 StockShallowPass = { source = "Blade still high at full down. Try a shallower pass.", text = "Lame encore trop haute en butée basse. Essayez une passe moins profonde." }
 StockFullDown = { source = "Blade is all the way down. Drive ahead to work down to grade.", text = "Lame en butée basse. Avancez pour descendre peu à peu au niveau." }
 GraderEased = { source = "Blade eased up so it does not lift the front wheels. Drive ahead to keep cutting.", text = "Lame un peu relevée pour ne pas soulever les roues avant. Avancez pour continuer à creuser." }
 ScraperFarSide = { source = "Low side sets the height. The road slopes, so the other side sits {0} {1} high.", text = "Le côté bas fixe la hauteur. La route est inclinée : l'autre côté est trop haut de {0} {1}." }
 VehicleWip = { source = "Work in progress on this vehicle or tool. Watch the edge and be ready to take over.", text = "Prise en charge de ce véhicule ou outil en cours de développement. Surveillez le tranchant et préparez-vous à reprendre la main." }
+EstimatedBucketLimit = { source = "Estimated tooth clearance (~). Dig manually. The limiter can reduce input, but the bucket may coast past grade.", text = "Écart estimé aux dents (~). Creusez manuellement. Le limiteur peut réduire la commande, mais le godet peut dépasser la cote par inertie." }
 EstimatedBucketGuide = { source = "Estimated tooth clearance only. Dig manually. S&D cannot brake this bucket.", text = "Écart aux dents estimé seulement. Creusez manuellement. S&D ne peut pas freiner ce godet." }
 UiTrackEstimatedInactive = { source = "Inactive (estimate)", text = "Inactif (estimation)" }
 ServoBucketGuide = { source = "The game controls this tool. S&D cannot brake it. With the digging bucket mounted, keep both tips over the design to read clearance.", text = "Le jeu commande cet outil. S&D ne peut pas le freiner. Avec le godet de creusement monté, gardez ses deux extrémités au-dessus du projet pour lire l'écart." }
@@ -3188,7 +3213,7 @@ CrewEditing = { source = "Multiplayer • Shared edits  v", text = "Multijoueur 
 CrewPrivate = { source = "Your project is private. Sharing sends every road, pad and edit to all connected S&D players, including later arrivals. For two-way sharing, both players must opt in.", text = "Votre projet est privé. Le partage envoie toutes vos routes, plateformes et modifications aux joueurs S&D connectés, même à ceux qui arrivent plus tard. Pour partager dans les deux sens, chacun doit l’activer." }
 CrewCounts = { source = "Other S&D players connected {0}   •   Projects received {1}", text = "Autres joueurs S&D connectés {0}   •   Projets reçus {1}" }
 CrewPlayerView = { source = "P{0}   View only", text = "P{0}   Lecture seule" }
-CrewPlayerEdits = { source = "P{0}   Point editing allowed", text = "P{0}   Modification des points autorisée" }
+CrewPlayerEdits = { source = "P{0}   You can edit", text = "P{0}   Modification autorisée" }
 CrewSaveFirst = { source = "Wait for the host’s first game save before sharing.", text = "Attendez la première sauvegarde de la partie par l’hôte avant de partager." }
 CrewHost = { source = "You are the host (P0)", text = "Vous êtes l’hôte (P0)" }
 CrewGuest = { source = "You are guest P{0}", text = "Vous êtes l’invité P{0}" }
@@ -3202,15 +3227,16 @@ CrewEmpty = { source = "Draw your first road or pad to send your project.", text
 CrewFolder = { source = "These are exported files on this PC. For live sharing, open Multiplayer on the map.", text = "Ce sont des fichiers exportés sur ce PC. Pour partager en direct, ouvrez Multijoueur sur la carte." }
 CrewStakes = { source = "Auto sync follows the host’s Game stakes. Group owners controls stake colours. Both are separate from S&D point sharing.", text = "La synchronisation automatique suit les piquets de l’hôte. Les propriétaires de groupes gèrent les couleurs des piquets. Le partage des points S&D est indépendant." }
 CrewWaiting = { source = "Waiting for the session and project to be ready.", text = "En attente de la session et du projet." }
-CrewAllowEdits = { source = "Allow others to edit my points", text = "Autoriser les autres à modifier mes points" }
-CrewEditHelp = { source = "Current S&D players can add, move, raise, lower or delete single points on unlocked elements. You can undo. Access ends when an S&D player joins or leaves, or you switch to Game stakes.", text = "Les joueurs S&D présents peuvent ajouter, déplacer, relever, abaisser ou supprimer un point sur un élément déverrouillé. Vous pouvez annuler. Ce droit expire à l’arrivée ou au départ d’un joueur S&D ou en passant aux piquets du jeu." }
-CrewCanEdit = { source = "{0} allows point edits. Edit one point at a time. The owner can undo.", text = "{0} autorise la modification des points. Modifiez un seul point à la fois. Le propriétaire peut annuler." }
-UiCrewNarrow = { source = "Shared editing supports one point at a time. Add, move, change height or delete.", text = "Modifiez un seul point à la fois. Ajoutez, déplacez, modifiez la hauteur ou supprimez." }
+CrewAllowEdits = { source = "Allow all connected players to edit", text = "Autoriser tous les joueurs connectés" }
+CrewAllowPlayer = { source = "Allow P{0} to edit", text = "Autoriser P{0} à modifier" }
+CrewEditHelp = { source = "Choose who can edit your unlocked roads and pads, including widths and grades. You save and undo changes. New and returning players start view only. Game stakes turns editing off.", text = "Choisissez qui peut modifier vos routes et plateformes non verrouillées, largeurs et pentes comprises. Vous enregistrez et annulez. À chaque connexion, la lecture seule est activée. Les piquets du jeu désactivent les modifications." }
+CrewCanEdit = { source = "{0} allows design edits. The owner can undo.", text = "{0} autorise les modifications du projet. Le propriétaire peut annuler." }
+UiCrewNarrow = { source = "Choose unlocked elements from one shared project. Locks and project management stay with the owner.", text = "Choisissez des éléments non verrouillés du même projet partagé. Le propriétaire gère les verrous et le projet." }
 UiCrewSendFailed = { source = "Could not send the edit. Check the connection and select the point again.", text = "Envoi impossible. Vérifiez la connexion et sélectionnez à nouveau le point." }
-UiCrewSent = { source = "Point edit sent. Waiting for the shared project to update.", text = "Modification envoyée. En attente de la mise à jour du projet partagé." }
-UiCrewSentShort = { source = "Point edit sent.", text = "Modification envoyée." }
-UiCrewAccepted = { source = "Shared point edit saved. Use Undo in S&D points to reverse it.", text = "Modification du point partagé enregistrée. Pour revenir en arrière, utilisez Annuler dans Points S&D." }
-UiCrewDeclined = { source = "Point edit declined. Check the latest project, locks and sharing.", text = "Modification refusée. Vérifiez la version du projet, les verrous et le partage." }
+UiCrewSent = { source = "Edit sent. Waiting for the shared project to update.", text = "Modification envoyée. En attente de la mise à jour du projet." }
+UiCrewSentShort = { source = "Edit sent.", text = "Modification envoyée." }
+UiCrewAccepted = { source = "Shared edit saved. Use Undo in S&D points to reverse it.", text = "Modification enregistrée. Utilisez Annuler dans Points S&D." }
+UiCrewDeclined = { source = "Edit declined. Check the latest project, locks and sharing.", text = "Modification refusée. Vérifiez le projet actuel, les verrous et le partage." }
 UiShareMyProjectHelp = { source = "Open S&D points first. Sends all your roads, pads and edits to connected beta players, including later arrivals. Stays on in Game stakes.", text = "Ouvrez les points S&D. Toutes vos routes, plateformes et modifications seront envoyées aux joueurs de la bêta, même à ceux qui arrivent plus tard. Le partage continue en mode Piquets du jeu." }
 UiCycleLanguage = { source = "Cycle language", text = "Changer de langue" }
 WorldSlopes = { source = "Side slopes", text = "Talus" }

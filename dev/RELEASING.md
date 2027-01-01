@@ -107,7 +107,10 @@ minor or major feature release. The first series starts at `B033`, cut after
 2. **Verify an existing beta.** Start here for a named build. Run
    `release.bat beta --verify B001` with the actual number. Review the exact
    editions, START-HERE, notes and private Discord draft. The normal four-part S&D
-   version stays unchanged. Ctrl+End shows the beta number. Each support excerpt and
+   version stays unchanged. Match the Ctrl+End heading to the beta notes. New builds
+   show the beta number and the first six characters of the base Git commit, for
+   example `B035.1 (abcdef)`. Older builds show only the number. Working files can
+   differ from that commit, so keep the full revision for support. Each support excerpt and
    optional journal records the number, base commit and source fingerprint. Keep
    `source.zip`, `manifest.json`, drafts, feedback and inbound evidence private.
    Use the [download scan](#download-scan) on the exact beta before sharing.

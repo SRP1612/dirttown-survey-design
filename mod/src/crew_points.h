@@ -121,16 +121,39 @@ inline bool Append(independent::Project& dest, const Shared& s) {
 
 // Requests use the owner's original identifiers, never those in the merged view.
 struct PointEdit {
-    enum Kind : uint8_t { Move, Add, Insert, Height, Delete };
+    // Stable wire numbers. Never dispatch an arbitrary editor event from a peer.
+    enum Kind : uint8_t { Move, Add, Insert, Height, Delete,
+        WholeRoadWidth, SegmentWidth, SegmentSides, SegmentTaper, RoadCrown, LegCrossfall, RoadStage,
+        Radius, Bank, SetBank, SetGrade, SetGradeRadius, AutoGrade, RoadGrade, RampApply,
+        MoveMany, DeleteMany, Heights, SetHeight, Level, ToGround, LoopRoad, LoopStickLater,
+        PathConnect, PathBreak, PathAutoSnap, JoinFork, DetachFork, JoinPad, DetachPad, PadLength,
+        NameColour, RecolourElement, PadOutline, ContinueRoad, PlantMany, PlaceCurveSticks, Clear, NewElement };
     Kind kind = Move;
     int area = -1;
     uint32_t element = 0, point = 0;
     double x = 0, z = 0, y = 0;
+    struct Target { int area; uint32_t id; double height; };
+    struct Vertex { double x,z,y; };
+    std::vector<Target> targets;
+    std::vector<Vertex> vertices;
+    std::string value;
+    uint32_t related = 0; // pad or the other endpoint of a fork's segment
+    uint8_t mode = 0, flags = 0;
 
     bool Valid() const {
-        return kind <= Delete && area >= 0 && area < kSlotSpan && element && element < kIdSpan &&
-               point < kIdSpan && (kind == Add || kind == Insert ? point == 0 : point != 0) &&
-               std::abs(x) <= 1e5 && std::abs(z) <= 1e5 && std::abs(y) <= 1e5;
+        if (kind>NewElement || area<0 || area>=kSlotSpan || !element || element>=kIdSpan || point>=kIdSpan ||
+            !(std::abs(x)<=1e5 && std::abs(z)<=1e5 && std::abs(y)<=1e5)) return false;
+        if (kind<=Delete)
+            return (kind==Add || kind==Insert ? !point : point!=0) &&
+                   targets.empty() && vertices.empty() && value.empty() && !related && !mode && !flags;
+        if (point || related>=kIdSpan || flags>7 || mode>uint8_t(stake::FallMode::Right) ||
+            value.size()>200 || value.find('\0')!=std::string::npos || targets.size()>1024 || vertices.size()>1024)
+            return false;
+        for (const auto& t:targets)
+            if (t.area<0 || t.area>=kSlotSpan || !t.id || t.id>=kIdSpan || !(std::abs(t.height)<=1e5)) return false;
+        for (const auto& v:vertices)
+            if (!(std::abs(v.x)<=1e5 && std::abs(v.z)<=1e5 && std::abs(v.y)<=1e5)) return false;
+        return true;
     }
 };
 
@@ -149,7 +172,7 @@ class Wire {
         return (std::min)(queue,delay);
     }
     // Keep the original State and Data layouts intact. Older readers ignore new kinds.
-    enum Kind : uint8_t { State = 1, Data, SeatQuery, SeatReply, EditPolicy, EditRequest, EditDenied };
+    enum Kind : uint8_t { State = 1, Data, SeatQuery, SeatReply, EditPolicy, EditRequest, EditDenied, PlayerSlot };
     template<class T> static void put(std::string& b, T v) { b.append(reinterpret_cast<const char*>(&v),sizeof v); }
     template<class T> static bool take(std::string_view& b, T& v) {
         if (b.size() < sizeof v) return false;
@@ -173,8 +196,63 @@ public:
         bool live = false;          // has echoed this connection's challenge
         Bytes design;               // the last complete one, null = shares nothing
         uint64_t Connection() const { return localEpoch; }
+        int Player() const { return player; }
+        bool Granted() const { return live && granted; }
         bool Editable() const {
             return live && complete && design && permission && permittedVersion == version;
+        }
+        // Several wheel ticks can arrive before the first edit crosses the
+        // network. Combine steps only on this exact revision and grant.
+        struct EditSteps {
+            PointEdit target;
+            double delta = 0;
+            uint64_t last = 0;
+
+            bool Pending() const { return target.kind!=PointEdit::Move; }
+            bool SamePoint(const PointEdit& e) const {
+                return target.area==e.area && target.element==e.element && target.point==e.point &&
+                    std::equal(target.targets.begin(),target.targets.end(),e.targets.begin(),e.targets.end(),
+                               [](auto a,auto b){ return a.area==b.area && a.id==b.id; });
+            }
+            bool Due(uint64_t now) const { return now >= last + 120; }
+            bool Expired(uint64_t now) const { return now > last + 1000; }
+        } steps;
+        void CancelSteps() {
+            if (steps.Pending()) rejected = true;
+            steps = {};
+        }
+        bool StepHeight(PointEdit e, double step, uint64_t now) {
+            if (steps.Pending() && steps.Expired(now)) CancelSteps();
+            if (!Editable() || e.kind != PointEdit::Height || !e.Valid() || !std::isfinite(step) ||
+                (steps.Pending() && !steps.SamePoint(e))) return false;
+            // e.y already includes this step on the displayed snapshot.
+            e.y += steps.delta;
+            if (!e.Valid()) return false;
+            steps = {e,steps.delta + step,now};
+            if (std::abs(steps.delta) < 1e-9) steps = {};
+            return true;
+        }
+        bool StepWidth(PointEdit e,double delta,bool left,uint64_t now) {
+            if (steps.Pending() && steps.Expired(now)) CancelSteps();
+            if (!Editable() || !std::isfinite(delta) || !e.Valid() ||
+                (e.kind!=PointEdit::WholeRoadWidth && e.kind!=PointEdit::SegmentWidth && e.kind!=PointEdit::SegmentSides))
+                return false;
+            if (steps.Pending()) {
+                const auto& prev=steps.target;
+                if (prev.kind!=e.kind || !steps.SamePoint(e)) return false;
+                constexpr double lo=settings_spec::kMinRoadWidthM, hi=settings_spec::kMaxRoadWidthM;
+                if (e.kind==PointEdit::SegmentSides) {
+                    e.x=prev.x; e.z=prev.z;
+                    double& side=left ? e.x : e.z;
+                    side=std::clamp(side+delta,lo,std::max(lo,hi-(left ? e.z : e.x)));
+                } else {
+                    double width;
+                    if (!settings_spec::ParseNumber(prev.value,&width)) return false;
+                    e.value=settings_spec::WidthValue(std::clamp(width+delta,lo,hi));
+                }
+            }
+            steps={std::move(e),0,now};
+            return true;
         }
         bool Rejected() { const bool result = rejected; rejected = false; return result; }
         // Age starts when this PC asked. Delayed replies cannot renew a stale seat.
@@ -195,6 +273,8 @@ public:
         uint64_t query = 0, asked = 0, reply = 0, expires = 0;
         uint64_t permission = 0, permittedVersion = 0, requested = 0;
         bool rejected = false, granted = false;
+        int player = -1;
+        uint64_t grant = 0; // our decision for this connection, distinct from the permission we received
         // Per-connection replay watermark survives withdrawal and Undo. Restart
         // replaces both the inbox and its epoch, so old requests cannot follow.
         uint64_t lastRequest = 0, queued = 0, queuedVersion = 0, queuedPermission = 0;
@@ -211,18 +291,21 @@ public:
     std::vector<Peer> peers;
 
     void Reset() { *this = Wire{}; }
-    void Disconnect() { peers.clear(); AllowEdits(false); }
-    void AllowEdits(bool enabled) {
-        if (enabled == AllowsEdits()) return;
-        grantedCount = 0;
-        for (auto& p : peers) {
-            p.granted = enabled && p.live;
-            if (p.granted) ++grantedCount;
-            p.nextState = 0;
+    void Disconnect() { peers.clear(); }
+    void Grant(uint64_t connection,bool enabled) {
+        for (auto& p : peers) if (p.live && p.Connection()==connection && p.granted!=enabled) {
+            p.granted=enabled;
+            p.grant=serial();
+            p.nextState=0;
+            if (p.queued) RejectQueued(p);
         }
-        permission = serial();
     }
-    bool AllowsEdits() const { return grantedCount != 0; }
+    void AllowEdits(bool enabled) {
+        for (const auto& p : peers) Grant(p.Connection(),enabled);
+    }
+    bool AllowsEdits() const {
+        return std::any_of(peers.begin(),peers.end(),[](const Peer& p){ return p.Granted(); });
+    }
     template<class Link> bool RequestEdit(Link& link, uint64_t peerId, const Bytes& matchingPeerDesign,
                                            const PointEdit& edit) {
         for (auto& p : peers) if (p.id == peerId && p.Editable() && matchingPeerDesign == p.design &&
@@ -232,6 +315,14 @@ public:
             put(msg,p.epoch); put(msg,token); put(msg,p.version); put(msg,p.permission);
             put(msg,uint8_t(edit.kind)); put(msg,int32_t(edit.area)); put(msg,edit.element); put(msg,edit.point);
             put(msg,edit.x); put(msg,edit.z); put(msg,edit.y);
+            if (edit.kind>PointEdit::Delete) {
+                put(msg,edit.related); put(msg,edit.mode); put(msg,edit.flags);
+                put(msg,uint16_t(edit.targets.size())); put(msg,uint16_t(edit.vertices.size()));
+                put(msg,uint16_t(edit.value.size()));
+                for (const auto& t:edit.targets) { put(msg,int32_t(t.area)); put(msg,t.id); put(msg,t.height); }
+                for (const auto& v:edit.vertices) { put(msg,v.x); put(msg,v.z); put(msg,v.y); }
+                msg+=edit.value;
+            }
             if (!link.Send(peerId,msg)) return false;
             p.requested = token;
             return true;
@@ -244,7 +335,7 @@ public:
         for (auto& p : peers) if (p.queued) {
             if (!Eligible(p)) { RejectQueued(p); continue; }
             from = p.id;
-            edit = p.edit;
+            edit = std::move(p.edit);
             p.drained = p.queued;
             p.queued = 0;
             return true;
@@ -270,7 +361,7 @@ public:
         for (auto& p : peers) { p.seat={}; p.query=p.reply=p.asked=p.expires=0; }
     }
     template<class Link> void Tick(Link& link, uint64_t now, const driver_seats::Report* local=nullptr,
-                                   driver_seats::Machine (*sample)(int)=nullptr) {
+                                   driver_seats::Machine (*sample)(int)=nullptr,int player=-1) {
         if (!link.self) return;
         if (!local) ClearSeats();
         auto present = [&](uint64_t id) { return std::find(link.peers.begin(),link.peers.end(),id) != link.peers.end(); };
@@ -300,17 +391,8 @@ public:
         std::string message;
         for (int n = 0; n < 64 && link.Receive(from,message); ++n)
             for (auto& p : peers) if (p.id == from && present(from)) Read(p,message,now,local);
-        // Consent covers exactly the connections the owner saw. Restart clears
-        // granted, even when a replacement gets the same account or player slot.
-        if (AllowsEdits()) {
-            size_t live = 0;
-            bool newcomer = false;
-            for (const auto& p : peers) if (p.live) {
-                if (!p.granted) newcomer = true;
-                ++live;
-            }
-            if (newcomer || live != grantedCount) AllowEdits(false);
-        }
+        // Grants live on individual connections. Restart clears the affected
+        // grant even when a replacement gets the same account or player slot.
         // Sample once per frame with requests, never on every idle frame.
         auto machine=local ? local->machine : driver_seats::Machine{};
         if (local && sample && std::any_of(peers.begin(),peers.end(),[](const Peer& p){ return p.live && p.reply; }))
@@ -322,9 +404,14 @@ public:
             if (now >= std::min(p.nextState,p.nextAck) && link.Send(p.id,StateFor(p))) {
                 p.nextState = now+(p.live ? pulse : hello);
                 p.nextAck = UINT64_MAX;
-                if (p.live && permission) {
+                if (p.live && player>=0 && player<kPlayers) {
+                    auto msg=Header(PlayerSlot,p.localEpoch);
+                    put(msg,p.epoch); put(msg,uint8_t(player));
+                    link.Send(p.id,msg);
+                }
+                if (p.live && p.grant) {
                     auto msg = Header(EditPolicy,p.localEpoch);
-                    put(msg,p.epoch); put(msg,permission); put(msg,p.granted && content ? version : uint64_t(0));
+                    put(msg,p.epoch); put(msg,p.grant); put(msg,p.granted && content ? version : uint64_t(0));
                     link.Send(p.id,msg);
                 }
             }
@@ -360,12 +447,10 @@ public:
 private:
     uint64_t version = 1, sum = 0;
     Bytes content;
-    size_t grantedCount = 0;
-    uint64_t permission = 0;
 
     bool Eligible(const Peer& p) const {
         return p.granted && content && p.live && p.route && p.knowsVersion && p.sent == content->size() &&
-               p.queuedVersion == version && p.queuedPermission == permission;
+               p.queuedVersion == version && p.queuedPermission == p.grant;
     }
     static void RejectQueued(Peer& p) {
         p.deny = std::max(p.deny,p.queued);
@@ -389,18 +474,42 @@ private:
         put(b,p.epoch); put(b,p.version); put(b,p.complete ? p.size : uint32_t(p.partial.size()));
         return b;
     }
+    static bool ReadDesignEdit(std::string_view b,PointEdit& e) {
+        if (e.kind<=PointEdit::Delete) return b.empty();
+        uint16_t targets,vertices,chars;
+        if (e.kind>PointEdit::NewElement || !take(b,e.related) || !take(b,e.mode) || !take(b,e.flags) ||
+            !take(b,targets) || !take(b,vertices) || !take(b,chars) ||
+            targets>1024 || vertices>1024 || chars>200 || b.size()!=16u*targets+24u*vertices+chars) return false;
+        e.targets.resize(targets);
+        e.vertices.resize(vertices);
+        for (auto& t:e.targets)
+            if (!take(b,t.area) || !take(b,t.id) || !take(b,t.height)) return false;
+        for (auto& v:e.vertices)
+            if (!take(b,v.x) || !take(b,v.z) || !take(b,v.y)) return false;
+        e.value.assign(b);
+        return true;
+    }
     void Read(Peer& p, std::string_view b, uint64_t now, const driver_seats::Report* local) {
         if (!b.starts_with("SDP1")) return;
         b.remove_prefix(4);
         uint8_t kind;
         uint64_t theirs, mine, v;
         if (!take(b,kind) || !take(b,theirs) || !theirs) return;
+        if (kind==PlayerSlot) {
+            uint8_t slot;
+            if (!p.live || theirs!=p.epoch || !take(b,mine) || mine!=p.localEpoch ||
+                !take(b,slot) || slot>=kPlayers || !b.empty()) return;
+            if (p.player>=0 && p.player!=slot) { p.Restart(); return; }
+            p.player=slot;
+            return;
+        }
         if (kind == EditPolicy || kind == EditRequest || kind == EditDenied) {
             uint64_t token;
             if (!p.live || theirs != p.epoch || !take(b,mine) || mine != p.localEpoch ||
                 !take(b,token) || !token) return;
             if (kind == EditPolicy) {
                 if (!take(b,v) || !b.empty() || token < p.permission || (v && v != p.version)) return;
+                if (token != p.permission || !v) p.CancelSteps();
                 p.permission = token;
                 p.permittedVersion = v;
             } else if (kind == EditDenied) {
@@ -414,14 +523,14 @@ private:
                 int32_t area;
                 if (!take(b,p.queuedVersion) || !take(b,p.queuedPermission) || !Eligible(p) ||
                     !take(b,action) || !take(b,area) || !take(b,e.element) || !take(b,e.point) ||
-                    !take(b,e.x) || !take(b,e.z) || !take(b,e.y) || !b.empty()) {
+                    !take(b,e.x) || !take(b,e.z) || !take(b,e.y)) {
                     p.deny = token;
                     return;
                 }
                 e.kind = PointEdit::Kind(action);
                 e.area = area;
-                if (!e.Valid()) { p.deny = token; return; }
-                p.edit = e;
+                if (!ReadDesignEdit(b,e) || !e.Valid()) { p.deny = token; return; }
+                p.edit = std::move(e);
                 p.queued = token;
             }
             return; // policy and edit traffic never renew the connection
@@ -461,6 +570,7 @@ private:
             p.heard = now;
             if (!p.live) { p.live = true; p.nextState = 0; }
             if (v != p.version) {
+                p.CancelSteps();
                 p.version = v; p.size = size; p.sum = check;
                 p.partial.clear();
                 p.complete = !size;

@@ -1,6 +1,7 @@
 // crew_point_edits.h - shared map gestures become requests. Only the author's
 // editor can write an S&D project, using its usual validation, persistence and Undo.
 #pragma once
+#include "crew_design_edits.h"
 namespace crewpoints {
 
 static int waitingForProject = -1;
@@ -27,6 +28,17 @@ static void CancelPointGesture(int player, const independent::Project* replaceme
     if (theirs(g_map.drag.ref.area)) g_map.drag = {};
     if (theirs(g_map.profileDragRef.area)) g_map.profileDragging = false;
     if (theirs(g_typeArea)) g_typing = false;
+    if (g_map.continueRoad && theirs(g_map.continueRoad->area)) g_map.continueRoad.reset();
+    if (theirs(g_map.pen.colour)) {
+        // A drafted new road must never turn into an extension of a newly
+        // occupied slot, or be redirected to a player who reused the seat.
+        const int slot=g_map.pen.colour%crew::kSlotSpan;
+        const auto* old=independent::Group(view,g_map.pen.colour);
+        const bool same=replacement && (old ? std::any_of(replacement->features.begin(),replacement->features.end(),
+            [&](const auto& f){return f.area==slot && f.elementId==old->elementId%crew::kIdSpan;}) :
+            slot==independent::FirstFreeSlot(*replacement));
+        if (!same) g_map.pen.colour=mapview::Pen::chooseAgain;
+    }
     if (theirs(g_map.addColour)) {
         // Keep Place point armed across ordinary updates to the same element.
         const auto* old = independent::Group(view,g_map.addColour);
@@ -43,7 +55,11 @@ static void CancelPointGesture(int player, const independent::Project* replaceme
 static bool PointRequest(const mapview::MapEvent& e, int owner, crew::PointEdit& out) {
     using E = mapview::MapEvent;
     using P = crew::PointEdit;
-    if (e.refs.size() > 1 || owner < 0 || owner >= crew::kPlayers) return false;
+    if (owner < 0 || owner >= crew::kPlayers) return false;
+    if (e.refs.size()>1 || (e.kind!=E::Move && e.kind!=E::MoveMany && e.kind!=E::Delete &&
+        e.kind!=E::DeleteMany && e.kind!=E::Heights && e.kind!=E::SetHeight && e.kind!=E::ToGround &&
+        e.kind!=E::Add && !(e.kind==E::PlantMany && e.value=="insert")))
+        return DesignRequest(e,owner,out);
     const auto at = independent::At(g_design,e.stake);
     const auto ref = e.refs.empty() ? at : e.refs.front();
     // Shift-click and "Insert point here" finish a single-point drawing.
@@ -92,14 +108,34 @@ static bool PointRequest(const mapview::MapEvent& e, int owner, crew::PointEdit&
 static bool RequestPointEdit(int owner, const mapview::MapEvent& e) {
     const auto p = std::find_if(peers.begin(),peers.end(),[&](const auto& r){ return r.data.player==owner; });
     const auto name = Name(owner);
-    if (!g_independent || !RoleMatches() || p==peers.end() || !Editable(*p)) {
-        Say("%s owns this. Ask them to allow point edits in Multiplayer.",name.c_str());
+    auto* peer = p==peers.end() ? nullptr : EditPeer(*p);
+    if (!g_independent || !RoleMatches() || !peer) {
+        Say("%s owns this. Ask them to allow editing in Multiplayer.",name.c_str());
         return false;
     }
     crew::PointEdit change;
     if (!PointRequest(e,owner,change)) {
-        Say("Shared editing supports one point at a time. Add, move, change height or delete.");
+        Say("Choose unlocked elements from one shared project. Locks and project management stay with the owner.");
         return false;
+    }
+    if (e.kind==mapview::MapEvent::Heights && change.kind==crew::PointEdit::Height) {
+        if (peer->StepHeight(change,e.y,GetTickCount64())) return true;
+        Say("%s",l10n::UiCrewDeclined.text[0]);
+        return false;
+    }
+    if (e.widthStep) {
+        if (peer->StepWidth(change,e.widthStep,e.leftLane,GetTickCount64())) return true;
+        Say("%s",l10n::UiCrewDeclined.text[0]);
+        return false;
+    }
+    // A typed height, ground snap or deletion of this point supersedes its
+    // unsent steps. Don't race an unrelated edit against the same revision.
+    if (peer->steps.Pending()) {
+        if (!peer->steps.SamePoint(change) || (change.kind!=peer->steps.target.kind && change.kind!=crew::PointEdit::Delete)) {
+            Say("%s",l10n::UiCrewDeclined.text[0]);
+            return false;
+        }
+        peer->steps = {};
     }
     if (!wire.RequestEdit(link,p->id,p->bytes,change)) {
         Say("Could not send the edit. Check the connection and select the point again.");
@@ -108,6 +144,38 @@ static bool RequestPointEdit(int owner, const mapview::MapEvent& e) {
     DebugAction("debug_point_request",e);
     PointEditSent(owner);
     return true;
+}
+
+template<class Link> static void FlushEditSteps(Link& channel, uint64_t now) {
+    for (auto& w : wire.peers) if (w.steps.Pending()) {
+        const auto p = std::find_if(peers.begin(),peers.end(),[&](const auto& r){ return r.id==w.id; });
+        if (!g_independent || g_follow || !RoleMatches() || p==peers.end() || EditPeer(*p)!=&w ||
+            w.steps.Expired(now)) {
+            w.CancelSteps();
+            continue;
+        }
+        if (!w.steps.Due(now)) continue;
+        const auto steps = std::exchange(w.steps,{});
+        if (!wire.RequestEdit(channel,p->id,p->bytes,steps.target)) {
+            Say("%s",l10n::UiCrewSendFailed.text[0]);
+            continue;
+        }
+        const int owner = p->data.player;
+        using E=mapview::MapEvent;
+        using P=crew::PointEdit;
+        const auto& t=steps.target;
+        E e{t.kind==P::Height ? E::Heights : t.kind==P::WholeRoadWidth ? E::WholeRoadWidth :
+            t.kind==P::SegmentWidth ? E::SegmentWidth : E::SegmentSides};
+        const int area=(owner+1)*crew::kSlotSpan+t.area;
+        const auto offset=uint32_t(owner+1)*crew::kIdSpan;
+        if (t.point) { e.refs={{area,offset+t.point}}; e.y=steps.delta; }
+        else {
+            for (const auto& r:t.targets) e.refs.push_back({area,offset+r.id});
+            e.x=t.x; e.z=t.z; e.value=t.value;
+        }
+        DebugAction("debug_point_request",e);
+        PointEditSent(owner);
+    }
 }
 
 static bool Shareable(const independent::Project& after) {
@@ -126,9 +194,10 @@ static bool ApplyPointEdit(int player, const crew::PointEdit& t) {
     if (!PrepareProjectMutation() || projectRevision!=revision || !ReadyToShare(player) ||
         !sharing || sharing->path!=g_projectPath) return false;
     const auto* f = independent::Group(g_editor.project,t.area);
-    if (!f || f->elementId!=t.element || f->shapedPad || g_editor.project.locks.contains(t.element)) return false;
-    // No arbitrary MapEvent deserialization, creation of whole elements, or
-    // deleting the last point. The owner's ID allocator handles insertion.
+    if (t.kind==P::NewElement) {
+        if (f || t.element!=g_editor.project.nextElementId || t.area!=independent::FirstFreeSlot(g_editor.project)) return false;
+    } else if (!f || f->elementId!=t.element || g_editor.project.locks.contains(t.element) ||
+        (f->shapedPad && t.kind<=P::Delete)) return false;
     E e;
     e.area=t.area;
     e.elementId=t.element;
@@ -149,7 +218,7 @@ static bool ApplyPointEdit(int player, const crew::PointEdit& t) {
         if (f->pts.size()<=1) return false;
         e.kind=E::Delete;
         break;
-    default: return false;
+    default: if (!OwnerDesignEvent(t,e)) return false; break;
     }
     const auto selected = independent::At(g_design,g_stake);
     const auto page = g_map.legendPage;
@@ -159,13 +228,13 @@ static bool ApplyPointEdit(int player, const crew::PointEdit& t) {
     g_map.legendPage=page;
     g_lastProjectArea=last;
     DebugAction("debug_point_accepted",e);
-    Say("Shared point edit saved. Use Undo in S&D points to reverse it.");
+    Say("Shared edit saved. Use Undo in S&D points to reverse it.");
     return true;
 }
 
 static void ProcessPointEdits(int player) {
     for (auto& p : wire.peers) if (p.Rejected())
-        Say("Point edit declined. Check the latest project, locks and sharing.");
+        Say("Edit declined. Check the latest project, locks and sharing.");
     uint64_t from;
     crew::PointEdit change;
     if (!wire.TakeEdit(from,change)) return;

@@ -494,9 +494,20 @@ settings = []
 tests = ["mod/tests/crew_points_test.cpp","mod/tests/crew_points_integration.h","mod/tests/playtest_integration.cpp"]
 
 [[case]]
+id = "points.copy"
+title = "Copy live stakes to a private multiplayer project"
+example = "Host and guest turn off Auto sync and close snapshots. Try copying while sharing, then stop sharing. In Game stakes > Edit copy a whole colour as host and two of its road stakes as guest. Switch to S&D points, undo, redo and rejoin."
+expect = "Sharing blocks confirmation. Each player gets only their own copy and can undo it locally. No game stakes change, no copies reach the other PC and rejoining restores the right file."
+ui = "Show the sharing warning, guest selection count, both private projects and unchanged game stakes. Hide identifiers."
+guide = "Copy between game stakes and S&D points"
+events = ["CopyStakesToProject", "SwitchSource"]
+settings = []
+tests = ["mod/tests/crew_save_isolation.h", "mod/tests/mapview_test.cpp"]
+
+[[case]]
 id = "points.privacy"
 title = "Choose when to share your project"
-example = "Join with distinct disposable projects. Try Game stakes and S&D points with Auto sync on and off. Open Ctrl+M > Multiplayer from Game stakes. Choose Open S&D points and reopen Multiplayer. Compare File > Import > Share folder. Tick Share my project this session on one PC. Leave Allow others to edit my points off. Edit a road, switch to Game stakes and untick while the other player tracks it. Try a late join, reconnect and a new save."
+example = "Join with distinct disposable projects. Try Game stakes and S&D points with Auto sync on and off. Open Ctrl+M > Multiplayer from Game stakes. Choose Open S&D points and reopen Multiplayer. Compare File > Import > Share folder. Tick Share my project this session on one PC. Leave all player edit boxes off. Edit a road, switch to Game stakes and untick while the other player tracks it. Try a late join, reconnect and a new save."
 expect = "Both start private. Only the opted-in project and its changes appear on other connected beta PCs, even after switching views. Withdrawal removes the live copy and releases tracking. Both local files remain intact. Rejoining or changing save starts private. Driver labels and Bake stay independent."
 ui = "Capture both maps before, during and after sharing. Show Multiplayer in both views, your role, connected and received counts, both checkboxes, the separate file export note and F8 sharing state. Check the disabled button on an unlinked host draft. Hide names and paths."
 guide = "Share S&D points"
@@ -506,14 +517,25 @@ tests = ["mod/tests/crew_points_integration.h","mod/tests/crew_points_test.cpp",
 
 [[case]]
 id = "points.edit"
-title = "Edit a shared point with its owner’s permission"
-example = "On matching PCs draw a road and a pad each. Both share. Try a move before permission. Only the host allows edits. On the guest move, raise, add, insert and delete single host points, waiting between changes. Undo on the host. Reverse roles. Try a locked road, a last point, competing edits, a late join, a same-slot reconnect, switching the owner to Game stakes and withdrawal."
-expect = "Each sender chooses who can edit by granting access to the current group or keeping the project view-only. Only the project owner saves accepted changes and can undo them. Both views agree. The first saved version wins. Stale requests, locked or last-point deletions and multi-point edits cannot overwrite work. Group changes, owner source switch and withdrawal revoke edit access. No Game stakes or unrelated project changes."
-ui = "Capture Multiplayer with Sharing and Shared edits, each player's access, matching point IDs and heights on both maps, a declined edit and owner Undo. Check en, zh-CN and fr at a small resolution. Compare private F8 edits and editable fields."
+title = "Edit shared designs with individual player approval"
+example = "On matching PCs draw a road and a pad. Share one project. Allow P1 to edit while P2 keeps viewing. On P1 change road, leg and lane widths, taper, crown, crossfall, grade and a multi-point selection. Choose P0:New in Draw for a road and pad. Test a slot occupied mid-draft. Lower a point five times quickly at 8 cm per step and Undo on the owner. Try opposite steps. Enable all, then revoke one player during a burst. Try a locked road, mixed projects, a stale request, slot reuse, a late join and a reconnect. Reverse roles. Switch the owner to Game stakes, then withdraw."
+expect = "Only approved players can edit unlocked elements. One owner save and Undo cover a change, including a 40 cm burst. Opposite steps cancel. Both maps match. A new revision or revoked permission cancels pending input. The first saved version wins. Joining and returning players start view-only without affecting existing grants. Switching to Game stakes or withdrawing resets grants. Locks, files, Undo and Game stakes permissions stay with their owners."
+ui = "Capture individual and all-player toggles, opposite access on two PCs, matching widths and heights, an owner Undo, a decline and a rejoin. Check en, zh-CN, de and fr in a small window."
 guide = "Share S&D points"
-events = ["DesignSync","Move","MoveMany","Add","PlantMany","Heights","SetHeight","ToGround","Delete","DeleteMany","Undo","Redo"]
+events = ["DesignSync","Move","MoveMany","Add","PlantMany","Heights","SetHeight","ToGround","Delete","DeleteMany","WholeRoadWidth","SegmentWidth","SegmentSides","SegmentTaper","RoadCrown","LegCrossfall","RoadGrade","Undo","Redo"]
 settings = []
 tests = ["mod/tests/crew_points_integration.h","mod/tests/crew_points_test.cpp","mod/tests/mapview_test.cpp","mod/tests/sync_steam_test.cpp"]
+
+[[case]]
+id = "points.history"
+title = "Undo and redo a shared road on both maps"
+example = "Use the same beta on two PCs in a disposable lobby. In S&D points the guest shares, allows edits and draws a four-point S-bend in one draft. The host moves point 2, waits for both maps to agree, then moves point 3. Leave both maps still for ten seconds. The guest presses Ctrl+Z three times, then Ctrl+Y three times, comparing maps after each press. The guest moves point 3 again, rejoins the same lobby and shares again without enabling edits."
+expect = "The host’s waiting message clears as each updated road arrives. Neither map flashes back to an older bend while idle. Each Undo reverses one step, first the move of point 3, then point 2, then road creation. Each Redo restores one step in reverse order. Both maps show the guest’s final move. After rejoining and sharing again, point IDs, positions, heights, curves and road edges match the final road on both PCs. Editing starts view-only."
+ui = "Record both maps continuously from the first move through Redo. Show the waiting and saved notices, each history step and the final road before and after rejoining. Review the idle interval frame by frame and note the time and affected PC for any flicker."
+guide = "Share S&D points"
+events = ["DesignSync","PlantMany","Move","Undo","Redo"]
+settings = []
+tests = ["mod/tests/crew_points_integration.h","mod/tests/mapview_test.cpp","mod/tests/crew_save_isolation.h"]
 
 [[case]]
 id = "points.drivers"

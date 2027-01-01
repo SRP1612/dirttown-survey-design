@@ -206,7 +206,21 @@ axes=[
     put(bodies,0x134,0.f);
     assert(!declared.Read(m,edge).measured);
 }
+static void LoaderStop() {
+    const LoaderLift loader{{-39.87983,41.88022},1,2,4};
+    const Frame base{{},{1,0,0},{0,1,0},{0,0,1}};
+    auto boom=[](double angle) {
+        const double a=angle*std::numbers::pi/180;
+        return Frame{{},{1,0,0},{0,cos(a),-sin(a)},{0,sin(a),cos(a)}};
+    };
+    assert(loader.AtStop(base,boom(-39.848)));
+    assert(!loader.AtStop(base,boom(-29.84)));
+    assert(!loader.AtStop(base,boom(-42)));
+    assert(!loader.AtStop(base,{}));
+    assert(!LoaderLift{}.AtStop(base,boom(-39.848)));
+}
 int main() {
+    LoaderStop();
     Timing();
     Limits();
     Crown();

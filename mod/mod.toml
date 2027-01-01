@@ -421,6 +421,11 @@ default = "0.15"
 help = "S&D Contour Tracking shows OFF PLANE on the slip when a blade edge stays outside this tolerance (metres, 0.02 to 2.0, default 0.15)."
 
 [[setting]]
+name = "loader capture cm"
+default = "60.96"
+help = "Hold the bucket steady above grade to engage Hold Grade. Choose 5 to 30 cm, 2 ft (61 cm, default) or 3 ft (91 cm). Rearm after changing the height."
+
+[[setting]]
 name = "hold grade handover cm"
 default = "15"
 help = "Stock dozer with S&D tracking and game Hold Grade both on. When the blade leaves the S&D surface or you turn tracking off, Hold Grade takes over only if its surface is within this many centimetres of the centre and both tips (5 to 50, default 15). S&D takes it back within the same distance. Otherwise, or with off, Hold Grade is released."
@@ -2501,6 +2506,11 @@ help = "Settings / Cycle excavator limiter."
 name = "cycle track target"
 default = "none"
 help = "Settings / Cycle track target."
+
+[[setting]]
+name = "cycle loader capture cm"
+default = "none"
+help = "Settings / Cycle loader capture cm."
 
 [[setting]]
 name = "cycle hold grade handover cm"

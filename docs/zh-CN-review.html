@@ -388,6 +388,8 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="SettingCoverageWaitTip"><td><a href="#SettingCoverageWaitTip">SettingCoverageWaitTip</a></td><td>铲刀离开设计面后，S&amp;D 跟踪等待其返回的秒数（5 至 60，默认 5）。返回后跟踪会自动恢复，因此除非需要时间掉头，否则请保持较短。</td><td lang="en">Seconds S&amp;D tracking waits for the blade to return to the design (5 to 60, default 5). Tracking then resumes by itself, so keep it short unless you need time to turn.</td></tr>
 <tr id="SettingHandover"><td><a href="#SettingHandover">SettingHandover</a></td><td>Hold Grade 交接距离</td><td lang="en">Hold Grade handover</td></tr>
 <tr id="SettingHandoverTip"><td><a href="#SettingHandoverTip">SettingHandoverTip</a></td><td>适用于原版推土机同时开启 S&amp;D 跟踪和游戏 Hold Grade。铲刀离开 S&amp;D 设计面或你关闭跟踪时，只有 Hold Grade 的设计面在此距离内，才由其接管铲刀。返回时 S&amp;D 按同样距离接回。超出距离或选择关闭时，将解除 Hold Grade。此设置与偏离设计面警告阈值无关。</td><td lang="en">Stock dozer with S&amp;D tracking and game Hold Grade both on. When the blade leaves the S&amp;D surface or you turn tracking off, Hold Grade takes over only if its surface is this close. S&amp;D takes the blade back the same way. Otherwise, or with Off, Hold Grade is released. Separate from off-plane tolerance.</td></tr>
+<tr id="SettingLoaderCapture"><td><a href="#SettingLoaderCapture">SettingLoaderCapture</a></td><td>装载机接管高度</td><td lang="en">Loader capture height</td></tr>
+<tr id="SettingLoaderCaptureTip"><td><a href="#SettingLoaderCaptureTip">SettingLoaderCaptureTip</a></td><td>将铲斗稳住在设计面上方即可启用 Hold Grade。可选 5 至 30 厘米、2 英尺（约 61 厘米，默认）或 3 英尺（约 91 厘米）。更改高度后请重新启用跟踪。</td><td lang="en">Hold the bucket steady above grade to engage Hold Grade. Choose 5 to 30 cm, 2 ft (61 cm, default) or 3 ft (91 cm). Rearm after changing the height.</td></tr>
 <tr id="SettingBankUnits"><td><a href="#SettingBankUnits">SettingBankUnits</a></td><td>路拱和超高单位</td><td lang="en">Crown &amp; bank units</td></tr>
 <tr id="SettingBankUnitsTip"><td><a href="#SettingBankUnitsTip">SettingBankUnitsTip</a></td><td>选择用角度或百分比表示路拱和弯道超高。切换单位不会改变道路。</td><td lang="en">Choose degrees or percent rise for crown and banking. Switching units leaves the road unchanged.</td></tr>
 <tr id="SettingDegrees"><td><a href="#SettingDegrees">SettingDegrees</a></td><td>角度</td><td lang="en">Degrees</td></tr>
@@ -1210,7 +1212,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiNoticeBakeSoloOnly"><td><a href="#UiNoticeBakeSoloOnly">UiNoticeBakeSoloOnly</a></td><td>正在等待游戏识别本次会话。请稍后重试。</td><td lang="en">Waiting for the game to identify this session. Try again in a moment.</td></tr>
 <tr id="UiNoticeCrewShared"><td><a href="#UiNoticeCrewShared">UiNoticeCrewShared</a></td><td>{0} 共享了 S&amp;D 点。你可以选择并跟踪它们。</td><td lang="en">{0} shared S&amp;D points. You can select and track them.</td></tr>
 <tr id="UiNoticeCrewShares"><td><a href="#UiNoticeCrewShares">UiNoticeCrewShares</a></td><td>{0} 正在共享 S&amp;D 点。将设计来源设为 S&amp;D 点即可查看并跟踪。</td><td lang="en">{0} shares S&amp;D points. Choose S&amp;D points as the source to see and track them.</td></tr>
-<tr id="UiNoticeCrewOwner"><td><a href="#UiNoticeCrewOwner">UiNoticeCrewOwner</a></td><td>此元素属于 {0}。请对方在“多人游戏”中允许编辑点。</td><td lang="en">{0} owns this. Ask them to allow point edits in Multiplayer.</td></tr>
+<tr id="UiNoticeCrewOwner"><td><a href="#UiNoticeCrewOwner">UiNoticeCrewOwner</a></td><td>这是 {0} 的项目。请对方在多人游戏中允许你编辑。</td><td lang="en">{0} owns this. Ask them to allow editing in Multiplayer.</td></tr>
 <tr id="UiNoticeCrewTooLarge"><td><a href="#UiNoticeCrewTooLarge">UiNoticeCrewTooLarge</a></td><td>你的 S&amp;D 点数据过大，无法与其他玩家共享。</td><td lang="en">Your S&amp;D points are too large to share with other players.</td></tr>
 <tr id="UiNoticeCrewOwnSave"><td><a href="#UiNoticeCrewOwnSave">UiNoticeCrewOwnSave</a></td><td>当前打开的是你自己存档中的 S&amp;D 点。请重新加入会话后再使用。</td><td lang="en">S&amp;D points from your own save are open. Rejoin the session to use S&amp;D points here.</td></tr>
 <tr id="UiNoticeCrewGuestSource"><td><a href="#UiNoticeCrewGuestSource">UiNoticeCrewGuestSource</a></td><td>正在使用 S&amp;D 点。此大厅的访客项目保存在这台电脑上。</td><td lang="en">Using S&amp;D points. Your guest project stays on this PC for this lobby.</td></tr>
@@ -1838,7 +1840,26 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiSayImportTheFileIsGonePress"><td><a href="#UiSayImportTheFileIsGonePress">UiSayImportTheFileIsGonePress</a></td><td>导入：文件已不存在，请点击“导入”重新列出文件</td><td lang="en">Import: the file is gone; press IMPORT to list the folder again</td></tr>
 <tr id="UiSayEmptyColoursChangedCheckThePad"><td><a href="#UiSayEmptyColoursChangedCheckThePad">UiSayEmptyColoursChangedCheckThePad</a></td><td>空闲颜色已变化。请重新检查场坪目标。</td><td lang="en">Empty colours changed. Check the pad destination again.</td></tr>
 <tr id="UiSayOpenTheSDPadAgain"><td><a href="#UiSayOpenTheSDPadAgain">UiSayOpenTheSDPadAgain</a></td><td>请重新打开 S&amp;D 场坪后再复制。</td><td lang="en">Open the S&amp;D pad again before copying it.</td></tr>
-<tr id="UiSayCopyToSDChooseGame"><td><a href="#UiSayCopyToSDChooseGame">UiSayCopyToSDChooseGame</a></td><td>复制到 S&amp;D：请在单人模式选择游戏标桩。</td><td lang="en">Copy to S&amp;D: choose Game stakes in solo play.</td></tr>
+<tr id="UiCopyHeading"><td><a href="#UiCopyHeading">UiCopyHeading</a></td><td>游戏标桩转到 S&amp;D</td><td lang="en">Game stakes to S&amp;D</td></tr>
+<tr id="UiCopyOpen"><td><a href="#UiCopyOpen">UiCopyOpen</a></td><td>转换为 S&amp;D…</td><td lang="en">Convert to S&amp;D...</td></tr>
+<tr id="UiCopyColour"><td><a href="#UiCopyColour">UiCopyColour</a></td><td>复制到 S&amp;D…</td><td lang="en">Copy to S&amp;D...</td></tr>
+<tr id="UiCopySelection"><td><a href="#UiCopySelection">UiCopySelection</a></td><td>将所选标桩复制到 S&amp;D</td><td lang="en">Copy selected stakes to S&amp;D</td></tr>
+<tr id="UiCopySolo"><td><a href="#UiCopySolo">UiCopySolo</a></td><td>保留游戏标桩。副本将成为新的 S&amp;D 元素。</td><td lang="en">Game stakes stay. The copies are new S&amp;D elements.</td></tr>
+<tr id="UiCopyCrew"><td><a href="#UiCopyCrew">UiCopyCrew</a></td><td>保留游戏标桩。副本将添加到你自己的 S&amp;D 项目中。只有共享该项目后，其他玩家才能看到副本。</td><td lang="en">Game stakes stay. The copies go into your own S&amp;D project. Other players see them only if you share that project.</td></tr>
+<tr id="UiCopyLive"><td><a href="#UiCopyLive">UiCopyLive</a></td><td>需要实时游戏标桩才能复制。</td><td lang="en">Copying needs live Game stakes.</td></tr>
+<tr id="UiCopySync"><td><a href="#UiCopySync">UiCopySync</a></td><td>关闭自动同步和快照后再复制实时标桩。</td><td lang="en">Turn off Auto sync and close the snapshot to copy live stakes.</td></tr>
+<tr id="UiCopyChoose"><td><a href="#UiCopyChoose">UiCopyChoose</a></td><td>在导入面板中选择要整组复制的颜色并确认。</td><td lang="en">Open the import panel to choose whole colours and confirm the copy.</td></tr>
+<tr id="UiCopyOne"><td><a href="#UiCopyOne">UiCopyOne</a></td><td>打开导入面板，仅选择此颜色。确认后才会复制。</td><td lang="en">Open the import panel with only this colour chosen. Nothing is copied until you confirm.</td></tr>
+<tr id="UiCopyExact"><td><a href="#UiCopyExact">UiCopyExact</a></td><td>仅复制所选标桩。道路将连接你保留的点。在 S&amp;D 点中撤销即可移除副本。</td><td lang="en">Copy only the selected stakes. The road connects the points you keep. Undo in S&amp;D points removes the copy.</td></tr>
+<tr id="UiCopyMin"><td><a href="#UiCopyMin">UiCopyMin</a></td><td>每条道路至少选择 2 根标桩，每个平台至少选择 3 根。</td><td lang="en">Select at least 2 stakes per road or 3 per pad.</td></tr>
+<tr id="UiCopyEdit"><td><a href="#UiCopyEdit">UiCopyEdit</a></td><td>选择编辑以复制所选标桩。</td><td lang="en">Choose Edit to copy the selected stakes.</td></tr>
+<tr id="UiCopyPrivate"><td><a href="#UiCopyPrivate">UiCopyPrivate</a></td><td>创建私人副本前，请先在 S&amp;D 点中关闭项目共享。</td><td lang="en">Turn off project sharing in S&amp;D points before making a private copy.</td></tr>
+<tr id="UiCopyPick"><td><a href="#UiCopyPick">UiCopyPick</a></td><td>选择要复制的游戏标桩</td><td lang="en">Select game stakes to copy</td></tr>
+<tr id="UiCopyNative"><td><a href="#UiCopyNative">UiCopyNative</a></td><td>只能选择游戏标桩进行复制</td><td lang="en">Select only game stakes to copy</td></tr>
+<tr id="UiCopyStale"><td><a href="#UiCopyStale">UiCopyStale</a></td><td>游戏标桩已变化。请重新选择</td><td lang="en">The game stakes changed. Select them again</td></tr>
+<tr id="UiCopyUnlinked"><td><a href="#UiCopyUnlinked">UiCopyUnlinked</a></td><td>部分所选标桩未连接到道路</td><td lang="en">Some selected stakes are not linked to a road</td></tr>
+<tr id="UiCopyRoadMin"><td><a href="#UiCopyRoadMin">UiCopyRoadMin</a></td><td>每条道路或手动路径至少选择 2 根标桩</td><td lang="en">Select at least 2 stakes in each road or manual path</td></tr>
+<tr id="UiCopyPadMin"><td><a href="#UiCopyPadMin">UiCopyPadMin</a></td><td>每个平台至少选择 3 根能组成三角形的标桩</td><td lang="en">Select at least 3 stakes that form a triangle in each pad</td></tr>
 <tr id="UiSayCopyToSDWaitA"><td><a href="#UiSayCopyToSDWaitA">UiSayCopyToSDWaitA</a></td><td>复制到 S&amp;D：正在放置设计，请稍候。</td><td lang="en">Copy to S&amp;D: wait, a design is being planted.</td></tr>
 <tr id="UiSayCopyToSDWaitingFor"><td><a href="#UiSayCopyToSDWaitingFor">UiSayCopyToSDWaitingFor</a></td><td>复制到 S&amp;D：正在等待实时游戏标桩。</td><td lang="en">Copy to S&amp;D: waiting for live game stakes.</td></tr>
 <tr id="UiSayCopyToSDChooseAt"><td><a href="#UiSayCopyToSDChooseAt">UiSayCopyToSDChooseAt</a></td><td>复制到 S&amp;D：请至少选择一种颜色。</td><td lang="en">Copy to S&amp;D: choose at least one colour.</td></tr>
@@ -2350,12 +2371,12 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiDriverOnFoot"><td><a href="#UiDriverOnFoot">UiDriverOnFoot</a></td><td>步行中</td><td lang="en">On foot</td></tr>
 <tr id="UiDriverUnknown"><td><a href="#UiDriverUnknown">UiDriverUnknown</a></td><td>座位未知</td><td lang="en">Seat unknown</td></tr>
 <tr id="UiShareMyProject"><td><a href="#UiShareMyProject">UiShareMyProject</a></td><td>本局共享我的项目</td><td lang="en">Share my project this session</td></tr>
-<tr id="UiCrewNarrow"><td><a href="#UiCrewNarrow">UiCrewNarrow</a></td><td>协同编辑每次只支持一个点。可以添加、移动、更改高程或删除。</td><td lang="en">Shared editing supports one point at a time. Add, move, change height or delete.</td></tr>
+<tr id="UiCrewNarrow"><td><a href="#UiCrewNarrow">UiCrewNarrow</a></td><td>请选择同一共享项目中未锁定的元素。锁定和项目管理由所有者控制。</td><td lang="en">Choose unlocked elements from one shared project. Locks and project management stay with the owner.</td></tr>
 <tr id="UiCrewSendFailed"><td><a href="#UiCrewSendFailed">UiCrewSendFailed</a></td><td>无法发送修改。请检查连接并重新选择该点。</td><td lang="en">Could not send the edit. Check the connection and select the point again.</td></tr>
-<tr id="UiCrewSent"><td><a href="#UiCrewSent">UiCrewSent</a></td><td>已发送点的修改。正在等待共享项目更新。</td><td lang="en">Point edit sent. Waiting for the shared project to update.</td></tr>
-<tr id="UiCrewSentShort"><td><a href="#UiCrewSentShort">UiCrewSentShort</a></td><td>已发送点的修改。</td><td lang="en">Point edit sent.</td></tr>
-<tr id="UiCrewAccepted"><td><a href="#UiCrewAccepted">UiCrewAccepted</a></td><td>已保存共享点的修改。可在 S&amp;D 点中撤销。</td><td lang="en">Shared point edit saved. Use Undo in S&amp;D points to reverse it.</td></tr>
-<tr id="UiCrewDeclined"><td><a href="#UiCrewDeclined">UiCrewDeclined</a></td><td>修改点的请求被拒绝。请检查最新项目、锁定和共享设置。</td><td lang="en">Point edit declined. Check the latest project, locks and sharing.</td></tr>
+<tr id="UiCrewSent"><td><a href="#UiCrewSent">UiCrewSent</a></td><td>已发送修改。正在等待共享项目更新。</td><td lang="en">Edit sent. Waiting for the shared project to update.</td></tr>
+<tr id="UiCrewSentShort"><td><a href="#UiCrewSentShort">UiCrewSentShort</a></td><td>已发送修改。</td><td lang="en">Edit sent.</td></tr>
+<tr id="UiCrewAccepted"><td><a href="#UiCrewAccepted">UiCrewAccepted</a></td><td>已保存共享修改。可在 S&amp;D 点中撤销。</td><td lang="en">Shared edit saved. Use Undo in S&amp;D points to reverse it.</td></tr>
+<tr id="UiCrewDeclined"><td><a href="#UiCrewDeclined">UiCrewDeclined</a></td><td>修改被拒绝。请检查最新项目、锁定和共享设置。</td><td lang="en">Edit declined. Check the latest project, locks and sharing.</td></tr>
 <tr id="UiShareMyProjectHelp"><td><a href="#UiShareMyProjectHelp">UiShareMyProjectHelp</a></td><td>请先打开 S&amp;D 点。所有道路、场地及后续修改都会发送给已连接的测试版玩家，包括后来加入的玩家。切换到游戏标桩后仍会共享。</td><td lang="en">Open S&amp;D points first. Sends all your roads, pads and edits to connected beta players, including later arrivals. Stays on in Game stakes.</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-File">文件与快照 · Files and snapshots</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
@@ -3297,6 +3318,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="SectionCentre"><td><a href="#SectionCentre">SectionCentre</a></td><td>测量线：标高 {0}。全宽 {1}。</td><td lang="en">Survey line: height {0}. Full width {1}.</td></tr>
 <tr id="SectionLine"><td><a href="#SectionLine">SectionLine</a></td><td>测量线</td><td lang="en">survey line</td></tr>
 <tr id="SectionScale"><td><a href="#SectionScale">SectionScale</a></td><td>高度 x{0}</td><td lang="en">heights x{0}</td></tr>
+<tr id="StakeCopyCounts"><td><a href="#StakeCopyCounts">StakeCopyCounts</a></td><td>所选标桩：{0}。游戏颜色：{1}。</td><td lang="en">Selected stakes: {0}. Game colours: {1}.</td></tr>
 <tr id="InspectorGamepad"><td><a href="#InspectorGamepad">InspectorGamepad</a></td><td>手柄</td><td lang="en">Pad</td></tr>
 <tr id="GuestBakeSetting"><td><a href="#GuestBakeSetting">GuestBakeSetting</a></td><td>实验性访客烘焙</td><td lang="en">Experimental guest bake</td></tr>
 <tr id="GuestBakeHelp"><td><a href="#GuestBakeHelp">GuestBakeHelp</a></td><td>经主机同意后，允许访客烘焙一段较短的游戏道路。</td><td lang="en">Allow one short game roadway bake as a guest, with host agreement.</td></tr>
@@ -3322,12 +3344,15 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="ShelfRecentFinishedStakes"><td><a href="#ShelfRecentFinishedStakes">ShelfRecentFinishedStakes</a></td><td>游戏标桩采用精平道路的几何形状，无法恢复粗平阶段。</td><td lang="en">Game stakes use the finished road geometry. The Rough stage is not recovered.</td></tr>
 <tr id="GradeInput"><td><a href="#GradeInput">GradeInput</a></td><td>S&amp;D 已开启。{0} 同时控制行驶和铲刀，使用时会解除跟踪。请检查游戏绑定。</td><td lang="en">S&amp;D armed. {0} drives and also moves the blade, so using it turns tracking off. Check the game bindings.</td></tr>
 <tr id="GradeBindingConflict"><td><a href="#GradeBindingConflict">GradeBindingConflict</a></td><td>{0} 同时控制行驶（{1}）和机具（{2}）。请在游戏中分别绑定，以免行驶时解除跟踪。</td><td lang="en">{0} controls both travel ({1}) and the implement ({2}). Separate them in the game bindings to avoid releasing tracking while driving.</td></tr>
+<tr id="LoaderLiftLimit"><td><a href="#LoaderLiftLimit">LoaderLiftLimit</a></td><td>已达下降极限。请调整车辆位置或减小每次切削深度。</td><td lang="en">LIFT LIMIT. Reposition or take a shallower pass.</td></tr>
+<tr id="VehicleShortcut"><td><a href="#VehicleShortcut">VehicleShortcut</a></td><td>在此车辆上，{0} 也会触发“{1}”。</td><td lang="en">{0} also operates {1} on this vehicle.</td></tr>
 <tr id="KeyClash"><td><a href="#KeyClash">KeyClash</a></td><td>在此车辆上，{0} 还会触发“{1}”。请在游戏控制设置中重新绑定该控制，或在“地图 &gt; 按键 F1 &gt; 控制与按键绑定”中更改 S&amp;D 跟踪快捷键。</td><td lang="en">{0} also works &quot;{1}&quot; on this vehicle. Rebind that in the game&#x27;s controls, or S&amp;D tracking in Map &gt; Keys F1 &gt; Controls &amp; bindings.</td></tr>
 <tr id="StockShallowPass"><td><a href="#StockShallowPass">StockShallowPass</a></td><td>铲刀已全力下压但仍偏高。请尝试分层浅切。</td><td lang="en">Blade still high at full down. Try a shallower pass.</td></tr>
 <tr id="StockFullDown"><td><a href="#StockFullDown">StockFullDown</a></td><td>铲刀已降到最低位置。继续前进，逐步推至设计高程。</td><td lang="en">Blade is all the way down. Drive ahead to work down to grade.</td></tr>
 <tr id="GraderEased"><td><a href="#GraderEased">GraderEased</a></td><td>铲刀已略微抬起，避免顶起前轮。继续前进即可继续切削。</td><td lang="en">Blade eased up so it does not lift the front wheels. Drive ahead to keep cutting.</td></tr>
 <tr id="ScraperFarSide"><td><a href="#ScraperFarSide">ScraperFarSide</a></td><td>高度以较低一侧为准。路面有横坡，另一侧高出 {0} {1}。</td><td lang="en">Low side sets the height. The road slopes, so the other side sits {0} {1} high.</td></tr>
 <tr id="VehicleWip"><td><a href="#VehicleWip">VehicleWip</a></td><td>对此车辆或机具的支持仍在开发中。请留意刃口，随时准备手动接管。</td><td lang="en">Work in progress on this vehicle or tool. Watch the edge and be ready to take over.</td></tr>
+<tr id="EstimatedBucketLimit"><td><a href="#EstimatedBucketLimit">EstimatedBucketLimit</a></td><td>斗齿净距为估算值 (~)。请手动挖掘。限位器可减小操作输入，但铲斗仍可能因惯性低于设计标高。</td><td lang="en">Estimated tooth clearance (~). Dig manually. The limiter can reduce input, but the bucket may coast past grade.</td></tr>
 <tr id="EstimatedBucketGuide"><td><a href="#EstimatedBucketGuide">EstimatedBucketGuide</a></td><td>仅估算斗齿净距。请手动挖掘，S&amp;D 无法对该铲斗制动。</td><td lang="en">Estimated tooth clearance only. Dig manually. S&amp;D cannot brake this bucket.</td></tr>
 <tr id="ServoBucketGuide"><td><a href="#ServoBucketGuide">ServoBucketGuide</a></td><td>此机具由游戏控制，S&amp;D 无法制动。安装挖斗后，将两端保持在设计面范围内即可查看净距。</td><td lang="en">The game controls this tool. S&amp;D cannot brake it. With the digging bucket mounted, keep both tips over the design to read clearance.</td></tr>
 <tr id="GradeOutside"><td><a href="#GradeOutside">GradeOutside</a></td><td>铲刀中点位于所选道路外 {0}。请将其移到道路或与其相连的曲面上。</td><td lang="en">The blade midpoint is {0} outside the selected road. Move it onto the road or its linked surface.</td></tr>
@@ -3341,8 +3366,8 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="CrewEditing"><td><a href="#CrewEditing">CrewEditing</a></td><td>多人游戏 • 协同编辑  v</td><td lang="en">Multiplayer • Shared edits  v</td></tr>
 <tr id="CrewPrivate"><td><a href="#CrewPrivate">CrewPrivate</a></td><td>你的项目当前仅自己可见。共享会将所有道路、场坪和修改发送给已连接的 S&amp;D 玩家，包括后来加入的玩家。要双向共享，双方都需开启。</td><td lang="en">Your project is private. Sharing sends every road, pad and edit to all connected S&amp;D players, including later arrivals. For two-way sharing, both players must opt in.</td></tr>
 <tr id="CrewCounts"><td><a href="#CrewCounts">CrewCounts</a></td><td>其他已连接的 S&amp;D 玩家 {0}   •   已收到的项目 {1}</td><td lang="en">Other S&amp;D players connected {0}   •   Projects received {1}</td></tr>
-<tr id="CrewPlayerView"><td><a href="#CrewPlayerView">CrewPlayerView</a></td><td>P{0}   仅查看</td><td lang="en">P{0}   View only</td></tr>
-<tr id="CrewPlayerEdits"><td><a href="#CrewPlayerEdits">CrewPlayerEdits</a></td><td>P{0}   可以编辑点</td><td lang="en">P{0}   Point editing allowed</td></tr>
+<tr id="CrewPlayerView"><td><a href="#CrewPlayerView">CrewPlayerView</a></td><td>P{0}   只读</td><td lang="en">P{0}   View only</td></tr>
+<tr id="CrewPlayerEdits"><td><a href="#CrewPlayerEdits">CrewPlayerEdits</a></td><td>P{0}   你可以编辑</td><td lang="en">P{0}   You can edit</td></tr>
 <tr id="CrewSaveFirst"><td><a href="#CrewSaveFirst">CrewSaveFirst</a></td><td>请等房主首次保存游戏后再共享。</td><td lang="en">Wait for the host’s first game save before sharing.</td></tr>
 <tr id="CrewHost"><td><a href="#CrewHost">CrewHost</a></td><td>你是房主（P0）</td><td lang="en">You are the host (P0)</td></tr>
 <tr id="CrewGuest"><td><a href="#CrewGuest">CrewGuest</a></td><td>你是访客 P{0}</td><td lang="en">You are guest P{0}</td></tr>
@@ -3356,8 +3381,9 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="CrewFolder"><td><a href="#CrewFolder">CrewFolder</a></td><td>这里列出本机导出的文件。要实时共享，请打开地图上的“多人游戏”。</td><td lang="en">These are exported files on this PC. For live sharing, open Multiplayer on the map.</td></tr>
 <tr id="CrewStakes"><td><a href="#CrewStakes">CrewStakes</a></td><td>自动同步用于跟随房主的游戏桩。“组所有者”控制游戏桩的颜色权限。两者都与 S&amp;D 点共享无关。</td><td lang="en">Auto sync follows the host’s Game stakes. Group owners controls stake colours. Both are separate from S&amp;D point sharing.</td></tr>
 <tr id="CrewWaiting"><td><a href="#CrewWaiting">CrewWaiting</a></td><td>正在等待游戏会话和项目就绪。</td><td lang="en">Waiting for the session and project to be ready.</td></tr>
-<tr id="CrewAllowEdits"><td><a href="#CrewAllowEdits">CrewAllowEdits</a></td><td>允许其他玩家编辑我的点</td><td lang="en">Allow others to edit my points</td></tr>
-<tr id="CrewEditHelp"><td><a href="#CrewEditHelp">CrewEditHelp</a></td><td>当前已连接的 S&amp;D 玩家可以在未锁定的元素上添加、移动、升降或删除单个点。你可以撤销。S&amp;D 玩家加入或离开时，或你切换到游戏桩时，编辑权限关闭。</td><td lang="en">Current S&amp;D players can add, move, raise, lower or delete single points on unlocked elements. You can undo. Access ends when an S&amp;D player joins or leaves, or you switch to Game stakes.</td></tr>
-<tr id="CrewCanEdit"><td><a href="#CrewCanEdit">CrewCanEdit</a></td><td>{0} 允许编辑点。每次编辑一个点。项目所有者可以撤销。</td><td lang="en">{0} allows point edits. Edit one point at a time. The owner can undo.</td></tr>
+<tr id="CrewAllowEdits"><td><a href="#CrewAllowEdits">CrewAllowEdits</a></td><td>允许所有已连接的玩家编辑</td><td lang="en">Allow all connected players to edit</td></tr>
+<tr id="CrewAllowPlayer"><td><a href="#CrewAllowPlayer">CrewAllowPlayer</a></td><td>允许 P{0} 编辑</td><td lang="en">Allow P{0} to edit</td></tr>
+<tr id="CrewEditHelp"><td><a href="#CrewEditHelp">CrewEditHelp</a></td><td>选择谁可以编辑你未锁定的道路和平台，包括宽度和坡度。由你保存和撤销更改。新加入或重新连接的玩家默认为只读。切换到游戏桩会关闭编辑权限。</td><td lang="en">Choose who can edit your unlocked roads and pads, including widths and grades. You save and undo changes. New and returning players start view only. Game stakes turns editing off.</td></tr>
+<tr id="CrewCanEdit"><td><a href="#CrewCanEdit">CrewCanEdit</a></td><td>{0} 允许编辑设计。项目所有者可以撤销。</td><td lang="en">{0} allows design edits. The owner can undo.</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 </main></body></html>

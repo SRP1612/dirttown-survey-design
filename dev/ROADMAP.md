@@ -33,7 +33,7 @@ One list of what comes next. Updated 2026-12-21 from the old `PLAN.md` and far-o
 | K11 Giant and K8 | Recognize 7.4 m and 5.5 m blades. Compare lift and tilt on a bank. Check angle and pitch separately. |
 | PC900 fixed and quick coupler | Match dig 2.15 m, grade 3.2 m and rock 1.96 m. Repeat after swap and detach. |
 | WA900 | Check GP, rock and volume geometry in game where cut width is absent. Forks must clear the bucket edge. Respect the native servo. |
-| R9800 and R9350 | Measure R9800 boom response and stop distance. The R9350 has a 2.9296 m cutting face without a grade hold. Geometry alone cannot establish control. |
+| R9800 and R9350 | Measure R9800 boom response and stop distance. Verify R9350 v2 and CAT 245B ME Classic v32 estimated tooth clearance and reduce-only lever braking in soil. No powered Hold Grade. |
 | CAT 24M | Verify both ends of the 7.3152 m moldboard through lift, bank, rotation, side shift and tip. Isolate the ripper. Validate the script separately. |
 | 627F | Track the 3.16 m bowl edge and bowl lift independently of the apron and ejector. Verify lever direction and release before testing height control. |
 

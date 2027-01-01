@@ -134,9 +134,9 @@ struct Rig {
         }
         return false;
     }
-    bool HoverIn(ImGuiWindow* w, const char* label) {
+    bool HoverIn(ImGuiWindow* w, const char* label, const char* scope=nullptr) {
         if (!w) return false;
-        const ImGuiID id = w->GetID(label);
+        const ImGuiID id = scope ? ImHashStr(label,0,w->GetID(scope)) : w->GetID(label);
         for (float y = w->Pos.y + 2; y < w->Pos.y + w->Size.y; y += 12)
             for (float x = w->Pos.x + 2; x < w->Pos.x + w->Size.x; x += 12) {
                 Move(ImVec2(x, y));
@@ -1017,7 +1017,7 @@ static bool PlantRow(Rig& r, int i, const char* label = "Plant") {
 static void TestDesignSyncMenu() {
     // Both source views have a route to the basic controls, without a selection,
     // the beta test panel, or permission to change Game stakes.
-    auto press=[](Rig& r,const char* label) {
+    auto press=[](Rig& r,const char* label,const char* scope=nullptr) {
         r.in.isMultiplayer=true;
         r.in.autoSync=true;
         r.in.syncPlayer=2;
@@ -1028,7 +1028,7 @@ static void TestDesignSyncMenu() {
         if (!GImGui->OpenPopupStack.Size) { CHECK(false); return; }
         auto* window=GImGui->OpenPopupStack.back().Window;
         CHECK(window && window->Pos.y+window->Size.y<=ImGui::GetIO().DisplaySize.y);
-        if (!r.HoverIn(window,label)) { CHECK(false); return; }
+        if (!r.HoverIn(window,label,scope)) { CHECK(false); return; }
         r.Button(0,true); r.Button(0,false); r.Frame();
     };
     for (bool points : {false,true}) {
@@ -1067,14 +1067,26 @@ static void TestDesignSyncMenu() {
         r.in.canSwitchSource=r.in.independent=r.in.autoSync=true;
         r.in.sharing.ready=true; r.in.sharing.active=shared;
         r.in.sharing.connected=1;
+        r.in.sharing.editors={{2,123,false}};
         r.in.sharing.projects={{shared ? 2 : 0,true}};
         r.Frame(3);
         CHECK(r.Button("###point_sharing"));
         CHECK(GImGui->OpenPopupStack.Size && r.HoverIn(GImGui->OpenPopupStack.back().Window,
-            shared ? "Allow others to edit my points" : "Share my project this session"));
+            shared ? "Allow all connected players to edit" : "Share my project this session"));
         r.Button(0,true); r.Button(0,false); r.Frame();
         CHECK(r.Count(MapEvent::DesignSync)==1 && r.log.back().name==(shared ? "points_edit":"points_share") &&
               r.log.back().area==1 && r.in.autoSync);
+        if (shared) CHECK(r.log.back().editConnections==std::vector<uint64_t>{123});
+    }
+    for (bool revoke : {false,true}) {
+        Rig r({1280,800});
+        r.in.canSwitchSource=r.in.independent=r.in.sharing.ready=r.in.sharing.active=true;
+        r.in.sharing.connected=2;
+        r.in.sharing.editors={{1,123,false},{3,456,true}};
+        press(r,revoke ? "Allow P3 to edit" : "Allow P1 to edit",revoke ? "456" : "123");
+        CHECK(r.Count(MapEvent::DesignSync)==1 && r.log.back().name=="points_edit" &&
+              r.log.back().editConnections==std::vector<uint64_t>{revoke ? 456ull : 123ull} &&
+              r.log.back().area==!revoke);
     }
     for (int player : {0,4,7}) for (bool on : {false,true}) {
         Rig r;
@@ -3440,6 +3452,112 @@ static bool OpenColourMenu(Rig& r, int area) {
     return Popup() && r.st.colMenu == area;
 }
 static size_t CountKind(Rig& r, MapEvent::Kind k, int area) { size_t n = 0; for (auto& e : r.log) if (e.kind == k && e.area == area) n++; return n; }
+// B034.9: shortcuts into the same copy. They never copy more than the player reviewed.
+static void TestStakeCopyShortcuts() {
+    {
+        // Bake > Convert to S&D opens the existing panel with every colour chosen. It copies nothing itself.
+        Rig r; r.st.edit = true; r.Left(); r.in.canConvert = true;
+        r.st.focus = false; r.Frame(2); r.Clear();
+        CHECK(r.Button("###pads"));
+        CHECK(PressIn(r, Popup(), "Convert to S&D...##convertStakes"));
+        r.Frame(2);
+        CHECK(r.st.importOpen && !Popup() && r.st.copyColours == 0xFF);
+        CHECK(r.Count(MapEvent::ImportScan) == 1 && r.Count(MapEvent::CopyStakesToProject) == 0);
+        CHECK(r.Button("Copy to S&D##copyStakes") && r.st.copyConfirmUntil > 0);
+        // A stake planted between the two clicks needs a new review.
+        r.d.f[1].pts.push_back({60, 20, 9, 3, 3}); r.Frame();
+        CHECK(!r.st.copyConfirmUntil);
+        r.Button(0, true); r.Button(0, false); r.Frame();
+        CHECK(r.Count(MapEvent::CopyStakesToProject) == 0 && r.st.copyConfirmUntil > 0);
+        r.Button(0, true); r.Button(0, false); r.Frame();
+        CHECK(r.Count(MapEvent::CopyStakesToProject) == 1);
+        CHECK(r.log.back().area == -1 && Same(r.log.back().refs, {{0, 0}, {1, 0}}));
+    }
+    {
+        // A legend colour's menu chooses that colour only. Closing the panel restores the usual choice.
+        Rig r; r.st.edit = true; r.Left(); r.in.canConvert = true; r.Frame(2);
+        CHECK(OpenColourMenu(r, 1) && PressIn(r, Popup(), "Copy to S&D...##dmCS"));
+        r.Frame(2);
+        CHECK(r.st.importOpen && r.st.copyColours == 1u << 1 && r.Count(MapEvent::CopyStakesToProject) == 0);
+        CHECK(r.Button("Copy to S&D##copyStakes"));
+        r.Button(0, true); r.Button(0, false); r.Frame();
+        CHECK(r.Count(MapEvent::CopyStakesToProject) == 1 && Same(r.log.back().refs, {{1, 0}}));
+        r.st.importOpen = false; r.Frame();
+        CHECK(r.st.copyColours == 0xFF && !r.st.copyPrefilled);
+        // Not offered for S&D points. Disabled until the game stakes are live.
+        r.in.canConvert = false; r.Frame(2);
+        CHECK(OpenColourMenu(r, 1) && PressIn(r, Popup(), "Copy to S&D...##dmCS"));
+        CHECK(!r.st.importOpen);
+    }
+    {
+        // Only the selected stakes, across colours, after a confirmation that shows the counts.
+        Rig r; r.st.edit = true; r.in.canConvert = true; r.in.selected = 0;
+        r.st.multi = {{0, 1}, {0, 3}, {1, 2}}; r.Frame(2); r.Clear();
+        const char* ask = "Copy selected stakes to S&D##copySelected";
+        CHECK(r.Button("###pads") && PressIn(r, Popup(), ask));
+        CHECK(r.st.copySelection.size() == 3 && r.Count(MapEvent::CopyStakesToProject) == 0);
+        std::string text; r.Frame(1, &text);
+        CHECK(text.find("Selected stakes: 3. Game colours: 2.") != std::string::npos);
+        // The selection grows, then shrinks. Neither keeps the old confirmation.
+        r.st.multi.push_back({0, 2}); r.Frame();
+        CHECK(r.st.copySelection.empty() && !r.st.copySelectionUntil);
+        CHECK(PressIn(r, Popup(), ask) && r.st.copySelection.size() == 4);
+        r.d.f[1].pts.pop_back(); r.Frame();
+        CHECK(r.st.copySelection.empty() && r.Count(MapEvent::CopyStakesToProject) == 0);
+        // A move or height change can keep the same IDs.
+        CHECK(PressIn(r, Popup(), ask) && r.st.copySelection.size() == 3);
+        ++r.in.surfaceSig; r.Frame();
+        CHECK(r.st.copySelection.empty());
+        // The confirmation runs out.
+        CHECK(PressIn(r, Popup(), ask) && r.st.copySelection.size() == 3);
+        r.st.copySelectionUntil = ImGui::GetTime(); r.Frame();
+        CHECK(r.st.copySelection.empty());
+        // Closing the menu forgets it too.
+        CHECK(PressIn(r, Popup(), ask) && r.st.copySelectionUntil > 0);
+        ImGui::ClosePopupToLevel(0, true); r.Frame(30);
+        CHECK(r.Button("###pads") && !r.st.copySelectionUntil);
+        CHECK(PressIn(r, Popup(), ask) && r.st.copySelectionUntil > 0);
+        r.Button(0, true); r.Button(0, false); r.Frame();      // the same button, now Confirm copy
+        CHECK(r.Count(MapEvent::CopyStakesToProject) == 1);
+        for (const auto& e : r.log) if (e.kind == MapEvent::CopyStakesToProject)
+            CHECK(e.area == -2 && Same(e.refs, {{0, 1}, {0, 3}, {0, 2}}));
+        CHECK(r.st.copySelection.empty() && !r.st.importOpen);
+    }
+    {
+        // View mode and an unavailable source copy nothing.
+        Rig r; r.in.canConvert = true; r.st.edit = false; r.Frame(2);
+        CHECK(r.Button("###pads") && PressIn(r, Popup(), "Copy selected stakes to S&D##copySelected"));
+        CHECK(r.st.copySelection.empty());
+        r.in.canConvert = false; r.st.edit = true; r.Frame();
+        CHECK(PressIn(r, Popup(), "Copy selected stakes to S&D##copySelected") && r.st.copySelection.empty());
+        CHECK(PressIn(r, Popup(), "Convert to S&D...##convertStakes") && !r.st.importOpen);
+        CHECK(r.Count(MapEvent::CopyStakesToProject) == 0);
+    }
+    for (int player : {0, 2}) {
+        // Multiplayer host and guest: copy into S&D only. Planting is never drawn, even with a project supplied.
+        Rig r; r.in.isMultiplayer = true; r.in.syncPlayer = player; r.in.canConvert = true;
+        std::vector<stake::Feature> features(1);
+        features[0].elementId = 4; features[0].pts = {{0, 0, 1}};
+        r.in.projectFeatures = &features;
+        r.in.previewPlant = [](const auto&, std::string&) { CHECK(false); return true; };
+        r.Frame(2); r.st.edit = true; r.st.OpenStakeCopy(); r.st.convertPicks = {{3, 4}};
+        std::string text; r.Frame(2, &text);
+        CHECK(r.st.importOpen && r.st.convertPicks.empty());
+        CHECK(text.find("GAME STAKES TO S&D POINTS") != std::string::npos);
+        CHECK(text.find("S&D POINTS TO GAME STAKES") == std::string::npos);
+        std::replace(text.begin(), text.end(), '\n', ' ');     // the note can wrap
+        CHECK(text.find("only if you share that project") != std::string::npos);
+        CHECK(!r.Hover("Plant 1 in game##plantElements") && !r.Hover("Plant 0 in game##plantElements"));
+        CHECK(r.Button("Copy to S&D##copyStakes"));
+        r.Button(0, true); r.Button(0, false); r.Frame();
+        CHECK(r.Count(MapEvent::CopyStakesToProject) == 1 && r.Count(MapEvent::PlantProjectElements) == 0);
+        r.in.sharing.active = true;
+        r.Frame(2);
+        CHECK(r.Button("Copy to S&D##copyStakes") && !r.st.copyConfirmUntil);
+        CHECK(r.Count(MapEvent::CopyStakesToProject) == 1);
+    }
+}
+
 // DM-1: names in the legend rows (a named empty colour is listed too)
 static void TestDmNames() {
     mapview::Group g; g.sticks = 3; g.roads = 1;
@@ -5666,6 +5784,21 @@ static void TestProfilePanel() {
     language=0;
     text.clear(); r.Frame(2, &text);
     CHECK(text.find("Selected: 11.00 m (view only)") != std::string::npos);
+    // Two quick presses on a shared point must carry signed offsets,
+    // even though both frames still show the owner's original height.
+    r.in.followingHost=false; r.in.independent=true; r.st.edit=true;
+    r.d.f[0].elementId=stake::kCrewIds+1;
+    r.d.f[0].area=r.in.profileArea=100000;
+    for (auto& p:r.d.f[0].pts) p.id+=stake::kCrewIds;
+    road=profile::Build(r.d.f[0], {}, {});
+    r.in.editStep=.08;
+    r.Frame(3); r.Clear();
+    CHECK(PressIn(r,Named("profileSlip"),"-##profileHeight"));
+    CHECK(PressIn(r,Named("profileSlip"),"-##profileHeight"));
+    CHECK(r.Count(MapEvent::Heights)==2 && !r.Count(MapEvent::SetHeight));
+    for (auto& e:r.log) if (e.kind==MapEvent::Heights) {
+        CHECK(Same(e.refs,{mapview::StickRef{100000,stake::kCrewIds+2}}) && Near(e.y,-.08));
+    }
 }
 // Profile's cross-section: picked on the chart, typed or stepped. It follows the selection and never edits.
 static void TestProfileSection() {
@@ -6745,6 +6878,13 @@ static void TestLocalizedMapControls() {
         CHECK(mapview::ProjectWarning("Unlinked draft - may not reopen").text == t(SourceUnlinked));
         CHECK(mapview::ProjectWarning("Other status").text == "Other status");
         CHECK(mapview::SettingChoice("volume units", "auto", true).text == t(MapAuto, {"yd3"}));
+        CHECK(mapview::SettingChoice("loader capture cm", "60.96", true).text == "2 ft");
+        CHECK(mapview::SettingChoice("loader capture cm", "91.44").text == "3 ft");
+        CHECK(mapview::SettingChoice("loader capture cm", "30").text == "30 cm");
+        readout::standard = false;
+        CHECK(mapview::SettingChoice("loader capture cm", "60.96").text == "61 cm");
+        CHECK(mapview::SettingChoice("loader capture cm", "91.44", true).text == "91 cm");
+        readout::standard = true;
         CHECK(mapview::SettingChoice("volume units", "auto").text == t(MapAutomatic));
         const auto& step = *settings_spec::FindSpec("edit step");
         CHECK(mapview::SettingHelp(step, mapview::SettingCaption(step), "").text == t(MapStepFeetTip));
@@ -7027,6 +7167,15 @@ static void TestActionBindings() {
     CHECK(list.find("Overlay type (depth / see-through)") != list.npos);
     CHECK(list.find("Ctrl+Shift+F3") != list.npos && list.find("Ctrl+Shift+B") != list.npos);
     CHECK(list.find("Map pan west") == list.npos && list.find("Fit design to map") != list.npos);
+    r.in.trackingShortcut="Ctrl+T";
+    r.in.trackingControl="Hitch";
+    mapview::OpenControls(r.st,"follow curves");
+    r.Frame(2,&list);
+    CHECK(list.find("Hitch")!=list.npos);
+    r.in.trackingControl.clear();
+    r.Frame(2,&list);
+    CHECK(list.find("Hitch")==list.npos);
+    mapview::OpenControls(r.st);
     r.st.controlCategory = "*";
     r.Frame(2,&list);
     CHECK(list.find("Map pan west") != list.npos);
@@ -9106,6 +9255,7 @@ static const Case kCases[] = {
     CASE(TestLocalizedSelectionPanel),
     CASE(TestPanelLocked),
     CASE(TestStakeConvertPanel),
+    CASE(TestStakeCopyShortcuts),
     CASE(TestReversePickLevel),
     CASE(TestNoticeAndFooterGeometry),
     CASE(TestFooterTooltips),

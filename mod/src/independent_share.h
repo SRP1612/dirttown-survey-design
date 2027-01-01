@@ -1,5 +1,6 @@
 #pragma once
 #include "independent.h"
+#include "selection.h"
 
 namespace independent {
 
@@ -59,6 +60,67 @@ inline bool FromStakeShare(const stake::Share& share, Project& result, std::stri
     }
     if (!used || used != share.sticks.size()) { error = "Missing points in shared design"; return false; }
     if (!Validate(p,&error)) return false;
+    result = std::move(p);
+    return true;
+}
+
+// Copy only the picked game stakes. live is LiveShare(0xff): the same points in
+// the same order as design, with the resolved bend and grade settings. Each road
+// chain or pad becomes one element. Ties stay behind, and result is only changed
+// on success.
+inline bool FromSelectedStakes(const stake::Design& design, const stake::Share& live,
+                               const std::vector<selection::StickRef>& refs, Project& result, std::string& error) {
+    auto fail = [&](const std::string& why) { error = why; return false; };
+    if (refs.empty()) return fail("Select game stakes to copy");
+    const auto picked = selection::Index(refs);
+    for (const auto& r : picked) if (!r.Ok() || r.area > 7) return fail("Select only game stakes to copy");
+    const std::string stale = "The game stakes changed. Select them again";
+    Project p;
+    selection::RefSet found;
+    size_t at = 0;
+    for (const auto& ft : design.f) {
+        const int a = ft.area;
+        if (a < 0 || a > 7) continue; // LiveShare leaves these out too.
+        if (ft.elementId) return fail("Select only game stakes to copy");
+        const bool closed = !ft.pad && ft.closed && ft.pts.size() >= 3;
+        if (!ft.pad && !live.manualPath[a] && live.loop[a] != closed) return fail(stale);
+        std::vector<stake::P> pts;
+        size_t afterGap = 0; // Picks before the last point left out.
+        for (const auto& q : ft.pts) {
+            if (at >= live.sticks.size()) return fail(stale);
+            const auto& k = live.sticks[at++];
+            if (k.colour != a || k.road == ft.pad || k.x != q.x || k.z != q.z || k.y != q.y) return fail(stale);
+            const selection::StickRef ref{a,q.id};
+            if (!picked.count(ref)) { afterGap = pts.size(); continue; }
+            if (!found.insert(ref).second) return fail(stale);
+            stake::P copy{k.x,k.z,k.y};
+            copy.r=k.r; copy.b=k.b; copy.grade=k.grade; copy.gradeRadius=k.gradeRadius;
+            pts.push_back(copy);
+        }
+        if (pts.empty()) continue;
+        const std::string colour = stake::kStickCol[a];
+        if (ft.unlinked) return fail("Some selected stakes are not linked to a road");
+        if (ft.pad) {
+            stake::Feature surface;
+            surface.pts = pts;
+            stake::ShapePad(surface);
+            if (surface.tri.empty()) return fail("Select at least 3 stakes that form a triangle in each pad");
+        }
+        if (!ft.pad && pts.size() < 2) return fail("Select at least 2 stakes in each road or manual path");
+        const bool whole = pts.size() == ft.pts.size();
+        // Part of a loop is an open road. Start it after a gap so the stretch
+        // through the loop's first stake stays in one piece.
+        if (closed && !whole) std::rotate(pts.begin(),pts.begin()+std::ptrdiff_t(afterGap),pts.end());
+        auto& f = p.Create(int(p.features.size()),ft.pad);
+        f.name = colour;
+        f.closed = closed && whole;
+        f.pts = std::move(pts);
+        for (auto& q : f.pts) q.id = p.nextId++;
+    }
+    if (at != live.sticks.size() || found.size() != picked.size()) return fail(stale);
+    std::string why;
+    if (!Validate(p,&why)) return fail(why);
+    error.clear();
     result = std::move(p);
     return true;
 }

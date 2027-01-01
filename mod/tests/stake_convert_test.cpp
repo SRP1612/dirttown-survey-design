@@ -52,6 +52,119 @@ static void RoadAndPad() {
     }
 }
 
+// LiveShare(0xff) without the runtime: every native point in design order.
+static stake::Share Live(const stake::Design& d) {
+    stake::Share s;
+    for (const auto& f : d.f) {
+        if (f.area < 0 || f.area > 7) continue;
+        if (!f.pad && f.closed && !s.manualPath[f.area]) s.loop[f.area] = true;
+        for (const auto& q : f.pts) {
+            stake::ShareStick k;
+            k.colour = f.area; k.road = !f.pad; k.x = q.x; k.z = q.z; k.y = q.y;
+            s.sticks.push_back(k);
+        }
+    }
+    return s;
+}
+
+static void SelectedStakes() {
+    using Refs = std::vector<selection::StickRef>;
+    auto native = [](int area, bool pad, std::vector<stake::P> pts) {
+        stake::Feature f;
+        f.area = area; f.pad = pad; f.pts = std::move(pts);
+        for (size_t i = 0; i < f.pts.size(); ++i) f.pts[i].n = int(i+1);
+        return f;
+    };
+    stake::Design d;
+    // Two manual chains share a colour and IDs repeat between colours. The
+    // first chain is in an order the game's own links would change.
+    d.f.push_back(native(3, false, {{0,0,10,0,1},{30,0,11,0,2},{10,1,12,0,3},{40,1,13,0,4}}));
+    d.f.push_back(native(3, false, {{0,50,20,0,5},{20,50,21,0,6},{40,50,22,0,7}}));
+    d.f[1].chain = 1; d.f[1].tieStartId = 2; d.f[1].capEnd = true;
+    d.f.push_back(native(3, false, {{0,90,5,0,8},{20,90,5,0,9}}));
+    d.f[2].chain = -1; d.f[2].unlinked = true;
+    d.f.push_back(native(1, true, {{100,0,5,0,1},{110,0,5,0,2},{110,10,6,0,3},{100,10,6,0,4},{105,5,7,0,5}}));
+    stake::ShapePad(d.f[3]);
+    d.f.push_back(native(6, false, {{200,0,1,0,1},{220,0,2,0,2},{230,10,3,0,3},{220,20,4,0,4},{200,20,5,0,5}}));
+    d.f[4].closed = true;
+    auto live = Live(d);
+    live.manualPath[3] = true; live.loop[3] = false;
+    live.sticks[2].r = 25; live.sticks[2].b = 0; live.sticks[2].grade = 3; live.sticks[2].gradeRadius = 40;
+
+    Project out;
+    std::string error = "old";
+    auto copy = [&](const Refs& refs) { return independent::FromSelectedStakes(d, live, refs, out, error); };
+    auto xs = [&](size_t i) { std::vector<double> v; for (const auto& q : out.features[i].pts) v.push_back(q.x); return v; };
+
+    // Pick order and repeats do not matter. The road order, heights and settings stay.
+    assert(copy({{3,7},{1,5},{3,4},{3,3},{1,1},{3,5},{3,2},{1,2},{3,3}}) && error.empty());
+    assert(out.features.size() == 3 && out.forks.empty() && out.pads.empty());
+    assert(xs(0) == std::vector<double>({30,10,40}) && xs(1) == std::vector<double>({0,40}));
+    assert(out.features[0].name == "Green" && out.features[1].name == "Green" && out.features[0].displayColour == -1);
+    const auto& bend = out.features[0].pts[1];
+    assert(bend.y == 12 && bend.r == 25 && bend.b == 0 && bend.grade == 3 && bend.gradeRadius == 40);
+    assert(out.features[0].pts[0].r == 0 && out.features[0].pts[0].b == -1);
+    // The tie anchor was picked, but its chain gains no point or connection.
+    assert(!out.features[1].tieStartId && !out.features[1].capEnd && !out.features[1].chain);
+    const auto& pad = out.features[2];
+    assert(pad.pad && pad.name == "Blue" && pad.pts.size() == 3 && !pad.ring && pad.tri.empty());
+    assert(pad.pts.back().x == 105 && pad.pts.back().y == 7);
+    // The result goes through the existing import path.
+    Project dest;
+    dest.Create(0, false).pts = {point(dest,0,0), point(dest,5,0)};
+    assert(independent::AppendProject(dest, out, error) && dest.features.size() == 4 && dest.features[1].name == "Green");
+
+    // Only a whole loop stays closed. Part of one keeps the stretch through its first stake.
+    assert(copy({{6,1},{6,2},{6,3},{6,4},{6,5}}) && out.features.size() == 1 && out.features[0].closed);
+    assert(copy({{6,1},{6,2},{6,5}}) && !out.features[0].closed && xs(0) == std::vector<double>({200,200,220}));
+    assert(out.features[0].pts[0].y == 5);
+    assert(copy({{6,2},{6,3},{6,4}}) && !out.features[0].closed && xs(0) == std::vector<double>({220,230,220}));
+    // A closed manual chain is a loop too, though its colour has no loop flag.
+    d.f[1].closed = true;
+    assert(copy({{3,5},{3,6},{3,7}}) && out.features[0].closed);
+    assert(copy({{3,5},{3,6}}) && !out.features[0].closed);
+    d.f[1].closed = false;
+
+    // Every refusal leaves the previous result alone, even with a good road picked first.
+    const std::string kept = independent::Encode(out);
+    auto refused = [&](const Refs& refs, const char* why) {
+        error.clear();
+        return !copy(refs) && error.find(why) != std::string::npos && independent::Encode(out) == kept;
+    };
+    const Refs good{{3,1},{3,2}};
+    auto with = [&](Refs more) { more.insert(more.begin(), good.begin(), good.end()); return more; };
+    assert(!kept.empty() && refused({}, "Select game stakes"));
+    assert(refused(with({{3,0}}), "only game stakes") && refused(with({{-1,1}}), "only game stakes"));
+    assert(refused(with({{8,1}}), "only game stakes"));
+    assert(refused(with({{3,99}}), "changed") && refused(with({{0,1}}), "changed"));
+    assert(refused(with({{3,5}}), "at least 2 stakes in each road"));
+    assert(refused(with({{1,1},{1,2}}), "at least 3 stakes"));
+    assert(refused(with({{1,1},{1,3},{1,5}}), "triangle"));
+    assert(refused(with({{3,8},{3,9}}), "not linked"));
+    // The share must describe the same stakes as the design.
+    const auto fresh = live;
+    live.sticks[0].y += .02;
+    assert(refused(good, "changed"));
+    live = fresh; live.sticks.pop_back();
+    assert(refused(good, "changed"));
+    live = fresh; live.sticks.push_back(live.sticks.back());
+    assert(refused(good, "changed"));
+    live = fresh; live.sticks[0].road = false;
+    assert(refused(good, "changed"));
+    live = fresh; live.loop[6] = false;
+    assert(refused(good, "changed"));
+    live = fresh; live.sticks[0].b = -5;
+    assert(refused(good, "Invalid bend"));
+    live = fresh;
+    d.f[0].elementId = 1;
+    assert(refused(good, "only game stakes"));
+    d.f[0].elementId = 0;
+    d.f[0].pts[1].id = 1; // A repeated ID cannot name one stake.
+    assert(refused({{3,1},{3,3}}, "changed"));
+    d.f[0].pts[1].id = 2;
+    assert(copy(good) && out.features.size() == 1);
+}
+
 static void Refusals() {
     Project p;
     p.features.reserve(16);   // keep element references valid
@@ -643,6 +756,7 @@ int main() {
     AdjoiningSections();
     CrossfallLoss();
     RoadAndPad();
+    SelectedStakes();
     Refusals();
     SharedPointsAndOrder();
     BakedStrip();
