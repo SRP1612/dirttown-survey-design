@@ -717,7 +717,7 @@ static void HistoryLimit() {
         auto roomy=h; auto both=own;
         History::Trim(roomy.undo,both,2);       // a higher limit takes the old step back in
         assert(roomy.Settle(7,101,false,0).change==Change::Refused && Places(both,roomy.undo)==P({1,3}));
-        if (end==1) assert(h.Expire(live,1000+History::kWait).late && Places(own,h.undo)==P({1,3}));
+        if (end==1) assert(h.Expire(live,1000+History::kWait) && Places(own,h.undo)==P({1,3}));
         if (end==2) h.Expire(dead,1000);
         else assert(h.Settle(7,101,false,0).change==Change::Refused);
         assert(Places(own,h.undo)==P({3}));
@@ -742,19 +742,22 @@ static void HistoryLimit() {
         h.Settle(8,200,false,0);
         assert(h.Settle(7,102,false,0).change==Change::Refused && h.redo.size()==1);
     }
-    // An earlier beta only refuses. Its edit counts once the time for that has passed.
-    {
+    // Earlier betas only refuse. Silence is never an acceptance, even after the timeout.
+    for (const auto elapsed : {History::kWait-1,History::kWait,2*History::kWait}) {
         History h; Steps own{{1}};
         h.Sent(7,100,2,false,1000);
-        assert(!h.Expire(live,1000+History::kWait-1).kept);
+        assert(!h.Expire(live,1000+elapsed) && !h.Waiting());
         History::Trim(h.undo,own,1);
         assert(Places(own,h.undo)==P({1,2}));
-        auto refused=h; auto before=own;
-        refused.Settle(7,100,false,0);
-        assert(Places(before,refused.undo)==P({1}));
-        assert(h.Expire(live,1000+History::kWait).kept && !h.Expire(live,1000+2*History::kWait).kept && !h.Waiting());
+        assert(h.Settle(7,100,false,0).change==History::Change::EditDeclined);
+        assert(Places(own,h.undo)==P({1}));
+    }
+    {
+        History h; Steps own{{1}};
+        for (int i=0;i<100;++i) h.Sent(7,100+i,2+i,false,1000);
+        h.Expire(live,1000+History::kWait);
         History::Trim(h.undo,own,1);
-        assert(Places(own,h.undo)==P({2}));
+        assert(h.undo.size()==History::kOpen && h.undo.back().at==101 && own.size()==1);
     }
     // Sustained silence stops further edits to that owner only. A skip makes room again.
     {
@@ -762,7 +765,7 @@ static void HistoryLimit() {
         uint64_t n=2;
         while (!h.Full(7)) { assert(n<100); h.Sent(7,1000+n,n,true,1000); ++n; }
         assert(h.undo.size()==History::kOpen && !h.Full(8));
-        assert(h.Expire(live,1000+History::kWait).late && h.Full(7));
+        assert(h.Expire(live,1000+History::kWait) && h.Full(7));
         History::Trim(h.undo,own,1);
         assert(own.size()==1);
         h.Skip(h.undo.back().operation);
@@ -784,8 +787,8 @@ static void HistoryWait() {
     // An edit nobody answers. The wait ends at its limit, once, and nothing moves.
     History h;
     h.Sent(7,100,2,true,1000);
-    assert(!h.Expire(live,500).late && !h.Expire(live,1000+wait-1).late && h.Waiting());
-    assert(h.Expire(live,1000+wait).late && !h.Waiting() && !h.Expire(live,1000+2*wait).late && h.undo.size()==1);
+    assert(!h.Expire(live,500) && !h.Expire(live,1000+wait-1) && h.Waiting());
+    assert(h.Expire(live,1000+wait) && !h.Waiting() && !h.Expire(live,1000+2*wait) && h.undo.size()==1);
     assert(h.Unanswered(false,0)==&h.undo[0] && h.Unanswered(false,2) && !h.Unanswered(false,3)); // a newer local step is fine
     assert(!h.Unanswered(true,0) && h.Unanswered(true,1)); // it may have ended an older Redo
     auto late=h;
@@ -812,7 +815,7 @@ static void HistoryWait() {
     // A repeated answer to the original edit says nothing about this Undo.
     for (bool accepted : {false,true})
         assert(h.Settle(7,100,accepted,9).change==Change::None && h.undo.size()==1 && h.undo[0].request==101 && h.undo[0].version==5);
-    assert(h.Waiting() && h.Expire(live,5000+wait).late && h.undo.size()==1 && h.redo.empty());
+    assert(h.Waiting() && h.Expire(live,5000+wait) && h.undo.size()==1 && h.redo.empty());
     assert(h.Settle(7,100,false,0).change==Change::None && h.undo[0].late);
     assert(h.Unanswered(false,2) && h.Unanswered(true,0) && !h.Unanswered(true,4));
     late=h;
@@ -828,7 +831,7 @@ static void HistoryWait() {
     // A Redo nobody answers may have put its step back on top of older ones.
     h.Settle(7,101,true,6);
     h.Ask(true,102,5,20000);
-    assert(h.Expire(live,20000+wait).late && h.Unanswered(false,1) && h.Unanswered(true,0) && !h.Unanswered(false,6));
+    assert(h.Expire(live,20000+wait) && h.Unanswered(false,1) && h.Unanswered(true,0) && !h.Unanswered(false,6));
     late=h;
     assert(late.Settle(7,102,true,7).change==Change::Redone && late.redo.empty() && late.undo[0].at==5);
     // A rejoin while it is open: the entry stays to explain itself and the old reply is ignored.

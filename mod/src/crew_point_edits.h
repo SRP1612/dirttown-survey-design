@@ -175,11 +175,8 @@ static void CheckUpdateWait() {
     if (skip.operation == updateWait.operation) skip = {};
     updateWait = {};
 }
-// End waits that ran out. Trim only when an earlier beta's edit starts to count.
 static bool ExpireShared(uint64_t now) {
-    const auto expired = shared.Expire([](uint64_t c) { return LivePeer(c) != nullptr; },now);
-    if (expired.kept) TrimShared();
-    return expired.late;
+    return shared.Expire([](uint64_t c) { return LivePeer(c) != nullptr; },now);
 }
 // True when the press is dealt with and my own project's history must not run.
 template<class Link> static bool SharedHistory(Link& channel, bool redo, uint64_t now = GetTickCount64()) {

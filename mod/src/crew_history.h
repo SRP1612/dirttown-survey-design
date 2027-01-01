@@ -57,20 +57,20 @@ public:
     // Ends waits. A closed connection can never answer. A live one gets a fixed time, after
     // which its step stays put, marked late, and a reply can still settle it. Nothing is sent
     // again.
-    struct Expired { bool late = false, kept = false; }; // what just changed
-    template<class Live> Expired Expire(Live live, uint64_t now) {
-        Expired expired;
+    // Returns true only on the first timeout of a request.
+    template<class Live> bool Expire(Live live, uint64_t now) {
+        bool expired = false;
         for (auto* steps : {&undo,&redo}) for (auto& e : *steps) {
             const bool over = now >= e.since && now-e.since >= kWait;
-            if (e.silent && e.unsure && over) { e.unsure = false; expired.kept = true; } // no refusal came
             if (!e.request) continue;
             if (!live(e.connection)) { e.request = 0; e.late = false; }
-            else if (over && !e.late) e.late = expired.late = true;
+            else if (over && !e.late) e.late = expired = true;
         }
         std::erase_if(skipped,[&](const Entry& e) { return !live(e.connection); });
         for (auto* steps : {&undo,&redo}) std::erase_if(*steps,[](const Entry& e) { return e.over && !e.request; });
-        // Edits a closed connection never confirmed take no room either. Keep only the newest.
-        const auto lost = [](const Entry& e) { return e.unsure && !e.silent && !e.request; };
+        // Older betas and closed connections cannot confirm. Keep a bounded set of warnings
+        // so a delayed refusal can never cost a confirmed step.
+        const auto lost = [](const Entry& e) { return e.unsure && !e.request; };
         for (auto n = size_t(std::count_if(undo.begin(),undo.end(),lost)); n > kOpen; --n)
             undo.erase(std::find_if(undo.begin(),undo.end(),lost));
         return expired;
@@ -160,7 +160,7 @@ public:
             else if (i == sent.size()) break;
             else {
                 const auto e = sent[i];
-                if (e.request || (e.silent && e.unsure)) sent[i++].over = !e.unsure; // its answer is still due
+                if (e.request || e.unsure) sent[i++].over = !e.unsure;
                 else sent.erase(sent.begin()+std::ptrdiff_t(i));
                 if (e.unsure) continue;
             }
