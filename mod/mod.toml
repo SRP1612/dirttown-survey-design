@@ -2439,13 +2439,13 @@ help = "Owners / Owners reload."
 
 [[setting]]
 name = "pass previous"
-default = "none"
-help = "Passes / Pass previous."
+default = "Alt+,"
+help = "Passes / Previous dig pass."
 
 [[setting]]
 name = "pass next"
-default = "none"
-help = "Passes / Pass next."
+default = "Alt+."
+help = "Passes / Next dig pass."
 
 [[setting]]
 name = "pass scan"

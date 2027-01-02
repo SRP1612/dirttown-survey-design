@@ -4,6 +4,11 @@ Public releases from 0.6.0 through 0.9.3.3 need Dirt Town Mod Loader 4.0.1 or la
 The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets only staging3 `6b14b4017d86` (2026-12-17, Steam `27489676`) with Dirt Town Mod Loader 4.0.6.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
+## Next update (unreleased)
+
+- **Change dig passes from the seat.** With tracking off, press **Alt+.** for the next pass or **Alt+,** to go back one. The slip lists both keys under the pass number. Existing installs get them too, unless you already assigned your own or something else uses them.
+- **Plan passes across a fork.** A tight bend beside a narrower leg no longer fails the scan. Select any road in the joined network to track it or change passes. If a fork still can't be planned, **Passes** names the road and gives the reason. Grade warnings don't block a plan.
+
 ## 1.5.0.0 (2026-12-30)
 
 - **Fit a bake beside existing stakes.** Start on a solo site. S&D can adjust the proposed edge stakes or extend the pad to leave the required 0.5 m (1.64 ft) between stakes. At a shared road point, the new row can move into the next section if there is no room to overlap. Your design stays put. Compare **Longer overlap** and **Shorter overlap** when both fit. Check the orange area and both colours’ grade grids before using Hold Grade.

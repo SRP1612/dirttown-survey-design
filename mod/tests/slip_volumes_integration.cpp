@@ -1008,6 +1008,41 @@ int main() {
         }
     }
     puts("PASS current pass grid and dialog at first, finished and previous grades");
+    {
+        // The cab has no pointer for Previous and Next pass, so the slip names their shortcuts.
+        const auto keyName = api.KeyName;
+        static std::string passNext, passPrevious;
+        api.KeyName = [](const char*,const char* name,char* out,int n) {
+            const std::string_view key(name);
+            return snprintf(out,n,"%s",key=="pass next" ? passNext.c_str() : key=="pass previous" ? passPrevious.c_str() : "");
+        };
+        g_design.f = {{"R01",false,{{0,0,20,20,1,1},{0,50,20,20,2,2}},0}};
+        g_pass.source = std::make_shared<trial::Run>(trial::Run{g_site,0,{}});
+        g_stake = 0;
+        REQUIRE(g_pass.Ready() && g_pass.Matches(0) && !g_follow);
+        Hud slip;
+        slip.have = true;
+        auto shows = [&](l10n::Message text, bool pointer = false) {
+            for (int i=0;i<3;++i) { ImGui::NewFrame(); DrawSurveySlip(0,slip,pointer); ImGui::Render(); }
+            const auto* window = ImGui::FindWindowByName("##survey_design_hud");
+            return window && SlipTextVisible(*window,l10n::Format(text,nullptr),paper::kCaps);
+        };
+        passNext = "Alt+."; passPrevious = "Alt+,";
+        g_pass.plan.index = 0;
+        REQUIRE(shows(l10n::SlipNextPass) && !shows(l10n::SlipPreviousPass));
+        g_pass.plan.index = 5;
+        REQUIRE(shows(l10n::SlipNextPass) && shows(l10n::SlipPreviousPass));
+        REQUIRE(!shows(l10n::SlipNextPass,true) && !shows(l10n::SlipPreviousPass,true)); // the buttons are back
+        g_pass.plan.Finish();
+        REQUIRE(!shows(l10n::SlipNextPass) && shows(l10n::SlipPreviousPass));
+        g_follow = true;
+        REQUIRE(!shows(l10n::SlipNextPass) && !shows(l10n::SlipPreviousPass));
+        g_follow = false;
+        passNext = passPrevious = "none";
+        REQUIRE(!shows(l10n::SlipNextPass) && !shows(l10n::SlipPreviousPass));
+        api.KeyName = keyName;
+        puts("PASS the slip shows pass shortcuts only when they can be used");
+    }
 
     // #66: reveal a pad whose point is snapped to a road point. The pad is
     // drawn first, but the road's already visible ID should stay in place.

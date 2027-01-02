@@ -3252,6 +3252,17 @@ int wmain(int argc, wchar_t** argv) {
         MovePointAndLimiterKeys(root+"\\taken");
         REQUIRE(values["zero stake road"]=="none" && values["cycle limiter"]=="none");
         REQUIRE(values["show map"]=="Ctrl+Shift+F1" && values["show keys"]=="F11 or Alt+F5");
+        // Passes had no default keys through 1.5.0.0. Fill them in once, never over another action.
+        values = {{"pass previous","none"}, {"pass next","none"}};
+        AssignPassKeys(root);
+        REQUIRE(values["pass previous"]=="Alt+," && values["pass next"]=="Alt+.");
+        REQUIRE(CurrentKey("pass previous")=="Alt+," && CurrentKey("pass next")=="Alt+.");
+        values["pass next"]="none";
+        AssignPassKeys(root);
+        REQUIRE(values["pass next"]=="none"); // cleared on purpose after the upgrade
+        values = {{"pass previous","F11"}, {"pass next","none"}, {"show map","Alt+."}};
+        AssignPassKeys(root+"\\taken");
+        REQUIRE(values["pass previous"]=="F11" && values["pass next"]=="none" && values["show map"]=="Alt+.");
         api = previous;
     }
     REQUIRE(TestLiveCommandBindings() == 0);
@@ -5478,15 +5489,57 @@ key="I / K"
         auto& scan = g_pass.scan;
         while (!scan.done && !scan.failed)
             scan.Advance(*g_pass.source,[](float,float,float* y){ *y = 50; return true; });
-        REQUIRE(g_pass.Ready() && g_pass.Matches(*selected));
-        auto crossing = *selected;
-        ++crossing.feature;
-        REQUIRE(!g_pass.Matches(crossing));
-        REQUIRE(g_pass.plan.Start(.5,scan.maxCut));
-        g_pass.plan.Step(1);
+        REQUIRE(g_pass.Ready() && g_pass.Matches(selected->feature));
+        REQUIRE(!g_pass.Matches(SIZE_MAX));
+        REQUIRE(g_pass.plan.FromOffset(.5,1));
+        {
+            // Another road is outside the plan until it is joined to the planned one.
+            const size_t other = g_design.f.size();
+            auto second = g_design.f.front();
+            second.elementId = 90;
+            g_design.f.push_back(second);
+            REQUIRE(!g_pass.Matches(other));
+            auto network = std::make_shared<junction::Network>();
+            junction::Road main{*selected,6}, branch{*selected,6};
+            branch.surface.feature = other;
+            network->roads = {&main,&branch};
+            const auto alone = g_pass.source;
+            auto joined = std::make_shared<trial::Run>(*alone);
+            joined->fork = network;
+            g_pass.source = joined;
+            REQUIRE(g_pass.Matches(other) && g_pass.Matches(selected->feature));
+            g_pass.element = 91;
+            REQUIRE(!g_pass.Matches(other));
+            g_pass.element = g_design.f[selected->feature].elementId;
+            g_pass.source = alone;
+            g_design.f.pop_back();
+        }
+        {
+            // The shortcuts change passes without the slip or panel, and explain every refusal.
+            const auto press = [](const char* action) { commands::Begin(action); PassShortcuts(); return std::string(g_hud.msg); };
+            REQUIRE(press("pass previous")=="Already on the first pass." && g_pass.plan.index==0);
+            REQUIRE(press("pass next").find("pass 2 of 3, +0.50 m above grade")!=std::string::npos && g_pass.plan.index==1);
+            g_follow = true;
+            REQUIRE(press("pass next")=="Turn tracking off to change passes." && g_pass.plan.index==1);
+            g_follow = false;
+            REQUIRE(press("pass next").find("pass 3 of 3, at grade")!=std::string::npos && !g_pass.plan.Offset());
+            REQUIRE(press("pass next")=="Already on the last pass." && g_pass.plan.index==2);
+            REQUIRE(press("pass previous").find("pass 2 of 3")!=std::string::npos && g_pass.plan.index==1);
+            scan.done = false;
+            REQUIRE(press("pass next")=="Scanning for passes..." && g_pass.plan.index==1);
+            scan.done = true;
+            const auto plan = std::exchange(g_pass,{});
+            REQUIRE(press("pass next").starts_with("No dig passes planned.") && commands::pending.empty());
+            g_pass = plan;
+            for (const char* text : {"R01: pass 2 of 3, +0.50 m above grade","R01: pass 3 of 3, at grade",
+                                     "Passes: could not measure all of R02. Check its ground and joins, then rescan."}) {
+                l10n::Line shown;
+                REQUIRE(l10n::result_text::Translate(text,paper::fLabel,shown)); // a translated template recognizes it
+            }
+        }
         REQUIRE(independent::Encode(p)==bytes && g_editor.undo.empty());
         ++g_geomRev;
-        REQUIRE(!g_pass.Ready() && !g_pass.Matches(*selected));
+        REQUIRE(!g_pass.Ready() && !g_pass.Matches(selected->feature));
         mapview::MapEvent preview{mapview::MapEvent::PreviewGameBake};
         preview.elementId = p.features[0].elementId;
         auto section=preview;

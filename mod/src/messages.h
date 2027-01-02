@@ -1391,7 +1391,6 @@ inline constexpr Message UiPassSDDigPasses{{"S&D DIG PASSES", "S&D \345\210\206\
 inline constexpr Message UiPassSelectAnSDRoadWith{{"Select an S&D road with Road curves enabled.", "\350\257\267\351\200\211\346\213\251\345\267\262\345\274\200\345\220\257\351\201\223\350\267\257\346\233\262\347\272\277\347\232\204 S&D \351\201\223\350\267\257\343\200\202", "W\303\244hle eine S&D-Stra\303\237e mit aktivierten Stra\303\237enkurven."}};
 inline constexpr Message UiPassTurnTrackingOffToChangePasses{{"Turn tracking off to change passes.", "\350\257\267\345\205\210\345\205\263\351\227\255\350\267\237\350\270\252\345\206\215\346\233\264\346\224\271\345\210\206\345\261\202\343\200\202", "Schalte die Nachf\303\274hrung aus, um Durchg\303\244nge zu wechseln."}};
 inline constexpr Message UiPassDesignChangedRescanOrClearThe{{"Design changed. Rescan or clear the plan.", "\350\256\276\350\256\241\345\267\262\346\233\264\346\224\271\343\200\202\350\257\267\351\207\215\346\226\260\346\211\253\346\217\217\346\210\226\346\270\205\351\231\244\350\256\241\345\210\222\343\200\202", "Entwurf ge\303\244ndert. Scanne neu oder l\303\266sche den Plan."}};
-inline constexpr Message UiPassIncompleteScanCheckGroundCoverageAnd{{"Incomplete scan. Check ground coverage and joins.", "\346\211\253\346\217\217\344\270\215\345\256\214\346\225\264\343\200\202\350\257\267\346\243\200\346\237\245\345\234\260\351\235\242\350\246\206\347\233\226\345\222\214\350\277\236\346\216\245\343\200\202", "Unvollst\303\244ndiger Scan. Pr\303\274fe Gel\303\244ndeabdeckung und Anschl\303\274sse."}};
 inline constexpr Message UiPassSelectThePlannedRoadToArm{{"Select the planned road to arm tracking.", "\350\257\267\351\200\211\346\213\251\350\256\241\345\210\222\344\270\255\347\232\204\351\201\223\350\267\257\344\273\245\345\220\257\347\224\250\350\267\237\350\270\252\343\200\202", "W\303\244hle die geplante Stra\303\237e, um die Nachf\303\274hrung zu aktivieren."}};
 inline constexpr Message UiPassRescanSelectedRoad{{"Rescan selected road", "\351\207\215\346\226\260\346\211\253\346\217\217\346\211\200\351\200\211\351\201\223\350\267\257", "Gew\303\244hlte Stra\303\237e neu scannen"}};
 inline constexpr Message UiPassPlanPasses{{"Plan passes", "\350\247\204\345\210\222\345\210\206\345\261\202", "Durchg\303\244nge planen"}};
@@ -2114,7 +2113,6 @@ inline constexpr Message UiNoticeOriginalGroundNoDesignAndNo{{"Original ground: 
 inline constexpr Message UiNoticeOriginalGroundStillReadingTheSaved{{"Original ground: still reading the saved snapshot; press again in a moment", "\344\273\215\345\234\250\350\257\273\345\217\226\345\267\262\344\277\235\345\255\230\347\232\204\345\216\237\345\247\213\345\234\260\351\235\242\345\277\253\347\205\247\357\274\214\350\257\267\347\250\215\345\220\216\345\206\215\346\214\211\344\270\200\346\254\241", "Urgel\303\244nde: Die gespeicherte Aufnahme wird noch gelesen; dr\303\274cke gleich noch einmal"}};
 inline constexpr Message UiNoticeOriginalGroundTheAreaIsOff{{"Original ground: the area is off the map", "\345\216\237\345\247\213\345\234\260\351\235\242\345\214\272\345\237\237\350\266\205\345\207\272\345\234\260\345\233\276\350\214\203\345\233\264", "Urgel\303\244nde: Der Bereich liegt au\303\237erhalb der Karte"}};
 inline constexpr Message UiNoticePadDetachedOriginalRoadElevationsRestored{{"Pad detached. Original road elevations restored.", "\345\267\262\346\226\255\345\274\200\345\234\272\345\235\252\343\200\202\351\201\223\350\267\257\345\267\262\346\201\242\345\244\215\345\216\237\346\240\207\351\253\230\343\200\202", "Planum gel\303\266st. Urspr\303\274ngliche Stra\303\237enh\303\266hen wiederhergestellt."}};
-inline constexpr Message UiNoticePassesCouldNotMeasureTheWhole{{"Passes: could not measure the whole target. Check the design and rescan.", "\346\227\240\346\263\225\346\265\213\345\256\214\346\225\264\344\270\252\344\275\234\344\270\232\347\233\256\346\240\207\343\200\202\350\257\267\346\243\200\346\237\245\350\256\276\350\256\241\345\220\216\351\207\215\346\226\260\346\211\253\346\217\217\343\200\202", "Durchg\303\244nge: Das Ziel konnte nicht vollst\303\244ndig gemessen werden. Pr\303\274fe den Entwurf und scanne erneut."}};
 inline constexpr Message UiNoticePositionTheWholeBucketNearGrade{{"Position the whole bucket near grade on the selected surface before starting boom control.", "\345\220\257\345\212\250\345\212\250\350\207\202\346\216\247\345\210\266\345\211\215\357\274\214\350\257\267\345\260\206\346\225\264\344\270\252\351\223\262\346\226\227\347\247\273\345\210\260\346\211\200\351\200\211\350\256\276\350\256\241\351\235\242\347\232\204\350\256\276\350\256\241\346\240\207\351\253\230\351\231\204\350\277\221\343\200\202", "Bringe den ganzen L\303\266ffel nahe der Sollh\303\266he \303\274ber die gew\303\244hlte Oberfl\303\244che, bevor du die Auslegerregelung startest."}};
 inline constexpr Message UiNoticeRampNeedsARoadWithAt{{"Ramp needs a road with at least three points", "\345\235\241\351\201\223\351\234\200\350\246\201\350\207\263\345\260\221\346\234\211\344\270\211\344\270\252\347\202\271\347\232\204\351\201\223\350\267\257", "Rampe braucht eine Stra\303\237e mit mindestens drei Punkten"}};
 inline constexpr Message UiNoticeRampNeedsPointsBetweenTheTwo{{"Ramp needs points between the two ends", "\345\235\241\351\201\223\344\270\244\347\253\257\344\271\213\351\227\264\351\234\200\350\246\201\346\234\211\344\270\255\351\227\264\347\202\271", "Rampe braucht Punkte zwischen den beiden Enden"}};
@@ -3155,6 +3153,16 @@ inline constexpr Message TrackTargetOverlap{{"Surfaces overlap here. Select one 
 inline constexpr Message TrackTargetNone{{"None under blade", "\351\223\262\345\210\200\344\270\213\346\226\271\346\227\240\347\233\256\346\240\207", "Nichts unter dem Schild"}};
 inline constexpr Message TrackTargetUnselected{{"None selected", "\346\234\252\351\200\211\346\213\251", "Nichts ausgew\303\244hlt"}};
 inline constexpr Message TrackUnderBladeTip{{"{0} to follow the road or pad under the blade. The slip shows it as TARGET.", "{0} \350\267\237\350\270\252\351\223\262\345\210\200\344\270\213\346\226\271\347\232\204\351\201\223\350\267\257\346\210\226\345\234\272\345\235\252\343\200\202\346\265\213\351\207\217\345\215\225\344\270\212\347\232\204\342\200\234\347\233\256\346\240\207\342\200\235\344\274\232\346\230\276\347\244\272\345\256\203\343\200\202", "{0}, um der Stra\303\237e oder dem Planum unter dem Schild zu folgen. Das Messblatt zeigt sie als ZIEL."}};
+inline constexpr Message UiNoticeNoDigPassesPlanned{{"No dig passes planned. Open Passes on the map first.", "\345\260\232\346\234\252\350\247\204\345\210\222\345\210\206\345\261\202\345\274\200\346\214\226\343\200\202\350\257\267\345\205\210\346\211\223\345\274\200\345\234\260\345\233\276\344\270\212\347\232\204\342\200\234\345\210\206\345\261\202\342\200\235\343\200\202", "Keine Abtragsdurchg\303\244nge geplant. \303\226ffne zuerst Durchg\303\244nge auf der Karte."}};
+inline constexpr Message UiNoticeAlreadyLastPass{{"Already on the last pass.", "\345\267\262\346\230\257\346\234\200\345\220\216\344\270\200\345\261\202\343\200\202", "Bereits beim letzten Durchgang."}};
+inline constexpr Message UiNoticeAlreadyFirstPass{{"Already on the first pass.", "\345\267\262\346\230\257\347\254\254\344\270\200\345\261\202\343\200\202", "Bereits beim ersten Durchgang."}};
+inline constexpr Message UiReadoutPassKeys{{"{0}  previous     {1}  next", "{0}  \344\270\212\344\270\200\345\261\202     {1}  \344\270\213\344\270\200\345\261\202", "{0}  vorheriger     {1}  n\303\244chster"}};
+inline constexpr Message UiReadoutUnmeasured{{"Could not measure all of {0}. Check its ground and joins.", "\346\227\240\346\263\225\346\265\213\345\256\214\346\225\264\344\270\252 {0}\343\200\202\350\257\267\346\243\200\346\237\245\345\205\266\345\234\260\351\235\242\345\222\214\350\277\236\346\216\245\343\200\202", "{0} konnte nicht vollst\303\244ndig gemessen werden. Pr\303\274fe Gel\303\244nde und Anschl\303\274sse."}};
+inline constexpr Message ResultPassStep{{"{0}: pass {1} of {2}, {3} above grade", "{0}\357\274\232\347\254\254 {1} \345\261\202\357\274\214\345\205\261 {2} \345\261\202\357\274\214\351\253\230\344\272\216\350\256\276\350\256\241\351\235\242 {3}", "{0}: Durchgang {1} von {2}, {3} \303\274ber Sollh\303\266he"}};
+inline constexpr Message ResultPassGrade{{"{0}: pass {1} of {2}, at grade", "{0}\357\274\232\347\254\254 {1} \345\261\202\357\274\214\345\205\261 {2} \345\261\202\357\274\214\345\267\262\345\210\260\350\256\276\350\256\241\351\235\242", "{0}: Durchgang {1} von {2}, auf Sollh\303\266he"}};
+inline constexpr Message ResultPassUnmeasured{{"Passes: could not measure all of {0}. Check its ground and joins, then rescan.", "\345\210\206\345\261\202\357\274\232\346\227\240\346\263\225\346\265\213\345\256\214\346\225\264\344\270\252 {0}\343\200\202\350\257\267\346\243\200\346\237\245\345\205\266\345\234\260\351\235\242\345\222\214\350\277\236\346\216\245\357\274\214\347\204\266\345\220\216\351\207\215\346\226\260\346\211\253\346\217\217\343\200\202", "Durchg\303\244nge: {0} konnte nicht vollst\303\244ndig gemessen werden. Pr\303\274fe Gel\303\244nde und Anschl\303\274sse und scanne neu."}};
+inline constexpr Message SlipNextPass{{"NEXT PASS", "\344\270\213\344\270\200\345\261\202", "N\303\204CHSTER DURCHGANG"}};
+inline constexpr Message SlipPreviousPass{{"PREVIOUS PASS", "\344\270\212\344\270\200\345\261\202", "VORHERIGER DURCHGANG"}};
 inline constexpr Message captions[] = {
     UiHelpAuto,
     UiHelpFixedLength,
@@ -3209,6 +3217,8 @@ inline constexpr Message captions[] = {
     UiOwnersAll,
     UiBindingsAll,
     UiOwnersAllAllowsEveryoneHostReservesA,
+    UiNoticeAlreadyFirstPass,
+    UiNoticeAlreadyLastPass,
     UiNoticeAlreadyThereNoChange,
     UiActionsAltDragAPointForThe,
     UiBakeAnElementWasChosenTwice,
@@ -3656,7 +3666,6 @@ inline constexpr Message captions[] = {
     UiTrackInactive,
     UiTrackEstimatedInactive,
     UiRejectIncompleteGameCoverage,
-    UiPassIncompleteScanCheckGroundCoverageAnd,
     UiActionsIndigo,
     UiInspectorInput,
     UiInspectorInputs,
@@ -3822,6 +3831,7 @@ inline constexpr Message captions[] = {
     UiSayNoSDPointSelected,
     UiRejectNoChange,
     UiExtraNoControllerDetectedConnectOneOr,
+    UiNoticeNoDigPassesPlanned,
     UiRecoveryNone,
     UiSavedRoadsNoEmptyColour,
     UiMapNoEmptyUnlockedGameColourAll,
@@ -3919,7 +3929,6 @@ inline constexpr Message captions[] = {
     UiRejectPadTransitionSelectionChanged,
     UiBakePadsOverlapAtJoinsSelectEach,
     UiMapPasses,
-    UiNoticePassesCouldNotMeasureTheWhole,
     UiRejectPickAnEndpointStickOrBreak,
     UiMapPickFromList,
     UiSavedRoadsTipAutoEmpty,

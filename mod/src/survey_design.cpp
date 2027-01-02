@@ -1338,9 +1338,13 @@ struct PassState {
     bool working = true, finished = true;
     bool Current() const { return source && g_independent && source->site == g_site && revision == g_geomRev; }
     bool Ready() const { return Current() && scan.done && !scan.failed; }
-    bool Matches(const bank::Surface& road) const {
-        return Current() && road.feature == source->road.feature && road.feature < g_design.f.size()
-            && g_design.f[road.feature].elementId == element;
+    // The offset applies to the whole joined network, so any of its roads can use the plan.
+    bool Matches(size_t feature) const {
+        const auto planned = source ? source->road.feature : SIZE_MAX;
+        if (!Current() || feature >= g_design.f.size() || planned >= g_design.f.size() ||
+            g_design.f[planned].elementId != element) return false;
+        return feature == planned || (source->fork && std::any_of(source->fork->roads.begin(),source->fork->roads.end(),
+            [feature](const auto* road) { return road->surface.feature == feature; }));
     }
     bool Includes(size_t fi) const {
         if (!Ready()) return false;
@@ -1708,7 +1712,8 @@ static const bank::Surface* StraightStakeRoad(size_t feature) {
     road=StakeRoadSurface(align::Build(f,feature,[](const stake::P&) { return g_curveR; },g_curveSpacing));
     return road.total>0 ? &road : nullptr;
 }
-static TrackingTarget TargetFor(size_t feature) {
+// The surface itself, whatever pass is planned.
+static TrackingTarget SurfaceFor(size_t feature) {
     TrackingTarget t;
     t.feature=feature;
     if (const auto& f=g_design.f[feature]; f.pad) {
@@ -1721,7 +1726,11 @@ static TrackingTarget TargetFor(size_t feature) {
                                 "Select a road with at least two linked stakes.";
     else if (auto err=g_joinErrors.find(t.feature); err!=g_joinErrors.end())
         t.error="Junction unavailable - "+err->second;
-    if (t.error.empty() && g_pass.source && (!t.road || !g_pass.Ready() || !g_pass.Matches(*t.road)))
+    return t;
+}
+static TrackingTarget TargetFor(size_t feature) {
+    auto t=SurfaceFor(feature);
+    if (t.error.empty() && g_pass.source && (!t.road || !g_pass.Ready() || !g_pass.Matches(feature)))
         t.error="Check Passes. Select the planned road and wait for the scan, or clear the plan.";
     return t;
 }
@@ -7423,7 +7432,8 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
         auto& scan = g_pass.scan;
         scan.Advance(*g_pass.source, [site](float x,float z,float* y) { return DtGround(site,x,z,y); });
         if (scan.done && !g_pass.plan.Start(g_pass.plan.depth,scan.maxCut)) scan.failed = true;
-        if (scan.failed) Say("Passes: could not measure the whole target. Check the design and rescan.");
+        if (scan.failed) Say("Passes: could not measure all of %s. Check its ground and joins, then rescan.",
+            mapview::SlotName(&g_design,scan.failedArea).c_str());
         else if (scan.done) Say("%s: %d passes, start %+.2f %s above grade",g_pass.name.c_str(),
             g_pass.plan.Last()+1,readout::Length(g_pass.plan.Offset()),readout::Unit());
     }
@@ -10614,6 +10624,11 @@ static void MoveExcavatorKeys(const std::string& root) {
     });
 }
 
+// Both pass actions shipped unassigned through 1.5.0.0, so every existing INI says none.
+static void AssignPassKeys(const std::string& root) {
+    MoveDefaultKeys(root, "pass_keys_assigned.txt", {{"pass previous","none"}, {"pass next","none"}});
+}
+
 static void MoveSlipKey(const std::string& root) {
     MoveDefaultKeys(root, "slip_key_moved.txt", {{"cycle slip","Ctrl+Shift+End"}});
 }
@@ -11276,9 +11291,32 @@ static void PassButtons() {
     ImGui::EndDisabled();
 }
 
+// The shortcuts work from the cab, where the slip has no pointer, and always say what happened.
+static void PassShortcuts() {
+    const int step = commands::Take("pass next") ? 1 : commands::Take("pass previous") ? -1 : 0;
+    if (!step) return;
+    auto& plan = g_pass.plan;
+    if (!g_pass.source) { Say("No dig passes planned. Open Passes on the map first."); return; }
+    if (!g_pass.Current()) { Say("Design changed. Rescan or clear the plan."); return; }
+    if (g_pass.scan.failed) { Say("Check Passes on the map."); return; }
+    if (!g_pass.scan.done) { Say("Scanning for passes..."); return; }
+    // The blade would follow the new height at once.
+    if (g_follow) { Say("Turn tracking off to change passes."); return; }
+    const int before = plan.index;
+    plan.Step(step);
+    if (plan.index == before) Say(step > 0 ? "Already on the last pass." : "Already on the first pass.");
+    else if (plan.Offset() > 0) Say("%s: pass %d of %d, %+.2f %s above grade",g_pass.name.c_str(),plan.index+1,plan.Last()+1,
+                                    readout::Length(plan.Offset()),readout::Unit());
+    else Say("%s: pass %d of %d, at grade",g_pass.name.c_str(),plan.index+1,plan.Last()+1);
+}
+
 static void DrawPassControls() {
     const auto* road = ProjectRoad();
-    const bool canScan = road && g_curves && !g_joinErrors.contains(road->feature);
+    std::string problem;
+    if (!road) problem = "Select an S&D road with Road curves enabled.";
+    else if (const auto target = SurfaceFor(road->feature); !target.error.empty()) problem = target.error;
+    const bool canScan = problem.empty();
+    const bool planned = canScan && g_pass.Matches(road->feature);
     const auto& plan = g_pass.plan;
     const float k = paper::S();
     auto note = [k](const std::string& message) {
@@ -11292,16 +11330,20 @@ static void DrawPassControls() {
         if (g_pass.source->pad) l10n::ShowLine(l10n::UiReadoutLinked, {g_pass.source->pad->pad.Code().c_str()});
         if (g_pass.source->fork) l10n::ShowLine(l10n::UiReadoutNetwork, {std::to_string(g_pass.source->fork->roads.size())});
     }
-    if (canScan) {
+    if (!canScan) note(problem);
+    else if (!planned || road->feature != g_pass.source->road.feature) {
         note("Selected " + g_design.f[road->feature].name);
-        note(road->rough ? "Rough road" : "Finished road");
+        if (!planned) note(road->rough ? "Rough road" : "Finished road");
     }
-    else note("Select an S&D road with Road curves enabled.");
     if (g_follow) note("Turn tracking off to change passes.");
     if (g_pass.source && !g_pass.Current()) note("Design changed. Rescan or clear the plan.");
-    else if (g_pass.scan.failed) note("Incomplete scan. Check ground coverage and joins.");
+    else if (g_pass.scan.failed) {
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 300*k);
+        l10n::ShowLine(l10n::UiReadoutUnmeasured, {mapview::SlotName(&g_design,g_pass.scan.failedArea)});
+        ImGui::PopTextWrapPos();
+    }
     else if (g_pass.source && !g_pass.scan.done) l10n::ShowLine(l10n::UiReadoutScan, {std::to_string(g_pass.scan.samples)});
-    else if (g_pass.Ready() && (!road || !g_pass.Matches(*road)))
+    else if (g_pass.Ready() && canScan && !planned)
         note("Select the planned road to arm tracking.");
     ImGui::Separator();
     ImGui::BeginDisabled(g_follow);
@@ -11345,6 +11387,8 @@ static void DrawPassControls() {
         ImGui::BeginDisabled(g_follow || plan.index == plan.Last());
         if (commands::Hit("pass finished grade", ImGui::Button(l10n::Display(g_pass.source->road.rough ? "Rough grade" : "Finished grade", true).get()))) g_pass.plan.Finish();
         ImGui::EndDisabled();
+        if (const auto next = CurrentKey("pass next"), previous = CurrentKey("pass previous"); !next.empty() && !previous.empty())
+            l10n::ShowLine(l10n::UiReadoutPassKeys, {previous, next});
         ImGui::BeginDisabled(g_follow);
         ImGui::SetNextItemWidth(100*k);
         ImGui::InputTextWithHint("##startOffset", l10n::Display(readout::standard ? "Start (ft)" : "Start (m)").get(),
@@ -12858,6 +12902,7 @@ static void OnFrame(uintptr_t site) {
         MoveExcavatorKeys(DataRoot());
         MoveSlipKey(DataRoot());
         MovePointAndLimiterKeys(DataRoot());
+        AssignPassKeys(DataRoot());
         std::string buttons;
         if (!DataRoot().empty() && mpown::ReadText(DataRoot() + "\\controllers.ini",&buttons)) {
             g_controllers.bindings.Load(buttons,mapview::BindingSpec);
@@ -13204,6 +13249,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
         g_mapWantOwners = false;
         mpown::Frame(ml, MOD, site, openOwners);   // multiplayer: who may edit which group
     }
+    PassShortcuts();
     guest_edit::Step(!site || !gui || escape || vehicle_wizard::ui.open);
     StepGuestBake(!site || !gui || escape || ImGuiWantsText() || vehicle_wizard::ui.open);
     MachineShortcuts(site,gui,escape);
@@ -13756,8 +13802,17 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                     snprintf(line,sizeof line,"%+.2f %s",readout::Length(g_pass.plan.Offset()),readout::Unit());
                     statusRow("ABOVE GRADE",g_pass.plan.Offset() > 0 ? line : g_pass.source->road.rough ? "Rough grade" : "Finished grade");
                     if (!g_follow) {
-                        const auto* selectedRoad = ProjectRoad();
-                        if (selectedRoad && g_pass.Matches(*selectedRoad)) PassButtons();
+                        if (g_pass.Matches(SelectedFeature())) {
+                            // Without a pointer the buttons cannot be pressed. Show the shortcuts instead.
+                            const auto next = CurrentKey("pass next"), previous = CurrentKey("pass previous");
+                            const bool pointer = !(ImGui::GetCurrentWindow()->Flags & ImGuiWindowFlags_NoMouseInputs);
+                            if (pointer || (next.empty() && previous.empty())) PassButtons();
+                            else {
+                                const auto& plan = g_pass.plan;
+                                if (plan.index < plan.Last() && !next.empty()) Row(dl,l10n::SlipNextPass,next.c_str());
+                                if (plan.index && !previous.empty()) Row(dl,l10n::SlipPreviousPass,previous.c_str());
+                            }
+                        }
                         else if (g_trackUnderBlade && preview && preview->pick.state == TrackingPick::State::Found) targetRow();
                         else SlipNote("Select the planned road to track.");
                     }

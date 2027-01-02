@@ -197,6 +197,17 @@ settings = ["follow curves","blades follow curves","road curves"]
 tests = ["mod/tests/contour_control_test.cpp","mod/tests/playtest_integration.cpp"]
 
 [[case]]
+id = "machine.passes"
+title = "Dig in passes across a fork"
+example = "On a disposable solo site with Game Hold off, cut a through road about 2.5 m below ground and fit a narrower T fork to it. Plan 0.5 m passes from the through road, then select the branch. Sit in a parked dozer with the map closed. Press Alt+. and Alt+, with tracking off, at the first and last pass and with tracking on. Steepen the through road past 25% at the join and plan again."
+expect = "The scan covers both roads. Either road keeps the plan, can be tracked and changes passes. Each key moves one step and the notice gives the pass and offset. The first and last pass and active tracking refuse with a reason and leave the pass alone. The slip lists only the keys that can be used. An amber or red grade away from the join doesn't block planning. A join that cannot fit names its reason in Passes."
+ui = "Show NEXT PASS and PREVIOUS PASS with their keys on the slip at a middle pass, then the same plan in Passes with the branch selected."
+guide = "Deep cuts in steps"
+events = []
+settings = ["pass next","pass previous"]
+tests = ["mod/tests/stakeless_test.cpp","mod/tests/playtest_integration.cpp","mod/tests/slip_volumes_integration.cpp"]
+
+[[case]]
 id = "machine.track_target"
 title = "Track what is under the blade"
 example = "On a disposable solo site with Game Hold off, draw two separate S&D roads, a road crossing one of them and a pad with one joined road. Clear the selection, park a dozer on the first road and read TARGET before pressing Ctrl+T. Repeat with the other road selected, on the crossing, on the pad and on open ground. While armed, drive over the crossing road. Drive both ways over two S&D roads drawn toward the same endpoint at matching grade, then try a height mismatch and a three-way choice. Set Track target to Selected only and repeat with the other road selected. With no passes, put the full blade on an uphill cut face and then a downhill fill face. Arm separately. Hide Side slopes, move beyond contact, return and change the ratio."

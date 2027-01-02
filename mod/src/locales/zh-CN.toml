@@ -1420,7 +1420,6 @@ UiPassSDDigPasses = { source = "S&D DIG PASSES", text = "S&D 分层开挖" }
 UiPassSelectAnSDRoadWith = { source = "Select an S&D road with Road curves enabled.", text = "请选择已开启道路曲线的 S&D 道路。" }
 UiPassTurnTrackingOffToChangePasses = { source = "Turn tracking off to change passes.", text = "请先关闭跟踪再更改分层。" }
 UiPassDesignChangedRescanOrClearThe = { source = "Design changed. Rescan or clear the plan.", text = "设计已更改。请重新扫描或清除计划。" }
-UiPassIncompleteScanCheckGroundCoverageAnd = { source = "Incomplete scan. Check ground coverage and joins.", text = "扫描不完整。请检查地面覆盖和连接。" }
 UiPassSelectThePlannedRoadToArm = { source = "Select the planned road to arm tracking.", text = "请选择计划中的道路以启用跟踪。" }
 UiPassRescanSelectedRoad = { source = "Rescan selected road", text = "重新扫描所选道路" }
 UiPassPlanPasses = { source = "Plan passes", text = "规划分层" }
@@ -2143,7 +2142,6 @@ UiNoticeOriginalGroundNoDesignAndNo = { source = "Original ground: no design and
 UiNoticeOriginalGroundStillReadingTheSaved = { source = "Original ground: still reading the saved snapshot; press again in a moment", text = "仍在读取已保存的原始地面快照，请稍后再按一次" }
 UiNoticeOriginalGroundTheAreaIsOff = { source = "Original ground: the area is off the map", text = "原始地面区域超出地图范围" }
 UiNoticePadDetachedOriginalRoadElevationsRestored = { source = "Pad detached. Original road elevations restored.", text = "已断开场坪。道路已恢复原标高。" }
-UiNoticePassesCouldNotMeasureTheWhole = { source = "Passes: could not measure the whole target. Check the design and rescan.", text = "无法测完整个作业目标。请检查设计后重新扫描。" }
 UiNoticePositionTheWholeBucketNearGrade = { source = "Position the whole bucket near grade on the selected surface before starting boom control.", text = "启动动臂控制前，请将整个铲斗移到所选设计面的设计标高附近。" }
 UiNoticeRampNeedsARoadWithAt = { source = "Ramp needs a road with at least three points", text = "坡道需要至少有三个点的道路" }
 UiNoticeRampNeedsPointsBetweenTheTwo = { source = "Ramp needs points between the two ends", text = "坡道两端之间需要有中间点" }
@@ -3186,3 +3184,13 @@ TrackTargetOverlap = { source = "Surfaces overlap here. Select one to track.", t
 TrackTargetNone = { source = "None under blade", text = "铲刀下方无目标" }
 TrackTargetUnselected = { source = "None selected", text = "未选择" }
 TrackUnderBladeTip = { source = "{0} to follow the road or pad under the blade. The slip shows it as TARGET.", text = "{0} 跟踪铲刀下方的道路或场坪。测量单上的“目标”会显示它。" }
+UiNoticeNoDigPassesPlanned = { source = "No dig passes planned. Open Passes on the map first.", text = "尚未规划分层开挖。请先打开地图上的“分层”。" }
+UiNoticeAlreadyLastPass = { source = "Already on the last pass.", text = "已是最后一层。" }
+UiNoticeAlreadyFirstPass = { source = "Already on the first pass.", text = "已是第一层。" }
+UiReadoutPassKeys = { source = "{0}  previous     {1}  next", text = "{0}  上一层     {1}  下一层" }
+UiReadoutUnmeasured = { source = "Could not measure all of {0}. Check its ground and joins.", text = "无法测完整个 {0}。请检查其地面和连接。" }
+ResultPassStep = { source = "{0}: pass {1} of {2}, {3} above grade", text = "{0}：第 {1} 层，共 {2} 层，高于设计面 {3}" }
+ResultPassGrade = { source = "{0}: pass {1} of {2}, at grade", text = "{0}：第 {1} 层，共 {2} 层，已到设计面" }
+ResultPassUnmeasured = { source = "Passes: could not measure all of {0}. Check its ground and joins, then rescan.", text = "分层：无法测完整个 {0}。请检查其地面和连接，然后重新扫描。" }
+SlipNextPass = { source = "NEXT PASS", text = "下一层" }
+SlipPreviousPass = { source = "PREVIOUS PASS", text = "上一层" }

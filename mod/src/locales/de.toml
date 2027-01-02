@@ -1386,7 +1386,6 @@ UiPassSDDigPasses = { source = "S&D DIG PASSES", text = "S&D-ABTRAGSDURCHGÄNGE"
 UiPassSelectAnSDRoadWith = { source = "Select an S&D road with Road curves enabled.", text = "Wähle eine S&D-Straße mit aktivierten Straßenkurven." }
 UiPassTurnTrackingOffToChangePasses = { source = "Turn tracking off to change passes.", text = "Schalte die Nachführung aus, um Durchgänge zu wechseln." }
 UiPassDesignChangedRescanOrClearThe = { source = "Design changed. Rescan or clear the plan.", text = "Entwurf geändert. Scanne neu oder lösche den Plan." }
-UiPassIncompleteScanCheckGroundCoverageAnd = { source = "Incomplete scan. Check ground coverage and joins.", text = "Unvollständiger Scan. Prüfe Geländeabdeckung und Anschlüsse." }
 UiPassSelectThePlannedRoadToArm = { source = "Select the planned road to arm tracking.", text = "Wähle die geplante Straße, um die Nachführung zu aktivieren." }
 UiPassRescanSelectedRoad = { source = "Rescan selected road", text = "Gewählte Straße neu scannen" }
 UiPassPlanPasses = { source = "Plan passes", text = "Durchgänge planen" }
@@ -2109,7 +2108,6 @@ UiNoticeOriginalGroundNoDesignAndNo = { source = "Original ground: no design and
 UiNoticeOriginalGroundStillReadingTheSaved = { source = "Original ground: still reading the saved snapshot; press again in a moment", text = "Urgelände: Die gespeicherte Aufnahme wird noch gelesen; drücke gleich noch einmal" }
 UiNoticeOriginalGroundTheAreaIsOff = { source = "Original ground: the area is off the map", text = "Urgelände: Der Bereich liegt außerhalb der Karte" }
 UiNoticePadDetachedOriginalRoadElevationsRestored = { source = "Pad detached. Original road elevations restored.", text = "Planum gelöst. Ursprüngliche Straßenhöhen wiederhergestellt." }
-UiNoticePassesCouldNotMeasureTheWhole = { source = "Passes: could not measure the whole target. Check the design and rescan.", text = "Durchgänge: Das Ziel konnte nicht vollständig gemessen werden. Prüfe den Entwurf und scanne erneut." }
 UiNoticePositionTheWholeBucketNearGrade = { source = "Position the whole bucket near grade on the selected surface before starting boom control.", text = "Bringe den ganzen Löffel nahe der Sollhöhe über die gewählte Oberfläche, bevor du die Auslegerregelung startest." }
 UiNoticeRampNeedsARoadWithAt = { source = "Ramp needs a road with at least three points", text = "Rampe braucht eine Straße mit mindestens drei Punkten" }
 UiNoticeRampNeedsPointsBetweenTheTwo = { source = "Ramp needs points between the two ends", text = "Rampe braucht Punkte zwischen den beiden Enden" }
@@ -3150,3 +3148,13 @@ TrackTargetOverlap = { source = "Surfaces overlap here. Select one to track.", t
 TrackTargetNone = { source = "None under blade", text = "Nichts unter dem Schild" }
 TrackTargetUnselected = { source = "None selected", text = "Nichts ausgewählt" }
 TrackUnderBladeTip = { source = "{0} to follow the road or pad under the blade. The slip shows it as TARGET.", text = "{0}, um der Straße oder dem Planum unter dem Schild zu folgen. Das Messblatt zeigt sie als ZIEL." }
+UiNoticeNoDigPassesPlanned = { source = "No dig passes planned. Open Passes on the map first.", text = "Keine Abtragsdurchgänge geplant. Öffne zuerst Durchgänge auf der Karte." }
+UiNoticeAlreadyLastPass = { source = "Already on the last pass.", text = "Bereits beim letzten Durchgang." }
+UiNoticeAlreadyFirstPass = { source = "Already on the first pass.", text = "Bereits beim ersten Durchgang." }
+UiReadoutPassKeys = { source = "{0}  previous     {1}  next", text = "{0}  vorheriger     {1}  nächster" }
+UiReadoutUnmeasured = { source = "Could not measure all of {0}. Check its ground and joins.", text = "{0} konnte nicht vollständig gemessen werden. Prüfe Gelände und Anschlüsse." }
+ResultPassStep = { source = "{0}: pass {1} of {2}, {3} above grade", text = "{0}: Durchgang {1} von {2}, {3} über Sollhöhe" }
+ResultPassGrade = { source = "{0}: pass {1} of {2}, at grade", text = "{0}: Durchgang {1} von {2}, auf Sollhöhe" }
+ResultPassUnmeasured = { source = "Passes: could not measure all of {0}. Check its ground and joins, then rescan.", text = "Durchgänge: {0} konnte nicht vollständig gemessen werden. Prüfe Gelände und Anschlüsse und scanne neu." }
+SlipNextPass = { source = "NEXT PASS", text = "NÄCHSTER DURCHGANG" }
+SlipPreviousPass = { source = "PREVIOUS PASS", text = "VORHERIGER DURCHGANG" }

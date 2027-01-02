@@ -141,6 +141,8 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="SlipLite"><td><a href="#SlipLite">SlipLite</a></td><td>精简</td><td lang="en">LITE</td></tr>
 <tr id="SlipFull"><td><a href="#SlipFull">SlipFull</a></td><td>完整</td><td lang="en">FULL</td></tr>
 <tr id="SlipCrown"><td><a href="#SlipCrown">SlipCrown</a></td><td>路拱</td><td lang="en">crown</td></tr>
+<tr id="SlipNextPass"><td><a href="#SlipNextPass">SlipNextPass</a></td><td>下一层</td><td lang="en">NEXT PASS</td></tr>
+<tr id="SlipPreviousPass"><td><a href="#SlipPreviousPass">SlipPreviousPass</a></td><td>上一层</td><td lang="en">PREVIOUS PASS</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-Layer">图层与可见性 · Layers and visibility</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="LayerGround"><td><a href="#LayerGround">LayerGround</a></td><td>地面</td><td lang="en">GROUND</td></tr>
@@ -1041,7 +1043,6 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiPassSelectAnSDRoadWith"><td><a href="#UiPassSelectAnSDRoadWith">UiPassSelectAnSDRoadWith</a></td><td>请选择已开启道路曲线的 S&amp;D 道路。</td><td lang="en">Select an S&amp;D road with Road curves enabled.</td></tr>
 <tr id="UiPassTurnTrackingOffToChangePasses"><td><a href="#UiPassTurnTrackingOffToChangePasses">UiPassTurnTrackingOffToChangePasses</a></td><td>请先关闭跟踪再更改分层。</td><td lang="en">Turn tracking off to change passes.</td></tr>
 <tr id="UiPassDesignChangedRescanOrClearThe"><td><a href="#UiPassDesignChangedRescanOrClearThe">UiPassDesignChangedRescanOrClearThe</a></td><td>设计已更改。请重新扫描或清除计划。</td><td lang="en">Design changed. Rescan or clear the plan.</td></tr>
-<tr id="UiPassIncompleteScanCheckGroundCoverageAnd"><td><a href="#UiPassIncompleteScanCheckGroundCoverageAnd">UiPassIncompleteScanCheckGroundCoverageAnd</a></td><td>扫描不完整。请检查地面覆盖和连接。</td><td lang="en">Incomplete scan. Check ground coverage and joins.</td></tr>
 <tr id="UiPassSelectThePlannedRoadToArm"><td><a href="#UiPassSelectThePlannedRoadToArm">UiPassSelectThePlannedRoadToArm</a></td><td>请选择计划中的道路以启用跟踪。</td><td lang="en">Select the planned road to arm tracking.</td></tr>
 <tr id="UiPassRescanSelectedRoad"><td><a href="#UiPassRescanSelectedRoad">UiPassRescanSelectedRoad</a></td><td>重新扫描所选道路</td><td lang="en">Rescan selected road</td></tr>
 <tr id="UiPassPlanPasses"><td><a href="#UiPassPlanPasses">UiPassPlanPasses</a></td><td>规划分层</td><td lang="en">Plan passes</td></tr>
@@ -1142,7 +1143,6 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiNoticeOriginalGroundStillReadingTheSaved"><td><a href="#UiNoticeOriginalGroundStillReadingTheSaved">UiNoticeOriginalGroundStillReadingTheSaved</a></td><td>仍在读取已保存的原始地面快照，请稍后再按一次</td><td lang="en">Original ground: still reading the saved snapshot; press again in a moment</td></tr>
 <tr id="UiNoticeOriginalGroundTheAreaIsOff"><td><a href="#UiNoticeOriginalGroundTheAreaIsOff">UiNoticeOriginalGroundTheAreaIsOff</a></td><td>原始地面区域超出地图范围</td><td lang="en">Original ground: the area is off the map</td></tr>
 <tr id="UiNoticePadDetachedOriginalRoadElevationsRestored"><td><a href="#UiNoticePadDetachedOriginalRoadElevationsRestored">UiNoticePadDetachedOriginalRoadElevationsRestored</a></td><td>已断开场坪。道路已恢复原标高。</td><td lang="en">Pad detached. Original road elevations restored.</td></tr>
-<tr id="UiNoticePassesCouldNotMeasureTheWhole"><td><a href="#UiNoticePassesCouldNotMeasureTheWhole">UiNoticePassesCouldNotMeasureTheWhole</a></td><td>无法测完整个作业目标。请检查设计后重新扫描。</td><td lang="en">Passes: could not measure the whole target. Check the design and rescan.</td></tr>
 <tr id="UiNoticePositionTheWholeBucketNearGrade"><td><a href="#UiNoticePositionTheWholeBucketNearGrade">UiNoticePositionTheWholeBucketNearGrade</a></td><td>启动动臂控制前，请将整个铲斗移到所选设计面的设计标高附近。</td><td lang="en">Position the whole bucket near grade on the selected surface before starting boom control.</td></tr>
 <tr id="UiNoticeRampNeedsARoadWithAt"><td><a href="#UiNoticeRampNeedsARoadWithAt">UiNoticeRampNeedsARoadWithAt</a></td><td>坡道需要至少有三个点的道路</td><td lang="en">Ramp needs a road with at least three points</td></tr>
 <tr id="UiNoticeRampNeedsPointsBetweenTheTwo"><td><a href="#UiNoticeRampNeedsPointsBetweenTheTwo">UiNoticeRampNeedsPointsBetweenTheTwo</a></td><td>坡道两端之间需要有中间点</td><td lang="en">Ramp needs points between the two ends</td></tr>
@@ -1225,6 +1225,9 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiNoticeHoldArmed"><td><a href="#UiNoticeHoldArmed">UiNoticeHoldArmed</a></td><td>S&amp;D 已就绪。离开设计面后，在交接距离内由 Hold Grade 接管。</td><td lang="en">S&amp;D armed. Hold Grade takes over off the design, within reach.</td></tr>
 <tr id="UiNoticeSlopePercent"><td><a href="#UiNoticeSlopePercent">UiNoticeSlopePercent</a></td><td>路拱和超高单位已设为百分比</td><td lang="en">Crown and bank units set to percent</td></tr>
 <tr id="UiNoticeSlopeDegrees"><td><a href="#UiNoticeSlopeDegrees">UiNoticeSlopeDegrees</a></td><td>路拱和超高单位已设为角度</td><td lang="en">Crown and bank units set to degrees</td></tr>
+<tr id="UiNoticeNoDigPassesPlanned"><td><a href="#UiNoticeNoDigPassesPlanned">UiNoticeNoDigPassesPlanned</a></td><td>尚未规划分层开挖。请先打开地图上的“分层”。</td><td lang="en">No dig passes planned. Open Passes on the map first.</td></tr>
+<tr id="UiNoticeAlreadyLastPass"><td><a href="#UiNoticeAlreadyLastPass">UiNoticeAlreadyLastPass</a></td><td>已是最后一层。</td><td lang="en">Already on the last pass.</td></tr>
+<tr id="UiNoticeAlreadyFirstPass"><td><a href="#UiNoticeAlreadyFirstPass">UiNoticeAlreadyFirstPass</a></td><td>已是第一层。</td><td lang="en">Already on the first pass.</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-UiWheel">轮盘提示 · Radial prompts</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="UiWheelAimAtAnSDPoint"><td><a href="#UiWheelAimAtAnSDPoint">UiWheelAimAtAnSDPoint</a></td><td>请先对准 S&amp;D 点</td><td lang="en">Aim at an S&amp;D point first</td></tr>
@@ -2337,6 +2340,8 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiGradeReason5"><td><a href="#UiGradeReason5">UiGradeReason5</a></td><td>S&amp;D 仅提供引导。已安装附件或无法确认附件状态。请手动操作机具。</td><td lang="en">S&amp;D guidance only: an attachment is mounted or unconfirmed. Move the tool manually.</td></tr>
 <tr id="UiGradeReason6"><td><a href="#UiGradeReason6">UiGradeReason6</a></td><td>S&amp;D 仅提供引导。铲刀连杆与已审核车辆不符。请手动操作机具。</td><td lang="en">S&amp;D guidance only: blade linkage differs from the reviewed vehicle. Move the tool manually.</td></tr>
 <tr id="UiGradeReason7"><td><a href="#UiGradeReason7">UiGradeReason7</a></td><td>S&amp;D 仅提供引导。刃口宽度与已审核车辆不符。请手动操作机具。</td><td lang="en">S&amp;D guidance only: edge width differs from the reviewed vehicle. Move the tool manually.</td></tr>
+<tr id="UiReadoutPassKeys"><td><a href="#UiReadoutPassKeys">UiReadoutPassKeys</a></td><td>{0}  上一层     {1}  下一层</td><td lang="en">{0}  previous     {1}  next</td></tr>
+<tr id="UiReadoutUnmeasured"><td><a href="#UiReadoutUnmeasured">UiReadoutUnmeasured</a></td><td>无法测完整个 {0}。请检查其地面和连接。</td><td lang="en">Could not measure all of {0}. Check its ground and joins.</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-File">文件与快照 · Files and snapshots</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="FileMenu"><td><a href="#FileMenu">FileMenu</a></td><td>文件  v</td><td lang="en">File  v</td></tr>
@@ -2863,6 +2868,9 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="ResultBankPct"><td><a href="#ResultBankPct">ResultBankPct</a></td><td>{0} 弯道超高 {1}%，宽 {4} 时外侧 +{2}，内侧 -{3}（R {5}）</td><td lang="en">{0} bank {1}%: outside edge +{2}, inside -{3} at {4} wide (R {5})</td></tr>
 <tr id="ResultDefaultPct"><td><a href="#ResultDefaultPct">ResultDefaultPct</a></td><td>{0} 弯道超高已恢复默认值 {1}%（设置设计速度即可自动计算）</td><td lang="en">{0} bank back to the default: {1}% (set a design speed for auto)</td></tr>
 <tr id="ResultAutoBankPct"><td><a href="#ResultAutoBankPct">ResultAutoBankPct</a></td><td>{0} 弯道超高恢复自动设置：速度 {2} 时为 {1}%（R {3}）</td><td lang="en">{0} bank back to auto: {1}% at {2} (R {3})</td></tr>
+<tr id="ResultPassStep"><td><a href="#ResultPassStep">ResultPassStep</a></td><td>{0}：第 {1} 层，共 {2} 层，高于设计面 {3}</td><td lang="en">{0}: pass {1} of {2}, {3} above grade</td></tr>
+<tr id="ResultPassGrade"><td><a href="#ResultPassGrade">ResultPassGrade</a></td><td>{0}：第 {1} 层，共 {2} 层，已到设计面</td><td lang="en">{0}: pass {1} of {2}, at grade</td></tr>
+<tr id="ResultPassUnmeasured"><td><a href="#ResultPassUnmeasured">ResultPassUnmeasured</a></td><td>分层：无法测完整个 {0}。请检查其地面和连接，然后重新扫描。</td><td lang="en">Passes: could not measure all of {0}. Check its ground and joins, then rescan.</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-History">撤销与重做 · Undo and redo</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="HistoryUndo"><td><a href="#HistoryUndo">HistoryUndo</a></td><td>撤销</td><td lang="en">Undo</td></tr>

@@ -318,6 +318,34 @@ int main() {
     dig::Scan missing;
     missing.Advance(*mixed,[](float,float,float*){return false;});
     assert(missing.failed && !missing.done);
+    {
+        // A tight S-bend narrows to one lane past a T junction. Near the bend the wide road's inside edge is
+        // closest to the narrow leg, outside its surface. That used to fail the whole plan, with a fork only.
+        independent::Project p;
+        auto road = [&](std::vector<stake::P> pts) {
+            auto& f = p.Create(int(p.features.size()),false);
+            for (auto& q : pts) { q.id = p.nextId++; f.pts.push_back(q); }
+        };
+        road({{0,0,10},{60,0,10},{120,0,10},{120,40,10},{180,40,10}});
+        road({{60,0,10},{60,-80,10}});
+        p.forks.push_back({2,6,0});
+        p.widths[{0,3,4}] = {4,0};
+        independent::RoadSettings settings;
+        settings.width = 14; settings.radius = 6;
+        auto fork = std::make_shared<junction::Fork>();
+        assert(independent::FitFork(p,p.forks.front(),settings,fork.get()));
+        auto network = std::make_shared<junction::Network>();
+        network->Add(fork);
+        trial::Run joinedRoads{};
+        joinedRoads.road = network->roads.front()->surface;
+        joinedRoads.fork = network;
+        assert(std::abs(scan(joinedRoads,12)-2)<1e-5);
+        // Missing terrain still refuses, and names the road that lacks it.
+        dig::Scan edgeOfMap;
+        while (!edgeOfMap.done && !edgeOfMap.failed)
+            edgeOfMap.Advance(joinedRoads,[](float,float z,float* y){*y=12;return z>-60;});
+        assert(edgeOfMap.failed && edgeOfMap.failedArea==1);
+    }
     auto verify = [](trial::Run run,trial::Edge e) {
         double y,gx,gz,raised,rx,rz;
         trial::Errors a{},b{};

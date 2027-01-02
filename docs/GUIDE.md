@@ -2015,11 +2015,13 @@ Keep the road at its finished elevation. **Passes** gives S&D tracking a tempora
 1. With tracking off, select a point on the S&D road. Open **Passes** beside **Tracking** on the bottom map toolbar. Check the road code.
 2. Enter **Pass depth** in the displayed units (default 0.50 m) and choose **Plan passes**. S&D samples current ground across the target. Check **Sampled max cut**, the pass count and the target height above grade. To start at a different height, enter a positive offset above the design and choose **Set starting offset**.
 3. Enable **World** and **Current pass in World (cyan)**. Use **Finished design in World** to show or hide the final surface. Close the map and check the pass number and road code on the slip. The cyan grid shows the active target. It meets the finished design on the last pass. If **Alignment only** or **Road only** hides the grid, cycle back to **Focus** with **Ctrl+F2**. Map cut/fill and quantities always use finished grade.
-4. Complete the pass, turn tracking off and choose **Next pass** on the slip or in **Passes**. Reposition, check the offset and re-engage. **Previous** goes back one step. **Finished grade** goes straight to zero offset.
+4. Complete the pass and turn tracking off. Press **Alt+.** for the next pass or **Alt+,** to go back one. The keys work from the seat with the map closed, and the slip lists them under the pass number. With a free pointer, use **Next pass** and **Previous** on the slip or in **Passes**. Reposition, check the offset and re-engage. **Finished grade** goes straight to zero offset.
 
 For a sampled 2.50 m cut with 0.50 m steps, the five targets are 2.00, 1.50, 1.00, 0.50 and 0 m above grade. The last step can be shorter. Pass depth sets the spacing between targets. High spots between samples, missed material and machine movement can still produce a deeper cut.
 
-Keep the planned road selected to arm tracking, even on a joined pad. To work on another road, select it and choose **Rescan selected road** to start over from current ground. After an edit, rescan or choose **Clear plan** to return to normal tracking. Switching design sources or leaving the site clears the plan. The saved design and game stakes stay unchanged.
+Keep the planned road or any road joined to it selected to arm tracking and change passes, even on a joined pad. To work on a separate road, select it and choose **Rescan selected road** to start over from current ground. After an edit, rescan or choose **Clear plan** to return to normal tracking. Switching design sources or leaving the site clears the plan. The saved design and game stakes stay unchanged.
+
+**If a fork stops the plan,** read the reason in **Passes**. Amber and red grade warnings never block a plan. A fork does need a through road it can fit: at the join, grade and bank or crossfall together can reach about 20%. Above that the panel shows **Through road is too steep or changes grade too abruptly**. Ease the through road there or **Detach fork** and plan each road alone. **Could not measure all of R02** names the road to check for missing ground or a broken join. Fix it and rescan.
 
 #### Excavator buckets
 
@@ -3036,8 +3038,8 @@ Assign these under **Map > Settings > Controls & bindings**. Use panel commands 
 
 | Default | Setting | Action |
 |---|---|---|
-| none | `pass previous` | Pass previous |
-| none | `pass next` | Pass next |
+| Alt+, | `pass previous` | Previous dig pass |
+| Alt+. | `pass next` | Next dig pass |
 
 #### Settings
 
