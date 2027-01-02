@@ -565,7 +565,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="PropEdgePoint"><td><a href="#PropEdgePoint">PropEdgePoint</a></td><td>将场坪点或道路端点吸附到另一条道路的边缘（{0}）。</td><td lang="en">Snap a pad point or road end to another road edge ({0}).</td></tr>
 <tr id="PropEdgeStake"><td><a href="#PropEdgeStake">PropEdgeStake</a></td><td>将此场坪桩点或道路端点吸附到其他颜色道路最近的边缘（{0}）。</td><td lang="en">Snap this pad stick or road end onto the nearest edge of another colour&#x27;s road ({0}).</td></tr>
 <tr id="PropRingsPoint"><td><a href="#PropRingsPoint">PropRingsPoint</a></td><td>新建一条 S&amp;D 道路，在每个圆环处添加一个点（{0}）。</td><td lang="en">Create a new S&amp;D road with a point at every ring ({0}).</td></tr>
-<tr id="PropRingsStake"><td><a href="#PropRingsStake">PropRingsStake</a></td><td>使用空闲颜色在此道路的每个曲线圆环处放置一个桩点（{0}）。Dirt Town 要求游戏标桩至少相距 0.5 m（1.64 ft），不同颜色之间也一样。</td><td lang="en">Plant a stick on every ring of this road&#x27;s curves in a free colour ({0}). Dirt Town needs game stakes at least 0.5 m (1.64 ft) apart, even in different colours.</td></tr>
+<tr id="PropRingsStake"><td><a href="#PropRingsStake">PropRingsStake</a></td><td>用空闲颜色沿弯道放置木桩（{0}）。保留原路作为参考线，选择新颜色用于 Hold Grade。不同颜色的桩也须间隔至少 0.5 m（1.64 ft）。</td><td lang="en">Place wooden stakes along the bend in a free colour ({0}). Keep the original road as a guide. Select the new colour for Hold Grade. Stakes need 0.5 m (1.64 ft) clearance across all colours.</td></tr>
 <tr id="PropLoopPoint"><td><a href="#PropLoopPoint">PropLoopPoint</a></td><td>闭合或打开此道路（{0}）。</td><td lang="en">Close or open this road loop ({0}).</td></tr>
 <tr id="PropLoopStake"><td><a href="#PropLoopStake">PropLoopStake</a></td><td>将此道路闭合，或整理、打开已有闭合道路（{0}）。</td><td lang="en">Make this road a closed loop, or tidy/unloop an existing loop ({0}).</td></tr>
 <tr id="PropSwapPoint"><td><a href="#PropSwapPoint">PropSwapPoint</a></td><td>将所选点与闭合道路的下一点互换（{0}）。</td><td lang="en">Swap the selected point with the next point on the loop ({0}).</td></tr>
@@ -614,6 +614,8 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="PropsBankPctTip"><td><a href="#PropsBankPctTip">PropsBankPctTip</a></td><td>输入 6 表示 6% 超高。范围为 0 至 100%。设为 0 后再减一次，恢复自动或默认超高。</td><td lang="en">Enter 6 for 6% bank. Range 0 to 100%. Step down again at 0 to restore automatic or default banking.</td></tr>
 <tr id="PropsBankStepTip"><td><a href="#PropsBankStepTip">PropsBankStepTip</a></td><td>按钮和快捷键仍以半度为步长。上限为 100%（45 度）。</td><td lang="en">Buttons and shortcuts still step by half a degree. Maximum 100% (45 degrees).</td></tr>
 <tr id="PropFallLevel"><td><a href="#PropFallLevel">PropFallLevel</a></td><td>水平</td><td lang="en">Level</td></tr>
+<tr id="PropCurveGuide"><td><a href="#PropCurveGuide">PropCurveGuide</a></td><td>Hold Grade 沿木桩作业。要沿弯道施工，请选更多工具 &gt; 放置弯道桩（{0}）。</td><td lang="en">Hold Grade follows wooden stakes. Use More tools &gt; Place Curve Stakes ({0}) to follow the bend.</td></tr>
+<tr id="PropCurvePair"><td><a href="#PropCurvePair">PropCurvePair</a></td><td>保留 {0} 作为参考线。在 Dirt Town 中选择 {1} 用于 Hold Grade。</td><td lang="en">Keep {0} as the guide. Select {1} in Dirt Town for Hold Grade.</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-UiBake">放样提示 · Bake prompts</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="UiBakeParts"><td><a href="#UiBakeParts">UiBakeParts</a></td><td>{0}   /   按道路顺序放置 {1} 个游戏标桩</td><td lang="en">{0}   /   {1} game stakes in road order</td></tr>
@@ -876,6 +878,8 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="LegendFoldStakes"><td><a href="#LegendFoldStakes">LegendFoldStakes</a></td><td>颜色（{0}）  {1} 个标桩{2}  +</td><td lang="en">COLOURS ({0})  {1} stake{2}  +</td></tr>
 <tr id="LegendPoints"><td><a href="#LegendPoints">LegendPoints</a></td><td>共 {0} 个点{1}</td><td lang="en">Total  {0} point{1}</td></tr>
 <tr id="LegendStakes"><td><a href="#LegendStakes">LegendStakes</a></td><td>共 {0} 个标桩{1}</td><td lang="en">Total  {0} stake{1}</td></tr>
+<tr id="LegendGuide"><td><a href="#LegendGuide">LegendGuide</a></td><td>[参考线]</td><td lang="en">[Guide]</td></tr>
+<tr id="LegendGrading"><td><a href="#LegendGrading">LegendGrading</a></td><td>[整平]</td><td lang="en">[Grading]</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-UiMenu">右键菜单 · Context menus</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="UiMenuSelectPoints"><td><a href="#UiMenuSelectPoints">UiMenuSelectPoints</a></td><td>全选 {0} 个点（编辑）</td><td lang="en">Select all {0} points (edit)</td></tr>
@@ -1085,6 +1089,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiInspectorInputs"><td><a href="#UiInspectorInputs">UiInspectorInputs</a></td><td>输入项</td><td lang="en">Inputs</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-UiNotice">操作反馈 · Action notices</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
+<tr id="UiNoticeGuestRecovery"><td><a href="#UiNoticeGuestRecovery">UiNoticeGuestRecovery</a></td><td>新访客项目。可在“编辑 &gt; 文件 &gt; 导入 &gt; 恢复”中查找以前的项目。</td><td lang="en">New guest project. Find earlier projects in Edit &gt; File &gt; Import &gt; Recovery.</td></tr>
 <tr id="UiNoticeAddStickNeedsLiveSticksAnd"><td><a href="#UiNoticeAddStickNeedsLiveSticksAnd">UiNoticeAddStickNeedsLiveSticksAnd</a></td><td>添加桩点需要读取当前桩点，并使用游戏的桩点编辑功能</td><td lang="en">Add stick: needs live sticks and the game&#x27;s stick edit</td></tr>
 <tr id="UiNoticeAddStickTheGameRefusedIt"><td><a href="#UiNoticeAddStickTheGameRefusedIt">UiNoticeAddStickTheGameRefusedIt</a></td><td>游戏拒绝添加桩点，可能离其他桩点太近，或该颜色已满</td><td lang="en">Add stick: the game refused it (too close to another stick, or the colour is full)</td></tr>
 <tr id="UiNoticeAlreadyThereNoChange"><td><a href="#UiNoticeAlreadyThereNoChange">UiNoticeAlreadyThereNoChange</a></td><td>已在目标位置。没有改动。</td><td lang="en">Already there. No change.</td></tr>
@@ -1104,9 +1109,9 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiNoticeClearNeedsLiveSticksAndThe"><td><a href="#UiNoticeClearNeedsLiveSticksAndThe">UiNoticeClearNeedsLiveSticksAndThe</a></td><td>清除需要读取当前桩点，并使用游戏的桩点编辑功能</td><td lang="en">Clear: needs live sticks and the game&#x27;s stick edit</td></tr>
 <tr id="UiNoticeCloseToolCalibrationBeforeStartingTracking"><td><a href="#UiNoticeCloseToolCalibrationBeforeStartingTracking">UiNoticeCloseToolCalibrationBeforeStartingTracking</a></td><td>启动跟踪前请关闭机具校准。</td><td lang="en">Close tool calibration before starting tracking.</td></tr>
 <tr id="UiNoticeCurveRadiusSelectARoadStick"><td><a href="#UiNoticeCurveRadiusSelectARoadStick">UiNoticeCurveRadiusSelectARoadStick</a></td><td>设置曲线半径时，请选择前后都有桩点的道路弯点</td><td lang="en">Curve radius: select a road stick with a stick either side (a bend)</td></tr>
-<tr id="UiNoticeCurveSticksNeedsLiveSticksAnd"><td><a href="#UiNoticeCurveSticksNeedsLiveSticksAnd">UiNoticeCurveSticksNeedsLiveSticksAnd</a></td><td>生成曲线桩点需要读取当前桩点，并使用游戏的桩点编辑功能（版本 5c25）</td><td lang="en">Curve sticks: needs live sticks and the game&#x27;s stick edit (build 5c25)</td></tr>
-<tr id="UiNoticeCurveSticksNoUnlockedEmptyColour"><td><a href="#UiNoticeCurveSticksNoUnlockedEmptyColour">UiNoticeCurveSticksNoUnlockedEmptyColour</a></td><td>没有已解锁的空闲颜色。请先清空或解锁一种颜色。</td><td lang="en">Curve sticks: no unlocked empty colour; clear or unlock one first</td></tr>
-<tr id="UiNoticeCurveSticksSelectARoadStick"><td><a href="#UiNoticeCurveSticksSelectARoadStick">UiNoticeCurveSticksSelectARoadStick</a></td><td>请选择有曲线标记（圆环）的道路桩点</td><td lang="en">Curve sticks: select a road stick that has a curve (rings)</td></tr>
+<tr id="UiNoticeCurveSticksNeedsLiveSticksAnd"><td><a href="#UiNoticeCurveSticksNeedsLiveSticksAnd">UiNoticeCurveSticksNeedsLiveSticksAnd</a></td><td>请等待场地载入游戏桩后再放置弯道桩。</td><td lang="en">Place Curve Stakes needs live game stakes. Wait for the site to load.</td></tr>
+<tr id="UiNoticeCurveSticksNoUnlockedEmptyColour"><td><a href="#UiNoticeCurveSticksNoUnlockedEmptyColour">UiNoticeCurveSticksNoUnlockedEmptyColour</a></td><td>放置弯道桩需要一个空闲、未锁定且你有权编辑的颜色。</td><td lang="en">Place Curve Stakes needs an empty, unlocked colour you can edit.</td></tr>
+<tr id="UiNoticeCurveSticksSelectARoadStick"><td><a href="#UiNoticeCurveSticksSelectARoadStick">UiNoticeCurveSticksSelectARoadStick</a></td><td>请在游戏桩模式中选择有弯道圆环的道路。</td><td lang="en">Select a road with curve rings in Game stakes.</td></tr>
 <tr id="UiNoticeDeleteStickItIsGone"><td><a href="#UiNoticeDeleteStickItIsGone">UiNoticeDeleteStickItIsGone</a></td><td>要删除的桩点已不存在</td><td lang="en">Delete stick: it is gone</td></tr>
 <tr id="UiNoticeDeleteStickTheGameRefusedIt"><td><a href="#UiNoticeDeleteStickTheGameRefusedIt">UiNoticeDeleteStickTheGameRefusedIt</a></td><td>游戏拒绝删除桩点</td><td lang="en">Delete stick: the game refused it</td></tr>
 <tr id="UiNoticeDetachTheJunctionBeforeBakingThis"><td><a href="#UiNoticeDetachTheJunctionBeforeBakingThis">UiNoticeDetachTheJunctionBeforeBakingThis</a></td><td>烘焙这条道路前请先断开交叉口</td><td lang="en">Detach the junction before baking this road</td></tr>
@@ -1115,6 +1120,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiNoticeLimiterSoft"><td><a href="#UiNoticeLimiterSoft">UiNoticeLimiterSoft</a></td><td>铲斗限位：柔和制动。接近设计标高时逐渐制动。</td><td lang="en">Bucket limiter Soft. Progressive braking near grade.</td></tr>
 <tr id="UiNoticeLimiterHard"><td><a href="#UiNoticeLimiterHard">UiNoticeLimiterHard</a></td><td>铲斗限位：强制动。接近设计标高时强力制动。</td><td lang="en">Bucket limiter Hard. Firm braking near grade.</td></tr>
 <tr id="UiNoticeLimiterArmedOff"><td><a href="#UiNoticeLimiterArmedOff">UiNoticeLimiterArmedOff</a></td><td>铲斗引导已开启。限位已关闭，接近设计标高时不会制动。</td><td lang="en">Bucket guidance on. The limiter is Off, so nothing brakes near grade.</td></tr>
+<tr id="UiNoticeLimiterLostBucket"><td><a href="#UiNoticeLimiterLostBucket">UiNoticeLimiterLostBucket</a></td><td>铲斗限位已关闭。S&amp;D 无法确认铲斗中心。请将机器停平。</td><td lang="en">Bucket limiter off. S&amp;D cannot confirm the middle of the bucket. Level the machine.</td></tr>
 <tr id="UiNoticeEnableSDTrackingInTracking"><td><a href="#UiNoticeEnableSDTrackingInTracking">UiNoticeEnableSDTrackingInTracking</a></td><td>请先在跟踪与铲斗限位器中启用 S&amp;D 跟踪</td><td lang="en">Enable S&amp;D tracking in Tracking &amp; Bucket Limiter first</td></tr>
 <tr id="UiNoticeEnableRoadCurvesBeforeJoiningRoads"><td><a href="#UiNoticeEnableRoadCurvesBeforeJoiningRoads">UiNoticeEnableRoadCurvesBeforeJoiningRoads</a></td><td>连接道路前请先启用道路曲线</td><td lang="en">Enable road curves before joining roads</td></tr>
 <tr id="UiNoticeEnableRoadCurvesToFitA"><td><a href="#UiNoticeEnableRoadCurvesToFitA">UiNoticeEnableRoadCurvesToFitA</a></td><td>拟合场坪过渡前请先启用道路曲线</td><td lang="en">Enable road curves to fit a pad transition</td></tr>
@@ -1355,7 +1361,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiKeysRedo"><td><a href="#UiKeysRedo">UiKeysRedo</a></td><td>重做</td><td lang="en">redo</td></tr>
 <tr id="UiKeysBendRadiusBigger"><td><a href="#UiKeysBendRadiusBigger">UiKeysBendRadiusBigger</a></td><td>增大弯道半径</td><td lang="en">bend radius bigger</td></tr>
 <tr id="UiKeysBendRadiusSmaller"><td><a href="#UiKeysBendRadiusSmaller">UiKeysBendRadiusSmaller</a></td><td>减小弯道半径</td><td lang="en">bend radius smaller</td></tr>
-<tr id="UiKeysSticksOnEveryRing"><td><a href="#UiKeysSticksOnEveryRing">UiKeysSticksOnEveryRing</a></td><td>在每个圆环放置标桩</td><td lang="en">sticks on every ring</td></tr>
+<tr id="UiKeysSticksOnEveryRing"><td><a href="#UiKeysSticksOnEveryRing">UiKeysSticksOnEveryRing</a></td><td>放置弯道桩用于 Hold Grade</td><td lang="en">place curve stakes for Hold Grade</td></tr>
 <tr id="UiKeysPreviewARoadBake"><td><a href="#UiKeysPreviewARoadBake">UiKeysPreviewARoadBake</a></td><td>预览道路烘焙</td><td lang="en">preview a road bake</td></tr>
 <tr id="UiKeysLoopRoadOnTidy"><td><a href="#UiKeysLoopRoadOnTidy">UiKeysLoopRoadOnTidy</a></td><td>闭合道路 / 整理</td><td lang="en">loop road on / tidy</td></tr>
 <tr id="UiKeysLoopSwapWithNext"><td><a href="#UiKeysLoopSwapWithNext">UiKeysLoopSwapWithNext</a></td><td>环路：与下一点交换</td><td lang="en">loop: swap with next</td></tr>
@@ -1437,6 +1443,9 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiProfileSection"><td><a href="#UiProfileSection">UiProfileSection</a></td><td>横断面</td><td lang="en">Cross-section</td></tr>
 <tr id="UiRecovery"><td><a href="#UiRecovery">UiRecovery</a></td><td>恢复</td><td lang="en">Recovery</td></tr>
 <tr id="UiRecoveryTitle"><td><a href="#UiRecoveryTitle">UiRecoveryTitle</a></td><td>恢复项目</td><td lang="en">PROJECT RECOVERY</td></tr>
+<tr id="UiGuestRecoveryHint"><td><a href="#UiGuestRecoveryHint">UiGuestRecoveryHint</a></td><td>此主机和地图下的历史项目。请核对日期和数量。“添加”会将所有元素复制到你的项目中。</td><td lang="en">Earlier projects with this host on this map. Check the date and counts. Add copies all elements into your project.</td></tr>
+<tr id="UiGuestRecoveryNone"><td><a href="#UiGuestRecoveryNone">UiGuestRecoveryNone</a></td><td>未找到此主机和地图下的历史项目。</td><td lang="en">No earlier projects found for this host and map.</td></tr>
+<tr id="UiGuestRecoveryProject"><td><a href="#UiGuestRecoveryProject">UiGuestRecoveryProject</a></td><td>访客项目</td><td lang="en">Guest project</td></tr>
 <tr id="UiRecoveryHint"><td><a href="#UiRecoveryHint">UiRecoveryHint</a></td><td>查看此场地的草稿和已归档项目。“添加”会导入副本。</td><td lang="en">Review drafts and archived projects for this site. Add imports a copy.</td></tr>
 <tr id="UiRecoveryFolder"><td><a href="#UiRecoveryFolder">UiRecoveryFolder</a></td><td>在资源管理器中打开场地文件夹。</td><td lang="en">Open the site folder in Explorer.</td></tr>
 <tr id="UiRecoveryNone"><td><a href="#UiRecoveryNone">UiRecoveryNone</a></td><td>此场地暂无草稿或归档项目。</td><td lang="en">No drafts or archives found for this site.</td></tr>
@@ -1477,7 +1486,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiMapHideTools"><td><a href="#UiMapHideTools">UiMapHideTools</a></td><td>收起工具</td><td lang="en">Hide tools</td></tr>
 <tr id="UiMapMoreTools"><td><a href="#UiMapMoreTools">UiMapMoreTools</a></td><td>更多工具…</td><td lang="en">More tools...</td></tr>
 <tr id="UiMapShowHeightMoveSnappingCurvePoints"><td><a href="#UiMapShowHeightMoveSnappingCurvePoints">UiMapShowHeightMoveSnappingCurvePoints</a></td><td>显示移动、捕捉、曲线点和环路工具。</td><td lang="en">Show move, snapping, curve points and loop tools.</td></tr>
-<tr id="UiMapShowOrHideExactHeightEntry"><td><a href="#UiMapShowOrHideExactHeightEntry">UiMapShowOrHideExactHeightEntry</a></td><td>显示或隐藏移到此处、捕捉曲线或边缘及道路工具（曲线标桩、闭合道路）。</td><td lang="en">Show or hide Move to me, Snap to curve/edge, and Road Tools (Curve sticks, Loop road).</td></tr>
+<tr id="UiMapShowOrHideExactHeightEntry"><td><a href="#UiMapShowOrHideExactHeightEntry">UiMapShowOrHideExactHeightEntry</a></td><td>显示或隐藏移到我这里、吸附到弯道或边缘以及道路工具（放置弯道桩、环形道路）。</td><td lang="en">Show or hide Move to me, Snap to curve/edge, and Road Tools (Place Curve Stakes, Loop road).</td></tr>
 <tr id="UiMapPrev"><td><a href="#UiMapPrev">UiMapPrev</a></td><td>上一个</td><td lang="en">Prev</td></tr>
 <tr id="UiMapNext"><td><a href="#UiMapNext">UiMapNext</a></td><td>下一个</td><td lang="en">Next</td></tr>
 <tr id="UiMapNearest"><td><a href="#UiMapNearest">UiMapNearest</a></td><td>最近</td><td lang="en">Nearest</td></tr>
@@ -2408,6 +2417,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiCrewAdoptPadLimit"><td><a href="#UiCrewAdoptPadLimit">UiCrewAdoptPadLimit</a></td><td>你的场坪最大边长设置会改变此场坪。请先与所有者的设置保持一致，再复制。</td><td lang="en">Your Pad max edge setting would change this pad. Match the owner&#x27;s setting, then copy it.</td></tr>
 <tr id="UiCrewAdoptFailed"><td><a href="#UiCrewAdoptFailed">UiCrewAdoptFailed</a></td><td>无法复制此要素。未作任何更改。</td><td lang="en">This element can&#x27;t be copied. Nothing changed.</td></tr>
 <tr id="UiCrewAdoptDone"><td><a href="#UiCrewAdoptDone">UiCrewAdoptDone</a></td><td>已复制到你的项目。撤销可移除副本。所有者的设计未更改。</td><td lang="en">Copied to your project. Undo removes the copy. The owner&#x27;s design is unchanged.</td></tr>
+<tr id="UiMapCurveStakes"><td><a href="#UiMapCurveStakes">UiMapCurveStakes</a></td><td>放置弯道桩</td><td lang="en">Place Curve Stakes</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-File">文件与快照 · Files and snapshots</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="FileMenu"><td><a href="#FileMenu">FileMenu</a></td><td>文件  v</td><td lang="en">File  v</td></tr>
@@ -2746,9 +2756,9 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="ResultRefused"><td><a href="#ResultRefused">ResultRefused</a></td><td>已移除 {1} 种颜色的 {0} 个桩点，游戏拒绝移除 {2} 个。可撤销恢复。</td><td lang="en">Clear all: {0} stick(s) removed from {1} colour(s), {2} the game refused; undo puts them back</td></tr>
 <tr id="ResultCleared"><td><a href="#ResultCleared">ResultCleared</a></td><td>已移除 {1} 种颜色的 {0} 个桩点。可一次撤销恢复。</td><td lang="en">Clear all: {0} stick(s) removed from {1} colour(s); undo puts them all back</td></tr>
 <tr id="ResultKept"><td><a href="#ResultKept">ResultKept</a></td><td>全部清除时保留了已锁定颜色的 {0} 个桩点</td><td lang="en">Clear all: {0} stick(s) in locked colours are kept</td></tr>
-<tr id="ResultRings"><td><a href="#ResultRings">ResultRings</a></td><td>未放置曲线桩点。{0} 个圆环离桩点太近。</td><td lang="en">Curve sticks: none placed ({0} ring(s) too close to sticks)</td></tr>
-<tr id="ResultSkipped"><td><a href="#ResultSkipped">ResultSkipped</a></td><td>已在 {2} 的圆环上放置 {0} 个 {1} 桩点，跳过 {3} 个（离其他桩点太近）。可撤销移除。</td><td lang="en">Curve sticks: {0} {1} sticks placed on {2}&#x27;s rings, {3} skipped (too close to another stick); undo removes them</td></tr>
-<tr id="ResultPlaced"><td><a href="#ResultPlaced">ResultPlaced</a></td><td>已在 {2} 的圆环上放置 {0} 个 {1} 桩点。可撤销移除。</td><td lang="en">Curve sticks: {0} {1} sticks placed on {2}&#x27;s rings; undo removes them</td></tr>
+<tr id="ResultRings"><td><a href="#ResultRings">ResultRings</a></td><td>未放置弯道桩。请检查间距和容量（跳过 {0} 个）。</td><td lang="en">No curve stakes placed. Check spacing and capacity ({0} skipped).</td></tr>
+<tr id="ResultSkipped"><td><a href="#ResultSkipped">ResultSkipped</a></td><td>已放置 {0} 个桩。选择 {1} 用于 Hold Grade。保留 {2} 作为参考线。跳过了 {3} 个圆环。请检查网格。撤销可移除新桩。</td><td lang="en">Placed {0} stakes. Select {1} for Hold Grade. Keep {2} as the guide. Skipped {3} rings. Check the grid. Undo removes the new stakes.</td></tr>
+<tr id="ResultPlaced"><td><a href="#ResultPlaced">ResultPlaced</a></td><td>已放置 {0} 个桩。在 Dirt Town 中选择 {1} 用于 Hold Grade。保留 {2} 作为参考线。撤销可移除新桩。</td><td lang="en">Placed {0} stakes. Select {1} in Dirt Town for Hold Grade. Keep {2} as the guide. Undo removes the new stakes.</td></tr>
 <tr id="ResultSave"><td><a href="#ResultSave">ResultSave</a></td><td>无法保存 {0}：{1}</td><td lang="en">Could not save {0}: {1}</td></tr>
 <tr id="ResultUntouched"><td><a href="#ResultUntouched">ResultUntouched</a></td><td>S&amp;D 项目未改动。{0}</td><td lang="en">S&amp;D project left untouched. {0}</td></tr>
 <tr id="ResultShare"><td><a href="#ResultShare">ResultShare</a></td><td>CAD 已导出。S&amp;D 分享失败。{0}</td><td lang="en">CAD exported. S&amp;D share failed. {0}</td></tr>
@@ -2934,6 +2944,8 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="ResultBankPct"><td><a href="#ResultBankPct">ResultBankPct</a></td><td>{0} 弯道超高 {1}%，宽 {4} 时外侧 +{2}，内侧 -{3}（R {5}）</td><td lang="en">{0} bank {1}%: outside edge +{2}, inside -{3} at {4} wide (R {5})</td></tr>
 <tr id="ResultDefaultPct"><td><a href="#ResultDefaultPct">ResultDefaultPct</a></td><td>{0} 弯道超高已恢复默认值 {1}%（设置设计速度即可自动计算）</td><td lang="en">{0} bank back to the default: {1}% (set a design speed for auto)</td></tr>
 <tr id="ResultAutoBankPct"><td><a href="#ResultAutoBankPct">ResultAutoBankPct</a></td><td>{0} 弯道超高恢复自动设置：速度 {2} 时为 {1}%（R {3}）</td><td lang="en">{0} bank back to auto: {1}% at {2} (R {3})</td></tr>
+<tr id="ResultCurveSingle"><td><a href="#ResultCurveSingle">ResultCurveSingle</a></td><td>只放置了 1 个 {0} 桩（跳过 {1} 个）。请先检查弯道再整平。撤销可移除此桩。</td><td lang="en">Only one {0} stake placed ({1} skipped). Check the curve before grading. Undo removes the stake.</td></tr>
+<tr id="ResultCurveMode"><td><a href="#ResultCurveMode">ResultCurveMode</a></td><td>已放置 1 个{0}桩。无法确认道路模式。撤销可移除此桩。</td><td lang="en">One {0} stake placed. Road mode could not be confirmed. Undo removes the stake.</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-History">撤销与重做 · Undo and redo</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="HistoryUndo"><td><a href="#HistoryUndo">HistoryUndo</a></td><td>撤销</td><td lang="en">Undo</td></tr>

@@ -1,11 +1,5 @@
-**Steam staging5 27700264 only** · Use matching betas. Back up first and use a disposable save.
+**One download per edition.** Choose Complete, Standalone or Plugin. Keep that edition on Steam public 27535554 or staging5 27700264. Close the game and back up before switching. Use a disposable save. The stock blade full-down warning works on public only.
 
-**Multiplayer.** Ctrl+M > S&D points > Multiplayer > Share my project this session. Everyone sees your design. Choose who can edit. New and returning players need approval. Share again after rejoining.
+**Grading a bend?** See the illustrated beta guide. In Game stakes > Edit select the corner. Scroll down in Point, open More tools and scroll again to Place Curve Stakes. It plants immediately. Keep [Guide], check the new grid and choose [Grading] in Dirt Town for Hold Grade. Undo before the next edit to remove the new stakes.
 
-**Editing.** Wait for both maps to update. Undo and Redo include your edits to shared projects. With edit access and the owner’s agreement, the host can right-click a guest road or pad in Elements > Copy to my project. Game stakes permissions stay separate.
-
-**Grading.** Turn on Side slopes to see pad cut and fill in Everything or Focus. See-thru guides stop after three dashes. Feather multiple axes together. Hydraulics can coast.
-
-**Test hosts.** Kit bookmarks can save a ZIP with the game minimized.
-
-If maps disagree, stop editing and press F8 on both PCs before leaving. Keep dumps private.
+**Playing together?** Match the game build and beta number. Sharing starts off. If you opt in, everyone can see your project. Editing requires permission. If maps disagree, stop editing and press F8 on both PCs. Keep dumps private.

@@ -1959,11 +1959,17 @@ static void ToggleFollow(bool pick=true) {
     }
     if (project && !teeth && sameMount) profile=vehicle_wizard::SelectedProfile(family,name,edge.width,profile,mounted,direct);
     // Declared levers are enough to brake. A calibrated or tested choice above comes first.
+    const char* lostBucket=nullptr;
     if (project && !teeth && !direct && profile.mode==contour::Mode::Guidance && profile.leverOnly &&
-        profile.excavator!=grade_profile::Boom::None && wizard.machine==g_machine && wizard.name==name &&
-        vehicle_geometry::Check(g_machine,vehicle_presets::CuttingBody(wizard.model),edge)) {
-        profile.mode=contour::Mode::Limit;
-        profile.reason="lever-driven bucket limiter";
+        profile.excavator!=grade_profile::Boom::None && wizard.machine==g_machine && wizard.name==name) {
+        if (vehicle_geometry::Check(g_machine,vehicle_presets::CuttingBody(wizard.model),edge)) {
+            profile.mode=contour::Mode::Limit;
+            profile.reason="lever-driven bucket limiter";
+        } else {
+            if (!wizard.guidance)
+                lostBucket="Bucket limiter off. S&D cannot confirm the middle of the bucket. Level the machine.";
+            profile.reason="bucket limiter off, middle of the bucket not confirmed";
+        }
     }
     if (!project && profile.mode==contour::Mode::Limit)
         profile={grade_profile::Mode::Guidance,"bucket limiter requires an S&D project",edge.width};
@@ -2028,7 +2034,8 @@ static void ToggleFollow(bool pick=true) {
             name.c_str(),contour::DriverName(family),edge.width,grade_profile::Label(profile.mode),profile.reason);
     if (online) ml->Log(MOD,"S&D multiplayer tracking: player=%d simulator=%d snapshot=%d target=%s",player,
             ml->Simulator ? ml->Simulator(g_site,g_machine) : -1,int(coop::viewing),mapview::SlotName(&g_design,target->Area()).c_str());
-    const auto boom = project ? profile.excavator : grade_profile::Boom::None;
+    // Plain guidance has no lever to wait for, so it starts and reports like any other guidance.
+    const auto boom = project && profile.mode!=contour::Mode::Guidance ? profile.excavator : grade_profile::Boom::None;
     // With an under-tool pick the limiter can follow the same road onto
     // a surveyed face. Explicit slope and selection locks stay on their target.
     if (byBlade && project && !project->directPad && !project->slope.grid && !g_pass.source &&
@@ -2046,6 +2053,7 @@ static void ToggleFollow(bool pick=true) {
         const bool centreIn = trial::Target(*target,edge.x,edge.z,&centre);
         ml->Log(MOD,"S&D refused: machine=%s reason=%s %s",name.c_str(),centreIn ? "tip out" : "centre out",
                 trial::Explain(*target,edge).c_str());
+        if (lostBucket) { Say("%s",lostBucket); return; } // the reading may be off to one side, so do not blame the road
         if (byBlade && !centreIn && SayNearestTarget(edge,target->Feature())) return;
         if (target->directPad)
             Say("Keep the whole blade inside the selected pad. Avoid gaps and trimmed edges.");
@@ -2123,7 +2131,8 @@ static void ToggleFollow(bool pick=true) {
         bridge ? "Tracking armed. Hold the edge still near grade. Hold Grade then follows the S&D surface." :
         profile.mode==contour::Mode::Limit ? "Bucket limiter armed. Dig manually. Lift and swing remain free." :
         swing ? "Excavator armed. Lower over the design and release the boom near grade." :
-        profile.mode == contour::Mode::Guidance && (bucketGuide || calibration::ClassId(name)=="excavator") ?
+        lostBucket ? lostBucket :
+        profile.mode == contour::Mode::Guidance && (bucketGuide || profile.leverOnly || calibration::ClassId(name)=="excavator") ?
             "Manual guidance only. Bucket limiter inactive." :
         reviewedPack ? "S&D guidance only: %s. Move the tool manually." :
         profile.mode == contour::Mode::Guidance ? "S&D guidance only. Move the tool manually." :
@@ -3311,17 +3320,32 @@ static int ProjectBakeDestination() {
     return -1;
 }
 
+// Session-only hints. Never rename a player's road or select a native colour for them.
+static std::array<mapview::CurvePlacement,8> g_curvePlacements{};
+static void CurvePlaced(const mapview::CurvePlacement& b) {
+    const char* target = stake::kStickCol[b.target];
+    const char* guide = stake::kStickCol[b.guide];
+    g_curvePlacements[b.target] = b;
+    l10n::Sentence en{0};
+    const auto count = std::to_string(b.placed), skipped = std::to_string(b.skipped);
+    const auto message = b.placed == 1 ? en(l10n::ResultCurveSingle,{target,skipped})
+        : b.skipped ? en(l10n::ResultSkipped,{count,target,guide,skipped})
+                    : en(l10n::ResultPlaced,{count,target,guide});
+    Say("%s",message.c_str());
+}
+
 // Plants a stick on every ring of the selected road's curves, in the first colour with no sticks, through the game's
 // own stick edit (validated, logged, rebuilt; a ring within the game's 0.5 m of another stick is skipped). One undo
 // step pulls them all again.
 static void PlaceCurveSticks(size_t fi) {
     if (!CanEdit()) return;
-    if (!g_live || !gfn::g_edit) { Say("Curve sticks: needs live sticks and the game's stick edit (build 5c25)"); return; }
+    if (!g_live || !gfn::g_edit) { Say("Place Curve Stakes needs live game stakes. Wait for the site to load."); return; }
     const align::Alignment* al = nullptr;
     for (auto& a : g_align) if (a.feature == fi) al = &a;
-    if (!al || al->rings.empty()) { Say("Curve sticks: select a road stick that has a curve (rings)"); return; }
+    if (!al || al->rings.empty() || fi >= g_design.f.size() || g_design.f[fi].pts.empty() ||
+        al->area < 0 || al->area >= 8) { Say("Select a road with curve rings in Game stakes."); return; }
     int t = FreeColour();
-    if (t < 0) { Say("Curve sticks: no unlocked empty colour; clear or unlock one first"); return; }
+    if (t < 0) { Say("Place Curve Stakes needs an empty, unlocked colour you can edit."); return; }
     std::vector<stake::P> all;
     for (auto& ft : g_design.f) for (auto& q : ft.pts) all.push_back(q);
     std::vector<Was> undo; int skipped = 0;
@@ -3340,14 +3364,23 @@ static void PlaceCurveSticks(size_t fi) {
         }
         undo.push_back(w);
         all.push_back({r.p.x, r.p.z, r.p.y});
-        if (undo.size() == 1) { gfn::StickOp m; m.area = uint8_t(t); m.kind = gfn::kMode; m.road = 1; EditOperation(m); }
+        if (undo.size() == 1) {
+            gfn::StickOp m; m.area = uint8_t(t); m.kind = gfn::kMode; m.road = 1;
+            EditOperation(m);
+            Area actual{};
+            if (!EditArea(t,actual) || actual.mode != 1) {
+                PushUndoV(std::move(undo), "Curve sticks");
+                Say("One %s stake placed. Road mode could not be confirmed. Undo removes the stake.", stake::kStickCol[t]);
+                return;
+            }
+        }
     }
-    if (undo.empty()) { Say("Curve sticks: none placed (%d ring(s) too close to sticks)", skipped); return; }
-    const size_t placed = undo.size();
+    if (undo.empty()) { Say("No curve stakes placed. Check spacing and capacity (%d skipped).", skipped); return; }
+    const mapview::CurvePlacement batch{al->area,t,int(undo.size()),skipped,
+                                        g_design.f[fi].pts.front().id,undo.front().old.id};
     PushUndoV(std::move(undo), "Curve sticks");
-    if (skipped) Say("Curve sticks: %zu %s sticks placed on %s's rings, %d skipped (too close to another stick); undo removes them",
-                     placed, stake::kStickCol[t], al->name.c_str(), skipped);
-    else Say("Curve sticks: %zu %s sticks placed on %s's rings; undo removes them", placed, stake::kStickCol[t], al->name.c_str());
+    if (guest_edit::planning) guest_edit::planning->curve = batch;
+    else CurvePlaced(batch);
 }
 
 // ------------------------------------------------------------------ async save I/O (Wave 6, 6.2a / 6.2c; save_io.h)
@@ -3666,8 +3699,6 @@ static bool LoadProject() {
     g_projectLoaded = true;
     crewpoints::projectGuest = guest;
     ++crewpoints::projectRevision;
-    if (guest && !loadedVersion && project_draft::OtherGuestFiles(W(path)))
-        ml->Log(MOD, "S&D points: new points for this session. Points from earlier sessions with this host are kept in the guest folder.");
     return true;
 }
 // An unopened project is copied byte for byte, including preview formats.
@@ -5504,27 +5535,38 @@ static std::string FitText(const stake::Fit& f, bool caps) {
 }
 // the files in the import folder, newest first, for the map's IMPORT panel
 static std::vector<mapview::ImportItem> g_impList; static std::vector<std::string> g_impPaths; static int g_impArmedIdx = -1;
+// Recovery and its pending confirmation belong to the join that opened the list.
+static std::optional<syncsteam::GuestSession> g_recoveryJoin;
+static std::string g_recoveryDestination;
 static void ScanImports(int source) {
     session::Timer timer{session::costs.io};
     struct F { std::string path, name; FILETIME when; };
     std::vector<F> fs;
     // Recovery uses the ordinary two-press, undoable S&D import. Keep these
     // private copies out of share/, the normal import list and the newest-file hotkey.
+    g_recoveryJoin.reset();
+    g_recoveryDestination.clear();
     if (source == 2) {
         namespace disk = std::filesystem;
         const auto site = disk::path(W(SitesDir() + "\\" + g_atSite));
+        const disk::path current(W(g_projectPath));
         auto collect = [&](const disk::path& dir, const char* label) {
             std::error_code ec;
             for (disk::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
                 const auto& path = it->path();
                 if (path.extension() != L".sdpoints" || path == g_projectDraft) continue;
+                if (g_recoveryJoin && !project_draft::EarlierGuestFile(current,path)) continue;
                 WIN32_FILE_ATTRIBUTE_DATA stat{};
                 if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &stat) &&
                     !(stat.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)))
                     fs.push_back({U8(path.c_str()), label, stat.ftLastWriteTime});
             }
         };
-        if (g_independent && SoloSession() && !g_atSite.empty()) {
+        if (g_independent && crewpoints::projectGuest && crewpoints::RoleMatches() && !g_atSite.empty()) {
+            g_recoveryJoin.emplace();
+            g_recoveryDestination = g_projectPath;
+            collect(site / "guest", "Guest project");
+        } else if (g_independent && SoloSession() && !g_atSite.empty()) {
             collect(site / "pending", "Draft");
             std::error_code ec;
             for (disk::directory_iterator it(site / "retired", ec), end; !ec && it != end; it.increment(ec)) {
@@ -5751,8 +5793,21 @@ static void ImportKey() {
 }
 static void ImportPick(size_t i) {                         // PLANT on the map's IMPORT panel
     if (i >= g_impPaths.size() || !ImportReady()) return;
+    if (g_recoveryJoin) {
+        if (!g_independent || !crewpoints::projectGuest || !crewpoints::RoleMatches() ||
+            *g_recoveryJoin != syncsteam::GuestSession{} || g_recoveryDestination != g_projectPath) {
+            g_impList.clear(); g_impPaths.clear(); g_impArm = 0; g_impArmedIdx = -1;
+            return;
+        }
+        if (crewpoints::sharing) {
+            g_impArm = 0; g_impArmedIdx = -1;
+            Say("Turn off project sharing in S&D points before making a private copy.");
+            return;
+        }
+    }
     WIN32_FILE_ATTRIBUTE_DATA fa{};
     if (!GetFileAttributesExW(W(g_impPaths[i]).c_str(), GetFileExInfoStandard, &fa)) { Say("Import: the file is gone; press IMPORT to list the folder again"); return; }
+    if (g_recoveryJoin && (fa.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT))) return;
     ImportFile(g_impPaths[i], fa.ftLastWriteTime, g_independent ? "ADD" : "PLANT", int(i));
 }
 
@@ -7003,6 +7058,7 @@ static void ResetDesign() {
         .Add("save", g_atSave).Add("undo_before", g_undo.Size()).Add("marked_before", ramp::Any(g_map.ramp)));
     g_design = {}; g_designPath.clear(); g_designTime = {};
     g_live = false; g_liveSig = 0; g_areas = 0;
+    g_curvePlacements = {};
     g_postGround.Clear();
     g_align.clear(); g_bank.clear(); g_proj = {}; g_projSig = 0;
     g_nextSettings = 0; g_stake = kNoStake; g_pickArea = -1;
@@ -7228,6 +7284,14 @@ static void ProjectKey(uintptr_t site, bool confirmingBake = false) {
         Say("S&D points are separate from this save and may not reopen.");
     else if (ready && !restoring && !RememberSource()) Say("Source switched. Could not remember it for this save.");
     else if (!g_independent) Say(g_fromSticks ? "Using Game stakes." : "Using the configured design file.");
+    else if (guest && !g_projectVersion && !crewpoints::sharing && project_draft::OtherGuestFiles(W(g_projectPath))) {
+        Say("New guest project. Find earlier projects in Edit > File > Import > Recovery.");
+        if (!restoring && g_mapOpen && syncsteam::hints.guestWorld.starts_with("join ")) {
+            g_map.importOpen = g_map.importRecovery = g_map.importAll = true;
+            g_map.importFromShare = false;
+            ScanImports(2);
+        }
+    }
     else if (restoring) Say(guest ? "Restored S&D points." : "Restored S&D points for this save.");
     else if (guest) Say("Using S&D points. Your guest project stays on this PC for this lobby.");
     else if (g_projectPath.empty()) Say("S&D keeps a draft until the game saves.");
@@ -11060,7 +11124,10 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
         if (!localColour && !guestConfirm && !(e.kind == mapview::MapEvent::BakeBank && !g_independent && e.nativeBake)) return;
     }
     if (e.kind == mapview::MapEvent::DesignSync) {
-        if (e.name == "points_share") crewpoints::SetShareProject(e.area==1);
+        if (e.name == "points_share") {
+            if (g_recoveryJoin) { g_impArm = 0; g_impArmedIdx = -1; }
+            crewpoints::SetShareProject(e.area==1);
+        }
         else if (e.name == "drivers") {
             const auto access = CurrentToolAccess();
             if (e.area==0 || (access.multiplayer && access.player>=0 && access.player<crew::kPlayers))
@@ -11788,6 +11855,8 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.survey.currentCoverage = mapview::ReadVolumeCoverage(g_volCurrent);
         in.survey.slopeReach = g_volParams.maxReach;
         in.design = &g_design; in.aligns = &g_align; in.selected = g_stake;
+        if (g_live && !g_independent && !coop::viewing)
+            in.curveRoles = mapview::CurveRoads(g_design,g_curvePlacements);
         in.have = have; in.px = p[0]; in.pz = p[2]; in.heading = h.heading; in.headingOk = h.headingOk;
         if (have) in.liveVehicles = g_fleet.Read(site,ml,{p[0],p[2]},GetTickCount64(),crewpoints::drivers);
         in.e0 = g_e0; in.n0 = g_n0; in.roadHalf = g_roadHalf; in.site = (uint64_t)site;
@@ -14181,9 +14250,9 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
             }
             if (sharing && !tracking->onPass && std::abs(worlddepth::MachineGradeOffset(g_machine,dtg::g_b) - tracking->gameOffset) > .0005)
                 SlipNote("Grade offset changed. Turn tracking off and on to use it.");
-            if (tracking && tracking->mode == contour::Mode::Guidance &&
-                vehicle_wizard::ui.machine == g_machine && vehicle_wizard::ui.model.id == "excavator" &&
-                vehicle_wizard::ui.model.revision == "stock")
+            if (tracking && tracking->mode == contour::Mode::Guidance && vehicle_wizard::ui.machine == g_machine &&
+                (vehicle_wizard::ui.leverOnly ||
+                 (vehicle_wizard::ui.model.id == "excavator" && vehicle_wizard::ui.model.revision == "stock")))
                 statusRow("BUCKET LIMITER","Inactive");
             if (tracking && (tracking->excavator || tracking->BucketGuide())) {
                 const auto coverage=tracking->coverage.load();

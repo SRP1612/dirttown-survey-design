@@ -868,6 +868,10 @@ UiImportExportedDesignsShareFolder = { source = "EXPORTED DESIGNS (SHARE FOLDER)
 UiImportDesignsInTheImportFolder = { source = "DESIGNS IN THE IMPORT FOLDER", text = "导入文件夹中的设计" }
 UiRecovery = { source = "Recovery", text = "恢复" }
 UiRecoveryTitle = { source = "PROJECT RECOVERY", text = "恢复项目" }
+UiNoticeGuestRecovery = { source = "New guest project. Find earlier projects in Edit > File > Import > Recovery.", text = "新访客项目。可在“编辑 > 文件 > 导入 > 恢复”中查找以前的项目。" }
+UiGuestRecoveryHint = { source = "Earlier projects with this host on this map. Check the date and counts. Add copies all elements into your project.", text = "此主机和地图下的历史项目。请核对日期和数量。“添加”会将所有元素复制到你的项目中。" }
+UiGuestRecoveryNone = { source = "No earlier projects found for this host and map.", text = "未找到此主机和地图下的历史项目。" }
+UiGuestRecoveryProject = { source = "Guest project", text = "访客项目" }
 UiRecoveryHint = { source = "Review drafts and archived projects for this site. Add imports a copy.", text = "查看此场地的草稿和已归档项目。“添加”会导入副本。" }
 UiRecoveryFolder = { source = "Open the site folder in Explorer.", text = "在资源管理器中打开场地文件夹。" }
 UiRecoveryNone = { source = "No drafts or archives found for this site.", text = "此场地暂无草稿或归档项目。" }
@@ -934,7 +938,7 @@ UiMapAddASignedOffsetToEvery = { source = "Add a signed offset to every selected
 UiMapHideTools = { source = "Hide tools", text = "收起工具" }
 UiMapMoreTools = { source = "More tools...", text = "更多工具…" }
 UiMapShowHeightMoveSnappingCurvePoints = { source = "Show move, snapping, curve points and loop tools.", text = "显示移动、捕捉、曲线点和环路工具。" }
-UiMapShowOrHideExactHeightEntry = { source = "Show or hide Move to me, Snap to curve/edge, and Road Tools (Curve sticks, Loop road).", text = "显示或隐藏移到此处、捕捉曲线或边缘及道路工具（曲线标桩、闭合道路）。" }
+UiMapShowOrHideExactHeightEntry = { source = "Show or hide Move to me, Snap to curve/edge, and Road Tools (Place Curve Stakes, Loop road).", text = "显示或隐藏移到我这里、吸附到弯道或边缘以及道路工具（放置弯道桩、环形道路）。" }
 UiMapPrev = { source = "Prev", text = "上一个" }
 UiMapNext = { source = "Next", text = "下一个" }
 UiMapNearest = { source = "Nearest", text = "最近" }
@@ -1256,7 +1260,7 @@ UiKeysUndo = { source = "undo", text = "撤销" }
 UiKeysRedo = { source = "redo", text = "重做" }
 UiKeysBendRadiusBigger = { source = "bend radius bigger", text = "增大弯道半径" }
 UiKeysBendRadiusSmaller = { source = "bend radius smaller", text = "减小弯道半径" }
-UiKeysSticksOnEveryRing = { source = "sticks on every ring", text = "在每个圆环放置标桩" }
+UiKeysSticksOnEveryRing = { source = "place curve stakes for Hold Grade", text = "放置弯道桩用于 Hold Grade" }
 UiKeysPreviewARoadBake = { source = "preview a road bake", text = "预览道路烘焙" }
 UiKeysLoopRoadOnTidy = { source = "loop road on / tidy", text = "闭合道路 / 整理" }
 UiKeysLoopSwapWithNext = { source = "loop: swap with next", text = "环路：与下一点交换" }
@@ -2126,9 +2130,9 @@ UiNoticeClearAllTheSticksAreNot = { source = "Clear all: the sticks are not read
 UiNoticeClearNeedsLiveSticksAndThe = { source = "Clear: needs live sticks and the game's stick edit", text = "清除需要读取当前桩点，并使用游戏的桩点编辑功能" }
 UiNoticeCloseToolCalibrationBeforeStartingTracking = { source = "Close tool calibration before starting tracking.", text = "启动跟踪前请关闭机具校准。" }
 UiNoticeCurveRadiusSelectARoadStick = { source = "Curve radius: select a road stick with a stick either side (a bend)", text = "设置曲线半径时，请选择前后都有桩点的道路弯点" }
-UiNoticeCurveSticksNeedsLiveSticksAnd = { source = "Curve sticks: needs live sticks and the game's stick edit (build 5c25)", text = "生成曲线桩点需要读取当前桩点，并使用游戏的桩点编辑功能（版本 5c25）" }
-UiNoticeCurveSticksNoUnlockedEmptyColour = { source = "Curve sticks: no unlocked empty colour; clear or unlock one first", text = "没有已解锁的空闲颜色。请先清空或解锁一种颜色。" }
-UiNoticeCurveSticksSelectARoadStick = { source = "Curve sticks: select a road stick that has a curve (rings)", text = "请选择有曲线标记（圆环）的道路桩点" }
+UiNoticeCurveSticksNeedsLiveSticksAnd = { source = "Place Curve Stakes needs live game stakes. Wait for the site to load.", text = "请等待场地载入游戏桩后再放置弯道桩。" }
+UiNoticeCurveSticksNoUnlockedEmptyColour = { source = "Place Curve Stakes needs an empty, unlocked colour you can edit.", text = "放置弯道桩需要一个空闲、未锁定且你有权编辑的颜色。" }
+UiNoticeCurveSticksSelectARoadStick = { source = "Select a road with curve rings in Game stakes.", text = "请在游戏桩模式中选择有弯道圆环的道路。" }
 UiNoticeDeleteStickItIsGone = { source = "Delete stick: it is gone", text = "要删除的桩点已不存在" }
 UiNoticeDeleteStickTheGameRefusedIt = { source = "Delete stick: the game refused it", text = "游戏拒绝删除桩点" }
 UiNoticeDetachTheJunctionBeforeBakingThis = { source = "Detach the junction before baking this road", text = "烘焙这条道路前请先断开交叉口" }
@@ -2138,6 +2142,7 @@ UiNoticeLimiterOff = { source = "Bucket limiter Off. No braking near grade.", te
 UiNoticeLimiterSoft = { source = "Bucket limiter Soft. Progressive braking near grade.", text = "铲斗限位：柔和制动。接近设计标高时逐渐制动。" }
 UiNoticeLimiterHard = { source = "Bucket limiter Hard. Firm braking near grade.", text = "铲斗限位：强制动。接近设计标高时强力制动。" }
 UiNoticeLimiterArmedOff = { source = "Bucket guidance on. The limiter is Off, so nothing brakes near grade.", text = "铲斗引导已开启。限位已关闭，接近设计标高时不会制动。" }
+UiNoticeLimiterLostBucket = { source = "Bucket limiter off. S&D cannot confirm the middle of the bucket. Level the machine.", text = "铲斗限位已关闭。S&D 无法确认铲斗中心。请将机器停平。" }
 UiNoticeEnableRoadCurvesBeforeJoiningRoads = { source = "Enable road curves before joining roads", text = "连接道路前请先启用道路曲线" }
 UiNoticeEnableRoadCurvesToFitA = { source = "Enable road curves to fit a pad transition", text = "拟合场坪过渡前请先启用道路曲线" }
 UiNoticeEnterAMachineWithAGrading = { source = "Enter a machine with a grading edge to use contour tracking", text = "要使用等高线跟踪，请进入配有整平刃的机械" }
@@ -2297,9 +2302,9 @@ ResultStopped = { source = "Clear all stopped (sticks no longer live): {0} stick
 ResultRefused = { source = "Clear all: {0} stick(s) removed from {1} colour(s), {2} the game refused; undo puts them back", text = "已移除 {1} 种颜色的 {0} 个桩点，游戏拒绝移除 {2} 个。可撤销恢复。" }
 ResultCleared = { source = "Clear all: {0} stick(s) removed from {1} colour(s); undo puts them all back", text = "已移除 {1} 种颜色的 {0} 个桩点。可一次撤销恢复。" }
 ResultKept = { source = "Clear all: {0} stick(s) in locked colours are kept", text = "全部清除时保留了已锁定颜色的 {0} 个桩点" }
-ResultRings = { source = "Curve sticks: none placed ({0} ring(s) too close to sticks)", text = "未放置曲线桩点。{0} 个圆环离桩点太近。" }
-ResultSkipped = { source = "Curve sticks: {0} {1} sticks placed on {2}'s rings, {3} skipped (too close to another stick); undo removes them", text = "已在 {2} 的圆环上放置 {0} 个 {1} 桩点，跳过 {3} 个（离其他桩点太近）。可撤销移除。" }
-ResultPlaced = { source = "Curve sticks: {0} {1} sticks placed on {2}'s rings; undo removes them", text = "已在 {2} 的圆环上放置 {0} 个 {1} 桩点。可撤销移除。" }
+ResultRings = { source = "No curve stakes placed. Check spacing and capacity ({0} skipped).", text = "未放置弯道桩。请检查间距和容量（跳过 {0} 个）。" }
+ResultSkipped = { source = "Placed {0} stakes. Select {1} for Hold Grade. Keep {2} as the guide. Skipped {3} rings. Check the grid. Undo removes the new stakes.", text = "已放置 {0} 个桩。选择 {1} 用于 Hold Grade。保留 {2} 作为参考线。跳过了 {3} 个圆环。请检查网格。撤销可移除新桩。" }
+ResultPlaced = { source = "Placed {0} stakes. Select {1} in Dirt Town for Hold Grade. Keep {2} as the guide. Undo removes the new stakes.", text = "已放置 {0} 个桩。在 Dirt Town 中选择 {1} 用于 Hold Grade。保留 {2} 作为参考线。撤销可移除新桩。" }
 ResultSave = { source = "Could not save {0}: {1}", text = "无法保存 {0}：{1}" }
 ResultUntouched = { source = "S&D project left untouched. {0}", text = "S&D 项目未改动。{0}" }
 ResultShare = { source = "CAD exported. S&D share failed. {0}", text = "CAD 已导出。S&D 分享失败。{0}" }
@@ -2818,7 +2823,7 @@ PropCurveStake = { source = "Snap this stick onto the nearest curve ring of anot
 PropEdgePoint = { source = "Snap a pad point or road end to another road edge ({0}).", text = "将场坪点或道路端点吸附到另一条道路的边缘（{0}）。" }
 PropEdgeStake = { source = "Snap this pad stick or road end onto the nearest edge of another colour's road ({0}).", text = "将此场坪桩点或道路端点吸附到其他颜色道路最近的边缘（{0}）。" }
 PropRingsPoint = { source = "Create a new S&D road with a point at every ring ({0}).", text = "新建一条 S&D 道路，在每个圆环处添加一个点（{0}）。" }
-PropRingsStake = { source = "Plant a stick on every ring of this road's curves in a free colour ({0}). Dirt Town needs game stakes at least 0.5 m (1.64 ft) apart, even in different colours.", text = "使用空闲颜色在此道路的每个曲线圆环处放置一个桩点（{0}）。Dirt Town 要求游戏标桩至少相距 0.5 m（1.64 ft），不同颜色之间也一样。" }
+PropRingsStake = { source = "Place wooden stakes along the bend in a free colour ({0}). Keep the original road as a guide. Select the new colour for Hold Grade. Stakes need 0.5 m (1.64 ft) clearance across all colours.", text = "用空闲颜色沿弯道放置木桩（{0}）。保留原路作为参考线，选择新颜色用于 Hold Grade。不同颜色的桩也须间隔至少 0.5 m（1.64 ft）。" }
 PropLoopPoint = { source = "Close or open this road loop ({0}).", text = "闭合或打开此道路（{0}）。" }
 PropLoopStake = { source = "Make this road a closed loop, or tidy/unloop an existing loop ({0}).", text = "将此道路闭合，或整理、打开已有闭合道路（{0}）。" }
 PropSwapPoint = { source = "Swap the selected point with the next point on the loop ({0}).", text = "将所选点与闭合道路的下一点互换（{0}）。" }
@@ -3291,3 +3296,10 @@ UiCrewAdoptPadLimit = { source = "Your Pad max edge setting would change this pa
 UiCrewAdoptFailed = { source = "This element can't be copied. Nothing changed.", text = "无法复制此要素。未作任何更改。" }
 UiCrewAdoptDone = { source = "Copied to your project. Undo removes the copy. The owner's design is unchanged.", text = "已复制到你的项目。撤销可移除副本。所有者的设计未更改。" }
 HistoryStepCopySharedElement = { source = "Copy shared element", text = "复制共享要素" }
+UiMapCurveStakes = { source = "Place Curve Stakes", text = "放置弯道桩" }
+PropCurveGuide = { source = "Hold Grade follows wooden stakes. Use More tools > Place Curve Stakes ({0}) to follow the bend.", text = "Hold Grade 沿木桩作业。要沿弯道施工，请选更多工具 > 放置弯道桩（{0}）。" }
+PropCurvePair = { source = "Keep {0} as the guide. Select {1} in Dirt Town for Hold Grade.", text = "保留 {0} 作为参考线。在 Dirt Town 中选择 {1} 用于 Hold Grade。" }
+LegendGuide = { source = "[Guide]", text = "[参考线]" }
+LegendGrading = { source = "[Grading]", text = "[整平]" }
+ResultCurveSingle = { source = "Only one {0} stake placed ({1} skipped). Check the curve before grading. Undo removes the stake.", text = "只放置了 1 个 {0} 桩（跳过 {1} 个）。请先检查弯道再整平。撤销可移除此桩。" }
+ResultCurveMode = { source = "One {0} stake placed. Road mode could not be confirmed. Undo removes the stake.", text = "已放置 1 个{0}桩。无法确认道路模式。撤销可移除此桩。" }

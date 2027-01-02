@@ -1197,6 +1197,32 @@ static void TestDesignSyncMenu() {
 }
 static void TestImportPanel() {
     TestDesignSyncMenu();
+    {
+        Rig guest;
+        guest.in.independent = guest.in.isMultiplayer = true;
+        guest.in.syncPlayer = 1;
+        guest.Frame(2);
+        std::vector<mapview::ImportItem> prior(1);
+        prior[0].file = "Guest project"; prior[0].date = "Jan 1 18:22"; prior[0].verdict = 0;
+        guest.in.imports = &prior;
+        guest.st.importOpen = guest.st.importRecovery = guest.st.importAll = true;
+        guest.st.edit = false;
+        guest.Frame(2);
+        CHECK(guest.Button("Edit"));
+        CHECK(guest.st.edit && guest.st.importOpen);
+        guest.Clear();
+        CHECK(PlantRow(guest,0,"Add"));
+        CHECK(guest.Count(MapEvent::Import)==1 && guest.log.back().stake==0);
+        guest.in.importArmed = 0;
+        guest.in.sharing.active = true;
+        guest.Frame(2); guest.Clear();
+        PlantRow(guest,0,"Sure? add");
+        CHECK(guest.Count(MapEvent::Import)==0);
+        guest.in.sharing.active = false;
+        guest.Frame(2);
+        CHECK(PlantRow(guest,0,"Sure? add"));
+        CHECK(guest.Count(MapEvent::Import)==1);
+    }
     const long long now = 1765600000, day = 86400;
     mapview::ImportItem a; a.when = now - day;
     CHECK(mapview::Recent(a, now));
@@ -8029,6 +8055,32 @@ static void TestMapUpdateTrack() {
         const ImVec4 tr = mapview::LastTipRect();
         CHECK(tr.z > tr.x && tr.w > tr.y);
         CHECK(tr.w <= disp.y - 8.0f && tr.y >= 8.0f);
+    }
+    // Only fitted game bends need the guide prompt. A planted colour is a
+    // snapshot, and reusing that colour must not label an unrelated road.
+    {
+        Rig r;
+        CHECK(!strcmp(mapview::CurveStakeCaption().text,"Place Curve Stakes"));
+        CHECK(mapview::CurveStakeHint(r.in,0).text.empty());
+        r.al[0].bends.push_back({});
+        r.al[0].bends.back().st = align::Reduced;
+        r.in.keyName=[](const char*){return std::string("Alt+F7");};
+        const auto hint = mapview::CurveStakeHint(r.in,0).text;
+        CHECK(hint.find("Place Curve Stakes")!=std::string::npos && hint.find("Alt+F7")!=std::string::npos);
+        std::array<mapview::CurvePlacement,8> batches{};
+        batches[1]={0,1,2,2,1,1};
+        r.d.f[1].pts[0].idx=0; r.d.f[1].pts[1].idx=1;
+        r.in.curveRoles=mapview::CurveRoads(r.d,batches);
+        for (int index : {0,1}) {
+            const auto pair = mapview::CurveStakeHint(r.in,index).text;
+            CHECK(pair.find("Keep Red")!=std::string::npos && pair.find("Select Blue")!=std::string::npos);
+        }
+        r.in.independent=true;
+        CHECK(mapview::CurveStakeHint(r.in,0).text.empty());
+        r.in.independent=false; r.in.fromSticks=false;
+        CHECK(mapview::CurveStakeHint(r.in,1).text.empty());
+        r.d.f[1].pts[0].id=7;
+        CHECK(!mapview::CurveRoads(r.d,batches).guideFor[1]);
     }
     // #36: Right-hand panel More tools + dedicated bottom toolbar emit expected MapEvents
     {

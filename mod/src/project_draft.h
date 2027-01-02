@@ -208,13 +208,20 @@ inline std::string GuestFile(uint64_t host, const std::string& world) {
     const auto key = "S&D guest " + std::to_string(host);
     return hash(key) + "_" + hash(key + " " + world) + "_points.sdpoints";
 }
-// Does this host have points from another world, or from before worlds were told apart?
+// Same site and host, either another world or a legacy file without a world suffix.
+inline bool EarlierGuestFile(const fs::path& current, const fs::path& candidate) {
+    if (current.empty() || candidate == current || candidate.parent_path() != current.parent_path()) return false;
+    const auto prefix = current.filename().native().substr(0, 16) + L"_";
+    const auto name = candidate.filename().native();
+    if (!name.starts_with(prefix)) return false;
+    const auto tail = name.substr(prefix.size());
+    return tail == L"points.sdpoints" ||
+        (tail.find_first_not_of(L"0123456789abcdef") == 16 && tail.substr(16) == L"_points.sdpoints");
+}
 inline bool OtherGuestFiles(const fs::path& file) {
-    const auto prefix = file.filename().native().substr(0, 16) + L"_";
     std::error_code ec;
     for (fs::directory_iterator it(file.parent_path(), ec), end; !ec && it != end; it.increment(ec)) {
-        const auto name = it->path().filename();
-        if (name != file.filename() && name.extension() == L".sdpoints" && name.native().starts_with(prefix)) return true;
+        if (EarlierGuestFile(file,it->path())) return true;
     }
     return false;
 }

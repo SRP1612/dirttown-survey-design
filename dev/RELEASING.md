@@ -91,14 +91,9 @@ minor or major feature release. The first series starts at `B033`, cut after
 
 ### Prepare and verify a private beta
 
-For a requested **stable and staging5 pair**, prepare staging5 first with
-`release.bat beta --paired-staging5` on `beta`. Then prepare the matching public
-game build with the ordinary command from the public-compatible beta checkout.
-Use the same changes and branch-specific notes. The first command keeps its
-separate archive in `Beta/staging5/Bnnn` and leaves the next number available
-for stable in `Beta/Bnnn`. Add `--paired-staging5` to `--verify Bnnn` for the
-staging5 archive. Check the game build and revision before installation.
-Keep the two download folders separate. Test and approve each variant separately.
+Use one numbered Windows package set for both supported game builds. For historical
+pairs, use `--paired-staging5 --verify Bnnn` to check the old staging5 archive and
+`--verify Bnnn` to check its public counterpart. Preserve their separate test records.
 
 1. **Prepare a new beta.** Use the [beta branch](#point-sharing-stays-in-betas). Check current thread outcomes, other worktrees and the
    actual working files, including untracked sources. Report anything missing.
@@ -195,10 +190,10 @@ Sharing S&D points between players stays out of public releases until the owner 
 **Support Steam public and at most one staging build, always the newest.**
 Owner decision, 28 December 2026. This supersedes the earlier multi-branch workflow.
 
-For a Windows plugin supporting both branches, keep one plugin ZIP per S&D
-revision. Run the [two-image check](LOADER_UPDATES.md#offline-checks) on that
-DLL and record gameplay results separately for each game build. Standalone
-and Complete still require the matching game build. Keep historical archives intact.
+For a revision supporting both branches, package one ZIP each for Standalone,
+Complete and Plugin. Run the [two-image checks](LOADER_UPDATES.md#offline-checks)
+on the same artifacts and record gameplay separately for each game build.
+Keep historical branch-specific archives intact.
 
 - **Before staging work**, check the current Steam branches and build IDs
   ([SteamDB](https://steamdb.info/app/5275590/depots/)). When a newer staging build

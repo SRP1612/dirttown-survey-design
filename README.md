@@ -1,6 +1,8 @@
 # Survey and Design for Dirt Town · Windows development build
 
-**Universal Windows plugin** · With Dirt Town Mod Loader 4.1.7, the same plugin ZIP works with Steam public **27535554** and staging5 **27700264**. S&D checks the game each time it starts. Keep one copy in `mods`. Move any old S&D ZIP or extracted copy out first. Back up saves and S&D data before switching branches. On staging5, watch the stock dozer blade directly because the full-down warning is public only.
+**Universal Windows builds (development)** · Choose one edition for Steam public **27535554** or staging5 **27700264**. Keep that edition installed when switching between these two builds. Close Dirt Town and back up saves and S&D data before switching. Check other mods separately. On staging5, watch the stock dozer blade directly. Its full-down warning is available on public only.
+
+**Grading a bend?** Open **Ctrl+M > Game stakes > Edit** and select the corner. Scroll down in **Point > More tools** to **Place Curve Stakes**. This plants stakes immediately. Keep the guide road, check the new grid and select the grading colour in Dirt Town. [See the two colours](docs/GUIDE.md#guide-road-and-real-road).
 
 **Every work site needs STD.** Find **Survey To Design** on Nexus and **Survey and Design** in Dirt Town. Fit a haul road around the yard, check whether your truck can make the turn and see how much fill the low corner needs. After a pass, refresh Quantities to find the work that’s left.
 
@@ -23,7 +25,7 @@
 
 **Survey slip.** **Ctrl+Shift+Home** cycles [Full, Lite and Minimap only](docs/GUIDE.md#survey-slip). **Ctrl+Home** hides or restores the slip. Steam crews on the same build can try experimental [File > Auto sync](docs/GUIDE.md#automatic-sync-on-steam) in Game stakes. If the designs differ after reconnecting, please tell me what the host and guest each see for MATCH, revision and Original HOST.
 
-**Shared points beta.** Back up first and use a disposable project. On each PC, open **Ctrl+M > S&D points > Multiplayer**. Choose **Share my project this session** to show your work. Editing someone else’s points needs their permission. **Game stakes** Auto sync works separately. Read **BETA.txt** in this ZIP for the two-player test. The online guide covers the public release.
+**Shared points beta.** Back up first and use a disposable project. On each PC, open **Ctrl+M > S&D points > Multiplayer**. Choose **Share my project this session** to show your work. Editing someone else’s points needs their permission. **Game stakes** Auto sync works separately. Read **BETA.txt** in this ZIP for the two-player test. Use the beta guide supplied with the announcement. The public guide covers the released version.
 
 **Plan a road in 1.5.** Use **Layers > Satellite** to trace existing gravel. [Widen one side](docs/GUIDE.md#set-road-and-leg-widths) and set a taper distance for the approach. Check both edges in Profile with Bank diagram open.
 
@@ -52,7 +54,7 @@
 
 **Downloaded the [plugin only](docs/GUIDE.md#regular-plugin)?** With Dirt Town Mod Loader 4.1.7, put the **unopened plugin ZIP** in the game's `mods` folder. Skip this if you chose Standalone or Complete.
 
-The Standalone and Complete editions in this checkout require Dirt Town 0.2.0 staging5 build `d92831bb5c11` (Steam 27700264). [Civil 3D tools](tools/README.md) are optional.
+Earlier downloads must match the branch and build on their label. [Civil 3D tools](tools/README.md) are optional.
 
 ### Match your game build
 
@@ -94,7 +96,7 @@ Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check 
 2. Click once to set the height. Move diagonally. Click again to plant all four corners.
 3. Close the map and walk onto the pad. Read **HERE** on the slip. **CUT** means remove dirt. **FILL** means add it. **Ctrl+B** shows quantities.
 
-[Draw your first road](docs/GUIDE.md#your-first-road-on-the-map) · [Check a turn](docs/GUIDE.md#check-a-turn-before-widening-the-road) · [See the two clicks](https://srp1612.github.io/dirttown-survey-design/#start) · [Try the radial menu](docs/GUIDE.md#quick-start-with-the-radial-menu) · [Connect four pads](docs/GUIDE.md#connect-four-pads) · [Check progress](docs/GUIDE.md#remaining-work-and-grade-completion)
+[Grade a bend with game stakes](docs/GUIDE.md#guide-road-and-real-road) · [Draw your first road](docs/GUIDE.md#your-first-road-on-the-map) · [Check a turn](docs/GUIDE.md#check-a-turn-before-widening-the-road) · [See the two clicks](https://srp1612.github.io/dirttown-survey-design/#start) · [Try the radial menu](docs/GUIDE.md#quick-start-with-the-radial-menu) · [Connect four pads](docs/GUIDE.md#connect-four-pads) · [Check progress](docs/GUIDE.md#remaining-work-and-grade-completion)
 
 ## Before driving
 

@@ -1,15 +1,15 @@
-// One process per case, using the same real plugin DLL in every process.
-// The image is private data. Never call a routine inside the game.
+// Run the real plugin DLL or the embedded StartSurvey object with a mock
+// loader API. The game image is private data. Never execute game code.
 #include "../src/gamefn.h"
 
-static int CheckPluginProfile(bool staging, std::wstring_view test) {
+static int CheckLoaderProfile(bool staging, std::wstring_view test, bool embedded) {
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
     const auto& expected = staging ? dtg::kStaging : dtg::kPublic;
     const auto& other = staging ? dtg::kPublic : dtg::kStaging;
     logFile = _wfopen(L"survey_design.log", L"w");
     CHECK(logFile);
     api.version = ML_API_VERSION;
-    api.loader_version = "offline plugin fixture";
+    api.loader_version = embedded ? "4.1.7" : "offline plugin fixture";
     api.game = g_game;
     api.game_id = expected.id;
     api.game_version = "0.2.0";
@@ -23,12 +23,16 @@ static int CheckPluginProfile(bool staging, std::wstring_view test) {
     if (test == L"wrong-id") api.game_id = other.id;
     if (test == L"marker") g_game[staging ? 0x1BF26C1 : 0x1E075B9] ^= 1;
     if (test == L"edit") g_game[staging ? 0x10B00C0 : 0x11C54D0] ^= 1;
-    HMODULE proxy = LoadLibraryW(std::filesystem::absolute("version.dll").c_str());
-    CHECK(proxy);
-    const auto setup = GetProcAddress(proxy, "SetTestApi");
-    CHECK(setup);
-    reinterpret_cast<void (*)(MLApi*)>(setup)(&api);
-    CHECK(LoadLibraryW(std::filesystem::absolute("survey_design.dll").c_str()));
+    if (embedded) {
+        StartSurvey(&api);
+    } else {
+        HMODULE proxy = LoadLibraryW(std::filesystem::absolute("version.dll").c_str());
+        CHECK(proxy);
+        const auto setup = GetProcAddress(proxy, "SetTestApi");
+        CHECK(setup);
+        reinterpret_cast<void (*)(MLApi*)>(setup)(&api);
+        CHECK(LoadLibraryW(std::filesystem::absolute("survey_design.dll").c_str()));
+    }
     if (test != L"ok") {
         CHECK(!tick && !frame && g_hooked.empty());
         CHECK(!std::filesystem::exists("mod_configs"));
@@ -36,6 +40,10 @@ static int CheckPluginProfile(bool staging, std::wstring_view test) {
     }
     CHECK(tick && frame && g_hooked.size() == 5);
 
+    if (embedded) {
+        CHECK(dtg::g_b == &expected && gfn::g_edit && gfn::g_share);
+        return 0;
+    }
     // Independently exercise lazy bindings and simulated stock stakes in the linked object.
     CHECK(DtGameInit(&api, "survey_design") && dtg::g_b == &expected);
     CHECK(dtg::ReviewedBuild(expected.id) && !dtg::ReviewedBuild(other.id));

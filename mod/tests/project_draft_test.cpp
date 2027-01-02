@@ -87,6 +87,10 @@ int main(int argc, char** argv) {
         assert(!OtherGuestFiles(mine));
         std::ofstream(mine) << "mine";
         std::ofstream(guests / GuestFile(2, "lobby 1")) << "another host";
+        assert(!EarlierGuestFile(mine, mine));
+        assert(!EarlierGuestFile(mine, folder / GuestFile(1, "lobby 2")));
+        assert(!EarlierGuestFile(mine, guests / (mine.filename().string().substr(0,17) + "other.sdpoints")));
+        assert(EarlierGuestFile(mine, guests / GuestFile(1, "join run.example.log 315")));
         assert(!OtherGuestFiles(mine));
         std::ofstream(legacy) << "older";
         assert(OtherGuestFiles(mine));

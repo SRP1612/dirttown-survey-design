@@ -13,6 +13,12 @@ The combined Windows beta source targets staging5 27700264 as of 31 December. It
 The owner tested most of the tutorial checklist and deferred the rest. Carry forward incomplete [release checks](TESTING.md#release-1500-check) and captures. Start with the two [deferred findings](releases/1.5.0.0.toml). Check both grading grids at the section join before Undo and compare the warm map preview against 1.4.0.1. The [sign-off](signoff/1.5.0.0.md) separates recorded results from deferred checks. Use a fresh beta number and owner test before sharing.
 
 
+## Shovel limiter on a slope (uncommitted in `sd-beta`, 1 January 2027)
+
+In B034.22 the R 9800 HD never armed its limiter. Parked about 12 degrees over, the game answered with a bucket side wall 2.4 m off centre, so the centre check refused it. The slip still said Excavator armed and its distances came from the side wall. `trial::blade_row` now reads the lowest line at the middle of a lever-driven bucket, and only when that plate is central or has a matching twin. The PC7000 takes the same path. An unconfirmed bucket now says the limiter is off. Offline only. `grade_scraper_test` replays the F8 pose, and `reviewed_tracking_integration --buckets` starts both installed packs.
+
+Owner check in the next beta: R 9800 leaning on a slope over a road. Look for **Bucket limiter armed** and a **LIMITER** row, then dig slowly toward grade.
+
 ## 1.4.0.1 tracking hotfix
 
 [GitHub release](https://github.com/SRP1612/dirttown-survey-design/releases/tag/v1.4.0.1) and [player guide](https://srp1612.github.io/dirttown-survey-design/GUIDE.html) published for Steam public 27535554. The annotated tag and site point to `edde000`. The full gate and pre-push check passed. All five GitHub downloads matched the [reviewed SHA-256 values](signoff/1.4.0.1.md). Verified the live page, guide and English PDF. The [Nexus hotfix](https://www.nexusmods.com/dirttown/mods/397?tab=files) is live for all three builds. All ten files cleared Nexus scans. See the [edition list, staging hashes and verification](releases/1.4.0.1-staging.md). Staging4 Standalone remains at 1.4.0.0. The published website still lists the previous Nexus version.

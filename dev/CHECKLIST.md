@@ -204,9 +204,9 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`curve.rings`](checklist/design.toml) · [Road alignments and curves](../docs/GUIDE.md#road-alignments-and-curves) · [align_test](../mod/tests/align_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
 
-- **Try** Select a curved Game stakes road with a free colour. Compare two ring spacings, restore the setting and use Place curve sticks.
-- **Expect** New sticks use the first empty eligible colour at ring heights. Rings too close to existing sticks are skipped. One undo removes the new group.
-- **UI and guide capture** Show rings and the resulting coloured sticks with a skipped location visible.
+- **Try** Select a curved Game stakes road with a free colour. Compare two ring spacings and restore the setting. Check the hint before opening More tools. Use Place Curve Stakes, undo and repeat with the rebound shortcut.
+- **Expect** Show the guide and grading colours and actual count. Check the new colour on the game grid before Hold Grade. Skip crowded rings and locked colours. One undo removes the planted group and its labels. No success on refusal. S&D Curve points creates no wooden stakes.
+- **UI and guide capture** Capture the hint, then the placement message and both legend roles with a skipped ring visible. Confirm the original stakes remain.
 - **Actions and defaults** `PlaceCurveSticks`, `place curve sticks = Ctrl+Numpad5`, `curve stick spacing = 5`
 
 ## Data
@@ -801,10 +801,10 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 ### Brake a shovel that has no grade control
 
-[`machine.lever_brake`](checklist/field.toml) · [S&D Contour Tracking (`Ctrl+T`)](../docs/GUIDE.md#sd-contour-tracking-ctrlt) · [grade_profile_test](../mod/tests/grade_profile_test.cpp), [reviewed_tracking_integration](../mod/tests/reviewed_tracking_integration.cpp)
+[`machine.lever_brake`](checklist/field.toml) · [S&D Contour Tracking (`Ctrl+T`)](../docs/GUIDE.md#sd-contour-tracking-ctrlt) · [grade_profile_test](../mod/tests/grade_profile_test.cpp), [grade_scraper_test](../mod/tests/grade_scraper_test.cpp), [reviewed_tracking_integration](../mod/tests/reviewed_tracking_integration.cpp)
 
-- **Try** On a disposable solo site, take the Liebherr R9800 or Komatsu PC7000 without calibrating it. Select an S&D pad, press Ctrl+T and push boom, stick and bucket toward grade one at a time, then together. Raise the boom and swing away. Compare Hard, Soft and Off.
-- **Expect** The bucket limiter arms without calibration. Only input that moves the edge toward grade is reduced. Lifting, swinging and moving away stay free, and the bucket never moves by itself.
+- **Try** On a disposable solo site, take the Liebherr R9800 or Komatsu PC7000 without calibrating it. Select an S&D pad, press Ctrl+T and push boom, stick and bucket toward grade one at a time, then together. Raise the boom and swing away. Compare Hard, Soft and Off. Repeat with the machine parked leaning about 10 degrees to one side.
+- **Expect** The bucket limiter arms without calibration, level or leaning. Raise and Lower match the middle of the bucket. Only input that moves the edge toward grade is reduced. Lifting, swinging and moving away stay free, and the bucket never moves by itself.
 - **UI and guide capture** Capture LIMITER, LOW TIP and LIMIT on the slip with the teeth and grade in view for each lever.
 - **Actions and defaults** `follow curves = Ctrl+T`, `excavator limiter = hard`
 
@@ -1139,9 +1139,9 @@ Choose a [playtest run](checklist/RUNS.md) or [update private progress](checklis
 
 [`points.privacy`](checklist/design.toml) · [Share S&D points](../docs/GUIDE.md#share-sd-points) · [crew_points_integration](../mod/tests/crew_points_integration.h), [crew_rejoin](../mod/tests/crew_rejoin.h), [crew_points_test](../mod/tests/crew_points_test.cpp), [sync_log_test](../mod/tests/sync_log_test.cpp), [mapview_test](../mod/tests/mapview_test.cpp)
 
-- **Try** Join with distinct disposable projects. Try Game stakes and S&D points with Auto sync on and off. Open Ctrl+M > Multiplayer from Game stakes. Choose Open S&D points and reopen Multiplayer. Compare File > Import > Share folder. Tick Share my project this session on one PC. Leave all player edit boxes off. Edit a road, switch to Game stakes and untick while the other player tracks it. Try a late join, reconnect and a new save. Host a new site and open Multiplayer before its first save. Then have a sharing guest leave, rejoin the same lobby with another number and look at both menus before the guest shares again.
-- **Expect** Both start private. Only the opted-in project and its changes appear on other connected beta PCs, even after switching views. Withdrawal removes the live copy and releases tracking. Both local files remain intact. Rejoining or changing save starts private. Before the first save the disabled box says Save the game first. An occupied slot says Unlinked draft with Export instead. A returning guest finds the same project, a note on sharing it again and no automatic share. The host lists that player as Not sharing until then. Driver labels and Bake stay independent.
-- **UI and guide capture** Capture both maps before, during and after sharing. Show Multiplayer in both views, your role, connected and received counts, both checkboxes, the separate file export note and F8 sharing state. Compare the disabled box before a first save with an unlinked host draft. Show the returning guest’s note beside the host’s Not sharing row. Hide names and paths.
+- **Try** Join with distinct disposable projects. Try Game stakes and S&D points with Auto sync on and off. Open Ctrl+M > Multiplayer from Game stakes. Choose Open S&D points and reopen Multiplayer. Compare File > Import > Share folder. Tick Share my project this session on one PC. Leave all player edit boxes off. Edit a road, switch to Game stakes and untick while the other player tracks it. Try a late join, reconnect and a new save. Host a new site and open Multiplayer before its first save. Then have a sharing guest leave, rejoin the same lobby with another number and look at both menus before the guest shares again. Rejoin via Steam friends without a lobby ID after saving three points with crown 2 and widths 3 and 5. In S&D points > Edit > File > Import > Recovery preview, cancel, then confirm and Undo.
+- **Expect** Both start private. Only the opted-in project and its changes appear on other connected beta PCs, even after switching views. Withdrawal removes the live copy and releases tracking. Both local files remain intact. Rejoining or changing save starts private. Before the first save the disabled box says Save the game first. An occupied slot says Unlinked draft with Export instead. An identified lobby restores the project with a sharing reminder. An unidentified join offers earlier files from this host and map only. Add previews three points. Confirmation copies the road privately with crown and widths intact. Sharing blocks recovery. Undo preserves the earlier file. The host lists that player as Not sharing until then. Driver labels and Bake stay independent.
+- **UI and guide capture** Capture both maps before, during and after sharing. Show Multiplayer in both views, your role, connected and received counts, both checkboxes, the separate file export note and F8 sharing state. Compare the disabled box before a first save with an unlinked host draft. Show the returning guest’s note beside the host’s Not sharing row. Show the guest Recovery list, counts, copy and Undo with sharing off. Hide names and paths.
 - **Actions and defaults** `DesignSync`, `SwitchSource`, `ImportScan`, `Export`
 
 ### Rehearse road edits and optional Red bake alone

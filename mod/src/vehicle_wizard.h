@@ -199,6 +199,9 @@ static void CheckTracking() {
     const auto p=TrackingProfile(family,ui.name,edge.width);
     SetTracking(true,p.mode,edge.width,p.reason);
     ui.leverOnly=p.leverOnly;
+    // Any edge the game reports will do to get here. From now on it is read at the middle of the bucket.
+    if (p.leverOnly && ui.model.fixedBucket && !ui.model.pinned)
+        trial::blade_row::Use(g_machine,vehicle_presets::CuttingBody(ui.model),true);
     ui.bridge=BridgeTool(family,ui.name,p) && contour::BridgeLayout();
     ApplyReviewed();
 }

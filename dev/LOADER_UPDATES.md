@@ -2,10 +2,11 @@
 
 Use the exact executable ID. Two different executables can both say 0.2.0. The current
 baseline is Steam 27535554, Windows x64, `8bc760ee0dcf`, 34,397,464 bytes.
-The Windows plugin also supports staging5 27700264, `d92831bb5c11`, 31,951,640 bytes.
+All three Windows editions also support staging5 27700264, `d92831bb5c11`, 31,951,640 bytes.
 See [both game profiles](../mod/src/game_build.h) and [the offline checksums](../mod/tests/plugin_profiles.py).
-Only the plugin selects between the two at startup. Standalone and Complete keep their
-own executable checks. Use the profile from the verified image throughout the session.
+Standalone selects its HUD, mouse, player and ImGui layout before attaching events.
+Complete enables built-in S&D only for these IDs and requires the loader's game
+and engine checks. Plugin uses the external loader. S&D rechecks the game in all three.
 Keep saved calibrations tied to their original game build.
 
 ## What changed on this build
@@ -58,30 +59,26 @@ uses the external loader. Standalone supplies its own events and never loads plu
 
 ## Offline checks
 
-After building both editions and running the usual Standalone smoke check below,
-test the same plugin against both unmodified Windows executables. Pass saved
-copies as arguments. No Steam branch change is required.
+Use the same DLLs on both verified images. Pass paths to saved copies as needed.
+No Steam branch change is required. With no argument Standalone uses the installed
+game or SD_GAME_EXE. Run the second image with the same compiled test host.
 
-```powershell
-python -I mod/tests/plugin_profiles.py "C:/fixtures/public/dirttown.exe" "C:/fixtures/staging5/dirttown.exe"
-```
-
-This starts a mock loader for each case, including incorrect identity, size, marker
-and stake edit signatures. Check the host-only share flag and stale stake rejection
-with simulated data. Keep a live check of each game build separate.
-
-```powershell
+~~~powershell
 .\mod\build.bat both
-.\mod\tests\standalone_smoke.bat
+.\mod\tests\standalone_smoke.bat "C:/fixtures/public/dirttown.exe"
+python -I mod/tests/standalone_smoke.py "C:/fixtures/staging5/dirttown.exe"
+python -I mod/tests/plugin_profiles.py "C:/fixtures/public/dirttown.exe" "C:/fixtures/staging5/dirttown.exe"
 .\mod\build.bat complete
 .\mod\tests\complete_smoke.bat
 .\mod\tests\mapview_test.bat
 .\mod\tests\playtest_integration.bat
-```
+~~~
 
-The smoke host reads a non-executable image and simulates machine selection.
-Complete also runs the upstream suite and rejects a fixture with the right ID
-but the wrong size. Neither result proves gameplay.
+The smoke host reads non-executable game data and simulates site, UI and machine events.
+The profile checks use the real Plugin DLL and the linked embedded S&D entry point with a
+mock loader. Complete's separate host tests check discovery, dependencies, duplicate
+suppression, wrong sizes and unsupported IDs with its actual version.dll.
+Keep gameplay results separate for each build.
 
 ## Live checks on a disposable solo save
 

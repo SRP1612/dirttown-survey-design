@@ -2,29 +2,24 @@
 #pragma once
 // ---- the site
 template <class T> T At(std::uintptr_t a) { return *(const T*)a; }
-struct SiteOffsets {
-    uint32_t machines = 0x11820, seat = 0x11A4C, player = 0x11B14, walkers = 0x11750, online = 0x121C0;
-};
-constexpr SiteOffsets g_site;
-constexpr int g_posSlot = 31;
 std::uintptr_t MachineAt(std::uintptr_t s, std::int64_t n) {
-    std::uintptr_t b = At<std::uintptr_t>(s + g_site.machines), e = At<std::uintptr_t>(s + g_site.machines + 8);
+    std::uintptr_t b = At<std::uintptr_t>(s + hostProfile->build.mach), e = At<std::uintptr_t>(s + hostProfile->build.mach + 8);
     if (n < 0 || !b || e > 4096 || (std::uint64_t)n >= e) return 0;
     return At<std::uintptr_t>(b + (std::uint64_t)n * 8);
 }
-std::uintptr_t ControlledImpl(std::uintptr_t s) { return MachineAt(s, At<int>(s + g_site.seat)); }
+std::uintptr_t ControlledImpl(std::uintptr_t s) { return MachineAt(s, At<int>(s + hostProfile->build.seat)); }
 std::uintptr_t ApiControlled(std::uintptr_t s) {
     if (!s) return 0;
     __try { return ControlledImpl(s); } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
 }
 // the local player's figure on foot (its number in the machine list: the player's plus the first figure's)
-std::uintptr_t WalkerImpl(std::uintptr_t s) { return MachineAt(s, (std::int64_t)At<std::int32_t>(s + g_site.player) + At<std::int64_t>(s + g_site.walkers)); }
+std::uintptr_t WalkerImpl(std::uintptr_t s) { return MachineAt(s, (std::int64_t)At<std::int32_t>(s + hostProfile->build.player) + At<std::int64_t>(s + hostProfile->build.walkers)); }
 std::uintptr_t ApiWalker(std::uintptr_t s) {
     __try { return WalkerImpl(s); } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
 }
 bool MachPos(std::uintptr_t m, double c3[3]) {             // any machine's position (vtable slot PosSlot(): 22, 23 on 5c25, 24 on 4b79, 28 on 3c34)
     alignas(32) double c[4] = {};
-    __try { (*(void* (***)(double*, std::uintptr_t))m)[g_posSlot](c, m); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    __try { (*(void* (***)(double*, std::uintptr_t))m)[hostProfile->positionSlot](c, m); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
     if (!std::isfinite(c[0]) || !std::isfinite(c[1]) || !std::isfinite(c[2])) return false;
     c3[0] = c[0]; c3[1] = c[1]; c3[2] = c[2];
     return true;
@@ -38,7 +33,7 @@ int ApiPlayerPos(std::uintptr_t s, double xyz[3]) {
     if (!w) return 0;
     alignas(32) double c[4] = {};
     using Centre = double* (*)(double*, uintptr_t);
-    __try { reinterpret_cast<Centre>(g_game + 0x1A317F0)(c, w); }
+    __try { reinterpret_cast<Centre>(g_game + hostProfile->build.rot)(c, w); }
     __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
     if (!std::isfinite(c[0]) || !std::isfinite(c[1]) || !std::isfinite(c[2])) return 0;
     std::copy_n(c, 3, xyz);

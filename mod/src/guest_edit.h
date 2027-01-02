@@ -75,6 +75,7 @@ struct Copy {
 };
 struct Replacement { int area; uint32_t from, to; };
 struct Plan {
+    mapview::CurvePlacement curve;
     Copy before, draft;
     std::vector<gfn::StickOp> ops;
     std::vector<Replacement> replacements;

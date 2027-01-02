@@ -193,7 +193,7 @@ help = "Lower the bank by 0.5 degrees. Step down again at zero to restore automa
 [[setting]]
 name = "place curve sticks"
 default = "Ctrl+Numpad5"
-help = "Road curves: plants a stick on every ring of the selected road's curves, in the first unlocked colour with no sticks (locked colours are skipped; through the game's own stick tool). Dirt Town needs game stakes at least 0.5 m (1.64 ft) apart, even in different colours. Undo removes them."
+help = "Place Curve Stakes: in Game stakes, plant along the bend in the first unlocked colour with no sticks that you can edit. Keep the guide and select the new colour for Hold Grade. In S&D points, make a separate road through the rings. Dirt Town needs game stakes at least 0.5 m (1.64 ft) apart, even in different colours. Undo removes them."
 
 [[setting]]
 name = "loop road"

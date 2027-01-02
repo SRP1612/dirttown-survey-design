@@ -33,7 +33,9 @@
 
 ### What you need
 
-Standalone and Complete require Dirt Town **0.2.0** · staging5 build `d92831bb5c11` (Steam 27700264). Pick **one edition**. Same tools in all three.
+**Windows beta from B034.20** · Choose one edition for Steam public **27535554** or staging5 **27700264**. Keep that edition installed when switching between these two builds. Close Dirt Town and back up saves and S&D data before switching. Check other mods separately. On staging5, watch the stock dozer blade directly. Its full-down warning is available on public only.
+
+Match the build ID under Dirt Town **0.2.0** to public (`8bc760ee0dcf`) or staging5 (`d92831bb5c11`). For older downloads, follow the branch label on the file.
 
 - **Standalone** — For S&D alone or with Steam Workshop mods.
 - **Complete** — Adds Dirt Town Mod Loader 4.1.7 for mods that need it. Also supports Workshop.
@@ -81,7 +83,7 @@ Load a site and press **Ctrl+M** to [draw your first road](#your-first-road-on-t
 
 ### Regular plugin
 
-**Universal Windows plugin** · With Dirt Town Mod Loader 4.1.7, the same plugin ZIP works with Steam public **27535554** and staging5 **27700264**. S&D checks the game each time it starts. Keep one copy in `mods`. Move any old S&D ZIP or extracted copy out first. Back up saves and S&D data before switching branches. On staging5, watch the stock dozer blade directly because the full-down warning is public only.
+**Switching Steam branches** · With Mod Loader 4.1.7, keep one universal plugin ZIP in `mods`. Move any older S&D plugin ZIP or extracted copy out first.
 
 Already have a compatible loader? Close Dirt Town and put the **unopened** plugin ZIP (`survey_design-<version>.zip`) in the game’s `mods` folder. On Proton, if your loader uses `version.dll`, check the [launch option](#install-steps) once for that loader. Load a site and look for **SURVEY** at the top left. Check the game ID and Steam build in `mods\modloader.log`.
 
@@ -90,6 +92,14 @@ Already have a compatible loader? Close Dirt Town and put the **unopened** plugi
 ## Quick start
 
 [Watch the steps](quick-start.html) or follow them below. If a shortcut differs on your machine, [check your key card](#key-card).
+
+**Which road should I grade?**
+
+| What you have | What to do |
+|---|---|
+| Wooden stakes at the corners of a bend | In **Game stakes**, [place curve stakes](#guide-road-and-real-road). Select the new road colour in Dirt Town for **Hold Grade**. |
+| An **S&D points** road you want to keep editing | Use [S&D tracking](#sd-contour-tracking-ctrlt) with **Ctrl+T** on a supported machine. No wooden stakes needed. |
+| A design you want to grade as a game pad | [Bake the roadway](#how-do-i-turn-the-lines-into-wooden-stakes) along both edges. Check the grid and select the pad colour for **Hold Grade**. |
 
 ### Your first road on the map
 
@@ -278,7 +288,7 @@ S&D reads Windows DirectInput buttons and the four main directions of a D-pad or
 | **Ctrl+F3** | `show in world` | Show or hide the world overlay. Add Shift (**Ctrl+Shift+F3**) to toggle see-through lines. |
 | **Ctrl+F2** | `world detail` | Cycle [detail modes](#detail-modes-ctrlf2). Continue to Alignment only and Road only after Lines only. |
 | **Ctrl+F6** | `independent design` | Switch between the configured source and S&D points |
-| **Ctrl+F1** | `zero stake road` | Experimental temporary road at the blade. Use a solo test site with all game groups empty on staging5 build `d92831bb5c11`. Sit in a dozer, close the map and turn off S&D points and game Hold Grade. |
+| **Ctrl+F1** | `zero stake road` | Experimental temporary road at the blade. Use a solo test site with all game groups empty on a supported game build. Sit in a dozer, close the map and turn off S&D points and game Hold Grade. |
 | **Ctrl+M** | `show map` | Open / close the map |
 | **Ctrl+F4** | `area survey` | Capture original ground; twice within 4 s re-takes it; during a capture, stops it |
 | **Ctrl+PageUp** | `radius up` | Larger fallback capture area |
@@ -350,7 +360,7 @@ Press **Num5** and look for **SET HEIGHT** on the slip. Dirt Town rounds wooden 
 | **Ctrl+Num2** | `curve radius down` | Next smaller bend radius |
 | **Ctrl+Num9** | `curve bank up` | Increase bank by 0.5° up to 45° |
 | **Ctrl+Num3** | `curve bank down` | Decrease bank by 0.5°. Press again at 0° for auto or default. |
-| **Ctrl+Num5** | `place curve sticks` | Plant curve sticks in a spare game colour or create a separate S&D road through the rings. |
+| **Ctrl+Num5** | `place curve sticks` | Use **Place Curve Stakes** for a second game colour or **Curve points** for a separate S&D road through the rings. |
 | **Ctrl+Num6** | `bake bank to pad` | Open the map and preview the selected road as a game pad. Choose **Confirm bake** to plant. |
 | **Ctrl+Num7** | `loop road` | Close a road. On a loop, press once to reopen in S&D points. In Game stakes, press once to tidy or twice within 4 seconds to reopen. |
 | **Ctrl+Num1** | `loop stick later` | Swap the selected stick with the next one on the loop |
@@ -523,6 +533,12 @@ or how much wider the road should be for its rear wheels (`widen 0.3 m for the h
 2. Open **LAYERS v**. To trace a road across dense contours, click **Ground 100%** twice in the **Opacity** row to fade the contours to 50%. Leave **Design** at 100%. Right-click the same control to step back.
 3. To see which legs are steep, switch off **Cut / fill** and switch on **Grades**. Here red means a steep leg. When checking depths later, switch **Grades** off so you can read red as cut and blue as fill.
 4. If another colour gets in the way of snapping, right-click its name and choose **Hide on the map**. Use **Show on the map** on the same row when finished. The swatch controls visibility in the world.
+
+**Which line follows the stakes?** In **Layers > Design**, leave **Curves** and **Grades** on. Switch **Lines** off to hide the straight links between stakes. The labels, fitted bend and grade stay visible. This changes the display only. To change the wooden path, [place curve stakes](#guide-road-and-real-road).
+
+![Lines on. The red links meet at the corner while the numbered rings follow the bend.](images/lines_on_bend.jpg)
+
+![Lines off on the same bend. The straight red links disappear. The rings, stakes and grade remain.](images/lines_off_bend.jpg)
 
 #### Survey panel
 
@@ -1034,6 +1050,10 @@ If the blue line climbs too sharply, [ease the steep leg](#ease-a-steep-leg). Fo
 
 **See the road from edge to edge.** Choose **Cross-section** in **Profile**, or click the chart away from the markers. Drag along the chart to move the station, type a distance, or step it by 1 m or 1 ft with **-** and **+**. A dashed line on the chart and a blue line across the road on the map show where you are. Turn on **Bank diagram** as well to plot both edges below the profile on the same stations. Click or drag either chart to move the station.
 
+**On a small screen**, opening **Cross-section** can scroll the profile chart out of sight. Scroll up inside the panel to see it again. Here the station is 30.19 m along a level road. Each edge is 3 m from the survey line and both read 0 cm of fall. The full width is 6 m.
+
+![A level cross-section with both edges at 30 m elevation. The scale below the drawing applies to heights only.](images/section_level.jpg)
+
 The drawing runs from the left edge to the right one, as you look ahead from the first point. Below it are the distance from the survey line to each edge, how far that edge falls or rises, and its height. It is the road as drawn, so one-sided widths, crowns, banks and the rolls into a bend all show. Small falls are hard to see at true scale, so heights are drawn up to ten times taller. The scale is under the drawing.
 
 Looking changes nothing, so it also works on a locked road. Click a marker or select another point to take the section there.
@@ -1130,13 +1150,23 @@ The curve guide is drawn in yellow (white on a yellow road).
 
 #### Guide road and real road
 
-In **Game stakes**, use two colours to mark a curve for Hold Grade. In **S&D points**, [track the fitted road](#sd-contour-tracking-ctrlt) directly.
+**Why does the dozer cut across my bend?** S&D draws a smooth curve through the bend. Dirt Town’s **Hold Grade** follows straight legs between wooden stakes. The numbered rings show where extra stakes can bring those legs closer to the curve.
 
-1. Lay out a **guide road** in one colour with only a few sticks: one at each end and one at each corner (PI). Set
-   each bend's radius (below).
-2. Make the **real road** in a second colour that follows the rings: press **Ctrl+Num5** to plant them all, or place
-   sticks yourself in ring-number order and snap each one with **Num6**.
-3. Grade to the real road; hide the guide colour (legend swatch) when it gets in the way.
+1. **Start with a guide road.** Stow Grade Sticks. Open **Ctrl+M > Game stakes > Edit**. Use your existing road or choose **Draw > New road**. Check **Colour**, click the start, corner and end, then choose **Finish**. Set the radius on the corner. Leave another colour empty, unlocked and available to you.
+2. **Select the corner stake.** In the **Point** panel, scroll below **Radius**. Open **More tools**, then scroll farther to **Road tools**. If the button says **Hide tools**, the section is already open.
+
+![Three red stakes define the bend. The Point panel shows the Hold Grade hint and Place Curve Stakes under Road tools.](images/curve_stakes_tools.jpg)
+
+3. **Place once.** Choose **Place Curve Stakes** or press **Ctrl+Num5**. This immediately plants wooden stakes in a second colour. Dirt Town can autosave them. In the public 1.5.0.0 release the button is called **Curve sticks**.
+4. **Read the legend.** Keep **[Guide]** for editing. Use **[Grading]** for Hold Grade. Here three Red stakes remain, four Blue stakes were planted and two rings were skipped. The total is seven stakes. Your colours and count will depend on the road.
+
+![The result names Blue for Hold Grade and Red as the guide. Four new stakes follow the bend.](images/curve_stakes_result.jpg)
+
+5. **Check the grid before driving.** Select the new colour in **Dirt Town**. Walk the bend and both ends. A ring within about 0.5 m (1.64 ft) of another stake can be skipped. If the grid cuts a corner or leaves a gap, use **Undo** once on the map before another edit. The new group disappears and the original road stays. Adjust the guide or spacing before trying again.
+
+**The labels last for this session.** Editing the guide later does not move the planted stakes. [Hiding a colour](#hiding-a-colour) does not change which grid Hold Grade follows.
+
+For manual placement, follow ring numbers in a second colour and [snap each stake with Num6](#staking-the-curve-ctrlnum5-and-num6). In **S&D points**, [track the fitted road](#sd-contour-tracking-ctrlt) directly. **Curve points** creates another S&D road and leaves wooden stakes alone.
 
 #### How the game links a road's sticks (`GameRoadOrder`)
 
@@ -1196,10 +1226,7 @@ A bend that fits but is tighter than the design vehicle can drive also shows **r
 
 #### Staking the curve: `Ctrl+Num5` and `Num6`
 
-- **Ctrl+Num5 (place curve sticks):** select a stick of the road and press it. The mod plants a stick on **every
-  ring** of that road's curves, at each ring's height, in the **first colour with no sticks**. Rings within about
-  0.5 m of an existing stick are skipped (the game keeps sticks that far apart). **Ctrl+Z** removes them all again
-  in one step.
+- **Ctrl+Num5 (Place Curve Stakes)** plants at ring heights in the first empty, unlocked game colour you can edit. Rings within about 0.5 m (1.64 ft) of any stake can be skipped, including the guide endpoints. Check the resulting grid and select the new colour for **Hold Grade**. **Ctrl+Z** removes the new stakes in one step. The binding is still named `place curve sticks`.
 - **Num6 (snap to curve):** select a stick of *another* colour and press it. It jumps onto the **nearest ring of
   another colour's road curve within 30 m**, taking the ring's position and height. A ring shows as filled once a
   stick of another colour stands on it. Num6 does nothing while Ctrl is held (Ctrl+Num6 is the bake).
@@ -1912,7 +1939,7 @@ After a switch, the chase camera reaches a nearby machine in about 0.3 seconds a
 
 ### S&D Contour Tracking (`Ctrl+T`)
 
-**Experimental, on staging5 build `d92831bb5c11` only.** Try a disposable site first. The blade can move as soon as tracking starts. In multiplayer, always turn off Hold Grade first. See [Track together in multiplayer](#track-together-in-multiplayer).
+**Experimental, on supported game builds.** Try a disposable site first. The blade can move as soon as tracking starts. In multiplayer, always turn off Hold Grade first. See [Track together in multiplayer](#track-together-in-multiplayer).
 
 1. Enable **S&D tracking** in **Settings > Tracking & Bucket Limiter**. Choose **S&D points**. Roads need at least two points and **Road curves** enabled under **Roads & Curves**.
 2. Stop and check **GAME HOLD** on the slip. It must be **OFF** unless you are playing solo in the stock dozer and want [both controls on](#hold-grade-and-sd-tracking-together). For a dozer, put the whole blade over the pad or the blade midpoint over the road. For an excavator, [check the bucket type](#excavator-buckets). Check that **TARGET** names the road or pad you want. Press **Ctrl+T** or click **Tracking** once. Check the slip for the mode your machine supports.
@@ -2142,7 +2169,7 @@ S&D stores the profile and JSON report under `vehicle_profiles` in the output fo
 
 ### Multiplayer menu at a glance
 
-**Private beta.** Open **Ctrl+M > Multiplayer**. Everyone using S&D needs the same numbered beta.
+**Windows beta.** Open **Ctrl+M > Multiplayer**. Everyone using S&D needs the same numbered beta.
 
 | Setting | What it does | Starts |
 |---|---|---|
@@ -2159,7 +2186,7 @@ S&D stores the profile and JSON report under `vehicle_profiles` in the output fo
 
 Untick sharing to withdraw your project.
 
-**After someone rejoins.** Sharing always turns off for the player who left or reconnected. Their own project is still on their PC when they return to the same lobby, even as a different player number. They choose **S&D points**, open **Multiplayer** and tick **Share my project this session** again. Until then the others see **P2 Not sharing** and only their own roads. Everyone who stayed connected keeps sharing. See [Share S&D points](#share-sd-points) for baking, edit limits and where your points are saved.
+**After someone rejoins.** Sharing always turns off for the player who left or reconnected. Choose **S&D points** and check your own roads before sharing again. If the map shows **New project**, [recover a guest copy](#share-sd-points) first. To share, open **Multiplayer** and tick **Share my project this session** again. Until then the others see **P2 Not sharing** and only their own roads. Everyone who stayed connected keeps sharing. See [Share S&D points](#share-sd-points) for baking, edit limits and where your points are saved.
 
 ### Guest experience
 
@@ -2257,11 +2284,17 @@ Choose **Edit** and **Confirm bake** to switch to Game stakes. With project shar
 
 **Where your points go.** Host points stay with the host’s save. Guest projects stay on the guest’s PC. Rejoining the same identified Steam lobby reopens your guest project even if your player number changes. A new lobby starts a separate project, including when the same host reopens a saved world. If S&D cannot identify the lobby, it keeps that join separate. Earlier guest files stay on disk and do not load automatically into a new lobby.
 
-When S&D detects a disconnect, their roads and pads disappear and tracking on those targets stops. If two players claim the same number, neither design appears until the number is unique. After reconnecting, wait for the road to return, check its owner and select it again before restarting tracking. Saved roads and recovery still need solo play. You can [copy Game stakes into your private project](#copy-between-game-stakes-and-sd-points) as a host or guest. If Steam relays a player through the host instead of linking you directly, you cannot share points with them.
+**Recover a guest copy.** Joining a friend through Steam can leave the lobby unidentified. If you see **New project**, keep sharing off and choose **S&D points**. Recovery opens on the map when earlier projects are available for an unidentified join. You can also open **Edit > File > Import > Recovery**.
+
+1. Check the date and time. The list includes other sessions with this host on this map, even in different worlds. Use **All files** for older entries.
+2. Choose **Edit**, then **Add** to preview the element and point counts. Close the panel to cancel.
+3. Choose **Sure? add** within 10 seconds to append a copy. Check the road before sharing. **Undo** removes the copy and leaves the earlier file intact. Sharing includes the entire current project.
+
+When S&D detects a disconnect, their roads and pads disappear and tracking on those targets stops. If two players claim the same number, neither design appears until the number is unique. After reconnecting, wait for the road to return, check its owner and select it again before restarting tracking. Saved roads and recovery of solo drafts still need solo play. You can [copy Game stakes into your private project](#copy-between-game-stakes-and-sd-points) as a host or guest. If Steam relays a player through the host instead of linking you directly, you cannot share points with them.
 
 ### Driver labels
 
-**Private beta, off by default.** On both PCs open **Ctrl+M > Multiplayer**. Tick **Share driver labels this session**. You can close the panel and drive. Reopen it to stop sharing. Check the box again after a reconnect.
+**Windows beta, off by default.** On both PCs open **Ctrl+M > Multiplayer**. Tick **Share driver labels this session**. You can close the panel and drive. Reopen it to stop sharing. Check the box again after a reconnect.
 
 Zoom in on the site map or minimap. **P2  dozer** means player 2 reported driving that dozer. **P0** is the host. Your own marker stays red. Groups show a count until you zoom in. Missing labels can mean a player opted out, a report expired, or the PCs disagree about the machine. Never assume a machine is empty from the map.
 
@@ -2271,7 +2304,7 @@ Opted-in players exchange player numbers, a site identifier, a machine index and
 
 ### Solo rehearsal
 
-**Private beta only.** Back up first. Choose **Flower Hill > New** in solo play. Wait for a named save you can discard. Leave the site untouched. Start with no S&D points or game stakes. Stay on foot, stow Grade Sticks and turn Road curves on.
+**Windows beta only.** Back up first. Select **Flower Hill**. Choose **Play** for a fresh site or **New** if you already have a save. Wait for a named save you can discard. Leave the site untouched. Start with no S&D points or game stakes. Stay on foot, stow Grade Sticks and turn Road curves on.
 
 Open **Ctrl+M > S&D points > Edit** and press **Ctrl+Shift+F9**. Look for **SOLO / RED**. To plant real stakes, unlock Red and check **Bake once**. Leave it unchecked for road edits alone. Click **Solo Rehearsal** and leave the map and panel open.
 
@@ -2281,7 +2314,7 @@ The panel shows the result. Look for `solo-*.jsonl` in the output folder under `
 
 ### Paired multiplayer test
 
-**Private beta only, two PCs.** Back up first. Use the same numbered beta on the same public game build. Synchronize both PC clocks. Choose **Flower Hill > Host New**. Leave the new site untouched. Wait for a named save and invite one guest. Rejoining the same lobby can reopen a guest project. If either project has points, stop and use a fresh lobby. Leave shared editing off for this automated test. Never clear existing work for a test. Stay on foot with Grade Sticks stowed. Leave automatic Game stakes sync off and Road curves on. Keep both S&D projects and every stake colour empty. The checks cannot prove the whole terrain is untouched.
+**Windows beta only, two PCs.** Back up first. Use the same numbered beta on the same supported Steam build. Synchronize both PC clocks. Select **Flower Hill**. Choose **Host** for a fresh site or **Host New** if you already have a save. Leave the new site untouched. Wait for a named save and invite one guest. Rejoining the same lobby can reopen a guest project. If either project has points, stop and use a fresh lobby. Leave shared editing off for this automated test. Never clear existing work for a test. Stay on foot with Grade Sticks stowed. Leave automatic Game stakes sync off and Road curves on. Keep both S&D projects and every stake colour empty. The checks cannot prove the whole terrain is untouched.
 
 On both PCs open **Ctrl+M > S&D points > Edit**, then **Ctrl+Shift+F9**. Both players must tick **Share my project this session**. Choose the same Bake option and click **Arm paired test**. Turning project sharing off stops the local test. Keep the map open. The host can wait up to 24 hours, the guest up to five minutes. Once paired, the test has two minutes. Each PC draws a 24 m road, inserts a midpoint, raises it 2 cm and restores its height. Each edit saves. The test waits for both copies between steps.
 
@@ -2495,7 +2528,7 @@ Use `--help` for options, including `--origin` and `--keep`. `--save` reads exis
 
 If **Ctrl+M** does nothing, check your edition below, then see [Troubleshooting and FAQ](#troubleshooting-and-faq). For a fresh install, start with [Installation](#installation).
 
-**Offline help.** Download the [English PDF](https://srp1612.github.io/dirttown-survey-design/Survey-and-Design-1.5.0.0.pdf) separately. Standalone and Complete include `KEYS.txt` beside `README.txt`. For the plugin, look in `mods\survey_design\docs\` inside the ZIP.
+**Offline help.** Use the beta guide supplied with the announcement. The [public 1.5.0.0 PDF](https://srp1612.github.io/dirttown-survey-design/Survey-and-Design-1.5.0.0.pdf) covers the earlier release. Standalone and Complete include `KEYS.txt` beside `README.txt`. For the plugin, look in `mods\survey_design\docs\` inside the ZIP.
 
 #### S&D Complete
 

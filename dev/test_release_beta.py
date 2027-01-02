@@ -1,5 +1,5 @@
 """Local fixtures only. No game, Dropbox or Discord access."""
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import BytesIO, StringIO
 import json
 from pathlib import Path
@@ -160,11 +160,11 @@ class BetaTests(unittest.TestCase):
             self.assertEqual(beta.main(["--paired-staging5", "--verify", "B001"]), 0)
             with self.assertRaises(FileNotFoundError):
                 beta.main(["--verify", "B001"])
-            with patch.object(beta, "welcome", return_value="Steam staging5 build"):
-                with self.assertRaisesRegex(ValueError, "Already archived"):
-                    beta.main(["--paired-staging5"])
-                with self.assertRaisesRegex(ValueError, "matching public"):
-                    beta.main([])
+            with self.assertRaises(SystemExit), redirect_stderr(StringIO()) as errors:
+                beta.main(["--paired-staging5"])
+            self.assertIn("requires --verify", errors.getvalue())
+            with self.assertRaisesRegex(ValueError, "Already archived as a staging5 build"):
+                beta.main([])
             snapshot.assert_not_called()
             shutil.copytree(stage / "B001", self.build)
             self.assertEqual(beta.main(["--verify", "B001"]), 0)

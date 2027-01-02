@@ -320,7 +320,9 @@ inline bool Confirm(uintptr_t machine,const Edge& edge) {
 // Some dozer blades are a row of separate boxes: a middle plate, swept segments and side plates. The game
 // reports the middle of whichever box is lowest, so the least roll moves its answer metres to one side.
 // Use the bottom of the middle plate instead, once the game's own answer has been repeated from the same boxes.
-// Only the dozer the player sits in is named here. A single plate across the whole blade is left alone.
+// Only the machine the player sits in is named here. A single plate across the whole blade is left alone.
+// A bucket has the same trouble: its side walls and teeth are separate boxes, so on a slope the game answers with
+// one of them. A bucket also curls, so its lowest line changes. Use that line at the middle of its width.
 namespace blade_row {
 using blade_midpoint::Vec;
 using blade_midpoint::Frame;
@@ -328,15 +330,48 @@ using scraper_lip::Box;
 inline constexpr size_t kMax=64;
 inline std::atomic<uintptr_t> machine{0};
 inline std::atomic<int> body{-1};
-inline void Use(uintptr_t m,int index) {
+inline std::atomic<bool> bucket{false};
+inline void Use(uintptr_t m,int index,bool curls=false) {
     machine=0;
     body=index;
+    bucket=curls;
     machine=index>=0 && index<128 ? m : 0;
 }
 inline double Lowest(const Box& b,Vec& at) {
     at=b.Corner(0);
     for (int k=1;k<4;++k) if (const auto p=b.Corner(k); p.y<at.y) at=p;
     return at.y;
+}
+inline bool Sound(const Box& b) {
+    for (float v:b.centre) if (!std::isfinite(v)) return false;
+    for (float v:b.half) if (!std::isfinite(v) || v<=0) return false;
+    const double n=double(b.q[0])*b.q[0]+double(b.q[1])*b.q[1]+double(b.q[2])*b.q[2]+double(b.q[3])*b.q[3];
+    return std::abs(n-1)<.001;
+}
+// The lowest line across a bucket in this pose, at the middle of its width, in body coordinates. The box it
+// comes from must sit in the middle or have a twin on the other side, or the middle is not known.
+inline bool FindBucket(const Frame& f,const Box* boxes,size_t count,Vec& line) {
+    if (count<2 || count>kMax) return false;
+    double lowest=std::numeric_limits<double>::infinity();
+    size_t from=0;
+    int corner=0;
+    for (size_t i=0;i<count;++i) {
+        if (!Sound(boxes[i])) return false;
+        for (int k=0;k<4;++k) {
+            const auto p=boxes[i].Corner(k);
+            // Height without the sideways part, so a slope cannot favour one side.
+            if (const double y=p.y*f.up.y+p.z*f.forward.y; y<lowest) {lowest=y;from=i;corner=k;}
+        }
+    }
+    const auto p=boxes[from].Corner(corner);
+    bool middle=std::abs(p.x)<=.005;
+    for (size_t i=0;i<count && !middle;++i) {
+        const auto q=boxes[i].Corner(corner);
+        middle=std::abs(q.x+p.x)<.002 && std::abs(q.y-p.y)<.002 && std::abs(q.z-p.z)<.002 &&
+            std::abs(boxes[i].half[0]-boxes[from].half[0])<.002f;
+    }
+    line={0,p.y,p.z};
+    return middle;
 }
 // The middle of the cutting edge in body coordinates.
 inline bool Find(const Box* boxes,size_t count,Vec& line) {
@@ -345,10 +380,7 @@ inline bool Find(const Box* boxes,size_t count,Vec& line) {
     bool row=false;
     for (size_t i=0;i<count;++i) {
         const auto& b=boxes[i];
-        for (float v:b.centre) if (!std::isfinite(v)) return false;
-        for (float v:b.half) if (!std::isfinite(v) || v<=0) return false;
-        const double n=double(b.q[0])*b.q[0]+double(b.q[1])*b.q[1]+double(b.q[2])*b.q[2]+double(b.q[3])*b.q[3];
-        if (!(std::abs(n-1)<.001)) return false;
+        if (!Sound(b)) return false;
         Vec p{};
         const double low=Lowest(b,p);
         lowest=std::min(lowest,low);
@@ -361,10 +393,10 @@ inline bool Find(const Box* boxes,size_t count,Vec& line) {
     // A middle plate well above its neighbours is not the edge that cuts.
     return row && middle-lowest<=.025;
 }
-inline bool Resolve(const Frame& f,const Box* boxes,size_t count,Edge& edge) {
+inline bool Resolve(const Frame& f,const Box* boxes,size_t count,Edge& edge,bool curls=false) {
     Vec line{};
     if (!f.Orthonormal() || !Valid(edge) || !(f.across.Dot({edge.dx,edge.dy,edge.dz})>.999) ||
-        !blade_row::Find(boxes,count,line)) return false;
+        !(curls ? FindBucket(f,boxes,count,line) : blade_row::Find(boxes,count,line))) return false;
     double lowest=std::numeric_limits<double>::infinity();
     bool matched=false;
     for (size_t i=0;i<count;++i) for (int k=0;k<4;++k) {
@@ -400,7 +432,7 @@ inline void Correct(uintptr_t m,Edge& edge) {
     f.across={x.x,x.y,x.z};f.up={y.x,y.y,y.z};f.forward={z.x,z.y,z.z};
     Box boxes[kMax];
     for (size_t i=0;i<count;++i) if (!dtg::Rd(shapes+i*0x80,&boxes[i])) return;
-    blade_row::Resolve(f,boxes,count,edge);
+    blade_row::Resolve(f,boxes,count,edge,bucket);
 }
 } // namespace blade_row
 

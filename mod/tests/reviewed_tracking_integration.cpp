@@ -39,7 +39,7 @@ static void Nothing() {}
 
 // ---- the fake game: only the bytes and fields the mod reads
 static uint8_t* image;
-static std::vector<uint8_t> site(0x18000), machine(0x2300), definition(0x1200), parts(8 * 0x1D0), bodies(128 * 0x100),
+static std::vector<uint8_t> site(0x18000), machine(0x2300), definition(0x1200), parts(128 * 0x1D0), bodies(128 * 0x100),
     shapes(12 * 0x80);
 static uintptr_t rows[3];
 static void Bytes(size_t at, const char* hex) {
@@ -542,6 +542,27 @@ static void InstalledBuckets(const fs::path& mods) {
         if (s) CHECK(contour::BucketInput(*s, "boom", -1) > -.2 && contour::BucketInput(*s, "boom", 1) == 1);
         else printf("  %s\n", lastLog.c_str());
         contour::Clear(); g_follow = false;
+        // The game answers with one side wall, as it does on a slope. Its twin on the other side gives the middle.
+        for (int walls : {2, 1}) {
+            for (int i = 0; i < 2; ++i) {
+                trial::scraper_lip::Box wall{};
+                wall.centre[0] = i < walls ? (i ? -2.4f : 2.4f) : 0; wall.centre[1] = i < walls ? -.4f : .4f;
+                wall.half[0] = .05f; wall.half[1] = .1f; wall.half[2] = .01f; wall.q[3] = 1;
+                Put(shapes, i * 0x80, wall);
+            }
+            Put(parts, body * 0x1D0 + 0x50, uintptr_t(shapes.data())); Put(parts, body * 0x1D0 + 0x58, size_t(2));
+            edge.x = 50.01f; edge.z = 82.4f;
+            CHECK(!vehicle_geometry::Check(g_machine, body, edge));
+            lastToast.clear();
+            const auto off = Start(true);
+            if (walls == 2) CHECK(off && off->mode == Mode::Limit && lastToast.starts_with("Bucket limiter armed."));
+            else CHECK((!off || (off->mode == Mode::Guidance && !off->excavator)) &&
+                lastToast.starts_with("Bucket limiter off. S&D cannot confirm the middle"));
+            CHECK(lastToast.size() < 96);
+            printf("  side wall reading, %d wall(s): %s\n", walls, lastToast.c_str());
+            contour::Clear(); g_follow = false;
+        }
+        Put(parts, body * 0x1D0 + 0x50, uintptr_t(0)); Put(parts, body * 0x1D0 + 0x58, size_t(0));
     }
     // Every other vehicle in the folder that S&D leaves to its own Hold Grade.
     unsigned others = 0;

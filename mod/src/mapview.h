@@ -364,7 +364,40 @@ inline KeyMousePreset KeyMouse(const std::string& value) {
 struct MapEvent;
 struct PadFit { double length = 0; std::string error; };
 using SyncChecks = std::vector<std::pair<std::string,std::string>>;
+// Only label roads from an observed placement on this site. Native plants append
+// consecutive IDs in placement order, even when the road links in another order.
+struct CurvePlacement {
+    int guide = -1, target = -1, placed = 0, skipped = 0;
+    uint32_t guideId = 0, firstId = 0;
+};
+struct CurveRoles {
+    int guideFor[8]{}; // source colour + 1, indexed by grading colour
+    int targetFor[8]{}; // grading colour + 1, indexed by source colour
+};
+inline CurveRoles CurveRoads(const stake::Design& design, const std::array<CurvePlacement,8>& batches) {
+    CurveRoles roles;
+    for (const auto& b : batches) {
+        if (b.placed < 2 || b.guide < 0 || b.guide >= 8 || b.target < 0 || b.target >= 8) continue;
+        bool source = false;
+        int matched = 0;
+        for (const auto& f : design.f) {
+            if (f.pad || f.unlinked) continue;
+            if (f.area == b.guide)
+                for (const auto& p : f.pts) if (p.id == b.guideId) source = true;
+            if (f.area == b.target && f.pts.size() == size_t(b.placed))
+                for (const auto& p : f.pts)
+                    if (p.idx >= 0 && p.id == b.firstId + p.idx) ++matched;
+        }
+        if (source && matched == b.placed) {
+            roles.guideFor[b.target] = b.guide + 1;
+            roles.targetFor[b.guide] = b.target + 1;
+        }
+    }
+    return roles;
+}
+
 struct MapInput {
+    CurveRoles curveRoles;
     KeyMousePreset keyMouse = KeyMousePreset::Three;
     const std::vector<stretches::Stretch>* stretches = nullptr;
     const profile::Road* profileRoad = nullptr;
@@ -3854,7 +3887,7 @@ inline constexpr KeySpec kKeySpecs[] = {
     {"", "curve radius down", "Ctrl+Num2", "bend radius smaller"},
     {"", "curve bank up", "Ctrl+Num9", "bend bank +0.5\xC2\xB0 (0-45)"},
     {"", "curve bank down", "Ctrl+Num3", "bend bank -0.5\xC2\xB0 (0-45)"},
-    {"", "place curve sticks", "Ctrl+Num5", "sticks on every ring"},
+    {"", "place curve sticks", "Ctrl+Num5", "place curve stakes for Hold Grade"},
     {"", "bake bank to pad", "Ctrl+Num6", "preview a road bake"},
     {"", "loop road", "Ctrl+Num7", "loop road on / tidy"},
     {"", "loop stick later", "Ctrl+Num1", "loop: swap with next"},
@@ -5845,8 +5878,8 @@ inline std::vector<ShareStep> ShareSteps(const MapInput& in) {
         add(FileAddUndo);
         add(FileBranches, ShareStep::Muted);
         add(FileRecovery, ShareStep::Heading);
-        add(FileDraft);
-        add(FileConflict);
+        if (in.isMultiplayer && in.syncPlayer > 0) add(UiNoticeGuestRecovery);
+        else { add(FileDraft); add(FileConflict); }
     } else if (in.isMultiplayer) {
         add(FileAutoHeading, ShareStep::Heading);
         add(FileAutoIntro);
@@ -6183,8 +6216,30 @@ inline void DrawSelHeightInput(MapState& st, const MapInput& in, const std::vect
     ImGui::PopID();
 }
 
+inline l10n::Label CurveStakeCaption() {
+    auto caption = l10n::Resolve(l10n::UiMapCurveStakes,paper::fBold);
+    caption.always = true; // keep the original widget ID in all languages
+    return caption;
+}
+inline l10n::Line CurveStakeHint(const MapInput& in, size_t feature) {
+    if (in.independent || !in.fromSticks || !in.design || feature >= in.design->f.size()) return {};
+    const auto& road = in.design->f[feature];
+    const int area = road.area;
+    if (road.pad || road.unlinked || area < 0 || area >= 8) return {};
+    const auto& roles = in.curveRoles;
+    int target = roles.guideFor[area] ? area : roles.targetFor[area] - 1;
+    if (target >= 0)
+        return l10n::Format(l10n::PropCurvePair,paper::fLabel,
+            {stake::kStickCol[roles.guideFor[target]-1],stake::kStickCol[target]});
+    if (in.aligns) for (const auto& line : *in.aligns) if (line.feature == feature)
+        for (const auto& bend : line.bends) if (bend.st == align::Ok || bend.st == align::Reduced)
+            return l10n::Format(l10n::PropCurveGuide,paper::fLabel,{KeyHint(in,"place curve sticks")});
+    return {};
+}
+
 // #36: Right-hand panel additional tools (exact height, position/snap & road curve/loop tools)
-inline void DrawSelExtraTools(MapState& st, const MapInput& in, const stake::Feature& pf, size_t selPoint, float inner) {
+inline void DrawSelExtraTools(MapState& st, const MapInput& in, size_t feature, size_t selPoint, float inner) {
+    const auto& pf = in.design->f[feature];
     using namespace paper;
     const float k = S();
     const float hw3 = std::floor((inner - 4 * k) / 2);
@@ -6197,9 +6252,11 @@ inline void DrawSelExtraTools(MapState& st, const MapInput& in, const stake::Fea
     };
     const bool canEdge = pf.pad || (!pf.closed && (selPoint == 0 || selPoint + 1 == pf.pts.size()));
     ImGui::Dummy(ImVec2(1, 2 * k));
+    const auto hint = CurveStakeHint(in,feature);
+    if (!hint.text.empty()) LocalWrappedText(hint);
     if (commands::Hit("properties more tools", CaptionButton(st.panelToolsOpen ? "Hide tools##spxt" : "More tools...##spxt", ImVec2(inner, 0), st.panelToolsOpen, kCaps, std::floor(22 * k))))
         st.panelToolsOpen = !st.panelToolsOpen;
-    Tip(in.independent ? "Show move, snapping, curve points and loop tools." : "Show or hide Move to me, Snap to curve/edge, and Road Tools (Curve sticks, Loop road).");
+    Tip(in.independent ? "Show move, snapping, curve points and loop tools." : "Show or hide Move to me, Snap to curve/edge, and Road Tools (Place Curve Stakes, Loop road).");
     if (!st.panelToolsOpen) return;
 
     { Font f(fBold, kCaps); ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kMuted), "%s", l10n::Display("POSITION / SNAP").get()); }
@@ -6216,7 +6273,9 @@ inline void DrawSelExtraTools(MapState& st, const MapInput& in, const stake::Fea
         ImGui::Dummy(ImVec2(1, 2 * k));
         { Font f(fBold, kCaps); ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kMuted), "%s", l10n::Display("ROAD TOOLS").get()); }
         first = true;
-        if (commands::Hit("properties place curve points", btn(in.independent ? "Curve points##sprc" : "Curve sticks##sprc", hw3, &first))) st.events.push_back(MapEvent{MapEvent::PlaceCurveSticks});
+        const bool plant = in.independent ? btn("Curve points##sprc", hw3, &first)
+            : MapButton("Curve sticks##sprc", ImVec2(inner,0), false, kCaps, std::floor(22*k), CurveStakeCaption());
+        if (commands::Hit("properties place curve points", plant)) st.events.push_back(MapEvent{MapEvent::PlaceCurveSticks});
         ValueTip(in.independent ? l10n::PropRingsPoint : l10n::PropRingsStake,{KeyHint(in,"place curve sticks")});
         first = true;
         if (commands::Hit("properties loop", btn(pf.closed ? (in.independent ? "Open loop##sprl" : "Tidy / unloop##sprl") : "Loop road##sprl", pf.closed ? hw3 : inner, &first))) st.events.push_back(MapEvent{MapEvent::LoopRoad});
@@ -8719,7 +8778,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                         used = 0;
                     } else if (selIsRoad) {
                         const auto& rft = in.design->f[selFeature];
-                        if (commands::Hit("more curve points", Tool("Curve sticks##sprc", false, full, &used))) {
+                        if (commands::Hit("more curve points", Tool("Curve sticks##sprc", false, full, &used, nullptr, false, false, CurveStakeCaption()))) {
                             st.events.push_back(MapEvent{MapEvent::PlaceCurveSticks});
                             ImGui::CloseCurrentPopup();
                         }
@@ -9662,6 +9721,8 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
         // ALL FILES. Indices (PLANT's stake, importArmed) are into the full list.
         if (!st.focus && st.importOpen) {
             Rule();
+            const bool guestProjects = in.independent && in.isMultiplayer && in.syncPlayer > 0;
+            const bool privateOnly = guestProjects && st.importRecovery && in.sharing.active;
             const float full = ImGui::GetContentRegionAvail().x;
             const int total = in.imports ? int(in.imports->size()) : 0;
             int recent = 0;
@@ -9677,7 +9738,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     st.importRecovery = true; st.importFromShare = false;
                     MapEvent e{MapEvent::ImportScan}; e.area = 2; st.events.push_back(e);
                 }
-                Tip("Review drafts and archived projects for this site. Add imports a copy.");
+                Tip(guestProjects ? l10n::UiGuestRecoveryHint : l10n::UiRecoveryHint);
                 titleW = full;
             }
             const ImVec2 after = ImGui::GetCursorScreenPos();
@@ -9724,13 +9785,16 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
             if (commands::Hit("import close", CaptionButton("Close##impcls", ImVec2(wCls, 0), false, kCaps, h))) st.importOpen = false;
             const ImVec2 afterCtrl = ImGui::GetCursorScreenPos();
             ImGui::SetCursorScreenPos(ImVec2(top.x, std::max(after.y, afterCtrl.y) + 2 * k));
-            if (st.importRecovery) CaptionNote("Review drafts and archived projects for this site. Add imports a copy.");
+            if (privateOnly) FileNote(l10n::UiCopyPrivate,full);
+            else if (guestProjects && st.importRecovery) FileNote(l10n::UiGuestRecoveryHint,full);
+            else if (st.importRecovery) CaptionNote("Review drafts and archived projects for this site. Add imports a copy.");
             else if (in.isMultiplayer && st.importFromShare) FileNote(l10n::CrewFolder,full);
             if (!st.edit) PanelNote("Choose Edit to import, copy or plant points.",full);
             if (in.canConvert) DrawStakeConvert(st, in, full);
             const bool showAll = st.importAll || recent == total;
             if (total == 0) {
-                if (st.importRecovery) CaptionNote("No drafts or archives found for this site.");
+                if (guestProjects && st.importRecovery) FileNote(l10n::UiGuestRecoveryNone,full);
+                else if (st.importRecovery) CaptionNote("No drafts or archives found for this site.");
                 else if (st.importFromShare)
                     l10n::ShowLine(l10n::UiImportEmpty, {ShortcutSuffix(in, "export design")}, true);
                 else CaptionNote(in.independent ? "Put a .sdpoints, .dtdesign or .sticks.csv file in the import folder and press Refresh."
@@ -9789,7 +9853,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     }
                     const ImVec2 below = ImGui::GetCursorScreenPos();
                     ImGui::SetCursorScreenPos(ImVec2(row.x + rw - bw, row.y + 2 * k));
-                    ImGui::BeginDisabled(!st.edit || it.verdict < 0);
+                    ImGui::BeginDisabled(!st.edit || privateOnly || it.verdict < 0);
                     if (commands::Target("import selected file", MapButton(lab, ImVec2(bw, 0), armed, kCaps, std::floor(26 * k)))) { MapEvent e{MapEvent::Import}; e.stake = size_t(i); st.events.push_back(e); }
                     ImGui::EndDisabled();
                     if (!in.independent && it.verdict != 2) {
@@ -11303,7 +11367,12 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                 const bool manual = slots::NativeFlag(in.manualPaths, i) != 0;
                 const auto code = in.independent ? SlotLabel(in,i) : std::string(kColourNames[i & 7]);
                 t[i] = Compose(ImGui::GetFont(), [&](Sentence& tr) {
-                    if (!tr.index) return LegendLabel(i,g,in.worldHide.Has(i),lk,owner,nm,mapOff(i),manual,code.c_str());
+                    std::string role;
+                    if (!in.independent && in.fromSticks && i >= 0 && i < 8) {
+                        if (in.curveRoles.guideFor[i]) role += "  " + tr(LegendGrading);
+                        if (in.curveRoles.targetFor[i]) role += "  " + tr(LegendGuide);
+                    }
+                    if (!tr.index) return LegendLabel(i,g,in.worldHide.Has(i),lk,owner,nm,mapOff(i),manual,code.c_str()) + role;
                     auto line = design_names::Title(code.c_str(), nm ? nm : "") + " ";
                     line += tr(!g.sticks ? LegendEmpty : g.pads && g.roads ? LegendBoth : g.pads ? LegendPad : LegendRoad);
                     line += "  " + std::to_string(g.sticks);
@@ -11312,7 +11381,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                     if (in.worldHide.Has(i)) line += tr(LegendOffWorld);
                     if (lk) line += tr(LegendLock);
                     if (owner) line += tr(LegendEdit, {owner});
-                    return line;
+                    return line + role;
                 });
                 w = std::max(w, lineWidth(t[i])); rows++;
             }
@@ -12480,7 +12549,7 @@ inline int Draw(MapState& st, const MapInput& in, bool* open) {
                                 }
                             }
                         }
-                        if (tabbed && onPoint) DrawSelExtraTools(st, in, pf, atPoint, inner);
+                        if (tabbed && onPoint) DrawSelExtraTools(st, in, inFeature, atPoint, inner);
                         if (!single) {                     // batch nudge: the selection by 0.5 m, in plan
                             label("MOVE", readout::standard ? "1.64 ft" : "0.5 m");
                             first = true;

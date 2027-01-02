@@ -10,11 +10,13 @@ from zipfile import ZipFile
 mod = Path(__file__).resolve().parents[1]
 stage = mod / "build/complete"
 manifest = tomllib.loads((mod / "mod.toml").read_text("utf-8"))
-with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as folder:
+
+
+def check_host(folder, game_id, supported):
     root = Path(folder)
     # A matching id exercises discovery, but the fixture size must reject gameplay.
     # Separate the leading digit from the fixture's preceding C++ NUL escape.
-    host = (stage / "tests/host.cpp").read_text().replace("abc123def456", '" "d92831bb5c11')
+    host = (stage / "tests/host.cpp").read_text().replace("abc123def456", '" "' + game_id)
     (root / "host.cpp").write_text(host.replace("../sdk/modloader.h", "modloader.h"))
     subprocess.run(["cl", "/nologo", "/MT", "/EHsc", "/std:c++20", "/I" + str(stage / "sdk"),
                     "host.cpp"], cwd=root, check=True)
@@ -22,7 +24,7 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
     mods = root / "mods"
     mods.mkdir()
     size = (root / "host.exe").stat().st_size
-    (mods / "modloader_notices.txt").write_text(f"build:{size}:d92831bb5c11|Survey and Design\nnewer|future@4.1.8\n")
+    (mods / "modloader_notices.txt").write_text(f"build:{size}:{game_id}|Survey and Design\nnewer|future@4.1.8\n")
     configs = root / "mod_configs"
 
     def launch():
@@ -31,7 +33,13 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
         return (mods / "modloader.log").read_text(encoding="utf-8")
 
     loader_ini = configs / "mod_loader.ini"
-    assert "spawner on" in launch()
+    first = launch()
+    assert f"game: Dirt Town 0.2.0 {game_id}" in first and "starting built-in" not in first, first
+    if not supported:
+        assert not (configs / "survey_design.ini").exists(), first
+        print("PASS no built-in S&D declared for", game_id)
+        return
+    assert "spawner on" in first
     assert "spawner = true" in loader_ini.read_text()
     survey_ini = configs / "survey_design.ini"
     mode = next(s["default"] for s in manifest["setting"] if s["name"] == "playtest mode")
@@ -43,7 +51,7 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
     def check(recorder="off"):
         log = launch()
         assert "Survey and Design Complete" in log and "Dirt Town Mod Loader 4.1.7" in log and "veilednet" in log, log
-        assert "game: Dirt Town 0.2.0 d92831bb5c11" in log and "survey_design.ini" in log, log
+        assert f"game: Dirt Town 0.2.0 {game_id}" in log and "survey_design.ini" in log, log
         assert "spawner off" in log and "spawner = false" in loader_ini.read_text() and "0 native plugins" in log, log
         assert "Unsupported build" in log and "starting built-in" not in log, log
         settings = survey_ini.read_text(encoding="utf-8")
@@ -81,4 +89,9 @@ with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as 
     (renamed / "survey_design.dll").write_bytes(b"dummy")
     (renamed / "mod.toml").write_text('name="Duplicate"')
     assert "Survey and Design is built into Complete" in check()
-    print("PASS first launch, embedded settings, duplicate suppression, dependencies, 4.1.7 version gate, F10 default and opt-out and game build guard")
+    print("PASS", game_id, "first launch, embedded settings, duplicate suppression, dependencies, 4.1.7 version gate, F10 default and opt-out and game build guard")
+
+
+for game_id in ("8bc760ee0dcf", "d92831bb5c11", "778e4f870e24", "abc123def456"):
+    with tempfile.TemporaryDirectory(dir=stage / "build", prefix="survey-test-") as folder:
+        check_host(folder, game_id, game_id in ("8bc760ee0dcf", "d92831bb5c11"))

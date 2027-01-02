@@ -287,13 +287,13 @@ tests = ["mod/tests/hold_bridge_test.cpp", "mod/tests/grade_profile_test.cpp", "
 [[case]]
 id = "machine.lever_brake"
 title = "Brake a shovel that has no grade control"
-example = "On a disposable solo site, take the Liebherr R9800 or Komatsu PC7000 without calibrating it. Select an S&D pad, press Ctrl+T and push boom, stick and bucket toward grade one at a time, then together. Raise the boom and swing away. Compare Hard, Soft and Off."
-expect = "The bucket limiter arms without calibration. Only input that moves the edge toward grade is reduced. Lifting, swinging and moving away stay free, and the bucket never moves by itself."
+example = "On a disposable solo site, take the Liebherr R9800 or Komatsu PC7000 without calibrating it. Select an S&D pad, press Ctrl+T and push boom, stick and bucket toward grade one at a time, then together. Raise the boom and swing away. Compare Hard, Soft and Off. Repeat with the machine parked leaning about 10 degrees to one side."
+expect = "The bucket limiter arms without calibration, level or leaning. Raise and Lower match the middle of the bucket. Only input that moves the edge toward grade is reduced. Lifting, swinging and moving away stay free, and the bucket never moves by itself."
 ui = "Capture LIMITER, LOW TIP and LIMIT on the slip with the teeth and grade in view for each lever."
 guide = "S&D Contour Tracking (`Ctrl+T`)"
 events = []
 settings = ["follow curves", "excavator limiter"]
-tests = ["mod/tests/grade_profile_test.cpp", "mod/tests/reviewed_tracking_integration.cpp"]
+tests = ["mod/tests/grade_profile_test.cpp", "mod/tests/grade_scraper_test.cpp", "mod/tests/reviewed_tracking_integration.cpp"]
 
 [[case]]
 id = "machine.loader"

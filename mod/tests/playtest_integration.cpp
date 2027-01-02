@@ -837,7 +837,7 @@ static Area* splitAreas = nullptr;
 static int splitCalls = 0, refusePullAt = 0;
 static int splitRefuseDestinationAt = 0, splitDestinationPlants = 0;
 static bool splitRefuseSource = false;
-static bool refusePadMode = false;
+static bool refusePadMode = false, refuseRoadMode = false;
 static int splitRefuseSourceAt = 0, splitSourcePlants = 0;
 enum class PlantFault { None, OtherArea, TargetArea, NoAppend, WrongId, WrongPosition };
 static PlantFault plantFault = PlantFault::None;
@@ -878,7 +878,7 @@ static bool FixtureSplitEdit(void*, const void* raw) {
         return true;
     }
     if (op.kind == gfn::kMode) {
-        if (refusePadMode && !op.road) return false;
+        if (op.road ? refuseRoadMode : refusePadMode) return false;
         a.mode = op.road; return true;
     }
     return false;
@@ -2379,6 +2379,34 @@ static int TestNativeUndoSafety() {
         g_undo.Clear(); g_redo.Clear(); g_design = {}; g_loops = {}; g_roadPaths = {};
         return refresh();
     };
+    {   // Use the live editor fixture and a locked first spare colour. The
+        // two existing endpoints must be skipped without changing the guide.
+        REQUIRE(reset());
+        const auto locks = std::exchange(g_lockedColours,2u);
+        pool[0][2].x=10; pool[0][2].z=10;
+        REQUIRE(refresh());
+        auto saved = std::move(g_align);
+        g_align={align::Build(g_design.f.front(),0,[](const stake::P&){return 5.;},3)};
+        PlaceCurveSticks(0);
+        REQUIRE(refresh() && g_undo.Size()==1 && g_design.f.size()==2);
+        REQUIRE(strstr(g_hud.msg,"Select Yellow") && strstr(g_hud.msg,"Keep Red") && strstr(g_hud.msg,"Skipped 2"));
+        REQUIRE(mapview::CurveRoads(g_design,g_curvePlacements).targetFor[0]==3);
+        REQUIRE(areas[1].b==areas[1].e && areas[2].mode==1 && areas[2].e>areas[2].b);
+        Undo();
+        REQUIRE(refresh() && g_design.f.size()==1 && g_design.f.front().pts.size()==3 && g_undo.Empty());
+        REQUIRE(!mapview::CurveRoads(g_design,g_curvePlacements).targetFor[0]);
+        areas[2].mode=0; refuseRoadMode=true;
+        PlaceCurveSticks(0);
+        refuseRoadMode=false;
+        REQUIRE(strstr(g_hud.msg,"One Yellow stake") && !strstr(g_hud.msg,"Hold Grade"));
+        REQUIRE(areas[2].e-areas[2].b==sizeof(stake::Stick) && g_undo.Size()==1);
+        Undo();
+        REQUIRE(refresh() && g_design.f.size()==1 && g_undo.Empty());
+        g_lockedColours=0xfe;
+        PlaceCurveSticks(0);
+        REQUIRE(strstr(g_hud.msg,"empty, unlocked colour") && g_undo.Empty());
+        g_lockedColours=locks; g_align=std::move(saved); g_curvePlacements={};
+    }
     // Grade Sticks change the native records without adding to the mod's history.
     auto game = [&](int area, int kind, unsigned id, float x = 0, float z = 0) {
         gfn::StickOp op{}; op.area = uint8_t(area); op.kind = uint8_t(kind); op.id = id;

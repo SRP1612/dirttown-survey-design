@@ -4,7 +4,12 @@ Public releases from 0.6.0 through 0.9.3.3 need Dirt Town Mod Loader 4.0.1 or la
 The separate optional Nexus file `survey_design-0.9.3.3-staging3.zip` targets only staging3 `6b14b4017d86` (2026-12-17, Steam `27489676`) with Dirt Town Mod Loader 4.0.6.
 0.5.0 and earlier used Mod Loader 3.0.0 on build `5c25db8fe242`.
 
-## Shared S&D points beta · staging5 27700264 only (unreleased)
+## Windows beta · public 27535554 and staging5 27700264 (unreleased)
+
+- **Keep one edition when switching branches.** From B034.20, the same Complete, Standalone or Plugin download works on either of these two game builds. Back up before switching. The stock blade full-down warning is public-only.
+- **Grade a bend with the correct colour.** In Game stakes, select the corner, scroll down in Point and open More tools. Place Curve Stakes plants immediately. Read the count and skipped rings, keep [Guide] and check [Grading] in Dirt Town before driving. Undo once to remove the new stakes.
+- **Brake a modded shovel on a slope.** With a Liebherr R 9800 or Komatsu PC7000 leaning to one side, S&D could mistake a bucket side wall or an outer tooth for the middle of the bucket. The limiter then stayed off while the slip said Excavator armed, and the Raise and Lower distances were wrong. S&D now works from the middle of the bucket. If it cannot confirm the middle, it says the limiter is off. Live testing is pending.
+- **Read the updated guide.** Compare the before and after maps, hide straight links with Layers > Lines and read both edges of a road in Profile > Cross-section.
 
 - **Keep a copy of a guest’s road or pad.** As host, open Elements, right-click a shared road or pad and choose **Copy to my project**. The owner must allow you to edit and agree to the copy. S&D cannot see their locks, so ask first. One Undo removes the copy and the original never changes. Joined elements cannot be copied. A live two-PC check is pending.
 - **Sharing after a rejoin.** Leaving or reconnecting still turns your project sharing off. S&D now says so, keeps your guest project for that lobby and shows how to share it again. Everyone else sees you listed as Not sharing until you do. Live testing is pending.

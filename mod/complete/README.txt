@@ -1,9 +1,19 @@
-Survey and Design Complete | Dirt Town 0.2.0 (Steam staging5 only, 27700264, Windows x64)
+Survey and Design Complete | Dirt Town 0.2.0 (Windows x64)
 Includes Dirt Town Mod Loader 4.1.7. Skip the separate loader and S&D plugin.
 
-Use only on staging5 (d92831bb5c11). The online guide covers the public game.
-Watch the stock dozer blade yourself on staging5. Its full-down message
-is limited to the public game build. Back up your save and S&D data together.
+This edition supports Steam public 27535554 (8bc760ee0dcf) and staging5
+27700264 (d92831bb5c11). Keep the same version.dll for either build.
+Close Dirt Town and back up saves and S&D data before switching branches.
+Check other mods separately. Use the same game build for multiplayer.
+On staging5, watch the stock dozer blade directly. The full-down warning
+is available on public only.
+
+After launch
+Press Ctrl+End on site to check the build. Ctrl+M opens the map.
+For a bend in Game stakes, select a corner in Edit. Scroll down in
+Point > More tools to Place Curve Stakes. This plants immediately.
+Keep the Guide road. Check the new grid, then select the Grading
+colour in Dirt Town for Hold Grade. Undo before making another edit.
 
 Install on your own PC
 1. Close Dirt Town and extract the ZIP in Downloads (Extract All on Windows).

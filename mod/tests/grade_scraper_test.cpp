@@ -235,6 +235,89 @@ static void RowLine() {
     assert(refuses([](auto& b){b[3].half[1]=0;}));
 }
 
+// The R 9800 HD bucket from its pack file: shell plates across the full width and two side walls that stand
+// out past the lip. Each profile step is a plate from one point to the next, with its thickness outwards.
+static std::vector<Box> Shovel() {
+    std::vector<Box> b;
+    auto step=[&](float x,float width,float thick,double y0,double z0,double y1,double z1) {
+        const double length=std::hypot(y1-y0,z1-z0),s=-(y1-y0)/length,c=(z1-z0)/length;
+        b.push_back(Plate(x,float((y0+y1+c*thick)/2),float((z0+z1+s*thick)/2),width/2,thick/2,float(length/2),std::atan2(s,c)/kRad));
+    };
+    const double shell[][2]{{.25,.05},{1,.5},{1.65,.68},{2.15,.85},{2.6,1.4},{2.75,2.15},{2.3,2.9},{1.25,3.7},{-.65,4.5}};
+    for (size_t i=1;i<std::size(shell);++i) step(0,4.9f,.12f,shell[i-1][0],shell[i-1][1],shell[i][0],shell[i][1]);
+    const double wall[][4]{{.121,.264,.871,.714},{.933,.741,1.583,.921},{1.57,.917,2.07,1.087},{1.957,1.008,2.407,1.558},
+        {2.355,1.449,2.505,2.199},{2.536,2.021,2.086,2.771},{2.148,2.701,1.098,3.501},{1.153,3.47,-.747,4.27}};
+    for (float x:{-2.4f,2.4f}) for (const auto& w:wall) step(x,.1f,.5f,w[0],w[1],w[2],w[3]);
+    return b;
+}
+static void BucketLine() {
+    namespace row=trial::blade_row;
+    const auto good=Shovel();
+    {   // F8 dump of 1 January 2027, parked 12 degrees over: body 12 and the edge S&D read from the game.
+        const double x=-.1583,y=.7447,z=-.6482,w=.0131;
+        const Frame f{{98.188,12.215,144.459},{1-2*(y*y+z*z),2*(x*y+z*w),2*(x*z-y*w)},
+            {2*(x*y-z*w),1-2*(x*x+z*z),2*(y*z+x*w)},{2*(x*z+y*w),2*(y*z-x*w),1-2*(x*x+y*y)}};
+        auto e=GameEdge(f,good.data(),good.size(),4.9f);
+        assert(std::hypot(e.x-97.093,e.y-6.998,e.z-144.690)<.01);                  // the fixture repeats the game
+        assert(!vehicle_geometry::Centred(e,f.origin,f.across));                   // so the limiter never armed
+        auto blade=e;
+        assert(!row::Resolve(f,good.data(),good.size(),blade));                    // a dozer's rule does not fit
+        assert(row::Resolve(f,good.data(),good.size(),e,true) && vehicle_geometry::Centred(e,f.origin,f.across));
+        assert(std::abs(std::hypot(e.x-97.093,e.y-6.998,e.z-144.690)-2.4)<.01);
+    }
+    // At any roll and curl: centred, and level with the lowest line the whole bucket has across its width.
+    unsigned side=0;
+    for (double roll:{-25.,-12.,-.05,0.,.05,12.,25.}) for (double yaw:{0.,73.}) {
+        double last=NAN;
+        for (double curl=-180;curl<=180;curl+=.5) {
+            const auto f=Pose3(roll,curl,yaw);
+            auto e=GameEdge(f,good.data(),good.size(),4.9f);
+            side+=!vehicle_geometry::Centred(e,f.origin,f.across);
+            const auto raw=e;
+            assert(row::Resolve(f,good.data(),good.size(),e,true) && vehicle_geometry::Centred(e,f.origin,f.across));
+            double want=1e9;
+            for (const auto& b:good) for (int k=0;k<4;++k) {
+                auto p=b.Corner(k);p.x=0;
+                want=std::min(want,trial::scraper_lip::World(f,p).y);
+            }
+            assert(std::abs(e.y-want)<1e-6);
+            if (roll==0) assert(std::abs(e.y-raw.y)<1e-6);                         // level: the game's own height
+            assert(std::isnan(last) || std::abs(e.y-last)<.06);                    // no jump as the low plate changes
+            last=e.y;
+        }
+    }
+    assert(side>1000);
+    const auto f=Pose3(12,90,30);
+    const auto game=GameEdge(f,good.data(),good.size(),4.9f);
+    for (int spoil:{0,1,2}) {
+        auto bad=game;
+        if (spoil==0) bad.y+=.01;
+        if (spoil==1) bad.x+=.3;
+        if (spoil==2) {bad.dx*=-1;bad.dy*=-1;bad.dz*=-1;}
+        const auto kept=bad;
+        assert(!row::Resolve(f,good.data(),good.size(),bad,true) && bad.x==kept.x && bad.y==kept.y && bad.z==kept.z);
+    }
+    auto refuses=[&](auto change) {
+        auto b=good;change(b);
+        auto e=GameEdge(f,b.data(),b.size(),4.9f);
+        return !row::Resolve(f,b.data(),b.size(),e,true);
+    };
+    assert(!refuses([](auto&){}));
+    assert(refuses([](auto& b){b.erase(b.begin()+8,b.begin()+16);}));               // one wall only: no middle to find
+    assert(refuses([](auto& b){for (size_t i=8;i<16;++i) b[i].centre[0]=-1.9f;}));
+    assert(refuses([](auto& b){b.resize(65,b[0]);}));
+    assert(refuses([](auto& b){b[3].half[1]=0;}));
+    // Separate teeth with none in the middle, as on the PC7000.
+    std::vector<Box> teeth{Plate(0,-.4134f,0,2.6f,.125f,.95f)};
+    for (float x:{.42f,1.26f,2.1f}) for (float s:{-1.f,1.f}) teeth.push_back(Plate(s*x,-.5541f,1.8f,.16f,.14f,.42f));
+    for (double roll:{-12.,0.,12.}) {
+        const auto pose=Pose3(roll,5,0);
+        auto e=GameEdge(pose,teeth.data(),teeth.size(),5.2f);
+        assert(!vehicle_geometry::Centred(e,pose.origin,pose.across));
+        assert(row::Resolve(pose,teeth.data(),teeth.size(),e,true) && vehicle_geometry::Centred(e,pose.origin,pose.across));
+    }
+}
+
 // The same through the live memory path, with the layout bytes the reader insists on.
 static Edge gameEdge;
 static bool Accessor(uintptr_t,Edge* e) { *e=gameEdge; return true; }
@@ -372,6 +455,27 @@ static void LiveMemory(const MLApi& api) {
         assert(contour::Measure(*s,d) && s->stopped==Stop::None);
         trial::blade_row::Use(0,-1);                                               // leaving the seat ends it
         assert(!contour::Measure(*s,d) && s->stopped==Stop::Pose);
+    }
+    // A lever-driven bucket on a slope: its limiter session runs only from the corrected middle.
+    machineName="delivered_r9800_hd_standard";
+    const auto scoop=Shovel();
+    std::vector<uint8_t> plates2(scoop.size()*0x80);
+    for (size_t i=0;i<scoop.size();++i) set(plates2,i*0x80,scoop[i]);
+    set(parts,4*0x1D0+0x50,uintptr_t(plates2.data()));set(parts,4*0x1D0+0x58,scoop.size());
+    const auto lean=Pose3(12,95,30,{middle.x,middle.y+5,middle.z});
+    column(0x20,lean.across);column(0x30,lean.up);column(0x40,lean.forward);set(bodies,4*0x100+0x60,lean.origin);
+    gameEdge=GameEdge(lean,scoop.data(),scoop.size(),4.9f);
+    trial::blade_row::Use(m,4);
+    assert(trial::Pose(m,&e) && !vehicle_geometry::Check(m,4,e));
+    trial::blade_row::Use(m,4,true);
+    assert(trial::Pose(m,&e,&raw) && raw.x==gameEdge.x && vehicle_geometry::Check(m,4,e));
+    {
+        auto s=std::make_shared<Session>(run,Driver::Script,GetTickCount64(),Mode::Limit,4.9f,grade_profile::Boom::Boom,"stick","bucket");
+        s->edgeBody=4;
+        assert(contour::ReadBucket(*s)==Coverage::Full && s->stopped==Stop::None);
+        trial::blade_row::Use(0,-1);
+        s->Tick();
+        assert(contour::ReadBucket(*s)==Coverage::None && s->stopped==Stop::Pose);
     }
     machineName="delivered_scraper_627f";
     dtg::g_ib=nullptr;dtg::g_ml=nullptr;
@@ -876,6 +980,7 @@ int main(int argc,char** argv) {
     Matching();
     Lip();
     RowLine();
+    BucketLine();
     LiveMemory(api);
     WatchedFloat();
     Clearances();

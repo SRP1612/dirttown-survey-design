@@ -1,9 +1,10 @@
-// Offline. Only operate on a private, non-executable data copy of the staging5 game image.
+// Offline. Only operate on a private, non-executable data copy of a verified game image.
 // Link the real standalone S&D object. The second process uses the ordinary plugin via a mock SDK host.
 #include <fstream>
 #include "../src/keybind.h"
-#include "../src/gamefn.h"
 #include "../src/controller_input.h"
+#include "../src/bladehook.h"
+#include "../src/gamefn.h"
 #include "../src/contour_control.h"
 #include "../src/mpowner.h"
 #include "../src/vehicle_switch.h"
@@ -25,9 +26,9 @@ static void TestTick(uintptr_t) { ++ticks; }
 #include "plugin_profiles.h"
 
 int wmain(int argc, wchar_t** argv) {
-    CHECK(argc == 3 || argc == 4);
-    const bool profiles = argc == 4;
-    const bool staging = profiles ? !wcscmp(argv[2], L"staging5") : !strcmp(buildId, dtg::kStaging.id);
+    CHECK(argc == 3 || argc == 4 || (argc == 5 && !wcscmp(argv[4], L"embedded")));
+    const bool profiles = argc >= 4;
+    const bool staging = profiles ? !wcscmp(argv[2], L"staging5") : std::filesystem::file_size(argv[1]) == dtg::kStaging.size;
     const size_t imageSize = staging ? 0x20B0000 : 0x2305000;
     std::ifstream input(argv[1], std::ios::binary);
     std::vector<char> raw(staging ? 31951640 : 34397464);
@@ -43,23 +44,33 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(size_t(section->VirtualAddress) + section->SizeOfRawData <= imageSize);
         memcpy(g_game + section->VirtualAddress, raw.data() + section->PointerToRawData, section->SizeOfRawData);
     }
-    if (profiles) return CheckPluginProfile(staging, argv[3]);
-    CHECK(!Matches(33303552)); // former public
-    CHECK(!Matches(34386712)); // former staging
-    CHECK(!Matches(31951641) && !Matches(33650456) && !Matches(34397464));
+    if (profiles) return CheckLoaderProfile(staging, argv[3], argc == 5);
+    const auto& expected = staging ? dtg::kStaging : dtg::kPublic;
+    const auto* profile = staging ? &stagingHost : &publicHost;
+    for (auto wrong : {33303552,34386712,33650456,31951641,34397465,staging ? 34397464 : 31951640})
+        CHECK(!IdentifyHost(wrong));
     MLApi old{};
     old.version = ML_API_VERSION;
     old.game_id = "25c710534b58";
     old.game = g_game;
     old.Log = ApiLog;
     CHECK(!DtGameInit(&old, "survey_design") && !dtg::g_b);
-    CHECK(Matches(raw.size()));
-    g_game[0x1BF26C1] ^= 1;
-    CHECK(!Matches(raw.size()));
-    g_game[0x1BF26C1] ^= 1;
-    g_game[0x92006F] ^= 1;
-    CHECK(!AttachEvents() && g_loaderWrites.empty() && g_stubUsed == 0);
-    g_game[0x92006F] ^= 1;
+    CHECK(IdentifyHost(raw.size()) == profile);
+    // Any changed signature must refuse startup before writes or stub allocation.
+    auto signatures = staging ? std::array{0x1BF26C1,0x1A317F0,0x1718A90,0x176ACCE,0x924A0D}
+                              : std::array{0x1E075B9,0x1BE01D0,0x1843E90,0x18960CE,0x974640};
+    for (auto at : signatures) {
+        g_game[at] ^= 1;
+        CHECK(!IdentifyHost(raw.size()));
+        g_game[at] ^= 1;
+    }
+    auto events = staging ? std::array{0xE514A4,0xE54317,0x92498D,0x924A18,0x92006F}
+                          : std::array{0xFAC204,0xFAED43,0x97AAA4,0x974646,0x971330};
+    for (auto at : events) {
+        g_game[at] ^= 1;
+        CHECK(!AttachEvents(*profile) && g_loaderWrites.empty() && g_stubUsed == 0);
+        g_game[at] ^= 1;
+    }
     wchar_t host[MAX_PATH];
     CHECK(GetModuleFileNameW(nullptr, host, MAX_PATH));
     // The Python harness supplies an isolated APPDATA and pack files.
@@ -74,8 +85,16 @@ int wmain(int argc, wchar_t** argv) {
     }
     Start(host);
     CHECK(ready && frame && tick && g_loaderWrites.size() == 5 && g_hooked.size() == 5);
-    CHECK(!api.HookCall("test", 0xE514A4, 0xC54450, (void*)TestTick, (void**)&tick));
-    CHECK(!memcmp((void*)g_kitMouseNext, "\x3a\x84\x24\x60\x04\x00\x00\xff\x25", 9));
+    CHECK(hostProfile == profile && dtg::g_b == &expected);
+    CHECK(!strcmp(api.game_id,expected.id) && !strcmp(api.steam_branch,staging ? "staging5" : "public"));
+    CHECK(profile->positionSlot == (staging ? 31 : 30));
+    CHECK(!api.HookCall("test", events[0], staging ? 0xC54450 : 0xD3DD70, (void*)TestTick, (void**)&tick));
+    const char* replay = staging ? "\x3a\x84\x24\x60\x04\x00\x00\xff\x25" : "\x3a\x9c\x24\x50\x02\x00\x00\xff\x25";
+    CHECK(!memcmp((void*)g_kitMouseNext, replay, 9));
+    for (auto at : events) {
+        MEMORY_BASIC_INFORMATION info{};
+        CHECK(VirtualQuery(g_game + at, &info, sizeof info) && info.Protect == PAGE_READWRITE);
+    }
     char setting[48];
     CHECK(!api.Setting("survey_design", "experimental guest bake", setting, sizeof setting));
     CHECK(api.Setting("survey_design", "async save io", setting, sizeof setting) && !strcmp(setting, "off"));
@@ -148,22 +167,22 @@ int wmain(int argc, wchar_t** argv) {
     int player = -1;
     CHECK(ticks == 1 && !Session(&player) && player == 0);
     uintptr_t machines[] = {111, 222};
-    *reinterpret_cast<uintptr_t**>(site.data()+g_site.machines) = machines;
-    *reinterpret_cast<size_t*>(site.data()+g_site.machines+8) = 2;
-    auto& seat = *reinterpret_cast<int*>(site.data()+g_site.seat);
+    *reinterpret_cast<uintptr_t**>(site.data()+expected.mach) = machines;
+    *reinterpret_cast<size_t*>(site.data()+expected.mach+8) = 2;
+    auto& seat = *reinterpret_cast<int*>(site.data()+expected.seat);
     CHECK(ApiControlled(uintptr_t(site.data())) == 111);
     seat = 1;
     CHECK(ApiControlled(uintptr_t(site.data())) == 222);
     seat = 2;
     CHECK(!ApiControlled(uintptr_t(site.data())));
-    site[g_site.online] = 1;
-    site[g_site.player] = 2;
+    site[expected.online] = 1;
+    site[expected.player] = 2;
     CHECK(Session(&player) && player == 2);
-    site[g_site.player] = 0;
+    site[expected.player] = 0;
     CHECK(Session(&player) && player == 0);
     auto ctx = ImGui::CreateContext();
-    *(ImGuiContext**)(g_game + imguiContext) = ctx;
-    ImGui::GetAllocatorFunctions((ImGuiMemAllocFunc*)(g_game + allocFn), (ImGuiMemFreeFunc*)(g_game + freeFn), (void**)(g_game + allocUser));
+    *(ImGuiContext**)(g_game + profile->imguiContext) = ctx;
+    ImGui::GetAllocatorFunctions((ImGuiMemAllocFunc*)(g_game + profile->allocFn), (ImGuiMemFreeFunc*)(g_game + profile->freeFn), (void**)(g_game + profile->allocUser));
     ImGui::GetIO().DisplaySize = {1920,1080};
     ImGui::GetIO().IniFilename = nullptr;
     unsigned char* pixels;
@@ -212,13 +231,10 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(std::filesystem::exists(root/"detected.json") && std::filesystem::exists(root/"candidates.json"));
         puts("PASS startup vehicle discovery before entering a seat");
     }
-    // Staging5 runs against a read-only copy of the real Steam image. Never
-    // call its code. Use synthetic site and stake objects for the data paths.
-    CHECK(dtg::g_b == &dtg::kStaging);
-    {
+    // Exercise both layouts with synthetic sites, never executing the mapped image.
+    if (staging) {
         CHECK(dtg::g_gameCam && dtg::g_cells && dtg::g_grid && dtg::g_ground && dtg::g_rot);
         CHECK(gfn::g_ok && gfn::g_edit && gfn::g_share);
-        CHECK(g_posSlot==31 && g_site.seat==dtg::g_b->seat && g_site.player==dtg::g_b->player);
         std::vector<uint8_t> state(0x26000), stakes(0x500);
         auto base = uintptr_t(state.data()), obj = uintptr_t(stakes.data());
         auto put = [](uintptr_t ptr, auto value) { memcpy((void*)ptr, &value, sizeof value); };
@@ -259,17 +275,59 @@ int wmain(int argc, wchar_t** argv) {
             CHECK(gfn::Init(&api,"survey_design") && gfn::g_edit && gfn::g_share);
         }
         puts("PASS staging5 terrain, materials, camera, stake identity, and host flags");
+    } else {
+        CHECK(dtg::g_cells && dtg::g_grid && dtg::g_ground && dtg::g_rot);
+        CHECK(gfn::g_ok && gfn::g_edit && gfn::g_share);
+        std::vector<uint8_t> state(0x36000);
+        const auto base=uintptr_t(state.data());
+        auto put=[](uintptr_t ptr, auto value) { memcpy((void*)ptr,&value,sizeof value); };
+        put(base+0x3A14,uint32_t(400)); put(base+0x3A18,uint32_t(200));
+        put(base+0x3A24,.25f); put(base+0x3A34,-200); put(base+0x3A38,-100);
+        DtMap rect{};
+        CHECK(DtMapRect(base,&rect) && rect.x0==-50 && rect.z1==25 && rect.x1==50);
+        std::vector<uint8_t> materials(2*0x178);
+        put(base+0x31B8,uintptr_t(materials.data())); put(base+0x31C0,uint64_t(2));
+        put(uintptr_t(materials.data()),uintptr_t(""));
+        put(uintptr_t(materials.data())+0x178,uintptr_t("soil"));
+        put(uintptr_t(materials.data())+0x180,uint64_t(4));
+        put(uintptr_t(materials.data())+0x178+0x150,.625f);
+        DtMaterial out[2]{};
+        CHECK(DtMaterials(base,out,2)==2 && !strcmp(out[1].name,"soil") && out[1].rgb[0]==.625f);
+        put(base+0x31C0,uint64_t(33));
+        CHECK(!DtMaterials(base,out,2));
+        put(base+0x35CE8,60.f); put(base+0x35CF0,.1f);
+        DtCam cam{};
+        CHECK(DtCamera(base,&cam) && cam.fwd[2]==-1 && cam.fov==60);
+        put(base+0xA88,1); CHECK(gfn::GradeSticks(base,false));
+        const auto areas=base+0x1650;
+        CHECK(!gfn::Sane(areas));
+        put(areas+0x42C,.02f); CHECK(gfn::Sane(areas));
+        put(base+0x163B8,uint8_t(1)); put(base+0x1A5C,uint8_t(1));
+        CHECK(!gfn::Share(areas,3) && !state[0x1A79]);
+        put(base+0x15B39,uint8_t(1));
+        CHECK(gfn::Share(areas,3) && state[0x1A79]==8);
+        put(areas+0x42C,0.f);
+        CHECK(!gfn::Share(areas,4) && state[0x1A79]==8);
+        for (auto addr : {0x11C4D90,0x11C54D0,0xD2B4C0,0xBEFE50}) {
+            g_game[addr]^=1;
+            gfn::Init(&api,"survey_design");
+            CHECK(!gfn::g_ok || !gfn::g_edit || !gfn::g_share);
+            g_game[addr]^=1;
+            CHECK(gfn::Init(&api,"survey_design") && gfn::g_edit && gfn::g_share);
+        }
+        puts("PASS public terrain, materials, camera, stake checks and host flags");
     }
     // Verify the D6XE native value reader signature against the actual game image.
     CHECK(contour::D6XEControlLayout());
-    g_game[0x1B2B1D]^=1;
+    g_game[staging ? 0x1B2B1D : 0x1D56D7]^=1;
     CHECK(!contour::D6XEControlLayout());
-    g_game[0x1B2B1D]^=1;
+    g_game[staging ? 0x1B2B1D : 0x1D56D7]^=1;
     // Exercise lazy game bindings on the same non-executable image.
     CHECK(dtg::g_gameCam && dtg::g_cells);
-    // The image above is data only. All transitions below use test doubles.
+    // The game image above is data only. All transitions below use test doubles.
     CHECK(vehicle_switch::Supported());
-    for (auto address : {0x91775Au,0x917768u,dtg::kStaging.eligible,dtg::kStaging.enter,0xCA5BE3u}) {
+    for (auto address : staging ? std::array{0x91775Au,0x917768u,expected.eligible,expected.enter,0xCA5BE3u}
+                                : std::array{0x9684C3u,0x9684F6u,expected.eligible,expected.enter,0xDB1E19u}) {
         g_game[address] ^= 1;
         CHECK(!vehicle_switch::Supported());
         g_game[address] ^= 1;
@@ -281,9 +339,9 @@ int wmain(int argc, wchar_t** argv) {
         uintptr_t list[] = {10, 20, 0, 40, 50, 60, 70}, records[] = {11,21,0,41,51,61,71};
         int owners[] = {0,0,0,1,0,0,0};
         auto put = [&](size_t offset, auto value) { memcpy(fake.data()+offset,&value,sizeof value); };
-        put(0x11820,list); put(0x11828,uint64_t(7)); put(0x11838,records); put(0x11840,uint64_t(7));
-        put(0x11B18,owners); put(0x11B20,uint64_t(7)); put(0x11750,uint64_t(1));
-        put(0x11A4C,1); put(0x11A50,2); put(0x11D28,-1);
+        put(expected.mach,list); put(expected.mach+8,uint64_t(7)); put(expected.mach+24,records); put(expected.mach+32,uint64_t(7));
+        put(expected.player+4,owners); put(expected.player+12,uint64_t(7)); put(expected.walkers,uint64_t(1));
+        put(expected.seat,1); put(expected.seat+4,2); put(expected.pending,-1);
         Fleet fleet;
         // No valid render camera. Use the on-foot yaw fallback.
         std::vector<uint8_t> walker(0x1200);
@@ -294,7 +352,7 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(fleet.Read(s) && fleet.current.index == fleet.walker);
         // Exclude walker, empty slot, remote machine and a local machine refused by the game.
         auto allowed = +[](uintptr_t,uint64_t i) { return i != 4; };
-        auto enter = +[](uintptr_t site,uint64_t i) { *reinterpret_cast<int*>(site+0x11A4C)=int(i); };
+        auto enter = +[](uintptr_t site,uint64_t i) { *reinterpret_cast<int*>(site+dtg::g_b->seat)=int(i); };
         CHECK(fleet.Cycle(1,allowed).index == 5 && fleet.Cycle(-1,allowed).index == 0);
         int releases = 0;
         auto stop = [&]{ ++releases; };
@@ -302,32 +360,33 @@ int wmain(int argc, wchar_t** argv) {
         list[5] = 61;
         CHECK(!fleet.Transfer(chosen,allowed,enter,stop) && !releases);
         list[5] = 60;
-        put(0x121C0,uint8_t(1));
+        put(expected.online,uint8_t(1));
         CHECK(!fleet.Transfer(chosen,allowed,enter,stop) && !releases);
-        put(0x121C0,uint8_t(0));
-        put(0x11A4C,0);
+        put(expected.online,uint8_t(0));
+        put(expected.seat,0);
         CHECK(!fleet.Transfer(chosen,allowed,enter,stop) && !releases);
-        put(0x11A4C,1);
+        put(expected.seat,1);
         CHECK(fleet.Transfer(chosen,allowed,enter,stop) && releases == 1);
         CHECK(fleet.Read(s) && fleet.current == chosen && !fleet.At(1,allowed).machine);
         CHECK(!fleet.Transfer(fleet.Cycle(1,allowed),allowed,[](uintptr_t,uint64_t){},stop));
         CHECK(!fleet.Cycle(1,[](uintptr_t,uint64_t){ return false; }).machine);
-        put(0x11A4C,6);
+        put(expected.seat,6);
         CHECK(fleet.Read(s) && fleet.Cycle(1,allowed).index == 0);
-        put(0x11A4C,0);
+        put(expected.seat,0);
         CHECK(fleet.Read(s) && fleet.Cycle(-1,allowed).index == 6);
         // The camera hook shortens only the transition S&D asked for.
         static float sentSpeed, sentMinimum;
         cameraTransition = +[](uintptr_t,const double*,const double*,float,float,float,float v,float m) { sentSpeed=v; sentMinimum=m; };
         auto glide = [&](double x) {
             const double pivot[4]={x,0,0,0};
-            Transition(s+dtg::kStaging.cameraState+0x240,pivot,pivot,0,0,10,20,.3f);
+            Transition(s+expected.cameraState+0x240,pivot,pivot,0,0,10,20,.3f);
             return sentSpeed;
         };
         int replaying=-1;
         std::vector<uint8_t> blends(0x90);
-        put(kReplay,&replaying); put(kBlend,blends.data());
-        put(dtg::kStaging.cameraState,0);
+        if (staging) { put(kReplay,&replaying); put(kBlend,blends.data()); }
+        else put(0x23E4,-1);
+        put(expected.cameraState,0);
         const double eye[3]{}, nearby[3]={20,0,0}, distant[3]={300,0,0};
         CHECK(glide(300) == 20 && sentMinimum == .3f);             // the game's own target change
         cameraJump.Arm(s,fleet.current,GetTickCount64(),distant,eye);
@@ -335,28 +394,35 @@ int wmain(int argc, wchar_t** argv) {
         cameraJump.Arm(s,fleet.current,GetTickCount64(),nearby,eye);
         CHECK(glide(20) == 1e6f && sentMinimum == .3f && glide(20) == 20);
         for (int mode : {1,2}) {                                   // cab and free cameras
-            put(dtg::kStaging.cameraState,mode);
+            put(expected.cameraState,mode);
             cameraJump.Arm(s,fleet.current,GetTickCount64(),distant,eye);
             CHECK(glide(300) == 20);
         }
-        put(dtg::kStaging.cameraState,0); replaying=0; CHECK(glide(300) == 20); // replay
-        const float halfway=.5f, none=0;
-        replaying=-1; blends[0x20]=1; memcpy(&blends[0x80],&halfway,4); CHECK(glide(300) == 20); // scripted blend
-        blends[0x20]=0; memcpy(&blends[0x80],&none,4); CHECK(glide(300) == 0);
-        cameraJump.Arm(s,fleet.current,GetTickCount64(),distant,eye);
-        put(kReplay,uintptr_t(0)); CHECK(glide(300) == 20); // no replay object, unknown state
-        put(kReplay,&replaying);
+        if (staging) {
+            put(expected.cameraState,0); replaying=0; CHECK(glide(300) == 20); // replay
+            const float halfway=.5f, none=0;
+            replaying=-1; blends[0x20]=1; memcpy(&blends[0x80],&halfway,4); CHECK(glide(300) == 20); // scripted blend
+            blends[0x20]=0; memcpy(&blends[0x80],&none,4); CHECK(glide(300) == 0);
+            cameraJump.Arm(s,fleet.current,GetTickCount64(),distant,eye);
+            put(kReplay,uintptr_t(0)); CHECK(glide(300) == 20); // no replay object, unknown state
+            put(kReplay,&replaying);
+        } else {
+            put(expected.cameraState,0); put(0x23E4,0);  CHECK(glide(300) == 20); // replay
+            put(0x23E4,-1); put(0x16D20,uint8_t(1)); put(0x16D80,.5f); CHECK(glide(300) == 20); // scripted blend
+            put(0x16D20,uint8_t(0)); put(0x16D80,0.f);  CHECK(glide(300) == 0);
+        }
         cameraTransition = nullptr; cameraJump = {};
-        put(0x11D28,4); CHECK(!fleet.Read(s));
-        put(0x11D28,-1); put(0x11A50,1); CHECK(!fleet.Read(s));
-        put(0x11A50,2); put(0x11B20,uint64_t(3)); CHECK(!fleet.Read(s));
-        put(0x11B20,uint64_t(7)); put(0x11840,uint64_t(4)); CHECK(!fleet.Read(s));
-        put(0x11840,uint64_t(7)); put(0x11828,uint64_t(4097)); CHECK(!fleet.Read(s));
+        put(expected.pending,4); CHECK(!fleet.Read(s));
+        put(expected.pending,-1); put(expected.seat+4,1); CHECK(!fleet.Read(s));
+        put(expected.seat+4,2); put(expected.player+12,uint64_t(3)); CHECK(!fleet.Read(s));
+        put(expected.player+12,uint64_t(7)); put(expected.mach+32,uint64_t(4)); CHECK(!fleet.Read(s));
+        put(expected.mach+32,uint64_t(7)); put(expected.mach+8,uint64_t(4097)); CHECK(!fleet.Read(s));
         puts("PASS machine switch signatures, solo guard, eligibility, wrap, identity and refused entry");
     }
     {
         const size_t hooks=g_hooked.size();
-        for (auto address : {0x919C59u,0x922F74u,0x9032F6u,0x903C32u,dtg::kStaging.cameraTransition,0x35753u}) {
+        for (auto address : staging ? std::array{0x919C59u,0x922F74u,0x9032F6u,0x903C32u,expected.cameraTransition,0x35753u}
+                                : std::array{0x96D15Du,0x973FA7u,0x943409u,0x943D92u,expected.cameraTransition,0x37313u}) {
             g_game[address]^=1;
             CHECK(!vehicle_switch::InstallCamera(&api,"survey_design") && g_hooked.size()==hooks);
             g_game[address]^=1;
@@ -368,9 +434,9 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(trial::Supported());
     CHECK(trial::blade_midpoint::Layout());
     CHECK(vehicle_height_smoke::Run()==0);
-    g_game[0x1C2ABD]^=1;
+    g_game[(staging ? 0x1C2ABD : 0x1E1C1D)]^=1;
     CHECK(!trial::blade_midpoint::Layout());
-    g_game[0x1C2ABD]^=1;
+    g_game[(staging ? 0x1C2ABD : 0x1E1C1D)]^=1;
     {
         // A fixed blade with an identity transform, using the real host's name reader.
         std::vector<uint8_t> machine(0x2100),def(0x1200),bodies(0x300);
@@ -378,19 +444,19 @@ int wmain(int argc, wchar_t** argv) {
         const char* name="delivered_jk_k11_giant";
         put(machine,8,name); put(machine,16,strlen(name));
         put(machine,0x1D70,def.data()); put(machine,0x1D80,bodies.data());
-        put(def,0x1184,2);
+        put(def,expected.bodyIndex,2);
         put(bodies,0x220,1.f); put(bodies,0x234,1.f); put(bodies,0x248,1.f);
         put(bodies,0x260,20.); put(bodies,0x268,8.); put(bodies,0x270,10.);
         trial::Edge contact{16.385,7.297,10.365,0,1,0,0,0,7.4f};
         const auto base=uintptr_t(g_game);
         auto correct=[&] { return trial::blade_midpoint::Correct(uintptr_t(machine.data()),
-                              base+0x1D1CB60,base+0x1C2DE0,contact); };
+                              base+expected.scriptTable,base+expected.scriptPose,contact); };
         put(machine,16,size_t(9));
         CHECK(correct() && contact.x==16.385); // unrelated machine with identical width
         put(machine,16,strlen(name));
-        def[0x1188]=1;
+        def[expected.mounted]=1;
         CHECK(!correct()); // interchangeable tool
-        def[0x1188]=0;
+        def[expected.mounted]=0;
         CHECK(correct() && contact.x==20 && fabs(contact.y-6.9865)<.001 && fabs(contact.z-10.93)<.001);
         // Shifted physics origin. Only a verified pair can restore the cutting line.
         std::vector<uint8_t> parts(3*0x1D0),shapes(3*0x80);
@@ -429,22 +495,22 @@ int wmain(int argc, wchar_t** argv) {
     }
     CHECK(grade_vehicle::MountLayout());
     CHECK(loader_diagnostic::Layout());
-    CHECK(loader_height::Layout() && dtg::Is(0x3EE71C,"e87fe7ffff"));
+    CHECK(loader_height::Layout() && (staging ? dtg::Is(0x3EE71C,"e87fe7ffff") : dtg::Is(0x3BC81B,"e8b0e4ffff")));
     {
-        auto table=uintptr_t(g_game+0x1D1EFB0);
-        auto& pose=*reinterpret_cast<uintptr_t*>(table+0x280);
-        CHECK(pose==nt->OptionalHeader.ImageBase+0x3D90E0);
-        CHECK(*reinterpret_cast<uintptr_t*>(table+0x18)==nt->OptionalHeader.ImageBase+0x3EDE80);
-        pose=uintptr_t(g_game+0x3D90E0);
-        *reinterpret_cast<uintptr_t*>(table+0x18)=uintptr_t(g_game+0x3EDE80);
+        auto table=uintptr_t(g_game+(staging ? 0x1D1EFB0 : 0x1F41C30));
+        auto& pose=*reinterpret_cast<uintptr_t*>(table+expected.poseSlot);
+        CHECK(pose==nt->OptionalHeader.ImageBase+(staging ? 0x3D90E0 : 0x3B2190));
+        CHECK(*reinterpret_cast<uintptr_t*>(table+0x18)==nt->OptionalHeader.ImageBase+(staging ? 0x3EDE80 : 0x3BBF40));
+        pose=uintptr_t(g_game+(staging ? 0x3D90E0 : 0x3B2190));
+        *reinterpret_cast<uintptr_t*>(table+0x18)=uintptr_t(g_game+(staging ? 0x3EDE80 : 0x3BBF40));
         std::vector<uint8_t> site(0x16400),bucket(0x1080);
         auto put=[](auto& buf,size_t off,auto value){memcpy(buf.data()+off,&value,sizeof value);};
         static uintptr_t machine;
         machine=uintptr_t(&table);
         uintptr_t tool=uintptr_t(bucket.data()),matched=0,registry[]={uintptr_t(&machine),1};
-        put(site,dtg::kStaging.seat,1);put(site,dtg::kStaging.seat+4,2);
-        put(site,0xE7A8,uintptr_t(registry));put(site,0xE5D8,uintptr_t(&tool));put(site,0xE5E0,uint64_t(1));
-        put(bucket,0x1060,machine);
+        put(site,expected.seat,1);put(site,expected.seat+4,2);
+        put(site,expected.loaderRegistry,uintptr_t(registry));put(site,expected.attachments,uintptr_t(&tool));put(site,expected.attachments+8,uint64_t(1));
+        put(bucket,expected.carrier,machine);
         auto host=api;
         const auto saved=dtg::g_ml;
         host.Controlled=[](uintptr_t){return machine;};
@@ -457,52 +523,59 @@ int wmain(int argc, wchar_t** argv) {
         using namespace contour;
         CHECK(Install(&api,"survey_design",uintptr_t(&table),Mode::Elevation)==Driver::Guidance);
         CHECK(!loader_height::original);
-        g_game[0x3EE36B]^=1;
+        g_game[(staging ? 0x3EE36B : 0x3BC40B)]^=1;
         CHECK(loader_height::Install(&api,"survey_design")==Driver::None && !loader_height::original);
-        g_game[0x3EE36B]^=1;
+        g_game[(staging ? 0x3EE36B : 0x3BC40B)]^=1;
         CHECK(loader_height::Install(&api,"survey_design")==Driver::Loader);
-        CHECK(uintptr_t(loader_height::original)==uintptr_t(g_game+0x3ECEA0));
+        CHECK(uintptr_t(loader_height::original)==uintptr_t(g_game+(staging ? 0x3ECEA0 : 0x3BACD0)));
         CHECK(loader_height::Install(&api,"survey_design")==Driver::Loader);
         puts("PASS stock loader default guidance, hydraulic binding and mismatched input guard");
+    }
+    if (!staging) {
+        blade::InitGradeControl(&api, "survey_design");
+        CHECK(blade::toggleGrade && blade::Install(&api, "survey_design") && blade::readHooked);
+        for (bool hooked : blade::g_hooked) CHECK(hooked);
+        for (bool hooked : blade::g_nearHooked) CHECK(hooked);
     }
     mpown::g_ml = &api; mpown::g_mod = "survey_design";
     mpown::Install();
     CHECK(mpown::g_hookState == 1 && mpown::g_origDispatch[0] && mpown::g_origDispatch[1]);
     // Relocate the actual stock excavator edge reader in the private image.
     {
-        auto table=uintptr_t(g_game+0x1D20EB0);
-        auto& pose=*reinterpret_cast<uintptr_t*>(table+0x280);
+        auto table=uintptr_t(g_game+(staging ? 0x1D20EB0 : 0x1F43A20));
+        auto& pose=*reinterpret_cast<uintptr_t*>(table+expected.poseSlot);
         pose=pose-nt->OptionalHeader.ImageBase+uintptr_t(g_game);
         auto machine=uintptr_t(&table);
         using namespace contour;
         CHECK(Detect(machine)==Driver::Excavator);
         CHECK(Install(&api,"survey_design",machine,Mode::Guidance)==Driver::Guidance && !excavatorStep);
         CHECK(Install(&api,"survey_design",machine,Mode::Limit,false)==Driver::Guidance && !excavatorStep);
-        g_game[0x319CBA]^=1;
+        g_game[(staging ? 0x319CBA : 0x2F980A)]^=1;
         CHECK(Detect(machine)==Driver::Guidance);
-        g_game[0x319CBA]^=1;
+        g_game[(staging ? 0x319CBA : 0x2F980A)]^=1;
         CHECK(Install(&api,"survey_design",machine,Mode::Limit,true)==Driver::Excavator);
-        CHECK(reinterpret_cast<uintptr_t>(excavatorStep)==uintptr_t(g_game+0x310410));
+        CHECK(reinterpret_cast<uintptr_t>(excavatorStep)==uintptr_t(g_game+(staging ? 0x310410 : 0x2EA690)));
         CHECK(Install(&api,"survey_design",machine,Mode::Limit,true)==Driver::Excavator);
         puts("PASS stock excavator hydraulic binding, input layout guard and guidance fallback");
     }
     // Apply the two relocations normally done by Windows.
-    for (auto v : {0x1D1DFB0, 0x1D1CB60}) {
+    const uint32_t dozerTable = staging ? 0x1D1DFB0 : 0x1F40CD0;
+    for (auto v : {dozerTable, expected.scriptTable}) {
         auto table = uintptr_t(g_game + v);
-        auto& pose = *reinterpret_cast<uintptr_t*>(table + 0x280);
+        auto& pose = *reinterpret_cast<uintptr_t*>(table + expected.poseSlot);
         pose = pose - nt->OptionalHeader.ImageBase + uintptr_t(g_game);
-        auto expected = v == 0x1D1DFB0 ? contour::Driver::Dozer : contour::Driver::Script;
-        CHECK(contour::Install(&api, "survey_design", uintptr_t(&table), contour::Mode::Full) == expected);
-        if (expected==contour::Driver::Dozer) {
+        auto driver = v == dozerTable ? contour::Driver::Dozer : contour::Driver::Script;
+        CHECK(contour::Install(&api, "survey_design", uintptr_t(&table), contour::Mode::Full) == driver);
+        if (driver==contour::Driver::Dozer) {
             // Every address used to share the blade, against the installed executable.
             CHECK(contour::HoldLayout());
-            CHECK(uintptr_t(grade_vehicle::VerifiedToggle())==uintptr_t(g_game+0xC497C0));
-            g_game[0xC49862]^=1; CHECK(!grade_vehicle::VerifiedToggle()); g_game[0xC49862]^=1;
+            CHECK(uintptr_t(grade_vehicle::VerifiedToggle())==uintptr_t(g_game+(staging ? 0xC497C0 : 0xD2C1C0)));
+            g_game[(staging ? 0xC49862 : 0xD2C262)]^=1; CHECK(!grade_vehicle::VerifiedToggle()); g_game[(staging ? 0xC49862 : 0xD2C262)]^=1;
             puts("PASS stock dozer Hold Grade layout and release action");
         }
-        if (expected==contour::Driver::Script) {
+        if (driver==contour::Driver::Script) {
             CHECK(!contour::lever);
-            CHECK(contour::Install(&api, "survey_design", uintptr_t(&table), contour::Mode::Elevation, true) == expected);
+            CHECK(contour::Install(&api, "survey_design", uintptr_t(&table), contour::Mode::Elevation, true) == driver);
             CHECK(contour::lever && contour::argument);
             puts("PASS excavator boom binding after scripted blade activation");
         }

@@ -134,8 +134,10 @@ def welcome(label, *, discord=False):
                  "Please keep this beta in the group. Report issues in #beta-bugs.")
     return f"""Survey and Design | {title} {label}
 
-Standalone and Complete require Dirt Town Steam staging5 build 27700264 (d92831bb5c11).
-Plugin supports public 27535554 and staging5 27700264. Back up saves before changing game branches.
+All three Windows editions support Steam public build 27535554 (8bc760ee0dcf)
+and Steam staging5 build 27700264 (d92831bb5c11). Keep one edition installed.
+Back up saves and S&D data before switching. Match game builds in multiplayer.
+On staging5, watch the stock blade directly. The full-down warning is public only.
 S&D project sharing starts off. Game stakes Auto sync is separate.
 Opting in sends your roads, pads and edits to connected beta players,
 including later arrivals. Untick to stop. Rejoin with sharing off.
@@ -152,8 +154,18 @@ there, follow README.txt before updating.
 Plugin only
 With Dirt Town Mod Loader 4.1.7, put the unopened plugin ZIP in mods.
 
+Find the right instructions
+Use the beta guide with the announcement for this build. The public
+1.5.0.0 guide covers the earlier release. KEYS.txt is in your ZIP.
+For a bend with wooden stakes, open Ctrl+M > Game stakes > Edit. Select
+the corner. Scroll down in Point, open More tools and scroll to Road tools.
+Place Curve Stakes (Ctrl+Num5) plants immediately. Keep [Guide] and check
+the [Grading] grid in Dirt Town. Undo once before another edit to remove
+the new group. In S&D points the same key creates design points instead.
+
 Start fresh on Flower Hill
-Solo? Choose NEW. With a friend? Choose HOST NEW and invite one guest.
+On an unused site choose PLAY for solo or HOST with a friend. If it has
+a save, choose NEW or HOST NEW. Invite one guest for the paired test.
 Use the same game build, sync both clocks and check Ctrl+End for BETA {label}.
 
 Use an unused save name. If you see old points or stakes, stop.
@@ -350,7 +362,7 @@ def main(argv):
     options.add_argument("--dropbox", metavar="B001", help="copy verified player files to Beta Downloads")
     options.add_argument("--inbox", action="store_true", help="index private evidence locally")
     parser.add_argument("--paired-staging5", action="store_true",
-                        help="prepare the staging5 half first or verify it under Beta/staging5")
+                        help="verify a historical staging5 archive under Beta/staging5")
     parser.add_argument("--discord", action="store_true", help="prepare shared-points Discord instructions locally")
     parser.add_argument("--notes", type=Path, help="player-facing changes for this build")
     options.add_argument("--new-series", action="store_true",
@@ -358,10 +370,8 @@ def main(argv):
     args = parser.parse_args(argv)
     archive = BETA
     if args.paired_staging5:
-        if args.dropbox or args.inbox or args.new_series:
-            parser.error("--paired-staging5 is for local preparation or verification only")
-        if not args.verify and "Steam staging5 build" not in welcome("preview"):
-            raise ValueError("Prepare the staging5 half from the staging5 checkout.")
+        if not args.verify:
+            parser.error("--paired-staging5 requires --verify. New betas support both builds.")
         archive = BETA / "staging5"
     if args.inbox:
         import beta_feedback
@@ -389,9 +399,8 @@ def main(argv):
     if destination.exists():
         raise ValueError(f"Already archived: {destination}")
     partner = BETA / "staging5" / number
-    if not args.paired_staging5 and partner.exists():
-        if "Steam public build" not in welcome("preview") or verify(partner) != number:
-            raise ValueError("Only a matching public build can complete the staging5 pair.")
+    if partner.exists():
+        raise ValueError(f"Already archived as a staging5 build: {partner}")
     print("Preparing private", number, flush=True)
     with tempfile.TemporaryDirectory(dir=BETA, prefix=".build-") as tmp:
         out = Path(tmp) / "packet"
