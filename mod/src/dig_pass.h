@@ -9,7 +9,13 @@ struct Plan {
     double depth = .5, first = 0;
     int index = 0;
     int Last() const { return std::max(0, int(std::ceil(first / depth - 1e-9))); }
-    double Offset() const { return index >= Last() ? 0 : std::max(0., first - index * depth); }
+    double OffsetAt(int i) const { return i >= Last() ? 0 : std::max(0., first - std::max(0,i) * depth); }
+    double Offset() const { return OffsetAt(index); }
+    struct Window { int first, count; };
+    Window Preview() const {
+        const int total = Last()+1, count = std::min(5,total);
+        return {std::clamp(index - count/2, 0, total-count), count};
+    }
     void Step(int delta) { index = std::clamp(index + delta, 0, Last()); }
     void Finish() { index = Last(); }
     bool FromOffset(double step, double offset) {

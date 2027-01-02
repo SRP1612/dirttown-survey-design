@@ -3102,6 +3102,22 @@ static int TestLiveCommandBindings() {
     REQUIRE(!SaveBinding("to ground","Alt+J").empty());
     REQUIRE(SaveBinding("map fit","none").empty() && ini["map fit"] == "none");
     REQUIRE(!SaveBinding("map fit","Alt+J").empty());
+    // Clear other & save takes one shortcut and leaves the other action's remaining ones.
+    ini = {{"map fit","Mouse4"},{"map edit","Alt+J or Ctrl+Alt+Q"},{"to ground","Alt+Shift+J"}};
+    REQUIRE(!SaveBinding("map fit","Mouse4 or Alt+J","Alt+Q").empty() && ini["map edit"] == "Alt+J or Ctrl+Alt+Q");
+    REQUIRE(SaveBinding("map fit","Mouse4 or Alt+J","Alt+J").empty());
+    REQUIRE(ini["map fit"] == "Mouse4 or Alt+J" && ini["map edit"] == "Ctrl+Alt+Q" && ini["to ground"] == "none");
+    // The map keeps its last shortcut, and nothing changes.
+    ini = {{"show map","Alt+J"},{"map edit","Alt+J"}};
+    REQUIRE(!SaveBinding("map fit","Alt+J","Alt+J").empty());
+    REQUIRE(ini["show map"] == "Alt+J" && ini["map edit"] == "Alt+J" && !ini.contains("map fit"));
+    // A failed write puts the cleared shortcuts back.
+    ini = {{"map edit","Alt+J"}};
+    api.SetSetting = [](const char*, const char* name, const char* value) {
+        if (!strcmp(name,"map fit")) return 0;
+        ini[name] = value; return 1;
+    };
+    REQUIRE(!SaveBinding("map fit","Alt+J","Alt+J").empty() && ini["map edit"] == "Alt+J" && !ini.contains("map fit"));
     ini.clear(); ini["map fit"] = "Alt+J";
     // A joystick button keeps its action when the keyboard key goes.
     REQUIRE(g_controllers.bindings.Assign("map fit",controller::Button{"00112233445566778899AABBCCDDEEFF",3}.Encode()).empty());
@@ -5539,6 +5555,13 @@ key="I / K"
             second.elementId = 90;
             g_design.f.push_back(second);
             REQUIRE(!g_pass.Matches(other));
+            const auto planPoint = g_stake;
+            g_stake = g_design.f.front().pts.size();
+            REQUIRE(SelectedFeature()==other);
+            commands::Begin("pass next");
+            PassShortcuts();
+            REQUIRE(g_pass.plan.index==0 && commands::pending.empty());
+            REQUIRE(std::string(g_hud.msg)=="Select a road in the plan to change passes.");
             auto network = std::make_shared<junction::Network>();
             junction::Road main{*selected,6}, branch{*selected,6};
             branch.surface.feature = other;
@@ -5548,6 +5571,13 @@ key="I / K"
             joined->fork = network;
             g_pass.source = joined;
             REQUIRE(g_pass.Matches(other) && g_pass.Matches(selected->feature));
+            commands::Begin("pass next");
+            PassShortcuts();
+            REQUIRE(g_pass.plan.index==1 && std::string_view(g_hud.msg).starts_with("R90: pass 2 of 3"));
+            commands::Begin("pass previous");
+            PassShortcuts();
+            REQUIRE(g_pass.plan.index==0);
+            g_stake = planPoint;
             g_pass.element = 91;
             REQUIRE(!g_pass.Matches(other));
             g_pass.element = g_design.f[selected->feature].elementId;

@@ -143,6 +143,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="SlipCrown"><td><a href="#SlipCrown">SlipCrown</a></td><td>路拱</td><td lang="en">crown</td></tr>
 <tr id="SlipNextPass"><td><a href="#SlipNextPass">SlipNextPass</a></td><td>下一层</td><td lang="en">NEXT PASS</td></tr>
 <tr id="SlipPreviousPass"><td><a href="#SlipPreviousPass">SlipPreviousPass</a></td><td>上一层</td><td lang="en">PREVIOUS PASS</td></tr>
+<tr id="SlipNextTarget"><td><a href="#SlipNextTarget">SlipNextTarget</a></td><td>下一目标</td><td lang="en">NEXT TARGET</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-Layer">图层与可见性 · Layers and visibility</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="LayerGround"><td><a href="#LayerGround">LayerGround</a></td><td>地面</td><td lang="en">GROUND</td></tr>
@@ -1063,6 +1064,15 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiPassCloseTheMapToSeeThis"><td><a href="#UiPassCloseTheMapToSeeThis">UiPassCloseTheMapToSeeThis</a></td><td>关闭地图查看当前层。地图显示最终设计标高。</td><td lang="en">Close the map to see this pass. The map shows finished grade.</td></tr>
 <tr id="UiPassUsePreviousToReturnToA"><td><a href="#UiPassUsePreviousToReturnToA">UiPassUsePreviousToReturnToA</a></td><td>点击“上一层”返回更高的开挖层。</td><td lang="en">Use Previous to return to a higher cut.</td></tr>
 <tr id="UiPassTheScanIncludesLinkedRoadsAnd"><td><a href="#UiPassTheScanIncludesLinkedRoadsAnd">UiPassTheScanIncludesLinkedRoadsAnd</a></td><td>扫描包括已连接的道路和场坪。采样点之间的开挖深度可能不同。</td><td lang="en">The scan includes linked roads and pads. Cut depths can vary between samples.</td></tr>
+<tr id="UiPassSelectInPlan"><td><a href="#UiPassSelectInPlan">UiPassSelectInPlan</a></td><td>请选择计划中的道路以切换分层。</td><td lang="en">Select a road in the plan to change passes.</td></tr>
+<tr id="UiPassWorldOn"><td><a href="#UiPassWorldOn">UiPassWorldOn</a></td><td>开启世界显示</td><td lang="en">Turn on World</td></tr>
+<tr id="UiPassHiddenRoadOnly"><td><a href="#UiPassHiddenRoadOnly">UiPassHiddenRoadOnly</a></td><td>“仅道路”会隐藏青色网格。</td><td lang="en">Road only hides the cyan grid.</td></tr>
+<tr id="UiPassHiddenAlignmentOnly"><td><a href="#UiPassHiddenAlignmentOnly">UiPassHiddenAlignmentOnly</a></td><td>“仅线形”会隐藏青色网格。</td><td lang="en">Alignment only hides the cyan grid.</td></tr>
+<tr id="UiPassUseFocus"><td><a href="#UiPassUseFocus">UiPassUseFocus</a></td><td>切换到聚焦</td><td lang="en">Use Focus</td></tr>
+<tr id="UiPassShowInWorld"><td><a href="#UiPassShowInWorld">UiPassShowInWorld</a></td><td>在世界中显示</td><td lang="en">Show in World</td></tr>
+<tr id="UiPassSettings"><td><a href="#UiPassSettings">UiPassSettings</a></td><td>计划设置</td><td lang="en">Plan settings</td></tr>
+<tr id="UiPassBadDepth"><td><a href="#UiPassBadDepth">UiPassBadDepth</a></td><td>请输入有效的分层深度。</td><td lang="en">Enter a valid pass depth.</td></tr>
+<tr id="UiPassBadStart"><td><a href="#UiPassBadStart">UiPassBadStart</a></td><td>请输入大于或等于零的起始偏移量。</td><td lang="en">Enter a starting offset at or above grade.</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-UiInspector">机器检查器 · Machine Inspector</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
 <tr id="UiInspectorFileDefaultsAndSavedOverridesDashes"><td><a href="#UiInspectorFileDefaultsAndSavedOverridesDashes">UiInspectorFileDefaultsAndSavedOverridesDashes</a></td><td>文件默认值和已保存的覆盖值。短横线表示未知。请在游戏中核对当前绑定。</td><td lang="en">File defaults and saved overrides. Dashes mean unknown. Check active bindings in Dirt Town.</td></tr>
@@ -1923,10 +1933,11 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiBindControllerDirect"><td><a href="#UiBindControllerDirect">UiBindControllerDirect</a></td><td>直接绑定的控制器快捷键</td><td lang="en">Direct controller shortcuts</td></tr>
 <tr id="UiBindDuplicate"><td><a href="#UiBindDuplicate">UiBindDuplicate</a></td><td>同时用于「{0}」</td><td lang="en">Also used by {0}</td></tr>
 <tr id="UiBindTaken"><td><a href="#UiBindTaken">UiBindTaken</a></td><td>已绑定到「{0}」。请先更改或清除该快捷键。</td><td lang="en">Already used by {0}. Change or clear that shortcut first.</td></tr>
+<tr id="UiBindTakenClear"><td><a href="#UiBindTakenClear">UiBindTakenClear</a></td><td>已绑定到「{0}」。选择「清除原绑定并保存」可将快捷键改用于此操作。</td><td lang="en">Already used by {0}. Clear other &amp; save frees it for this action.</td></tr>
 <tr id="UiBindingsDuplicates"><td><a href="#UiBindingsDuplicates">UiBindingsDuplicates</a></td><td>重复的快捷键</td><td lang="en">Duplicate shortcuts</td></tr>
 <tr id="UiBindingsDuplicateNote"><td><a href="#UiBindingsDuplicateNote">UiBindingsDuplicateNote</a></td><td>部分快捷键用于多个操作。请在列表中选择「重复的快捷键」查看。</td><td lang="en">Some shortcuts are used by more than one action. Choose Duplicate shortcuts in the list to review them.</td></tr>
 <tr id="UiBindControllerConflict"><td><a href="#UiBindControllerConflict">UiBindControllerConflict</a></td><td>此按钮已绑定到「{0}」。选择「清除原绑定并保存」可将按钮改绑到此操作。</td><td lang="en">Already used by {0}. Clear other &amp; save moves the button here.</td></tr>
-<tr id="UiBindControllerTake"><td><a href="#UiBindControllerTake">UiBindControllerTake</a></td><td>清除原绑定并保存</td><td lang="en">Clear other &amp; save</td></tr>
+<tr id="UiBindTake"><td><a href="#UiBindTake">UiBindTake</a></td><td>清除原绑定并保存</td><td lang="en">Clear other &amp; save</td></tr>
 <tr id="UiBindControllerChanged"><td><a href="#UiBindControllerChanged">UiBindControllerChanged</a></td><td>此控制器快捷键已更改。请重新选择。</td><td lang="en">This controller shortcut has changed. Select it again.</td></tr>
 <tr id="UiBindCurrent"><td><a href="#UiBindCurrent">UiBindCurrent</a></td><td>当前：{0}     新绑定：{1}</td><td lang="en">Current: {0}     New: {1}</td></tr>
 <tr id="UiBindHold"><td><a href="#UiBindHold">UiBindHold</a></td><td>长按打开轮盘：{0}     轮盘键：{1}</td><td lang="en">Hold for radial: {0}     Radial key: {1}</td></tr>
@@ -2349,6 +2360,7 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="UiGradeReason7"><td><a href="#UiGradeReason7">UiGradeReason7</a></td><td>S&amp;D 仅提供引导。刃口宽度与已审核车辆不符。请手动操作机具。</td><td lang="en">S&amp;D guidance only: edge width differs from the reviewed vehicle. Move the tool manually.</td></tr>
 <tr id="UiReadoutPassKeys"><td><a href="#UiReadoutPassKeys">UiReadoutPassKeys</a></td><td>{0}  上一层     {1}  下一层</td><td lang="en">{0}  previous     {1}  next</td></tr>
 <tr id="UiReadoutUnmeasured"><td><a href="#UiReadoutUnmeasured">UiReadoutUnmeasured</a></td><td>无法测完整个 {0}。请检查其地面和连接。</td><td lang="en">Could not measure all of {0}. Check its ground and joins.</td></tr>
+<tr id="UiMapTerrainDepth"><td><a href="#UiMapTerrainDepth">UiMapTerrainDepth</a></td><td>地形遮挡</td><td lang="en">Terrain depth</td></tr>
 <tr id="UiMapCurveStakes"><td><a href="#UiMapCurveStakes">UiMapCurveStakes</a></td><td>放置弯道桩</td><td lang="en">Place Curve Stakes</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 <h2 id="group-File">文件与快照 · Files and snapshots</h2><table><thead><tr><th>编号 · ID</th><th>简体中文 · Draft</th><th>英文 · English</th></tr></thead><tbody>
@@ -3337,5 +3349,13 @@ Find a phrase with Ctrl+F. Keep {0}, {1} and similar markers for values, names o
 <tr id="TrackTargetNone"><td><a href="#TrackTargetNone">TrackTargetNone</a></td><td>铲刀下方无目标</td><td lang="en">None under blade</td></tr>
 <tr id="TrackTargetUnselected"><td><a href="#TrackTargetUnselected">TrackTargetUnselected</a></td><td>未选择</td><td lang="en">None selected</td></tr>
 <tr id="TrackUnderBladeTip"><td><a href="#TrackUnderBladeTip">TrackUnderBladeTip</a></td><td>{0} 跟踪铲刀下方的道路或场坪。测量单上的“目标”会显示它。</td><td lang="en">{0} to follow the road or pad under the blade. The slip shows it as TARGET.</td></tr>
+<tr id="PassHidden"><td><a href="#PassHidden">PassHidden</a></td><td>{0} 已在世界中隐藏。</td><td lang="en">{0} is hidden in World.</td></tr>
+<tr id="PassIncluded"><td><a href="#PassIncluded">PassIncluded</a></td><td>已选 {0}（在计划中）</td><td lang="en">Selected {0} (in plan)</td></tr>
+<tr id="PassSelected"><td><a href="#PassSelected">PassSelected</a></td><td>已选 {0}</td><td lang="en">Selected {0}</td></tr>
+<tr id="PassCount"><td><a href="#PassCount">PassCount</a></td><td>第 {0} 层，共 {1} 层</td><td lang="en">Pass {0} of {1}</td></tr>
+<tr id="PassNextHeight"><td><a href="#PassNextHeight">PassNextHeight</a></td><td>下一层 {0}（降低 {1} {2}）</td><td lang="en">Next {0}   ({1} {2} lower)</td></tr>
+<tr id="PassJumpRough"><td><a href="#PassJumpRough">PassJumpRough</a></td><td>跳至粗平标高</td><td lang="en">Jump to rough grade</td></tr>
+<tr id="PassJumpFinished"><td><a href="#PassJumpFinished">PassJumpFinished</a></td><td>跳至最终设计标高</td><td lang="en">Jump to finished grade</td></tr>
+<tr id="PassUnbound"><td><a href="#PassUnbound">PassUnbound</a></td><td>请在地图中使用“分层”，或在控制设置中绑定缺少的快捷键。</td><td lang="en">Use Passes on the map or bind the missing shortcut in Controls.</td></tr>
 </tbody></table><a href="#top">返回顶部 · Top ↑</a>
 </main></body></html>

@@ -199,13 +199,13 @@ tests = ["mod/tests/contour_control_test.cpp","mod/tests/playtest_integration.cp
 [[case]]
 id = "machine.passes"
 title = "Dig in passes across a fork"
-example = "On a disposable solo site with Game Hold off, cut a through road about 2.5 m below ground and fit a narrower T fork to it. Plan 0.5 m passes from the through road, then select the branch. Sit in a parked dozer with the map closed. Press Alt+. and Alt+, with tracking off, at the first and last pass and with tracking on. Steepen the through road past 25% at the join and plan again."
-expect = "The scan covers both roads. Either road keeps the plan, can be tracked and changes passes. Each key moves one step and the notice gives the pass and offset. The first and last pass and active tracking refuse with a reason and leave the pass alone. The slip lists only the keys that can be used. An amber or red grade away from the join doesn't block planning. A join that cannot fit names its reason in Passes."
-ui = "Show NEXT PASS and PREVIOUS PASS with their keys on the slip at a middle pass, then the same plan in Passes with the branch selected."
+example = "On a disposable solo site with Game Hold off, fit a narrower T fork to a through road about 2.70 m below ground. Set Pass depth to 0.50 m and choose Plan passes on the through road. Select the branch. In Plan settings set a 2.20 m starting offset. Try Previous and Next pass in the panel and on the slip. Close the map and try Alt+. and Alt+, from a parked dozer. Try both ends. Repeat with tracking on, then with tracking off and a separate road selected. Reselect the branch, rebind one key, clear the other and check the last step in feet. Restore the bindings. Try Jump to rough grade and Jump to finished grade, rescanning after each stage change. With tracking off, rescan the separate road, reselect the branch and clear the plan. Steepen the through road past 25% at the join and plan there again."
+expect = "The scan covers both roads. Either joined road can track and step the same plan. Each valid keypress moves one step and reports the pass and offset. The preview follows the active pass, showing five of the six targets at once. The next target from 0.20 m (0.66 ft) is zero. Trying to step past either end gives a reason. With tracking on or a separate road selected, keys, slip and panel leave the target alone and explain why. Only usable, assigned keys appear. Each jump goes to zero for the active stage and Previous still works. Rescan replaces the plan and Clear plan removes it. Amber and red grade warnings away from the join allow planning. Passes explains why a fork cannot fit."
+ui = "Pair the slip keys with the selected branch and planned road in Passes. Show current and next offsets, the short final step in feet, Plan settings closed then open with Sampled max cut, and the grade jump separate from Clear plan. Compare a blocked selection."
 guide = "Deep cuts in steps"
 events = []
-settings = ["pass next","pass previous"]
-tests = ["mod/tests/stakeless_test.cpp","mod/tests/playtest_integration.cpp","mod/tests/slip_volumes_integration.cpp"]
+settings = ["pass next","pass previous","pass scan","pass starting offset","pass finished grade","pass clear"]
+tests = ["mod/tests/mapview_test.cpp","mod/tests/stakeless_test.cpp","mod/tests/playtest_integration.cpp","mod/tests/slip_volumes_integration.cpp"]
 
 [[case]]
 id = "machine.track_target"

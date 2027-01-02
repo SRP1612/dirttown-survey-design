@@ -1604,10 +1604,11 @@ UiBindControllerClear = { source = "Clear this controller", text = "清除该控
 UiBindControllerDirect = { source = "Direct controller shortcuts", text = "直接绑定的控制器快捷键" }
 UiBindDuplicate = { source = "Also used by {0}", text = "同时用于「{0}」" }
 UiBindTaken = { source = "Already used by {0}. Change or clear that shortcut first.", text = "已绑定到「{0}」。请先更改或清除该快捷键。" }
+UiBindTakenClear = { source = "Already used by {0}. Clear other & save frees it for this action.", text = "已绑定到「{0}」。选择「清除原绑定并保存」可将快捷键改用于此操作。" }
 UiBindingsDuplicates = { source = "Duplicate shortcuts", text = "重复的快捷键" }
 UiBindingsDuplicateNote = { source = "Some shortcuts are used by more than one action. Choose Duplicate shortcuts in the list to review them.", text = "部分快捷键用于多个操作。请在列表中选择「重复的快捷键」查看。" }
 UiBindControllerConflict = { source = "Already used by {0}. Clear other & save moves the button here.", text = "此按钮已绑定到「{0}」。选择「清除原绑定并保存」可将按钮改绑到此操作。" }
-UiBindControllerTake = { source = "Clear other & save", text = "清除原绑定并保存" }
+UiBindTake = { source = "Clear other & save", text = "清除原绑定并保存" }
 UiBindControllerChanged = { source = "This controller shortcut has changed. Select it again.", text = "此控制器快捷键已更改。请重新选择。" }
 UiBindCurrent = { source = "Current: {0}     New: {1}", text = "当前：{0}     新绑定：{1}" }
 UiBindHold = { source = "Hold for radial: {0}     Radial key: {1}", text = "长按打开轮盘：{0}     轮盘键：{1}" }
@@ -3200,6 +3201,25 @@ ResultPassGrade = { source = "{0}: pass {1} of {2}, at grade", text = "{0}：第
 ResultPassUnmeasured = { source = "Passes: could not measure all of {0}. Check its ground and joins, then rescan.", text = "分层：无法测完整个 {0}。请检查其地面和连接，然后重新扫描。" }
 SlipNextPass = { source = "NEXT PASS", text = "下一层" }
 SlipPreviousPass = { source = "PREVIOUS PASS", text = "上一层" }
+UiMapTerrainDepth = { source = "Terrain depth", text = "地形遮挡" }
+UiPassSelectInPlan = { source = "Select a road in the plan to change passes.", text = "请选择计划中的道路以切换分层。" }
+UiPassWorldOn = { source = "Turn on World", text = "开启世界显示" }
+UiPassHiddenRoadOnly = { source = "Road only hides the cyan grid.", text = "“仅道路”会隐藏青色网格。" }
+UiPassHiddenAlignmentOnly = { source = "Alignment only hides the cyan grid.", text = "“仅线形”会隐藏青色网格。" }
+UiPassUseFocus = { source = "Use Focus", text = "切换到聚焦" }
+PassHidden = { source = "{0} is hidden in World.", text = "{0} 已在世界中隐藏。" }
+UiPassShowInWorld = { source = "Show in World", text = "在世界中显示" }
+UiPassSettings = { source = "Plan settings", text = "计划设置" }
+UiPassBadDepth = { source = "Enter a valid pass depth.", text = "请输入有效的分层深度。" }
+UiPassBadStart = { source = "Enter a starting offset at or above grade.", text = "请输入大于或等于零的起始偏移量。" }
+PassIncluded = { source = "Selected {0} (in plan)", text = "已选 {0}（在计划中）" }
+PassSelected = { source = "Selected {0}", text = "已选 {0}" }
+PassCount = { source = "Pass {0} of {1}", text = "第 {0} 层，共 {1} 层" }
+PassNextHeight = { source = "Next {0}   ({1} {2} lower)", text = "下一层 {0}（降低 {1} {2}）" }
+PassJumpRough = { source = "Jump to rough grade", text = "跳至粗平标高" }
+PassJumpFinished = { source = "Jump to finished grade", text = "跳至最终设计标高" }
+SlipNextTarget = { source = "NEXT TARGET", text = "下一目标" }
+PassUnbound = { source = "Use Passes on the map or bind the missing shortcut in Controls.", text = "请在地图中使用“分层”，或在控制设置中绑定缺少的快捷键。" }
 UiMapCurveStakes = { source = "Place Curve Stakes", text = "放置弯道桩" }
 PropCurveGuide = { source = "Hold Grade follows wooden stakes. Use More tools > Place Curve Stakes ({0}) to follow the bend.", text = "Hold Grade 沿木桩作业。要沿弯道施工，请选更多工具 > 放置弯道桩（{0}）。" }
 PropCurvePair = { source = "Keep {0} as the guide. Select {1} in Dirt Town for Hold Grade.", text = "保留 {0} 作为参考线。在 Dirt Town 中选择 {1} 用于 Hold Grade。" }

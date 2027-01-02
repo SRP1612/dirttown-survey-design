@@ -266,7 +266,7 @@ S&D reads Windows DirectInput buttons and the four main directions of a D-pad or
 
 ### Duplicate shortcuts
 
-**Controls & bindings** shows a shortcut in red with **Also used by** when another S&D action has the same key, mouse button or controller button. The editor refuses new duplicates. An edited INI or a new default after an update can still create one. Choose **Duplicate shortcuts** in the list beside the search box to see only those actions, then change or clear one of them. A controller button shared by two actions starts only one of them. The duplicate filter checks S&D actions only. The tracking row also flags a shared vehicle key when S&D can read the seated machine’s controls.
+**Controls & bindings** shows a shortcut in red with **Also used by** when another S&D action has the same key, mouse button or controller button. When you assign a shortcut that is already taken, **Save** stays off and the editor names the other action. Choose **Clear other & save** to free it or **Cancel** to leave both alone. The map always keeps one shortcut, so you may need to give **show map** another key first. An edited INI or a new default after an update can still create one. Choose **Duplicate shortcuts** in the list beside the search box to see only those actions, then change or clear one of them. A controller button shared by two actions starts only one of them. The duplicate filter checks S&D actions only. The tracking row also flags a shared vehicle key when S&D can read the seated machine’s controls.
 
 ### Default shortcuts
 
@@ -472,7 +472,9 @@ Contour **Step** cycles auto, 0.5, 1, 2 and 5 m. A label such as `Step 0.5 > 2` 
 
 **Below the map**, use **Prev**, **Next** or **Nearest** to pick a stick. **To ground** changes its height. **World** and **HUD** show or hide the overlay and slip.
 
-**Passes** opens the stepped cut plan in S&D points. Use **Depth** or **See-thru** to change how the overlay appears behind scenery. **Detail** changes how much of the design you see. **Side slopes** switches just the road slopes on or off.
+In **S&D points**, open [**Passes**](#deep-cuts-in-steps) to plan a cut in steps. The button stays highlighted while you have a plan, even with the panel closed.
+
+**Terrain depth** hides overlay lines behind hills and machines. Click it to switch to **See-thru**. **Detail** changes how much of the design you see. **Side slopes** switches just the road slopes on or off. Hover over **Passes**, **World**, **Terrain depth** or **Detail** to check your shortcuts.
 
 Check **COLOURS** for the number of sticks on each pad or road. **[M]** marks a road with manual pathing. Use **QUANTITIES** to compare colour counts with the site total.
 
@@ -726,7 +728,7 @@ Press **Ctrl+F2** or click **Detail** on the map to cycle through the views in o
 
 Use **Side slopes** beside **Detail** or **Settings > Units & HUD > Side slopes** to hide or restore the faces. This leaves the road, map contours, quantities and [tracking](#sd-contour-tracking-ctrlt) unchanged. Change the ratios or reach under **Slopes & Pad trimming** to change the design itself.
 
-**Which view do I need?** Use **Road only** to see where to cut and fill, **Alignment only** to follow the centreline and **Focus** to work on one element. If a hill or machine hides the lines, switch to see-through with **See-thru** on the bottom toolbar. Colours show the work left. Red is cut, where the ground is above the design. Blue is fill, where it is below.
+**Which view do I need?** Use **Road only** to see where to cut and fill, **Alignment only** to follow the centreline and **Focus** to work on one element. If a hill or machine hides the lines, click **Terrain depth** on the bottom toolbar to switch to **See-thru**. Colours show the work left. Red is cut, where the ground is above the design. Blue is fill, where it is below.
 
 Turn on **World** and cycle past **Lines only** to follow a bend in **Alignment only**. The yellow line follows the fitted curve. Press **Ctrl+F2** again for **Road only** to see where to cut or fill across the road. Both views hide the straight coloured lines between stakes, posts, rings, labels, pads and the cyan pass grid. The next press returns to **Focus**.
 
@@ -2039,16 +2041,24 @@ On a side hill, keep **Tilt lock** (**H**) automatic. Bench the slope down in pa
 
 #### Deep cuts in steps
 
-Keep the road at its finished elevation. **Passes** gives S&D tracking a temporary target above the design. The same vertical offset applies across the selected road, its banks and its fitted network or joined pad. The bucket limiter also uses this target. Crossing roads stay separate.
+**Passes** gives tracking and the bucket limiter a temporary target above the road's [Rough or Finished grade](#rough-and-finished). The same offset applies across banks, joined roads and a joined pad. Crossing roads stay separate.
 
 1. With tracking off, select a point on the S&D road. Open **Passes** beside **Tracking** on the bottom map toolbar. Check the road code.
-2. Enter **Pass depth** in the displayed units (default 0.50 m) and choose **Plan passes**. S&D samples current ground across the target. Check **Sampled max cut**, the pass count and the target height above grade. To start at a different height, enter a positive offset above the design and choose **Set starting offset**.
-3. Enable **World** and **Current pass in World (cyan)**. Use **Finished design in World** to show or hide the final surface. Close the map and check the pass number and road code on the slip. The cyan grid shows the active target. It meets the finished design on the last pass. If **Alignment only** or **Road only** hides the grid, cycle back to **Focus** with **Ctrl+F2**. Map cut/fill and quantities always use finished grade.
-4. Complete the pass and turn tracking off. Press **Alt+.** for the next pass or **Alt+,** to go back one. The keys work from the seat with the map closed, and the slip lists them under the pass number. With a free pointer, use **Next pass** and **Previous** on the slip or in **Passes**. Reposition, check the offset and re-engage. **Finished grade** goes straight to zero offset.
+2. Enter **Pass depth** in the displayed units (default 0.50 m) and choose **Plan passes**. Check the active and next targets after the scan. The stepped preview marks your pass among up to five offsets in metres or feet.
+3. Turn on **World** and **Current pass in World (cyan)**. Use **Rough design in World** or **Finished design in World** to compare the grid with the design. Close the map and check the road code and pass number on the slip before tracking.
+4. After each pass, turn tracking off. Choose **Next pass** or **Previous** in **Passes** or on the slip with a free pointer. From the seat with the map closed, the defaults are **Alt+.** for next and **Alt+,** for previous. Check the offset before re-engaging.
 
-For a sampled 2.50 m cut with 0.50 m steps, the five targets are 2.00, 1.50, 1.00, 0.50 and 0 m above grade. The last step can be shorter. Pass depth sets the spacing between targets. High spots between samples, missed material and machine movement can still produce a deeper cut.
+For a sampled cut of 2.70 m with 0.50 m steps, the six offsets are 2.20, 1.70, 1.20, 0.70, 0.20 and 0 m. The last step is just 0.20 m. High spots between samples, missed material and machine movement can still produce a deeper cut.
 
-Keep the planned road or any road joined to it selected to arm tracking and change passes, even on a joined pad. To work on a separate road, select it and choose **Rescan selected road** to start over from current ground. After an edit, rescan or choose **Clear plan** to return to normal tracking. Switching design sources or leaving the site clears the plan. The saved design and game stakes stay unchanged.
+**Can't change passes?** Turn tracking off and select a road in the plan, even on a joined pad. If you select a joined branch, **Passes** shows it alongside the planned road. The panel and slip show only the assigned keys you can use.
+
+Open **Plan settings** after the scan to check **Sampled max cut**. With tracking off, choose **Rescan selected road** to plan from current ground after changing **Pass depth** or switching to a separate road. To set your own first target, enter its height above grade and choose **Set starting offset**.
+
+**Missing cyan grid?** In **Passes**, choose **Turn on World** if the overlay is off. In **Road only** or **Alignment only**, choose **Use Focus** or cycle to **Focus** with **Ctrl+F2**. For a hidden road or pad, choose **Show in World** or right-click its row in **Elements** and choose **Show in the world**.
+
+Choose **Jump to rough grade** or **Jump to finished grade** to go straight to zero offset for the active stage. The grid meets the design. Use **Previous** to return to a higher pass.
+
+With tracking off, **Clear plan** removes the target even on a separate road. Rescan or clear the plan after a design edit. Switching design sources or leaving the site clears it. Passes leave the design, game stakes, map cut/fill and quantities unchanged.
 
 **If a fork stops the plan,** read the reason in **Passes**. Amber and red grade warnings never block a plan. A fork does need a through road it can fit: at the join, grade and bank or crossfall together can reach about 20%. Above that the panel shows **Through road is too steep or changes grade too abruptly**. Ease the through road there or **Detach fork** and plan each road alone. **Could not measure all of R02** names the road to check for missing ground or a broken join. Fix it and rescan.
 

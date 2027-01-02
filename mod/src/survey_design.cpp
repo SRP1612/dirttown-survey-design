@@ -1335,7 +1335,7 @@ struct PassState {
     uint64_t revision = 0;
     uint32_t element = 0;
     std::string name;
-    bool working = true, finished = true;
+    bool working = true, finished = true, settingsOpen = false;
     bool Current() const { return source && g_independent && source->site == g_site && revision == g_geomRev; }
     bool Ready() const { return Current() && scan.done && !scan.failed; }
     // The offset applies to the whole joined network, so any of its roads can use the plan.
@@ -8161,11 +8161,12 @@ static const char* WorldDetailName(bool compact = false) {
     default: return "everything";
     }
 }
-static void CycleWorldDetail() {
-    g_detail = (g_detail + 1) % kDetails;
+static void SetWorldDetail(int mode) {
+    g_detail = mode;
     g_world = true;
     Say("World: %s", WorldDetailName());
 }
+static void CycleWorldDetail() { SetWorldDetail((g_detail + 1) % kDetails); }
 // the posts of one feature: ground to mark, with the stick's number, its mark and cut / fill there
 static void DrawPosts(ImDrawList* dl, const View& v, uintptr_t site, uint64_t now,
                       const stake::Feature& ft, size_t base, size_t n, size_t selected,
@@ -10563,7 +10564,7 @@ static settings_spec::Values SettingsSnapshot() {
 }
 // a setting the map asks for (INTERFACES.md section 4): written, read back at once, and said
 // Validate again at the write boundary. No fixed gesture or non-key setting can be changed here.
-static std::string BindingError(const std::string& name, const std::string& value) {
+static std::string BindingError(const std::string& name, const std::string& value, bool take = false) {
     const auto* spec = mapview::BindingSpec(name);
     if (!spec) return "This control is fixed.";
     const auto choice = keybind::Parse(value);
@@ -10571,7 +10572,7 @@ static std::string BindingError(const std::string& name, const std::string& valu
     if (auto problem = keybind::Check(name, choice); !problem.empty()) return problem;
     // A duplicate already in the INI must not block a change to this action's other shortcuts.
     const auto kept = keybind::Alternatives(SettingStr(name.c_str()));
-    if (choice.key.empty() || std::any_of(kept.begin(),kept.end(),[&](const auto& key) { return key.Text(true) == value; })) return {};
+    if (take || choice.key.empty() || std::any_of(kept.begin(),kept.end(),[&](const auto& key) { return key.Text(true) == value; })) return {};
     static mapview::AssignedKeys assigned;
     mapview::Refresh(assigned,[](const mapview::KeySpec& other) { return SettingStr(other.setting); });
     if (const auto* other = mapview::Taken(assigned,*spec,choice))
@@ -10640,18 +10641,44 @@ static std::string SaveController(const std::string& name, const std::string& to
     return {};
 }
 
-static std::string SaveBinding(const std::string& name, const std::string& value) {
+// take is the shortcut in value that Clear other & save removes from other actions. Empty refuses a clash.
+static std::string SaveBinding(const std::string& name, const std::string& value, const std::string& take = {}) {
     const auto options = keybind::Alternatives(value);
     if (options.size() > 4) return "This action already has four shortcuts.";
     std::string canonical;
     for (const auto& option : options) {
         if (!canonical.empty()) canonical += " or ";
         canonical += option.Text(true);
-        if (auto problem = BindingError(name,option.Text(true)); !problem.empty()) return problem;
+        if (auto problem = BindingError(name,option.Text(true),option.Text(true) == take); !problem.empty()) return problem;
     }
     if (canonical != value) return "Choose a key from the list.";
-    if (!ml->SetSetting || ml->SetSetting(MOD, name.c_str(), value.c_str()) != 1)
+    std::vector<mapview::Displaced> others;
+    if (!take.empty()) {
+        if (std::none_of(options.begin(),options.end(),[&](const auto& key) { return !key.key.empty() && key.Text(true) == take; }))
+            return "Choose a key from the list.";
+        mapview::AssignedKeys assigned;
+        mapview::Refresh(assigned,[](const mapview::KeySpec& other) { return SettingStr(other.setting); });
+        others = mapview::TakenBy(assigned,*mapview::BindingSpec(name),keybind::Parse(take));
+        for (const auto& other : others)
+            if (!other.Clearable()) return keybind::Check(other.spec->setting,{});
+    }
+    const auto write = [](const char* setting, const std::string& text) {
+        return ml->SetSetting && ml->SetSetting(MOD, setting, text.c_str()) == 1;
+    };
+    // The host writes one setting at a time. Put the other shortcuts back if any write fails.
+    size_t cleared = 0;
+    while (cleared < others.size() && write(others[cleared].spec->setting,others[cleared].kept)) ++cleared;
+    if (cleared < others.size() || !write(name.c_str(),value)) {
+        std::string lost;
+        for (size_t i = 0; i < cleared; ++i)
+            if (!write(others[i].spec->setting,others[i].before))
+                lost += std::string(lost.empty() ? "" : ", ") + others[i].spec->setting + " = " + others[i].before;
+        RefreshCommands();
+        if (!lost.empty()) return "Could not save. Restore these shortcuts: " + lost;
         return "Could not save. Check that survey_design.ini is writable.";
+    }
+    for (const auto& other : others)
+        ml->Log(MOD, "%s: cleared %s for %s", other.spec->setting, other.lost.c_str(), name.c_str());
     RefreshCommands();
     return {};
 }
@@ -10815,7 +10842,7 @@ static void MapEdit(const mapview::MapEvent& e, bool have = false, const double*
     }
     if (e.kind == mapview::MapEvent::Rebind) {
         auto& edit = g_map.keyEditor;
-        edit.error = SaveBinding(e.name, e.value);
+        edit.error = SaveBinding(e.name, e.value, e.takeKey);
         if (edit.error.empty()) {
             edit = {};
             Say("Saved shortcut: %s = %s", e.name.c_str(), e.value.c_str());
@@ -11352,15 +11379,69 @@ static const validate::Report* ValidationReport() {
     return &g_validation;
 }
 
-static void PassButtons() {
+#include "pass_preview.h"
+
+// A step, a jump and a manual restart all change the target. Rescan and clear
+// are deliberately available on a different road, so the player can switch plans.
+static const char* PassChangeBlock(bool inPlan) {
+    if (g_follow) return "Turn tracking off to change passes.";
+    if (!inPlan) return "Select a road in the plan to change passes.";
+    return nullptr;
+}
+
+static std::string PassRoadCode(size_t feature) {
+    return feature != SIZE_MAX && feature != g_pass.source->road.feature ? g_design.f[feature].Code() : g_pass.name;
+}
+
+static std::string PassHeight(int index) {
+    const double height = readout::Length(g_pass.plan.OffsetAt(index));
+    return PassNumber(height) + " " + readout::Unit();
+}
+
+// Keep the original widget ID even when the player changes a binding or language.
+// Long bindings fit in the tooltip, including alternate controller buttons.
+static bool PassButton(const char* action, const char* id, l10n::Message msg, const char* blocked = nullptr,
+                       float width = 0, bool primary = false) {
+    const auto key = blocked ? std::string{} : CurrentKey(action);
+    auto caption = l10n::Resolve(msg,ImGui::GetFont(),key.c_str());
+    ImGui::PushFont(caption.font,0);
+    const float room = width - 2*ImGui::GetStyle().FramePadding.x;
+    if (std::string_view(action) == "pass next" && ImGui::CalcTextSize(caption.text).x > room) {
+        ImGui::PopFont();
+        caption = l10n::Resolve(l10n::UiMapNext,ImGui::GetFont(),key.c_str());
+        ImGui::PushFont(caption.font,0);
+    }
+    std::string label = caption.text;
+    if (!key.empty() && width > 0) {
+        const auto full = label + "  " + key;
+        if (ImGui::CalcTextSize(full.c_str()).x <= room) label = full;
+    }
+    if (label != id) label += std::string("###") + id;
+    ImGui::BeginDisabled(blocked != nullptr);
+    if (primary) {
+        ImGui::PushStyleColor(ImGuiCol_Button,paper::kInk);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered,IM_COL32(20,89,87,255));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive,IM_COL32(12,68,66,255));
+        ImGui::PushStyleColor(ImGuiCol_Text,paper::kPaper);
+    }
+    const bool hit = commands::Hit(action, ImGui::Button(label.c_str(),{width,0}));
+    if (primary) ImGui::PopStyleColor(4);
+    if (blocked || !key.empty()) mapview::Tip(blocked ? blocked : key.c_str());
+    ImGui::EndDisabled();
+    ImGui::PopFont();
+    return hit;
+}
+
+static void PassButtons(float width, const char* block) {
     auto& plan = g_pass.plan;
-    ImGui::BeginDisabled(g_follow || !plan.index);
-    if (commands::Hit("pass previous", ImGui::Button(l10n::Display("Previous##pass", true).get()))) plan.Step(-1);
-    ImGui::EndDisabled();
+    const float available = width - ImGui::GetStyle().ItemSpacing.x;
+    const float previous = std::floor(available * (available > 300*paper::S() ? .44f : .5f));
+    paper::Font font(paper::fBold,paper::kCaps);
+    if (PassButton("pass previous","Previous##pass",l10n::UiPassPrevious,
+                   block ? block : !plan.index ? "Already on the first pass." : nullptr,previous)) plan.Step(-1);
     ImGui::SameLine();
-    ImGui::BeginDisabled(g_follow || plan.index == plan.Last());
-    if (commands::Hit("pass next", ImGui::Button(l10n::Display("Next pass", true).get()))) plan.Step(1);
-    ImGui::EndDisabled();
+    if (PassButton("pass next","Next pass",l10n::UiPassNextPass,
+                   block ? block : plan.index == plan.Last() ? "Already on the last pass." : nullptr,available-previous,true)) plan.Step(1);
 }
 
 // The shortcuts work from the cab, where the slip has no pointer, and always say what happened.
@@ -11372,52 +11453,64 @@ static void PassShortcuts() {
     if (!g_pass.Current()) { Say("Design changed. Rescan or clear the plan."); return; }
     if (g_pass.scan.failed) { Say("Check Passes on the map."); return; }
     if (!g_pass.scan.done) { Say("Scanning for passes..."); return; }
-    // The blade would follow the new height at once.
-    if (g_follow) { Say("Turn tracking off to change passes."); return; }
+    const auto feature = SelectedFeature();
+    if (const auto* block = PassChangeBlock(g_pass.Matches(feature))) { Say("%s",block); return; }
     const int before = plan.index;
     plan.Step(step);
     if (plan.index == before) Say(step > 0 ? "Already on the last pass." : "Already on the first pass.");
-    else if (plan.Offset() > 0) Say("%s: pass %d of %d, %+.2f %s above grade",g_pass.name.c_str(),plan.index+1,plan.Last()+1,
-                                    readout::Length(plan.Offset()),readout::Unit());
-    else Say("%s: pass %d of %d, at grade",g_pass.name.c_str(),plan.index+1,plan.Last()+1);
+    else if (plan.Offset() > 0) Say("%s: pass %d of %d, %s above grade",PassRoadCode(feature).c_str(),plan.index+1,plan.Last()+1,
+                                    PassHeight(plan.index).c_str());
+    else Say("%s: pass %d of %d, at grade",PassRoadCode(feature).c_str(),plan.index+1,plan.Last()+1);
 }
 
-static void DrawPassControls() {
-    const auto* road = ProjectRoad();
-    std::string problem;
-    if (!road) problem = "Select an S&D road with Road curves enabled.";
-    else if (const auto target = SurfaceFor(road->feature); !target.error.empty()) problem = target.error;
-    const bool canScan = problem.empty();
-    const bool planned = canScan && g_pass.Matches(road->feature);
+// Report the first hidden member, including branches and a fitted pad. Avoid
+// walking the entire grid (many thousands of lines) on every popup frame.
+static int HiddenPassArea(const trial::Run& run) {
+    if (g_worldHide.Has(run.road.area)) return run.road.area;
+    if (run.fork) for (const auto* road : run.fork->roads)
+        if (g_worldHide.Has(road->surface.area)) return road->surface.area;
+    if (run.pad && g_worldHide.Has(run.pad->pad.area)) return run.pad->pad.area;
+    return -1;
+}
+
+static void PassOverlays(bool rough, float width) {
+    ImGui::Checkbox(l10n::Display("Current pass in World (cyan)", true).get(),&g_pass.working);
+    if (commands::Hit("pass show working",false)) g_pass.working = !g_pass.working;
+    ImGui::Checkbox(l10n::Display(rough ? "Rough design in World" : "Finished design in World", true).get(),&g_pass.finished);
+    if (commands::Hit("pass show finished",false)) g_pass.finished = !g_pass.finished;
+    if (!g_pass.working && !g_pass.finished) return;
+    if (!g_world) {
+        mapview::PanelNote("Turn on World to see the surfaces.",width);
+        if (ImGui::Button(l10n::Display("Turn on World",true).get()))
+            MapEdit(mapview::MapEvent{mapview::MapEvent::ToggleWorld});
+    } else if (g_pass.working && RoadsOnly()) {
+        mapview::PanelNote(g_detail == kRoadOnly ? "Road only hides the cyan grid." : "Alignment only hides the cyan grid.",width);
+        if (ImGui::Button(l10n::Display("Use Focus",true).get())) SetWorldDetail(kFocus);
+    } else if (const int area = HiddenPassArea(*g_pass.source); area >= 0) {
+        l10n::ShowLine(l10n::PassHidden,{mapview::SlotName(&g_design,area)});
+        if (ImGui::Button(l10n::Display("Show in World",true).get())) {
+            mapview::MapEvent show{mapview::MapEvent::World};
+            show.area = area;
+            MapEdit(show);
+        }
+    } else if (g_pass.working) {
+        mapview::PanelNote(rough ? "Close the map to see this pass. The map shows rough grade." :
+                                   "Close the map to see this pass. The map shows finished grade.",width);
+    }
+}
+
+static void PassSettings(const bank::Surface* road, const std::string& problem, const char* block, float width) {
     const auto& plan = g_pass.plan;
     const float k = paper::S();
-    auto note = [k](const std::string& message) {
-        l10n::Display caption(message.c_str());
-        ImGui::TextUnformatted(mapview::WrappedText(caption.get(),300*k).c_str());
-    };
-    ImGui::TextUnformatted(l10n::Display("S&D DIG PASSES").get());
-    if (g_pass.source) {
-        l10n::ShowLine(l10n::UiReadoutPlan, {g_pass.name.c_str()});
-        note(g_pass.source->road.rough ? "Rough road" : "Finished road");
-        if (g_pass.source->pad) l10n::ShowLine(l10n::UiReadoutLinked, {g_pass.source->pad->pad.Code().c_str()});
-        if (g_pass.source->fork) l10n::ShowLine(l10n::UiReadoutNetwork, {std::to_string(g_pass.source->fork->roads.size())});
+    if (g_pass.Ready()) {
+        // Rebound setup commands still work while the fields are folded.
+        if (commands::pending == "pass scan" || commands::pending == "pass starting offset")
+            g_pass.settingsOpen = true;
+        ImGui::SetNextItemOpen(g_pass.settingsOpen);
+        g_pass.settingsOpen = ImGui::CollapsingHeader(l10n::Display("Plan settings",true).get());
+        if (!g_pass.settingsOpen) return;
+        l10n::ShowLine(l10n::UiReadoutCut, {mapview::PreviewNumber(readout::Length(g_pass.scan.maxCut)), readout::Unit()});
     }
-    if (!canScan) note(problem);
-    else if (!planned || road->feature != g_pass.source->road.feature) {
-        note("Selected " + g_design.f[road->feature].name);
-        if (!planned) note(road->rough ? "Rough road" : "Finished road");
-    }
-    if (g_follow) note("Turn tracking off to change passes.");
-    if (g_pass.source && !g_pass.Current()) note("Design changed. Rescan or clear the plan.");
-    else if (g_pass.scan.failed) {
-        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 300*k);
-        l10n::ShowLine(l10n::UiReadoutUnmeasured, {mapview::SlotName(&g_design,g_pass.scan.failedArea)});
-        ImGui::PopTextWrapPos();
-    }
-    else if (g_pass.source && !g_pass.scan.done) l10n::ShowLine(l10n::UiReadoutScan, {std::to_string(g_pass.scan.samples)});
-    else if (g_pass.Ready() && canScan && !planned)
-        note("Select the planned road to arm tracking.");
-    ImGui::Separator();
     ImGui::BeginDisabled(g_follow);
     const auto depthText = mapview::LengthField(plan.depth);
     ImGui::SetNextItemWidth(100*k);
@@ -11428,8 +11521,9 @@ static void DrawPassControls() {
     const bool valid = !g_passDepth[0] || mapview::ParseRange(
         mapview::MetricLengthInput(g_passDepth,plan.depth).c_str(),depth,.01,10000);
     if (!valid) l10n::ShowLine(l10n::UiReadoutMinimum, {mapview::PreviewNumber(readout::Length(.01), "%.3g"), readout::Unit()});
-    ImGui::BeginDisabled(!canScan || !valid);
-    if (commands::Hit("pass scan", ImGui::Button(l10n::Display(g_pass.source ? "Rescan selected road" : "Plan passes", true).get()))) {
+    const auto scan = g_pass.source ? l10n::UiPassRescanSelectedRoad : l10n::UiPassPlanPasses;
+    const char* noScan = g_follow ? block : !problem.empty() ? problem.c_str() : !valid ? "Enter a valid pass depth." : nullptr;
+    if (PassButton("pass scan",scan.text[0],scan,noScan,width,!g_pass.source)) {
         g_pass = {};
         g_pass.source = std::make_shared<trial::Run>(ProjectRun(*road));
         g_pass.revision = g_geomRev;
@@ -11439,51 +11533,103 @@ static void DrawPassControls() {
         g_pass.plan.depth = depth;
         g_passDepth[0] = g_startOffset[0] = 0;
     }
-    ImGui::EndDisabled();
-    if (g_pass.source) {
-        ImGui::SameLine();
-        if (commands::Hit("pass clear", ImGui::Button(l10n::Display("Clear plan", true).get()))) {
-            g_pass = {};
-            g_passDepth[0] = g_startOffset[0] = 0;
-        }
-    }
-    ImGui::EndDisabled();
     if (g_pass.Ready()) {
-        ImGui::Separator();
-        l10n::ShowLine(l10n::UiReadoutCut, {mapview::PreviewNumber(readout::Length(g_pass.scan.maxCut), "%.2f"), readout::Unit()});
-        l10n::ShowLine(l10n::UiReadoutStep, {std::to_string(plan.index+1), std::to_string(plan.Last()+1), mapview::PreviewNumber(readout::Length(plan.depth), "%.2f"), readout::Unit()});
-        if (plan.Offset() > 0) l10n::ShowLine(l10n::UiReadoutTarget, {mapview::PreviewNumber(readout::Length(plan.Offset()), "%.2f"), readout::Unit()});
-        else ImGui::TextUnformatted(l10n::Display(g_pass.source->road.rough ? "Target at rough grade" : "Target at finished grade").get());
-        PassButtons();
-        ImGui::SameLine();
-        ImGui::BeginDisabled(g_follow || plan.index == plan.Last());
-        if (commands::Hit("pass finished grade", ImGui::Button(l10n::Display(g_pass.source->road.rough ? "Rough grade" : "Finished grade", true).get()))) g_pass.plan.Finish();
-        ImGui::EndDisabled();
-        if (const auto next = CurrentKey("pass next"), previous = CurrentKey("pass previous"); !next.empty() && !previous.empty())
-            l10n::ShowLine(l10n::UiReadoutPassKeys, {previous, next});
-        ImGui::BeginDisabled(g_follow);
+        ImGui::BeginDisabled(block != nullptr);
         ImGui::SetNextItemWidth(100*k);
         ImGui::InputTextWithHint("##startOffset", l10n::Display(readout::standard ? "Start (ft)" : "Start (m)").get(),
             g_startOffset,sizeof g_startOffset,ImGuiInputTextFlags_CharsDecimal | ImGuiInputTextFlags_AutoSelectAll);
         ImGui::SameLine();
         double start = 0;
-        ImGui::BeginDisabled(!valid || !mapview::ParseRange(mapview::MetricInput(g_startOffset).c_str(),start,0,10000));
-        if (commands::Hit("pass starting offset", ImGui::Button(l10n::Display("Set starting offset", true).get()))) {
+        const bool parsed = mapview::ParseRange(mapview::MetricInput(g_startOffset).c_str(),start,0,10000);
+        const char* noStart = block ? block : !valid ? "Enter a valid pass depth." : !parsed ? "Enter a starting offset at or above grade." : nullptr;
+        if (PassButton("pass starting offset","Set starting offset",l10n::UiPassSetStartingOffset,noStart)) {
             g_pass.plan.FromOffset(depth,start);
             g_startOffset[0] = g_passDepth[0] = 0;
+            g_pass.settingsOpen = false;
         }
         ImGui::EndDisabled();
-        ImGui::EndDisabled();
-        ImGui::Checkbox(l10n::Display("Current pass in World (cyan)", true).get(),&g_pass.working);
-        if (commands::Hit("pass show working",false)) g_pass.working = !g_pass.working;
-        ImGui::Checkbox(l10n::Display(g_pass.source->road.rough ? "Rough design in World" : "Finished design in World", true).get(),&g_pass.finished);
-        if (commands::Hit("pass show finished",false)) g_pass.finished = !g_pass.finished;
-        if (!g_world) note("Turn on World to see the surfaces.");
-        else if (g_pass.working) note(g_pass.source->road.rough ? "Close the map to see this pass. The map shows rough grade." : "Close the map to see this pass. The map shows finished grade.");
-        if (plan.index && plan.index == plan.Last()) note("Use Previous to return to a higher cut.");
-    } else {
-        note("The scan includes linked roads and pads. Cut depths can vary between samples.");
     }
+    ImGui::EndDisabled();
+}
+
+static void DrawPassControls() {
+    const auto* road = ProjectRoad();
+    std::string problem;
+    if (!road) problem = "Select an S&D road with Road curves enabled.";
+    else if (const auto target = SurfaceFor(road->feature); !target.error.empty()) problem = target.error;
+    const bool planned = road && g_pass.Matches(road->feature);
+    const bool rough = g_pass.source && !planned ? g_pass.source->road.rough : road && road->rough;
+    const char* block = PassChangeBlock(planned);
+    const float k = paper::S();
+    const float width = std::min(348*k,std::max(240.f,ImGui::GetIO().DisplaySize.x - 64*k));
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,{8*k,4*k});
+    ImGui::PushStyleColor(ImGuiCol_FrameBg,IM_COL32(250,240,202,255));
+    ImGui::PushStyleColor(ImGuiCol_Button,paper::Col(paper::kInk,.13f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered,paper::Col(paper::kInk,.22f));
+    ImGui::PushStyleColor(ImGuiCol_Header,paper::Col(paper::kInk,.1f));
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered,paper::Col(paper::kInk,.18f));
+    ImGui::PushStyleColor(ImGuiCol_CheckMark,passTeal);
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + width);
+    {
+        paper::Font title(paper::fBold,paper::kSection);
+        ImGui::TextUnformatted(l10n::Display("S&D DIG PASSES").get());
+    }
+    if (g_pass.source) {
+        l10n::ShowLine(l10n::UiReadoutPlan, {g_pass.name});
+        ImGui::SameLine();
+        ImGui::TextUnformatted(l10n::Display(g_pass.source->road.rough ? "Rough road" : "Finished road").get());
+        if (g_pass.source->pad) l10n::ShowLine(l10n::UiReadoutLinked, {g_pass.source->pad->pad.Code()});
+        if (g_pass.source->fork) l10n::ShowLine(l10n::UiReadoutNetwork, {std::to_string(g_pass.source->fork->roads.size())});
+    }
+    if (road && (!planned || road->feature != g_pass.source->road.feature))
+        l10n::ShowLine(planned ? l10n::PassIncluded : l10n::PassSelected,{g_design.f[road->feature].name});
+    if (road && (!planned || road->rough != g_pass.source->road.rough))
+        ImGui::TextUnformatted(l10n::Display(road->rough ? "Rough road" : "Finished road").get());
+    if (!problem.empty() && (road || !g_pass.Ready())) mapview::PanelNote(problem.c_str(),width,paper::kRed);
+    if (g_pass.source && !g_pass.Current()) mapview::PanelNote("Design changed. Rescan or clear the plan.",width,paper::kRed);
+    else if (g_pass.scan.failed)
+        l10n::ShowLine(l10n::UiReadoutUnmeasured, {mapview::SlotName(&g_design,g_pass.scan.failedArea)});
+    else if (g_pass.source && !g_pass.scan.done) l10n::ShowLine(l10n::UiReadoutScan, {std::to_string(g_pass.scan.samples)});
+    if (g_follow || (g_pass.Ready() && block)) mapview::PanelNote(block,width,paper::kRed);
+    ImGui::Separator();
+    if (g_pass.Ready()) {
+        const auto& plan = g_pass.plan;
+        const bool last = plan.index == plan.Last();
+        {
+            paper::Font font(paper::fBold,paper::kSection);
+            l10n::ShowLine(l10n::PassCount, {std::to_string(plan.index+1),std::to_string(plan.Last()+1)});
+            ImGui::PushStyleColor(ImGuiCol_Text,passTeal);
+            if (!last) l10n::ShowLine(l10n::UiReadoutTarget,{PassNumber(readout::Length(plan.Offset())),readout::Unit()});
+            else ImGui::TextUnformatted(l10n::Display(rough ? "Target at rough grade" : "Target at finished grade").get());
+            ImGui::PopStyleColor();
+        }
+        if (!last) {
+            const auto drop = plan.Offset() - plan.OffsetAt(plan.index+1);
+            l10n::ShowLine(l10n::PassNextHeight,{PassHeight(plan.index+1),PassNumber(readout::Length(drop),false),readout::Unit()});
+        } else if (plan.index && !block) mapview::PanelNote("Use Previous to return to a higher cut.",width);
+        DrawPassPreview(plan,width);
+        PassButtons(width,block);
+        ImGui::Separator();
+        PassOverlays(rough,width);
+        ImGui::Separator();
+        if (PassButton("pass finished grade",rough ? "Rough grade" : "Finished grade",
+                       rough ? l10n::PassJumpRough : l10n::PassJumpFinished,
+                       block ? block : last ? "Already on the last pass." : nullptr))
+            g_pass.plan.Finish();
+    }
+    PassSettings(road,problem,block,width);
+    if (g_pass.source) {
+        ImGui::Separator();
+        if (PassButton("pass clear","Clear plan",l10n::UiPassClearPlan,g_follow ? block : nullptr)) {
+            g_pass = {};
+            g_passDepth[0] = g_startOffset[0] = 0;
+        }
+    } else {
+        mapview::PanelNote("The scan includes linked roads and pads. Cut depths can vary between samples.",width);
+    }
+    ImGui::PopTextWrapPos();
+    ImGui::PopStyleColor(6);
+    ImGui::PopStyleVar();
 }
 
 static mapview::ToolObservation g_debugTools;
@@ -11757,6 +11903,7 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.worldDepthOn = g_worldDepth;
         in.worldDetailName = WorldDetailName();
         in.followCurvesOn = g_follow;
+        in.passPlanned = bool(g_pass.source);
         in.drawPassControls = DrawPassControls;
         in.hudOn = h.on;
         in.volumesOn = g_volOn;
@@ -13814,11 +13961,12 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                 Row(dl, label, caption.text, kInk, fBold, caption.font);
             };
             if (g_machine) statusRow("GAME HOLD", gameHold ? "ON" : "OFF");
+            std::optional<bool> trackingRough;
             if (g_independent && tracking && tracking->run && tracking->run->project && !tracking->run->directPad) {
                 trial::Edge at{};
-                const bool rough = g_machine == tracking->run->machine && vehicle_wizard::SeatEdge(at)
+                trackingRough = g_machine == tracking->run->machine && vehicle_wizard::SeatEdge(at)
                     ? trial::RoughUnder(*tracking->run,at) : tracking->run->road.rough;
-                statusRow("ROAD STAGE",rough ? "Rough" : "Finished");
+                statusRow("ROAD STAGE",*trackingRough ? "Rough" : "Finished");
             }
             if (tracking && tracking->run && tracking->run->slope.grid)
                 statusRow("SLOPE",tracking->run->slope.direction>0 ? "Cut slope" : "Fill slope");
@@ -13896,25 +14044,33 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
             };
             if (g_independent) {
                 if (g_pass.Ready()) {
+                    const auto& plan = g_pass.plan;
+                    const size_t feature = SelectedFeature();
+                    const bool selected = g_pass.Matches(feature);
+                    const auto code = PassRoadCode(selected ? feature : SIZE_MAX);
+                    const bool rough = trackingRough.value_or(selected ? g_design.f[feature].rough : g_pass.source->road.rough);
                     char line[96];
-                    snprintf(line,sizeof line,"%s   %d / %d",g_pass.name.c_str(),g_pass.plan.index+1,g_pass.plan.Last()+1);
+                    snprintf(line,sizeof line,"%s   %d / %d",code.c_str(),plan.index+1,plan.Last()+1);
                     Row(dl,"PASS",line);
-                    snprintf(line,sizeof line,"%+.2f %s",readout::Length(g_pass.plan.Offset()),readout::Unit());
-                    statusRow("ABOVE GRADE",g_pass.plan.Offset() > 0 ? line : g_pass.source->road.rough ? "Rough grade" : "Finished grade");
-                    if (!g_follow) {
-                        if (g_pass.Matches(SelectedFeature())) {
-                            // Without a pointer the buttons cannot be pressed. Show the shortcuts instead.
-                            const auto next = CurrentKey("pass next"), previous = CurrentKey("pass previous");
-                            const bool pointer = !(ImGui::GetCurrentWindow()->Flags & ImGuiWindowFlags_NoMouseInputs);
-                            if (pointer || (next.empty() && previous.empty())) PassButtons();
-                            else {
-                                const auto& plan = g_pass.plan;
-                                if (plan.index < plan.Last() && !next.empty()) Row(dl,l10n::SlipNextPass,next.c_str());
-                                if (plan.index && !previous.empty()) Row(dl,l10n::SlipPreviousPass,previous.c_str());
-                            }
+                    const auto height = PassHeight(plan.index);
+                    statusRow("ABOVE GRADE",plan.Offset() > 0 ? height.c_str() : rough ? "Rough grade" : "Finished grade");
+                    if (const auto* block = PassChangeBlock(selected)) {
+                        if (!g_follow && g_trackUnderBlade && preview && preview->pick.state == TrackingPick::State::Found) targetRow();
+                        SlipNote(block);
+                    } else if (!(ImGui::GetCurrentWindow()->Flags & ImGuiWindowFlags_NoMouseInputs)) {
+                        if (plan.index < plan.Last()) Row(dl,l10n::SlipNextTarget,PassHeight(plan.index+1).c_str());
+                        PassButtons(ImGui::GetContentRegionAvail().x,block);
+                    } else {
+                        // Cab shortcuts point to the actual adjacent surface, including a short last step.
+                        const auto next = CurrentKey("pass next"), previous = CurrentKey("pass previous");
+                        if (plan.index < plan.Last()) {
+                            if (next.empty()) Row(dl,l10n::SlipNextTarget,PassHeight(plan.index+1).c_str());
+                            else Row(dl,l10n::SlipNextPass,(PassHeight(plan.index+1) + "  " + next).c_str());
                         }
-                        else if (g_trackUnderBlade && preview && preview->pick.state == TrackingPick::State::Found) targetRow();
-                        else SlipNote("Select the planned road to track.");
+                        if (plan.index && !previous.empty())
+                            Row(dl,l10n::SlipPreviousPass,(PassHeight(plan.index-1) + "  " + previous).c_str());
+                        if ((plan.index < plan.Last() && next.empty()) || (plan.index && previous.empty()))
+                            SlipNote(l10n::PassUnbound);
                     }
                 } else if (g_pass.source) {
                     SlipNote(g_pass.Current() && !g_pass.scan.failed ? "Scanning for passes..." : "Check Passes on the map.");

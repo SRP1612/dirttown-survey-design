@@ -551,6 +551,7 @@ struct MapInput {
     bool worldDepthOn = true;
     const char* worldDetailName = "focus";
     bool followCurvesOn = false;
+    bool passPlanned = false;
     void (*drawPassControls)() = nullptr;
     bool hudOn = true;
     bool volumesOn = false;
@@ -633,6 +634,7 @@ struct MapEvent {
     std::vector<StickRef> refs;
     std::vector<double> ys;                               // ToGround: refs[i]'s height (the current ground, read by the map); NaN: none
     std::string name, value;
+    std::string takeKey; // Rebind: Clear other & save takes this shortcut, one of those in value, from other actions
     // PlantMany (wave 2, NEW ROAD / NEW PAD): plant every point of `pts` in order into colour `area` (a new feature of
     // kind `road`, or more of the colour's own road) as ONE undo step. name: its label ("New Green pad (4)"); value: a
     // description for the message ("insert" = one point put on an existing road's segment). Checked again by the main
@@ -2782,7 +2784,14 @@ inline float BarWidth(l10n::Message msg) {
     return std::floor(ImGui::CalcTextSize(label.text).x + 26 * paper::S());
 }
 inline bool LocalBar(const char* id, l10n::Message msg, bool on, float full, float* used) {
-    return Tool(id, on, full, used, nullptr, false, true, BarCaption(msg));
+    // The visible English caption can change while the control keeps its original ID.
+    auto caption = BarCaption(msg);
+    char up[96];
+    if (!caption.text) {
+        paper::Upper(msg.text[0], up, sizeof up);
+        caption = {up, paper::fBold};
+    }
+    return Tool(id, on, full, used, nullptr, false, true, caption);
 }
 
 inline l10n::Line HistoryHelp(bool redo, const char* step, std::string_view extraKey) {
@@ -4500,25 +4509,45 @@ inline void Refresh(AssignedKeys& all, const MapInput& in) {
         return in.bindingValue ? in.bindingValue(spec.setting) : std::string(spec.defaultKey);
     });
 }
-// The first other action on the same shortcut. The editor refuses these, but an INI edit
-// or a new default in an update can still create one.
-inline const KeySpec* Taken(const AssignedKeys& all, const KeySpec& spec, const keybind::Choice& choice) {
-    // HandleSlipKeys separates both the current Home pair and the older End pair.
-    auto panel = [](std::string_view key) { return key == "show hud" || key == "show keys"; };
+inline bool KeysClash(const KeySpec& spec, const keybind::Choice& choice, const KeySpec& other, const keybind::Choice& key) {
     const std::string_view name = spec.setting;
-    for (const auto& row : all.rows) {
-        const auto& other = *row.spec;
-        if (name == other.setting) continue;
-        // 3-button and 5-button controls are never active together.
-        if (spec.mousePreset != KeyMousePreset::Any && other.mousePreset != KeyMousePreset::Any &&
-            spec.mousePreset != other.mousePreset) continue;
-        for (const auto& key : row.keys) {
-            if (choice.shift != key.shift && ((panel(name) && !strcmp(other.setting,"cycle slip")) ||
-                                              (name == "cycle slip" && panel(other.setting)))) continue;
-            if (keybind::Overlap(choice,key)) return &other;
-        }
-    }
+    if (!keybind::Overlap(choice,key) || name == other.setting) return false;
+    // 3-button and 5-button controls are never active together.
+    if (spec.mousePreset != KeyMousePreset::Any && other.mousePreset != KeyMousePreset::Any &&
+        spec.mousePreset != other.mousePreset) return false;
+    // HandleSlipKeys separates both the current Home pair and the older End pair.
+    auto panel = [](std::string_view s) { return s == "show hud" || s == "show keys"; };
+    return choice.shift == key.shift || !((panel(name) && !strcmp(other.setting,"cycle slip")) ||
+                                          (name == "cycle slip" && panel(other.setting)));
+}
+// The first other action on the same shortcut. The editor refuses these unless the player clears
+// the other one, but an INI edit or a new default in an update can still create one.
+inline const KeySpec* Taken(const AssignedKeys& all, const KeySpec& spec, const keybind::Choice& choice) {
+    for (const auto& row : all.rows)
+        for (const auto& key : row.keys)
+            if (KeysClash(spec,choice,*row.spec,key)) return row.spec;
     return nullptr;
+}
+// Every other action on the shortcut, for Clear other & save.
+struct Displaced {
+    const KeySpec* spec;
+    std::string before, kept, lost; // INI text now, INI text without the clash, and the shortcuts that go
+    bool Clearable() const { return kept != "none" || keybind::Check(spec->setting,{}).empty(); }
+};
+inline std::vector<Displaced> TakenBy(const AssignedKeys& all, const KeySpec& spec, const keybind::Choice& choice) {
+    std::vector<Displaced> out;
+    for (const auto& row : all.rows) {
+        Displaced other{row.spec,row.raw,{},{}};
+        for (const auto& key : row.keys) {
+            const bool clash = KeysClash(spec,choice,*row.spec,key);
+            auto& list = clash ? other.lost : other.kept;
+            list += (list.empty() ? "" : " or ") + key.Text(!clash);
+        }
+        if (other.lost.empty()) continue;
+        if (other.kept.empty()) other.kept = "none";
+        out.push_back(std::move(other));
+    }
+    return out;
 }
 // Other actions sharing this action's keyboard, mouse and controller inputs.
 using Duplicates = std::array<const KeySpec*,3>;
@@ -4986,12 +5015,20 @@ inline void DrawBindingEditor(MapState& st, const MapInput& in) {
         problem = edit.slot == 2 ? "Choose Mouse3, Mouse4 or Mouse5." : "Choose a keyboard shortcut.";
     if (keybind::Alternatives(updated).size() > 4) problem = "This action already has four shortcuts.";
     Refresh(st.assignedKeys,in);
-    const auto* taken = problem.empty() && !c.key.empty() ? Taken(st.assignedKeys,spec,c) : nullptr;
-    const bool invalid = !problem.empty() || taken;
+    const auto taken = problem.empty() && !c.key.empty() ? TakenBy(st.assignedKeys,spec,c) : std::vector<Displaced>{};
+    const bool canTake = !taken.empty() && std::all_of(taken.begin(),taken.end(),[](const auto& other) { return other.Clearable(); });
+    const bool invalid = !problem.empty() || !taken.empty();
     if (problem.empty()) problem = edit.error;
-    if (taken) {
+    if (!taken.empty()) {
+        std::string names;
+        for (const auto& other : taken) {
+            names += (names.empty() ? "" : ", ") + std::string(l10n::Display(BindingAction(*other.spec,in)).get());
+            // Ctrl+Shift+F3 also clashes with Ctrl+F3. Say which one goes when it differs.
+            if (other.lost != c.Text()) names += " (" + other.lost + ")";
+        }
         ImGui::PushStyleColor(ImGuiCol_Text, kRed);
-        l10n::ShowLine(l10n::UiBindTaken,{l10n::Display(BindingAction(*taken,in)).get()},true);
+        l10n::ShowLine(canTake ? l10n::UiBindTakenClear : l10n::UiBindTaken,{names},true);
+        if (!edit.error.empty()) ImGui::TextWrapped("%s", l10n::Display(edit.error.c_str()).get());
         ImGui::PopStyleColor();
     } else if (!problem.empty()) {
         ImGui::PushStyleColor(ImGuiCol_Text, kRed);
@@ -5009,6 +5046,17 @@ inline void DrawBindingEditor(MapState& st, const MapInput& in) {
         st.events.push_back(std::move(e));
     }
     ImGui::EndDisabled();
+    if (canTake) {
+        ImGui::BeginDisabled(edit.input == Editor::Listening);
+        if (Tool("Clear other & save##binding",true,width,&used)) {
+            MapEvent e{MapEvent::Rebind};
+            e.name = edit.setting;
+            e.value = updated;
+            e.takeKey = c.Text(true);
+            st.events.push_back(std::move(e));
+        }
+        ImGui::EndDisabled();
+    }
     if (Tool("Default##binding",false,width,&used)) {
         auto reset = keybind::Parse(BindingSpec(edit.setting)->defaultKey);
         if (edit.slot && reset.key.starts_with("Mouse") != (edit.slot==2)) reset = {};
@@ -6395,10 +6443,13 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
     const bool canSnapEdge = single && pf && (pf->pad || (!pf->unlinked && !pf->closed && (selPoint == 0 || selPoint + 1 == pf->pts.size())));
     const bool canRamp = hasSel && pf && !pf->pad && !pf->unlinked && !lockedSel;
 
-    auto shortcutTip = [](l10n::Message message, std::initializer_list<std::string_view> values) {
+    auto barTip = [](auto build) {
         if (!ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) return;
-        auto line = l10n::Format(message, paper::fLabel, values);
+        const auto line = l10n::Compose(paper::fLabel, build);
         TipNow(line.text.c_str(), true, line.font);
+    };
+    auto shortcutTip = [&](l10n::Message message, std::initializer_list<std::string_view> values) {
+        barTip([&](l10n::Sentence& tr) { return tr(message, values); });
     };
     // 1. SELECT / NAVIGATE
     ImGui::BeginDisabled(!anySticks);
@@ -6513,26 +6564,48 @@ inline void DrawBottomToolbar(MapState& st, const MapInput& in, bool hasSel, siz
     else if (!in.Access().StartTracking()) Tip(kCoopTracking, true);
     else shortcutTip(l10n::UiHintStartOrStopSDTracking, {KeyHint(in, "follow curves")});
     if (in.independent && in.drawPassControls) {
-        if (commands::Hit("selection dig passes", BarTool("Passes##btpasses", ImGui::IsPopupOpen("Dig passes"), full, &used))) ImGui::OpenPopup("Dig passes");
-        Tip("Plan stepped cuts on the selected S&D road.", true);
+        const bool active = in.passPlanned || ImGui::IsPopupOpen("Dig passes");
+        if (commands::Hit("selection dig passes", BarTool("Passes##btpasses", active, full, &used))) ImGui::OpenPopup("Dig passes");
+        barTip([&](l10n::Sentence& tr) {
+            const auto hint = tr(l10n::UiMapPlanSteppedCutsOnTheSelected);
+            const auto key = BoundKey(in, "selection dig passes");
+            return key.empty() ? hint : tr(l10n::SettingShortcut, {hint, key});
+        });
         if (ImGui::BeginPopup("Dig passes")) {
             in.drawPassControls();
             ImGui::EndPopup();
         }
     }
+    // The map buttons and field actions can have separate bindings.
+    auto overlayKeys = [](l10n::Sentence& tr, std::initializer_list<std::string_view> bindings) {
+        std::string keys;
+        for (auto it = bindings.begin(); it != bindings.end(); ++it) {
+            if (it->empty() || std::find(bindings.begin(), it, *it) != it) continue;
+            if (!keys.empty()) keys += " / ";
+            keys += *it;
+        }
+        return keys.empty() ? tr(l10n::SlipUnbound) : keys;
+    };
     if (commands::Hit("selection world", BarTool("World##btwo", in.worldOn, full, &used))) st.events.push_back(MapEvent{MapEvent::ToggleWorld});
-    shortcutTip(l10n::UiHintShowOrHideTheDesignIn, {KeyHint(in, "show in world")});
-    if (commands::Hit("selection depth", BarTool(in.worldDepthOn ? "Depth##btwd" : "See-thru##btwd", in.worldDepthOn, full, &used))) st.events.push_back(MapEvent{MapEvent::ToggleWorldDepth});
-    shortcutTip(l10n::UiHintSeeThrough, {KeyHint(in, "show in world", true)});
+    barTip([&](l10n::Sentence& tr) {
+        const auto keys = overlayKeys(tr, {BoundKey(in, "selection world"), BoundKey(in, "show in world")});
+        return tr(l10n::UiHintShowOrHideTheDesignIn, {keys});
+    });
+    if (commands::Hit("selection depth", LocalBar(in.worldDepthOn ? "Depth##btwd" : "See-thru##btwd",
+            in.worldDepthOn ? l10n::UiMapTerrainDepth : l10n::UiMapSeeThru, in.worldDepthOn, full, &used)))
+        st.events.push_back(MapEvent{MapEvent::ToggleWorldDepth});
+    barTip([&](l10n::Sentence& tr) {
+        const auto keys = overlayKeys(tr, {BoundKey(in, "selection depth"), BoundKey(in, "world depth toggle"),
+                                           BoundKey(in, "show in world", true)});
+        return tr(l10n::UiHintSeeThrough, {keys});
+    });
     if (commands::Hit("selection detail", BarTool("Detail##btdet", false, full, &used))) st.events.push_back(MapEvent{MapEvent::CycleWorldDetail});
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) {
-        const auto line = l10n::Compose(paper::fLabel,[&](l10n::Sentence& tr) {
-            const char* mode = in.worldDetailName ? in.worldDetailName : "focus";
-            const auto* label = l10n::FindCaption(mode);
-            return tr(l10n::UiHintCycleWorldOverlayDetailNow0,{label ? tr(*label) : std::string(mode),KeyHint(in,"world detail")}) + "\n" + tr(l10n::HintDetailModes);
-        });
-        TipNow(line.text.c_str(),true,line.font);
-    }
+    barTip([&](l10n::Sentence& tr) {
+        const char* mode = in.worldDetailName ? in.worldDetailName : "focus";
+        const auto* label = l10n::FindCaption(mode);
+        const auto keys = overlayKeys(tr, {BoundKey(in, "selection detail"), BoundKey(in, "world detail")});
+        return tr(l10n::UiHintCycleWorldOverlayDetailNow0, {label ? tr(*label) : std::string(mode), keys}) + "\n" + tr(l10n::HintDetailModes);
+    });
     if (LocalBar("Side slopes##btslopes", l10n::WorldSlopes, in.settings.worldSideSlopes, full, &used)) {
         MapEvent change{MapEvent::Setting};
         change.name="world side slopes";

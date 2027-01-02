@@ -294,7 +294,10 @@ int main() {
     // Flower Hill R01, F8 #48. Next moves the current target, ending at grade.
     assert(plan.Start(.5,6.2420998176114075) && plan.Last()==12);
     assert(std::abs(plan.Offset()-5.742)<1e-8);
+    assert(plan.Preview().first==0 && plan.Preview().count==5 && plan.OffsetAt(-1)==plan.Offset());
+    assert(std::abs(plan.OffsetAt(7)-2.242)<1e-8 && plan.index==0 && plan.OffsetAt(0)==plan.Offset());
     plan.Step(12); assert(plan.Offset()==0);
+    assert(plan.Preview().first==8 && plan.OffsetAt(12)==0 && plan.OffsetAt(13)==0);
     plan.Step(-1); assert(std::abs(plan.Offset()-.242)<1e-8);
     assert(!plan.Start(0,2.5) && !plan.Start(.5,NAN));
     assert(plan.FromOffset(.25,1.1) && plan.Last()==5 && plan.Offset()==1.1);
@@ -304,9 +307,18 @@ int main() {
     plan.Step(1); assert(plan.Offset()==1.5);
     plan.Finish(); plan.Step(1); assert(plan.Offset()==0 && plan.index==4);
     assert(plan.Start(.5,2.2) && plan.Last()==4);
+    assert(std::abs(plan.OffsetAt(3)-.2)<1e-8 && plan.OffsetAt(4)==0 && plan.index==0);
     plan.Step(3); assert(std::abs(plan.Offset()-.2)<1e-8);
     plan.Step(1); assert(plan.Offset()==0);
     assert(plan.Start(.5,.1) && !plan.Last() && !plan.Offset());
+    assert(plan.Preview().first==0 && plan.Preview().count==1 && plan.OffsetAt(0)==0);
+    assert(plan.FromOffset(10000,10000) && plan.Preview().count==2 && plan.OffsetAt(1)==0);
+    assert(plan.FromOffset(.01,100000) && plan.Last()==10000000 && plan.OffsetAt(0)==100000);
+    plan.Step(2); assert(plan.Preview().first==0);
+    plan.Step(1); assert(plan.Preview().first==1 && plan.Preview().count==5);
+    plan.Finish(); plan.Step(-1);
+    assert(plan.Preview().first==9999996 && plan.Preview().count==5);
+    assert(std::abs(plan.Offset()-.01)<1e-8 && plan.OffsetAt(plan.index+1)==0);
     auto scan = [](const trial::Run& run, float ground) {
         dig::Scan s;
         while (!s.done && !s.failed) s.Advance(run,[&](float,float,float* y){*y=ground;return true;},3);
