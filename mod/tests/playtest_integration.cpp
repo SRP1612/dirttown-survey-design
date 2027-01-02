@@ -3268,12 +3268,40 @@ static int TestLiveCommandBindings() {
     REQUIRE(!SaveBinding("to ground","Alt+J").empty());
     REQUIRE(SaveBinding("map fit","none").empty() && ini["map fit"] == "none");
     REQUIRE(!SaveBinding("map fit","Alt+J").empty());
+    // Clear other & save takes one shortcut and leaves the other action's remaining ones.
+    ini = {{"map fit","Mouse4"},{"map edit","Alt+J or Ctrl+Alt+Q"},{"to ground","Alt+Shift+J"}};
+    REQUIRE(!SaveBinding("map fit","Mouse4 or Alt+J","Alt+Q").empty() && ini["map edit"] == "Alt+J or Ctrl+Alt+Q");
+    REQUIRE(SaveBinding("map fit","Mouse4 or Alt+J","Alt+J").empty());
+    REQUIRE(ini["map fit"] == "Mouse4 or Alt+J" && ini["map edit"] == "Ctrl+Alt+Q" && ini["to ground"] == "none");
+    // The map keeps its last shortcut, and nothing changes.
+    ini = {{"show map","Alt+J"},{"map edit","Alt+J"}};
+    REQUIRE(!SaveBinding("map fit","Alt+J","Alt+J").empty());
+    REQUIRE(ini["show map"] == "Alt+J" && ini["map edit"] == "Alt+J" && !ini.contains("map fit"));
+    // A failed write puts the cleared shortcuts back.
+    ini = {{"map edit","Alt+J"}};
+    api.SetSetting = [](const char*, const char* name, const char* value) {
+        if (!strcmp(name,"map fit")) return 0;
+        ini[name] = value; return 1;
+    };
+    REQUIRE(!SaveBinding("map fit","Alt+J","Alt+J").empty() && ini["map edit"] == "Alt+J" && !ini.contains("map fit"));
     ini.clear(); ini["map fit"] = "Alt+J";
     // A joystick button keeps its action when the keyboard key goes.
     REQUIRE(g_controllers.bindings.Assign("map fit",controller::Button{"00112233445566778899AABBCCDDEEFF",3}.Encode()).empty());
     ini.clear();
     pass();
     REQUIRE(g_commandKeys.size() == 1 && !strcmp(g_commandKeys.front()->setting,"map fit"));
+    {   // Clear other & save moves the button in one write. Plain Save still refuses it.
+        const controller::Button button{"00112233445566778899AABBCCDDEEFF",3};
+        REQUIRE(MakeDir(DataRoot()));
+        REQUIRE(!SaveController("to ground",button.Encode()).empty());
+        REQUIRE(g_controllers.bindings.Get("map fit",button.device) == button);
+        REQUIRE(SaveController("to ground","+" + button.Encode()).empty());
+        REQUIRE(g_controllers.bindings.For("map fit").empty() && g_controllers.bindings.Get("to ground",button.device) == button);
+        REQUIRE(g_commandKeys.size() == 1 && !strcmp(g_commandKeys.front()->setting,"to ground"));
+        std::string saved;
+        REQUIRE(mpown::ReadText(DataRoot() + "\\controllers.ini",&saved) && saved == g_controllers.bindings.Encode());
+        DeleteFileW(W(DataRoot() + "\\controllers.ini").c_str());
+    }
     commands::Begin();
     g_controllers.bindings = buttons;
     g_commandKeys = keys;
@@ -3453,6 +3481,17 @@ int wmain(int argc, wchar_t** argv) {
         MovePointAndLimiterKeys(root+"\\taken");
         REQUIRE(values["zero stake road"]=="none" && values["cycle limiter"]=="none");
         REQUIRE(values["show map"]=="Ctrl+Shift+F1" && values["show keys"]=="F11 or Alt+F5");
+        // Passes had no default keys through 1.5.0.0. Fill them in once, never over another action.
+        values = {{"pass previous","none"}, {"pass next","none"}};
+        AssignPassKeys(root);
+        REQUIRE(values["pass previous"]=="Alt+," && values["pass next"]=="Alt+.");
+        REQUIRE(CurrentKey("pass previous")=="Alt+," && CurrentKey("pass next")=="Alt+.");
+        values["pass next"]="none";
+        AssignPassKeys(root);
+        REQUIRE(values["pass next"]=="none"); // cleared on purpose after the upgrade
+        values = {{"pass previous","F11"}, {"pass next","none"}, {"show map","Alt+."}};
+        AssignPassKeys(root+"\\taken");
+        REQUIRE(values["pass previous"]=="F11" && values["pass next"]=="none" && values["show map"]=="Alt+.");
         api = previous;
     }
     REQUIRE(TestLiveCommandBindings() == 0);
@@ -5746,11 +5785,67 @@ key="I / K"
         while (!scan.done && !scan.failed)
             scan.Advance(*g_pass.source,[](float,float,float* y){ *y = 50; return true; });
         REQUIRE(g_pass.Ready() && g_pass.Matches(selected->feature));
-        auto crossing = *selected;
-        ++crossing.feature;
-        REQUIRE(!g_pass.Matches(crossing.feature));
-        REQUIRE(g_pass.plan.Start(.5,scan.maxCut));
-        g_pass.plan.Step(1);
+        REQUIRE(!g_pass.Matches(SIZE_MAX));
+        REQUIRE(g_pass.plan.FromOffset(.5,1));
+        {
+            // Another road is outside the plan until it is joined to the planned one.
+            const size_t other = g_design.f.size();
+            auto second = g_design.f.front();
+            second.elementId = 90;
+            g_design.f.push_back(second);
+            REQUIRE(!g_pass.Matches(other));
+            const auto planPoint = g_stake;
+            g_stake = g_design.f.front().pts.size();
+            REQUIRE(SelectedFeature()==other);
+            commands::Begin("pass next");
+            PassShortcuts();
+            REQUIRE(g_pass.plan.index==0 && commands::pending.empty());
+            REQUIRE(std::string(g_hud.msg)=="Select a road in the plan to change passes.");
+            auto network = std::make_shared<junction::Network>();
+            junction::Road main{*selected,6}, branch{*selected,6};
+            branch.surface.feature = other;
+            network->roads = {&main,&branch};
+            const auto alone = g_pass.source;
+            auto joined = std::make_shared<trial::Run>(*alone);
+            joined->fork = network;
+            g_pass.source = joined;
+            REQUIRE(g_pass.Matches(other) && g_pass.Matches(selected->feature));
+            commands::Begin("pass next");
+            PassShortcuts();
+            REQUIRE(g_pass.plan.index==1 && std::string_view(g_hud.msg).starts_with("R90: pass 2 of 3"));
+            commands::Begin("pass previous");
+            PassShortcuts();
+            REQUIRE(g_pass.plan.index==0);
+            g_stake = planPoint;
+            g_pass.element = 91;
+            REQUIRE(!g_pass.Matches(other));
+            g_pass.element = g_design.f[selected->feature].elementId;
+            g_pass.source = alone;
+            g_design.f.pop_back();
+        }
+        {
+            // The shortcuts change passes without the slip or panel, and explain every refusal.
+            const auto press = [](const char* action) { commands::Begin(action); PassShortcuts(); return std::string(g_hud.msg); };
+            REQUIRE(press("pass previous")=="Already on the first pass." && g_pass.plan.index==0);
+            REQUIRE(press("pass next").find("pass 2 of 3, +0.50 m above grade")!=std::string::npos && g_pass.plan.index==1);
+            g_follow = true;
+            REQUIRE(press("pass next")=="Turn tracking off to change passes." && g_pass.plan.index==1);
+            g_follow = false;
+            REQUIRE(press("pass next").find("pass 3 of 3, at grade")!=std::string::npos && !g_pass.plan.Offset());
+            REQUIRE(press("pass next")=="Already on the last pass." && g_pass.plan.index==2);
+            REQUIRE(press("pass previous").find("pass 2 of 3")!=std::string::npos && g_pass.plan.index==1);
+            scan.done = false;
+            REQUIRE(press("pass next")=="Scanning for passes..." && g_pass.plan.index==1);
+            scan.done = true;
+            const auto plan = std::exchange(g_pass,{});
+            REQUIRE(press("pass next").starts_with("No dig passes planned.") && commands::pending.empty());
+            g_pass = plan;
+            for (const char* text : {"R01: pass 2 of 3, +0.50 m above grade","R01: pass 3 of 3, at grade",
+                                     "Passes: could not measure all of R02. Check its ground and joins, then rescan."}) {
+                l10n::Line shown;
+                REQUIRE(l10n::result_text::Translate(text,paper::fLabel,shown)); // a translated template recognizes it
+            }
+        }
         REQUIRE(independent::Encode(p)==bytes && g_editor.undo.empty());
         ++g_geomRev;
         REQUIRE(!g_pass.Ready() && !g_pass.Matches(selected->feature));

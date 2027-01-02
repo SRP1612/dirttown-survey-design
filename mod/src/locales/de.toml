@@ -1594,9 +1594,11 @@ UiBindControllerClear = { source = "Clear this controller", text = "Diesen Contr
 UiBindControllerDirect = { source = "Direct controller shortcuts", text = "Direkte Controller-Kürzel" }
 UiBindDuplicate = { source = "Also used by {0}", text = "Auch verwendet von {0}" }
 UiBindTaken = { source = "Already used by {0}. Change or clear that shortcut first.", text = "Bereits belegt durch {0}. Ändere oder lösche dieses Kürzel zuerst." }
+UiBindTakenClear = { source = "Already used by {0}. Clear other & save frees it for this action.", text = "Bereits belegt durch {0}. Dort löschen & speichern gibt das Kürzel für diese Aktion frei." }
 UiBindingsDuplicates = { source = "Duplicate shortcuts", text = "Doppelte Kürzel" }
 UiBindingsDuplicateNote = { source = "Some shortcuts are used by more than one action. Choose Duplicate shortcuts in the list to review them.", text = "Einige Kürzel sind mehrfach belegt. Wähle Doppelte Kürzel in der Liste, um sie zu prüfen." }
-UiBindControllerConflict = { source = "Already used by {0}. Clear that button first.", text = "Bereits belegt durch {0}. Lösche diese Taste zuerst." }
+UiBindControllerConflict = { source = "Already used by {0}. Clear other & save moves the button here.", text = "Bereits belegt durch {0}. Dort löschen & speichern legt die Taste hierher." }
+UiBindTake = { source = "Clear other & save", text = "Dort löschen & speichern" }
 UiBindControllerChanged = { source = "This controller shortcut has changed. Select it again.", text = "Dieses Controller-Kürzel hat sich geändert. Wähle es erneut aus." }
 UiBindCurrent = { source = "Current: {0}     New: {1}", text = "Aktuell: {0}     Neu: {1}" }
 UiBindHold = { source = "Hold for radial: {0}     Radial key: {1}", text = "Halten für Kreismenü: {0}     Kreismenü-Taste: {1}" }
@@ -2133,7 +2135,6 @@ UiNoticeOriginalGroundNoDesignAndNo = { source = "Original ground: no design and
 UiNoticeOriginalGroundStillReadingTheSaved = { source = "Original ground: still reading the saved snapshot; press again in a moment", text = "Urgelände: Die gespeicherte Aufnahme wird noch gelesen; drücke gleich noch einmal" }
 UiNoticeOriginalGroundTheAreaIsOff = { source = "Original ground: the area is off the map", text = "Urgelände: Der Bereich liegt außerhalb der Karte" }
 UiNoticePadDetachedOriginalRoadElevationsRestored = { source = "Pad detached. Original road elevations restored.", text = "Planum gelöst. Ursprüngliche Straßenhöhen wiederhergestellt." }
-UiNoticePassesCouldNotMeasureTheWhole = { source = "Passes: could not measure the whole target. Check the design and rescan.", text = "Durchgänge: Das Ziel konnte nicht vollständig gemessen werden. Prüfe den Entwurf und scanne erneut." }
 UiNoticePositionTheWholeBucketNearGrade = { source = "Position the whole bucket near grade on the selected surface before starting boom control.", text = "Bringe den ganzen Löffel nahe der Sollhöhe über die gewählte Oberfläche, bevor du die Auslegerregelung startest." }
 UiNoticeRampNeedsARoadWithAt = { source = "Ramp needs a road with at least three points", text = "Rampe braucht eine Straße mit mindestens drei Punkten" }
 UiNoticeRampNeedsPointsBetweenTheTwo = { source = "Ramp needs points between the two ends", text = "Rampe braucht Punkte zwischen den beiden Enden" }
@@ -3259,6 +3260,35 @@ UiCrewAdoptPadLimit = { source = "Your Pad max edge setting would change this pa
 UiCrewAdoptFailed = { source = "This element can't be copied. Nothing changed.", text = "Dieses Element kann nicht kopiert werden. Nichts wurde geändert." }
 UiCrewAdoptDone = { source = "Copied to your project. Undo removes the copy. The owner's design is unchanged.", text = "In dein Projekt kopiert. Rückgängig entfernt die Kopie. Der fremde Entwurf ist unverändert." }
 HistoryStepCopySharedElement = { source = "Copy shared element", text = "Geteiltes Element kopieren" }
+UiNoticeNoDigPassesPlanned = { source = "No dig passes planned. Open Passes on the map first.", text = "Keine Abtragsdurchgänge geplant. Öffne zuerst Durchgänge auf der Karte." }
+UiNoticeAlreadyLastPass = { source = "Already on the last pass.", text = "Bereits beim letzten Durchgang." }
+UiNoticeAlreadyFirstPass = { source = "Already on the first pass.", text = "Bereits beim ersten Durchgang." }
+UiReadoutPassKeys = { source = "{0}  previous     {1}  next", text = "{0}  vorheriger     {1}  nächster" }
+UiReadoutUnmeasured = { source = "Could not measure all of {0}. Check its ground and joins.", text = "{0} konnte nicht vollständig gemessen werden. Prüfe Gelände und Anschlüsse." }
+ResultPassStep = { source = "{0}: pass {1} of {2}, {3} above grade", text = "{0}: Durchgang {1} von {2}, {3} über Sollhöhe" }
+ResultPassGrade = { source = "{0}: pass {1} of {2}, at grade", text = "{0}: Durchgang {1} von {2}, auf Sollhöhe" }
+ResultPassUnmeasured = { source = "Passes: could not measure all of {0}. Check its ground and joins, then rescan.", text = "Durchgänge: {0} konnte nicht vollständig gemessen werden. Prüfe Gelände und Anschlüsse und scanne neu." }
+SlipNextPass = { source = "NEXT PASS", text = "NÄCHSTER DURCHGANG" }
+SlipPreviousPass = { source = "PREVIOUS PASS", text = "VORHERIGER DURCHGANG" }
+UiMapTerrainDepth = { source = "Terrain depth", text = "Geländetiefe" }
+UiPassSelectInPlan = { source = "Select a road in the plan to change passes.", text = "Wähle eine Straße im Plan, um den Durchgang zu wechseln." }
+UiPassWorldOn = { source = "Turn on World", text = "Welt einschalten" }
+UiPassHiddenRoadOnly = { source = "Road only hides the cyan grid.", text = "„Nur Straße“ blendet das türkise Raster aus." }
+UiPassHiddenAlignmentOnly = { source = "Alignment only hides the cyan grid.", text = "„Nur Achse“ blendet das türkise Raster aus." }
+UiPassUseFocus = { source = "Use Focus", text = "Zum Fokus wechseln" }
+PassHidden = { source = "{0} is hidden in World.", text = "{0} ist in der Welt ausgeblendet." }
+UiPassShowInWorld = { source = "Show in World", text = "In Welt anzeigen" }
+UiPassSettings = { source = "Plan settings", text = "Planeinstellungen" }
+UiPassBadDepth = { source = "Enter a valid pass depth.", text = "Gib eine gültige Durchgangstiefe ein." }
+UiPassBadStart = { source = "Enter a starting offset at or above grade.", text = "Gib einen Startversatz von null oder mehr ein." }
+PassIncluded = { source = "Selected {0} (in plan)", text = "Auswahl: {0} (im Plan)" }
+PassSelected = { source = "Selected {0}", text = "Auswahl: {0}" }
+PassCount = { source = "Pass {0} of {1}", text = "Durchgang {0} von {1}" }
+PassNextHeight = { source = "Next {0}   ({1} {2} lower)", text = "Als Nächstes {0}   ({1} {2} tiefer)" }
+PassJumpRough = { source = "Jump to rough grade", text = "Zur Grobhöhe springen" }
+PassJumpFinished = { source = "Jump to finished grade", text = "Zur Fertighöhe springen" }
+SlipNextTarget = { source = "NEXT TARGET", text = "NÄCHSTES ZIEL" }
+PassUnbound = { source = "Use Passes on the map or bind the missing shortcut in Controls.", text = "Nutze Durchgänge auf der Karte oder belege die fehlende Taste in der Steuerung." }
 UiMapCurveStakes = { source = "Place Curve Stakes", text = "Kurvenpflöcke setzen" }
 PropCurveGuide = { source = "Hold Grade follows wooden stakes. Use More tools > Place Curve Stakes ({0}) to follow the bend.", text = "Hold Grade folgt den Holzpflöcken. Für die Kurve wähle Mehr Werkzeuge > Kurvenpflöcke setzen ({0})." }
 PropCurvePair = { source = "Keep {0} as the guide. Select {1} in Dirt Town for Hold Grade.", text = "Behalte {0} als Vorlage. Wähle in Dirt Town {1} für Hold Grade." }

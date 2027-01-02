@@ -40,7 +40,7 @@ The map follow-up after `b31e8f2` covers generated Properties readings and key h
 
 ## Builder handoff
 
-Use the clean tip of `feature/localization-51` in `survey_design_l10n`. Include the follow-up work after `b94a0f3`, starting with `fa4f00a` and continuing through the map readings and Properties changes. Preserve the active playtest checkout. The owner assigned compilation and packaging to the playtest thread or designated builder.
+Use a clean checkout of the revision under test. The localization changes through map readings and Properties are in `main`. For the original pilot, use commit `0cbf2782`. Preserve the active playtest checkout. The owner assigned compilation and packaging to the playtest thread or designated builder.
 
 From this checkout run the following in order, recording exit codes and the source revision. Stop on a failure. Earlier work-in-progress binaries and native results do not verify this tip.
 

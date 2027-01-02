@@ -1618,7 +1618,7 @@ UiBindDuplicate = { source = "Also used by {0}", text = "Aussi utilisé par {0}"
 UiBindTaken = { source = "Already used by {0}. Change or clear that shortcut first.", text = "Déjà utilisé par {0}. Changez ou effacez d'abord ce raccourci." }
 UiBindingsDuplicates = { source = "Duplicate shortcuts", text = "Raccourcis en double" }
 UiBindingsDuplicateNote = { source = "Some shortcuts are used by more than one action. Choose Duplicate shortcuts in the list to review them.", text = "Certains raccourcis servent à plusieurs actions. Choisissez Raccourcis en double dans la liste pour les vérifier." }
-UiBindControllerConflict = { source = "Already used by {0}. Clear that button first.", text = "Déjà utilisé par {0}. Effacez d'abord ce bouton." }
+UiBindControllerConflict = { source = "Already used by {0}. Clear other & save moves the button here.", text = "Déjà utilisé par {0}. Réaffectez le bouton à cette action." }
 UiBindControllerChanged = { source = "This controller shortcut has changed. Select it again.", text = "Ce raccourci de manette a changé. Sélectionnez-le de nouveau." }
 UiBindCurrent = { source = "Current: {0}     New: {1}", text = "Actuel : {0}     Nouveau : {1}" }
 UiBindHold = { source = "Hold for radial: {0}     Radial key: {1}", text = "Maintien pour le menu radial : {0}     Touche du menu radial : {1}" }
@@ -2155,7 +2155,6 @@ UiNoticeOriginalGroundNoDesignAndNo = { source = "Original ground: no design and
 UiNoticeOriginalGroundStillReadingTheSaved = { source = "Original ground: still reading the saved snapshot; press again in a moment", text = "Terrain d'origine : lecture de l'instantané enregistré en cours ; appuyez à nouveau dans un instant" }
 UiNoticeOriginalGroundTheAreaIsOff = { source = "Original ground: the area is off the map", text = "Terrain d'origine : la zone est hors de la carte" }
 UiNoticePadDetachedOriginalRoadElevationsRestored = { source = "Pad detached. Original road elevations restored.", text = "Plateforme détachée. Hauteurs d'origine de la route restaurées." }
-UiNoticePassesCouldNotMeasureTheWhole = { source = "Passes: could not measure the whole target. Check the design and rescan.", text = "Passes : impossible de mesurer toute la cible. Vérifiez le projet et rescannez." }
 UiNoticePositionTheWholeBucketNearGrade = { source = "Position the whole bucket near grade on the selected surface before starting boom control.", text = "Placez tout le godet près du niveau sur la surface sélectionnée avant de démarrer le contrôle de flèche." }
 UiNoticeRampNeedsARoadWithAt = { source = "Ramp needs a road with at least three points", text = "Rampe : il faut une route d'au moins trois points" }
 UiNoticeRampNeedsPointsBetweenTheTwo = { source = "Ramp needs points between the two ends", text = "Rampe : il faut des points entre les deux bouts" }
@@ -3288,3 +3287,34 @@ LegendGuide = { source = "[Guide]", text = "[Guide]" }
 LegendGrading = { source = "[Grading]", text = "[Nivellement]" }
 ResultCurveSingle = { source = "Only one {0} stake placed ({1} skipped). Check the curve before grading. Undo removes the stake.", text = "Un seul piquet {0} placé ({1} ignorés). Vérifiez la courbe avant de niveler. Annuler retire le piquet." }
 ResultCurveMode = { source = "One {0} stake placed. Road mode could not be confirmed. Undo removes the stake.", text = "Un piquet {0} placé. Mode route non confirmé. Annuler retire le piquet." }
+UiBindTakenClear = { source = "Already used by {0}. Clear other & save frees it for this action.", text = "Déjà utilisé par {0}. Libérez le raccourci pour cette action." }
+UiBindTake = { source = "Clear other & save", text = "Réaffecter et enregistrer" }
+UiNoticeNoDigPassesPlanned = { source = "No dig passes planned. Open Passes on the map first.", text = "Aucune passe prévue. Ouvrez Passes sur la carte." }
+UiNoticeAlreadyLastPass = { source = "Already on the last pass.", text = "Déjà à la dernière passe." }
+UiNoticeAlreadyFirstPass = { source = "Already on the first pass.", text = "Déjà à la première passe." }
+UiReadoutPassKeys = { source = "{0}  previous     {1}  next", text = "{0}  précédente     {1}  suivante" }
+UiReadoutUnmeasured = { source = "Could not measure all of {0}. Check its ground and joins.", text = "Mesure incomplète de {0}. Vérifiez le terrain et les raccords." }
+ResultPassStep = { source = "{0}: pass {1} of {2}, {3} above grade", text = "{0} : passe {1} sur {2}, {3} au-dessus de la cote" }
+ResultPassGrade = { source = "{0}: pass {1} of {2}, at grade", text = "{0} : passe {1} sur {2}, à la cote" }
+ResultPassUnmeasured = { source = "Passes: could not measure all of {0}. Check its ground and joins, then rescan.", text = "Passes : mesure incomplète de {0}. Vérifiez le terrain et les raccords, puis relancez le relevé." }
+SlipNextPass = { source = "NEXT PASS", text = "PASSE SUIVANTE" }
+SlipPreviousPass = { source = "PREVIOUS PASS", text = "PASSE PRÉCÉDENTE" }
+UiMapTerrainDepth = { source = "Terrain depth", text = "Profondeur du terrain" }
+UiPassSelectInPlan = { source = "Select a road in the plan to change passes.", text = "Sélectionnez une route du plan pour changer de passe." }
+UiPassWorldOn = { source = "Turn on World", text = "Activer la 3D" }
+UiPassHiddenRoadOnly = { source = "Road only hides the cyan grid.", text = "Routes seules masque la grille cyan." }
+UiPassHiddenAlignmentOnly = { source = "Alignment only hides the cyan grid.", text = "Axe seul masque la grille cyan." }
+UiPassUseFocus = { source = "Use Focus", text = "Utiliser Focus" }
+PassHidden = { source = "{0} is hidden in World.", text = "{0} est masqué en 3D." }
+UiPassShowInWorld = { source = "Show in World", text = "Afficher en 3D" }
+UiPassSettings = { source = "Plan settings", text = "Réglages du plan" }
+UiPassBadDepth = { source = "Enter a valid pass depth.", text = "Entrez une profondeur de passe valide." }
+UiPassBadStart = { source = "Enter a starting offset at or above grade.", text = "Entrez un décalage initial nul ou positif." }
+PassIncluded = { source = "Selected {0} (in plan)", text = "Sélection : {0} (dans le plan)" }
+PassSelected = { source = "Selected {0}", text = "Sélection : {0}" }
+PassCount = { source = "Pass {0} of {1}", text = "Passe {0} sur {1}" }
+PassNextHeight = { source = "Next {0}   ({1} {2} lower)", text = "Suite {0}   ({1} {2} plus bas)" }
+PassJumpRough = { source = "Jump to rough grade", text = "Aller à la cote brute" }
+PassJumpFinished = { source = "Jump to finished grade", text = "Aller à la cote finie" }
+SlipNextTarget = { source = "NEXT TARGET", text = "CIBLE SUIVANTE" }
+PassUnbound = { source = "Use Passes on the map or bind the missing shortcut in Controls.", text = "Utilisez Passes sur la carte ou attribuez le raccourci manquant dans les commandes." }

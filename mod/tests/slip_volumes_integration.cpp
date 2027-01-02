@@ -1027,6 +1027,159 @@ int main() {
         }
     }
     puts("PASS current pass grid and dialog at first, finished and previous grades");
+    {
+        // The cab has no pointer for Previous and Next pass, so the slip names their shortcuts.
+        const auto keyName = api.KeyName;
+        static std::string passNext, passPrevious;
+        api.KeyName = [](const char*,const char* name,char* out,int n) {
+            const std::string_view key(name);
+            return snprintf(out,n,"%s",key=="pass next" ? passNext.c_str() : key=="pass previous" ? passPrevious.c_str() : "");
+        };
+        g_design.f = {{"R01",false,{{0,0,20,20,1,1},{0,50,20,20,2,2}},0}};
+        g_pass.source = std::make_shared<trial::Run>(trial::Run{g_site,0,{}});
+        g_stake = 0;
+        REQUIRE(g_pass.Ready() && g_pass.Matches(0) && !g_follow);
+        Hud slip;
+        slip.have = true;
+        auto shows = [&](l10n::Message text, bool pointer = false) {
+            for (int i=0;i<3;++i) { ImGui::NewFrame(); DrawSurveySlip(0,slip,pointer); ImGui::Render(); }
+            const auto* window = ImGui::FindWindowByName("##survey_design_hud");
+            return window && SlipTextVisible(*window,l10n::Format(text,nullptr),paper::kCaps);
+        };
+        passNext = "Alt+."; passPrevious = "Alt+,";
+        g_pass.plan.index = 0;
+        REQUIRE(shows(l10n::SlipNextPass) && !shows(l10n::SlipPreviousPass));
+        auto* cab = ImGui::FindWindowByName("##survey_design_hud");
+        REQUIRE(SlipTextVisible(*cab,{PassHeight(1)+"  Alt+.",nullptr},paper::kMono*1.1f));
+        g_pass.plan.index = 5;
+        REQUIRE(shows(l10n::SlipNextPass) && shows(l10n::SlipPreviousPass));
+        REQUIRE(!shows(l10n::SlipNextPass,true) && !shows(l10n::SlipPreviousPass,true)); // the buttons are back
+        passNext = "none"; passPrevious = "F11";
+        REQUIRE(!shows(l10n::SlipNextPass) && shows(l10n::SlipNextTarget) && shows(l10n::SlipPreviousPass));
+        REQUIRE(SlipTextVisible(*cab,{PassHeight(4)+"  F11",nullptr},paper::kMono*1.1f));
+        g_stake = kNoStake;
+        REQUIRE(!shows(l10n::SlipPreviousPass));
+        g_stake = 0;
+        g_pass.plan.Finish();
+        REQUIRE(!shows(l10n::SlipNextPass) && shows(l10n::SlipPreviousPass));
+        g_follow = true;
+        REQUIRE(!shows(l10n::SlipNextPass) && !shows(l10n::SlipPreviousPass));
+        g_follow = false;
+        passNext = passPrevious = "none";
+        REQUIRE(!shows(l10n::SlipNextPass) && !shows(l10n::SlipPreviousPass));
+        api.KeyName = keyName;
+        puts("PASS the slip shows pass shortcuts only when they can be used");
+    }
+    {
+        // Exercise the real map popup with synthetic surfaces and ImGui activations.
+        const auto unitsBefore = readout::standard;
+        readout::standard = false;
+        g_curves = true;
+        g_design.f[0].elementId = 1;
+        g_bank.resize(1);
+        g_bank[0].feature = 0;
+        g_bank[0].area = 0;
+        g_bank[0].total = 50;
+        g_pass.source = std::make_shared<trial::Run>(trial::Run{g_site,0,g_bank[0]});
+        g_pass.element = 1;
+        g_pass.working = g_pass.finished = true;
+        g_pass.scan.maxCut = 2.2;
+        REQUIRE(g_pass.plan.Start(.5,2.2));
+        g_pass.plan.index = 3;
+        auto drawPass = [&](const char* activate = nullptr, const char* action = nullptr) {
+            if (activate) ImGui::ActivateItemByID(ImGui::FindWindowByName("##pass_fixture")->GetID(activate));
+            commands::Begin(action ? action : "");
+            ImGui::NewFrame();
+            ImGui::SetNextWindowPos({4,4});
+            ImGui::SetNextWindowSize({450,700});
+            ImGui::Begin("##pass_fixture");
+            ImGui::LogToBuffer();
+            DrawPassControls();
+            const std::string labels = ImGui::GetCurrentContext()->LogBuffer.c_str();
+            ImGui::LogFinish();
+            ImGui::End();
+            ImGui::Render();
+            commands::Begin();
+            return labels;
+        };
+        const auto initial = drawPass();
+        REQUIRE(initial.find("Next 0.00 m   (0.20 m lower)")!=initial.npos);
+        REQUIRE(initial.find("Sampled max cut")==initial.npos);
+        REQUIRE(drawPass("Plan settings").find("Sampled max cut 2.20 m")!=std::string::npos);
+        REQUIRE(drawPass("Plan settings").find("Sampled max cut")==std::string::npos);
+        readout::standard = true;
+        REQUIRE(drawPass().find("Next 0.00 ft   (0.66 ft lower)")!=std::string::npos);
+        readout::standard = false;
+        g_world = false;
+        g_detail = kRoadOnly;
+        REQUIRE(drawPass().find("Turn on World")!=std::string::npos);
+        drawPass("Turn on World");
+        REQUIRE(g_world && drawPass().find("Road only hides")!=std::string::npos);
+        g_detail = kAlignmentOnly;
+        REQUIRE(drawPass().find("Alignment only hides")!=std::string::npos);
+        drawPass("Use Focus");
+        REQUIRE(g_detail==kFocus);
+        g_worldHide.Set(0,true);
+        REQUIRE(drawPass().find("R01 is hidden in World")!=std::string::npos);
+        drawPass("Show in World");
+        REQUIRE(!g_worldHide.Has(0) && g_pass.plan.index==3);
+
+        auto refuse = [&] {
+            for (auto action : {"pass previous","pass next","pass finished grade","pass starting offset"}) {
+                strcpy_s(g_startOffset,"5");
+                drawPass(nullptr,action);
+                if (g_pass.plan.index!=3 || g_pass.plan.Last()!=4) return false;
+            }
+            return true;
+        };
+        g_follow = true;
+        REQUIRE(refuse());
+        drawPass(nullptr,"pass clear");
+        REQUIRE(g_pass.Ready());
+        g_follow = false;
+        g_stake = kNoStake;
+        REQUIRE(refuse());
+        g_stake = 0;
+        drawPass(nullptr,"pass starting offset");
+        REQUIRE(!g_pass.settingsOpen && g_pass.plan.index==0 && g_pass.plan.Last()==10);
+        drawPass("Next pass");
+        REQUIRE(g_pass.plan.index==1);
+        drawPass("Finished grade");
+        REQUIRE(g_pass.plan.index==10);
+        drawPass("Previous##pass");
+        REQUIRE(g_pass.plan.index==9);
+        REQUIRE(g_pass.plan.FromOffset(.5,.501));
+        g_pass.plan.Step(1);
+        REQUIRE(PassHeight(1)=="+0.001 m");
+        g_design.f.push_back({"R02 Spur",false,{{0,0,20,20,1,1},{0,50,20,20,2,2}},1});
+        g_design.f.back().elementId=2;
+        g_design.f.back().rough=true;
+        g_bank.resize(2);
+        g_bank[1].feature=1;
+        g_bank[1].area=1;
+        g_bank[1].rough=true;
+        g_bank[1].total=50;
+        g_stake=2;
+        drawPass(nullptr,"pass next");
+        REQUIRE(g_pass.plan.index==1 && g_pass.element==1);
+        drawPass(nullptr,"pass scan");
+        REQUIRE(g_pass.element==2 && !g_pass.Ready() && !g_pass.settingsOpen);
+        g_pass.scan.done=true;
+        REQUIRE(g_pass.plan.FromOffset(.5,.7));
+        REQUIRE(drawPass().find("Jump to rough grade")!=std::string::npos);
+        drawPass("Rough grade");
+        REQUIRE(!g_pass.plan.Offset() && drawPass().find("Target at rough grade")!=std::string::npos);
+        ++g_geomRev;
+        REQUIRE(drawPass().find("Design changed.")!=std::string::npos);
+        g_stake = kNoStake;
+        drawPass(nullptr,"pass clear");
+        REQUIRE(!g_pass.source && !*g_startOffset && !*g_passDepth);
+        g_stake = 0;
+        g_design.f.pop_back();
+        g_bank.clear();
+        readout::standard = unitsBefore;
+        puts("PASS short last step, folded setup, grid remedies, selection and tracking locks");
+    }
 
     // #66: reveal a pad whose point is snapped to a road point. The pad is
     // drawn first, but the road's already visible ID should stay in place.

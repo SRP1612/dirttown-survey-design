@@ -1564,7 +1564,7 @@ static ImGuiWindow* Named(const char* part) {
     return nullptr;
 }
 // The last frame drew this text on a button in w: its glyphs, in order, are among the window's vertices.
-static bool DrewCaps(ImGuiWindow* w, const char* text) {
+static bool DrewCaps(ImGuiWindow* w, const char* text, ImU32 colour = 0) {
     if (!w) return false;
     ImDrawList want(ImGui::GetDrawListSharedData());
     want._ResetForNewFrame();
@@ -1573,6 +1573,7 @@ static bool DrewCaps(ImGuiWindow* w, const char* text) {
                  std::floor(paper::kCaps * paper::S() + 0.5f), ImVec2(10, 10), IM_COL32_WHITE, text);
     const auto &a = want.VtxBuffer, &b = w->DrawList->VtxBuffer;
     for (int at = 0; a.Size && at + a.Size <= b.Size; at++) {
+        if (colour && b[at].col != colour) continue;
         int i = 0;
         while (i < a.Size && a[i].uv.x == b[at + i].uv.x && a[i].uv.y == b[at + i].uv.y) i++;
         if (i == a.Size) return true;
@@ -2026,16 +2027,21 @@ static bool GroundOk(Rig& r, const MapEvent& e) {
     }
     return true;
 }
-static bool PressBottom(Rig& r, const char* label) {
+static bool HoverBottom(Rig& r, const char* label) {
     ImGuiWindow* w = ImGui::FindWindowByName("##survey_design_map");
     if (!w) return false;
     const ImGuiID id = w->GetID(label);
     for (float y = r.st.canvasMax.y + 4; y < w->Pos.y + w->Size.y; y += 8)
         for (float x = w->Pos.x + 2; x < w->Pos.x + w->Size.x; x += 10) {
             r.Move(ImVec2(x, y));
-            if (GImGui->HoveredId == id) { r.Button(0, true); r.Button(0, false); r.Frame(); return true; }
+            if (GImGui->HoveredId == id) return true;
         }
     return false;
+}
+static bool PressBottom(Rig& r, const char* label) {
+    if (!HoverBottom(r, label)) return false;
+    r.Button(0, true); r.Button(0, false); r.Frame();
+    return true;
 }
 
 
@@ -2273,6 +2279,77 @@ static void TestFooterTooltips() {
     r.in.independent = true; r.Frame(60); // the loop tool replaces manual mode for projects
     tip = mapview::LastTipRect();
     CHECK(tip.z > tip.x && tip.w < mouse.y);
+}
+
+static void TestOverlayToolbar() {
+    Rig r;
+    auto* map = ImGui::FindWindowByName("##survey_design_map");
+    r.in.drawPassControls = []() { ImGui::TextUnformatted("Pass depth"); };
+    r.Frame(2);
+    CHECK(!DrewCaps(map, "PASSES")); // Game stakes
+    r.in.independent = true; r.Left(); r.Frame(3);
+    auto tip = [&]() {
+        std::string text;
+        r.Frame(30); r.Frame(1, &text);
+        return text;
+    };
+    CHECK(DrewCaps(map, "PASSES", paper::kInk));
+    CHECK(HoverBottom(r, "Passes##btpasses"));
+    auto text = tip();
+    CHECK(text.find("Plan stepped cuts") != text.npos && text.find("Shortcut:") == text.npos);
+    r.in.keyName = [](const char* name) {
+        if (!strcmp(name, "selection dig passes")) return "Alt+P / Mouse4";
+        if (!strcmp(name, "selection world")) return "Alt+W";
+        if (!strcmp(name, "selection depth")) return "Alt+D";
+        if (!strcmp(name, "selection detail")) return "Alt+I";
+        if (!strcmp(name, "show in world")) return "Ctrl+F7";
+        if (!strcmp(name, "world depth toggle")) return "F8";
+        if (!strcmp(name, "world detail")) return "Ctrl+F9";
+        return "none";
+    };
+    text = tip();
+    CHECK(text.find("Alt+P") != text.npos && text.find("Mouse4") != text.npos);
+    auto command = [&](const char* name) {
+        commands::Begin(name); r.Frame();
+        CHECK(commands::pending.empty());
+        commands::Begin(); r.Frame(2);
+    };
+    command("selection dig passes");
+    CHECK(Popup() && DrewCaps(map, "PASSES", paper::kPaper) && !r.Count(MapEvent::ToggleFollowCurves));
+    command("map cancel");
+    CHECK(!Popup() && DrewCaps(map, "PASSES", paper::kInk));
+    r.in.passPlanned = true; r.Frame();
+    CHECK(DrewCaps(map, "PASSES", paper::kPaper));
+    r.in.passPlanned = false; r.Frame();
+    CHECK(DrewCaps(map, "PASSES", paper::kInk));
+
+    CHECK(PressBottom(r, "World##btwo") && r.Count(MapEvent::ToggleWorld) == 1);
+    text = tip();
+    CHECK(text.find("Alt+W") != text.npos && text.find("Ctrl+F7") != text.npos);
+    CHECK(DrewCaps(map, "TERRAIN DEPTH", paper::kPaper));
+    CHECK(PressBottom(r, "Depth##btwd") && r.Count(MapEvent::ToggleWorldDepth) == 1);
+    text = tip();
+    CHECK(text.find("Alt+D") != text.npos && text.find("F8") != text.npos && text.find("Ctrl+Shift+F7") != text.npos);
+    CHECK(PressBottom(r, "Detail##btdet") && r.Count(MapEvent::CycleWorldDetail) == 1);
+    text = tip();
+    CHECK(text.find("Alt+I") != text.npos && text.find("Ctrl+F9") != text.npos && text.find("focus") != text.npos);
+
+    r.in.worldDepthOn = false; r.Frame(3);
+    CHECK(DrewCaps(map, "SEE-THRU", paper::kInk));
+    CHECK(PressBottom(r, "See-thru##btwd") && r.Count(MapEvent::ToggleWorldDepth) == 2);
+    command("selection depth");
+    CHECK(r.Count(MapEvent::ToggleWorldDepth) == 3);
+    r.in.keyName = [](const char* name) { return !strcmp(name, "world depth toggle") ? "Alt+F8" : ""; };
+    text = tip();
+    CHECK(text.find("Alt+F8") != text.npos && text.find("unbound") == text.npos);
+
+    r.in.worldDepthOn = true;
+    for (const char* locale : {"de", "zh-CN"}) {
+        l10n::language = settings_spec::LanguageIndex(locale); r.Frame(3);
+        const auto caption = mapview::BarCaption(l10n::UiMapTerrainDepth);
+        CHECK(DrewCaps(map, caption.text ? caption.text : "TERRAIN DEPTH", paper::kPaper));
+    }
+    l10n::language = 0;
 }
 
 static void TestDraftHintGeometry() {
@@ -7399,10 +7476,11 @@ static void TestDuplicateShortcuts() {
     r.Frame(3,&list);
     CHECK(list.find(note) == list.npos && list.find("Also used by") == list.npos);
 
-    static std::string fit;
-    fit = "Alt+P or Mouse4";
+    static std::string fit, showMap;
+    fit = "Alt+P or Mouse4"; showMap = "none";
     r.in.bindingValue = [](const char* name) -> std::string {
         if (!strcmp(name,"map fit")) return fit;
+        if (!strcmp(name,"show map")) return showMap;
         if (!strcmp(name,"to ground")) return "Alt+Shift+P";   // the loader also fires Alt+P with Shift held
         if (!strcmp(name,"map edit")) return "Alt+J";
         // These presets are never active together.
@@ -7463,7 +7541,29 @@ static void TestDuplicateShortcuts() {
     r.Frame(2,&list);
     CHECK(list.find("Already used by Toggle View / Edit.") != list.npos);
     CHECK(r.HoverIn(Named("##bindingEditor"),"Save##binding") && GImGui->HoveredIdIsDisabled);
+    // Clear other & save names the shortcut to take and keeps this action's mouse button.
+    r.Clear();
+    CHECK(r.HoverIn(Named("##bindingEditor"),"Clear other & save##binding") && !GImGui->HoveredIdIsDisabled);
+    r.Button(0,true); r.Button(0,false); r.Frame();
+    CHECK(r.Count(MapEvent::Rebind) == 1 && r.log.back().name == "map fit" &&
+          r.log.back().value == "Mouse4 or Alt+J" && r.log.back().takeKey == "Alt+J");
+    // Alt+Shift+P is a different shortcut that still clashes, so the message shows it.
+    r.st.keyEditor.Select(keybind::Parse("Alt+P"));
+    r.Frame(2,&list);
+    CHECK(list.find("(Alt+Shift+P)") != list.npos);
+    // The map must keep a shortcut. Offer the button only when it has another one.
+    showMap = "Alt+K";
     r.st.keyEditor.Select(keybind::Parse("Alt+K"));
+    r.Frame(2,&list);
+    CHECK(list.find("Change or clear that shortcut first.") != list.npos);
+    CHECK(!r.HoverIn(Named("##bindingEditor"),"Clear other & save##binding"));
+    showMap = "Alt+K or Ctrl+M";
+    r.Frame(2,&list);
+    CHECK(r.HoverIn(Named("##bindingEditor"),"Clear other & save##binding"));
+    mapview::Refresh(all,r.in);
+    const auto displaced = mapview::TakenBy(all,*fitSpec,keybind::Parse("Alt+K"));
+    CHECK(displaced.size() == 1 && displaced[0].kept == "Ctrl+M" && displaced[0].lost == "Alt+K");
+    showMap = "none";
     r.Frame(2,&list);
     CHECK(list.find("Already used by") == list.npos);
     CHECK(r.HoverIn(Named("##bindingEditor"),"Save##binding") && !GImGui->HoveredIdIsDisabled);
@@ -7873,6 +7973,26 @@ static void TestKeybindsPanel() {
     CHECK(editButton(clear.c_str()) && edit.clearButton && edit.button == joy);
     CHECK(editButton("Save##controller") && r.Count(MapEvent::BindController)==1 &&
           r.log.back().value == "-" + joy.Encode());
+    CHECK(editButton("Cancel##controller") && edit.setting.empty());
+    // A button on another action blocks Save. Clear other & save asks for the move explicitly.
+    CHECK(controllers.Assign("nearest stake",previous.Encode()).empty());
+    r.Clear();
+    mapview::EditBinding(edit,r.in,"follow curves",true);
+    r.in.buttonPress = previous;
+    r.Frame();
+    r.in.buttonPress = {};
+    r.Frame(2);
+    std::string conflict;
+    r.Frame(1,&conflict);
+    CHECK(conflict.find("Already used by nearest stake.") != conflict.npos);
+    CHECK(r.HoverIn(Named("##bindingEditor"),"Save##controller") && GImGui->HoveredIdIsDisabled);
+    CHECK(!r.Count(MapEvent::BindController));
+    CHECK(editButton("Clear other & save##controller") && r.Count(MapEvent::BindController)==1 &&
+          r.log.back().name=="follow curves" && r.log.back().value == "+" + previous.Encode());
+    CHECK(controllers.Assign("follow curves",previous.Encode(),true).empty() && controllers.For("nearest stake").empty());
+    r.Frame(2,&conflict);
+    CHECK(conflict.find("Already used by") == conflict.npos);
+    CHECK(!r.HoverIn(Named("##bindingEditor"),"Clear other & save##controller"));
     CHECK(editButton("Cancel##controller") && edit.setting.empty());
     r.in.controllers = nullptr;
     r.Frame(2);
@@ -9417,6 +9537,7 @@ static const Case kCases[] = {
     CASE(TestReversePickLevel),
     CASE(TestNoticeAndFooterGeometry),
     CASE(TestFooterTooltips),
+    CASE(TestOverlayToolbar),
     CASE(TestConnectNeedsEdit),
     CASE(TestDraftHintGeometry),
     CASE(TestDraftControlsLayer),

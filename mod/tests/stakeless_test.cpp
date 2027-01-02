@@ -297,7 +297,10 @@ int main() {
     // Flower Hill R01, F8 #48. Next moves the current target, ending at grade.
     assert(plan.Start(.5,6.2420998176114075) && plan.Last()==12);
     assert(std::abs(plan.Offset()-5.742)<1e-8);
+    assert(plan.Preview().first==0 && plan.Preview().count==5 && plan.OffsetAt(-1)==plan.Offset());
+    assert(std::abs(plan.OffsetAt(7)-2.242)<1e-8 && plan.index==0 && plan.OffsetAt(0)==plan.Offset());
     plan.Step(12); assert(plan.Offset()==0);
+    assert(plan.Preview().first==8 && plan.OffsetAt(12)==0 && plan.OffsetAt(13)==0);
     plan.Step(-1); assert(std::abs(plan.Offset()-.242)<1e-8);
     assert(!plan.Start(0,2.5) && !plan.Start(.5,NAN));
     assert(plan.FromOffset(.25,1.1) && plan.Last()==5 && plan.Offset()==1.1);
@@ -307,9 +310,18 @@ int main() {
     plan.Step(1); assert(plan.Offset()==1.5);
     plan.Finish(); plan.Step(1); assert(plan.Offset()==0 && plan.index==4);
     assert(plan.Start(.5,2.2) && plan.Last()==4);
+    assert(std::abs(plan.OffsetAt(3)-.2)<1e-8 && plan.OffsetAt(4)==0 && plan.index==0);
     plan.Step(3); assert(std::abs(plan.Offset()-.2)<1e-8);
     plan.Step(1); assert(plan.Offset()==0);
     assert(plan.Start(.5,.1) && !plan.Last() && !plan.Offset());
+    assert(plan.Preview().first==0 && plan.Preview().count==1 && plan.OffsetAt(0)==0);
+    assert(plan.FromOffset(10000,10000) && plan.Preview().count==2 && plan.OffsetAt(1)==0);
+    assert(plan.FromOffset(.01,100000) && plan.Last()==10000000 && plan.OffsetAt(0)==100000);
+    plan.Step(2); assert(plan.Preview().first==0);
+    plan.Step(1); assert(plan.Preview().first==1 && plan.Preview().count==5);
+    plan.Finish(); plan.Step(-1);
+    assert(plan.Preview().first==9999996 && plan.Preview().count==5);
+    assert(std::abs(plan.Offset()-.01)<1e-8 && plan.OffsetAt(plan.index+1)==0);
     auto scan = [](const trial::Run& run, float ground) {
         dig::Scan s;
         while (!s.done && !s.failed) s.Advance(run,[&](float,float,float* y){*y=ground;return true;},3);
@@ -340,6 +352,34 @@ int main() {
     dig::Scan missing;
     missing.Advance(*mixed,[](float,float,float*){return false;});
     assert(missing.failed && !missing.done);
+    {
+        // A tight S-bend narrows to one lane past a T junction. Near the bend the wide road's inside edge is
+        // closest to the narrow leg, outside its surface. That used to fail the whole plan, with a fork only.
+        independent::Project p;
+        auto road = [&](std::vector<stake::P> pts) {
+            auto& f = p.Create(int(p.features.size()),false);
+            for (auto& q : pts) { q.id = p.nextId++; f.pts.push_back(q); }
+        };
+        road({{0,0,10},{60,0,10},{120,0,10},{120,40,10},{180,40,10}});
+        road({{60,0,10},{60,-80,10}});
+        p.forks.push_back({2,6,0});
+        p.widths[{0,3,4}] = {4,0};
+        independent::RoadSettings settings;
+        settings.width = 14; settings.radius = 6;
+        auto fork = std::make_shared<junction::Fork>();
+        assert(independent::FitFork(p,p.forks.front(),settings,fork.get()));
+        auto network = std::make_shared<junction::Network>();
+        network->Add(fork);
+        trial::Run joinedRoads{};
+        joinedRoads.road = network->roads.front()->surface;
+        joinedRoads.fork = network;
+        assert(std::abs(scan(joinedRoads,12)-2)<1e-5);
+        // Missing terrain still refuses, and names the road that lacks it.
+        dig::Scan edgeOfMap;
+        while (!edgeOfMap.done && !edgeOfMap.failed)
+            edgeOfMap.Advance(joinedRoads,[](float,float z,float* y){*y=12;return z>-60;});
+        assert(edgeOfMap.failed && edgeOfMap.failedArea==1);
+    }
     auto verify = [](trial::Run run,trial::Edge e) {
         double y,gx,gz,raised,rx,rz;
         trial::Errors a{},b{};

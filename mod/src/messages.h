@@ -1604,9 +1604,11 @@ inline constexpr Message UiBindControllerClear{{"Clear this controller", "\346\2
 inline constexpr Message UiBindControllerDirect{{"Direct controller shortcuts", "\347\233\264\346\216\245\347\273\221\345\256\232\347\232\204\346\216\247\345\210\266\345\231\250\345\277\253\346\215\267\351\224\256", "Raccourcis directs de manette", "Direkte Controller-K\303\274rzel"}};
 inline constexpr Message UiBindDuplicate{{"Also used by {0}", "\345\220\214\346\227\266\347\224\250\344\272\216\343\200\214{0}\343\200\215", "Aussi utilis\303\251 par {0}", "Auch verwendet von {0}"}};
 inline constexpr Message UiBindTaken{{"Already used by {0}. Change or clear that shortcut first.", "\345\267\262\347\273\221\345\256\232\345\210\260\343\200\214{0}\343\200\215\343\200\202\350\257\267\345\205\210\346\233\264\346\224\271\346\210\226\346\270\205\351\231\244\350\257\245\345\277\253\346\215\267\351\224\256\343\200\202", "D\303\251j\303\240 utilis\303\251 par {0}. Changez ou effacez d'abord ce raccourci.", "Bereits belegt durch {0}. \303\204ndere oder l\303\266sche dieses K\303\274rzel zuerst."}};
+inline constexpr Message UiBindTakenClear{{"Already used by {0}. Clear other & save frees it for this action.", "\345\267\262\347\273\221\345\256\232\345\210\260\343\200\214{0}\343\200\215\343\200\202\351\200\211\346\213\251\343\200\214\346\270\205\351\231\244\345\216\237\347\273\221\345\256\232\345\271\266\344\277\235\345\255\230\343\200\215\345\217\257\345\260\206\345\277\253\346\215\267\351\224\256\346\224\271\347\224\250\344\272\216\346\255\244\346\223\215\344\275\234\343\200\202", "D\303\251j\303\240 utilis\303\251 par {0}. Lib\303\251rez le raccourci pour cette action.", "Bereits belegt durch {0}. Dort l\303\266schen & speichern gibt das K\303\274rzel f\303\274r diese Aktion frei."}};
 inline constexpr Message UiBindingsDuplicates{{"Duplicate shortcuts", "\351\207\215\345\244\215\347\232\204\345\277\253\346\215\267\351\224\256", "Raccourcis en double", "Doppelte K\303\274rzel"}};
 inline constexpr Message UiBindingsDuplicateNote{{"Some shortcuts are used by more than one action. Choose Duplicate shortcuts in the list to review them.", "\351\203\250\345\210\206\345\277\253\346\215\267\351\224\256\347\224\250\344\272\216\345\244\232\344\270\252\346\223\215\344\275\234\343\200\202\350\257\267\345\234\250\345\210\227\350\241\250\344\270\255\351\200\211\346\213\251\343\200\214\351\207\215\345\244\215\347\232\204\345\277\253\346\215\267\351\224\256\343\200\215\346\237\245\347\234\213\343\200\202", "Certains raccourcis servent \303\240 plusieurs actions. Choisissez Raccourcis en double dans la liste pour les v\303\251rifier.", "Einige K\303\274rzel sind mehrfach belegt. W\303\244hle Doppelte K\303\274rzel in der Liste, um sie zu pr\303\274fen."}};
-inline constexpr Message UiBindControllerConflict{{"Already used by {0}. Clear that button first.", "\346\255\244\346\214\211\351\222\256\345\267\262\347\273\221\345\256\232\345\210\260\343\200\214{0}\343\200\215\343\200\202\350\257\267\345\205\210\346\270\205\351\231\244\345\216\237\347\273\221\345\256\232\343\200\202", "D\303\251j\303\240 utilis\303\251 par {0}. Effacez d'abord ce bouton.", "Bereits belegt durch {0}. L\303\266sche diese Taste zuerst."}};
+inline constexpr Message UiBindControllerConflict{{"Already used by {0}. Clear other & save moves the button here.", "\346\255\244\346\214\211\351\222\256\345\267\262\347\273\221\345\256\232\345\210\260\343\200\214{0}\343\200\215\343\200\202\351\200\211\346\213\251\343\200\214\346\270\205\351\231\244\345\216\237\347\273\221\345\256\232\345\271\266\344\277\235\345\255\230\343\200\215\345\217\257\345\260\206\346\214\211\351\222\256\346\224\271\347\273\221\345\210\260\346\255\244\346\223\215\344\275\234\343\200\202", "D\303\251j\303\240 utilis\303\251 par {0}. R\303\251affectez le bouton \303\240 cette action.", "Bereits belegt durch {0}. Dort l\303\266schen & speichern legt die Taste hierher."}};
+inline constexpr Message UiBindTake{{"Clear other & save", "\346\270\205\351\231\244\345\216\237\347\273\221\345\256\232\345\271\266\344\277\235\345\255\230", "R\303\251affecter et enregistrer", "Dort l\303\266schen & speichern"}};
 inline constexpr Message UiBindControllerChanged{{"This controller shortcut has changed. Select it again.", "\346\255\244\346\216\247\345\210\266\345\231\250\345\277\253\346\215\267\351\224\256\345\267\262\346\233\264\346\224\271\343\200\202\350\257\267\351\207\215\346\226\260\351\200\211\346\213\251\343\200\202", "Ce raccourci de manette a chang\303\251. S\303\251lectionnez-le de nouveau.", "Dieses Controller-K\303\274rzel hat sich ge\303\244ndert. W\303\244hle es erneut aus."}};
 inline constexpr Message UiBindCurrent{{"Current: {0}     New: {1}", "\345\275\223\345\211\215\357\274\232{0}     \346\226\260\347\273\221\345\256\232\357\274\232{1}", "Actuel : {0}     Nouveau : {1}", "Aktuell: {0}     Neu: {1}"}};
 inline constexpr Message UiBindHold{{"Hold for radial: {0}     Radial key: {1}", "\351\225\277\346\214\211\346\211\223\345\274\200\350\275\256\347\233\230\357\274\232{0}     \350\275\256\347\233\230\351\224\256\357\274\232{1}", "Maintien pour le menu radial : {0}     Touche du menu radial : {1}", "Halten f\303\274r Kreismen\303\274: {0}     Kreismen\303\274-Taste: {1}"}};
@@ -2143,7 +2145,6 @@ inline constexpr Message UiNoticeOriginalGroundNoDesignAndNo{{"Original ground: 
 inline constexpr Message UiNoticeOriginalGroundStillReadingTheSaved{{"Original ground: still reading the saved snapshot; press again in a moment", "\344\273\215\345\234\250\350\257\273\345\217\226\345\267\262\344\277\235\345\255\230\347\232\204\345\216\237\345\247\213\345\234\260\351\235\242\345\277\253\347\205\247\357\274\214\350\257\267\347\250\215\345\220\216\345\206\215\346\214\211\344\270\200\346\254\241", "Terrain d'origine : lecture de l'instantan\303\251 enregistr\303\251 en cours ; appuyez \303\240 nouveau dans un instant", "Urgel\303\244nde: Die gespeicherte Aufnahme wird noch gelesen; dr\303\274cke gleich noch einmal"}};
 inline constexpr Message UiNoticeOriginalGroundTheAreaIsOff{{"Original ground: the area is off the map", "\345\216\237\345\247\213\345\234\260\351\235\242\345\214\272\345\237\237\350\266\205\345\207\272\345\234\260\345\233\276\350\214\203\345\233\264", "Terrain d'origine : la zone est hors de la carte", "Urgel\303\244nde: Der Bereich liegt au\303\237erhalb der Karte"}};
 inline constexpr Message UiNoticePadDetachedOriginalRoadElevationsRestored{{"Pad detached. Original road elevations restored.", "\345\267\262\346\226\255\345\274\200\345\234\272\345\235\252\343\200\202\351\201\223\350\267\257\345\267\262\346\201\242\345\244\215\345\216\237\346\240\207\351\253\230\343\200\202", "Plateforme d\303\251tach\303\251e. Hauteurs d'origine de la route restaur\303\251es.", "Planum gel\303\266st. Urspr\303\274ngliche Stra\303\237enh\303\266hen wiederhergestellt."}};
-inline constexpr Message UiNoticePassesCouldNotMeasureTheWhole{{"Passes: could not measure the whole target. Check the design and rescan.", "\346\227\240\346\263\225\346\265\213\345\256\214\346\225\264\344\270\252\344\275\234\344\270\232\347\233\256\346\240\207\343\200\202\350\257\267\346\243\200\346\237\245\350\256\276\350\256\241\345\220\216\351\207\215\346\226\260\346\211\253\346\217\217\343\200\202", "Passes : impossible de mesurer toute la cible. V\303\251rifiez le projet et rescannez.", "Durchg\303\244nge: Das Ziel konnte nicht vollst\303\244ndig gemessen werden. Pr\303\274fe den Entwurf und scanne erneut."}};
 inline constexpr Message UiNoticePositionTheWholeBucketNearGrade{{"Position the whole bucket near grade on the selected surface before starting boom control.", "\345\220\257\345\212\250\345\212\250\350\207\202\346\216\247\345\210\266\345\211\215\357\274\214\350\257\267\345\260\206\346\225\264\344\270\252\351\223\262\346\226\227\347\247\273\345\210\260\346\211\200\351\200\211\350\256\276\350\256\241\351\235\242\347\232\204\350\256\276\350\256\241\346\240\207\351\253\230\351\231\204\350\277\221\343\200\202", "Placez tout le godet pr\303\250s du niveau sur la surface s\303\251lectionn\303\251e avant de d\303\251marrer le contr\303\264le de fl\303\250che.", "Bringe den ganzen L\303\266ffel nahe der Sollh\303\266he \303\274ber die gew\303\244hlte Oberfl\303\244che, bevor du die Auslegerregelung startest."}};
 inline constexpr Message UiNoticeRampNeedsARoadWithAt{{"Ramp needs a road with at least three points", "\345\235\241\351\201\223\351\234\200\350\246\201\350\207\263\345\260\221\346\234\211\344\270\211\344\270\252\347\202\271\347\232\204\351\201\223\350\267\257", "Rampe : il faut une route d'au moins trois points", "Rampe braucht eine Stra\303\237e mit mindestens drei Punkten"}};
 inline constexpr Message UiNoticeRampNeedsPointsBetweenTheTwo{{"Ramp needs points between the two ends", "\345\235\241\351\201\223\344\270\244\347\253\257\344\271\213\351\227\264\351\234\200\350\246\201\346\234\211\344\270\255\351\227\264\347\202\271", "Rampe : il faut des points entre les deux bouts", "Rampe braucht Punkte zwischen den beiden Enden"}};
@@ -3264,6 +3265,35 @@ inline constexpr Message UiCrewAdoptPadLimit{{"Your Pad max edge setting would c
 inline constexpr Message UiCrewAdoptFailed{{"This element can't be copied. Nothing changed.", "\346\227\240\346\263\225\345\244\215\345\210\266\346\255\244\350\246\201\347\264\240\343\200\202\346\234\252\344\275\234\344\273\273\344\275\225\346\233\264\346\224\271\343\200\202", "Impossible de copier cet \303\251l\303\251ment. Rien n'a chang\303\251.", "Dieses Element kann nicht kopiert werden. Nichts wurde ge\303\244ndert."}};
 inline constexpr Message UiCrewAdoptDone{{"Copied to your project. Undo removes the copy. The owner's design is unchanged.", "\345\267\262\345\244\215\345\210\266\345\210\260\344\275\240\347\232\204\351\241\271\347\233\256\343\200\202\346\222\244\351\224\200\345\217\257\347\247\273\351\231\244\345\211\257\346\234\254\343\200\202\346\211\200\346\234\211\350\200\205\347\232\204\350\256\276\350\256\241\346\234\252\346\233\264\346\224\271\343\200\202", "Copi\303\251 dans votre projet. Annuler supprime la copie. Le projet du propri\303\251taire reste inchang\303\251.", "In dein Projekt kopiert. R\303\274ckg\303\244ngig entfernt die Kopie. Der fremde Entwurf ist unver\303\244ndert."}};
 inline constexpr Message HistoryStepCopySharedElement{{"Copy shared element", "\345\244\215\345\210\266\345\205\261\344\272\253\350\246\201\347\264\240", "Copier l'\303\251l\303\251ment partag\303\251", "Geteiltes Element kopieren"}};
+inline constexpr Message UiNoticeNoDigPassesPlanned{{"No dig passes planned. Open Passes on the map first.", "\345\260\232\346\234\252\350\247\204\345\210\222\345\210\206\345\261\202\345\274\200\346\214\226\343\200\202\350\257\267\345\205\210\346\211\223\345\274\200\345\234\260\345\233\276\344\270\212\347\232\204\342\200\234\345\210\206\345\261\202\342\200\235\343\200\202", "Aucune passe pr\303\251vue. Ouvrez Passes sur la carte.", "Keine Abtragsdurchg\303\244nge geplant. \303\226ffne zuerst Durchg\303\244nge auf der Karte."}};
+inline constexpr Message UiNoticeAlreadyLastPass{{"Already on the last pass.", "\345\267\262\346\230\257\346\234\200\345\220\216\344\270\200\345\261\202\343\200\202", "D\303\251j\303\240 \303\240 la derni\303\250re passe.", "Bereits beim letzten Durchgang."}};
+inline constexpr Message UiNoticeAlreadyFirstPass{{"Already on the first pass.", "\345\267\262\346\230\257\347\254\254\344\270\200\345\261\202\343\200\202", "D\303\251j\303\240 \303\240 la premi\303\250re passe.", "Bereits beim ersten Durchgang."}};
+inline constexpr Message UiReadoutPassKeys{{"{0}  previous     {1}  next", "{0}  \344\270\212\344\270\200\345\261\202     {1}  \344\270\213\344\270\200\345\261\202", "{0}  pr\303\251c\303\251dente     {1}  suivante", "{0}  vorheriger     {1}  n\303\244chster"}};
+inline constexpr Message UiReadoutUnmeasured{{"Could not measure all of {0}. Check its ground and joins.", "\346\227\240\346\263\225\346\265\213\345\256\214\346\225\264\344\270\252 {0}\343\200\202\350\257\267\346\243\200\346\237\245\345\205\266\345\234\260\351\235\242\345\222\214\350\277\236\346\216\245\343\200\202", "Mesure incompl\303\250te de {0}. V\303\251rifiez le terrain et les raccords.", "{0} konnte nicht vollst\303\244ndig gemessen werden. Pr\303\274fe Gel\303\244nde und Anschl\303\274sse."}};
+inline constexpr Message ResultPassStep{{"{0}: pass {1} of {2}, {3} above grade", "{0}\357\274\232\347\254\254 {1} \345\261\202\357\274\214\345\205\261 {2} \345\261\202\357\274\214\351\253\230\344\272\216\350\256\276\350\256\241\351\235\242 {3}", "{0} : passe {1} sur {2}, {3} au-dessus de la cote", "{0}: Durchgang {1} von {2}, {3} \303\274ber Sollh\303\266he"}};
+inline constexpr Message ResultPassGrade{{"{0}: pass {1} of {2}, at grade", "{0}\357\274\232\347\254\254 {1} \345\261\202\357\274\214\345\205\261 {2} \345\261\202\357\274\214\345\267\262\345\210\260\350\256\276\350\256\241\351\235\242", "{0} : passe {1} sur {2}, \303\240 la cote", "{0}: Durchgang {1} von {2}, auf Sollh\303\266he"}};
+inline constexpr Message ResultPassUnmeasured{{"Passes: could not measure all of {0}. Check its ground and joins, then rescan.", "\345\210\206\345\261\202\357\274\232\346\227\240\346\263\225\346\265\213\345\256\214\346\225\264\344\270\252 {0}\343\200\202\350\257\267\346\243\200\346\237\245\345\205\266\345\234\260\351\235\242\345\222\214\350\277\236\346\216\245\357\274\214\347\204\266\345\220\216\351\207\215\346\226\260\346\211\253\346\217\217\343\200\202", "Passes : mesure incompl\303\250te de {0}. V\303\251rifiez le terrain et les raccords, puis relancez le relev\303\251.", "Durchg\303\244nge: {0} konnte nicht vollst\303\244ndig gemessen werden. Pr\303\274fe Gel\303\244nde und Anschl\303\274sse und scanne neu."}};
+inline constexpr Message SlipNextPass{{"NEXT PASS", "\344\270\213\344\270\200\345\261\202", "PASSE SUIVANTE", "N\303\204CHSTER DURCHGANG"}};
+inline constexpr Message SlipPreviousPass{{"PREVIOUS PASS", "\344\270\212\344\270\200\345\261\202", "PASSE PR\303\211C\303\211DENTE", "VORHERIGER DURCHGANG"}};
+inline constexpr Message UiMapTerrainDepth{{"Terrain depth", "\345\234\260\345\275\242\351\201\256\346\214\241", "Profondeur du terrain", "Gel\303\244ndetiefe"}};
+inline constexpr Message UiPassSelectInPlan{{"Select a road in the plan to change passes.", "\350\257\267\351\200\211\346\213\251\350\256\241\345\210\222\344\270\255\347\232\204\351\201\223\350\267\257\344\273\245\345\210\207\346\215\242\345\210\206\345\261\202\343\200\202", "S\303\251lectionnez une route du plan pour changer de passe.", "W\303\244hle eine Stra\303\237e im Plan, um den Durchgang zu wechseln."}};
+inline constexpr Message UiPassWorldOn{{"Turn on World", "\345\274\200\345\220\257\344\270\226\347\225\214\346\230\276\347\244\272", "Activer la 3D", "Welt einschalten"}};
+inline constexpr Message UiPassHiddenRoadOnly{{"Road only hides the cyan grid.", "\342\200\234\344\273\205\351\201\223\350\267\257\342\200\235\344\274\232\351\232\220\350\227\217\351\235\222\350\211\262\347\275\221\346\240\274\343\200\202", "Routes seules masque la grille cyan.", "\342\200\236Nur Stra\303\237e\342\200\234 blendet das t\303\274rkise Raster aus."}};
+inline constexpr Message UiPassHiddenAlignmentOnly{{"Alignment only hides the cyan grid.", "\342\200\234\344\273\205\347\272\277\345\275\242\342\200\235\344\274\232\351\232\220\350\227\217\351\235\222\350\211\262\347\275\221\346\240\274\343\200\202", "Axe seul masque la grille cyan.", "\342\200\236Nur Achse\342\200\234 blendet das t\303\274rkise Raster aus."}};
+inline constexpr Message UiPassUseFocus{{"Use Focus", "\345\210\207\346\215\242\345\210\260\350\201\232\347\204\246", "Utiliser Focus", "Zum Fokus wechseln"}};
+inline constexpr Message PassHidden{{"{0} is hidden in World.", "{0} \345\267\262\345\234\250\344\270\226\347\225\214\344\270\255\351\232\220\350\227\217\343\200\202", "{0} est masqu\303\251 en 3D.", "{0} ist in der Welt ausgeblendet."}};
+inline constexpr Message UiPassShowInWorld{{"Show in World", "\345\234\250\344\270\226\347\225\214\344\270\255\346\230\276\347\244\272", "Afficher en 3D", "In Welt anzeigen"}};
+inline constexpr Message UiPassSettings{{"Plan settings", "\350\256\241\345\210\222\350\256\276\347\275\256", "R\303\251glages du plan", "Planeinstellungen"}};
+inline constexpr Message UiPassBadDepth{{"Enter a valid pass depth.", "\350\257\267\350\276\223\345\205\245\346\234\211\346\225\210\347\232\204\345\210\206\345\261\202\346\267\261\345\272\246\343\200\202", "Entrez une profondeur de passe valide.", "Gib eine g\303\274ltige Durchgangstiefe ein."}};
+inline constexpr Message UiPassBadStart{{"Enter a starting offset at or above grade.", "\350\257\267\350\276\223\345\205\245\345\244\247\344\272\216\346\210\226\347\255\211\344\272\216\351\233\266\347\232\204\350\265\267\345\247\213\345\201\217\347\247\273\351\207\217\343\200\202", "Entrez un d\303\251calage initial nul ou positif.", "Gib einen Startversatz von null oder mehr ein."}};
+inline constexpr Message PassIncluded{{"Selected {0} (in plan)", "\345\267\262\351\200\211 {0}\357\274\210\345\234\250\350\256\241\345\210\222\344\270\255\357\274\211", "S\303\251lection : {0} (dans le plan)", "Auswahl: {0} (im Plan)"}};
+inline constexpr Message PassSelected{{"Selected {0}", "\345\267\262\351\200\211 {0}", "S\303\251lection : {0}", "Auswahl: {0}"}};
+inline constexpr Message PassCount{{"Pass {0} of {1}", "\347\254\254 {0} \345\261\202\357\274\214\345\205\261 {1} \345\261\202", "Passe {0} sur {1}", "Durchgang {0} von {1}"}};
+inline constexpr Message PassNextHeight{{"Next {0}   ({1} {2} lower)", "\344\270\213\344\270\200\345\261\202 {0}\357\274\210\351\231\215\344\275\216 {1} {2}\357\274\211", "Suite {0}   ({1} {2} plus bas)", "Als N\303\244chstes {0}   ({1} {2} tiefer)"}};
+inline constexpr Message PassJumpRough{{"Jump to rough grade", "\350\267\263\350\207\263\347\262\227\345\271\263\346\240\207\351\253\230", "Aller \303\240 la cote brute", "Zur Grobh\303\266he springen"}};
+inline constexpr Message PassJumpFinished{{"Jump to finished grade", "\350\267\263\350\207\263\346\234\200\347\273\210\350\256\276\350\256\241\346\240\207\351\253\230", "Aller \303\240 la cote finie", "Zur Fertigh\303\266he springen"}};
+inline constexpr Message SlipNextTarget{{"NEXT TARGET", "\344\270\213\344\270\200\347\233\256\346\240\207", "CIBLE SUIVANTE", "N\303\204CHSTES ZIEL"}};
+inline constexpr Message PassUnbound{{"Use Passes on the map or bind the missing shortcut in Controls.", "\350\257\267\345\234\250\345\234\260\345\233\276\344\270\255\344\275\277\347\224\250\342\200\234\345\210\206\345\261\202\342\200\235\357\274\214\346\210\226\345\234\250\346\216\247\345\210\266\350\256\276\347\275\256\344\270\255\347\273\221\345\256\232\347\274\272\345\260\221\347\232\204\345\277\253\346\215\267\351\224\256\343\200\202", "Utilisez Passes sur la carte ou attribuez le raccourci manquant dans les commandes.", "Nutze Durchg\303\244nge auf der Karte oder belege die fehlende Taste in der Steuerung."}};
 inline constexpr Message UiMapCurveStakes{{"Place Curve Stakes", "\346\224\276\347\275\256\345\274\257\351\201\223\346\241\251", "Placer les piquets de courbe", "Kurvenpfl\303\266cke setzen"}};
 inline constexpr Message PropCurveGuide{{"Hold Grade follows wooden stakes. Use More tools > Place Curve Stakes ({0}) to follow the bend.", "Hold Grade \346\262\277\346\234\250\346\241\251\344\275\234\344\270\232\343\200\202\350\246\201\346\262\277\345\274\257\351\201\223\346\226\275\345\267\245\357\274\214\350\257\267\351\200\211\346\233\264\345\244\232\345\267\245\345\205\267 > \346\224\276\347\275\256\345\274\257\351\201\223\346\241\251\357\274\210{0}\357\274\211\343\200\202", "Hold Grade suit les piquets en bois. Pour suivre le virage, utilisez Plus d\342\200\231outils > Placer les piquets de courbe ({0}).", "Hold Grade folgt den Holzpfl\303\266cken. F\303\274r die Kurve w\303\244hle Mehr Werkzeuge > Kurvenpfl\303\266cke setzen ({0})."}};
 inline constexpr Message PropCurvePair{{"Keep {0} as the guide. Select {1} in Dirt Town for Hold Grade.", "\344\277\235\347\225\231 {0} \344\275\234\344\270\272\345\217\202\350\200\203\347\272\277\343\200\202\345\234\250 Dirt Town \344\270\255\351\200\211\346\213\251 {1} \347\224\250\344\272\216 Hold Grade\343\200\202", "Gardez {0} comme guide. S\303\251lectionnez {1} dans Dirt Town pour Hold Grade.", "Behalte {0} als Vorlage. W\303\244hle in Dirt Town {1} f\303\274r Hold Grade."}};
@@ -3322,9 +3352,12 @@ inline constexpr Message captions[] = {
     UiWheelLegNeedsRoadPoint,
     UiWheelAimAtAnSDPoint,
     UiRadialAimAtAnSDPoint,
+    UiPassHiddenAlignmentOnly,
     UiOwnersAll,
     UiBindingsAll,
     UiOwnersAllAllowsEveryoneHostReservesA,
+    UiNoticeAlreadyFirstPass,
+    UiNoticeAlreadyLastPass,
     UiNoticeAlreadyThereNoChange,
     UiActionsAltDragAPointForThe,
     UiBakeAnElementWasChosenTwice,
@@ -3485,6 +3518,7 @@ inline constexpr Message captions[] = {
     UiActionsClearElement,
     UiActionsClearGreen,
     UiMapClearName,
+    UiBindTake,
     UiActionsClearPink,
     UiPassClearPlan,
     UiActionsClearPurple,
@@ -3666,7 +3700,9 @@ inline constexpr Message captions[] = {
     UiNoticeEnterAMachineWithAGrading,
     UiFallLimit,
     UiRejectEnterARoadWidthOfAt,
+    UiPassBadStart,
     UiPropsTaperRange,
+    UiPassBadDepth,
     UiRejectSideWidths,
     UiOtherEnterEditModeToUse,
     UiMapEnterTheThroughRoadDirectly,
@@ -3962,6 +3998,7 @@ inline constexpr Message captions[] = {
     UiCrewHistoryTimeout,
     UiRejectNoChange,
     UiExtraNoControllerDetectedConnectOneOr,
+    UiNoticeNoDigPassesPlanned,
     UiRecoveryNone,
     UiGuestRecoveryNone,
     UiSavedRoadsNoEmptyColour,
@@ -4070,7 +4107,6 @@ inline constexpr Message captions[] = {
     UiRejectPadTransitionSelectionChanged,
     UiBakePadsOverlapAtJoinsSelectEach,
     UiMapPasses,
-    UiNoticePassesCouldNotMeasureTheWhole,
     UiRejectPickAnEndpointStickOrBreak,
     UiMapPickFromList,
     UiSavedRoadsTipAutoEmpty,
@@ -4088,6 +4124,7 @@ inline constexpr Message captions[] = {
     UiMapPlaceStick,
     UiRejectPlaceTheNextPointAtLeast,
     UiPassPlanPasses,
+    UiPassSettings,
     UiMapPlanSteppedCutsOnTheSelected,
     UiImportPlant,
     UiSayPlantInGameThePlanChanged,
@@ -4208,6 +4245,7 @@ inline constexpr Message captions[] = {
     UiRejectRoadGeometryChangedPreviewTheJoin,
     UiSavedRoadsNameHint,
     UiOtherRoadNeverLeavesThePad,
+    UiPassHiddenRoadOnly,
     UiSayRoadOrDestinationChangedPreviewAgain,
     UiSayRoadOrDestinationsChangedPreviewAgain,
     UiOtherRoadOrderChangedPickTheSegment,
@@ -4317,6 +4355,7 @@ inline constexpr Message captions[] = {
     UiNoticeSelectAPointOnAnS,
     UiSavedRoadsSelectHint,
     UiRejectSelectARoadForTheRamp,
+    UiPassSelectInPlan,
     UiMapSelectARoadOrPadOn,
     UiNoticeBakeSelectRoadPoint,
     UiRejectSelectARoadToBake,
@@ -4381,6 +4420,7 @@ inline constexpr Message captions[] = {
     UiStatusShiftRings,
     UiBakeShorter,
     UiMapShowMore,
+    UiPassShowInWorld,
     UiMapShowHeightMoveSnappingCurvePoints,
     UiMapShowOnMap,
     UiMapShowOrHideExactHeightEntry,
@@ -4467,6 +4507,7 @@ inline constexpr Message captions[] = {
     UiPassTargetAtFinishedGrade,
     UiRoughPass,
     UiActionsTeal,
+    UiMapTerrainDepth,
     UiTrackBoomTip,
     UiTrackTestedHeight,
     UiNoticeAddPointBaked,
@@ -4531,6 +4572,7 @@ inline constexpr Message captions[] = {
     UiOtherTurnOnRoadCurvesBeforeBaking,
     UiRejectTurnOnRoadCurvesInRoads,
     UiMapTurnOnRoadCurvesInRoads,
+    UiPassWorldOn,
     UiPassTurnOnWorldToSeeThe,
     UiPassTurnTrackingOffToChangePasses,
     UiMapTypeAHorizontalRadiusFrom3,
@@ -4556,6 +4598,7 @@ inline constexpr Message captions[] = {
     UiSavedRoadsTipUpdate,
     UiBakeUseBakeEntirePadForA,
     UiCoopUseFileOpenSnapshotToSee,
+    UiPassUseFocus,
     UiPassUsePreviousToReturnToA,
     UiOtherUseAnUntrimmedPadWithAt,
     UiRigCurrent,
