@@ -666,6 +666,7 @@ file  = "docs/images/map_passes_depth.png"
 shows = ["passes", "depth"]
 build = "8bc760ee0dcf"
 size  = "470x49"
+used  = "Historical Passes and Depth toolbar reference, retained for guide comparison"
 
 [[image]]
 file  = "docs/images/point_menu_corner.png"
@@ -801,3 +802,45 @@ shows = ["tracking", "target", "dozer"]
 build = "8bc760ee0dcf"
 size  = "2240x1224"
 used  = "Guide, website, Nexus listing and gallery"
+
+[[image]]
+file  = "docs/images/curve_stakes_tools.jpg"
+shows = ["curve", "stakes", "Hold Grade"]
+build = "8bc760ee0dcf"
+size  = "960x548"
+
+[[image]]
+file  = "docs/images/curve_stakes_result.jpg"
+shows = ["curve", "stakes", "Hold Grade"]
+build = "8bc760ee0dcf"
+size  = "960x548"
+
+[[image]]
+file  = "docs/images/lines_on_bend.jpg"
+shows = ["Lines", "Layers", "grades"]
+build = "8bc760ee0dcf"
+size  = "1108x548"
+
+[[image]]
+file  = "docs/images/lines_off_bend.jpg"
+shows = ["Lines", "Layers", "grades"]
+build = "8bc760ee0dcf"
+size  = "1108x548"
+
+[[image]]
+file  = "docs/images/section_level.jpg"
+shows = ["cross-section", "profile"]
+build = "8bc760ee0dcf"
+size  = "960x548"
+
+[[image]]
+file  = "docs/images/woodland_river_approach.jpg"
+shows = ["contours", "river"]
+build = "8bc760ee0dcf"
+used  = "Published Nexus gallery 1.5.0.0, see dev/nexus/gallery-1.5.0.0.toml"
+
+[[image]]
+file  = "docs/images/sd-version-table.png"
+shows = ["version", "Steam build"]
+build = "8bc760ee0dcf"
+used  = "Published Nexus gallery 1.5.0.0, see dev/nexus/gallery-1.5.0.0.toml"

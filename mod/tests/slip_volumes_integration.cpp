@@ -1072,7 +1072,7 @@ int main() {
     g_align = {align::Build(g_design.f[0], 0, [](const stake::P&) { return 5.; }, 2)};
     g_bank = {bank::Make(g_align[0], 0., 0.)};
     REQUIRE(g_align[0].path.size() > 3 && !g_align[0].rings.empty());
-    struct Ink { int yellow = 0, ribbon = 0, other = 0, target = 0; };
+    struct Ink { int yellow = 0, ribbon = 0, other = 0, target = 0, projection = 0, boundary = 0; };
     auto overlay = [&](int mode) {
         g_detail = mode;
         ImGui::NewFrame();
@@ -1083,6 +1083,8 @@ int main() {
         for (int i = start; i < dl->VtxBuffer.Size; ++i) {
             const auto col = dl->VtxBuffer[i].col;
             if (!(col & IM_COL32_A_MASK)) continue;
+            if (col == IM_COL32(166,207,242,18)) ++ink.projection;
+            if (col == mapview::CutFillCol(NAN,210)) ++ink.boundary;
             if (col == IM_COL32(255,215,30,235)) ++ink.yellow;
             else if (col == mapview::CutFillCol(NAN,55) || col == mapview::CutFillCol(NAN,235) ||
                      col == IM_COL32(0,0,0,150)) ++ink.ribbon;
@@ -1131,12 +1133,27 @@ int main() {
             hillside.y.push_back(z<20 ? 2.f : -2.f);
         REQUIRE(g_eg.Set(hillside));
         g_worldSideSlopes=true;
+        const auto original=SlopeSettings();
+        g_cutSlope=g_fillSlope=2;
+        g_slopeReach=2;
+        auto flat=hillside;
+        std::fill(flat.y.begin(),flat.y.end(),2.f);
+        REQUIRE(g_eg.Set(flat));
+        const auto shortReach=overlay(kRoadOnly);
+        REQUIRE(shortReach.boundary>0 && !shortReach.projection);
+        g_slopeReach=15;
+        REQUIRE(g_eg.Set(hillside));
         const auto slopes=overlay(kRoadOnly);
         REQUIRE(slopes.yellow==surface.yellow && slopes.ribbon==surface.ribbon && slopes.other>0);
+        // This fixture has no live ground. The contact line must use the
+        // same unknown color as the face, even on a surveyed cut or fill.
+        REQUIRE(slopes.projection>0);
+        REQUIRE(slopes.boundary>0);
         REQUIRE(!overlay(kAlignmentOnly).other);
         g_worldSideSlopes=false;
         const auto without=overlay(kRoadOnly);
         REQUIRE(without.yellow==surface.yellow && without.ribbon==surface.ribbon && !without.other);
+        g_cutSlope=original.cut; g_fillSlope=original.fill; g_slopeReach=original.reach;
         g_worldSideSlopes=true;
         g_worldHide.Set(0,true);
         const auto hidden = overlay(kRoadOnly);

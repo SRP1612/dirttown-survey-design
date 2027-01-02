@@ -85,7 +85,7 @@ static void Send(E e) { MapEdit(e); Finish(); }
 static void Seed(int n=4,bool bend=false) {
     guest_edit::Reset();
     g_guestBake.reset(); g_guestBakePreview.reset(); g_guestBakeUnresolved=false;
-    g_map={}; g_map.edit=true; g_live=g_fromSticks=g_mapOpen=true;
+    g_curvePlacements={}; g_map={}; g_map.edit=true; g_live=g_fromSticks=g_mapOpen=true;
     g_curves=true; g_stake=0; g_pickArea=-1; g_roadWidth=6; g_lockedColours=0;
     g_undo.Clear(); g_redo.Clear(); g_radius.clear(); g_bankE.clear(); g_gradeM.clear();
     g_gradeRadiusM.clear(); g_loops={}; g_roadPaths={}; g_stretches.clear(); g_roadWidths.clear();
@@ -439,7 +439,23 @@ int Run() {
         });
         Trial("manual paths",Paths);
         Trial("loop",[]{ Seed(3,true); MapEdit(E{E::LoopRoad}); EXPECT(!sent && g_loops.on[0]); });
-        Trial("curve sticks",[]{ Seed(3,true); Send(E{E::PlaceCurveSticks}); EXPECT(!host.site[1].points.empty()); });
+        Trial("curve sticks",[]{
+            Seed(3,true);
+            const auto guide = host.site[0];
+            MapEdit(E{E::PlaceCurveSticks});
+            EXPECT(guest_edit::run && !g_curvePlacements[1].placed && strstr(g_hud.msg,"queued"));
+            Drain();
+            EXPECT(host.site[0]==guide && host.site[1].points.size()>=2 && host.site[1].road);
+            EXPECT(strstr(g_hud.msg,"Select Blue") && strstr(g_hud.msg,"Keep Red") && strstr(g_hud.msg,"Skipped"));
+            EXPECT(mapview::CurveRoads(g_design,g_curvePlacements).targetFor[0]==2);
+            Send(E{E::Undo});
+            EXPECT(host.site[1].points.empty() && host.site[0]==guide);
+            EXPECT(!mapview::CurveRoads(g_design,g_curvePlacements).targetFor[0]);
+        });
+        Trial("cancel curve stakes",[]{
+            Seed(3,true); MapEdit(E{E::PlaceCurveSticks}); Tick(10,true); Drain();
+            EXPECT(!sent && !g_curvePlacements[1].placed && !strstr(g_hud.msg,"Select Blue"));
+        });
         Trial("import",Import);
         Trial("multi-colour bake",[]{Bake(true,false,129);});
         Trial("silent refusal",[]{

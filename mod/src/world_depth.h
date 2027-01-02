@@ -16,10 +16,10 @@ namespace worlddepth {
 constexpr unsigned char world_vs[]={0}, world_fs[]={1};
 #endif
 
-// Shift geometry vertically by the controlled machine's active grade offset (+0x608 on Steam 27535554)
+// Shift geometry vertically by the controlled machine's active grade offset (+0x608 on both supported builds)
 // without altering design heights, auto-level servo targets, or cut/fill differences.
 inline double MachineGradeOffset(uintptr_t machine, const dtg::Build* build) {
-    if (!machine || build != &dtg::kPublic) return 0.0;
+    if (!machine || (build != &dtg::kPublic && build != &dtg::kStaging)) return 0.0;
     constexpr uint32_t offField = 0x608;
     float off = 0.f;
     if (!dtg::Rd(machine + offField, &off) || !std::isfinite(off) || std::fabs(off) > 100.f) return 0.0;
@@ -80,7 +80,15 @@ constexpr Entry entriesPublic[] = {
     {0x14388c0,"48ff25892c8e00"}, {0x1438930,"48ff25512c8e00"}, {0x14388f0,"48ff25712c8e00"},
     {0x14361b0,"48ff2571408e00"}, {0x1438910,"48ff25612c8e00"}, {0x1435de0,"48ff2559428e00"}
 };
-inline const Entry* activeEntries = entriesPublic;
+constexpr Entry entriesStaging[] = {
+    {0x130ad70,"48ff25c10a8400"}, {0x130ad30,"48ff25e10a8400"}, {0x130adb0,"48ff25a10a8400"},
+    {0x130cf70,"450fb6c048ff2585f98300"}, {0x130e3c0,"48ff2501ef8300"}, {0x130a930,"48ff25e10c8400"},
+    {0x130e480,"450fb6c948ff259dee8300"}, {0x130b1d0,"48ff2591088400"}, {0x130a9e0,"48ff25890c8400"},
+    {0x130aa20,"48ff25690c8400"}, {0x130d2e0,"48ff25a9f78300"}, {0x130b130,"48ff25e1088400"},
+    {0x130d4a0,"48ff25c9f68300"}, {0x130d510,"48ff2591f68300"}, {0x130d4d0,"48ff25b1f68300"},
+    {0x130ad90,"48ff25b10a8400"}, {0x130d4f0,"48ff25a1f68300"}, {0x130a9c0,"48ff25990c8400"}
+};
+inline const Entry* activeEntries = nullptr;
 inline unsigned nativePipelineOff = 0xcf0;
 enum Fn { CreatePipeline, CreateBuffer, CreateTransfer, Map, Unmap, BeginCopy, Copy, EndCopy,
           BindPipeline, BindStorage, PushVertex, DrawPrimitives, FreeBuffer, FreeTransfer, FreePipeline, CreateShader, FreeShader, BindFragment };
@@ -248,21 +256,29 @@ inline bool Install(const MLApi* loader,const char* name) {
     struct WdBuild {
         const char* id; const Entry* entries; unsigned nativeOff;
         unsigned chkFlag1, chkFlag2, chkPrep, chkUpload, chkDraw;
-        const char* patPrep; const char* patUpload; const char* patDraw;
+        const char* patFlag1; const char* patFlag2; const char* patPrep; const char* patUpload; const char* patDraw;
         unsigned relSite, relFn, prepSite, prepFn, upSite, upFn, drawSite, drawFn, makeSite, makeFn;
     };
     static constexpr WdBuild kWdBuilds[] = {
         { "8bc760ee0dcf", entriesPublic, 0xcf8,
           0xc7e1a6, 0xc7e0ad, 0xcb4658, 0xcb467b, 0xcbc54a,
+          "c68424e205000000", "c68424e305000000",
           "c5fe7f842450020000488dbb34170000c5f877",
           "488b9424382000004989e84889d9",
           "48c7442428000000004c8b4c24704d89e84889d9c744242000000000488b942438200000",
           0xc7a88a, 0x14388f0, 0xcb466b, 0xca2410, 0xcb4689, 0xcb2f90, 0xcbc56e, 0xc92950, 0xc7e1c6, 0x1ba3840 },
+        { "d92831bb5c11", entriesStaging, 0xcf8,
+          0xbcba8f, 0xbcb9c4, 0xbf8538, 0xbf855b, 0xbfff35,
+          "c68424b205000000", "c68424b305000000",
+          "c5fe7f842430020000488dbb34170000c5f877",
+          "488b9424982200004989e84889d9",
+          "48c7442428000000004c8b4c24504d89e84889d9c744242000000000488b942498220000",
+          0xbc828a, 0x130d4d0, 0xbf854b, 0xbf4f60, 0xbf8569, 0xbd32f0, 0xbfff59, 0xbdff90, 0xbcbabf, 0x1a08cf0 },
     };
     const WdBuild* wb = nullptr;
     for (const auto& b : kWdBuilds) if (!strcmp(dtg::g_b->id, b.id)) wb = &b;
     if (!wb) return false;
-    if (!dtg::Is(wb->chkFlag1,"c68424e205000000") || !dtg::Is(wb->chkFlag2,"c68424e305000000") ||
+    if (!dtg::Is(wb->chkFlag1,wb->patFlag1) || !dtg::Is(wb->chkFlag2,wb->patFlag2) ||
         !dtg::Is(wb->chkPrep,wb->patPrep) || !dtg::Is(wb->chkUpload,wb->patUpload) ||
         !dtg::Is(wb->chkDraw,wb->patDraw)) return false;
     for (int i = 0; i <= BindFragment; ++i) if (!dtg::Is(wb->entries[i].rva,wb->entries[i].bytes)) return false;

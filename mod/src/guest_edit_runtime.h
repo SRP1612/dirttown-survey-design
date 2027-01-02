@@ -75,6 +75,7 @@ struct Run {
     bool pending = false;
     uint64_t sent = 0;
     Colour reply;
+    mapview::CurvePlacement curve;
 };
 static std::optional<Run> run;
 static std::optional<Copy> history;
@@ -169,7 +170,8 @@ static void Step(bool interrupted) {
         for (const auto& move : r.replacements) FollowMove(move);
         historyMask |= r.mask;
         history = std::move(r.expected);
-        Say("Guest edit observed (%zu requests).",r.at);
+        if (r.curve.placed) CurvePlaced(r.curve);
+        else Say("Guest edit observed (%zu requests).",r.at);
         run.reset();
         return;
     }
@@ -229,6 +231,7 @@ struct Action {
         original->Swap();
         run.emplace(Run{*context,std::move(*original),std::move(plan.before),std::move(plan.ops),
             std::move(plan.replacements),plan.mask,plan.watch,plan.mask | historyMask | plan.watch,g_mapOpen});
+        run->curve = plan.curve;
         Say("Guest edit queued (%zu requests). Esc stops remaining requests.",run->ops.size());
     }
 };

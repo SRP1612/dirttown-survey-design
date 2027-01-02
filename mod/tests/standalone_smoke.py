@@ -1,4 +1,4 @@
-"""Offline checks with an installed public game as read-only data. Never start Dirt Town."""
+"""Offline checks with a verified public or staging5 game as read-only data. Never start Dirt Town."""
 from pathlib import Path
 import hashlib
 import json
@@ -11,7 +11,10 @@ import sys
 import tempfile
 import tomllib
 
-game = Path(sys.argv[1] if len(sys.argv) > 1 else r"C:\Program Files (x86)\Steam\steamapps\common\Dirt Town\dirttown.exe").resolve()
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from plugin_profiles import PUBLIC, STAGING
+
+game = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("SD_GAME_EXE") or r"C:\Program Files (x86)\Steam\steamapps\common\Dirt Town\dirttown.exe").resolve()
 image = game.read_bytes()
 digest = hashlib.sha256(image).hexdigest()
 ids = sorted(set(re.findall(rb"([0-9a-f]{12})\x00(\d+\.\d+\.\d+)\x00", image)))
@@ -19,8 +22,8 @@ print(f"Game {len(image)} bytes, SHA-256 {digest}", flush=True)
 for build_id, version in ids:
     print(f"Embedded build {build_id.decode()} ({version.decode()})", flush=True)
 del image
-if digest != "9f02cd8c62056b51927afb3ed1f094f2ffa8d0e5589c74083d604a2231cc906c":
-    sys.exit("Requires an unmodified public 8bc760ee0dcf executable")
+if digest not in (PUBLIC, STAGING):
+    sys.exit("Requires an unmodified public 27535554 or staging5 27700264 executable")
 build = Path(__file__).resolve().parents[1] / "build"
 out = build / "standalone"
 settings = tomllib.loads((build.parent / "mod.toml").read_text(encoding="utf-8"))["setting"]

@@ -900,7 +900,7 @@ UiMapAddASignedOffsetToEvery = { source = "Add a signed offset to every selected
 UiMapHideTools = { source = "Hide tools", text = "Werkzeuge ausblenden" }
 UiMapMoreTools = { source = "More tools...", text = "Mehr Werkzeuge..." }
 UiMapShowHeightMoveSnappingCurvePoints = { source = "Show move, snapping, curve points and loop tools.", text = "Werkzeuge für Verschieben, Fang, Kurvenpunkte und Ringe zeigen." }
-UiMapShowOrHideExactHeightEntry = { source = "Show or hide Move to me, Snap to curve/edge, and Road Tools (Curve sticks, Loop road).", text = "Hierher verschieben, Fang Kurve/Rand und Straßenwerkzeuge (Kurvenpflöcke, Ringstraße) zeigen oder ausblenden." }
+UiMapShowOrHideExactHeightEntry = { source = "Show or hide Move to me, Snap to curve/edge, and Road Tools (Place Curve Stakes, Loop road).", text = "Hierher verschieben, Kurven- und Randfang sowie Straßenwerkzeuge (Kurvenpflöcke setzen, Ringstraße) ein- oder ausblenden." }
 UiMapPrev = { source = "Prev", text = "Zurück" }
 UiMapNext = { source = "Next", text = "Weiter" }
 UiMapNearest = { source = "Nearest", text = "Nächster" }
@@ -1222,7 +1222,7 @@ UiKeysUndo = { source = "undo", text = "Rückgängig" }
 UiKeysRedo = { source = "redo", text = "Wiederholen" }
 UiKeysBendRadiusBigger = { source = "bend radius bigger", text = "Kurvenradius vergrößern" }
 UiKeysBendRadiusSmaller = { source = "bend radius smaller", text = "Kurvenradius verkleinern" }
-UiKeysSticksOnEveryRing = { source = "sticks on every ring", text = "Pflöcke auf jedem Ring" }
+UiKeysSticksOnEveryRing = { source = "place curve stakes for Hold Grade", text = "Kurvenpflöcke für Hold Grade setzen" }
 UiKeysPreviewARoadBake = { source = "preview a road bake", text = "Straßen-Backen vorab ansehen" }
 UiKeysLoopRoadOnTidy = { source = "loop road on / tidy", text = "Ringstraße ein / ordnen" }
 UiKeysLoopSwapWithNext = { source = "loop: swap with next", text = "Ring: mit nächstem tauschen" }
@@ -1573,7 +1573,8 @@ UiBindDuplicate = { source = "Also used by {0}", text = "Auch verwendet von {0}"
 UiBindTaken = { source = "Already used by {0}. Change or clear that shortcut first.", text = "Bereits belegt durch {0}. Ändere oder lösche dieses Kürzel zuerst." }
 UiBindingsDuplicates = { source = "Duplicate shortcuts", text = "Doppelte Kürzel" }
 UiBindingsDuplicateNote = { source = "Some shortcuts are used by more than one action. Choose Duplicate shortcuts in the list to review them.", text = "Einige Kürzel sind mehrfach belegt. Wähle Doppelte Kürzel in der Liste, um sie zu prüfen." }
-UiBindControllerConflict = { source = "Already used by {0}. Clear that button first.", text = "Bereits belegt durch {0}. Lösche diese Taste zuerst." }
+UiBindControllerConflict = { source = "Already used by {0}. Clear other & save moves the button here.", text = "Bereits belegt durch {0}. Dort löschen & speichern legt die Taste hierher." }
+UiBindControllerTake = { source = "Clear other & save", text = "Dort löschen & speichern" }
 UiBindControllerChanged = { source = "This controller shortcut has changed. Select it again.", text = "Dieses Controller-Kürzel hat sich geändert. Wähle es erneut aus." }
 UiBindCurrent = { source = "Current: {0}     New: {1}", text = "Aktuell: {0}     Neu: {1}" }
 UiBindHold = { source = "Hold for radial: {0}     Radial key: {1}", text = "Halten für Kreismenü: {0}     Kreismenü-Taste: {1}" }
@@ -2068,9 +2069,9 @@ UiNoticeClearAllTheSticksAreNot = { source = "Clear all: the sticks are not read
 UiNoticeClearNeedsLiveSticksAndThe = { source = "Clear: needs live sticks and the game's stick edit", text = "Löschen: benötigt aktuelle Pflöcke und die Pflockbearbeitung des Spiels" }
 UiNoticeCloseToolCalibrationBeforeStartingTracking = { source = "Close tool calibration before starting tracking.", text = "Schließe die Werkzeugkalibrierung, bevor du die Nachführung startest." }
 UiNoticeCurveRadiusSelectARoadStick = { source = "Curve radius: select a road stick with a stick either side (a bend)", text = "Kurvenradius: Wähle einen Straßenpflock mit je einem Pflock auf beiden Seiten (eine Kurve)" }
-UiNoticeCurveSticksNeedsLiveSticksAnd = { source = "Curve sticks: needs live sticks and the game's stick edit (build 5c25)", text = "Kurvenpflöcke: benötigt aktuelle Pflöcke und die Pflockbearbeitung des Spiels (Build 5c25)" }
-UiNoticeCurveSticksNoUnlockedEmptyColour = { source = "Curve sticks: no unlocked empty colour; clear or unlock one first", text = "Kurvenpflöcke: keine entsperrte leere Farbe; leere oder entsperre zuerst eine" }
-UiNoticeCurveSticksSelectARoadStick = { source = "Curve sticks: select a road stick that has a curve (rings)", text = "Kurvenpflöcke: Wähle einen Straßenpflock mit Kurve (Ringe)" }
+UiNoticeCurveSticksNeedsLiveSticksAnd = { source = "Place Curve Stakes needs live game stakes. Wait for the site to load.", text = "Warte zum Setzen von Kurvenpflöcken, bis die Spielpflöcke geladen sind." }
+UiNoticeCurveSticksNoUnlockedEmptyColour = { source = "Place Curve Stakes needs an empty, unlocked colour you can edit.", text = "Für Kurvenpflöcke brauchst du eine leere, entsperrte Farbe, die du bearbeiten darfst." }
+UiNoticeCurveSticksSelectARoadStick = { source = "Select a road with curve rings in Game stakes.", text = "Wähle unter Spielpflöcke eine Straße mit Kurvenringen." }
 UiNoticeDeleteStickItIsGone = { source = "Delete stick: it is gone", text = "Pflock löschen: nicht mehr vorhanden" }
 UiNoticeDeleteStickTheGameRefusedIt = { source = "Delete stick: the game refused it", text = "Pflock löschen: vom Spiel abgelehnt" }
 UiNoticeDetachTheJunctionBeforeBakingThis = { source = "Detach the junction before baking this road", text = "Löse die Einmündung, bevor du diese Straße backst" }
@@ -2155,7 +2156,7 @@ UiNoticeTypingAHeightWorksOnThe = { source = "Typing a height works on the game'
 UiNoticeUseTheSDMapEditor = { source = "Use the S&D map editor for this tool", text = "Nutze für dieses Werkzeug den S&D-Karteneditor" }
 UiNoticeZeroStakesNeedALevelBlade = { source = "Zero stakes: need a level blade, ground and a forward view", text = "Ohne Pflöcke: benötigt ein waagerechtes Schild, Gelände und Sicht nach vorn" }
 UiNoticeZeroStakesSitInADozer = { source = "Zero stakes: sit in a dozer, release Hold grade and close the map", text = "Ohne Pflöcke: Setz dich in eine Planierraupe, löse Hold Grade und schließe die Karte" }
-UiNoticeZeroStakesSoloPlayOnPublic = { source = "Zero stakes: solo play on public build 8bc760ee0dcf only", text = "Ohne Pflöcke: nur im Einzelspieler mit öffentlichem Build 8bc760ee0dcf" }
+UiNoticeZeroStakesSoloPlayOnPublic = { source = "Zero stakes requires solo play on a supported game build", text = "Ohne Pflöcke erfordert den Einzelspielermodus und eine unterstützte Spielversion." }
 UiNoticeZeroStakesTheTemporaryRoadIs = { source = "Zero stakes: the temporary road is read-only", text = "Ohne Pflöcke: Die temporäre Straße ist schreibgeschützt" }
 UiNoticeZeroStakesUseATestSave = { source = "Zero stakes: use a test save with all eight groups empty", text = "Ohne Pflöcke: Nutze einen Testspielstand, in dem alle acht Gruppen leer sind" }
 UiNoticeZeroStakeTestEndedRestoringThe = { source = "Zero-stake test ended. Restoring the configured design.", text = "Test ohne Pflöcke beendet. Der eingestellte Entwurf wird wiederhergestellt." }
@@ -2239,9 +2240,9 @@ ResultStopped = { source = "Clear all stopped (sticks no longer live): {0} stick
 ResultRefused = { source = "Clear all: {0} stick(s) removed from {1} colour(s), {2} the game refused; undo puts them back", text = "Alles leeren: {0} Pflock/Pflöcke aus {1} Farbe(n) entfernt, {2} vom Spiel abgelehnt; Rückgängig stellt sie wieder her" }
 ResultCleared = { source = "Clear all: {0} stick(s) removed from {1} colour(s); undo puts them all back", text = "Alles leeren: {0} Pflock/Pflöcke aus {1} Farbe(n) entfernt; Rückgängig stellt alle wieder her" }
 ResultKept = { source = "Clear all: {0} stick(s) in locked colours are kept", text = "Alles leeren: {0} Pflock/Pflöcke in gesperrten Farben bleiben erhalten" }
-ResultRings = { source = "Curve sticks: none placed ({0} ring(s) too close to sticks)", text = "Kurvenpflöcke: keine gesetzt ({0} Ring(e) zu nah an Pflöcken)" }
-ResultSkipped = { source = "Curve sticks: {0} {1} sticks placed on {2}'s rings, {3} skipped (too close to another stick); undo removes them", text = "Kurvenpflöcke: {0} {1}-Pflöcke auf den Ringen von {2} gesetzt, {3} übersprungen (zu nah an einem anderen Pflock); Rückgängig entfernt sie" }
-ResultPlaced = { source = "Curve sticks: {0} {1} sticks placed on {2}'s rings; undo removes them", text = "Kurvenpflöcke: {0} {1}-Pflöcke auf den Ringen von {2} gesetzt; Rückgängig entfernt sie" }
+ResultRings = { source = "No curve stakes placed. Check spacing and capacity ({0} skipped).", text = "Keine Kurvenpflöcke gesetzt. Prüfe Abstand und Platz ({0} übersprungen)." }
+ResultSkipped = { source = "Placed {0} stakes. Select {1} for Hold Grade. Keep {2} as the guide. Skipped {3} rings. Check the grid. Undo removes the new stakes.", text = "{0} Pflöcke gesetzt. Wähle {1} für Hold Grade. Behalte {2} als Vorlage. {3} Ringe übersprungen. Prüfe das Raster. Rückgängig entfernt die neuen Pflöcke." }
+ResultPlaced = { source = "Placed {0} stakes. Select {1} in Dirt Town for Hold Grade. Keep {2} as the guide. Undo removes the new stakes.", text = "{0} Pflöcke gesetzt. Wähle in Dirt Town {1} für Hold Grade. Behalte {2} als Vorlage. Rückgängig entfernt die neuen Pflöcke." }
 ResultSave = { source = "Could not save {0}: {1}", text = "{0} konnte nicht gespeichert werden: {1}" }
 ResultUntouched = { source = "S&D project left untouched. {0}", text = "S&D-Projekt blieb unverändert. {0}" }
 ResultShare = { source = "CAD exported. S&D share failed. {0}", text = "CAD exportiert. S&D-Freigabe fehlgeschlagen. {0}" }
@@ -2759,7 +2760,7 @@ PropCurveStake = { source = "Snap this stick onto the nearest curve ring of anot
 PropEdgePoint = { source = "Snap a pad point or road end to another road edge ({0}).", text = "Planumspunkt oder Straßenende am Rand einer anderen Straße einrasten lassen ({0})." }
 PropEdgeStake = { source = "Snap this pad stick or road end onto the nearest edge of another colour's road ({0}).", text = "Lass diesen Planumspflock oder dieses Straßenende an der nächsten Kante einer Straße anderer Farbe einrasten ({0})." }
 PropRingsPoint = { source = "Create a new S&D road with a point at every ring ({0}).", text = "Erstelle eine neue S&D-Straße mit einem Punkt an jedem Ring ({0})." }
-PropRingsStake = { source = "Plant a stick on every ring of this road's curves in a free colour ({0}). Dirt Town needs game stakes at least 0.5 m (1.64 ft) apart, even in different colours.", text = "Setze in einer freien Farbe einen Pflock auf jeden Ring der Kurven dieser Straße ({0}). Dirt Town braucht mindestens 0.5 m (1.64 ft) Abstand zwischen Spielpflöcken, auch bei verschiedenen Farben." }
+PropRingsStake = { source = "Place wooden stakes along the bend in a free colour ({0}). Keep the original road as a guide. Select the new colour for Hold Grade. Stakes need 0.5 m (1.64 ft) clearance across all colours.", text = "Setze Holzpflöcke in einer freien Farbe entlang der Kurve ({0}). Behalte die ursprüngliche Straße als Vorlage. Wähle die neue Farbe für Hold Grade. Mindestabstand für alle Farben gemeinsam 0.5 m (1.64 ft)." }
 PropLoopPoint = { source = "Close or open this road loop ({0}).", text = "Diese Straßenschleife schließen oder öffnen ({0})." }
 PropLoopStake = { source = "Make this road a closed loop, or tidy/unloop an existing loop ({0}).", text = "Mache diese Straße zur geschlossenen Schleife oder bereinige/öffne eine bestehende Schleife ({0})." }
 PropSwapPoint = { source = "Swap the selected point with the next point on the loop ({0}).", text = "Tausche den ausgewählten Punkt mit dem nächsten Punkt der Schleife ({0})." }
@@ -2895,6 +2896,8 @@ UiBakeGuestTimeout = { source = "Timed out. Outcome unknown. Check for partial o
 UiBakeGuestRefused = { source = "Locally refused. Check for partial placements", text = "Lokal abgelehnt. Prüfe auf teilweise Platzierungen" }
 SettingHandover = { source = "Hold Grade handover", text = "Übergabe an Hold Grade" }
 SettingHandoverTip = { source = "Stock dozer with S&D tracking and game Hold Grade both on. When the blade leaves the S&D surface or you turn tracking off, Hold Grade takes over only if its surface is this close. S&D takes the blade back the same way. Otherwise, or with Off, Hold Grade is released. Separate from off-plane tolerance.", text = "Serien-Dozer mit aktiver S&D-Nachführung und aktivem Hold Grade des Spiels. Verlässt das Schild die S&D-Fläche oder schaltest du die Nachführung aus, übernimmt Hold Grade nur, wenn seine Fläche so nah ist. S&D übernimmt das Schild auf dieselbe Weise wieder. Sonst, oder bei Aus, wird Hold Grade gelöst. Unabhängig von der Toleranz außerhalb der Ebene." }
+SettingLoaderCapture = { source = "Loader capture height", text = "Fanghöhe für Radlader" }
+SettingLoaderCaptureTip = { source = "Hold the bucket steady above grade to engage Hold Grade. Choose 5 to 30 cm, 2 ft (61 cm, default) or 3 ft (91 cm). Rearm after changing the height.", text = "Halte die Schaufel über der Sollhöhe ruhig, damit Hold Grade greift. Wähle 5 bis 30 cm, 2 ft (61 cm, Standard) oder 3 ft (91 cm). Aktiviere die Nachführung nach einer Änderung erneut." }
 UiNoticeHoldReleasedReach = { source = "Hold Grade released. Its surface is out of reach of the blade.", text = "Hold Grade gelöst. Seine Fläche liegt außerhalb der Reichweite des Schilds." }
 UiNoticeHoldReleasedOff = { source = "Hold Grade released. Hold Grade handover is Off.", text = "Hold Grade gelöst. Die Übergabe an Hold Grade ist Aus." }
 UiNoticeHoldHasControl = { source = "S&D off. Game Hold Grade has control.", text = "S&D aus. Hold Grade des Spiels hat die Kontrolle." }
@@ -3108,12 +3111,15 @@ UiGradeLip = { source = "S&D height armed. The lowest point of the lip follows g
 UiGradeTilt = { source = "S&D lift and tilt armed. Manual override releases tracking.", text = "S&D Heben und Kippen scharf. Manuelles Eingreifen beendet die Nachführung." }
 GradeInput = { source = "S&D armed. {0} drives and also moves the blade, so using it turns tracking off. Check the game bindings.", text = "S&D scharf. {0} fährt und bewegt auch das Schild, seine Benutzung schaltet die Nachführung also aus. Prüfe die Spielbelegung." }
 GradeBindingConflict = { source = "{0} controls both travel ({1}) and the implement ({2}). Separate them in the game bindings to avoid releasing tracking while driving.", text = "{0} steuert sowohl die Fahrt ({1}) als auch das Anbaugerät ({2}). Trenne sie in der Spielbelegung, damit die Nachführung beim Fahren nicht gelöst wird." }
+LoaderLiftLimit = { source = "LIFT LIMIT. Reposition or take a shallower pass.", text = "HUBGRENZE. Setze neu an oder trage weniger Material pro Durchgang ab." }
+VehicleShortcut = { source = "{0} also operates {1} on this vehicle.", text = "{0} betätigt an diesem Fahrzeug auch {1}." }
 KeyClash = { source = "{0} also works \"{1}\" on this vehicle. Rebind that in the game's controls, or S&D tracking in Map > Keys F1 > Controls & bindings.", text = "{0} bedient bei diesem Fahrzeug auch \"{1}\". Belege die Funktion in der Spielsteuerung oder die S&D-Nachführung unter Karte > Tasten F1 > Steuerung & Tastenbelegung um." }
 StockShallowPass = { source = "Blade still high at full down. Try a shallower pass.", text = "Das Schild ist ganz unten noch zu hoch. Versuche einen flacheren Durchgang." }
 StockFullDown = { source = "Blade is all the way down. Drive ahead to work down to grade.", text = "Das Schild ist ganz unten. Fahre vorwärts, um dich auf die Sollhöhe herunterzuarbeiten." }
 GraderEased = { source = "Blade eased up so it does not lift the front wheels. Drive ahead to keep cutting.", text = "Schild etwas angehoben, damit es die Vorderräder nicht anhebt. Fahre vorwärts, um weiterzuschneiden." }
 ScraperFarSide = { source = "Low side sets the height. The road slopes, so the other side sits {0} {1} high.", text = "Die tiefe Seite bestimmt die Höhe. Die Straße ist geneigt, daher liegt die andere Seite {0} {1} höher." }
 VehicleWip = { source = "Work in progress on this vehicle or tool. Watch the edge and be ready to take over.", text = "Für dieses Fahrzeug oder Werkzeug noch in Arbeit. Achte auf die Kante und sei bereit zu übernehmen." }
+EstimatedBucketLimit = { source = "Estimated tooth clearance (~). Dig manually. The limiter can reduce input, but the bucket may coast past grade.", text = "Geschätzter Abstand der Zähne (~). Grabe manuell. Der Begrenzer kann die Eingabe verringern, aber die Schaufel kann noch unter die Sollhöhe sinken." }
 EstimatedBucketGuide = { source = "Estimated tooth clearance only. Dig manually. S&D cannot brake this bucket.", text = "Nur geschätzter Zahnabstand. Grabe manuell. S&D kann diese Schaufel nicht bremsen." }
 UiTrackEstimatedInactive = { source = "Inactive (estimate)", text = "Inaktiv (Schätzung)" }
 ServoBucketGuide = { source = "The game controls this tool. S&D cannot brake it. With the digging bucket mounted, keep both tips over the design to read clearance.", text = "Das Spiel steuert dieses Werkzeug. S&D kann es nicht bremsen. Halte mit montierter Grabschaufel beide Spitzen über dem Entwurf, um den Abstand abzulesen." }
@@ -3150,3 +3156,10 @@ TrackTargetOverlap = { source = "Surfaces overlap here. Select one to track.", t
 TrackTargetNone = { source = "None under blade", text = "Nichts unter dem Schild" }
 TrackTargetUnselected = { source = "None selected", text = "Nichts ausgewählt" }
 TrackUnderBladeTip = { source = "{0} to follow the road or pad under the blade. The slip shows it as TARGET.", text = "{0}, um der Straße oder dem Planum unter dem Schild zu folgen. Das Messblatt zeigt sie als ZIEL." }
+UiMapCurveStakes = { source = "Place Curve Stakes", text = "Kurvenpflöcke setzen" }
+PropCurveGuide = { source = "Hold Grade follows wooden stakes. Use More tools > Place Curve Stakes ({0}) to follow the bend.", text = "Hold Grade folgt den Holzpflöcken. Für die Kurve wähle Mehr Werkzeuge > Kurvenpflöcke setzen ({0})." }
+PropCurvePair = { source = "Keep {0} as the guide. Select {1} in Dirt Town for Hold Grade.", text = "Behalte {0} als Vorlage. Wähle in Dirt Town {1} für Hold Grade." }
+LegendGuide = { source = "[Guide]", text = "[Vorlage]" }
+LegendGrading = { source = "[Grading]", text = "[Planieren]" }
+ResultCurveSingle = { source = "Only one {0} stake placed ({1} skipped). Check the curve before grading. Undo removes the stake.", text = "Nur ein Pflock in {0} gesetzt ({1} übersprungen). Prüfe die Kurve vor dem Planieren. Rückgängig entfernt den Pflock." }
+ResultCurveMode = { source = "One {0} stake placed. Road mode could not be confirmed. Undo removes the stake.", text = "Ein Pfahl in {0} gesetzt. Straßenmodus unbestätigt. Rückgängig entfernt den Pfahl." }

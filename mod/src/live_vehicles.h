@@ -6,11 +6,11 @@
 #include <limits>
 
 namespace vehicle_markers {
-// Same public-build position method as standalone/site.h MachPos. Never call
+// Same build-specific position method as standalone/site.h MachPos. Never call
 // it on a walker (its machine origin need not be where the player stands).
 inline bool Position(uintptr_t machine, Point& out) {
-    if (!machine || dtg::g_b != &dtg::kPublic) return false;
-    constexpr int posSlot = 30;
+    if (!machine || !dtg::SupportedBuild()) return false;
+    const int posSlot = dtg::g_b == &dtg::kStaging ? 31 : 30;
     using ReadPos = void* (*)(double*, uintptr_t);
     constexpr double missing = std::numeric_limits<double>::quiet_NaN();
     alignas(32) double p[4]{missing, missing, missing, missing};
@@ -34,11 +34,12 @@ struct MapFleet {
     uint64_t count = 0, sampled = 0;
 
     const Snapshot* Read(uintptr_t s, const MLApi* api, Point player, uint64_t now) {
-        const auto& b = dtg::kPublic;
+        if (!dtg::SupportedBuild()) return nullptr;
+        const auto& b = *dtg::g_b;
         uint64_t n = 0, first = 0;
         int local = -1, seat = -1, mode = 0;
         uintptr_t data = 0, walker = 0, walkerTable = 0, current = 0;
-        if (!s || dtg::g_b != &b || !api || !api->Controlled ||
+        if (!s || !api || !api->Controlled ||
             !dtg::Rd(s+b.mach,&data) || !data || !dtg::Rd(s+b.mach+8,&n) || !n || n > 4096 ||
             !dtg::Rd(s+b.player,&local) || local < 0 || !dtg::Rd(s+b.walkers,&first) ||
             first >= n || first + local >= n || !(walker = dtg::MachineAt(s,first+local)) ||

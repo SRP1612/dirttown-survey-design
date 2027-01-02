@@ -60,6 +60,7 @@ int main() {
     api.Controlled = [](uintptr_t){return machine;};
     dtg::g_ml = &api;
     dtg::Build layout{};
+    layout.poseSlot = 0x268;
     layout.seat = 32; layout.walkers = 40; layout.player = 48;
     dtg::g_b = &layout;
     world[36] = 2; world[40] = 6;

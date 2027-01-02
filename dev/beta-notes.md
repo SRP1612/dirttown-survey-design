@@ -1,3 +1,5 @@
+All editions support Steam public 27535554 and staging5 27700264. Back up before switching.
+
 Road, pad and control updates
 
 Identical joysticks keep their own S&D buttons when Windows reorders them. Controls & bindings offers a shorter list, flags duplicate shortcuts and clears controller buttons in place. Repeat Num3 to cycle stacked points at a shared corner.

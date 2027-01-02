@@ -35,6 +35,7 @@ struct Profile {
     // The machine moves this tool with its own Hold Grade, through an engine servo or grade:error().
     bool nativeHold=false;
     bool slews=true; // false for blades, bowls and loaders, which steer over the surface
+    bool wheelLoader=false;
 };
 inline const char* Label(Mode mode) {
     if (mode == Mode::Limit) return "bucket limiter";
@@ -166,6 +167,7 @@ struct Spec {
     bool toggle = false;    // the release control is declared as a toggle
     bool swing = false, arm = false;
     bool slews = false;     // has an arm or swing control, or a servo that swings
+    bool steers = false, lifts = false;
     Boom boom = Boom::None;
     const char* stick=nullptr;
     const char* curl=nullptr;
@@ -204,6 +206,8 @@ inline Spec Definition(std::string_view text) {
                 }
             }
             spec.swing |= control=="slew" || control=="swing";
+            spec.steers |= control=="steer";
+            spec.lifts |= control=="lift" || control=="raise";
             spec.arm |= control=="reach" || control=="stick";
             for (auto name:{"swing","reach","stick","boom","dipper","crowd","turn"}) spec.slews |= control==name;
             if (axis && outIn && (control=="reach" || control=="stick"))
@@ -392,6 +396,9 @@ Profile Resolve(std::string_view machine, const std::vector<std::string>& dirs, 
     // A blade steers over the surface, whatever its levers are called. So does a loader.
     const auto body = EdgeBody(spec);
     profile.slews = spec.slews && !BladeBody(body) && body != "bowl";
+    // A non-slewing machine can also be a grader, scraper or dozer.
+    profile.wheelLoader = !spec.slews && spec.steers && spec.lifts &&
+        (spec.edge=="\"pinned\"" || body=="bucket");
     return profile;
 }
 } // namespace grade_profile

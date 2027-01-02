@@ -31,9 +31,12 @@ One list of what comes next. Updated 2026-12-21 from the old `PLAN.md` and far-o
 | Stock excavator | Compare the original and delivered digging bucket on the same road. Confirm the panel, F8 and limiter agree after locking, re-entry and a tool change. Reject ambiguous mounts. |
 | Stock large wheel loader | Keep guidance by default and curl manual. Compare the [parked correction](TESTING.md#parked-loader-height-prototype) and [low-speed follow test](TESTING.md#continuous-loader-height-prototype) with an empty standard bucket. Measure moving response and release before considering loaded operation. |
 | K11 Giant and K8 | Recognize 7.4 m and 5.5 m blades. Compare lift and tilt on a bank. Check angle and pitch separately. |
+| [SpiderDozer](https://steamcommunity.com/sharedfiles/filedetails/?id=3862152388) v24 | Check the 9 m blade centre and both tips through a bend with tilt lock on and off. Compare native Hold Grade on curve stakes with a separate S&D tracking pass. |
+| Heavy Duty Dozer XL v2 | Confirm the seated item is `heavy_dozer_xl`. Compare finish grade with the stock dozer on the same straight and curve, using the same stake colour and offset. |
+| [GH BD776 MAIN](https://steamcommunity.com/sharedfiles/filedetails/?id=3855136308) build 134 | Test GradeMaster, EarthMover and GradeMaster PAT separately. Check both tips with the PAT blade straight and angled. |
 | PC900 fixed and quick coupler | Match dig 2.15 m, grade 3.2 m and rock 1.96 m. Repeat after swap and detach. |
 | WA900 | Check GP, rock and volume geometry in game where cut width is absent. Forks must clear the bucket edge. Respect the native servo. |
-| R9800 and R9350 | Measure R9800 boom response and stop distance. The R9350 has a 2.9296 m cutting face without a grade hold. Geometry alone cannot establish control. |
+| R9800 and R9350 | Measure R9800 boom response and stop distance. Verify R9350 v2 and CAT 245B ME Classic v32 estimated tooth clearance and reduce-only lever braking in soil. No powered Hold Grade. |
 | CAT 24M | Verify both ends of the 7.3152 m moldboard through lift, bank, rotation, side shift and tip. Isolate the ripper. Validate the script separately. |
 | 627F | Track the 3.16 m bowl edge and bowl lift independently of the apron and ejector. Verify lever direction and release before testing height control. |
 

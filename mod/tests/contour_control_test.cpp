@@ -156,36 +156,48 @@ static void DirectPadReplay() {
 }
 static void ToothReplay() {
     using namespace trial::blade_midpoint;
-    using namespace vehicle_geometry::r9350;
+    using vehicle_geometry::r9350;
     Frame stick{{0,0,0},{1,0,0},{0,1,0},{0,0,1}};
+    {
+        const auto& cat=vehicle_geometry::cat245b;
+        auto arm=stick, tool=stick;
+        cat.Rebase(arm,tool);
+        trial::Edge lip;
+        assert(cat.Estimate(arm,tool,lip) && lip.width==1.97f);
+        assert(std::abs(lip.y-1.2431)<1e-6 && std::abs(lip.z-6.2177)<1e-6);
+        tool.up={0,0,1}; tool.forward={0,-1,0};
+        assert(cat.Estimate(arm,tool,lip) && std::abs(lip.y-4.7571)<1e-6);
+        tool.origin.z+=.05;
+        assert(!cat.Estimate(arm,tool,lip));
+    }
     Frame bucket=stick;
     bucket.origin.z=5.208;
     trial::Edge tooth{};
-    assert(Estimate(stick,bucket,tooth) && std::abs(tooth.y+1.699)<1e-6 &&
-        std::abs(tooth.z-10.039)<1e-6 && tooth.width==width);
+    assert(r9350.Estimate(stick,bucket,tooth) && std::abs(tooth.y+1.699)<1e-6 &&
+        std::abs(tooth.z-10.039)<1e-6 && tooth.width==r9350.width);
     bucket.up={0,0,1};bucket.forward={0,-1,0};
-    assert(Estimate(stick,bucket,tooth) && std::abs(tooth.y+4.831)<1e-6);
+    assert(r9350.Estimate(stick,bucket,tooth) && std::abs(tooth.y+4.831)<1e-6);
     bucket.origin.y=.05;
-    assert(!Estimate(stick,bucket,tooth));
+    assert(!r9350.Estimate(stick,bucket,tooth));
     bucket.origin.y=0;bucket.up=bucket.across;
-    assert(!Estimate(stick,bucket,tooth));
+    assert(!r9350.Estimate(stick,bucket,tooth));
     // Parked R9350 read from the running game, 28 December 2026. Memory holds
     // both transforms at the definition's origin. The F8 dump of the same pose
     // reports the hinges at (72.478,7.999,94.916) and (68.192,5.240,93.851).
     Frame s{{82.7335,11.6836,98.0536},{-.2768,.0598,.9591},{-.4959,.8460,-.1959},{-.8231,-.5299,-.2045}};
     Frame b{{83.1187,.4757,98.8644},{-.2769,.0598,.9590},{.1488,.9887,-.0187},{-.9493,.1375,-.2826}};
-    assert(!Estimate(s,b,tooth));
-    Rebase(s,b);
+    assert(!r9350.Estimate(s,b,tooth));
+    r9350.Rebase(s,b);
     assert(std::hypot(s.origin.x-72.478,s.origin.y-7.999,s.origin.z-94.916)<.005);
     assert(std::hypot(b.origin.x-68.192,b.origin.y-5.240,b.origin.z-93.851)<.005);
-    assert(Estimate(s,b,tooth) && std::abs(tooth.y-(5.240-1.699*.9887+4.831*.1375))<.005);
+    assert(r9350.Estimate(s,b,tooth) && std::abs(tooth.y-(5.240-1.699*.9887+4.831*.1375))<.005);
 }
 static void StockBucketReplay() {
     ToothReplay();
     using namespace contour;
     std::array<uint8_t,0x1080> carrier{}, bucket{};
     std::array<uintptr_t,90> table{};
-    table[0x268/8]=uintptr_t(&Pose);
+    table[0x278/8]=uintptr_t(&Pose);
     uintptr_t m=uintptr_t(carrier.data()), tool=uintptr_t(bucket.data()), vt=uintptr_t(table.data()), iface=tool+0x1058;
     memcpy(carrier.data(),&vt,sizeof vt);
     memcpy(carrier.data()+0x1060,&iface,sizeof iface);
@@ -231,6 +243,29 @@ static void StockBucketReplay() {
         edge.z=207;
         session->Tick(); drive(-1); assert(session->coverage==Coverage::None && seen.boom==-1);
         Clear(); run=saved; edge=initial;
+    }
+    // Under-blade road lock: a surveyed cut can brake, its visual extension cannot.
+    {
+        const auto initial=edge;
+        auto saved=run;
+        stake::Feature f; f.pts={{80,200,10},{120,200,10}};
+        align::Alignment a; a.pts=f.pts;
+        run=std::make_shared<trial::Run>(trial::Run{1,m,bank::Make(a,nullptr,0,1,nullptr,{6})});
+        run->road.halfWidth=3; run->project=true;
+        eg::Grid ground{80,180,.5,81,81}; ground.y.assign(81*81,12.f);
+        run->adjacent={{2,2,15},std::make_shared<const eg::Grid>(ground)};
+        auto session=arm();
+        drive(-1); assert(session->coverage==Coverage::Full && seen.boom==-1);
+        edge.z=206; edge.y=11.18;
+        session->Tick(); drive(-1);
+        assert(session->coverage==Coverage::Full && session->adjacentFace==1 && !seen.boom);
+        edge.z=209;
+        session->Tick(); drive(-1);
+        assert(session->coverage==Coverage::None && !session->adjacentFace && seen.boom==-1);
+        edge=initial;
+        session->Tick(); drive(-1);
+        assert(session->coverage==Coverage::Full && !session->adjacentFace && seen.boom==-1);
+        Clear(); run=saved;
     }
     auto s=arm();
     drive(-1);
@@ -285,6 +320,61 @@ static void StockBucketReplay() {
     assert(!seen.stick && !seen.curl);
     s->Tick(); edge.y+=.002; drive(0,.8f,-.7f);
     assert(seen.stick==.8f && seen.curl==-.7f);
+    // Fine coordinated cuts use the projected clearance at the lowest tooth.
+    // At 6 cm, closing 1 mm/step, the old Hard cap flattened all three to 2.6%.
+    auto approach=[&](double gap,double closing,float boom,float stick,float curl) {
+        edge.y=11.5+gap+closing;
+        s=arm(); drive(boom,stick,curl);
+        s->Tick(); edge.y=11.5+gap; drive(boom,stick,curl);
+    };
+    approach(.06,.001,-.12f,.16f,-.08f);
+    assert(seen.boom<-.06f && seen.stick>.09f && seen.curl<-.045f);
+    assert(std::abs(seen.boom+.75*seen.stick)<1e-6 && std::abs(seen.curl+.5*seen.stick)<1e-6);
+    assert(s->stickLimited==1 && s->curlLimited==1 && s->boomOutput==seen.boom);
+    assert(s->stickInput==.16f && s->stickOutput==seen.stick && s->curlInput==-.08f && s->curlOutput==seen.curl);
+    drive(0,0,.08f);
+    assert(!seen.boom && !seen.stick && seen.curl==.08f); // release and reverse in the same tick
+    assert(s->inputLift==0 && s->stickOutput==0 && s->curlInput==.08f && s->curlOutput==.08f);
+    approach(.06,.001,0,.16f,-.08f);
+    assert(seen.stick>.09f && std::abs(seen.curl+.5*seen.stick)<1e-6);
+    approach(.06,.001,.12f,-.16f,0);
+    assert(seen.boom==.12f && seen.stick<-.09f && !seen.curl);
+    approach(.06,.001,-.12f,0,0);
+    assert(std::abs(seen.boom+s->downCap)<1e-6); // one lever
+    approach(.06,.001,-.9f,.8f,-.7f);
+    assert(std::abs(seen.boom+s->downCap)<1e-6 && seen.stick<.03f); // bulk digging
+    approach(.09,.004,-.12f,.16f,-.08f);
+    assert(std::abs(seen.boom+s->downCap)<1e-6); // rapid closing
+    approach(.047,.001,-.12f,.16f,-.08f);
+    assert(!seen.boom && !seen.stick && !seen.curl); // coasting distance reaches the stop
+    edge.z+=3.75;
+    approach(.06,.001,-.12f,.16f,-.08f);
+    assert(s->coverage==Coverage::Partial && std::abs(seen.boom+s->downCap)<1e-6);
+    edge.z-=3.75;
+    edge.dy=.1f; edge.dz=std::sqrt(.99f);
+    approach(.10,.001,-.12f,.16f,-.08f);
+    assert(s->coverage==Coverage::Full && !seen.boom && !seen.stick && !seen.curl); // low tip
+    edge.dy=0; edge.dz=1;
+    limiter=Limiter::Soft;
+    approach(.024,.001,-.12f,.16f,-.08f);
+    assert(seen.boom<-.10f && seen.stick==.16f && seen.curl==-.08f);
+    approach(.013,.001,-.12f,.16f,-.08f);
+    assert(!seen.boom && seen.stick<=.12f && seen.curl==-.08f);
+    limiter=Limiter::Hard;
+    for (double lag:{.05,.15,.4,1.}) {
+        double gap=.10, speed=0;
+        float last=.16f;
+        s=arm();
+        for (int i=0;i<400;++i) {
+            edge.y=11.5+gap; s->Tick(); drive(-.12f,.16f,-.08f);
+            assert(seen.stick-last<.05f); // a slower step cannot restore the entire lever
+            last=seen.stick;
+            speed+=(.012*(-seen.boom+seen.stick-seen.curl)-speed)*lag;
+            gap-=speed;
+        }
+        assert(gap>0 && -seen.boom+seen.stick-seen.curl<.001f);
+    }
+    puts("PASS stock multi-axis fine cuts, fast approaches, low tooth, partial coverage and hydraulic lag");
     // Combined lever sweeps. A limiter can only reduce a command toward
     // zero. Test both directions and a second call in the same tick.
     for (auto setting:{Limiter::Soft,Limiter::Hard}) {
@@ -802,6 +892,7 @@ static void SharedHoldReplay() {
 }
 
 int main() {
+    dtg::g_b = &dtg::kPublic;
     DirectPadReplay();
     CrownReplay();
     SharedHoldReplay();
@@ -810,7 +901,7 @@ int main() {
     using namespace contour;
     std::array<uint8_t,0xD00> vehicle{}, other{};
     std::array<uintptr_t,90> table{};
-    table[0x268/8]=uintptr_t(&Pose);
+    table[0x278/8]=uintptr_t(&Pose);
     auto p=uintptr_t(table.data());
     memcpy(vehicle.data(),&p,sizeof p);
     vehicle[0xCA4]=2;

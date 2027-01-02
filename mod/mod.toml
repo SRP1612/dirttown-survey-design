@@ -193,7 +193,7 @@ help = "Lower the bank by 0.5 degrees. Step down again at zero to restore automa
 [[setting]]
 name = "place curve sticks"
 default = "Ctrl+Numpad5"
-help = "Road curves: plants a stick on every ring of the selected road's curves, in the first unlocked colour with no sticks (locked colours are skipped; through the game's own stick tool). Dirt Town needs game stakes at least 0.5 m (1.64 ft) apart, even in different colours. Undo removes them."
+help = "Place Curve Stakes: in Game stakes, plant along the bend in the first unlocked colour with no sticks that you can edit. Keep the guide and select the new colour for Hold Grade. In S&D points, make a separate road through the rings. Dirt Town needs game stakes at least 0.5 m (1.64 ft) apart, even in different colours. Undo removes them."
 
 [[setting]]
 name = "loop road"
@@ -419,6 +419,11 @@ help = "Seconds S&D tracking waits when the blade leaves the design or loses cov
 name = "off plane tolerance m"
 default = "0.15"
 help = "S&D Contour Tracking shows OFF PLANE on the slip when a blade edge stays outside this tolerance (metres, 0.02 to 2.0, default 0.15)."
+
+[[setting]]
+name = "loader capture cm"
+default = "60.96"
+help = "Hold the bucket steady above grade to engage Hold Grade. Choose 5 to 30 cm, 2 ft (61 cm, default) or 3 ft (91 cm). Rearm after changing the height."
 
 [[setting]]
 name = "hold grade handover cm"
@@ -2506,6 +2511,11 @@ help = "Settings / Cycle track target."
 name = "cycle hold grade handover cm"
 default = "none"
 help = "Settings / Cycle hold grade handover cm."
+
+[[setting]]
+name = "cycle loader capture cm"
+default = "none"
+help = "Settings / Cycle loader capture cm."
 
 [[setting]]
 name = "cycle bank units"

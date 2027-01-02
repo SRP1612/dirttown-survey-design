@@ -20,6 +20,15 @@ template<class T> inline bool SetHold(uintptr_t m,uint32_t at,T v) {
     __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 inline bool BridgeLayout() {
+    if (dtg::Staging()) {
+        static const bool known=trial::Supported() && grade_vehicle::MountLayout() &&
+            grade_vehicle::VerifiedToggle() &&
+            dtg::Is(0x10A7BB7,"80beec05000000") && dtg::Is(0x10A7BC0,"80bef405000000") &&      // held and not level
+            dtg::Is(0x10A9AD7,"8b96f8050000") && dtg::Is(0x10A9B15,"84c00f85cce0ffff") &&      // colour in, answer out
+            dtg::Is(0x10A9B1D,"c686ec05000000") && dtg::Is(0xC48A94,"31c083fa07775c") &&       // no answer: released
+            dtg::Is(0xC4969A,"c7830806000000000000") && dtg::Is(0xC49716,"668993f4050000");    // level hold clears the offset
+        return known;
+    }
     static const bool known=dtg::g_b==&dtg::kPublic && trial::Supported() && grade_vehicle::MountLayout() &&
         grade_vehicle::VerifiedToggle() &&
         dtg::Is(0x11BB566,"80bfec05000000") && dtg::Is(0x11BB56F,"80bff405000000") &&      // held and not level
@@ -65,6 +74,7 @@ inline bool Query(uintptr_t site,int colour,float x,float z,float* height,float*
 // Main thread. Turn off a hold that S&D turned on. The player's own hold is never touched.
 inline void ReleaseHold(Session& s,grade_vehicle::ToggleHold toggle) {
     if (!s.hold.owned) return;
+    s.hold.CheckLimit(false);
     s.hold.owned=false;
     const auto m=s.run->machine;
     if (toggle && Vehicle(s.run->site)==m && Holding(m)) toggle(s.run->site);
@@ -98,6 +108,7 @@ inline void StepHold(Session& s,grade_vehicle::ToggleHold toggle) {
     const auto tick=s.tick.load();
     const auto m=s.run->machine;
     const bool holding=Holding(m);
+    if (!holding || !h.owned) h.CheckLimit(false);
     if (s.stopped!=Stop::None) return;
     if (h.owned && !holding) {
         h.owned=false;
@@ -115,14 +126,15 @@ inline void StepHold(Session& s,grade_vehicle::ToggleHold toggle) {
         return;
     }
     const double gap=s.clearance;
-    if (gap>kCaptureM || gap<-kBreakawayM) { h.leaveFirst=false; h.retries=0; }
+    const bool outside=gap>h.captureM || gap<-kBreakawayM;
+    if (outside) { h.leaveFirst=false; h.retries=0; }
     if (!h.owned) {
         const auto& e=s.sampledEdge;
         // Judge height against the design, so a loader may drive along a grade while it settles.
         const bool still=s.settled && h.sampledAt+1==tick && std::abs(gap-h.gap)<.003 &&
             std::hypot(e.x-s.previous.x,e.z-s.previous.z)<.15;
         s.previous=e; h.gap=gap; h.sampledAt=tick;
-        s.settled=h.leaveFirst || gap>kCaptureM || gap<-kBreakawayM ? 0 : still ? s.settled+1 : 1;
+        s.settled=h.leaveFirst || outside ? 0 : still ? s.settled+1 : 1;
         const bool ready=s.settled>=kSettleSteps && tick>=h.retryAt;
         if (!ready || !EngageHold(s,toggle)) {
             if (ready && ++h.refused>=3) s.Cancel(Stop::Refused);
@@ -131,12 +143,14 @@ inline void StepHold(Session& s,grade_vehicle::ToggleHold toggle) {
             return;
         }
         h.refused=0; s.settled=0;
-    } else if (std::abs(gap)>kBreakawayM) {                 // never a powered drop from a high return
+    } else if (gap>std::max(kBreakawayM,h.captureM) || gap<-kBreakawayM) {
+        // A loader can start higher than 30 cm. Allow its approach, but release on a high return.
         ReleaseHold(s,toggle);
         s.Wait(Bucket::Ready);
         return;
     }
     const auto now=GetTickCount64();
+    h.CheckLimit(gap>.03 && h.loaderLift.Read(m));
     s.bucket=Bucket::Tracking;
     s.lift=float(-gap); s.tilt=0;
     if (std::abs(gap)<=tolerance.load()) s.offSince=0;
@@ -147,7 +161,7 @@ inline Driver InstallHold(const MLApi* api,const char* mod) {
     if (!api || api->version<5 || !api->HookCall || !BridgeLayout()) return Driver::None;
     if (!trial::Supported()) return Driver::None;
     if (holdQuery) return Driver::Native;
-    if (!api->HookCall(mod,trial::kHoldSite,trial::kHoldTarget,(void*)Query,(void**)&holdQuery) || !holdQuery) {
+    if (!api->HookCall(mod,dtg::g_b->holdSite,dtg::g_b->holdTarget,(void*)Query,(void**)&holdQuery) || !holdQuery) {
         holdQuery=nullptr;
         return Driver::None;
     }

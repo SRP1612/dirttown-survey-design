@@ -56,6 +56,8 @@ struct Wizard {
     inspector::Controls bindings;
     std::optional<inspector::Shared> sharedInput;
     std::optional<inspector::KeyClash> keyClash; // a vehicle control on the tracking shortcut
+    // Separate from the seat-entry toast so an arming message cannot replace it.
+    uint64_t clashUntil=0;
     inspector::Observations samples;
     std::map<string,string> results;
     Sweep sweep;
@@ -164,20 +166,21 @@ static void ApplyReviewed() {
     if (match.grade) SetTracking(true,match.grade->mode,ui.width,vehicle_presets::Tracking(*match.grade,ui.width,match.updated).reason);
     else if (match.refusal && !ui.model.attachment.empty() && !ui.bridge) ui.reason=match.refusal;
 }
-// This fallback never supplies a native reading to a powered driver.
-static bool ToothProfile() {
+// Exact manifest, vehicle and step script digest. No native hold or powered descent.
+static const vehicle_geometry::ToothProfile* ToothProfile() {
     const auto& m=ui.model;
-    return ui.machine && ui.machine==g_machine && m.build=="8bc760ee0dcf" &&
-        m.id=="liebherr_r9350" && m.revision=="2-6187603064407535344" &&
-        grade_profile::Is(ui.name,m.id) && !m.pinned && m.attachment=="none" &&
-        ui.detected && ui.detected->file.faces.contains("bucket") &&
-        std::abs(ui.detected->Width()-vehicle_geometry::r9350::width)<.001;
+    if (!ui.machine || ui.machine!=g_machine || !dtg::ReviewedBuild(m.build) ||
+        !grade_profile::Is(ui.name,m.id) || m.pinned || m.attachment!="none" ||
+        !ui.detected || !ui.detected->file.faces.contains("bucket")) return nullptr;
+    const auto* profile=m.id=="liebherr_r9350" && m.revision=="2-6187603064407535344" ? &vehicle_geometry::r9350 :
+        m.id=="cat245bme" && m.revision=="32-4759541128381160461" ? &vehicle_geometry::cat245b : nullptr;
+    return profile && std::abs(ui.detected->Width()-profile->width)<.001 ? profile : nullptr;
 }
 static bool ReadTeeth(trial::Edge& edge) {
     uintptr_t actual=0;
-    return ToothProfile() && grade_vehicle::MountLayout() &&
-        grade_vehicle::Mounted(g_site,g_machine,actual) && !actual &&
-        vehicle_geometry::r9350::Read(g_machine,edge);
+    const auto* profile=ToothProfile();
+    return profile && grade_vehicle::MountLayout() &&
+        grade_vehicle::Mounted(g_site,g_machine,actual) && !actual && profile->Read(g_machine,edge);
 }
 static bool SeatEdge(trial::Edge& edge,trial::Edge* raw=nullptr) {
     return ui.machine==g_machine && ui.estimatedTeeth ? ReadTeeth(edge) : trial::Pose(g_machine,&edge,raw);
@@ -189,7 +192,7 @@ static void CheckTracking() {
     if (family==contour::Driver::None || !trial::Pose(g_machine,&edge)) {
         if (family==contour::Driver::Script && ReadTeeth(edge)) {
             ui.estimatedTeeth=true;
-            return SetTracking(true,grade_profile::Mode::Guidance,edge.width,"estimated tooth line");
+            return SetTracking(true,grade_profile::Mode::Limit,edge.width,"fixed tooth estimate, lever braking");
         }
         return SetTracking(false,grade_profile::Mode::Guidance);
     }
@@ -286,17 +289,36 @@ static void RefreshBindings() {
     ui.sharedInput.reset();
     if (auto g=vehicle_presets::MatchGrade(ui.model,ui.width).grade)
         ui.sharedInput=inspector::SharedInput(ui.model,ui.bindings,g->drive,g->release);
-    ui.keyClash=inspector::SharedKey(ui.model,ui.bindings,keybind::Alternatives(SettingStr("follow curves")));
+    auto clash=inspector::SharedKey(ui.model,ui.bindings,keybind::Alternatives(SettingStr("follow curves")));
+    if (!clash || !ui.keyClash || clash->control!=ui.keyClash->control || clash->shortcut!=ui.keyClash->shortcut)
+        ui.clashUntil=0;
+    ui.keyClash=std::move(clash);
 }
 // Said once per vehicle and shortcut, on taking the seat, before the first press can move anything.
+static const inspector::KeyClash* TrackingClash() {
+    return ui.keyClash && ui.machine && ui.machine==g_machine && (ui.width>0 || ui.model.fixedBlade || ui.model.fixedBucket)
+        ? &*ui.keyClash : nullptr;
+}
+static void RemindKeyClash(uint64_t now) {
+    if (TrackingClash() && !ui.clashUntil) ui.clashUntil=now+8000;
+}
+static void ShowKeyClash(const inspector::KeyClash& clash) {
+    // Loader 4.1.7 has a 96-byte toast buffer. Keep the full rebind path on the wrapping slip.
+    const auto args=std::initializer_list<std::string_view>{clash.shortcut,clash.control};
+    const auto brief=l10n::Sentence{0}(l10n::VehicleShortcut,args);
+    const auto detail=l10n::Sentence{0}(l10n::KeyClash,args);
+    const char* banner=brief.size()<96 ? brief.c_str() : "Tracking shares a vehicle key. Check Controls.";
+    if (!g_mapOpen) ml->Toast(banner);
+    KeepNotice(detail.size()<sizeof g_hud.msg ? detail.c_str() : banner);
+    ml->Log(MOD,"%s",detail.c_str());
+}
 static void WarnKeyClash() {
-    if (!ui.keyClash || ui.machine!=g_machine || !(ui.width>0 || ui.model.fixedBlade || ui.model.fixedBucket)) return;
+    if (!TrackingClash()) return;
     static std::set<string> warned;
     const auto& clash=*ui.keyClash;
     if (!warned.insert(ui.model.id+"\n"+clash.shortcut+"\n"+clash.control).second) return;
     ml->Log(MOD,"S&D shared key: machine=%s control=%s shortcut=%s",ui.name.c_str(),clash.control.c_str(),clash.shortcut.c_str());
-    Say("%s also works \"%s\" on this vehicle. Rebind that in the game's controls, or S&D tracking in Map > Keys F1 > Controls & bindings.",
-        clash.shortcut.c_str(),clash.control.c_str());
+    ShowKeyClash(clash);
 }
 static void Enter() {
     contour::StopProbe();

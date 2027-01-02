@@ -9,10 +9,20 @@ inline std::atomic<uintptr_t> blockedHold{0};
 
 struct Levers { float lift, tilt; };
 // The step stores both clamped levers here before the hold can replace them.
-inline constexpr uint32_t kRawLevers=0x1CE8;
-inline bool RawLevers(uintptr_t m, Levers& out) { return dtg::Rd(m+kRawLevers,&out); }
+inline bool RawLevers(uintptr_t m, Levers& out) { return dtg::Rd(m+(dtg::Staging() ? 0x1E08 : 0x1CE8),&out); }
 
 inline bool HoldLayout() {
+    if (dtg::Staging()) {
+        static const bool known=dtg::Is(0x2F41F3,"c4c17a104c2408") && dtg::Is(0x2F423A,"c4c17a1044240c") &&        // lift and tilt inputs
+            dtg::Is(0x2F4256,"c4c17014c2410fb6442444c5f81385081e0000") &&                      // raw levers stored
+            dtg::Is(0x2F42A0,"c685ec05000000") && dtg::Is(0x2F4558,"80bdec05000000") &&        // cleared by hand, then applied
+            dtg::Is(0x2F4572,"c5fa108df00500004889eac572589d08060000") &&                      // height + offset
+            dtg::Is(0x2F4E61,"c52a599504060000c4e229998500060000") &&                          // tilt from both slopes
+            dtg::Is(0x10A7BA4,"48c7860006000000000000") &&                                     // level or unheld: slopes are zero
+            dtg::Is(0x10A9AD2,"c4c1791016") && dtg::Is(0x10A9AE0,"c4c14b5a5e10") &&                                         // queried at the grading edge
+            grade_vehicle::VerifiedToggle();
+        return known;
+    }
     static const bool known=dtg::g_b==&dtg::kPublic &&
         dtg::Is(0x2D14C3,"c4c17a104c2408") && dtg::Is(0x2D150A,"c4c17a1044240c") &&        // lift and tilt inputs
         dtg::Is(0x2D1526,"c4c17014c2410fb6442440c5f81385e81c0000") &&                      // raw levers stored

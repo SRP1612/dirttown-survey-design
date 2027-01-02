@@ -62,6 +62,16 @@ int main() {
     assert(ValidateSetting("hold grade handover cm", "500").normalizedValue == "50");
     assert(!ValidateSetting("hold grade handover cm", "always").ok);
     assert(HandoverCm("30") == 30 && HandoverCm("17") == 17 && HandoverCm("") == 15 && HandoverCm("always") == 15);
+    assert(LoaderCaptureCm("") == 60.96 && LoaderCaptureCm("invalid") == 60.96);
+    assert(LoaderCaptureCm("3") == 5 && LoaderCaptureCm("17") == 15 && LoaderCaptureCm("30") == 30);
+    assert(LoaderCaptureCm("61") == 60.96 && LoaderCaptureCm("91") == 91.44 && LoaderCaptureCm("150") == 91.44);
+    const auto heights = ChoicesFor("loader capture cm");
+    assert(CurrentValueString("loader capture cm", v) == "60.96" && heights.count == 8);
+    for (int i=0; i<heights.count; ++i) {
+        Values saved = v;
+        saved.loaderCaptureCm = LoaderCaptureCm(heights.items[i]);
+        assert(CurrentValueString("loader capture cm", saved) == heights.items[i]);
+    }
     v.holdHandoverCm = 0; assert(CurrentValueString("hold grade handover cm", v) == "off"); v.holdHandoverCm = 15;
     assert(ValidateSetting("grade max percent", "5", v).normalizedValue == "15");
     {

@@ -176,6 +176,11 @@ Sharing S&D points between players stays out of public releases until the owner 
 **Support Steam public and at most one staging build, always the newest.**
 Owner decision, 28 December 2026. This supersedes the earlier multi-branch workflow.
 
+For a revision supporting both branches, package one ZIP each for Standalone,
+Complete and Plugin. Run the [two-image checks](LOADER_UPDATES.md#offline-checks)
+on the same artifacts and record gameplay separately for each game build.
+Keep historical branch-specific archives intact.
+
 - **Before staging work**, check the current Steam branches and build IDs
   ([SteamDB](https://steamdb.info/app/5275590/depots/)). When a newer staging build
   appears, stop updating the previous one immediately. Keep its downloads, source

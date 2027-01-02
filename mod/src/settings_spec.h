@@ -52,6 +52,7 @@ struct Values {
     double coverageWaitS = 5;            // seconds tracking waits for lost blade coverage (5..60)
     double offPlaneToleranceM = 0.15;    // OFF PLANE indicator tolerance in metres (0.02..2.0, default 0.15)
     double holdHandoverCm = 15;          // stock dozer: Hold Grade takes over within this distance (0 = off, 5..50)
+    double loaderCaptureCm = 60.96;
     double bankAngleDeg = 0.0;
     double bankMaxDeg = 4.5739;          // display angle for the original 8% cap
     double designSpeedKmh = 0.0;
@@ -129,6 +130,7 @@ inline constexpr SettingMeta kSettings[] = {
     {"coverage wait s", "Coverage wait", "Tracking & Bucket Limiter", "s", "Seconds S&D tracking waits for the blade to return to the design (5 to 60, default 5). Tracking then resumes by itself, so keep it short unless you need time to turn.", false},
     {"off plane tolerance m", "Off-plane tolerance", "Tracking & Bucket Limiter", "m", "Warning threshold for OFF PLANE (0.02..2.0 m, default 0.15). This does not change bucket braking.", false, nullptr, {0.02, 2, 0.01, 2}},
     {"hold grade handover cm", "Hold Grade handover", "Tracking & Bucket Limiter", "", "Stock dozer with S&D tracking and game Hold Grade both on. When the blade leaves the S&D surface or you turn tracking off, Hold Grade takes over only if its surface is this close. S&D takes the blade back the same way. Otherwise, or with Off, Hold Grade is released. Separate from off-plane tolerance.", true},
+    {"loader capture cm", "Loader capture height", "Tracking & Bucket Limiter", "", "Hold the bucket steady above grade to engage Hold Grade. Choose 5 to 30 cm, 2 ft (61 cm, default) or 3 ft (91 cm). Rearm after changing the height.", true},
     {"bank angle deg", "Default bank (deg)", "Banking", "deg", "Bank angle with design speed off. Enter 0 to 45 degrees.", false},
     {"bank max deg", "Max auto bank (deg)", "Banking", "deg", "Maximum bank from design speed. Enter 0 to 45 degrees.", false},
     {"design speed kmh", "Design speed", "Banking", "km/h", "Target speed for automatic bend banking (0 = off, up to 200 km/h).", false, nullptr, {0, 200, 0, 1}},
@@ -158,12 +160,14 @@ struct Choices {
 inline constexpr const char* kTrackTargets[] = {"under blade","selected"};
 inline constexpr const char* kExcavatorLimiters[] = {"off","soft","hard"};
 inline constexpr const char* kHandovers[] = {"off","5","10","15","20","25","30","35","40","45","50"};
+inline constexpr const char* kLoaderCapture[] = {"5","10","15","20","25","30","60.96","91.44"};
 inline constexpr const char* kOnOff[2] = {"on", "off"};
 
 inline Choices ChoicesFor(const char* name) {
     if (!strcmp(name, "track target")) return {kTrackTargets,2,false};
     if (!strcmp(name, "excavator limiter")) return {kExcavatorLimiters,3,false};
     if (!strcmp(name, "hold grade handover cm")) return {kHandovers,11,false};
+    if (!strcmp(name, "loader capture cm")) return {kLoaderCapture,8,false};
     if (!strcmp(name, "bank units")) return {kBankUnits, 2, false};
     if (!strcmp(name, "readout units")) return {kReadoutUnits, 2, false};
     if (!strcmp(name, "language")) return {l10n::codes, l10n::count, false};
@@ -264,6 +268,7 @@ inline std::string CurrentValueString(const std::string& name, const Values& cur
     if (key == "coverage wait s") return FormatNum(cur.coverageWaitS);
     if (key == "off plane tolerance m") return FormatNum(cur.offPlaneToleranceM, 2);
     if (key == "hold grade handover cm") return cur.holdHandoverCm > 0 ? FormatNum(cur.holdHandoverCm, 0) : "off";
+    if (key == "loader capture cm") return FormatNum(cur.loaderCaptureCm, 2);
     if (key == "bank angle deg") return FormatNum(cur.bankAngleDeg);
     if (key == "bank max deg") return FormatNum(cur.bankMaxDeg);
     if (key == "design speed kmh") return FormatNum(cur.designSpeedKmh, 1);
@@ -390,6 +395,18 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
         res.ok=true; res.normalizedValue=val; return res;
     }
     if (key == "coverage wait s") return numericRange(5, 60, 1, 0);
+    if (key == "loader capture cm") {
+        double cm = 0;
+        if (!ParseNumber(val, &cm)) return reject("expected a number");
+        // Snap to the nearest menu choice, including the exact 2 ft and 3 ft heights.
+        if (cm < (30 + 60.96)/2) return numericRange(5, 30, 5, 0);
+        const double height = cm < (60.96 + 91.44)/2 ? 60.96 : 91.44;
+        res.ok = true;
+        res.clamped = std::fabs(cm-height) > 1e-6;
+        res.normalizedValue = FormatNum(height, 2);
+        if (res.clamped) res.message = "Loader capture height set to " + res.normalizedValue + " cm.";
+        return res;
+    }
     if (key == "hold grade handover cm") {
         double cm = 0;
         if (val == "off" || (ParseNumber(val, &cm) && cm == 0)) { res.ok = true; res.normalizedValue = "off"; return res; }
@@ -439,6 +456,12 @@ inline ValidationResult ValidateSetting(const std::string& name, const std::stri
     }
 
     return reject("unsupported setting");
+}
+
+inline double LoaderCaptureCm(const std::string& saved) {
+    const auto result = ValidateSetting("loader capture cm", saved);
+    double cm = 0;
+    return result.ok && ParseNumber(result.normalizedValue, &cm) ? cm : Values{}.loaderCaptureCm;
 }
 
 // The saved distance in centimetres, 0 for Off. Unreadable text keeps the default.
