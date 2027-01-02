@@ -56,6 +56,19 @@ int main() {
     assert(shared.Conflict("map fit",left)=="nearest stake" && shared.Conflict("nearest stake",left)=="map fit");
     assert(shared.Clear("map fit",left) && shared.Conflict("nearest stake",left).empty());
 
+    // Clear other & save takes the button from every action on it and leaves their other buttons.
+    Bindings taken;
+    taken.Load("map fit=" + left.Encode() + "\nmap fit=" + right.Encode() + "\nnearest stake=" + left.Encode() + "\n",
+               [](const auto&) { return true; });
+    assert(taken.Conflicts("follow curves",left).size()==2);
+    const auto untouched = taken.Encode();
+    assert(!taken.Assign("follow curves",left.Encode()).empty() && !taken.Assign("follow curves","broken",true).empty());
+    assert(taken.Encode()==untouched);
+    assert(taken.Assign("follow curves",left.Encode(),true).empty());
+    assert(taken.Get("follow curves",left.device)==left && taken.Conflicts("follow curves",left).empty());
+    assert(taken.For("nearest stake").empty() && taken.Get("map fit",left.device).device.empty());
+    assert(taken.Get("map fit",right.device)==right);
+
     const auto action = "world depth toggle";
     const Button left8{left.device,7}, right12{right.device,11}, right15{right.device,14};
     const Button xbox{"00112233445566778899AABBCCDDEE01",0};

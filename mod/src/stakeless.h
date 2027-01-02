@@ -1,4 +1,4 @@
-// Standalone, disposable banked road for the zero-stake experiment on the supported public build.
+// Standalone, disposable banked road for the zero-stake experiment on supported builds.
 // None of these functions creates a Stick, edits an area or rebuilds a game cache.
 #pragma once
 #include "bank.h"
@@ -65,9 +65,16 @@ inline bool Resolve(const Frame& f, Edge& edge) {
     return Valid(edge);
 }
 
-// Steam 27535554, fixed scripted edge. Check the definition, body index,
+// Fixed scripted edge. Check the definition, body index,
 // transform stride and columns used by the game's own grade reader.
 inline bool Layout() {
+    if (dtg::Staging()) {
+        return dtg::Is(0x1C2DF1,"4c8b89701d0000450fb691f0110000") &&
+            dtg::Is(0x1C2E30,"4180b988110000007466") &&
+            dtg::Is(0x1C2EA0,"4d638184110000") && dtg::Is(0x1C2EC6,"e8d5faffff") &&
+            dtg::Is(0x1C2A12,"49c1e2084c0392801d0000") &&
+            dtg::Is(0x1C2ABD,"c4c17d106260c4410057ffc4c17c5a6a20c4c17c5a5a30c4c17c5a5240");
+    }
     return dtg::g_b==&dtg::kPublic &&
         dtg::Is(0x1E1F51,"4c8b89701d0000450fb691d0100000") &&
         dtg::Is(0x1E1F90,"4180b968100000007466") &&
@@ -75,13 +82,19 @@ inline bool Layout() {
         dtg::Is(0x1E1B72,"49c1e2084c0392801d0000") &&
         dtg::Is(0x1E1C1D,"c4c17d106260c4410057ffc4c17c5a6a20c4c17c5a5a30c4c17c5a5240");
 }
+inline bool ShapeLayout() {
+    if (dtg::Staging()) return dtg::Is(0x1C2A9A,"4d69c0d00100004c0346204d8b5858498b405049c1e307") &&
+        dtg::Is(0x1C2AE0,"c57a106818c57a105014") && dtg::Is(0x1C2AFA,"c578104030");
+    return dtg::g_b == &dtg::kPublic && dtg::Is(0x1E1BFA,"4d69c0d00100004c0346204d8b5858498b405049c1e307") &&
+        dtg::Is(0x1E1C40,"c57a106818c57a105014") && dtg::Is(0x1E1C5A,"c578104030");
+}
 inline bool FixedBladeBodies(uintptr_t machine, uintptr_t& bodies) {
-    if (!machine) return false;
+    if (!dtg::SupportedBuild() || !machine) return false;
     uintptr_t def=0;
     int index=-1;
     uint8_t attached=0;
-    if (!dtg::Rd(machine+0x1D70,&def) || !def || !dtg::Rd(def+0x1068,&attached) || attached ||
-        !dtg::Rd(def+0x1064,&index) || index!=2 ||
+    if (!dtg::Rd(machine+0x1D70,&def) || !def || !dtg::Rd(def+dtg::g_b->mounted,&attached) || attached ||
+        !dtg::Rd(def+dtg::g_b->bodyIndex,&index) || index!=2 ||
         !dtg::Rd(machine+0x1D80,&bodies) || !bodies) return false;
     return true;
 }
@@ -114,8 +127,7 @@ inline void ShiftOrigin(Frame& frame,double up,double forward) {
 // blade coordinates in an F8 dump. Recover that origin only from a matching
 // pair of unrotated K11 side plates, using the layout of the grade reader.
 inline bool PlateFrame(uintptr_t machine, Frame& frame) {
-    static const bool layout=dtg::Is(0x1E1BFA,"4d69c0d00100004c0346204d8b5858498b405049c1e307") &&
-        dtg::Is(0x1E1C40,"c57a106818c57a105014") && dtg::Is(0x1E1C5A,"c578104030");
+    static const bool layout=blade_midpoint::ShapeLayout();
     uintptr_t def=0,parts=0,shapes=0;
     size_t count=0;
     if (!layout || !dtg::Rd(machine+0x1D70,&def) || !def || !dtg::Rd(def+0x20,&parts) || !parts ||
@@ -148,7 +160,7 @@ inline bool PlateFrame(uintptr_t machine, Frame& frame) {
 }
 inline bool Correct(uintptr_t machine, uintptr_t table, uintptr_t accessor, Edge& edge) {
     const auto base=uintptr_t(dtg::g_ib);
-    if (!base || dtg::g_b!=&dtg::kPublic || table!=base+0x1F3F870 || accessor!=base+0x1E1F40 ||
+    if (!base || !dtg::SupportedBuild() || table!=base+dtg::g_b->scriptTable || accessor!=base+dtg::g_b->scriptPose ||
         std::abs(edge.width-7.4)>.001 || !dtg::g_ml || !dtg::g_ml->MachineName) return true;
     char name[64]{};
     if (!dtg::g_ml->MachineName(machine,name,sizeof name) ||
@@ -269,14 +281,13 @@ inline bool Named(uintptr_t machine,float width) {
 }
 inline bool Read(uintptr_t machine,Frame& f,Box (&boxes)[12]) {
     static const bool layout=blade_midpoint::Layout() &&
-        dtg::Is(0x1E1BFA,"4d69c0d00100004c0346204d8b5858498b405049c1e307") &&
-        dtg::Is(0x1E1C40,"c57a106818c57a105014") && dtg::Is(0x1E1C5A,"c578104030");
+        blade_midpoint::ShapeLayout();
     uintptr_t def=0,bodies=0,parts=0,shapes=0;
     size_t count=0;
     int index=-1;
     uint8_t attached=0;
-    if (!layout || !machine || !dtg::Rd(machine+0x1D70,&def) || !def || !dtg::Rd(def+0x1068,&attached) || attached ||
-        !dtg::Rd(def+0x1064,&index) || index!=kBody || !dtg::Rd(machine+0x1D80,&bodies) || !bodies ||
+    if (!layout || !machine || !dtg::Rd(machine+0x1D70,&def) || !def || !dtg::Rd(def+dtg::g_b->mounted,&attached) || attached ||
+        !dtg::Rd(def+dtg::g_b->bodyIndex,&index) || index!=kBody || !dtg::Rd(machine+0x1D80,&bodies) || !bodies ||
         !dtg::Rd(def+0x20,&parts) || !parts || !dtg::Rd(parts+kBody*0x1D0+0x50,&shapes) || !shapes ||
         !dtg::Rd(parts+kBody*0x1D0+0x58,&count) || count!=12) return false;
     const uintptr_t body=bodies+kBody*0x100;
@@ -373,14 +384,13 @@ inline bool Resolve(const Frame& f,const Box* boxes,size_t count,Edge& edge) {
 inline void Correct(uintptr_t m,Edge& edge) {
     if (!m || machine!=m) return;
     static const bool layout=blade_midpoint::Layout() &&
-        dtg::Is(0x1E1BFA,"4d69c0d00100004c0346204d8b5858498b405049c1e307") &&
-        dtg::Is(0x1E1C40,"c57a106818c57a105014") && dtg::Is(0x1E1C5A,"c578104030");
+        blade_midpoint::ShapeLayout();
     uintptr_t def=0,bodies=0,parts=0,shapes=0;
     size_t count=0;
     int index=-1;
     uint8_t attached=0;
-    if (!layout || !dtg::Rd(m+0x1D70,&def) || !def || !dtg::Rd(def+0x1068,&attached) || attached ||
-        !dtg::Rd(def+0x1064,&index) || index<0 || index!=body || !dtg::Rd(m+0x1D80,&bodies) || !bodies ||
+    if (!layout || !dtg::Rd(m+0x1D70,&def) || !def || !dtg::Rd(def+dtg::g_b->mounted,&attached) || attached ||
+        !dtg::Rd(def+dtg::g_b->bodyIndex,&index) || index<0 || index!=body || !dtg::Rd(m+0x1D80,&bodies) || !bodies ||
         !dtg::Rd(def+0x20,&parts) || !parts || !dtg::Rd(parts+index*0x1D0+0x50,&shapes) || !shapes ||
         !dtg::Rd(parts+index*0x1D0+0x58,&count) || count<2 || count>kMax) return;
     const uintptr_t at=bodies+index*0x100;
@@ -398,13 +408,13 @@ inline bool Pose(uintptr_t machine, Edge* edge, Edge* raw=nullptr) {
     using Accessor = bool (*)(uintptr_t, Edge*);
     uintptr_t table = 0;
     Accessor get = nullptr;
-    if (!machine || !dtg::Rd(machine, &table) || !table ||
-        !dtg::Rd(table + (dtg::g_b == &dtg::kPublic ? 0x278 : 0x268), &get) || !get) return false;
+    if (!dtg::g_b || !dtg::g_b->poseSlot || !machine || !dtg::Rd(machine, &table) || !table ||
+        !dtg::Rd(table + dtg::g_b->poseSlot, &get) || !get) return false;
     __try {
         if (!get(machine, edge) || !Valid(*edge)) return false;
         if (raw) *raw=*edge;
         if (!blade_midpoint::Correct(machine,table,uintptr_t(get),*edge)) return false;
-        if (dtg::g_b==&dtg::kPublic && uintptr_t(get)==uintptr_t(dtg::g_ib)+0x1E1F40) {
+        if (dtg::SupportedBuild() && uintptr_t(get)==uintptr_t(dtg::g_ib)+dtg::g_b->scriptPose) {
             scraper_lip::Correct(machine,*edge);
             blade_row::Correct(machine,*edge);
         }
@@ -414,27 +424,37 @@ inline bool Pose(uintptr_t machine, Edge* edge, Edge* raw=nullptr) {
 }
 // HookCall changes just the displacement of this call for the lifetime of the game.
 // Check the original target until installation succeeds, then require that exact redirect.
-inline constexpr uint32_t kHoldSite = 0x11BE8AC, kHoldTarget = 0xD2B4C0;
-inline std::atomic<uint32_t> holdDisplacement{kHoldTarget - (kHoldSite + 5)};
+inline std::atomic<uint64_t> holdDisplacement{UINT64_MAX};
 inline bool ReadHoldDisplacement(uint32_t& value) {
-    return dtg::Is(kHoldSite, "e8") && dtg::Rd(uintptr_t(dtg::g_ib) + kHoldSite + 1, &value);
+    return dtg::SupportedBuild() && dtg::Is(dtg::g_b->holdSite, "e8") &&
+           dtg::Rd(uintptr_t(dtg::g_ib) + dtg::g_b->holdSite + 1, &value);
 }
 inline bool Supported() {
     uint32_t displacement = 0;
+    if (!ReadHoldDisplacement(displacement)) return false;
+    const auto installed = holdDisplacement.load();
+    const uint32_t expected = installed == UINT64_MAX ?
+        dtg::g_b->holdTarget - (dtg::g_b->holdSite + 5) : uint32_t(installed);
+    if (displacement != expected) return false;
+    if (dtg::Staging()) {
+        return dtg::Is(0xC48E8A, "41ff9080020000") && dtg::Is(0xC493B9, "ff9080020000") &&
+            dtg::Is(0x10A9ACB, "488d8604060000") && dtg::Is(0x10A9AEB, "488d8600060000") &&
+            dtg::Is(0x10A9AF7, "488d86f0050000");
+    }
     return dtg::g_b == &dtg::kPublic &&
         dtg::Is(0xD2B8AA, "41ff9078020000") && dtg::Is(0xD2BDD9, "ff9078020000") &&
         dtg::Is(0x11BE86F, "488d8704060000") && dtg::Is(0x11BE88D, "488d8700060000") &&
-        dtg::Is(0x11BE899, "488d87f0050000") &&
-        ReadHoldDisplacement(displacement) && displacement == holdDisplacement.load();
+        dtg::Is(0x11BE899, "488d87f0050000");
 }
 inline bool SiteReady(uintptr_t site, bool allowStakes) {
     float step = 0;
-    if (!site || !dtg::Rd(site + dtg::g_areasOff + 0x42C, &step) || !(std::abs(step - .02f) < 1e-5f)) return false;
+    const auto stakes = dtg::StakeObject(site);
+    if (!stakes || !dtg::Rd(stakes + 0x42C, &step) || !(std::abs(step - .02f) < 1e-5f)) return false;
     for (int i = 0; i < 8; ++i) {
-        const uintptr_t v = site + dtg::g_areasOff + 8 + i * 32;
+        const uintptr_t v = stakes + 8 + i * 32;
         uintptr_t first = 0, last = 0;
         if (!dtg::Rd(v, &first) || !dtg::Rd(v + 8, &last)) return false;
-        if (dtg::g_b == &dtg::kPublic) {
+        if (dtg::SupportedBuild()) {
             if (last && (!allowStakes || !first || last > 256)) return false;
             continue;
         }
@@ -631,6 +651,9 @@ struct Run {
         unsigned revision=0;
         uint64_t shared=0;
     } slope;
+    // Optional adjacent faces for reduce-only excavator guidance. Never
+    // consulted by Target/Sample for powered tools or explicit face locks.
+    Slope adjacent;
     size_t Feature() const { return directPad ? directPad->feature : road.feature; }
     int Area() const { return directPad ? directPad->top.area : road.area; }
     bool Ready() const { return SiteReady(site,project); }
@@ -731,6 +754,12 @@ inline bool SlopeBlade(const Run& run, const eg::Grid& grid, road_slope::Setting
     if (!sample(half,result.plus) || !sample(-half,result.minus)) return false;
     errors=result;
     return true;
+}
+inline int AdjacentFace(const Run& run,const Edge& e,Errors& errors) {
+    const auto& s=run.adjacent;
+    if (!s.grid || run.slope.grid || run.workingOffset!=0) return 0;
+    int side=0,direction=0;
+    return SlopeBlade(run,*s.grid,s.settings,e,side,direction,errors) ? side*(direction>0 ? 1 : 2) : 0;
 }
 inline bool Target(const Run& run, double x, double z, double* y) {
     if (!y) return false;

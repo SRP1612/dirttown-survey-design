@@ -495,6 +495,7 @@ settings = [
     "cycle excavator limiter",
     "cycle track target",
     "cycle hold grade handover cm",
+    "cycle loader capture cm",
     "cycle bank units",
     "cycle readout units",
     "cycle language",
@@ -568,8 +569,8 @@ tests = ["mod/tests/mapview_test.cpp","mod/tests/playtest_integration.cpp","mod/
 [[case]]
 id = "keys.controller"
 title = "Add a controller button"
-example = "While parked, bind nearest stake to both sticks and a gamepad. Change button 12 to 15 on the right stick. Clear that device in the editor, cancel, then repeat and save. Reload and test all bindings. Choose Clear beside one button in the list. Try the same button on another action. Alt+Tab away and back, then press the button again. Restore."
-expect = "Only the right stick changes after Save. Cancel preserves every binding. The keyboard, mouse and other controllers still work. Clear in the list removes only that button at once. A conflicting assignment requires clearing the first one. The button works after returning to the game, without a freeze."
+example = "While parked, bind nearest stake to both sticks and a gamepad. Change button 12 to 15 on the right stick. Clear that device in the editor, cancel, then repeat and save. Reload and test all bindings. Choose Clear beside one button in the list. Try the same button on another action. Cancel, then repeat with Clear other & save. Alt+Tab away and back, then press the button again. Restore."
+expect = "Only the right stick changes after Save. Cancel preserves every binding. The keyboard, mouse and other controllers still work. Clear in the list removes only that button at once. A conflict names the other action and blocks Save. Clear other & save moves the button and leaves the other action's remaining shortcuts. The button works after returning to the game, without a freeze."
 ui = "Show the device and button under New and the duplicate warning. At narrow width in English and zh-CN, scroll to each full device ID, the linked Shift shortcut, per-device Clear, Save and Cancel."
 guide = "Joysticks and controllers"
 events = ["BindController"]
@@ -647,8 +648,8 @@ tests = ["mod/tests/world_mesh_test.cpp","mod/tests/world_depth_test.cpp","mod/t
 [[case]]
 id = "display.roads"
 title = "Follow a bend without stake lines"
-example = "Face a curved road beside a pad and a straight road. Starting at Lines only, use Ctrl+F2 for Alignment only and map Detail for Road only. Hide and restore the bent road with its swatch. Cycle back to Focus. Repeat in Game stakes and S&D points. On a surveyed hillside compare a straight road and a banked bend. Toggle Side slopes beside Detail, reopen the map and change cut, fill and reach separately."
-expect = "The yellow centreline follows both roads. Road only adds the cut/fill ribbon. With depth on, red lies on ground above the design and the ribbon stays on while you turn the camera. Neither view shows pads, stake connectors, labels, posts, rings or the cyan pass grid. A hidden road disappears. Focus restores the selected road's detail. The switch persists and hides just the faces. Faces start at shoulder height and end at first ground contact, a survey gap or the reach limit. A zero ratio removes that face. Map contours and volumes stay unchanged when toggling visibility."
+example = "Face a curved road beside a pad and a straight road. Starting at Lines only, use Ctrl+F2 for Alignment only and map Detail for Road only. Hide and restore the bent road with its swatch. Cycle back to Focus. Repeat in Game stakes and S&D points. On a surveyed hillside compare a straight road and a banked bend. Toggle Side slopes beside Detail, reopen the map and change cut, fill and reach separately. Compare Depth and See-thru at a shallow first crossing, then excavate the cut."
+expect = "The yellow centreline follows both roads. Road only adds the cut/fill ribbon. With depth on, red lies on ground above the design and the ribbon stays on while you turn the camera. Neither view shows pads, stake connectors, labels, posts, rings or the cyan pass grid. A hidden road disappears. Focus restores the selected road's detail. The switch persists and hides just the faces. Faces start at shoulder height and end at first ground contact, a survey gap or the reach limit. See-thru alone adds up to three faint dashes past contact. A gap or the reach limit can end them sooner. The solid face, bars and edge follow live terrain colors together. A zero ratio removes that face. Map contours and volumes stay unchanged when toggling visibility."
 ui = "Match the camera through Lines only, Alignment only, Road only and Focus. Include a bend with visible cut and fill and check the overlay mode names. Pair the two Road only views and the Side slopes switch."
 guide = "Detail modes (Ctrl+F2)"
 events = ["CycleWorldDetail","World","Select"]

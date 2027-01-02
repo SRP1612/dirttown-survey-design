@@ -6,6 +6,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace controller {
 // DIJOYSTATE2 has 128 buttons and four POV hats. Ignore analogue axes.
@@ -80,17 +81,25 @@ struct Bindings {
         const int stick = Stick(b.device);
         return (stick ? "Stick " + std::to_string(stick) + " " : "") + b.Label();
     }
-    std::string_view Conflict(std::string_view action, const Button& button) const {
+    // Every other action on this button. A hand-edited file can hold more than one.
+    std::vector<std::string_view> Conflicts(std::string_view action, const Button& button) const {
+        std::vector<std::string_view> names;
         for (const auto& [name,buttons] : byAction) {
             if (name == action) continue;
             const auto it = buttons.find(button.device);
-            if (it != buttons.end() && it->second == button) return name;
+            if (it != buttons.end() && it->second == button) names.push_back(name);
         }
-        return {};
+        return names;
     }
-    std::string Assign(const std::string& action, std::string_view token) {
+    std::string_view Conflict(std::string_view action, const Button& button) const {
+        const auto names = Conflicts(action,button);
+        return names.empty() ? std::string_view{} : names.front();
+    }
+    // replace takes the button from every other action using it. Their other buttons stay.
+    std::string Assign(const std::string& action, std::string_view token, bool replace = false) {
         auto button = Button::Parse(token);
         if (button.device.empty()) return "Choose a controller button.";
+        if (replace) for (const auto other : Conflicts(action,button)) Clear(other,button);
         if (const auto other = Conflict(action,button); !other.empty())
             return "Already used by " + std::string(other) + ". Clear that button first.";
         byAction[action].insert_or_assign(button.device,button);

@@ -174,6 +174,7 @@ static void Timing() {
     test.Begin(0,0);test.Sample(500,0);assert(test.phase==Test::Failed);
 }
 static void Dispatch() {
+    dtg::g_b = &dtg::kPublic;
     using namespace contour;
     std::vector<uint8_t> site(0x11c00),machine(0x1100),tool(0x1100);
     machine[0xca4]=2;

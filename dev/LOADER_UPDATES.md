@@ -2,7 +2,12 @@
 
 Use the exact executable ID. Two different executables can both say 0.2.0. The current
 baseline is Steam 27535554, Windows x64, `8bc760ee0dcf`, 34,397,464 bytes.
-The full SHA-256 lives in [the offline smoke test](../mod/tests/standalone_smoke.py).
+All three Windows editions also support staging5 27700264, `d92831bb5c11`, 31,951,640 bytes.
+See [both game profiles](../mod/src/game_build.h) and [the offline checksums](../mod/tests/plugin_profiles.py).
+Standalone selects its HUD, mouse, player and ImGui layout before attaching events.
+Complete enables built-in S&D only for these IDs and requires the loader's game
+and engine checks. Plugin uses the external loader. S&D rechecks the game in all three.
+Keep saved calibrations tied to their original game build.
 
 ## What changed on this build
 
@@ -54,18 +59,26 @@ uses the external loader. Standalone supplies its own events and never loads plu
 
 ## Offline checks
 
-```powershell
+Use the same DLLs on both verified images. Pass paths to saved copies as needed.
+No Steam branch change is required. With no argument Standalone uses the installed
+game or SD_GAME_EXE. Run the second image with the same compiled test host.
+
+~~~powershell
 .\mod\build.bat both
-.\mod\tests\standalone_smoke.bat
+.\mod\tests\standalone_smoke.bat "C:/fixtures/public/dirttown.exe"
+python -I mod/tests/standalone_smoke.py "C:/fixtures/staging5/dirttown.exe"
+python -I mod/tests/plugin_profiles.py "C:/fixtures/public/dirttown.exe" "C:/fixtures/staging5/dirttown.exe"
 .\mod\build.bat complete
 .\mod\tests\complete_smoke.bat
 .\mod\tests\mapview_test.bat
 .\mod\tests\playtest_integration.bat
-```
+~~~
 
-The smoke host reads a non-executable image and simulates machine selection.
-Complete also runs the upstream suite and rejects a fixture with the right ID
-but the wrong size. Neither result proves gameplay.
+The smoke host reads non-executable game data and simulates site, UI and machine events.
+The profile checks use the real Plugin DLL and the linked embedded S&D entry point with a
+mock loader. Complete's separate host tests check discovery, dependencies, duplicate
+suppression, wrong sizes and unsupported IDs with its actual version.dll.
+Keep gameplay results separate for each build.
 
 ## Live checks on a disposable solo save
 

@@ -1774,6 +1774,7 @@ static void ToggleFollow(bool pick=true) {
     const bool online = !SoloSession(), stakes = TrackStakes();
     CheckSeat(g_site);
     if (!g_contourEnabled) { Say("Enable S&D tracking in Tracking & Bucket Limiter first"); return; }
+    vehicle_wizard::RemindKeyClash(GetTickCount64());
     if (online && !stakes && !g_independent) {
         Say("In multiplayer, S&D tracks S&D points or live Game stakes. Choose either as the source, then select a road or pad.");
         return;
@@ -1856,7 +1857,11 @@ static void ToggleFollow(bool pick=true) {
     const bool testedHeight=wizard.height;
     const bool sameMount=!project || wizard.machine!=g_machine || !wizard.eligible || !wizard.model.pinned ||
         vehicle_wizard::CheckMount();
-    auto profile = teeth ? grade_profile::Profile{contour::Mode::Guidance,"estimated tooth line",edge.width}
+    // The two reviewed scripts read the same keys. CAT stick is reversed, so
+    // infer closing from tooth motion, never from the stick sign. CurrentSetup
+    // has rechecked the file revision, mount and seat before enabling the limiter.
+    auto profile = teeth ? grade_profile::Profile{contour::Mode::Limit,"fixed tooth estimate, lever braking",
+                                                 edge.width,grade_profile::Boom::Boom,"stick","bucket",true}
                          : TrackingProfile(family,name,edge.width,&mounted);
     const calibration::Axis* direct=nullptr;
     // The game's own hold needs no calibration, so it does not depend on naming the tool.
@@ -1888,8 +1893,9 @@ static void ToggleFollow(bool pick=true) {
     // A calibrated limiter chosen for this seat still wins over the hold.
     const bool bridge=bridgeable && !loaderTest && profile.mode==contour::Mode::Guidance && contour::BridgeLayout();
     const bool bridgeLoader=bridge && (family==contour::Driver::Guidance || !profile.slews);
+    const bool wheelLoader=bridge && (family==contour::Driver::Guidance || profile.wheelLoader);
     // A pinned native servo can supply an edge, but never a scripted braking input.
-    const bool bucketGuide=teeth || (project && !bridge && profile.mode==contour::Mode::Guidance &&
+    const bool bucketGuide=(teeth && profile.mode==contour::Mode::Guidance) || (project && !bridge && profile.mode==contour::Mode::Guidance &&
         wizard.machine==g_machine && wizard.name==name && wizard.eligible && wizard.tool &&
         vehicle_wizard::ServoBucket(wizard.model.attachment));
     if (bucketGuide && !teeth && !vehicle_wizard::CurrentSetup()) {
@@ -1918,7 +1924,7 @@ static void ToggleFollow(bool pick=true) {
         }
         profile={grade_profile::Mode::Elevation,loaderFollow ? "moving loader test" : "stationary loader test",edge.width};
     }
-    const int edgeBody=!bridge && family==contour::Driver::Script && wizard.machine==g_machine && wizard.name==name &&
+    const int edgeBody=!teeth && !bridge && family==contour::Driver::Script && wizard.machine==g_machine && wizard.name==name &&
         profile.mode!=contour::Mode::Guidance?vehicle_presets::CuttingBody(wizard.model):-1;
     const bool reviewed=profile.checks.reviewed;
     const bool reviewedPack=family==contour::Driver::Script && profile.mode==contour::Mode::Guidance &&
@@ -1939,6 +1945,13 @@ static void ToggleFollow(bool pick=true) {
     if (online) ml->Log(MOD,"S&D multiplayer tracking: player=%d simulator=%d snapshot=%d target=%s",player,
             ml->Simulator ? ml->Simulator(g_site,g_machine) : -1,int(coop::viewing),mapview::SlotName(&g_design,target->Area()).c_str());
     const auto boom = project ? profile.excavator : grade_profile::Boom::None;
+    // With an under-tool pick the limiter can follow the same road onto
+    // a surveyed face. Explicit slope and selection locks stay on their target.
+    if (byBlade && project && !project->directPad && !project->slope.grid && !g_pass.source &&
+        profile.mode==contour::Mode::Limit && SlopeSettings().Enabled()) {
+        if (auto grid=SlopeGround())
+            project->adjacent={SlopeSettings(),std::make_shared<const eg::Grid>(*grid),0,0,g_egRev,coop::QuantityKey()};
+    }
     const bool swing = bridge || boom != grade_profile::Boom::None; // waits for the bucket to come to grade
     if (project && !project->directPad && (!swing || bridgeLoader) && !loaderTest && !bucketGuide) project->tipAllowance = contour::BladeTipAllowance(edge.width);
     // Preserve the arm-time pick and refusal rules. Extend only an already covered road.
@@ -1975,7 +1988,13 @@ static void ToggleFollow(bool pick=true) {
     }
     g_trial = target;
     auto session=std::make_shared<contour::Session>(target,driver,GetTickCount64(),profile.mode,edge.width,boom,profile.stick,profile.curl,mounted);
-    session->estimatedTeeth=teeth;
+    session->estimatedTeeth=teeth ? vehicle_wizard::ToothProfile() : nullptr;
+    if (wheelLoader) {
+        session->hold.captureM=contour::loaderCaptureCm/100.;
+        if (family==contour::Driver::Script && wizard.eligible && wizard.machine==g_machine &&
+            wizard.name==name && mounted && wizard.tool==mounted)
+            session->hold.loaderLift=blade_warning::LoaderLift::From(wizard.model);
+    }
     session->edgeBody=edgeBody;
     session->checks=profile.checks;
     session->releaseKey=profile.release;
@@ -2182,7 +2201,7 @@ struct Area { uint32_t mode, next; uintptr_t b, e, c; };
 // The signed public build stores element counts, not end pointers. Convert
 // only our copy, keeping the rest of the editing code in byte ranges.
 static bool AreaRules(Area& a) {
-    if (dtg::g_b == &dtg::kPublic) {
+    if (dtg::SupportedBuild()) {
         if (a.e > a.c || a.c > 1000000 || (!a.b && a.c) || a.b > UINTPTR_MAX - a.c*24) return false;
         a.e = a.b + a.e*24;
         a.c = a.b + a.c*24;
@@ -2205,6 +2224,7 @@ static bool Readable(uintptr_t p, size_t n) {
     return true;
 }
 static bool AreasAt(uintptr_t p, Area* out, bool allowEmpty = false) {   // the 8 blocks at p, and every stick in them, pass the rules
+    if (dtg::g_b == &dtg::kStaging && !gfn::Sane(p)) return false;
     for (int i = 0; i < 8; i++) out[i] = Area{};
     __try {
         size_t sticks = 0;
@@ -2225,6 +2245,11 @@ static bool CopySticks(const Area& a, stake::Stick* dst) {
 // Search live game frames in short slices. Retain the verified address across
 // view changes, and forget it when the site/save context resets.
 static __declspec(noinline) bool ReadLiveAreas(Area (&areas)[8], uintptr_t callerStack) {
+    if (dtg::g_b == &dtg::kStaging) {
+        const auto p = gfn::CurrentAreas();
+        g_areas = p && AreasAt(p, areas, true) ? p : 0;
+        return g_areas != 0;
+    }
     if (g_areas && AreasAt(g_areas, areas, true)) {
         g_stickSearchNext = 0;
         return true;
@@ -2421,6 +2446,7 @@ static bool PokeMark(int area, stake::Stick* s, float mark, int32_t steps) {
         value.mark = mark;
         return guest_edit::planning->Write(area,s,value);
     }
+    if (dtg::g_b == &dtg::kStaging && !gfn::Sane(g_areas)) return false;
     if (!WriteMark(s, mark, steps)) return false;
     gfn::Share(g_areas, area);
     return true;
@@ -2434,6 +2460,7 @@ static bool WriteStick(stake::Stick* s, const stake::Stick& v) {   // place and 
 }
 static bool PokeStick(int area, stake::Stick* s, const stake::Stick& v) {
     if (guest_edit::planning) return guest_edit::planning->Write(area,s,v);
+    if (dtg::g_b == &dtg::kStaging && !gfn::Sane(g_areas)) return false;
     if (!WriteStick(s, v)) return false;
     gfn::Share(g_areas, area);
     return true;
@@ -3199,17 +3226,32 @@ static int ProjectBakeDestination() {
     return -1;
 }
 
+// Session-only hints. Never rename a player's road or select a native colour for them.
+static std::array<mapview::CurvePlacement,8> g_curvePlacements{};
+static void CurvePlaced(const mapview::CurvePlacement& b) {
+    const char* target = stake::kStickCol[b.target];
+    const char* guide = stake::kStickCol[b.guide];
+    g_curvePlacements[b.target] = b;
+    l10n::Sentence en{0};
+    const auto count = std::to_string(b.placed), skipped = std::to_string(b.skipped);
+    const auto message = b.placed == 1 ? en(l10n::ResultCurveSingle,{target,skipped})
+        : b.skipped ? en(l10n::ResultSkipped,{count,target,guide,skipped})
+                    : en(l10n::ResultPlaced,{count,target,guide});
+    Say("%s",message.c_str());
+}
+
 // Plants a stick on every ring of the selected road's curves, in the first colour with no sticks, through the game's
 // own stick edit (validated, logged, rebuilt; a ring within the game's 0.5 m of another stick is skipped). One undo
 // step pulls them all again.
 static void PlaceCurveSticks(size_t fi) {
     if (!CanEdit()) return;
-    if (!g_live || !gfn::g_edit) { Say("Curve sticks: needs live sticks and the game's stick edit (build 5c25)"); return; }
+    if (!g_live || !gfn::g_edit) { Say("Place Curve Stakes needs live game stakes. Wait for the site to load."); return; }
     const align::Alignment* al = nullptr;
     for (auto& a : g_align) if (a.feature == fi) al = &a;
-    if (!al || al->rings.empty()) { Say("Curve sticks: select a road stick that has a curve (rings)"); return; }
+    if (!al || al->rings.empty() || fi >= g_design.f.size() || g_design.f[fi].pts.empty() ||
+        al->area < 0 || al->area >= 8) { Say("Select a road with curve rings in Game stakes."); return; }
     int t = FreeColour();
-    if (t < 0) { Say("Curve sticks: no unlocked empty colour; clear or unlock one first"); return; }
+    if (t < 0) { Say("Place Curve Stakes needs an empty, unlocked colour you can edit."); return; }
     std::vector<stake::P> all;
     for (auto& ft : g_design.f) for (auto& q : ft.pts) all.push_back(q);
     std::vector<Was> undo; int skipped = 0;
@@ -3228,14 +3270,23 @@ static void PlaceCurveSticks(size_t fi) {
         }
         undo.push_back(w);
         all.push_back({r.p.x, r.p.z, r.p.y});
-        if (undo.size() == 1) { gfn::StickOp m; m.area = uint8_t(t); m.kind = gfn::kMode; m.road = 1; EditOperation(m); }
+        if (undo.size() == 1) {
+            gfn::StickOp m; m.area = uint8_t(t); m.kind = gfn::kMode; m.road = 1;
+            EditOperation(m);
+            Area actual{};
+            if (!EditArea(t,actual) || actual.mode != 1) {
+                PushUndoV(std::move(undo), "Curve sticks");
+                Say("One %s stake placed. Road mode could not be confirmed. Undo removes the stake.", stake::kStickCol[t]);
+                return;
+            }
+        }
     }
-    if (undo.empty()) { Say("Curve sticks: none placed (%d ring(s) too close to sticks)", skipped); return; }
-    const size_t placed = undo.size();
+    if (undo.empty()) { Say("No curve stakes placed. Check spacing and capacity (%d skipped).", skipped); return; }
+    const mapview::CurvePlacement batch{al->area,t,int(undo.size()),skipped,
+                                        g_design.f[fi].pts.front().id,undo.front().old.id};
     PushUndoV(std::move(undo), "Curve sticks");
-    if (skipped) Say("Curve sticks: %zu %s sticks placed on %s's rings, %d skipped (too close to another stick); undo removes them",
-                     placed, stake::kStickCol[t], al->name.c_str(), skipped);
-    else Say("Curve sticks: %zu %s sticks placed on %s's rings; undo removes them", placed, stake::kStickCol[t], al->name.c_str());
+    if (guest_edit::planning) guest_edit::planning->curve = batch;
+    else CurvePlaced(batch);
 }
 
 // ------------------------------------------------------------------ async save I/O (Wave 6, 6.2a / 6.2c; save_io.h)
@@ -6856,6 +6907,7 @@ static void ResetDesign() {
         .Add("save", g_atSave).Add("undo_before", g_undo.Size()).Add("marked_before", ramp::Any(g_map.ramp)));
     g_design = {}; g_designPath.clear(); g_designTime = {};
     g_live = false; g_liveSig = 0; g_areas = 0;
+    g_curvePlacements = {};
     g_postGround.Clear();
     g_align.clear(); g_bank.clear(); g_proj = {}; g_projSig = 0;
     g_nextSettings = 0; g_stake = kNoStake; g_pickArea = -1;
@@ -7105,7 +7157,7 @@ static void TrialKey(uintptr_t site) {
         Say("Zero-stake test ended. Restoring the configured design.");
         return;
     }
-    if (!solo || !contour::Supported()) { Say("Zero stakes: solo play on public build 8bc760ee0dcf only"); return; }
+    if (!solo || !contour::Supported()) { Say("Zero stakes requires solo play on a supported game build"); return; }
     if (!trial::Empty(site)) { Say("Zero stakes: use a test save with all eight groups empty"); return; }
     if (!g_machine || contour::Holding(g_machine) || g_importBusy || g_clearBusy || g_mapOpen) {
         Say("Zero stakes: sit in a dozer, release Hold grade and close the map"); return;
@@ -7217,6 +7269,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             g_offPlaneTol = std::clamp(SettingNum("off plane tolerance m", settings_spec::Values{}.offPlaneToleranceM), 0.02, 2.0);
             contour::tolerance.store(float(g_offPlaneTol), std::memory_order_relaxed);
             contour::holdHandover = float(settings_spec::HandoverCm(SettingStr("hold grade handover cm")) / 100);
+            contour::loaderCaptureCm = settings_spec::LoaderCaptureCm(SettingStr("loader capture cm"));
             g_bankPct = BankSettingPct("bank angle deg", "bank percent", 0);
             g_speed = std::clamp(SettingNum("design speed kmh", 0), 0.0, 200.0);
             g_eMax = BankSettingPct("bank max deg", "bank max percent", 8);
@@ -7437,8 +7490,11 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
         else if (scan.done) Say("%s: %d passes, start %+.2f %s above grade",g_pass.name.c_str(),
             g_pass.plan.Last()+1,readout::Length(g_pass.plan.Offset()),readout::Unit());
     }
-    if (g_follow && g_trial && g_trial->slope.grid && (g_trial->slope.settings!=SlopeSettings() ||
-        g_trial->slope.revision!=g_egRev || g_trial->slope.shared!=coop::QuantityKey() || !SlopeGround())) {
+    auto staleSlope=[](const trial::Run::Slope& s) {
+        return s.grid && (s.settings!=SlopeSettings() || s.revision!=g_egRev ||
+                          s.shared!=coop::QuantityKey() || !SlopeGround());
+    };
+    if (g_follow && g_trial && (staleSlope(g_trial->slope) || staleSlope(g_trial->adjacent))) {
         StopContour();
         Say("S&D surface settings changed. Re-engage tracking when ready.");
     } else if (g_independent && g_follow && previousGeometry != g_geomRev) {
@@ -7505,7 +7561,7 @@ static __declspec(noinline) void Update(uintptr_t site, coop::Frame* sync = null
             reason == contour::Stop::Pose ? "S&D off. Check tool position and attachment." : "S&D off. Seat or session changed.");
     }
     ReportHeldBlade();
-    g_nativeSticks = gfn::GradeSticks(g_live && g_areas ? g_areas - dtg::g_areasOff : site, g_logSticks);
+    g_nativeSticks = gfn::GradeSticks(g_live && g_areas ? gfn::SiteFor(g_areas) : site, g_logSticks);
     const bool nativeInput = g_nativeSticks && !g_mapOpen;
     const bool typingBefore = g_typing;
     TypeKeys(nativeInput || CapturingBinding());
@@ -8257,7 +8313,7 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
         return road_slope::Trace(*survey,limits,p,dx,dz,[&](const Edge& q) {
             double y;
             return (padJoin || forkJoin) && g_proj.Height(bs.feature,q.x,q.z,&y);
-        });
+        },!g_worldDepthBuild);
     };
     auto face=[&](const Section& from,const Section& to,bool bar) {
         const auto& a=from.start;
@@ -8267,21 +8323,32 @@ static void DrawBank(ImDrawList* dl, const View& v, uintptr_t site, const bank::
         // On the inside of a tight bend the outward normals can intersect.
         // Do not fill an inverted quad across the centre of the curve.
         if ((endB.x-endA.x)*(b.x-a.x)+(endB.z-endA.z)*(b.z-a.z)<=0) return;
-        if (!inView({&a,&b,&endA,&endB})) return;
-        const int strips=std::clamp(int(std::ceil(std::max(from.length,to.length)/2)),1,16);
+        // The first-contact line stays solid. A faint continuation with
+        // dashed crossbars shows the full design angle in see-through view.
+        const auto farA=from.At(std::max(from.length,from.projected));
+        const auto farB=to.At(std::max(to.length,to.projected));
+        if (!inView({&a,&b,&endA,&endB,&farA,&farB})) return;
+        const int strips=std::clamp(int(std::ceil(std::max(from.length,to.length))),1,32);
         const auto flags=dl->Flags;
         dl->Flags &= ~ImDrawListFlags_AntiAliasedFill;
         auto prevA=raise(from.start), prevB=raise(to.start);
         for (int j=1;j<=strips;++j) {
             const double t=double(j)/strips;
             const auto nextA=raise(from.At(t*from.length)), nextB=raise(to.At(t*to.length));
-            const auto mid=from.At((t-.5/strips)*from.length);
-            quad(prevA,prevB,nextB,nextA,mapview::CutFillCol(dy(mid),43));
-            if (bar) line(prevB,nextB,mapview::CutFillCol(to.rate,155),k);
+            const auto m=from.At((t-.5/strips)*from.length), n=to.At((t-.5/strips)*to.length);
+            const double delta=dy({(m.x+n.x)*.5,(m.z+n.z)*.5,(m.y+n.y)*.5});
+            quad(prevA,prevB,nextB,nextA,mapview::CutFillCol(delta,43));
+            if (bar) line(prevB,nextB,mapview::CutFillCol(delta,155),k);
+            if (j==strips) line(nextA,nextB,mapview::CutFillCol(delta,210),1.5f*k);
             prevA=nextA; prevB=nextB;
         }
+        if ((from.projected>from.length || to.projected>to.length) &&
+            (farB.x-farA.x)*(b.x-a.x)+(farB.z-farA.z)*(b.z-a.z)>0) {
+            quad(prevA,prevB,raise(farB),raise(farA),IM_COL32(166,207,242,18));
+            if (bar) for (double d=to.length;d<to.projected;d+=1.)
+                line(raise(to.At(d)),raise(to.At(std::min(d+.55,to.projected))),IM_COL32(166,207,242,155),k);
+        }
         dl->Flags=flags;
-        line(prevA,prevB,mapview::CutFillCol(to.rate,210),1.5f*k);
     };
     // a crowned road is drawn as its two lanes, meeting where they do in the design
     auto crownAt = [&](double st, const Edge& fallback) {
@@ -8784,7 +8851,7 @@ static void DrawWorld(uintptr_t site, size_t selected) {
     g_worldNoCam = false;
     const double yOff = g_independent ? TrackingOffset() : ZeroTrial() ? 0 : worlddepth::ActiveGradeOffset(ml, site);
     if (g_worldDepth && worlddepth::ready.load()) {
-        const uintptr_t state = g_live && g_areas ? g_areas - dtg::g_areasOff : site;
+        const uintptr_t state = g_live && g_areas ? gfn::SiteFor(g_areas) : site;
         static thread_local std::vector<worlddepth::Vertex> tagScratch;
         worlddepth::Builder builder(v.e, state, io.DisplaySize, &tagScratch);
         g_worldDepthBuild = &builder;
@@ -10486,6 +10553,7 @@ static settings_spec::Values SettingsSnapshot() {
     v.excavatorLimiter=contour::LimiterName();
     v.trackTarget = settings_spec::kTrackTargets[g_trackUnderBlade ? 0 : 1];
     v.bladesFollowCurves = g_contourEnabled; v.coverageWaitS = contour::coverageWaitMs / 1000.; v.offPlaneToleranceM = g_offPlaneTol; v.holdHandoverCm = std::round(contour::holdHandover * 100); v.bankAngleDeg = bank::PctToDeg(g_bankPct); v.bankMaxDeg = bank::PctToDeg(g_eMax);
+    v.loaderCaptureCm = contour::loaderCaptureCm;
     v.gradeRadius = g_gradeRadius; v.gradeLength = g_gradeLength;
     v.designSpeedKmh = g_speed; v.bankRunoffM = g_bankRunoff; v.bankRunoffOnTangent = g_bankTan; v.bankAutoTransition = g_bankAutoTrans;
     v.cutSlope = g_cutSlope; v.fillSlope = g_fillSlope; v.slopeReachM = g_slopeReach; v.padMaxEdgeM = g_padMaxEdge;
@@ -10561,7 +10629,11 @@ static std::string SaveController(const std::string& name, const std::string& to
     if (token.starts_with('-')) {
         if (!next.Clear(name,controller::Button::Parse(std::string_view(token).substr(1))))
             return "This controller shortcut has changed. Select it again.";
-    } else if (auto problem = next.Assign(name,token); !problem.empty()) return problem;
+    } else {
+        // "+" is Clear other & save. Both changes go into one write, so a failed save keeps both bindings.
+        const bool replace = token.starts_with('+');
+        if (auto problem = next.Assign(name,std::string_view(token).substr(replace),replace); !problem.empty()) return problem;
+    }
     if (auto problem = WriteControllers(next); !problem.empty()) return problem;
     g_controllers.bindings = std::move(next);
     RefreshCommands();
@@ -11440,6 +11512,8 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.survey.currentCoverage = mapview::ReadVolumeCoverage(g_volCurrent);
         in.survey.slopeReach = g_volParams.maxReach;
         in.design = &g_design; in.aligns = &g_align; in.selected = g_stake;
+        if (g_live && !g_independent && !coop::viewing)
+            in.curveRoles = mapview::CurveRoads(g_design,g_curvePlacements);
         in.have = have; in.px = p[0]; in.pz = p[2]; in.heading = h.heading; in.headingOk = h.headingOk;
         if (have) in.liveVehicles = g_fleet.Read(site,ml,{p[0],p[2]},GetTickCount64());
         in.e0 = g_e0; in.n0 = g_n0; in.roadHalf = g_roadHalf; in.site = (uint64_t)site;
@@ -11540,6 +11614,10 @@ static void MapFrame(uintptr_t site, const Hud& h) {
         in.now = (long long)std::time(nullptr);
         in.keyName = CurrentKey;
         in.bindingValue = SettingStr;
+        if (const auto* clash=vehicle_wizard::TrackingClash()) {
+            in.trackingShortcut=clash->shortcut;
+            in.trackingControl=clash->control;
+        }
         in.controllers = &g_controllers.bindings;
         in.deviceName = [](const controller::Button& b) { return U8(g_controllers.Name(b).c_str()); };
         if (g_map.keyEditor.gamepad) {
@@ -11836,6 +11914,11 @@ static void CaptureBladeWarning(evidence::Object& out,const contour::Session& s,
     out.Add("blade_warning",blade);
 }
 
+static void AddBucketControls(evidence::Object& out, const contour::Session& s) {
+    out.Add("boom_input",s.inputLift.load()).Add("boom_output",s.boomOutput.load())
+       .Add("stick_input",s.stickInput.load()).Add("stick_output",s.stickOutput.load())
+       .Add("curl_input",s.curlInput.load()).Add("curl_output",s.curlOutput.load());
+}
 static void AddBladeOwner(evidence::Object& out, const contour::Session& s) {
     if (s.driver==contour::Driver::Dozer) {
         out.Add("sd_lift_command",s.commandedLift.load()).Add("sd_tilt_command",s.commandedTilt.load())
@@ -11860,6 +11943,7 @@ static void CapturePlaytest() {
         .Add("track target", settings_spec::kTrackTargets[g_trackUnderBlade ? 0 : 1])
         .Add("excavator limiter",contour::LimiterName()).Add("coverage wait s", contour::coverageWaitMs / 1000.).Add("off plane tolerance m", g_offPlaneTol)
         .Add("hold grade handover cm", std::round(contour::holdHandover * 100))
+        .Add("loader capture cm", contour::loaderCaptureCm)
         .Add("bank percent", g_bankPct).Add("bank max percent", g_eMax).Add("design speed kmh", g_speed)
         .Add("grade radius m", g_gradeRadius).Add("grade length m", g_gradeLength)
         .Add("bank runoff m", g_bankRunoff).Add("bank runoff on tangent", g_bankTan)
@@ -11912,19 +11996,22 @@ static void CapturePlaytest() {
             .Add("recovered", s->recovered.load());
         AddBladeOwner(tracking,*s);
         if (s->driver==contour::Driver::Loader) loader_height::Record(tracking,*s);
+        if (auto face=s->adjacentFace.load()) tracking.Add("adjacent_slope",std::abs(face)==1?"cut":"fill");
         if (s->BucketGuide()) {
             tracking.Add("bucket_guidance",true).Add("braking",false);
             if (s->HasSample()) tracking.Add("lowest_clearance_m",s->gapM.load());
         }
         if (s->excavator) {
             if (s->driver==contour::Driver::Native)
-                tracking.Add("hold_owned",s->hold.owned.load()).Add("hold_starts",s->hold.engaged.load());
+                tracking.Add("hold_owned",s->hold.owned.load()).Add("hold_starts",s->hold.engaged.load())
+                    .Add("loader_lift_limit",s->hold.liftLimit.load());
             tracking.Add("bucket_state",s->Status()).Add("limited_steps",s->limitReads.load())
                 .Add("limiter",contour::LimiterName()).Add("stick_limited_steps",s->stickLimited.load())
                 .Add("curl_limited_steps",s->curlLimited.load()).Add("last_down_cap",s->downScale.load());
-            if (s->driver==contour::Driver::Excavator)
-                tracking.Add("boom_input",s->inputLift.load()).Add("boom_output",s->boomOutput.load())
-                    .Add("boom_limited_steps",s->boomLimited.load());
+            if (s->driver==contour::Driver::Excavator) {
+                AddBucketControls(tracking,*s);
+                tracking.Add("boom_limited_steps",s->boomLimited.load());
+            }
             if (s->coverage!=contour::Coverage::None) tracking.Add("lowest_clearance_m",s->gapM.load());
         }
         if (s->HasSample()) {
@@ -12869,8 +12956,11 @@ static void DebugFrame() {
             if (t->driver == contour::Driver::Dozer)
                 sample.Add("lift_input",t->inputLift.load()).Add("tilt_input",t->inputTilt.load());
             AddBladeOwner(sample,*t);
-            if (t->driver == contour::Driver::Excavator)
-                sample.Add("boom_input",t->inputLift.load()).Add("boom_output",t->boomOutput.load());
+            if (t->driver == contour::Driver::Excavator) {
+                AddBucketControls(sample,*t);
+                sample.Add("limiter",contour::LimiterName());
+                if (t->coverage!=contour::Coverage::None) sample.Add("lowest_clearance_m",t->gapM.load());
+            }
             if (t->HasSample()) {
                 sample.Add("lift_error_m",t->lift.load()).Add("tilt_error_m",t->tilt.load());
                 CaptureBladeWarning(sample,*t,blade,now);
@@ -12890,6 +12980,7 @@ static void DebugFrame() {
 }
 static void OnFrameBody(uintptr_t site, double* drawStart);
 static void OnFrame(uintptr_t site) {
+    gfn::frameSite = site;
     if (!site) { g_bindingCapture.Stop(); g_controllers.Close(); worlddepth::Publish(); }
 #ifdef SURVEY_DEPTH_PROBE
     if (!site) depthprobe::Publish();
@@ -12960,12 +13051,12 @@ static bool g_switchFault = false;
 static bool CanEnterMachine(uintptr_t site, uint64_t index) {
     if (g_switchFault) return false;
     __try {
-        return reinterpret_cast<vehicle_switch::Eligible>(dtg::g_ib + vehicle_switch::kEligible)(site,index);
+        return reinterpret_cast<vehicle_switch::Eligible>(dtg::g_ib + dtg::g_b->eligible)(site,index);
     } __except (EXCEPTION_EXECUTE_HANDLER) { g_switchFault = true; return false; }
 }
 static void EnterMachine(uintptr_t site, uint64_t index) {
     __try {
-        reinterpret_cast<vehicle_switch::Enter>(dtg::g_ib + vehicle_switch::kEnter)(site,index);
+        reinterpret_cast<vehicle_switch::Enter>(dtg::g_ib + dtg::g_b->enter)(site,index);
     } __except (EXCEPTION_EXECUTE_HANDLER) { g_switchFault = true; }
 }
 static vehicle_switch::Seat MachinePicker(const vehicle_switch::Fleet& fleet) {
@@ -13372,7 +13463,7 @@ static void OnFrameBody(uintptr_t site, double* drawStart) {
 #ifdef SURVEY_DEPTH_PROBE
     depthprobe::Segment probe;
     if (drawOverlay && h.stakeSel && g_live && g_areas && depthprobe::ready)
-        probe = depthprobe::Select(g_design, h.stakeIdx, g_areas - dtg::g_areasOff, g_worldHide.Native());
+        probe = depthprobe::Select(g_design, h.stakeIdx, gfn::SiteFor(g_areas), g_worldHide.Native());
     depthprobe::Publish(probe);
     h.depthTest = probe.state != 0;
     if (probe.state) drawOverlay = false; // isolate the segment, with no ImGui copy over the vehicle
@@ -13592,6 +13683,8 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
     if (h.msg[0] && GetTickCount64() < h.msgUntil) {
         SlipNote(mapview::PlayerNotice(h.msg, fLabel));
     }
+    if (const auto* clash=vehicle_wizard::TrackingClash(); clash && GetTickCount64()<vehicle_wizard::ui.clashUntil)
+        SlipNote(l10n::Format(l10n::KeyClash,fLabel,{clash->shortcut,clash->control}));
     if (h.recorder[0] && GetTickCount64() < h.recorderUntil) SlipNote(mapview::PlayerNotice(h.recorder, fLabel));
     if (mode == SlipMode::Full && overflowing) { Rule(); SlipNote(SlipOverflowHint(h)); }
     const float height = mode == SlipMode::Minimap ? 218.f : mode == SlipMode::Lite ? 144.f :
@@ -13674,13 +13767,15 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                     if (!SeatSession()) return tr(UiCoopTrackingJoining);
                     if (tracking && tracking->BucketGuide())
                         return tr(tracking->estimatedTeeth ? EstimatedBucketGuide : ServoBucketGuide) + "\n" + tr(UiTrackDisarm, {action});
+                    if (tracking && tracking->mode == contour::Mode::Limit && tracking->estimatedTeeth)
+                        return tr(contour::limiter==contour::Limiter::Off ? UiTrackLimiterOffTip : EstimatedBucketLimit) + "\n" + tr(UiTrackDisarm, {action});
                     if (tracking && tracking->mode == contour::Mode::Limit)
                         return tr(contour::limiter==contour::Limiter::Off ? UiTrackLimiterOffTip : UiTrackLimitTip) + "\n" + tr(UiTrackDisarm, {action});
                     if (tracking && !tracking->directKey.empty())
                         return tr(UiTrackBoomTip) + "\n" + tr(UiTrackRelease, {action});
                     if (tracking && tracking->driver==contour::Driver::Native)
                         return tr(UiTrackSteady, {mapview::PreviewNumber(readout::Length(contour::kBreakawayM)), readout::Unit(),
-                            mapview::PreviewNumber(readout::Length(contour::kCaptureM)), readout::Unit()}) +
+                            mapview::PreviewNumber(readout::Length(tracking->hold.captureM)), readout::Unit()}) +
                             "\n" + tr(UiTrackRelease, {action});
                     if (tracking && tracking->excavator)
                         return tr(UiTrackSteady, {mapview::PreviewNumber(readout::Length(contour::kBreakawayM)), readout::Unit(),
@@ -13727,6 +13822,8 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
             }
             if (tracking && tracking->run && tracking->run->slope.grid)
                 statusRow("SLOPE",tracking->run->slope.direction>0 ? "Cut slope" : "Fill slope");
+            else if (const int face=tracking ? tracking->adjacentFace.load() : 0)
+                statusRow("SLOPE",std::abs(face)==1 ? "Cut slope" : "Fill slope");
             if (sharing) {
                 statusRow("BLADE CONTROL", gameBlade ? "Hold Grade" : tracking->blade == contour::Blade::Idle ? "Released" : "S&D tracking");
                 if (gameBlade && std::isfinite(tracking->roadGap.load()) &&
@@ -13749,7 +13846,7 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                 const auto state=tracking->bucket.load();
                 const double gap=tracking->gapM.load();
                 if (tracking->driver==contour::Driver::Native) {} // GAME HOLD above already says who moves it
-                else if (tracking->estimatedTeeth) statusRow("BUCKET LIMITER","Inactive (estimate)");
+                else if (tracking->estimatedTeeth && tracking->BucketGuide()) statusRow("BUCKET LIMITER","Inactive (estimate)");
                 else if (tracking->BucketGuide()) statusRow("BUCKET LIMITER","Inactive");
                 else if (!tracking->directKey.empty()) statusRow("BOOM","Tested height");
                 else statusRow("LIMITER",contour::limiter==contour::Limiter::Off ? "OFF" :
@@ -13758,7 +13855,8 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                     auto distance = std::abs(gap) < .005 ? l10n::Format(l10n::UiTrackOnGrade, fMonoBold)
                         : l10n::Format(gap < 0 ? l10n::UiTrackBelowGap : l10n::UiTrackAboveGap, fMonoBold,
                                        {mapview::PreviewNumber(readout::Length(std::abs(gap))), readout::Unit()});
-                    Row(dl, tracking->lowCentre ? "CENTRE" : "LOW TIP", distance.text.c_str(), kInk, fBold, distance.font);
+                    if (tracking->estimatedTeeth) distance.text="~"+distance.text;
+                     Row(dl, tracking->lowCentre ? "CENTRE" : "LOW TIP", distance.text.c_str(), kInk, fBold, distance.font);
                 }
                 if (coverage==contour::Coverage::Partial) SlipNote("Tip out. Centre the bucket.");
                 else if (coverage==contour::Coverage::None) SlipNote("Move both tips over the design.");
@@ -13766,11 +13864,13 @@ static void DrawSlipContents(uintptr_t site, const Hud& h, ImDrawList* dl, float
                 else if (tracking->mode==contour::Mode::Limit)
                     SlipNote(gap<-.005 ? "Below grade. Raise boom." :
                         contour::limiter==contour::Limiter::Off ? "Dig manually. Braking is off." : "Dig manually. Braking armed.");
+                else if (state==contour::Bucket::Tracking && tracking->hold.liftLimit.load())
+                    SlipNote(l10n::LoaderLiftLimit);
                 else if (tracking->driver==contour::Driver::Native && state==contour::Bucket::Manual)
                     SlipNote("Raise clear of grade, then lower to track.");
                 else if (state!=contour::Bucket::Tracking) {
                     if (gap < -contour::kBreakawayM) SlipNote("Below range. Raise boom.");
-                    else if (gap > contour::kCaptureM) SlipNote("Lower slowly toward grade.");
+                    else if (gap > tracking->hold.captureM) SlipNote("Lower slowly toward grade.");
                     else if (state==contour::Bucket::Manual) SlipNote("Release boom to track.");
                     else SlipNote("Hold still to track.");
                 }
@@ -13882,7 +13982,7 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD why, LPVOID reserved) {
     SupportLog(g_startLog, "survey_design %s on game build %s", kModVersion, ml->version >= 3 && ml->game_id && *ml->game_id ? ml->game_id : "(unknown)");
     const bool ground = DtGameInit(ml, MOD);
     if (!ground || !dtg::g_grid || !dtg::g_rot || !gfn::Init(ml, MOD) || !gfn::g_edit) {
-        ml->Log(MOD, "S&D inactive. Requires Dirt Town Steam 27535554 (8bc760ee0dcf) and verified game functions.");
+        ml->Log(MOD, "S&D inactive. The game build or required game functions could not be verified.");
 #ifdef SURVEY_STANDALONE
         return;
 #else

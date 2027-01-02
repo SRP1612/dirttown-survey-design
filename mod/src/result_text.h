@@ -205,6 +205,8 @@ inline bool Translate(View raw, ImFont* face, Line& out) {
         {ResultCleared,"dd"},
         {ResultKept,"d"},
         {ResultRings,"d"},
+        {ResultCurveMode,"s"},
+        {ResultCurveSingle,"sd"},
         {ResultSkipped,"dssd"},
         {ResultPlaced,"dss"},
         {ResultSave,"ss"},

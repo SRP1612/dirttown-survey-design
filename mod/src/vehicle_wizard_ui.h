@@ -399,7 +399,7 @@ static void Frame(bool gui,bool escape) {
             }
             if (ui.keyClash) l10n::ShowLine(l10n::KeyClash,{ui.keyClash->shortcut,ui.keyClash->control},true);
             if (ServoCarrier() && !ui.bridge) l10n::ShowLine(l10n::ServoBucketGuide,{},true);
-            if (ui.estimatedTeeth) l10n::ShowLine(l10n::EstimatedBucketGuide,{},true);
+            if (ui.estimatedTeeth) l10n::ShowLine(ui.guidance ? l10n::EstimatedBucketGuide : l10n::EstimatedBucketLimit,{},true);
             else if (ui.width && !ui.automatic && !ui.guidance && !ui.limiter && !ui.bridge)
                 Instruction("Standard grade control unavailable (%s).",ui.reason.c_str());
             if (m.fixedBucket) Instruction("Fixed bucket    No attachment check needed.");

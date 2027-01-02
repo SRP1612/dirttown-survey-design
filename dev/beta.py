@@ -135,6 +135,10 @@ Even a quick "I made a haul road with a friend and it worked" helps.
 There are no assignments or deadlines. Please keep the build in this group.
 
 Before playing
+All three Windows editions support Steam public build 27535554 (8bc760ee0dcf)
+and Steam staging5 build 27700264 (d92831bb5c11). Keep one edition installed.
+Back up saves and S&D data before switching. Match game builds in multiplayer.
+On staging5, watch the stock blade directly. The full-down warning is public only.
 Close Dirt Town. Back up the previous mod, saves, mod_configs and any custom
 survey folder together. Play on a copy. Restore the whole set to roll back.
 Each player installs one edition on their own PC. Never share version.dll.
@@ -146,7 +150,7 @@ Extract the ZIP to Downloads. Copy only version.dll next to dirttown.exe.
 Never overwrite it. See README.txt for updates.
 
 Plugin only
-With a compatible loader, put the unopened plugin ZIP in mods.
+With Dirt Town Mod Loader 4.1.7, put the unopened plugin ZIP in mods.
 
 Illustrated guide online
 https://github.com/SRP1612/dirttown-survey-design/blob/main/docs/GUIDE.md

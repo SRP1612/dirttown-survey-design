@@ -75,6 +75,7 @@ struct Copy {
 };
 struct Replacement { int area; uint32_t from, to; };
 struct Plan {
+    mapview::CurvePlacement curve;
     Copy before, draft;
     std::vector<gfn::StickOp> ops;
     std::vector<Replacement> replacements;
@@ -169,6 +170,7 @@ static bool EditAreas(uintptr_t p, Area* out, bool allowEmpty = false) {
 static bool EditArea(int i, Area& a) {
     if (i<0 || i>=8) return false;
     if (guest_edit::planning) { a = guest_edit::planning->draft.groups[i].View(); return true; }
+    if (dtg::g_b == &dtg::kStaging && !gfn::Sane(g_areas)) return false;
     return dtg::Rd(g_areas+size_t(i)*sizeof(Area), &a) && AreaRules(a);
 }
 static bool EditOperation(const gfn::StickOp& op) {

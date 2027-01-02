@@ -54,6 +54,7 @@ inline const char* BucketLabel(Bucket state) {
     }
 }
 inline constexpr double kCaptureM=.15, kBreakawayM=.30;
+inline double loaderCaptureCm = 60.96; // main thread, copied when arming a wheel loader
 inline constexpr unsigned kSettleSteps=8, kBlendSteps=12;
 // Off keeps the session armed for clearance readings but never reduces an input.
 enum class Limiter { Hard, Soft, Off };
@@ -127,6 +128,15 @@ inline double Clearance(const trial::Run& run,const trial::Edge& e,const trial::
 }
 // Set by hold_bridge.h. Everything but owned and lostSurface belongs to the main thread.
 struct NativeHold {
+    double captureM=kCaptureM;
+    blade_warning::LoaderLift loaderLift;
+    unsigned limitTicks=0;
+    std::atomic<bool> liftLimit{false};
+    void CheckLimit(bool atStop) {
+        // Ignore brief touches while crossing uneven ground.
+        limitTicks=atStop ? std::min(15u,limitTicks+1) : 0u;
+        liftLimit=limitTicks==15;
+    }
     std::atomic<bool> owned{false};       // S&D turned the game's hold on and answers it
     std::atomic<bool> lostSurface{false}; // S&D had no height for the last question
     bool leaveFirst=false;                // the operator took over, so wait for a fresh approach
@@ -206,7 +216,7 @@ struct Session {
     const Boom boom;
     const bool excavator;
     const uintptr_t mountedTool;
-    bool estimatedTeeth=false; // Fixed R9350, guidance only. Set before publishing the session.
+    const vehicle_geometry::ToothProfile* estimatedTeeth=nullptr; // immutable reviewed geometry
     bool BucketGuide() const {
         return driver==Driver::Guidance && mode==Mode::Guidance && (mountedTool || estimatedTeeth) && run->project;
     }
@@ -216,15 +226,17 @@ struct Session {
     int edgeBody=-1;
     std::atomic<uint64_t> limitedTick{0}, limitReads{0};
     std::atomic<float> downScale{1}, boomOutput{0};
+    std::atomic<float> stickInput{0}, stickOutput{0}, curlInput{0}, curlOutput{0};
     std::atomic<uint64_t> boomLimited{0};
     const char *stickKey, *curlKey;
     Motion stick, curl;
     std::atomic<uint64_t> stickLimited{0}, curlLimited{0};
     std::atomic<float> gapM{0};
     std::atomic<bool> lowCentre{false};
+    std::atomic<int> adjacentFace{0}; // signed by road side, 1 cut, 2 fill
     std::atomic<Coverage> coverage{Coverage::None};
     uint64_t checkedTick=0, outsideTick=0;
-    double clearance=0, downCap=1, closing=0;
+    double clearance=0, downCap=1, fineCap=1, closing=0;
     trial::Edge sampledEdge{};
     trial::Errors sampledErrors{};
     std::atomic<Bucket> bucket;
@@ -526,7 +538,7 @@ inline bool Matches(const Session& s, uintptr_t m, Driver d) {
 }
 inline bool Available(Session& s) {
     const auto m = s.run->machine;
-    if (s.BucketGuide() || s.driver==Driver::Native ||
+    if (s.estimatedTeeth || s.BucketGuide() || s.driver==Driver::Native ||
         (s.driver==Driver::Script && (s.mountedTool || !s.directKey.empty()))) {
         uintptr_t actual=0;
         if (!grade_vehicle::Mounted(s.run->site,m,actual) || actual!=s.mountedTool) {
@@ -559,7 +571,8 @@ inline Coverage ReadBucket(Session& s) {
     auto& edge=s.sampledEdge;
     auto& err=s.sampledErrors;
     const bool valid=s.estimatedTeeth ?
-        s.BucketGuide() && !s.mountedTool && vehicle_geometry::r9350::Read(s.run->machine,edge) :
+        !s.mountedTool && (s.BucketGuide() || (s.driver==Driver::Script && s.mode==Mode::Limit)) &&
+            s.estimatedTeeth->Read(s.run->machine,edge) :
         trial::Pose(s.run->machine,&edge);
     // The mount check already proves the tool. Its reported edge may change width as a bucket curls.
     if (!valid || (s.driver!=Driver::Native && std::abs(edge.width-s.edgeWidth)>.01f) ||
@@ -569,7 +582,11 @@ inline Coverage ReadBucket(Session& s) {
         return Coverage::None;
     }
     Coverage coverage=Coverage::Full;
-    if (!trial::Sample(*s.run,edge,0,&err)) {
+    const bool road=trial::Sample(*s.run,edge,0,&err);
+    const int face=!road && s.mode==Mode::Limit ? trial::AdjacentFace(*s.run,edge,err) : 0;
+    const bool changed=s.adjacentFace.exchange(face)!=face;
+    if (changed) { s.stick={}; s.curl={}; s.limitedTick=0; }
+    if (!road && !face) {
         double y=0;
         // Hard still protects the portion on the design. Never command
         // automatic tracking on incomplete coverage or invent tip heights.
@@ -593,15 +610,35 @@ inline Coverage ReadBucket(Session& s) {
         s.coverage=coverage; s.checkedTick=tick;
         return coverage;
     }
-    const double crown=trial::CrownGap(*s.run,edge), gap=std::min(Clearance(err),crown);
-    const bool consecutive=s.checkedTick && s.checkedTick+1==tick && s.coverage==coverage;
+    const double crown=face ? double(err.centre) : trial::CrownGap(*s.run,edge);
+    const double gap=std::min(Clearance(err),crown);
+    const bool consecutive=!changed && s.checkedTick && s.checkedTick+1==tick && s.coverage==coverage;
+    const double previousClosing=s.closing;
     s.closing=consecutive ? s.clearance-gap : 0;
     const auto setting=s.BucketGuide()?Limiter::Off:limiter.load();
     const bool hard=setting==Limiter::Hard;
     const double stop=hard ? .04 : .01;
     const double start=hard ? .50 : .25;
-    const double lead=std::clamp((hard ? 8 : 4)*s.closing,0.,hard ? .45 : .20);
+    // With a 0.25 s linear release, full input coasts for the equivalent
+    // of 7.5 steps at 60 Hz. Round up and allow a reaction step on Hard.
+    // Multiple rams can close together. Do not clip their combined travel.
+    double lead=s.estimatedTeeth ? std::max(0.,(hard ? 9 : 8)*s.closing)
+        : std::clamp((hard ? 8 : 4)*s.closing,0.,hard ? .45 : .20);
+    if (s.estimatedTeeth==&vehicle_geometry::cat245b && s.closing>0) {
+        // CAT v32 uses critically damped valves. For the slowest (boom)
+        // zero-demand response, remaining travel is 2v/w + a/w^2.
+        // Allow for rising demand as well as speed at 60 steps per second.
+        constexpr double steps=60.*(.6*.9)/3.9;
+        lead=2*steps*s.closing + steps*steps*std::max(0.,s.closing-previousClosing);
+    }
     s.downCap=setting==Limiter::Off ? 1 : std::clamp((gap-lead-stop)/(start-stop),0.,1.);
+    if (s.driver==Driver::Excavator) {
+        // Feather over the last quarter of the normal braking distance only
+        // at low closing speeds. Keep the same coast allowance and stop.
+        // Give travel back gradually so braking itself can't cause a surge.
+        const double slow=std::clamp((.003-s.closing)/.002,0.,1.);
+        s.fineCap=std::min(s.downCap*(1+3*slow),consecutive ? s.fineCap+.01 : 1.);
+    }
     s.downScale=float(s.downCap);
     s.checkedTick=tick; s.clearance=gap;
     s.gapM=float(gap); s.lowCentre=std::min<double>(err.centre,crown)<std::min(err.plus,err.minus);
@@ -763,12 +800,17 @@ inline bool Context(void* L, Step& step) {
         dtg::Rd(global+0x668,&context) && context &&
         dtg::Rd(context+0x40,&phase) && phase==2 &&
         dtg::Rd(context,&step.input) && step.input && dtg::Rd(step.input,&table) &&
-        table==uintptr_t(dtg::g_ib)+0x1D4BF98 && dtg::Rd(step.input+8,&step.machine) &&
+        table==uintptr_t(dtg::g_ib)+(dtg::Staging() ? 0x1B6D7B0 : 0x1D4BF98) && dtg::Rd(step.input+8,&step.machine) &&
         dtg::Rd(context+8,&step.commands) && step.commands;
 }
-// Steam 27535554: machine.lever resolves the name through slot 0x1B8 on
+// machine.lever resolves the name through a build-specific slot on
 // this step input interface. Pass the same {length, text} view to the getter.
 inline bool D6XEControlLayout() {
+    if (dtg::Staging()) {
+        return dtg::Is(0x467761,"4c8d4c24374c8d442438ffd584c0") &&
+            dtg::Is(0x1B29F0,"4c8b6908488b3a4c8b72084d8ba5701d0000") &&
+            dtg::Is(0x1B2B1D,"486393c8000000498b85501e0000c5f157c9c5f25a0490");
+    }
     return dtg::Is(0x42A98F,"4c8d4c24374c8d442438ffd584c0") &&
         dtg::Is(0x1D5594,"4c8b7908488b2a4c8b52084d8ba7701d0000") &&
         dtg::Is(0x1D56D7,"486396c8000000498b87501e0000c5fa5a0490");
@@ -778,8 +820,8 @@ inline bool D6XEControl(uintptr_t input,std::string_view key,double& value) {
     using ReadControl = bool (*)(uintptr_t,const Name*,double*,uint8_t*);
     uintptr_t table=0,reader=0;
     const auto base=uintptr_t(dtg::g_ib);
-    if (!base || !dtg::Rd(input,&table) || table!=base+0x1D4BF98 ||
-        !dtg::Rd(table+0x1B8,&reader) || reader!=base+0x1D5580) return false;
+    if (!base || !dtg::Rd(input,&table) || table!=base+(dtg::Staging() ? 0x1B6D7B0 : 0x1D4BF98) ||
+        !dtg::Rd(table+(dtg::Staging() ? 0x1C8 : 0x1B8),&reader) || reader!=base+(dtg::Staging() ? 0x1B29E0 : 0x1D5580)) return false;
     const Name name{key.size(),key.data()};
     uint8_t press=0;
     __try {
@@ -940,20 +982,32 @@ inline void Cross(void* L,double value) {
     }
     cross(L,value);
 }
-// Steam 27535554. The stock excavator builds a five-float demand after
+// The stock excavator builds a five-float demand after
 // input smoothing. Limit a private copy at the hydraulic step. Do not
 // modify the cab controls, game Hold Grade, or the actuator's saved state.
 struct ExcavatorDemand { float boom, stick, curl, slew, auxiliary; };
 static_assert(sizeof(ExcavatorDemand)==20);
+// Preserve a common fraction of a small combined input. Fade in with
+// the second lever and out as the strongest lever leaves fine control.
+// A free lever (lift, reversal or opening stroke) always keeps its travel.
+inline float FineTravel(const Session& s,const ExcavatorDemand& hand) {
+    if (s.fineCap<=s.downCap || s.downCap>=1) return 0;
+    const float b=std::abs(hand.boom), a=std::abs(hand.stick), c=std::abs(hand.curl);
+    const float peak=std::max({b,a,c});
+    const float second=b+a+c-peak-std::min({b,a,c});
+    if (second<=.04f || peak>=.50f) return 0;
+    const float mix=std::min({1.f,(second-.04f)/.04f,(.50f-peak)/.25f});
+    return std::min(1.f,float(s.downCap+mix*(s.fineCap-s.downCap))/peak);
+}
 using ExcavatorStep = void (*)(uintptr_t,const ExcavatorDemand*,float,float);
 inline ExcavatorStep excavatorStep=nullptr;
 
 inline bool SameBucket(uintptr_t machine,uintptr_t tool) {
-    // Pose reads the mounted tool interface at +1060. Its owner accessor
-    // subtracts 1058. Cross-check the tool's carrier as well, on every step.
+    // Check the tool interface and its carrier on every step.
+    const auto owner = dtg::Staging() ? 0x1060 : 0x1050;
     uintptr_t iface=0,carrier=0;
-    return machine && tool && dtg::Rd(machine+0x1060,&iface) && iface==tool+0x1058 &&
-        dtg::Rd(tool+0x1050,&carrier) && carrier==machine;
+    return machine && tool && dtg::Rd(machine+owner+16,&iface) && iface==tool+owner+8 &&
+        dtg::Rd(tool+owner,&carrier) && carrier==machine;
 }
 inline void DriveExcavator(uintptr_t m,const ExcavatorDemand* demand,float power,float dt) {
     ExcavatorDemand out{};
@@ -969,14 +1023,15 @@ inline void DriveExcavator(uintptr_t m,const ExcavatorDemand* demand,float power
             if (fresh && s->stopped==Stop::None) {
                 ++s->updates;
                 s->last=GetTickCount64();
-                s->inputLift=demand->boom;
-                s->boomOutput=demand->boom;
             }
+            const auto* hand=demand;
             if (coverage!=Coverage::None && s->stopped==Stop::None) {
                 out=*demand;
                 if (coverage==Coverage::Full) s->bucket=Bucket::Ready;
-                out.boom=std::max(out.boom,-float(s->downCap));
-                s->boomOutput=out.boom;
+                const float fraction=coverage==Coverage::Full ? FineTravel(*s,*demand) : 0;
+                const float down=std::max(float(s->downCap),-out.boom*fraction);
+                out.boom=std::max(out.boom,-down);
+                s->downScale=down;
                 if (fresh && out.boom!=demand->boom) ++s->boomLimited;
                 auto brake=[&](Motion& motion,float input,std::atomic<uint64_t>& count) {
                     // A second call in a tick may carry a new input. Never
@@ -986,7 +1041,8 @@ inline void DriveExcavator(uintptr_t m,const ExcavatorDemand* demand,float power
                     // anti-lurch ramp when lifting and pulling together on a slope.
                     const float limited=float(motion.Limit(tick,input,s->closing,s->downCap,
                         limiter==Limiter::Hard,demand->boom<=.065f));
-                    const float v=std::abs(limited)<std::abs(input) ? limited : input;
+                    const float v=std::abs(limited)<std::abs(input)
+                        ? std::copysign(std::max(std::abs(limited),std::abs(input)*fraction),input) : input;
                     if (fresh && v!=input) ++count;
                     return v;
                 };
@@ -998,11 +1054,25 @@ inline void DriveExcavator(uintptr_t m,const ExcavatorDemand* demand,float power
                     demand=&out;
                 }
             }
+            if (s->stopped==Stop::None) {
+                s->inputLift=hand->boom; s->boomOutput=demand->boom;
+                s->stickInput=hand->stick; s->stickOutput=demand->stick;
+                s->curlInput=hand->curl; s->curlOutput=demand->curl;
+            }
         }
     }
     excavatorStep(m,demand,power,dt);
 }
 inline bool ExcavatorLayout() {
+    if (dtg::Staging()) {
+        return grade_vehicle::MountLayout() && dtg::Is(0x337895,"4881e968100000488b8170100000") &&
+            dtg::Is(0x319C7C,"c4c17a104e08") && dtg::Is(0x319C00,"c4c17a104e0c") &&
+            dtg::Is(0x319CBA,"c4c17a10561cc5fa119c2470010000") &&
+            dtg::Is(0x319CFD,"c5e814d0c5f810c6c5f813942474010000c4c17a105618") &&
+            dtg::Is(0x319D26,"c5fa1184247c010000") && dtg::Is(0x319D54,"c57a119c2480010000") &&
+            dtg::Is(0x31A248,"c4c17a105640488b9424e8000000c57811c34889d9488dbc2420010000") &&
+            dtg::Is(0x310410,"4157415641554154555756534881ec78060000");
+    }
     return grade_vehicle::MountLayout() && dtg::Is(0x313AE5,"4881e958100000488b8160100000") &&
         dtg::Is(0x2F97C9,"c4c17a104e08") && dtg::Is(0x2F974D,"c4c17a104e0c") &&
         dtg::Is(0x2F980A,"c4c17a10561cc5fa11a42480010000") &&
@@ -1017,21 +1087,38 @@ inline bool Supported() {
 inline Driver Detect(uintptr_t m) {
     uintptr_t table=0, pose=0;
     if (!Supported() || !m ||
-        !dtg::Rd(m,&table) || !table || !dtg::Rd(table+0x278,&pose)) return Driver::None;
+        !dtg::Rd(m,&table) || !table || !dtg::Rd(table+dtg::g_b->poseSlot,&pose)) return Driver::None;
     const auto base = uintptr_t(dtg::g_ib);
-    if (table==base+0x1F43A20 && pose==base+0x2DEB80 &&
-        dtg::Is(0x2DEB80,"5756534881ec900000004889ce488d5c245f488d89601000004889d7") &&
-        ExcavatorLayout()) return Driver::Excavator;
-    if (pose==base+0x1BDF310 && table==base+0x1F40CD0 &&
-        dtg::Is(0x1BDF310,"5756534883ec70488d5c243f4889ce")) return Driver::Dozer;
-    if (table==base+0x1F3F870 && pose==base+0x1E1F40 && dtg::Is(0x1E1F40,"534881ece0000000c5f811b424d0000000"))
-        return Driver::Script;
+    if (dtg::Staging()) {
+        if (table==base+0x1D20EB0 && pose==base+0x2FC9E0 &&
+            dtg::Is(0x2FC9E0,"5756534881ec900000004889ce488d5c245f488d89701000004889d7") &&
+            ExcavatorLayout()) return Driver::Excavator;
+        if (pose==base+0x1A2FB60 && table==base+0x1D1DFB0 &&
+            dtg::Is(0x1A2FB60,"5756534883ec70488d5c243f4889ce")) return Driver::Dozer;
+        if (table==base+0x1D1CB60 && pose==base+0x1C2DE0 && dtg::Is(0x1C2DE0,"534881ece0000000c5f811b424d0000000"))
+            return Driver::Script;
+    } else {
+        if (table==base+0x1F43A20 && pose==base+0x2DEB80 &&
+            dtg::Is(0x2DEB80,"5756534881ec900000004889ce488d5c245f488d89601000004889d7") &&
+            ExcavatorLayout()) return Driver::Excavator;
+        if (pose==base+0x1BDF310 && table==base+0x1F40CD0 &&
+            dtg::Is(0x1BDF310,"5756534883ec70488d5c243f4889ce")) return Driver::Dozer;
+        if (table==base+0x1F3F870 && pose==base+0x1E1F40 && dtg::Is(0x1E1F40,"534881ece0000000c5f811b424d0000000"))
+            return Driver::Script;
+    }
     // The common grade readout calls this slot on other stock machines.
     return pose && trial::Supported() ? Driver::Guidance : Driver::None;
 }
 // When a vehicle's own script fails, the game carries on without it and stops reporting a grading edge.
 // This is the state its edge reader tests first. Used only to explain the refusal, never to track.
 inline bool ScriptStopped(uintptr_t m) {
+    if (dtg::Staging()) {
+        uintptr_t script=0;
+        uint8_t state=0;
+        return Detect(m)==Driver::Script &&
+            dtg::Is(0x1C2E17,"488b91c02200004885d2740d80babc01000002") &&
+            dtg::Rd(m+0x22C0,&script) && script && dtg::Rd(script+0x1BC,&state) && state==2;
+    }
     uintptr_t script=0;
     uint8_t state=0;
     return dtg::g_b==&dtg::kPublic && Detect(m)==Driver::Script &&
@@ -1045,24 +1132,52 @@ inline Driver Install(const MLApi* api,const char* mod,uintptr_t m,Mode mode,boo
     if (!api || api->version<5 || !api->HookCall) return Driver::None;
     if (driver==Driver::Excavator) {
         if (!excavator || mode!=Mode::Limit) return Driver::Guidance;
-        if (excavatorStep || (api->HookCall(mod,0x2F9DC1,0x2EA690,(void*)DriveExcavator,(void**)&excavatorStep) &&
+        if (excavatorStep || (api->HookCall(mod,dtg::Staging() ? 0x31A265 : 0x2F9DC1,
+                dtg::Staging() ? 0x310410 : 0x2EA690,(void*)DriveExcavator,(void**)&excavatorStep) &&
             excavatorStep)) return Driver::Excavator;
         return Driver::None;
     }
     if (driver==Driver::Dozer) {
         if (hydraulics) return Driver::Dozer;
-        if (!dtg::Is(0x2D15C4,"c57a11442430c4c17a1044243c4889e9c57a11542420c5fa11442428") ||
-            !dtg::Is(0x2D06E0,"41574156555756534881ec18010000")) return Driver::None;
-        if (api->HookCall(mod,0x2D15E0,0x2D06E0,(void*)Drive,(void**)&hydraulics) && hydraulics)
-            return Driver::Dozer;
+        if (dtg::Staging()) {
+            if (!dtg::Is(0x2F42F4,"c57a11442430c4c17a104424404889e9c57a11542420c5fa11442428") ||
+                !dtg::Is(0x2F3470,"41574156555756534881ec08010000")) return Driver::None;
+            if (api->HookCall(mod,0x2F4310,0x2F3470,(void*)Drive,(void**)&hydraulics) && hydraulics)
+                return Driver::Dozer;
+        } else {
+            if (!dtg::Is(0x2D15C4,"c57a11442430c4c17a1044243c4889e9c57a11542420c5fa11442428") ||
+                !dtg::Is(0x2D06E0,"41574156555756534881ec18010000")) return Driver::None;
+            if (api->HookCall(mod,0x2D15E0,0x2D06E0,(void*)Drive,(void**)&hydraulics) && hydraulics)
+                return Driver::Dozer;
+        }
         return Driver::None;
+    }
+    auto hook=[&](uint32_t at,uint32_t target,void* fn,void** orig) {
+        return *orig || (api->HookCall(mod,at,target,fn,orig) && *orig);
+    };
+    if (dtg::Staging()) {
+        if (!dtg::Is(0x17F7A10,"488b4118480568060000c3") ||
+            !dtg::Is(0x46735C,"400fb6d6") || !dtg::Is(0x46759E,"0fb65424214889d9") ||
+            !dtg::Is(0x4674F8,"4889d9") || !dtg::Is(0x467428,"4889d9")) return Driver::None;
+        if (excavator && !lever) {
+            // Signed Steam staging5 27700264. Only the machine step's lever accessor,
+            // never the cab accessor or a global input / Lua function.
+            if (!dtg::Is(0x467778,"c5fb104c24384889d9") ||
+                !dtg::Is(0x17F1860,"5756534883ec304889ce89d74c89c385")) return Driver::None;
+            argument=reinterpret_cast<Argument>(uintptr_t(dtg::g_ib)+0x17F1860);
+            if (!hook(0x467781,0x17F3F00,(void*)Lever,(void**)&lever)) return Driver::None;
+        }
+        // Install the engagement answer last. A partial install stays passive.
+        return hook(0x4670BE,0x17F7A10,(void*)Release,(void**)&originalStep) &&
+               hook(0x4674FB,0x17F3F00,(void*)Error,(void**)&error) &&
+               hook(0x46742B,0x17F3F00,(void*)Cross,(void**)&cross) &&
+               hook(0x4675A6,0x17F4470,(void*)Locked,(void**)&locked) &&
+               hook(0x467360,0x17F4470,(void*)Engaged,(void**)&engaged)
+            ? Driver::Script : Driver::None;
     }
     if (!dtg::Is(0x1922E10,"488b4118480568060000c3") ||
         !dtg::Is(0x42AA5A,"400fb6d6") || !dtg::Is(0x42EEFC,"0fb65424214889d9") ||
         !dtg::Is(0x42EE92,"4889d9") || !dtg::Is(0x42EE02,"4889d9")) return Driver::None;
-    auto hook=[&](uint32_t at,uint32_t target,void* fn,void** orig) {
-        return *orig || (api->HookCall(mod,at,target,fn,orig) && *orig);
-    };
     if (excavator && !lever) {
         // Signed Steam 27535554. Only the machine step's lever accessor,
         // never the cab accessor or a global input / Lua function.

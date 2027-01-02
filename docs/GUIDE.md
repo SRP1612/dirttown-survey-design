@@ -31,9 +31,9 @@
 
 ### What you need
 
-For Dirt Town **0.2.0** on the default Steam branch (27535554, build `8bc760ee0dcf`), choose a base download. Pick **one edition**.
+**Universal Windows builds (development)** · Choose one edition for Steam public **27535554** or staging5 **27700264**. Keep that edition installed when switching between these two builds. Close Dirt Town and back up saves and S&D data before switching. Check other mods separately. On staging5, watch the stock dozer blade directly. Its full-down warning is available on public only.
 
-**Steam beta branches.** This preview is for public only. Earlier staging4 (27634278) and staging5 (27700264) ZIPs must match your branch and build. Staging plugins need Mod Loader 4.1.7. Back up saves and S&D data before switching. On staging, watch the stock blade directly for full travel.
+Match the build ID under Dirt Town **0.2.0** to public (`8bc760ee0dcf`) or staging5 (`d92831bb5c11`). For older downloads, follow the branch label on the file.
 
 - **Standalone** — For S&D alone or with Steam Workshop mods.
 - **Complete** — Adds Dirt Town Mod Loader 4.1.7 for mods that need it. Also supports Workshop.
@@ -58,7 +58,7 @@ Every version here is for Dirt Town 0.2.0, so match the **Steam build**. In Stea
 
 From 1.0.0.0, **Mod Loader** shows the version included in Complete. Standalone needs none. Plugin needs a compatible loader. The original Mod Loader 4.0.6 cannot load the 1.0.0.x plugin on Steam build 27535554.
 
-Staging versions are separate downloads. On staging5, stay on 1.4.0.1 because 1.5.0.0 is for public only. Staging4 no longer gets updates. Its last versions are Complete and Plugin 1.4.0.1 and Standalone 1.4.0.0.
+**Earlier downloads** · The published 1.5.0.0 release is public only. The separate 1.4.0.1 staging5 download still requires staging5. Staging4 no longer gets updates. Its last versions are Complete and Plugin 1.4.0.1 and Standalone 1.4.0.0.
 
 ### Install steps
 
@@ -81,6 +81,8 @@ Load a site and press **Ctrl+M** to [draw your first road](#your-first-road-on-t
 
 ### Regular plugin
 
+**Switching Steam branches** · With Mod Loader 4.1.7, keep one universal plugin ZIP in `mods`. Move any older S&D plugin ZIP or extracted copy out first.
+
 Already have a compatible loader? Close Dirt Town and put the **unopened** plugin ZIP (`survey_design-<version>.zip`) in the game’s `mods` folder. On Proton, if your loader uses `version.dll`, check the [launch option](#install-steps) once for that loader. Load a site and look for **SURVEY** at the top left. Check the game ID and Steam build in `mods\modloader.log`.
 
 **Updating from 0.8.0 or earlier?** Extract over the existing folder so first launch can move your files. For later versions, replace the old ZIP. If you previously extracted the plugin, extract the update into the game folder.
@@ -88,6 +90,14 @@ Already have a compatible loader? Close Dirt Town and put the **unopened** plugi
 ## Quick start
 
 [Watch the steps](quick-start.html) or follow them below. If a shortcut differs on your machine, [check your key card](#key-card).
+
+**Which road should I grade?**
+
+| What you have | What to do |
+|---|---|
+| Wooden stakes at the corners of a bend | In **Game stakes**, [place curve stakes](#guide-road-and-real-road). Select the new road colour in Dirt Town for **Hold Grade**. |
+| An **S&D points** road you want to keep editing | Use [S&D tracking](#sd-contour-tracking-ctrlt) with **Ctrl+T** on a supported machine. No wooden stakes needed. |
+| A design you want to grade as a game pad | [Bake the roadway](#how-do-i-turn-the-lines-into-wooden-stakes) along both edges. Check the grid and select the pad colour for **Hold Grade**. |
 
 ### Your first road on the map
 
@@ -252,11 +262,11 @@ The editor checks for conflicts within S&D. When you take a seat with S&D points
 
 [![The D-pad appears as Hat 1 Down under New. Check the device and direction, then choose Save.](images/controller_binding.jpg)](media/controller.mp4)
 
-S&D reads Windows DirectInput buttons and the four main directions of a D-pad or hat. Analogue axes, including triggers exposed only as axes, cannot be assigned. Two sticks can use the same button number for different actions. Two identical sticks keep their own buttons when Windows lists them in a different order. If Windows identifies a reconnected device as a new one, record its buttons again. A button already assigned to another S&D action must be cleared there first. [Find duplicate shortcuts](#duplicate-shortcuts). If you reconnect a device or return to the game with a button held, release it before pressing again. All editions save assignments in `mod_configs\survey_design\controllers.ini`.
+S&D reads Windows DirectInput buttons and the four main directions of a D-pad or hat. Analogue axes, including triggers exposed only as axes, cannot be assigned. Two sticks can use the same button number for different actions. Two identical sticks keep their own buttons when Windows lists them in a different order. If Windows identifies a reconnected device as a new one, record its buttons again. If another S&D action already uses the button, choose **Clear other & save** to move it here or **Cancel** to leave both alone. [Find duplicate shortcuts](#duplicate-shortcuts). If you reconnect a device or return to the game with a button held, release it before pressing again. All editions save assignments in `mod_configs\survey_design\controllers.ini`.
 
 ### Duplicate shortcuts
 
-**Controls & bindings** shows a shortcut in red with **Also used by** when another S&D action has the same key, mouse button or controller button. The editor refuses new duplicates. An edited INI or a new default after an update can still create one. Choose **Duplicate shortcuts** in the list beside the search box to see only those actions, then change or clear one of them. A controller button shared by two actions starts only one of them. S&D does not check the game's own controls here.
+**Controls & bindings** shows a shortcut in red with **Also used by** when another S&D action has the same key, mouse button or controller button. The editor refuses new duplicates. An edited INI or a new default after an update can still create one. Choose **Duplicate shortcuts** in the list beside the search box to see only those actions, then change or clear one of them. A controller button shared by two actions starts only one of them. The duplicate filter checks S&D actions only. The tracking row also flags a shared vehicle key when S&D can read the seated machine’s controls.
 
 ### Default shortcuts
 
@@ -276,7 +286,7 @@ S&D reads Windows DirectInput buttons and the four main directions of a D-pad or
 | **Ctrl+F3** | `show in world` | Show or hide the world overlay. Add Shift (**Ctrl+Shift+F3**) to toggle see-through lines. |
 | **Ctrl+F2** | `world detail` | Cycle [detail modes](#detail-modes-ctrlf2). Continue to Alignment only and Road only after Lines only. |
 | **Ctrl+F6** | `independent design` | Switch between the configured source and S&D points |
-| **Ctrl+F1** | `zero stake road` | Experimental temporary road at the blade. Use a solo test site with all game groups empty on public build `8bc760ee0dcf`. Sit in a dozer, close the map and turn off S&D points and game Hold Grade. |
+| **Ctrl+F1** | `zero stake road` | Experimental temporary road at the blade. Use a solo test site with all game groups empty on a supported game build. Sit in a dozer, close the map and turn off S&D points and game Hold Grade. |
 | **Ctrl+M** | `show map` | Open / close the map |
 | **Ctrl+F4** | `area survey` | Capture original ground; twice within 4 s re-takes it; during a capture, stops it |
 | **Ctrl+PageUp** | `radius up` | Larger fallback capture area |
@@ -348,7 +358,7 @@ Press **Num5** and look for **SET HEIGHT** on the slip. Dirt Town rounds wooden 
 | **Ctrl+Num2** | `curve radius down` | Next smaller bend radius |
 | **Ctrl+Num9** | `curve bank up` | Increase bank by 0.5° up to 45° |
 | **Ctrl+Num3** | `curve bank down` | Decrease bank by 0.5°. Press again at 0° for auto or default. |
-| **Ctrl+Num5** | `place curve sticks` | Plant curve sticks in a spare game colour or create a separate S&D road through the rings. |
+| **Ctrl+Num5** | `place curve sticks` | Use **Place Curve Stakes** for a second game colour or **Curve points** for a separate S&D road through the rings. |
 | **Ctrl+Num6** | `bake bank to pad` | Open the map and preview the selected road as a game pad. Choose **Confirm bake** to plant. |
 | **Ctrl+Num7** | `loop road` | Close a road. On a loop, press once to reopen in S&D points. In Game stakes, press once to tidy or twice within 4 seconds to reopen. |
 | **Ctrl+Num1** | `loop stick later` | Swap the selected stick with the next one on the loop |
@@ -521,6 +531,12 @@ or how much wider the road should be for its rear wheels (`widen 0.3 m for the h
 2. Open **LAYERS v**. To trace a road across dense contours, click **Ground 100%** twice in the **Opacity** row to fade the contours to 50%. Leave **Design** at 100%. Right-click the same control to step back.
 3. To see which legs are steep, switch off **Cut / fill** and switch on **Grades**. Here red means a steep leg. When checking depths later, switch **Grades** off so you can read red as cut and blue as fill.
 4. If another colour gets in the way of snapping, right-click its name and choose **Hide on the map**. Use **Show on the map** on the same row when finished. The swatch controls visibility in the world.
+
+**Which line follows the stakes?** In **Layers > Design**, leave **Curves** and **Grades** on. Switch **Lines** off to hide the straight links between stakes. The labels, fitted bend and grade stay visible. This changes the display only. To change the wooden path, [place curve stakes](#guide-road-and-real-road).
+
+![Lines on. The red links meet at the corner while the numbered rings follow the bend.](images/lines_on_bend.jpg)
+
+![Lines off on the same bend. The straight red links disappear. The rings, stakes and grade remain.](images/lines_off_bend.jpg)
 
 #### Survey panel
 
@@ -706,7 +722,7 @@ Press **Ctrl+F2** or click **Detail** on the map to cycle through the views in o
 | **Alignment only** | Yellow road centreline | Yellow road centreline |
 | **Road only** | Centreline and cut/fill ribbon | Centreline and cut/fill ribbon |
 
-**Side slopes.** In **Road only**, **Everything** or **Focus** on the selected road, the lighter faces begin at the shoulders. Cut rises to the original ground and fill falls to it. Each stops at the first ground crossing, survey gap or reach limit. Use **See-thru** to see a cut below the ground. If the original survey is still running, wait for it to finish.
+**Side slopes.** In **Road only**, **Everything** or **Focus** on the selected road, the lighter faces begin at the shoulders. Cut rises to the original ground and fill falls to it. Each stops at the first ground crossing, survey gap or reach limit. Use **See-thru** to see a cut below the ground. Up to three faint blue dashes show the slope continuing just past first contact. They stop sooner at the reach limit, a survey gap or a joined surface. This extension is a visual reference only. Quantities and machine guidance stop at the solid boundary. The face, crossbars and boundary use the same live cut, fill and on-grade colors. If the original survey is still running, wait for it to finish.
 
 Use **Side slopes** beside **Detail** or **Settings > Units & HUD > Side slopes** to hide or restore the faces. This leaves the road, map contours, quantities and [tracking](#sd-contour-tracking-ctrlt) unchanged. Change the ratios or reach under **Slopes & Pad trimming** to change the design itself.
 
@@ -1029,6 +1045,10 @@ If the blue line climbs too sharply, [ease the steep leg](#ease-a-steep-leg). Fo
 
 **See the road from edge to edge.** Choose **Cross-section** in **Profile**, or click the chart away from the markers. Drag along the chart to move the station, type a distance, or step it by 1 m or 1 ft with **-** and **+**. A dashed line on the chart and a blue line across the road on the map show where you are. Turn on **Bank diagram** as well to plot both edges below the profile on the same stations. Click or drag either chart to move the station.
 
+**On a small screen**, opening **Cross-section** can scroll the profile chart out of sight. Scroll up inside the panel to see it again. Here the station is 30.19 m along a level road. Each edge is 3 m from the survey line and both read 0 cm of fall. The full width is 6 m.
+
+![A level cross-section with both edges at 30 m elevation. The scale below the drawing applies to heights only.](images/section_level.jpg)
+
 The drawing runs from the left edge to the right one, as you look ahead from the first point. Below it are the distance from the survey line to each edge, how far that edge falls or rises, and its height. It is the road as drawn, so one-sided widths, crowns, banks and the rolls into a bend all show. Small falls are hard to see at true scale, so heights are drawn up to ten times taller. The scale is under the drawing.
 
 Looking changes nothing, so it also works on a locked road. Click a marker or select another point to take the section there.
@@ -1125,13 +1145,23 @@ The curve guide is drawn in yellow (white on a yellow road).
 
 #### Guide road and real road
 
-In **Game stakes**, use two colours to mark a curve for Hold Grade. In **S&D points**, [track the fitted road](#sd-contour-tracking-ctrlt) directly.
+**Why does the dozer cut across my bend?** S&D draws a smooth curve through the bend. Dirt Town’s **Hold Grade** follows straight legs between wooden stakes. The numbered rings show where extra stakes can bring those legs closer to the curve.
 
-1. Lay out a **guide road** in one colour with only a few sticks: one at each end and one at each corner (PI). Set
-   each bend's radius (below).
-2. Make the **real road** in a second colour that follows the rings: press **Ctrl+Num5** to plant them all, or place
-   sticks yourself in ring-number order and snap each one with **Num6**.
-3. Grade to the real road; hide the guide colour (legend swatch) when it gets in the way.
+1. **Start with a guide road.** Stow Grade Sticks. Open **Ctrl+M > Game stakes > Edit**. Use your existing road or choose **Draw > New road**. Check **Colour**, click the start, corner and end, then choose **Finish**. Set the radius on the corner. Leave another colour empty, unlocked and available to you.
+2. **Select the corner stake.** In the **Point** panel, scroll below **Radius**. Open **More tools**, then scroll farther to **Road tools**. If the button says **Hide tools**, the section is already open.
+
+![Three red stakes define the bend. The Point panel shows the Hold Grade hint and Place Curve Stakes under Road tools.](images/curve_stakes_tools.jpg)
+
+3. **Place once.** Choose **Place Curve Stakes** or press **Ctrl+Num5**. This immediately plants wooden stakes in a second colour. Dirt Town can autosave them. In the public 1.5.0.0 release the button is called **Curve sticks**.
+4. **Read the legend.** Keep **[Guide]** for editing. Use **[Grading]** for Hold Grade. Here three Red stakes remain, four Blue stakes were planted and two rings were skipped. The total is seven stakes. Your colours and count will depend on the road.
+
+![The result names Blue for Hold Grade and Red as the guide. Four new stakes follow the bend.](images/curve_stakes_result.jpg)
+
+5. **Check the grid before driving.** Select the new colour in **Dirt Town**. Walk the bend and both ends. A ring within about 0.5 m (1.64 ft) of another stake can be skipped. If the grid cuts a corner or leaves a gap, use **Undo** once on the map before another edit. The new group disappears and the original road stays. Adjust the guide or spacing before trying again.
+
+**The labels last for this session.** Editing the guide later does not move the planted stakes. [Hiding a colour](#hiding-a-colour) does not change which grid Hold Grade follows.
+
+For manual placement, follow ring numbers in a second colour and [snap each stake with Num6](#staking-the-curve-ctrlnum5-and-num6). In **S&D points**, [track the fitted road](#sd-contour-tracking-ctrlt) directly. **Curve points** creates another S&D road and leaves wooden stakes alone.
 
 #### How the game links a road's sticks (`GameRoadOrder`)
 
@@ -1191,10 +1221,7 @@ A bend that fits but is tighter than the design vehicle can drive also shows **r
 
 #### Staking the curve: `Ctrl+Num5` and `Num6`
 
-- **Ctrl+Num5 (place curve sticks):** select a stick of the road and press it. The mod plants a stick on **every
-  ring** of that road's curves, at each ring's height, in the **first colour with no sticks**. Rings within about
-  0.5 m of an existing stick are skipped (the game keeps sticks that far apart). **Ctrl+Z** removes them all again
-  in one step.
+- **Ctrl+Num5 (Place Curve Stakes)** plants at ring heights in the first empty, unlocked game colour you can edit. Rings within about 0.5 m (1.64 ft) of any stake can be skipped, including the guide endpoints. Check the resulting grid and select the new colour for **Hold Grade**. **Ctrl+Z** removes the new stakes in one step. The binding is still named `place curve sticks`.
 - **Num6 (snap to curve):** select a stick of *another* colour and press it. It jumps onto the **nearest ring of
   another colour's road curve within 30 m**, taking the ring's position and height. A ring shows as filled once a
   stick of another colour stands on it. Num6 does nothing while Ctrl is held (Ctrl+Num6 is the bake).
@@ -1901,7 +1928,7 @@ After a switch, the chase camera reaches a nearby machine in about 0.3 seconds a
 
 ### S&D Contour Tracking (`Ctrl+T`)
 
-**Experimental, on public build `8bc760ee0dcf` only.** Try a disposable site first. The blade can move as soon as tracking starts. In multiplayer, always turn off Hold Grade first. See [Track together in multiplayer](#track-together-in-multiplayer).
+**Experimental, on supported game builds.** Try a disposable site first. The blade can move as soon as tracking starts. In multiplayer, always turn off Hold Grade first. See [Track together in multiplayer](#track-together-in-multiplayer).
 
 1. Enable **S&D tracking** in **Settings > Tracking & Bucket Limiter**. Choose **S&D points**. Roads need at least two points and **Road curves** enabled under **Roads & Curves**.
 2. Stop and check **GAME HOLD** on the slip. It must be **OFF** unless you are playing solo in the stock dozer and want [both controls on](#hold-grade-and-sd-tracking-together). For a dozer, put the whole blade over the pad or the blade midpoint over the road. For an excavator, [check the bucket type](#excavator-buckets). Check that **TARGET** names the road or pad you want. Press **Ctrl+T** or click **Tracking** once. Check the slip for the mode your machine supports.
@@ -1917,6 +1944,8 @@ After a switch, the chase camera reaches a nearby machine in about 0.3 seconds a
 - **Nothing under the blade** leaves tracking off and names the nearest road or pad with its distance. An excavator can still start on your selection before the bucket reaches it.
 
 **Grade a road side slope.** With Game Hold Grade off and no dig pass planned, place the whole cutting edge on one cut or fill face. Check **TARGET** on the full survey slip, then press **Ctrl+T**. The slip identifies **Cut slope** or **Fill slope**. The usual machine mode applies. A blade tip hanging over the shoulder while the midpoint is on the road still follows the road top.
+
+With **Under blade**, an excavator using the bucket limiter on the road top can also brake on that road's side slope once the whole edge is on the surveyed face. Watch **SLOPE** for the change. To work a narrow strip, turn the bucket edge parallel to the shoulder. The limiter resumes on the road top when you return. A slope selected when arming stays locked to that face. **Selected only**, powered height control and planned passes do not switch automatically.
 
 Stop with **Ctrl+T** and rearm to switch between a slope and the road, or between cut and fill. The slope target stops at the road ends and where the original survey runs out, meets the slope or reaches the distance limit. Beyond coverage, move the whole edge back onto the same face. Changing slope ratios, reach or the survey requires rearming. A road or pad directly under the blade takes priority over another road's slope in **Under blade** mode.
 
@@ -1950,7 +1979,7 @@ Stop with **Ctrl+T** and rearm to switch between a slope and the road, or betwee
 
 [![627F on R01, Rough. LIFT controls bowl height only. Moving the bowl by hand changes LIFT to OFF.](media/scraper-lift.jpg)](media/scraper-lift.mp4)
 
-**Check for a shared key.** On the 24M, pressing **Ctrl+T** can also bend the frame. If S&D names a conflicting control, change it in Dirt Town or rebind tracking under **Map > Keys F1 > Controls & bindings**. If a vehicle’s script has stopped, check the game log. The 24M v41 script cannot run on this public build.
+**Check for a shared key.** On the 24M, pressing **Ctrl+T** can also bend the frame. On the Ovlov L180, **Ctrl+T** can also operate **Hitch**. S&D warns when you take the seat and repeats the warning on the first tracking attempt. Change the vehicle control in Dirt Town or open **Map > Keys F1 > Controls & bindings** and search for **follow curves**. The tracking row names the shared vehicle control. Choose a different main key. If a vehicle’s script has stopped, check the game log. The 24M v41 script cannot run on this public build.
 
 **Two sticks on the 24M.** With tracking off, open **Ctrl+F5**. Check for a shared input before driving. For combined blade control, use left Y for travel, left X for steering, right Y for moldboard height and right X for cross slope. Clear the separate left and right moldboard lifts from both stick slots. An inverted axis still counts as the same input. Reopen the panel after saving the game bindings.
 
@@ -1980,7 +2009,7 @@ To select a nearby point and toggle tracking from the cab, [bind two joystick or
 
 **Dozer blade coverage.** On a side slope, keep the entire blade on that face. On the road top, keep the midpoint on the road. Each tip can extend past the shoulder by 30% of blade width, with a minimum allowance of 1.25 m. If the blade is wider than the road, add half the difference. That blade allowance stops at 2.25 m per tip. Each tip also gets a shoulder allowance of one third of the local road width. S&D uses the larger allowance. On a 24 ft (7.32 m) road, the shoulder allowance gives each tip 8 ft (2.44 m) past the edge. S&D continues the local cross slope under an overhanging tip. The allowance ends at road ends and pad boundaries.
 
-**When the blade is all the way down.** A dozer blade reaches only a limited depth below the tracks, with S&D or with game Hold Grade. If the slip says **Blade is all the way down**, leave tracking on and drive ahead. The tracks follow the blade into the cut and it works down to grade over the next few metres. If it says **Blade still high at full down**, S&D has been asking the blade to lower fully without getting closer to grade. Tracking stays on. Disarm with **Ctrl+T** and try a shallower pass before returning to finished grade.
+**When the blade is all the way down.** On staging5, watch the stock dozer blade yourself. Its full-down message is available on the public build only. A dozer blade reaches only a limited depth below the tracks, with S&D or with game Hold Grade. If the slip says **Blade is all the way down**, leave tracking on and drive ahead. The tracks follow the blade into the cut and it works down to grade over the next few metres. If it says **Blade still high at full down**, S&D has been asking the blade to lower fully without getting closer to grade. Tracking stays on. Disarm with **Ctrl+T** and try a shallower pass before returning to finished grade.
 
 **On a bank**, check how the tracks sit across the slope. In **ON**, you still control dozer blade angle and pitch. If the blade reaches **TILT LIMIT**, turn tracking off, reposition the tracks and try a shallower pass.
 
@@ -2025,13 +2054,13 @@ Keep the planned road or any road joined to it selected to arm tracking and chan
 
 #### Excavator buckets
 
-**Liebherr R9350 with a fixed bucket.** On the supported v2 machine, check **Ctrl+F5** for estimated tooth clearance. Select an S&D road or pad with game Hold Grade off, close the panel and press **Ctrl+T**. **BUCKET LIMITER · Inactive (estimate)** means you control the entire cut. S&D estimates the tooth line across the cutting face. Check the teeth against the ground as you curl. The reading disappears when either end leaves the design and returns when the full edge is back.
+**Liebherr R9350 v2 and CAT 245B ME Classic v32.** With the supported fixed bucket, select an S&D road or pad with game Hold Grade off and press **Ctrl+T**. Dig manually. **Hard** and **Soft** can reduce lowering, stick and curl input as the teeth approach grade. Lift and swing stay free. **Off** gives clearance only. The **~** marks an estimated tooth line. Approach slowly and compare the teeth with the ground at different curls. Hydraulic motion can continue after release. The limiter cannot protect the heel of a curled bucket. The CAT has a slower hydraulic response. Start with the engine running and approach a wide, level pad on Hard before combining movements. The estimate assumes the original machine geometry and default hydraulic settings.
 
 **Modded excavators with guidance only.** **BUCKET LIMITER · Inactive** means you must stop the cut yourself. The slip shows the lowest clearance, including the tips. If a tip leaves the design, the reading disappears until the whole edge returns. A mount change ends this guidance.
 
 Choose **Hard**, **Soft** or **Off** in **Settings > Tracking & Bucket Limiter**. In the cab, **Alt+T** switches between Off and your last braking mode and **Alt+F5** cycles all three. Neither key arms or disarms tracking. With game Hold Grade off, select an S&D road or pad and press **Ctrl+T** once. Check the slip. **GUIDE** means you control the tool manually with no braking. **READY** means the bucket control is armed. Press **Ctrl+T** again to disarm.
 
-**Stock excavator with the standard digging bucket.** Dig manually. The limiter can reduce a cut near the active pass or finished grade. It never raises the boom or blocks a swing. Changing the attachment disarms it.
+**Stock excavator with the standard digging bucket.** Dig manually. For a fine cut, keep the whole edge over the design and ease two or three controls together. Hard and Soft give you more room to blend boom, stick and curl when the teeth approach grade slowly. Braking increases as you close the gap or pick up speed. It never raises the boom or blocks a swing. Changing the attachment disarms it.
 
 **Swinging back below grade with the stock bucket.** To dig out a rock, swing the bucket centre outside the selected surface. At **OUTSIDE**, you can dig freely while the limiter stays armed. You can swing back below the target. Braking resumes on cutting inputs as coverage returns. With the centre and both tips covered, **BELOW GRADE** appears when the lowest reading is more than 5 mm below the target and braking is inactive. **Raise the boom yourself** to recover. The distance measures bucket position relative to the target. Use **Quantities** to check the remaining earthwork.
 
@@ -2053,9 +2082,9 @@ Use Dirt Town’s Hold Grade for game stakes. Its colour does not change S&D’s
 **Work in progress.** Try it on a disposable site first. This covers the stock wheel loaders, the stock excavator with tools other than its digging bucket, and Workshop machines whose own Hold Grade works on game stakes. Graders, scrapers and dozers that S&D has not reviewed work this way too. S&D turns on the machine's Hold Grade and gives it the S&D surface to follow. You need no calibration, no game stakes and no baking.
 
 1. Turn the game's Hold Grade off. Select an S&D road or pad and press **Ctrl+T**. The slip says **READY** and nothing moves yet.
-2. Lower the bucket close to grade and hold it still. From 15 cm above to 30 cm below, **GAME HOLD** turns **ON** and the slip says **TRACKING**. The lowest point of the edge follows the design.
-3. On a loader, grader or scraper, drive ahead. On an excavator, work the stick. The machine moves its own boom or blade.
-4. Raise the boom or blade to take it away. The slip says **MANUAL** and the bucket is yours. Raise it more than 15 cm above grade, or swing off the design, then lower it again to resume.
+2. Lower the bucket close to grade and hold it still. Wheel loaders engage up to **2 ft (61 cm)** above grade by default. For an earlier catch, choose **3 ft (91 cm)** under **Settings > Tracking & Bucket Limiter > Loader capture height**. For a closer approach choose 5 to 30 cm in 5 cm steps. Saved heights still apply. Rearm after changing the setting. Other machines still engage from 15 cm above grade. All can engage as far as 30 cm below grade. Once engaged, **GAME HOLD** turns **ON** and the slip says **TRACKING**. The lowest point of the edge follows the design.
+3. On a loader, grader or scraper, drive ahead. On supported Workshop loaders, **LIFT LIMIT** means the arm is fully lowered but the bucket is still above grade. Reposition or take a shallower pass. Increasing capture height only changes when tracking starts. On an excavator, work the stick. The machine moves its own boom or blade.
+4. Raise the boom or blade to take it away. The slip says **MANUAL** and the bucket is yours. Raise it above the capture height, or swing off the design, then lower it again to resume.
 5. Press **Ctrl+T** to finish. This turns off the Hold Grade that S&D started.
 
 The levers that release Hold Grade depend on the machine, exactly as they do on game stakes. S&D ignores the game's grade offset here. Use [passes](#deep-cuts-in-steps) to work above the design. If you turn on Hold Grade yourself, S&D tracking stops and the game's hold stays on.
@@ -2460,6 +2489,7 @@ usually apply without a restart. Restart after changing the vehicle ZIP folder. 
 | `curve stick spacing` | `5` | 1–100 m | Distance between numbered rings along a curve |
 | `coverage wait s` | `5` | 5 to 60 s | How long S&D tracking waits for the blade to return to the selected surface before turning off |
 | `hold grade handover cm` | `15` | `off` or 5–50 cm | Stock dozer with both controls on. How far the Hold Grade and S&D surfaces may be from the blade when one hands over to the other |
+| `loader capture cm` | `60.96` | 5–30 cm in 5 cm steps, 60.96 (2 ft) or 91.44 (3 ft) | Maximum height above grade for a wheel loader to engage Hold Grade |
 | `off plane tolerance m` | `0.15` | 0.02–2.0 m | Maximum edge deviation before S&D tracking can show OFF PLANE |
 | `track target` | `under blade` | `under blade` / `selected` | `under blade` prefers your selection when covered and follows a unique matching S&D road at a shared end. `selected` never changes the selection. |
 | `excavator limiter` | `hard` | `off` / `soft` / `hard` | Choose the mode in **Tracking & Bucket Limiter** for the stock digging bucket or supported fixed buckets. Off never brakes. |
@@ -3392,6 +3422,7 @@ If your setup already uses one of these shortcuts, it still works. Clearing its 
 | none | `cycle excavator limiter` | Settings / Cycle excavator limiter |
 | none | `cycle track target` | Settings / Cycle track target |
 | none | `cycle hold grade handover cm` | Settings / Cycle hold grade handover cm |
+| none | `cycle loader capture cm` | Settings / Cycle loader capture cm |
 | none | `cycle bank units` | Settings / Cycle crown and bank units |
 | none | `cycle readout units` | Settings / Cycle readout units |
 | none | `cycle language` | Settings / Cycle language |

@@ -6619,6 +6619,13 @@ static void TestLocalizedMapControls() {
         CHECK(mapview::ProjectWarning("Unlinked draft - may not reopen").text == t(SourceUnlinked));
         CHECK(mapview::ProjectWarning("Other status").text == "Other status");
         CHECK(mapview::SettingChoice("volume units", "auto", true).text == t(MapAuto, {"yd3"}));
+        CHECK(mapview::SettingChoice("loader capture cm", "60.96", true).text == "2 ft");
+        CHECK(mapview::SettingChoice("loader capture cm", "91.44").text == "3 ft");
+        CHECK(mapview::SettingChoice("loader capture cm", "30").text == "30 cm");
+        readout::standard = false;
+        CHECK(mapview::SettingChoice("loader capture cm", "60.96").text == "61 cm");
+        CHECK(mapview::SettingChoice("loader capture cm", "91.44", true).text == "91 cm");
+        readout::standard = true;
         CHECK(mapview::SettingChoice("volume units", "auto").text == t(MapAutomatic));
         const auto& step = *settings_spec::FindSpec("edit step");
         CHECK(mapview::SettingHelp(step, mapview::SettingCaption(step), "").text == t(MapStepFeetTip));
@@ -6901,6 +6908,15 @@ static void TestActionBindings() {
     CHECK(list.find("Overlay type (depth / see-through)") != list.npos);
     CHECK(list.find("Ctrl+Shift+F3") != list.npos && list.find("Ctrl+Shift+B") != list.npos);
     CHECK(list.find("Map pan west") == list.npos && list.find("Fit design to map") != list.npos);
+    r.in.trackingShortcut="Ctrl+T";
+    r.in.trackingControl="Hitch";
+    mapview::OpenControls(r.st,"follow curves");
+    r.Frame(2,&list);
+    CHECK(list.find("Hitch")!=list.npos);
+    r.in.trackingControl.clear();
+    r.Frame(2,&list);
+    CHECK(list.find("Hitch")==list.npos);
+    mapview::OpenControls(r.st);
     r.st.controlCategory = "*";
     r.Frame(2,&list);
     CHECK(list.find("Map pan west") != list.npos);
@@ -7464,6 +7480,26 @@ static void TestKeybindsPanel() {
     CHECK(editButton("Save##controller") && r.Count(MapEvent::BindController)==1 &&
           r.log.back().value == "-" + joy.Encode());
     CHECK(editButton("Cancel##controller") && edit.setting.empty());
+    // A button on another action blocks Save. Clear other & save asks for the move explicitly.
+    CHECK(controllers.Assign("nearest stake",previous.Encode()).empty());
+    r.Clear();
+    mapview::EditBinding(edit,r.in,"follow curves",true);
+    r.in.buttonPress = previous;
+    r.Frame();
+    r.in.buttonPress = {};
+    r.Frame(2);
+    std::string conflict;
+    r.Frame(1,&conflict);
+    CHECK(conflict.find("Already used by nearest stake.") != conflict.npos);
+    CHECK(r.HoverIn(Named("##bindingEditor"),"Save##controller") && GImGui->HoveredIdIsDisabled);
+    CHECK(!r.Count(MapEvent::BindController));
+    CHECK(editButton("Clear other & save##controller") && r.Count(MapEvent::BindController)==1 &&
+          r.log.back().name=="follow curves" && r.log.back().value == "+" + previous.Encode());
+    CHECK(controllers.Assign("follow curves",previous.Encode(),true).empty() && controllers.For("nearest stake").empty());
+    r.Frame(2,&conflict);
+    CHECK(conflict.find("Already used by") == conflict.npos);
+    CHECK(!r.HoverIn(Named("##bindingEditor"),"Clear other & save##controller"));
+    CHECK(editButton("Cancel##controller") && edit.setting.empty());
     r.in.controllers = nullptr;
     r.Frame(2);
     CHECK(r.Button("Close##keys") && !r.st.keysOpen);
@@ -7645,6 +7681,32 @@ static void TestMapUpdateTrack() {
         const ImVec4 tr = mapview::LastTipRect();
         CHECK(tr.z > tr.x && tr.w > tr.y);
         CHECK(tr.w <= disp.y - 8.0f && tr.y >= 8.0f);
+    }
+    // Only fitted game bends need the guide prompt. A planted colour is a
+    // snapshot, and reusing that colour must not label an unrelated road.
+    {
+        Rig r;
+        CHECK(!strcmp(mapview::CurveStakeCaption().text,"Place Curve Stakes"));
+        CHECK(mapview::CurveStakeHint(r.in,0).text.empty());
+        r.al[0].bends.push_back({});
+        r.al[0].bends.back().st = align::Reduced;
+        r.in.keyName=[](const char*){return std::string("Alt+F7");};
+        const auto hint = mapview::CurveStakeHint(r.in,0).text;
+        CHECK(hint.find("Place Curve Stakes")!=std::string::npos && hint.find("Alt+F7")!=std::string::npos);
+        std::array<mapview::CurvePlacement,8> batches{};
+        batches[1]={0,1,2,2,1,1};
+        r.d.f[1].pts[0].idx=0; r.d.f[1].pts[1].idx=1;
+        r.in.curveRoles=mapview::CurveRoads(r.d,batches);
+        for (int index : {0,1}) {
+            const auto pair = mapview::CurveStakeHint(r.in,index).text;
+            CHECK(pair.find("Keep Red")!=std::string::npos && pair.find("Select Blue")!=std::string::npos);
+        }
+        r.in.independent=true;
+        CHECK(mapview::CurveStakeHint(r.in,0).text.empty());
+        r.in.independent=false; r.in.fromSticks=false;
+        CHECK(mapview::CurveStakeHint(r.in,1).text.empty());
+        r.d.f[1].pts[0].id=7;
+        CHECK(!mapview::CurveRoads(r.d,batches).guideFor[1]);
     }
     // #36: Right-hand panel More tools + dedicated bottom toolbar emit expected MapEvents
     {

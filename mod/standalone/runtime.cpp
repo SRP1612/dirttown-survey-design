@@ -1,5 +1,6 @@
 // Survey and Design only. Portions adapted from Dirt Town Mod Loader v4.0.6,
 // Copyright (c) 2026 veilednet (MIT, ../vendor/LICENSE).
+#include "../src/game_build.h"
 #include "paper.h"
 #include "mod_config.h"
 #include "style.h"
@@ -12,6 +13,7 @@
 extern "C" {
     uint8_t g_modMouse = 0;
     extern uintptr_t g_kitHudNext, g_kitLateNext, g_kitLightSprings, g_kitMouseNext;
+    void KitHudThunkRdi(), KitHudLateThunkRdi(), KitMouseThunkAl();
     void KitHudThunkR14(), KitHudLateThunkR14(), KitLightSprings(), KitMouseThunkBl();
 }
 void StartSurvey(const MLApi* api);
@@ -31,10 +33,18 @@ void Log(const char* fmt, ...) {
 
 #include "hooks.h"
 #include "keys.h"
+// The standalone host must identify the executable before the S&D callbacks
+// exist. Borrow the same game layout that DtGameInit independently verifies.
+struct HostProfile {
+    const dtg::Build& build;
+    const char* branch;
+    int positionSlot;
+    uint32_t imguiContext, allocFn, freeFn, allocUser;
+};
+constexpr HostProfile publicHost{dtg::kPublic, "public", 30, 0x22BA728, 0x1D25678, 0x1D25670, 0x22BA7A0};
+constexpr HostProfile stagingHost{dtg::kStaging, "staging5", 31, 0x2065CC8, 0x1B56C98, 0x1B56C90, 0x2065D40};
+const HostProfile* hostProfile = nullptr;
 #include "site.h"
-
-constexpr char buildId[] = "8bc760ee0dcf";
-constexpr uint32_t imguiContext = 0x22BA728, allocFn = 0x1D25678, freeFn = 0x1D25670, allocUser = 0x22BA7A0;
 
 using Callback = void (*)(uintptr_t);
 Callback tick, frame;
@@ -61,8 +71,8 @@ int Session(int* player) {
     if (player) *player = -1;
     if (!currentSite) return 0;
     __try {
-        bool online = At<uint8_t>(currentSite + g_site.online) != 0;
-        if (player) *player = online ? At<int>(currentSite + g_site.player) : 0;
+        bool online = At<uint8_t>(currentSite + hostProfile->build.online) != 0;
+        if (player) *player = online ? At<int>(currentSite + hostProfile->build.player) : 0;
         return online;
     } __except (EXCEPTION_EXECUTE_HANDLER) { return 1; }
 }
@@ -95,13 +105,13 @@ void Dispatch(Callback fn, uintptr_t site) {
 }
 
 void Draw(uintptr_t site) {
-    auto ctx = At<ImGuiContext*>(uintptr_t(g_game + imguiContext));
+    auto ctx = At<ImGuiContext*>(uintptr_t(g_game + hostProfile->imguiContext));
     if (!ctx || !ctx->WithinFrameScope || (lastContext == ctx && lastFrame == ctx->FrameCount)) return;
     lastFrame = ctx->FrameCount;
     gui.context = ctx;
-    gui.alloc = At<ImGuiMemAllocFunc>(uintptr_t(g_game + allocFn));
-    gui.free = At<ImGuiMemFreeFunc>(uintptr_t(g_game + freeFn));
-    gui.user = At<void*>(uintptr_t(g_game + allocUser));
+    gui.alloc = At<ImGuiMemAllocFunc>(uintptr_t(g_game + hostProfile->allocFn));
+    gui.free = At<ImGuiMemFreeFunc>(uintptr_t(g_game + hostProfile->freeFn));
+    gui.user = At<void*>(uintptr_t(g_game + hostProfile->allocUser));
     if (!gui.alloc || !gui.free) return;
     ImGui::SetAllocatorFunctions(gui.alloc, gui.free, gui.user);
     ImGui::SetCurrentContext(ctx);
@@ -132,17 +142,24 @@ void Draw(uintptr_t site) {
     gui.context = nullptr;
 }
 
-// Public Steam 27535554. Check the mapped image and all five event sites before
-// changing any of them. The two HUD paths can run in the same ImGui frame.
-bool Matches(size_t size) {
-    return size == 34397464 && ImageSize() == 0x2305000 &&
+// Fail before reading any build-specific data on a size or image mismatch.
+const HostProfile* IdentifyHost(uintmax_t size) {
+    if (size == publicHost.build.size && ImageSize() == 0x2305000 &&
         !memcmp(g_game + 0x1E075B9, "8bc760ee0dcf\0" "0.2.0", 19) &&
         !memcmp(g_game + 0x1BE01D0, "\x56\x53\x48\x83\xEC\x58", 6) &&
         !memcmp(g_game + 0x1843E90, "\x48\x8b\x05\x91\x68\xa7\x00\x48\x8b\x09\x83\x88\x58\x20\x00\x00\x02", 17) &&
         !memcmp(g_game + 0x18960CE, "\x48\x8b\x15\xcb\x46\xa2\x00\x48\x89\xcb\xb9\x60\x2d\x00\x00\xff\x15\x95\xf5\x48\x00", 21) &&
-        !memcmp(g_game + 0x974640, "\x4c\x89\xf2\x4c\x89\xe9", 6);
+        !memcmp(g_game + 0x974640, "\x4c\x89\xf2\x4c\x89\xe9", 6)) return &publicHost;
+    if (size == stagingHost.build.size && ImageSize() == 0x20B0000 &&
+        !memcmp(g_game + 0x1BF26C1, "d92831bb5c11\0" "0.2.0", 19) &&
+        !memcmp(g_game + 0x1A317F0, "\x56\x53\x48\x81\xec\xe8", 6) &&
+        !memcmp(g_game + 0x1718A90, "\x48\x8b\x05\x31\xd2\x94\x00\x48\x8b\x09\x83\x88\x58\x20\x00\x00\x02", 17) &&
+        !memcmp(g_game + 0x176ACCE, "\x48\x8b\x15\x6b\xb0\x8f\x00\x48\x89\xcb\xb9\x60\x2d\x00\x00\xff\x15\xb5\xbf\x3e\x00", 21) &&
+        !memcmp(g_game + 0x924A0D, "\x48\x89\xfa\x48\x8d\x8c\x24\x90\x32\x00\x00", 11)) return &stagingHost;
+    return nullptr;
 }
-bool AttachEvents() {
+
+bool AttachEvents(const HostProfile& profile) {
     struct Event {
         uint32_t at, target;
         void* thunk;
@@ -150,18 +167,28 @@ bool AttachEvents() {
         uint8_t* stub = nullptr;
         DWORD protection = 0;
     };
-    Event events[] = {
+    Event publicEvents[] = {
         {0xFAC204, 0xD3DD70, (void*)KitLightSprings, &g_kitLightSprings},
         {0xFAED43, 0xD3DD70, (void*)KitLightSprings, &g_kitLightSprings},
         {0x97AAA4, 0x947150, (void*)KitHudThunkR14, &g_kitHudNext},
         {0x974646, 0xD486E0, (void*)KitHudLateThunkR14, &g_kitLateNext},
         {0x971330, 0, (void*)KitMouseThunkBl, &g_kitMouseNext},
     };
+    Event stagingEvents[] = {
+        {0xE514A4, 0xC54450, (void*)KitLightSprings, &g_kitLightSprings},
+        {0xE54317, 0xC54450, (void*)KitLightSprings, &g_kitLightSprings},
+        {0x92498D, 0x9075A0, (void*)KitHudThunkRdi, &g_kitHudNext},
+        {0x924A18, 0xC60EA0, (void*)KitHudLateThunkRdi, &g_kitLateNext},
+        {0x92006F, 0, (void*)KitMouseThunkAl, &g_kitMouseNext},
+    };
+    const bool staging = &profile.build == &dtg::kStaging;
+    const char* mouse = staging ? "\x3a\x84\x24\x60\x04\x00\x00" : "\x3a\x9c\x24\x50\x02\x00\x00";
+    auto& events = staging ? stagingEvents : publicEvents;
     for (auto& e : events) {
         auto p = g_game + e.at;
         if (e.target) {
             if (*p != 0xE8 || e.at + 5 + At<int32_t>(uintptr_t(p+1)) != e.target) return false;
-        } else if (memcmp(p, "\x3a\x9c\x24\x50\x02\x00\x00", 7)) return false;
+        } else if (memcmp(p, mouse, 7)) return false;
     }
     g_loaderWrites.reserve(std::size(events));
     for (auto& e : events) {
@@ -177,7 +204,7 @@ bool AttachEvents() {
             *e.original = uintptr_t(replay);
         }
     }
-    // These sites occupy distinct pages. Acquire all five before writing any.
+    // On staging5 both HUD calls share a page. Restore protections in reverse order.
     bool ok = true;
     for (auto& e : events)
         if (!VirtualProtect(g_game + e.at, 7, PAGE_EXECUTE_READWRITE, &e.protection)) { ok = false; break; }
@@ -192,8 +219,10 @@ bool AttachEvents() {
             g_loaderWrites.push_back({p, e.target ? 5u : 7u});
             FlushInstructionCache(GetCurrentProcess(), p, 7);
         }
+    }
+    for (auto e = std::rbegin(events); e != std::rend(events); ++e) {
         DWORD ignored;
-        VirtualProtect(p, 7, e.protection, &ignored);
+        if (e->protection) VirtualProtect(g_game + e->at, 7, e->protection, &ignored);
     }
     return ok;
 }
@@ -202,15 +231,18 @@ void Start(const std::filesystem::path& exe) {
     auto root = exe.parent_path();
     logFile = _wfopen((root / "survey_design.log").c_str(), L"w");
     Log("Survey and Design standalone");
-    if (!Matches(std::filesystem::file_size(exe))) {
-        Log("Unsupported Dirt Town executable. S&D inactive. Expected public %s.", buildId);
+    hostProfile = IdentifyHost(std::filesystem::file_size(exe));
+    if (!hostProfile) {
+        Log("Unsupported Dirt Town executable. S&D inactive. Expected public %s or staging5 %s.",
+            dtg::kPublic.id, dtg::kStaging.id);
         return;
     }
+    if (!AttachEvents(*hostProfile)) { Log("Event checks failed. S&D inactive."); return; }
+    Log("Game profile: %s (%s)", hostProfile->branch, hostProfile->build.id);
     cfg::Declare("survey_design", "Survey and Design", {
 #include "settings.inc"
     });
     cfg::Init(root.c_str(), Log);
-    if (!AttachEvents()) { Log("Event checks failed. S&D inactive."); return; }
     api.version = ML_API_VERSION;
     api.loader_version = "S&D standalone";
     api.game = g_game;
@@ -229,9 +261,9 @@ void Start(const std::filesystem::path& exe) {
     api.PlayerPos = ApiPlayerPos;
     api.MachineName = ApiMachineName;
     api.HookCall = ApiHookCall;
-    api.game_id = buildId;
+    api.game_id = hostProfile->build.id;
     api.game_version = "0.2.0";
-    api.steam_branch = "public";
+    api.steam_branch = hostProfile->branch;
     api.engine = 1;
     api.Session = Session;
     StartSurvey(&api);

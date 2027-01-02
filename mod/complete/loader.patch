@@ -3,7 +3,7 @@
 @@ -41,4 +41,5 @@
  // Steam build id ("27184849"). Read by Prepare.
  const std::string& GameId();
-+inline bool BuiltinSurvey() { return GameId() == "8bc760ee0dcf"; }
++inline bool BuiltinSurvey() { return GameId() == "8bc760ee0dcf" || GameId() == "d92831bb5c11"; }
  
  const std::string& GameNumber();
 --- a/src/mod_dirs.cpp

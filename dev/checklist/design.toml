@@ -364,9 +364,9 @@ tests = ["mod/tests/align_test.cpp", "mod/tests/mapview_test.cpp"]
 [[case]]
 id = "curve.rings"
 title = "Plant stakes along a curve"
-example = "Select a curved Game stakes road with a free colour. Compare two ring spacings, restore the setting and use Place curve sticks."
-expect = "New sticks use the first empty eligible colour at ring heights. Rings too close to existing sticks are skipped. One undo removes the new group."
-ui = "Show rings and the resulting coloured sticks with a skipped location visible."
+example = "Select a curved Game stakes road with a free colour. Compare two ring spacings and restore the setting. Check the hint before opening More tools. Use Place Curve Stakes, undo and repeat with the rebound shortcut."
+expect = "Show the guide and grading colours and actual count. Check the new colour on the game grid before Hold Grade. Skip crowded rings and locked colours. One undo removes the planted group and its labels. No success on refusal. S&D Curve points creates no wooden stakes."
+ui = "Capture the hint, then the placement message and both legend roles with a skipped ring visible. Confirm the original stakes remain."
 guide = "Road alignments and curves"
 events = ["PlaceCurveSticks"]
 settings = ["place curve sticks", "curve stick spacing"]

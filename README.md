@@ -48,7 +48,11 @@
 
 **Downloaded the [plugin only](docs/GUIDE.md#regular-plugin)?** With a compatible loader, put the **unopened plugin ZIP** in the game's `mods` folder. Skip this if you chose Standalone or Complete.
 
-This base download requires Dirt Town 0.2.0 public build `8bc760ee0dcf` (Steam 27535554). Earlier versions for Steam staging4 (27634278) and staging5 (27700264) have separate downloads labeled by branch and build. Use Mod Loader 4.1.7 with either staging plugin. Back up before switching game branches. [Civil 3D tools](tools/README.md) are optional.
+**Universal Windows builds (development)** · Choose one edition for Steam public **27535554** or staging5 **27700264**. Keep that edition installed when switching between these two builds. Close Dirt Town and back up saves and S&D data before switching. Check other mods separately. On staging5, watch the stock dozer blade directly. Its full-down warning is available on public only.
+
+**Grading a bend?** Open **Ctrl+M > Game stakes > Edit** and select the corner. Scroll down in **Point > More tools** to **Place Curve Stakes**. This plants stakes immediately. Keep the guide road, check the new grid and select the grading colour in Dirt Town. [See the two colours](docs/GUIDE.md#guide-road-and-real-road).
+
+Earlier downloads must match the branch and build on their label. [Civil 3D tools](tools/README.md) are optional.
 
 ### Match your game build
 
@@ -69,7 +73,7 @@ Every version here is for Dirt Town 0.2.0, so match the **Steam build**. In Stea
 
 From 1.0.0.0, **Mod Loader** shows the version included in Complete. Standalone needs none. Plugin needs a compatible loader. The original Mod Loader 4.0.6 cannot load the 1.0.0.x plugin on Steam build 27535554.
 
-Staging versions are separate downloads. On staging5, stay on 1.4.0.1 because 1.5.0.0 is for public only. Staging4 no longer gets updates. Its last versions are Complete and Plugin 1.4.0.1 and Standalone 1.4.0.0.
+**Earlier downloads** · The published 1.5.0.0 release is public only. The separate 1.4.0.1 staging5 download still requires staging5. Staging4 no longer gets updates. Its last versions are Complete and Plugin 1.4.0.1 and Standalone 1.4.0.0.
 
 ## Before opening an old save
 
@@ -90,7 +94,7 @@ Stow **Grade Sticks**. The equipped game tool always edits wooden stakes. Check 
 2. Click once to set the height. Move diagonally. Click again to plant all four corners.
 3. Close the map and walk onto the pad. Read **HERE** on the slip. **CUT** means remove dirt. **FILL** means add it. **Ctrl+B** shows quantities.
 
-[Draw your first road](docs/GUIDE.md#your-first-road-on-the-map) · [Check a turn](docs/GUIDE.md#check-a-turn-before-widening-the-road) · [See the two clicks](https://srp1612.github.io/dirttown-survey-design/#start) · [Try the radial menu](docs/GUIDE.md#quick-start-with-the-radial-menu) · [Connect four pads](docs/GUIDE.md#connect-four-pads) · [Check progress](docs/GUIDE.md#remaining-work-and-grade-completion)
+[Grade a bend with game stakes](docs/GUIDE.md#guide-road-and-real-road) · [Draw your first road](docs/GUIDE.md#your-first-road-on-the-map) · [Check a turn](docs/GUIDE.md#check-a-turn-before-widening-the-road) · [See the two clicks](https://srp1612.github.io/dirttown-survey-design/#start) · [Try the radial menu](docs/GUIDE.md#quick-start-with-the-radial-menu) · [Connect four pads](docs/GUIDE.md#connect-four-pads) · [Check progress](docs/GUIDE.md#remaining-work-and-grade-completion)
 
 ## Before driving
 
